@@ -2,7 +2,7 @@
 // - houses tile level: non-landmark temples/domed halls, courtyard surfaces (Attic aule vs Roman viridarium), ridge caps.
 // - detail tile level (zoomed-in >= DETAIL_FROM only): Attic limestone socles, north pastas porches, wellheads & herms;
 //   Roman peristyles, travertine marcapiano bands, corbelled maeniana balconies, and terracotta taberna hoods.
-import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
+import { hasHousePlot, pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 import { housePoint, pompeiiHouseMesh } from "../layout/pompeii-house-kit.ts";
 import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -324,10 +324,7 @@ export function drawClassicalNearDetails(
     const outer = b.rings[0];
     if (!outer || outer.length < 3) continue;
     const start = sink.floats / 6;
-    if (map.city === "pompeii" && drawPompeiiHouse(sink,b,true)) {
-      spans.set(b.index,[start,sink.floats/6,0,0]);
-      continue;
-    }
+    if (map.city === "pompeii" && hasHousePlot(b)) continue;
     const seed = hashOf(b.index);
     const floorY = GROUND_Y + b.base;
     const height = b.top - b.base;

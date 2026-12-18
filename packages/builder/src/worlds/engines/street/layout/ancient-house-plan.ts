@@ -1,6 +1,6 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
 // Plan coordinates are metres. Stand at the street facing in: x right, z towards the rear.
-import { pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { clipRing, pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { clipPolygonPieces, orientRing } from "./city-map-clip.ts";
 import { boxOf, insidePoint, nearestOnRing, projectOnSegment } from "./city-map-plane.ts";
 
@@ -31,8 +31,8 @@ function generated({ plot, shops, shopOnly }: HouseProgram): HouseRoom[] {
   const [l,r,n,f] = boxOf(plot), width = r-l, depth = f-n;
   const rooms: HouseRoom[] = [];
   function add(id: string, use: RoomUse, left: number, right: number, front: number, back: number): void {
-    const ring = rectangle([l+left*width,r-(1-right)*width,n+front*depth,f-(1-back)*depth]);
-    rooms.push({ id, use, ring });
+    const ring = clipRing(plot,[l+left*width,r-(1-right)*width,n+front*depth,f-(1-back)*depth]);
+    if (ringArea(ring) > .3) rooms.push({ id, use, ring });
   }
   if (shopOnly || width < 7 || depth < 10) {
     const split = depth > 7 && width > 2;
@@ -88,19 +88,33 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
   const linked = new Set<string>();
   const entries = rooms.filter(r => r.use === "taberna" || r.use === "fauces" || r.use === "shop");
   if (!entries.length && rooms[0]) entries.push(rooms[0]);
-  for (const r of entries) {
+  function entry(r: HouseRoom): HouseDoor {
     const [l,u,n] = boxOf(r.ring);
-    const { at } = nearestOnRing([(l+u)/2,n],plot);
-    doors.push(["street",r.id,...at,Math.min(r.use === "taberna" ? 3.4 : 1.45,(u-l)*.78)]);
+    const target: Point2 = [(l+u)/2,n];
+    const candidates = [nearestOnRing(target,r.ring).at,...r.ring];
+    const nearest = candidates.map(p => ({ p, cost: nearestOnRing(p,plot).distance + .06*Math.hypot(p[0]-target[0],p[1]-n) }))
+      .sort((a,b) => a.cost-b.cost)[0]!.p;
+    const edge = nearestOnRing(nearest,plot).at;
+    return ["street",r.id,(edge[0]+nearest[0])/2,(edge[1]+nearest[1])/2,Math.min(r.use === "taberna" ? 3.4 : 1.45,(u-l)*.78)];
+  }
+  for (const r of entries) {
+    doors.push(entry(r));
     linked.add(r.id);
   }
   const joins = rooms.flatMap((a,i) => rooms.slice(i+1).map(b => contact(a,b)))
     .filter(c => c.cost < 1.65 && pointInRing([c.door[2],c.door[3]],plot)).sort((a,b) => a.cost-b.cost);
   while (linked.size < rooms.length) {
     const next = joins.find(({door:[a,b]}) => linked.has(a) !== linked.has(b));
-    if (!next) break;
-    linked.add(next.door[0]).add(next.door[1]);
-    doors.push(next.door);
+    if (next) {
+      linked.add(next.door[0]).add(next.door[1]);
+      doors.push(next.door);
+    } else {
+      // Detached groups (notably independent tabernae) need their own street door.
+      const independent = rooms.filter(r => !linked.has(r.id)).map(entry).sort((a,b) =>
+        nearestOnRing([a[2],a[3]],plot).distance-nearestOnRing([b[2],b[3]],plot).distance)[0]!;
+      linked.add(independent[1]);
+      doors.push(independent);
+    }
   }
   return doors;
 }
@@ -108,7 +122,7 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
 export function romanHousePlan(input: HouseProgram): HousePlan {
   const plot = orientRing(input.plot,true);
   const surveyed = (input.rooms ?? []).flatMap(r => fit(r,plot));
-  const rooms = surveyed.length ? surveyed : generated({ ...input, plot }).flatMap(r => fit(r,plot));
+  const rooms = surveyed.length ? surveyed : generated({ ...input, plot });
   return { id: input.id, plot, rooms, doors: input.doors ?? inferDoors(plot,rooms), source: surveyed.length ? "survey" : "generated" };
 }
 

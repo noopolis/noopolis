@@ -9,7 +9,7 @@ import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
 // Plot bounds to address, local origin, frontage angle, shops and space rings in centimetres.
-export type HousePlots = Record<string, [string, number, number, number, boolean, Record<string, number[]>]>;
+export type HousePlots = Record<string, { id: string; cx: number; cz: number; degrees: number; shops: boolean; spaces: Record<string, number[]> }>;
 
 /** A city's baked files: the map, what settling its buildings changes, and optional baked transit/traffic plans. */
 export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile; roofs?: CityRoofsFile; houses?: HousePlots }

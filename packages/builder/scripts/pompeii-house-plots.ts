@@ -63,7 +63,7 @@ for (const p of await parsePbmpTtl(properties)) {
     count++;
   }
   if (p.title) named++;
-  rows.push(JSON.stringify(key)+":"+JSON.stringify([p.id,cx,cz,deg,/shop/i.test(p.desc),rooms]));
+  rows.push(JSON.stringify(key)+":"+JSON.stringify({ id:p.id,cx,cz,degrees:deg,shops:/shop/i.test(p.desc),spaces:rooms }));
 }
 console.log({ plots: rows.length, named, rooms: count });
 await writeFile(new URL("../../registry/cities/pompeii/house-plots.json", import.meta.url), "{"+rows.join(",")+"}\n");

@@ -9,6 +9,7 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { homeSite } from "./city-map-home-shape.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
@@ -31,6 +32,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
+  const interiors = new Map<string, number>();
   const memberships = new Map<string, StreetSite[]>();
   for (const [index, { site, centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
@@ -48,11 +50,13 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
-      drawDoor(mesh, face.at, face.normal, .31 + baseLift);
+      if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id,site.building.index);
+      else drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
-    const stayY = WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
+    const service = servicePlace(map.city,site.building,place.id);
+    const stayY = service ? shellBase : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),
@@ -105,6 +109,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
       points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
     })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
+    ...(interiors.size && { mapInteriors:interiors }),
     ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };

@@ -159,12 +159,12 @@ export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): 
     const opening = finish.courts?.[r.id] ?? courtOpening(r);
     return opening ? [{ r, opening }] : [];
   });
-  const external = plan.doors.filter(d => ["street","balcony","landing"].includes(d[0]));
+  const external = plan.doors.filter(d => ["street","balcony","landing","privy"].includes(d[0]));
   if (!detail) {
     m.tag(plan.id+"/base");
     paving(m,[plan.plot],0,stone);
-    walls(m,plan.plot,plan.id,0,finish.storey ?? h+.38,external.filter(d => d[0] === "street"),finish,true);
-    if (finish.storey) walls(m,plan.plot,plan.id+"/upper",finish.storey,h+.38,external.filter(d => d[0] !== "street"),finish,true);
+    walls(m,plan.plot,plan.id,0,finish.storey ?? h+.38,external.filter(d => d[0] === "street" || d[0] === "privy"),finish,true);
+    if (finish.storey) walls(m,plan.plot,plan.id+"/upper",finish.storey,h+.38,external.filter(d => d[0] === "balcony" || d[0] === "landing"),finish,true);
     m.tag(plan.id+"/roof");
     const holes = courts.map(({opening}) => rectangle(opening));
     for (const tri of earClip(keyhole([plan.plot,...holes]))) {

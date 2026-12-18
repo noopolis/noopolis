@@ -134,10 +134,8 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     const plan = map.city === "pompeii" && pompeiiHouse(b);
     if (plan) {
       m.tag(id);
-      for (const detail of [false,true]) {
-        for (const face of pompeiiHouseMesh(plan,detail).faces) {
-          m.surface(face.points.map(p => housePoint(plan,b.base,p)),face.paint,id);
-        }
+      for (const face of pompeiiHouseMesh(plan,false).faces) {
+        m.surface(face.points.map(p => housePoint(plan,b.base,p)),face.paint,id);
       }
       return housePoint(plan,b.base,[0,plan.height+.38,0])[1];
     }

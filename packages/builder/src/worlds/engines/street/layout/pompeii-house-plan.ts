@@ -11,10 +11,10 @@ import { boxOf } from "./city-map-plane.ts";
 const poet = "r6-i8-p5", lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
 const bakeries = new Set(["r7-i12-p13","r7-i2-p3"]);
 const uses: Record<string, Record<string, RoomUse>> = {
-  [poet]: { 1:"fauces", "2a":"taberna", "2b":"taberna", 3:"atrium", 4:"stairs", 5:"room",
+  [poet]: { 1:"fauces", "2a":"taberna", "2b":"taberna", 3:"atrium", 4:"stairs", 5:"cubiculum",
     "6a":"cubiculum", "6b":"cubiculum", "6c":"store", "6d":"cubiculum", 7:"ala", 8:"tablinum", 9:"corridor",
-    10:"peristyle", 12:"cubiculum", 13:"kitchen", 14:"cubiculum", 15:"triclinium", 16:"corridor", 17:"room" },
-  [lupanar]: { 1:"corridor", a:"corridor", b:"cubiculum", c:"cubiculum", d:"cubiculum", e:"cubiculum", f:"cubiculum", h:"latrine" },
+    10:"peristyle", 12:"cubiculum", 13:"kitchen", 14:"cubiculum", 15:"triclinium", 16:"corridor", 17:"store" },
+  [lupanar]: { 1:"corridor", a:"corridor", b:"cubiculum", c:"cubiculum", d:"cubiculum", e:"cubiculum", f:"cubiculum", h:"corridor" },
   [stair]: { g:"stairs" },
   [inn]: { 1:"shop", 2:"kitchen", 3:"store" },
   [philippus]: { 1:"shop" },
@@ -34,8 +34,8 @@ const doors: Record<string, HouseDoor[]> = {
   [philippus]: [["street","1",0,-3.24,3],["street","1",-2.88,-.55,2.75]],
   [lupanar]: [["street","1",-1.73,-3.04,1.16],["street","a",3,.24,1.34],["1","a",-1.66,0,1.16],
     ["a","b",-1.99,1.12,.91],["a","c",.24,1.3,.81],["a","d",2.18,1.28,.88],
-    ["a","e",-.42,-.42,.84],["a","f",1.79,-.41,.78],["a","h",-2.9,.45,.79]],
-  [stair]: [["street","g",-4.83,-.4,1.17]],
+    ["a","e",-.42,-.42,.84],["a","f",1.79,-.41,.78],["a","h",-2.9,.45,.79],["privy","h",-3.31,-.02,.76]],
+  [stair]: [["street","g",-4.83,-.4,1.17],["privy","g",-3.67,.2,.77]],
 };
 
 export interface PompeiiHouse extends HousePlan {
@@ -54,7 +54,7 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (known) return known;
   const row = cityMapFiles("pompeii")?.houses?.[b.box.join()];
   if (!row || b.hidden || b.outline) return undefined;
-  const [id,cx,cz,degrees,shops,spaces] = row;
+  const {id,cx,cz,degrees,shops,spaces} = row;
   const u = Math.cos(degrees*Math.PI/180), v = Math.sin(degrees*Math.PI/180);
   const world = (x: number,z: number): Point2 => [cx+(x*u+z*v)/CITY_UNIT,cz+(x*v-z*u)/CITY_UNIT];
   const plot = b.rings[0]!.map(([x,z]): Point2 => [((x-cx)*u+(z-cz)*v)*CITY_UNIT,((x-cx)*v-(z-cz)*u)*CITY_UNIT]);
@@ -99,4 +99,16 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (id === philippus) house.place = { id:"vii-2-33-thermopolium", stand:world(.3,-2.62), staff:world(.25,-.85) };
   cache.set(b,house);
   return house;
+}
+
+export function hasHousePlot(b: MapBuilding): boolean {
+  return !b.hidden && !b.outline && !!cityMapFiles("pompeii")?.houses?.[b.box.join()];
+}
+
+export function servicePlace(city: string,b: MapBuilding | undefined,id: string): { door: Point2; stand: Point2 } | undefined {
+  if (city !== "pompeii" || !b) return undefined;
+  const house = pompeiiHouse(b);
+  if (!house?.place || !id.endsWith(house.place.id)) return undefined;
+  const door = house.doors.find(([from]) => from === "street");
+  return door && { door:house.world(door[2],door[3]), stand:house.place.stand };
 }
