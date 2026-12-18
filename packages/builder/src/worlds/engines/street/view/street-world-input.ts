@@ -137,6 +137,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
   }
 
   const syncTools = bindOrbitInput(space, ui, tools, {
+    trackpadPan: /Mac/.test(navigator.platform),
     draw: live.moveCamera, open: d.open, up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
     orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
