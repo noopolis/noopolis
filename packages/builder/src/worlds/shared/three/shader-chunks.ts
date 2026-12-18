@@ -74,7 +74,7 @@ ${vehicleRigShader}
 vec3 worldPoint(vec3 p) {
   if(itemRoom>15.5){
     p.x*=itemDeformation.x;
-    p.y+=dot(p.xz,itemDeformation.yz);
+    p.y=p.y*itemGait.x+dot(p.xz,itemDeformation.yz);
   } else if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
 #ifndef UNSKINNED

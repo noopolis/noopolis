@@ -13,14 +13,14 @@ function records(): StreetRecord[] {
   const { projection } = cityById("pompeii");
   const crossing = (source: string, street: string, anchor: string, toward: StreetRecord["toward"], along: number,
     count: 1 | 2 | 3 | 4, status: StreetRecord["status"] = "reconstructed"): StreetRecord =>
-    ({ source, kind: "crossing", street, anchor, toward, along, across: 0, count, status });
+    ({ source, kind: "crossing", street, anchor, toward, along, across: 0, count, height: .35, status });
   const at = (lat: number, lon: number) => projection.point([lat, lon]);
   // IDs in scripts/pompeii-sources/street-furniture-*.json. Their status describes the
   // feature. It does not imply a surveyed position or arm on the 79 CE carriageway.
   const listed = (id: string, record: StreetRecord, status: StreetRecord["status"] = "excavated"): StreetRecord =>
     ({ ...record, catalogue: { id, status } });
-  const row = (id: string, node: number, street: string, anchor: string, toward: StreetRecord["toward"], count: 1 | 2 | 3) =>
-    listed(id, crossing("OSM node " + node, street, anchor, toward, 0, count, "guessed"),
+  const row = (id: string, node: number, street: string, anchor: string, toward: StreetRecord["toward"], count: 1 | 2 | 3, height = .35) =>
+    listed(id, { ...crossing("OSM node " + node, street, anchor, toward, 0, count, "guessed"), height },
       id === "ss-marina-gallo" ? "reconstructed" : "excavated");
   const fixture = (id: string, kind: "tower" | "drain" | "large-lacus", lat: number, lon: number,
     street: string, toward: StreetRecord["toward"], kerb: 1 | -1, along = 0, height?: number): StreetRecord =>
@@ -38,15 +38,15 @@ function records(): StreetRecord[] {
     row("ss-terme-farmacista", 318029330, terme, "Vicolo del Farmacista", "east", 2),
     row("ss-fortuna-fauno", 316434134, "Via della Fortuna", "Vicolo del Fauno", "east", 3),
     row("ss-fortuna-labirinto", 316434110, "Via della Fortuna", "Vicolo del Labirinto", "east", 3),
-    row("ss-augustali-storto", 316434216, augustali, "Vicolo Storto", "east", 2),
-    row("ss-lupanare-balcone", 316434252, lupanare, "Vicolo del Balcone Pensile", "south", 1),
-    row("ss-lupanare-scheletri", 305071274, lupanare, "Vicolo degli Scheletri", "south", 1),
+    row("ss-augustali-storto", 316434216, augustali, "Vicolo Storto", "east", 2, .32),
+    row("ss-lupanare-balcone", 316434252, lupanare, "Vicolo del Balcone Pensile", "south", 1, .3),
+    row("ss-lupanare-scheletri", 305071274, lupanare, "Vicolo degli Scheletri", "south", 1, .3),
     row("ss-consolare-modesto", 316434179, "Via Consolare", "Vicolo di Modesto", "north", 2),
     row("ss-consolare-mercurio", 318027893, "Via Consolare", "Vicolo di Mercurio", "north", 3),
     row("ss-consolare-narciso", 316434184, "Via Consolare", "Vicolo di Narciso", "north", 3),
-    row("ss-soprastanti-terme", 318029550, "Vicolo dei Soprastanti", "Vicolo delle Terme", "west", 1),
-    row("ss-soprastanti-gallo", 316435912, "Vicolo dei Soprastanti", "Vicolo del Gallo", "east", 1),
-    row("ss-storto-panettiere", 316434735, "Vicolo Storto", "Vicolo del Panettiere", "north", 1),
+    row("ss-soprastanti-terme", 318029550, "Vicolo dei Soprastanti", "Vicolo delle Terme", "west", 1, .3),
+    row("ss-soprastanti-gallo", 316435912, "Vicolo dei Soprastanti", "Vicolo del Gallo", "east", 1, .3),
+    row("ss-storto-panettiere", 316434735, "Vicolo Storto", "Vicolo del Panettiere", "north", 1, .3),
     row("ss-teatri-iside", 305071277, "Via dei Teatri", "Via del Tempio d'Iside", "south", 2),
     row("ss-marina-gallo", 322076394, "Via Marina", "Vicolo del Gigante", "east", 2),
     crossing(D, abundance, stabia, "east", 4.5, 3),
@@ -56,7 +56,7 @@ function records(): StreetRecord[] {
     crossing(C, stabia, augustali, "south", 5, 3),
     crossing(C, augustali, stabia, "west", 4.4, 1),
     crossing(C, "Vicolo degli Augustali", stabia, "east", 4.4, 1),
-    listed("ss-augustali-lupanare", crossing("Rocchio 2020 B, OSM node 305071218", augustali, lupanare, "west", 0, 2, "reconstructed")),
+    listed("ss-augustali-lupanare", { ...crossing("Rocchio 2020 B, OSM node 305071218", augustali, lupanare, "west", 0, 2), height: .32 }),
     crossing("Rocchio 2020, ch. 4, Mercurio", "Via della Fortuna", foro, "east", 5, 4),
     listed("ss-terme-fortuna-w", crossing("Rocchio 2020, ch. 4, Mercurio", terme, foro, "west", 5, 3)),
     crossing("Poehler and Crowther 2018, p. 591", abundance, foro, "east", 9, 3, "guessed"),
@@ -75,7 +75,7 @@ function records(): StreetRecord[] {
     // The bath pin is inside VII.5.2. Project its inferred outlet onto the documented street.
     listed("drain-forum-baths-outlet", { source: "urn:p-lod:id:r7-i5-p2", kind: "drain", street: terme,
       anchor: at(40.75045, 14.4842), reach: 24, toward: "east", along: 0, across: .09, kerb: 1, status: "guessed" }),
-    listed("ss-mercurio-fullonica", { source: "ss-mercurio-fullonica", kind: "crossing", count: 3, street: "Via di Mercurio",
+    listed("ss-mercurio-fullonica", { source: "ss-mercurio-fullonica", kind: "crossing", height: .35, count: 3, street: "Via di Mercurio",
       anchor: projection.point([40.75108, 14.48395]), toward: "north", along: 0, across: 0, status: "guessed" }),
     fixture("drain-stabian-baths-outlet", "drain", 40.75015, 14.48785, stabia, "south", 1),
     fixture("wt-06-consolare-terme", "tower", 40.75045, 14.48333, "Via Consolare", "north", 1, -3, 5.8),
@@ -93,6 +93,8 @@ function records(): StreetRecord[] {
 }
 
 const district = new Map<string, number[]>([
+  ["Vicolo della Fullonica", [735025750]], ["Vicolo del Gigante", [27783557]], [foro, [28778151]],
+  ["Vicolo del Balcone Pensile", [28777967]], ["Via del Tempio d'Iside", [192398222]], ["Vicolo delle Pareti Rosse", [28777948]],
   ["Vicolo dei Soprastanti", [192682742]], ["Vicolo Storto", [28777896]],
   [abundance, [192397270]], [stabia, [27783488]], [augustali, [192682739]], [lupanare, [27783566, 240573972]],
   [terme, [27783527]], ["Via della Fortuna", [192721901]], ["Via di Mercurio", [27783567, 192721907, 192721909]],

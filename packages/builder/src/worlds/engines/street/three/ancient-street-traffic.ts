@@ -20,7 +20,7 @@ function onRow(map: CityMap, site: StreetSite, pose: TrafficPose, cart: boolean)
   if (!cart) {
     if (Math.abs(u) > 1 || Math.abs(v) > (site.count === 1 ? .85 : 2.15)) return pose;
     const rise = ease((1 - Math.abs(u)) / .43);
-    const top = crossingLevel(map, site) + map.groundOffset(x, z) + treadHeight / CITY_UNIT;
+    const top = crossingLevel(map, site) + map.groundOffset(x, z) + (site.height ?? treadHeight) / CITY_UNIT;
     return { ...pose, at: [x, y + rise * Math.max(0, top - y), z] };
   }
   const heading = pose.heading ?? site.yaw;

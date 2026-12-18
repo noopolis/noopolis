@@ -43,6 +43,7 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
   const kerb = ancientProp(map, "kerb", 0, 0, 0, 0).near;
   assert.ok(props.filter(p => p.near === kerb).length > 500);
   assert.equal(props.filter(p => p.masonry && p.near !== kerb).length, 75 + 20);
+  assert.ok(props.every(p => !p.masonry || (p.provenance?.source && p.provenance.status)));
   assert.equal(survey.gauge, 1.35);
   for (const site of survey.sites) {
     const [x, z] = site.at, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
@@ -105,6 +106,7 @@ interface Entry {
   lat: number;
   lon: number;
   stone_count?: number;
+  stone_height_m?: number;
   height_m?: number;
   cart_gauge_m?: number;
 }
@@ -129,6 +131,7 @@ test("every district crossing, fountain, distribution tower and visible street o
     assert.equal(site.catalogue!.status, record.status);
     if (record.stone_count) {
       assert.equal(site.count, record.stone_count, record.id);
+      assert.equal(site.height, record.stone_height_m, record.id);
       assert.equal(survey.gauge, record.cart_gauge_m, record.id);
     } else if (record.kind === "water_tower") assert.equal(site.height, record.height_m);
     else if (record.kind === "drain") assert.equal(site.kind, "drain");
