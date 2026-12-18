@@ -44,8 +44,9 @@ test("an open-ended session has no length and records every tick it played, past
   assert.equal(sessionLength({ ticks: 30 }), 30);
   assert.deepEqual(recordedInput(input, 3).settings, { ...input.settings, ticks: 3 });
   assert.equal(recordedInput(input, 99).settings.ticks, 99);
-  assert.equal(recordedInput({ ...input, settings: { version: 1, world: "Simfile", ticks: 30, startMinute: 0, warnings: [] } }, 12).settings.ticks, 12);
-  const limited = { ...input, settings: { version: 1, world: "Simfile", ticks: 3, startMinute: 0, warnings: [] } };
+  const limited = { ...input, settings: { version: 1, world: "Simfile", ticks: 30, startMinute: 0, warnings: [] } };
+  assert.equal(recordedInput(limited, 1), limited);
+  assert.equal(recordedInput(limited, 12), limited);
   assert.equal(recordedInput(limited, 99), limited);
 });
 

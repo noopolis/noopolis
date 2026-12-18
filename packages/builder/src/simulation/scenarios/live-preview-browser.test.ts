@@ -75,7 +75,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.equal(rows[8]?.sample.variables.printed, 1);
   assert.equal(rows[9]?.messages[0]?.text, "Rain at the desk. Keep the bundles under cover.");
   await exec(process.execPath, ["preview/play.mjs", "--verify", "--record", "--acts"], { cwd: project });
-  assert.deepEqual(await readFile(path.join(project, "session.jsonl")), browserRows);
+  assert.equal(await readFile(path.join(project, "session.jsonl"), "utf8"), browserRows.toString("utf8"));
   await exec(process.execPath, ["--test", "checks/project.test.mjs"], { cwd: project });
   if (process.env.NOOPOLIS_LIVE_SPAWNFILE && process.env.NOOPOLIS_LIVE_SIMFILE) {
     const native = await mkdtemp(path.join(dir, "native-"));
