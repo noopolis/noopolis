@@ -8,8 +8,18 @@ import type { CityRoofsFile } from "./city-map-roof-model.ts";
 import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
-// Plot bounds to address, local origin, frontage angle, shops and space rings in centimetres.
-export type HousePlots = Record<string, { id: string; cx: number; cz: number; degrees: number; shops: boolean; spaces: Record<string, number[]> }>;
+// Plot bounds to address, local origin, frontage angle, shops, domus/reconstruction flags and space rings in centimetres.
+export interface HousePlotRow {
+  id: string;
+  cx: number;
+  cz: number;
+  degrees: number;
+  shops: boolean;
+  domus?: boolean;
+  reconstructed?: boolean;
+  spaces: Record<string, number[]>;
+}
+export type HousePlots = Record<string, HousePlotRow>;
 
 /** A city's baked files: the map, what settling its buildings changes, and optional baked transit/traffic plans. */
 export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile; roofs?: CityRoofsFile; houses?: HousePlots }
