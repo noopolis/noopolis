@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "pompeii-ad79",
   "name": "Pompeii AD 79",
-  "description": "9,000 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and Amphitheatre crowds, and evening cena.",
+  "description": "9,000 Pompeians across the six excavated regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered shop openings, morning Forum courts and Macellum trade, afternoon thermae and spectacles, evening cena, and a modest night life of taverns, watchmen and supply carters.",
   "version": "0.1.0",
   "order": 6,
   "tags": ["city", "pompeii", "historical"],
@@ -34,12 +34,73 @@
       }
     ],
     "outings": [
-      {"id": "salutatio", "label": "Morning greetings at a patron's house", "share": 0.1, "at": "06:45", "spreadMinutes": 30, "stayMinutes": 45, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
-      {"id": "market", "label": "The morning market", "share": 0.12, "at": "09:30", "spreadMinutes": 60, "stayMinutes": 30, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
-      {"id": "prandium", "label": "A light meal at the sixth hour", "share": 0.15, "at": "12:15", "spreadMinutes": 40, "stayMinutes": 30, "from": "work", "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
-      {"id": "baths", "label": "The baths at the eighth hour", "share": 0.25, "at": "14:30", "spreadMinutes": 50, "stayMinutes": 80, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
-      {"id": "cena", "label": "Dinner as a guest", "share": 0.08, "at": "16:00", "spreadMinutes": 40, "stayMinutes": 150, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]},
-      {"id": "taverns", "label": "Taverns", "share": 0.03, "at": "20:00", "spreadMinutes": 40, "stayMinutes": 60, "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth; the town is home by dark. https://www.thelatinlibrary.com/martial/mart4.shtml"]}
+      {
+        "id": "salutatio",
+        "label": "Morning greetings at a patron's house",
+        "share": 0.1,
+        "at": "06:45",
+        "spreadMinutes": 30,
+        "stayMinutes": 45,
+        "sources": [
+          "Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth. https://www.thelatinlibrary.com/martial/mart4.shtml"
+        ]
+      },
+      {
+        "id": "market",
+        "label": "The morning market",
+        "share": 0.12,
+        "at": "09:30",
+        "spreadMinutes": 60,
+        "stayMinutes": 30,
+        "sources": [
+          "Martial, Epigrams 4.8; Macellum (VII.9.7), Forum Holitorium (VII.7.29) and Via degli Augustali shops."
+        ]
+      },
+      {
+        "id": "prandium",
+        "label": "A light meal at the sixth hour",
+        "share": 0.15,
+        "at": "12:15",
+        "spreadMinutes": 40,
+        "stayMinutes": 30,
+        "from": "work",
+        "sources": [
+          "Martial, Epigrams 4.8; Pompeii thermopolia counters (VII.9.33, VII.2.33, I.8.8-9); Ellis, The Roman Retail Revolution (2018)."
+        ]
+      },
+      {
+        "id": "baths",
+        "label": "The baths at the eighth hour",
+        "share": 0.25,
+        "at": "14:30",
+        "spreadMinutes": 50,
+        "stayMinutes": 80,
+        "sources": [
+          "Martial, Epigrams 4.8; Stabian Baths (VII.1.8) and Forum Baths (VII.5.2)."
+        ]
+      },
+      {
+        "id": "cena",
+        "label": "Dinner as a guest",
+        "share": 0.08,
+        "at": "17:30",
+        "spreadMinutes": 50,
+        "stayMinutes": 140,
+        "sources": [
+          "Martial, Epigrams 4.8; Petronius, Satyricon 26-78 on Roman evening cena lasting past dusk with lantern-bearing slaves."
+        ]
+      },
+      {
+        "id": "taverns",
+        "label": "Evening taverns, cauponae and hospitia by lamplight",
+        "share": 0.04,
+        "at": "21:15",
+        "spreadMinutes": 60,
+        "stayMinutes": 70,
+        "sources": [
+          "Juvenal, Satire 8.158-178 on late-evening popinae and cauponae; Ellis, The Roman Retail Revolution (2018) on oil-lamp lighting in Pompeian bars (VII.12.15, VII.1.45, VII.9.33, IX.11.2); share is a modeled estimate."
+        ]
+      }
     ],
     "groups": [
       {
@@ -57,9 +118,9 @@
         "id": "artisans-and-tabernae",
         "label": "Bakers, fullers and taberna keepers (staggered shop opening and mid-morning Macellum supply runs)",
         "parent": "townsfolk",
-        "size": { "share": 0.30 },
+        "size": { "share": 0.27 },
         "home": { "affordance": "home", "districts": ["regio-i", "regio-vii", "regio-ix", "regio-ii"] },
-        "work": { "affordance": "work", "kinds": ["workshop", "market", "museum"] },
+        "work": { "affordance": "work", "kinds": ["workshop", "market", "museum", "cafe"] },
         "routine": {
           "activities": [
             { "id": "open-tabernae", "need": "work", "at": "work", "start": { "from": "06:25", "to": "08:10" }, "stay": { "from": 50, "to": 85 }, "earlyMinutes": 10, "lateMinutes": 15 },
@@ -72,9 +133,9 @@
       },
       {
         "id": "forum-and-magistrates",
-        "label": "Decuriones, patrons and clients (dawn salutatio at patron domus, then Forum courts and Basilica)",
+        "label": "Decuriones, patrons and clients (dawn salutatio at patron domus, then Forum courts, Comitium and Basilica)",
         "parent": "townsfolk",
-        "size": { "share": 0.24 },
+        "size": { "share": 0.22 },
         "home": { "affordance": "home", "districts": ["regio-vi", "regio-vii", "regio-viii", "regio-i"] },
         "work": { "affordance": "work", "kinds": ["city-hall", "courthouse", "temple", "museum"] },
         "travelGroups": [
@@ -86,7 +147,7 @@
             { "id": "morning-forum", "need": "work", "at": { "affordance": ["adjudicate"] }, "start": { "from": "07:20", "to": "08:50" }, "stay": { "from": 90, "to": 140 }, "earlyMinutes": 10, "lateMinutes": 15 },
             { "id": "midmorning-civic-errands", "need": "shopping", "at": { "affordance": ["shopping", "social", "errands"] }, "start": { "from": "08:45", "to": "10:15" }, "stay": { "from": 60, "to": 105 }, "lateMinutes": 15 },
             { "id": "afternoon-thermae", "need": "leisure", "at": { "affordance": ["leisure", "social"] }, "start": { "from": "14:00", "to": "15:15" }, "stay": { "from": 90, "to": 120 }, "lateMinutes": 15 },
-            { "id": "evening-cena", "need": "home", "at": "home", "start": "18:00", "notBefore": { "from": "17:15", "to": "18:30" }, "stay": 0 }
+            { "id": "evening-cena", "need": "home", "at": "home", "start": "18:15", "notBefore": { "from": "17:30", "to": "19:00" }, "stay": 0 }
           ]
         }
       },
@@ -94,8 +155,8 @@
         "id": "household-staff",
         "label": "Freedmen, stewards and water carriers (dawn fountain water runs and staggered morning market errands)",
         "parent": "townsfolk",
-        "size": { "share": 0.26 },
-        "work": { "affordance": "work", "kinds": ["market", "workshop", "baths"] },
+        "size": { "share": 0.24 },
+        "work": { "affordance": "work", "kinds": ["market", "workshop", "baths", "cafe"] },
         "routine": {
           "activities": [
             { "id": "dawn-fountain-water", "need": "care", "at": { "affordance": ["care", "errands"] }, "start": { "from": "06:20", "to": "07:20" }, "stay": { "from": 15, "to": 30 }, "lateMinutes": 10 },
@@ -108,9 +169,9 @@
       },
       {
         "id": "spectators-and-citizens",
-        "label": "Citizens, temple devotees, bathers and Amphitheatre crowds",
+        "label": "Citizens, temple devotees, bathers and evening diners",
         "parent": "townsfolk",
-        "size": { "share": 0.20 },
+        "size": { "share": 0.17 },
         "travelGroups": [
           { "id": "families", "kind": "family", "share": 0.3, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" },
           { "id": "friends", "kind": "friends", "share": 0.25, "size": { "from": 2, "to": 3 }, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" }
@@ -119,10 +180,66 @@
           "activities": [
             { "id": "morning-temple-rites", "need": "worship", "at": { "affordance": ["worship", "social"] }, "start": { "from": "06:40", "to": "08:25" }, "stay": { "from": 40, "to": 70 }, "lateMinutes": 15 },
             { "id": "morning-forum-and-market", "need": "shopping", "at": { "affordance": ["shopping", "adjudicate", "eating"] }, "start": { "from": "07:50", "to": "09:40" }, "stay": { "from": 60, "to": 100 }, "lateMinutes": 20 },
-            { "id": "afternoon-games-and-baths", "need": "leisure", "at": { "affordance": ["leisure", "social", "eating"] }, "start": { "from": "14:30", "to": "16:15" }, "stay": { "from": 105, "to": 150 }, "lateMinutes": 20 },
-            { "id": "home-dusk", "need": "home", "at": "home", "start": "19:30", "notBefore": { "from": "18:30", "to": "20:00" }, "stay": 0 }
+            { "id": "afternoon-games-and-baths", "need": "leisure", "at": { "affordance": ["leisure", "social", "eating"] }, "start": { "from": "14:30", "to": "16:15" }, "stay": { "from": 95, "to": 135 }, "lateMinutes": 20 },
+            { "id": "evening-promenade-and-cena", "need": "eating", "at": { "affordance": ["eating", "social"] }, "start": { "from": "18:15", "to": "19:20" }, "stay": { "from": 60, "to": 100 }, "lateMinutes": 15 },
+            { "id": "home-nightfall", "need": "home", "at": "home", "start": "20:45", "notBefore": { "from": "19:30", "to": "21:15" }, "stay": 0 }
           ]
         }
+      },
+      {
+        "id": "night-watch-and-lamps",
+        "label": "Municipal custodes, fire-watchmen and street lamp-keepers patrolling after dusk",
+        "parent": "townsfolk",
+        "size": { "share": 0.04 },
+        "home": { "affordance": "home", "districts": ["regio-vii", "regio-viii", "regio-vi"] },
+        "work": { "affordance": "work", "kinds": ["fire-station"] },
+        "routine": {
+          "activities": [
+            { "id": "morning-handover", "need": "work", "at": "work", "start": { "from": "06:30", "to": "07:30" }, "stay": { "from": 50, "to": 80 }, "earlyMinutes": 10, "lateMinutes": 10 },
+            { "id": "daytime-rest", "need": "home", "at": "home", "start": { "from": "08:30", "to": "09:15" }, "stay": { "from": 510, "to": 570 }, "lateMinutes": 15 },
+            { "id": "dusk-lamp-check", "need": "work", "at": "work", "start": { "from": "18:30", "to": "19:45" }, "stay": { "from": 120, "to": 165 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "night-forum-patrol", "need": "social", "at": { "affordance": ["social", "errands", "enforce"] }, "start": { "from": "21:45", "to": "22:45" }, "stay": { "from": 45, "to": 75 }, "lateMinutes": 15 },
+            { "id": "return-watch", "need": "home", "at": "home", "start": "23:45", "notBefore": { "from": "23:00", "to": "23:55" }, "stay": 0 }
+          ]
+        },
+        "sources": [
+          "Roman municipal fire-watch and sanctuary custodian practice; bronze and terracotta street lamps recovered along Via dell'Abbondanza and the Forum approaches (Dobbins and Foss 2007). The 4% cohort share is a modeled estimate."
+        ]
+      },
+      {
+        "id": "evening-tavern-patrons",
+        "label": "Artisans, travellers and freedmen visiting lit thermopolia, cauponae and hospitia into the evening",
+        "parent": "townsfolk",
+        "size": { "share": 0.035 },
+        "home": { "affordance": "home", "districts": ["regio-vii", "regio-viii", "regio-i", "regio-ix"] },
+        "work": { "affordance": "work", "kinds": ["workshop", "market", "cafe"] },
+        "routine": {
+          "activities": [
+            { "id": "morning-work", "need": "work", "at": "work", "start": { "from": "07:00", "to": "08:30" }, "stay": { "from": 210, "to": 270 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "afternoon-baths", "need": "leisure", "at": { "affordance": ["leisure", "social"] }, "start": { "from": "14:00", "to": "15:30" }, "stay": { "from": 90, "to": 120 }, "lateMinutes": 15 },
+            { "id": "evening-tavern", "need": "eating", "at": { "affordance": ["eating", "social"] }, "start": { "from": "19:15", "to": "21:00" }, "stay": { "from": 100, "to": 145 }, "lateMinutes": 20 },
+            { "id": "home-by-lamp", "need": "home", "at": "home", "start": "22:50", "notBefore": { "from": "21:55", "to": "23:20" }, "stay": 0 }
+          ]
+        },
+        "sources": [
+          "Juvenal, Satire 8.158-178; CIL IV tavern notices and graffiti from Pompeian cauponae and hospitia (VII.12.15, VII.1.45, VII.11.11, IX.11.2); Ellis, The Roman Retail Revolution (2018). The 3.5% cohort share is a modeled estimate."
+        ]
+      },
+      {
+        "id": "night-carters",
+        "label": "Carters and muleteers hauling grain, flour and firewood to bakeries and markets at night",
+        "parent": "townsfolk",
+        "size": { "share": 0.025 },
+        "work": { "affordance": "errands", "kinds": ["market", "workshop"] },
+        "routine": {
+          "activities": [
+            { "id": "night-haul", "need": "work", "at": "work", "start": { "from": "21:50", "to": "23:10" }, "stay": { "from": 70, "to": 130 }, "earlyMinutes": 10, "lateMinutes": 20 },
+            { "id": "home-before-dawn", "need": "home", "at": "home", "start": "03:00", "notBefore": { "from": "01:30", "to": "02:45" }, "stay": 0 }
+          ]
+        },
+        "sources": [
+          "Tabula Heracleensis (Lex Iulia Municipalis, 45 BC), clauses 14-16 restricting heavy daytime carting; Poehler, The Traffic Systems of Classical Pompeii (2017) on regulated freight traffic to bakeries and markets. The 2.5% cohort share is a modeled estimate."
+        ]
       }
     ]
   }
