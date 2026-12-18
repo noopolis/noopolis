@@ -349,7 +349,7 @@ function placeInscriptions(
     items.forEach(({ record, slot }, k) => {
       const tier: "street" | "room" = record.kind === "graffito" && !record.district ? "room" : "street";
       const quad = paintInscriptionOnWall(seg.a, seg.b, seg.normal, seg.yBase, record, slot, b.index, tier, seg.indoor,
-        POMPEII_EXCLUDED_ADDRESSES, (k + 1) / (items.length + 1), 0.014);
+        POMPEII_EXCLUDED_ADDRESSES, (k + 1) / (items.length + 1));
       if (!quad) return;
       quads.push(quad);
       inscriptions.push({

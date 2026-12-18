@@ -13,10 +13,14 @@ export const INSCRIPTION_ATLAS_COLS = 4;
 export const INSCRIPTION_ATLAS_ROWS = 12;
 export const INSCRIPTION_ATLAS_SLOTS = INSCRIPTION_ATLAS_COLS * INSCRIPTION_ATLAS_ROWS;
 
-const WALL_OFFSET = 0.015;
-const INSET_EXTRA = 0.008;
-const FLOOR_OFFSET = 0.009;
-const EMBLEMA_EXTRA = 0.005;
+/** Ordered normal offsets (scene units) from base surfaces so stacked painted layers never occlude lower layers. */
+export const PAINTED_LAYER_OFFSET = {
+  floorBase: 0.009,
+  floorEmblema: 0.014,
+  wallFresco: 0.015,
+  wallInsetArtwork: 0.023,
+  wallInscription: 0.028,
+} as const;
 const STYLE_TILE_WIDTH = 1.25; // ~3.0 m per repeating architectural bay in scene units
 const FLOOR_TILE_SIZE = 1.15; // ~2.76 m per repeating mosaic / opus sectile module
 
@@ -143,7 +147,7 @@ export function paintWallSurface(
   const excluded = excludedAddresses.has(addr) || !isSafePaintingText(`${binding.notes} ${binding.source}`);
   const style: PompeianStyle = excluded ? "neutral-dado" : binding.style;
   const [bl, br, tr, tl] = surface.corners;
-  const d = WALL_OFFSET;
+  const d = PAINTED_LAYER_OFFSET.wallFresco;
   const tileRepeats = Math.max(1, Math.round(surface.width / STYLE_TILE_WIDTH));
   const out: PaintingQuad[] = [{
     corners: [offsetPoint(bl, surface.normal, d), offsetPoint(br, surface.normal, d), offsetPoint(tr, surface.normal, d), offsetPoint(tl, surface.normal, d)],
@@ -158,7 +162,7 @@ export function paintWallSurface(
     const u0 = 0.5 - (panelW / surface.width) * 0.5, u1 = 0.5 + (panelW / surface.width) * 0.5;
     const v0 = Math.max(0.24, 0.54 - (panelH / surface.height) * 0.5), v1 = Math.min(0.86, 0.54 + (panelH / surface.height) * 0.5);
     const b0 = lerp3(bl, br, u0), b1 = lerp3(bl, br, u1), t0 = lerp3(tl, tr, u0), t1 = lerp3(tl, tr, u1);
-    const d2 = d + INSET_EXTRA;
+    const d2 = PAINTED_LAYER_OFFSET.wallInsetArtwork;
     out.push({
       corners: [
         offsetPoint(lerp3(b0, t0, v0), surface.normal, d2), offsetPoint(lerp3(b1, t1, v0), surface.normal, d2),
@@ -184,7 +188,7 @@ export function paintFloorSurface(
   const excluded = excludedAddresses.has(addr) || !isSafePaintingText(`${binding.notes} ${binding.source}`);
   const kind: FloorPaintingKind = excluded ? "cocciopesto" : binding.kind;
   const [bl, br, tr, tl] = surface.corners;
-  const d = FLOOR_OFFSET;
+  const d = PAINTED_LAYER_OFFSET.floorBase;
   const isFullEmblema = !excluded && kind === "emblema" && binding.emblema !== undefined && (binding.emblemaScale ?? 0.65) >= 0.95;
   const uRep = isFullEmblema ? 1 : Math.max(1, Math.round(surface.width / FLOOR_TILE_SIZE));
   const vRep = isFullEmblema ? 1 : Math.max(1, Math.round(surface.height / FLOOR_TILE_SIZE));
@@ -211,7 +215,7 @@ export function paintFloorSurface(
     const hv = (side / surface.height) * 0.5;
     const b0 = lerp3(bl, br, 0.5 - hu), b1 = lerp3(bl, br, 0.5 + hu);
     const t0 = lerp3(tl, tr, 0.5 - hu), t1 = lerp3(tl, tr, 0.5 + hu);
-    const d2 = d + EMBLEMA_EXTRA;
+    const d2 = PAINTED_LAYER_OFFSET.floorEmblema;
     out.push({
       corners: [
         offsetPoint(lerp3(b0, t0, 0.5 - hv), surface.normal, d2),
@@ -250,7 +254,7 @@ export function paintInscriptionOnWall(
   indoor: boolean,
   excludedAddresses: ReadonlySet<string>,
   fractionAlong = 0.5,
-  wallOffset = 0.012,
+  wallOffset: number = PAINTED_LAYER_OFFSET.wallInscription,
 ): PaintingQuad | null {
   if (!isSafeInscription(record, excludedAddresses)) return null;
   const dx = wallEnd[0] - wallStart[0], dz = wallEnd[1] - wallStart[1];
@@ -269,8 +273,9 @@ export function paintInscriptionOnWall(
   const dotRight = ux * normal[1] - uz * normal[0];
   const rx = dotRight >= 0 ? ux : -ux;
   const rz = dotRight >= 0 ? uz : -uz;
-  const cx = wallStart[0] + ux * centerDist + normal[0] * wallOffset;
-  const cz = wallStart[1] + uz * centerDist + normal[1] * wallOffset;
+  const offset = Math.max(wallOffset, PAINTED_LAYER_OFFSET.wallInscription);
+  const cx = wallStart[0] + ux * centerDist + normal[0] * offset;
+  const cz = wallStart[1] + uz * centerDist + normal[1] * offset;
   // Eye/brush height above sidewalk or room floor (~1.25 m for graffiti, ~1.55 m for programmata & signs).
   const y0 = yBase + (isGraffito ? 0.44 : isSign ? 0.56 : 0.50);
   const y1 = y0 + h;
