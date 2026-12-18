@@ -2,6 +2,7 @@
 // vineyard trellis rows, olive orchards and cypresses) for cities whose MapHorizon carries regional features.
 // Built once on map load into one static VBO so distant agricultural landscapes cost a single draw call.
 import type { CityHorizonFeaturesFile } from "../layout/city-map-format.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { BackdropSink, rgb, wallLight, type Rgb } from "./city-backdrop-sink.ts";
 
@@ -221,16 +222,28 @@ function drawItem(
   }
 }
 
+const ITEMS_PER_STEP = 150;
+
 /** Builds a single static 6-float vertex buffer for all distant countryside roads, villas, tombs, ports and rows. */
 export function buildHorizonStructures(features: CityHorizonFeaturesFile, sampleH: HeightFn): Float32Array {
+  return finishSteps(buildHorizonStructuresInSteps(features, sampleH));
+}
+
+/** Builds distant countryside structures across yielded steps so no single frame stalls. */
+export function* buildHorizonStructuresInSteps(features: CityHorizonFeaturesFile, sampleH: HeightFn): WorkSteps<Float32Array> {
   const sink = new BackdropSink(1 << 16);
-  for (const road of features.roads) drawRoad(sink, road, sampleH);
+  for (let i = 0; i < features.roads.length; i++) {
+    drawRoad(sink, features.roads[i]!, sampleH);
+    if (i % 12 === 11) yield;
+  }
   const items = features.items;
+  let count = 0;
   for (let i = 0; i + 6 < items.length; i += 7) {
     const x = items[i]!, z = items[i + 1]!;
     const w = items[i + 2]! * 0.1, d = items[i + 3]! * 0.1, h = items[i + 4]! * 0.1;
     const yaw = items[i + 5]! * 0.01, kind = items[i + 6]!;
     drawItem(sink, x, z, w, d, h, yaw, kind, sampleH);
+    if (++count % ITEMS_PER_STEP === 0) yield;
   }
   return sink.result();
 }

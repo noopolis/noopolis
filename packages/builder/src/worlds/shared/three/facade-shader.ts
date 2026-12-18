@@ -1,8 +1,5 @@
-// Facades drawn by the shader instead of geometry: storeys, window columns, frames, sills and a cornice over a plain
-// wall quad, with a deterministic share of windows lit after dusk. A facade vertex has ten floats: position, the
-// wall's shaded colour, and the facade coordinates (along the wall in bays, height above the building's floor, the
-// roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
-
+// Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
+// Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
 import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
@@ -23,14 +20,10 @@ export const FacadeStyle = { blank: 0, house: 1, shop: 2, block: 3, church: 4, b
 export type FacadeStyleId = (typeof FacadeStyle)[keyof typeof FacadeStyle];
 
 export interface FacadeCode {
-  // A building's seed, any non-negative integer (only its low bits are kept).
   seed: number;
   style: FacadeStyleId;
-  // A ground-floor bay drawn as a red-light window door (layout/red-door.ts), the room behind it glowing after dusk.
   red: boolean;
-  // Width of one window column in units.
   bay: number;
-  // The wall's light factor (about 0.6 to 1.05), so frames shade with their wall.
   shade: number;
 }
 
@@ -46,10 +39,8 @@ export function packFacade({ seed, style, red, bay, shade }: FacadeCode): number
 export function unpackFacade(code: number): FacadeCode {
   const bay = BAY_MIN + BAY_STEP * (code % 64);
   let rest = Math.floor(code / 64);
-  const red = rest % 2 === 1;
-  rest = Math.floor(rest / 2);
-  const style = (rest % 8) as FacadeStyleId;
-  rest = Math.floor(rest / 8);
+  const red = rest % 2 === 1; rest = Math.floor(rest / 2);
+  const style = (rest % 8) as FacadeStyleId; rest = Math.floor(rest / 8);
   const shade = SHADE_MIN + SHADE_STEP * (rest % 16);
   return { seed: Math.floor(rest / 16), style, red, bay, shade };
 }
@@ -97,9 +88,7 @@ precision highp int;
 in vec3 wall;
 in vec3 albedo;
 in vec3 point;
-#ifdef STOREY_CUT
 uniform float cutHeight;
-#endif
 in vec3 face;
 flat in vec4 kind;
 flat in float shade;
@@ -122,14 +111,19 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
-${streetUniforms}${ancientUniforms}${masonryChunk}${ancientFacadeChunk}${facadeInteriorChunk}${detailed ? facadeDetailChunk : ""}
+${streetUniforms}${ancientUniforms}
+#ifndef ANCIENT_ONLY
+${masonryChunk}
+#endif
+#ifndef MODERN_ONLY
+${ancientFacadeChunk}
+#endif
+${facadeInteriorChunk}${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
 void main(){
-#ifdef STOREY_CUT
   if (point.y > cutHeight) discard;
-#endif
   if(lodHidden()) discard;
   float seed=kind.x,style=kind.y,bay=kind.w;
   // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
@@ -148,7 +142,9 @@ void main(){
   mat3 wFrame=wallFrame(N,point,along);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
   vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
+#ifndef MODERN_ONLY
   if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
+#endif
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
     vec3 H=normalize(viewFront+sunDir);
@@ -156,7 +152,13 @@ void main(){
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
   }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);
+#ifdef ANCIENT_ONLY
+  vec3 wallAlbedo=style<6.5?ancientWallSurface(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof):albedo;
+#elif defined(MODERN_ONLY)
+  vec3 wallAlbedo=streetFinish&&style<4.5&&!zinc?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed,stucco):albedo;
+#else
   vec3 wallAlbedo=ancientMaterial>.5&&style<6.5?ancientWallSurface(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof):streetFinish&&style<4.5&&!zinc?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed,stucco):albedo;
+#endif
   vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
@@ -176,26 +178,25 @@ void main(){
   float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
-${classicalOpeningsChunk}  }else if(style<1.5){
-    if(k<.5){lo=.5;hi=1.4;hw=min(.3,.36*bay);door=rand(seed,col,91.)<.28;}
-  }else if(style<2.5){
-    if(k<.5){lo=.16;hi=1.38;hw=.43*bay;}
-  }else if(style<3.5){
-    hw=min(.34,.32*bay);lo=k<.5?.4:.32;hi=k<.5?1.3:1.05;
-  }else if(style<4.5){
-    hw=min(.4,.28*bay);lo=1.;hi=min(roof-1.,8.);arch=true;
-  }else if(style<5.5){
-    hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;
-  }else if(style<6.5){
-    hw=min(.6,.36*bay);lo=.55;hi=1.15;
-  }else{
-    hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;
-  }
+#ifndef MODERN_ONLY
+${classicalOpeningsChunk}  }
+#ifndef ANCIENT_ONLY
+  else
+#endif
+#else
+  const bool pompeii=false;
+#endif
+#ifndef ANCIENT_ONLY
+  if(style<1.5){if(k<.5){lo=.5;hi=1.4;hw=min(.3,.36*bay);door=rand(seed,col,91.)<.28;}}
+  else if(style<2.5){if(k<.5){lo=.16;hi=1.38;hw=.43*bay;}}
+  else if(style<3.5){hw=min(.34,.32*bay);lo=k<.5?.4:.32;hi=k<.5?1.3:1.05;}
+  else if(style<4.5){hw=min(.4,.28*bay);lo=1.;hi=min(roof-1.,8.);arch=true;}
+  else if(style<5.5){hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;}
+  else if(style<6.5){hw=min(.6,.36*bay);lo=.55;hi=1.15;}
+  else{hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;}
   if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}
-  if(zinc){
-    door=k<.5&&mod(col+seed,3.)<.5;
-    hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;
-  }
+  if(zinc){door=k<.5&&mod(col+seed,3.)<.5;hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;}
+#endif
   // A red-light window door: a glass door from a step over the pavement, its room drawn behind it as geometry.
   bool redLit=red&&k<.5&&house&&!classical;
   if(redLit){door=false;lo=${glsl(RED_DOOR.sill)};hi=${glsl(RED_DOOR.head)};hw=min(${glsl(RED_DOOR_HALF.most)},${glsl(RED_DOOR_HALF.share)}*bay);}
@@ -217,7 +218,9 @@ ${classicalOpeningsChunk}  }else if(style<1.5){
   if(style>3.5&&style<4.5)glow*=.55;
   // Accent windows keep their signature glow and tint it by the map's accent.
   vec3 tint=lightAccent/vec3(1.,.07,.16);
+#ifndef ANCIENT_ONLY
 ${redRoomChunk}
+#endif
   float sunFace=max(dot(N,sunDir),0.);
   vec3 dayGlass=sunShadeWith(day,sunFace,shadowVis);
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
@@ -225,7 +228,9 @@ ${redRoomChunk}
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+#ifndef ANCIENT_ONLY
 ${redTrimChunk}
+#endif
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
   if(pompeii){
@@ -285,6 +290,7 @@ ${redTrimChunk}
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
+#ifndef ANCIENT_ONLY
   if(streetFinish&&shows&&house&&!redLit&&!zinc&&!stucco){
     float reach=span(x,-hw-.056,hw+.056,wx)*obs;
     float lintel=reach*span(y,hi,hi+.078,wy);
@@ -352,17 +358,22 @@ ${redTrimChunk}
       detail=mix(detail,orn*1.14,fine*max(key,hood*span(y,hi+.125,hi+.157,wy)));
     }
   }
+#endif
   if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
+#ifndef ANCIENT_ONLY
 ${redTubeChunk}
+#endif
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
   vec3 colour=mix(far,detail,cell);
+#ifndef ANCIENT_ONLY
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6&&max(tube,blackLight)*fine<.5) discard;
+#endif
   // A window someone has opened, its leaves drawn swung out: the lit room drawn behind it shows through, bars and all.
   if(openArea.w>0.&&k>.5&&k<32.5&&clear>.6){
     vec2 g=(point.xz-openArea.xy)/openArea.z;

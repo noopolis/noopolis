@@ -6,7 +6,7 @@ import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.t
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { AncientMaterial, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, StreetSurface, SunkenWater } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeSource } from "./tree-field.ts";
 
@@ -83,7 +83,7 @@ export interface Backdrop {
   readonly ancientMaterial?: AncientMaterial;
   readonly streetSurface?: StreetSurface;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
-  horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;
+  horizon?(): HorizonDraw | null;
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
   trees?(): TreeSource | null;
   // Optional ancient wall/floor paintings & inscription atlas spec (streamed via tile paintings/decals buffers).

@@ -180,9 +180,7 @@ flat in float indoorLit;
 flat in float isTraffic;
 uniform vec2 viewAway;
 uniform float viewTilt;
-#ifdef STOREY_CUT
 uniform float cutHeight;
-#endif
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float sunReceive;
@@ -197,15 +195,17 @@ const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
 ${roomLightChunk}
 ${lodFadeChunk}
+#ifndef AUTHORED_SURFACE
 ${roofCoverChunk}
+#ifndef MODERN_ONLY
 ${ancientUniforms}
 ${ancientSurfaceChunk}
 float hash(vec2 p){return roofHash(p);}
 ${ancientFinishChunk}
-void main(){
-#ifdef STOREY_CUT
-  if (lightPoint.y > cutHeight) discard;
 #endif
+#endif
+void main(){
+  if (lightPoint.y > cutHeight) discard;
   if(lodHidden()) discard;
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
@@ -223,8 +223,10 @@ void main(){
   }
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
+#ifndef AUTHORED_SURFACE
   float finish=roofCover-${FINISH_OFFSET}.;
   vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+#ifndef MODERN_ONLY
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
@@ -232,6 +234,10 @@ void main(){
     if(finish==${ancientFinishId.terracotta}.) ink=ancientModelSurface(ink,lightPoint,N);
   }
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
+#endif
+#else
+  vec3 ink=inkBase;
+#endif
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;

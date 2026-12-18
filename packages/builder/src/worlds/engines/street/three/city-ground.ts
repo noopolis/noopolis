@@ -1,6 +1,7 @@
 // The ground of one 192-unit Amsterdam backdrop tile in its layers (city-ground-layers.ts): the land, the canals
 // with the shadow of their quay walls and the stone coping along them, land cover, the ways and their junctions,
 // tram track and railway ballast, and a pit of bare earth round each street tree standing in the paving.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, TRACK_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
 import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
@@ -16,8 +17,8 @@ import type { DetailIndex } from "./city-detail-index.ts";
 import {
   groundPalette, LAYERS, Layer, type GroundPalette, type Look,
 } from "./city-ground-layers.ts";
-import { drawTerrainLand, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
-import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
+import { drawTerrainLandInSteps, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
+import { drawGroundWaysInSteps, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
 import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -151,23 +152,37 @@ function pits(sink: GroundSink, map: CityMap, which: readonly number[], coverAt:
 
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
+  return finishSteps(drawGroundInSteps(map, detail, parts, coverAt));
+}
+
+/** The ground of one tile, built across yielded steps so terrain tiles stay inside a frame's time slice. */
+export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): WorkSteps<{ ground: Float32Array; layers: number[] }> {
   const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
   const palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.terrainBox) {
-    drawTerrainLand(sink, Layer.land, map, parts.terrainBox, palette.land);
+    yield* drawTerrainLandInSteps(sink, Layer.land, map, parts.terrainBox, palette.land);
   } else if (parts.outline) {
-    if (map.hasTerrain) drawTerrainLand(sink, Layer.land, map, map.bounds, palette.land);
+    if (map.hasTerrain) yield* drawTerrainLandInSteps(sink, Layer.land, map, map.bounds, palette.land);
     else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
   }
+  yield;
   canals(sink, parts.water.map((i) => map.water[i]!), palette, map);
+  let covers = 0;
   for (const i of parts.cover) {
     const cover = map.cover[i]!, look = palette.cover[cover.kind];
     if (cover.kind === "platform" && elev.platformYAt(cover) !== undefined) continue;
     if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4), map);
     else sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
+    if (++covers % 10 === 0) yield;
   }
-  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette, map);
-  drawJunctions(sink, detail, parts.junctions, palette, map);
+  yield;
+  yield* drawGroundWaysInSteps(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette, map);
+  yield;
+  for (let i = 0; i < parts.junctions.length; i += 16) {
+    drawJunctions(sink, detail, parts.junctions.slice(i, i + 16), palette, map);
+    if (i + 16 < parts.junctions.length) yield;
+  }
+  yield;
   rails(sink, map, parts.rails, palette);
   pits(sink, map, parts.trees, coverAt, detail, palette);
   return sink.result();

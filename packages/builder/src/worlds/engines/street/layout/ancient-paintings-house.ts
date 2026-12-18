@@ -85,7 +85,7 @@ function paintHouseWall(
     const aW = toWorld(aLoc), bW = toWorld(bLoc), tW = toWorld(topLoc), inW = toWorld(inLoc);
     const wnx = inW[0] - aW[0], wnz = inW[2] - aW[2], wnLen = Math.hypot(wnx, wnz) || 1;
     const surf = makeWallSurface(
-      binding.surfaceId, [aW[0], aW[2]], [bW[0], bW[2]], [wnx / wnLen, wnz / wnLen], aW[1], tW[1], true, 0.94,
+      binding.surfaceId, [aW[0], aW[2]], [bW[0], bW[2]], [wnx / wnLen, wnz / wnLen], aW[1], tW[1], false, 0.94,
     );
     if (!surf) return;
 
@@ -97,7 +97,7 @@ function paintHouseWall(
       normal: surf.normal,
       uv: isHeroArt ? [0.004, 0.996, 0.996, 0.004] : [0, 1, reps, 0],
       layer,
-      indoor: true,
+      indoor: false,
       alphaBlend: false,
       graffito: false,
       tiling: !isHeroArt,
@@ -144,7 +144,7 @@ function paintHouseFloor(
       normal: [0, 1, 0],
       uv: [0.004, 0.996, 0.996, 0.004],
       layer: binding.emblema,
-      indoor: true,
+      indoor: false,
       alphaBlend: false,
       graffito: false,
       tiling: false,
@@ -184,7 +184,7 @@ function paintHouseFloor(
       uv: [0, 1, 1, 0],
       cornerUvs: [uv0, uv1, uv2, uv2],
       layer,
-      indoor: true,
+      indoor: false,
       alphaBlend: false,
       graffito: false,
       tiling: true,
@@ -212,7 +212,7 @@ function paintHouseFloor(
       normal: [0, 1, 0],
       uv: [0.004, 0.996, 0.996, 0.004],
       layer: binding.emblema,
-      indoor: true,
+      indoor: false,
       alphaBlend: false,
       graffito: false,
       tiling: false,

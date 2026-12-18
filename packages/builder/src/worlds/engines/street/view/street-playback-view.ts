@@ -76,11 +76,11 @@ const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor =
 // Use idle time during mesh preparation and shader linking to prepare the first frame's residents.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, city: DrawnStreetScene,
   project: Society, resolve: ResolveSite) {
+  openingDaylight(project);
+  yield;
   const playback = streetLive(canvas, city, project, resolve);
   let ready = false;
   try {
-    yield;
-    openingDaylight(project);
     yield;
     while (!city.mesh.deriveVertices(750)) yield;
     yield;

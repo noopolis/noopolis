@@ -3,6 +3,7 @@
 // Uses the same sun, shadow, night lamp, indoor room lighting, lodFade, storey cut, and sky haze
 // chunks as sceneFragmentShader so painted surfaces blend seamlessly day and night.
 import { lightChunk } from "./light-chunks.ts";
+import { roomLightChunk } from "./room-light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
@@ -63,16 +64,8 @@ out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
+${roomLightChunk}
 ${lodFadeChunk}
-vec3 paintingIndoorLight(vec3 N){
-  vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
-  float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
-  vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));
-  float facing=.76+.24*clamp(dot(N,window)*.5+.5,0.,1.), sky=.92+.08*N.y;
-  vec3 daylight=vec3(1.04,.97,.88)*(.45+.62*day)*facing*sky;
-  vec3 lamps=vec3(1.,.78,.54)*(.64+.20*clamp(N.y,0.,1.));
-  return mix(daylight,lamps,clamp(nightGlow,0.,1.));
-}
 void main(){
 #ifdef STOREY_CUT
   if(vPoint.y>cutHeight) discard;
@@ -111,8 +104,9 @@ void main(){
   vec3 N=normalize(vNormal);
   vec3 albedo=sampleCol.rgb*shade;
   float shadowVis=1.;
-  vec3 lit=indoor?albedo*paintingIndoorLight(N):sunShade(albedo,N,false,shadowVis);
-  if(!indoor && nightGlow>0.){
+  bool room=indoor && roomCount>0;
+  vec3 lit=room ? albedo*roomLight(vPoint,N) : sunShade(albedo,N,false,shadowVis);
+  if(!room && nightGlow>0.){
     lit+=albedo*(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
   }
   fragColor=vec4(skyTint(lit),sampleCol.a*opacity);

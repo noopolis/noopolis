@@ -273,13 +273,21 @@ function path(sink: GroundSink, way: MapWay, coverAt: CoverAt, palette: GroundPa
 /** The ways a ground tile owns. */
 export function drawGroundWays(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt,
   palette: GroundPalette = AMSTERDAM_GROUND, map?: CityMap): void {
+  finishSteps(drawGroundWaysInSteps(sink, detail, ways, coverAt, palette, map));
+}
+
+/** The same, yielding every few ways so dense terrain tiles never stall a frame. */
+export function* drawGroundWaysInSteps(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt,
+  palette: GroundPalette = AMSTERDAM_GROUND, map?: CityMap): WorkSteps<void> {
   const cars = carriageLook(palette), paths = pathLook(palette);
   const { mergeTaperRatio } = cityRoadNorms(map?.city);
   const adjustments = wayAdjustmentsOf(map?.ways ?? ways, mergeTaperRatio);
+  let drawn = 0;
   for (const way of ways) {
     if (way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     if (cars[way.kind]) carriageway(sink, detail, way, coverAt, palette, map, adjustments.get(way));
     else if (paths[way.kind]) path(sink, way, coverAt, palette, map);
+    if (++drawn % 12 === 0) yield;
   }
 }
 

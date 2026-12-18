@@ -6,7 +6,7 @@ import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks">;
 
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
-export type LiveLooks = BodyLookOf & { profile?: (id: string) => ProfileLook | undefined };
+export type LiveLooks = BodyLookOf & { profile?: (id: string) => ProfileLook | undefined; hasPerson?: boolean };
 
 // Lookups between two reads of the clock: a crowd asks for every walker's look each frame, and the clock costs more
 // than the lookup.
@@ -17,6 +17,8 @@ const LOOKUPS_PER_CHECK = 64;
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
   let lookups = 0;
+  const hasPerson = (project.bodyLooks?.mix?.some((entry) => entry.look === "person" && entry.share > 0) ?? false)
+    || project.people.some((person) => person.bodyLook === "person");
   const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
     project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
       (p.appearance ? JSON.stringify(p.appearance) : "")).join(",");
@@ -37,5 +39,6 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     fresh();
     return shown.get(id);
   };
+  looks.hasPerson = hasPerson;
   return looks;
 }

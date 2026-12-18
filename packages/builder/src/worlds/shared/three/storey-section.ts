@@ -39,7 +39,7 @@ export class StoreySections {
       const cutHeight = { value: height };
       const uniforms = { ...source.uniforms, cutHeight };
       const wall = new RawShaderMaterial({ vertexShader: source.vertexShader, fragmentShader: source.fragmentShader,
-        defines: { STOREY_CUT: 1 }, uniforms, side: DoubleSide, glslVersion: GLSL3 });
+        ...(source.defines ? { defines: { ...source.defines } } : {}), uniforms, side: DoubleSide, glslVersion: GLSL3 });
       wall.defaultAttributeValues = source.defaultAttributeValues;
       const cap = new RawShaderMaterial({ vertexShader: capVertex, fragmentShader: capFragment,
         uniforms, side: DoubleSide, glslVersion: GLSL3 });

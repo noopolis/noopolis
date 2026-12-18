@@ -101,6 +101,7 @@ export class SceneMaterials {
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
+  private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -203,18 +204,16 @@ export class SceneMaterials {
   private flatGround(detailed: boolean, state: ShaderMaterialParameters): RawShaderMaterial {
     return new RawShaderMaterial({
       vertexShader: groundVertexShader, fragmentShader: detailed ? groundDetailedFragmentShader : groundFragmentShader, glslVersion: GLSL3,
+      ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
     });
   }
-
-  // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly,
-  // while respecting any ground-cutaway stencil mask (ref 1) stamped ahead of it.
   groundTerrain(detailed = false): RawShaderMaterial {
     return this.cached(detailed ? "ground-terrain/detailed" : "ground-terrain", () => new RawShaderMaterial({
       vertexShader: groundTerrainVertexShader,
       fragmentShader: detailed ? groundTerrainDetailedFragmentShader : groundTerrainFragmentShader,
-      glslVersion: GLSL3,
+      glslVersion: GLSL3, ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, depthFunc: LessEqualDepth, depthWrite: true, transparent: false, blending: NoBlending,
       stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1,
@@ -222,14 +221,10 @@ export class SceneMaterials {
     }));
   }
 
-  // Stamps a ground-cutaway mask into the stencil buffer before backdropGround draws (1 = open hole, 0 = intact street).
   stencilMask(ref: 0 | 1): RawShaderMaterial {
     return this.cached("stencil/" + ref, () => {
       const m = this.create({ colorWrite: false, depthWrite: false, depthFunc: AlwaysDepth });
-      m.stencilWrite = true;
-      m.stencilFunc = AlwaysStencilFunc;
-      m.stencilRef = ref;
-      m.stencilZPass = ReplaceStencilOp;
+      m.stencilWrite = true; m.stencilFunc = AlwaysStencilFunc; m.stencilRef = ref; m.stencilZPass = ReplaceStencilOp;
       return m;
     });
   }
@@ -243,14 +238,19 @@ export class SceneMaterials {
     this.light.ancientMaterial.value = profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
   }
-
-  // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity. Models of a
-  // room's inside (`indoor`) take the daylight through its windows (shader-chunks.ts indoorLight).
+  setSceneMode(ancient: boolean): void {
+    const define = ancient ? "ANCIENT_ONLY" : "MODERN_ONLY";
+    this.cityDefine = define;
+    for (const [key, material] of this.fixed) {
+      if (!key.startsWith("painting/") && !material.defines?.["AUTHORED_SURFACE"]) material.defines = { ...material.defines, [define]: 1 };
+    }
+  }
+  warmAncient(renderer: WebGLRenderer): void { renderer.initTexture(this.light.ancientTile.value ??= ancientTexture()); }
   model(traffic: boolean, pass: ModelPass, alpha = 1, indoor = false, skin = false): RawShaderMaterial {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
     return this.cached(traffic + "/" + pass + (indoor ? "/indoor" : "") + (skin ? "/skin" : ""), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      if (traffic && pass === "solid" && !skin) material.defines = { UNSKINNED: 1 };
+      if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor ? 1 : 0 });
       return material;
     });
@@ -316,13 +316,12 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
-  // as a ghost.
   facade(ghost = false, detailed = false): RawShaderMaterial {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost, () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
+      ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 },
+        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
         facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
@@ -348,11 +347,8 @@ export class SceneMaterials {
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
-    this.surfaces.dispose();
-    this.paintingSurfaces.dispose();
-    this.open.dispose();
-    this.light.ancientTile.value?.dispose();
-    this.light.ancientTile.value = null;
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.open.dispose();
+    this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }
 
@@ -374,18 +370,16 @@ export class SceneMaterials {
   }
 
   private set(material: RawShaderMaterial, values: Readonly<Record<string, number | boolean>>): void {
-    for (const [name, value] of Object.entries(values)) {
-      const uniform = material.uniforms[name];
-      if (uniform) uniform.value = value;
-    }
+    for (const [name, value] of Object.entries(values)) { const u = material.uniforms[name]; if (u) u.value = value; }
   }
 
   private create(state: Partial<Pick<RawShaderMaterial, "depthFunc" | "blending" | "blendSrc" | "blendDst" | "blendSrcAlpha" |
     "blendDstAlpha" | "colorWrite" | "depthWrite" | "side">>): RawShaderMaterial {
     const material = new RawShaderMaterial({
       vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
+      ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
+        daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 }, cutHeight: { value: 1e9 },
         opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, lodFade: { value: 1 },
         ...this.sky,
       },

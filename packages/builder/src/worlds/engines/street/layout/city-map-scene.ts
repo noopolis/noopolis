@@ -135,7 +135,7 @@ function floorAnchor(frame: PlaceFrame, [x, z]: Point2): Point3 | undefined {
 }
 
 // Places drawn between pauses (each a building with its windows and roof sign).
-const PLACES_PER_STEP = 6;
+const PLACES_PER_STEP = 3;
 
 // A convex loop pushed out from its centre by `distance`.
 function grown(loop: Point2[], distance: number): Point2[] {

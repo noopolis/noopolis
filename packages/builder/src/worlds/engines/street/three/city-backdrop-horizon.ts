@@ -12,7 +12,7 @@ import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
 import { HAZE, surveyWeight, waterSurface } from "./city-horizon-fade.ts";
 import { riverVertices } from "./city-horizon-river.ts";
-import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
+import { buildHorizonStructuresInSteps } from "./city-backdrop-horizon-features.ts";
 
 const PLAIN_LOW: Rgb = rgb("#889158");
 const PLAIN_DRY: Rgb = rgb("#a99b6d");
@@ -137,15 +137,20 @@ function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
   return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
 }
 
+const horizonCache = new WeakMap<CityMap, HorizonDraw>();
+
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
 export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | null {
-  return finishSteps(buildHorizonSteps(map, hz));
+  return finishSteps(buildHorizonDrawInSteps(map, hz));
 }
 
 // A regional mesh can contain a quarter million vertices. Share the opening frame budget
 // with tile indexing instead of blocking the first draw on the whole survey.
-export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<HorizonDraw | null> {
+export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSteps<HorizonDraw | null> {
   if (!hz || hz.cols < 2 || hz.rows < 2) return null;
+  // A synthetic plain or a caller's alternate survey must never replace the map's own mesh.
+  const cached = hz === map.horizon && horizonCache.get(map);
+  if (cached) return cached;
   const { cols, rows, bounds, biomes } = hz;
   const heights = hz.heights.slice();
   const [x0, x1, z0, z1] = bounds;
@@ -310,8 +315,10 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   yield;
   const relief = { ...hz, heights };
   const structures = hz.features
-    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(relief, x, z))
+    ? yield* buildHorizonStructuresInSteps(hz.features, (x, z) => sampleHorizonHeight(relief, x, z))
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  return { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  if (hz === map.horizon) horizonCache.set(map, draw);
+  return draw;
 }
