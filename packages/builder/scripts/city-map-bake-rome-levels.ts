@@ -86,6 +86,23 @@ export const AD320_ZONES: readonly GroundZone[] = [
     mode: "cap", levelM: 15.0, capModernM: 30.0, confidence: "A",
     source: "Excavated ground floor of Insula dell'Ara Coeli (Packer 1968; Claridge 2010) at ~15 m a.s.l. at the western foot of the Capitoline below modern 1885 Vittoriano stairway fill",
   },
+  // Transtiberim (Regio XIV) alluvial flat calibrated to SITAR dated excavations (CC BY-SA 4.0) while leaving the steep
+  // Janiculum ridge (Lucus Furrinae 42.8 m, Watermills 73.7 m, Porta Aurelia 82.5 m) at its surveyed hill elevations.
+  {
+    id: "transtiberim-plain", at: [41.8892, 12.4735], alongM: 420, acrossM: 390, bearingDeg: -10, featherM: 90,
+    mode: "cap", levelM: 11.8, capModernM: 20.5, confidence: "A",
+    source: "Excavated Excubitorium Cohortis VII Vigilum (~8 m below modern 18.6 m street), S. Cecilia and S. Crisogono crypts (~11.5-12.0 m a.s.l.), and SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) Via G. Induno 4 (10.80 m) below modern 16.8-18.7 m Lazio CTRN DTM alluvial fill",
+  },
+  {
+    id: "transtiberim-south-portuensis", at: [41.8848, 12.4734], alongM: 240, acrossM: 240, bearingDeg: 10, featherM: 80,
+    mode: "cap", levelM: 12.0, capModernM: 19.0, confidence: "A",
+    source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) Mura Portuensi / Via Portuense dated walls at 12.10-12.38 m a.s.l. and Via G. Induno 4 imperial strata at 10.8-13.4 m a.s.l.",
+  },
+  {
+    id: "transtiberim-north-farnesina", at: [41.8938, 12.4673], alongM: 210, acrossM: 120, bearingDeg: 40, featherM: 60,
+    mode: "cap", levelM: 11.8, capModernM: 19.0, confidence: "B",
+    source: "Excavated riverfront Cellae Vinariae Novae and Casa della Farnesina terrace levels along the Tiber right bank north of Porta Septimiana (Lanciani Tavola 20; Claridge 2010 facts)",
+  },
 ];
 
 /** Weight 1 inside the zone's ellipse, easing to 0 across its feather. */

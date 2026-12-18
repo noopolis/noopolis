@@ -7,6 +7,7 @@ import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 import { bridgeLandings, type RomeTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildCampusMartiusCovers, buildCampusMartiusWays } from "./city-map-bake-rome-campus-streets.ts";
+import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-rome-transtiberim-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
@@ -51,6 +52,7 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"),
     sq(41.8968, 12.4962, 150, 110, 10, "garden", "Horti Maecenatis"),
     ...buildCampusMartiusCovers(proj),
+    ...buildTranstiberimCovers(proj),
   ];
 }
 
@@ -86,9 +88,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     ostiensisMid: p(41.8850, 12.4791), ostiensisS: p(41.8836, 12.4778),
     // Campus Martius.
     campusS: p(41.89205, 12.47655), campusMid: p(41.89335, 12.47645), argentina: p(41.89480, 12.47745), botteghe: p(41.89480, 12.48105),
-    // Transtiberim.
-    piscinula: p(41.8889, 12.4774), aureliaMid: p(41.8891, 12.4760), aureliaW: p(41.8894, 12.4742),
-    trastS: p(41.8875, 12.4782),
+    regolaW: p(41.89250, 12.47255),
   };
   // Bridges cross the traced channel at their Pleiades mid points; each landing sits on dry ground.
   const byX = (pair: [P, P]): [west: P, east: P] => pair[0][0] < pair[1][0] ? pair : [pair[1], pair[0]];
@@ -145,14 +145,14 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     }),
     // Bridges at their Pleiades points (A), Pons Sublicius placed by the literature only (C).
     way("street", "Pons Fabricius", 7, [fabBank, fabIsland], bridge),
-    way("footway", "Insula Tiberina", 5, [fabIsland, cesIsland]),
     way("street", "Pons Cestius", 7, [cesIsland, cesBank], bridge),
     way("main", "Pons Aemilius", 8, [aemE, aemW], bridge),
     way("street", "Pons Sublicius", 6.5, [subE, subW], bridge),
     way("street", undefined, 7, [n.boariumN, aemE]),
     way("street", undefined, 7, [n.portusS, subE]),
-    // Transtiberim: bank road between the bridges; Via Aurelia west from Pons Aemilius (B).
-    way("street", undefined, 7, [cesBank, n.piscinula, n.trastS, subW], insula),
-    way("main", "Via Aurelia", 8.5, [aemW, n.piscinula, n.aureliaMid, n.aureliaW], insula),
+    // Transtiberim & Insula Tiberina street network (Lanciani Tavole 20, 21, 27, 28, 33, 34).
+    ...buildTranstiberimWays(proj, tiber, {
+      regolaW: n.regolaW, fabIsland, cesIsland, cesBank, aemW, subW,
+    }),
   ];
 }

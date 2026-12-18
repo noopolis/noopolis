@@ -175,7 +175,5 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     { rings: [ellipseRing(hercX, hercZ, 9.5, 9.5, 0, 16)], use: "church", roof: "dome", heightM: 13, year: 320, name: "Temple of Hercules Victor", status: "excavated" },
     rect(41.8892, 12.4809, 20, 11, -18, "church", "gabled", 12, "Temple of Portunus"),
     rect(41.8874, 12.4808, 72, 34, 8, "works", "hipped", 13, "Horrea Portus Tiberini"),
-    // Temple of Aesculapius on Tiber Island.
-    rect(41.8904, 12.4780, 32, 18, 40, "church", "gabled", 13, "Temple of Aesculapius"),
   ];
 }

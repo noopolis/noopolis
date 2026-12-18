@@ -8,11 +8,11 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [12.4618, 41.8832],
-          [12.4988, 41.8832],
+          [12.4605, 41.8820],
+          [12.4988, 41.8820],
           [12.4988, 41.9122],
-          [12.4618, 41.9122],
-          [12.4618, 41.8832]
+          [12.4605, 41.9122],
+          [12.4605, 41.8820]
         ]]
       }
     },
@@ -88,6 +88,21 @@
           [12.4896, 41.8932],
           [12.4742, 41.8932],
           [12.4742, 41.8836]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "transtiberim",
+      "properties": { "role": "district", "name": "Regio XIV Transtiberim & Tiber Island" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4608, 41.8824],
+          [12.4793, 41.8824],
+          [12.4793, 41.8954],
+          [12.4608, 41.8954],
+          [12.4608, 41.8824]
         ]]
       }
     },
@@ -582,6 +597,162 @@
       "id": "vicus-caprarius",
       "properties": { "role": "landmark", "name": "Vicus Caprarius Insula" },
       "geometry": { "type": "Point", "coordinates": [12.48410, 41.90043] }
+    },
+    {
+      "type": "Feature",
+      "id": "tiber-island-prow",
+      "properties": { "role": "landmark", "name": "Tiber Island Ship Prow" },
+      "geometry": { "type": "Point", "coordinates": [12.47868, 41.89008] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-aesculapius",
+      "properties": { "role": "landmark", "name": "Temple of Aesculapius" },
+      "geometry": { "type": "Point", "coordinates": [12.47818, 41.89036] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-faunus",
+      "properties": { "role": "landmark", "name": "Temple of Faunus" },
+      "geometry": { "type": "Point", "coordinates": [12.47634, 41.89098] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-veiovis",
+      "properties": { "role": "landmark", "name": "Temple of Veiovis" },
+      "geometry": { "type": "Point", "coordinates": [12.47704, 41.89086] }
+    },
+    {
+      "type": "Feature",
+      "id": "excubitorium-vigilum",
+      "properties": { "role": "landmark", "name": "Excubitorium Cohortis VII Vigilum" },
+      "geometry": { "type": "Point", "coordinates": [12.47445, 41.88877] }
+    },
+    {
+      "type": "Feature",
+      "id": "coriaria-septimiana",
+      "properties": { "role": "landmark", "name": "Coriaria Septimiana" },
+      "geometry": { "type": "Point", "coordinates": [12.47555, 41.88785] }
+    },
+    {
+      "type": "Feature",
+      "id": "janiculum-watermills",
+      "properties": { "role": "landmark", "name": "Janiculum Watermills" },
+      "geometry": { "type": "Point", "coordinates": [12.46380, 41.88860] }
+    },
+    {
+      "type": "Feature",
+      "id": "aqua-traiana",
+      "properties": { "role": "landmark", "name": "Aqua Traiana" },
+      "geometry": { "type": "Point", "coordinates": [12.46292, 41.88846] }
+    },
+    {
+      "type": "Feature",
+      "id": "lucus-furrinae",
+      "properties": { "role": "landmark", "name": "Sanctuary of the Syrian Gods" },
+      "geometry": { "type": "Point", "coordinates": [12.46558, 41.88439] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-santa-cecilia",
+      "properties": { "role": "landmark", "name": "Insula Santa Cecilia" },
+      "geometry": { "type": "Point", "coordinates": [12.47598, 41.88742] }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-san-crisogono",
+      "properties": { "role": "landmark", "name": "Domus San Crisogono" },
+      "geometry": { "type": "Point", "coordinates": [12.47352, 41.88911] }
+    },
+    {
+      "type": "Feature",
+      "id": "casa-farnesina",
+      "properties": { "role": "landmark", "name": "Casa della Farnesina" },
+      "geometry": { "type": "Point", "coordinates": [12.46692, 41.89455] }
+    },
+    {
+      "type": "Feature",
+      "id": "cella-vinaria-nova",
+      "properties": { "role": "landmark", "name": "Cellae Vinariae Novae" },
+      "geometry": { "type": "Point", "coordinates": [12.46835, 41.89348] }
+    },
+    {
+      "type": "Feature",
+      "id": "naumachia-augusti",
+      "properties": { "role": "landmark", "name": "Naumachia Augusti" },
+      "geometry": { "type": "Point", "coordinates": [12.47050, 41.88780] }
+    },
+    {
+      "type": "Feature",
+      "id": "balnea-ampelidis",
+      "properties": { "role": "landmark", "name": "Balnea Ampelidis" },
+      "geometry": { "type": "Point", "coordinates": [12.47120, 41.88920] }
+    },
+    {
+      "type": "Feature",
+      "id": "transtiberim-fur-insula",
+      "properties": { "role": "landmark", "name": "Transtiberim Commercial Insulae" },
+      "geometry": { "type": "Point", "coordinates": [12.47420, 41.88815] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-septimiana",
+      "properties": { "role": "landmark", "name": "Porta Septimiana" },
+      "geometry": { "type": "Point", "coordinates": [12.46761, 41.89224] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-aurelia",
+      "properties": { "role": "landmark", "name": "Porta Aurelia" },
+      "geometry": { "type": "Point", "coordinates": [12.46151, 41.88844] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-portuensis",
+      "properties": { "role": "landmark", "name": "Porta Portuensis" },
+      "geometry": { "type": "Point", "coordinates": [12.47399, 41.88394] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-north",
+      "properties": { "role": "landmark", "name": "Aurelian Wall North Bank" },
+      "geometry": { "type": "Point", "coordinates": [12.46885, 41.89212] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-corsini",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Corsini Slope" },
+      "geometry": { "type": "Point", "coordinates": [12.46680, 41.89100] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-janiculum-n",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Janiculum North" },
+      "geometry": { "type": "Point", "coordinates": [12.46380, 41.88915] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-janiculum-s",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Janiculum South" },
+      "geometry": { "type": "Point", "coordinates": [12.46375, 41.88790] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-nemus",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Nemus Slope" },
+      "geometry": { "type": "Point", "coordinates": [12.46940, 41.88638] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-portuensis-w",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis West" },
+      "geometry": { "type": "Point", "coordinates": [12.47350, 41.88468] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-portuensis-e",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis Tiber" },
+      "geometry": { "type": "Point", "coordinates": [12.47448, 41.88374] }
     }
   ]
 }

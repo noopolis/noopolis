@@ -11,7 +11,7 @@
   "map": {
     "origin": [41.8925, 12.4853],
     "fetch": [
-      [41.8832, 12.4618, 41.9122, 12.4988]
+      [41.8820, 12.4605, 41.9122, 12.4988]
     ],
     "clip": "extent",
     "maxBytes": 2000000
@@ -23,7 +23,8 @@
     [41.8950, 12.4910],
     [41.8906, 12.4932],
     [41.8880, 12.4855],
-    [41.8986, 12.4768]
+    [41.8986, 12.4768],
+    [41.8886, 12.4730]
   ],
   "labels": {
     "aliases": {
@@ -38,7 +39,15 @@
       "Basilica Neptuni": "Basilica of Neptune",
       "Iseum Campense": "Iseum & Serapeum Campense",
       "Hadrianeum": "Temple of Divus Hadrianus (Hadrianeum)",
-      "Stabula Quattuor Factionum": "Stables of the Four Factions"
+      "Stabula Quattuor Factionum": "Stables of the Four Factions",
+      "Tiber Island Ship Prow": "Insula Tiberina · Travertine Ship Prow",
+      "Excubitorium Cohortis VII Vigilum": "Excubitorium of Cohort VII of the Vigiles",
+      "Coriaria Septimiana": "Coriaria Septimiana (Tanners' Quarter)",
+      "Janiculum Watermills": "Molinae Janiculi (Janiculum Watermills)",
+      "Sanctuary of the Syrian Gods": "Sanctuary of the Syrian Gods (Lucus Furrinae)",
+      "Domus San Crisogono": "Domus & Constantinian Titulus San Crisogono",
+      "Cellae Vinariae Novae": "Cellae Vinariae Novae et Arruntianae",
+      "Balnea Ampelidis": "Balnea Ampelidis, Prisci et Dianae"
     },
     "skip": "^(insula|taberna|domus\\s+\\d|horrea\\s+\\d)\\b"
   },
@@ -100,7 +109,20 @@
     "insula-aracoeli": { "building": "Insula dell'Ara Coeli" },
     "insula-giulio-romano": { "building": "Insula Via Giulio Romano" },
     "insula-via-lata": { "building": "Via Lata Courtyard Insula" },
-    "vicus-caprarius": { "building": "Vicus Caprarius Insula" }
+    "vicus-caprarius": { "building": "Vicus Caprarius Insula" },
+    "tr-temple-aesculapius": { "building": "Temple of Aesculapius" },
+    "tr-lucus-furrinae": { "building": "Sanctuary of the Syrian Gods" },
+    "tr-excubitorium": { "building": "Excubitorium Cohortis VII Vigilum" },
+    "tr-coriaria-septimiana": { "building": "Coriaria Septimiana" },
+    "tr-janiculum-watermills": { "building": "Janiculum Watermills" },
+    "tr-cella-vinaria-nova": { "building": "Cellae Vinariae Novae" },
+    "tr-domus-san-crisogono": { "building": "Domus San Crisogono" },
+    "tr-balnea-ampelidis": { "building": "Balnea Ampelidis" },
+    "tr-campus-codetanus": { "cover": "Campus Codetanus" },
+    "insula-santa-cecilia": { "building": "Insula Santa Cecilia" },
+    "transtiberim-fur-insula": { "building": "Transtiberim Commercial Insulae" },
+    "domus-farnesina": { "building": "Casa della Farnesina" },
+    "insula-portuensis": { "building": "Insula Portuensis" }
   },
   "typologies": [
     {
@@ -297,7 +319,33 @@
     "insula-aracoeli": "rome/insula-aracoeli",
     "insula-giulio-romano": "rome/insula-giulio-romano",
     "insula-via-lata": "rome/insula-via-lata",
-    "vicus-caprarius": "rome/vicus-caprarius"
+    "vicus-caprarius": "rome/vicus-caprarius",
+    "tiber-island-prow": "rome/tiber-island-prow",
+    "temple-aesculapius": "rome/temple-aesculapius",
+    "temple-faunus": "rome/temple-faunus",
+    "temple-veiovis": "rome/temple-veiovis",
+    "excubitorium-vigilum": "rome/excubitorium-vigilum",
+    "coriaria-septimiana": "rome/coriaria-septimiana",
+    "janiculum-watermills": "rome/janiculum-watermills",
+    "aqua-traiana": "rome/aqua-traiana",
+    "lucus-furrinae": "rome/lucus-furrinae",
+    "insula-santa-cecilia": "rome/insula-santa-cecilia",
+    "domus-san-crisogono": "rome/domus-san-crisogono",
+    "casa-farnesina": "rome/casa-farnesina",
+    "cella-vinaria-nova": "rome/cella-vinaria-nova",
+    "naumachia-augusti": "rome/naumachia-augusti",
+    "balnea-ampelidis": "rome/balnea-ampelidis",
+    "transtiberim-fur-insula": "rome/transtiberim-fur-insula",
+    "porta-septimiana": "rome/porta-septimiana",
+    "porta-aurelia": "rome/porta-aurelia",
+    "porta-portuensis": "rome/porta-portuensis",
+    "aurelian-wall-north": "rome/aurelian-wall",
+    "aurelian-wall-corsini": "rome/aurelian-wall",
+    "aurelian-wall-janiculum-n": "rome/aurelian-wall",
+    "aurelian-wall-janiculum-s": "rome/aurelian-wall",
+    "aurelian-wall-nemus": "rome/aurelian-wall",
+    "aurelian-wall-portuensis-w": "rome/aurelian-wall",
+    "aurelian-wall-portuensis-e": "rome/aurelian-wall"
   },
   "transport": {
     "tram": false,
@@ -318,7 +366,10 @@
           "Via Recta",
           "Via Tecta",
           "Via del Teatro di Marcello",
-          "Vicus Pallacinae"
+          "Vicus Pallacinae",
+          "Via Aurelia",
+          "Via Portuensis",
+          "Vicus Censorius"
         ],
         "uses": ["house", "shop", "civic", "church"]
       }
