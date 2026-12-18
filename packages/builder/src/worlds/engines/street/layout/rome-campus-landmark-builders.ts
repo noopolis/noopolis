@@ -31,8 +31,8 @@ import {
 } from "./rome-campus-north.ts";
 import {
   BASILICA_NEPTUNI_TOP, drawBasilicaNeptuni, drawIseumCampense, drawIseumObelisks,
-  drawPantheon, drawSaeptaJulia, drawTempleMinervaChalcidica, ISEUM_TOP, MINERVA_TOP,
-  PANTHEON_TOP, SAEPTA_TOP,
+  drawPantheon, drawPantheonForecourt, drawSaeptaJulia, drawTempleMinervaChalcidica, ISEUM_TOP, MINERVA_TOP,
+  PANTHEON_FORECOURT_TOP, PANTHEON_TOP, SAEPTA_TOP,
 } from "./rome-campus-pantheon.ts";
 import {
   CRYPTA_BALBI_TOP, drawCryptaBalbi, drawCuriaPompei, drawDiribitorium, drawOdeumDomitiani,
@@ -63,12 +63,17 @@ interface LandmarkSpec {
   storeys?: number;
   eave?: number;
   hallFrac?: number;
+  openFloors?: readonly number[];
+  noHallCheck?: boolean;
+  ownRoomType?: string;
   finish?: InteriorFinish;
   fixtures?: (frame: PlaceFrame) => FloorFixtures[];
 }
 
+const GENERIC_OWN_ROOM = /^(Office|Records room|Grain store|Textile workshop|Workshop|Studio|Market hall|Bank hall|Temple hall|Bath hall) [0-9]+$/;
+
 function makeLandmark(spec: LandmarkSpec): MapLandmark {
-  const spareList = spec.spare ?? spec.rooms;
+  const spareList = spec.spare ?? (spec.rooms.length ? spec.rooms : [["passage", "Portico Gallery"]]);
   const storeys = spec.storeys ?? 1;
   return {
     draw: spec.draw,
@@ -77,16 +82,22 @@ function makeLandmark(spec: LandmarkSpec): MapLandmark {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       const staffLabel = spec.rooms[0]?.[1] ?? "Attendants";
-      const renamedOwn = own.flat().map((r) => (/^Office [0-9]+$/.test(r.name) ? { ...r, name: staffLabel } : r));
-      const baseRooms = [...renamedOwn, ...spec.rooms.map(([t, n]) => room(t, n))];
+      const renamedOwn = own.flat().map((r) => ({
+        ...r,
+        ...(spec.ownRoomType && { type: spec.ownRoomType }),
+        name: GENERIC_OWN_ROOM.test(r.name) ? staffLabel : r.name,
+      }));
+      const baseRooms = [...renamedOwn, ...spec.rooms.slice(renamedOwn.length ? 1 : 0).map(([t, n]) => room(t, n))];
       const floors: StreetRoom[][] = [baseRooms];
       for (let f = 1; f < storeys; f++) {
         floors.push([
-          room("living", f === 1 ? "Cenaculum" : `Cenaculum Flat ${f}`),
+          room("living", f === 1 ? "Triclinium" : `Cenaculum Flat ${f}`),
           room("bedroom", f === 1 ? "Master Cubiculum" : `Upper Cubiculum ${f}`),
           room("passage", `Floor ${f + 1} Corridor`),
         ]);
       }
+      const baseFinish = spec.finish ?? ROME_MARBLE_LOOK.finish;
+      const finish = spec.noHallCheck ? { ...baseFinish, hall: undefined } : baseFinish;
       return {
         floors,
         spare: cycle(spareList),
@@ -95,7 +106,8 @@ function makeLandmark(spec: LandmarkSpec): MapLandmark {
         eave: spec.eave ?? 10,
         axis,
         hall: { width: Math.min(18, Math.max(2, width * (spec.hallFrac ?? 0.44))), through: b.centre },
-        finish: spec.finish ?? ROME_MARBLE_LOOK.finish,
+        ...(spec.openFloors && { openFloors: spec.openFloors }),
+        finish,
         what: spec.what,
         fixtures: spec.fixtures ?? (() => []),
       };
@@ -103,14 +115,19 @@ function makeLandmark(spec: LandmarkSpec): MapLandmark {
   };
 }
 
-/** All 58 bespoke AD 320 Campus Martius landmarks keyed by city.json id (rome/<id>). */
+/** All 59 bespoke AD 320 Campus Martius landmarks keyed by city.json id (rome/<id>). */
 export const romeCampusLandmarks: Readonly<Record<string, MapLandmark>> = {
   // --- Central Monumental Core ---
   "rome/pantheon": makeLandmark({
-    draw: drawPantheon, top: PANTHEON_TOP, eave: 14, hallFrac: 0.56,
+    draw: drawPantheon, top: PANTHEON_TOP, eave: 14, hallFrac: 0.72, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
     what: "Pantheon of Hadrian: 43.3 m coffered concrete dome, oculus, opus sectile rotunda and octastyle granite pronaos",
-    rooms: [["chapel", "Rotunda of All Gods"], ["reception", "Octastyle Granite Pronaos"], ["chapel", "Apse of Jupiter"], ["chapel", "Niche of Mars & Venus"]],
+    rooms: [["chapel", "Rotunda of All Gods"]],
     fixtures: pantheonFixtures,
+  }),
+  "rome/pantheon-forecourt": makeLandmark({
+    draw: drawPantheonForecourt, top: PANTHEON_FORECOURT_TOP, eave: 10, openFloors: [0],
+    what: "Pantheon Forecourt: 110 x 60 m colonnaded marble piazza and north entrance arch facing Via Recta",
+    rooms: [["passage", "West Granite Colonnade"], ["passage", "East Granite Colonnade"]],
   }),
   "rome/basilica-neptuni": makeLandmark({
     draw: drawBasilicaNeptuni, top: BASILICA_NEPTUNI_TOP, eave: 12,
@@ -248,7 +265,13 @@ export const romeCampusLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/tomb-bibulus": makeLandmark({ draw: (m, map, b) => drawMonumentEnclosure(m, map, b, "tomb"), top: m2u(9.5), eave: 6, what: "Tomb of Gaius Publicius Bibulus: travertine and peperino Republican monument", rooms: [["chapel", "Sepulcrum Bibuli"]] }),
 
   // --- Workshops, Commercial Horrea & Flagship Multi-Storey Insulae ---
-  "rome/marble-yards-tor-di-nona": makeLandmark({ draw: (m, map, b) => drawMarbleYard(m, map, b, ROME_BRICK_LOOK), top: m2u(11), eave: 8, finish: ROME_BRICK_LOOK.finish, what: "Tor di Nona Imperial Marble Yards: Tiber quay, treadwheel crane and polychrome marble blocks", rooms: [["works", "Treadwheel Crane Quay"], ["works", "Marmorarii Carving Shed"], ["storage", "Porphyry & Giallo Yard"]], fixtures: campusWorkshopFixtures("marble-yard") }),
+  "rome/marble-yards-tor-di-nona": makeLandmark({
+    draw: (m, map, b) => drawMarbleYard(m, map, b, ROME_BRICK_LOOK), top: m2u(11), eave: 8, hallFrac: 0.68, openFloors: [0], noHallCheck: true, ownRoomType: "works",
+    finish: ROME_BRICK_LOOK.finish,
+    what: "Tor di Nona Imperial Marble Yards: Tiber quay, treadwheel crane and polychrome marble blocks",
+    rooms: [["works", "Treadwheel Crane Quay"], ["works", "Marmorarii Carving Shed"]],
+    fixtures: campusWorkshopFixtures("marble-yard"),
+  }),
   "rome/fullonica-teatro-marcello": makeLandmark({ draw: (m, map, b) => drawFullonicaWorkshop(m, map, b, ROME_BRICK_LOOK), top: m2u(9), eave: 7, finish: ROME_BRICK_LOOK.finish, what: "Fullonica Teatro di Marcello: brick wool-finishing fullery with rinsing vats, treading stalls and screw press", rooms: [["shop-floor", "Street Reception Counter"], ["works", "Rinsing Courtyard"], ["works", "Treading Stalls & Screw Press"]], fixtures: campusWorkshopFixtures("fullonica") }),
   "rome/horrea-san-paolo": makeLandmark({ draw: (m, map, b) => drawHorreaWarehouse(m, map, b, ROME_BRICK_LOOK, true), top: m2u(17.5), eave: 10, storeys: 3, finish: ROME_BRICK_LOOK.finish, what: "Horrea San Paolo alla Regola: three-storey vaulted brick riverside granary with suspensurae floors", rooms: [["storage", "Vaulted Grain Bays"], ["office", "Horrearius Weighmaster"], ["passage", "Tiber Cart Court"]], fixtures: campusWorkshopFixtures("horrea") }),
   "rome/horrea-santa-maria": makeLandmark({ draw: (m, map, b) => drawHorreaWarehouse(m, map, b, ROME_BRICK_LOOK, false), top: m2u(14), eave: 9, storeys: 2, finish: ROME_BRICK_LOOK.finish, what: "Horrea Santa Maria in Via Lata: vaulted brick commercial depot serving Via Lata and Saepta shops", rooms: [["storage", "Amphora & Oil Vaults"], ["shop-floor", "Via Lata Portico Stalls"]], fixtures: campusWorkshopFixtures("horrea") }),

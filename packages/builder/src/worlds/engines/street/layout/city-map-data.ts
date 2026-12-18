@@ -3,7 +3,7 @@
 import { decodeSteps } from "../../../core/index.ts";
 import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
-  CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
+  CITY_UNIT, BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
   type BridgeSpan, type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
@@ -207,10 +207,12 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       z += p[1];
     }
     const label = named.get(index);
+    const statusIdx = file.buildings.status?.[index] ?? -1;
+    const status = statusIdx >= 0 ? BUILDING_STATUSES[statusIdx] : undefined;
     return {
       index, rings, use: BUILDING_USES[file.buildings.use[index] ?? 0] ?? "house", roof: ROOF_SHAPES[file.buildings.roof[index] ?? 0] ?? "unknown",
       top: metres(file.buildings.height[index] ?? 0), base: metres(file.buildings.base[index] ?? 0), year: file.buildings.year[index] ?? 0,
-      ...(label && { name: label }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
+      ...(label && { name: label }), ...(status && { status }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
   if (roofs) yield* readRoofs(roofs, buildings);

@@ -233,8 +233,8 @@ export function buildUrbanFabric(
         let cursorM = 7;
         let lotInBlock = 0;
         while (cursorM < segLenM - 12) {
-          const wM = isDomusWay ? 24 + rand() * 6 : 14.5 + rand() * 5.5;
-          const dM = isDomusWay ? 20 + rand() * 5 : 14.0 + rand() * 4.5;
+          const wM = isDomusWay ? 26 + rand() * 6 : 19.5 + rand() * 6.5;
+          const dM = isDomusWay ? 22 + rand() * 5 : 17.5 + rand() * 4.5;
           const alongM = cursorM + wM * 0.5;
           if (alongM + wM * 0.5 > segLenM - 5) break;
           const offsetM = halfWayM + 1.55 + dM * 0.5;
@@ -271,9 +271,9 @@ export function buildUrbanFabric(
 
     const isDomus = zone.kind === "domus";
     const isHorrea = zone.kind === "horrea";
-    const lotW = isDomus ? 25.0 : isHorrea ? 24.0 : 16.5;
-    const lotD = isDomus ? 22.0 : isHorrea ? 18.0 : 15.0;
-    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 3;
+    const lotW = isDomus ? 28.0 : isHorrea ? 28.0 : 23.5;
+    const lotD = isDomus ? 24.0 : isHorrea ? 22.0 : 20.5;
+    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 2;
     const lotsPerBlockV = isDomus ? 2 : 2;
     const partyGap = 0.25;
     const alleyGap = isDomus ? 3.6 : 3.0;

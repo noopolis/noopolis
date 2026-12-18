@@ -56,9 +56,9 @@ export const AD320_ZONES: readonly GroundZone[] = [
     source: "Augustan Velabrum above the 10 m flood line (Aldrete 2007); Forum Boarium raised to about 9 m by the mid-Republic with flood beds to 11 m (Brock, Motta, Terrenato, JRS 111, 2021)",
   },
   {
-    id: "arx", at: [41.89395, 12.48318], alongM: 30, acrossM: 30, bearingDeg: 0, featherM: 0,
-    mode: "crest", levelM: 45.5, slope: 0.35, confidence: "B",
-    source: "North summit at S. Maria in Aracoeli 39 m above the mean Tiber (Platner, Topography and Monuments of Ancient Rome, 1911) with the Tiber at about 6.5 m a.s.l.; the DTM has no ground points under the church and the Vittoriano",
+    id: "arx", at: [41.89395, 12.48318], alongM: 28, acrossM: 28, bearingDeg: 0, featherM: 0,
+    mode: "crest", levelM: 45.5, slope: 0.65, confidence: "B",
+    source: "North summit at S. Maria in Aracoeli 39 m above the mean Tiber (Platner, Topography and Monuments of Ancient Rome, 1911) with the Tiber at about 6.5 m a.s.l.; steep tuff bluff clear of Insula dell'Ara Coeli at its western foot",
   },
   // Campus Martius and Via Lata alluvial valley floor calibrated to SITAR dated imperial floor medians (CC BY-SA 4.0).
   {
@@ -80,6 +80,11 @@ export const AD320_ZONES: readonly GroundZone[] = [
     id: "piazza-venezia-via-lata", at: [41.8975, 12.4820], alongM: 160, acrossM: 340, bearingDeg: 14, featherM: 70,
     mode: "cap", levelM: 14.6, capModernM: 21.5, confidence: "A",
     source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) median 14.60 m a.s.l. across 210 Piazza Venezia / Via Lata / Athenaeum floors below modern ~20 m Piazza Venezia",
+  },
+  {
+    id: "aracoeli-capitoline-foot", at: [41.89425, 12.48195], alongM: 52, acrossM: 64, bearingDeg: 18, featherM: 24,
+    mode: "cap", levelM: 15.0, capModernM: 30.0, confidence: "A",
+    source: "Excavated ground floor of Insula dell'Ara Coeli (Packer 1968; Claridge 2010) at ~15 m a.s.l. at the western foot of the Capitoline below modern 1885 Vittoriano stairway fill",
   },
 ];
 

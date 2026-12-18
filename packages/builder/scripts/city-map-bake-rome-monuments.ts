@@ -2,7 +2,7 @@
 // All centres are WGS84 [lat, lon] projected via cityProjection at CITY_UNIT = 2.4 m/unit; dimensions follow
 // published archaeological surveys (Forma Urbis Romae, Lanciani, LTUR, Digital Augustan Rome; docs/cities/rome/sources.md).
 import type { CityProjection } from "@noopolis/model";
-import { CITY_UNIT, type BuildingUse, type RoofShape } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { CITY_UNIT, type BuildingStatus, type BuildingUse, type RoofShape } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { signedArea, type P } from "./city-map-geometry.ts";
 
 export interface RawBuilding {
@@ -13,6 +13,7 @@ export interface RawBuilding {
   baseM?: number;
   year?: number;
   name?: string;
+  status?: BuildingStatus;
 }
 
 export const metres = (m: number): number => m / CITY_UNIT;
@@ -57,6 +58,35 @@ export function theatreRing(cx: number, cz: number, radiusM: number, bearingDeg 
   return ccw(pts, true);
 }
 
+/** D-shaped theatre polygon whose vertex centroid sits exactly at (cx, cz). */
+export function theatreRingAtCentroid(cx: number, cz: number, radiusM: number, bearingDeg = 0, sides = 18): P[] {
+  const probe = theatreRing(0, 0, radiusM, bearingDeg, sides);
+  let mx = 0, mz = 0;
+  for (const [x, z] of probe) { mx += x; mz += z; }
+  mx /= probe.length;
+  mz /= probe.length;
+  return theatreRing(cx - mx, cz - mz, radiusM, bearingDeg, sides);
+}
+
+/** Pantheon keyhole polygon: 55.2 m circular outer rotunda centred at (rx, rz) fused with 34 m north pronaos. */
+export function pantheonRing(rx: number, rz: number, arcSteps = 22): P[] {
+  const r = metres(27.6), pw = metres(17.0);
+  const joinDZ = -Math.sqrt(r * r - pw * pw);
+  const frontDZ = -metres(44.2);
+  const aWest = Math.atan2(joinDZ, -pw);
+  const aEast = Math.atan2(joinDZ, pw) - Math.PI * 2;
+  const pts: P[] = [
+    [rx - pw, rz + frontDZ],
+    [rx - pw, rz + joinDZ],
+  ];
+  for (let i = 1; i < arcSteps; i++) {
+    const a = aWest + ((aEast - aWest) * i) / arcSteps;
+    pts.push([rx + r * Math.cos(a), rz + r * Math.sin(a)]);
+  }
+  pts.push([rx + pw, rz + joinDZ], [rx + pw, rz + frontDZ]);
+  return ccw(pts, true);
+}
+
 /** Stadium/circus U-shape: flat carceres end at -u, semicircular sphendone at +u. */
 export function circusRing(cx: number, cz: number, lengthM: number, widthM: number, bearingDeg = 0): P[] {
   const hl = metres(lengthM) / 2, hw = metres(widthM) / 2, a = bearingDeg * Math.PI / 180;
@@ -77,17 +107,23 @@ export function circusRing(cx: number, cz: number, lengthM: number, widthM: numb
 /** All attested AD 320 monumental buildings (landmarks + secondary temples/fora/horrea). */
 export function buildMonuments(proj: CityProjection): RawBuilding[] {
   const at = (lat: number, lon: number): P => proj.project(lat, lon);
-  const rect = (lat: number, lon: number, w: number, d: number, deg: number, use: BuildingUse, roof: RoofShape, heightM: number, name: string): RawBuilding => {
+  const rect = (
+    lat: number, lon: number, w: number, d: number, deg: number, use: BuildingUse, roof: RoofShape, heightM: number,
+    name: string, status: BuildingStatus = "excavated",
+  ): RawBuilding => {
     const [x, z] = at(lat, lon);
-    return { rings: [rectRing(x, z, w, d, deg)], use, roof, heightM, year: 320, name };
+    return { rings: [rectRing(x, z, w, d, deg)], use, roof, heightM, year: 320, name, status };
   };
-  const court = (lat: number, lon: number, w: number, d: number, wing: number, deg: number, use: BuildingUse, roof: RoofShape, heightM: number, name: string): RawBuilding => {
+  const court = (
+    lat: number, lon: number, w: number, d: number, wing: number, deg: number, use: BuildingUse, roof: RoofShape,
+    heightM: number, name: string, status: BuildingStatus = "excavated",
+  ): RawBuilding => {
     const [x, z] = at(lat, lon);
-    return { rings: courtyardRings(x, z, w, d, wing, deg), use, roof, heightM, year: 320, name };
+    return { rings: courtyardRings(x, z, w, d, wing, deg), use, roof, heightM, year: 320, name, status };
   };
   const [colX, colZ] = at(41.8902, 12.4922);
   const [cmX, cmZ] = at(41.8859, 12.4856);
-  const [tmX, tmZ] = at(41.8919, 12.4799);
+  const [tmX, tmZ] = at(41.89195, 12.47965);
   const [vestaX, vestaZ] = at(41.89175, 12.48645);
   const [hercX, hercZ] = at(41.8886, 12.4807);
 
@@ -98,7 +134,7 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.89265, 12.48615, 92, 28, 28, "civic", "gabled", 22, "Basilica Aemilia"),
     rect(41.89255, 12.48415, 40, 22.5, 28, "church", "gabled", 18, "Temple of Saturn"),
     rect(41.89172, 12.48575, 48, 28, 28, "church", "gabled", 22, "Temple of Castor and Pollux"),
-    { rings: [ellipseRing(vestaX, vestaZ, 8.5, 8.5, 0, 16)], use: "church", roof: "dome", heightM: 14, year: 320, name: "Temple of Vesta" },
+    { rings: [ellipseRing(vestaX, vestaZ, 8.5, 8.5, 0, 16)], use: "church", roof: "dome", heightM: 14, year: 320, name: "Temple of Vesta", status: "excavated" },
     court(41.8915, 12.48685, 62, 34, 8, 28, "civic", "hipped", 11, "Atrium Vestae"),
     rect(41.8929, 12.4834, 73, 42, 28, "civic", "gabled", 24, "Tabularium"),
     rect(41.8921, 12.4819, 62, 53, 22, "church", "gabled", 28, "Temple of Jupiter Optimus Maximus"),
@@ -117,7 +153,7 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.8949, 12.4894, 24, 18, 18, "shop", "hipped", 13, "Fullonica Clivi Suburani"),
     rect(41.8937, 12.4888, 26, 18, 24, "shop", "hipped", 13, "Pistrinum Argileti"),
     // --- Colosseum, Oppian & Caelian Aqueduct (Regio III) ---
-    { rings: [ellipseRing(colX, colZ, 94.5, 78, 12, 32)], use: "civic", roof: "flat", heightM: 48.5, year: 320, name: "Amphitheatrum Flavium" },
+    { rings: [ellipseRing(colX, colZ, 94.5, 78, 12, 32)], use: "civic", roof: "flat", heightM: 48.5, year: 320, name: "Amphitheatrum Flavium", status: "excavated" },
     // Pedestal of the Colossus of Sol, where Hadrian moved it (Pleiades 527986452; outline kept in the 1936 paving).
     rect(41.89087, 12.49099, 16.4, 13.7, 20.5, "ruin", "flat", 6, "Colossus Solis"),
     court(41.8899, 12.4949, 76, 60, 14, 12, "civic", "hipped", 14, "Ludus Magnus"),
@@ -133,10 +169,10 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.8882, 12.4870, 220, 150, 26, "civic", "hipped", 25, "Domus Augustana"),
     court(41.8906, 12.4856, 118, 96, 18, 26, "civic", "hipped", 20, "Domus Tiberiana"),
     rect(41.88555, 12.4885, 88, 16, 28, "civic", "flat", 28, "Septizodium"), // Pleiades 705506085
-    { rings: [circusRing(cmX, cmZ, 590, 134, 31)], use: "civic", roof: "flat", heightM: 22, year: 320, name: "Circus Maximus" },
-    { rings: [theatreRing(tmX, tmZ, 65, -24, 18)], use: "civic", roof: "flat", heightM: 32, year: 320, name: "Theatre of Marcellus" },
-    court(41.89268, 12.47857, 112, 104, 11, -24, "civic", "hipped", 14, "Porticus Octaviae"),
-    { rings: [ellipseRing(hercX, hercZ, 9.5, 9.5, 0, 16)], use: "church", roof: "dome", heightM: 13, year: 320, name: "Temple of Hercules Victor" },
+    { rings: [circusRing(cmX, cmZ, 590, 134, 31)], use: "civic", roof: "flat", heightM: 22, year: 320, name: "Circus Maximus", status: "excavated" },
+    { rings: [theatreRingAtCentroid(tmX, tmZ, 65, -24, 18)], use: "civic", roof: "flat", heightM: 32, year: 320, name: "Theatre of Marcellus", status: "excavated" },
+    court(41.89268, 12.47857, 112, 104, 11, -24, "civic", "hipped", 14, "Porticus Octaviae", "excavated"),
+    { rings: [ellipseRing(hercX, hercZ, 9.5, 9.5, 0, 16)], use: "church", roof: "dome", heightM: 13, year: 320, name: "Temple of Hercules Victor", status: "excavated" },
     rect(41.8892, 12.4809, 20, 11, -18, "church", "gabled", 12, "Temple of Portunus"),
     rect(41.8874, 12.4808, 72, 34, 8, "works", "hipped", 13, "Horrea Portus Tiberini"),
     // Temple of Aesculapius on Tiber Island.

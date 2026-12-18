@@ -17,11 +17,11 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 76 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 77 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 76);
+  assert.equal(entries.length, 77);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {

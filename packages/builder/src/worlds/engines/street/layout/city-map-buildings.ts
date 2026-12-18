@@ -1,5 +1,5 @@
 // A building of the decoded Amsterdam map (city-map-data.ts), in scene units.
-import type { BuildingUse, RoofShape } from "./city-map-format.ts";
+import type { BuildingStatus, BuildingUse, RoofShape } from "./city-map-format.ts";
 import type { RoofModel } from "./city-map-roof-model.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -16,6 +16,8 @@ export interface MapBuilding {
   base: number;
   year: number;
   name?: string;
+  // Provenance status when supplied by the map (historical cities).
+  status?: BuildingStatus;
   centre: Point2;
   box: MapBox;
   // An outline its parts draw instead (never drawn itself), with those parts; or the outline a part belongs to.

@@ -177,14 +177,54 @@ function romanBreakroom({ m, w, back, front }: Area): void {
   amphora(m, w / 2 - 0.45, back + 0.45, 0.95);
 }
 
+function romanWorkshopRoom({ m, w, back, front }: Area, name: string): void {
+  const key = name.toLowerCase();
+  const deep = Math.max(1.6, front - back), cz = back + deep * 0.5;
+  if (key.includes("marble") || key.includes("crane") || key.includes("marmor") || key.includes("quay") || key.includes("porphyry")) {
+    // Stonecutters' trestle, rough porphyry/giallo/marble blocks and chisels (zero modern desks).
+    const blocks = ["#ebe3d4", "#d8b266", "#743640", "#827f78"] as const;
+    const xs = along(-w / 2 + 1.1, w / 2 - 1.1, 2.2).slice(0, 3);
+    xs.forEach((x, i) => {
+      m.box(x, FLOOR, cz, 1.1, 0.72 + (i % 2) * 0.18, 0.85, blocks[i % blocks.length]!);
+      m.box(x, FLOOR + 0.72 + (i % 2) * 0.18, cz + 0.25, 0.34, 0.08, 0.12, TIMBER);
+    });
+    if (w >= 3.0) m.box(-w / 2 + 0.65, FLOOR, back + 0.45, 0.9, 0.76, 0.52, WOOD);
+    return;
+  }
+  if (key.includes("fullon") || key.includes("rins") || key.includes("tread") || key.includes("press")) {
+    // Stepped terracotta rinsing tubs and wooden wool drying frame.
+    for (const x of along(-w / 2 + 0.9, w / 2 - 0.9, 1.6).slice(0, 3)) {
+      m.box(x, FLOOR, cz, 1.05, 0.56, 0.98, TERRACOTTA);
+      m.ground(x, cz, 0.78, 0.72, FLOOR + 0.57, WATER_COOL);
+    }
+    if (w >= 2.6) m.box(0, FLOOR, back + 0.35, Math.min(2.2, w - 1.0), 1.25, 0.18, LINEN);
+    return;
+  }
+  if (key.includes("stable") || key.includes("chariot") || key.includes("green") || key.includes("red")) {
+    // Stone horse trough and timber stall divider.
+    m.box(0, FLOOR, back + 0.48, Math.min(2.2, w - 1.0), 0.65, 0.58, STONE);
+    m.ground(0, back + 0.48, Math.min(1.8, w - 1.4), 0.36, FLOOR + 0.66, WATER_COOL);
+    amphora(m, w / 2 - 0.45, front - 0.4, 0.95);
+    return;
+  }
+  // General Roman artisan workshop: single timber craft bench, amphorae and stone tool chest.
+  m.box(0, FLOOR, back + 0.65, Math.min(2.2, w - 1.0), 0.78, 0.72, WOOD);
+  amphora(m, -w / 2 + 0.45, front - 0.4, 0.95);
+  amphora(m, w / 2 - 0.45, front - 0.4, 0.85);
+}
+
 function romanDesks(area: Area, place: InteriorPlace, room: PlanRoom, grid: RomanDeskGrid): InteriorSeat[] {
   const { m, w, back } = area;
   const { xs, rows } = grid;
   const use = place.use || "archive";
   const seats: InteriorSeat[] = [];
+  // Only draw workstations for assigned people plus at most 2 spare stations (never pack a hall with rows of desks).
+  const maxStations = Math.max(room.people.length, Math.min(2, xs.length * rows.length));
   let k = 0;
   for (const z of rows) {
+    if (k >= maxStations) break;
     xs.forEach((x, j) => {
+      if (k >= maxStations) return;
       const p = room.people[k++];
       if (!p) {
         romanWorkstation(m, x, z, use);
@@ -210,12 +250,30 @@ export function furnishRomanPlanRoom(
   const name = room.name ?? "";
   const key = name.toLowerCase();
   const seats: InteriorSeat[] = [];
+  if (key.includes("rotunda of all gods") || key.includes("treadwheel crane quay") || key.includes("marmorarii carving shed")) {
+    // Bespoke cutaway landmark fixtures own the floor; seat assigned attendants quietly without spawning desks or pews.
+    room.people.forEach((p, i) => {
+      const sx = (i - (room.people.length - 1) / 2) * 0.9;
+      seats.push({ p, x: sx, z: 0, at: [sx, 0, 0], aisleX: sx, station: name });
+    });
+    return { label: room.name, seats, beds: [] };
+  }
   if (room.type === "bath" || /caldarium|tepidarium|frigidarium|natatio|balneum/.test(key)) {
     romanBathRoom(area, name);
   } else if (key.includes("palaestra")) {
     romanPalaestra(area);
   } else if (room.type === "chapel" || key.includes("cella") || key.includes("sanctuary")) {
     romanSanctuary(area);
+    room.people.forEach((p, i) => {
+      const sx = (i - (room.people.length - 1) / 2) * 0.85;
+      seats.push({ p, x: sx, z: area.front - 0.4, at: [sx, 0, area.front - 0.4], aisleX: sx, station: "Sanctuary Altar" });
+    });
+  } else if (room.type === "works" || room.type === "workshop" || place.use === "workshop" || place.use === "textiles") {
+    romanWorkshopRoom(area, name);
+    room.people.forEach((p, i) => {
+      const sx = (i - (room.people.length - 1) / 2) * 0.95;
+      seats.push({ p, x: sx, z: area.front - 0.45, at: [sx, 0, area.front - 0.45], aisleX: sx, station: name });
+    });
   } else if (room.type === "council") {
     romanTribunal(area);
     if (room.people.length) seats.push(...romanDesks(area, place, room, grid));

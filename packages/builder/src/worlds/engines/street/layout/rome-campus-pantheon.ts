@@ -18,6 +18,7 @@ import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES } from "./skin-rome-land
 const m2u = (metres: number): number => metres / M;
 
 export const PANTHEON_TOP = m2u(45.5);
+export const PANTHEON_FORECOURT_TOP = m2u(13.5);
 export const BASILICA_NEPTUNI_TOP = m2u(26);
 export const SAEPTA_TOP = m2u(15.5);
 export const ISEUM_TOP = m2u(17);
@@ -35,25 +36,19 @@ function northSignOf(f: LandmarkFrame): 1 | -1 {
 export function drawPantheon(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_MARBLE_LOOK, S = ROME_STONES;
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const nSign = northSignOf(f);
-  const northYaw = nSign > 0 ? f.yaw : f.yaw + Math.PI;
-  const marble = ancientPaint("whiteMarble", L.marble);
-  const stucco = ancientPaint("plaster", S.stucco);
-  const trav = ancientPaint("limestone", L.stone);
-  const greyGr = ancientPaint("limestone", S.greyGranite);
-  const pinkGr = ancientPaint("limestone", S.pinkGranite);
-  const giallo = ancientPaint("colouredMarble", S.gialloAntico);
-  const porphyry = ancientPaint("colouredMarble", S.porphyry);
-  const bronze = ancientPaint("bronze", S.bronze);
-  const gilt = ancientPaint("bronze", S.giltBronze);
-  const sectile = ancientPaint("sectile", L.marble);
+  const nSign = northSignOf(f), northYaw = nSign > 0 ? f.yaw : f.yaw + Math.PI;
+  const marble = ancientPaint("whiteMarble", L.marble), stucco = ancientPaint("plaster", S.stucco);
+  const trav = ancientPaint("limestone", L.stone), greyGr = ancientPaint("limestone", S.greyGranite);
+  const pinkGr = ancientPaint("limestone", S.pinkGranite), giallo = ancientPaint("colouredMarble", S.gialloAntico);
+  const porphyry = ancientPaint("colouredMarble", S.porphyry), bronze = ancientPaint("bronze", S.bronze);
+  const gilt = ancientPaint("bronze", S.giltBronze), sectile = ancientPaint("sectile", L.marble);
 
   retainingPlinth(m, map, outer, y0, trav);
   const podH = m2u(1.4), podium = y0 + podH;
   prism(m, outer, y0, podium, trav, marble);
 
-  // Rotunda centre sits toward the south half of the 56 x 72 m footprint; octastyle pronaos projects north!
-  const rotU = -nSign * m2u(7.8);
+  // Rotunda centre sits 27.6 m from the south apex of the composite rotunda+pronaos keyhole footprint!
+  const rotU = -nSign * Math.max(m2u(5), f.halfU - m2u(27.6));
   const [rx, rz] = f.at(rotU, 0);
   const outerR = m2u(27.6), innerR = m2u(21.65), oculusR = m2u(4.45);
   const drumH = m2u(30.4), tier1 = podium + m2u(10.8), tier2 = podium + m2u(20.6), drumTop = podium + drumH;
@@ -145,7 +140,7 @@ export function drawPantheon(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   }
 
   // Octastyle Corinthian Pronaos (34 x 13.6 m): 8 grey Mons Claudianus granite front shafts + 8 pink Aswan inner shafts!
-  const porchEndU = rotU + nSign * m2u(41.8);
+  const porchEndU = rotU + nSign * m2u(42.2);
   const colH = m2u(11.8), colR = m2u(0.74), entabH = m2u(3.2);
   const frontV = m2u(15.6);
   // 8 front grey Egyptian granite columns.
@@ -169,6 +164,47 @@ export function drawPantheon(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     roof: gilt, rib: gilt, gable: marble, tympanum: marble, gold: gilt, acroteria: true, ridgeAlongShort: true,
   });
   return domeTop + m2u(1.2);
+}
+
+/** Pantheon Forecourt (110 x 60 m): travertine marble piazza directly north of the Pantheon pronaos, framed by east &
+ *  west grey-granite Corinthian colonnades and a triple-arched north entrance gate (Arcus Pietatis) toward Via Recta. */
+export function drawPantheonForecourt(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ROME_MARBLE_LOOK, S = ROME_STONES;
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const nSign = northSignOf(f), northYaw = nSign > 0 ? f.yaw : f.yaw + Math.PI;
+  const marble = ancientPaint("whiteMarble", L.marble), trav = ancientPaint("limestone", L.stone);
+  const greyGr = ancientPaint("limestone", S.greyGranite), roof = ancientPaint("terracotta", L.roof);
+  const gilt = ancientPaint("bronze", S.giltBronze);
+  const pod = y0 + m2u(0.35), colH = m2u(8.2), roofTop = pod + colH + m2u(2.1), wing = m2u(6.5);
+
+  retainingPlinth(m, map, outer, y0, trav);
+  prism(m, outer, y0, pod, trav, trav);
+
+  // Flanking East & West Corinthian marble-and-granite colonnades (leaving south side wide open toward Pantheon pronaos!).
+  for (const side of [-1, 1] as const) {
+    const vOut = side * f.halfV, vIn = side * (f.halfV - wing);
+    const vLo = Math.min(vOut, vIn), vHi = Math.max(vOut, vIn);
+    const back = subRect(f, -f.halfU + m2u(2), f.halfU - m2u(2), side > 0 ? vOut - m2u(0.9) : vOut, side > 0 ? vOut : vOut + m2u(0.9));
+    walls(m, back, pod, pod + colH, marble);
+    const cols = Math.max(12, Math.min(20, Math.round((f.halfU * 2) / m2u(6.2))));
+    ancientColumnRow(m, f.at(-f.halfU + m2u(3), vIn), f.at(f.halfU - m2u(4), vIn), cols, pod, colH, m2u(0.38), "corinthian", greyGr, marble, f.yaw);
+    prism(m, subRect(f, -f.halfU + m2u(2), f.halfU - m2u(2), vLo, vHi), pod + colH, pod + colH + m2u(0.9), marble, roof);
+    prism(m, subRect(f, -f.halfU + m2u(2.4), f.halfU - m2u(2.4), vLo + m2u(0.5), vHi - m2u(0.5)), pod + colH + m2u(0.9), roofTop, roof, roof);
+  }
+
+  // Open triple-arched north marble entrance arch (Arcus Pietatis) at the Via Recta end of the forecourt!
+  const archU = nSign * (f.halfU - m2u(3.2));
+  const pierV = [-m2u(10.5), -m2u(4.2), m2u(4.2), m2u(10.5)] as const;
+  for (const pv of pierV) {
+    const [px, pz] = f.at(archU, pv);
+    m.box(px, pod, pz, m2u(3.2), m2u(9.6), m2u(2.8), marble, northYaw);
+    ancientColumnRow(m, f.at(archU + nSign * m2u(1.75), pv), f.at(archU + nSign * m2u(1.75), pv), 1, pod + m2u(1.0), m2u(7.2), m2u(0.34), "corinthian", greyGr, marble, northYaw);
+  }
+  const [ax, az] = f.at(archU, 0);
+  m.box(ax, pod + m2u(8.2), az, m2u(3.5), m2u(2.6), m2u(24.5), marble, northYaw);
+  m.box(ax, pod + m2u(10.8), az, m2u(2.8), m2u(1.6), m2u(19.5), marble, northYaw);
+  m.box(ax, pod + m2u(12.4), az, m2u(1.8), m2u(1.1), m2u(6.4), gilt, northYaw);
+  return pod + m2u(13.5);
 }
 
 /** Basilica of Neptune (Hadrianic three-bay groin-vaulted concrete hall directly south of the Pantheon). */
@@ -247,14 +283,10 @@ export function drawSaeptaJulia(m: CitySolids, map: CityMap, b: MapBuilding): nu
 export function drawIseumCampense(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_MARBLE_LOOK, B = ROME_BRICK_LOOK, S = ROME_STONES;
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const nSign = northSignOf(f);
-  const northYaw = nSign > 0 ? f.yaw : f.yaw + Math.PI;
-  const brick = ancientPaint("latericium", B.brick);
-  const marble = ancientPaint("whiteMarble", L.marble);
-  const redGr = ancientPaint("limestone", S.pinkGranite);
-  const greywacke = ancientPaint("basalt", "#4d574a");
-  const gilt = ancientPaint("bronze", S.giltBronze);
-  const roof = ancientPaint("terracotta", L.roof);
+  const nSign = northSignOf(f), northYaw = nSign > 0 ? f.yaw : f.yaw + Math.PI;
+  const brick = ancientPaint("latericium", B.brick), marble = ancientPaint("whiteMarble", L.marble);
+  const redGr = ancientPaint("limestone", S.pinkGranite), greywacke = ancientPaint("basalt", "#4d574a");
+  const gilt = ancientPaint("bronze", S.giltBronze), roof = ancientPaint("terracotta", L.roof);
   const pod = y0 + m2u(0.6), wallH = m2u(9.4);
 
   retainingPlinth(m, map, outer, y0, L.stone);
@@ -285,15 +317,35 @@ export function drawIseumCampense(m: CitySolids, map: CityMap, b: MapBuilding): 
     attribute: "sceptre", headgear: "diadem", body: marble, drapery: greywacke, accent: gilt, pedestalH: 1.5, pedestalStone: marble,
   });
 
-  // Central dromos: Triple-arched Arcus ad Isis, 4 couchant Egyptian greywacke sphinxes & reclining River Gods Nile & Tiber!
-  const [arX, arZ] = f.at(0, 0);
-  m.box(arX, pod, arZ, m2u(3.6), m2u(11.5), f.halfV * 1.15, marble, f.yaw);
+  // Central dromos: Open triple-arched Arcus ad Isis gateway (4 piers + engaged granite columns + open bays + attic),
+  // 4 couchant Egyptian greywacke sphinxes & sculpted reclining River Gods Nile & Tiber flanking the water canal!
+  const archSpan = Math.min(f.halfV - wing * 0.7, m2u(16));
+  const piers = [-archSpan * 0.88, -archSpan * 0.34, archSpan * 0.34, archSpan * 0.88] as const;
+  for (const pv of piers) {
+    const [px, pz] = f.at(0, pv);
+    m.box(px, pod, pz, m2u(3.4), m2u(9.2), m2u(2.4), marble, f.yaw);
+    for (const faceSign of [-1, 1] as const) {
+      ancientColumnRow(
+        m, f.at(faceSign * m2u(1.9), pv), f.at(faceSign * m2u(1.9), pv),
+        1, pod + m2u(0.9), m2u(7.4), m2u(0.32), "corinthian", redGr, marble, f.yaw,
+      );
+    }
+  }
+  // Open side arch lintels + higher central archway lintel & carved marble attic with gilded Isiac Baris emblem!
   for (const side of [-1, 1] as const) {
-    // Central water canal flanked by colossal reclining Nile (east) and Tiber (west) river gods!
-    const [cx, cz] = f.at(-nSign * f.halfU * 0.2, 0);
-    m.box(cx, pod, cz, m2u(24), m2u(0.35), m2u(4.8), marble, f.yaw);
-    m.box(cx, pod + m2u(0.32), cz, m2u(22), m2u(0.08), m2u(3.8), L.water, f.yaw);
-    recliningRiverGod(m, f.at(-nSign * f.halfU * 0.2, side * m2u(5.6)), pod, f.yaw + (side > 0 ? Math.PI : 0), 3.4, marble, L.water, gilt);
+    const [sx2, sz2] = f.at(0, side * archSpan * 0.61);
+    m.box(sx2, pod + m2u(6.4), sz2, m2u(3.2), m2u(2.8), archSpan * 0.54, marble, f.yaw);
+  }
+  const [arX, arZ] = f.at(0, 0);
+  m.box(arX, pod + m2u(8.4), arZ, m2u(3.6), m2u(1.6), archSpan * 1.98, marble, f.yaw);
+  m.box(arX, pod + m2u(10.0), arZ, m2u(2.8), m2u(1.8), archSpan * 1.56, marble, f.yaw);
+  m.box(arX, pod + m2u(11.8), arZ, m2u(1.8), m2u(1.3), m2u(5.2), gilt, f.yaw);
+  // Central water canal flanked by sculpted reclining Nile (east) and Tiber (west) river gods + 4 couchant sphinxes!
+  const [cx, cz] = f.at(-nSign * f.halfU * 0.2, 0);
+  m.box(cx, pod, cz, m2u(24), m2u(0.35), m2u(4.8), marble, f.yaw);
+  m.box(cx, pod + m2u(0.32), cz, m2u(22), m2u(0.08), m2u(3.8), L.water, f.yaw);
+  for (const side of [-1, 1] as const) {
+    recliningRiverGod(m, f.at(-nSign * f.halfU * 0.2, side * m2u(5.6)), pod, f.yaw + (side > 0 ? Math.PI : 0), 3.6, marble, L.water, gilt);
     for (const dU of [0.18, 0.34]) {
       egyptianSphinx(m, f.at(nSign * f.halfU * dU, side * m2u(7.5)), pod, f.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 2.4, greywacke, marble);
     }

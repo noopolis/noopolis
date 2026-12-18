@@ -85,7 +85,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     publicius: p(41.8857, 12.4830), aventineTop: p(41.8846, 12.4838),
     ostiensisMid: p(41.8850, 12.4791), ostiensisS: p(41.8836, 12.4778),
     // Campus Martius.
-    campusS: p(41.89205, 12.47655), campusMid: p(41.89335, 12.47645), argentina: p(41.89468, 12.47745), botteghe: p(41.89468, 12.48105),
+    campusS: p(41.89205, 12.47655), campusMid: p(41.89335, 12.47645), argentina: p(41.89480, 12.47745), botteghe: p(41.89480, 12.48105),
     // Transtiberim.
     piscinula: p(41.8889, 12.4774), aureliaMid: p(41.8891, 12.4760), aureliaW: p(41.8894, 12.4742),
     trastS: p(41.8875, 12.4782),
@@ -141,7 +141,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     way("street", undefined, 7, [n.holitorium, fabBank, n.campusS, n.campusMid, n.argentina], insula),
     way("street", undefined, 7, [n.argentina, n.botteghe, n.viaLataS], insula),
     ...buildCampusMartiusWays(proj, tiber, {
-      viaLataN: n.viaLataN, viaLataS: n.viaLataS, argentina: n.argentina, botteghe: n.botteghe, campusS: n.campusS,
+      viaLataN: n.viaLataN, viaLataS: n.viaLataS, argentina: n.argentina, botteghe: n.botteghe, campusS: n.campusS, holitorium: n.holitorium,
     }),
     // Bridges at their Pleiades points (A), Pons Sublicius placed by the literature only (C).
     way("street", "Pons Fabricius", 7, [fabBank, fabIsland], bridge),

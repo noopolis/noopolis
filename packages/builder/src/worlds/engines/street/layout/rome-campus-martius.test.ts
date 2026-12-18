@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids } from "../../../shared/layout/index.ts";
+import { citySolids, footprintFloor } from "../../../shared/layout/index.ts";
+import { romeSociety } from "../../../../simulation/cities/rome-society.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { buildingFinishes } from "./ancient-finishes.ts";
 import { isSafeInscription, isValidShippedCredit } from "./ancient-paintings-types.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
@@ -84,6 +86,7 @@ test("Campus Martius AD 320 terrain sits 4 to 8 m below modern bare ground (11.5
     const h = elevAsl(lat, lon);
     assert.ok(h >= 11.2 && h <= 15.2, `${site} AD 320 level expected 11.2-15.2 m a.s.l., got ${h.toFixed(2)} m`);
   }
+  assert.match(map.attribution, /OpenStreetMap contributors \(ODbL 1\.0/);
   assert.match(map.attribution, /Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma/);
   assert.match(map.attribution, /https:\/\/www\.archeositarproject\.it\/open-data\//);
   assert.match(map.attribution, /CC BY-SA 4\.0/);
@@ -138,4 +141,54 @@ test("Campus Martius finishes, inscriptions, statues and bespoke geometry stay a
     const gapM = (minY - ringMin) * CITY_UNIT;
     assert.ok(gapM <= 0.35, `${b.name} floats ${gapM.toFixed(2)} m above lowest terrain corner`);
   }
+});
+
+test("Round 2 plan, status honesty, Pantheon circular cutaway and Ara Coeli plinth guarantees hold", () => {
+  const map = cityMap("rome");
+  const byName = (name: string) => map.buildings.find((b) => b.name === name && !b.hidden)!;
+
+  // 1. Pantheon keyhole rotunda+pronaos footprint + real circular cutaway (zero pews, zero partitions).
+  const pantheon = byName("Pantheon");
+  assert.ok(pantheon.rings[0]!.length >= 20, `Pantheon ring must be rotunda+pronaos, got ${pantheon.rings[0]!.length} verts`);
+  assert.equal(pantheon.status, "excavated");
+  const scene = cityMapScene(romeSociety(), false, false);
+  const panthB = scene.buildings.get("cm-pantheon")!;
+  const panthFloor = footprintFloor(panthB as Parameters<typeof footprintFloor>[0], 0);
+  assert.equal(panthFloor.partitions.length, 0, "Pantheon cutaway has no rectilinear partition walls");
+  assert.equal(panthFloor.fixtures.length, 0, "Pantheon cutaway has zero pews or kit office fixtures");
+  assert.ok(panthFloor.labels.some((l) => /Oculus/.test(l.name)), "Pantheon cutaway includes coffered oculus");
+
+  // 2. Plan scale & river bank: Saepta 310 x 120 m, Forecourt 110 x 60 m, Marble Yards on Tiber bank, Ara Coeli plinth < 1.5 m.
+  const dimsM = (name: string): [number, number] => {
+    const b = byName(name);
+    return [(b.box[1] - b.box[0]) * CITY_UNIT, (b.box[3] - b.box[2]) * CITY_UNIT];
+  };
+  const [sw, sd] = dimsM("Saepta Julia");
+  assert.ok(Math.abs(sw - 120) <= 2 && Math.abs(sd - 310) <= 2, `Saepta Julia expected 120x310 m, got ${sw.toFixed(1)}x${sd.toFixed(1)}`);
+  const [fw, fd] = dimsM("Pantheon Forecourt Colonnade");
+  assert.ok(Math.abs(fw - 60) <= 2 && Math.abs(fd - 110) <= 2, `Pantheon Forecourt expected 60x110 m, got ${fw.toFixed(1)}x${fd.toFixed(1)}`);
+
+  const tdn = byName("Tor di Nona Marble Yards");
+  const river = map.water[0]![0]!;
+  let minRiverM = Infinity;
+  for (const pt of tdn.rings[0]!) {
+    for (let i = 0; i < river.length; i++) {
+      const a = river[i]!, b = river[(i + 1) % river.length]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dz) / l2)) : 0;
+      minRiverM = Math.min(minRiverM, Math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dz)) * CITY_UNIT);
+    }
+  }
+  assert.ok(minRiverM <= 5, `Tor di Nona Marble Yards must sit on Tiber bank (<= 5 m), got ${minRiverM.toFixed(1)} m`);
+
+  const ara = byName("Insula dell'Ara Coeli");
+  const araDrop = ara.base * CITY_UNIT - Math.min(...ara.rings[0]!.map(([x, z]) => map.groundOffset(x, z) * CITY_UNIT));
+  assert.ok(araDrop <= 1.5, `Insula dell'Ara Coeli plinth drop must be <= 1.5 m, got ${araDrop.toFixed(2)} m`);
+
+  // 3. Status honesty exposed in map.json.
+  assert.equal(byName("Via Lata Courtyard Insula").status, "reconstructed");
+  assert.equal(byName("Tor di Nona Marble Yards").status, "reconstructed");
+  assert.equal(byName("Fullonica Teatro di Marcello").status, "reconstructed");
+  assert.equal(byName("Porticus Europae").status, "guessed");
+  assert.equal(byName("Saepta Julia").status, "attested_fur");
 });

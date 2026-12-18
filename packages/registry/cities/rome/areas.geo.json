@@ -209,7 +209,7 @@
       "type": "Feature",
       "id": "theatre-marcellus",
       "properties": { "role": "landmark", "name": "Theatre of Marcellus" },
-      "geometry": { "type": "Point", "coordinates": [12.4799, 41.8919] }
+      "geometry": { "type": "Point", "coordinates": [12.47965, 41.89195] }
     },
     {
       "type": "Feature",
@@ -237,6 +237,12 @@
     },
     {
       "type": "Feature",
+      "id": "pantheon-forecourt",
+      "properties": { "role": "landmark", "name": "Pantheon Forecourt Colonnade" },
+      "geometry": { "type": "Point", "coordinates": [12.47683, 41.89955] }
+    },
+    {
+      "type": "Feature",
       "id": "basilica-neptuni",
       "properties": { "role": "landmark", "name": "Basilica Neptuni" },
       "geometry": { "type": "Point", "coordinates": [12.47679, 41.89820] }
@@ -245,7 +251,7 @@
       "type": "Feature",
       "id": "thermae-agrippae",
       "properties": { "role": "landmark", "name": "Thermae Agrippae" },
-      "geometry": { "type": "Point", "coordinates": [12.47700, 41.89693] }
+      "geometry": { "type": "Point", "coordinates": [12.47672, 41.89693] }
     },
     {
       "type": "Feature",
@@ -257,31 +263,31 @@
       "type": "Feature",
       "id": "thermae-alexandrinae",
       "properties": { "role": "landmark", "name": "Thermae Alexandrinae" },
-      "geometry": { "type": "Point", "coordinates": [12.47498, 41.89896] }
+      "geometry": { "type": "Point", "coordinates": [12.47492, 41.89896] }
     },
     {
       "type": "Feature",
       "id": "saepta-julia",
       "properties": { "role": "landmark", "name": "Saepta Julia" },
-      "geometry": { "type": "Point", "coordinates": [12.47758, 41.89840] }
+      "geometry": { "type": "Point", "coordinates": [12.47808, 41.89818] }
     },
     {
       "type": "Feature",
       "id": "temple-minerva-chalcidica",
       "properties": { "role": "landmark", "name": "Temple of Minerva Chalcidica" },
-      "geometry": { "type": "Point", "coordinates": [12.47802, 41.89805] }
+      "geometry": { "type": "Point", "coordinates": [12.47898, 41.89655] }
     },
     {
       "type": "Feature",
       "id": "iseum-campense",
       "properties": { "role": "landmark", "name": "Iseum Campense" },
-      "geometry": { "type": "Point", "coordinates": [12.47856, 41.89798] }
+      "geometry": { "type": "Point", "coordinates": [12.47930, 41.89795] }
     },
     {
       "type": "Feature",
       "id": "iseum-obelisks",
       "properties": { "role": "landmark", "name": "Obelisks of the Iseum" },
-      "geometry": { "type": "Point", "coordinates": [12.47856, 41.89815] }
+      "geometry": { "type": "Point", "coordinates": [12.47930, 41.89815] }
     },
     {
       "type": "Feature",
@@ -299,13 +305,13 @@
       "type": "Feature",
       "id": "theatre-pompei",
       "properties": { "role": "landmark", "name": "Theatre of Pompey" },
-      "geometry": { "type": "Point", "coordinates": [12.47375, 41.89517] }
+      "geometry": { "type": "Point", "coordinates": [12.47380, 41.89525] }
     },
     {
       "type": "Feature",
       "id": "porticus-pompei",
       "properties": { "role": "landmark", "name": "Porticus Pompei" },
-      "geometry": { "type": "Point", "coordinates": [12.47536, 41.89518] }
+      "geometry": { "type": "Point", "coordinates": [12.47533, 41.89522] }
     },
     {
       "type": "Feature",
@@ -353,31 +359,31 @@
       "type": "Feature",
       "id": "porticus-minucia",
       "properties": { "role": "landmark", "name": "Porticus Minucia Frumentaria" },
-      "geometry": { "type": "Point", "coordinates": [12.47886, 41.89522] }
+      "geometry": { "type": "Point", "coordinates": [12.47896, 41.89542] }
     },
     {
       "type": "Feature",
       "id": "temple-nymphs",
       "properties": { "role": "landmark", "name": "Temple of the Nymphs" },
-      "geometry": { "type": "Point", "coordinates": [12.47886, 41.89522] }
+      "geometry": { "type": "Point", "coordinates": [12.47896, 41.89542] }
     },
     {
       "type": "Feature",
       "id": "theatre-balbi",
       "properties": { "role": "landmark", "name": "Theatre of Balbus" },
-      "geometry": { "type": "Point", "coordinates": [12.47852, 41.89410] }
+      "geometry": { "type": "Point", "coordinates": [12.47860, 41.89438] }
     },
     {
       "type": "Feature",
       "id": "crypta-balbi",
       "properties": { "role": "landmark", "name": "Crypta Balbi" },
-      "geometry": { "type": "Point", "coordinates": [12.47940, 41.89410] }
+      "geometry": { "type": "Point", "coordinates": [12.47944, 41.89438] }
     },
     {
       "type": "Feature",
       "id": "divorum",
       "properties": { "role": "landmark", "name": "Divorum" },
-      "geometry": { "type": "Point", "coordinates": [12.48032, 41.89606] }
+      "geometry": { "type": "Point", "coordinates": [12.48038, 41.89606] }
     },
     {
       "type": "Feature",
@@ -389,13 +395,13 @@
       "type": "Feature",
       "id": "temple-apollo-sosianus",
       "properties": { "role": "landmark", "name": "Temple of Apollo Sosianus" },
-      "geometry": { "type": "Point", "coordinates": [12.47964, 41.89278] }
+      "geometry": { "type": "Point", "coordinates": [12.47955, 41.89250] }
     },
     {
       "type": "Feature",
       "id": "temple-bellona",
       "properties": { "role": "landmark", "name": "Temple of Bellona" },
-      "geometry": { "type": "Point", "coordinates": [12.47998, 41.89268] }
+      "geometry": { "type": "Point", "coordinates": [12.47992, 41.89244] }
     },
     {
       "type": "Feature",
@@ -431,7 +437,7 @@
       "type": "Feature",
       "id": "temple-matidia",
       "properties": { "role": "landmark", "name": "Temple of Diva Matidia" },
-      "geometry": { "type": "Point", "coordinates": [12.47825, 41.89972] }
+      "geometry": { "type": "Point", "coordinates": [12.47825, 41.89982] }
     },
     {
       "type": "Feature",
@@ -533,7 +539,7 @@
       "type": "Feature",
       "id": "marble-yards-tor-di-nona",
       "properties": { "role": "landmark", "name": "Tor di Nona Marble Yards" },
-      "geometry": { "type": "Point", "coordinates": [12.47110, 41.90118] }
+      "geometry": { "type": "Point", "coordinates": [12.47133, 41.90211] }
     },
     {
       "type": "Feature",
@@ -569,7 +575,7 @@
       "type": "Feature",
       "id": "insula-via-lata",
       "properties": { "role": "landmark", "name": "Via Lata Courtyard Insula" },
-      "geometry": { "type": "Point", "coordinates": [12.48010, 41.89750] }
+      "geometry": { "type": "Point", "coordinates": [12.48025, 41.89750] }
     },
     {
       "type": "Feature",

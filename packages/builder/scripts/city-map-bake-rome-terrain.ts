@@ -104,15 +104,16 @@ export async function buildRomeTerrain(
   };
   const buildingBaseM = (ring: readonly P[]): number => {
     if (!ring.length) return 0;
-    let max = -Infinity, sum = 0;
+    let min = Infinity, max = -Infinity, sum = 0;
     for (const [x, z] of ring) {
       const h = elevMetres(x, z);
+      if (h < min) min = h;
       if (h > max) max = h;
       sum += h;
     }
-    // Uphill bias (30% toward the highest corner) so uphill walls are never buried while downhill walls stand on plinths.
     const mean = sum / ring.length;
-    return Math.round((mean * 0.7 + max * 0.3) * 10) / 10;
+    // Slight uphill bias on gentle grades, capped at 1.8 m above the lowest corner so hillside insulae never perch on 6 m plinths.
+    return Math.round(Math.min(mean * 0.7 + max * 0.3, min + 1.8) * 10) / 10;
   };
 
   return { ...encoded, elevMetres, buildingBaseM };
