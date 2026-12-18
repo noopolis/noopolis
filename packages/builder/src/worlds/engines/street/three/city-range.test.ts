@@ -65,3 +65,43 @@ test("fields taper to one plain before the mesh extends beyond Pompeii", () => {
   }
   assert.equal(colours.size, 1, "individual fields would stretch into long stripes");
 });
+
+test("Rome has no inland sea and Athens sea posts share one physical level", () => {
+  assert.ok(!cityMap("rome").horizon!.biomes.includes(1));
+  const sea = cityMap("athens").horizon!;
+  assert.ok(sea.biomes.includes(1));
+  sea.biomes.forEach((v, i) => {
+    if (v === 1) assert.ok(Math.abs(sea.heights[i]! * CITY_UNIT + 44) < 1e-4);
+  });
+});
+
+for (const id of ["rome", "athens", "pompeii"]) {
+  test(id + " fades to a single level and colour before the survey stops", () => {
+    const map = cityMap(id), hz = map.horizon!;
+    const [l, r, n, f] = hz.bounds;
+    const v = cityBackdrop(map, new Set()).horizon!()!.vertices;
+    const edge = new Set<string>();
+    for (let i = 0; i < v.length; i += terrainGroundFloats) {
+      const x = v[i]!, z = v[i + 2]!;
+      if (x > l + 1 && x < r - 1 && z > n + 1 && z < f - 1) continue;
+      assert.notEqual(v[i + 6], Surface.water);
+      assert.ok(Math.abs((v[i + 1]! - .3) * CITY_UNIT - (id === "athens" ? -44 : 0)) < 1e-4);
+      edge.add(v.subarray(i + 3, i + 7).join());
+    }
+    assert.equal(edge.size, 1);
+  });
+}
+
+test("the Sarno uses the projected banks, not alternating water triangles in the field grid", () => {
+  const map = cityMap("pompeii"), hz = map.horizon!;
+  assert.ok(hz.river && pointInRing([600, 450], hz.river));
+  const v = cityBackdrop(map, new Set()).horizon!()!.vertices;
+  const cells = (hz.rows - 1) * (hz.cols - 1) * 6 * terrainGroundFloats;
+  let channel = 0;
+  for (let i = 0; i < v.length; i += terrainGroundFloats) {
+    if (v[i]! < 0 || v[i + 6] !== Surface.water) continue;
+    assert.ok(i >= cells);
+    channel++;
+  }
+  assert.ok(channel > 0);
+});

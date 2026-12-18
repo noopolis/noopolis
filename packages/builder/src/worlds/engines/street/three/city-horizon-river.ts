@@ -5,6 +5,7 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { Surface, terrainGroundFloats as stride } from "../../../shared/three/index.ts";
 import { clipConvexPolygon } from "../layout/city-map-clip.ts";
 import type { MapHorizon } from "../layout/city-map-data.ts";
+import { HAZE, surveyWeight } from "./city-horizon-fade.ts";
 import { triangulate, type Rgb } from "./city-backdrop-sink.ts";
 
 export function* riverVertices(hz: MapHorizon, ground: Float32Array, color: Rgb): WorkSteps<number[]> {
@@ -25,7 +26,10 @@ export function* riverVertices(hz: MapHorizon, ground: Float32Array, color: Rgb)
     const push = ([x, z]: Point2) => {
       const u = ((x - a[0]) * cz - (z - a[1]) * cx) / det;
       const v = ((z - a[1]) * bx - (x - a[0]) * bz) / det;
-      out.push(x, y + by * u + cy * v + .04, z, ...color, Surface.water, 0, 1, 0);
+      const weight = surveyWeight(hz.bounds, x, z);
+      const tint = (i: number) => HAZE[i]! + (color[i]! - HAZE[i]!) * weight;
+      out.push(x, y + by * u + cy * v + .04 * weight, z, tint(0), tint(1), tint(2),
+        weight < .2 ? Surface.grass : Surface.water, 0, 1, 0);
     };
     for (let k = 2; k < piece.length; k++) {
       push(piece[0]!); push(piece[k]!); push(piece[k - 1]!);

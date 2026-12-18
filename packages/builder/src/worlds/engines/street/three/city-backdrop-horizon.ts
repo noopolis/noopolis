@@ -10,6 +10,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
+import { HAZE, surveyWeight } from "./city-horizon-fade.ts";
 import { riverVertices } from "./city-horizon-river.ts";
 import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
 
@@ -173,6 +174,21 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     }
   }
 
+  // Level the ground before the final two rows. A coastal survey meets
+  // its plain at sea level, even when the city uses a different datum.
+  const sea = biomes.indexOf(1);
+  const level = sea < 0 ? 0 : heights[sea]!;
+  const weights = new Float32Array(heights.length);
+  for (let r = 0; r < rows; r++) {
+    if (r % 16 === 0) yield;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const weight = surveyWeight(bounds, x0 + c * dx, z0 + r * dz);
+      weights[i] = weight;
+      heights[i] = level + (heights[i]! - level) * weight;
+    }
+  }
+
   // Smooth unit normals via central finite differences.
   const normals = new Float32Array(cols * rows * 3);
   for (let r = 0; r < rows; r++) {
@@ -209,7 +225,9 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
         || (c + 1 < cols && biomes[idx + 1] === 1)
         || (r > 0 && biomes[idx - cols] === 1)
         || (r + 1 < rows && biomes[idx + cols] === 1);
-      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biomes[idx]!, seaNear, hasFeatures);
+      // River cells mark the carved bed. Its precise banks are drawn separately.
+      const biome = hz.river && biomes[idx] === 2 ? 0 : biomes[idx]!;
+      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biome, seaNear, hasFeatures);
       const ex = x < ml ? ml - x : x > mr ? x - mr : 0;
       const ez = z < mn ? mn - z : z > mf ? z - mf : 0;
       const edgeDist = Math.hypot(ex, ez);
@@ -222,14 +240,10 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
         color = mix(local, styled.color, blend);
         if (edgeDist < 32) surface = landSurface;
       }
-      // Stop individual field colours before the outer triangles stretch over kilometres.
-      if (hasFeatures && biomes[idx] !== 1) {
-        const cells = Math.min(c, r, cols - 1 - c, rows - 1 - r);
-        if (cells < 6) {
-          const t = cells / 6;
-          color = mix(PLAIN_LOW, color, t * t * (3 - 2 * t));
-          if (!cells) surface = Surface.grass;
-        }
+      const weight = weights[idx]!;
+      if (weight < 1) {
+        color = mix(HAZE, color, weight);
+        if (weight < .2) surface = Surface.grass;
       }
       const o = idx * 4;
       colors[o] = color[0];
@@ -239,37 +253,18 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     }
   }
 
-  // Keep the floor continuous under map.bounds while the city tiles load.
-  // Two extra rows around the survey. Ease out to a level plain first, then extend that
-  // plane beyond even a shallow orbit. Only this separate depth pass needs the extra reach.
+  // The perimeter already has one colour, normal and height. Extend
+  // that neutral plane only, with no land cover sampled outside the grid.
   const limit = 50000;
-  const extra = (d: number) => Math.sign(d) * (Math.abs(d) === 2 ? limit : 800);
-  const quadCount = (rows + 3) * (cols + 3);
-  const vertices = new Float32Array(quadCount * 6 * terrainGroundFloats);
+  const vertices = new Float32Array((rows + 1) * (cols + 1) * 6 * terrainGroundFloats);
   let at = 0;
   const push = (c: number, r: number): void => {
     const col = Math.min(cols - 1, Math.max(0, c)), row = Math.min(rows - 1, Math.max(0, r));
     const idx = row * cols + col;
-    const ring = Math.max(Math.abs(c - col), Math.abs(r - row));
-    const x = x0 + col * dx + extra(c - col);
-    const z = z0 + row * dz + extra(r - row);
-    const y = GROUND_Y + (ring ? 0 : heights[idx]!);
     const co = idx * 4, no = idx * 3;
-    vertices[at++] = x;
-    vertices[at++] = y;
-    vertices[at++] = z;
-    if (ring) {
-      const sea = biomes[idx] === 1;
-      const color = sea ? SEA_DEEP : PLAIN_DRY;
-      vertices[at++] = color[0];
-      vertices[at++] = color[1];
-      vertices[at++] = color[2];
-      vertices[at++] = sea ? Surface.water : Surface.grass;
-      vertices[at++] = 0;
-      vertices[at++] = 1;
-      vertices[at++] = 0;
-      return;
-    }
+    vertices[at++] = x0 + col * dx + (c - col) * limit;
+    vertices[at++] = GROUND_Y + heights[idx]!;
+    vertices[at++] = z0 + row * dz + (r - row) * limit;
     vertices[at++] = colors[co]!;
     vertices[at++] = colors[co + 1]!;
     vertices[at++] = colors[co + 2]!;
@@ -294,8 +289,8 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     }
   }
 
-  for (let r = -2; r <= rows; r++) {
-    for (let c = -2; c <= cols; c++) {
+  for (let r = -1; r < rows; r++) {
+    for (let c = -1; c < cols; c++) {
       if (r >= 0 && r < rows - 1 && c >= 0 && c < cols - 1) continue;
       push(c, r); push(c, r + 1); push(c + 1, r + 1);
       push(c, r); push(c + 1, r + 1); push(c + 1, r);
@@ -309,8 +304,9 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     surface.set(water, at);
   }
   yield;
+  const relief = { ...hz, heights };
   const structures = hz.features
-    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(hz, x, z))
+    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(relief, x, z))
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
   return { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
