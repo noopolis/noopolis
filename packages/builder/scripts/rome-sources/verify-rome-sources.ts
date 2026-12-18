@@ -1,0 +1,214 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+interface BaseRecord {
+  id?: string;
+  lon?: number | null;
+  lat?: number | null;
+  address?: string | null;
+  temple_or_place?: string | null;
+  source?: string;
+  licence?: string;
+  status?: string;
+  district?: string;
+  name?: string;
+  subject?: string;
+  deity_or_figure?: string;
+  classical_type?: string;
+  commons_title?: string;
+  url?: string;
+  local_file?: string;
+  rooms?: Array<{ code?: string; function?: string; dimensions_m?: string }>;
+}
+
+interface DatasetFile {
+  kind?: string;
+  district?: string;
+  districts?: BaseRecord[];
+  places?: BaseRecord[];
+  buildings?: BaseRecord[];
+  items?: BaseRecord[];
+  images?: BaseRecord[];
+  rejected?: Array<{ candidate: string; reason: string }>;
+}
+
+const VALID_STATUS = new Set(["excavated", "attested_fur", "reconstructed", "guessed"]);
+const FORBIDDEN_SOURCES = [/google\s*(earth|3d\s*tiles|maps|street\s*view)/i];
+const FORBIDDEN_IMAGE_LICENCES = [
+  /cc\s*by-sa/i,
+  /cc\s*by-nc/i,
+  /noncommercial/i,
+  /all\s*rights\s*reserved/i,
+  /restricted/i,
+];
+const FORBIDDEN_SEXUAL = [
+  /\bpriapus\b/i,
+  /\bphall(us|ic)\b/i,
+  /\berotic\b/i,
+  /\bpornograph/i,
+  /\blupanar\b/i,
+  /\bbrothel\b/i,
+  /\bpedic/i,
+  /\bfellat/i,
+  /\bfutuo\b/i,
+];
+const ALLOWED_IMAGE_LICENCES = [
+  /^public\s*domain$/i,
+  /^pd$/i,
+  /^cc0(\s*1\.0)?$/i,
+  /^cc\s*by(\s*[0-9.]+)?$/i,
+];
+
+const here = dirname(fileURLToPath(import.meta.url));
+const evidenceDir = resolve(here, "../../../../../.local-evidence/cities/rome/sources");
+const imageRoot = join(evidenceDir, "images");
+const creditsCsvPath = join(imageRoot, "credits.csv");
+
+const errors: string[] = [];
+const summary: Record<string, { total: number; cm: number }> = {};
+
+const creditedFiles = new Set<string>();
+if (existsSync(creditsCsvPath)) {
+  const rows = readFileSync(creditsCsvPath, "utf8").split(/\r?\n/).slice(1);
+  for (const row of rows) {
+    const trimmed = row.trim();
+    if (!trimmed) continue;
+    const fname = trimmed.split(",")[0]?.replace(/^"|"$/g, "");
+    if (fname) creditedFiles.add(fname);
+  }
+}
+
+function checkLineLimitAndEmDash(filePath: string, label: string): void {
+  const raw = readFileSync(filePath, "utf8");
+  const lines = raw.split("\n");
+  if (lines.length > 399) {
+    errors.push(`${label}: exceeds 399-line limit (${lines.length} lines)`);
+  }
+  if (raw.includes("\u2014")) {
+    errors.push(`${label}: contains forbidden em dash`);
+  }
+}
+
+function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: boolean): void {
+  const loc = `${file}[${idx}]`;
+  const hasCoords = typeof rec.lon === "number" && typeof rec.lat === "number";
+  const hasPlace = Boolean(rec.address || rec.temple_or_place || rec.name || rec.subject);
+  if (!hasCoords && !isImageFile && !hasPlace) {
+    errors.push(`${loc}: missing coordinates and place identifier`);
+  }
+  if (hasCoords) {
+    if ((rec.lat as number) < 41.86 || (rec.lat as number) > 41.93 || (rec.lon as number) < 12.44 || (rec.lon as number) > 12.54) {
+      errors.push(`${loc}: coordinates out of Rome bounds (${rec.lat}, ${rec.lon})`);
+    }
+  }
+  if (!rec.source || rec.source.trim().length === 0) {
+    errors.push(`${loc}: missing source`);
+  }
+  if (!rec.licence || rec.licence.trim().length === 0) {
+    errors.push(`${loc}: missing licence`);
+  }
+  if (!rec.status || !VALID_STATUS.has(rec.status)) {
+    errors.push(`${loc}: invalid status "${String(rec.status)}"`);
+  }
+
+  const sourceCheck = `${rec.source ?? ""} ${rec.url ?? ""} ${rec.commons_title ?? ""}`;
+  for (const pat of FORBIDDEN_SOURCES) {
+    if (pat.test(sourceCheck)) {
+      errors.push(`${loc}: forbidden source pattern ${pat} matched in "${sourceCheck}"`);
+    }
+  }
+
+  const contentFields = [rec.name, rec.subject, rec.deity_or_figure, rec.classical_type, rec.commons_title, rec.url]
+    .filter((v): v is string => typeof v === "string")
+    .join(" ");
+  for (const pat of FORBIDDEN_SEXUAL) {
+    if (pat.test(contentFields)) {
+      errors.push(`${loc}: sexual/erotic exclusion triggered (${pat}) in "${contentFields}"`);
+    }
+  }
+
+  if (isImageFile) {
+    const lic = (rec.licence ?? "").trim();
+    for (const bad of FORBIDDEN_IMAGE_LICENCES) {
+      if (bad.test(lic)) {
+        errors.push(`${loc}: disallowed image licence "${lic}"`);
+      }
+    }
+    if (!ALLOWED_IMAGE_LICENCES.some((ok) => ok.test(lic))) {
+      errors.push(`${loc}: image licence "${lic}" not in PD/CC0/CC BY allowlist`);
+    }
+    if (!rec.local_file) {
+      errors.push(`${loc}: missing local_file`);
+    } else if (existsSync(imageRoot)) {
+      const fname = rec.local_file.split("/").pop() ?? "";
+      const fullPath = join(imageRoot, fname);
+      if (!existsSync(fullPath) || statSync(fullPath).size < 2000) {
+        errors.push(`${loc}: local image missing or too small at ${fullPath}`);
+      }
+      if (creditedFiles.size > 0 && !creditedFiles.has(fname)) {
+        errors.push(`${loc}: local image "${fname}" missing from credits.csv`);
+      }
+    }
+  }
+}
+
+const allFiles = readdirSync(here).sort();
+for (const fname of allFiles) {
+  const full = join(here, fname);
+  if (fname === "CLAUDE.md") continue;
+  checkLineLimitAndEmDash(full, fname);
+  if (!fname.endsWith(".json")) continue;
+
+  const data = JSON.parse(readFileSync(full, "utf8")) as DatasetFile;
+  const isImageFile = fname.startsWith("images-");
+  const isLicenceLog = fname === "licence-log.json";
+  if (isLicenceLog) {
+    summary[fname] = {
+      total: (data.items?.length ?? 0) + (data.rejected?.length ?? 0),
+      cm: 0,
+    };
+    continue;
+  }
+  const arrays: BaseRecord[][] = [
+    data.districts,
+    data.places,
+    data.buildings,
+    data.items,
+    data.images,
+  ].filter((a): a is BaseRecord[] => Array.isArray(a));
+
+  let total = 0;
+  let cm = 0;
+  for (const arr of arrays) {
+    arr.forEach((rec, i) => {
+      checkRecord(fname, i, rec, isImageFile);
+      total += 1;
+      if (rec.district === "campus-martius" || data.district === "campus-martius") cm += 1;
+    });
+  }
+  summary[fname] = { total, cm };
+}
+
+const externalReadme = join(evidenceDir, "README.md");
+if (existsSync(externalReadme)) {
+  const raw = readFileSync(externalReadme, "utf8");
+  if (raw.includes("\u2014")) {
+    errors.push("rome/sources/README.md: contains forbidden em dash");
+  }
+}
+
+console.log("Rome Sources Verification Summary:");
+let grandTotal = 0;
+for (const [k, v] of Object.entries(summary)) {
+  grandTotal += v.total;
+  console.log(`  ${k.padEnd(42)} total=${String(v.total).padStart(4)}  campus_martius=${String(v.cm).padStart(4)}`);
+}
+console.log(`  ${"GRAND TOTAL".padEnd(42)} total=${String(grandTotal).padStart(4)}`);
+
+if (errors.length > 0) {
+  console.error(`\nFAILED with ${errors.length} error(s):`);
+  for (const e of errors) console.error(`  - ${e}`);
+  process.exit(1);
+}
+console.log("\nALL CHECKS PASSED (0 errors).");
