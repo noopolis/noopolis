@@ -76,7 +76,7 @@ export function ancientTemple(f: Frame, t: Temple, look: AncientLook): number {
     box(door, sign * (jambIn + pierW / 2), podium, .54, pierW, height, look.marble);
     const jv0 = sign < 0 ? -(jambIn + .18) : jambIn - .02, jv1 = sign < 0 ? -(jambIn - .02) : jambIn + .18;
     slab(door - .44, door - .27, jv0, jv1, podium, podium + height * .72, look.trim);
-    ancientColumnRow(m, at(stair + .6, sign * (w - .63)), at(door - .8, sign * (w - .63)),
+    ancientColumnRow(m, at(stair + .6, sign * (w - .63)), at(door - .65, sign * (w - .63)),
       3, base + podium / M, height / M, radius / M, order, look.marble, look.trim, yaw);
   }
   const pitch = (width - 1.26) / (columns - 1);
