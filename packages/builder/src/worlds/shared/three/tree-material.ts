@@ -129,7 +129,7 @@ void main(){
 #ifdef TREE_DEPTH
   fragColor=vec4(0.);
 #else
-  vec3 raw=cross(dFdx(world),dFdy(world));
+  vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
   vec3 normal=raw/max(length(raw),1.e-9);
   float ndl=dot(normal,sunDir);
   // Translucent sprays catch light on both sides. A card carries baked canopy shading.

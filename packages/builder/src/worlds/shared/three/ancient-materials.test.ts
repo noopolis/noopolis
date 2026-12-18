@@ -48,6 +48,14 @@ describe("ancient material shaders and lifecycle", () => {
     }
   });
 
+  it("scales screen-space derivatives before crossing so close-up vertical faces keep true normals", () => {
+    expect(sceneFragmentShader).toContain("cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.)");
+    for (const src of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+      expect(src).toContain("cross(dFdx(point)*512.,dFdy(point)*512.)");
+    }
+    expect(groundFragmentShader).toContain("cross(dFdx(world)*512.,dFdy(world)*512.)");
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);
