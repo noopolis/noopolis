@@ -236,6 +236,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   mapCity?: string;
   mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
+  mapInteriors?: ReadonlyMap<string, number>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.
