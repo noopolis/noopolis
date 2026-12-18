@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { rectangle, romanHousePlan, type HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { cityMap } from "./city-map-data.ts";
+import { cityById } from "./city-registry.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 
@@ -149,5 +150,69 @@ test("every fitted district counter and mill stands on its assigned floor", () =
 test("service rooms and stair landings clear raised street paving at the terrain seat", () => {
   for (const {plan} of plots) {
     if (plan.place || plan.special === "stair") assert.ok(plan.sill>.12,plan.id);
+  }
+});
+
+test("VIII.2.39 and adjacent VIII.2.36 doors cut single wall edges without floating lintels", () => {
+  const countCuts = (ring: readonly Point2[], px: number, pz: number, w: number): number => {
+    const rad = w / 2 + 0.18;
+    let count = 0;
+    ring.forEach(([x, z], i) => {
+      const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
+      if (len < 0.005) return;
+      const c = (u - x) / len, s = (v - z) / len;
+      const t = (px - x) * c + (pz - z) * s, d = (pz - z) * c - (px - x) * s;
+      if (Math.abs(d) > rad) return;
+      const half = Math.sqrt(rad * rad - d * d);
+      if (Math.min(len, t + half) - Math.max(0, t - half) > 0.02) count++;
+    });
+    return count;
+  };
+  for (const id of ["r8-i2-p39", "r8-i2-p36"] as const) {
+    const { plan } = named(id);
+    const door = plan.doors.find(([from]) => from === "street");
+    assert.ok(door, id + " has street door");
+    const room = plan.rooms.find((r) => r.id === door[1])!;
+    assert.equal(countCuts(plan.plot, door[2], door[3], door[4]), 1, id + " plot single cut");
+    assert.equal(countCuts(room.ring, door[2], door[3], door[4]), 1, id + " room single cut");
+  }
+  const { plan } = named("r8-i2-p39");
+  const inner = plan.doors.find(([from, to]) => from === "a" && to === "b");
+  assert.ok(inner, "r8-i2-p39 has a->b door");
+  const roomA = plan.rooms.find((r) => r.id === "a")!;
+  const roomB = plan.rooms.find((r) => r.id === "b")!;
+  assert.equal(countCuts(roomA.ring, inner[2], inner[3], inner[4]), 1, "r8-i2-p39 a->b room a single cut");
+  assert.equal(countCuts(roomB.ring, inner[2], inner[3], inner[4]), 1, "r8-i2-p39 a->b room b single cut");
+});
+
+test("district blocked doorway count stays no worse than 5c590e120 baseline and shop widths hold", () => {
+  const map = cityMap("pompeii");
+  const { projection } = cityById("pompeii");
+  const [W, S] = projection.point([40.7479, 14.4822]);
+  const [E, N] = projection.point([40.7512, 14.4884]);
+  const visible = map.buildings.filter((b) => !b.hidden && !b.outline && (b.rings[0]?.length ?? 0) >= 3);
+  let districtCount = 0;
+  let blockedDistrict = 0;
+  let narrowShops = 0;
+  for (const { b, plan } of plots) {
+    const sdoor = plan.doors.find(([from]) => from === "street");
+    assert.ok(sdoor, plan.id + " has street door");
+    const room = plan.rooms.find((r) => r.id === sdoor[1]);
+    if (room && (room.use === "shop" || room.use === "taberna") && sdoor[4] < 0.7) narrowShops++;
+    if (b.box[1] < W || b.box[0] > E || b.box[3] < N || b.box[2] > S) continue;
+    districtCount++;
+    const nr = nearestOnRing([sdoor[2], sdoor[3]], plan.plot);
+    let [nx, nz] = nr.normal;
+    if (pointInRing([nr.at[0] + nx * 0.05, nr.at[1] + nz * 0.05], plan.plot)) { nx = -nx; nz = -nz; }
+    const out = plan.world(nr.at[0] + nx * 0.8, nr.at[1] + nz * 0.8);
+    if (visible.some((o) => o !== b && inFootprint(out, o.rings))) blockedDistrict++;
+  }
+  assert.ok(districtCount >= 500, `expected >= 500 district plots, got ${districtCount}`);
+  assert.ok(blockedDistrict <= 31, `expected <= 31 blocked district doors (5c590e120 baseline), got ${blockedDistrict}`);
+  assert.ok(narrowShops <= 1, `expected <= 1 narrow shop door (< 0.70 m), got ${narrowShops}`);
+  for (const id of ["r7-i4-p42", "r7-i5-p16", "r9-i1-p13"] as const) {
+    const { plan } = named(id);
+    const sdoor = plan.doors.find(([from]) => from === "street")!;
+    assert.ok(sdoor[4] >= 1.5, `${id} shop door keeps wide threshold, got ${sdoor[4]}`);
   }
 });

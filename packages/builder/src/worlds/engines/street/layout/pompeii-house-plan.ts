@@ -46,6 +46,12 @@ const doors: Record<string, HouseDoor[]> = {
     ["a","e",-.42,-.42,.84],["a","f",1.79,-.41,.78],["a","h",-2.9,.45,.79],["privy","h",-3.77,.35,.87]],
   [stair]: [["street","g",-4.83,-.4,1.17],["privy","g",-3.77,.35,.87]],
 };
+// Local doorway overrides for stepped-fauces entrances on Vicolo della Regina (VIII.2.39 Casa a tre piani
+// and adjacent VIII.2.36 visible in the VIII.2.39 street view) so openings cut a single frontage edge.
+const doorFixes: Record<string, readonly HouseDoor[]> = {
+  "r8-i2-p39": [["street", "a", .58, -31.16, .79], ["a", "b", 1.025, -26.48, .55]],
+  "r8-i2-p36": [["street", "m1", -3.355, -24.83, .67]],
+};
 
 export interface PompeiiHouse extends HousePlan {
   world(x: number,z: number): Point2;
@@ -95,6 +101,13 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     id, plot, rooms, shops, shopOnly: b.use === "shop" || b.use === "works" || smallCivic,
     ...(doors[id] && { doors: [...doors[id]] }),
   });
+  const fixes = doorFixes[id];
+  if (fixes) {
+    for (const fix of fixes) {
+      const idx = plan.doors.findIndex(([a, b]) => (a === fix[0] && b === fix[1]) || (a === fix[1] && b === fix[0]));
+      if (idx >= 0) plan.doors[idx] = [...fix];
+    }
+  }
   if (id === "r6-i6-p21") {
     const back = plan.rooms.find(r => r.id === "back");
     if (back) back.use = "bakery";
