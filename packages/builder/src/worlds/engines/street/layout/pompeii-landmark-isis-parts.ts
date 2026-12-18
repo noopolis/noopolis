@@ -67,7 +67,7 @@ export function drawIsisFloorsAndThresholds(ctx: IsisCtx): void {
     for (const poly of room.polygons) ctx.poly(poly, yM, mat, 0.96);
   }
   // B&W geometric mosaic border frame inside Ekklesiasterion (space-6), Pronaos (space-2) & Cella (space-3).
-  drawMosaicCarpet(ctx, -15.9, -2.75, 6.4, 12.1, 0.015);
+  drawMosaicCarpet(ctx, -15.75, -2.75, 6.2, 12.1, 0.015);
   drawMosaicCarpet(ctx, -0.35, 0, 3.3, 5.7, 2.165);
   drawMosaicCarpet(ctx, -3.75, 0, 2.5, 4.1, 2.165);
   // Central B&W tesserae mat in Priests' Triclinium (space-8).
@@ -111,7 +111,7 @@ function drawMosaicCarpet(ctx: IsisCtx, cu: number, cv: number, lu: number, lv: 
 export function drawIsisWalls(ctx: IsisCtx): void {
   for (const wall of ISIS_WALLS) {
     const wallH = ctx.cutaway
-      ? (wall.kind === "cella" ? 1.15 : wall.kind === "purgatorium" ? 1.15 : wall.kind === "perimeter" ? 1.55 : 1.32)
+      ? (wall.kind === "cella" ? 1.15 : wall.kind === "purgatorium" ? 1.15 : wall.kind === "perimeter" ? 1.55 : 1.48)
       : wall.heightM;
     const spans = splitWallAtThresholds(wall);
     for (const span of spans) {
@@ -197,11 +197,11 @@ export function drawStreetEntrance(ctx: IsisCtx): void {
   const cu = 9.75, v = -10.05;
   // Exterior travertine threshold step flush with Via del Tempio d'Iside
   ctx.box(cu, -0.04, v - 0.34, 2.75, 0.12, 0.42, ISIS_MAT.limestone);
-  // Open double timber doors folded back cleanly against the inner reveals (leaves clear passage width > 2.0 m)
+  // Open double timber doors folded back cleanly against the inner reveals (leaves full 2.40 m doorway unobstructed)
   const leafH = ctx.cutaway ? 1.45 : 2.95;
   for (const side of [-1, 1] as const) {
-    ctx.box(cu + side * 1.12, 0.04, v + 0.56, 0.10, leafH, 0.92, ISIS_MAT.timber);
-    ctx.box(cu + side * 1.07, 1.10, v + 0.72, 0.04, 0.14, 0.14, ISIS_MAT.bronze);
+    ctx.box(cu + side * 1.24, 0.04, v + 0.68, 0.09, leafH, 0.90, ISIS_MAT.timber);
+    ctx.box(cu + side * 1.19, 1.10, v + 0.82, 0.04, 0.14, 0.14, ISIS_MAT.bronze);
   }
   if (ctx.cutaway) return;
   // Moulded travertine pilasters, lintel architrave & recessed white marble CIL X 846 dedicatory tablet

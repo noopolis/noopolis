@@ -14,26 +14,26 @@ function drawAmphora(ctx: IsisCtx, u: number, v: number, scale = 1): void {
 /** Period-accurate Roman cult & priestly fittings across Ekklesiasterion, Sacrarium, Annex, Corridor and Priests' Wing. */
 export function drawSanctuaryRoomFittings(ctx: IsisCtx): void {
   // 1. Ekklesiasterion (space-6): marble ritual benches along west & north walls, offering mensa & bronze tripod brazier
-  ctx.box(-19.05, 0.02, -2.75, 0.58, 0.46, 9.80, ISIS_MAT.marble);
-  ctx.box(-15.90, 0.02, -8.92, 5.20, 0.46, 0.56, ISIS_MAT.marble);
-  ctx.box(-15.90, 0.02, -2.75, 1.35, 0.74, 2.15, ISIS_MAT.marbleShade);
-  ctx.box(-15.90, 0.76, -2.75, 1.48, 0.09, 2.28, ISIS_MAT.marble);
-  ctx.box(-14.20, 0.02, -2.75, 0.42, 0.78, 0.42, ISIS_MAT.bronze);
-  ctx.lamp(-14.20, 0.84, -2.75);
-  drawAmphora(ctx, -18.85, 2.85, 1.0);
-  drawAmphora(ctx, -18.85, 2.15, 0.92);
+  ctx.box(-18.80, 0.02, -2.75, 0.56, 0.46, 9.80, ISIS_MAT.marble);
+  ctx.box(-15.75, 0.02, -8.92, 5.10, 0.46, 0.56, ISIS_MAT.marble);
+  ctx.box(-15.75, 0.02, -2.75, 1.35, 0.74, 2.15, ISIS_MAT.marbleShade);
+  ctx.box(-15.75, 0.76, -2.75, 1.48, 0.09, 2.28, ISIS_MAT.marble);
+  ctx.box(-14.15, 0.02, -2.75, 0.42, 0.78, 0.42, ISIS_MAT.bronze);
+  ctx.lamp(-14.15, 0.84, -2.75);
+  drawAmphora(ctx, -18.55, 2.85, 1.0);
+  drawAmphora(ctx, -18.55, 2.15, 0.92);
 
   // 2. Sacrarium (space-5): ritual stone table, bronze-bound cista mystica chest & lustral amphorae
-  ctx.box(-16.10, 0.02, 4.75, 2.10, 0.72, 0.78, ISIS_MAT.limestone);
-  ctx.box(-16.10, 0.74, 4.75, 2.20, 0.08, 0.86, ISIS_MAT.marble);
-  ctx.box(-18.45, 0.02, 5.85, 1.05, 0.62, 0.72, ISIS_MAT.timber);
-  ctx.box(-18.45, 0.64, 5.85, 1.08, 0.06, 0.76, ISIS_MAT.bronze);
+  ctx.box(-15.95, 0.02, 4.75, 2.10, 0.72, 0.78, ISIS_MAT.limestone);
+  ctx.box(-15.95, 0.74, 4.75, 2.20, 0.08, 0.86, ISIS_MAT.marble);
+  ctx.box(-18.25, 0.02, 5.85, 1.05, 0.62, 0.72, ISIS_MAT.timber);
+  ctx.box(-18.25, 0.64, 5.85, 1.08, 0.06, 0.76, ISIS_MAT.bronze);
   drawAmphora(ctx, -13.15, 4.75, 1.05);
   drawAmphora(ctx, -13.85, 4.75, 0.95);
-  drawAmphora(ctx, -17.85, 8.80, 0.90);
+  drawAmphora(ctx, -17.75, 8.80, 0.90);
 
   // 3. Sacrarium Annex (space-14): timber storage steps & lustral vessels
-  for (let i = 0; i < 4; i++) ctx.box(-20.45, i * 0.24, 9.75 - i * 0.28, 0.92, 0.24, 0.28, ISIS_MAT.timber);
+  for (let i = 0; i < 4; i++) ctx.box(-20.20, i * 0.24, 9.75 - i * 0.28, 0.92, 0.24, 0.28, ISIS_MAT.timber);
 
   // 4. Priests' Culina (space-7): masonry cooking hearth along east wall, charcoal bed, bronze cauldron & amphorae
   ctx.box(3.98, 0.02, 11.20, 0.92, 0.68, 2.15, ISIS_MAT.brick);
@@ -101,28 +101,33 @@ export function drawSanctuaryRoofs(ctx: IsisCtx): void {
   drawLeanToRoof(ctx, [-12.22, 9.72], [-12.22, -10.18], [-7.52, -6.02], [-7.52, 6.02], hiY, loY, 11); // West portico
   drawLeanToRoof(ctx, [12.08, -10.18], [12.08, 9.72], [7.52, 6.02], [7.52, -6.02], hiY, loY, 11); // East portico
 
-  // Ekklesiasterion (space-6) pitched terracotta gable roof running N-S
-  const ekkRing: Point2[] = [ctx.pt2(-19.75, -9.58), ctx.pt2(-12.10, -9.58), ctx.pt2(-12.10, 4.02), ctx.pt2(-19.75, 4.02)];
+  // Ekklesiasterion (space-6) pitched terracotta gable roof running N-S (flush along shared Samnite Palaestra party wall)
+  const ekkRing: Point2[] = [ctx.pt2(-19.45, -9.56), ctx.pt2(-12.10, -9.56), ctx.pt2(-12.10, 4.02), ctx.pt2(-19.45, 4.02)];
   ancientPedimentRoof(ctx.m, ekkRing, ctx.pt(0, 4.55, 0)[1], 1.35 / M, {
     roof: ISIS_MAT.terracotta, rib: ISIS_MAT.terracottaDark, gable: ISIS_MAT.plaster, tympanum: ISIS_MAT.ochre,
+    eaveOverhang: 0.02, gableOverhang: 0.05,
   });
 
   // Sacrarium (space-5) & Annex (space-14) pitched terracotta roofs
-  const sacrRing: Point2[] = [ctx.pt2(-19.75, 3.98), ctx.pt2(-12.10, 3.98), ctx.pt2(-12.10, 10.22), ctx.pt2(-19.75, 10.22)];
+  const sacrRing: Point2[] = [ctx.pt2(-19.45, 3.98), ctx.pt2(-12.10, 3.98), ctx.pt2(-12.10, 10.16), ctx.pt2(-19.45, 10.16)];
   ancientPedimentRoof(ctx.m, sacrRing, ctx.pt(0, 4.25, 0)[1], 1.05 / M, {
     roof: ISIS_MAT.terracotta, rib: ISIS_MAT.terracottaDark, gable: ISIS_MAT.plaster, tympanum: ISIS_MAT.plaster,
+    eaveOverhang: 0.02, gableOverhang: 0.05,
   });
-  drawLeanToRoof(ctx, [-19.65, 8.05], [-19.65, 10.35], [-21.25, 10.35], [-21.25, 8.05], 4.10, 3.78, 3);
+  drawLeanToRoof(ctx, [-19.35, 8.10], [-19.35, 10.30], [-21.05, 10.30], [-21.05, 8.10], 4.10, 3.78, 3);
 
-  // Priests' Wing (space-7, 8, 9, 10, 11) terracotta gable roof
-  const priestsRing: Point2[] = [ctx.pt2(4.60, 9.58), ctx.pt2(12.05, 9.58), ctx.pt2(12.05, 17.55), ctx.pt2(4.60, 17.55)];
+  // Priests' Wing (space-8, 9, 10, 11) terracotta gable roof (clear of Large Theatre curve on SW corner)
+  const priestsRing: Point2[] = [ctx.pt2(4.65, 9.58), ctx.pt2(12.00, 9.58), ctx.pt2(12.00, 16.95), ctx.pt2(4.65, 16.95)];
   ancientPedimentRoof(ctx.m, priestsRing, ctx.pt(0, 4.08, 0)[1], 1.15 / M, {
     roof: ISIS_MAT.terracotta, rib: ISIS_MAT.terracottaDark, gable: ISIS_MAT.ochre, tympanum: ISIS_MAT.plaster,
+    eaveOverhang: 0.03, gableOverhang: 0.03,
   });
+  drawLeanToRoof(ctx, [8.55, 16.90], [12.00, 16.90], [12.00, 17.52], [8.55, 17.52], 4.10, 3.92, 3);
   // Priests' Culina (space-7) tiled lean-to roof sloping south
   drawLeanToRoof(ctx, [1.05, 9.58], [4.68, 9.58], [4.68, 12.82], [1.05, 12.82], 4.18, 3.84, 5);
 
-  // Curved South Service Corridor (space-13) low terracotta shed roof sloping south toward Large Theatre
-  drawLeanToRoof(ctx, [-12.20, 9.58], [1.12, 9.58], [-0.47, 13.34], [-12.50, 10.14], 4.12, 3.62, 8);
-  drawLeanToRoof(ctx, [1.08, 12.74], [4.65, 12.74], [4.65, 16.98], [-0.47, 13.34], 3.92, 3.62, 4);
+  // Curved South Service Corridor (space-13) low terracotta shed roof following the exact 3-chord rim north of Large Theatre
+  drawLeanToRoof(ctx, [-12.20, 9.58], [-6.32, 9.58], [-6.32, 10.95], [-12.50, 10.10], 4.12, 3.65, 4);
+  drawLeanToRoof(ctx, [-6.32, 9.58], [1.12, 9.58], [-0.47, 13.30], [-6.32, 10.95], 4.12, 3.65, 5);
+  drawLeanToRoof(ctx, [1.08, 12.74], [4.65, 12.74], [4.65, 16.95], [-0.47, 13.30], 3.92, 3.65, 4);
 }

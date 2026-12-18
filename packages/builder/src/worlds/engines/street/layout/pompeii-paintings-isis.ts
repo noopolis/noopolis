@@ -76,15 +76,15 @@ export function placeIsisStreetPaintings(map: CityMap, isis: MapBuilding | undef
     "r8-i7-p28/space-1/wall/north-c", "fourth-red-yellow", isis.index, "street", PaintingAtlasLayer.artworkIsisPorticoPriest);
   addIsisWall(quads, baseY, 2.6, -9.85, 8.1, -9.85, 0, 1, 0.25, 3.25,
     "r8-i7-p28/space-1/wall/north-e", "fourth-red-yellow", isis.index, "street");
-  // East portico inner wall (kept <= 1.50 m so it stays strictly below cutaway perimeter height from any orbit angle)
-  addIsisWall(quads, baseY, 11.75, -9.4, 11.75, -1.2, -1, 0, 0.25, 1.50,
+  // East portico inner wall (kept <= 1.52 m strictly below cutaway perimeter height from any orbit angle)
+  addIsisWall(quads, baseY, 11.75, -9.4, 11.75, -1.2, -1, 0, 0.12, 1.52,
     "r8-i7-p28/space-1/wall/east-n", "fourth-red-yellow", isis.index, "street", PaintingAtlasLayer.artworkIsisPorticoPriest);
-  addIsisWall(quads, baseY, 11.75, 1.2, 11.75, 9.1, -1, 0, 0.25, 1.50,
+  addIsisWall(quads, baseY, 11.75, 1.2, 11.75, 9.1, -1, 0, 0.12, 1.52,
     "r8-i7-p28/space-1/wall/east-s", "fourth-red-yellow", isis.index, "street", PaintingAtlasLayer.artworkIsisPorticoPriest);
-  // South portico solid wall piers (kept <= 1.28 m strictly below cutaway interior wall height)
-  addIsisWall(quads, baseY, -11.4, 9.40, -4.5, 9.40, 0, -1, 0.20, 1.28,
+  // South portico solid wall piers (kept <= 1.44 m strictly below cutaway interior wall height)
+  addIsisWall(quads, baseY, -11.4, 9.40, -4.5, 9.40, 0, -1, 0.12, 1.44,
     "r8-i7-p28/space-1/wall/south-w", "fourth-red-yellow", isis.index, "street");
-  addIsisWall(quads, baseY, -2.6, 9.40, 1.7, 9.40, 0, -1, 0.20, 1.28,
+  addIsisWall(quads, baseY, -2.6, 9.40, 1.7, 9.40, 0, -1, 0.12, 1.44,
     "r8-i7-p28/space-1/wall/south-c", "fourth-red-yellow", isis.index, "street");
 }
 
@@ -93,13 +93,13 @@ export function placeIsisRoomPaintings(map: CityMap, isis: MapBuilding | undefin
   if (!isis) return;
   const baseY = landmarkBaseY(map, isis) + 0.08;
   // Ekklesiasterion (space-6): West & North perimeter walls (backed by full masonry in exterior & cutaway)
-  addIsisWall(quads, baseY, -19.45, -8.8, -19.45, 3.3, 1, 0, 0.25, 3.25,
+  addIsisWall(quads, baseY, -19.15, -8.8, -19.15, 3.3, 1, 0, 0.25, 3.25,
     "r8-i7-p28/space-6/wall/west", "fourth-red-yellow", isis.index, "room", PaintingAtlasLayer.artworkIsisIoCanopus);
-  addIsisWall(quads, baseY, -19.0, -9.30, -12.6, -9.30, 0, 1, 0.25, 3.25,
+  addIsisWall(quads, baseY, -18.8, -9.30, -12.6, -9.30, 0, 1, 0.25, 3.25,
     "r8-i7-p28/space-6/wall/north", "fourth-yellow-white", isis.index, "room", PaintingAtlasLayer.artworkIsisIoCanopus);
   // Sacrarium (space-5): West perimeter wall (MANN inv. 8927 Osiris-Serapis) & North wall (MANN inv. 8929 Navigium Isidis)
-  addIsisWall(quads, baseY, -19.45, 4.3, -19.45, 8.0, 1, 0, 0.25, 3.00,
+  addIsisWall(quads, baseY, -19.15, 4.3, -19.15, 8.0, 1, 0, 0.25, 3.00,
     "r8-i7-p28/space-5/wall/west", "neutral-dado", isis.index, "room", PaintingAtlasLayer.artworkIsisOsiris);
-  addIsisWall(quads, baseY, -19.0, 4.13, -12.6, 4.13, 0, 1, 0.14, 1.28,
+  addIsisWall(quads, baseY, -18.8, 4.13, -12.6, 4.13, 0, 1, 0.08, 1.46,
     "r8-i7-p28/space-5/wall/north", "neutral-dado", isis.index, "room", PaintingAtlasLayer.artworkIsisNavigium);
 }

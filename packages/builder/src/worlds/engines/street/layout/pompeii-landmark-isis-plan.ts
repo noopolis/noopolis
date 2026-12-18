@@ -83,7 +83,7 @@ const rect = (u0: number, v0: number, u1: number, v1: number): readonly Point2[]
 
 /** Exact 15-vertex outer perimeter in local metres (CCW in +x/+z), clear of Via del Tempio d'Iside, #930, #932 and #1. */
 export const ISIS_OUTER_UV: readonly Point2[] = [
-  [-19.65, -9.50],
+  [-19.35, -9.50],
   [-12.15, -9.50],
   [-12.15, -10.05],
   [11.95, -10.05],
@@ -94,10 +94,10 @@ export const ISIS_OUTER_UV: readonly Point2[] = [
   [-0.47, 13.30],
   [-6.32, 10.95],
   [-12.50, 10.10],
-  [-19.65, 10.15],
-  [-21.20, 10.30],
-  [-21.20, 8.10],
-  [-19.65, 8.10],
+  [-19.35, 10.15],
+  [-21.00, 10.30],
+  [-21.00, 8.10],
+  [-19.35, 8.10],
 ];
 
 /** Outer perimeter ring in Pompeii world scene units for MapLandmark.rings and cutaway framing. */
@@ -163,21 +163,21 @@ export const ISIS_ROOMS: readonly IsisRoomDef[] = [
   },
   {
     id: "space-6", plodId: "urn:p-lod:id:r8-i7-p28-space-6", name: "Ekklesiasterion",
-    floor: "tesserae", labelAt: [-15.9, -2.7],
-    polygons: [rect(-19.65, -9.50, -12.15, 3.95)],
+    floor: "tesserae", labelAt: [-15.75, -2.7],
+    polygons: [rect(-19.35, -9.50, -12.15, 3.95)],
   },
   {
     id: "space-5", plodId: "urn:p-lod:id:r8-i7-p28-space-5", name: "Sacrarium",
-    floor: "cocciopesto", labelAt: [-15.9, 6.8],
+    floor: "cocciopesto", labelAt: [-15.75, 6.8],
     polygons: [
-      rect(-19.65, 3.95, -12.15, 9.15),
-      rect(-19.65, 9.15, -14.50, 10.15),
+      rect(-19.35, 3.95, -12.15, 9.15),
+      rect(-19.35, 9.15, -14.50, 10.15),
     ],
   },
   {
     id: "space-14", plodId: "urn:p-lod:id:r8-i7-p28-space-14", name: "Sacrarium Annex",
-    floor: "greyTuff", labelAt: [-20.42, 9.2],
-    polygons: [rect(-21.20, 8.10, -19.65, 10.30)],
+    floor: "greyTuff", labelAt: [-20.18, 9.2],
+    polygons: [rect(-21.00, 8.10, -19.35, 10.30)],
   },
   {
     id: "space-13", plodId: "urn:p-lod:id:r8-i7-p28-space-13", name: "South Corridor",
@@ -241,7 +241,7 @@ export const ISIS_THRESHOLDS: readonly IsisThresholdDef[] = [
   { id: "ekkles-arch-5", from: "space-1", to: "space-6", axis: "u", at: -12.15, lo: 1.85, hi: 3.15, clearHeightM: 2.95, baseYM: 0, kind: "arch", sillMaterial: "whiteMarble" },
   // Sacrarium doors (portico -> space-5, space-5 -> space-14, space-5 -> space-13)
   { id: "sacrarium-portico", from: "space-1", to: "space-5", axis: "u", at: -12.15, lo: 6.75, hi: 7.65, clearHeightM: 2.35, baseYM: 0, kind: "door", sillMaterial: "limestone" },
-  { id: "sacrarium-annex", from: "space-5", to: "space-14", axis: "u", at: -19.65, lo: 8.25, hi: 9.55, clearHeightM: 2.30, baseYM: 0, kind: "door", sillMaterial: "greyTuff" },
+  { id: "sacrarium-annex", from: "space-5", to: "space-14", axis: "u", at: -19.35, lo: 8.25, hi: 9.55, clearHeightM: 2.30, baseYM: 0, kind: "door", sillMaterial: "greyTuff" },
   { id: "sacrarium-corridor", from: "space-5", to: "space-13", axis: "v", at: 9.15, lo: -14.20, hi: -12.60, clearHeightM: 2.30, baseYM: 0, kind: "door", sillMaterial: "greyTuff" },
   // South portico -> curved corridor (space-13)
   { id: "portico-corridor", from: "space-1", to: "space-13", axis: "v", at: 9.60, lo: -4.20, hi: -2.90, clearHeightM: 2.35, baseYM: 0, kind: "door", sillMaterial: "limestone" },
@@ -259,21 +259,21 @@ export const ISIS_THRESHOLDS: readonly IsisThresholdDef[] = [
 export const ISIS_WALLS: readonly IsisWallDef[] = [
   // North facade along Via del Tempio d'Iside & Ekklesiasterion north wall
   { id: "north-portico", axis: "v", at: -10.05, lo: -12.15, hi: 11.95, thickM: 0.36, heightM: 4.55, baseYM: 0, kind: "perimeter" },
-  { id: "north-ekkles", axis: "v", at: -9.50, lo: -19.65, hi: -12.15, thickM: 0.36, heightM: 4.55, baseYM: 0, kind: "perimeter" },
+  { id: "north-ekkles", axis: "v", at: -9.50, lo: -19.35, hi: -12.15, thickM: 0.36, heightM: 4.55, baseYM: 0, kind: "perimeter" },
   // East perimeter wall (portico + Priests' wing)
   { id: "east-perimeter", axis: "u", at: 11.95, lo: -10.05, hi: 17.50, thickM: 0.36, heightM: 4.35, baseYM: 0, kind: "perimeter" },
   // West perimeter walls (Ekklesiasterion, Sacrarium, Annex space-14)
-  { id: "west-ekkles-sacr", axis: "u", at: -19.65, lo: -9.50, hi: 10.15, thickM: 0.36, heightM: 4.45, baseYM: 0, kind: "perimeter" },
-  { id: "annex-north", axis: "v", at: 8.10, lo: -21.20, hi: -19.65, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
-  { id: "annex-west", axis: "u", at: -21.20, lo: 8.10, hi: 10.30, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
-  { id: "annex-south", axis: "v", at: 10.30, lo: -21.20, hi: -19.65, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
+  { id: "west-ekkles-sacr", axis: "u", at: -19.35, lo: -9.50, hi: 10.15, thickM: 0.36, heightM: 4.45, baseYM: 0, kind: "perimeter" },
+  { id: "annex-north", axis: "v", at: 8.10, lo: -21.00, hi: -19.35, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
+  { id: "annex-west", axis: "u", at: -21.00, lo: 8.10, hi: 10.30, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
+  { id: "annex-south", axis: "v", at: 10.30, lo: -21.00, hi: -19.35, thickM: 0.32, heightM: 3.85, baseYM: 0, kind: "perimeter" },
   // West portico inner wall (5 Ekklesiasterion arches + Sacrarium door)
   { id: "west-portico-wall", axis: "u", at: -12.15, lo: -10.05, hi: 9.60, thickM: 0.38, heightM: 4.45, baseYM: 0, kind: "portico-inner", cutoutMode: "arch" },
   // Partition between Ekklesiasterion (space-6) and Sacrarium (space-5)
-  { id: "ekkles-sacr-div", axis: "v", at: 3.95, lo: -19.65, hi: -12.15, thickM: 0.34, heightM: 4.25, baseYM: 0, kind: "interior" },
+  { id: "ekkles-sacr-div", axis: "v", at: 3.95, lo: -19.35, hi: -12.15, thickM: 0.34, heightM: 4.25, baseYM: 0, kind: "interior" },
   // Partition between Sacrarium (space-5) and South Corridor (space-13)
   { id: "sacr-corr-div", axis: "v", at: 9.15, lo: -14.50, hi: -12.15, thickM: 0.32, heightM: 3.65, baseYM: 0, kind: "interior" },
-  { id: "sacr-south-west", axis: "v", at: 10.15, lo: -19.65, hi: -14.50, thickM: 0.36, heightM: 3.85, baseYM: 0, kind: "perimeter" },
+  { id: "sacr-south-west", axis: "v", at: 10.15, lo: -19.35, hi: -14.50, thickM: 0.36, heightM: 3.85, baseYM: 0, kind: "perimeter" },
   { id: "sacr-corr-step", axis: "u", at: -14.50, lo: 9.15, hi: 10.15, thickM: 0.32, heightM: 3.65, baseYM: 0, kind: "interior" },
   // South portico wall separating space-1 from corridor (space-13) and Priests' wing (space-7, space-8)
   { id: "south-portico-wall", axis: "v", at: 9.60, lo: -12.15, hi: 11.95, thickM: 0.36, heightM: 4.25, baseYM: 0, kind: "portico-inner" },
