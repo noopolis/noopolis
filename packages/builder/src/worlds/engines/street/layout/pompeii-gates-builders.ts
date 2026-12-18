@@ -369,7 +369,10 @@ export const pompeiiGateLandmark: MapLandmark = {
   plan(_map, b, own) {
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
     const width = Math.max(2, hi[1] - lo[1]);
-    const spare = (_floor: number, slot: number): StreetRoom => room(...spareRooms[slot % spareRooms.length]!);
+    const spare = (_floor: number, slot: number): StreetRoom => {
+      const [kind, label] = spareRooms[slot % spareRooms.length]!;
+      return room(kind, label);
+    };
     return {
       floors: [[room("passage", "Vaulted Gate Passage"), room("reception", "Toll & Watch Bastion"), ...own.flat()]],
       spare,
