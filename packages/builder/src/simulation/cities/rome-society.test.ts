@@ -16,6 +16,7 @@ const districtNames = {
   "colosseum-oppian": "Colosseum & Oppian",
   "palatine-circus": "Palatine, Circus Maximus & Tiber",
   "campus-martius": "Campus Martius & Via Lata",
+  transtiberim: "Regio XIV Transtiberim & Tiber Island",
 };
 
 interface Compiled { simfile: string; warnings: string[] }
@@ -36,14 +37,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares five Augustan regiones, 38 places, 20 households, 61 Romans and no coordinates", () => {
+test("Rome AD 320 declares six Augustan regiones, 47 places, 24 households, 73 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
-  assert.equal(homes.length, 20);
-  assert.equal(sites.length, 32);
-  assert.equal((s.outdoorPlaces ?? []).length, 6);
-  assert.equal(s.people.length, 61);
+  assert.equal(homes.length, 24);
+  assert.equal(sites.length, 40);
+  assert.equal((s.outdoorPlaces ?? []).length, 7);
+  assert.equal(s.people.length, 73);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
@@ -76,7 +77,7 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
   assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
   const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
-  assert.equal(salutatioPlaces.length, 6, "all 6 senatorial/priestly domus host morning salutatio");
+  assert.equal(salutatioPlaces.length, 7, "all 7 senatorial/priestly/riverfront domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.

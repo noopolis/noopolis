@@ -98,8 +98,11 @@ test("monuments stand on their published points, clear of each other and of the 
       assert.ok(shared < 1, `${a.name} and ${b.name} share ${shared.toFixed(0)} m2`);
     }
   }
-  // Only roads under spanning aqueducts and triumphal arches pass through a monument, as the real streets did.
-  const spanning = new Set(["Arcus Neroniani", "Arcus Novus of Diocletian", "Arch of Claudius"]);
+  // Only roads under spanning aqueducts, triumphal arches and fortified city gates pass through a monument, as the real streets did.
+  const spanning = new Set([
+    "Arcus Neroniani", "Arcus Novus of Diocletian", "Arch of Claudius",
+    "Porta Septimiana", "Porta Aurelia", "Porta Portuensis", "Aqua Traiana",
+  ]);
   for (const w of map.ways) {
     for (let k = 1; k < w.points.length; k++) {
       const [a, b] = [w.points[k - 1]!, w.points[k]!], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
