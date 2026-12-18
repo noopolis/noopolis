@@ -10,6 +10,7 @@ import { FLOOR, furnishHome } from "./plan-furnish-home.ts";
 import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
 import { furnishOfficeSet, isOfficeSet } from "./plan-furnish-office.ts";
 import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
+import { isRomanVenueRoom } from "./roman-venue-programs.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
 import { furnishVenue, isVenueRoom } from "./venue-programs.ts";
@@ -89,7 +90,7 @@ export function seatCapacity(room: PlanRoom, w: number, d: number, front: number
   const type = room.type ?? "";
   if (type === "council") return councilDesks(w).length;
   if (type === "classroom") return classroomDesks(w, -d / 2, d / 2 - front);
-  if (["bedroom", "ops"].includes(type) || isVenueRoom(type) || isHallRoom(type) || isOfficeSet(room)) return Infinity;
+  if (["bedroom", "ops"].includes(type) || isVenueRoom(type) || isRomanVenueRoom(type) || isHallRoom(type) || isOfficeSet(room)) return Infinity;
   const grid = deskGrid(w, -d / 2, d / 2 - front, type === "classroom");
   return grid.xs.length * grid.rows.length;
 }
