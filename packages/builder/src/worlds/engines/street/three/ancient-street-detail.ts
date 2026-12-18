@@ -21,6 +21,12 @@ export function drawAncientSites(sink: BackdropSink, index: DetailIndex, items: 
   const { map } = index, survey = streetSurvey(map);
   if (!survey) return;
   const [l, r, n, f] = items.square;
+  for (const { street, points } of survey.lines) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!, b = points[i]!, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+      if (x >= l && x < r && z >= n && z < f) ancientKerbs(sink, index, street, a, b, 0);
+    }
+  }
   for (const site of survey.sites) {
     const { at: [x, z], kind, yaw } = site;
     if (x < l || x >= r || z < n || z >= f) continue;

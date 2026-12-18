@@ -5,6 +5,8 @@
 The street engine shares the models in `three/ancient-street-kit.ts`. The detail pass
 places each crossing, basin, tower and drain in one tile. It splits the exposed portions
 of raised sidewalk edges into fitted kerb blocks after trimming junctions.
+On pedestrian streets without those edges, supply the observed kerb lines.
+Via del Foro and Via del Tempio d'Iside use OSM ways 1193903553 and 1193903600.
 The near and far meshes share instance buffers with other street props. Each block
 gets its length, height and terrain gradient once. The existing detail level drops
 them at city scale. Water surfaces stay level. The paving material belongs to the ground.

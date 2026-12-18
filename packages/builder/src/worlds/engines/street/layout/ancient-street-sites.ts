@@ -30,7 +30,14 @@ export interface StreetSite extends StreetRecord {
   way: MapWay;
 }
 
+// Explicitly surveyed kerb lines on streets where there is no generated sidewalk.
+export interface KerbLine {
+  street: string;
+  points: Point2[];
+}
+
 export interface StreetSurvey {
+  lines: KerbLine[];
   gauge: number;
   kerbs: (street: string, x: number, z: number) => { source: string; status: "reconstructed"; references: readonly string[] } | undefined;
   sites: StreetSite[];

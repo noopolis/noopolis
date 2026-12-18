@@ -14,7 +14,7 @@ export function streetSurvey(map: CityMap): StreetSurvey | undefined {
     const sites = data.records().flatMap(record => locateStreetSite(map, record) ?? []);
     const rows = sites.filter(site => site.kind === "crossing");
     const waterworks = sites.filter(site => site.kind === "tower" || site.kind.endsWith("lacus"));
-    survey = { sites, rows, waterworks, gauge: data.gauge, kerbs: data.kerbs };
+    survey = { sites, rows, waterworks, lines: data.lines(map), gauge: data.gauge, kerbs: data.kerbs };
     cache.set(map, survey);
   }
   return survey;

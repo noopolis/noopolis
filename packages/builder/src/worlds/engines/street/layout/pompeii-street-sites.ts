@@ -1,7 +1,10 @@
 // OSM contributors (ODbL), PBMP / P-LOD (CC BY) and the factual observations listed in
 // docs/cities/ancient-street-kit.md. Offsets are reconstructions, not surveyed coordinates.
 import { cityById } from "./city-registry.ts";
-import type { StreetRecord, StreetSurvey } from "./ancient-street-sites.ts";
+import type { CityMap } from "./city-map-data.ts";
+import { waySidewalkKerbs } from "./city-map-way-width.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import type { KerbLine, StreetRecord, StreetSurvey } from "./ancient-street-sites.ts";
 
 const stabia = "Via Stabiana", abundance = "Via dell'Abbondanza", augustali = "Via degli Augustali";
 const lupanare = "Vicolo del Lupanare", foro = "Via del Foro", terme = "Via delle Terme";
@@ -125,4 +128,34 @@ const kerbs: StreetSurvey["kerbs"] = (street, x, z) => {
   return district.get(street);
 };
 
-export const pompeiiStreetData = { records, gauge: 1.35, kerbs };
+// OSM barrier=kerb ways 1193903553 and 1193903600 on pedestrian streets.
+// Rebase each polyline at the common street node in the baked map. Do not
+// fabricate a continuous sidewalk or a matching kerb on the opposite side.
+function lines(map: CityMap): KerbLine[] {
+  const { projection } = cityById("pompeii");
+  const surveyed = (street: string, junction: Point2, vertices: Point2[]): KerbLine[] => {
+    const [x, z] = projection.point(junction);
+    const ways = map.ways.filter(way => way.name === street);
+    if (ways.some(way => waySidewalkKerbs(way).some(Boolean))) return [];
+    const distance = (p: Point2) => Math.hypot(p[0] - x, p[1] - z);
+    const start = ways.flatMap(way => way.points).sort((a, b) => distance(a) - distance(b))[0];
+    if (!start || distance(start) > 2.5) return [];
+    return [{ street, points: vertices.map(ll => {
+      const [u, v] = projection.point(ll);
+      return [u + start[0] - x, v + start[1] - z];
+    }) }];
+  };
+  return [
+    ...surveyed(foro, [40.7507113, 14.4842367], [
+      [40.7506157, 14.4843592], [40.7506094, 14.4843623], [40.7505362, 14.4843977],
+      [40.7504396, 14.484443], [40.7503772, 14.4844723], [40.7503392, 14.4844908],
+      [40.7503406, 14.4844968], [40.7503141, 14.4845098], [40.7502427, 14.4845413],
+      [40.7501866, 14.484565], [40.7501813, 14.4845686],
+    ]),
+    ...surveyed("Via del Tempio d'Iside", [40.7490105, 14.4875642], [
+      [40.7493165, 14.488347], [40.7493247, 14.4883389], [40.7491778, 14.4880292], [40.7490408, 14.487714],
+    ]),
+  ];
+}
+
+export const pompeiiStreetData = { records, gauge: 1.35, kerbs, lines };

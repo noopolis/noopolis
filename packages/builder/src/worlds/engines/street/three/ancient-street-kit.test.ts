@@ -41,7 +41,11 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
   for (let r = 0; r < index.rows; r++) for (let c = 0; c < index.columns; c++)
     if (detail.box(c, r)) props.push(...detail.build(c, r).props ?? []);
   const kerb = ancientProp(map, "kerb", 0, 0, 0, 0).near;
-  assert.ok(props.filter(p => p.near === kerb).length > 500);
+  const edges = props.filter(p => p.near === kerb);
+  assert.ok(edges.length > 500);
+  assert.equal(new Set(edges.flatMap(p => p.provenance?.references ?? [])).size, 37);
+  for (const id of ["kerb-osm-way-1193903553", "kerb-osm-way-1193903600"])
+    assert.ok(edges.some(p => p.provenance?.references?.includes(id)), "surveyed pedestrian kerb " + id);
   assert.equal(props.filter(p => p.masonry && p.near !== kerb).length, 75 + 20);
   assert.ok(props.every(p => !p.masonry || (p.provenance?.source && p.provenance.status)));
   assert.equal(survey.gauge, 1.35);
@@ -58,12 +62,26 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
       if (site.kind !== "crossing") continue;
       assert.equal(prop.at[1], crossingLevel(map, site) + map.groundOffset(px, pz));
       for (const vertices of [prop.near, prop.far]) {
+        const { length, riseX, riseZ, heightScale = 1 } = prop.masonry!;
+        let bases = 0, tops = 0;
         let min = Infinity, max = -Infinity;
         for (let i = 0; i < vertices.length; i += 6) {
-          const across = d + vertices[i + 2]!;
+          // Follow the instance transform at every skirt and tread vertex.
+          const u = vertices[i]! * length, h = vertices[i + 1]!, v = vertices[i + 2]!;
+          const ground = map.groundOffset(px + (u * c - v * s) / CITY_UNIT, pz + (u * s + v * c) / CITY_UNIT);
+          const height = h * heightScale + u * riseX + v * riseZ + (map.groundOffset(px, pz) - ground) * CITY_UNIT;
+          if (h < 0) {
+            assert.ok(height < -.02, "floating skirt " + site.source);
+            bases++;
+          } else if (h >= treadHeight - .001) {
+            assert.ok(height > .2, "submerged tread " + site.source);
+            tops++;
+          }
+          const across = d + v;
           min = Math.min(min, across);
           max = Math.max(max, across);
         }
+        assert.ok(bases > 0 && tops > 0);
         // Both the archaeological gauge and the wider heritage asset, with its .13 m tyre.
         for (const track of [1.35, 1.492]) for (const side of [-1, 1]) {
           const wheel = side * track / 2;

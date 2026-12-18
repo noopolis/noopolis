@@ -28,11 +28,11 @@ function slab(sink: BackdropSink, length: number, width: number, kerb: boolean, 
     }
   };
   if (!near) {
-    block(sink, 0, -.17, 0, length * .96, h + .17, width * .94, kerb ? lip : lava);
+    block(sink, 0, kerb ? -.34 : -.17, 0, length * .96, h + (kerb ? .34 : .17), width * .94, kerb ? lip : lava);
     return;
   }
   const foot = ring(1, kerb ? -.12 : .04), shoulder = ring(.99, h - (kerb ? .026 : .055));
-  band(ring(.98, -.2), foot, dark, .9);
+  band(ring(.98, kerb ? -.34 : -.2), foot, dark, .9);
   band(foot, shoulder, kerb ? lip : lava, .87);
   band(shoulder, top, kerb ? lip : lava, 1.12);
   for (let i = 0; i < top.length; i++)
