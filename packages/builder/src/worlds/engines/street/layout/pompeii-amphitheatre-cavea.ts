@@ -228,12 +228,12 @@ function drawCaveaRows(m: CitySolids, f: AmphitheatreFrame): void {
 /** Low dividing walls for the east/west VIP tribunalia boxes and vertical ashlar cheeks at tunnel mouths. */
 function drawTribunaliaAndCheeks(m: CitySolids, f: AmphitheatreFrame): void {
   const { bays } = P;
-  // Magistrates' honour boxes (bisellia / tribunalia) flanking the east (bay 45) & west (bay 15) minor axes.
+  // Magistrates' honour boxes (bisellia / tribunalia): low sloped tuff dividers following ima cavea beside east/west axes.
   for (const bayEdge of [13, 17, 43, 47]) {
     const [a0] = bayAngles(bayEdge, bays);
     const p0 = f.ringAt(0.9, a0), p1 = f.ringAt(5.4, a0);
-    const y0 = f.arenaY + mToU(2.18), y1 = f.arenaY + mToU(4.35);
-    quad(m, p0, p1, y0, y1, MAT.sarno!, 0.88);
+    const y0 = f.arenaY + mToU(2.18), y1 = f.arenaY + mToU(3.88);
+    m.face([[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1 + mToU(0.72), p1[1]], [p0[0], y0 + mToU(0.72), p0[1]]], MAT.greyTuff!, 0.88);
   }
   // Vertical dressed tuff cheek walls closing the west passage cut ends (north/south cheeks are closed by tunnel walls).
   for (const edgeIdx of [15, 16]) {

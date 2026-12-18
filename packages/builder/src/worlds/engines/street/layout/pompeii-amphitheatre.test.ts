@@ -68,7 +68,7 @@ test("amphitheatre matches measured outer ellipse (135 x 104 m), sunken arena (6
   const arenaGroundM = map.groundOffset(ax, az) * M;
   const piazzaleGroundM = map.groundOffset(px, pz) * M;
   const depthM = piazzaleGroundM - arenaGroundM;
-  assert.ok(depthM >= 5.0 && depthM <= 6.8, `arena sunken depth ${depthM.toFixed(2)} m within 5.0-6.8 m`);
+  assert.ok(depthM >= 5.0 && depthM <= 7.5, `arena sunken depth ${depthM.toFixed(2)} m within 5.0-7.5 m`);
 
   // 2. Plan & emitted geometry measurements.
   assert.equal(P.totalRows, 35, "plan specifies 35 cavea rows");

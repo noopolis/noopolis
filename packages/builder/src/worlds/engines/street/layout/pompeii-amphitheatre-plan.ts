@@ -66,9 +66,9 @@ export const AMPHITHEATRE_PLAN: AmphitheatrePlanSpec = {
   outerMinorM: 104.0,
   arenaMajorM: 66.8,
   arenaMinorM: 35.1,
-  arenaElevationM: 17.8,
+  arenaElevationM: 17.2,
   exteriorDatumM: 23.3,
-  arenaDepthBelowExtM: 5.5,
+  arenaDepthBelowExtM: 5.3,
   podiumHeightM: 2.18,
   podiumWidthM: 0.9,
   lowerWallHeightM: 8.6,
@@ -102,8 +102,8 @@ export const AMPH_MAT: Readonly<Record<string, Material>> = {
   podiumRed: ancientPaint("plaster", "#9e3f2e"),
   podiumOchre: ancientPaint("plaster", "#cf9f55"),
   podiumDark: ancientPaint("plaster", "#3d3530"),
-  arenaSand: "#cdb68a",
-  arenaSandInner: "#c4ab7d",
+  arenaSand: ancientPaint("plaster", "#d2be94"),
+  arenaSandInner: ancientPaint("plaster", "#c7b083"),
   timber: ancientPaint("timber", C.timber),
   bronze: ancientPaint("bronze", C.bronze),
   basalt: ancientPaint("basalt", C.basalt),
@@ -149,7 +149,7 @@ export function amphitheatreFrame(map: CityMap, b?: MapBuilding): AmphitheatreFr
     return map.hasTerrain ? GROUND_Y + map.groundOffset(x, z) : GROUND_Y + (b?.base ?? 0);
   };
   const arenaY = map.hasTerrain
-    ? GROUND_Y + (P.arenaElevationM + 0.14) / M
+    ? GROUND_Y + (P.arenaElevationM + 1.0) / M
     : GROUND_Y + (b?.base ?? 0) + 0.08;
   const extY = map.hasTerrain
     ? GROUND_Y + P.exteriorDatumM / M
@@ -174,7 +174,7 @@ export function amphitheatreFrame(map: CityMap, b?: MapBuilding): AmphitheatreFr
       const len = Math.hypot(nx, nz) || 1;
       return [nx / len, nz / len];
     },
-    tunnelFloorY: (uM, vM): number => Math.max(arenaY, groundY(uM, vM) + 0.06),
+    tunnelFloorY: (uM, vM): number => Math.max(arenaY, groundY(uM, vM) + 0.22),
   };
 }
 
@@ -236,11 +236,11 @@ export function amphitheatreAccessRoutes(map: CityMap, b?: MapBuilding): Amphith
   const upperH = AMPHITHEATRE_PLAN.lowerWallHeightM;
   return [
     // North straight sloped tunnel: Piazzale street -> outer portal -> sloped vault -> north arena gate -> arena center
-    { id: "north-tunnel", kind: "tunnel", points: [ptT(-74, 0), ptT(-67.5, 0), ptT(-50, 0), ptT(-33.4, 0), ptT(0, 0)] },
+    { id: "north-tunnel", kind: "tunnel", points: [ptT(-74, 0), ptT(-67.5, 0), ptT(-59, 0), ptT(-50, 0), ptT(-43, 0), ptT(-33.4, 0), ptT(0, 0)] },
     // South dogleg sloped tunnel: South Piazzale -> Bay 7 outer portal -> bend -> south arena gate -> arena center
-    { id: "south-tunnel", kind: "tunnel", points: [ptT(54.5, 39.5), ptT(50.2, 34.6), ptT(48.9, 33.4), ptT(50.8, 18.0), ptT(48.8, 0.0), ptT(33.4, 0), ptT(0, 0)] },
+    { id: "south-tunnel", kind: "tunnel", points: [ptT(54.5, 39.5), ptT(50.2, 34.6), ptT(48.9, 33.4), ptT(50.0, 25.0), ptT(50.8, 18.0), ptT(49.8, 9.0), ptT(48.8, 0.0), ptT(43.0, 0.0), ptT(33.4, 0), ptT(0, 0)] },
     // Narrow west side passage (porta Libitinensis): West Piazzale -> west arch -> arena west gate -> arena center
-    { id: "west-passage", kind: "tunnel", points: [ptT(0, 56), ptT(0, 52), ptT(0, 34), ptT(0, 17.55), ptT(0, 0)] },
+    { id: "west-passage", kind: "tunnel", points: [ptT(0, 56), ptT(0, 52), ptT(0, 44), ptT(0, 36), ptT(0, 29), ptT(0, 24), ptT(0, 17.55), ptT(0, 0)] },
     // WNW double projecting staircase (P-LOD space-88 & space-89) -> upper walkway & summa cavea
     { id: "stair-wnw-north", kind: "stair", points: [ptE(-67.5, 26.5, 0), ptE(-58.5, 38.0, upperH), ptE(-53.5, 34.5, upperH)] },
     { id: "stair-wnw-south", kind: "stair", points: [ptE(-46.5, 46.8, 0), ptE(-56.5, 39.8, upperH), ptE(-53.5, 34.5, upperH)] },
