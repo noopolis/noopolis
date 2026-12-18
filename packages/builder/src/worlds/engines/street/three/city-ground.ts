@@ -7,6 +7,7 @@ import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
 import { pointInBox } from "../layout/city-map-clip.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { Surface, surfaceOf } from "../../../shared/three/index.ts";
 import { exposedBank } from "./city-quay-walls.ts";
@@ -17,7 +18,8 @@ import {
   groundPalette, LAYERS, Layer, type GroundPalette, type Look,
 } from "./city-ground-layers.ts";
 import { drawTerrainLand, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
-import { drawGroundWays, drawJunctions, type CoverAt, type Junction } from "./city-ground-ways.ts";
+import { drawSmoothJunctions } from "./city-ground-junctions.ts";
+import { drawGroundWaysInSteps, type CoverAt, type Junction } from "./city-ground-ways.ts";
 import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -151,6 +153,10 @@ function pits(sink: GroundSink, map: CityMap, which: readonly number[], coverAt:
 
 /** The ground of one tile. */
 export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): { ground: Float32Array; layers: number[] } {
+  return finishSteps(drawGroundInSteps(map, detail, parts, coverAt));
+}
+
+export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: GroundParts, coverAt: CoverAt): WorkSteps<ReturnType<GroundSink["result"]>> {
   const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
   const palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.terrainBox) {
@@ -166,8 +172,8 @@ export function drawGround(map: CityMap, detail: DetailIndex, parts: GroundParts
     if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4), map);
     else sink.polygon(Layer.cover, cover.rings, coverY(cover.kind), look.color, surfaceOf(look.surface, Math.PI / 4));
   }
-  drawGroundWays(sink, detail, parts.ways.map((i) => map.ways[i]!), coverAt, palette, map);
-  drawJunctions(sink, detail, parts.junctions, palette, map);
+  yield* drawGroundWaysInSteps(sink, detail, parts.ways.map(i => map.ways[i]!), coverAt, palette, map);
+  yield* drawSmoothJunctions(sink, detail, parts.junctions, palette, map);
   rails(sink, map, parts.rails, palette);
   pits(sink, map, parts.trees, coverAt, detail, palette);
   return sink.result();

@@ -1,6 +1,6 @@
 // Small overview minimap for real-map cities: baked once per city from the decoded CityMap onto a small canvas
 // in short idle slices after the world loads, then only the camera view rectangle and followed agent dot redraw.
-import { drawIcons, minimapTones } from "@noopolis/ui";
+import { minimapTones } from "@noopolis/ui";
 import { frameWork, onPreferencesChange, readPreferences, updatePreferences } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { iconNode } from "../../../shared/view/index.ts";
@@ -75,7 +75,6 @@ export function mountStreetMinimap(
   // The map dock (workbench/world-pane) lays the camera controls and the map credit over the minimap.
   root.append(stage, hideBtn);
   (pane.querySelector(".map-dock-map") ?? pane).prepend(root);
-  drawIcons(root);
 
   let visible = readPreferences().showMinimap;
   let bakedTheme: "dark" | "light" | null = null;

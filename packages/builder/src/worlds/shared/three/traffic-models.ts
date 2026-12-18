@@ -1,9 +1,9 @@
 import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BedMotion, type Point } from "../layout/index.ts";
-import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
+  hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BedMotion, type Point,
   animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
+import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import { windowRoom } from "./window-room.ts";
 import { windowLeafModels, type WindowLeafModel } from "./window-leaves.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
@@ -23,9 +23,7 @@ import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
 import { ratpBus, ratpMetro } from "./paris-vehicles.ts";
 import { jrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
-import {
-  cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost,
-} from "./city-road-vehicles.ts";
+import { cityCar, cityCarColor, cityTaxi, cityVan, isBrakingState, roadVehicleStyleKey, trafficSignalPost } from "./city-road-vehicles.ts";
 import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
 } from "./vehicle-interiors.ts";
@@ -120,6 +118,8 @@ export interface FleetState {
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.
 export interface TrafficInstance extends BodyTraffic {
   fleet?: FleetState;
+  // The live vehicle shared by the cars and doors of an articulated train.
+  consist?: TrafficPose;
   id: string;
   mode: TrafficMode;
   // The model drawn: a robot for a walker, otherwise the vehicle the skin dresses this mode as.

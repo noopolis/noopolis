@@ -132,7 +132,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   await profileEditor.getByRole("button", { name: "Cancel" }).click();
   assert.equal((await snapshot()).savedAgents.length, 0);
   await page.getByLabel("Add inside").selectOption("night");
-  await article("Relay").getByRole("button", { name: "Add to canvas" }).click();
+  await article("Relay").getByRole("button", { name: "Add", exact: true }).click();
   await page.waitForURL((u) => u.pathname === "/canvas");
   await btn("Save agent to My library").click();
   const first = entry(entry((await snapshot()).societies).people);
@@ -144,7 +144,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   urls = [];
   delete files["/releases/relay.json"];
   await page.reload();
-  await btn("Add node").click();
+  await page.getByRole("region", { name: "World view" }).getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search components" }).fill("Relay");
   const paletteItem = page.locator(".palette-entry").filter({ hasText: "Signal studio" }).filter({ hasText: "Relay" });
   assert.equal(await paletteItem.getAttribute("draggable"), "true");

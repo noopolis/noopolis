@@ -1,8 +1,8 @@
-import { streetLive, type StreetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
-import { openingDaylight, type Society } from "@noopolis/model";
-import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
+import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
+import type { Society } from "@noopolis/model";
+import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
 import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
-import { scenePainterInSteps, type ScenePainter, type Occupied } from "../../../shared/view/index.ts";
+import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot } from "../layout/vehicle-inspection.ts";
@@ -16,7 +16,7 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, renderRatio } from "../../../shared/three/index.ts";
+import { bodyCrowns, paintWithBodyBudget } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -73,29 +73,21 @@ export interface StreetPlayback {
 
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
-// Use idle time during mesh preparation and shader linking to prepare the first frame's residents.
-export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, city: DrawnStreetScene,
-  project: Society, resolve: ResolveSite) {
-  const playback = streetLive(canvas, city, project, resolve);
-  let ready = false;
-  try {
-    yield;
-    openingDaylight(project);
-    yield;
-    while (!city.mesh.deriveVertices(750)) yield;
-    yield;
-    const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
-    ready = true;
-    return { playback, painter };
-  } finally {
-    if (!ready) playback.dispose();
+// A train's cars and doors draw separately, but describe one live vehicle to the inspector and captures.
+function trafficEntities(traffic: TrafficInstance[]): readonly (TrafficPose | TrafficInstance)[] {
+  if (!traffic.some(item => item.consist)) return traffic;
+  const seen = new Set<TrafficPose>(), entities: (TrafficPose | TrafficInstance)[] = [];
+  for (const item of traffic) {
+    if (!item.consist) entities.push(item);
+    else if (!seen.has(item.consist)) { seen.add(item.consist); entities.push(item.consist); }
   }
+  return entities;
 }
-
 // A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false;
+  let frameVersion = 0;
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
@@ -128,6 +120,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   fleet.inspect = inspectDriver;
   let crowns: (id: string) => Point | undefined = () => undefined;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
+  let entities: readonly (TrafficPose | TrafficInstance)[] = [];
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
@@ -166,8 +159,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     window.addEventListener("noopolis:capture-traffic", (event) => {
       if (!(event instanceof CustomEvent) || !camera) return;
       const view = camera;
-      const items = traffic.flatMap((item) => {
-        if (item.underground || item.parked) return [];
+      const items = entities.flatMap((item) => {
+        if (!item.at || item.underground || item.parked) return [];
         const { x, y, depth } = view.project(item.at);
         if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
         return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, heading: item.heading, stopped: typeof item.stop === "string",
@@ -183,11 +176,15 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }
 
   function paint(changedCamera = false): void {
+    paintWithBodyBudget(() => paintScene(changedCamera), queue);
+  }
+  function paintScene(changedCamera: boolean): void {
     if (!camera) return;
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
+    entities = trafficEntities(traffic);
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
     const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
     crowns = bodyCrowns(traffic, [...floors, city.mesh], city.mesh.looks, live.motion, camera);
@@ -203,7 +200,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     // The idle bodies' clock in whole seconds (body-idle.ts), so a capture can find a habit ahead of time.
     const idleSecond = String(Math.floor(live.motion?.idle ?? 0));
     if (pane.dataset.idleSecond !== idleSecond) pane.dataset.idleSecond = idleSecond;
-    const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(traffic)) ?? noVehicles;
+    const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(entities)) ?? noVehicles;
     if (pane.dataset.liveVehicles !== String(vehicles)) pane.dataset.liveVehicles = String(vehicles);
     if (pane.dataset.liveCarsParked !== String(parked)) pane.dataset.liveCarsParked = String(parked);
     if (pane.dataset.liveCarsDriving !== String(driving)) pane.dataset.liveCarsDriving = String(driving);
@@ -216,7 +213,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     };
     const runningLines = new Set<string>();
     const activeLines = new Set<string>();
-    for (const item of traffic) if (item.service) {
+    for (const item of entities) if (item.service) {
       const pax = item.passengers?.length ?? 0;
       const svc = typeof item.service === "string" ? item.service : "";
       if (svc) {
@@ -238,7 +235,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
     const view = camera, names = frameWork("labels", () => districts.prepare(view, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing));
-    const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.id)) : surfaceTraffic;
+    const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.consist?.id ?? item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
@@ -312,6 +309,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       repaint.drawn();
     },
     set(frame, animate, track) {
+      const version = ++frameVersion;
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
       const waiting = frame ? live.whenPrepared() : null;
       if (waiting || early) {
@@ -325,12 +323,19 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
         });
         return;
       }
+      // Loading a saved city can restore every walker at once. Place them now, then draw that first
+      // frame on the next paint, including when the restored simulation is paused.
+      const firstCityFrame = city.mapSkip && frame && !live.frame;
       roads.observe(frame);
-      live.set(frame);
+      const pendingGuests = live.set(frame);
+      // A paused frame gets no next tick to place a guest whose floor was still being prepared.
+      if (pendingGuests) void pendingGuests.then(() => {
+        if (!disposed && version === frameVersion) view.set(frame, animate, track);
+      });
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
       const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
-      if (animate) queue(tracked);
+      if (animate || firstCityFrame) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {
         repaint.cancel();

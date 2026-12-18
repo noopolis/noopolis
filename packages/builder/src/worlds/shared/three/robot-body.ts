@@ -1,3 +1,4 @@
+import { startBodyPart } from "./body-build-budget.ts";
 import type { OutfitId } from "@noopolis/model";
 import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshSink, Posture } from "./city-mesh.ts";
@@ -37,6 +38,7 @@ function part<K, A extends unknown[]>(cache: PartCache<K>, key: K, draw: (mesh: 
   ...args: A): CityMesh {
   let built = cache.get(key);
   if (!built) {
+    startBodyPart();
     const mesh = cityMesh();
     draw(mesh, ...args);
     built = finishTintedMesh(mesh, 1.38);

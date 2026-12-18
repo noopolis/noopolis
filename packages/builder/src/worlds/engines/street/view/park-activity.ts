@@ -10,6 +10,7 @@ export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
     const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
     const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
     areas.push({ id: building.id, x: building.x, y, z: building.z, halfW, halfD,
+      ...(building.rest?.length && { rest: building.rest }),
       ...(building.parkBenches && { benches: building.parkBenches }), ...(seats.length ? { seats } : {}) });
   }
   return areas;

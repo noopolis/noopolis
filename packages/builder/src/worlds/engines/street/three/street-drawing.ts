@@ -4,7 +4,7 @@ import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { cityBackdropSteps, shellPaint } from "./city-backdrop.ts";
+import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -46,7 +46,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     const city = drawn.mapCity, overview = cityOverview(city);
-    const backdrop = yield* cityBackdropSteps(map, drawn.mapSkip, { framed: !!(overview || drawn.frame || drawn.mapArea) });
+    const backdrop = cityBackdrop(map, drawn.mapSkip, { framed: !!(overview || drawn.frame || drawn.mapArea) });
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
     drawn.mesh.backdrop = overview

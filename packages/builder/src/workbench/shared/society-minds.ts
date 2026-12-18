@@ -66,7 +66,7 @@ export interface MindMemory { id: string; text: string; secret?: boolean }
 
 export interface Whereabouts {
   id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number;
-  riding?: { line: string; vehicle: string; board?: string; stop?: string; stage?: string };
+  riding?: { line: string; vehicle?: string; board?: string; stop?: string; stage?: string };
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
@@ -331,7 +331,7 @@ export function profileRunAgents(project: Society) {
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
       id: person.id, name: person.name, role: jobOf(project, person),
-      brief: [person.goal, person.instructions, dayBrief(project, person, trips), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
+      brief: [person.goal, person.instructions, dayBrief(project, person, trips), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join("\n\n"),
       duties: [workBrief(project, person), person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
       home, ...(day.length && { day }), ...(table.length && { meals: table }),

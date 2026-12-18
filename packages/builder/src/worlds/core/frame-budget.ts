@@ -3,15 +3,15 @@
 import { renderLook } from "./look.ts";
 import { finishSteps, type WorkSteps } from "./steps.ts";
 
-type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare";
-const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4 };
+type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
+const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
 
 export class FrameBudget {
   private last = -Infinity;
   private room = 4;
   private spent = 0;
   private reserved = 0;
-  private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0 };
+  private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0 };
 
   // Allow more streaming behind the reduced pixel buffer, less behind an extra full-screen pass.
   begin(stamp: number, look: string): void {
@@ -24,18 +24,21 @@ export class FrameBudget {
     const streaming = Math.min(1.25, this.room / 2);
     this.reserved = this.used.prepare ? Math.min(limits.prepare, this.room - streaming) : 0;
     this.spent = 0;
-    this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = 0;
+    this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = 0;
   }
 
   allowance(work: Work): number {
     const hold = work === "tiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
-    return Math.max(0, Math.min(this.room - this.spent - hold, limits[work] - this.used[work]));
+    // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
+    // half a refresh interval, counting all work already charged to this frame.
+    const room = work === "firstFrame" ? limits.firstFrame : this.room;
+    return Math.max(0, Math.min(room - this.spent - hold, limits[work] - this.used[work]));
   }
 
   // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,
   // not per file: ten model downloads completing together must not force ten first steps.
   slice(work: Work): number {
-    return this.allowance(work) || ((work === "decode" || work === "prepare") && !this.used[work] ? .01 : 0);
+    return this.allowance(work) || ((work === "decode" || work === "prepare" || work === "firstFrame") && !this.used[work] ? .01 : 0);
   }
 
   charge(work: Work, ms: number): void {

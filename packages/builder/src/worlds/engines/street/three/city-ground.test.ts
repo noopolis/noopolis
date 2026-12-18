@@ -87,11 +87,22 @@ describe("the Amsterdam ground", () => {
     const backdrop = cityBackdrop(real, new Set());
     while (!backdrop.tiles.prepare!()) { /* index the map */ }
     const level = backdrop.tiles.levels[0]!, columns = Math.ceil(backdrop.tiles.width / level.size);
-    let tiles = 0;
+    let tiles = 0, checkedSteppedTile = false;
     for (let key = 0; key < columns * Math.ceil(backdrop.tiles.depth / level.size); key += 3) {
       const column = key % columns, row = Math.floor(key / columns), box = level.box(column, row);
       if (!box) continue;
       const { ground: data = new Float32Array(), layers = [] } = level.build(column, row);
+      if (!checkedSteppedTile && data.length > 10_000) {
+        const steps = level.buildInSteps!(column, row);
+        let result = steps.next(), pauses = 0;
+        while (!result.done) { pauses++; result = steps.next(); }
+        if (pauses > 1) {
+          expect(result.value.layers).toEqual(layers);
+          expect(result.value.ground?.length).toBe(data.length);
+          expect(result.value.ground?.every((v, i) => v === data[i])).toBe(true);
+          checkedSteppedTile = true;
+        }
+      }
       expect(data.length % (3 * groundFloats)).toBe(0);
       expect(layers.at(-1)).toBe(data.length / groundFloats);
       for (let i = 1; i < layers.length; i++) expect(layers[i]!).toBeGreaterThanOrEqual(layers[i - 1]!);
@@ -102,6 +113,7 @@ describe("the Amsterdam ground", () => {
       tiles++;
     }
     expect(tiles).toBeGreaterThan(5);
+    expect(checkedSteppedTile).toBe(true);
   });
 });
 

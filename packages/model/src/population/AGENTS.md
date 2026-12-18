@@ -13,6 +13,7 @@ Simfile 0.2 cohorts, policies, access sets and route planner instruments.
 | `draws.ts` | Seeded member trait draws (`drawMemberTraits`), keyed per category so adding a category leaves all other draws unchanged. |
 | `buckets.ts` | A leaf's members drawn into cohort buckets (`memberBuckets`), kept for the last few leaves so a recompile draws nobody again. |
 | `lower.ts` | Pure lowering helpers for spreads, walk speeds, anchors, place choices, modes and goals. |
+| `rail-goals.ts` | Station connections on habitual trips between an off-map rail stop and city activities. |
 | `compile.ts` | Lowering of resolved groups, categories and activities to genre-neutral Simfile 0.2 `instruments`, `access`, `policies` and `cohorts`. |
 | `travel-groups.ts` | Splits one cohort bucket into solo travellers and travel groups by largest remainder. |
 | `catalog.ts` | `createPopulationCatalog` and `registryPopulationCatalog` over registry `population` entries. |

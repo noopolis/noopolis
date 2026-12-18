@@ -2,8 +2,9 @@
 // Amsterdam Crowdmonitor, weekdays 2 to 13 October 2023, hourly medians in local time.
 // https://api.data.amsterdam.nl/v1/crowdmonitor/passanten/?periode=uur&sensor=GACM-04
 import assert from "node:assert/strict";
+import { parse } from "yaml";
 import { test } from "vitest";
-import { validateSociety } from "@noopolis/model";
+import { validateSociety, type SimWorld } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
 import { engineModule, prepareSession, type LiveSession, type SessionInput } from "../live/index.ts";
@@ -25,6 +26,12 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
   assert.ok(input, error);
   const engine: { createSession(source: SessionInput): LiveSession } =
     await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
+  const world = parse(input.world) as SimWorld;
+  const visitors = Object.entries(world.cohorts ?? {}).filter(([id]) => id.startsWith("independent-visitors-habit"));
+  const sights = new Set(visitors.flatMap(([, cohort]) => cohort.goals?.flatMap(g =>
+    g.at && typeof g.at === "object" ? Object.keys(g.at) : []) ?? []));
+  assert.ok(visitors.length && sights.size);
+  let visitorsAtSights = 0;
   const session = engine.createSession(input);
   const day = populations.preset("amsterdam-centre")!.walkingDay!;
   const target = hourlyWalkers(day, 230000);
@@ -39,6 +46,13 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
     const hour = Math.floor(detail.clock!.minute / 60) % 24, index = times.indexOf(hour);
     const total = Object.values(crowd.at).reduce((a, b) => a + b, crowd.travelling);
     assert.equal(total, 230000, "population at tick " + frame.tick);
+    if (detail.clock!.minute === 11 * 60 + 30) {
+      for (const [id] of visitors) {
+        const stays = detail.stays[id]!;
+        for (let member = 0; member < stays.length; member++)
+          if (sights.has(detail.places[stays.charCodeAt(member) - 1]!)) visitorsAtSights++;
+      }
+    }
     hours[hour]!.frames++;
     hours[hour]!.travelling += crowd.travelling;
     for (const { path, members } of detail.walks) {
@@ -69,6 +83,7 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
     const actual = counters.find(c => c.id === id)!.actual;
     for (const [i, hour] of times.entries()) check(id + " at " + hour, actual[i]!, expected[i]!);
   }
+  assert.ok(visitorsAtSights > 0, "visitors without a planner reach their scheduled city venues by 11:30");
   const quiet = counters.find(c => c.id === "quiet")!.actual;
   const mixed = counters.find(c => c.id === "CMSA-GAWW-22")!.actual;
   for (const [i, hour] of times.entries()) assert.ok(quiet[i]! < mixed[i]! / 3, "quiet canal at " + hour);

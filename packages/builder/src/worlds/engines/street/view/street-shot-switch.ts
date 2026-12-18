@@ -1,6 +1,5 @@
 // The camera switch in the map dock: one button per shot while there is a subject to shoot, the chosen one named.
 // "C" cycles forward and Shift+C back; the view decides what a choice does (street-camera-modes.ts).
-import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import { editable } from "./first-person-input.ts";
 import { FOLLOW_SHOTS, SHOT_NAMES, type ShotMode } from "../layout/street-shot.ts";
@@ -47,10 +46,8 @@ export function shotSwitch(pane: HTMLElement, choose: (mode: ShotMode) => void, 
   first.append(iconNode("footsteps"), name);
   first.addEventListener("click", e => toggle(e.shiftKey), { signal });
   camera?.append(first);
-  drawIcons(first);
   if (camera) camera.after(row);
   else dock.append(row);
-  drawIcons(row);
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || editable(e.target) || e.defaultPrevented || !pane.isConnected) return;
     if (e.key.toLowerCase() === "f") {

@@ -7,7 +7,7 @@ import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../sh
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
-import { carKind, doorLeafMesh, doorPositions, setCarMesh } from "../three/train-car-mesh.ts";
+import { carKind, setCarMesh, doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
 import { transitSetOf } from "../three/transit-sets.ts";
 
@@ -33,7 +33,7 @@ export function doorsOpen(pose: DwellPose, renderTick: number): number {
 }
 
 // The two leaves of every door of a car, each side, slid `open` of the way apart and pushed out from the body.
-function leaves(car: PlacedCar, unit: number, open: number, out: TrafficInstance[]): void {
+function leaves(car: PlacedCar, consist: TrafficPose, unit: number, open: number, out: TrafficInstance[]): void {
   const { set, index, at, heading } = car, c = Math.cos(heading), s = Math.sin(heading), mesh = doorLeafMesh(set);
   const w = set.doorWidth / 2, push = .06 * Math.min(1, open * 3);
   for (const x of doorPositions(set, carLength(set, index))) {
@@ -44,7 +44,7 @@ function leaves(car: PlacedCar, unit: number, open: number, out: TrafficInstance
         const point: Point = [at[0]! + (c * lx - s * z) * unit, at[1]! + set.floor * unit, at[2]! + (s * lx + c * z) * unit];
         // A leaf on the near side faces out along -z: it turns round with the side.
         const facing = side > 0 ? heading : heading + Math.PI;
-        out.push({ id: car.id + "/door", mode: "tram", model: "tram", at: point, heading: facing, turn: [Math.cos(facing), Math.sin(facing)],
+        out.push({ id: car.id + "/door", consist, vehicleId: consist.vehicleId, mode: "tram", model: "tram", at: point, heading: facing, turn: [Math.cos(facing), Math.sin(facing)],
           scale: unit, step: 0, ink: INK, mesh });
       }
     }
@@ -65,11 +65,22 @@ export function fleetDoors(pose: TrafficPose, cityId: string | undefined): numbe
   return doors;
 }
 
-// A car of a set with sliding leaves, its doors shut.
-const shutCar = (set: TrainSet, index: number): ReturnType<typeof setCarMesh> => {
-  const { role, raised } = carKind(set, index);
-  return setCarMesh(set, role, raised, true);
-};
+/** Build the city's surface fleets between frames before the first live train needs them.
+ * Door leaves use separate meshes only when a train actually opens them. */
+export function* prepareTransitCars(cityId: string | undefined, lines: Iterable<{ mode: string; vehicleModel: string; underground?: boolean | undefined }>) {
+  const seen = new Set<TrainSet>();
+  for (const line of lines) {
+    if (line.underground || !RAIL_MODES[line.mode]) continue;
+    const set = transitSetOf(cityId, line.vehicleModel, line.mode, 1)?.set;
+    if (!set || seen.has(set)) continue;
+    seen.add(set);
+    for (let i = 0; i < carCount(set); i++) {
+      const { role, raised } = carKind(set, i);
+      setCarMesh(set, role, raised, !!set.leaves);
+      yield;
+    }
+  }
+}
 
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */
 export function transitConsists(poses: readonly TrafficPose[], cityId: string | undefined, map: CityMap | undefined, renderTick = 0, looks?: LiveLooks):
@@ -81,13 +92,13 @@ export function transitConsists(poses: readonly TrafficPose[], cityId: string | 
     const draw = kind && !pose.underground && at?.length === 3 ? transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1) : undefined;
     if (!draw || !at || !pose.id) { rest.push(pose); continue; }
     const open = draw.set.leaves ? doorsOpen(pose, renderTick) : 0;
-    for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id))) {
-      cars.push({ id: car.id, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
+    for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id), !!draw.set.leaves && open <= 0)) {
+      cars.push({ id: car.id, consist: pose, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
         heading: car.heading, turn: [Math.cos(car.heading), Math.sin(car.heading)], scale: draw.unit, step: 0, ink: INK,
-        mesh: draw.set.leaves && open <= 0 ? shutCar(draw.set, car.index) : car.mesh,
+        mesh: car.mesh,
         fleet: { pose, index: car.index, count: draw.set.cars, looks },
         ...(pose.service ? { service: pose.service, vehicleId: pose.vehicleId } : {}) });
-      if (draw.set.leaves && open > 0) leaves(car, draw.unit, open, cars);
+      if (draw.set.leaves && open > 0) leaves(car, pose, draw.unit, open, cars);
     }
   }
   return { rest, cars };

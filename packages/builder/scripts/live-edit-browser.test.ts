@@ -61,7 +61,7 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
     await advances("the narrator voice");
     await page.getByLabel("Rules").selectOption("stochastic");
     await advances("the rules");
-    await page.getByRole("tab", { name: "AI model" }).click();
+    await page.getByRole("tab", { name: "LLM agent" }).click();
     await advances("the body");
     assert.equal(await page.locator("[data-runtime]").getAttribute("data-runtime"), "daimon");
 
@@ -72,7 +72,7 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
 
     await tab(page, "routine");
     await page.locator(".routine-edit-btn[data-id='" + trip.id + "']").first().click();
-    await page.getByLabel("Departure").fill("08:40");
+    await page.getByLabel("Leaves at").fill("08:40");
     await page.getByRole("button", { name: "Save trip" }).click();
     await advances("a trip");
 

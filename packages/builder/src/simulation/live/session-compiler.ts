@@ -78,6 +78,13 @@ export async function compileSession(project: Society, early?: (prepared: Prepar
   return ask(crowd, project);
 }
 
+/** Start loading the map and its compiler while the project editor loads. The pane uses both when it mounts. */
+export async function prepareWorldMap(project: Society): Promise<void> {
+  if (!streetLayoutHeavy(project)) return;
+  compiler(page);
+  await loadStreetData(project);
+}
+
 /** Readies a design's world for the page: its data, and a real-map layout worked out on the worker and kept, so the
  *  page lays nothing out. Resolves once the layout is kept; the floors it plans after follow. Where there is no
  *  worker, the page lays the world out when it first builds it. */

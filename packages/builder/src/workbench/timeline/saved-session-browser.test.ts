@@ -18,6 +18,12 @@ function berlinCorner() {
   town.teams = town.teams.filter(team => places.has(team.id));
   for (const team of town.teams) { team.parentId = null; team.leadId = null; delete team.cityDistrict; }
   for (const person of town.people) delete person.trips;
+  // Give the paid worker a recent journey of his own in the city's chronological feed.
+  const worker = town.people.find((person) => person.id === "stefan-becker")!;
+  worker.trips = [
+    { id: "to-work", from: "home-becker", to: "hauptbahnhof", departure: "08:00", minutes: 15, mode: "Walk", channels: [] },
+    { id: "from-work", from: "hauptbahnhof", to: "home-becker", departure: "18:50", minutes: 15, mode: "Walk", channels: [] },
+  ];
   town.outdoorPlaces = []; town.relations = [];
   delete town.population;
   delete town.polities; delete town.districts;

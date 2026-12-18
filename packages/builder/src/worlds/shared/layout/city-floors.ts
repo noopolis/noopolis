@@ -118,13 +118,18 @@ export function floorInPlan(place: CutawayPlace, index: number, mesh?: MeshSink)
 
 // A plan floor turned into the world for drawing: its faces, robots, walls, seats, beds, labels and stairs. Its
 // walk fields stay in the plan, which `frame` places.
-function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
+function* turned(floor: WorldFloor, frame: PlaceFrame): WorkSteps<WorldFloor> {
   const at = (p: readonly number[]): Point3 => toWorld(frame, p);
   const posed = <T extends { at: Point; heading: number }>(item: T): T & { at: Point3 } =>
     ({ ...item, at: at(item.at), heading: headingToWorld(frame, item.heading) });
+  const faces: MeshFace[] = [];
+  for (const face of floor.faces) {
+    faces.push({ ...face, points: face.points.map(at) });
+    if (faces.length % 256 === 0) yield;
+  }
   return {
     ...floor,
-    faces: floor.faces.map((face) => ({ ...face, points: face.points.map(at) })),
+    faces,
     ...(floor.robotBodies && { robotBodies: floor.robotBodies.map(posed) }),
     partitions: floor.partitions.map(([a, b]): Edge => [at(a), at(b)]),
     seats: floor.seats.map((seat) => ({ ...seat, at: at(seat.at) })),
@@ -138,18 +143,9 @@ function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
 
 // The same floor in steps, a room a step: a view opens a big floor (a hall of eighty studios) over a few frames.
 export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSteps<FullWorldFloor> {
-  const floor = yield* floorInPlanInSteps(place, index, undefined), frame = floor.frame;
-  if (!frame) return { ...floor, robotBodies: floor.robotBodies ?? [] };
-  // A furnished landmark's faces turn into the world a few thousand a step.
-  const faces: MeshFace[] = [];
-  for (const [i, face] of floor.faces.entries()) {
-    if (i % TURN_FACES === 0) yield;
-    faces.push({ ...face, points: face.points.map((p) => toWorld(frame, p)) });
-  }
-  const world = turned({ ...floor, faces: [] }, frame);
-  return { ...world, faces, robotBodies: world.robotBodies ?? [] };
+  const floor = yield* floorInPlanInSteps(place, index, undefined), world = floor.frame ? yield* turned(floor, floor.frame) : floor;
+  return { ...world, robotBodies: world.robotBodies ?? [] };
 }
-const TURN_FACES = 1500;
 
 /** A floor's faces in the world without a home room's baked light, for what reads only where they stand (the solids a
  *  street camera's sight runs into): the bake is most of a big floor's cost. */
@@ -162,5 +158,5 @@ export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor
 export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
 export function floorInWorld(place: CutawayPlace, index: number, mesh?: MeshSink): WorldFloor {
   const floor = floorInPlan(place, index, mesh);
-  return floor.frame ? turned(floor, floor.frame) : floor;
+  return floor.frame ? finishSteps(turned(floor, floor.frame)) : floor;
 }

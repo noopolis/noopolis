@@ -89,7 +89,8 @@ export interface WorldEngine {
   readonly id: EngineId;
   mount(target: WorldMount): WorldView;
   // The same mount in steps, for an engine whose mount is heavy; `mount` runs them all at once.
-  mountInSteps?(target: WorldMount): MountSteps;
+  // A staged mount may prepare its renderer before the layout arrives, then wait before reading its buildings.
+  mountInSteps?(target: WorldMount, layoutReady?: Promise<void>): MountSteps;
   // A still picture of a project in one skin, for Library cards and skin pickers.
   thumbnail(project: Society, skin: SkinDefinition | undefined, kind: string): HTMLCanvasElement;
 }

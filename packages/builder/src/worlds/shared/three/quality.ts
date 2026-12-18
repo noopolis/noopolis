@@ -1,6 +1,6 @@
 // Picks the display tier for this machine and keeps frames on budget with dynamic resolution. Detection reads
 // the device (cores, memory, pixel ratio, data saver, reduced motion) and a throwaway WebGL context (largest
-// texture, software renderer) once; the governor then watches the gaps between drawn frames while the world
+// texture, software renderer) once; the governor then measures how soon the next display frame arrives while the world
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
@@ -46,7 +46,7 @@ export function qualityProfile(): QualityProfile {
 // Dynamic resolution: the share of the tier's pixel ratio drawn now. Only an automatic tier adjusts it, one step
 // at a time and with hysteresis, so the picture never flickers between sizes: a step down waits `hold` ms after
 // the last change, a step back up twice that, and only after two fast windows in a row.
-export interface ResolutionGovernor { note(now: number): number; readonly scale: number }
+export interface ResolutionGovernor { note(now: number, gap?: number): number; readonly scale: number }
 const budget = { slow: 1000 / 45, fast: 1000 / 57, samples: 45 };
 const steps = [1, 0.85, 0.72, 0.6, 0.5] as const;
 
@@ -55,8 +55,8 @@ export function resolutionGovernor(minScale: () => number, hold = 4000): Resolut
   const gaps: number[] = [];
   return {
     get scale() { return steps[step] ?? 1; },
-    note(now) {
-      const gap = now - last;
+    note(now, gap = now - last) {
+      if (now - last > 100) { gaps.length = 0; fastWindows = 0; }
       last = now;
       if (gap <= 0 || gap > 100) return this.scale;
       gaps.push(gap);
@@ -80,10 +80,13 @@ export function resolutionGovernor(minScale: () => number, hold = 4000): Resolut
 
 const governor = resolutionGovernor(() => qualityProfile().minScale);
 
-/** Counts a drawn frame; while frames come back to back, their spacing steers the resolution scale. */
-export function noteFrame(now: number = globalThis.performance?.now() ?? 0): void {
-  if (pinnedQuality() || qualityChoice() !== "auto") return;
-  governor.note(now);
+let sampledFrame: number | undefined;
+
+/** Measure the display interval after a draw. On-demand scenes can leave healthy display frames idle. */
+export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
+  if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
+  sampledFrame = stamp;
+  requestAnimationFrame(next => governor.note(next, next - stamp));
 }
 
 /** The pixel ratio to draw at: the device's, capped by the tier, times the dynamic resolution scale. */

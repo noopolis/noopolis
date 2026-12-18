@@ -49,7 +49,7 @@ for (const city of CITIES) {
     if (!/^08:0\d/.test(currentClock)) {
       await page.getByRole("button", { name: "Collapse timeline", exact: true }).click();
       await page.getByRole("button", { name: "Show session activity" }).click();
-      await page.getByRole("button", { name: /^Jump to time/ }).click();
+      await page.locator(".activity-time-chip").click();
       await page.getByLabel("Target time").fill("08:00");
       await page.getByRole("button", { name: "Jump", exact: true }).click();
       await page.waitForFunction(() => {
@@ -65,7 +65,7 @@ for (const city of CITIES) {
 
     // Verify Timeline 1C rows and Now card are rendered.
     assert.equal(await page.locator(".tl-hero-rail").isVisible(), true);
-    assert.equal(await page.locator(".tl-row-at").isVisible(), true);
+    assert.equal(await page.getByTitle("Values at the playhead", { exact: true }).isVisible(), true);
     assert.equal(await page.locator(".tl-track-row").count(), 4);
 
     // Toggle Traffic layer via unified Map Layers picker.
@@ -87,7 +87,7 @@ for (const city of CITIES) {
     }
 
     // Measure traffic heatmap draw time at 60x speed (frame budget: <50 ms per draw task).
-    await page.getByRole("radio", { name: /60×/ }).click();
+    await page.getByRole("region", { name: "Expanded timeline" }).getByRole("radio", { name: /60×/ }).click();
     const playBtn = page.getByRole("button", { name: "Play live simulation", exact: true });
     if (await playBtn.count()) await playBtn.click();
     const budget = await page.evaluate(async () => {

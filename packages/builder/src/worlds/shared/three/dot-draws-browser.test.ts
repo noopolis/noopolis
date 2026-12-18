@@ -25,7 +25,7 @@ test("5,000 pedestrian markers render in one instanced draw call at 60 fps with 
           if (!renderer) throw new Error("No WebGL context");
           renderer.prepare(1280, 800, 1);
           await renderer.warm();
-          while (!renderer.use());
+          while (!renderer.use()) await new Promise(requestAnimationFrame);
 
           const COUNT = 5000;
           const data = new Float32Array(COUNT * DOT_INSTANCE_FLOATS);
@@ -75,6 +75,8 @@ test("5,000 pedestrian markers render in one instanced draw call at 60 fps with 
             }));
           }
           proto.drawElementsInstanced = orig;
+          await new Promise(requestAnimationFrame);
+          for (const entry of obs.takeRecords()) longTasks.push(Math.round(entry.duration));
           obs.disconnect();
           const memBefore = renderer.memory();
           renderer.dispose();

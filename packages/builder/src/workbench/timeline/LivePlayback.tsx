@@ -2,9 +2,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, type Society } from "@noopolis/model";
-import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { frameLaws, lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
 import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
@@ -28,21 +28,17 @@ import { ReplayBanner } from "./ReplayBanner.tsx";
 export type { LiveView } from "./playback-paint.ts";
 export interface LivePlaybackProps {
   project: Society;
-  // A new live revision restarts the session.
-  revision: number;
-  // The element in the world pane the dock renders into.
-  target: HTMLElement | null;
+  revision: number; // Changing the revision restarts the session.
+  target: HTMLElement | null; // Dock mount in the world pane.
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
 }
 type Frame = FrameReply["frame"];
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
-  // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
-  // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
+  // Compile on a worker while meshes mount. The dock stays busy until the input is ready.
   const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
-  const restored = React.useRef(false);
+  const restored = React.useRef(false), restartProject = React.useRef("");
   const edits = React.useRef<ContinuationEdit[]>([]);
   const lawHistory = React.useRef<LawEntry[]>([]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
@@ -82,8 +78,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
-  React.useEffect(() => { if (!running) handover.pause(); }, [running]);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
+  React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
   const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>("");
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
@@ -133,12 +129,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
-  const s = prepared?.input?.settings;
-  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || s?.trafficRoad || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
-    ? {
-      driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [],
-      places: s.trafficPlaces ?? {}, ...(s.trafficRoad ? { road: s.trafficRoad } : {}),
-    } : undefined, [s]);
+  const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
@@ -171,7 +162,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     // An edit to the same project, or its crowd coming in, hands the run over at its tick: the world playing keeps
     // playing, its frame, log and timeline in view, while the new session catches up on its own worker.
-    const upgrade = handover.take(sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
+    const restart = restartProject.current === project.id && !!prepared?.input;
+    if (restart) { restartProject.current = ""; restored.current = false; edits.current = []; lawHistory.current = []; }
+    const upgrade = handover.take(!restart && sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
     sessionOf.current = project.id;
     if (!upgrade) {
       setOutput(null); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {}; replay.reset();
@@ -193,6 +186,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       worker.current = opened;
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
+        // A seek sends a structured clone of this worker's fixed input roads. Reuse the same table as ordinary frames.
+        if (sessionTraffic && (data.type === "frame" || data.type === "seek-progress") && data.frame?.traffic) data.frame.traffic = sessionTraffic;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
@@ -232,7 +227,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
-        const passed = frameLaws(design, data, input);
+        const prior = resetLog ? [] : lawHistory.current;
+        const passed = newLawEntries(prior, frameLaws(design, data, input));
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
         if (design.civics?.hearing) lines.sort((a, b) => a.tick - b.tick);
@@ -240,10 +236,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           restored.current = true;
           timelineHistory.current.restore(checkpoint.timeline, checkpoint.tick, checkpoint.loop);
           replay.restore(checkpoint.log, tick);
-          lawHistory.current = checkpoint.laws;
+          lawHistory.current = newLawEntries([], checkpoint.laws);
         } else {
           replay.record(data, lines);
-          lawHistory.current = [...(resetLog ? [] : lawHistory.current), ...passed].slice(-1000);
+          lawHistory.current = [...prior, ...passed].slice(-1000);
         }
         const timeline = checkpoint?.timeline ?? timelineHistory.current.record(data.frame, data.localMinute, data.events, input);
         setTimelineSnap(timeline);
@@ -280,10 +276,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (upgrade) {
       // The new session takes over once caught up, the same state as if it had played from the start.
       engine = worker.current = upgrade;
-      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current }),
+      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden }),
         (opened, frame) => { upgrade.terminate(); next = null; start(opened, frame); }, warm.current);
       warm.current = null;
-    } else Promise.all([loadEngine(), readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
+    } else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
       try {
         if (checkpoint && prepared.crowdLater) return;
@@ -375,10 +371,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // Skins from before clocks read the hour off a sundial; the dial is looks only.
   const face = skins.resolve(project).artSet === "roman" ? "sundial" : "dial";
   async function save(next: Society): Promise<void> {
-    const { input: checked, error: invalid } = await inputFor(next);
+    const { input: checked, error: invalid, key } = await inputFor(next);
     if (invalid) throw Error(invalid);
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);
+    if (key === prepared?.key) command("restart");
+    else restartProject.current = project.id;
     persist(applySessionEdits(project, next));
     setRunning(true);
   }

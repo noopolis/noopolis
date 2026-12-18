@@ -1,12 +1,11 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, cutawayBuilder, forgetClosed, type CutawayOwners } from "../../../shared/three/index.ts";
+import { cutawayAmount, forgetClosed, type cutawayBuilder } from "../../../shared/three/index.ts";
 import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
 import {
   floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
 } from "../../../shared/layout/index.ts";
 import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
-import { drawIcons } from "@noopolis/ui";
 import { floorLining } from "../three/city-floor-lining.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
@@ -99,11 +98,12 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
   ghostIds?: ReadonlySet<string>;
 };
 
-export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, city: StreetScene, draw: () => void, signal: AbortSignal,
+export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnType<typeof cutawayBuilder>, city: StreetScene, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
-  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false) {
-  const cut = cutawayBuilder(street), closing = forgetClosed(cut.forget),
-    outlines = cityWallContours(space);
+  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false,
+  prepareFloor?: (mesh: CutLayer["mesh"]) => boolean) {
+  const closing = forgetClosed(cut.forget);
+  const outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
   // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
   let last: ReturnType<typeof opened> | null = null, again = 0, waiting = false, drawnAt = 0;
@@ -158,9 +158,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   placeButton.append(iconNode("plus"), placeLabel);
   if (onClose) {
     (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(placeButton, closeButton);
-    drawIcons(placeButton);
     signal.addEventListener("abort", () => placeButton.remove(), { once: true });
-    drawIcons(closeButton);
     closeButton.addEventListener("click", () => onClose(), { signal });
     signal.addEventListener("abort", () => closeButton.remove(), { once: true });
   }
@@ -198,7 +196,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
-      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan);
+      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan, camera.scale, prepareFloor);
     if (waiting) drawAgain();
     closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
@@ -239,7 +237,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     };
   }
   return {
-    cameraFloor, drawFloor, forget: cut.forget,
+    cameraFloor, drawFloor,
     landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2]),
     open: (id: unknown) => !fixed(place) && nav.open(id),
   };

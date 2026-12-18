@@ -112,7 +112,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   // The levels the puddles and leaves read: the wettest ground and rain on the map, the wind and sun.
   const levels: WeatherState = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
   const result: WeatherStreams = { clouds: undefined, rain: undefined, ground: undefined, sky: undefined };
-  const seen = new Float64Array(riverHaze ? 32 : 30);
+  const seen = new Float64Array(riverHaze ? 33 : 31);
   let known = false;
   // True when nothing the weather reads changed since the last call.
   function same(values: readonly number[]): boolean {
@@ -123,12 +123,13 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   }
   const values: number[] = new Array<number>(seen.length).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
-  function ease(t: number, w: WeatherState, light: number): number {
+  function ease(t: number, w: WeatherState, light: number, epoch: number | undefined): number {
     const kept = sky(), eased = kept.eased;
     const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - kept.last;
     // A frame a little behind the last (a view drawn again, a session reopened after an edit) holds the levels.
-    const behind = step < 0 && step >= -3;
-    const k = behind ? 0 : step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
+    const sameEpoch = epoch === kept.sky.clock.epoch;
+    const behind = epoch !== undefined && sameEpoch && step < 0 && step >= -3;
+    const k = behind ? 0 : sameEpoch && step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
     if (!behind) kept.last = t;
     eased.cover += (w.cloud - eased.cover) * k; eased.rain += (w.rain - eased.rain) * k; eased.wind += (w.wind - eased.wind) * k;
     eased.light += (light - eased.light) * k; eased.wet += (w.wet - eased.wet) * k; eased.sun += (w.sun - eased.sun) * k;
@@ -151,9 +152,10 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[27] = frame.sun?.elevation ?? -999;
     values[28] = frame.sun?.azimuth ?? -999;
     values[29] = frame.sun?.golden ?? -1;
-    if (riverHaze) { values[30] = w.humidity ?? .65; values[31] = w.temperature ?? 20; }
+    values[30] = frame.skyEpoch ?? -1;
+    if (riverHaze) { values[31] = w.humidity ?? .65; values[32] = w.temperature ?? 20; }
     if (same(values)) return result;
-    const k = ease(t, w, light), { sky: clouds, eased } = sky();
+    const k = ease(t, w, light, frame.skyEpoch), { sky: clouds, eased } = sky();
     eased.solar = frame.sun;
     result.sky = clouds.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
     const map = clouds.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);

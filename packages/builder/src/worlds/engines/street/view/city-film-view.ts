@@ -41,7 +41,7 @@ const OPENING_SPAN = .2, CLOSING_SPAN = .32, OPENING_TILT = .42, CLOSING_TILT = 
 const pace = (speed: number | null): void => { window.dispatchEvent(new CustomEvent("noopolis:tour-pace", { detail: { speed } })); };
 
 /** The film for a design, or undefined when it has no family story to tell. */
-export function cityFilmFor(d: CityFilmViewDeps): ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm) | undefined {
+export function cityFilmFor(d: CityFilmViewDeps, card: StoryCard, ended: () => void, steer: (move: () => void) => void): CityFilm | undefined {
   const { project, city, ui, space } = d, sun = streetSunContext(project, city.mapCity);
   // The sun as the view lights it: the simulation's daylight sets how high it stands, so its dusk is the film's gold.
   const lit = (minute: number) => cityLighting({ minute, light: daylightLight(minute) }, null, sun).sun?.elevation ?? 90;
@@ -99,24 +99,22 @@ export function cityFilmFor(d: CityFilmViewDeps): ((card: StoryCard, ended: () =
     });
   };
   // Each play tells the story the clock reaches soonest then, so its jump to it is short.
-  return (card, ended, steer) => {
-    const chat = filmChat(d.pane);
-    let film: CityFilm | undefined, done: AbortController | undefined, raw: unknown;
-    return {
-      play() {
-        const now = frameMinute(raw), story = tell(now) ?? tell(0);
-        if (!story) return ended();
-        film?.stop();
-        done?.abort();
-        done = new AbortController();
-        film = make(story, now, card, chat, ended, steer, AbortSignal.any([d.signal, done.signal]));
-        film.frame(raw);
-        film.play();
-      },
-      stop() { film?.stop(); },
-      frame(next) { raw = next; film?.frame(next); },
-      viewerShot() { film?.viewerShot(); },
-      get playing() { return film?.playing ?? false; },
-    };
+  const chat = filmChat(d.pane);
+  let film: CityFilm | undefined, done: AbortController | undefined, raw: unknown;
+  return {
+    play() {
+      const now = frameMinute(raw), story = tell(now) ?? tell(0);
+      if (!story) return ended();
+      film?.stop();
+      done?.abort();
+      done = new AbortController();
+      film = make(story, now, card, chat, ended, steer, AbortSignal.any([d.signal, done.signal]));
+      film.frame(raw);
+      film.play();
+    },
+    stop() { film?.stop(); },
+    frame(next) { raw = next; film?.frame(next); },
+    viewerShot() { film?.viewerShot(); },
+    get playing() { return film?.playing ?? false; },
   };
 }

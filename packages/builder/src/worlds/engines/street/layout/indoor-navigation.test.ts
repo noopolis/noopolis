@@ -3,12 +3,12 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { buildingLayout, buildingFloor, buildingLocator, agentPose } from "../../../shared/layout/index.ts";
 import { anchorsOnly } from "../../../shared/three/index.ts";
-import { blankProject } from "../../../../simulation/catalog/index.ts";
+import { blankProject, organizationStart } from "../../../../simulation/catalog/index.ts";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
-import { teamFields, validateSociety } from "@noopolis/model";
+import { setLayout, teamFields, validateSociety } from "@noopolis/model";
 import { normalizeLiveFrame } from "../../../core/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -21,8 +21,9 @@ const { createSession }: { createSession(input: SessionInput): Session<LiveFrame
 const height = (at: readonly number[]): number => must(at[1]);
 const gap = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.slice(0, 3).map((x, i) => x - must(b[i])));
 
-function workshop() {
-  const project = blankProject("Zeedijk Print Works", "organization", "building");
+function workshop(town = false) {
+  const project = blankProject("Zeedijk Print Works", "organization", town ? organizationStart : undefined);
+  if (!town) setLayout(project, project, "building");
   const rooms = ["dispatch", "ink", "binding", "press", "proofs", "store", "upstairs"];
   for (const id of rooms) {
     project.teams.push({ ...teamFields(id, id, project.rootGroupId), groupType: "Team" });
@@ -40,6 +41,31 @@ function workshop() {
   }
   return validateSociety(project);
 }
+
+test.each(["starter", "saved"] as const)("town office (%s) couriers walk from upstairs to dispatch within 30 ticks", source => {
+  const town = workshop(true);
+  // Older designs can mark the office by map symbol alone.
+  if (source === "saved") {
+    const root = must(town.teams.find(t => t.id === town.rootGroupId));
+    root.name = "Zeedijk Office";
+    delete root.buildingUse;
+  }
+  const project = source === "saved" ? validateSociety(JSON.parse(JSON.stringify(town))) : town;
+  const input = sessionInput(projectFiles(project)), run = createSession(input);
+  const steps = Array.from({ length: 30 }, () => run.step());
+  const arrivals = steps.flatMap(step => step.events.filter(e => e.kind === "presence.arrived" && e.payload.place === "dispatch"));
+  const couriers = ["brass", "copper", "reed", "zinc"];
+  assert.deepEqual(arrivals.map(e => e.actor).filter(id => couriers.includes(id)).sort(), couriers, input.settings.warnings.join(", "));
+  assert.deepEqual(input.settings.warnings, []);
+  const { locate } = must(streetContext(project)());
+  for (const id of couriers) {
+    const start = must(must(locate("upstairs", id)).at), end = must(must(locate("dispatch", id)).at);
+    assert.ok(gap(start, end) > 0, id + " has distinct desks");
+    assert.ok(must(steps.at(-1)).sample.occupancy.dispatch?.includes(id), id + " stays at dispatch");
+    assert.ok(steps.some(({ frame }) => frame.agents.some(a => a.id === id && a.at &&
+      gap(a.at, start) > .01 && gap(a.at, end) > .01)), id + " walks between desks");
+  }
+});
 
 test("four workshop agents share the real stairs, yield for one another and reach distinct visitor spaces", () => {
   const project = workshop(), input = sessionInput(projectFiles(project)), world: NavWorld = parse(input.world);

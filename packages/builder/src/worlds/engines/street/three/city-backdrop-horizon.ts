@@ -160,7 +160,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   // once per post, not once for every triangle that shares it.
   if (map.hasTerrain) {
     for (let r = 0; r < rows; r++) {
-      if (r % 16 === 0) yield;
+      if (r % 4 === 0) yield;
       const z = z0 + r * dz, cz = Math.max(mn, Math.min(mf, z));
       for (let c = 0; c < cols; c++) {
         const x = x0 + c * dx, cx = Math.max(ml, Math.min(mr, x));
@@ -180,7 +180,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   const level = sea < 0 ? 0 : heights[sea]!;
   const weights = new Float32Array(heights.length);
   for (let r = 0; r < rows; r++) {
-    if (r % 16 === 0) yield;
+    if (r % 4 === 0) yield;
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       const weight = surveyWeight(bounds, x0 + c * dx, z0 + r * dz);
@@ -192,7 +192,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   // Smooth unit normals via central finite differences.
   const normals = new Float32Array(cols * rows * 3);
   for (let r = 0; r < rows; r++) {
-    if (r % 8 === 0) yield;
+    if (r % 4 === 0) yield;
     const r0 = Math.max(0, r - 1), r1 = Math.min(rows - 1, r + 1);
     const spanZ = Math.max(1e-4, (r1 - r0) * dz);
     for (let c = 0; c < cols; c++) {
@@ -215,7 +215,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   const landSurface = surfaceOf(groundPalette(map.city).land.surface);
   const colors = new Float32Array(cols * rows * 4);
   for (let r = 0; r < rows; r++) {
-    if (r % 8 === 0) yield;
+    if (r % 4 === 0) yield;
     const z = z0 + r * dz;
     for (let c = 0; c < cols; c++) {
       const x = x0 + c * dx;
@@ -276,7 +276,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
   };
 
   for (let r = 0; r < rows - 1; r++) {
-    if (r % 8 === 0) yield;
+    if (r % 4 === 0) yield;
     for (let c = 0; c < cols - 1; c++) {
       const h00 = heights[r * cols + c]!, h10 = heights[r * cols + c + 1]!;
       const h01 = heights[(r + 1) * cols + c]!, h11 = heights[(r + 1) * cols + c + 1]!;

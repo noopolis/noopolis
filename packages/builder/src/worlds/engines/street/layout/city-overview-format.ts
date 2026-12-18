@@ -4,6 +4,7 @@
 // it, and the water, the parks, the avenues and the rails are thinned to what reads from a kilometre up. Coordinates
 // are scene units delta-coded as in map.json (city-map-format.ts).
 import { decodeRuns, eachRun } from "./city-map-format.ts";
+import { boxOf } from "./city-map-plane.ts";
 import type { MapBox } from "./city-map-buildings.ts";
 import type { PageGrid } from "./city-pages.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -47,17 +48,11 @@ export interface CityOverview {
   rails: { kind: number; points: Point2[] }[];
 }
 
-const box = (ring: readonly Point2[]): MapBox => {
-  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
-  for (const [x, z] of ring) [l, r, n, f] = [Math.min(l, x), Math.max(r, x), Math.min(n, z), Math.max(f, z)];
-  return [l, r, n, f];
-};
-
 /** The overview decoded, heights in units (`unit` metres each). */
 export function decodeOverview(file: CityOverviewFile): CityOverview {
   const metres = (dm: number): number => dm / 10 / file.unit;
   const masses = ({ rings, height }: { rings: number[]; height: number[] }): OverviewMass[] =>
-    [...eachRun(rings)].map((ring, i) => ({ ring, top: metres(height[i] ?? 0), box: box(ring) }));
+    Array.from(eachRun(rings), (ring, i) => ({ ring, top: metres(height[i] ?? 0), box: boxOf(ring) }));
   const [l = 0, r = 0, n = 0, f = 0] = file.bounds;
   const { keys, bytes, ...grid } = file.pages;
   return {

@@ -3,7 +3,7 @@ import { choosePlace } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, STORAGE } from "@noopolis/model";
-import { personalLibrary, skinCoverId, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { catalog, personalLibrary, skinCoverId, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
@@ -186,7 +186,7 @@ test("Library illustrations fit their cards and entries open independently at la
   assert.deepEqual(errors, []);
 });
 
-test("standalone agents accept voice, memory and tool presets and survive editing, export and reload", { skip: !driver }, async (t) => {
+test("standalone agents accept voice and memory presets and survive editing, export and reload", { skip: !driver }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 420, height: 850 }, offline: true });
@@ -210,8 +210,7 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   await editor.getByRole("tab", { name: "MEMORY.md" }).click();
   await editor.getByLabel("Starting memory preset", { exact: true }).selectOption("field-notebook");
   await editor.locator(".preset-apply-row").filter({ has: page.getByLabel("Starting memory preset", { exact: true }) }).getByRole("button").click();
-  await editor.getByRole("tab", { name: "Tools" }).click();
-  await editor.getByRole("button", { name: /Reader tools/ }).click();
+  assert.equal(await editor.getByRole("tab", { name: "Tools" }).count(), 0, "networks belong to places");
   await editor.getByRole("button", { name: "Save to My library" }).click();
   const card = page.getByRole("article", { name: "Daily Relay", exact: true });
   await card.waitFor();
@@ -221,9 +220,11 @@ test("standalone agents accept voice, memory and tool presets and survive editin
   assert.ok(agent);
   assert.equal(agent.runtime, "daimon");
   assert.equal(agent.teamIds, undefined);
-  assert.match(agent.soul ?? "", /firsthand/);
-  assert.match(agent.seed ?? "", /timetable/);
-  assert.deepEqual(agent.toolsets?.[0]?.connections[0]?.tools, ["search", "read"]);
+  const presets = catalog(stored);
+  assert.ok(agent.soul && agent.seed);
+  assert.equal(agent.soul, presets.find(preset => preset.id === "field-reporter")?.text);
+  assert.equal(agent.seed, presets.find(preset => preset.id === "field-notebook")?.text);
+  assert.equal(agent.toolsets, undefined);
   const entry = personalLibrary(stored, "Local agents").entries[0]?.definition;
   assert.equal(entry && "agent" in entry ? entry.agent.prompt : undefined, "Check two local sources.");
   await page.reload();

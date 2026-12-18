@@ -6,6 +6,17 @@ const src = builder + "src/";
 const live = src + "simulation/live/";
 const worlds = src + "worlds/";
 
+const street = worlds + "engines/street/";
+// Public barrels hide these dependencies from the direct import scan.
+export const regressions: [RegExp, string][] = [
+  [/^(schemas|skills\/noopolis-simulation\/references)\/noopolis\.design\.v1\.schema\.json$/, "scripts/design-schema.test.ts"],
+  [/\/(berlin-landmark-fernsehturm(?:-\w+)?|skin-berlin-landmarks|city-backdrop-landmarks)\.ts$/, street + "three/city-backdrop-landmarks.test.ts"],
+  [/\/shared\/layout\/(plan-furnish(?:-\w+)?|kit-furnish|kit-use|interior-kit|home-screen|home-windows|city-floors)\.ts$/,
+    street + "layout/city-floors.test.ts"],
+  [/\/(projects|world-starts|city-layout|building-layout|live-anchors|live-routines|street-paths(?:-context)?|street-pedestrian-navigation|indoor-navigation)\.ts$/,
+    street + "layout/indoor-navigation.test.ts"],
+];
+
 // Small checks for data loaded at runtime, indirect changes and slow scenarios.
 // These are smoke tests. They cannot establish pixel agreement or frame rates.
 export const smoke: [RegExp, string][] = [
@@ -63,10 +74,12 @@ export function testPlan(changes: string[], tests: TestFile[]) {
       if (fast.has(test)) { selected.add(test); direct = true; }
       if (!fast.has(test) || mixed.has(test)) deferred.add(test);
     }
+    const extra = regressions.find(([pattern, test]) => pattern.test(file) && fast.has(test))?.[1];
+    if (extra) selected.add(extra);
     if (direct || /\.(md|mdx)$/.test(file)) continue;
     const check = smoke.find(([pattern]) => pattern.test(file))?.[1];
-    if (check && fast.has(check)) { selected.add(check); fallback.set(file, check); }
-    else uncovered.push(file);
+    if (check && fast.has(check)) { selected.add(check); if (!extra) fallback.set(file, check); }
+    else if (!extra) uncovered.push(file);
   }
   return { selected: [...selected].sort(), deferred: [...deferred].sort(), fallback, uncovered };
 }

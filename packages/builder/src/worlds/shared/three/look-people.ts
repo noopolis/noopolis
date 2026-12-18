@@ -100,16 +100,21 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (smooth) mesh.skin = skin(head);
     return mesh;
   };
-  const parts = (near: boolean): CityMesh[] => {
+  const parts = (detail: "mid" | "near" | "close"): CityMesh[] => {
+    const near = detail !== "mid";
     const level = near ? "near" : "mid", lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, head = false): CityMesh =>
       shared(key, gait, draw, near, head);
     const headPart = (key: string, draw: (m: MeshSink) => void): CityMesh => lookPart(key, still, headSized(draw, headScale(kid, near)), true);
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
-    const list = [
+    // A close shot shares the near accessories, but uses its own body, head and expression.
+    const list = detail === "close" ? [
+      shared(`person/close-body/${body}/${p.garment}/${pose}${tray ? "/tray" : ""}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age, tray), true),
+      shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, headSized((m) => drawHead(m, p.age, p.shape, true, 24, soft), headScale(kid, true)), true, true),
+    ] : [
       lookPart(`person/body/${body}/${p.garment}/${pose}${tray ? "/tray" : ""}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near, tray)),
       headPart(`person/head/${head}/${p.shape}/${soft ? "f/" : ""}${level}`, (m) => drawHead(m, p.age, p.shape, near, undefined, soft)),
     ];
-    if (near) list.push(headPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, (m) => drawFace(m, p.age, p)));
+    if (detail === "near") list.push(headPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, (m) => drawFace(m, p.age, p)));
     const { hair, hat, beard, glasses, bag } = p, skull: Skull = { age: p.age, shape: p.shape, soft, waves: p.diner }, fit = `${head}/${p.shape}${soft ? "/f" : ""}`;
     if (near) {
       // Close by, hair and hats lie over the head's own shape, the hair cut at the hat's band.
@@ -135,14 +140,6 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
   };
-  // Close up the body and the head are drawn afresh; what is worn on them is the near model's. Both levels are built
-  // the first time a body comes that close, so a crowd seen from afar builds neither.
-  const closeParts = (near: readonly CityMesh[]): CityMesh[] => pose === "sleeping" ? [...near] : [
-    shared(`person/close-body/${body}/${p.garment}/${pose}${tray ? "/tray" : ""}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age, tray), true),
-    shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, headSized((m) => drawHead(m, p.age, p.shape, true, 24, soft), headScale(kid, true)), true, true),
-    // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
-    ...near.slice(3),
-  ];
   const face = (expression: FaceExpression, shut: boolean): CityMesh =>
     shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
       still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
@@ -177,10 +174,10 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     return art;
   };
   return {
-    mid: parts(false), shirt: p.shirt, palette: p.palette, scale, prop,
+    mid: parts("mid"), shirt: p.shirt, palette: p.palette, scale, prop,
     get carry() { const d = detailOf(); return (d.artClose ?? d.artNear)?.carry; },
-    get near() { const d = detailOf(); return (d.artNear ??= authored(false))?.parts ?? (d.near ??= parts(true)); },
-    get close() { const d = detailOf(); return (d.artClose ??= authored(true))?.parts ?? (d.close ??= closeParts(d.near ??= parts(true))); },
+    get near() { const d = detailOf(); return (d.artNear ??= authored(false))?.parts ?? (d.near ??= parts("near")); },
+    get close() { const d = detailOf(); return (d.artClose ??= authored(true))?.parts ?? (d.close ??= parts("close")); },
     face: (expression, shut = false) => {
       if (pose === "sleeping") return undefined;
       const d = detailOf(), { faces } = d, artClose = d.artClose ??= authored(true);

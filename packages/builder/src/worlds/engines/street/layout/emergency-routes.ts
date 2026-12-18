@@ -97,6 +97,7 @@ export function emergencyRoutes(map: CityMap, input: SessionTrafficInput | undef
   });
   const norms = cityRoadNorms(map.city), side = cityDriveSide(map.city);
   const routes: PatrolRoute[] = [];
+  const searches = new Map<Point3, ReturnType<StreetGraph["paths"]>>();
   const extra = map.city === "buenos-aires-almagro" && project === "scene-covid-couple" ? 3 : 0;
   for (let i=0; i<5+extra; i++) {
     const medical = i>=5 || i%2===0;
@@ -105,7 +106,12 @@ export function emergencyRoutes(map: CityMap, input: SessionTrafficInput | undef
     const beat = nodes[connected[Math.floor(((i+.5)*.618%1)*connected.length)]!]!;
     const via = i===0 ? nearest([0,0]) : beat;
     const stops = [start,via,end,beat,start];
-    const legs = stops.slice(1).flatMap((point,j) => graph.paths(stops[j]!).to(point) ?? []);
+    const legs = stops.slice(1).flatMap((point, j) => {
+      const from = stops[j]!;
+      let paths = searches.get(from);
+      if (!paths) searches.set(from, paths = graph.paths(from));
+      return paths.to(point) ?? [];
+    });
     if (legs.length < 2) continue;
     // Pad the lap by one edge either side so the join includes the same rounded corner twice.
     const wrap = [legs.at(-1)!,...legs,legs[0]!];

@@ -40,13 +40,17 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   // A smooth round splat, added and held at full.
   const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
     const cx = (x - l) / texel, cz = (z - n) / texel, radius = reach / texel;
-    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= Math.min(height - 1, Math.floor(cz + radius)); j++)
-      for (let i = Math.max(0, Math.ceil(cx - radius)); i <= Math.min(width - 1, Math.floor(cx + radius)); i++) {
-        const d = ((i - cx) ** 2 + (j - cz) ** 2) / (radius * radius);
+    const left = Math.max(0, Math.ceil(cx - radius)), right = Math.min(width - 1, Math.floor(cx + radius));
+    const bottom = Math.min(height - 1, Math.floor(cz + radius)), radius2 = radius * radius;
+    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= bottom; j++) {
+      const dz2 = (j - cz) ** 2;
+      for (let i = left; i <= right; i++) {
+        const d = ((i - cx) ** 2 + dz2) / radius2;
         if (d >= 1) continue;
         const at = (j * width + i) * 4 + channel;
         data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
       }
+    }
   };
   let ops = 0;
   const mixedLamps = cityStreetscape(map.city)?.portenoPavement;

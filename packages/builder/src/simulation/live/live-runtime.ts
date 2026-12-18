@@ -12,9 +12,16 @@ import { recordRun, recordedTick } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
-  SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+  SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
+
+export function trafficForSession(settings: SessionSettings | undefined): SessionTrafficMeta | undefined {
+  if (!settings || !(settings.trafficSignals?.length || settings.trafficRoad || Object.keys(settings.trafficPlaces ?? {}).length)) return;
+  return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [],
+    places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
+}
+
 /** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
  * its `ticks`. */
 export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {
@@ -44,16 +51,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
-  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker();
+  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1");
   const parkedByPlace = new Map<string, Map<string, number>>();
-  const sessionTraffic = settings.trafficSignals?.length || settings.trafficRoad || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
-    ? {
-      driveSide: settings.trafficDriveSide ?? "right" as const,
-      signals: settings.trafficSignals ?? [],
-      places: settings.trafficPlaces ?? {},
-      ...(settings.trafficRoad ? { road: settings.trafficRoad } : {}),
-    }
-    : undefined;
+  const sessionTraffic = trafficForSession(settings);
   let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
   function buildStep(
     sample: SimSample, events: SimEvent[],
@@ -235,14 +235,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   };
   const postSettledFrame = (live: LiveSession, res: LiveStep, extra?: { sought?: true; forceFull?: true }): void => {
     const { frame, sample, events, messages, actResults, done } = res;
-    const trafficMeta = extra?.sought && !frame.traffic && (input?.settings.trafficSignals?.length || input?.settings.trafficRoad || (input?.settings.trafficPlaces && Object.keys(input.settings.trafficPlaces).length))
-      ? {
-        driveSide: input.settings.trafficDriveSide ?? "right" as const,
-        signals: input.settings.trafficSignals ?? [],
-        places: input.settings.trafficPlaces ?? {},
-        ...(input.settings.trafficRoad ? { road: input.settings.trafficRoad } : {}),
-      }
-      : undefined;
+    const trafficMeta = extra?.sought && !frame.traffic ? trafficForSession(input?.settings) : undefined;
     const outFrame = { ...frame, ...(trafficMeta && { traffic: trafficMeta }), ...(extra?.forceFull && { fidelity: "full" as const }) };
     port.postMessage({
       type: "frame", frame: outFrame,
