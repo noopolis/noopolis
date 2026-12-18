@@ -79,6 +79,8 @@ export interface MapLandmark {
   trackElevation?(map: CityMap, b: MapBuilding, x: number, z: number, baseY?: number): number | undefined;
   // Returns true where this landmark draws its own elevated track deck, rails and platforms (avoiding duplicate generic viaducts).
   trackDeck?(map: CityMap, b: MapBuilding, x: number, z: number): boolean;
+  // True when a landmark house (e.g. House of the Faun) uses its own landmark plan even when occupied by a household.
+  wholeHome?: boolean;
   // `name`: the place that stands in it, when one does (a café in a tower names its counter after itself).
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[], name?: string): LandmarkPlan;
   // How a household's flat stands in it, when it houses flats: the outline it is planned in when not the whole
