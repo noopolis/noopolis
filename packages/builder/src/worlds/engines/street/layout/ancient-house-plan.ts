@@ -107,13 +107,46 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
   const entries = rooms.filter(r => r.use === "taberna" || r.use === "fauces" || r.use === "shop");
   if (!entries.length && rooms[0]) entries.push(rooms[0]);
   function entry(r: HouseRoom): HouseDoor {
-    const [l,u,n] = boxOf(r.ring);
-    const target: Point2 = [(l+u)/2,n];
-    const candidates = [nearestOnRing(target,r.ring).at,...r.ring];
-    const nearest = candidates.map(p => ({ p, cost: nearestOnRing(p,plot).distance + .06*Math.hypot(p[0]-target[0],p[1]-n) }))
-      .sort((a,b) => a.cost-b.cost)[0]!.p;
-    const edge = nearestOnRing(nearest,plot).at;
-    return ["street",r.id,(edge[0]+nearest[0])/2,(edge[1]+nearest[1])/2,Math.min(r.use === "taberna" ? 3.4 : 1.45,(u-l)*.78)];
+    const [l, u, n] = boxOf(r.ring);
+    const target: Point2 = [(l + u) / 2, n];
+    const maxW = r.use === "taberna" || r.use === "shop" ? 3.4 : 1.45;
+    const roomRing = orientRing(r.ring, true);
+    let bestScore = Infinity, bestDoor: HouseDoor | undefined;
+    // Match parallel shared spans between room edges and plot perimeter edges (like contact()),
+    // centering the opening inside the room's frontage span so it never cuts past corner jambs.
+    roomRing.forEach((p, i) => {
+      const q = roomRing[(i + 1) % roomRing.length]!;
+      const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+      if (len < 0.4) return;
+      const ux = dx / len, uz = dz / len;
+      plot.forEach((a, j) => {
+        const b = plot[(j + 1) % plot.length]!;
+        const pdx = b[0] - a[0], pdz = b[1] - a[1], plen = Math.hypot(pdx, pdz);
+        if (plen < 0.4) return;
+        if ((ux * pdx + uz * pdz) / plen < 0.85) return;
+        const t0 = projectOnSegment(a, p, q).t, t1 = projectOnSegment(b, p, q).t;
+        const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(1, Math.max(t0, t1));
+        const span = (hi - lo) * len;
+        if (span < 0.45) return;
+        const midT = (lo + hi) / 2;
+        const mx = p[0] + midT * dx, mz = p[1] + midT * dz;
+        const { at: [ex, ez], distance } = projectOnSegment([mx, mz], a, b);
+        if (distance > 1.2) return;
+        const score = distance + 0.06 * Math.hypot(mx - target[0], mz - n) + Math.max(0, 1.2 - span) * 1.5;
+        if (score >= bestScore) return;
+        bestScore = score;
+        const d = distance / 2;
+        const safeHalf = Math.max(0.24, span / 2 - 0.04);
+        const safeW = Math.max(0.5, 2 * (Math.hypot(safeHalf, d) - 0.18));
+        bestDoor = ["street", r.id, (ex + mx) / 2, (ez + mz) / 2, Math.min(maxW, safeW)];
+      });
+    });
+    if (bestDoor) return bestDoor;
+    const candidates = [nearestOnRing(target, r.ring).at, ...r.ring];
+    const nearest = candidates.map(p => ({ p, cost: nearestOnRing(p, plot).distance + .06 * Math.hypot(p[0] - target[0], p[1] - n) }))
+      .sort((a, b) => a.cost - b.cost)[0]!.p;
+    const edge = nearestOnRing(nearest, plot).at;
+    return ["street", r.id, (edge[0] + nearest[0]) / 2, (edge[1] + nearest[1]) / 2, Math.min(maxW, Math.max(0.65, (u - l) * .78))];
   }
   for (const r of entries) {
     doors.push(entry(r));
