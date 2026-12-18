@@ -49,7 +49,7 @@ ${sunVertexChunk()}
 void main(){
   code=floor(surface);${withNormals ? `
   waterCoverage=code==1.?1.:0.;
-  if(surface<0.){code=1.;waterCoverage=-surface;}` : ""}
+  if(surface<0.){code=2.;waterCoverage=-surface;}` : ""}
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
   albedo=color;
@@ -305,7 +305,11 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     lit*=clamp(relief,.72,1.28);
   }` : ""}
   vec2 lamp=lightAt(world);
-  if(code>.5&&code<1.5){
+  if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
+    // Preserve the actual ground lighting under partial reflections. A
+    // replacement colour would disagree with the adjacent dry triangle.
+    vec3 dry=lit;
+    if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
     if(sunShadowParams.x>=-0.5){
       if(streetFinish){
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
@@ -321,7 +325,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
-    }
+    }${withNormals ? `
+    if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
@@ -338,10 +343,6 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     lit+=accent/(1.+max(0.,max(accent.r,max(accent.g,accent.b))-knee));
   }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
-  ${withNormals ? `if(code==1.&&waterCoverage<1.){
-    vec3 dry=sunShade(albedo*.95,groundN,true,shadowVis);
-    lit=mix(dry,lit,waterCoverage);
-  }` : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;
 }
