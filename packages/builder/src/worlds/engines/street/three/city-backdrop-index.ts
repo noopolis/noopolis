@@ -5,6 +5,7 @@
 // hold what overhangs it. The near-camera detail keeps its own index over 48-unit tiles (city-detail-index.ts),
 // and the night light is baked once (city-backdrop-light.ts), as the last steps.
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
+import { boxOf as boundsOf } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { LightMap, TileBox } from "../../../shared/three/index.ts";
 import { houseboatPrism } from "../layout/city-canal-level.ts";
@@ -44,9 +45,8 @@ const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly numbe
   else [box[0], box[1], box[2], box[3]] = [Math.min(box[0], l!), Math.max(box[1], r!), Math.min(box[2], n!), Math.max(box[3], f!)];
 };
 const boxOf = (points: readonly Point2[], pad = 0): Box => {
-  const box: Box = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const [x, z] of points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
-  return [box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad];
+  const [l, r, n, f] = boundsOf(points);
+  return [l - pad, r + pad, n - pad, f + pad];
 };
 const push = <K, T>(lists: Map<K, T[]>, key: K, item: T): void => {
   const list = lists.get(key);
@@ -157,7 +157,9 @@ export class BackdropIndex {
   private *work(streamed: boolean): Generator<void, void> {
     const { map } = this, { overhangPad = 0, rooftopHeadroom = 0 } = cityStreetscape(map.city) ?? {};
     const expanded = new Set(this.skip);
-    for (const b of map.buildings) {
+    for (let i = 0; i < map.buildings.length; i++) {
+      if (i && i % CHUNK === 0) yield;
+      const b = map.buildings[i]!;
       if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
       const extra = mapLandmark(map, b)?.skip?.(map, b);
       if (extra) for (const idx of extra) expanded.add(idx);

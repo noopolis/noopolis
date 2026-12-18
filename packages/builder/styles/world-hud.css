@@ -100,6 +100,8 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .world-hud .world-card .world-kpis-crowd[hidden] { display: none !important; }
+/* Keep the crowd row in place while the full population replaces the early session. */
+.world-hud .world-card[data-expects-crowd] .world-kpis-crowd[hidden] { display: block !important; height: 1lh; visibility: hidden; }
 .world-kpis-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
 .world-kpis-foot > span:first-child { flex: 1 1 0; min-width: 0; color: var(--ink-dim); font-size: var(--text-sm); line-height: var(--leading-tight); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-kpis-economy {

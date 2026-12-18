@@ -2,8 +2,9 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
+import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
@@ -35,13 +36,13 @@ export interface SceneRenderer {
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
-  // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
-  // thread (KHR_parallel_shader_compile) no frame then waits on a link. Draws nothing.
+  // Link all programs before drawing, off the main thread where supported.
   warm(): Promise<void>;
   // Reads a small batch of warmed programs' uniforms (each program's first use), drawing nothing; true once all are done.
   use(): boolean;
   // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
   upload(vertices: Vertices): void;
+  uploadFloor(vertices: Vertices): boolean;
   // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
   uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
@@ -50,12 +51,10 @@ export interface SceneRenderer {
 }
 
 const modelLayout = [["position", 3], ["color", 3]] as const;
-// How far toward the viewer the ghosts draw, in units: their faces and contours lie exactly on the walls and ground
-// of the solid city around them and would otherwise fight those for every pixel.
+// Offset ghosts toward the viewer so they stay clear of solid walls and ground.
 const GHOST_LIFT = 0.02;
 // Frames a model may go undrawn before its buffers are released.
 const keptFrames = 30;
-
 // Null when the browser gives no WebGL context.
 export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const surface = createSurface(canvas);
@@ -67,6 +66,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
+  const floors = new FloorBuffers();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   const groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -77,7 +77,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   bodies.visibility = props.visibility = trees.visibility = instances;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
+  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
@@ -202,8 +202,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
   function layer(draw: LayerDraw): void {
     if (draw.alpha <= 0) return;
-    const ranges = model(draw.vertices);
-    const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
+    const parts = floors.ranges(draw.vertices, draw.spans, (buffer, from, count) => model(buffer).range(from, count));
     if (draw.cutHeight !== undefined) {
       for (const material of sections.materials(materials.model(false, "solid"), draw.cutHeight))
         for (const part of parts) emit(part, material);
@@ -362,10 +361,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // allocates in one final step of its own.
       const next = pendingUse.shift();
       if (next) {
-        useBatch.clear();
-        useBatch.add(next);
-        scissored(renderer, camera, useBatch);
-        useBatch.clear();
+        prime(next);
         return false;
       }
       if (!shadowPrepared) {
@@ -376,9 +372,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     upload(vertices) {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
-      const probe = new Scene();
-      probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      scissored(renderer, camera, probe);
+      prime(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
+    },
+    uploadFloor(vertices) {
+      return floors.prepare(vertices, part => {
+        if (!models.has(part)) return false;
+        idle.set(part, 0);
+        return true;
+      }, part => this.upload(part));
     },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
     uploading: () => light.pending() || sun.pending(),
@@ -391,7 +392,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light.dispose();
       idle.clear();
       for (const part of [bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      programs.clear(); useBatch.clear(); pendingUse.length = 0;
+      programs.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },
   };

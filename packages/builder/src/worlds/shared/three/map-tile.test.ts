@@ -28,3 +28,26 @@ it("builds a tile in steps over several frames, spending no frame more than its 
   expect(Math.max(...spent)).toBeLessThanOrEqual(SLICE + STEP);
   expect(spent.filter(Boolean).length).toBeGreaterThan(3);
 });
+
+it("finishes a partial tile in spare time and publishes it once at the next paint", () => {
+  let steps = 0;
+  function* buildInSteps(): WorkSteps<TileData> {
+    for (let i = 0; i < 6; i++) { steps++; yield; }
+    return { flats: new Float32Array(60) };
+  }
+  const tiles = new MapTiles({
+    left: 0, near: 0, width: 10, depth: 10,
+    levels: [{ size: 10, from: 0, floor: 0, ceiling: 1, box: () => [0, 10, 0, 10],
+      build: () => { throw Error("built twice"); }, buildInSteps }],
+  }, { slice: 1, now: () => steps });
+  tiles.frame(view);
+  expect(steps).toBe(2);
+  tiles.resumeBuild(() => steps >= 4);
+  expect(steps).toBe(4);
+  tiles.resumeBuild(() => false);
+  expect(tiles.stats().built).toBe(0);
+  tiles.frame(view);
+  expect(tiles.frame(view).tiles[0]?.flats).toBe(10);
+  expect(tiles.stats().built).toBe(1);
+  expect(steps).toBe(6);
+});

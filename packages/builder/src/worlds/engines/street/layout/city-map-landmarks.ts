@@ -44,7 +44,7 @@ function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
     const feature = city.areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
     if (!feature || !landmark || names.has(feature.name)) continue;
-    const b = map.buildings.find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
+    const b = map.buildingsNear(...feature.at).find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
     if (b) byIndex.set(b.index, landmark);
   }
   unnamed.set(map, found = byIndex);

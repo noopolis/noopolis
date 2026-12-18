@@ -15,7 +15,7 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
     if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
     else idle = requestIdleCallback(prepare, waitIdle);
   };
-  const prepare = (deadline?: IdleDeadline): void => frameWork("prepare", ms => {
+  const prepare = (deadline?: IdleDeadline): void => frameWork(hurry ? "firstFrame" : "prepare", ms => {
     idle = undefined;
     if (!ms) { schedule(); return; }
     const started = performance.now();
@@ -25,7 +25,8 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
       if (stopped) return;
       if (next.done) {
         prepared = true;
-        for (const done of onPrepared.splice(0)) done();
+        // Applying and painting the first live frame gets its own task after the last preparation slice.
+        if (onPrepared.length) timer = setTimeout(() => { for (const done of onPrepared.splice(0)) done(); }, 0);
         return;
       }
       if (next.value) {
@@ -59,15 +60,16 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
 export const deferred = "requestIdleCallback" in globalThis;
 
 // Runs work a live frame asked for and would not wait on, in slices, and again whenever more is asked for.
-export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, void>): { ask(): void; dispose(): void } {
-  let running: IdlePreparer | undefined, disposed = false;
+export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, void>): { ask(): Promise<void> | null; dispose(): void } {
+  let running: IdlePreparer | undefined, ready: Promise<void> | null = null, disposed = false;
   return {
     ask() {
-      if (running || disposed) return;
+      if (running || disposed) return ready;
       const run = running = createIdlePreparer(steps());
-      const done = run.whenPrepared(true);
-      if (done) void done.then(() => { if (running === run) running = undefined; });
+      ready = run.whenPrepared(true);
+      if (ready) void ready.then(() => { running = undefined; ready = null; });
       else running = undefined;
+      return ready;
     },
     dispose() { disposed = true; running?.dispose(); },
   };

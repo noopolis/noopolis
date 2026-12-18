@@ -13,7 +13,7 @@ import type { HouseholdMeals, Society, Team } from "@noopolis/model";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
-import { homeActivity, homeFloors, houseRoutineSpot } from "./house-routines.ts";
+import { homeActivity, sharedHomeFloors, homeFloors, houseRoutineSpot } from "./house-routines.ts";
 import type { HomeActivity, HouseRoutineSpot } from "./house-routines.ts";
 import { guestPathOf, guestPose, isStanding, serveOf } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
@@ -190,6 +190,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       residents = new Map();
       for (let floor = 0; floor < building.plan.floors.length; floor++) {
         if (building.unitSites.length > 1 && floor !== site.floor) continue;
+        if (!building.plan.floors[floor]?.some(room => (room.sleepers ?? room.people).length)) continue;
         const { beds: placed = [], frame } = interior(building, floor);
         for (const bed of placed) residents.set(bed.id, { ...bed, inside: { id: building.id, floor },
           ...(frame && { at: toWorld(frame, bed.at), heading: headingToWorld(frame, bed.heading) }) });
@@ -208,11 +209,19 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   locate.housePhase = (household: string | undefined, minute: number | undefined, id: string): HomeActivity =>
     homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
   locate.prepare = function* () {
-    for (const building of new Set([...city.places.values()].map((site) => site.building))) {
-      if (building.kind === "park") continue;
+    const buildings = new Map<LocatedBuilding, LocatedSite[]>();
+    for (const site of city.places.values()) {
+      const sites = buildings.get(site.building);
+      if (sites) sites.push(site);
+      else buildings.set(site.building, [site]);
+    }
+    for (const [building, sites] of buildings) {
+      // Empty sites need no resident floor. Visiting agents prepare their own locations through the reservation below.
+      if (building.kind === "park" || !sites.some(site => site.members.length)) continue;
       if (building.planning) yield* building.planning();
-      for (let floor = 0; floor < building.plan.floors.length; floor++) {
-        if (!planRooms(building, floor).some((room) => room.people.length)) continue;
+      const shared = new Set(sites.flatMap(sharedHomeFloors));
+      for (const [floor, rooms] of building.plan.floors.entries()) {
+        if (!shared.has(floor) && !rooms.some(room => room.people.length || room.sleepers?.length)) continue;
         yield* interiorSteps(building, floor);
         yield;
       }

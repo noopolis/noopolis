@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { Society } from "@noopolis/model";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
-import { frameLaws, lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLine, lawLogLine, lawParts, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { strFromU8, unzipSync } from "fflate";
 import { dayCaption, eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
 
@@ -266,4 +266,12 @@ test("a jump keeps the accepted ballot time in the law history and activity feed
   const reply = frameReply({ frame: { tick: 22, loop: 0, agents: [] }, events: [{ kind: "world.act", payload: act }] });
   const entries = frameLaws(town, reply, { ...baseInput, minutesPerTick: 1 });
   assert.deepEqual(entries.map(row => [row.tick, lawLogLine(town, row, "08:22").time]), [[5, "08:05"]]);
+});
+
+test("a worker handover reports each scheduled law change once in the current history", () => {
+  const change = (id: string, tick: number): LawEntry => ({ tick, event: { version: 1, rule: undefined,
+    change: { kind: "repeal", id, day: 0, time: "06:16", by: "senator", ruleId: id } } });
+  const first = change("repeal-water", 2), repeated = change("repeal-water", 3), other = change("repeal-fine", 3);
+  assert.deepEqual(newLawEntries([first], [repeated, other, other]), [other]);
+  assert.deepEqual(newLawEntries([], [first, repeated]), [first]);
 });

@@ -124,6 +124,10 @@ export function cityPlaces(s: Society): CityPlaces {
     return null;
   }
   function addPlace(t: Team, kind: string): void {
+    // Embedded building rooms retain team IDs, so a visitor can target a different
+    // department even when both teams share one street address.
+    const teamRooms = rootIsSingleBuilding(t) && buildingUse(t) === "office" &&
+      s.teams.some(child => child.parentId === t.id && child.groupType === "Team");
     places.set(t.id, {
       id: t.id,
       name: t.name,
@@ -132,6 +136,7 @@ export function cityPlaces(s: Society): CityPlaces {
       cityArchitecture: sceneArchitecture(s, t, groups),
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
+        teamRooms ? "building" :
         t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !isStreetNode(t)
           ? (t.sceneRenderer as string)
           : null,

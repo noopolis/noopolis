@@ -5,13 +5,59 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
+import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
+import { jumpToRushTime, painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const shots = process.env["NOOPOLIS_SHOTS"];
+
+// The train timetable changes which streets carry the rush. Frame the busiest block
+// from the recorded walks before measuring either set of rendered bodies.
+interface RushWalk { path: number[]; members: string[] }
+declare global {
+  interface Window { __mixRush?: { tick: number; walks: RushWalk[] } }
+}
+
+async function observeWalks(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        if (options?.name === "Noopolis world") this.addEventListener("message", ({ data }: MessageEvent) => {
+          if (data?.type === "frame" && data.frame?.crowd?.detail)
+            window.__mixRush = { tick: data.frame.tick, walks: data.frame.crowd.detail.walks };
+        });
+      }
+    };
+  });
+}
+
+async function frameRush(page: Page, viewKey: string): Promise<void> {
+  await page.waitForFunction(() => window.__mixRush?.tick ===
+    Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]));
+  await page.evaluate(key => {
+    const blocks = new Map<string, { x: number; z: number; people: number }>();
+    for (const { path, members } of window.__mixRush!.walks) {
+      const [x, z] = path;
+      if (x === undefined || z === undefined) continue;
+      const id = Math.round(x / 25) + "," + Math.round(z / 25);
+      const block = blocks.get(id) ?? { x: 0, z: 0, people: 0 };
+      block.x += x * members.length;
+      block.z += z * members.length;
+      block.people += members.length;
+      blocks.set(id, block);
+    }
+    const busiest = [...blocks.values()].sort((a, b) => b.people - a.people)[0];
+    if (!busiest?.people) throw Error("No recorded rush-hour walkers");
+    const cityAnchor = [busiest.x / busiest.people, 0, busiest.z / busiest.people];
+    sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)!), cityAnchor }));
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor } }));
+  }, viewKey);
+}
 
 async function drawn(page: Page): Promise<{ bodies: number; looks: number }> {
   const pane = page.locator(".orbit-pane");
@@ -26,25 +72,21 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // A street camera close enough that walkers are drawn as bodies.
+  await observeWalks(page);
+  const viewKey = "noopolis.view.v2." + project.id;
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.id,
-    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, cityAnchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 60 };
-  await page.addInitScript(({ key, value }) => { sessionStorage.setItem(key, value); }, { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
+    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, yaw: .6, tilt: .42, zoom: 60 };
+  await page.addInitScript(({ key, value }) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, { key: viewKey, value: JSON.stringify(view) });
   const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-
-  // Pause, then jump to the morning rush so the same walkers stand still before and after the click.
-  const pause = page.getByRole("button", { name: "Pause live simulation" });
-  if (await pause.count()) await pause.click();
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.getByRole("button", { name: /^Jump to time/ }).click();
-  await page.getByLabel("Target time").fill("08:10");
-  await page.getByRole("button", { name: "Jump", exact: true }).click();
-  await page.waitForFunction(() => /08:1\d/.test(document.querySelector(".live-dock .live-time")?.textContent ?? "")
-    && document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false", undefined, { timeout: 260_000 });
+  // The opening preview can hand over after a seek. Pause and seek the complete population.
+  const settings = projectPopulation(project, populations.preset);
+  assert.ok(settings);
+  const crowd = resolvePopulationGroups(settings).reduce((sum, group) => sum + group.count, 0);
+  await page.locator(`.orbit-pane[data-world-layer="meshes"][data-live-tick][data-crowd-total="${crowd}"]`).waitFor({ timeout: 120_000 });
+  await jumpToRushTime(page, "08:10");
   await page.getByRole("button", { name: "Close session panel" }).click();
+  await frameRush(page, viewKey);
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["drawnWalkerRobots"]) > 50, undefined, { timeout: 60_000 });
   await painted(page);
   const before = await drawn(page);
@@ -72,7 +114,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   // Applying redraws the world like any edit that changes what it draws; it comes back at the same paused time.
   await page.locator(".load-progress").waitFor({ state: "detached", timeout: 120_000 });
   await painted(page);
-  assert.match(String(await page.locator(".live-dock .live-time").textContent()), /08:1\d/, "the run keeps its time");
+  assert.match(String(await page.locator(".live-dock .live-time").textContent()), /08:10/, "the run keeps its time");
   const after = await drawn(page);
   if (shots) await page.screenshot({ path: path.join(shots, "apply-mix-after.png") });
   console.log("APPLY MIX", JSON.stringify({ before, after }));

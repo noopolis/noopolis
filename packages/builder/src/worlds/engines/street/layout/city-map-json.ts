@@ -5,7 +5,10 @@ const SMALL_BYTES = 160_000;
 const CHUNK_BYTES = 120_000;
 const SCAN_CHECK_MASK = 0x1ffff; // Check slice budget every 131,072 chars during scans.
 
-const yieldTask = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+export function yieldMapTask(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield(): Promise<void> } }).scheduler;
+  return scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 const skipWs = (s: string, i: number, end: number): number => {
   while (i < end && s.charCodeAt(i) <= 32) i++;
@@ -21,7 +24,7 @@ interface SliceClock {
 async function maybeYield(clock: SliceClock): Promise<void> {
   if (performance.now() - clock.started >= clock.budgetMs) {
     clock.yields++;
-    await yieldTask();
+    await yieldMapTask();
     clock.started = performance.now();
   }
 }
@@ -40,24 +43,28 @@ async function findEnd(s: string, start: number, limit: number, clock: SliceCloc
     return limit;
   }
   if (ch === 123 || ch === 91) {
-    let depth = 1, i = start + 1;
-    while (i < limit && depth > 0) {
-      const c = s.charCodeAt(i);
-      if (c === 34) {
-        i++;
-        while (i < limit) {
-          const sc = s.charCodeAt(i);
-          if (sc === 92) { i += 2; continue; }
-          if (sc === 34) break;
-          i++;
-          if ((i & SCAN_CHECK_MASK) === 0) await maybeYield(clock);
-        }
-      } else if (c === 123 || c === 91) depth++;
-      else if (c === 125 || c === 93) depth--;
-      i++;
-      if ((i & SCAN_CHECK_MASK) === 0) await maybeYield(clock);
+    // Number arrays occupy most of a page. Skip their digits and separators in native
+    // scans, switching to string delimiters while inside a quoted field.
+    const structure = /["{}[\]]/g, quoted = /["\\]/g;
+    let depth = 1, i = start + 1, inString = false;
+    while (i < limit) {
+      const chunk = s.slice(i, Math.min(limit, i + SCAN_CHECK_MASK + 1));
+      let offset = 0;
+      while (offset < chunk.length) {
+        const pattern = inString ? quoted : structure;
+        pattern.lastIndex = offset;
+        if (!pattern.test(chunk)) { offset = chunk.length; break; }
+        offset = pattern.lastIndex;
+        const c = chunk.charCodeAt(offset - 1);
+        if (c === 34) inString = !inString;
+        else if (inString) offset++; // Skip the escaped character, even across a chunk boundary.
+        else if (c === 123 || c === 91) depth++;
+        else if (--depth === 0) return i + offset;
+      }
+      i += offset;
+      if (i < limit) await maybeYield(clock);
     }
-    return i;
+    return limit;
   }
   let i = start;
   while (i < limit) {
@@ -154,7 +161,7 @@ async function parseRange(s: string, rawStart: number, rawEnd: number, clock: Sl
 /** Parses JSON text across <= `sliceMs` macrotask slices so large city maps never block the main thread. */
 export async function parseJsonSliced<T>(text: string, sliceMs = 8): Promise<T> {
   if (text.length <= SMALL_BYTES) return JSON.parse(text) as T;
-  await yieldTask();
+  await yieldMapTask();
   const clock: SliceClock = { started: performance.now(), budgetMs: sliceMs, yields: 0 };
   return (await parseRange(text, 0, text.length, clock)) as T;
 }

@@ -21,11 +21,6 @@ interface Node {
   short?: string;
   roomData?: BuildingRoom;
 }
-interface LabelOptions { person?: boolean; room?: boolean; anchor?: number; landing?: boolean }
-
-const place: (el: HTMLElement, point: { x: number; y: number }, view: SceneCamera, occupied: Occupied[], options: LabelOptions) => void =
-  placeLabel;
-
 function button(id: string, className: string, title: string): HTMLButtonElement {
   const el = document.createElement("button");
   el.type = "button";
@@ -104,7 +99,10 @@ export function buildingLabels(layer: HTMLElement, s: Society, u: LabelUi, b: Bu
       // A live agent away from this desk is drawn where it is now.
       if (n.person && ((n.id && away?.has(n.id)) || !namesShown())) continue;
       if (n.person && !(n.room === focus?.key || n.id === u.selected || cam.scale > 25 || (s.people.length <= 5 && cam.scale > 15))) continue;
-      place(el, p, cam, accepted, { person: !!n.person, room: !n.person && !!n.id, anchor: n.person ? 0.94 : 0.52 });
+      placeLabel(el, p, cam, accepted, {
+        person: !!n.person, room: !n.person && !!n.id, anchor: n.person ? 0.94 : 0.52,
+        focusedSeat: !!n.person && n.room === focus?.key,
+      });
     }
     return accepted;
   };

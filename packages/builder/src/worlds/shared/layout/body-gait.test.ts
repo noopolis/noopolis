@@ -28,12 +28,12 @@ test("the robot walks exactly as before, with or without a gait", () => {
   assert.deepEqual(placed, [1 + x, y, 2.1]);
 });
 
-test("every gait stands still at rest and moves once it walks", () => {
+test("every gait matches its neutral pose at rest and moves in its active phase", () => {
   for (const kind of Object.values(gaitKinds)) {
     // A counter bot at task 1 is grinding even at the middle of its stroke.
     const tune = kind === gaitKinds.barista ? baristaTasks.idle : 1;
     for (const p of points) assert.deepEqual(gaitPoint(p, 0, [kind, tune]).map((n) => Math.round(n * 1e9) / 1e9), p.map((n) => Math.round(n * 1e9) / 1e9));
-    assert.ok(points.some((p) => gaitPoint(p, .8, [kind, 1]).some((n, i) => Math.abs(n - p[i]!) > 1e-3)), "gait " + kind + " moves");
+    for (const active of new Set([tune, 1])) assert.ok(points.some((p) => gaitPoint(p, .8, [kind, active]).some((n, i) => Math.abs(n - p[i]!) > 1e-3)), "gait " + kind + " moves");
   }
 });
 

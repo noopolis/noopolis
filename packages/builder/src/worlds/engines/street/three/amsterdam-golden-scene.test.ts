@@ -9,6 +9,7 @@ import { passingTrains } from "../layout/city-map-trains.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // The fitted roofs and new facade windows change the street mesh.
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.

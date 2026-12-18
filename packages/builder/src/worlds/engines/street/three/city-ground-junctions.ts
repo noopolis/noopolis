@@ -211,16 +211,17 @@ function drawInnerFillet(
 }
 
 /** Draws both inner kerb-to-kerb fillets and smooth rounded outer corners for a list of junctions. */
-export function drawSmoothJunctions(
+export function* drawSmoothJunctions(
   sink: GroundSink,
   detail: DetailIndex,
   junctions: readonly { readonly at: Point2; readonly arms: readonly JunctionArm[] }[],
   palette: GroundPalette,
   map?: CityMap,
-): void {
+): Generator<void, void, void> {
   const terrain = !!map?.hasTerrain;
   const { kerbRadiusU } = cityRoadNorms(map?.city);
-  for (const { at, arms } of junctions) {
+  for (const [index, { at, arms }] of junctions.entries()) {
+    if (index && index % 4 === 0) yield;
     drawCoreFill(sink, at, arms, kerbRadiusU, terrain, map);
     for (let i = 0; i < arms.length; i++) {
       const a = arms[i]!, b = arms[(i + 1) % arms.length]!;

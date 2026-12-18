@@ -233,7 +233,7 @@ test(
     const canvas = await page.locator("#orbit").elementHandle();
     await stairsUp.click();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
-    assert.ok(await page.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
+    await page.getByRole("button", { name: "Open Observer delegation", exact: true }).waitFor({ state: "visible" });
     await choosePlace(page, "summit-venue");
     const pane = page.locator('.city-pane[data-city-scope="summit-venue"]');
     assert.equal(await pane.getByLabel("Building floor").inputValue(), "1");
@@ -241,7 +241,8 @@ test(
     assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
     await pane.getByRole("button", { name: "Go down one floor" }).click();
     assert.equal(await pane.getByLabel("Building floor").inputValue(), "0");
-    assert.ok((await pane.locator(".city-room").allTextContents()).includes("Plenary"));
+    // The control selects the floor before its cutaway finishes building. Its room labels arrive with the mesh.
+    await pane.locator(".city-room").filter({ hasText: /^Plenary$/ }).waitFor({ state: "attached" });
     assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
     assert.deepEqual(failures, []);
   },

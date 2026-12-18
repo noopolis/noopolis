@@ -9,7 +9,7 @@ import { roofBreaks, runHeights, planeAt, type RoofModel, type RoofPlane } from 
 import { roofRidges } from "../layout/city-map-roof-ridges.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { coverOf, PITCHED, type RoofCovers } from "./city-roof-covers.ts";
 
 // A ridge cap's half width across the ridge and how far it stands over it (units).
@@ -42,7 +42,7 @@ export function drawRealRoof(sink: BackdropSink, model: RoofModel, rings: readon
       if (Math.fround(hi[1]) > Math.fround(lo[1])) sink.triangle(p0, r0, r1, wall, light);
       if (Math.fround(hi[0]) > Math.fround(lo[0])) sink.triangle(p0, r1, p1, wall, light);
     },
-  });
+  }, triangulate);
 }
 
 /** Caps along the roof's pitched ridges and hips, each ending where its sides would pass the footprint's walls. */

@@ -4,6 +4,8 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { amsterdamSociety, athensSociety, berlinSociety, florenceSociety, newYorkSociety, parisSociety, romeSociety, tokyoSociety } from "../src/simulation/cities/index.ts";
 import { cameraPath, sampleCameraPath, type CameraSample, type LandingCityId, type LandingShot } from "./landing-shots.ts";
+import { captureSimulationStep } from "./time-driver.ts";
+export { captureSimulationStep, readyTick } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const CAPTURE_CSS = `
@@ -184,18 +186,6 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
 export function parseClockMinutes(hhmm: string): number {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
   return h * 60 + m;
-}
-
-export const readyTick = (page: Page) => page.locator("[data-capture-ready-tick]");
-
-export async function captureSimulationStep(page: Page): Promise<void> {
-  const prior = Number(await readyTick(page).getAttribute("data-capture-ready-tick"));
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("noopolis:capture-step")));
-  await page.waitForFunction(
-    (tick) => Number(document.querySelector<HTMLElement>("[data-capture-ready-tick]")?.dataset["captureReadyTick"]) === tick,
-    prior + 1,
-    { timeout: 90000, polling: 20 },
-  );
 }
 
 export async function paintCaptureFrame(page: Page, fraction: number, minute: number): Promise<void> {

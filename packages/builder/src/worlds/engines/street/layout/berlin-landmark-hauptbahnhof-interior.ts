@@ -286,8 +286,8 @@ export const HAUPTBAHNHOF_CEILINGS: readonly number[] = [
 ];
 
 export const HAUPTBAHNHOF_LIFTS: readonly VerticalLink[] = [
-  { id: "panorama-lift-south", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, 4.9], rideSeconds: 8, capacity: 16 },
-  { id: "panorama-lift-north", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, -4.9], rideSeconds: 8, capacity: 16 },
+  { id: "panorama-lift-south", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, 4.9], rideSeconds: 8, capacity: 16, allStops: true },
+  { id: "panorama-lift-north", kind: "lift", floors: [0, 1, 2, 3], at: [-1.1, -4.9], rideSeconds: 8, capacity: 16, allStops: true },
 ];
 
 /** Four-level landmark interior plan for Berlin Hauptbahnhof. */

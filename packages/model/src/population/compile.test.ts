@@ -241,3 +241,29 @@ test("lowers a population's outings to Simfile navigation outings, setting out f
     { id: "night-carts", share: 0.03, at: "01:30", spread_minutes: 60, stay_minutes: 90 },
   ]);
 });
+
+test("habitual rail visits keep weekday connections, venue times and the return departure", () => {
+  const origin = { portal: "west", board: "edge", hub: "station", lines: ["regional"] };
+  const monday = { every: 7, on: [0] }, sunday = { every: 7, on: [6] };
+  const visitingDays = { every: 7, on: [0, 6] };
+  const compiled = compilePopulation({
+    places, railBoardPlaces: [{ origin, at: [0, 0, 0], connection: { place: "city-station", headwayMinutes: 15 } }],
+    settings: { groups: [{
+      id: "visitors", label: "Visitors", size: { count: 10 }, railOrigin: origin,
+      work: { affordance: "work", kinds: ["city-hall"] }, routine: { activities: [
+        { id: "work", at: "work", need: "work", start: "09:00", takes: 20, days: ["mon"], stay: 60 },
+        { id: "visit", at: "work", need: "work", start: { from: "10:00", to: "11:00" }, days: ["sun"], stay: 60 },
+        { id: "return", at: "home", need: "home", start: "18:00", notBefore: "17:00", stay: 0 },
+      ] },
+    }] },
+  });
+  assert.deepEqual(compiled.cohorts.visitors?.goals, [
+    { at: "city-station", by: "08:40", days: monday },
+    { at: "work", by: "09:00", takes: "20m", stay: "1h", days: monday },
+    { at: "city-station", by: { uniform: ["08:45", "09:45"] }, days: sunday },
+    { at: "work", by: { uniform: ["10:00", "11:00"] }, stay: "1h", days: sunday },
+    { at: "city-station", not_before: "17:00", days: visitingDays },
+    { at: "home", days: visitingDays },
+    { at: "home", not_before: "17:00", days: { every: 7, on: [1, 2, 3, 4, 5] } },
+  ]);
+});

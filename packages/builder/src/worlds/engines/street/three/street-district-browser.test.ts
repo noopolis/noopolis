@@ -173,7 +173,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
     assert.equal(original, project.id);
     assert.equal(await label(first).evaluate(el => getComputedStyle(el).pointerEvents), "none");
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= (mobile ? 390 : 1380));
-    const baseline = await snapshot();
+    const withTitles = await snapshot();
     await saveEvidence(page, variant + "-overview");
     if (mobile) {
       await page.touchscreen.tap(...absolute(glyph(first)));
@@ -185,7 +185,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
       await road.click();
       await page.waitForSelector(".city-pane[data-street-tool='road']");
       const noTitles = await snapshot(), probes = glyphSamples(first, iso).map((p): Spot => [p.x, p.y]);
-      const [ink = 0] = await changedEdges(page, baseline, noTitles, [probes]);
+      const [ink = 0] = await changedEdges(page, withTitles, noTitles, [probes]);
       assert.ok(ink >= probes.length / 2, "the screenshot contains physical lettering along " + first.name);
       await road.click();
       // Back to Live: Edit world opens its drawer over the render the baseline was taken without.
@@ -193,6 +193,9 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
       const footprints = must(city.districtFootprints), other = must(second);
       const a = contourSamples(must(footprints.get(first.id)), iso);
       const b = contourSamples(must(footprints.get(other.id)), iso);
+      // Compare hover and clear in the same live view. Opening Edit world can finish loading the trains and their shadows.
+      await clear();
+      const baseline = await snapshot();
       await goOver(first);
       const highlighted = await snapshot(), changed = await changedEdges(page, baseline, highlighted, a);
       assert.ok(changed.filter(hits => hits >= 2).length >= 2, "hover paints multiple physical edges of " + first.name);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkBundles } from "./bundle-checks.ts";
 import { addItem, carriedNetworks, itemPresets, readItemRef, removeItem } from "./items.ts";
-import type { AttachedBundle } from "./bundle-schema.ts";
+import { bundleSchema, type AttachedBundle } from "./bundle-schema.ts";
 import { placeSetup } from "./place-setup.ts";
 import { offeredBundles, starterBundles } from "./starter-bundles.ts";
 
@@ -14,6 +14,7 @@ const cafe: AttachedBundle[] = [
 
 describe("bundles", () => {
   it("lists the starters, the wardrobe and the banking bundles, and offers only those a browser run carries out", () => {
+    for (const bundle of starterBundles.values()) expect(bundleSchema.parse(bundle)).toEqual(bundle);
     expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
       "wardrobe", "cash-machine", "payroll", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");

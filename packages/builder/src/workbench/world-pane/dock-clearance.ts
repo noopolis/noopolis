@@ -13,9 +13,9 @@ function measure(stage: HTMLElement): void {
   if (pane.style.getPropertyValue("--map-dock-clearance") !== value) pane.style.setProperty("--map-dock-clearance", value);
 }
 
-/** Keeps --map-dock-clearance in step with the pane and the map controls' size. */
-export function useDockClearance(stage: React.RefObject<HTMLElement | null> | undefined): void {
-  React.useEffect(() => {
+/** Keeps --map-dock-clearance in step with the pane and the map controls' size and the palette moving the controls above playback. */
+export function useDockClearance(stage: React.RefObject<HTMLElement | null> | undefined, paletteOpen: boolean): void {
+  React.useLayoutEffect(() => {
     const host = stage?.current;
     if (!host) return;
     const watcher = new ResizeObserver(() => measure(host));
@@ -24,5 +24,5 @@ export function useDockClearance(stage: React.RefObject<HTMLElement | null> | un
     if (dock) watcher.observe(dock);
     measure(host);
     return () => watcher.disconnect();
-  }, [stage]);
+  }, [stage, paletteOpen]);
 }

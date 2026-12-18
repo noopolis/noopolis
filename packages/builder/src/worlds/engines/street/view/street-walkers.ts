@@ -5,15 +5,17 @@ import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
-import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
+import type { DotDraw, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import {
-  buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
+  nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -22,16 +24,23 @@ import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { outdoorAreas, parkDog } from "./park-activity.ts";
-import { populationVisuals } from "./street-walker-visuals.ts";
+import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
-export interface PreparedWalkers {
+interface WalkerCounts {
   readonly dots: DotDraw | null;
-  readonly robots: readonly TrafficPose[];
-  readonly vehicles: readonly TrafficPose[];
   readonly drawnWalkers: number;
   readonly drawnDots: number;
   readonly drawnRobots: number;
+}
+
+export interface PreparedWalkers extends WalkerCounts {
+  readonly robots: readonly TrafficPose[];
+  readonly vehicles: readonly TrafficPose[];
+}
+
+export interface DrawnTraffic extends WalkerCounts {
+  readonly items: TrafficInstance[];
 }
 
 export interface WalkerFrameInput {
@@ -52,23 +61,11 @@ export interface WalkerFrameInput {
 }
 
 export interface StreetWalkers {
+  prepareCrowd(): WorkSteps<void>;
   prepare(input: WalkerFrameInput): PreparedWalkers;
 }
 
 const MAX_CROWD_DRAW = 20_000;
-// The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
-// Remembered by walker id too, since the crowd asks again for every walker each frame.
-const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
-const enamelOf = (id: string): readonly [number, number, number] => {
-  let rgb = enamelById.get(id);
-  if (rgb) return rgb;
-  const hex = robotEnamel(robotHardware(id));
-  let paint = enamels.get(hex);
-  if (!paint) enamels.set(hex, paint = materialRgb(hex));
-  if (enamelById.size > 60_000) enamelById.clear();
-  enamelById.set(id, rgb = paint);
-  return rgb;
-};
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
 const spotPose = new Float64Array(5);
 const spot = (x: number, y: number, z: number, heading: number, stride: number): Float64Array => {
@@ -91,17 +88,17 @@ function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPl
   };
 }
 
-function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): CrowdWalkIndex {
+function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): WorkSteps<CrowdWalkIndex> {
   const activity = city.mapCity
     ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
     : [];
-  return buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
 }
 
 /** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */
 export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalkIndex {
   const { groupCycle, groupBands } = populationVisuals(project);
-  return sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands);
+  return finishSteps(sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands));
 }
 
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
@@ -114,8 +111,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const offCarriageway = carriagewayBlock(roads);
   let room: ReturnType<typeof pavementRoom> | undefined;
+  let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
+  const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
@@ -133,7 +131,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     if (!needStreets) {
       return { polylines: [], totalWeight: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
     }
-    crowdIndex = sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
+    crowdIndex = finishSteps(sceneCrowdIndex(city, outdoor, groupCycle, groupBands));
     return crowdIndex;
   };
 
@@ -156,6 +154,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   return {
+    *prepareCrowd() {
+      if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
+        crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
+    },
     prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
@@ -344,8 +346,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
       if (crowd?.detail) {
         const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
+        const platformRiders = new Set(walkers.filter(walker => walker.platformFlow).map(walker => walker.id));
         resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
           const { id, x, y, z, heading, moving, activity } = person;
+          if (platformRiders.has(id)) return;
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const stride = person.stride ?? 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);

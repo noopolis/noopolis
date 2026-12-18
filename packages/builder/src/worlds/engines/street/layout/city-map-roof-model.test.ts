@@ -80,6 +80,25 @@ describe("real roofs", () => {
     expect(sides).toBeGreaterThanOrEqual(4);
   });
 
+  it("retains the lower roof between two raised wings", () => {
+    const wing = (l: number, r: number) => ({
+      region: [[l, 0], [r, 0], [r, 4], [l, 4]] as Point2[],
+      planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }],
+    });
+    const centre: Point3 = [5, 2, 2];
+    let covered = false;
+    drawRoofModel({ base: 2, pieces: [wing(0, 3), wing(7, 10)] }, [house], 0, {
+      slope(a, b, c) {
+        if ([a, b, c].every(p => p[1] === centre[1])) {
+          const parts = areaOf(centre, a, b) + areaOf(centre, b, c) + areaOf(centre, c, a);
+          if (Math.abs(parts - areaOf(a, b, c)) < 1e-6) covered = true;
+        }
+      },
+      side: () => undefined,
+    });
+    expect(covered).toBe(true);
+  });
+
   it("stops a slope on its base, near and from afar, never below the real roof's lowest", () => {
     let low = Infinity;
     const leanTo: RoofModel = { base: 1, pieces: [{ planes: [{ h: 1, x: 5, z: 2, gx: 0, gz: 1 }] }] };

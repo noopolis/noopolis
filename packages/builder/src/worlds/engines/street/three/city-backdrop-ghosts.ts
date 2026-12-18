@@ -5,7 +5,7 @@
 // tour rides with, a stop it holds on) clears the street trees whose crowns stand between it and the camera the same way.
 import { plantTree } from "../layout/city-tree-plan.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import type { MapBuilding } from "../layout/city-map-data.ts";
+import type { MapBuilding, MapBox } from "../layout/city-map-data.ts";
 import type { Point2, AxisView } from "../../../shared/layout/index.ts";
 import {
   floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism, PERSON_CLEARANCE,
@@ -23,6 +23,15 @@ const EDGE = [0.78, 0.80, 0.84] as const;
 
 const heights = (building: MapBuilding): [number, number] => [GROUND_Y + building.base, GROUND_Y + Math.max(building.top, building.base + 0.4)];
 
+// A prism cannot cover the floor when its whole bounding box projects outside the floor on either screen axis.
+function overlapsAxis(box: MapBox, low: number, high: number, axis: AxisView["right"], scale: number, min: number, max: number): boolean {
+  const x = (box[0] + box[1]) / 2, y = (low + high) / 2, z = (box[2] + box[3]) / 2;
+  const centre = (x * axis[0] + y * axis[1] + z * axis[2]) * scale;
+  const radius = (Math.abs(axis[0]) * (box[1] - box[0]) + Math.abs(axis[1]) * (high - low) +
+    Math.abs(axis[2]) * (box[3] - box[2])) * Math.abs(scale) / 2;
+  return centre + radius >= min && centre - radius <= max;
+}
+
 /** The drawn buildings in front of an open floor or focused agent, and the outlines whose blocks stand for them from afar. */
 export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view: AxisView, opened: ReadonlySet<number>): number[] {
   const { ring, regions, agent } = focus;
@@ -31,6 +40,11 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   const targets = subRegions?.length
     ? subRegions.map((r) => floorFocusHull(r.ring, r.floor, view, STOREY))
     : ring.length >= 3 ? [floorFocusHull(ring, focus.floor, view, STOREY)] : [];
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const t of targets) for (const [x, y] of t.hull) {
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+  }
   const seed: readonly (readonly [number, number])[] = subRegions?.length
     ? subRegions.flatMap((r) => r.ring)
     : ring.length ? ring : agent ? [[agent[0], agent[2]]] : [];
@@ -41,8 +55,12 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   for (const building of index.housesIn([box[0] - reach, box[1] + reach, box[2] - reach, box[3] + reach])) {
     if (opened.has(building.index)) continue;
     const [low, high] = heights(building), outer = building.rings[0] ?? [];
-    const hull = prismHullOnce(outer, low, high, view);
-    const blocksFloor = targets.some((t) => prismOccludesFloor(t, low, high, outer, view, hull));
+    let blocksFloor = false;
+    if (targets.length && overlapsAxis(building.box, low, high, view.right, view.scale, left, right) &&
+        overlapsAxis(building.box, low, high, view.down, view.scale, top, bottom)) {
+      const hull = prismHullOnce(outer, low, high, view);
+      blocksFloor = targets.some(t => prismOccludesFloor(t, low, high, outer, view, hull));
+    }
     const blocksAgent = !!agent && rayOccludesPrism(agent, low, high, outer, view, PERSON_CLEARANCE);
     if (!blocksFloor && !blocksAgent) continue;
     found.add(building.index);

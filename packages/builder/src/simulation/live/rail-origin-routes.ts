@@ -1,5 +1,5 @@
 // Planner routes from map-edge rail portals onto declared train services (population `railOrigin` / `railDepart`).
-import { resolvePopulationGroups, type PopulationSettings, type RailDepart, type RailOrigin } from "@noopolis/model";
+import { resolvePopulationGroups, type PopulationSettings, type RailConnection, type RailDepart, type RailOrigin } from "@noopolis/model";
 import { populations, type ResolvedTransitNetwork } from "../../worlds/contract/index.ts";
 import type { LiveWorld } from "./live-routines.ts";
 
@@ -71,10 +71,11 @@ export function installRailOriginRoutes(
   world: LiveWorld,
   settings: PopulationSettings | undefined,
   network: ResolvedTransitNetwork | undefined,
-): void {
-  if (!network?.lines.length || !settings) return;
+): Map<string, RailConnection> {
+  const connections = new Map<string, RailConnection>();
+  if (!network?.lines.length || !settings) return connections;
   const portals = collectPortalRails(settings);
-  if (!portals.length) return;
+  if (!portals.length) return connections;
   world.routes ??= {};
   for (const portalRail of portals) {
     const hubId = hubForStop(network, portalRail.hub);
@@ -85,6 +86,8 @@ export function installRailOriginRoutes(
       if (!line || line.mode !== "train") continue;
       const edge = lineEdge(line, portalRail.edge, stopAt(network, portalRail.edge));
       if (!edge || !line.stops.some((s) => s.id === portalRail.hub)) continue;
+      if (!connections.has(portalRail.portal))
+        connections.set(portalRail.portal, { place: hubId, headwayMinutes: line.headway.peak });
       const serviceId = `line-${lineId}`;
       const baseTicks = Math.max(6, Math.round((line.headway.peak * 60) / 4 / 15));
       world.routes[`rail-in-${portalRail.portal}-${lineId}`] = {
@@ -105,6 +108,7 @@ export function installRailOriginRoutes(
       };
     }
   }
+  return connections;
 }
 
 export function mergedPopulationSettings(
