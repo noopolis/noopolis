@@ -13,7 +13,7 @@ import type { Point2 } from "./street-path-types.ts";
 export type StatuePose = "standing" | "armed" | "draped" | "athlete" | "orator" | "janus";
 export type StatueAttribute =
   | "none" | "spear" | "shield" | "spear-shield" | "trident" | "lyre" | "patera" | "globe" | "sceptre" | "scroll"
-  | "cornucopia-rudder";
+  | "cornucopia-rudder" | "serpent-staff" | "bow";
 export type StatueHeadgear = "none" | "helmet" | "diadem" | "radiate" | "modius";
 
 export interface StandingStatueOptions {
@@ -168,11 +168,24 @@ export function standingStatue(m: CitySolids, opts: StandingStatueOptions): numb
     f.box(0.16 * s, 0.34 * s, footY + 0.16 * s, 0.07 * s, 0.24 * s, legH * 0.96, accent);
     const [cx2, cz2] = f.at(0.1 * s, -0.34 * s);
     lathe(m, cx2, cz2, [
-      [0.04 * s / M, baseY + (waistY + 0.04 * s) / M],
-      [0.12 * s / M, baseY + (shoulderY - 0.04 * s) / M],
-      [0.19 * s / M, baseY + (headY + 0.18 * s) / M],
-      [0.08 * s / M, baseY + (headY + 0.3 * s) / M],
+      [0.04 * s / M, baseY + (waistY + 0.04 * s) / M], [0.12 * s / M, baseY + (shoulderY - 0.04 * s) / M],
+      [0.19 * s / M, baseY + (headY + 0.18 * s) / M], [0.08 * s / M, baseY + (headY + 0.3 * s) / M],
     ], 8, accent);
+  }
+  if (attr === "serpent-staff") {
+    // Asclepius knotted wooden/bronze staff in right hand entwined with rising sacred serpent coils.
+    f.box(0.14 * s, 0.36 * s, footY, 0.07 * s, 0.07 * s, h * 0.82, accent);
+    for (let c = 0; c < 4; c++) {
+      const sy = footY + (0.2 + c * 0.34) * s, side = c % 2 === 0 ? 1 : -1;
+      f.box((0.14 + side * 0.055) * s, (0.36 - side * 0.045) * s, sy, 0.12 * s, 0.12 * s, 0.14 * s, accent);
+    }
+  }
+  if (attr === "bow") {
+    // Huntress curved bow in left hand and quiver behind right shoulder.
+    f.box(0.24 * s, -0.36 * s, waistY - 0.14 * s, 0.06 * s, 0.08 * s, 0.78 * s, accent);
+    f.box(0.18 * s, -0.36 * s, waistY + 0.56 * s, 0.16 * s, 0.07 * s, 0.07 * s, accent);
+    f.box(0.18 * s, -0.36 * s, waistY - 0.16 * s, 0.16 * s, 0.07 * s, 0.07 * s, accent);
+    f.box(-0.18 * s, 0.18 * s, waistY + 0.16 * s, 0.1 * s, 0.12 * s, 0.52 * s, accent);
   }
   return baseY + (headY + headH + (opts.headgear && opts.headgear !== "none" ? 0.28 * s : 0)) / M;
 }
