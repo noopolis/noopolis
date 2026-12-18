@@ -72,7 +72,7 @@ ${bodyGaitShader}
 ${treePointShader}
 ${vehicleRigShader}
 vec3 worldPoint(vec3 p) {
-  if(itemRoom>9.5){
+  if(itemRoom>15.5){
     p.x*=itemDeformation.x;
     p.y+=dot(p.xz,itemDeformation.yz);
   } else if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
@@ -133,7 +133,7 @@ void sceneInk(vec3 color) {
   // An idle look's own lights burn brighter and dimmer with its light signal.
   if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
-  bool leaf=trafficPass && itemRoom>7.5 && itemRoom<9.5 && color.b>.5;
+  bool leaf=trafficPass && itemRoom>7.5 && itemRoom<15.5 && color.b>.5;
   leafPoint=leaf ? vec4(position*itemAtScale.w,itemIdle.x) : vec4(0.);
   lampFlag=leaf?-1.:view?3.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);

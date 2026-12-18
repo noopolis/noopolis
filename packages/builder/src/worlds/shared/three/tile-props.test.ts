@@ -46,7 +46,7 @@ test("rigid stone instances carry their length and ground gradient separately fr
   const draws = new TileProps();
   const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop] }), flats: [], facades: [] }];
   const [stone] = draws.visible(tiles, { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 8, ox: 0, oy: 0, w: 200, h: 200 });
-  assert.equal(stone!.getAttribute("itemRoom").getX(0), 10);
+  assert.equal(stone!.getAttribute("itemRoom").getX(0), 16);
   const transform = stone!.getAttribute("itemDeformation");
   assert.deepEqual([transform.getX(0), transform.getY(0), transform.getZ(0)], [1.25, .125, -.25]);
   draws.dispose();
