@@ -147,7 +147,7 @@ void main(){
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
-  vec3 wallAlbedo=sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
+  vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
   if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){

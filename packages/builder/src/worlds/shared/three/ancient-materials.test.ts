@@ -30,7 +30,8 @@ describe("ancient material shaders and lifecycle", () => {
     }
   });
 
-  it("uses a single set of paving joints and follows the signed gauge in both street programs", () => {
+  it("skips modern surface layers and follows the signed gauge in both street programs", () => {
+    expect(facadeDetailedFragmentShader).toContain("ancientMaterial>2.5?albedo:sampleWallSurface(");
     expect(groundDetailedFragmentShader).toContain("if(ancientMaterial<2.5)c=sampleGroundSurface");
     for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
       expect(src).toContain("lavaHash(cell + 71.29)");
