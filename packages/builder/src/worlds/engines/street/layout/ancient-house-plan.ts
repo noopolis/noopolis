@@ -29,6 +29,7 @@ export interface HouseProgram {
   doors?: HouseDoor[];
   shops?: boolean;
   shopOnly?: boolean;
+  streetEdge?: (point: Point2, normal: Point2) => boolean;
 }
 export function rectangle([x,u,z,v]: Rect): Point2[] {
   return [[x,z],[u,z],[u,v],[x,v]];
@@ -95,53 +96,92 @@ function contact(a: HouseRoom, b: HouseRoom): { door: HouseDoor; cost: number } 
       if (score >= cost) return;
       cost = score;
       at = [(x+ex)/2,(z+ez)/2];
-      width = Math.min(Math.max(.76,span-.1),[a,b].some(room => room.use === "ala" || room.use === "tablinum") ? 2.4 : 1);
+      const safeHalf = Math.max(0.22, span / 2 - 0.04);
+      const safeW = Math.max(0.45, 2 * (Math.hypot(safeHalf, distance / 2) - 0.18));
+      width = Math.min(safeW, [a, b].some(room => room.use === "ala" || room.use === "tablinum") ? 2.4 : 1);
     });
   });
   return { cost, door: [a.id,b.id,...at,width] };
 }
 
-function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
+function pickFrontageDoor(
+  plot: readonly Point2[],
+  r: HouseRoom,
+  maxW: number,
+  streetEdge: ((point: Point2, normal: Point2) => boolean) | undefined,
+  requireOpen: boolean,
+  frontOnly: boolean,
+  minSpan = 0.55,
+): HouseDoor | undefined {
+  const [l, u, n] = boxOf(r.ring);
+  const target: Point2 = [(l + u) / 2, n];
+  const roomRing = orientRing(r.ring, true);
+  let bestScore = Infinity, bestDoor: HouseDoor | undefined;
+  roomRing.forEach((p, i) => {
+    const q = roomRing[(i + 1) % roomRing.length]!;
+    const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
+    if (len < minSpan) return;
+    const ux = dx / len, uz = dz / len;
+    plot.forEach((a, j) => {
+      const b = plot[(j + 1) % plot.length]!;
+      const pdx = b[0] - a[0], pdz = b[1] - a[1], plen = Math.hypot(pdx, pdz);
+      if (plen < minSpan) return;
+      if ((ux * pdx + uz * pdz) / plen < 0.75) return;
+      // Outward normal of CCW plot edge a->b in (x,z) is (pdz/plen, -pdx/plen); street faces -z (nz < -0.5).
+      const nx = pdz / plen, nz = -pdx / plen;
+      if (frontOnly && nz > -0.5) return;
+      const t0 = projectOnSegment(a, p, q).t, t1 = projectOnSegment(b, p, q).t;
+      const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(1, Math.max(t0, t1));
+      const span = (hi - lo) * len;
+      if (span < minSpan) return;
+      const midT = (lo + hi) / 2;
+      const mx = p[0] + midT * dx, mz = p[1] + midT * dz;
+      const { at: [ex, ez], distance } = projectOnSegment([mx, mz], a, b);
+      if (distance > 1.2) return;
+      if (requireOpen && streetEdge && !streetEdge([ex, ez], [nx, nz])) return;
+      const score = distance + 0.04 * Math.hypot(mx - target[0], mz - n) + (frontOnly ? 0 : (1 + nz) * 0.25);
+      if (score >= bestScore) return;
+      bestScore = score;
+      const d = distance / 2;
+      const safeHalf = Math.max(0.2, span / 2 - 0.04);
+      const safeW = Math.max(0.22, 2 * (Math.hypot(safeHalf, d) - 0.18));
+      bestDoor = ["street", r.id, (ex + mx) / 2, (ez + mz) / 2, Math.min(maxW, safeW)];
+    });
+  });
+  return bestDoor;
+}
+
+/** True when `room` shares a parallel perimeter span with an open street-facing edge of `plot`. */
+export function hasOpenFrontage(
+  plot: readonly Point2[],
+  room: HouseRoom,
+  streetEdge: (point: Point2, normal: Point2) => boolean,
+): boolean {
+  const ccw = orientRing(plot, true);
+  return !!(pickFrontageDoor(ccw, room, 1.45, streetEdge, true, false, 0.55)
+    ?? pickFrontageDoor(ccw, room, 1.45, streetEdge, true, false, 0.35));
+}
+
+function inferDoors(plot: Point2[], rooms: HouseRoom[], streetEdge?: (point: Point2, normal: Point2) => boolean): HouseDoor[] {
   const doors: HouseDoor[] = [];
   const linked = new Set<string>();
   const entries = rooms.filter(r => r.use === "taberna" || r.use === "fauces" || r.use === "shop");
   if (!entries.length && rooms[0]) entries.push(rooms[0]);
   function entry(r: HouseRoom): HouseDoor {
+    const maxW = r.use === "taberna" || r.use === "shop" ? 3.4 : 1.45;
+    const picked =
+      (streetEdge && (
+        pickFrontageDoor(plot, r, maxW, streetEdge, true, true, 0.55) ??
+        pickFrontageDoor(plot, r, maxW, streetEdge, true, false, 0.55) ??
+        pickFrontageDoor(plot, r, maxW, streetEdge, true, true, 0.35) ??
+        pickFrontageDoor(plot, r, maxW, streetEdge, true, false, 0.35)
+      )) ??
+      pickFrontageDoor(plot, r, maxW, undefined, false, true, 0.55) ??
+      pickFrontageDoor(plot, r, maxW, undefined, false, false, 0.55) ??
+      pickFrontageDoor(plot, r, maxW, undefined, false, false, 0.35);
+    if (picked) return picked;
     const [l, u, n] = boxOf(r.ring);
     const target: Point2 = [(l + u) / 2, n];
-    const maxW = r.use === "taberna" || r.use === "shop" ? 3.4 : 1.45;
-    const roomRing = orientRing(r.ring, true);
-    let bestScore = Infinity, bestDoor: HouseDoor | undefined;
-    // Match parallel shared spans between room edges and plot perimeter edges (like contact()),
-    // centering the opening inside the room's frontage span so it never cuts past corner jambs.
-    roomRing.forEach((p, i) => {
-      const q = roomRing[(i + 1) % roomRing.length]!;
-      const dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz);
-      if (len < 0.4) return;
-      const ux = dx / len, uz = dz / len;
-      plot.forEach((a, j) => {
-        const b = plot[(j + 1) % plot.length]!;
-        const pdx = b[0] - a[0], pdz = b[1] - a[1], plen = Math.hypot(pdx, pdz);
-        if (plen < 0.4) return;
-        if ((ux * pdx + uz * pdz) / plen < 0.85) return;
-        const t0 = projectOnSegment(a, p, q).t, t1 = projectOnSegment(b, p, q).t;
-        const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(1, Math.max(t0, t1));
-        const span = (hi - lo) * len;
-        if (span < 0.45) return;
-        const midT = (lo + hi) / 2;
-        const mx = p[0] + midT * dx, mz = p[1] + midT * dz;
-        const { at: [ex, ez], distance } = projectOnSegment([mx, mz], a, b);
-        if (distance > 1.2) return;
-        const score = distance + 0.06 * Math.hypot(mx - target[0], mz - n) + Math.max(0, 1.2 - span) * 1.5;
-        if (score >= bestScore) return;
-        bestScore = score;
-        const d = distance / 2;
-        const safeHalf = Math.max(0.24, span / 2 - 0.04);
-        const safeW = Math.max(0.5, 2 * (Math.hypot(safeHalf, d) - 0.18));
-        bestDoor = ["street", r.id, (ex + mx) / 2, (ez + mz) / 2, Math.min(maxW, safeW)];
-      });
-    });
-    if (bestDoor) return bestDoor;
     const candidates = [nearestOnRing(target, r.ring).at, ...r.ring];
     const nearest = candidates.map(p => ({ p, cost: nearestOnRing(p, plot).distance + .06 * Math.hypot(p[0] - target[0], p[1] - n) }))
       .sort((a, b) => a.cost - b.cost)[0]!.p;
@@ -175,9 +215,12 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
       linked.add(next.door[0]).add(next.door[1]);
       doors.push(next.door);
     } else {
-      // Detached groups (notably independent tabernae) need their own street door.
-      const independent = rooms.filter(r => !linked.has(r.id)).map(entry).sort((a,b) =>
-        nearestOnRing([a[2],a[3]],plot).distance-nearestOnRing([b[2],b[3]],plot).distance)[0]!;
+      // Detached groups (notably independent tabernae) need their own street door, preferring rooms on an open street edge.
+      const unlinked = rooms.filter(r => !linked.has(r.id));
+      const openUnlinked = streetEdge ? unlinked.filter(r => hasOpenFrontage(plot, r, streetEdge)) : [];
+      const cand = openUnlinked.length ? openUnlinked : unlinked;
+      const independent = cand.map(entry).sort((a, b) =>
+        nearestOnRing([a[2], a[3]], plot).distance - nearestOnRing([b[2], b[3]], plot).distance)[0]!;
       linked.add(independent[1]);
       doors.push(independent);
     }
@@ -189,7 +232,7 @@ export function romanHousePlan(input: HouseProgram): HousePlan {
   const plot = orientRing(input.plot,true);
   const surveyed = (input.rooms ?? []).flatMap(r => fit(r,plot));
   const rooms = surveyed.length ? surveyed : generated({ ...input, plot });
-  return { id: input.id, plot, rooms, doors: input.doors ?? inferDoors(plot,rooms), source: surveyed.length ? "survey" : "generated" };
+  return { id: input.id, plot, rooms, doors: input.doors ?? inferDoors(plot, rooms, input.streetEdge), source: surveyed.length ? "survey" : "generated" };
 }
 
 export function courtOpening(room: HouseRoom): Rect | undefined {

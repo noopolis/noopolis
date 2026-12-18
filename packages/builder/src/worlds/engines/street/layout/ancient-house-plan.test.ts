@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { rectangle, romanHousePlan, type HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { cityMap } from "./city-map-data.ts";
+import { cityById } from "./city-registry.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 
@@ -167,12 +168,20 @@ test("inferred street doorways center inside the room frontage span without cutt
     });
     return count;
   };
-  for (const id of ["r8-i2-p39", "r8-i2-p36"] as const) {
+  for (const id of ["r8-i2-p39", "r8-i2-p36", "r7-i4-p42", "r7-i5-p14", "r7-i5-p16", "r7-i12-p22", "r7-i16-p13", "r8-i5-p17"] as const) {
     const { plan } = named(id);
     const door = plan.doors.find(([from]) => from === "street");
     assert.ok(door, id + " has street door");
     const room = plan.rooms.find((r) => r.id === door[1])!;
     assert.equal(countRoomCuts(room.ring, door[2], door[3], door[4]), 1, id + " cuts only its single frontage edge");
+  }
+  // VIII.2.39 interior threshold a->b also stays inside its single jamb span (no floating interior lintel bars).
+  {
+    const { plan } = named("r8-i2-p39");
+    const inner = plan.doors.find(([from, to]) => from === "a" && to === "b");
+    assert.ok(inner, "r8-i2-p39 has inner a->b door");
+    const roomA = plan.rooms.find((r) => r.id === "a")!;
+    assert.equal(countRoomCuts(roomA.ring, inner[2], inner[3], inner[4]), 1, "r8-i2-p39 a->b cuts single edge");
   }
   // Stepped L-shaped fauces: narrow 1.1 m street mouth widens to 2.6 m inside.
   const stepped = romanHousePlan({
@@ -184,4 +193,36 @@ test("inferred street doorways center inside the room frontage span without cutt
   const [, , dx, , dw] = stepped.doors[0]!;
   assert.ok(Math.abs(dx - 1.55) < 0.05, `door centered on 1.1 m street mouth, got x=${dx}`);
   assert.equal(countRoomCuts(stepped.rooms[0]!.ring, stepped.doors[0]![2], stepped.doors[0]![3], dw), 1);
+});
+
+test("district houses keep street doors on open street edges rather than party walls (beats 5c590e120)", () => {
+  const map = cityMap("pompeii");
+  const { projection } = cityById("pompeii");
+  const [W, S] = projection.point([40.7479, 14.4822]);
+  const [E, N] = projection.point([40.7512, 14.4884]);
+  const visible = map.buildings.filter((b) => !b.hidden && !b.outline && (b.rings[0]?.length ?? 0) >= 3);
+  const isDoorBlocked = (b: typeof plots[number]["b"], plan: typeof plots[number]["plan"], px: number, pz: number): boolean => {
+    const nr = nearestOnRing([px, pz], plan.plot);
+    let [nx, nz] = nr.normal;
+    if (pointInRing([nr.at[0] + nx * 0.05, nr.at[1] + nz * 0.05], plan.plot)) { nx = -nx; nz = -nz; }
+    const out = plan.world(nr.at[0] + nx * 0.8, nr.at[1] + nz * 0.8);
+    return visible.some((o) => o !== b && inFootprint(out, o.rings));
+  };
+  let districtCount = 0;
+  let blockedDistrict = 0;
+  for (const { b, plan } of plots) {
+    if (b.box[1] < W || b.box[0] > E || b.box[3] < N || b.box[2] > S) continue;
+    districtCount++;
+    const sdoor = plan.doors.find(([from]) => from === "street");
+    assert.ok(sdoor, plan.id + " has street door");
+    if (isDoorBlocked(b, plan, sdoor[2], sdoor[3])) blockedDistrict++;
+  }
+  assert.ok(districtCount >= 500, `expected >= 500 district plots, got ${districtCount}`);
+  // Baseline 5c590e120 had 31 blocked district doors; commit 740d97743 regressed to 65. Tip stays <= 5 (1 total).
+  assert.ok(blockedDistrict <= 5, `expected <= 5 party-wall-blocked district doors (5c590e120 had 31), got ${blockedDistrict}`);
+  for (const id of ["r7-i4-p42", "r7-i5-p14", "r7-i5-p16", "r7-i12-p22", "r7-i16-p13", "r8-i5-p17", "r8-i2-p39", "r8-i2-p36"] as const) {
+    const { b, plan } = named(id);
+    const sdoor = plan.doors.find(([from]) => from === "street")!;
+    assert.equal(isDoorBlocked(b, plan, sdoor[2], sdoor[3]), false, id + " street door must face open street");
+  }
 });

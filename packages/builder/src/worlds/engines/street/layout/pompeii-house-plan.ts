@@ -2,9 +2,9 @@ import type { MapBox as Rect } from "./city-map-buildings.ts";
 // PBMP / P-LOD, CC BY. IDs expand to urn:p-lod:id:<plot>-space-<room>.
 // Thresholds are reconstructed at contacts of the measured clear-floor polygons, in local metres.
 import { cityMapFiles } from "#city-maps";
-import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
-import { romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type RoomUse } from "./ancient-house-plan.ts";
-import type { MapBuilding } from "./city-map-data.ts";
+import { inFootprint, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { hasOpenFrontage, romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type RoomUse } from "./ancient-house-plan.ts";
+import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 
@@ -76,11 +76,19 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     rooms.push({ id:label, ring, use:uses[id]?.[label] ?? "room" });
   }
 
+  const map = cityMap("pompeii");
+  const streetEdge = (pt: Point2, normal: Point2): boolean => {
+    const out = world(pt[0] + normal[0] * 0.8, pt[1] + normal[1] * 0.8);
+    return !map.buildingsNear(out[0], out[1], 1).some(
+      (o) => o !== b && !o.hidden && !o.outline && inFootprint(out, o.rings),
+    );
+  };
   const smallCivic = b.use === "civic" && rooms.length < 5;
   if (!uses[id] && rooms.length) {
-    // Pick the front-most room that actually touches the plot perimeter (avoids interior rooms in L-shaped/terrace lots).
+    // Pick the front-most room touching an open street edge (avoids party walls and recessed interior rooms).
+    const openFront = rooms.filter((r) => hasOpenFrontage(plot, r, streetEdge));
     const plotDist = (r: HouseRoom): number => Math.min(...r.ring.map((p) => nearestOnRing(p, plot).distance));
-    const perimeter = rooms.filter((r) => plotDist(r) < 1.2);
+    const perimeter = openFront.length ? openFront : rooms.filter((r) => plotDist(r) < 1.2);
     const pool = perimeter.length ? perimeter : rooms;
     const front = pool.slice().sort((a, b) => boxOf(a.ring)[2] - boxOf(b.ring)[2])[0]!;
     front.use = b.use === "shop" || shops || bars.has(id) || smallCivic ? "taberna" : "fauces";
@@ -93,6 +101,7 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   }
   const plan = romanHousePlan({
     id, plot, rooms, shops, shopOnly: b.use === "shop" || b.use === "works" || smallCivic,
+    streetEdge,
     ...(doors[id] && { doors: [...doors[id]] }),
   });
   if (id === "r6-i6-p21") {
