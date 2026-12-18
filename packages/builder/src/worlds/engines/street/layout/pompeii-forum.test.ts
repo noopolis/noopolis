@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { ancientColumn } from "./ancient-orders.ts";
+import { buildingFinishes } from "./ancient-finishes.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { citySolids, inFootprint, ringArea, toWorld } from "../../../shared/layout/index.ts";
@@ -166,4 +168,29 @@ test("the bath cutaway keeps its staff without labelling the suite as an office"
   assert.equal(plan.floors[0]![0]!.name, "Bath attendants");
   assert.equal(plan.floors[0]![0]!.people, staff.people);
   assert.equal(plan.floors[0]![1], named);
+});
+
+test("classical columns turn round shafts, Basilica uses brick columns and Lares carries coloured marble veneer", () => {
+  const col = citySolids();
+  ancientColumn(col, 0, 0, 0, 0.2, 3.0, "corinthian", "#e6dfd0", "#d0c7b5", 0);
+  // 10 sides x 2 profile bands = 20 shaft/capital faces plus 5 abacus faces.
+  assert.ok(col.faces.length >= 10 * 2 + 5, `expected round 10-sided column, got ${col.faces.length} faces`);
+
+  const map = cityMap("pompeii");
+  for (const [name, check] of [
+    ["Basilica of Pompeii", (finishes: Set<string | undefined>) => {
+      assert.ok(finishes.has("latericium"), "Basilica columns use Roman brick (latericium)");
+    }],
+    ["Sanctuary of the Public Lares", (finishes: Set<string | undefined>) => {
+      assert.ok(finishes.has("colouredMarble"), "Lares enclosure walls carry coloured marble veneer");
+      assert.ok(finishes.has("sectile"), "Lares court floor uses opus sectile");
+      assert.ok(finishes.has("whiteMarble"), "Lares keeps white Luna marble columns and trim");
+    }],
+  ] as const) {
+    const b = map.buildings.find((lot) => !lot.hidden && lot.name === name)!;
+    const m = citySolids();
+    m.finishes = buildingFinishes("pompeii", b)?.palette;
+    mapLandmark(map, b)!.draw(m, map, b);
+    check(new Set(m.faces.map((f) => f.paint.finish)));
+  }
 });
