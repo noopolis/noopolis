@@ -17,7 +17,7 @@ export const POMPEII_LM = {
   pompeianRedDark: "#7d3125",
   terracotta: "#a85c3c",
   terracottaDark: "#8c4a30",
-  basalt: "#464449",
+  basalt: "#57524b",
   arenaSand: "#cfb98f",
   sandDark: "#b89f74",
   water: "#4a7d7b",

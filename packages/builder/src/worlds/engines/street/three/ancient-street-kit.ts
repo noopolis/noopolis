@@ -9,34 +9,61 @@ import { beam, block } from "./city-detail-parts.ts";
 export type AncientFixture = "step" | "half-step" | "kerb" | "drain" | "lacus" | "small-lacus" | "large-lacus" | "tower";
 export const treadHeight = .35;
 const models = new Map<AncientFixture, Pick<TileProp, "near" | "far">>();
-const dark = rgb("#494448"), lava = rgb("#78716b"), lip = rgb("#aaa091"), voidInk = rgb("#251f20");
+const dark = rgb("#524c45"), lava = rgb("#7e766c"), lavaTop = rgb("#91887c"), lip = rgb("#b8ae9c"), voidInk = rgb("#251f20");
 const bronze = rgb("#527368"), water = rgb("#448888"), froth = rgb("#a4ccc0");
 
-// An irregular shoulder, darker wet foot and a smooth, lighter bevel at the tread.
+// Irregular 12-sided rounded volcanic boulder contour (strictly inside [-1, 1] for cart wheel clearance).
+const BOULDER_CONTOUR: readonly (readonly [number, number])[] = [
+  [-0.98, -0.32], [-0.82, -0.78], [-0.42, -0.97], [0.06, -0.99],
+  [0.54, -0.94], [0.88, -0.68], [0.99, -0.22], [0.95, 0.34],
+  [0.74, 0.78], [0.30, 0.98], [-0.26, 0.96], [-0.78, 0.72],
+];
+
+// Kerb block or pillowy rounded volcanic stepping stone: darker wet foot, abraded flanks and domed worn tread.
 function slab(sink: BackdropSink, length: number, width: number, kerb: boolean, near: boolean): void {
   const x = length / 2, z = width / 2;
-  const cut = kerb ? .065 : .31, h = kerb ? .095 : treadHeight;
-  const corners = [[-1, -.94 + cut], [-1 + cut, -1], [1 - cut * .7, -.98], [1, -1 + cut],
-    [.99, 1 - cut], [1 - cut, .94], [-1 + cut * .7, 1], [-.98, 1 - cut * 1.3]] as const;
-  const ring = (scale: number, y: number): Point3[] =>
-    corners.map(([u, v]) => [x * u * scale, y, z * v * scale]);
-  const top = ring(kerb ? .96 : .88, h);
+  const h = kerb ? .095 : treadHeight;
   const band = (a: Point3[], b: Point3[], paint: Rgb, light: number): void => {
     for (let i = 0; i < a.length; i++) {
       const j = (i + 1) % a.length;
-      sink.quad(a[i]!, a[j]!, b[j]!, b[i]!, paint, light - (i * 3 % 5) * .035);
+      sink.quad(a[i]!, a[j]!, b[j]!, b[i]!, paint, light - (i * 5 % 7) * .022);
     }
   };
   if (!near) {
-    block(sink, 0, kerb ? -.34 : -.17, 0, length * .96, h + (kerb ? .34 : .17), width * .94, kerb ? lip : lava);
+    block(sink, 0, kerb ? -.34 : -.17, 0, length * .95, h + (kerb ? .34 : .17), width * .92, kerb ? lip : lava);
     return;
   }
-  const foot = ring(1, kerb ? -.12 : .04), shoulder = ring(.99, h - (kerb ? .026 : .055));
-  band(ring(.98, kerb ? -.34 : -.2), foot, dark, .9);
-  band(foot, shoulder, kerb ? lip : lava, .87);
-  band(shoulder, top, kerb ? lip : lava, 1.12);
-  for (let i = 0; i < top.length; i++)
-    sink.triangle(top[i]!, top[(i + 1) % top.length]!, [0, h + .003, 0], kerb ? lip : lava, 1.025 + i % 3 * .018);
+  if (kerb) {
+    const cut = .065;
+    const corners = [[-1, -.94 + cut], [-1 + cut, -1], [1 - cut * .7, -.98], [1, -1 + cut],
+      [.99, 1 - cut], [1 - cut, .94], [-1 + cut * .7, 1], [-.98, 1 - cut * 1.3]] as const;
+    const ring = (scale: number, y: number): Point3[] =>
+      corners.map(([u, v]) => [x * u * scale, y, z * v * scale]);
+    const foot = ring(1, -.12), shoulder = ring(.99, h - .028), top = ring(.94, h);
+    band(ring(.98, -.34), foot, dark, .9);
+    band(foot, shoulder, lip, .88);
+    band(shoulder, top, lip, 1.08);
+    for (let i = 0; i < top.length; i++)
+      sink.triangle(top[i]!, top[(i + 1) % top.length]!, [0, h + .004, 0], lip, 1.02 + i % 3 * .018);
+    return;
+  }
+  // Stepping stone: rounded pillowy volcanic basalt slab with wheel-abraded flanks and gently domed worn crown.
+  const ring = (sx: number, sz: number, y: number, wobble = 0): Point3[] =>
+    BOULDER_CONTOUR.map(([u, v], i) => {
+      const dy = wobble ? (((i * 7) % 5) - 2) * wobble : 0;
+      return [x * u * sx, y + dy, z * v * sz];
+    });
+  const skirt = ring(.94, .94, -.20);
+  const foot = ring(.99, .99, .05);
+  const belly = ring(1.00, .99, h * .54, .009);
+  const shoulder = ring(.92, .90, h - .068, .008);
+  const crown = ring(.70, .68, h, .005);
+  band(skirt, foot, dark, .88);
+  band(foot, belly, lava, .86);
+  band(belly, shoulder, lava, .96);
+  band(shoulder, crown, lavaTop, 1.07);
+  for (let i = 0; i < crown.length; i++)
+    sink.triangle(crown[i]!, crown[(i + 1) % crown.length]!, [x * .03, h + .022, -z * .02], lavaTop, 1.04 + (i % 4) * .014);
 }
 
 function drain(sink: BackdropSink, near: boolean): void {

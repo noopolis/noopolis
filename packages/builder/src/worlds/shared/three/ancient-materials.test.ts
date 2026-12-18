@@ -74,6 +74,14 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("float bandY = mod(p.y + seed * .19, .68)");
   });
 
+  it("uses warm dusty Vesuvian basalt and softer abraded wheel ruts on Pompeii ground", () => {
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("mix(vec3(0.86, 0.83, 0.78), vec3(1.14, 1.07, 0.96)");
+      expect(src).toContain("stone *= 1.0 - .23 * trough * wear");
+      expect(src).not.toContain("(.25 * lip - .51 * trough)");
+    }
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);
