@@ -1,5 +1,5 @@
 // Attested AD 320 Campus Martius Latin monumental inscriptions, trade signs, and floor/wall painting metadata.
-// All epigraphy is Public Domain (CIL VI / Res Gestae / classical sources); zero sexual content, zero CC BY-SA.
+// All epigraphy is Public Domain (CIL VI / Res Gestae / classical sources); zero sexual content; ShareAlike reference credits included.
 import {
   PaintingAtlasLayer,
   type CityPaintingsData,
@@ -227,6 +227,51 @@ export const ROME_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     layer: PaintingAtlasLayer.style4RedYellow, id: "rome-painted-plaster", subject: "Roman linear red-and-yellow domestic wall plaster",
     origin: "procedural", author: "Noopolis procedural ancient atlas", licence: "Original procedural",
     notes: "Shared procedural plaster texture for insula cenacula and porticos.",
+  },
+  {
+    layer: PaintingAtlasLayer.style1Incrustation, id: "statue-marcus-aurelius-equestrian",
+    subject: "Equestrian bronze statue of Marcus Aurelius (Musei Capitolini)",
+    origin: "open-image", sourceFile: "statue-marcus-aurelius-equestrian.jpg",
+    author: "Jean-Pol GRANDMONT", licence: "CC BY-SA 3.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File%3A0_Marcus_Aurelius_Exedra_-_Palazzo_dei_Conservatori_-_Musei_Capitolini_(1).jpg",
+    changes: "Reference photo informed procedural equestrian bronze statue proportions; not pixel-baked.",
+    notes: "Owner-approved ShareAlike sculpture proportion reference for Campus Martius equestrian statues.",
+  },
+  {
+    layer: PaintingAtlasLayer.style1Incrustation, id: "statue-quirinal-dioscuri",
+    subject: "Colossal Dioscuri Horse Tamers (Quirinal / Baths of Constantine)",
+    origin: "open-image", sourceFile: "statue-quirinal-dioscuri.jpg",
+    author: "Monticiano", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File%3AFontana_del_Quirinale_(Rome)_-_Statues_of_Dioscuri_(cropped).jpg",
+    changes: "Reference photo informed procedural heroic statue proportions; not pixel-baked.",
+    notes: "Owner-approved ShareAlike sculpture proportion reference for heroic Roman statues.",
+  },
+  {
+    layer: PaintingAtlasLayer.style1Incrustation, id: "statue-athena-giustiniani",
+    subject: "Athena Giustiniani (Vatican Museums, from Temple of Minerva Chalcidica)",
+    origin: "open-image", sourceFile: "statue-athena-giustiniani.jpg",
+    author: "Justin Benttinen", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File%3AAthena_Giustiniani%2C_Vatican_Museums.jpg",
+    changes: "Reference photo informed procedural Minerva statue proportions; not pixel-baked.",
+    notes: "Owner-approved ShareAlike sculpture proportion reference for Temple of Minerva Chalcidica.",
+  },
+  {
+    layer: PaintingAtlasLayer.style1Incrustation, id: "statue-asclepius-altes",
+    subject: "Standing Asclepius with serpent staff (Altes Museum classical type)",
+    origin: "open-image", sourceFile: "statue-asclepius-altes.jpg",
+    author: "Yair Haklai", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File%3AAsclepius-Rotunda_of_Altes_Museum.jpg",
+    changes: "Reference photo informed procedural Asclepius cult statue proportions; not pixel-baked.",
+    notes: "Owner-approved ShareAlike sculpture proportion reference for Tiber Island Temple of Aesculapius.",
+  },
+  {
+    layer: PaintingAtlasLayer.style1Incrustation, id: "mat-ara-pacis-tellus",
+    subject: "Ara Pacis Augustae sculpted Luna marble Tellus relief panel",
+    origin: "open-image", sourceFile: "mat-ara-pacis-tellus.jpg",
+    author: "Joel Bellviure", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File%3AAra_Pacis%2C_Tellus_panel.jpg",
+    changes: "Reference photo informed procedural Ara Pacis carved marble frieze proportions; not pixel-baked.",
+    notes: "Owner-approved ShareAlike relief proportion reference for Ara Pacis Augustae.",
   },
 ];
 

@@ -205,4 +205,18 @@ test("Round 2 plan, status honesty, Pantheon circular cutaway and Ara Coeli plin
   const araFl2 = footprintFloor(scene.buildings.get("insula-aracoeli")! as Parameters<typeof footprintFloor>[0], 1);
   assert.ok(araFl2.labels.some((l) => l.name === "Triclinium"), "Insula dell'Ara Coeli Floor 2 features piano nobile Triclinium");
   assert.ok(!araFl2.faces.some((f) => f.paint.css === "#6f9e9c"), "Roman insula beds never use modern teal sheets");
+
+  // 5. Item 5 licences: all 5 owner-approved CC BY-SA reference image credits carry author, sourceUrl, licenceUrl and changes.
+  const shareAlikeIds = [
+    "statue-marcus-aurelius-equestrian", "statue-quirinal-dioscuri",
+    "statue-athena-giustiniani", "statue-asclepius-altes", "mat-ara-pacis-tellus",
+  ];
+  for (const id of shareAlikeIds) {
+    const credit = ROME_PAINTINGS_DATA.credits.find((c) => c.id === id);
+    assert.ok(credit, `Missing CC BY-SA credit ${id} in ROME_PAINTINGS_DATA.credits`);
+    assert.ok(isValidShippedCredit(credit), `Credit ${id} failed validation`);
+    assert.match(credit.licence, /CC BY-SA (3\.0|4\.0)/);
+    assert.match(credit.licenceUrl ?? "", /^https:\/\/creativecommons\.org\/licenses\/by-sa\/(3\.0|4\.0)/);
+    assert.ok((credit.changes ?? "").length > 10, `Credit ${id} must document changes`);
+  }
 });

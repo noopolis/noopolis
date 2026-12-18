@@ -131,6 +131,15 @@ export function ancientPaintingSpec(map: CityMap): PaintingAtlasSpec | undefined
       kind: rec.kind,
       paint: rec.paint,
     })),
+    credits: data.credits.map((c) => ({
+      id: c.id,
+      subject: c.subject,
+      author: c.author,
+      licence: c.licence,
+      ...(c.licenceUrl && { licenceUrl: c.licenceUrl }),
+      ...(c.sourceUrl && { sourceUrl: c.sourceUrl }),
+      ...(c.changes && { changes: c.changes }),
+    })),
   };
 }
 

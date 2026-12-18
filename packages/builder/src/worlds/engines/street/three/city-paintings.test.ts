@@ -56,6 +56,7 @@ describe("city-paintings streamed tile levels", () => {
     const romeSpec = ancientPaintingSpec(romeMap);
     expect(romeSpec).toBeDefined();
     expect(romeSpec!.inscriptions.length).toBeGreaterThanOrEqual(10);
+    expect(romeSpec!.credits?.filter((c) => /CC BY-SA/.test(c.licence)).length).toBe(5);
     const romeIndex = new BackdropIndex(romeMap, new Set());
     expect(ancientPaintingLevels(romeMap, romeIndex)).toHaveLength(2);
 

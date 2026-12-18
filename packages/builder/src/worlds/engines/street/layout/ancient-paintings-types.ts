@@ -114,7 +114,9 @@ export interface ShippedImageCredit {
   readonly sourceFile?: string;
   readonly author: string;
   readonly licence: string;
+  readonly licenceUrl?: string;
   readonly sourceUrl?: string;
+  readonly changes?: string;
   readonly notes: string;
 }
 
@@ -174,8 +176,9 @@ export interface CityPaintingsData {
 }
 
 const FORBIDDEN_SEXUAL_RE = /\b(priapus|phall(?:us|ic)|erotic|pornograph\w*|pedic\w*|fellat\w*|futu\w*|brothel\s+panel|lupanar\s+(?:panel|fresco|graffit\w*))\b/i;
-const ALLOWED_LICENCE_RE = /^(public\s*domain|cc0(\s*1\.0)?|cc\s*by(\s*[0-9.]+)?|original\s+(procedural|repainted))/i;
-const FORBIDDEN_LICENCE_RE = /(by-sa|by-nc|noncommercial|all\s*rights\s*reserved|restricted|google)/i;
+const ALLOWED_LICENCE_RE = /^(public\s*domain|cc0(\s*1\.0)?|cc\s*by(?:-sa)?(\s*[0-9.]+)?|original\s+(procedural|repainted))/i;
+const FORBIDDEN_LICENCE_RE = /(by-nc|noncommercial|all\s*rights\s*reserved|restricted|google)/i;
+const SHARE_ALIKE_RE = /by-sa/i;
 
 /** Returns false for any sexual/erotic record or prohibited Lupanar artwork/inscription. */
 export function isSafePaintingText(text: string): boolean {
@@ -190,12 +193,13 @@ export function isSafeInscription(record: InscriptionRecord, excludedAddresses: 
   return isSafePaintingText(combined);
 }
 
-/** Validates a shipped atlas credit record: open images require PD/CC0/CC BY licence, author, and source URL. */
+/** Validates a shipped atlas credit record: open images require author/source URL; CC BY-SA also requires licenceUrl and changes. */
 export function isValidShippedCredit(credit: ShippedImageCredit): boolean {
   if (!credit.id || !credit.subject || !credit.author || !credit.licence) return false;
   if (!isSafePaintingText(`${credit.id} ${credit.subject} ${credit.notes}`)) return false;
   if (FORBIDDEN_LICENCE_RE.test(credit.licence)) return false;
   if (!ALLOWED_LICENCE_RE.test(credit.licence.trim())) return false;
   if (credit.origin === "open-image" && (!credit.sourceFile || !credit.sourceUrl)) return false;
+  if (SHARE_ALIKE_RE.test(credit.licence) && (!credit.licenceUrl || !credit.sourceUrl || !credit.changes)) return false;
   return true;
 }
