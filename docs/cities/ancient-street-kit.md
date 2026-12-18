@@ -8,8 +8,8 @@ of raised sidewalk edges into fitted kerb blocks after trimming junctions.
 On pedestrian streets without those edges, supply the observed kerb lines.
 Via del Foro and Via del Tempio d'Iside use OSM ways 1193903553 and 1193903600.
 The near and far meshes share instance buffers with other street props. Each block
-gets its length, height and terrain gradient once. The existing detail level drops
-them at city scale. Water surfaces stay level. The paving material belongs to the ground.
+gets its length, height and terrain gradient once. The renderer drops even the far forms
+below four pixels per metre. Water surfaces stay level. The paving material belongs to the ground.
 
 To add a city, register its data in `layout/ancient-street-survey.ts`. Supply a gauge
 in metres, a kerb source lookup and records like those in `layout/pompeii-street-sites.ts`.
