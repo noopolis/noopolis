@@ -6,6 +6,7 @@ import { pompeiiPlaces, pompeiiSociety } from "../../../../simulation/cities/ind
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
+import { forumMetres } from "../layout/pompeii-forum-frame.ts";
 import { pompeiiHouseMesh } from "../layout/pompeii-house-kit.ts";
 import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 import { resolvePeople, type PersonPosition } from "../layout/street-crowd-lives.ts";
@@ -73,5 +74,7 @@ test("Forum of Pompeii crowd spreads across the full travertine plaza by day and
   assert.ok(placed.length >= 50, `placed ${placed.length} Forum visitors`);
   const zs = placed.map((p) => p.z);
   const zSpan = Math.max(...zs) - Math.min(...zs);
-  assert.ok(zSpan >= 22, `Forum crowd spans >= 22 scene units north-south instead of clumping (got ${zSpan.toFixed(1)})`);
+  assert.ok(zSpan >= 20, `Forum crowd spans >= 20 scene units north-south instead of clumping (got ${zSpan.toFixed(1)})`);
+  const maxV = Math.max(...placed.map((p) => forumMetres(p.x, p.z)[1]));
+  assert.ok(maxV <= 54, `Forum crowd stays north of the south pedestals and arch (max v=${maxV.toFixed(1)} m)`);
 });

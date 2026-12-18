@@ -67,7 +67,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       : undefined;
     const openRing = !site.building && place.kind === "park" && map.city === "pompeii"
       ? (place.id === "forum-pompeii"
-        ? [forumPoint(-14.5, -16), forumPoint(9.5, -16), forumPoint(9.5, 68), forumPoint(-14.5, 68)]
+        // Open travertine piazza between Capitolium steps (v = -16) and South Honorific Pedestals/Arch (v = 61..66.5).
+        ? [forumPoint(-14.5, -16), forumPoint(9.5, -16), forumPoint(9.5, 50), forumPoint(-14.5, 50)]
         : ring)
       : undefined;
     const building: StreetBuilding = {
