@@ -6,7 +6,7 @@ import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type RoomUse } from "./ancient-house-plan.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { boxOf } from "./city-map-plane.ts";
+import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 
 const poet = "r6-i8-p5", lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
 // P-LOD named bakeries and district bakery inventory. Equipment locations are reconstructed.
@@ -16,7 +16,7 @@ const bars = new Set([
   "r9-i1-p13","r9-i1-p15","r9-i1-p6","r9-i1-p8","r9-i2-p25","r9-i3-p13","r9-i7-p23",
   "r9-i7-p24","r9-i7-p25","r9-i7-p26","r6-i2-p1","r6-i3-p20","r6-i4-p8","r7-i11-p1",
   "r7-i11-p13","r7-i12-p15","r7-i12-p34","r7-i13-p20","r7-i13-p24","r7-i15-p10","r7-i15-p5",
-  "r7-i16-p7","r7-i5-p14","r7-i6-p34","r7-i7-p18","r7-i9-p22","r7-i9-p57","r8-i3-p15",
+  "r7-i16-p7","r7-i5-p14","r7-i6-p34","r7-i7-p18","r7-i9-p22","r7-i9-p57","r8-i3-p15","r1-i4-p11",
 ]);
 const dolia: Record<string,number> = { "r9-i7-p24":6, "r7-i11-p1":4, "r7-i12-p15":2, "r7-i6-p34":3 };
 const uses: Record<string, Record<string, RoomUse>> = {
@@ -76,17 +76,25 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     rooms.push({ id:label, ring, use:uses[id]?.[label] ?? "room" });
   }
 
+  const smallCivic = b.use === "civic" && rooms.length < 5;
   if (!uses[id] && rooms.length) {
-    const front = rooms.slice().sort((a,b) => boxOf(a.ring)[2]-boxOf(b.ring)[2])[0]!;
-    front.use = b.use === "shop" || shops || bars.has(id) ? "taberna" : "fauces";
+    // Pick the front-most room that actually touches the plot perimeter (avoids interior rooms in L-shaped/terrace lots).
+    const plotDist = (r: HouseRoom): number => Math.min(...r.ring.map((p) => nearestOnRing(p, plot).distance));
+    const perimeter = rooms.filter((r) => plotDist(r) < 1.2);
+    const pool = perimeter.length ? perimeter : rooms;
+    const front = pool.slice().sort((a, b) => boxOf(a.ring)[2] - boxOf(b.ring)[2])[0]!;
+    front.use = b.use === "shop" || shops || bars.has(id) || smallCivic ? "taberna" : "fauces";
     const large = rooms.filter(r => r !== front && ringArea(r.ring)>15).sort((a,b) => ringArea(b.ring)-ringArea(a.ring));
     if (bakeries.has(id) && large[0]) large[0].use = "bakery";
-    else if (b.use === "house" && rooms.length >= 5) {
+    else if ((b.use === "house" || b.use === "civic") && rooms.length >= 5) {
       if (large[0]) large[0].use = "atrium";
       if (large[1] && rooms.length >= 10) large[1].use = "peristyle";
     }
   }
-  const plan = romanHousePlan({ id, plot, rooms, shops, shopOnly:b.use === "shop" || b.use === "works", ...(doors[id] && { doors:[...doors[id]] }) });
+  const plan = romanHousePlan({
+    id, plot, rooms, shops, shopOnly: b.use === "shop" || b.use === "works" || smallCivic,
+    ...(doors[id] && { doors: [...doors[id]] }),
+  });
   if (id === "r6-i6-p21") {
     const back = plan.rooms.find(r => r.id === "back");
     if (back) back.use = "bakery";
