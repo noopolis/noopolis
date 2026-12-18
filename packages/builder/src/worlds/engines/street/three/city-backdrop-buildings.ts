@@ -242,7 +242,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const covered = walls(walled, s, party, signatureRed, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
@@ -285,7 +285,7 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
   rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
@@ -336,7 +336,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (exposed && ri === 0) {
         screen?.(a, b, i);
         if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
-        else if (!signatureRed && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+        else if (!omitNeon && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }
     }
   });

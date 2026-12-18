@@ -5,7 +5,9 @@ import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { DetailIndex } from "./city-detail-index.ts";
-import { GroundSink } from "./city-backdrop-sink.ts";
+import { drawBuildings } from "./city-backdrop-buildings.ts";
+import { SIGN_CODE } from "./city-backdrop-neon.ts";
+import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { drawGroundWays } from "./city-ground-ways.ts";
 import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
 import { Surface, terrainGroundFloats } from "../../../shared/three/index.ts";
@@ -17,6 +19,17 @@ describe("cityBackdrop ancientMaterial isolation", () => {
     expect(cityBackdrop(cityMap("athens"), new Set()).ancientMaterial).toBe(2);
     expect(cityBackdrop(cityMap("amsterdam"), new Set()).ancientMaterial).toBeUndefined();
     expect(cityBackdrop(cityMap("pompeii"), new Set()).ancientMaterial).toBe(3);
+  });
+
+  it.each(["pompeii", "rome", "athens"])("keeps modern neon off %s night-window streets", city => {
+    const map = cityMap(city), facades = new FacadeSink(128);
+    const shop = { index: -1, use: "shop", roof: "flat", base: 0, top: 3, year: 0, centre: [2, 3], box: [0, 4, 0, 6],
+      rings: [[[0, 0], [4, 0], [4, 6], [0, 6]]] } satisfies (typeof map.buildings)[number];
+    const red = new Map([[shop.index, new Set([0])]]);
+    drawBuildings(new BackdropSink(128, city), { facades, red }, [shop], [], () => undefined, {}, map);
+    const codes = facades.result().filter((_, i) => i % 10 === 9);
+    expect(codes.length).toBeGreaterThan(0);
+    expect(codes).not.toContain(Math.fround(SIGN_CODE));
   });
 
   it("places the Lupanar finish only at its source point, independent of the building index", () => {
