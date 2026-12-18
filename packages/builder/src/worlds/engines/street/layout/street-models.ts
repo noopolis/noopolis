@@ -93,6 +93,7 @@ export function placeCity(world: StreetScene, city: StreetScene, marker: CityMar
     }
     b.entrance = move(b.entrance);
     if (b.stay) { b.stay = move(b.stay); if (b.rest) b.rest = b.rest.map(at => move(at)); }
+    if (b.serviceStops) b.serviceStops = { stand: move(b.serviceStops.stand), staff: move(b.serviceStops.staff) };
     b.shell.base += elevation;
     b.shell.first += offset;
     b.shell.end += offset;
