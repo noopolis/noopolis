@@ -20,19 +20,18 @@ const SOCLE = rgb("#aba08b");
 const DARK_HOLE = rgb("#2b231c");
 const BRONZE = rgb("#5d5847");
 const FLAME: Rgb = [0.98, 0.72, -1 - 0.32];
-const HOOD_WARM = rgb("#b66444");
-const HOOD_DEEP = rgb("#944d35");
+const HOOD_TILE = rgb("#a8583c");
 const LANTERN_SCALE = 0.56;
 
 const cache = new Map<string, ModelPair>();
 
-function cached(key: string, buildNear: (sink: BackdropSink) => void, buildFar: (sink: BackdropSink) => void): ModelPair {
+function cachedSingle(key: string, build: (sink: BackdropSink) => void): ModelPair {
   let pair = cache.get(key);
   if (!pair) {
-    const nearSink = new BackdropSink(512), farSink = new BackdropSink(256);
-    buildNear(nearSink);
-    buildFar(farSink);
-    pair = { near: nearSink.result(), far: farSink.result() };
+    const sink = new BackdropSink(512);
+    build(sink);
+    const verts = sink.result();
+    pair = { near: verts, far: verts };
     cache.set(key, pair);
   }
   return pair;
@@ -84,32 +83,26 @@ export function classicalStreetProp(
     return true;
   }
   if (kind === "bollard") {
-    const pair = cached("classical-bollard:" + rgbKey(d.bollard), (s) => {
+    const pair = cachedSingle("classical-bollard:" + rgbKey(d.bollard), (s) => {
       post(s, 0, 0, 0, 0.11, 0.06, d.bollard);
       post(s, 0, 0.06, 0, 0.085, 0.30, d.bollard);
       post(s, 0, 0.36, 0, 0.095, 0.04, d.bollardCap);
-    }, (s) => {
-      post(s, 0, 0, 0, 0.09, 0.38, d.bollard);
     });
     sink.props.push({ ...pair, at: [x, y, z], scale: 1, yaw: 0, masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1 } });
     return true;
   }
   if (kind === "bench") {
-    const pair = cached("classical-bench:" + rgbKey(d.bollard), (s) => {
+    const pair = cachedSingle("classical-bench:" + rgbKey(d.bollard), (s) => {
       for (const u of [-0.28, 0.28]) block(s, u, 0, 0, 0.09, 0.19, 0.22, d.bollard, 0);
       block(s, 0, 0.19, 0, 0.78, 0.055, 0.26, d.bollardCap, 0);
-    }, (s) => {
-      block(s, 0, 0, 0, 0.78, 0.24, 0.24, d.bollardCap, 0);
     });
     sink.props.push({ ...pair, at: [x, y, z], scale: 1, yaw, masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1 } });
     return true;
   }
-  const pair = cached("classical-dolium:" + rgbKey(d.bin), (s) => {
+  const pair = cachedSingle("classical-dolium:" + rgbKey(d.bin), (s) => {
     post(s, 0, 0, 0, 0.17, 0.10, d.binLid);
     post(s, 0, 0.10, 0, 0.22, 0.24, d.bin);
     post(s, 0, 0.34, 0, 0.16, 0.05, d.binLid);
-  }, (s) => {
-    post(s, 0, 0, 0, 0.20, 0.38, d.bin);
   });
   sink.props.push({ ...pair, at: [x, y, z], scale: 1, yaw, masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1 } });
   return true;
@@ -120,16 +113,13 @@ export function classicalMaenianum(
   sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number,
 ): void {
   const d = 0.36;
-  const pair = cached("classical-maenianum", (s) => {
+  const pair = cachedSingle("classical-maenianum", (s) => {
     s.quad([-0.5, 0.08, 0], [0.5, 0.08, 0], [0.5, 0.08, d], [-0.5, 0.08, d], TIMBER, 1);
     s.quad([-0.5, 0, d], [0.5, 0, d], [0.5, 0.08, d], [-0.5, 0.08, d], TIMBER, 0.94);
     s.quad([-0.5, 0.28, d], [0.5, 0.28, d], [0.5, 0.36, d], [-0.5, 0.36, d], SHUTTER, 0.94);
     for (const frac of [-0.42, 0, 0.42]) {
       s.quad([frac - 0.03, -0.14, 0], [frac + 0.03, -0.14, 0], [frac + 0.03, 0, d * 0.78], [frac - 0.03, 0, d * 0.78], TRAVERTINE, 0.92);
     }
-  }, (s) => {
-    s.quad([-0.5, 0.08, 0], [0.5, 0.08, 0], [0.5, 0.08, d], [-0.5, 0.08, d], TIMBER, 1);
-    s.quad([-0.5, 0, d], [0.5, 0, d], [0.5, 0.32, d], [-0.5, 0.32, d], SHUTTER, 0.94);
   });
   const prop: TileProp = {
     ...pair, at: [cx, y, cz], scale: 1, yaw, building,
@@ -138,17 +128,14 @@ export function classicalMaenianum(
   sink.props.push(prop);
 }
 
-/** Instanced terracotta taberna hood (unit X in [-0.5, 0.5], Z outward [0, 0.36], quantized to 2 tile tones). */
+/** Instanced terracotta taberna hood (unit X in [-0.5, 0.5], Z outward [0, 0.36]). */
 export function classicalTabernaHood(
-  sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, roof: Rgb, building: number,
+  sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, _roof: Rgb, building: number,
 ): void {
-  const warm = roof[0] > 0.62;
-  const tone = warm ? HOOD_WARM : HOOD_DEEP, d = 0.36;
-  const pair = cached(warm ? "classical-hood:warm" : "classical-hood:deep", (s) => {
-    s.quad([-0.5, 0.12, 0], [0.5, 0.12, 0], [0.5, 0, d], [-0.5, 0, d], tone, 0.94);
+  const d = 0.36;
+  const pair = cachedSingle("classical-hood", (s) => {
+    s.quad([-0.5, 0.12, 0], [0.5, 0.12, 0], [0.5, 0, d], [-0.5, 0, d], HOOD_TILE, 0.94);
     s.quad([-0.5, -0.06, d], [0.5, -0.06, d], [0.5, 0, d], [-0.5, 0, d], TIMBER, 0.92);
-  }, (s) => {
-    s.quad([-0.5, 0.12, 0], [0.5, 0.12, 0], [0.5, 0, d], [-0.5, 0, d], tone, 0.94);
   });
   sink.props.push({
     ...pair, at: [cx, y, cz], scale: 1, yaw, building,
@@ -162,11 +149,9 @@ export function classicalWallBand(
   tone: "travertine" | "socle", building: number,
 ): void {
   const color = tone === "travertine" ? TRAVERTINE : SOCLE;
-  const pair = cached("classical-band:" + tone, (s) => {
+  const pair = cachedSingle("classical-band:" + tone, (s) => {
     s.quad([-0.5, 0, out], [0.5, 0, out], [0.5, 1, out], [-0.5, 1, out], color, 0.95);
     s.quad([-0.5, 1, 0], [0.5, 1, 0], [0.5, 1, out], [-0.5, 1, out], color, 1);
-  }, (s) => {
-    s.quad([-0.5, 0, out], [0.5, 0, out], [0.5, 1, out], [-0.5, 1, out], color, 0.95);
   });
   sink.props.push({
     ...pair, at: [cx, y, cz], scale: 1, yaw, building,
@@ -180,18 +165,13 @@ export function classicalPillarProp(
   tone: "marble" | "timber" | "stone" | "well", building: number,
 ): void {
   const color = tone === "marble" ? MARBLE : tone === "timber" ? TIMBER : STONE;
-  const pair = cached("classical-pillar:" + tone, (s) => {
+  const pair = cachedSingle("classical-pillar:" + tone, (s) => {
     s.quad([-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1], color, 0.96);
     s.quad([1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1], color, 0.92);
     s.quad([1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1], color, 0.94);
     s.quad([-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1], color, 0.94);
     if (tone === "well") s.quad([-0.68, 1.02, -0.68], [0.68, 1.02, -0.68], [0.68, 1.02, 0.68], [-0.68, 1.02, 0.68], DARK_HOLE, 1);
     else s.quad([-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1], color, 1);
-  }, (s) => {
-    s.quad([-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1], color, 0.96);
-    s.quad([1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1], color, 0.92);
-    s.quad([1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1], color, 0.94);
-    s.quad([-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1], color, 0.94);
   });
   sink.props.push({
     ...pair, at: [x, y, z], scale: hw, yaw: 0, building,

@@ -72,3 +72,35 @@ it("breaks a run at page boundaries and rebinds pooled runs to the next frame's 
   batches.dispose();
   material.dispose();
 });
+
+it("batches 10-float terrain ground tiles with normals into one multi-draw run", () => {
+  const calls: number[][] = [], runs: GroundRun[] = [];
+  const draw = (_mode: number, start: number, count: number): void => { calls.push([start, count]); };
+  const extension = { multiDrawArraysWEBGL: vi.fn((mode: number, starts: Int32Array, a: number, counts: Int32Array, b: number, size: number) => {
+    for (let i = 0; i < size; i++) draw(mode, starts[a + i]!, counts[b + i]!);
+  }) };
+  const gl = { getExtension: () => extension, drawArrays: draw, TRIANGLES: 4 } as unknown as WebGLRenderingContext;
+  const batches = new GroundBatches(gl, 12, 2), terrainMat = new MeshBasicMaterial();
+  const aVerts = Float32Array.from({ length: 60 }, (_, i) => i + 1);
+  const bVerts = Float32Array.from({ length: 60 }, (_, i) => i + 101);
+  const a = new MapTile(0, 0, 0, { flats: new Float32Array(), ground: aVerts, layers: [0, 3, 6] }, 10, 10);
+  const b = new MapTile(0, 1, 0, { flats: new Float32Array(), ground: bVerts, layers: [0, 3, 6] }, 10, 10);
+  expect(batches.store(a, aVerts)).toBe(true);
+  expect(batches.store(b, bVerts)).toBe(true);
+  batches.begin();
+  const emit = (mesh: GroundRun): void => { runs.push(mesh); };
+  expect(batches.add(a, 3, 3, terrainMat, 0, emit)).toBe(true);
+  expect(batches.add(b, 3, 3, terrainMat, 0, emit)).toBe(true);
+  expect(batches.add(a, 0, 3, terrainMat, 0, emit)).toBe(true);
+  expect(batches.add(b, 0, 3, terrainMat, 0, emit)).toBe(true);
+  expect(runs).toHaveLength(1);
+  expect(runs[0]!.geometry.getAttribute("normal").itemSize).toBe(3);
+  const args = [Object.create(WebGLRenderer.prototype) as WebGLRenderer, new Scene(), new Camera(), runs[0]!.geometry, runs[0]!.material, new Group()] as const;
+  runs[0]!.onBeforeRender(...args);
+  draw(4, runs[0]!.geometry.drawRange.start, runs[0]!.geometry.drawRange.count);
+  runs[0]!.onAfterRender(...args);
+  expect(calls).toEqual([[3, 3], [9, 3], [0, 3], [6, 3]]);
+  expect(extension.multiDrawArraysWEBGL).toHaveBeenCalledOnce();
+  batches.dispose();
+  terrainMat.dispose();
+});

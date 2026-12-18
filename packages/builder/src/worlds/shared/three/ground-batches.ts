@@ -1,8 +1,8 @@
-// The ground stencil makes order significant, even between tiles of the same layer. Put flat ground in a
-// common vertex buffer and submit consecutive ranges in their original order. Terrain and overflow keep
-// their individual buffers. The shared store is bounded, allocated only on first use and recycled on eviction.
+// The ground stencil makes order significant, even between tiles of the same layer. Put ground tiles (flat 7-float
+// and terrain 10-float) in shared vertex buffers per layout and submit consecutive ranges in their original order.
+// Overflow keeps its individual buffer. The shared store is bounded, allocated only on first use and recycled on eviction.
 import { BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material } from "three";
-import { groundFloats, groundLayout, topFirstGround } from "./ground-shader.ts";
+import { groundFloats, groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
 import type { MapTile } from "./map-tile.ts";
 import { fresh } from "./scene-renderer-parts.ts";
 
@@ -39,16 +39,22 @@ export class GroundRun extends Mesh<BufferGeometry, Material> {
   }
 }
 
-// Grow in 7 MiB pages. A small scene pays for one page, and a large scene never uploads the
+// Grow in fixed vertex pages. A small scene pays for one page, and a large scene never uploads the
 // whole city's empty capacity in the same frame.
+type GroundLayout = typeof groundLayout | typeof terrainGroundLayout;
+
 class Page {
   readonly geometry = new BufferGeometry();
+  readonly floats: number;
+  private readonly layout: GroundLayout;
   private readonly free: Space[];
   private readonly capacity: number;
   private buffer?: InterleavedBuffer;
 
-  constructor(capacity: number) {
+  constructor(capacity: number, floats: number, layout: GroundLayout) {
     this.capacity = capacity;
+    this.floats = floats;
+    this.layout = layout;
     this.free = [{ start: 0, count: capacity }];
   }
 
@@ -56,18 +62,18 @@ class Page {
     const slot = this.free.findIndex(s => s.count >= tile.ground);
     if (slot < 0) return;
     if (!this.buffer) {
-      const buffer = new InterleavedBuffer(new Float32Array(this.capacity * groundFloats), groundFloats);
+      const buffer = new InterleavedBuffer(new Float32Array(this.capacity * this.floats), this.floats);
       buffer.setUsage(DynamicDrawUsage);
       buffer.onUpload(() => buffer.clearUpdateRanges());
       let offset = 0;
-      for (const [name, width] of groundLayout) {
+      for (const [name, width] of this.layout) {
         this.geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, width, offset));
         offset += width;
       }
       this.buffer = buffer;
     }
-    const space = this.free[slot]!, first = space.start * groundFloats;
-    topFirstGround(vertices, tile.layers, groundFloats, this.buffer.array as Float32Array, first);
+    const space = this.free[slot]!, first = space.start * this.floats;
+    topFirstGround(vertices, tile.layers, this.floats, this.buffer.array as Float32Array, first);
     this.buffer.addUpdateRange(first, vertices.length);
     this.buffer.needsUpdate = true;
     const start = space.start;
@@ -110,15 +116,23 @@ export class GroundBatches {
   }
 
   store(tile: MapTile, vertices: Float32Array): boolean {
-    if (tile.groundFloats !== groundFloats || !tile.ground || tile.ground > this.capacity) return false;
-    for (let i = 0; i < this.limit; i++) {
-      const page = this.pages[i] ??= new Page(this.capacity);
+    const floats = tile.groundFloats;
+    const layout = floats === groundFloats ? groundLayout : floats === terrainGroundFloats ? terrainGroundLayout : null;
+    if (!layout || !tile.ground || tile.ground > this.capacity) return false;
+    for (const page of this.pages) {
+      if (page.floats !== floats) continue;
       const start = page.store(tile, vertices);
       if (start === undefined) continue;
       this.offsets.set(tile, { page, start });
       return true;
     }
-    return false;
+    if (this.pages.length >= this.limit) return false;
+    const page = new Page(this.capacity, floats, layout);
+    this.pages.push(page);
+    const start = page.store(tile, vertices);
+    if (start === undefined) return false;
+    this.offsets.set(tile, { page, start });
+    return true;
   }
 
   drop(tile: MapTile): void {
