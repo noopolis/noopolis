@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { publicWaitingBays, StreetGraph } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { streetWeatherSurface, streetWeatherSurfaceInSteps, type WeatherCity } from "./city-weather-surface.ts";
 
@@ -31,5 +32,34 @@ describe("streetWeatherSurfaceInSteps", () => {
       assert.equal(stepped.roofAt(x, z), sync.roofAt(x, z));
       assert.equal(stepped.groundAt(x, z), sync.groundAt(x, z));
     }
+  });
+
+  test("shares the stepped surface index so publicWaitingBays skips synchronous re-indexing", () => {
+    const mesh = cityMesh();
+    mesh.box(0, -1, 0, 20, 1, 20, "#999999");
+    let faceReads = 0;
+    const trackedFaces = new Proxy(mesh.faces, {
+      get(target, prop, receiver) {
+        if (typeof prop === "string" && /^\d+$/.test(prop)) faceReads++;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const trackedMesh = { faces: trackedFaces };
+    const walk = new StreetGraph();
+    walk.link([-4, 0, 0], [4, 0, 0], "sidewalk");
+    const city = {
+      bounds: [-12, 12, -12, 12] as [number, number, number, number],
+      mesh: trackedMesh,
+      buildings: new Map(),
+      streetPaths: { walk },
+    };
+    const steps = streetWeatherSurfaceInSteps(city);
+    while (!steps.next().done) { /* finish stepped indexing */ }
+    const readsAfterWeather = faceReads;
+    assert.ok(readsAfterWeather > 0, "weather preparation indexed mesh faces");
+    const bays = publicWaitingBays(city, [-4, 0, 0]);
+    const first = bays.next();
+    assert.ok(!first.done && first.value.length > 0, "waiting bays found on the shared surface");
+    assert.equal(faceReads, readsAfterWeather, "publicWaitingBays reused the stepped surface index without scanning faces");
   });
 });

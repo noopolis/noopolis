@@ -1,5 +1,5 @@
 import type { Bounds, Point } from "../layout/index.ts";
-import { citySurfaceIndex, citySurfaceIndexInSteps } from "../layout/index.ts";
+import { citySurfaceIndex, citySurfaceIndexInSteps, shareWaitingSurface } from "../layout/index.ts";
 import type { MeshFace } from "./city-mesh.ts";
 
 // The ground and roofs the weather falls on, in city coordinates.
@@ -50,8 +50,10 @@ export function streetWeatherSurface(city: WeatherCity): WeatherSurface {
 /** Stepped weather surface builder so indexing real-city meshes with transit stops yields between face batches. */
 export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void, WeatherSurface, void> {
   const base = city.buildings.values().next().value?.shell?.base ?? 0;
-  const { height, sample } = yield* citySurfaceIndexInSteps(city.bounds, city.mesh.faces, (face: MeshFace, top: number) =>
+  const indexed = yield* citySurfaceIndexInSteps(city.bounds, city.mesh.faces, (face: MeshFace, top: number) =>
     face.pavement || top <= ((face.owner === null ? undefined : city.buildings.get(face.owner))?.shell?.base ?? base) + .65);
+  shareWaitingSurface(city, indexed);
+  const { height, sample } = indexed;
   function at(x: number, z: number, groundOnly: boolean): number {
     const y = sample(x, z, groundOnly);
     return Number.isFinite(y) ? y : base;
