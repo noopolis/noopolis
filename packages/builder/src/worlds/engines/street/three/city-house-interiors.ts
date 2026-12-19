@@ -5,7 +5,7 @@ import type { TileData, TileLevel, TileSpan } from "../../../shared/three/index.
 import type { MapBox, MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { hasHousePlot, pompeiiHouse } from "../layout/pompeii-house-plan.ts";
+import { housePlotId } from "../layout/pompeii-house-plan.ts";
 import { drawPompeiiHouse } from "./city-backdrop-ancient.ts";
 import type { BackdropIndex } from "./city-backdrop-index.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
@@ -16,7 +16,8 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
   const cells = new Map<number,{ box: MapBox; houses: MapBuilding[] }>();
   for (const b of index.map.buildings) {
     const landmark = mapLandmark(index.map, b);
-    if (!hasHousePlot(b) || (!placed.has(b.index) && !index.drawsHouse(b)) || (landmark && pompeiiHouse(b)?.special !== "faun")) continue;
+    const plotId = housePlotId(b);
+    if (!plotId || (!placed.has(b.index) && !index.drawsHouse(b)) || (landmark && plotId !== "r6-i12-p2")) continue;
     ceiling = Math.max(ceiling,GROUND_Y+b.base+3);
     const key = index.key(size,b.centre), [l,r,n,f] = b.box;
     const cell = cells.get(key) ?? { box:[l,r,n,f], houses:[] };

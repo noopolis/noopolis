@@ -3,8 +3,8 @@
 // draining to the compluvium lip, paired with sloped underside timber ceilings and rafters.
 import { earClip, type CitySolids, type Point2 } from "../../../shared/layout/index.ts";
 import type { MapBox as Rect } from "./city-map-buildings.ts";
-import { boxOf, nearestOnRing, pointInRing, projectOnSegment } from "./city-map-plane.ts";
-import { rectangle } from "./ancient-house-plan.ts";
+import { boxOf, pointInRing } from "./city-map-plane.ts";
+import { rectangle, rectInsideRing } from "./ancient-house-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 export interface RoofCourt {
@@ -67,26 +67,6 @@ function rectsDisjoint(a: Rect, b: Rect, pad: number): boolean {
   return a[1] + pad <= b[0] || b[1] + pad <= a[0] || a[3] + pad <= b[2] || b[3] + pad <= a[2];
 }
 
-function rectInsidePlot(rect: Rect, plot: readonly Point2[], margin: number): boolean {
-  const [l, r, n, f] = rect;
-  if (r - l < 0.05 || f - n < 0.05) return false;
-  const ring = rectangle(rect);
-  for (const p of ring) {
-    if (!pointInRing(p, plot) || nearestOnRing(p, plot).distance < margin) return false;
-  }
-  // Exact containment for arbitrary concave plots: no plot vertex inside the padded rect, no crossing edges.
-  for (let i = 0; i < plot.length; i++) {
-    const a = plot[i]!, b = plot[(i + 1) % plot.length]!;
-    if (a[0] >= l - margin && a[0] <= r + margin && a[1] >= n - margin && a[1] <= f + margin) return false;
-    for (let j = 0; j < 4; j++) {
-      const c = ring[j]!, d = ring[(j + 1) % 4]!;
-      if (segCross(a, b, c, d)) return false;
-      if (projectOnSegment(a, c, d).distance < margin || projectOnSegment(c, a, b).distance < margin) return false;
-    }
-  }
-  return true;
-}
-
 function skirtFor(court: RoofCourt, plot: readonly Point2[], taken: readonly Rect[]): Rect {
   const [cl, cr, cn, cf] = court.opening;
   if (court.kind === "garden") return [cl, cr, cn, cf];
@@ -100,14 +80,15 @@ function skirtFor(court: RoofCourt, plot: readonly Point2[], taken: readonly Rec
   ];
   const s: [number, number, number, number] = [cl, cr, cn, cf];
   const fits = (cand: Rect): boolean =>
-    rectInsidePlot(cand, plot, 0.1) && taken.every((other) => rectsDisjoint(cand, other, 0.14));
+    rectInsideRing(cand, plot, 0.1) && taken.every((other) => rectsDisjoint(cand, other, 0.14));
 
   // Expand each of the four sides independently by binary search so the compluvium slope fills the hall cleanly.
+  if (fits(targets)) return [targets[0], targets[1], targets[2], targets[3]];
   const sides = [0, 1, 2, 3] as const;
   for (const side of sides) {
     let lo = 0, hi = 1;
     const base = s[side], target = targets[side];
-    for (let iter = 0; iter < 8; iter++) {
+    for (let iter = 0; iter < 6; iter++) {
       const mid = (lo + hi) * 0.5;
       const cand: Rect = [s[0], s[1], s[2], s[3]];
       cand[side] = base + (target - base) * mid;
@@ -147,7 +128,7 @@ function emitVerticalRim(m: CitySolids, rect: Rect, y0: number, y1: number, colo
   }
 }
 
-function emitFlushFascia(m: CitySolids, skirt: Rect, ridge: Rect, h: number, yDeck: number, yRidge: number): void {
+function emitFlushFascia(m: CitySolids, skirt: Rect, ridge: Rect, h: number, yDeck: number, yRidge: number, detail: boolean): void {
   if (yRidge - yDeck < 0.005) return;
   const [sl, sr, sn, sf] = skirt, [rl, rr, rn, rf] = ridge;
   const edges: [boolean, Point2, Point2][] = [
@@ -158,8 +139,8 @@ function emitFlushFascia(m: CitySolids, skirt: Rect, ridge: Rect, h: number, yDe
   ];
   for (const [flush, a, b] of edges) {
     if (!flush) continue;
-    m.face([pt(a, yDeck), pt(b, yDeck), pt(b, yRidge), pt(a, yRidge)], TILE_DARK, 0.86);
-    m.face([pt(b, h), pt(a, h), pt(a, yRidge - 0.22), pt(b, yRidge - 0.22)], SOFFIT, 0.84);
+    if (!detail) m.face([pt(a, yDeck), pt(b, yDeck), pt(b, yRidge), pt(a, yRidge)], TILE_DARK, 0.86);
+    else m.face([pt(b, h), pt(a, h), pt(a, yRidge - 0.22), pt(b, yRidge - 0.22)], SOFFIT, 0.84);
   }
 }
 
@@ -213,16 +194,25 @@ function emitHipTrim(m: CitySolids, outer: Rect, inner: Rect, yOut: number, yIn:
   m.box(or, yOut - 0.01, cz, 0.14, 0.09, rd, RIDGE);
 }
 
-/** Emits the roof deck, inward-sloping compluviate atrium/peristyle roofs, and roof trim. */
-export function drawHouseRoof(m: CitySolids, planId: string, plot: readonly Point2[], h: number, courts: readonly RoofCourt[]): void {
+interface PlacedRoofCourt {
+  court: RoofCourt;
+  skirt: Rect;
+  ridge: Rect;
+  sloped: boolean;
+  yLow: number;
+  yRidge: number;
+}
+
+function placeRoofCourts(plot: readonly Point2[], h: number, courts: readonly RoofCourt[]): PlacedRoofCourt[] {
   const yDeck = h + 0.38;
-  const placed: { court: RoofCourt; skirt: Rect; ridge: Rect; sloped: boolean; yLow: number; yRidge: number }[] = [];
+  const placed: PlacedRoofCourt[] = [];
   const taken: Rect[] = [];
 
   for (let idx = 0; idx < courts.length; idx++) {
     const court = courts[idx]!;
     const blockers = [...taken, ...courts.slice(idx + 1).map((c) => c.opening)];
     const skirt = skirtFor(court, plot, blockers);
+    if (!rectInsideRing(skirt, plot, 0.02)) continue;
     taken.push(skirt);
     const [cl, cr, cn, cf] = court.opening;
     const [sl, sr, sn, sf] = skirt;
@@ -248,6 +238,13 @@ export function drawHouseRoof(m: CitySolids, planId: string, plot: readonly Poin
     const yRidge = Math.max(yDeck + 0.24, yLow + rise);
     placed.push({ court, skirt, ridge, sloped: true, yLow, yRidge });
   }
+  return placed;
+}
+
+/** Emits the lean far-mesh roof deck, inward-sloping compluviate roofs, and compluvium drip lips. */
+export function drawHouseRoof(m: CitySolids, planId: string, plot: readonly Point2[], h: number, courts: readonly RoofCourt[]): void {
+  const yDeck = h + 0.38;
+  const placed = placeRoofCourts(plot, h, courts);
 
   m.tag(planId + "/roof");
   const deckHoles = placed.map((p) => rectangle(p.skirt));
@@ -264,17 +261,28 @@ export function drawHouseRoof(m: CitySolids, planId: string, plot: readonly Poin
     emitBand(m, p.ridge, p.court.opening, p.yRidge, p.yLow, TILE, WOOD, 0.22, 0.18);
   }
 
-  // Fascia rims, interior aprons, terracotta hip tiles and sloped underside rafters stay under /roof-trim.
-  m.tag(planId + "/roof-trim");
+  // Only the thin exterior compluvium drip lip and flush exterior fascia belong in the far shell.
+  if (!placed.length) return;
+  m.tag(planId + "/roof-lip");
   for (const p of placed) {
     if (!p.sloped) {
       emitVerticalRim(m, p.court.opening, h, yDeck, TILE_DARK, true);
       continue;
     }
-    // Inner terracotta compluvium drip lip closing the thickness of the inward slope at opening C.
     emitVerticalRim(m, p.court.opening, p.yLow - 0.18, p.yLow + 0.04, TILE_DARK, true);
-    // Close any vertical step where ridge meets skirt flush (no outward counter-slope on a tight lot edge).
-    emitFlushFascia(m, p.skirt, p.ridge, h, yDeck, p.yRidge);
+    emitFlushFascia(m, p.skirt, p.ridge, h, yDeck, p.yRidge, false);
+  }
+}
+
+/** Emits near-detail interior roof rafters, soffit aprons, terracotta hip tiles, and ridge beams (`detail=true`). */
+export function drawHouseRoofDetail(m: CitySolids, planId: string, plot: readonly Point2[], h: number, courts: readonly RoofCourt[]): void {
+  if (!courts.length) return;
+  const yDeck = h + 0.38;
+  const placed = placeRoofCourts(plot, h, courts);
+  m.tag(planId + "/roof-trim");
+  for (const p of placed) {
+    if (!p.sloped) continue;
+    emitFlushFascia(m, p.skirt, p.ridge, h, yDeck, p.yRidge, true);
     emitHipTrim(m, p.ridge, p.court.opening, p.yRidge, p.yLow);
     emitRafters(m, p.ridge, p.court.opening, p.yRidge - 0.22, p.yLow - 0.18);
   }

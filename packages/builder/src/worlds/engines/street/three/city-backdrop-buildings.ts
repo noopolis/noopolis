@@ -1,4 +1,4 @@
-import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
+import { hasHousePlot } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
@@ -231,7 +231,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   for (let i = 0, special = 0; i < owned.length; i++) {
     const b = owned[i]!, whole = map && landmarkOwner(map, b, outlineOf(b));
     if (whole && map) { if (drawsLandmark(b, whole)) { recordFlat(b.index, () => drawLandmark(sink, map, whole)); if (++special % 2 === 0) yield; } continue; }
-    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink, b, false)); if (++special % 3 === 0) yield; continue; }
+    if (city === "pompeii" && hasHousePlot(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink, b, false)); yield; continue; }
     if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); if (++special % 2 === 0) yield; continue; }
     plain.push(b);
   }

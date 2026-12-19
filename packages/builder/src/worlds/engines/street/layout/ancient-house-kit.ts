@@ -3,7 +3,7 @@ import {
   citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2,
 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
-import { bridgeRoofHoles, drawHouseRoof, type RoofCourt } from "./ancient-house-roof.ts";
+import { bridgeRoofHoles, drawHouseRoof, drawHouseRoofDetail, type RoofCourt } from "./ancient-house-roof.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
 import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
@@ -320,28 +320,33 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
   for (const c of courts) if (c.kind === "atrium") impluvia.set(c.r.id, c.opening);
 
   const external = plan.doors.filter((d) => ["street", "balcony", "landing", "privy"].includes(d[0]));
+  const roofCourts: RoofCourt[] = courts.map(({ r, opening, kind, outerRing }) => ({ id: r.id, opening, kind, outerRing }));
   if (!detail) {
     m.tag(plan.id + "/base");
     const baseHoles = [...impluvia.values()].map(rectangle);
     paving(m, [plan.plot, ...baseHoles], 0, stone);
-    // Exterior recessed impluvium basins and green open gardens visible through open roofs from overhead.
+    // Lean overhead impluvium basins (9 quads vs 36 box faces) and flat open gardens (1 quad) in the far shell.
     for (const { opening: [l, r, a, b], kind } of courts) {
-      const cx = (l + r) / 2, cz = (a + b) / 2, w = r - l, d = b - a;
       if (kind === "atrium") {
-        m.box(cx, -.22, cz, w, .04, d, "#c4baa4");
-        m.box(cx, -.10, cz, Math.max(.2, w - .08), .04, Math.max(.2, d - .08), "#528987");
-        for (const sign of [-1, 1]) {
-          m.box(cx + sign * w / 2, -.20, cz, .12, .20, d + .12, ivory);
-          m.box(cx, -.20, cz + sign * d / 2, Math.max(.1, w - .12), .20, .12, ivory);
-        }
+        const il = l + .08, ir = r - .08, ia = a + .08, ib = b - .08;
+        m.face([[il, -.06, ib], [ir, -.06, ib], [ir, -.06, ia], [il, -.06, ia]], "#528987", 0.96);
+        m.face([[l, -.18, a], [r, -.18, a], [r, .02, a], [l, .02, a]], ivory, 0.9);
+        m.face([[r, -.18, b], [l, -.18, b], [l, .02, b], [r, .02, b]], ivory, 0.86);
+        m.face([[l, -.18, b], [l, -.18, a], [l, .02, a], [l, .02, b]], ivory, 0.88);
+        m.face([[r, -.18, a], [r, -.18, b], [r, .02, b], [r, .02, a]], ivory, 0.88);
+        m.face([[l - .06, .02, a + .06], [r + .06, .02, a + .06], [r + .06, .02, a - .06], [l - .06, .02, a - .06]], ivory, 0.95);
+        m.face([[l - .06, .02, b + .06], [r + .06, .02, b + .06], [r + .06, .02, b - .06], [l - .06, .02, b - .06]], ivory, 0.95);
+        m.face([[l - .06, .02, b - .06], [l + .06, .02, b - .06], [l + .06, .02, a + .06], [l - .06, .02, a + .06]], ivory, 0.95);
+        m.face([[r - .06, .02, b - .06], [r + .06, .02, b - .06], [r + .06, .02, a + .06], [r - .06, .02, a + .06]], ivory, 0.95);
       } else {
-        m.box(cx, .008, cz, w, .016, d, "#65733e");
+        m.face([[l, .02, b], [r, .02, b], [r, .02, a], [l, .02, a]], "#65733e", 0.94);
       }
     }
     walls(m, plan.plot, plan.id, 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true);
     if (finish.storey) walls(m, plan.plot, plan.id + "/upper", finish.storey, h + .38, external.filter((d) => d[0] === "balcony" || d[0] === "landing"), finish, true);
-    drawHouseRoof(m, plan.id, plan.plot, h, courts.map(({ r, opening, kind, outerRing }) => ({ id: r.id, opening, kind, outerRing })));
+    drawHouseRoof(m, plan.id, plan.plot, h, roofCourts);
   } else {
+    if (finish.wallCap === undefined) drawHouseRoofDetail(m, plan.id, plan.plot, h, roofCourts);
     for (const [, id, x, z, w] of external) {
       const room = plan.rooms.find((r) => r.id === id);
       if (room?.use !== "taberna" && room?.use !== "shop") continue;
