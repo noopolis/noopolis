@@ -47,15 +47,17 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
   assert.equal(new Set(edges.flatMap(p => p.provenance?.references ?? [])).size, 37);
   for (const id of ["kerb-osm-way-1193903553", "kerb-osm-way-1193903600"])
     assert.ok(edges.some(p => p.provenance?.references?.includes(id)), "surveyed pedestrian kerb " + id);
-  assert.equal(props.filter(p => p.masonry && p.near !== kerb).length, 75 + 20);
-  assert.ok(props.every(p => !p.masonry || (p.provenance?.source && p.provenance.status)));
+  // Classical street furniture (lamps, bollards, benches) is instanced masonry too, but only surveyed props carry provenance.
+  const mapped = props.filter(p => p.masonry && p.provenance);
+  assert.equal(mapped.filter(p => p.near !== kerb).length, 75 + 20);
+  assert.ok(mapped.every(p => p.provenance?.source && p.provenance.status));
   assert.equal(survey.gauge, 1.35);
   for (const site of survey.sites) {
     const [x, z] = site.at, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
     const offsets: number[] = treadOffsets(site.count, survey.gauge);
     for (const d of offsets) {
       const px: number = x - s * d / CITY_UNIT, pz: number = z + c * d / CITY_UNIT;
-      const matches: TileProp[] = props.filter(p => Math.hypot(p.at[0] - px, p.at[2] - pz) < .001 && p.masonry);
+      const matches: TileProp[] = mapped.filter(p => Math.hypot(p.at[0] - px, p.at[2] - pz) < .001);
       assert.equal(matches.length, 1, site.source);
       const prop = matches[0]!;
       assert.ok(prop.near.length > prop.far.length && prop.far.length > 0);

@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { cityMapScene } from "../layout/city-map-scene.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { HomeWalks, type BalconyPassage } from "./street-home-walk.ts";
@@ -51,7 +52,8 @@ test("Mara and Julián open their balcony door before stepping out for the appla
   }
   // With the walls up the street sees it as a neighbour's: the pane drawn in the home's solids left out, the lit room
   // behind it and the two of them at the sill; with the flat cut open, its own walls lift and only the leaves show.
-  const up = windows.wallsUp(undefined), glass = new Set(city.mesh.faces.flatMap((face) => face.figure?.startsWith("glass:home-mara-julian:") ? [face.figure] : []));
+  // The session's context skips the building mesh, so the panes come from the scene the view draws.
+  const up = windows.wallsUp(undefined), glass = new Set(cityMapScene(project, true, false).mesh.faces.flatMap((face) => face.figure?.startsWith("glass:home-mara-julian:") ? [face.figure] : []));
   assert.ok(up.shut.size >= 1 && [...up.shut].every((figure) => glass.has(figure)), "each open window's own pane is left out");
   assert.deepEqual(up.props.map((p) => p.vehicleModel), [...up.shut].map(() => "window-room"));
   assert.deepEqual(up.people.map((p) => [p.id, p.inside]), [["mara", undefined], ["julian", undefined]]);
