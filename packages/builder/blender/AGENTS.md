@@ -12,6 +12,8 @@ blender -b --factory-startup --python blender/build_bodies.py -- [--only=cat,hus
 
 Run it from `packages/builder`. It writes `src/worlds/shared/three/bodies/<animal>.glb` (each pose close up) and
 `far.glb` (every animal's far models and its sizes) in about 20 seconds. Commit the GLBs with the script change.
+Then `node scripts/body-bake-canines.mjs <canine study dir> [breed...]` replaces each dog's `street/near` mesh with
+the study's standing geometry. It loads the worlds manifest, so build `@noopolis/model` first. The study stays outside the repo.
 
 | File | Holds |
 |---|---|

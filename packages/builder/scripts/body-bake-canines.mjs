@@ -1,12 +1,11 @@
 // Bake the study's standing geometry into the street rig. No study code ships with Builder.
-// Run after build_bodies.py with the source directory of the canine study as the first argument.
+// Run from packages/builder after blender/build_bodies.py: node scripts/body-bake-canines.mjs <canine study dir> [breed...].
+// It loads the worlds manifest, so build @noopolis/model first.
 import {build} from 'esbuild'
 import {readFileSync,renameSync,writeFileSync,rmSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {readGlb} from '../src/worlds/shared/three/body-glb.ts'
-import {dogBreeds,dogCoat,dogLegs} from '../src/worlds/shared/three/look-pets.ts'
-import {unpackRgb} from '../src/worlds/shared/layout/look-palette.ts'
+import {readGlb,dogBreeds,dogCoat,dogLegs,unpackRgb} from '../src/worlds/manifest.ts'
 
 const shared=resolve(import.meta.dirname,'../src/worlds/shared')
 const result=await build({entryPoints:[resolve(process.argv[2],'canine.mjs')],platform:'node',bundle:true,
@@ -69,7 +68,7 @@ for(const breed of new Set(process.argv.slice(3).length?process.argv.slice(3):do
   const script='import json,sys,body_glb; models,extras=json.load(open(sys.argv[2]));body_glb.write_glb(sys.argv[1],models,extras,generator="Noopolis street animals")'
   const scratch=path+'.json.tmp'
   writeFileSync(scratch,JSON.stringify([all,extras]))
-  try{execFileSync('python3',['-B','-c',script,path+'.tmp',scratch],{cwd:import.meta.dirname})}
+  try{execFileSync('python3',['-B','-c',script,path+'.tmp',scratch],{cwd:resolve(import.meta.dirname,'../blender')})}
   finally{rmSync(scratch)}
   const check=readGlb(readFileSync(path+'.tmp')).meshes.get('street/near')
   if(check.indices.length!==tags.length||check.indices.length<3000)throw Error('Incomplete '+breed)

@@ -74,3 +74,8 @@ export const createFinderMap: typeof finderMap = finderMap;
 export const streetMesh: (city: CityLayout) => CityMesh = drawnNeighborhoodMesh;
 export const cityCamera: typeof sceneCamera = sceneCamera;
 export const placeAt: typeof pickPlace = pickPlace;
+
+// What the dog bake (scripts/body-bake-canines.mjs) needs: the body file reader, the breeds, their coats and leg
+// heights, and the palette unpacker.
+export { readGlb, dogBreeds, dogCoat, dogLegs } from "./shared/three/index.ts";
+export { unpackRgb } from "./shared/layout/index.ts";
