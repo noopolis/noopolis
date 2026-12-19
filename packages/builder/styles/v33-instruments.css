@@ -1,34 +1,88 @@
-/* V33 Measure instruments: reading cards, library tiles and settings inside the docked Measure panel. */
+/* V33 Measure instruments: reading cards, library, settings and the right-hand sheet they dock to. */
+
+/* The library and settings sit to the right of the world, as the board shows them; the tools bar stays put. */
+.v33-tools-host[data-v33-side] .v33-tools-bar { border-radius: var(--radius-md); }
+.v33-tools-host[data-v33-side] .v33-tool-btn[aria-expanded="true"]::after { display: none; }
+@media (min-width: 601px) {
+  .v33-dock-panel.v33-tool-dock-side {
+    left: auto !important; right: 17px; top: 72px !important; width: min(424px, calc(50vw - 20px)) !important;
+    max-height: calc(100vh - 72px - 96px) !important;
+    border-top: 1px solid var(--v33-line); border-radius: var(--radius-lg);
+  }
+}
+@media (max-width: 600px) {
+  .v33-dock-panel.v33-tool-dock-side { left: var(--space-2) !important; right: var(--space-2); width: auto !important; max-width: none; border-top: 1px solid var(--v33-line); border-radius: var(--radius-lg); }
+}
+.v33-tool-dock-side .v33-dock-head { justify-content: flex-start; }
+.v33-tool-dock-side .v33-dock-head .v33-dock-titles { flex: 1; }
+.v33-dock-back { margin-inline-end: var(--space-1); }
+
+/* Reading cards in the Measure panel. */
 .v33-meas-card { display: grid; gap: var(--space-2); width: 100%; padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); text-align: left; font: inherit; }
-.v33-meas-card.is-button { cursor: pointer; }
+.v33-meas-card.is-button { cursor: pointer; min-height: 44px; }
 .v33-meas-card.is-button:hover { background: var(--soft-hover); }
 .v33-meas-card-head, .v33-meas-card-body { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .v33-meas-card-head small { color: var(--ink-muted); display: inline-flex; align-items: center; gap: var(--space-1); }
 .v33-meas-value { margin: 0; white-space: nowrap; font-size: var(--text-sm); color: var(--ink-strong); }
 .v33-meas-value b { font-size: var(--text-lg); color: var(--ink-strong); }
-.v33-meas-empty { color: var(--ink-muted); }
-.v33-spark { width: 120px; height: 36px; flex: none; }
-.v33-spark path { fill: none; stroke: var(--v33-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.v33-meas-card .v33-spark { width: 96px; }
+.v33-meas-value small, .v33-meas-peak { color: var(--ink-muted); font-size: var(--text-sm); }
 .v33-meas-card-body > .v33-meas-value { flex: none; }
-.v33-meas-axis { display: flex; justify-content: space-between; color: var(--ink-muted); font-size: var(--text-xs); }
-.v33-meas-row { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
-.v33-meas-place { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); }
-.v33-meas-place span { display: grid; }
-.v33-meas-place small { color: var(--ink-muted); }
-.v33-meas-place-name { display: flex; align-items: center; gap: var(--space-2); }
+.v33-meas-empty { color: var(--ink-muted); }
+.v33-meas-note { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-more { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v33-meas-more .v33-dock-pill { flex: 1 1 40%; }
+
+/* Charts: a tint per instrument, line over a faint fill, guides and an end point on the large chart. */
+.v33-spark { width: 96px; height: 36px; flex: none; --spark: var(--v33-accent); }
+.v33-spark[data-tint="visits"] { --spark: var(--series-3); }
+.v33-spark-line { fill: none; stroke: var(--spark); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.v33-spark-area { fill: var(--spark); opacity: .16; stroke: none; }
+.v33-spark-guide { stroke: var(--v33-line); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.v33-spark-end { fill: var(--spark); stroke: var(--v33-sheet); stroke-width: 2; }
+.v33-spark.is-large { width: 100%; height: 110px; }
+.v33-meas-axis { display: flex; justify-content: space-between; color: var(--ink-muted); font-size: var(--text-sm); }
+
+/* Library. */
+.v33-meas-library, .v33-meas-settings { gap: var(--space-2); }
+.v33-meas-section { margin: 0; display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: var(--text-sm); font-weight: var(--weight-semi); }
+.v33-meas-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.v33-meas-tiles-wide { grid-template-columns: repeat(2, 1fr); }
+.v33-meas-tile { display: grid; gap: var(--space-1); justify-items: center; align-content: center; min-height: 76px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; text-align: center; cursor: pointer; }
+.v33-meas-tile .v33-spark { width: 100%; }
+.v33-meas-tile small { color: var(--ink-muted); }
+.v33-meas-tile[data-installed="true"] small { color: var(--series-3); }
+.v33-meas-tile:hover:not(.is-unavailable) { background: var(--soft-hover); }
+.v33-meas-tile.is-wide { justify-items: start; text-align: left; min-height: 80px; }
+.v33-meas-tile-top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: var(--space-2); color: var(--v33-accent); }
+.v33-meas-tile-top .v33-spark { width: 64px; height: 28px; }
+.v33-meas-tile.is-unavailable { cursor: default; opacity: .72; }
+.v33-meas-tile.is-unavailable .v33-meas-tile-top { color: var(--ink-muted); }
+
+/* Settings. */
+.v33-meas-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.v33-meas-tab { display: grid; gap: var(--space-1); justify-items: center; min-height: 64px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; cursor: pointer; }
+.v33-meas-tab .v33-spark { width: 100%; height: 28px; }
+.v33-meas-tab[aria-pressed="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
+.v33-meas-tab.is-unavailable { cursor: default; opacity: .72; align-content: end; }
+.v33-meas-where { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); }
+.v33-meas-where > span { display: grid; flex: 1; min-width: 0; }
+.v33-meas-where small { color: var(--ink-muted); }
+.v33-meas-where select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.v33-meas-where:focus-within { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+.v33-meas-field { display: grid; gap: var(--space-1); color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-field select { min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; }
+.v33-meas-chart { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); }
+.v33-meas-chart-head { margin: 0; display: flex; align-items: center; justify-content: space-between; color: var(--ink-muted); }
+.v33-meas-chart-place { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-sample { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-sample span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.v33-meas-sample b { color: var(--ink-strong); }
 .v33-meas-switch { display: flex; gap: var(--space-2); }
 .v33-meas-switch button { flex: 1; min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; cursor: pointer; }
 .v33-meas-switch button[aria-pressed="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
-.v33-meas-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
-.v33-meas-tiles-wide { grid-template-columns: repeat(2, 1fr); }
-.v33-meas-tile { display: grid; gap: var(--space-1); justify-items: center; min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; text-align: center; cursor: pointer; }
-.v33-meas-tile small { color: var(--ink-muted); }
-.v33-meas-tile[data-installed="true"] small { color: var(--v33-accent); }
-.v33-meas-tile.is-unavailable { justify-items: start; text-align: left; cursor: default; opacity: .7; }
-.v33-meas-more { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.v33-meas-more .v33-dock-pill { flex: 1 1 40%; }
-.v33-meas-field { display: grid; gap: var(--space-1); color: var(--ink-muted); font-size: var(--text-sm); }
-.v33-meas-field select { min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; }
-.v33-meas-note { margin: 0; color: var(--ink-muted); font-size: var(--text-xs); }
-.v33-meas-card-place { margin: 0; display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-settings .v33-dock-foot { justify-content: flex-end; border-top: 1px solid var(--v33-line); padding-top: var(--space-3); }
+
+@media (pointer: coarse) {
+  .v33-tool-dock-measure .v33-dock-close { width: 44px; height: 44px; }
+  .v33-tool-dock-measure .v33-dock-pill { min-height: 44px; }
+}

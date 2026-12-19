@@ -149,9 +149,8 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       await dock.waitFor({ state: "visible" });
       // Install form: choose the busiest place and the second busiest to compare.
       await dock.locator('[data-instrument="visits"]').first().click();
-      const select = dock.locator(".v33-meas-field select");
-      await select.first().selectOption(busiest[0].id);
-      if (busiest[1]) await dock.locator(".v33-meas-field select").nth(1).selectOption(busiest[1].id);
+      await dock.getByLabel("Where to measure").selectOption(busiest[0].id);
+      if (busiest[1]) await dock.locator(".v33-meas-field select").selectOption(busiest[1].id);
       await dock.locator('[data-measure="save"]').click();
       const cards = dock.locator('[data-instrument="visits"]');
       assert.equal(await cards.count(), busiest[1] ? 2 : 1);
@@ -168,9 +167,20 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       });
       assert.ok(queuePlace && queuePlace[1].maxWait > 0, "someone waited at a door: " + JSON.stringify(queuePlace));
       await dock.locator('[data-instrument="queue"]').first().click();
-      await dock.locator(".v33-meas-field select").first().selectOption(queuePlace[0]);
+      await dock.getByLabel("Where to measure").selectOption(queuePlace[0]);
       await dock.locator('[data-measure="save"]').click();
       assert.equal(Number(await dock.locator('[data-instrument="queue"] [data-peak]').first().getAttribute("data-peak")), queuePlace[1].maxWait);
+      // City total from existing data only: the sum of every place's visits equals the raw tally across the city.
+      const cityVisits = await page.evaluate(() => {
+        const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number }> } }).__tally!;
+        return [...t.byPlace.values()].reduce((n, e) => n + e.visits, 0);
+      });
+      await dock.locator('[data-measure="add"]').click();
+      await dock.locator('.v33-meas-tile[data-instrument="visits"][data-scope="city"]').click();
+      await dock.locator('[data-measure="save"]').click();
+      const cityCard = dock.locator('[data-instrument="visits"][data-place="scope:city"]');
+      assert.equal(Number(/(\d+)\s*visits/.exec(await cityCard.innerText())?.[1]), cityVisits);
+      assert.ok(cityVisits >= busiest[0].visits + (busiest[1]?.visits ?? 0));
       const note = await dock.locator(".v33-meas-note").innerText();
       assert.match(note, /Counted since/);
       assert.match(note, /Counted since 11:1\d/);

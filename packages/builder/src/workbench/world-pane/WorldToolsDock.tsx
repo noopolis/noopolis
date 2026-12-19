@@ -47,6 +47,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const searchRef = React.useRef<HTMLInputElement>(null);
 
   const placeIds = React.useMemo(() => project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => team.id), [project]);
+  const [side, setSide] = React.useState(false);
   const [request, setRequest] = React.useState<MeasureRequest | null>(null);
   React.useEffect(() => {
     // Systems and other panels open the instrument library here through one window event.
@@ -138,7 +139,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const trendsExpanded = mapPanel?.querySelector(".world-kpis-expand")?.getAttribute("aria-expanded") === "true";
 
   return (
-    <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined}>
+    <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined} data-v33-side={active === "measure" && side ? "true" : undefined}>
       <SystemsHost project={project} />
       {!active && ui.governmentOpen ? <BuildingBar project={project} open="government" /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
         {TOOLS.map(({ id, label, icon }) => {
@@ -164,7 +165,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
       {active && (
         <section
           ref={panelRef}
-          className={"v33-dock-panel v33-tool-dock v33-tool-dock-" + active}
+          className={"v33-dock-panel v33-tool-dock v33-tool-dock-" + active + (active === "measure" && side ? " v33-tool-dock-side" : "")}
           role="region"
           aria-label={active === "find" ? "Find people and places" : active === "build" ? "Build tools" : "Measure and activity"}
           data-dock-direction="down"
@@ -260,7 +261,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
 
           {active === "measure" && (
             <MeasureDock project={project} selected={ui.selected} store={readings.store} close={close}
-              press={(selector) => clickInWorld(barRef.current, selector)} hasTrends={hasTrends} trendsExpanded={trendsExpanded} request={request} />
+              press={(selector) => clickInWorld(barRef.current, selector)} hasTrends={hasTrends} trendsExpanded={trendsExpanded} request={request} onSide={setSide} />
           )}
         </section>
       )}

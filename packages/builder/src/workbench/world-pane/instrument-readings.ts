@@ -127,10 +127,10 @@ export function sampledWindow(series: readonly Reading[], sampling: Sampling): R
   return series.filter((reading) => reading.tick >= from && (sampling === 1 || (last.tick - reading.tick) % sampling === 0));
 }
 
-/** The chart path over the sampled window: x follows the tick, so ticks that were not measured show as a break. */
-export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, width: number, height: number, pad = 2): string {
+/** The chart points over the sampled window: x follows the tick, so ticks that were not measured show as a break. */
+export function sparkPoints(readings: readonly Reading[], sampling: Sampling, width: number, height: number, pad = 2): { x: number; y: number; joined: boolean }[] {
   const last = readings[readings.length - 1];
-  if (!last) return "";
+  if (!last) return [];
   const first = last.tick - SAMPLE_WINDOW + 1;
   const values = readings.map((r) => r.value);
   const lo = Math.min(...values);
@@ -141,8 +141,12 @@ export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, wi
     const y = span === 0 ? height / 2 : pad + (1 - (r.value - lo) / span) * (height - pad * 2);
     const joined = prev !== undefined && r.tick - prev <= sampling;
     prev = r.tick;
-    return `${joined ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(" ");
+    return { x, y, joined };
+  });
+}
+
+export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, width: number, height: number, pad = 2): string {
+  return sparkPoints(readings, sampling, width, height, pad).map((p) => `${p.joined ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
 }
 
 /** What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. */

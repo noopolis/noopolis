@@ -3,8 +3,10 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { readout, sampledWindow, sparkPathOf, type InstrumentKind, type PlaceReadingStore, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
-import { InstrumentForm, KINDS, placesOf, UNAVAILABLE, type FormValue } from "./MeasureForms.tsx";
+import { readout, type InstrumentKind, type PlaceReadingStore, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
+import { Chart } from "./MeasureCharts.tsx";
+import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
+import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "./instrument-scopes.ts";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
 import { loadPrefs, savePrefs, type InstrumentPrefs } from "./use-instrument-readings.ts";
 
@@ -18,6 +20,8 @@ export interface MeasureDockProps {
   hasTrends: boolean;
   trendsExpanded: boolean;
   request?: MeasureRequest | null;
+  /** Tells the dock whether the library or settings sheet is showing, which docks to the right of the world. */
+  onSide?: (side: boolean) => void;
 }
 
 /** Window event other panels send to open the Measure tool: `detail.view` is "library" or "readings". */
@@ -25,16 +29,6 @@ export const OPEN_MEASURE_EVENT = "noopolis:open-measure";
 export type MeasureRequest = { view: "library" | "readings"; nonce: number };
 
 type View = { id: "readings" } | { id: "library" } | { id: "form"; kind: InstrumentKind };
-
-function SparkSeries({ series, kind, sampling, label }: { series: PlaceReadings | undefined; kind: InstrumentKind | null; sampling: Sampling; label: string }): React.JSX.Element {
-  const list = series && kind ? sampledWindow(kind === "queue" ? series.queue : series.visitSeries, sampling) : [];
-  const d = sparkPathOf(list, sampling, 120, 36);
-  return (
-    <svg className="v33-spark" viewBox="0 0 120 36" role="img" aria-label={label} preserveAspectRatio="none">
-      {d ? <path d={d} /> : null}
-    </svg>
-  );
-}
 
 const placeName = (project: Society, id: string | undefined): string => project.teams.find((team) => team.id === id)?.name ?? "";
 
@@ -45,18 +39,23 @@ export function measuredPlace(project: Society, selected: string | null | undefi
   return store.busiest(places) ?? places[0];
 }
 
-export function MeasureDock({ project, selected, store, close, press, hasTrends, trendsExpanded, request }: MeasureDockProps): React.JSX.Element {
+export function MeasureDock({ project, selected, store, close, press, hasTrends, trendsExpanded, request, onSide }: MeasureDockProps): React.JSX.Element {
   const [view, setView] = React.useState<View>({ id: request?.view ?? "readings" });
   React.useEffect(() => {
     if (request) setView({ id: request.view });
   }, [request]);
+  React.useEffect(() => {
+    onSide?.(view.id !== "readings");
+    return () => onSide?.(false);
+  }, [view.id, onSide]);
   const [prefs, setPrefs] = React.useState<InstrumentPrefs>(() => loadPrefs(project.id));
   const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5 });
   const auto = measuredPlace(project, selected, store);
-  const validIds = new Set(placesOf(project).map((p) => p.id));
-  const placesFor = (kind: InstrumentKind): string[] => {
-    const chosen = (prefs.places[kind] ?? []).filter((id) => validIds.has(id));
-    return chosen.length ? chosen : auto ? [auto] : [];
+  const scopes = scopesOf(project);
+  const validValues = new Set(scopes.map((s) => s.value));
+  const valuesFor = (chosen: readonly string[]): string[] => {
+    const kept = chosen.filter((id) => validValues.has(id));
+    return kept.length ? kept : auto ? [auto] : [];
   };
   const samplingOf = (kind: InstrumentKind): Sampling => prefs.sampling[kind] ?? 5;
   const installed = KINDS.filter((k) => prefs.installed.includes(k.kind));
@@ -64,8 +63,8 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     setPrefs(next);
     savePrefs(project.id, next);
   };
-  const open = (kind: InstrumentKind): void => {
-    setDraft({ places: prefs.places[kind] ?? [], sampling: samplingOf(kind) });
+  const open = (kind: InstrumentKind, places: readonly string[] = prefs.places[kind] ?? []): void => {
+    setDraft({ places: [...places], sampling: samplingOf(kind) });
     setView({ id: "form", kind });
   };
   const headline = (kind: InstrumentKind, place: PlaceReadings | undefined): React.ReactNode => {
@@ -79,7 +78,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const header = (title: string, subtitle: string, back?: () => void): React.JSX.Element => (
     <header className="v33-dock-head">
       {back && (
-        <button type="button" className="v33-dock-close" aria-label="Back to Measure" onClick={back}>
+        <button type="button" className="v33-dock-close v33-dock-back" aria-label="Back to Measure" onClick={back}>
           <Icon name="left" />
         </button>
       )}
@@ -88,34 +87,15 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     </header>
   );
 
+  const cityScope = scopes[0]!;
   if (view.id === "library") {
+    const here = valuesFor([])[0];
     return (
       <>
         {header("Instrument library", "Select a preview to configure", () => setView({ id: "readings" }))}
-        <div className="v33-dock-body">
-          <small className="v33-dock-caption">{placeName(project, auto) || "This world"}</small>
-          <div className="v33-meas-tiles">
-            {KINDS.map((k) => {
-              const on = prefs.installed.includes(k.kind);
-              return (
-                <button key={k.kind} type="button" className="v33-meas-tile" data-instrument={k.kind} data-installed={on} onClick={() => open(k.kind)}>
-                  <SparkSeries series={auto ? store.of(auto) : undefined} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} readings`} />
-                  <b>{k.label}</b>
-                  <small>{on ? "Installed" : "Add"}</small>
-                </button>
-              );
-            })}
-          </div>
-          <small className="v33-dock-caption">Needs a data source this world does not record yet</small>
-          <div className="v33-meas-tiles v33-meas-tiles-wide">
-            {UNAVAILABLE.map((u) => (
-              <div key={u.label} className="v33-meas-tile is-unavailable" aria-disabled="true">
-                <b>{u.label}</b>
-                <small>{u.blurb}</small>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Library project={project} placeLabel={placeName(project, here) || project.name} installed={prefs.installed}
+          readingsFor={(scope) => (scope === "city" ? scopeReadings(store, cityScope) : here ? store.of(here) : undefined)}
+          samplingOf={samplingOf} onPick={(kind, scope) => open(kind, scope === "city" ? [CITY_SCOPE] : [])} />
       </>
     );
   }
@@ -132,23 +112,13 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       });
       setView({ id: "readings" });
     };
-    const shown = draft.places.length ? draft.places : auto ? [auto] : [];
+    const shown = resolveScopes(project, valuesFor(draft.places)).map((scope) => ({ scope, data: scopeReadings(store, scope) }));
     return (
       <>
         {header(on ? "Instrument settings" : "Add an instrument", on ? "Installed · Measured readings" : label, () => setView({ id: "readings" }))}
-        <div className="v33-dock-body">
-          {shown.map((id) => {
-            const list = sampledWindow(kind === "queue" ? (store.of(id)?.queue ?? []) : (store.of(id)?.visitSeries ?? []), draft.sampling);
-            return (
-              <div key={id} className="v33-meas-card" data-place={id}>
-                <p className="v33-meas-card-place"><Icon name="bank" /> {placeName(project, id)}</p>
-                <p className="v33-meas-value">{headline(kind, store.of(id))}</p>
-                <SparkSeries series={store.of(id)} kind={kind} sampling={draft.sampling} label={`${label} readings at ${placeName(project, id)}`} />
-                <div className="v33-meas-axis"><span>{list[0]?.time ?? ""}</span><span>{list.at(-1)?.time ?? ""}</span></div>
-              </div>
-            );
-          })}
-          <InstrumentForm project={project} kind={kind} installed={on} value={draft} onChange={setDraft} onSubmit={submit}
+        <div className="v33-dock-body v33-meas-settings">
+          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} onKind={(next) => open(next)}
+            onChange={setDraft} onSubmit={submit}
             onRemove={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== kind) }); setView({ id: "readings" }); }} />
         </div>
       </>
@@ -161,13 +131,13 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       {header("Measure", `${installed.length} installed · Measured readings`)}
       <div className="v33-dock-body">
         {installed.length === 0 && <p className="v33-dock-empty">No instruments installed. Add one from the library.</p>}
-        {installed.flatMap((k) => placesFor(k.kind).map((id) => {
-          const place = store.of(id);
+        {installed.flatMap((k) => resolveScopes(project, valuesFor(prefs.places[k.kind] ?? [])).map((scope) => {
+          const place = scopeReadings(store, scope);
           return (
-            <button key={k.kind + id} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={id} onClick={() => open(k.kind)}>
-              <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {placeName(project, id)}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
+            <button key={k.kind + scope.value} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={scope.value} onClick={() => open(k.kind)}>
+              <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {scope.label}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
               <span className="v33-meas-card-body"><span className="v33-meas-value">{headline(k.kind, place)}</span>
-                <SparkSeries series={place} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} readings at ${placeName(project, id)}`} /></span>
+                <Chart series={place} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} readings at ${scope.label}`} /></span>
             </button>
           );
         }))}
