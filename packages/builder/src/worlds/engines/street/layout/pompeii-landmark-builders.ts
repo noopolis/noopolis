@@ -27,7 +27,9 @@ import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from ".
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
-import { drawForumBaths, forumBathFixtures } from "./pompeii-landmark-baths.ts";
+import {
+  STABIAN_BATH_YAW, drawForumBaths, drawStabianBaths, forumBathFixtures, stabianBathFixtures,
+} from "./pompeii-landmark-baths.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
 import { drawMarina } from "./pompeii-landmark-square.ts";
@@ -358,7 +360,14 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/eumachia": EUMACHIA,
   "pompeii/macellum": MACELLUM,
   "pompeii/curia": CURIA,
-  "pompeii/stabian-baths": THERMAE,
+  "pompeii/stabian-baths": {
+    ...THERMAE, draw: drawStabianBaths,
+    plan(map, b, own) {
+      const staff = own.flat().map((r) => /^Office [0-9]+$/.test(r.name) ? { ...r, name: "Bath attendants" } : r);
+      const axis: Point2 = [Math.cos(STABIAN_BATH_YAW), Math.sin(STABIAN_BATH_YAW)];
+      return { ...THERMAE.plan(map, b, own), axis, openFloors: [0], floors: [staff], fill: false, fixtures: stabianBathFixtures };
+    },
+  },
   "pompeii/forum-baths": {
     ...THERMAE, draw: drawForumBaths,
     plan(map, b, own) {

@@ -7,6 +7,7 @@ import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type Landm
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { capitolArches } from "./pompeii-landmark-square.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
+import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 export const JUPITER_TOP = 7.2;
@@ -85,33 +86,33 @@ export function drawBasilica(m: CitySolids, map: CityMap, b: MapBuilding): numbe
 export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.12);
   const portH = 2.15, portD = Math.min(2.2, wid * 0.16);
   prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.14, side * (wid / 2 - 0.2), len, portH, 0.36, C.plaster);
-    boxAt(m, f, 0, base + 0.14 + portH, side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.42, side * (wid / 2 - portD + 0.2)), f.at(len * 0.42, side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu, base + 0.14, cv + side * (wid / 2 - 0.2), len, portH, 0.36, C.plaster);
+    boxAt(m, f, cu, base + 0.14 + portH, cv + side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
+    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - portD + 0.2)), f.at(cu + len * 0.42, cv + side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
-    boxAt(m, f, end * (len / 2 - 0.2), base + 0.14, 0, 0.36, portH, wid, C.plaster);
-    boxAt(m, f, end * (len / 2 - portD / 2), base + 0.14 + portH, 0, portD, 0.22, wid, C.terracotta);
-    ancientColumnRow(m, f.at(end * (len / 2 - portD + 0.2), -wid * 0.36), f.at(end * (len / 2 - portD + 0.2), wid * 0.36), 6, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu + end * (len / 2 - 0.2), base + 0.14, cv, 0.36, portH, wid, C.plaster);
+    boxAt(m, f, cu + end * (len / 2 - portD / 2), base + 0.14 + portH, cv, portD, 0.22, wid, C.terracotta);
+    ancientColumnRow(m, f.at(cu + end * (len / 2 - portD + 0.2), cv - wid * 0.36), f.at(cu + end * (len / 2 - portD + 0.2), cv + wid * 0.36), 6, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
   }
   // Central peripteral Temple of Apollo on its high podium (south-facing steps + Ionic colonnade).
   const tLen = Math.min(len * 0.44, 9.6), tWid = Math.min(wid * 0.44, 6.4);
   const southSign = f.u[1] >= 0 ? 1 : -1;
   const podH = 1.05, colH = 2.65;
-  boxAt(m, f, -southSign * len * 0.05, base + 0.14, 0, tLen, podH, tWid, C.travertine);
-  boxAt(m, f, -southSign * len * 0.09, base + 0.14 + podH, 0, tLen * 0.52, colH, tWid * 0.62, C.ochre);
+  boxAt(m, f, cu - southSign * len * 0.05, base + 0.14, cv, tLen, podH, tWid, C.travertine);
+  boxAt(m, f, cu - southSign * len * 0.09, base + 0.14 + podH, cv, tLen * 0.52, colH, tWid * 0.62, C.ochre);
   for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(-southSign * len * 0.05 - tLen * 0.44, side * tWid * 0.44), f.at(-southSign * len * 0.05 + tLen * 0.44, side * tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu - southSign * len * 0.05 - tLen * 0.44, cv + side * tWid * 0.44), f.at(cu - southSign * len * 0.05 + tLen * 0.44, cv + side * tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(-southSign * len * 0.05 + end * tLen * 0.44, -tWid * 0.44), f.at(-southSign * len * 0.05 + end * tLen * 0.44, tWid * 0.44), 5, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu - southSign * len * 0.05 + end * tLen * 0.44, cv - tWid * 0.44), f.at(cu - southSign * len * 0.05 + end * tLen * 0.44, cv + tWid * 0.44), 5, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
   }
-  const top = pedRoof(m, f, -southSign * len * 0.05, base + 0.14 + podH + colH, 0, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
-  boxAt(m, f, southSign * (len * 0.22), base + 0.14, 0, 1.25, 0.62, 0.85, C.marble);
+  const top = pedRoof(m, f, cu - southSign * len * 0.05, base + 0.14 + podH + colH, cv, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
+  boxAt(m, f, cu + southSign * (len * 0.22), base + 0.14, cv, 1.25, 0.62, 0.85, C.marble);
   return top;
 }
 
@@ -121,21 +122,21 @@ export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     forumPoint(26.6, 6.6), forumPoint(89.4, 13.1), forumPoint(85.6, 50.7), forumPoint(22.8, 44.2),
   ]), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.12);
   const h = 3.15, wing = Math.min(2.8, wid * 0.2);
   prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.14, side * (wid / 2 - wing / 2), len, h, wing, C.brick);
-    boxAt(m, f, 0, base + 0.14 + h, side * (wid / 2 - wing / 2), len + 0.14, 0.22, wing + 0.16, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.36, side * (wid / 2 - wing - 0.18)), f.at(len * 0.36, side * (wid / 2 - wing - 0.18)), 8, base + 0.14, h * 0.9, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu, base + 0.14, cv + side * (wid / 2 - wing / 2), len, h, wing, C.brick);
+    boxAt(m, f, cu, base + 0.14 + h, cv + side * (wid / 2 - wing / 2), len, 0.22, wing, C.terracotta);
+    ancientColumnRow(m, f.at(cu - len * 0.36, cv + side * (wid / 2 - wing - 0.18)), f.at(cu + len * 0.36, cv + side * (wid / 2 - wing - 0.18)), 8, base + 0.14, h * 0.9, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
   const westSign = f.u[0] <= 0 ? 1 : -1;
-  boxAt(m, f, westSign * (len / 2 - wing / 2), base + 0.14, 0, wing, h + 0.55, wid, C.marble);
-  boxAt(m, f, westSign * (len / 2 - wing / 2), base + 0.69 + h, 0, wing + 0.2, 0.24, wid + 0.16, C.terracotta);
-  ancientColumnRow(m, f.at(westSign * (len / 2 + 0.18), -wid * 0.42), f.at(westSign * (len / 2 + 0.18), wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
-  boxAt(m, f, -westSign * (len / 2 - wing / 2), base + 0.14, 0, wing, h + 0.35, wid, C.brick);
-  boxAt(m, f, -westSign * (len / 2 - wing - 0.35), base + 0.14, 0, 1.2, h + 0.2, wid * 0.34, C.marble);
-  boxAt(m, f, -westSign * (len / 2 - wing / 2), base + 0.49 + h, 0, wing + 0.2, 0.22, wid + 0.16, C.terracotta);
+  boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.55, wid, C.marble);
+  boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.69 + h, cv, wing, 0.24, wid, C.terracotta);
+  ancientColumnRow(m, f.at(cu + westSign * (len / 2 - 0.12), cv - wid * 0.42), f.at(cu + westSign * (len / 2 - 0.12), cv + wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
+  boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.35, wid, C.brick);
+  boxAt(m, f, cu - westSign * (len / 2 - wing - 0.35), base + 0.14, cv, 1.2, h + 0.2, wid * 0.34, C.marble);
+  boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.49 + h, cv, wing, 0.22, wid, C.terracotta);
   return base + h + 1.1;
 }
 

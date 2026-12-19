@@ -294,16 +294,22 @@ export function appendSuburbanGateWays(
       ways.push({ kind: "street", flags: 0, layer: 0, widthDm: Math.round(road.widthM * 10), lanes: 2, points: seg });
     }
   }
-  // Place near-gate tombs & cypresses along Via dei Sepolcri (Porta di Ercolano) and Nuceria Gate Necropolis (Porta Nocera).
-  const addNearTombs = (aLL: LatLon, bLL: LatLon, count: number, seed: number): void => {
-    const a = proj.project(aLL[0], aLL[1]), b = proj.project(bLL[0], bLL[1]);
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
+  // Place near-gate tombs & cypresses along Via dei Sepolcri (ROAD_LINES[0]) and Nuceria Gate Necropolis (ROAD_LINES[4]).
+  const addNearTombs = (roadIdx: number, count: number, seed: number): void => {
+    const pts = ROAD_LINES[roadIdx]!.pts.slice(0, 3).map(([lat, lon]): P => {
+      const p: P = proj.project(lat, lon);
+      return mapGatePoint ? mapGatePoint(p) : p;
+    });
+    const segs = pts.slice(0, -1).map((a, i) => ({ a, b: pts[i + 1]!, len: Math.hypot(pts[i + 1]![0] - a[0], pts[i + 1]![1] - a[1]) }));
+    const total = segs.reduce((s, g) => s + g.len, 0) || 1;
     for (let i = 0; i < count; i++) {
-      const t = (i + 0.6) / count;
-      const side = i % 2 === 0 ? 1 : -1;
-      const cx = a[0] + dx * t + nx * (7.2 / CITY_UNIT) * side;
-      const cz = a[1] + dz * t + nz * (7.2 / CITY_UNIT) * side;
+      let dist = ((i + 0.6) / count) * total;
+      const seg = segs.find((g) => { if (dist <= g.len) return true; dist -= g.len; return false; }) ?? segs.at(-1)!;
+      const t = seg.len > 1e-4 ? Math.min(1, dist / seg.len) : 0;
+      const ux = (seg.b[0] - seg.a[0]) / (seg.len || 1), uz = (seg.b[1] - seg.a[1]) / (seg.len || 1);
+      const nx = -uz, nz = ux, side = i % 2 === 0 ? 1 : -1;
+      const cx = seg.a[0] + (seg.b[0] - seg.a[0]) * t + nx * (7.8 / CITY_UNIT) * side;
+      const cz = seg.a[1] + (seg.b[1] - seg.a[1]) * t + nz * (7.8 / CITY_UNIT) * side;
       if (!inBox([cx, cz]) || insideWall([cx, cz])) continue;
       const rv = hash01(seed + i * 11);
       const hw = (2.1 + rv * 1.1) / CITY_UNIT, hd = (1.9 + rv * 0.9) / CITY_UNIT;
@@ -320,6 +326,6 @@ export function appendSuburbanGateWays(
       }
     }
   };
-  addNearTombs([40.75190, 14.48075], [40.75270, 14.47815], 16, 811);
-  addNearTombs([40.74938, 14.49385], [40.74785, 14.49980], 18, 919);
+  addNearTombs(0, 16, 811);
+  addNearTombs(4, 18, 919);
 }

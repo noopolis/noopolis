@@ -1,15 +1,21 @@
 // Static metadata, landmark definitions and city.json / areas.geo.json builders for the Pompeii AD 79 map bake.
-import { forumPoint } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
+import { readFile } from "node:fs/promises";
+import { forumPoint, marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { CITY_UNIT } from "@noopolis/model";
+import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-buildings.ts";
 import {
   BUILDING_USES, CITY_MAP_VERSION, COVER_KINDS, FURNITURE_KINDS, ROOF_SHAPES, WAY_KINDS, encodeRun,
   type BuildingUse, type CityHorizonFile, type CityMapFile, type CoverKind, type FurnitureKind, type RoofShape,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import { orientedBox } from "../src/worlds/shared/layout/footprint-geometry.ts";
+import { pompeiiHouse } from "../src/worlds/engines/street/layout/pompeii-house-plan.ts";
+import { orientedBox, pointInRing, ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
+import { orientRing, subtractPolygon } from "../src/worlds/engines/street/layout/city-map-clip.ts";
 import {
-  POMPEII_ORIGIN, REGIO_NAMES, ensureCCW,
+  POMPEII_ORIGIN, REGIO_NAMES, centroid, ensureCCW, simplifyRing,
   type BakedBuilding, type BakedWay, type P, type PbmpEntity,
 } from "./city-map-bake-pompeii-data.ts";
+import { boxesMeet, makeRingEntry, ringBox, type RingEntry } from "./city-map-bake-pompeii-geo.ts";
 
 export interface GateSpec {
   id: string;
@@ -35,9 +41,10 @@ export const OPEN_COVERS: Readonly<Record<string, { kind: CoverKind; name: strin
   "r2-i8-p6": { kind: "garden", name: "Garden of Hercules" },
 };
 
-// P-LOD properties whose first alphabetical plod-english-title is a historic misattribution of a neighbor.
-// VII.7.30 (Workshops beside Mensa Ponderaria) lists "Aedes of Apollo" first, a misidentification of VII.7.32.
+// P-LOD properties whose first alphabetical plod-english-title is a historic misattribution or source typo.
+// VII.7.30 lists "Aedes of Apollo" first (a misidentification of VII.7.32); I.6.15 lists `Casa dei ""Vei""`.
 export const PBMP_LABEL_OVERRIDES: Readonly<Record<string, string>> = {
+  "r1-i6-p15": "Casa dei Ceii",
   "r7-i7-p30": "VII.7.30",
 };
 
@@ -144,6 +151,160 @@ export function normalizeOsmMonumentRing(name: string, ring: P[]): P[] {
     [mx + ux * halfL + vx * halfW, mz + uz * halfL + vz * halfW],
     [mx - ux * halfL + vx * halfW, mz - uz * halfL + vz * halfW],
   ]);
+}
+
+/** Trims fallback OSM monument footprints clear of overlapping surveyed P-LOD parcels so P-LOD wins over OSM. */
+export function clipOsmMonumentsToParcels(
+  buildings: BakedBuilding[],
+  monumentCount: number,
+  parcels: readonly RingEntry[],
+  monumentRings: RingEntry[],
+  protectedRings: RingEntry[],
+  onClipped?: (name: string, ring: readonly P[]) => void,
+): number {
+  let clipped = 0;
+  for (let i = 0; i < monumentCount; i++) {
+    const b = buildings[i]!;
+    let ring = orientRing(b.rings[0]!, true);
+    let entry = makeRingEntry(ring);
+    const origArea = entry.area;
+    let changed = false;
+    for (const p of parcels) {
+      if (!boxesMeet(entry.box, p.box) || footprintOverlap([ring], [p.ring]) <= 0.05) continue;
+      const { pieces } = subtractPolygon(ring, orientRing(p.ring, true));
+      const best = pieces.sort((a, c) => ringArea(c) - ringArea(a))[0];
+      if (!best || ringArea(best) < origArea * 0.5) continue;
+      ring = best;
+      entry = makeRingEntry(ring);
+      changed = true;
+    }
+    if (!changed) continue;
+    const next = simplifyRing(ring, 0.04);
+    b.rings = [next];
+    const nextEntry = makeRingEntry(next);
+    monumentRings[i] = nextEntry;
+    protectedRings[i] = nextEntry;
+    if (b.name) onClipped?.(b.name, next);
+    clipped++;
+  }
+  return clipped;
+}
+
+interface HousePlotRow {
+  id: string;
+  cx: number;
+  cz: number;
+  degrees: number;
+  spaces: Record<string, number[]>;
+}
+
+/** Loads world-space open garden rings from `house-plots.json` so OSM trees stay in open gardens and clear of roofed rooms. */
+export async function loadOpenHouseGardens(
+  buildings: readonly BakedBuilding[],
+  propIdsByIndex: ReadonlyMap<number, string>,
+  housePlotsPath: URL | string,
+): Promise<RingEntry[]> {
+  let raw: Record<string, HousePlotRow>;
+  try {
+    raw = JSON.parse(await readFile(housePlotsPath, "utf8")) as Record<string, HousePlotRow>;
+  } catch {
+    return [];
+  }
+  const byPropId = new Map<string, { b: BakedBuilding; index: number }>();
+  for (const [idx, pid] of propIdsByIndex) {
+    const b = buildings[idx];
+    if (b) byPropId.set(pid, { b, index: idx });
+  }
+  const gardens: RingEntry[] = [];
+  for (const [boxKey, plot] of Object.entries(raw)) {
+    const match = byPropId.get(plot.id);
+    if (!match) continue;
+    const rad = (plot.degrees * Math.PI) / 180;
+    const u = Math.cos(rad), v = Math.sin(rad);
+    const toWorld = ([x, z]: P): P => [plot.cx + (x * u + z * v) / CITY_UNIT, plot.cz + (x * v - z * u) / CITY_UNIT];
+    const parts = boxKey.split(",").map(Number);
+    const box: [number, number, number, number] = parts.length === 4 && parts.every(Number.isFinite)
+      ? [parts[0]!, parts[1]!, parts[2]!, parts[3]!]
+      : [...ringBox(match.b.rings[0]!)];
+    const proxy: MapBuilding = {
+      index: match.index,
+      rings: match.b.rings,
+      use: match.b.use,
+      roof: match.b.roof,
+      top: match.b.heightDm / 10 / CITY_UNIT,
+      base: match.b.baseDm / 10 / CITY_UNIT,
+      year: match.b.year,
+      ...(match.b.name && { name: match.b.name }),
+      centre: centroid(match.b.rings[0]!),
+      box,
+    };
+    const house = pompeiiHouse(proxy);
+    const hasRoleData = Boolean(house && "planKind" in house);
+    if (house) {
+      for (const r of house.rooms) {
+        const isGarden = (r.use as string) === "garden" || Boolean((r as { unroofed?: boolean }).unroofed);
+        if (!isGarden || r.ring.length < 3) continue;
+        gardens.push(makeRingEntry(r.ring.map((pt) => house.world(pt[0], pt[1]))));
+      }
+    }
+    if (!hasRoleData) {
+      const rings = Object.values(plot.spaces).map((xy): P[] => {
+        const ring: P[] = [];
+        for (let i = 0; i < xy.length; i += 2) ring.push([xy[i]! / 100, xy[i + 1]! / 100]);
+        return ring;
+      }).filter((r) => r.length >= 3);
+      for (let i = 0; i < rings.length; i++) {
+        const a = rings[i]!, areaA = Math.abs(ringArea(a));
+        if (areaA < 30) continue;
+        const nested = rings.some((b, j) => j !== i && Math.abs(ringArea(b)) > areaA && a.every((pt) => pointInRing(pt, b)));
+        if (nested) gardens.push(makeRingEntry(a.map(toWorld)));
+      }
+    }
+  }
+  return gardens;
+}
+
+/** Builds a city gate footprint ring (open-ended C-shaped vault for Porta Marina so Via Marina stays unobstructed). */
+export function buildGateRing(spec: GateSpec, [gx, gz]: P): P[] {
+  const a = spec.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
+  const marina = spec.id === "porta-marina";
+  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
+  const advance = marina ? 9 / CITY_UNIT : 0;
+  const cx = gx + ux * advance, cz = gz + uz * advance;
+  if (!marina) {
+    return ensureCCW([
+      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+    ]);
+  }
+  const wallT = 1.2 / CITY_UNIT, endT = 0.6 / CITY_UNIT;
+  return ensureCCW([
+    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+    [cx + ux * hw - vx * (hd - wallT), cz + uz * hw - vz * (hd - wallT)],
+    [cx - ux * (hw - endT) - vx * (hd - wallT), cz - uz * (hw - endT) - vz * (hd - wallT)],
+    [cx - ux * (hw - endT) + vx * (hd - wallT), cz - uz * (hw - endT) + vz * (hd - wallT)],
+    [cx + ux * hw + vx * (hd - wallT), cz + uz * hw + vz * (hd - wallT)],
+    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+  ]);
+}
+
+/** Keeps an OSM tree when it stands outside solid buildings or inside an open unroofed house garden. */
+export function keepOsmTree(pt: P, solidBuildings: readonly RingEntry[], openGardens: readonly RingEntry[]): boolean {
+  for (const g of openGardens) {
+    if (pt[0] >= g.box[0] && pt[0] <= g.box[1] && pt[1] >= g.box[2] && pt[1] <= g.box[3] && pointInRing(pt, g.ring)) {
+      return true;
+    }
+  }
+  for (const b of solidBuildings) {
+    if (pt[0] >= b.box[0] && pt[0] <= b.box[1] && pt[1] >= b.box[2] && pt[1] <= b.box[3] && pointInRing(pt, b.ring)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export interface PompeiiMapPayload {

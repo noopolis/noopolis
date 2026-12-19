@@ -42,7 +42,7 @@ function basePlinth(m: CitySolids, map: CityMap, b: MapBuilding, pad = 0.12): nu
 }
 
 /** Finds a maximal axis-aligned rectangle [cu, cv, len, wid] strictly inside `ring` in frame `f` (with margin). */
-function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.25): { cu: number; cv: number; len: number; wid: number } {
+export function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.25): { cu: number; cv: number; len: number; wid: number } {
   const nu = 24, nv = 24;
   const us = Array.from({ length: nu }, (_, i) => -f.halfU + ((i + 0.5) / nu) * (2 * f.halfU));
   const vs = Array.from({ length: nv }, (_, i) => -f.halfV + ((i + 0.5) / nv) * (2 * f.halfV));
