@@ -253,7 +253,7 @@ function furnishings(m: CitySolids, room: HouseRoom, detail: boolean): void {
     else if (fits(.24, .74, true)) sideBench(m, x, z, dolia, detail);
   }
   if (room.use === "bakery") {
-    for (const scale of [1, .88, .72]) {
+    for (const scale of [1, .88, .72, .64]) {
       if (!fits(1.37 * scale, 2.11 * scale)) continue;
       bakery(m, x, z, detail, scale);
       break;
