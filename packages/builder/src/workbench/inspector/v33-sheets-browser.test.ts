@@ -172,7 +172,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
 
       // Open Civic / Government sheet via Build dock and verify V33 chain, constitution summary, and rules.
       await page.locator('[data-v33-tool="build"]').click();
-      await page.locator(".v33-tool-dock-build").getByRole("button", { name: /Government/ }).click();
+      await page.locator(".v33-tool-dock-build").getByRole("button", { name: /^Government & rules/ }).click();
       const civic = page.locator('.government-panel[data-v33-sheet="civic"]');
       await civic.waitFor({ state: "visible" });
       await civic.locator(".v33-chain").waitFor({ state: "visible" });

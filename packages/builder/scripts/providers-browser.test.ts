@@ -103,7 +103,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.locator("#dialog").screenshot({ path: shot("providers-webllm-1280.png") });
 
   // A blocked endpoint explains CORS; the open one lists its models.
-  await page.getByRole("tab", { name: "Local and custom" }).click();
+  await page.getByRole("tab", { name: "Custom / Endpoint" }).click();
   await page.getByRole("button", { name: "Connect" }).click();
   await page.locator("[data-endpoint-error='cors']", { hasText: "OLLAMA_ORIGINS=\"*\" ollama serve" }).waitFor();
   await page.locator("#dialog").screenshot({ path: shot("providers-cors-1280.png") });

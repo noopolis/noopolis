@@ -60,7 +60,7 @@ test("provider setup keeps the search and first install in place and tests a mas
       assert.ok(downloads > firstDownloads);
       assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart);
 
-      await page.getByRole("tab", { name: "Local and custom" }).click();
+      await page.getByRole("tab", { name: "Custom / Endpoint" }).click();
       await page.getByLabel("Server", { exact: true }).selectOption("openrouter");
       const key = page.getByLabel("Endpoint key");
       for (const field of await page.locator(".providers-form input, .providers-form select").all()) {

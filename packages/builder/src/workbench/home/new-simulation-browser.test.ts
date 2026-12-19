@@ -140,6 +140,9 @@ test("Robot mind runs 100% LLM agents, offers tour and setup help, and prompts t
   await prompt.getByRole("button", { name: "Open Providers" }).click();
   await page.locator('#dialog[open] [data-settings-tab="providers"]').waitFor({ state: "visible" });
   await page.locator('#dialog[open] .providers-panel[data-source="browser"]').waitFor({ state: "visible" });
+  // V33: the docked Settings sheet opens straight on Local / Browser models.
+  await page.locator("#dialog[open] .app-settings-form.v33-settings").waitFor();
+  await page.locator("#dialog[open]").getByRole("tab", { name: "Local / Browser", exact: true, selected: true }).waitFor();
   await page.locator('#dialog[open]').getByRole("button", { name: "Done" }).click();
   await card.getByRole("button", { name: "Take a tour" }).click();
   await card.waitFor({ state: "hidden" });
