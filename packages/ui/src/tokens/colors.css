@@ -134,6 +134,19 @@
   --v33-dock-down-shadow: 0 10px 28px rgb(5 10 20 / 0.42);
   --v33-wave-future: rgb(213 229 255 / 0.28);
   --v33-highlight-top: rgb(255 255 255 / 0.06);
+  --v33-tile-blue-bg: rgb(52 94 130 / 0.34);
+  --v33-tile-blue-ink: #a8d7fc;
+  --v33-tile-green-bg: rgb(57 120 96 / 0.30);
+  --v33-tile-green-ink: #9be0ca;
+  --v33-tile-amber-bg: rgb(145 100 72 / 0.28);
+  --v33-tile-amber-ink: #ffce90;
+  --v33-pulse-start: #20344d;
+  --v33-pulse-end: #1d2735;
+  --v33-pulse-rail: #556780;
+  --v33-pulse-fill: #a0cffe;
+  --v33-status-live: #8edfc0;
+  --v33-cta-bg: #f1eee9;
+  --v33-cta-ink: #171c23;
 
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
@@ -273,6 +286,19 @@
   --v33-dock-down-shadow: 0 10px 28px rgb(20 24 34 / 0.14);
   --v33-wave-future: rgb(23 25 32 / 0.20);
   --v33-highlight-top: rgb(255 255 255 / 0.55);
+  --v33-tile-blue-bg: #dce6fc;
+  --v33-tile-blue-ink: #1a3782;
+  --v33-tile-green-bg: #d4efe8;
+  --v33-tile-green-ink: #005b5d;
+  --v33-tile-amber-bg: #f4e6c4;
+  --v33-tile-amber-ink: #6e4900;
+  --v33-pulse-start: #e7effe;
+  --v33-pulse-end: #edf2fd;
+  --v33-pulse-rail: #c3cfe5;
+  --v33-pulse-fill: #2b54bd;
+  --v33-status-live: #007375;
+  --v33-cta-bg: #181a20;
+  --v33-cta-ink: #f6f5f0;
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */
