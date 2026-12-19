@@ -33,7 +33,7 @@
       "lat": 41.89036,
       "coord_frame": "Pleiades/Lanciani",
       "footprint_m": "32 x 18 marble podium temple flanked by incubation portico wings under San Bartolomeo all'Isola",
-      "plan_basis": "reconstructed from a published plan",
+      "plan_basis": "typological",
       "plan_source": "Lanciani Tavola 28; Platner & Ashby 1929 (PD); Epidaurus/Tiber Island healing sanctuary typology",
       "rooms": [
         {"code": "pronaos", "function": "Prostyle hexastyle white marble porch facing NW toward Vicus Censorius with sacrificial altar and votive tablets", "dimensions_m": "18 x 8"},
@@ -48,11 +48,11 @@
       "id": "plan-tr-temple-faunus",
       "name": "Temple of Faunus (Aedes Fauni, NW Insula Tiberina)",
       "type": "temple",
-      "lon": 12.47634,
-      "lat": 41.89098,
+      "lon": 12.47625,
+      "lat": 41.89103,
       "coord_frame": "Pleiades/Lanciani",
-      "footprint_m": "24 x 14 prostyle hexastyle podium temple at NW tip of Tiber Island",
-      "plan_basis": "reconstructed from a published plan",
+      "footprint_m": "20 x 12 prostyle hexastyle podium temple at NW tip of Tiber Island",
+      "plan_basis": "typological",
       "plan_source": "Pleiades 455817200; Lanciani Tavola 28 (T. FAVNI); Vitruvius 3.2.3 (PD, prostyle type exemplar)",
       "rooms": [
         {"code": "pronaos", "function": "Vitruvian prostyle porch with front travertine/marble colonnade and axial steps", "dimensions_m": "14 x 7"},
@@ -66,12 +66,12 @@
       "id": "plan-tr-temple-veiovis",
       "name": "Temple of Veiovis / Jupiter Jurarius (Insula Tiberina)",
       "type": "temple",
-      "lon": 12.47704,
-      "lat": 41.89086,
+      "lon": 12.47735,
+      "lat": 41.89080,
       "coord_frame": "Lanciani",
       "footprint_m": "20 x 14 compact tetrastyle sanctuary precinct immediately NW of Vicus Censorius",
-      "plan_basis": "reconstructed from a published plan",
-      "plan_source": "Lanciani Tavola 28 (T. IOVIS IVRARI); Platner & Ashby 1929 (PD)",
+      "plan_basis": "guess",
+      "plan_source": "Lanciani Tavola 28 text label only (T. IOVIS IVRARI); Platner & Ashby 1929 (PD); no physical remains survive",
       "rooms": [
         {"code": "precinct-porch", "function": "Tetrastyle Ionic marble porch opening onto Inter Duos Pontes street", "dimensions_m": "14 x 6"},
         {"code": "cella-veiovis", "function": "Sanctuary cella with youthfully portrayed Veiovis / Jupiter Jurarius cult image and oath altar", "dimensions_m": "14 x 10"}
@@ -104,94 +104,94 @@
       "id": "plan-tr-coriaria-septimiana",
       "name": "Coriaria Septimiana (Transtiberim Tanners' Quarter)",
       "type": "workshop",
-      "lon": 12.47555,
-      "lat": 41.88785,
-      "coord_frame": "Pleiades/Lanciani",
-      "footprint_m": "32 x 24 brick industrial courtyard tannery with circular masonry vats",
-      "plan_basis": "excavated",
-      "plan_source": "Pleiades 281053051; Lanciani Tavola 28 (CORIARIA SEPTIMIANA); Pompeii Tannery I.5.2 comparative typology",
+      "lon": 12.47680,
+      "lat": 41.88820,
+      "coord_frame": "Lanciani",
+      "footprint_m": "28 x 22 brick industrial courtyard tannery with circular masonry vats at Lanciani Tavola 28 label (actual 2013-2016 excavation lies ~500 m SW on Via Mura Portuensi)",
+      "plan_basis": "typological",
+      "plan_source": "Lanciani Tavola 28 (CORIARIA SEPTIMIANA label); Notitia Regio XIV (PD); Pompeii Tannery I.5.2 comparative typology",
       "rooms": [
         {"code": "soaking-vat-yard", "function": "Open cocciopesto-paved courtyard with rows of 1.3 m circular cylindrical masonry tanning vats (dolia) holding lime and oak-bark tannin liquor", "dimensions_m": "18 x 14"},
         {"code": "scraping-shed", "function": "Covered brick-and-timber shed with sloping wooden unhairing beams (trabs), fleshing knives and raw-hide tables", "dimensions_m": "14 x 8"},
         {"code": "drying-racks-shop", "function": "Street-facing leather curing frames, stacked tanned hides and guild sales counter", "dimensions_m": "12 x 6"}
       ],
-      "source": "Pleiades 281053051; Lanciani Tavola 28; Notitia Regio XIV (PD); Claridge 2010 facts",
-      "licence": "CC BY 3.0 / Public Domain / published facts",
-      "status": "excavated"
+      "source": "Lanciani Tavola 28; Notitia Regio XIV (PD); Pompeii I.5.2 comparative typology; Claridge 2010 facts",
+      "licence": "Public Domain / published facts",
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-janiculum-watermills",
       "name": "Janiculum Watermills (Molinae on Aqua Traiana)",
       "type": "workshop",
-      "lon": 12.46380,
-      "lat": 41.88860,
+      "lon": 12.46345,
+      "lat": 41.88778,
       "coord_frame": "Lanciani/excavation",
-      "footprint_m": "36 x 24 parallel brick mill-race complex powered by Aqua Traiana on Janiculum crest",
-      "plan_basis": "excavated",
-      "plan_source": "Lanciani Tavola 27 (MOLINAE); American Academy in Rome excavation (Wilson 2000 JRS facts); Vitruvius 10.5 (PD)",
+      "footprint_m": "36 x 22 parallel brick mill-race complex powered by Aqua Traiana south of Via Aurelia on Janiculum crest",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Lanciani Tavola 27 (MOLINAE); American Academy in Rome excavation (Wilson 2000 MAAR 45 facts); Vitruvius 10.5 (PD)",
       "rooms": [
         {"code": "head-race-wheel-pits", "function": "Brick-and-lead aqueduct mill race splitting into parallel wheel-pits driving vertical 2.5 m timber waterwheels", "dimensions_m": "24 x 8"},
         {"code": "grinding-hall", "function": "Elevated brick milling hall with right-angle wooden peg gears driving leucitite basalt millstones beneath suspended grain hoppers", "dimensions_m": "20 x 12"},
         {"code": "flour-sacking-bay", "function": "Dry masonry grain-receiving and flour-sacking store with horsehair sieves, staterae scales and annona flour sacks", "dimensions_m": "14 x 10"}
       ],
-      "source": "Lanciani Tavola 27; Notitia Regio XIV (PD); Vitruvius 10.5 (PD); Wilson 2000 JRS facts",
+      "source": "Lanciani Tavola 27; Notitia Regio XIV (PD); Vitruvius 10.5 (PD); Wilson 2000 MAAR 45 facts",
       "licence": "Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-aqua-traiana",
       "name": "Aqua Traiana Janiculum Aqueduct and Castellum",
       "type": "aqueduct",
-      "lon": 12.46310,
-      "lat": 41.88885,
+      "lon": 12.46275,
+      "lat": 41.88808,
       "coord_frame": "Pleiades/Lanciani",
-      "footprint_m": "110 x 6.5 brick-and-travertine aqueduct arcade entering Janiculum beside Porta Aurelia",
+      "footprint_m": "64 x 6.0 brick-and-travertine aqueduct arcade feeding the Janiculum watermills south of Via Aurelia",
       "plan_basis": "excavated",
-      "plan_source": "Pleiades 423567; Lanciani Tavola 27 (DVCTVS AQVAE TRAIANAE); Claridge 2010 facts",
+      "plan_source": "Pleiades 423567; Lanciani Tavola 27 (DVCTVS AQVAE TRAIANAE); Wilson 2000 MAAR 45 / Claridge 2010 facts",
       "rooms": [
-        {"code": "aqueduct-specus", "function": "Vaulted cocciopesto-lined water conduit carried atop arched opus latericium piers feeding the Janiculum watermills and Transtiberim fountains", "dimensions_m": "110 x 6.5"}
+        {"code": "aqueduct-specus", "function": "Vaulted cocciopesto-lined water conduit carried atop arched opus latericium piers feeding the Janiculum watermills and Transtiberim fountains", "dimensions_m": "64 x 6.0"}
       ],
-      "source": "Pleiades 423567; Lanciani Tavola 27; Claridge 2010 facts",
+      "source": "Pleiades 423567; Lanciani Tavola 27; Wilson 2000 MAAR 45 / Claridge 2010 facts",
       "licence": "CC BY 3.0 / Public Domain / published facts",
       "status": "excavated"
     },
     {
       "id": "plan-tr-lucus-furrinae",
-      "name": "Sanctuary of the Syrian Gods (Lucus Furrinae)",
+      "name": "Sanctuary of the Syrian Gods (Lucus Furrinae, AD 320 Antonine/Severan Phase 2)",
       "type": "temple",
       "lon": 12.46558,
       "lat": 41.88439,
       "coord_frame": "Pleiades",
-      "footprint_m": "32 x 20 walled hillside sanctuary on Janiculum slope (Villa Sciarra)",
-      "plan_basis": "excavated",
-      "plan_source": "Pleiades 432336962; Villa Sciarra excavations 1906-1909 (Gauckler 1912 / Claridge 2010 facts)",
+      "footprint_m": "32 x 20 walled hillside temenos on Janiculum slope (Villa Sciarra, pre-AD 350-363 Phase 3)",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Pleiades 432336962; Villa Sciarra Phase 2 stratigraphy (Gauckler 1912 / Goodhue 1975 / Gee 2008 facts); CIL VI 422 (PD)",
       "rooms": [
-        {"code": "central-court-spring", "function": "Walled brick-and-stucco courtyard centred on sacred spring basin of nymph Furrina and sacrificial altar", "dimensions_m": "16 x 14"},
-        {"code": "west-apsidal-basilica", "function": "Western three-aisled apsidal cult hall housing enthroned marble Jupiter Heliopolitanus (Hadad) flanked by bulls and Atargatis", "dimensions_m": "14 x 12"},
-        {"code": "east-octagonal-sanctuary", "function": "Eastern polygonal/tri-apsidal mystery chapel with triangular altar containing gilded bronze serpent-wrapped Chronos-Aion and basalt Osiris", "dimensions_m": "12 x 12"}
+        {"code": "central-court-spring", "function": "Walled brick-and-stucco temenos court centred on sacred spring basin of nymph Furrina and sacrificial altar", "dimensions_m": "16 x 14"},
+        {"code": "west-antonine-shrine", "function": "Western Antonine/Severan rectangular shrine housing enthroned marble Jupiter Heliopolitanus (Hadad) flanked by bulls and Atargatis", "dimensions_m": "12 x 10"},
+        {"code": "east-altar-forecourt", "function": "Open eastern sanctuary forecourt with marble sacrificial altar and inscribed votive stelae (CIL VI 422; no AD 360 octagonal chapel)", "dimensions_m": "10 x 10"}
       ],
-      "source": "Pleiades 432336962; Gauckler 1912 / Claridge 2010 facts",
-      "licence": "CC BY 3.0 / published facts",
-      "status": "excavated"
+      "source": "Pleiades 432336962; CIL VI 422 (PD); Goodhue 1975 / Gee 2008 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-insula-santa-cecilia",
       "name": "Insula and Domus beneath Santa Cecilia in Trastevere",
       "type": "insula",
-      "lon": 12.47595,
-      "lat": 41.88745,
+      "lon": 12.47598,
+      "lat": 41.88742,
       "coord_frame": "Pleiades",
-      "footprint_m": "30 x 22 four-storey 2nd-3rd c. brick insula with ground tabernae, lararium, private balneum and upper cenacula",
-      "plan_basis": "excavated",
-      "plan_source": "Pleiades 906299919; Lanciani Tavola 28 (S. CAECILIAE); excavated crypt rooms beneath basilica",
+      "footprint_m": "30 x 22 four-storey 2nd-3rd c. brick insula (excavated subterranean ground rooms; typological Ostia/Packer upper floors 2-4)",
+      "plan_basis": "typological",
+      "plan_source": "Pleiades 906299919; Lanciani Tavola 28 (S. CAECILIAE); excavated ground crypt rooms + Ostia/Packer upper-storey insula typology",
       "rooms": [
         {"code": "ground-tabernae-lararium", "function": "Street-facing brick tabernae, travertine staircase, painted wall lararium niche and subterranean vat bay", "dimensions_m": "30 x 22 ground"},
         {"code": "private-balneum", "function": "Brick-heated private bath suite with suspensurae hypocaust and tubuli wall flues", "dimensions_m": "8 x 6"},
-        {"code": "piano-nobile-cenacula", "function": "2nd-floor mosaic-paved medianum and triclinium; floors 3-4 subdivided rental flats off brick corridor", "dimensions_m": "floors 2-4"}
+        {"code": "piano-nobile-cenacula", "function": "Typological 2nd-floor mosaic medianum and triclinium; floors 3-4 subdivided rental flats off brick corridor", "dimensions_m": "floors 2-4"}
       ],
-      "source": "Pleiades 906299919; Lanciani Tavola 28; Claridge 2010 facts",
+      "source": "Pleiades 906299919; Lanciani Tavola 28; Packer 1968 / Claridge 2010 facts",
       "licence": "CC BY 3.0 / Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-domus-san-crisogono",
@@ -213,17 +213,16 @@
     },
     {
       "id": "plan-tr-casa-farnesina",
-      "name": "Villa / Casa della Farnesina (Riverfront Exedra and Cryptoporticus)",
-      "type": "domus",
-      "lon": 12.46642,
-      "lat": 41.89428,
+      "name": "Casa della Farnesina Site (AD 320 Buried 1st-c. Foundation Ruin Traces)",
+      "type": "ruin",
+      "lon": 12.46665,
+      "lat": 41.89440,
       "coord_frame": "Pleiades/Lanciani",
-      "footprint_m": "38 x 24 riverfront terraced villa complex with semicircular Tiber exedra and vaulted storage adaptation",
+      "footprint_m": "34 x 20 buried Augustan villa site shown in AD 320 as low weathered opus reticulatum footing stubs (flooded and overbuilt in 1st c. AD)",
       "plan_basis": "excavated",
-      "plan_source": "Pleiades 975276181; Lanciani Tavola 20 (VILLA FARNESINA measured 1879 plan)",
+      "plan_source": "Pleiades 975276181; Lanciani Tavola 20 (VILLA FARNESINA measured 1879 foundation plan)",
       "rooms": [
-        {"code": "river-exedra", "function": "Curved colonnaded exedra terrace facing NE over the Tiber flanked by stepped garden wings", "dimensions_m": "22 x 10"},
-        {"code": "cryptoporticus-cubicula", "function": "Vaulted corridor and Third-Style painted reception cubicula (red/white/black stuccoed walls) later bordered by riverfront cellars", "dimensions_m": "28 x 12"}
+        {"code": "buried-river-footings", "function": "Low weathered foundation traces of the buried 20 BC exedra and retaining walls beside AD 320 riverfront warehouses (unoccupied ruin)", "dimensions_m": "34 x 20"}
       ],
       "source": "Pleiades 975276181; Lanciani Tavola 20; Claridge 2010 facts",
       "licence": "CC BY 3.0 / Public Domain / published facts",
@@ -233,12 +232,12 @@
       "id": "plan-tr-cella-vinaria-nova",
       "name": "Cellae Vinariae Novae et Arruntianae (Riverfront Wine Warehouses)",
       "type": "horreum",
-      "lon": 12.46818,
-      "lat": 41.89336,
+      "lon": 12.46835,
+      "lat": 41.89348,
       "coord_frame": "Lanciani",
       "footprint_m": "52 x 30 multi-bay vaulted brick riverfront wine cellar surrounding central unloading court",
-      "plan_basis": "excavated",
-      "plan_source": "Lanciani Tavola 20 (CELLAE VINAR. NOVA ET ARRVNTIANA); CIL VI 8826 excavation under Farnesina gardens",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Lanciani Tavola 20 (CELLAE VINAR. NOVA ET ARRVNTIANA 1879 ground plan); CIL VI 8826; Rickman 1971 vault elevation",
       "rooms": [
         {"code": "river-unloading-court", "function": "Travertine-paved central loading court opening onto the Tiber barge quay with bollards and wooden hoists", "dimensions_m": "32 x 12"},
         {"code": "dolia-cellar-bays", "function": "Parallel fireproof brick barrel-vaulted wine bays holding sunken pitch-lined terracotta dolia defossa, Dressel 20/African amphorae and Gallic cupae wine barrels", "dimensions_m": "52 x 9 flanking wings"},
@@ -246,24 +245,24 @@
       ],
       "source": "Lanciani Tavola 20; CIL VI 8826 (PD); Platner & Ashby 1929 (PD); Rickman 1971 facts",
       "licence": "Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-naumachia-augusti",
-      "name": "Naumachia Augusti Basin Terrace and Nemus Caesarum Retaining Embankment",
-      "type": "monument",
-      "lon": 12.47050,
-      "lat": 41.88780,
+      "name": "Naumachia Augusti (AD 320 Dry Silted Depression and Embankment Ruin Trace)",
+      "type": "ruin",
+      "lon": 12.47060,
+      "lat": 41.88690,
       "coord_frame": "Lanciani",
-      "footprint_m": "68 x 44 surviving opus reticulatum embankment terrace and shallow reflecting canal within former 533 x 355 m basin",
-      "plan_basis": "reconstructed from a published plan",
-      "plan_source": "Lanciani Tavole 27, 28, 33 (NEMVS CAESARVM / INDICIA PROFUNDAE PALVDIS); Res Gestae 23 (PD)",
+      "footprint_m": "68 x 44 representative weathered opus reticulatum embankment trace within the silted former 533 x 355 m basin (no water basin by AD 320)",
+      "plan_basis": "guess",
+      "plan_source": "Lanciani Tavole 27, 28, 33 text labels (NEMVS CAESARVM); Res Gestae 23 (PD); Cassius Dio 55.10.7 (PD); no basin wall plan survives",
       "rooms": [
-        {"code": "basin-embankment", "function": "Low opus reticulatum and brick retaining terraces of the largely silted Augustan basin landscaped as Nemus Caesarum grove in AD 320", "dimensions_m": "68 x 44"}
+        {"code": "silted-depression-ruin", "function": "Dry earthen hollow and low weathered opus reticulatum retaining stubs in the Nemus Caesarum grove (no water, no kiosks)", "dimensions_m": "68 x 44"}
       ],
-      "source": "Res Gestae 23 (PD); Lanciani Tavole 27-28, 33",
+      "source": "Res Gestae 23 (PD); Cassius Dio 55.10.7 (PD); Lanciani Tavole 27-28, 33",
       "licence": "Public Domain",
-      "status": "reconstructed"
+      "status": "guessed"
     },
     {
       "id": "plan-tr-balnea-ampelidis",
@@ -306,36 +305,36 @@
       "id": "plan-tr-aurelian-gates",
       "name": "Transtiberim Aurelian Wall Gates (Porta Septimiana, Porta Aurelia, Porta Portuensis)",
       "type": "city_gate",
-      "lon": 12.46761,
-      "lat": 41.89224,
-      "coord_frame": "Pleiades/OSM",
-      "footprint_m": "24 x 14 travertine-faced arched gateways flanked by semicircular Maxentian-heightened brick towers",
+      "lon": 12.46980,
+      "lat": 41.88055,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "24-26 x 13-14 travertine-faced arched gateways flanked by semicircular AD 320 Aurelianic brick towers (~12 m; pre-Honorian)",
       "plan_basis": "reconstructed from a published plan",
-      "plan_source": "Pleiades 940826763, 732617291, 591390532; Lanciani Tavole 20, 27, 34; Dey 2011 / Richmond 1930 facts",
+      "plan_source": "Pleiades 940826763, 732617291, 591390532; Lanciani Tavole 20, 27, 33, 34; Dey 2011 / Richmond 1930 facts",
       "rooms": [
         {"code": "vaulted-gate-passage", "function": "Travertine-voussoir arched carriage passage (single at Septimiana & Aurelia, twin at Portuensis) with portcullis slot and inner guard court", "dimensions_m": "12 x 10"},
-        {"code": "flanking-towers", "function": "Twin projecting semicircular brick artillery towers rising to 16 m with upper ballista chambers and wall-walk gallery", "dimensions_m": "7 diam each"}
+        {"code": "flanking-towers", "function": "Twin projecting semicircular brick towers rising to ~12-13 m in AD 320 (before Honorius's AD 401-403 heightening)", "dimensions_m": "7 diam each"}
       ],
-      "source": "Pleiades 940826763, 732617291, 591390532; Lanciani Tavole 20, 27, 34; Dey 2011 facts",
+      "source": "Pleiades 940826763, 732617291, 591390532; Lanciani Tavole 20, 27, 33, 34; Dey 2011 / Richmond 1930 facts",
       "licence": "CC BY 3.0 / Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "plan-tr-aurelian-wall-wedge",
-      "name": "Aurelian Wall Transtiberim Janiculum Circuit (AD 320 Maxentian Phase)",
+      "name": "Aurelian Wall Transtiberim Janiculum Circuit (AD 320 Aurelian/Maxentian Phase)",
       "type": "city_wall",
-      "lon": 12.46500,
-      "lat": 41.88980,
-      "coord_frame": "Lanciani/OSM",
-      "footprint_m": "3.5 m thick, 12 m tall opus latericium curtain climbing Janiculum from Tiber via Porta Septimiana to Porta Aurelia and down to Porta Portuensis",
-      "plan_basis": "excavated",
-      "plan_source": "Pleiades 529700371; Lanciani Tavole 20, 27, 33, 34 (MVRI VRBIS SAEC. IV); Dey 2011 facts",
+      "lon": 12.46568,
+      "lat": 41.88648,
+      "coord_frame": "Lanciani/Pleiades",
+      "footprint_m": "3.5 m thick, 7.5 m tall AD 320 opus latericium curtain climbing Janiculum from Tiber via Porta Septimiana to Porta Aurelia and south along Lanciani MVRI VRBIS to ancient Porta Portuensis",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Pleiades 529700371; Lanciani Tavole 20, 27, 33, 34 (MVRI VRBIS); Dey 2011 facts (7-8 m AD 320 height prior to AD 401-403 Honorian raising)",
       "rooms": [
-        {"code": "patrol-gallery", "function": "Maxentian interior arched patrol gallery and battlemented wall-walk linking square projecting brick towers spaced every 29.6 m", "dimensions_m": "3.5 wide x 12 high"}
+        {"code": "patrol-gallery", "function": "AD 320 open crenellated wall-walk at 7.5 m height linking square projecting brick towers spaced every 29.6 m", "dimensions_m": "3.5 wide x 7.5 high"}
       ],
       "source": "Pleiades 529700371; Lanciani Tavole 20, 27, 33, 34; Dey 2011 facts",
       "licence": "CC BY 3.0 / Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     }
   ]
 }

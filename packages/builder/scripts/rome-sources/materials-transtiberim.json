@@ -38,8 +38,8 @@
     {
       "id": "mat-tr-temple-faunus",
       "name": "Temple of Faunus",
-      "lon": 12.47634,
-      "lat": 41.89098,
+      "lon": 12.47625,
+      "lat": 41.89103,
       "walls": "Republican peperino and Aniene tuff podium and cella walls",
       "cladding": "Travertine and stuccoed-tuff prostyle hexastyle columns (Vitruvius 3.2.3)",
       "plaster_colours": "Ivory lime marmorino stucco over Republican tuff masonry",
@@ -52,8 +52,8 @@
     {
       "id": "mat-tr-temple-veiovis",
       "name": "Temple of Veiovis",
-      "lon": 12.47704,
-      "lat": 41.89086,
+      "lon": 12.47735,
+      "lat": 41.89080,
       "walls": "Tuff and travertine sanctuary podium and cella",
       "cladding": "Stuccoed travertine Ionic tetrastyle porch and white marble trim",
       "plaster_colours": "White lime stucco over tuff ashlar",
@@ -80,42 +80,42 @@
     {
       "id": "mat-tr-coriaria-septimiana",
       "name": "Coriaria Septimiana",
-      "lon": 12.47555,
-      "lat": 41.88785,
+      "lon": 12.47680,
+      "lat": 41.88820,
       "walls": "Severan opus latericium brick-faced concrete enclosing industrial soaking court",
       "cladding": "Travertine gateway jambs and circular masonry tanning vats lined in waterproof pink cocciopesto",
       "plaster_colours": "Bare pointed salmon-red brick and coarse protective limewash",
       "floors": "Hydraulic cocciopesto and basalt flagstones drained toward the Tiber",
       "roofs": "Open courtyard with lean-to terracotta tiled scraping and drying sheds",
-      "source": "Pleiades 281053051; Claridge 2010 facts",
-      "licence": "CC BY 3.0 / published facts",
-      "status": "excavated"
+      "source": "Lanciani Tavola 28; Notitia Regio XIV (PD); Pompeii I.5.2 comparative typology; Claridge 2010 facts",
+      "licence": "Public Domain / published facts",
+      "status": "reconstructed"
     },
     {
       "id": "mat-tr-janiculum-watermills",
       "name": "Janiculum Watermills",
-      "lon": 12.46380,
-      "lat": 41.88860,
+      "lon": 12.46345,
+      "lat": 41.88778,
       "walls": "Heavy 3rd-century opus latericium and opus vittatum brick/tuff mill-race walls",
       "cladding": "Travertine axle bearings, timber vertical waterwheels and leucitite basalt millstones",
       "plaster_colours": "Waterproof pink cocciopesto lining mill channels; bare pointed industrial brick above",
       "floors": "Basalt flagstones and waterproof cocciopesto mill-race channels",
       "roofs": "Pitched terracotta tiled roofs over twin parallel grinding halls",
-      "source": "Notitia Regio XIV (PD); Wilson 2000 JRS facts",
+      "source": "Notitia Regio XIV (PD); Wilson 2000 MAAR 45 facts",
       "licence": "Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "mat-tr-aqua-traiana",
       "name": "Aqua Traiana",
-      "lon": 12.46310,
-      "lat": 41.88885,
+      "lon": 12.46275,
+      "lat": 41.88808,
       "walls": "Trajanic opus latericium brick-faced concrete piers and arches with opus reticulatum/brick bands",
       "cladding": "Tivoli travertine imposts, keystones and stringcourses; waterproof cocciopesto water channel",
       "plaster_colours": "Exposed warm red-brown brick masonry",
       "floors": "Cocciopesto hydraulic specus channel",
       "roofs": "Vaulted masonry aqueduct capping over flowing water channel",
-      "source": "Pleiades 423567; Claridge 2010 facts",
+      "source": "Pleiades 423567; Wilson 2000 MAAR 45 / Claridge 2010 facts",
       "licence": "CC BY 3.0 / published facts",
       "status": "excavated"
     },
@@ -124,28 +124,28 @@
       "name": "Sanctuary of the Syrian Gods",
       "lon": 12.46558,
       "lat": 41.88439,
-      "walls": "4th-century opus vittatum mixtum (banded tuff and brick) and opus latericium enclosure walls",
-      "cladding": "White marble sanctuary columns, triangular altar marble slabs, black basalt and white marble cult statues",
+      "walls": "Antonine/Severan Phase 2 opus latericium and stuccoed temenos enclosure walls (pre-AD 350-363 Phase 3)",
+      "cladding": "White marble shrine columns, carved sacrificial altar slabs and enthroned Jupiter Heliopolitanus statue",
       "plaster_colours": "Warm cream stuccoed exterior with deep red and yellow interior shrine plaster",
-      "floors": "Marble opus sectile in cult apse and travertine flags around sacred spring basin",
-      "roofs": "Pitched terracotta roofs over western basilical hall and octagonal eastern shrine",
-      "source": "Pleiades 432336962; Gauckler 1912 / Claridge 2010 facts",
+      "floors": "Travertine sanctuary court flags around the sacred spring basin of nymph Furrina",
+      "roofs": "Pitched terracotta roof over the western Antonine rectangular shrine",
+      "source": "Pleiades 432336962; Goodhue 1975 / Gee 2008 / Claridge 2010 facts",
       "licence": "CC BY 3.0 / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "mat-tr-insula-santa-cecilia",
       "name": "Insula Santa Cecilia",
-      "lon": 12.47595,
-      "lat": 41.88745,
+      "lon": 12.47598,
+      "lat": 41.88742,
       "walls": "2nd-3rd century opus latericium brick-faced concrete across four storeys",
       "cladding": "Dressed travertine ground-floor taberna thresholds, marcapiano stringcourses and timber maeniana balconies",
       "plaster_colours": "Pointed salmon-red brick facade; red-and-ochre painted plaster inside piano nobile and lararium",
       "floors": "Cocciopesto ground tabernae and vat room; black-and-white geometric mosaic in 2nd-floor flats",
       "roofs": "Low-pitched terracotta tegulae and imbrices",
-      "source": "Pleiades 906299919; Claridge 2010 facts",
+      "source": "Pleiades 906299919; Packer 1968 / Claridge 2010 facts",
       "licence": "CC BY 3.0 / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "mat-tr-domus-san-crisogono",
@@ -164,13 +164,13 @@
     {
       "id": "mat-tr-casa-farnesina",
       "name": "Casa della Farnesina",
-      "lon": 12.46642,
-      "lat": 41.89428,
-      "walls": "Augustan opus reticulatum and later imperial brick riverfront retaining terraces",
-      "cladding": "Stuccoed travertine exedra columns and carved stucco vault reliefs",
-      "plaster_colours": "Cream stucco exterior; celebrated Third-Style cinnabar red, white and black painted cubicula",
-      "floors": "Black-and-white geometric mosaic and marble threshold slabs",
-      "roofs": "Pitched terracotta tiles over terraced cryptoporticus wings",
+      "lon": 12.46665,
+      "lat": 41.89440,
+      "walls": "Weathered Augustan opus reticulatum and brick foundation stubs buried and overbuilt in the 1st c. AD",
+      "cladding": "Exposed eroded rubble footings (no standing villa elevation in AD 320)",
+      "plaster_colours": "Unplastered weathered masonry footings",
+      "floors": "Compacted riverside earth over buried Augustan pavements",
+      "roofs": "None (buried ruin trace in AD 320)",
       "source": "Pleiades 975276181; Lanciani Tavola 20",
       "licence": "CC BY 3.0 / Public Domain",
       "status": "excavated"
@@ -178,8 +178,8 @@
     {
       "id": "mat-tr-cella-vinaria-nova",
       "name": "Cellae Vinariae Novae",
-      "lon": 12.46818,
-      "lat": 41.89336,
+      "lon": 12.46835,
+      "lat": 41.89348,
       "walls": "Heavy fireproof opus latericium brick-faced concrete riverfront wine vaults",
       "cladding": "Travertine quay coping, mooring bollards, pier bases and arched entrance voussoirs",
       "plaster_colours": "Bare pointed warm brick and protective ochre limewash inside cool vaults",
@@ -187,7 +187,7 @@
       "roofs": "Concrete barrel vaults under pitched terracotta tegulae",
       "source": "Lanciani Tavola 20; CIL VI 8826 (PD); Rickman 1971 facts",
       "licence": "Public Domain / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "mat-tr-balnea-ampelidis",
@@ -220,16 +220,16 @@
     {
       "id": "mat-tr-aurelian-fortifications",
       "name": "Aurelian Walls and Transtiberim Gates",
-      "lon": 12.46761,
-      "lat": 41.89224,
-      "walls": "3.5 m thick concrete faced in salvaged red-brown Roman brick (opus latericium) heightened to 12 m by Maxentius",
-      "cladding": "Dressed ivory Tivoli travertine arch voussoirs, quoins and cornices on Porta Septimiana, Porta Aurelia and Porta Portuensis",
+      "lon": 12.46980,
+      "lat": 41.88055,
+      "walls": "3.5 m thick concrete faced in salvaged red-brown Roman brick (opus latericium) at AD 320 Aurelian/Maxentian height (7.5 m curtain)",
+      "cladding": "Dressed ivory Tivoli travertine arch voussoirs, quoins and cornices on Porta Septimiana, Porta Aurelia and ancient Porta Portuensis",
       "plaster_colours": "Unplastered exposed brick curtains and towers; bare dressed travertine gate arches",
       "floors": "Polygonal basalt roadways passing through gate vaults; brick patrol wall-walk",
       "roofs": "Pitched terracotta roofs capping square projecting artillery towers and semicircular gate towers",
       "source": "Pleiades 529700371, 940826763, 732617291, 591390532; Dey 2011 facts",
       "licence": "CC BY 3.0 / published facts",
-      "status": "excavated"
+      "status": "reconstructed"
     }
   ]
 }

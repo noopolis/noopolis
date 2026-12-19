@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-interface BaseRecord {
+export interface BaseRecord {
   id?: string;
   lon?: number | null;
   lat?: number | null;
@@ -11,6 +11,8 @@ interface BaseRecord {
   source?: string;
   licence?: string;
   status?: string;
+  plan_basis?: string;
+  plan_source?: string;
   district?: string;
   name?: string;
   subject?: string;
@@ -34,6 +36,8 @@ interface DatasetFile {
 }
 
 const VALID_STATUS = new Set(["excavated", "attested_fur", "reconstructed", "guessed"]);
+const VALID_PLAN_BASIS = new Set(["excavated", "reconstructed from a published plan", "typological", "guess"]);
+const TYPOLOGICAL_SOURCE = /\b(comparative\s+typolog|typolog(y|ical)|prostyle\s+type\s+exemplar)\b/i;
 const FORBIDDEN_SOURCES = [/google\s*(earth|3d\s*tiles|maps|street\s*view)/i];
 const FORBIDDEN_IMAGE_LICENCES = [
   /cc\s*by-nc/i,
@@ -82,10 +86,43 @@ function checkLineLimitAndEmDash(filePath: string, label: string, errors: string
   }
 }
 
+/** Enforces honest plan_basis/status pairing: a typological or guessed plan can never carry the excavated label. */
+export function checkPlanHonesty(loc: string, rec: BaseRecord): string[] {
+  const out: string[] = [];
+  const basis = rec.plan_basis?.trim();
+  const status = rec.status?.trim();
+  const sourceText = `${rec.plan_source ?? ""} ${rec.source ?? ""}`;
+  if (basis !== undefined) {
+    if (!VALID_PLAN_BASIS.has(basis)) {
+      out.push(`${loc}: invalid plan_basis "${basis}" (expected excavated, reconstructed from a published plan, typological, or guess)`);
+    }
+    if (basis === "typological" && status === "excavated") {
+      out.push(`${loc}: typological plan can never carry status "excavated"`);
+    }
+    if (basis === "guess" && status !== "guessed") {
+      out.push(`${loc}: plan_basis "guess" must carry status "guessed", got "${String(status)}"`);
+    }
+    if (status === "guessed" && (basis === "excavated" || basis === "reconstructed from a published plan")) {
+      out.push(`${loc}: status "guessed" contradicts plan_basis "${basis}"`);
+    }
+    if (basis === "reconstructed from a published plan" && status === "excavated") {
+      out.push(`${loc}: plan_basis "reconstructed from a published plan" should not carry status "excavated"`);
+    }
+    if (basis === "excavated" && TYPOLOGICAL_SOURCE.test(sourceText)) {
+      out.push(`${loc}: plan_basis "excavated" contradicts typological plan_source "${sourceText.trim()}"`);
+    }
+  }
+  if (status === "excavated" && TYPOLOGICAL_SOURCE.test(sourceText)) {
+    out.push(`${loc}: typological source cannot carry status "excavated"`);
+  }
+  return out;
+}
+
 function checkRecord(
   file: string, idx: number, rec: BaseRecord, isImageFile: boolean, creditedFiles: Set<string>, errors: string[],
 ): void {
   const loc = `${file}[${idx}]`;
+  errors.push(...checkPlanHonesty(loc, rec));
   const hasCoords = typeof rec.lon === "number" && typeof rec.lat === "number";
   const hasPlace = Boolean(rec.address || rec.temple_or_place || rec.name || rec.subject);
   if (!hasCoords && !isImageFile && !hasPlace) {

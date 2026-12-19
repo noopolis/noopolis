@@ -19,6 +19,12 @@ import { cityById } from "./city-registry.ts";
 import { ROME_PAINTINGS_DATA } from "./rome-paintings-data.ts";
 import { resolveRomePaintings } from "./rome-paintings-placements.ts";
 import { ROME_TRANSTIBERIM_INSCRIPTIONS } from "./rome-transtiberim-inscriptions.ts";
+import { ROME_BRICK_LOOK } from "./skin-rome-landmarks.ts";
+
+const hexRgb = (hex: string): string => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255})`;
+};
 
 interface SourcePlace {
   id: string;
@@ -37,7 +43,7 @@ function inRing(pt: readonly [number, number], ring: readonly (readonly [number,
   return inside;
 }
 
-test("all 26 Transtiberim places, 3 Aurelian Wall gates and 7 Janiculum wall segments sit at true locations", () => {
+test("all 26 Transtiberim places, 3 Aurelian Wall gates and 8 Janiculum wall segments sit at true AD 320 locations", () => {
   const trUrl = new URL("../../../../../scripts/rome-sources/places-transtiberim.json", import.meta.url);
   const wallsUrl = new URL("../../../../../scripts/rome-sources/places-aurelian-walls.json", import.meta.url);
   const trSource = JSON.parse(readFileSync(trUrl, "utf8")) as { places: SourcePlace[] };
@@ -67,8 +73,8 @@ test("all 26 Transtiberim places, 3 Aurelian Wall gates and 7 Janiculum wall seg
     "Cellae Vinariae Novae", "Naumachia Augusti", "Balnea Ampelidis", "Transtiberim Commercial Insulae",
     "Porta Septimiana", "Porta Aurelia", "Porta Portuensis",
     "Aurelian Wall North Bank", "Aurelian Wall Corsini Slope", "Aurelian Wall Janiculum North",
-    "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall Portuensis West",
-    "Aurelian Wall Portuensis Tiber",
+    "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall South Straight",
+    "Aurelian Wall Portuensis West", "Aurelian Wall Portuensis Tiber",
   ]) {
     assert.ok(buildingNames.has(expected), `Missing Transtiberim building: ${expected}`);
   }
@@ -81,6 +87,15 @@ test("all 26 Transtiberim places, 3 Aurelian Wall gates and 7 Janiculum wall seg
   for (const expectedCover of ["Inter Duos Pontes", "Campus Codetanus", "Horti Caesaris"]) {
     assert.ok(coverNames.has(expectedCover), `Missing Transtiberim cover: ${expectedCover}`);
   }
+
+  // Ancient AD 320 Porta Portuensis sits south of 1644 Porta Portese (41.88394) at the true Aurelian site (~41.88055).
+  const portuensisArea = city.areas.find((a) => a.id === "porta-portuensis")!;
+  const [pLat] = city.projection.unproject(portuensisArea.at[0], portuensisArea.at[1]);
+  assert.ok(pLat < 41.8812, `Porta Portuensis must sit at AD 320 Aurelian gate (<41.8812), got ${pLat.toFixed(5)}`);
+  // Janiculum Watermills sit south of Via Aurelia on Lanciani Tavola 27 MOLINAE (<41.8881).
+  const millsArea = city.areas.find((a) => a.id === "janiculum-watermills")!;
+  const [mLat] = city.projection.unproject(millsArea.at[0], millsArea.at[1]);
+  assert.ok(mLat < 41.8881, `Janiculum Watermills must sit south of Via Aurelia (<41.8881), got ${mLat.toFixed(5)}`);
 
   // Tiber Island carries only its 4 sacred landmarks (no stray procedural insula blocks), all strictly dry.
   const island = map.water[0]![1]!;
@@ -117,10 +132,10 @@ test("Transtiberim AD 320 terrain calibrates alluvial flat to SITAR while preser
   for (const [site, lat, lon, lo, hi] of [
     ["Excubitorium Cohortis VII Vigilum", 41.88877, 12.47445, 11.2, 12.6],
     ["Domus San Crisogono", 41.88911, 12.47352, 11.2, 12.6],
-    ["Coriaria Septimiana / S. Cecilia", 41.88757, 12.47584, 11.2, 12.6],
-    ["Porta Portuensis", 41.88394, 12.47399, 11.4, 12.8],
+    ["Coriaria Septimiana / S. Cecilia", 41.88820, 12.47680, 11.2, 12.6],
+    ["Porta Portuensis (AD 320 site)", 41.88055, 12.46980, 11.0, 13.0],
     ["Sanctuary of the Syrian Gods (Janiculum slope)", 41.88439, 12.46558, 40.0, 46.0],
-    ["Janiculum Watermills (Janiculum crest)", 41.88860, 12.46380, 70.0, 77.0],
+    ["Janiculum Watermills (Janiculum crest)", 41.88778, 12.46345, 68.0, 79.0],
     ["Porta Aurelia (Janiculum summit)", 41.88844, 12.46151, 79.0, 86.0],
   ] as const) {
     const h = elevAsl(lat, lon);
@@ -138,10 +153,30 @@ test("Transtiberim status honesty, bespoke interiors, statues, finishes and CIL 
   assert.equal(byName("Temple of Aesculapius").status, "reconstructed");
   assert.equal(byName("Temple of Veiovis").status, "guessed");
   assert.equal(byName("Balnea Ampelidis").status, "guessed");
+  assert.equal(byName("Coriaria Septimiana").status, "reconstructed");
+  assert.equal(byName("Naumachia Augusti").status, "guessed");
   assert.equal(byName("Transtiberim Commercial Insulae").status, "attested_fur");
   assert.equal(byName("Porta Septimiana").status, "excavated");
   assert.equal(byName("Porta Aurelia").status, "reconstructed");
   assert.equal(byName("Porta Portuensis").status, "reconstructed");
+
+  // AD 320 accuracy guards: Aurelian wall at 7.5 m (pre-Honorian), Naumachia dry ruin, Farnesina buried ruin, Lucus Phase 2.
+  const wallN = byName("Aurelian Wall Janiculum North");
+  assert.ok((wallN.top - wallN.base) * CITY_UNIT <= 8.5, "AD 320 Aurelian Wall must stand at ~7.5 m, not 12 m Honorian");
+  const naumachia = byName("Naumachia Augusti");
+  assert.equal(naumachia.use, "ruin", "Naumachia Augusti is a dry silted ruin in AD 320");
+  const naumMesh = citySolids();
+  mapLandmark(map, naumachia)!.draw(naumMesh, map, naumachia);
+  const waterCss = hexRgb(ROME_BRICK_LOOK.water);
+  assert.ok(!naumMesh.faces.some((f) => f.paint.css === waterCss), "Naumachia Augusti must have no water basin in AD 320");
+  const farnesina = byName("Casa della Farnesina");
+  assert.equal(farnesina.use, "ruin", "Casa della Farnesina was buried in 1st c. AD");
+  assert.ok((farnesina.top - farnesina.base) * CITY_UNIT <= 2.5, "Casa della Farnesina must only show low buried footing traces");
+
+  // Temple of Aesculapius has no generic door stamped on podium steps, and flanking wing columns support outer wing roofs.
+  const aesc = byName("Temple of Aesculapius");
+  const aescLm = mapLandmark(map, aesc)!;
+  assert.equal(aescLm.noDoor, true, "Temple of Aesculapius must suppress ground door box on podium steps");
 
   // All 16 Transtiberim material profiles registered; unrelated buildings remain untouched.
   for (const name of [
@@ -186,19 +221,52 @@ test("Transtiberim status honesty, bespoke interiors, statues, finishes and CIL 
     assert.ok(!fl.faces.some((f) => f.paint.css === "rgb(158,198,189)"), `${placeId} has modern monitor colour`);
   }
 
+  // Excubitorium cutaway renders both black basalt marine mosaic tesserae and clear hexagonal fountain water in the courtyard!
+  const excubFloor = footprintFloor(scene.buildings.get("tr-excubitorium")! as Parameters<typeof footprintFloor>[0], 0);
+  assert.ok(excubFloor.faces.some((f) => f.paint.css === "rgb(50,49,48)"), "Excubitorium cutaway must draw dark marine mosaic tiles");
+  assert.ok(excubFloor.faces.some((f) => f.paint.css === waterCss), "Excubitorium cutaway must draw hexagonal fountain water");
+
+  // Lucus Furrinae AD 320 Phase 2 cutaway excludes AD 350-363 octagonal chapel / Chronos-Aion / Osiris.
+  const lucusFloor = footprintFloor(scene.buildings.get("tr-lucus-furrinae")! as Parameters<typeof footprintFloor>[0], 0);
+  assert.ok(!lucusFloor.labels.some((l) => /Octagonal|Chronos|Osiris/i.test(l.name)), "Lucus Furrinae must use AD 320 Phase 2");
+
+  // Buried Casa della Farnesina carries no active household (replaced by AD 320 Insula Viae Aureliae).
+  assert.equal(scene.buildings.has("domus-farnesina"), false, "buried Casa della Farnesina must not host an active household");
+  assert.ok(scene.buildings.has("insula-via-aurelia"), "AD 320 Insula Viae Aureliae placed");
+
   // Insula Santa Cecilia Floor 2 cutaway renders piano nobile Triclinium with non-teal Roman wool bedding.
   const ceciliaF2 = footprintFloor(scene.buildings.get("insula-santa-cecilia")! as Parameters<typeof footprintFloor>[0], 1);
   assert.ok(ceciliaF2.labels.some((l) => l.name === "Triclinium"), "Insula Santa Cecilia Floor 2 has Triclinium");
   assert.ok(!ceciliaF2.faces.some((f) => f.paint.css === "#6f9e9c"), "Insula Santa Cecilia never uses modern teal sheets");
 
-  // Aurelian Wall steep Janiculum segment & gates draw solid terrain-following geometry without floating.
-  for (const name of ["Aurelian Wall Janiculum North", "Porta Aurelia", "Janiculum Watermills", "Sanctuary of the Syrian Gods"]) {
+  // Aurelian Wall uses GPU instancing for its projecting square towers and keeps Transtiberim inline vertices bounded.
+  const wallSolids = citySolids();
+  wallSolids.instances = [];
+  mapLandmark(map, wallN)!.draw(wallSolids, map, wallN);
+  assert.ok(wallSolids.instances.length >= 10, `Aurelian Wall must GPU-instance projecting towers, got ${wallSolids.instances.length}`);
+  assert.ok(wallSolids.vertexCount <= 4000, `Aurelian Wall segment inline verts must stay lean (<=4000), got ${wallSolids.vertexCount}`);
+
+  // All 27 Transtiberim landmarks stay within the per-district instanced vertex budget (<= 80k vs 132k in Round 1).
+  let trInline = 0;
+  for (const name of [
+    "Tiber Island Ship Prow", "Temple of Aesculapius", "Temple of Faunus", "Temple of Veiovis",
+    "Excubitorium Cohortis VII Vigilum", "Coriaria Septimiana", "Janiculum Watermills", "Aqua Traiana",
+    "Sanctuary of the Syrian Gods", "Insula Santa Cecilia", "Domus San Crisogono", "Casa della Farnesina",
+    "Cellae Vinariae Novae", "Naumachia Augusti", "Balnea Ampelidis", "Transtiberim Commercial Insulae",
+    "Porta Septimiana", "Porta Aurelia", "Porta Portuensis",
+    "Aurelian Wall North Bank", "Aurelian Wall Corsini Slope", "Aurelian Wall Janiculum North",
+    "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall South Straight",
+    "Aurelian Wall Portuensis West", "Aurelian Wall Portuensis Tiber",
+  ]) {
     const b = byName(name);
     const lm = mapLandmark(map, b);
     assert.ok(lm, `Missing landmark builder for ${name}`);
     const solids = citySolids();
+    solids.instances = [];
     lm.draw(solids, map, b);
-    assert.ok(solids.vertexCount > 200, `${name} must draw rich geometry`);
+    trInline += solids.vertexCount;
+    assert.ok(solids.vertexCount > 200, `${name} must draw solid geometry`);
   }
+  assert.ok(trInline <= 80_000, `Transtiberim per-district inline vertex budget (<=80k) exceeded: ${trInline}`);
   assert.ok(landmarkBuilders["rome/aurelian-wall"], "rome/aurelian-wall registered");
 });

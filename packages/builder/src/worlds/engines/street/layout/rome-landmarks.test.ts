@@ -17,11 +17,11 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 103 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 104 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 103);
+  assert.equal(entries.length, 104);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -34,7 +34,8 @@ test("all 103 AD 320 Rome landmarks draw valid geometry, terrain elevation and n
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    assert.ok(Number.isFinite(top) && top > building.base + 2, `${areaId} top=${top} base=${building.base}`);
+    const minRise = building.use === "ruin" ? 0.5 : 2;
+    assert.ok(Number.isFinite(top) && top > building.base + minRise, `${areaId} top=${top} base=${building.base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);
@@ -255,5 +256,5 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
     if (coreIds.has(areaId)) coreVerts += v;
   }
   assert.ok(coreVerts < 300_000, `Core Rome landmark vertex budget exceeded: ${coreVerts}`);
-  assert.ok(totalVerts < 850_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
+  assert.ok(totalVerts < 750_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
 });
