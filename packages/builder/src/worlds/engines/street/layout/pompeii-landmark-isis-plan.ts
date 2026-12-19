@@ -81,7 +81,7 @@ const rect = (u0: number, v0: number, u1: number, v1: number): readonly Point2[]
   [u0, v0], [u1, v0], [u1, v1], [u0, v1],
 ];
 
-/** Exact 15-vertex outer perimeter in local metres (CCW in +x/+z), clear of Via del Tempio d'Iside, #930, #932 and #1. */
+/** Exact 15-vertex outer perimeter in local metres (CCW in +x/+z), clear of Via del Tempio d'Iside, r8-i7-p26, Samnite Palaestra and Large Theatre. */
 export const ISIS_OUTER_UV: readonly Point2[] = [
   [-19.35, -9.50],
   [-12.15, -9.50],

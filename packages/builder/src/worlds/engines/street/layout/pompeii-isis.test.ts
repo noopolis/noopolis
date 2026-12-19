@@ -1,7 +1,7 @@
 // Guards for Temple of Isis (VIII.7.28) AD 79 rebuild & Pompeii sacred/public interior authenticity:
 // 1. Per-building-type modern prop & modern room-name deny-list across all Pompeii sacred and public buildings.
 // 2. Graph + 3D physical wall-clearance reachability from street entrance B through every excavated Isis threshold.
-// 3. Zero neighbour overlap (Large Theatre, Samnite Palaestra, House #930, Via del Tempio d'Iside) & verified finishes/paintings.
+// 3. Zero neighbour overlap (Large Theatre, Samnite Palaestra, house r8-i7-p26, Via del Tempio d'Iside) & verified finishes/paintings.
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,12 +11,25 @@ import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { resolveCityPaintings } from "./ancient-paintings-registry.ts";
 import { PaintingAtlasLayer } from "./ancient-paintings-types.ts";
 import { landmarkBaseY } from "./city-landmark-kit.ts";
-import { cityMap } from "./city-map-data.ts";
+import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { cityMapScene } from "./city-map-scene.ts";
+import { pompeiiHouse } from "./pompeii-house-plan.ts";
 import {
   ISIS_ROOMS, ISIS_THRESHOLDS, drawTempleOfIsis, isisReachableRooms, isisToUv,
 } from "./pompeii-landmark-isis.ts";
+
+// Eastern neighbour of Temple of Isis (P-LOD parcel r8-i7-p26, VIII.7.26); looked up by P-LOD id or footprint point, never a bake index.
+const ISIS_EAST_PLOT_ID = "r8-i7-p26";
+const ISIS_EAST_PROBE: Point2 = [0.7, 85.8];
+
+function findIsisEastHouse(buildings: readonly MapBuilding[]): MapBuilding | undefined {
+  const byPlot = buildings.find((b) => !b.hidden && !b.outline && pompeiiHouse(b)?.id === ISIS_EAST_PLOT_ID);
+  const hit = byPlot ?? buildings.find((b) => !b.hidden && !b.outline && b.use === "house" && inFootprint(ISIS_EAST_PROBE, b.rings));
+  if (!hit || hit.use !== "house") return undefined;
+  const [u, v] = isisToUv(hit.centre);
+  return u > 10 && u < 32 && Math.abs(v - 18.8) < 10 ? hit : undefined;
+}
 
 // Per-building-type deny-list of modern kit fixtures never permitted inside ancient Pompeii sacred or public buildings.
 const COMMON_MODERN_PROPS = [
@@ -159,11 +172,31 @@ describe("Temple of Isis (VIII.7.28) and Pompeii sacred/public authenticity guar
     }
   });
 
-  it("keeps Temple of Isis geometry clear of Large Theatre, Samnite Palaestra, House #930 and Via del Tempio d'Iside", () => {
+  it("resolves eastern neighbour r8-i7-p26 by P-LOD id and position rather than a stale building index", () => {
+    const eastHouse = findIsisEastHouse(map.buildings);
+    assert.ok(eastHouse, `Missing eastern neighbour ${ISIS_EAST_PLOT_ID} beside Temple of Isis`);
+    expect(pompeiiHouse(eastHouse)?.id).toBe(ISIS_EAST_PLOT_ID);
+    expect(inFootprint(ISIS_EAST_PROBE, eastHouse.rings)).toBe(true);
+    expect(eastHouse.name).toBeUndefined();
+    const [u, v] = isisToUv(eastHouse.centre);
+    expect(u).toBeGreaterThan(15);
+    expect(u).toBeLessThan(28);
+    expect(v).toBeGreaterThan(12);
+    expect(v).toBeLessThan(26);
+
+    // Reordering buildings or putting a different building at the old index must never fool the lookup.
+    const reordered = [...map.buildings].reverse();
+    expect(findIsisEastHouse(reordered)?.centre).toEqual(eastHouse.centre);
+    const withoutEast = map.buildings.filter((b) => b !== eastHouse);
+    expect(findIsisEastHouse(withoutEast)).toBeUndefined();
+  });
+
+  it("keeps Temple of Isis geometry clear of Large Theatre, Samnite Palaestra, house r8-i7-p26 and Via del Tempio d'Iside", () => {
     const isis = map.buildings.find((b) => b.name === "Temple of Isis")!;
     const theatre = map.buildings.find((b) => b.name === "Large Theatre")!;
     const palaestra = map.buildings.find((b) => b.name === "Area et porticus of Vibius Vinicus")!;
-    const eastHouse = map.buildings[930]!;
+    const eastHouse = findIsisEastHouse(map.buildings);
+    assert.ok(eastHouse, `Expected eastern neighbour ${ISIS_EAST_PLOT_ID}`);
     const solids = citySolids();
     solids.tag("temple-of-isis");
     drawTempleOfIsis(solids, map, isis);
@@ -175,7 +208,7 @@ describe("Temple of Isis (VIII.7.28) and Pompeii sacred/public authenticity guar
         expect(v, `Face vertex protrudes into Via del Tempio d'Iside (v=${v.toFixed(2)})`).toBeGreaterThan(-10.85);
         expect(inFootprint(pt, theatre.rings), "Temple of Isis overlaps Large Theatre").toBe(false);
         expect(inFootprint(pt, palaestra.rings), "Temple of Isis overlaps Samnite Palaestra").toBe(false);
-        expect(inFootprint(pt, eastHouse.rings), "Temple of Isis overlaps eastern neighbour #930").toBe(false);
+        expect(inFootprint(pt, eastHouse.rings), `Temple of Isis overlaps eastern neighbour ${ISIS_EAST_PLOT_ID}`).toBe(false);
       }
     }
   });
