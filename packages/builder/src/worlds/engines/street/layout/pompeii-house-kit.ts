@@ -5,6 +5,7 @@ import { drawHouse } from "./ancient-house-kit.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import type { MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import {
   drawBakeryCourt, drawHospitiumGuestRoom, drawKneadingRoom, drawLatrineRoom,
@@ -17,6 +18,7 @@ import type { FitRecord, FitReport } from "./pompeii-food-trade-fit.ts";
 import { drawTavernDining, drawThermopoliumRoom } from "./pompeii-food-trade-kit.ts";
 import { drawBackStoreRoom, drawTabernaRoom } from "./pompeii-taberna-kit.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
+import { drawPompeiiWorkAndBathFittings } from "./pompeii-work-house-fittings.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", bronze = "#5c6858", red = "#9e3824", marble = "#ece4d4";
@@ -221,7 +223,8 @@ function furnishFoodTradeRoom(
 }
 
 export interface PompeiiHouseMeshOptions {
-  wallCap?: number;
+  wallCap?: number | undefined;
+  building?: MapBuilding | undefined;
   /** Receives one record per food-trade fixture group, so a dropped or shrunk fixture never goes unreported. */
   onFit?: (record: FitRecord) => void;
 }
@@ -259,6 +262,7 @@ export function pompeiiHouseMesh(
   if (plan.special === "faun" && detail) faunDetails(m, plan.id, plan.height, opts?.wallCap);
   if (plan.special === "ceii" && detail) ceiiDetails(m, plan.id);
   if (twoLevels) workplace(m, plan.special === "stair", detail, cutaway);
+  if (detail) drawPompeiiWorkAndBathFittings(m, plan, opts?.building);
   return m;
 }
 

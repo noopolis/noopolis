@@ -14,8 +14,13 @@ import {
 } from "./pompeii-food-trade-data.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse, type PompeiiHouse } from "./pompeii-house-plan.ts";
+import { pompeiiWorkLabels } from "./pompeii-work-house-fittings.ts";
+import { pompeiiBathsOpenFinish, pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
+import { pompeiiWorkSpec, type CutawayLabelSpec } from "./pompeii-work-registry.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import type { StreetBuilding } from "./street-scene.ts";
+
+export type { CutawayLabelSpec } from "./pompeii-work-registry.ts";
 
 interface VisitEntry { building: StreetBuilding; shell: CitySolids }
 interface VisitSource<V extends VisitEntry = VisitEntry> {
@@ -36,11 +41,6 @@ function mapIndex(id: string): number | undefined {
 export const CUTAWAY_WALL_CAP = 3.05;
 /** Interior wall cap height in scene units (2.4 m per unit). */
 export const CUTAWAY_LEVEL_H = CUTAWAY_WALL_CAP / CITY_UNIT;
-
-export interface CutawayLabelSpec {
-  readonly name: string;
-  readonly local: Point2;
-}
 
 const USE_LABEL: Partial<Record<RoomUse, string>> = {
   fauces: "Fauces",
@@ -140,12 +140,28 @@ export function pompeiiStreetDoor(map: CityMap, building: MapBuilding | undefine
   return undefined;
 }
 
+function mergeLabels(plan: PompeiiHouse, building?: MapBuilding): CutawayLabelSpec[] {
+  const work = pompeiiWorkLabels(plan, building);
+  if (!work?.length) return defaultLabels(plan);
+  if (!plan.domus) return work;
+  const seen = new Set(work.map((l) => l.name));
+  const out = [...work];
+  for (const label of defaultLabels(plan)) {
+    if (out.length >= 8) break;
+    if (seen.has(label.name)) continue;
+    seen.add(label.name);
+    out.push(label);
+  }
+  return out;
+}
+
 /** Builds cutaway FloorFixtures carrying the exact Pompeii house interior geometry in frame-local coordinates. */
 export function pompeiiHouseCutawayFixtures(
   plan: PompeiiHouse,
   buildingBase: number,
   frame: PlaceFrame,
   customLabels?: readonly CutawayLabelSpec[],
+  building?: MapBuilding,
 ): FloorFixtures[] {
   const floorBase = frame.levels[0] ?? (GROUND_Y + buildingBase + plan.sill);
   const toLocal = (p: readonly number[]): Point3 => {
@@ -157,12 +173,12 @@ export function pompeiiHouseCutawayFixtures(
   let builtFaces: MeshFace[] | undefined;
   const cutawayFaces = (): MeshFace[] => {
     if (!builtFaces) {
-      const mesh = pompeiiHouseMesh(plan, true, undefined, { wallCap });
+      const mesh = pompeiiHouseMesh(plan, true, undefined, { wallCap, building });
       builtFaces = mesh.faces.map((face) => ({ ...face, points: face.points.map(toLocal) }));
     }
     return builtFaces;
   };
-  const labelSpecs = customLabels ?? CURATED_CUTAWAY_LABELS[plan.id] ?? defaultLabels(plan);
+  const labelSpecs = customLabels ?? CURATED_CUTAWAY_LABELS[plan.id] ?? mergeLabels(plan, building);
   const labels: FloorFixtures["labels"] = labelSpecs.map(({ name, local: [lx, lz] }) => ({
     name,
     at: toLocal([lx, 1.35, lz]),
@@ -186,12 +202,16 @@ export function domusCutawayOverrides(map: CityMap, building: MapBuilding | unde
     openFloors: [0],
     storeys: 1,
     levels: [floorBase, floorBase + levelH],
-    fixtures: (frame) => pompeiiHouseCutawayFixtures(plan, building.base, frame),
+    fixtures: (frame) => pompeiiHouseCutawayFixtures(plan, building.base, frame, undefined, building),
   };
 }
 
-function cleanDomusTitle(raw: string | undefined, plan: PompeiiHouse): string {
-  if (raw && !raw.endsWith("\\")) return raw;
+const GENERIC_TITLES = new Set(["Workshop", "Shop", "Ruin", "Office building", "Warehouse", "Canal house", "Officina"]);
+
+function cleanDomusTitle(raw: string | undefined, plan: PompeiiHouse, building?: MapBuilding): string {
+  const spec = pompeiiWorkSpec(plan, building);
+  if (raw && !raw.endsWith("\\") && !GENERIC_TITLES.has(raw)) return raw;
+  if (spec) return spec.title;
   if (plan.id === "r1-i6-p15") return "Casa dei Ceii (I.6.15)";
   if (plan.special === "lupanar") return "Lupanar (VII.12.18)";
   if (plan.special === "stair") return "Lupanar Stair Entry (VII.12.20)";
@@ -225,7 +245,7 @@ function openPompeiiDomusVisit(map: CityMap, b: MapBuilding, plan: PompeiiHouse,
     storeys: 1, openFloors: [0], fill: false,
     kind: plan.domus ? "house" : "office", scale: RESIDENT_SCALE, body: PEOPLE_SCALE,
     floors: [[]], spare: () => ({ type: "storage", name: "Cella", people: [] }),
-    fixtures: (frame) => pompeiiHouseCutawayFixtures(plan, b.base, frame),
+    fixtures: (frame) => pompeiiHouseCutawayFixtures(plan, b.base, frame, undefined, b),
   });
   const shell = citySolids();
   shell.tag(id);
@@ -235,14 +255,18 @@ function openPompeiiDomusVisit(map: CityMap, b: MapBuilding, plan: PompeiiHouse,
   const { frame } = footprint;
   const [l, r, n, f] = frameBox(frame), x = (l + r) * 0.5, z = (n + f) * 0.5;
   const top = housePoint(plan, b.base, [0, plan.height + 0.38, 0])[1];
-  const finish = pompeiiInteriorFinishes[plan.planKind === "atrium-peristyle" ? "peristyle-domus" : plan.planKind === "atrium" ? "atrium-domus" : "taberna-house"];
+  const spec = pompeiiWorkSpec(plan, b);
+  const isBath = spec?.kind === "suburban-baths" || spec?.kind === "sarno-baths" || spec?.kind === "republican-baths";
+  const finish = isBath ? pompeiiBathsOpenFinish
+    : spec && !plan.domus ? pompeiiWorkOpenFinish
+    : pompeiiInteriorFinishes[plan.planKind === "atrium-peristyle" ? "peristyle-domus" : plan.planKind === "atrium" ? "atrium-domus" : "taberna-house"];
   const building: StreetBuilding = {
-    id, name: cleanDomusTitle(rawTitle ?? b.name, plan), kind: plan.domus ? "house" : "office", use: b.use,
-    cityArchitecture: "roman",
+    id, name: cleanDomusTitle(rawTitle ?? b.name, plan, b), kind: plan.domus ? "house" : "office", use: b.use,
     members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
+    cityArchitecture: "roman",
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
     entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + 0.4, z], unitSites: [],
-    visit: visitDescription(plan),
+    visit: spec?.visit ?? visitDescription(plan),
     ...(finish && { finish }),
   };
   return { building, shell };
@@ -267,7 +291,7 @@ export function withPompeiiDomusVisits<T extends VisitSource>(
     title: (id: string) => {
       const b = resolveBuilding(id);
       const plan = b && !isLandmark(b) ? pompeiiHouse(b) : undefined;
-      return plan ? cleanDomusTitle(inner.title(id), plan) : inner.title(id);
+      return plan ? cleanDomusTitle(inner.title(id), plan, b) : inner.title(id);
     },
     open: (id: string) => {
       const b = resolveBuilding(id);

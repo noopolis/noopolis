@@ -83,7 +83,7 @@ function findBuildingForInscription(
 }
 
 function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] | null {
-  if (b.name !== "Casa col Cave canem") return null;
+  if (b.name !== "Casa col Cave canem" && b.name !== "Fullonica of Stephanus") return null;
   const plan = pompeiiHouse(b);
   if (!plan) return null;
   const mesh = pompeiiHouseMesh(plan, false), base = GROUND_Y + b.base + plan.sill;
@@ -91,7 +91,13 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
     const p = housePoint(plan, b.base, [x, 0, z]);
     return { x: p[0], z: p[2], half: (w * 0.5 + 0.58) / CITY_UNIT };
   });
-  const out: WallSegment[] = [];
+  const isBlocked = (a: Point2, p: Point2, normal: Point2): boolean => [0.35, 1.15, 1.85].some((d) => {
+    const probe: Point2 = [(a[0] + p[0]) * 0.5 + normal[0] * d, (a[1] + p[1]) * 0.5 + normal[1] * d];
+    return map.buildingsNear(probe[0], probe[1], 1).some(
+      (o) => o !== b && !o.hidden && !o.outline && o.top > b.base + 0.8 && inFootprint(probe, o.rings),
+    );
+  });
+  const out: WallSegment[] = [], upper: WallSegment[] = [];
   let edgeCounter = 0;
   for (const [ownerId, owner] of mesh.owners) {
     if (!ownerId.startsWith(`${plan.id}/wall/`)) continue;
@@ -99,43 +105,36 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
       if (face.points.length !== 4) continue;
       const ys = face.points.map((p) => p[1] ?? 0);
       const yMin = Math.min(...ys), yMax = Math.max(...ys);
-      // Solid exterior pier band (y ~ 0.84..height) already cut around open street doorways by ancient-house-kit.
-      if (yMin < 0.72 || yMin > 0.96 || yMax < 2.2) continue;
+      const isPier = yMin >= 0.72 && yMin <= 0.96 && yMax >= 2.2;
+      const isUpper = !isPier && yMin >= 2.4 && yMax >= yMin + 1.0;
+      if (!isPier && !isUpper) continue;
       const p0 = housePoint(plan, b.base, face.points[0]!), p1 = housePoint(plan, b.base, face.points[1]!);
-      let a: Point2 = [p0[0], p0[2]], p: Point2 = [p1[0], p1[2]];
-      let len = Math.hypot(p[0] - a[0], p[1] - a[1]);
-      if (len < 0.36) continue;
-      // Trim pier ends that tuck behind projecting tuff/brick doorway jambs so notices stay on clear plaster.
-      const ux = (p[0] - a[0]) / len, uz = (p[1] - a[1]) / len;
-      let t0 = 0, t1 = len;
-      for (const d of streetDoors) {
-        const proj = (d.x - a[0]) * ux + (d.z - a[1]) * uz;
-        const perp = Math.abs((d.x - a[0]) * -uz + (d.z - a[1]) * ux);
-        if (perp > 0.35) continue;
-        if (proj < len * 0.5) t0 = Math.max(t0, proj + d.half);
-        else t1 = Math.min(t1, proj - d.half);
+      let a: Point2 = [p0[0], p0[2]], p: Point2 = [p1[0], p1[2]], len = Math.hypot(p[0] - a[0], p[1] - a[1]);
+      if (len < (isPier ? 0.36 : 0.65)) continue;
+      if (isPier) {
+        const ux = (p[0] - a[0]) / len, uz = (p[1] - a[1]) / len;
+        let t0 = 0, t1 = len;
+        for (const d of streetDoors) {
+          const proj = (d.x - a[0]) * ux + (d.z - a[1]) * uz, perp = Math.abs((d.x - a[0]) * -uz + (d.z - a[1]) * ux);
+          if (perp <= 0.35) { if (proj < len * 0.5) t0 = Math.max(t0, proj + d.half); else t1 = Math.min(t1, proj - d.half); }
+        }
+        if (t1 - t0 < 0.22) continue;
+        a = [a[0] + ux * t0, a[1] + uz * t0]; p = [p0[0] + ux * t1, p0[2] + uz * t1]; len = t1 - t0;
       }
-      if (t1 - t0 < 0.22) continue;
-      a = [a[0] + ux * t0, a[1] + uz * t0]; p = [p0[0] + ux * t1, p0[2] + uz * t1]; len = t1 - t0;
       const normal = outerNormal(a, p, b.rings);
-      const blocked = [0.35, 1.15, 1.85].some((d) => {
-        const probe: Point2 = [(a[0] + p[0]) * 0.5 + normal[0] * d, (a[1] + p[1]) * 0.5 + normal[1] * d];
-        return map.buildingsNear(probe[0], probe[1], 1).some(
-          (o) => o !== b && !o.hidden && !o.outline && o.top > b.base + 0.8 && inFootprint(probe, o.rings),
-        );
-      });
-      if (blocked) continue;
-      out.push({ a, b: p, normal, yBase: base, len, edgeIndex: edgeCounter++, indoor: false });
+      if (isBlocked(a, p, normal)) continue;
+      const yBase = isPier ? base : base + yMin / CITY_UNIT - 0.36;
+      (isPier ? out : upper).push({ a, b: p, normal, yBase, len, edgeIndex: edgeCounter++, indoor: false });
     }
   }
-  return out.length ? out : null;
+  return out.length ? out : (upper.length ? upper : null);
 }
 
 function buildingWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
   if (b.name === "Temple of Isis") return [isisInscriptionWallSegment(map, b)];
-  if (mapLandmark(map, b)) return extractLandmarkWallSegments(map, b);
   const housePiers = houseExteriorWallSegments(map, b);
   if (housePiers) return housePiers;
+  if (mapLandmark(map, b)) return extractLandmarkWallSegments(map, b);
   const outer = b.rings[0] ?? [];
   const base = GROUND_Y + b.base;
   const out: WallSegment[] = [];

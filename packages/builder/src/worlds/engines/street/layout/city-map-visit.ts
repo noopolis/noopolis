@@ -200,7 +200,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
   const roman = isRomanCity(map.city);
   const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
-  const romanPlan = !home && roman ? romanPlanOf(b, storeysOf(floor, eave), area, map.city) : undefined;
+  const romanPlan = !home && roman ? romanPlanOf(b, storeysOf(floor, eave), area, map) : undefined;
   const plan: Plan = home ?? romanPlan ?? planOf(b, storeysOf(floor, eave), area);
   const finish = (home && homeFinish(home.type)) ?? romanPlan?.finish;
   const visitFixtures = home?.fixtures ?? romanPlan?.fixtures;
@@ -209,6 +209,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
     spare: home?.spare ?? romanPlan?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
     ...(romanPlan?.openFloors && { openFloors: romanPlan.openFloors }),
+    ...(romanPlan?.noStubs && { noStubs: true }),
     ...(visitFixtures && { fixtures: visitFixtures }), ...(home && { windows: windowColumns(map, b) }),
   });
   const { frame } = footprint;

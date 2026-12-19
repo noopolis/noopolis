@@ -55,7 +55,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       const house = map.city === "pompeii" ? pompeiiHouse(site.building) : undefined;
-      if (house && (!landmark || house.special === "faun" || house.special === "placidus" || house.special === "modestus")) {
+      if (house && (!landmark || house.special === "faun" || house.special === "placidus" || house.special === "modestus" || house.id === "r1-i6-p7")) {
         interiors.set(place.id, site.building.index);
       }
       else if (map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }

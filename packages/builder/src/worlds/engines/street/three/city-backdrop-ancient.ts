@@ -54,7 +54,7 @@ export function drawPompeiiHouse(sink: BackdropSink,b: MapBuilding,detail: boole
   const plan = pompeiiHouse(b);
   if (!plan) return false;
   // Use the shared mesh encoder so per-face material and lamp channels survive the tile handoff.
-  const mesh = pompeiiHouseMesh(plan,detail);
+  const mesh = pompeiiHouseMesh(plan,detail,undefined,{ building: b });
   if (map && detail) {
     entranceSteps(mesh,plan,(x,z) => (b.base+plan.sill-map.groundOffset(...plan.world(x,z)))*CITY_UNIT);
     streetRelief(mesh,plan,plan.height,(x,z) => {
