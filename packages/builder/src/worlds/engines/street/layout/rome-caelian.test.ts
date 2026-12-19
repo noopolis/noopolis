@@ -127,6 +127,21 @@ test("the Caelian landmarks draw within the per-district inline vertex budget", 
     total += solids.vertexCount;
     assert.ok(solids.vertexCount >= 120, name + " drew too few vertices (" + solids.vertexCount + ")");
   }
-  assert.ok(total <= 120_000, "Caelian inline vertex budget exceeded: " + total);
+  // Measured 84,789 for these 28 landmarks (156,387 with every wall and arcade segment of the 83 landmark rows).
+  assert.ok(total <= 90_000, "Caelian inline vertex budget exceeded: " + total);
   assert.ok(landmarkBuilders["rome/lateran-basilica"] && landmarkBuilders["rome/claudium"], "Caelian builders are registered");
+});
+
+test("a map without the Caelian does not turn base blocks under its landmark points into Caelian landmarks", () => {
+  const map = cityMap("rome"), city = cityById("rome");
+  assert.ok(map.inner, "the full map records the box before the Caelian");
+  const point = city.areas.find((a) => a.id === "claudium" && a.role === "landmark")!.at;
+  // An ordinary unnamed block standing on the Claudium point, as the base fabric did before the district replaced it.
+  const model = map.buildings.find((b) => !b.name && b.index < BASE_BUILDINGS && b.rings[0])!;
+  const half = 20, ring: [number, number][] = [[point[0] - half, point[1] - half], [point[0] + half, point[1] - half], [point[0] + half, point[1] + half], [point[0] - half, point[1] + half]];
+  const block = { ...model, rings: [ring], index: map.buildings.length + 1 };
+  const full = { ...map, buildings: [...map.buildings.filter((b) => b.name !== "Claudium"), block] };
+  const hidden = { ...map, bounds: map.inner!, buildings: [block] };
+  assert.ok(mapLandmark(full, block), "with the Caelian in the map its Claudium point makes the block a landmark");
+  assert.equal(mapLandmark(hidden, block), undefined, "an ordinary block drawn as the Claudium in a map without the Caelian");
 });
