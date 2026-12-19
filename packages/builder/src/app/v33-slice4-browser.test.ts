@@ -85,7 +85,13 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         assert.equal(await cards.count(), 2, "one Continue working card per saved project");
         const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
         assert.equal(first.y === second.y, !phone, size + (phone ? ": cards stack" : ": cards sit in a row"));
-        for (const name of ["Settings", "Library"]) await page.getByRole("group", { name: "Quick links" }).getByRole(name === "Library" ? "link" : "button", { name, exact: true }).waitFor();
+        // The open project's World settings and Session settings, as the design has them; app Settings and the
+        // Library stay in the footer.
+        const settings = page.getByRole("group", { name: "Settings of " + saved[0]!.name });
+        for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]])
+          assert.match((await settings.getByRole("link", { name: label, exact: true }).getAttribute("href")) ?? "", new RegExp("project=" + saved[0]!.id + "&panel=" + panel));
+        for (const [role, name] of [["link", "Library"], ["button", "Settings"], ["button", "Open saved"]] as const)
+          await page.locator(".v33h-footer").getByRole(role, { name, exact: true }).waitFor();
         await fits("home");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: home passes axe`);
 
@@ -112,7 +118,12 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         await page.getByRole("heading", { name: "Configure your team" }).waitFor();
         assert.equal(await page.locator(".v33h-steps .lit").count(), 2);
         const name = page.getByRole("textbox", { name: "Simulation name" });
-        assert.equal(await name.evaluate((el) => el === document.activeElement), true, "focus lands on the name");
+        // Focus lands on the step's title, so the name shows its pencil and no focus ring until someone edits it.
+        assert.equal(await page.evaluate(() => document.activeElement?.id), "starter-title", "focus lands on the title");
+        await page.locator(".v33h-name-pencil .icon").waitFor();
+        // The world and session rows read the clock the new team's session compiles to.
+        await page.locator(".v33h-row", { hasText: / · Day 1 · \d\d:\d\d ›$/ }).waitFor();
+        await page.locator(".v33h-row", { hasText: /^\d+(\.\d+)? s steps · Local simulation ›$/ }).waitFor();
         await name.fill("Test team");
         const kinds = page.getByRole("group", { name: "What you are building" });
         assert.equal(await kinds.getByRole("button", { name: "Team", exact: true }).getAttribute("aria-pressed"), "true");
@@ -131,6 +142,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         await page.getByRole("heading", { name: "Review your team" }).waitFor();
         assert.equal(await page.locator(".v33h-steps .lit").count(), 3);
         assert.equal(await page.locator(".v33h-setup .v33h-name").innerText(), "Test team", "the name carries to review");
+        await page.getByText(/^Preview · (Sample configuration|Empty start)$/).waitFor();
         await page.locator('#blank-project[data-step="review"] button[type="submit"]').waitFor();
         await fits("review");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: review passes axe`);

@@ -29,7 +29,7 @@ test("the home links keep the editor, and the project library searches and opens
     assert.equal(page.url(), home);
   }
   assert.deepEqual(await footer.locator('a[target="_blank"]').evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.href)), [
-    "https://github.com/orgs/noopolis/repositories", "https://spawnfile.com/", "https://simfile.org/", "https://moltnet.dev/",
+    "https://github.com/noopolis", "https://spawnfile.com/", "https://simfile.org/", "https://moltnet.dev/",
   ]);
   assert.equal(await page.getByRole("complementary", { name: "Workspace sidebar" }).count(), 0, "no sidebar");
   await footer.getByRole("link", { name: "About", exact: true }).click();

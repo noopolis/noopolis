@@ -6,6 +6,7 @@ import { emptySociety, emptyWorkspace, type Society } from "@noopolis/model";
 import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
 import { StartProject } from "../workbench/home/index.ts";
+import { designWorkspace } from "../workbench/home/home-fixtures-test-support.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
@@ -37,8 +38,10 @@ test("the V33 home has no sidebar, keeps every start in reach and walks a new si
   assert.match(fresh, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"/);
   assert.equal(fresh.match(/data-action="start-template"/g)?.length, 4);
   assert.match(fresh, /covers\/society-scene-covid-couple\.avif/);
-  for (const link of ['data-action="app-settings"', '/studio/library', '/studio/about', "github.com/orgs/noopolis/repositories"])
+  for (const link of ['data-action="app-settings"', 'data-action="starter" data-id="saved">Open saved', '/studio/library', '/studio/about', '"https://github.com/noopolis"'])
     assert.ok(fresh.includes(link), link);
+  // With nothing open there is no project to set up.
+  assert.doesNotMatch(fresh, /World settings|Session settings/);
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
@@ -47,6 +50,15 @@ test("the V33 home has no sidebar, keeps every start in reach and walks a new si
   assert.match(home, new RegExp('class="v33h-return" data-action="open-society" data-id="' + saved.id + '">Return to Times Square, New York 2'));
   assert.match(home, new RegExp('data-action="open-society" data-id="' + saved.id + '" aria-label="Open Times Square, New York 2" aria-current="true"'));
   assert.match(home, /Society · \d+ people/);
+  // World settings and Session settings open the open project with its outline or its run setup.
+  for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]])
+    assert.match(home, new RegExp('href="/studio/canvas\\?project=' + saved.id + '&amp;panel=' + panel + '"[^>]*>' + label));
+  // The design's saved projects: each card's line and picture come from its data.
+  data.societies = designWorkspace().societies;
+  data.active = "society-amsterdam";
+  const designed = render();
+  for (const [name, line, art] of [["Amsterdam", "Society · 63 people", "society"], ["Canal Studio", "Team · 6 desks", "team"], ["Winter study", "Amsterdam · Jan 18", "study"]])
+    assert.match(designed, new RegExp('aria-label="Open ' + name + '"[^>]*><span class="v33h-art" data-art="' + art + '"[^>]*></span><span class="v33h-card-text"><b>' + name + "</b><small>" + line));
   // Step one: what are you building, three kinds.
   const choose = render({ ...ui, start: "new" });
   assert.match(choose, /What are you building\?/);
@@ -61,12 +73,13 @@ test("the V33 home has no sidebar, keeps every start in reach and walks a new si
     assert.match(configure, new RegExp('data-action="starter" data-id="' + kind + '-review"[^>]*>Review setup ›'));
     const review = render({ ...ui, start: kind + "-review" });
     assert.match(review, /Review your /);
+    assert.match(review, /Preview · (?:Sample configuration|Empty start)/);
     assert.match(review, /<li class="lit">1 · Choose a world<\/li><li class="lit">2 · Configure<\/li><li class="lit" aria-current="step">3 · Review/);
     assert.match(review, /type="submit" class="v33h-cta v33h-primary">(?:Open sample|Create \w+) ›/);
     assert.doesNotMatch(review, /<input name="name"/);
   }
   // The society starts from our first pick, Amsterdam, as the design does.
-  assert.match(render({ ...ui, start: "society" }), /placeholder="Amsterdam"[\s\S]+\d+ people · People, places and services[\s\S]+Amsterdam · Day 1/);
+  assert.match(render({ ...ui, start: "society" }), /placeholder="Amsterdam"[\s\S]+63 residents · People, places and services[\s\S]+Amsterdam · Day 1/);
   // The preset chooser opens on Our picks: each pick with its own line, before the kinds.
   ui.start = "presets";
   ui.starterType = "picks";
