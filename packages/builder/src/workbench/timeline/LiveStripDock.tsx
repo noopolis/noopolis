@@ -1,12 +1,14 @@
-// The clock over the world (.live-dock): play or pause, the sky dial and time, the full timeline and session settings.
-// Opening it grows its panel (session activity, settings or the law history) upward from the clock, inside the dock.
+// The V33 bottom playback bar (.live-dock): circular play/pause, live clock and weather pill,
+// single speed popover, collapsible waveform/timeline trigger, and upward-docked Events/Session drawers.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather } from "../../simulation/live/index.ts";
 import { Icon, SkyDial } from "@noopolis/ui/react";
 import { LoadProgress } from "../shared/index.ts";
 import { timeText, type FrameReply } from "./live-log.ts";
-import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
+import { buildWaveformData } from "./live-waveform.ts";
+import { LiveSpeedMenu } from "./LiveSpeedMenu.tsx";
+import type { TimelineSnapshot } from "./timeline-history.ts";
 import { ModelNotice } from "./ModelNotice.tsx";
 import { TinyModelNotice } from "./TinyModelNotice.tsx";
 
@@ -29,26 +31,42 @@ export interface LiveStripDockProps {
   face: "dial" | "sundial";
   view: ClockView | "";
   timelineOpen: boolean;
+  timeline?: TimelineSnapshot | undefined;
   /** The minds' run state and its last note, for scripts and tests. */
   minds: { phase: string; note: string; warning?: string };
   triggerRef: React.RefObject<HTMLButtonElement>;
   settingsTriggerRef: React.RefObject<HTMLButtonElement>;
-  /** The open panel, drawn above the clock. */
+  /** The open panel, drawn upward above the playback bar. */
   children?: React.ReactNode;
   onToggleRun(): void;
-  /** Picks a playback speed from the pills on the clock row. */
+  /** Picks a playback speed from the speed popover. */
   onSpeedChange?(speed: number): void;
   onToggleView(next: ClockView): void;
   onExpandTimeline(): void;
 }
 
+function PlayGlyph({ running }: { running: boolean }): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" className="v33-play-glyph" aria-hidden="true" fill="currentColor">
+      {running ? (
+        <path d="M6.5 4.5h3.8v15H6.5zM13.7 4.5h3.8v15h-3.8z" />
+      ) : (
+        <path d="M7.2 4.9a1.4 1.4 0 0 1 2.1-1.2l11.2 7.1a1.4 1.4 0 0 1 0 2.4l-11.2 7.1a1.4 1.4 0 0 1-2.1-1.2Z" />
+      )}
+    </svg>
+  );
+}
+
 export function LiveStripDock({
   project, output, failure, stepping, compiling, running, speed, runningSpeed, stepMs, minute, sky, weather, face, view,
-  timelineOpen, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline,
+  timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline,
 }: LiveStripDockProps): React.JSX.Element {
+  const wave = React.useMemo(() => buildWaveformData(timeline, 22), [timeline]);
+  const playedBars = Math.max(2, Math.round(wave.bars.length * wave.progress));
+
   return (
     <div
-      className="live-dock"
+      className="live-dock v33-live-dock"
       aria-label="Live simulation"
       aria-busy={stepping || compiling}
       data-open={view || undefined}
@@ -63,7 +81,7 @@ export function LiveStripDock({
       {view && children}
       {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
       {!view && !timelineOpen && !failure && <TinyModelNotice project={project} />}
-      <div className="live-strip" hidden={timelineOpen}>
+      <div className="live-strip v33-live-strip" hidden={timelineOpen}>
         {!failure && (
           <button
             type="button"
@@ -72,7 +90,7 @@ export function LiveStripDock({
             title={running ? "Pause" : "Play"}
             onClick={onToggleRun}
           >
-            <span aria-hidden="true">{running ? "Ⅱ" : "▶"}</span>
+            <PlayGlyph running={running} />
           </button>
         )}
         <button
@@ -97,52 +115,70 @@ export function LiveStripDock({
           </span>
         </button>
         {!failure && onSpeedChange && (
-          <span className="live-speeds" role="radiogroup" aria-label="Playback speed">
-            {speedSegments(speed).map((rate) => (
-              <button key={rate} type="button" role="radio" aria-checked={rate === speed} title={formatSpeedOption(rate)}
-                aria-label={formatSpeedOption(rate)} onClick={() => onSpeedChange(rate)}>{formatSpeedShort(rate)}</button>
-            ))}
-          </span>
+          <LiveSpeedMenu speed={speed} runningSpeed={runningSpeed} onSpeedChange={onSpeedChange} />
         )}
         {!failure && (
           <button
             type="button"
-            className="live-timeline-toggle"
+            className="live-timeline-toggle v33-wave-toggle"
             aria-label="Show full timeline"
-            title="Show full timeline"
+            title="Expand timeline"
             aria-expanded={timelineOpen}
             onClick={onExpandTimeline}
           >
-            <Icon name="expand" />
+            <span className="v33-wave-track" aria-hidden="true">
+              <span className="v33-wave-bars">
+                {wave.bars.map((height, index) => (
+                  <i
+                    key={index}
+                    className={index < playedBars ? "is-past" : "is-future"}
+                    style={{ height: Math.round(height * 16) + "px" }}
+                  />
+                ))}
+              </span>
+            </span>
+            <span className="v33-wave-label">Timeline</span>
+            <Icon name="down" />
           </button>
         )}
-        {project.civics && (
+        <div className="v33-live-utilities">
+          {project.civics && (
+            <button
+              type="button"
+              className="live-laws"
+              aria-label="Show law history"
+              aria-expanded={view === "laws"}
+              onClick={() => onToggleView("laws")}
+            >
+              Laws
+            </button>
+          )}
+          {!failure && (
+            <button
+              type="button"
+              className="live-events"
+              aria-label="Show events console"
+              title="Events console"
+              aria-expanded={view === "events"}
+              onClick={() => onToggleView("events")}
+            >
+              <Icon name="timeline" />
+              <span>Events</span>
+            </button>
+          )}
           <button
             type="button"
-            className="live-laws"
-            aria-label="Show law history"
-            aria-expanded={view === "laws"}
-            onClick={() => onToggleView("laws")}
+            className="v33-session-btn"
+            ref={settingsTriggerRef}
+            aria-label="Edit live session"
+            title="Session settings"
+            aria-expanded={view === "settings"}
+            onClick={() => onToggleView("settings")}
           >
-            Laws
+            <Icon name="settings" />
+            <span>Session</span>
           </button>
-        )}
-        {!failure && (
-          <button type="button" className="live-events" aria-label="Show events console" title="Events console" aria-expanded={view === "events"}
-            onClick={() => onToggleView("events")}>
-            Events
-          </button>
-        )}
-        <button
-          type="button"
-          ref={settingsTriggerRef}
-          aria-label="Edit live session"
-          title="Session settings"
-          aria-expanded={view === "settings"}
-          onClick={() => onToggleView("settings")}
-        >
-          Session
-        </button>
+        </div>
       </div>
       {!view && !timelineOpen && <LoadProgress />}
     </div>

@@ -79,6 +79,18 @@ export function TimelineDrawer({
     if (seeking) setInspectMinute(null);
   }, [seeking]);
 
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      if (event.target instanceof Element && event.target.closest("dialog, [data-escape-local]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCollapse();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [onCollapse]);
+
   const displayMinute = inspectMinute ?? replayMinute ?? snapshot.currentMinute;
   const defaultTarget = React.useMemo(() => {
     const nextPreset = TIME_JUMP_PRESETS.find((p) => p.minute > snapshot.currentMinute + 20);
