@@ -64,4 +64,16 @@ test("the home shows the design's projects from their data and opens the open pr
   await page.getByRole("link", { name: "Session settings", exact: true }).click();
   await page.waitForURL(/panel=session/);
   await page.getByRole("region", { name: "Session settings" }).waitFor();
+
+  // Saved Amsterdam starts at 02:29:45. Paused at tick 0, the designed Start tile and the dock's elapsed clock name
+  // the same minute, before and after a reload.
+  const startAndDock = async (): Promise<[string | null, string | null]> => {
+    const dock = page.locator('.live-dock[data-live-tick="0"][aria-busy="false"]');
+    await dock.getByText("Paused", { exact: true }).waitFor({ timeout: 60_000 });
+    return [await page.locator(".v33-session-tile", { has: page.locator("dt", { hasText: /^Start$/ }) }).locator("dd b").textContent(), (await dock.locator(".live-time").textContent())?.trim() ?? null];
+  };
+  assert.deepEqual(await startAndDock(), ["02:29", "02:29"]);
+  await page.reload();
+  await page.getByRole("region", { name: "Session settings" }).waitFor();
+  assert.deepEqual(await startAndDock(), ["02:29", "02:29"]);
 });
