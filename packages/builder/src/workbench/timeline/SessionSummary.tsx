@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Icon } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
+import { timeText } from "../shared/index.ts";
 
 export interface SessionSummaryProps {
   /** Minutes after midnight the session starts at. */
@@ -16,10 +17,9 @@ export interface SessionSummaryProps {
   decisions: string;
 }
 
-const clock = (minute: number): string => {
-  const day = ((Math.round(minute) % 1440) + 1440) % 1440;
-  return String(Math.floor(day / 60)).padStart(2, "0") + ":" + String(day % 60).padStart(2, "0");
-};
+// The designed start, read as the dock reads the clock at tick 0: whole minutes, never rounded up, so 02:29:45
+// shows 02:29 in both.
+const clock = (minute: number): string => timeText(((minute % 1440) + 1440) % 1440);
 
 const stepText = (minutes: number): string =>
   minutes >= 1 ? `${Math.round(minutes * 10) / 10} min per step` : `${Math.round(minutes * 60)} s per step`;
