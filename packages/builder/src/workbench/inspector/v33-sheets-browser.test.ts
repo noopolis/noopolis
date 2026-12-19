@@ -134,7 +134,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await follow.click();
       await inspector.locator(`.v33-sheet-head .inspect-follow-btn[aria-pressed="${following === "true" ? "false" : "true"}"]`).waitFor();
       await inspector.locator('[data-v33-person-nav="decision"]').click();
-      assert.equal(await inspector.getAttribute("data-v33-view"), "mind");
+      assert.equal(await inspector.getAttribute("data-v33-view"), "decision");
       await inspector.locator(".v33-sheet-back").click();
       await inspector.locator('[data-v33-person-nav="what-if"]').click();
       await page.locator('.live-timeline-toggle[aria-expanded="true"]').waitFor({ state: "attached" });

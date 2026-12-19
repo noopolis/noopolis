@@ -3,7 +3,7 @@
 import { STORAGE, homeOrbit, focusSkin, type Society } from "@noopolis/model";
 import { cityLayout, skins } from "../worlds/contract/index.ts";
 import {
-  documentPage, initialView, type BuilderPage, type CanvasView, type MemoryPacket, type ProjectView, type ViewState,
+  documentPage, initialView, readMoment, type BuilderPage, type CanvasView, type MemoryPacket, type ProjectView, type ViewState,
 } from "../workbench/shared/index.ts";
 
 export const canvasViews: Record<string, CanvasView> = {
@@ -145,6 +145,9 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
   const view = page === "map" && canvasViews[location.hash];
   const place = page === "map" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
+  // A saved What changed? moment opens with its person selected; the person sheet opens their evidence.
+  const moment = page === "map" ? readMoment(location.href) : null;
+  const momentPerson = moment && s.people.some((p) => p.id === moment.person) ? moment.person : null;
   return {
     ...state,
     page,
@@ -168,7 +171,8 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
         }
       : {}),
     shelf: openPalette,
-    inspectorOpen: page === "library" || openWorldBuilder ? false : !!state.inspectorOpen,
+    ...(momentPerson ? { selected: momentPerson } : {}),
+    inspectorOpen: page === "library" || openWorldBuilder ? false : !!momentPerson || !!state.inspectorOpen,
     sessionActivityOpen: false,
     worldBuilderOpen: openWorldBuilder,
     liveRunOpen: false,

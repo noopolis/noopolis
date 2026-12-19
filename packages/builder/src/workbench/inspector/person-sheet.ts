@@ -17,6 +17,15 @@ import type { IconName } from "@noopolis/ui";
 import { agentMind, type InspectorTab } from "../shared/index.ts";
 import type { AgentNeedsSnapshot } from "./agent-needs.ts";
 import type { AgentPovSnapshot } from "./agent-pov.ts";
+import { decisionState } from "./decision-state.ts";
+
+// Following the clock names its time; a cut moment names itself, since the sheet's verdict holds its time.
+const evidenceSubtitle = (person: string, first: string, society: string, time: string): string =>
+  [first, society, decisionState(person).cutoff === undefined ? time : "Saved moment"].join(" · ");
+const factTitle = (person: string): string => {
+  const fact = decisionState(person).fact;
+  return fact ? fact.source + " · " + fact.time : "Recorded fact";
+};
 
 export type PersonViewId =
   | "overview"
@@ -26,6 +35,10 @@ export type PersonViewId =
   | "wallet"
   | "today"
   | "live"
+  | "decision"
+  | "known"
+  | "decision-fact"
+  | "decision-saved"
   | "configure"
   | "cfg-identity"
   | "cfg-personality"
@@ -105,6 +118,10 @@ export function tabForPersonView(view: PersonViewId): InspectorTab | undefined {
     case "needs":
     case "wallet":
     case "today":
+    case "decision":
+    case "known":
+    case "decision-fact":
+    case "decision-saved":
     case "cfg-identity":
     case "cfg-personality":
     case "cfg-preview":
@@ -131,9 +148,10 @@ export function tabForPersonView(view: PersonViewId): InspectorTab | undefined {
 }
 
 /** Returns the parent V33 sheet view for back navigation, or null at the root overview. */
-export function parentViewOf(view: PersonViewId): PersonViewId | null {
+export function parentViewOf(view: PersonViewId, person?: string): PersonViewId | null {
   if (view === "overview") return null;
   if (view.startsWith("cfg-")) return "configure";
+  if (view === "decision-fact" || view === "decision-saved") return decisionState(person ?? "").origin === "own" ? "known" : "decision";
   return "overview";
 }
 
@@ -151,8 +169,9 @@ export function personSheetMeta(
 ): PersonSheetHeaderMeta {
   const first = firstNameOf(person.name);
   const role = personTitle(society, person) || "Agent";
-  const backTo = parentViewOf(view);
-  const backLabel = backTo === "configure" ? `Back to Configure ${first}` : `Back to ${person.name}`;
+  const backTo = parentViewOf(view, person.id);
+  const backLabel = backTo === "configure" ? `Back to Configure ${first}`
+    : backTo === "decision" || backTo === "known" ? "Back to evidence" : `Back to ${person.name}`;
 
   if (view === "overview") {
     // The design names where they are as a state: At work, At home, or the place they are in.
@@ -173,6 +192,10 @@ export function personSheetMeta(
     wallet: ["Wallet & bank", `${first} · Finances`],
     today: ["Today & memories", `${first} · ${pov.time}`],
     live: ["Live activity", `${first} · ${pov.place || "In the city"}`],
+    decision: ["What changed?", evidenceSubtitle(person.id, first, society.name, pov.time)],
+    known: ["What changed?", evidenceSubtitle(person.id, first, society.name, pov.time)],
+    "decision-fact": [factTitle(person.id), `${first} · ${society.name}`],
+    "decision-saved": ["Moment saved", `${first} · ${society.name}`],
     "cfg-identity": ["Identity", `${first} · Edit profile`],
     "cfg-personality": ["Personality", `${first} · Edit profile`],
     "cfg-routine": ["Routine", `${first} · Day & schedule`],

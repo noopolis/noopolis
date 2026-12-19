@@ -19,6 +19,7 @@ import { NewGroupPanel, typeWord } from "./NewGroupPanel.tsx";
 import { groupKindTitle } from "./place-kind.ts";
 import { PersonSheet } from "./PersonSheet.tsx";
 import { PlaceHub } from "./PlaceHub.tsx";
+import { takeOpenedMoment } from "./decision-state.ts";
 import { personSheetMeta, personViewFromTab, tabForPersonView, type PersonViewId } from "./person-sheet.ts";
 import { TiesTab } from "./TiesTab.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
@@ -123,7 +124,10 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const group = team ? node as Team : null;
 
   // Synchronize local V33 person sub-sheet state with entity selection and external ui.tab changes.
-  const [personView, setPersonView] = React.useState<PersonViewId>(() => personViewFromTab(ui.tab));
+  const [personView, setPersonView] = React.useState<PersonViewId>(() => {
+    const moment = person ? takeOpenedMoment(person.id) : null;
+    return moment ? (moment.view === "own" ? "known" : "decision") : personViewFromTab(ui.tab);
+  });
   const lastSelection = React.useRef<{ entityId: string | undefined; tab: InspectorTab | undefined }>({
     entityId: person?.id,
     tab: ui.tab,
@@ -131,7 +135,8 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   let activePersonView = personView;
   if (person) {
     if (lastSelection.current.entityId !== person.id) {
-      activePersonView = personViewFromTab(ui.tab);
+      const moment = takeOpenedMoment(person.id);
+      activePersonView = moment ? (moment.view === "own" ? "known" : "decision") : personViewFromTab(ui.tab);
       lastSelection.current = { entityId: person.id, tab: ui.tab };
       if (activePersonView !== personView) setPersonView(activePersonView);
     } else if (lastSelection.current.tab !== ui.tab) {

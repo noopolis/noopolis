@@ -8,6 +8,7 @@ import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import type { ViewState } from "../shared/index.ts";
 import { AgentBank } from "./AgentBank.tsx";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
+import { DecisionSheet } from "./DecisionSheet.tsx";
 import type { AgentPovSnapshot } from "./agent-pov.ts";
 import { LiveHoldingSection } from "./LiveHolding.tsx";
 import { PersonConfigureDetail, PersonProfileBanner } from "./PersonConfigureDetail.tsx";
@@ -188,6 +189,8 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
   const liveStatus = pov.live ? `${pov.mood} · ${pov.place || "Moving"}` : "Ready in world";
 
   if (view === "live") return <AgentPovPanel society={society} person={person} />;
+  if (view === "decision" || view === "known" || view === "decision-fact" || view === "decision-saved")
+    return <DecisionSheet view={view} society={society} person={person} pov={pov} onNavigate={onNavigate} />;
   if (view === "phone") {
     return (
       <React.Suspense fallback={loading("the phone")}>
@@ -322,7 +325,7 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
       </button>
 
       <div className="v33-links">
-        <button type="button" data-v33-person-nav="decision" onClick={() => onNavigate("mind")}>Key decision ›</button>
+        <button type="button" data-v33-person-nav="decision" onClick={() => onNavigate("decision")}>Key decision ›</button>
         <button type="button" data-v33-person-nav="what-if" onClick={openWhatIf}>What if ›</button>
         {innerParts(person).length > 0 && (
           <button type="button" data-action="inside" data-id={"enter:" + person.id}>Inside ›</button>
