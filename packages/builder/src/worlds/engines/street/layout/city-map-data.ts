@@ -285,6 +285,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       box: boxOf(ring),
       elevation: p.elevationM / CITY_UNIT,
       cliffWidth: (p.cliffWidthM ?? 6) / CITY_UNIT,
+      ...(p.profile && { profile: p.profile }),
     };
   });
   const terrain = createTerrainField(bounds, file.terrain, plateaus);

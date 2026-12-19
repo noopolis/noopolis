@@ -73,6 +73,26 @@ test("declared plateau shapes a flat-topped rock with near-vertical cliffs at it
   assert.ok(cliffN[0] > 0.5, `cliff face normal tilts strongly outward (nx=${cliffN[0]})`);
 });
 
+test("linear plateau profile produces a constant-grade ramp without smoothstep mid-slope steepening", () => {
+  const cols = 4, rows = 4;
+  const dm = new Array<number>(cols * rows).fill(240); // flat 24 m surrounding ground
+  const ring: Point2[] = [[-10, -10], [10, -10], [10, 10], [-10, 10]];
+  const linearField = createTerrainField([-60, 60, -60, 60], encodeTerrain(cols, rows, dm), [
+    { ring, box: [-10, 10, -10, 10], elevation: 7.5, cliffWidth: 10, profile: "linear" },
+  ]);
+  const smoothField = createTerrainField([-60, 60, -60, 60], encodeTerrain(cols, rows, dm), [
+    { ring, box: [-10, 10, -10, 10], elevation: 7.5, cliffWidth: 10, profile: "smooth" },
+  ]);
+  // At quarter, half, and three-quarter distance along cliffWidth=10 (x=12.5, 15, 17.5), linear drops uniformly.
+  const h0 = linearField.offsetAt(10, 0), h25 = linearField.offsetAt(12.5, 0), h50 = linearField.offsetAt(15, 0), h75 = linearField.offsetAt(17.5, 0), h100 = linearField.offsetAt(20, 0);
+  assert.ok(Math.abs((h25 - h0) - (h50 - h25)) < 1e-6, "uniform first-half gradient");
+  assert.ok(Math.abs((h75 - h50) - (h100 - h75)) < 1e-6, "uniform second-half gradient");
+  // Mid-slope gradient of smoothstep is 1.5x steeper than linear.
+  const linSlope = linearField.offsetAt(15.5, 0) - linearField.offsetAt(14.5, 0);
+  const smoSlope = smoothField.offsetAt(15.5, 0) - smoothField.offsetAt(14.5, 0);
+  assert.ok(smoSlope > linSlope * 1.4, `smoothstep midpoint slope (${smoSlope.toFixed(3)}) exceeds linear (${linSlope.toFixed(3)})`);
+});
+
 test("footprintTerrainRange and seatOffsetForFootprint seat buildings above interior crests and slopes", () => {
   const cols = 6, rows = 6;
   const dm: number[] = [];

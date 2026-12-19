@@ -16,11 +16,6 @@ export const QUADRIPORTICUS_TOP = 4.0;
 export const ISIS_TOP = 4.6;
 export const BATHS_TOP = 5.2;
 
-const pt3 = (f: LandmarkFrame, u: number, y: number, v: number): Point3 => {
-  const [x, z] = f.at(u, v);
-  return [x, y, z];
-};
-
 const boxAt = (m: CitySolids, f: LandmarkFrame, u: number, y: number, v: number, l: number, h: number, w: number, col: string): void => {
   const [x, z] = f.at(u, v);
   m.box(x, y, z, l, h, w, col, f.yaw);
