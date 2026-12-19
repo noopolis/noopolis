@@ -59,10 +59,13 @@ test("Vite runs the React source before a build, keeps browser history and refre
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
   assert.equal(rejected.status, 401);
   await page.goto(origin);
-  await page.getByRole("group", { name: "Start a project" }).getByRole("button", { name: "New simulation" }).click();
-  await page.getByRole("button", { name: "Start an organization" }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: /^Organization / }).click();
   await page.locator('#blank-project [name="name"]').fill("Night shift");
-  await page.getByRole("button", { name: "Create organization" }).click();
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
   await page.getByRole("button", { name: "Save to folder" }).click();
   await page.waitForFunction(() => !document.querySelector(".save-button.pending"));
   assert.equal((await loadWorkspace(folder)).view.society?.name, "Night shift");

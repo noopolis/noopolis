@@ -148,7 +148,7 @@ test(
     await page.getByRole("link", { name: "Create a sim" }).click();
     await page.waitForURL(/\/builder\/\?start=society/);
     await page.locator("#blank-project").waitFor();
-    assert.equal((await page.locator("#starter-title").textContent())?.trim(), "New simulation");
+    assert.equal((await page.locator("#starter-title").textContent())?.trim(), "Configure your society");
 
     await page.goto(site.origin, { waitUntil: "domcontentloaded" });
     await page.getByRole("link", { name: "Use a preset" }).click();

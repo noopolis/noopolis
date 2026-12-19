@@ -1,12 +1,16 @@
 // End-to-end headless Chrome checks for New simulation cleanup and optional, non-forced onboarding across
 // real cities, Empty town, Metropolis, and Robot mind.
 import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { STORAGE, agentBody, type Society, type Workspace } from "@noopolis/model";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 
 const opts = { skip: !driver, timeout: 120000 };
-const offlineUrl = new URL("../../../dist/offline.html", import.meta.url).href;
+// NOOPOLIS_DIST tests another build folder, as serveDist does.
+const dist = process.env["NOOPOLIS_DIST"];
+const offlineUrl = (dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../../dist/offline.html", import.meta.url)).href;
 
 async function activeSociety(page: import("playwright-core").Page): Promise<Society | undefined> {
   return page.evaluate((key) => {
@@ -15,13 +19,23 @@ async function activeSociety(page: import("playwright-core").Page): Promise<Soci
   }, STORAGE);
 }
 
-async function openNewSim(page: import("playwright-core").Page): Promise<void> {
+// Home, New simulation, a kind, then the world button that opens where it starts.
+async function openNewSim(page: import("playwright-core").Page, kind = "Society"): Promise<void> {
   await page.goto(offlineUrl);
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.locator("#blank-project.new-simulation").waitFor();
+  await page.getByRole("button", { name: new RegExp("^" + kind + " ") }).click();
+  await page.locator('#blank-project[data-step="configure"]').waitFor();
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.locator("#v33h-world .ui-cover-picker").waitFor();
 }
 
-test("New simulation removes Hierarchy, World Summit, and Office building while keeping Start an organization", opts, async (t) => {
+// Review setup, then the review's create button.
+async function create(page: import("playwright-core").Page): Promise<void> {
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] .v33h-primary').click();
+}
+
+test("New simulation removes Hierarchy, World Summit, and Office building and still creates an empty organization", opts, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", offline: true });
@@ -39,10 +53,12 @@ test("New simulation removes Hierarchy, World Summit, and Office building while 
   const checkedStart = page.locator('.new-simulation-start [role="radio"][aria-checked="true"]');
   assert.match((await checkedStart.textContent()) ?? "", /Amsterdam · \d+ people/);
 
-  // Quiet "Start an organization" link still creates an organization standing in its office.
-  await page.getByRole("button", { name: "Start an organization", exact: true }).click();
+  // The Organization toggle still creates an empty organization standing in its office.
+  await page.getByRole("group", { name: "What you are building" }).getByRole("button", { name: "Organization", exact: true }).click();
   await page.locator('#blank-project[data-kind="organization"]').waitFor();
-  await page.getByRole("button", { name: "Create organization" }).click();
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+  await create(page);
   await page.waitForURL(/[?&]project=/);
   await page.locator(".map-panel").first().waitFor();
   const org = await activeSociety(page);
@@ -57,7 +73,7 @@ test("a real city starts preseeded with mechanical residents, no forced gate, an
   await openNewSim(page);
 
   await page.getByRole("group", { name: "Real cities" }).getByRole("radio", { name: "Amsterdam NDSM Wharf", exact: true }).click();
-  await page.getByRole("button", { name: "Create simulation" }).click();
+  await create(page);
   await page.waitForURL(/[?&]project=/);
 
   const card = page.locator(".city-story-card");
@@ -84,7 +100,8 @@ test("Empty town offers setup help only with no tour, and Metropolis offers tour
 
   // Empty town: no tour, only optional setup help + Explore by yourself.
   await openNewSim(page);
-  await page.getByRole("button", { name: "Create simulation" }).click();
+  await page.getByRole("radio", { name: "Empty town", exact: true }).click();
+  await create(page);
   await page.waitForURL(/[?&]project=/);
   const emptyCard = page.locator('[data-start-offer="empty-town"]');
   await emptyCard.waitFor({ state: "visible" });
@@ -98,7 +115,7 @@ test("Empty town offers setup help only with no tour, and Metropolis offers tour
   // Metropolis: preseeded mechanical residents + optional Tour / Explore / Help card.
   await openNewSim(page);
   await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
-  await page.getByRole("button", { name: "Create simulation" }).click();
+  await create(page);
   await page.waitForURL(/[?&]project=/);
   const metroCard = page.locator(".city-story-card");
   await metroCard.waitFor({ state: "visible", timeout: 45000 });
@@ -118,7 +135,7 @@ test("Robot mind runs 100% LLM agents, offers tour and setup help, and prompts t
   await openNewSim(page);
 
   await page.getByRole("radio", { name: "Robot mind", exact: true }).click();
-  await page.getByRole("button", { name: "Create simulation" }).click();
+  await create(page);
   await page.waitForURL(/[?&]project=/);
 
   const card = page.locator('[data-start-offer="robot-mind"]');

@@ -5,11 +5,12 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { registryWorld, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import type { ViewState } from "../shared/index.ts";
-import { galleryOrder, ProjectGallery } from "./ProjectGallery.tsx";
+import { galleryOrder } from "./project-cards.tsx";
+import { ProjectGallery } from "./ProjectGallery.tsx";
 
 const ui: ViewState = { page: "home", start: "projects", starterType: "society", memories: new Map(), focus: "" };
 
-test("My projects lists every saved project as a card that opens or deletes it, the open one first", (t) => {
+test("All simulations lists every saved project as a card that opens or deletes it, the open one first, then our picks", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/") });
   t.onTestFinished(() => { if (original) Object.defineProperty(globalThis, "location", original); else Reflect.deleteProperty(globalThis, "location"); });
@@ -18,16 +19,16 @@ test("My projects lists every saved project as a card that opens or deletes it, 
   assert.deepEqual(galleryOrder(data).map((s) => s.id), [pick.id, "mine"]);
   const html = renderToStaticMarkup(createElement(ProjectGallery, { data, ui }));
   assert.match(html, /All simulations/);
-  assert.match(html, /2 projects/);
   for (const project of [pick, mine]) {
     assert.ok(html.includes('data-action="open-society" data-id="' + project.id + '"'), project.name + " opens");
     assert.ok(html.includes('data-action="delete-project" data-id="' + project.id + '"'), project.name + " deletes");
   }
-  // Only a pick has a cover picture; a project of your own shows its kind, so no image is ever missing.
+  // A pick has its cover picture; a project of your own shows the picture of its kind, so no image is ever missing.
   assert.match(html, /covers\/society-scene-covid-couple\.avif/);
-  assert.equal(html.match(/<img /g)?.length, 1);
-  assert.match(html, /aria-current="true"[^>]*aria-label="Open Covid 2020 couple/);
-  for (const action of ['data-action="starter" data-id="society"', 'data-action="import"', 'data-action="starter" data-id="welcome"'])
+  assert.match(html, /<span class="v33h-art" data-art="society"/);
+  assert.equal(html.match(/data-action="start-template"/g)?.length, 4, "our picks follow the saved projects");
+  assert.match(html, /aria-label="Open Covid 2020 couple, Almagro" aria-current="true"/);
+  for (const action of ['data-action="import"', 'data-action="starter" data-id="welcome"', 'id="saved-search"'])
     assert.ok(html.includes(action), action);
   const empty = renderToStaticMarkup(createElement(ProjectGallery, { data: { ...data, societies: [] }, ui }));
   assert.match(empty, /No saved projects yet/);

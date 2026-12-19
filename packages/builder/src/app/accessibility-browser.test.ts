@@ -1,6 +1,8 @@
 // axe-core over the main pages and panels: no serious or critical WCAG 2.2 A or AA violation anywhere.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { test, type TestContext } from "vitest";
 import type { Browser, Page } from "playwright-core";
@@ -10,7 +12,9 @@ import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../scripts/workspace-driver.ts";
 
 const options = { skip: !driver, timeout: 120000 };
-const app = new URL("../../dist/offline.html", import.meta.url);
+// NOOPOLIS_DIST tests another build folder, as serveDist does.
+const dist = process.env["NOOPOLIS_DIST"];
+const app = dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../dist/offline.html", import.meta.url);
 const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 interface Violation { id: string; impact: string; nodes: string[] }
@@ -55,7 +59,7 @@ async function launch(t: TestContext): Promise<Browser> {
 
 test("home and library pass axe", options, async (t) => {
   const page = await open(t, await launch(t), registryDocument("blueprint/city"), "home");
-  await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
+  await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
   assert.deepEqual(await violations(page), []);
   await page.goto(app.href + "?page=library");
   await page.getByRole("button", { name: /Worlds/ }).waitFor();
@@ -116,7 +120,7 @@ test("light mode applies cleanly and passes axe on world, home and library", opt
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light world");
   await page.goto(app.href + "?page=home");
-  await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
+  await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light home");
   await page.goto(app.href + "?page=library");

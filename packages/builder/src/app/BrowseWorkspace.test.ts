@@ -16,7 +16,7 @@ const restore = (name: "location" | "localStorage", original: PropertyDescriptor
   else Reflect.deleteProperty(globalThis, name);
 };
 
-test("Home keeps the canvas empty and provides direct creation actions with or without saved projects", (t) => {
+test("the V33 home has no sidebar, keeps every start in reach and walks a new simulation through its three steps", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
   t.onTestFinished(() => restore("location", original));
@@ -26,61 +26,52 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
     data, ui: view, onCreate: () => {}, starter: StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
   }));
   const fresh = render();
-  assert.match(fresh, /Welcome to Noopolis/);
-  // The scene loop runs behind the whole shell, top bar and sidebar included, which then turn to glass.
-  assert.match(fresh, /^<div class="shell browse-shell has-backdrop" data-page="home"><div class="home-video" aria-hidden="true">[\s\S]+<aside\b/);
-  assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);
-  assert.doesNotMatch(fresh, /aria-label="Agents"/);
-  assert.doesNotMatch(fresh, /Times Square, New York|data-frame=|data-node=|data-action="export"/i);
-  assert.match(fresh, /No saved projects yet/);
-  // Nothing saved yet: no Open saved button that would open an empty list.
-  assert.ok(!fresh.includes('data-action="starter" data-id="saved"'));
-  // Our picks: one heading and the four stories as cover cards, each the one way in, before the new simulation card.
-  assert.match(fresh, /<h2 id="our-picks-heading">Our picks<\/h2>[\s\S]+data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"[\s\S]+data-id="society-scene-clank-and-slop"[\s\S]+class="welcome-tools"/);
+  // One column under the top bar: no sidebar, no scene loop, no old welcome.
+  assert.match(fresh, /^<div class="shell browse-shell" data-page="home"><header class="topbar">/);
+  for (const gone of [/<aside\b/, /home-video/, /Welcome to Noopolis/, /Your projects/, /welcome-tools/]) assert.doesNotMatch(fresh, gone);
+  assert.match(fresh, /Build a world\. <br\/>Watch it unfold\./);
+  assert.ok(fresh.includes('data-action="starter" data-id="new"'), "New simulation opens step one");
+  assert.ok(fresh.includes('data-action="starter" data-id="projects"'), "View all opens the library");
+  // Nothing saved: no Return button, and our picks fill the cards, each starting its copy.
+  assert.doesNotMatch(fresh, /Return to/);
+  assert.match(fresh, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"/);
   assert.equal(fresh.match(/data-action="start-template"/g)?.length, 4);
   assert.match(fresh, /covers\/society-scene-covid-couple\.avif/);
-  assert.doesNotMatch(fresh, /Play the newsroom|Explore Amsterdam/);
+  for (const link of ['data-action="app-settings"', '/studio/library', '/studio/about', "github.com/orgs/noopolis/repositories"])
+    assert.ok(fresh.includes(link), link);
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
   const home = render();
-  const [sidebar = "", canvas = ""] = home.split('<section class="viewport welcome-canvas"');
-  assert.equal((home.match(/<aside\b/g) || []).length, 1);
-  assert.match(sidebar, /aria-label="Workspace">[\s\S]+Projects<\/span>[\s\S]+Library<\/span>[\s\S]+Your projects/);
-  assert.match(sidebar, /Times Square, New York 2/);
-  assert.doesNotMatch(sidebar, /Welcome to Noopolis/);
-  assert.match(canvas, /Welcome to Noopolis/);
-  assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+Design teams and cities of AI agents visually[\s\S]+class="welcome-tools"/);
-  assert.ok(sidebar.includes('data-action="delete-project" data-id="' + saved.id + '"'));
-  assert.doesNotMatch(canvas, /Times Square, New York|data-frame=|data-node=|class="cast-strip"/i);
-  // One start: a new simulation, and the saved projects.
-  for (const kind of ["society", "saved"])
-    assert.ok(canvas.includes('data-action="starter" data-id="' + kind + '"'));
-  for (const kind of ["organization", "presets"])
-    assert.ok(!canvas.includes('data-action="starter" data-id="' + kind + '"'));
-  assert.match(canvas, /New simulation/);
+  assert.match(home, /Continue working/);
+  assert.match(home, new RegExp('class="v33h-return" data-action="open-society" data-id="' + saved.id + '">Return to Times Square, New York 2'));
+  assert.match(home, new RegExp('data-action="open-society" data-id="' + saved.id + '" aria-label="Open Times Square, New York 2" aria-current="true"'));
+  assert.match(home, /Society · \d+ people/);
+  // Step one: what are you building, three kinds.
+  const choose = render({ ...ui, start: "new" });
+  assert.match(choose, /What are you building\?/);
+  for (const kind of ["team", "organization", "society"]) assert.ok(choose.includes('data-action="starter" data-id="' + kind + '"'), kind);
+  assert.match(choose, /<li class="lit" aria-current="step">1 · Choose a world/);
+  // Steps two and three for each kind: the same card, a name to configure, then a review that creates it.
   for (const kind of ["society", "organization", "team"]) {
-    ui.start = kind;
-    assert.match(render(), new RegExp('id="blank-project"[^>]* data-kind="' + kind + '"'));
+    const configure = render({ ...ui, start: kind });
+    assert.match(configure, new RegExp('id="blank-project" class="v33h-setup" data-kind="' + kind + '" data-step="configure"'));
+    assert.match(configure, /Configure your /);
+    assert.match(configure, /<input name="name"/);
+    assert.match(configure, new RegExp('data-action="starter" data-id="' + kind + '-review"[^>]*>Review setup ›'));
+    const review = render({ ...ui, start: kind + "-review" });
+    assert.match(review, /Review your /);
+    assert.match(review, /<li class="lit">1 · Choose a world<\/li><li class="lit">2 · Configure<\/li><li class="lit" aria-current="step">3 · Review/);
+    assert.match(review, /type="submit" class="v33h-cta v33h-primary">(?:Open sample|Create \w+) ›/);
+    assert.doesNotMatch(review, /<input name="name"/);
   }
-  // The new simulation form starts blank and offers real cities first, one card each, as pictures.
-  ui.start = "society";
-  const form = render();
-  // The chooser and the About page draw no loop and keep the opaque shell.
-  for (const page of [form, render({ ...ui, page: "about" })]) assert.doesNotMatch(page, /home-video|has-backdrop/);
-  assert.match(form, /New simulation/);
-  assert.match(form, /role="radio" aria-checked="true" aria-label="Empty town"/);
-  assert.match(form, /aria-label="Our picks"[\s\S]+aria-label="Real cities"[\s\S]+aria-label="Made-up worlds"/);
-  // Amsterdam is a pick (the busy city) and once among the real cities (empty, or another ready-made start).
-  assert.equal(form.split('aria-label="Real cities"')[1]?.match(/aria-label="Amsterdam"/g)?.length, 1);
-  assert.match(form, /Creating in<\/span> <strong>Empty town<\/strong>/);
-  assert.doesNotMatch(form, /aria-label="(?:Hierarchy|World Summit|Office building)"/);
-  assert.doesNotMatch(form, /<select/);
-  assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);
+  // The society starts from our first pick, Amsterdam, as the design does.
+  assert.match(render({ ...ui, start: "society" }), /placeholder="Amsterdam"[\s\S]+\d+ people · People, places and services[\s\S]+Amsterdam · Day 1/);
   // The preset chooser opens on Our picks: each pick with its own line, before the kinds.
   ui.start = "presets";
   ui.starterType = "picks";
   const picks = render();
+  assert.match(picks, /Choose a preset/);
   assert.match(picks, /aria-label="Preset type"><button[^>]*data-id="picks"[^>]*aria-pressed="true"[^>]*>Our picks/);
   assert.match(picks, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"[\s\S]+data-id="society-scene-clank-and-slop"/);
   assert.match(picks, /robot barista and Max run the café/);
@@ -88,8 +79,9 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   ui.starterType = "organization";
   const organizations = render();
   assert.match(organizations, /data-id="preset-clank-and-slop"/);
-  // One newsroom to play: the Amsterdam press shift is retired.
   assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
+  // About shares the sidebar-free shell.
+  assert.doesNotMatch(render({ ...ui, page: "about" }), /<aside\b/);
 });
 
 test("the society picker draws each preset's real groups, agents and connections", () => {

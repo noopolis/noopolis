@@ -15,10 +15,13 @@ import { drawnMetropolisScene as metropolisScene } from "../engines/street/index
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 test("looks preview and save independently of the Metropolis layout", options, async t => {
   const page = await open(t);
-  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Courtyard city");
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: /^Society / }).click();
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.getByRole("textbox", { name: "Simulation name" }).fill("Courtyard city");
   await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
-  await page.getByRole("button", { name: "Create simulation", exact: true }).click();
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
   const world = page.locator('.orbit-pane[data-skin="metropolis"]');
   await world.waitFor();
   await page.reload();
@@ -212,10 +215,13 @@ test("Show interior opens a building in a town with no houses", options, async (
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
-  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
-  await page.getByRole("button", { name: "Start an organization", exact: true }).click();
-  await page.getByLabel("Organization name").fill("Test office");
-  await page.getByRole("button", { name: "Create organization", exact: true }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: /^Organization / }).click();
+  await page.getByRole("textbox", { name: "Simulation name" }).fill("Test office");
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
   // A new organization is its own office building standing in the town, opened on its staffed floor.
   const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
   await office.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();
@@ -277,9 +283,12 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   const home = new URL("../../../dist/offline.html", import.meta.url);
   await page.goto(home.href);
-  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: /^Society / }).click();
+  await page.locator('[aria-controls="v33h-world"]').click();
   await page.getByRole("radio", { name: "Hierarchy", exact: true }).click();
-  await page.getByRole("button", { name: "Create simulation", exact: true }).click();
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
 });
 

@@ -37,7 +37,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     };
   });
 
-  for (const [route, chrome] of [["", ".workspace-sidebar"], ["library/", ".workspace-sidebar"], ["canvas/", ".rail"], ["agents/", ".rail"]] as const)
+  for (const [route, chrome] of [["", ".projects-opening"], ["library/", ".workspace-sidebar"], ["canvas/", ".rail"], ["agents/", ".rail"]] as const)
     test(`/${route} paints its shell with JavaScript off`, async () => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       try {
