@@ -106,8 +106,8 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
       let forecast: Forecast | null = weather === "off" || weather === "native" ? null :
         weather === "climate" ? { mode: weather, preset: val("climate"), day: technical ? Number(val("climateDay")) : dayOfYear(Number(val("climateMonth")), Number(val("climateDate"))) } : { mode: weather,
-          pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
-          interval: technical ? Number(val("interval")) : ticksFrom(val("interval"), config.interval, step), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
+          pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern ?? defaultForecast.pattern,
+          interval: technical ? Number(val("interval")) : ticksFrom(val("interval"), config.interval, step), chance: weather === "weighted" ? Number(val("rain")) : config.chance ?? defaultForecast.chance };
       let offline = "";
       if (shows("weather") && today && weather !== "off" && weather !== "native")
         forecast = await todayForecast(next, forecast).catch((err: unknown) => {

@@ -97,3 +97,18 @@ button.activity-system-row[aria-expanded="true"] > .icon { transform: rotate(180
 .live-model-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .live-model-actions .button { min-height: 28px; height: 28px; padding: 0 var(--space-3); font-size: var(--text-sm); }
 .live-model-actions .icon-btn { margin-left: auto; }
+
+/* V33 Systems overview: role cards, and a quiet back control on the Services and Interventions pages. */
+.v33-system-role { min-height: 44px; cursor: pointer; font: inherit; color: inherit; text-align: left; width: 100%; }
+.v33-system-role > .icon:first-child { width: 18px; height: 18px; color: var(--text-muted); flex: none; }
+.v33-system-role > .icon:last-child { width: 14px; height: 14px; color: var(--text-faint); flex: none; }
+.v33-system-role:hover, button.activity-system-row[data-intervention]:hover:not(:disabled) { border-color: var(--line-control); }
+button.activity-system-row[data-intervention] { width: 100%; min-height: 44px; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.activity-system-row[data-intervention]:disabled { cursor: default; opacity: .6; }
+button.activity-system-row[data-intervention] > .icon { width: 14px; height: 14px; color: var(--text-faint); flex: none; }
+.v33-systems-back {
+  display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; min-height: 44px; padding: 0 var(--space-2);
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.v33-systems-back .icon { width: 14px; height: 14px; }
+.v33-systems-back:hover { color: var(--text-strong); }

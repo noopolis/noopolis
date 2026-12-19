@@ -15,6 +15,7 @@ import { speedLabel } from "./live-speed-meter.ts";
 import type { MindRun } from "./mind-run.ts";
 import type { ClockView } from "./LiveStripDock.tsx";
 import { SessionFeedTab, SessionPeopleTab, SessionTransitTab, SessionWeatherTab } from "./SessionActivityTabs.tsx";
+import type { SystemsPage } from "./systems-model.ts";
 import { SessionSystemsTab } from "./SessionSystemsTab.tsx";
 import { TimeJump } from "./TimeJump.tsx";
 import { EventsConsole } from "./events/index.ts";
@@ -26,6 +27,8 @@ export interface SessionActivitySavedState {
   tab: SessionActivityTab;
   scrollByTab: Partial<Record<SessionActivityTab, number>>;
   vehicleSearch: string;
+  /** The Systems tab's page, so Apply and restart (which remounts the panel) returns to where the settings were. */
+  systemsPage?: SystemsPage;
 }
 
 const tabs: readonly [SessionActivityTab, string][] = [
@@ -173,7 +176,7 @@ function ActivityView({
         {activeTab === "weather" && <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />}
         {activeTab === "systems" && (
           <SessionSystemsTab project={project} input={input} output={output} running={running} speed={speed} runningSpeed={runningSpeed}
-            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} />
+            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} onOpenFeed={() => setActiveTab("feed")} saved={savedState} />
         )}
       </>}
     </div>
