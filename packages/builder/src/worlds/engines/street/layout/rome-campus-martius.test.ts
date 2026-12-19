@@ -12,6 +12,7 @@ import { buildingFinishes } from "./ancient-finishes.ts";
 import { isSafeInscription, isValidShippedCredit } from "./ancient-paintings-types.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityById } from "./city-registry.ts";
 import { ROME_PAINTINGS_DATA } from "./rome-paintings-data.ts";
@@ -132,6 +133,15 @@ test("Campus Martius finishes, inscriptions, statues and bespoke geometry stay a
     if (!lm) continue;
     const solids = citySolids();
     lm.draw(solids, map, b);
+    if (b.name === "Monte Testaccio") {
+      // The mound is a skin laid on the terrain over a ring that also keeps housing off its apron, so its lowest
+      // face is not at the ring's lowest corner. Its guarantee is that every face point sits on the terrain.
+      for (const face of solids.faces) for (const pt of face.points) {
+        const lift = ((pt[1] ?? 0) - GROUND_Y - map.groundOffset(pt[0] ?? 0, pt[2] ?? 0)) * CITY_UNIT;
+        assert.ok(lift >= 0 && lift <= 0.6, `Monte Testaccio skin sits ${lift.toFixed(2)} m off the terrain`);
+      }
+      continue;
+    }
     let minY = Infinity;
     for (const face of solids.faces) for (const pt of face.points) {
       const py = pt[1];
