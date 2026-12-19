@@ -358,7 +358,9 @@ export function drawTabernaRoom(m: CitySolids, room: HouseRoom, trade: TabernaTr
       const steps = 7;
       for (let i = 0; i < steps; i++) {
         const y = 0.32 + ((maxH - 0.32) * i) / steps;
-        m.box(st.x, y, st.z - 0.5 + i * 0.22, 0.68, 0.09, 0.24, C.timber);
+        const sz = st.z - 0.5 + i * 0.22;
+        m.box(st.x, y, sz, 0.68, 0.09, 0.24, C.timber);
+        for (const sx of [-0.29, 0.29]) m.box(st.x + sx, Math.max(0, y - 0.28), sz, 0.08, 0.32, 0.24, C.wood);
       }
     }
   }

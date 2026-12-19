@@ -142,7 +142,7 @@ function foodTradeMaterials(plan: PompeiiHouse): Record<string, Material> {
   const bak = POMPEII_BAKERY_SPECS[plan.id];
   const bar = POMPEII_THERMOPOLIA_SPECS[plan.id];
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
-  const isFoodTrade = Boolean(bak || bar || hosp);
+  const isFoodTrade = Boolean(bak || bar || hosp || plan.planKind === "shop-dwelling");
   for (const r of plan.rooms) {
     if (r.upper) continue;
     const key = `${plan.id}/${r.id}/floor`;

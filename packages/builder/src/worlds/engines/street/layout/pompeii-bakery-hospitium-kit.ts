@@ -53,7 +53,7 @@ function drawBrickOven(m: CitySolids, x: number, z: number, s: number, detail: b
   m.box(x, 0, z, 2.3 * s, 1.38, 1.46 * s, C.brick);
   m.box(x, 0.04, z - 0.72 * s, 0.88 * s, 0.42, 0.1, C.dark);
   m.box(x, 0.76, z - 0.72 * s, 0.94 * s, 0.48, 0.12, C.dark);
-  m.box(x, 0.78, z - 0.68 * s, 0.66 * s, 0.14, 0.14, illuminated("#f08a38"));
+  m.box(x, 0.78, z - 0.74 * s, 0.72 * s, 0.16, 0.14, illuminated("#f28f34"));
   // Stepped brick oven dome and square smoke hood (fumarium).
   course(m, x, 1.38, z + 0.06 * s, 1.08 * s, 0.76 * s, 0.5, C.brickMid, 12);
   course(m, x, 1.88, z + 0.06 * s, 0.76 * s, 0.3 * s, 0.3, C.brickWarm, 12);
