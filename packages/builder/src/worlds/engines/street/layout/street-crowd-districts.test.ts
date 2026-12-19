@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd, type CrowdDistrict, type CrowdPlaceArea } from "./street-crowd-placement.ts";
+import { crowdDistricts } from "./street-crowd-districts.ts";
 import { districtKey } from "./street-crowd-keys.ts";
 
 function sidewalk(ax: number, az: number, bx: number, bz: number): StreetEdge {
@@ -88,5 +89,13 @@ describe("districts keep their own crowd", () => {
     assert.notEqual(a.seed, b.seed);
     assert.equal(districtKey("east", pts, new Set()).seed, a.seed, "the same shape in the same district always seeds the same");
     assert.notEqual(districtKey("south", pts, new Set()).seed, a.seed);
+  });
+});
+
+describe("which cities keep district crowds", () => {
+  it("does so only for a city that declares an outer district, whatever its map shows", () => {
+    assert.deepEqual(crowdDistricts({ mapCity: "rome" }).map((d) => d.id), ["caelian-district"]);
+    for (const id of ["pompeii", "athens", "amsterdam"]) assert.deepEqual(crowdDistricts({ mapCity: id }), [], id);
+    assert.deepEqual(crowdDistricts({}), []);
   });
 });
