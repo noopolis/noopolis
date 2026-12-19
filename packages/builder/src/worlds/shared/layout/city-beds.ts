@@ -30,7 +30,7 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
     const px = x + (i + .5 - count / 2) * lane;
     if (!kitted) mesh.box(px, mattress, pillowZ, count > 1 ? Math.min(.74, lane - .06) : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
     if (p) beds.push({ id: p.id, at: [px, quilt, pillowZ + robotPillowOffset * scale],
-      cover: { edge: Math.sign(px - x) || 1, id: people[0]!.id, width, offset: px - x, length: depth / 2 + pillowInset, height: quilt - .14, color: foldColor },
+      cover: { edge: Math.sign(px - x) || 1, id: people[0]!.id, width, offset: px - x, length: depth / 2 + pillowInset, height: quilt - .14, ...(foldColor !== modernBedding.foldColor && { color: foldColor }) },
       heading: -Math.PI / 2, scale, lane, headroom: pillowZ - (z - depth / 2), footroom: z + depth / 2 - pillowZ });
   }
   return beds;
