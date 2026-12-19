@@ -217,23 +217,36 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
   const wayPoints: number[] = [];
   for (const r of runs) encodeRun(r, wayPoints);
 
-  // 3. Add split unnamed `square` cover rings (flat arena oval + sloped cavea/tunnel annulus) tucked inside the
-  //    outer facade line (r=34.10 m) plus two narrow strips hidden strictly beneath the North/South basalt aprons
-  //    so baked footway ribbons never bleed through the arena sand or any of the 3 tunnel floors.
+  // 3. Add flat arena oval, thin outer-rim cover ring (r=31.8..34.1 m), and fine 3 m subdivided narrow strips
+  //    strictly along the 3 tunnel centerlines so baked footway ribbons never bleed through the arena or tunnel floors
+  //    AND terrain-cover triangles never chord-bow above the sloped basalt tunnel slabs (staying ~10 cm strictly below).
   const coverGroups = decodeRingGroups(raw.cover.rings);
   const coverKind = [...raw.cover.kind];
   const coverName = [...raw.cover.name];
   const arenaRing = ellipseRing(0, 48);
+  const rimInner = ellipseRing(31.8, 48);
   const outerRing = ellipseRing(34.1, 48);
   const addSquare = (rings: Point2[][]): void => {
     coverGroups.push(rings);
     coverKind.push(SQUARE_COVER);
     coverName.push(0);
   };
+  const addStripChain = (pts: readonly (readonly [number, number])[], halfWM: number, stepM = 3.0): void => {
+    for (let s = 0; s + 1 < pts.length; s++) {
+      const [u0, v0] = pts[s]!, [u1, v1] = pts[s + 1]!;
+      const len = Math.hypot(u1 - u0, v1 - v0);
+      const n = Math.max(1, Math.ceil(len / stepM));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n;
+        addSquare([stripRing([u0 + (u1 - u0) * t0, v0 + (v1 - v0) * t0], [u0 + (u1 - u0) * t1, v0 + (v1 - v0) * t1], halfWM)]);
+      }
+    }
+  };
   addSquare([arenaRing]);
-  addSquare([outerRing, [...arenaRing].reverse()]);
-  addSquare([stripRing([-73.1, 0], [-66.0, 0], 1.95)]);
-  addSquare([stripRing([54.0, 38.0], [48.2, 32.8], 1.95)]);
+  addSquare([outerRing, [...rimInner].reverse()]);
+  addStripChain([[-73.1, 0.9], [-66.3, 1.2], [-41.7, 0.9], [-33.0, 0.5]], 1.45, 3.0);
+  addStripChain([[53.8, 37.8], [48.7, 34.4], [51.2, 5.9], [48.5, 0.2], [33.0, 0.3]], 1.45, 3.0);
+  addStripChain([[0.0, 52.0], [-0.1, 17.4]], 0.95, 3.0);
 
   const coverRings: number[] = [];
   for (const group of coverGroups) {
