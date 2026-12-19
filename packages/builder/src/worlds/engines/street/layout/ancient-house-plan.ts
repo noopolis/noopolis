@@ -39,6 +39,8 @@ export interface HouseProgram {
   domus?: boolean;
   reconstructed?: boolean;
   planKind?: HousePlanKind;
+  // When true, `rooms` are already clipped to `plot`, oriented CCW, and carry any nested `holes`.
+  preFitted?: boolean;
   // Optional role-inference hook invoked after surveying rooms are clipped to `plot`.
   inferRoles?: (plot: Point2[], rooms: HouseRoom[]) => HousePlanKind;
 }
@@ -46,25 +48,43 @@ export function rectangle([x, u, z, v]: Rect): Point2[] {
   return [[x, z], [u, z], [u, v], [x, v]];
 }
 
-function generated({ plot, shops, shopOnly }: HouseProgram): { rooms: HouseRoom[]; planKind: HousePlanKind } {
+function lotHash(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// Reconstructed peristyle probability calibrated to excavated Pompeii domus rates by lot area.
+function reconstructedHasPeristyle(id: string, width: number, depth: number, area: number): boolean {
+  if (area < 220 || depth < 18.5 || width < 13) return false;
+  const pct = lotHash(id) % 100;
+  if (area < 350) return depth >= 22 && pct < 10;
+  if (area < 500) return depth >= 25 ? pct < 50 : pct < 22;
+  if (area < 750) return pct < 60;
+  return pct < 80;
+}
+
+function generated({ id, plot, shops, shopOnly }: HouseProgram): { rooms: HouseRoom[]; planKind: HousePlanKind } {
   const [l, r, n, f] = boxOf(plot), width = r - l, depth = f - n;
   const area = Math.abs(ringArea(plot));
   const fillRatio = area / Math.max(1e-3, width * depth);
   const rooms: HouseRoom[] = [];
-  function add(id: string, use: RoomUse, left: number, right: number, front: number, back: number, unroofed = false): void {
+  const flip = (lotHash(id) & 1) === 1;
+  function add(roomId: string, use: RoomUse, left: number, right: number, front: number, back: number, unroofed = false): void {
     if (left === 0 && right === 1 && front === 0 && back === 1) {
-      if (area > .3) rooms.push({ id, use, ring: [...plot], ...(unroofed && { unroofed }) });
+      if (area > .3) rooms.push({ id: roomId, use, ring: [...plot], ...(unroofed && { unroofed }) });
       return;
     }
+    const u0 = flip ? 1 - right : left, u1 = flip ? 1 - left : right;
     const pad = .05;
     const band = rectangle([
-      left === 0 ? l - pad : l + left * width,
-      right === 1 ? r + pad : r - (1 - right) * width,
+      u0 === 0 ? l - pad : l + u0 * width,
+      u1 === 1 ? r + pad : r - (1 - u1) * width,
       front === 0 ? n - pad : n + front * depth,
       back === 1 ? f + pad : f - (1 - back) * depth,
     ]);
     const ring = clipPolygonPieces(band, plot).sort((a, b) => ringArea(b) - ringArea(a))[0];
-    if (ring && ringArea(ring) > .3) rooms.push({ id, use, ring, ...(unroofed && { unroofed }) });
+    if (ring && ringArea(ring) > .3) rooms.push({ id: roomId, use, ring, ...(unroofed && { unroofed }) });
   }
   // Preserve small shop dwellings and irregular/narrow lots without forcing an atrium.
   if (shopOnly || width < 7 || depth < 10 || area < 90 || fillRatio < 0.6) {
@@ -73,23 +93,27 @@ function generated({ plot, shops, shopOnly }: HouseProgram): { rooms: HouseRoom[
     if (split) add("back", shopOnly ? "store" : "cubiculum", 0, 1, .6, 1);
     return { rooms, planKind: shopOnly || width < 7 || depth < 10 ? "shop-dwelling" : "irregular" };
   }
-  const hasPeristyle = depth >= 18 && area >= 220;
-  add("fauces", "fauces", .4, .6, 0, .2);
-  add("atrium", "atrium", .24, .76, .2, .53);
-  add("tablinum", "tablinum", .24, .66, .53, .7);
-  add("andron", "corridor", .66, .76, .53, .7);
+  const hasPeristyle = reconstructedHasPeristyle(id, width, depth, area);
+  const fEnd = hasPeristyle ? .16 : .18;
+  const aEnd = hasPeristyle ? .44 : .50;
+  const tEnd = hasPeristyle ? .58 : .66;
+  const bedMid = fEnd + (aEnd - fEnd) * .56;
+  add("fauces", "fauces", .4, .6, 0, fEnd);
+  add("atrium", "atrium", .24, .76, fEnd, aEnd);
+  add("tablinum", "tablinum", .24, .66, aEnd, tEnd);
+  add("andron", "corridor", .66, .76, aEnd, tEnd);
   for (const [side, a, b, c, d] of [["left", 0, .4, 0, .24], ["right", .6, 1, .76, 1]] as const) {
-    add(side + "-front", shops ? "taberna" : "cubiculum", a, b, 0, .2);
-    add(side + "-bed", "cubiculum", c, d, .2, .39);
-    add(side + "-ala", "ala", c, d, .39, .53);
-    add(side + "-rear", side === "left" ? "kitchen" : "store", c, d, .53, .7);
+    add(side + "-front", shops ? "taberna" : "cubiculum", a, b, 0, fEnd);
+    add(side + "-bed", "cubiculum", c, d, fEnd, bedMid);
+    add(side + "-ala", "ala", c, d, bedMid, aEnd);
+    add(side + "-rear", side === "left" ? "kitchen" : "store", c, d, aEnd, tEnd);
   }
   if (hasPeristyle) {
-    add("garden", "peristyle", 0, .66, .7, 1);
-    add("dining", "triclinium", .66, 1, .7, 1);
+    add("garden", "peristyle", 0, .68, tEnd, 1);
+    add("dining", "triclinium", .68, 1, tEnd, 1);
   } else {
-    add("garden", "garden", 0, .66, .7, 1, true);
-    add("dining", "triclinium", .66, 1, .7, 1);
+    add("garden", "garden", 0, .66, tEnd, 1, true);
+    add("dining", "triclinium", .66, 1, tEnd, 1);
   }
   return { rooms, planKind: hasPeristyle ? "atrium-peristyle" : "atrium" };
 }
@@ -97,6 +121,12 @@ function generated({ plot, shops, shopOnly }: HouseProgram): { rooms: HouseRoom[
 // Fit surveyed clear floors to the quantised street shell. A doorway may project past the bake by a few cm.
 function fit(room: HouseRoom, plot: Point2[]): HouseRoom[] {
   const ring = orientRing(room.ring, true);
+  let inside = true;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+    if (!pointInRing(p, plot) || !pointInRing([(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5], plot)) { inside = false; break; }
+  }
+  if (inside) return ringArea(ring) > .3 ? [{ ...room, ring }] : [];
   const clipped = clipPolygonPieces(ring, plot).sort((a, b) => ringArea(b) - ringArea(a))[0];
   return clipped && ringArea(clipped) > .3 ? [{ ...room, ring: clipped }] : [];
 }
@@ -258,12 +288,13 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
 
 export function romanHousePlan(input: HouseProgram): HousePlan {
   const plot = orientRing(input.plot, true);
-  const surveyed = (input.rooms ?? []).flatMap(r => fit(r, plot));
+  const rawRooms = input.rooms ?? [];
+  const surveyed = input.preFitted ? rawRooms : rawRooms.flatMap(r => fit(r, plot));
   const inferredKind = surveyed.length && input.inferRoles ? input.inferRoles(plot, surveyed) : undefined;
   const gen = surveyed.length ? null : generated({ ...input, plot });
   const rooms = surveyed.length ? surveyed : gen!.rooms;
   // Detect nested rooms even when explicit doors are supplied (e.g. Faun Great Peristyle 40 enclosing garden 39).
-  if (input.doors && surveyed.length > 1) {
+  if (!input.preFitted && input.doors && surveyed.length > 1) {
     const bounds = rooms.map(r => boxOf(r.ring));
     for (let i = 0; i < rooms.length; i++) {
       const a = rooms[i]!, [l, r, n, f] = bounds[i]!;
@@ -276,7 +307,7 @@ export function romanHousePlan(input: HouseProgram): HousePlan {
       }
     }
   }
-  const source: HousePlan["source"] = surveyed.length ? "survey" : "generated";
+  const source: HousePlan["source"] = surveyed.length && !input.reconstructed ? "survey" : "generated";
   const planKind = surveyed.length ? (inferredKind ?? input.planKind) : gen!.planKind;
   return {
     id: input.id, plot, rooms,
@@ -288,13 +319,37 @@ export function romanHousePlan(input: HouseProgram): HousePlan {
   };
 }
 
+export function rectInsideRing(rect: Rect, ring: readonly Point2[], margin: number): boolean {
+  const [l, r, n, f] = rect;
+  if (r - l < 0.05 || f - n < 0.05) return false;
+  const box = rectangle(rect);
+  for (const p of box) {
+    if (!pointInRing(p, ring) || nearestOnRing(p, ring).distance < margin) return false;
+  }
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    if (a[0] >= l - margin && a[0] <= r + margin && a[1] >= n - margin && a[1] <= f + margin) return false;
+    for (let j = 0; j < 4; j++) {
+      const c = box[j]!, d = box[(j + 1) % 4]!;
+      const c1 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const c2 = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+      const c3 = (d[0] - c[0]) * (a[1] - c[1]) - (d[1] - c[1]) * (a[0] - c[0]);
+      const c4 = (d[0] - c[0]) * (b[1] - c[1]) - (d[1] - c[1]) * (b[0] - c[0]);
+      if (c1 * c2 < -1e-12 && c3 * c4 < -1e-12) return false;
+      if (projectOnSegment(a, c, d).distance < margin || projectOnSegment(c, a, b).distance < margin) return false;
+    }
+  }
+  return true;
+}
+
 export function courtOpening(room: HouseRoom): Rect | undefined {
   // An outer peristyle portico that already cuts a hole for a nested inner garden delegates its opening to that garden.
   if (room.use === "peristyle" && room.holes?.length) return undefined;
   const [l, r, n, f] = boxOf(room.ring);
   const rw = r - l, rd = f - n;
+  const [ix, iz] = insidePoint(room.ring);
   const bcx = (l + r) * 0.5, bcz = (n + f) * 0.5;
-  const [x, z] = pointInRing([bcx, bcz], room.ring) ? [bcx, bcz] : insidePoint(room.ring);
+  const centers: Point2[] = pointInRing([bcx, bcz], room.ring) ? [[bcx, bcz], [ix, iz]] : [[ix, iz]];
 
   let hw: number, hd: number;
   if (room.use === "garden") {
@@ -309,13 +364,14 @@ export function courtOpening(room: HouseRoom): Rect | undefined {
     hd = Math.min(2.35, Math.max(0.72, rd * 0.19));
   }
 
-  for (const s of [1, .85, .7, .55, .42]) {
-    const bounds: Rect = [x - hw * s, x + hw * s, z - hd * s, z + hd * s];
-    const rect = rectangle(bounds);
-    const fitsRing = rect.every(p => pointInRing(p, room.ring))
-      && Math.abs(ringArea(clipPolygonPieces(rect, room.ring)[0] ?? []) - 4 * hw * s * hd * s) < 0.05;
-    if (hw * s > .48 && hd * s > .48 && fitsRing
-      && !room.holes?.some(h => clipPolygonPieces(rect, h).some(p => ringArea(p) > 1e-5))) return bounds;
+  for (const [x, z] of centers) {
+    for (const s of [1, .85, .7, .55, .42]) {
+      const bounds: Rect = [x - hw * s, x + hw * s, z - hd * s, z + hd * s];
+      if (hw * s <= .48 || hd * s <= .48 || !rectInsideRing(bounds, room.ring, 0.04)) continue;
+      if (!room.holes?.length) return bounds;
+      const rect = rectangle(bounds);
+      if (!room.holes.some(h => clipPolygonPieces(rect, h).some(p => ringArea(p) > 1e-5))) return bounds;
+    }
   }
   return undefined;
 }

@@ -2,11 +2,45 @@ import type { MapBox as Rect } from "./city-map-buildings.ts";
 // PBMP / P-LOD, CC BY. IDs expand to urn:p-lod:id:<plot>-space-<room>.
 // Thresholds are reconstructed at contacts of the measured clear-floor polygons, in local metres.
 import { cityMapFiles } from "#city-maps";
-import type { Point2 } from "../../../shared/layout/index.ts";
-import { romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type RoomUse } from "./ancient-house-plan.ts";
+import { pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type HousePlanKind, type RoomUse } from "./ancient-house-plan.ts";
 import { inferRomanHouseRoles } from "./ancient-house-roles.ts";
+import { clipPolygonPieces, orientRing } from "./city-map-clip.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+
+const ROLE_TO_CODE: Readonly<Record<RoomUse, string>> = {
+  fauces: "f", taberna: "t", atrium: "a", ala: "l", cubiculum: "c", tablinum: "b", triclinium: "r",
+  peristyle: "p", garden: "g", kitchen: "k", corridor: "o", stairs: "s", latrine: "n", shop: "h",
+  bakery: "y", store: "d", room: "m",
+};
+const CODE_TO_ROLE: Readonly<Record<string, RoomUse>> = {
+  f: "fauces", t: "taberna", a: "atrium", A: "atrium", l: "ala", c: "cubiculum", b: "tablinum",
+  r: "triclinium", p: "peristyle", g: "garden", k: "kitchen", o: "corridor", s: "stairs",
+  n: "latrine", h: "shop", y: "bakery", d: "store", m: "room",
+};
+const KIND_TO_CODE: Readonly<Record<HousePlanKind, "P" | "A" | "S" | "I">> = {
+  "atrium-peristyle": "P", atrium: "A", "shop-dwelling": "S", irregular: "I",
+};
+const CODE_TO_KIND: Readonly<Record<string, HousePlanKind>> = {
+  P: "atrium-peristyle", A: "atrium", S: "shop-dwelling", I: "irregular",
+};
+export const encodeHouseRole = (room: HouseRoom): string =>
+  room.use === "atrium" && room.tetrastyle ? "A" : (ROLE_TO_CODE[room.use] ?? "m");
+export const encodeHouseKind = (kind: HousePlanKind | undefined): "P" | "A" | "S" | "I" | undefined =>
+  kind ? KIND_TO_CODE[kind] : undefined;
+
+function fitBakedRing(raw: Point2[], plot: Point2[]): Point2[] | undefined {
+  const ring = orientRing(raw, true);
+  let inside = true;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+    if (!pointInRing(p, plot) || !pointInRing([(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5], plot)) { inside = false; break; }
+  }
+  if (inside) return ringArea(ring) > .3 ? ring : undefined;
+  const clipped = clipPolygonPieces(ring, plot).sort((a, b) => ringArea(b) - ringArea(a))[0];
+  return clipped && ringArea(clipped) > .3 ? clipped : undefined;
+}
 
 const poet = "r6-i8-p5", faun = "r6-i12-p2", ceii = "r1-i6-p15";
 const lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
@@ -125,31 +159,72 @@ const cache = new WeakMap<MapBuilding,PompeiiHouse>();
 const specials: Record<string, PompeiiHouse["special"]> = {
   [poet]:"poet", [faun]:"faun", [ceii]:"ceii", [inn]:"inn", [philippus]:"philippus", [lupanar]:"lupanar", [stair]:"stair",
 };
+export const POMPEII_BAKERIES = bakeries;
+export const POMPEII_BARS = bars;
+export const POMPEII_SPECIAL_USES = uses;
+export const POMPEII_EXPLICIT_DOORS = doors;
+export const POMPEII_ATTESTED_COURTS = attestedCourts;
+export const POMPEII_TETRASTYLE = tetrastyleRooms;
+export const POMPEII_UNROOFED = unroofedRooms;
+
 export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   const known = cache.get(b);
   if (known) return known;
   const row = cityMapFiles("pompeii")?.houses?.[b.box.join()];
   if (!row || b.hidden || b.outline) return undefined;
-  const {id,cx,cz,degrees,shops,spaces,domus,reconstructed} = row;
-  const u = Math.cos(degrees*Math.PI/180), v = Math.sin(degrees*Math.PI/180);
-  const world = (x: number,z: number): Point2 => [cx+(x*u+z*v)/CITY_UNIT,cz+(x*v-z*u)/CITY_UNIT];
-  const plot = b.rings[0]!.map(([x,z]): Point2 => [((x-cx)*u+(z-cz)*v)*CITY_UNIT,((x-cx)*v-(z-cz)*u)*CITY_UNIT]);
+  const { id, cx, cz, degrees, shops, spaces, domus, reconstructed, k, u: roleCodes, d: bakedDoors, h: bakedHoles, c: bakedCourts } = row;
+  const cos = Math.cos(degrees * Math.PI / 180), sin = Math.sin(degrees * Math.PI / 180);
+  const world = (x: number, z: number): Point2 => [cx + (x * cos + z * sin) / CITY_UNIT, cz + (x * sin - z * cos) / CITY_UNIT];
+  const plot = orientRing(b.rings[0]!.map(([x, z]): Point2 => [((x - cx) * cos + (z - cz) * sin) * CITY_UNIT, ((x - cx) * sin - (z - cz) * cos) * CITY_UNIT]), true);
+  const entries = Object.entries(spaces);
+  const hasBaked = roleCodes !== undefined && bakedDoors !== undefined && !doors[id];
   const rooms: HouseRoom[] = [];
-  for (const [label,xy] of Object.entries(spaces)) {
-    const ring: Point2[] = [];
-    for (let i=0;i<xy.length;i+=2) ring.push([xy[i]!/100,xy[i+1]!/100]);
-    rooms.push({
-      id: label, ring, use: uses[id]?.[label] ?? "room",
-      ...(tetrastyleRooms[id]?.has(label) && { tetrastyle: true }),
-      ...(unroofedRooms[id]?.has(label) && { unroofed: true }),
-    });
+  const roomByIdx: (HouseRoom | undefined)[] = [];
+
+  for (let idx = 0; idx < entries.length; idx++) {
+    const [label, xy] = entries[idx]!;
+    const raw: Point2[] = [];
+    for (let i = 0; i < xy.length; i += 2) raw.push([xy[i]! / 100, xy[i + 1]! / 100]);
+    const ring = hasBaked ? fitBakedRing(raw, plot) : raw;
+    if (!ring) { roomByIdx.push(undefined); continue; }
+    const code = roleCodes?.[idx];
+    const use: RoomUse = uses[id]?.[label] ?? (code ? (CODE_TO_ROLE[code] ?? "room") : "room");
+    const room: HouseRoom = {
+      id: label, ring, use,
+      ...((tetrastyleRooms[id]?.has(label) || code === "A") && { tetrastyle: true }),
+      ...((unroofedRooms[id]?.has(label) || code === "g") && { unroofed: true }),
+    };
+    rooms.push(room);
+    roomByIdx.push(room);
+  }
+  if (hasBaked && bakedHoles?.length) {
+    for (let i = 0; i + 1 < bakedHoles.length; i += 2) {
+      const outer = roomByIdx[bakedHoles[i]!], inner = roomByIdx[bakedHoles[i + 1]!];
+      if (outer && inner) (outer.holes ??= []).push(inner.ring);
+    }
+  }
+  let decodedDoors: HouseDoor[] | undefined;
+  if (hasBaked && bakedDoors) {
+    decodedDoors = [];
+    const nameOf = (idx: number): string | undefined => idx === -1 ? "street" : roomByIdx[idx]?.id;
+    for (let i = 0; i + 4 < bakedDoors.length; i += 5) {
+      const a = nameOf(bakedDoors[i]!), bb = nameOf(bakedDoors[i + 1]!);
+      if (a && bb) decodedDoors.push([a, bb, bakedDoors[i + 2]! / 100, bakedDoors[i + 3]! / 100, bakedDoors[i + 4]! / 100]);
+    }
+  }
+  const decodedCourts: Record<string, Rect> = {};
+  if (bakedCourts?.length) {
+    for (let i = 0; i + 4 < bakedCourts.length; i += 5) {
+      const rm = roomByIdx[bakedCourts[i]!];
+      if (rm) decodedCourts[rm.id] = [bakedCourts[i + 1]! / 100, bakedCourts[i + 2]! / 100, bakedCourts[i + 3]! / 100, bakedCourts[i + 4]! / 100];
+    }
   }
 
   const smallCivic = b.use === "civic" && rooms.length < 5;
   const isDomus = domus ?? (b.use === "house" || (b.use === "civic" && !smallCivic));
   const shopOnly = !(domus && rooms.length >= 5) && (b.use === "shop" || b.use === "works" || smallCivic);
   const hasShops = shops || (!!domus && b.use === "shop");
-  let planKind: HousePlan["planKind"];
+  let planKind: HousePlan["planKind"] = k ? CODE_TO_KIND[k] : undefined;
   if (id === poet || id === faun) planKind = "atrium-peristyle";
   else if (id === ceii) planKind = "atrium";
   else if (uses[id]) planKind = "shop-dwelling";
@@ -158,17 +233,18 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     id, plot, rooms, shops: hasShops, shopOnly, domus: isDomus,
     ...(reconstructed && { reconstructed: true }),
     ...(planKind && { planKind }),
-    ...(!uses[id] && rooms.length && {
+    ...(hasBaked && { preFitted: true }),
+    ...(!hasBaked && !uses[id] && rooms.length && {
       inferRoles: (fittedPlot, fittedRooms) => inferRomanHouseRoles(fittedPlot, fittedRooms, {
         domus: isDomus, shops: hasShops, shopOnly, isBakery: bakeries.has(id), isBar: bars.has(id),
       }).planKind,
     }),
-    ...(doors[id] && { doors: [...doors[id]] }),
+    ...(doors[id] ? { doors: [...doors[id]] } : decodedDoors ? { doors: decodedDoors } : {}),
   });
   const fixes = doorFixes[id];
   if (fixes) {
     for (const fix of fixes) {
-      const idx = plan.doors.findIndex(([a, b]) => (a === fix[0] && b === fix[1]) || (a === fix[1] && b === fix[0]));
+      const idx = plan.doors.findIndex(([a, bb]) => (a === fix[0] && bb === fix[1]) || (a === fix[1] && bb === fix[0]));
       if (idx >= 0) plan.doors[idx] = [...fix];
       else if (fix[0] === "street") plan.doors.unshift([...fix]);
       else plan.doors.push([...fix]);
@@ -182,36 +258,40 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     const sales = plan.rooms.find(r => r.id === plan.doors[0]?.[1]);
     if (sales) {
       sales.use = "shop";
-      sales.counter = { dolia:dolia[id] ?? 3, straight:id === "r7-i12-p15" };
+      sales.counter = { dolia: dolia[id] ?? 3, straight: id === "r7-i12-p15" };
     }
   }
   if (id === lupanar) {
     // Reconstruct the upper five rooms off a separate gallery. Never connect them to the ground corridor.
     for (const r of [...plan.rooms]) {
       if (r.id === "h") continue;
-      plan.rooms.push({ ...r, id:"upper-"+r.id, upper:true });
+      plan.rooms.push({ ...r, id: "upper-" + r.id, upper: true });
     }
-    for (const [a,b,x,z,w] of doors[lupanar]!) {
-      if (b !== "h" && a !== "street") plan.doors.push(["upper-"+a,"upper-"+b,x,z,w]);
+    for (const [a, bb, x, z, w] of doors[lupanar]!) {
+      if (bb !== "h" && a !== "street") plan.doors.push(["upper-" + a, "upper-" + bb, x, z, w]);
     }
-    plan.doors.push(["landing","upper-a",-3.25,.97,.94],["balcony","upper-1",-1.73,-3.04,1.12]);
+    plan.doors.push(["landing", "upper-a", -3.25, .97, .94], ["balcony", "upper-1", -1.73, -3.04, 1.12]);
   }
-  if (id === stair) plan.doors.push(["landing","g",-3.25,.97,.94]);
+  if (id === stair) plan.doors.push(["landing", "g", -3.25, .97, .94]);
   const special = specials[id];
-  const house: PompeiiHouse = { ...plan, world, ...(special && {special}),
+  const house: PompeiiHouse = { ...plan, world, ...(special && { special }),
     sill: special && special !== "poet" && special !== "faun" && special !== "ceii" ? .13 : 0,
     height: id === stair || id === lupanar ? 6.25 : id === faun ? 5.8 : id === poet ? 5.2 : id === ceii ? 4.85 : id === inn || id === philippus ? 3.9 : 4.65,
-    courts: attestedCourts[id] ?? {},
+    courts: { ...decodedCourts, ...(attestedCourts[id] ?? {}) },
   };
-  if (id === lupanar) house.place = { id:"vii-12-18-lupanar", stand:world(-1.75,-1.5), staff:world(0,.45) };
-  if (id === inn) house.place = { id:"vii-5-17-thermopolium", stand:world(.3,-7.05), staff:world(.25,-5.21) };
-  if (id === philippus) house.place = { id:"vii-2-33-thermopolium", stand:world(.3,-2.62), staff:world(.25,-.85) };
-  cache.set(b,house);
+  if (id === lupanar) house.place = { id: "vii-12-18-lupanar", stand: world(-1.75, -1.5), staff: world(0, .45) };
+  if (id === inn) house.place = { id: "vii-5-17-thermopolium", stand: world(.3, -7.05), staff: world(.25, -5.21) };
+  if (id === philippus) house.place = { id: "vii-2-33-thermopolium", stand: world(.3, -2.62), staff: world(.25, -.85) };
+  cache.set(b, house);
   return house;
 }
 
+export function housePlotId(b: MapBuilding): string | undefined {
+  return !b.hidden && !b.outline ? cityMapFiles("pompeii")?.houses?.[b.box.join()]?.id : undefined;
+}
+
 export function hasHousePlot(b: MapBuilding): boolean {
-  return !b.hidden && !b.outline && !!cityMapFiles("pompeii")?.houses?.[b.box.join()];
+  return housePlotId(b) !== undefined;
 }
 
 export function servicePlace(city: string,b: MapBuilding | undefined,id: string): { door: Point2; stand: Point2; sill: number } | undefined {

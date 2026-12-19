@@ -8,7 +8,8 @@ import type { CityRoofsFile } from "./city-map-roof-model.ts";
 import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
-// Plot bounds to address, local origin, frontage angle, shops, domus/reconstruction flags and space rings in centimetres.
+// Plot bounds to address, local origin, frontage angle, shops, domus/reconstruction flags, space rings in cm,
+// and pre-baked compact plan fields (k=planKind, u=room role chars, d=flat cm doors, h=hole index pairs, c=cm courts).
 export interface HousePlotRow {
   id: string;
   cx: number;
@@ -18,6 +19,11 @@ export interface HousePlotRow {
   domus?: boolean;
   reconstructed?: boolean;
   spaces: Record<string, number[]>;
+  k?: string;
+  u?: string;
+  d?: number[];
+  h?: number[];
+  c?: number[];
 }
 export type HousePlots = Record<string, HousePlotRow>;
 
