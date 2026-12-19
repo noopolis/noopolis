@@ -76,9 +76,9 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         for (const old of [".workspace-sidebar", ".home-video", ".welcome-tools", ".canvas-greeting", ".saved-projects"])
           assert.equal(await page.locator(old).count(), 0, size + ": no " + old);
         assert.equal(await page.getByRole("heading", { name: "Welcome to Noopolis" }).count(), 0);
-        // The design's frame: a 64 px header (56 on a phone) over one column of at most 1060 px.
+        // The design's frame: a 65 px header (57 on a phone: 10 px around a 44 px button over a 1 px rule) over one column of at most 1060 px.
         const header = (await page.locator(".topbar").boundingBox())!, column = (await page.locator(".v33h-article").boundingBox())!;
-        assert.equal(Math.round(header.height), phone ? 56 : 64, size + ": header height");
+        assert.equal(Math.round(header.height), phone ? 57 : 65, size + ": header height");
         assert.equal(Math.round(column.width), Math.round(Math.min(width * 0.92, 1060)), size + ": column width");
         await page.getByRole("button", { name: "Return to " + saved[0]!.name }).waitFor();
         const cards = page.locator(".v33h-cards .v33h-card");
@@ -92,6 +92,13 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
           assert.match((await settings.getByRole("link", { name: label, exact: true }).getAttribute("href")) ?? "", new RegExp("project=" + saved[0]!.id + "&panel=" + panel));
         for (const [role, name] of [["link", "Library"], ["button", "Settings"], ["button", "Open saved"]] as const)
           await page.locator(".v33h-footer").getByRole(role, { name, exact: true }).waitFor();
+        // The footer keeps every action; when it wraps, its rows hold the same number of actions.
+        const rows = await page.locator(".v33h-footer > *").evaluateAll((all) => Object.values(all.reduce<Record<number, number>>((row, each) => {
+          const top = Math.round(each.getBoundingClientRect().top);
+          row[top] = (row[top] ?? 0) + 1;
+          return row;
+        }, {})));
+        assert.equal(new Set(rows).size, 1, size + ": balanced footer rows " + rows.join(","));
         await fits("home");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: home passes axe`);
 
@@ -102,8 +109,17 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         assert.equal(await library.locator(".v33h-saved").count(), 2);
         assert.equal(await library.locator(".v33h-saved").first().locator(".v33h-card").getAttribute("aria-current"), "true", "the open project first");
         assert.equal(await library.locator('[data-action="delete-project"]').count(), 2);
-        assert.equal(await library.locator('[data-action="start-template"]').count(), 4);
+        assert.equal(await library.locator('.v33h-saved [data-action="start-template"]').count(), 0, "no pick stands among the saved projects");
+        assert.equal(await library.getByRole("list", { name: "Our picks" }).locator('[data-action="start-template"]').count(), 4);
         await library.getByRole("button", { name: "Import project", exact: true }).waitFor();
+        // Search shows whole, and each delete's 44 px touch area stays clear of its card's chevron.
+        const search = (await library.getByRole("searchbox", { name: "Search saved projects" }).boundingBox())!;
+        assert.ok(search.width >= 88 && search.x >= 0 && search.x + search.width <= width, size + ": search fits " + JSON.stringify(search));
+        for (const clash of await library.locator(".v33h-saved").evaluateAll((items) => items.map((item) => {
+          const trash = item.querySelector(".v33h-trash")!.getBoundingClientRect(), chevron = item.querySelector(".v33h-card > .icon")!.getBoundingClientRect();
+          const [x, y] = [trash.left + trash.width / 2 - 22, trash.top + trash.height / 2 - 22];
+          return x < chevron.right && x + 44 > chevron.left && y < chevron.bottom && y + 44 > chevron.top;
+        }))) assert.equal(clash, false, size + ": delete clear of the chevron");
         await fits("library");
         assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: library passes axe`);
         await library.getByRole("button", { name: "‹ My projects" }).click();

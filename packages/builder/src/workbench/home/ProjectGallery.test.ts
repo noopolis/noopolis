@@ -10,7 +10,7 @@ import { ProjectGallery } from "./ProjectGallery.tsx";
 
 const ui: ViewState = { page: "home", start: "projects", starterType: "society", memories: new Map(), focus: "" };
 
-test("All simulations lists every saved project as a card that opens or deletes it, the open one first, then our picks", (t) => {
+test("All simulations lists only the saved projects, the open one first, with our picks under their own heading", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/") });
   t.onTestFinished(() => { if (original) Object.defineProperty(globalThis, "location", original); else Reflect.deleteProperty(globalThis, "location"); });
@@ -26,10 +26,24 @@ test("All simulations lists every saved project as a card that opens or deletes 
   // A pick has its cover picture; a project of your own shows the picture of its kind, so no image is ever missing.
   assert.match(html, /covers\/society-scene-covid-couple\.avif/);
   assert.match(html, /<span class="v33h-art" data-art="society"/);
-  assert.equal(html.match(/data-action="start-template"/g)?.length, 4, "our picks follow the saved projects");
+  // The saved list holds the saved projects and nothing else; our picks follow under their own heading.
+  const [saved = "", picks = ""] = html.split('<h2 id="v33h-library-picks" class="v33h-h2">Our picks</h2>');
+  assert.equal(saved.match(/class="v33h-saved"/g)?.length, 2);
+  assert.doesNotMatch(saved, /start-template/);
+  assert.equal(picks.match(/data-action="start-template"/g)?.length, 4);
+  assert.doesNotMatch(picks, /open-society|delete-project/);
   assert.match(html, /aria-label="Open Covid 2020 couple, Almagro" aria-current="true"/);
   for (const action of ['data-action="import"', 'data-action="starter" data-id="welcome"', 'id="saved-search"'])
     assert.ok(html.includes(action), action);
+  assert.doesNotMatch(html, /reopen-folder/);
+  // Nothing saved: no saved list and no search, a line saying so, our picks still under their heading.
   const empty = renderToStaticMarkup(createElement(ProjectGallery, { data: { ...data, societies: [] }, ui }));
   assert.match(empty, /No saved projects yet/);
+  assert.doesNotMatch(empty, /v33h-saved|saved-search|aria-labelledby="v33h-library-title"><li/);
+  assert.equal(empty.match(/data-action="start-template"/g)?.length, 4);
+  // A folder project this tab closed comes back through Reopen folder; an open folder offers no reopen.
+  const folder = { key: "folder-a", society: mine };
+  const dismissed = renderToStaticMarkup(createElement(ProjectGallery, { data: { ...data, dismissedFolders: { [folder.key]: mine.id } }, ui: { ...ui, folder } }));
+  assert.match(dismissed, /data-action="reopen-folder"[^>]*>Reopen folder project/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ProjectGallery, { data, ui: { ...ui, folder } })), /reopen-folder/);
 });
