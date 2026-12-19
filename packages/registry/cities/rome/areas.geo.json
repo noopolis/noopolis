@@ -1081,13 +1081,13 @@
       "type": "Feature",
       "id": "castra-peregrina",
       "properties": { "role": "landmark", "name": "Castra Peregrina", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.4958, 41.8873] }
+      "geometry": { "type": "Point", "coordinates": [12.49574, 41.88605] }
     },
     {
       "type": "Feature",
       "id": "statio-vigilum-v",
       "properties": { "role": "landmark", "name": "Statio Cohortis V Vigilum", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.49598, 41.88475] }
+      "geometry": { "type": "Point", "coordinates": [12.49529, 41.88383] }
     },
     {
       "type": "Feature",
