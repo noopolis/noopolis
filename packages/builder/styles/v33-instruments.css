@@ -1,0 +1,30 @@
+/* V33 Measure instruments: reading cards, library tiles and settings inside the docked Measure panel. */
+.v33-meas-card { display: grid; gap: var(--space-2); width: 100%; padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); text-align: left; font: inherit; }
+.v33-meas-card.is-button { cursor: pointer; }
+.v33-meas-card.is-button:hover { background: var(--soft-hover); }
+.v33-meas-card-head, .v33-meas-card-body { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.v33-meas-card-head small { color: var(--ink-muted); display: inline-flex; align-items: center; gap: var(--space-1); }
+.v33-meas-value { margin: 0; white-space: nowrap; font-size: var(--text-sm); color: var(--ink-strong); }
+.v33-meas-value b { font-size: var(--text-lg); color: var(--ink-strong); }
+.v33-meas-empty { color: var(--ink-muted); }
+.v33-spark { width: 120px; height: 36px; flex: none; }
+.v33-spark path { fill: none; stroke: var(--v33-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.v33-meas-card .v33-spark { width: 96px; }
+.v33-meas-card-body > .v33-meas-value { flex: none; }
+.v33-meas-axis { display: flex; justify-content: space-between; color: var(--ink-muted); font-size: var(--text-xs); }
+.v33-meas-row { margin: 0; color: var(--ink-muted); font-size: var(--text-sm); }
+.v33-meas-place { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); }
+.v33-meas-place span { display: grid; }
+.v33-meas-place small { color: var(--ink-muted); }
+.v33-meas-place-name { display: flex; align-items: center; gap: var(--space-2); }
+.v33-meas-switch { display: flex; gap: var(--space-2); }
+.v33-meas-switch button { flex: 1; min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; cursor: pointer; }
+.v33-meas-switch button[aria-pressed="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
+.v33-meas-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.v33-meas-tiles-wide { grid-template-columns: repeat(2, 1fr); }
+.v33-meas-tile { display: grid; gap: var(--space-1); justify-items: center; min-height: 44px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; text-align: center; cursor: pointer; }
+.v33-meas-tile small { color: var(--ink-muted); }
+.v33-meas-tile[data-installed="true"] small { color: var(--v33-accent); }
+.v33-meas-tile.is-unavailable { justify-items: start; text-align: left; cursor: default; opacity: .7; }
+.v33-meas-more { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v33-meas-more .v33-dock-pill { flex: 1 1 40%; }

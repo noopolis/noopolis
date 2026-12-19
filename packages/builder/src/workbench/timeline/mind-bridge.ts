@@ -8,7 +8,7 @@ import { frameTime, type FrameReply } from "./live-log.ts";
 
 /** A rider's line, vehicle, boarding stop and walk stage, and the stop its vehicle stands at. */
 export interface LiveRiding { line: string; vehicle?: string; board?: string; stop?: string; stage?: string }
-export interface LiveWhereabouts { sleeping?: boolean; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding }
+export interface LiveWhereabouts { sleeping?: boolean; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding; waiting?: true }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
 export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined): void {
@@ -29,6 +29,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const agents: LiveWhereabouts[] = output.frame.agents.map((agent) => ({
       ...((agent.place || !agent.to) && asleep(agent.id, agent.place, minute) && { sleeping: true }),
       id: agent.id, moving: agent.place === undefined && agent.to !== undefined,
+      ...(agent.awaitingEntry && { waiting: true as const }),
       ...(agent.place !== undefined && { place: agent.place }), ...(agent.from !== undefined && { from: agent.from }),
       ...(agent.to !== undefined && { to: agent.to }), ...(agent.progress !== undefined && { progress: agent.progress }),
       ...(agent.service && { riding: {

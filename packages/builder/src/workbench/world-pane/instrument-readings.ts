@@ -1,0 +1,134 @@
+// Real place readings for the V33 Measure instruments, taken from the live frames the clock already publishes.
+// Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Nothing is estimated.
+
+/** The part of a live frame note a reading needs: where each person is, and who waits at a door. */
+export interface ReadingAgent { id: string; place?: string; to?: string; moving: boolean; waiting?: boolean }
+export interface ReadingFrame { tick: number; time: string; agents: readonly ReadingAgent[] }
+
+export type InstrumentKind = "queue" | "visits";
+export interface Reading { tick: number; time: string; value: number }
+
+export interface PlaceReadings {
+  queue: Reading[];
+  visitSeries: Reading[];
+  visits: number;
+  people: Set<string>;
+}
+
+/** The newest readings kept per place: one session day at one reading a tick would be far more than a chart shows. */
+export const READING_LIMIT = 720;
+/** The window the sampling choice counts over: "Readings per 60 ticks". */
+export const SAMPLE_WINDOW = 60;
+export type Sampling = 1 | 5;
+
+function emptyReadings(): PlaceReadings {
+  return { queue: [], visitSeries: [], visits: 0, people: new Set() };
+}
+
+function push(list: Reading[], reading: Reading): void {
+  const last = list[list.length - 1];
+  if (last && last.tick === reading.tick) {
+    list[list.length - 1] = reading;
+    return;
+  }
+  list.push(reading);
+  if (list.length > READING_LIMIT) list.splice(0, list.length - READING_LIMIT);
+}
+
+/** Folds one frame at a time into per-place series; replays and restarts clear it. */
+export class PlaceReadingStore {
+  private places = new Map<string, PlaceReadings>();
+  private where = new Map<string, string | undefined>();
+  private lastTick = -1;
+  private watched = new Set<string>();
+
+  /** Places to read on every frame, so a quiet place reads zero instead of nothing. */
+  watch(ids: readonly string[]): void {
+    this.watched = new Set(ids);
+  }
+
+  reset(): void {
+    this.places.clear();
+    this.where.clear();
+    this.lastTick = -1;
+  }
+
+  ingest(frame: ReadingFrame): void {
+    if (frame.tick < this.lastTick) this.reset();
+    const waiting = new Map<string, number>();
+    const arrivals = new Map<string, number>();
+    const seeded = this.lastTick >= 0;
+    for (const agent of frame.agents) {
+      if (agent.waiting && agent.to) waiting.set(agent.to, (waiting.get(agent.to) ?? 0) + 1);
+      // The first frame only says who is already inside; an arrival is a change seen between frames.
+      if (seeded && agent.place && this.where.get(agent.id) !== agent.place) {
+        arrivals.set(agent.place, (arrivals.get(agent.place) ?? 0) + 1);
+        this.read(agent.place).people.add(agent.id);
+      }
+      this.where.set(agent.id, agent.place);
+    }
+    for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys()])) {
+      const place = this.read(id);
+      place.visits += arrivals.get(id) ?? 0;
+      push(place.queue, { tick: frame.tick, time: frame.time, value: waiting.get(id) ?? 0 });
+      push(place.visitSeries, { tick: frame.tick, time: frame.time, value: place.visits });
+    }
+    this.lastTick = frame.tick;
+  }
+
+  private read(id: string): PlaceReadings {
+    let place = this.places.get(id);
+    if (!place) {
+      place = emptyReadings();
+      this.places.set(id, place);
+    }
+    return place;
+  }
+
+  of(id: string): PlaceReadings | undefined {
+    return this.places.get(id);
+  }
+
+  /** The place with the most visits and queueing so far, for when no place is selected. */
+  busiest(candidates: readonly string[]): string | undefined {
+    let best: string | undefined;
+    let score = -1;
+    for (const id of candidates) {
+      const place = this.places.get(id);
+      const value = place ? place.visits + Math.max(0, ...place.queue.map((reading) => reading.value)) : 0;
+      if (value > score) {
+        best = id;
+        score = value;
+      }
+    }
+    return best;
+  }
+
+  get tick(): number {
+    return this.lastTick;
+  }
+}
+
+/** The newest readings inside the window, thinned to one in `sampling` ticks. */
+export function sampledWindow(series: readonly Reading[], sampling: Sampling): Reading[] {
+  const last = series[series.length - 1];
+  if (!last) return [];
+  const from = last.tick - SAMPLE_WINDOW + 1;
+  return series.filter((reading) => reading.tick >= from && (sampling === 1 || (last.tick - reading.tick) % sampling === 0));
+}
+
+/** The chart path for a series in a box, y up; a flat series sits on the middle line. */
+export function sparkPath(values: readonly number[], width: number, height: number, pad = 2): string {
+  if (values.length === 0) return "";
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo;
+  const step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
+  return values
+    .map((value, i) => {
+      const x = pad + i * step;
+      const y = span === 0 ? height / 2 : pad + (1 - (value - lo) / span) * (height - pad * 2);
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
