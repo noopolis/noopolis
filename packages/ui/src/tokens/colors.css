@@ -161,6 +161,8 @@
   --v33-sheet-muted: #b4bfce;
   --v33-sheet-ends: #d4e5fb;
   --v33-sheet-shadow: 0 12px 30px rgb(0 0 0 / 0.33);
+  --v33-place-veil: rgb(16 21 29 / 0.93);
+  --v33-photo-ink: #f4f6fb;
 
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
@@ -326,6 +328,8 @@
   --v33-sheet-muted: #494e5c;
   --v33-sheet-ends: #33394a;
   --v33-sheet-shadow: 0 12px 30px rgb(20 24 34 / 0.14);
+  --v33-place-veil: rgb(16 21 29 / 0.88);
+  --v33-photo-ink: #f4f6fb;
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

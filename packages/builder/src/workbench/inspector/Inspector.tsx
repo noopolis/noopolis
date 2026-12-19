@@ -18,6 +18,7 @@ import { GroupWork } from "./GroupWork.tsx";
 import { NewGroupPanel, typeWord } from "./NewGroupPanel.tsx";
 import { groupKindTitle } from "./place-kind.ts";
 import { PersonSheet } from "./PersonSheet.tsx";
+import { PlaceHub } from "./PlaceHub.tsx";
 import { personSheetMeta, personViewFromTab, tabForPersonView, type PersonViewId } from "./person-sheet.ts";
 import { TiesTab } from "./TiesTab.tsx";
 import { SimulationPanel } from "./SimulationPanel.tsx";
@@ -140,6 +141,14 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
     }
   }
 
+  // A place opens on its V33 hub; Settings and People show its sections, with Back to the hub.
+  const [placeSections, setPlaceSections] = React.useState<string | null>(null);
+  const placeOpen = !!group && group.id !== project.rootGroupId && (placeSections === group.id || ui.tab !== "about");
+  const openPlace = (tab: InspectorTab, sections: boolean): void => {
+    ui.tab = tab;
+    setPlaceSections(sections && group ? group.id : null);
+  };
+
   const navigatePerson = React.useCallback((next: PersonViewId): void => {
     const mappedTab = tabForPersonView(next) ?? "about";
     ui.tab = mappedTab;
@@ -181,8 +190,11 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
 
   const sheetKind = person ? "person" : own ? "place" : "society";
   const headerTitle = personMeta ? personMeta.title : node.name;
-  const headerSub = personMeta ? personMeta.subtitle : group ? groupKindTitle(group) : "Society";
+  // A place reads as its kind and the district it sits in, as in the V33 Place sheet (Shop · Centrum).
+  const district = group?.parentId && group.parentId !== project.rootGroupId ? entity(project, group.parentId)?.name : undefined;
+  const headerSub = personMeta ? personMeta.subtitle : group ? [groupKindTitle(group), district].filter(Boolean).join(" · ") : "Society";
   const backTarget = personMeta?.backTo ?? null;
+  const placeHub = sheetKind === "place" && !placeOpen;
 
   return (
     <aside
@@ -191,12 +203,12 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
       data-entity={ui.selected ?? undefined}
       data-tab={ui.tab}
       data-v33-sheet={sheetKind}
-      data-v33-view={person ? activePersonView : ui.tab}
+      data-v33-view={person ? activePersonView : placeHub ? "hub" : ui.tab}
       aria-label="Inspector"
     >
       <div className="v33-sheet-handle" aria-hidden="true" />
       <PanelHeader
-        className={backTarget ? "v33-sheet-head has-back" : "v33-sheet-head"}
+        className={backTarget || (sheetKind === "place" && placeOpen) ? "v33-sheet-head has-back" : "v33-sheet-head"}
         title={headerTitle}
         subtitle={headerSub}
         avatar={
@@ -208,6 +220,11 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
               title={personMeta?.backLabel || "Back"}
               onClick={() => navigatePerson(backTarget)}
             >
+              <Icon name="left" />
+            </button>
+          ) : sheetKind === "place" && placeOpen ? (
+            <button type="button" className="v33-sheet-back" aria-label={"Back to " + node.name} title={"Back to " + node.name}
+              onClick={() => openPlace("about", false)}>
               <Icon name="left" />
             </button>
           ) : undefined
@@ -240,14 +257,14 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             <span>FPV</span>
           </button>
         )}
-        {chat && (
+        {chat && !placeHub && (
           <button type="button" className={"inspect-follow-btn" + (chatOpen ? " is-active" : "")} data-action="chat" data-id={group.id}
             aria-pressed={chatOpen} title={(chatOpen ? "Close the chat of " : "Read everything said in ") + group.name}>
             <Icon name="chat" /><span>Chat</span>
           </button>
         )}
         {!agent && !own && <Action action="edit-society" label={"Edit " + noun} icon="edit" id={node.id} only />}
-        {(person ? activePersonView === "configure" : !backTarget) && (
+        {(person ? activePersonView === "configure" : !placeHub) && (
           <Action
             action={agent ? "save-agent" : "favourite"}
             id={node.id}
@@ -271,7 +288,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
           onNavigate={navigatePerson}
         />
       ) : (
-        <>
+        placeHub && group ? <PlaceHub s={project} team={group} openSections={(tab) => openPlace(tab ?? "about", true)} /> : <>
           <PanelTabs tabs={groupTabs.map(([id, label]) => ({ id, label }))} current={ui.tab} label="Inspector sections" action="tab" />
           <GroupContent s={project} n={node} ui={ui} type={type as "society" | "team"} relations={relations} data={data} />
         </>

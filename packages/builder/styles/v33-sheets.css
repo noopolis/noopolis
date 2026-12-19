@@ -260,3 +260,13 @@ button.v33-spec-row:hover { background: var(--soft); }
   .inspector.v33-sheet[data-v33-sheet="person"] .ds-panel-content { gap: 7px; padding: 9px; }
   .shell .inspector.v33-sheet .v33-row { gap: 6px; padding: 7px; }
 }
+
+/* V33 Place hub (Design-Board hardware.jpg): a 136px picture with its hours, then rows. */
+.inspector.v33-sheet[data-v33-sheet="place"][data-v33-view="hub"] .ds-panel-scroll { padding: 0; }
+.inspector.v33-sheet[data-v33-sheet="place"][data-v33-view="hub"] .ds-panel-content { display: flex; flex-direction: column; gap: 9px; padding: var(--space-3); }
+.v33-place-photo {
+  display: flex; align-items: flex-end; height: 136px; padding: var(--space-3); border-radius: 9px;
+  background: linear-gradient(transparent, var(--v33-place-veil)), url("../src/assets/place-lobby.webp") center / cover;
+  color: var(--v33-photo-ink); font-size: var(--text-md); font-weight: var(--weight-strong);
+}
+.v33-place-photo[data-place-art="home"] { background: linear-gradient(transparent, var(--v33-place-veil)), url("../src/assets/build-home-de-vries.webp") center / cover; }
