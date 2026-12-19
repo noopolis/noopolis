@@ -91,6 +91,14 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
         assert.ok(onScreen, `${size}: the sheet is on screen`);
         await sheet.getByRole("button", { name: /^Open De Vries household/ }).click();
         await sheet.getByRole("heading", { name: "De Vries household" }).waitFor();
+        // The chosen household head keeps its name and View members whole beside an open sheet.
+        const fits = await graph.locator(".v33g-home-head").evaluate((head) => {
+          const name = head.querySelector(".v33g-home-name"), open = head.querySelector(".v33g-home-open"), box = head.getBoundingClientRect();
+          if (!name || !open) return false;
+          const o = open.getBoundingClientRect(), text = name.querySelector("svg")?.getBoundingClientRect();
+          return name.scrollWidth <= name.clientWidth && open.scrollWidth <= open.clientWidth && o.right <= box.right + 1 && (!text || text.right <= o.left);
+        });
+        assert.ok(fits, `${size}: the household head is not clipped`);
         await page.keyboard.press("Escape");
         await sheet.waitFor({ state: "detached" });
         await graph.getByRole("button", { name: /^Inspect Amsterdam,/ }).click();
@@ -158,6 +166,12 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
           return !!hit && el.contains(hit);
         }));
         assert.ok(uncovered, `${size}: the household stays in reach`);
+        // The first press hands the choice to the world beside the graph: its label for the household is chosen.
+        const home = graph.locator(".v33g-home-name");
+        await home.click();
+        await graph.locator(".v33g-home-name.chosen").waitFor();
+        await page.locator(`[data-pane="world"] [data-orbit-id="${await home.getAttribute("data-id")}"].chosen`).waitFor({ state: "attached" });
+        assert.equal(await page.locator(".shell.inspect-open").count(), 0, `${size}: the world shows the choice with no inspector`);
         // Every action stays one press away: the chosen node opens its details, another node is chosen instead.
         await graph.getByRole("button", { name: /^Inspect Pieter de Vries/ }).click();
         await graph.locator('.v33g-member.chosen[data-id="pieter-de-vries"]').waitFor();

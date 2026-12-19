@@ -4,7 +4,7 @@ import * as React from "react";
 import { buildCanvasScene, entity, type CanvasScene, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, CanvasIcon } from "@noopolis/ui/react";
-import type { ViewState } from "../shared/index.ts";
+import type { InspectNode, ViewState } from "../shared/index.ts";
 import { mountCanvas, type CanvasActions, type CanvasGraph } from "./canvas.ts";
 import { CastStrip, MapContent, type CanvasMarkupView } from "./CanvasContent.tsx";
 import { TeamOverview } from "./TeamOverview.tsx";
@@ -17,6 +17,8 @@ export interface CanvasPaneProps {
   revision: number;
   actions: CanvasActions;
   onGraph(graph: CanvasGraph | null): void;
+  // The app's selection, which the world beside the graph shows in Split.
+  inspect?: InspectNode | undefined;
 }
 
 // Projects whose root shows the full group editor instead of the overview, for this page's life: the deck mounts
@@ -31,7 +33,8 @@ export function CanvasPane(props: CanvasPaneProps): React.JSX.Element {
   const model = React.useMemo(() => (root ? teamOverview(project) : null), [project, root, revision]);
   const toggle = (on: boolean): void => { if (on) allGroups.add(project.id); else allGroups.delete(project.id); redraw((n) => n + 1); };
   if (model && !allGroups.has(project.id))
-    return <TeamOverview key={revision} project={project} model={model} selected={ui.selected} split={ui.view === "split"} onGraph={props.onGraph} onAllGroups={() => toggle(true)} />;
+    return <TeamOverview key={revision} project={project} model={model} selected={ui.selected} split={ui.view === "split"} onGraph={props.onGraph} onAllGroups={() => toggle(true)}
+      onChoose={props.inspect && ((id) => props.inspect?.(id, false, false, true))} />;
   return <CanvasMount key={revision + "/" + ui.focus} {...props} onOverview={model ? () => toggle(false) : undefined} />;
 }
 

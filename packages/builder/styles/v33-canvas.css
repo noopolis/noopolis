@@ -140,7 +140,7 @@
   background: none; white-space: nowrap;
 }
 .v33g-home-name {
-  flex: 1; justify-content: center; padding-right: var(--g-open-w); color: var(--group-gold); font-size: var(--text-lg);
+  flex: 1; min-width: 0; overflow: hidden; justify-content: center; padding-right: calc(var(--g-open-w) - var(--space-2)); color: var(--group-gold); font-size: var(--text-lg);
   font-weight: var(--weight-strong);
 }
 .v33g-home-open { position: absolute; top: 0; right: 0; bottom: 0; width: var(--g-open-w); z-index: 1; }
@@ -206,6 +206,10 @@
     --g-member-w: 118px; --g-member-h: 125px; --g-member-gap: 7px; }
   .v33g-place-text b svg { display: none; }
   .v33g-place-text b { font-size: var(--text-label); }
+  /* The head keeps the phone's type so the name and View members fit its 302 px row. */
+  .v33g-home-head { --g-open-w: 117px; }
+  .v33g-home-name { font-size: var(--text-md); }
+  .v33g-home-open { font-size: var(--text-sm); }
 }
 /* Phones. */
 @container (max-width: 419px) and (max-height: 999px) {

@@ -126,7 +126,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
         {!canvasHidden && worldHidden && <div className="graph-dock" data-pane="world"><div className="live-mount" ref={attachDock} /></div>}
         {!canvasHidden && worldHidden && <WorldToolsDock project={project} ui={ui} />}
-        {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
+        {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} inspect={inspect} />}
         {!canvasHidden && worldHidden && overlay}
       </section>
     </div>

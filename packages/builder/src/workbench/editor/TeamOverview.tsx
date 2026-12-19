@@ -19,6 +19,8 @@ export interface TeamOverviewProps {
   split: boolean;
   onGraph(graph: CanvasGraph | null): void;
   onAllGroups(): void;
+  // Split: chooses a node in the app's selection without the inspector, so the world beside the graph shows it.
+  onChoose?: ((id: string) => void) | undefined;
 }
 
 const MIN = 0.5, MAX = 1.5;
@@ -46,7 +48,7 @@ function ties(stage: HTMLElement): Tie[] {
   return out;
 }
 
-export function TeamOverview({ project: s, model, selected, split, onGraph, onAllGroups }: TeamOverviewProps): React.JSX.Element {
+export function TeamOverview({ project: s, model, selected, split, onGraph, onAllGroups, onChoose }: TeamOverviewProps): React.JSX.Element {
   const [open, setOpen] = React.useState<string | null>(null), [picked, setPicked] = React.useState<string | null>(null);
   const sheet = React.useMemo(() => (open && !split ? teamSheet(s, model, open) : null), [s, model, open, split]);
   const area = React.useRef<HTMLDivElement>(null), stage = React.useRef<HTMLDivElement>(null);
@@ -83,12 +85,13 @@ export function TeamOverview({ project: s, model, selected, split, onGraph, onAl
   }, []);
   const current = split ? picked ?? selected : sheet?.id;
   const chosen = (id: string): string => (id === current ? " chosen" : "");
-  // A node: in Split the first press only chooses it, so the graph stays beside the world as on the board, and a press on
+  // A node: in Split the first press only chooses it in the app's selection, which the world beside the graph shows, so
+  // nothing covers the graph, as on the board, and a press on
   // the chosen node runs the app's select action, which opens its details; in the Team graph its side sheet. The choice
   // waits a task: React re-renders inside the click, and the app's listener must not see the chosen node's action yet.
   const node = (id: string): Record<string, string | boolean | (() => void)> => split
     ? id === current ? { "data-action": "select", "data-id": id, "aria-pressed": true }
-      : { "data-id": id, "aria-pressed": false, onClick: () => { setTimeout(() => setPicked(id)); } }
+      : { "data-id": id, "aria-pressed": false, onClick: () => { setTimeout(() => { if (onChoose) onChoose(id); else setPicked(id); }); } }
     : { "data-id": id, "aria-pressed": id === current, onClick: () => setOpen(id) };
   const { hub, places, household } = model;
   return <div className="v33-graph" data-graph-overview="" data-sheet-kind={sheet?.kind}><div className="v33g-area" ref={area}><div className="v33g-body">
