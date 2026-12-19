@@ -52,7 +52,7 @@
       "id": "aventine",
       "name": "Aventine, Emporium and Piscina Publica",
       "build_order": 3,
-      "detail_level": "master-list",
+      "detail_level": "complete",
       "regiones": [
         {"regio": "XIII", "name": "Aventinus", "pleiades_id": "372769291", "lon": 12.47959, "lat": 41.87991},
         {"regio": "XII", "name": "Piscina Publica", "pleiades_id": "886355306", "lon": 12.49104, "lat": 41.87973}

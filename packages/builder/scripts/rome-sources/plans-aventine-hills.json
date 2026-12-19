@@ -1,0 +1,343 @@
+{
+  "kind": "architectural-plans",
+  "scope": "aventine-hills-piscina-publica",
+  "district": "aventine",
+  "era": "AD 320",
+  "source": "Pleiades (CC BY 3.0); OpenStreetMap (ODbL 1.0, coordinates only); Lanciani FUR Tavole 34, 35, 40, 41, 42, 44, 45, 46 (PD); SITAR Open Geoservices (CC BY-SA 4.0); Notitia Regiones XII-XIII (PD); DeLaine 1997 / Rickman 1971 / Dey 2011 / Colini 1935 / Vermaseren 1965 / Claridge 2010 facts",
+  "licence": "CC BY 3.0 / ODbL 1.0 / Public Domain / CC BY-SA 4.0 / published facts",
+  "count": 19,
+  "buildings": [
+    {
+      "id": "plan-av-thermae-caracallae",
+      "name": "Baths of Caracalla (Thermae Antoninianae)",
+      "type": "bath",
+      "lon": 12.49321,
+      "lat": 41.87939,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "220 x 114 central bath block inside 337 x 328 landscaped peribolus with SW cistern/stadium exedra (185 x 36)",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 322942899; Lanciani Tavole 41-42; DeLaine 1997 measured plan of extant Severan baths",
+      "rooms": [
+        {"code": "caldarium", "function": "35 m circular domed concrete hot hall projecting SW with radiant niches and heated alvei", "dimensions_m": "35 diam"},
+        {"code": "frigidarium", "function": "Three-bay cross-vaulted cold hall on colossal grey Mons Claudianus granite shafts housing Farnese Hercules and Flora", "dimensions_m": "58 x 24"},
+        {"code": "natatio", "function": "Open-air marble-lined swimming pool along NE Via Nova facade", "dimensions_m": "50 x 22"},
+        {"code": "palaestrae", "function": "Twin colonnaded exercise courtyards with athlete mosaics and Farnese Bull in east palaestra", "dimensions_m": "48 x 28 each"}
+      ],
+      "source": "Pleiades 322942899; Lanciani Tavole 41-42; DeLaine 1997; Marvin 1983 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-thermae-decii",
+      "name": "Baths of Decius (Thermae Decianae)",
+      "type": "bath",
+      "lon": 12.48127,
+      "lat": 41.88304,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "70 x 38 aristocratic vaulted brick bath block with apsed halls (Piazza del Tempio di Diana)",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Pleiades 26588226; Lanciani Tavola 34 reproducing Palladio 16th-c. measured plan",
+      "rooms": [
+        {"code": "frigidarium", "function": "Apsed central cold hall clad in marble revetment", "dimensions_m": "26 x 18"},
+        {"code": "caldarium", "function": "Sun-facing domed hot chamber over hypocausts", "dimensions_m": "18 x 14"}
+      ],
+      "source": "Pleiades 26588226; Lanciani Tavola 34; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-thermae-surae",
+      "name": "Baths of Licinius Sura (Thermae Suranae)",
+      "type": "bath",
+      "lon": 12.48415,
+      "lat": 41.88412,
+      "coord_frame": "Lanciani/FUR",
+      "footprint_m": "76 x 52 Trajanic bath hall and colonnaded palaestra north of Santa Prisca",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Severan FUR fr. 21a-d (SITAR forma_urbis.13-15); Lanciani Tavola 35 (DOMVS LICINII SVRAE)",
+      "rooms": [
+        {"code": "palaestra", "function": "Colonnaded Aventine exercise court overlooking Circus Maximus", "dimensions_m": "42 x 24"},
+        {"code": "bath-block", "function": "Vaulted frigidarium, tepidarium and heated caldarium suites", "dimensions_m": "48 x 24"}
+      ],
+      "source": "Severan FUR fr. 21a-d (facts); SITAR CC BY-SA 4.0; Lanciani Tavola 35",
+      "licence": "Public Domain / CC BY-SA 4.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-av-temple-diana",
+      "name": "Temple of Diana Aventina",
+      "type": "temple",
+      "lon": 12.48078,
+      "lat": 41.88368,
+      "coord_frame": "Lanciani/FUR",
+      "footprint_m": "60 x 40 octastyle dipteral white marble federal temple inside colonnaded precinct",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Severan FUR fr. 22 (facts); Lanciani Tavola 34; Strabo 4.1.5 (PD)",
+      "rooms": [
+        {"code": "pronaos", "function": "Octastyle marble porch holding the bronze Lex Icilia and federal Latin treaty stele", "dimensions_m": "28 x 12"},
+        {"code": "cella-diana", "function": "Marble sanctuary housing archaic Ephesian-type wooden xoanon of Diana Aventina and huntress statue", "dimensions_m": "28 x 18"}
+      ],
+      "source": "Severan FUR fr. 22 (facts); Lanciani Tavola 34; Strabo 4.1.5 (PD)",
+      "licence": "Public Domain / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-av-temple-minerva",
+      "name": "Temple of Minerva Aventina",
+      "type": "temple",
+      "lon": 12.4818,
+      "lat": 41.88392,
+      "coord_frame": "Lanciani/FUR",
+      "footprint_m": "34 x 22 hexastyle peripteral temple adjacent to Diana Aventina",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Severan FUR fr. 22 (facts); Lanciani Tavola 34; Notitia Regio XIII (PD)",
+      "rooms": [
+        {"code": "cella-minerva", "function": "Peripteral marble cella housing armed Minerva Aventina, meeting place of scribes and actors guild", "dimensions_m": "22 x 14"}
+      ],
+      "source": "Severan FUR fr. 22 (facts); Notitia Regio XIII (PD)",
+      "licence": "Public Domain / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-av-temple-juno-regina",
+      "name": "Temple of Juno Regina (Aventine)",
+      "type": "temple",
+      "lon": 12.47976,
+      "lat": 41.88451,
+      "coord_frame": "Lanciani",
+      "footprint_m": "34 x 20 podium temple overlooking Tiber at Santa Sabina",
+      "plan_basis": "typological",
+      "plan_source": "Lanciani Tavola 34 (T. IVNONIS REGINAE); Republican tuff walls under S. Sabina; Roman prostyle temple typology",
+      "rooms": [
+        {"code": "cella-juno", "function": "Podium cella housing the archaic gilded wooden cult statue of Juno Regina brought from Veii (Livy 5.22)", "dimensions_m": "20 x 14"}
+      ],
+      "source": "Lanciani Tavola 34; Livy 5.22 (PD); Platner & Ashby 1929 (PD)",
+      "licence": "Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-temple-ceres",
+      "name": "Temple of Ceres, Liber and Libera",
+      "type": "temple",
+      "lon": 12.48188,
+      "lat": 41.8881,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "32 x 24 Tuscan triple-cella marble temple at NW Aventine foot (S. Maria in Cosmedin podium)",
+      "plan_basis": "typological",
+      "plan_source": "Pleiades 581361483, 934591702; Vitruvius 3.3.5 (PD) Tuscan triple-cella typology; Pliny NH 34.15 (PD)",
+      "rooms": [
+        {"code": "triple-cella", "function": "Three parallel marble cellae housing cast-bronze cult statues of Ceres, Liber and Libera", "dimensions_m": "24 x 18"}
+      ],
+      "source": "Pleiades 581361483; Vitruvius 3.3.5 (PD); Pliny NH 34.15 (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-temple-mercury",
+      "name": "Temple of Mercury (Aedes Mercurii)",
+      "type": "temple",
+      "lon": 12.48342,
+      "lat": 41.88496,
+      "coord_frame": "Lanciani",
+      "footprint_m": "28 x 16 podium temple on NE Aventine slope overlooking Circus Maximus",
+      "plan_basis": "typological",
+      "plan_source": "Lanciani Tavola 35 (AEDES MERCVRII); Pleiades 107133090; Roman podium temple typology",
+      "rooms": [
+        {"code": "cella-mercury", "function": "Sanctuary cella of Mercury (patron of merchants) overlooking Circus Maximus track", "dimensions_m": "18 x 12"}
+      ],
+      "source": "Lanciani Tavola 35; Pleiades 107133090; Notitia Regio XI (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-temple-dolichenus",
+      "name": "Dolocenum (Sanctuary of Jupiter Dolichenus)",
+      "type": "temple",
+      "lon": 12.4804,
+      "lat": 41.8824,
+      "coord_frame": "excavation",
+      "footprint_m": "22.6 x 12 excavated rectangular brick sanctuary on Via di San Domenico (Colini 1935)",
+      "plan_basis": "excavated",
+      "plan_source": "Colini 1935 excavation plan on Via di San Domenico; Notitia Regio XIII (PD)",
+      "rooms": [
+        {"code": "central-court", "function": "Paved brick cult court with central sacrificial altar and marble dedications", "dimensions_m": "12 x 10"},
+        {"code": "triple-shrines", "function": "West triple cult rooms housing Jupiter Dolichenus on bull and Juno Regina Dolichena", "dimensions_m": "10 x 10"}
+      ],
+      "source": "Colini 1935 / Claridge 2010 facts; Notitia Regio XIII (PD)",
+      "licence": "Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-temple-bona-dea",
+      "name": "Temple of Bona Dea Subsaxana",
+      "type": "temple",
+      "lon": 12.49048,
+      "lat": 41.88108,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "32 x 22 walled sanctuary below Lesser Aventine cliff NE of Domus Cilonis",
+      "plan_basis": "typological",
+      "plan_source": "Pleiades 453271405; Notitia Regio XII (PD); walled Roman precinct and medicinal herb garden typology",
+      "rooms": [
+        {"code": "herb-precinct", "function": "Enclosed women-only sacred medicinal herb courtyard below the Saxum cliff", "dimensions_m": "20 x 16"},
+        {"code": "cella-bona-dea", "function": "Prostyle sanctuary housing draped Bona Dea cult image and sacred serpents altar", "dimensions_m": "12 x 10"}
+      ],
+      "source": "Pleiades 453271405; Notitia Regio XII (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-mithraeum-santa-prisca",
+      "name": "Mithraeum beneath Santa Prisca",
+      "type": "temple",
+      "lon": 12.48397,
+      "lat": 41.88307,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "24 x 16 Trajanic brick domus enclosing excavated 11.2 x 4.2 vaulted subterranean mithraeum",
+      "plan_basis": "excavated",
+      "plan_source": "Vermaseren & van Essen 1965 measured excavation plan; Pleiades 45016678; Lanciani Tavola 35",
+      "rooms": [
+        {"code": "spelaeum", "function": "Vaulted nave with parallel masonry podia, polychrome stucco tauroctony and painted grade processions", "dimensions_m": "11.2 x 4.2"}
+      ],
+      "source": "Pleiades 45016678; Vermaseren 1965 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-mithraeum-caracalla",
+      "name": "Mithraeum of the Baths of Caracalla",
+      "type": "temple",
+      "lon": 12.4908,
+      "lat": 41.87965,
+      "coord_frame": "excavation",
+      "footprint_m": "24 x 12 largest known mithraeum in Rome in NW subterranean peribolus gallery",
+      "plan_basis": "excavated",
+      "plan_source": "Excavated NW subterranean service gallery of Baths of Caracalla; Claridge 2010 facts",
+      "rooms": [
+        {"code": "spelaeum-fossa", "function": "23 x 9.7 vaulted mithraeum with B&W mosaic nave, twin podia, tauroctony niche and sunken fossa sanguinis", "dimensions_m": "23 x 9.7"}
+      ],
+      "source": "Claridge 2010 facts; Pleiades 322942899",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-domus-cilonis",
+      "name": "Domus of L. Fabius Cilo (Domus Cilonis)",
+      "type": "domus",
+      "lon": 12.48967,
+      "lat": 41.88053,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "54 x 32 Severan senatorial palace with preserved 34 x 18 apsed audience hall under S. Balbina",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 356557089; Lanciani Tavola 41 (DOMVS CILONIS); extant Severan apsed aula in S. Balbina",
+      "rooms": [
+        {"code": "apsed-aula", "function": "34 x 18 apsed senatorial reception hall with polychrome opus sectile floor and stibadium dining apse", "dimensions_m": "34 x 18"},
+        {"code": "peristyle", "function": "Colonnaded marble courtyard with stepped nymphaeum fountain", "dimensions_m": "22 x 16"}
+      ],
+      "source": "Pleiades 356557089; Lanciani Tavola 41; Notitia Regio XII (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-privata-traiani",
+      "name": "Privata Traiani (Private House of Trajan)",
+      "type": "domus",
+      "lon": 12.48192,
+      "lat": 41.88255,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "36 x 26 aristocratic brick courtyard domus on Aventine crest SE of Baths of Decius",
+      "plan_basis": "typological",
+      "plan_source": "Pleiades 254273447; Notitia Regio XIII (PD); imperial Aventine courtyard domus typology",
+      "rooms": [
+        {"code": "atrium-peristyle", "function": "Marble-columned atrium and peristyle garden court with triclinium and household cubicula", "dimensions_m": "36 x 26"}
+      ],
+      "source": "Pleiades 254273447; Notitia Regio XIII (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-domus-aventino",
+      "name": "Domus Aventino (Piazza del Tempio di Diana / Piazza Albania)",
+      "type": "domus",
+      "lon": 12.48363,
+      "lat": 41.88083,
+      "coord_frame": "Pleiades",
+      "footprint_m": "32 x 24 excavated 2nd-4th c. courtyard domus with polychrome mosaics",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 809448306; modern Aventine excavation beneath BNP Paribas headquarters",
+      "rooms": [
+        {"code": "mosaic-court", "function": "Aristocratic courtyard domus with extant geometric and figural polychrome mosaic halls", "dimensions_m": "32 x 24"}
+      ],
+      "source": "Pleiades 809448306",
+      "licence": "CC BY 3.0",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-casa-bellezza",
+      "name": "Casa Bellezza (Aventine Domus)",
+      "type": "domus",
+      "lon": 12.48329,
+      "lat": 41.88387,
+      "coord_frame": "Pleiades",
+      "footprint_m": "26 x 20 excavated imperial townhouse with painted plaster on north Aventine crest",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 508645486; excavated multi-room painted townhouse at Largo Arrigo VII",
+      "rooms": [
+        {"code": "painted-rooms", "function": "Multi-room Aventine townhouse with Fourth-Style frescoed triclinium and reception rooms", "dimensions_m": "26 x 20"}
+      ],
+      "source": "Pleiades 508645486",
+      "licence": "CC BY 3.0",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-domus-vigna-guidi",
+      "name": "Domus di Vigna Guidi (Buried beneath Baths of Caracalla AD 212)",
+      "type": "domus",
+      "lon": 12.49455,
+      "lat": 41.8787,
+      "coord_frame": "Pleiades",
+      "footprint_m": "26 x 18 Hadrianic brick domus buried AD 212 beneath SE Baths of Caracalla terrace (zero standing house in AD 320)",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 298528190; subterranean excavated footings under Caracalla platform (rendered as low <=1.4 m terrace trace)",
+      "rooms": [
+        {"code": "buried-terrace-trace", "function": "Subterranean Hadrianic foundation vaults sealed beneath the AD 212 Caracalla terrace platform; unoccupied in AD 320", "dimensions_m": "26 x 18"}
+      ],
+      "source": "Pleiades 298528190; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-castra-vigilum-iv",
+      "name": "Castra Cohortis IV Vigilum",
+      "type": "barracks",
+      "lon": 12.48564,
+      "lat": 41.8786,
+      "coord_frame": "Lanciani",
+      "footprint_m": "50 x 38 brick courtyard vigiles barracks at San Saba on Lesser Aventine",
+      "plan_basis": "typological",
+      "plan_source": "Lanciani Tavola 41 (STATIO COH. IV VIGILVM); Notitia Regio XII (PD); Ostia Caserma dei Vigili typology",
+      "rooms": [
+        {"code": "watch-court", "function": "Paved barracks courtyard with imperial statue shrine, fire-fighting pump store and Cohort IV dormitories", "dimensions_m": "50 x 38"}
+      ],
+      "source": "Lanciani Tavola 41; Notitia Regio XII (PD)",
+      "licence": "Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-piscina-publica-armilustrium",
+      "name": "Piscina Publica and Armilustrium (Open Ceremonial Squares)",
+      "type": "square",
+      "lon": 12.4876,
+      "lat": 41.8827,
+      "coord_frame": "Lanciani",
+      "footprint_m": "Piscina Publica 75 x 50 travertine square (Republican pool gone by 2nd c. AD, Festus); Armilustrium 48 x 32 ritual plaza",
+      "plan_basis": "guess",
+      "plan_source": "Lanciani Tavole 34-35 text labels (VICVS PISCINAE PVBLICAE, ARMILVSTRIVM); Notitia Regiones XII-XIII (PD)",
+      "rooms": [
+        {"code": "civic-squares", "function": "Paved open public district square with street lacus fountain (no standing pool in AD 320) and ritual precinct", "dimensions_m": "75 x 50"}
+      ],
+      "source": "Lanciani Tavole 34-35; Notitia Regiones XII-XIII (PD); Platner & Ashby 1929 (PD)",
+      "licence": "Public Domain",
+      "status": "guessed"
+    }
+  ]
+}

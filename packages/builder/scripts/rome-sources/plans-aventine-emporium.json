@@ -1,0 +1,187 @@
+{
+  "kind": "architectural-plans",
+  "scope": "aventine-emporium-port-walls",
+  "district": "aventine",
+  "era": "AD 320",
+  "source": "Pleiades (CC BY 3.0); OpenStreetMap (ODbL 1.0, coordinates only); Lanciani FUR Tavole 34, 35, 40, 41, 42, 44, 45, 46 (PD); SITAR Open Geoservices (CC BY-SA 4.0); Notitia Regiones XII-XIII (PD); DeLaine 1997 / Rickman 1971 / Dey 2011 / Colini 1935 / Vermaseren 1965 / Claridge 2010 facts",
+  "licence": "CC BY 3.0 / ODbL 1.0 / Public Domain / CC BY-SA 4.0 / published facts",
+  "count": 10,
+  "buildings": [
+    {
+      "id": "plan-av-porticus-aemilia",
+      "name": "Porticus Aemilia (Navalia River Warehouse)",
+      "type": "horreum",
+      "lon": 12.47368,
+      "lat": 41.88008,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "440 x 60 stepped concrete river warehouse of 50 barrel-vaulted bays parallel to Tiber",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 51787060; extant opus incertum concrete piers; Lanciani Tavola 40; SITAR FUR forma_urbis.20",
+      "rooms": [
+        {"code": "vaulted-aisles", "function": "Four stepped tiers of open barrel-vaulted opus incertum storage bays lit by lunette windows", "dimensions_m": "440 x 60"},
+        {"code": "amphora-bays", "function": "River-trade storage cells stacked with oil amphorae, timber, grain sacks and customs scales", "dimensions_m": "8.3 x 15 per bay"}
+      ],
+      "source": "Pleiades 51787060; Lanciani Tavola 40; SITAR CC BY-SA 4.0; Rickman 1971 facts",
+      "licence": "CC BY 3.0 / Public Domain / CC BY-SA 4.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-emporium",
+      "name": "Emporium (Tiber River Port and Marmorata Quays)",
+      "type": "port",
+      "lon": 12.47412,
+      "lat": 41.88135,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "155 x 24 stepped travertine and opus reticulatum river quay complex along Ripa Marmoratae",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 937921711; Lanciani Tavola 40 (RIPA MARMORATAE); extant 1868-1952 quay walls and mooring rings",
+      "rooms": [
+        {"code": "marmorata-quay", "function": "Stepped travertine and opus reticulatum barge landing with projecting stone mooring rings and ramps", "dimensions_m": "155 x 12"},
+        {"code": "crane-depot", "function": "Timber A-frame polyspaston treadwheel cranes, quarry-marked marble blocks and customs shed", "dimensions_m": "140 x 12"}
+      ],
+      "source": "Pleiades 937921711; Lanciani Tavola 40; Maischberger 1997; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-horrea-galbana",
+      "name": "Horrea Galbana (Imperial Grain Warehouses)",
+      "type": "horreum",
+      "lon": 12.47523,
+      "lat": 41.87945,
+      "coord_frame": "Lanciani/FUR",
+      "footprint_m": "160 x 190 triple-courtyard brick grain warehouse complex (Cohors I-III; Pleiades 51787061 misplaced on Caelian)",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Severan FUR fr. 24a-d (SITAR forma_urbis.21); Lanciani Tavola 40 (HORREA GALBANA)",
+      "rooms": [
+        {"code": "three-courtyards", "function": "Three parallel travertine-colonnaded loading courts (Cohors I, II, III) with central Genius Horreorum shrine", "dimensions_m": "145 x 38 each"},
+        {"code": "grain-cells", "function": "Vaulted brick storage bays with raised ventilated suspensurae floors, wheat sacks and bronze modii", "dimensions_m": "5 x 10 per cell"}
+      ],
+      "source": "Lanciani Tavola 40; SITAR CC BY-SA 4.0; Rickman 1971; Claridge 2010 facts",
+      "licence": "Public Domain / CC BY-SA 4.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-av-horrea-lolliana",
+      "name": "Horrea Lolliana",
+      "type": "horreum",
+      "lon": 12.47314,
+      "lat": 41.87799,
+      "coord_frame": "Lanciani/FUR",
+      "footprint_m": "96 x 74 twin-courtyard brick warehouse SW of Horrea Galbana near river plain",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Severan FUR fr. 25a-f (SITAR forma_urbis.16); Lanciani Tavola 40 SW COHORS",
+      "rooms": [
+        {"code": "twin-courts", "function": "Two colonnaded brick storage courtyards with ramped cart entrance and ventilated grain/oil bays", "dimensions_m": "96 x 74"}
+      ],
+      "source": "Lanciani Tavola 40; SITAR CC BY-SA 4.0; Rickman 1971 facts",
+      "licence": "Public Domain / CC BY-SA 4.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-av-monte-testaccio",
+      "name": "Monte Testaccio (Mons Testaceus)",
+      "type": "industrial_mound",
+      "lon": 12.47542,
+      "lat": 41.87605,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "130 x 90 terraced amphora-sherd mound crown over 22000 sqm artificial hill (~35 m above plain)",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 375710890; Lanciani Tavola 44; Regione Lazio 5 m DTM + Rodriguez Almeida / Blazquez excavations",
+      "rooms": [
+        {"code": "amphora-terraces", "function": "Stepped retaining walls of stacked Dressel 20 olive-oil amphorae filled with lime-dusted broken sherds", "dimensions_m": "130 x 90"},
+        {"code": "cart-ramp", "function": "Spiral donkey-and-cart ramp climbing to the flat disposal summit", "dimensions_m": "60 x 8"}
+      ],
+      "source": "Pleiades 375710890; Lanciani Tavola 44; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-pyramid-cestius",
+      "name": "Pyramid of Gaius Cestius",
+      "type": "tomb",
+      "lon": 12.48084,
+      "lat": 41.87642,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "29.6 x 29.6 square base, 36.4 m tall white Luna marble pyramid integrated into AD 275 Aurelian Wall",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 195092807; Lanciani Tavola 44 (PYRAMIS C. CESTI); extant Augustan monument",
+      "rooms": [
+        {"code": "burial-chamber", "function": "Barrel-vaulted concrete tomb chamber lined with white Third-Style painted plaster panels", "dimensions_m": "5.95 x 4.10"}
+      ],
+      "source": "Pleiades 195092807; Lanciani Tavola 44; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-arco-san-lazzaro",
+      "name": "Arco di San Lazzaro (Emporium Street Arch)",
+      "type": "arch",
+      "lon": 12.47708,
+      "lat": 41.88208,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "14 x 7 extant brick-faced concrete arch spanning Via Marmorata approach to Emporium",
+      "plan_basis": "excavated",
+      "plan_source": "Pleiades 446459843; Lanciani Tavola 40 (S. LAZARO); extant 2nd-3rd c. warehouse street arch",
+      "rooms": [
+        {"code": "vault-passage", "function": "Single brick-faced concrete carriageway arch over basalt Emporium approach", "dimensions_m": "14 x 7"}
+      ],
+      "source": "Pleiades 446459843; Lanciani Tavola 40",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-av-servian-gates-walls",
+      "name": "Servian Wall Aventine Remnants, Porta Trigemina and Porta Naevia",
+      "type": "city_gate",
+      "lon": 12.47938,
+      "lat": 41.88547,
+      "coord_frame": "Lanciani",
+      "footprint_m": "Porta Trigemina (22 x 9), Porta Naevia (18 x 8), and extant Grotta Oscura tuff Servian Wall stretches at Piazza Albania and S. Balbina",
+      "plan_basis": "typological",
+      "plan_source": "Lanciani Tavole 34, 41 (PORTA TRIGEMINA, PORTA NAEVIA, MVRVS SERVII); extant Piazza Albania tuff ashlar + Republican gate typology",
+      "rooms": [
+        {"code": "servian-arches", "function": "Republican Grotta Oscura tuff and Augustan travertine gate arches preserved as AD 320 urban street landmarks", "dimensions_m": "22 x 9"}
+      ],
+      "source": "Pleiades 103808101, 37637607; Lanciani Tavole 34, 41; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-aurelian-gates-wall",
+      "name": "Southern Aurelian Wall Circuit, Porta Ostiensis and Porta Ardeatina",
+      "type": "city_wall",
+      "lon": 12.48143,
+      "lat": 41.87665,
+      "coord_frame": "Pleiades/Lanciani",
+      "footprint_m": "2.4 km southern Aurelian Wall (7.5 m pre-Honorian curtain, 3.5 m thick, towers every 29.6 m), Porta Ostiensis (26 x 14) and Porta Ardeatina (20 x 12)",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Pleiades 520255117; Lanciani Tavole 44-46 (MVRI VRBIS, PORTA OSTIENSIS, PORTA ARDEATINA pre-1538 Sangallo); Dey 2011 / Richmond 1930 AD 320 pre-Honorian phase",
+      "rooms": [
+        {"code": "ostiensis-vaults", "function": "Twin travertine highway arches flanked by semicircular brick towers east of Pyramid of Cestius", "dimensions_m": "26 x 14"},
+        {"code": "ardeatina-postern", "function": "Single-arch AD 320 brick/travertine gate where Via Ardeatina exited (destroyed 1538 for Sangallo bastion)", "dimensions_m": "20 x 12"}
+      ],
+      "source": "Pleiades 520255117, 529700371; Lanciani Tavole 44-46; Dey 2011 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "reconstructed"
+    },
+    {
+      "id": "plan-av-insula-emporii",
+      "name": "Insula Emporii (Regio XIII Commercial Brick Tenement)",
+      "type": "insula",
+      "lon": 12.47655,
+      "lat": 41.88115,
+      "coord_frame": "Lanciani",
+      "footprint_m": "32 x 22 four-storey brick commercial insula flanking Via Marmorata near Arco di San Lazzaro",
+      "plan_basis": "typological",
+      "plan_source": "Notitia Regio XIII (2487 insulae, PD); Lanciani Tavola 40 Via Marmorata frontage; Packer 1968 Rome/Ostia insula typology",
+      "rooms": [
+        {"code": "tabernae-f1", "function": "Ground-floor vaulted port-trade tabernae, cooperage counter and brick stairwell", "dimensions_m": "32 x 22"},
+        {"code": "cenacula-f2-4", "function": "Piano nobile triclinium flat above with three-couch dining suite and upper working-class cenacula", "dimensions_m": "32 x 22"}
+      ],
+      "source": "Notitia Regio XIII (PD); Lanciani Tavola 40; Packer 1968 facts",
+      "licence": "Public Domain / published facts",
+      "status": "reconstructed"
+    }
+  ]
+}
