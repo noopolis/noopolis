@@ -4,6 +4,13 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import type { Society } from "@noopolis/model";
 
+const OPEN_EXPORT = "noopolis:open-export";
+
+/** Opens the Export sheet from elsewhere in the top bar, such as the project menu's Export row. */
+export function openExportSheet(): void {
+  window.dispatchEvent(new Event(OPEN_EXPORT));
+}
+
 const ExportSheet = React.lazy(() => import("./ExportSheet.tsx").then((m) => ({ default: m.ExportSheet })));
 
 /** `glyph`: the top bar's own Export icon. */
@@ -13,6 +20,11 @@ export function ExportMenu({ project, glyph }: { project: Society; glyph: React.
   const close = React.useCallback((focus: boolean): void => {
     setOpen(false);
     if (focus) trigger.current?.focus({ preventScroll: true });
+  }, []);
+  React.useEffect(() => {
+    const show = (): void => setOpen(true);
+    window.addEventListener(OPEN_EXPORT, show);
+    return () => window.removeEventListener(OPEN_EXPORT, show);
   }, []);
   React.useEffect(() => {
     if (!open) return;

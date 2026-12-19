@@ -1,6 +1,19 @@
 /* V33 Export sheet (Design-Board export, exportdesign, exportzip, exportgit, exportjson, exportready). */
 .v33-topbar .header-actions .v33-export-btn[aria-expanded="true"] { background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
 .v33-export-sheet { top: 72px; right: 16px; width: 424px; max-height: calc(100dvh - 88px); }
+.v33-export-sheet .v33-dock-titles strong { font-size: var(--text-sheet); }
+.v33-export-cover { border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--v33-line); }
+.v33-export-cover .world-cover { aspect-ratio: 16 / 7; min-height: 0; border: 0; }
+.v33-export-cover .world-cover img { object-fit: cover; }
+.v33-export-run {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); text-align: left; cursor: pointer;
+}
+.v33-export-run:hover:not(:disabled) { background: var(--soft-hover); }
+.v33-export-run:disabled { opacity: 0.6; cursor: progress; }
+.v33-export-run > span { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.v33-export-run b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-export-run small { font-size: var(--text-sm); color: var(--text-muted); }
 .v33-export-body { gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); overflow-y: auto; }
 .v33-export-body h3 { margin: var(--space-1) 0 0; font-size: var(--text-lg); font-weight: var(--weight-strong); color: var(--ink-strong); }
 .v33-export-group { display: grid; border: 1px solid var(--v33-line); border-radius: var(--radius-md); overflow: hidden; }

@@ -3,10 +3,10 @@
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
-import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
+import { compileSession, loadEngine, openWorldWorker, recordedInput, type LiveFrame } from "../../simulation/live/index.ts";
+import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
-import { hasSession, type PreparedInput } from "./live-log.ts";
+import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed } from "./live-speed.ts";
 
 /** Whether a frame from a composed run is one the world draws. */
@@ -167,4 +167,37 @@ export function useRememberedRunning(projectId: string, autoplay: () => boolean)
   const [running, setRunning] = React.useState(() => startsRunning(projectId, autoplay()));
   React.useEffect(() => rememberRunning(projectId, running), [projectId, running]);
   return [running, setRunning];
+}
+
+interface RunDownloadParts {
+  prepared: PreparedInput | null;
+  tick: number;
+  /** Read when the download starts, as the refs they live in change without a render. */
+  edits(): Parameters<typeof startSessionRecording>[2];
+  worker: React.RefObject<Worker | null>;
+  recorder: React.MutableRefObject<Pick<Worker, "terminate"> | null>;
+  recording: boolean;
+  setRecording(next: boolean): void;
+  setError(message: string): void;
+}
+
+/** Starts the run download (`<project>-run.zip`) and offers it to the page (the Export sheet) once a tick is recorded. */
+export function useRunDownload(projectId: string, parts: RunDownloadParts): () => void {
+  const latest = React.useRef(parts);
+  latest.current = parts;
+  const start = React.useCallback((): void => {
+    const { prepared, tick, edits, worker, recorder, setRecording, setError } = latest.current;
+    if (recorder.current || prepared?.crowdLater) return;
+    setRecording(true);
+    recorder.current = startSessionRecording(projectId, prepared?.input && recordedInput(prepared.input, tick + 1), edits(), setError, () => {
+      recorder.current = null;
+      setRecording(false);
+    }, () => mindRunFiles(projectId), worker.current);
+  }, [projectId]);
+  const available = parts.tick > 0 && !!parts.prepared?.input && !parts.prepared.crowdLater;
+  React.useEffect(() => {
+    offerRunDownload(available ? { projectId, ticks: parts.tick, recording: parts.recording, start } : null);
+  }, [projectId, available, parts.tick, parts.recording, start]);
+  React.useEffect(() => () => offerRunDownload(null), []);
+  return start;
 }

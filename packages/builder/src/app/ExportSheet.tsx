@@ -1,12 +1,14 @@
 // The V33 Export sheet (Design-Board export, exportdesign, exportzip, exportgit, exportjson, exportready): the
 // downloads listed first, then a tab for each with what the file holds, read from the design and the very files the
 // download writes. Download design and Download project ZIP save the same files the old one-click Export did; GitHub
-// opens the existing Send to GitHub review. Provider keys stay in this browser and never enter either file.
+// opens the existing Send to GitHub review. Provider keys stay in this browser and never enter either file. The run
+// ZIP shows only when the session recorder has a run to write.
 import * as React from "react";
 import { isHousehold, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { designFiles, download, loadExportTools } from "../simulation/export/index.ts";
+import { ExportCover, ExportRunRow } from "./ExportParts.tsx";
 import { openSendToGitHub } from "./SendToGitHubForm.tsx";
 
 export type ExportTab = "design" | "zip" | "github";
@@ -107,6 +109,7 @@ export function ExportSheet({ project, onClose }: ExportSheetProps): React.JSX.E
         <button type="button" className="v33-dock-close" aria-label="Close export" onClick={onClose}><Icon name="x" /></button>
       </header>
       <div className="v33-dock-body v33-export-body">
+        <ExportCover project={project} />
         {tab === null ? (
           <>
             <h3>Download</h3>
@@ -149,6 +152,7 @@ export function ExportSheet({ project, onClose }: ExportSheetProps): React.JSX.E
             <p className="v33-export-note">Check private content before sharing.</p>
           </>
         )}
+        <ExportRunRow project={project} />
         <p className="v33-export-foot"><Icon name="key" />Keys excluded</p>
       </div>
     </div>

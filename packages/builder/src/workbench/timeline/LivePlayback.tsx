@@ -2,7 +2,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, type Society } from "@noopolis/model";
-import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
@@ -12,13 +12,13 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
-import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
+import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
+import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
@@ -355,14 +355,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     (panel === "settings" ? settingsTrigger : trigger).current?.focus();
     setPanel("");
   }
-  function downloadRun(): void {
-    if (recorder.current || prepared?.crowdLater) return;
-    setRecording(true);
-    recorder.current = startSessionRecording(project.id, prepared?.input && recordedInput(prepared.input, (output?.frame.tick ?? 0) + 1), roads.current.edits, setError, () => {
-      recorder.current = null;
-      setRecording(false);
-    }, () => mindRunFiles(project.id), worker.current);
-  }
+  const downloadRun = useRunDownload(project.id, { prepared, tick: output?.frame.tick ?? 0, edits: () => roads.current.edits, worker, recorder, recording, setRecording, setError });
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;
   const failure = prepared?.error || error;

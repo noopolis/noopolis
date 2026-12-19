@@ -2,6 +2,7 @@
 // dialog with the agent form, world covers, a project's initial view and the world slot the app hands in.
 export * from "./routes.ts";
 export * from "./decision-moment.ts";
+export * from "./run-download.ts";
 export { bindNavigation, closeSkinPreview, openSkinPreview, openUrl } from "./navigation.ts";
 export { groupIcon } from "./group-icon.ts";
 export { SocietyPreview } from "./SocietyPreview.tsx";

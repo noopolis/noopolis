@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { AppLink, computeDockAnchor, pageUrl, type DockAnchorStyle, type ViewState } from "../workbench/shared/index.ts";
+import { openExportSheet } from "./ExportMenu.tsx";
 
 export interface TopBarProjectMenuProps {
   project: Society;
@@ -157,9 +158,9 @@ export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): Reac
                   <span><b>Open folder</b><small>Load a local project directory</small></span>
                   <Icon name="right" />
                 </button>
-                <button type="button" role="menuitem" className="v33-dock-row" data-action="export" onClick={close}>
+                <button type="button" role="menuitem" className="v33-dock-row" onClick={() => { close(); openExportSheet(); }}>
                   <i><Icon name="export" /></i>
-                  <span><b>Export project</b><small>Download Spawnfile &amp; Simfile</small></span>
+                  <span><b>Export project</b><small>Design, project ZIP or GitHub</small></span>
                   <Icon name="right" />
                 </button>
                 <button type="button" role="menuitem" className="v33-dock-row" data-action="send-github" onClick={close}>
