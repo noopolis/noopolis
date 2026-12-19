@@ -9,8 +9,11 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import {
   aventineCivicFixtures, aventineGateFixtures, aventineInsulaFixtures, aventineTempleFixtures,
-  caracallaFixtures, emporiumHorreaFixtures, mithraeumFixtures,
+  horreaFixtures, mithraeumFixtures,
 } from "./rome-aventine-interiors.ts";
+import { caracallaFixtures } from "./rome-aventine-caracalla.ts";
+import { dianaFixtures } from "./rome-aventine-diana.ts";
+import { emporiumQuayFixtures } from "./rome-aventine-emporium.ts";
 import {
   CARACALLA_CISTERN_TOP, CARACALLA_TOP, CASTRA_IV_TOP, DECIUS_TOP, DIANA_TOP, DOLOCENUM_TOP, DOMUS_AV_TOP,
   drawAventineBaths, drawAventineDomus, drawAventineMithraeum, drawAventineTemple, drawBathsOfCaracalla,
@@ -158,25 +161,25 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
     finish: ROME_TRAVERTINE_LOOK.finish,
     what: "Emporium Marmorata River Port: stepped travertine Tiber quays, mooring rings, imported marble quarry blocks and timber polyspaston cranes",
     rooms: [["works", "Marmorata Unloading Quay"], ["storage", "Marble Stacking Yard"]],
-    fixtures: emporiumHorreaFixtures("emporium"),
+    fixtures: emporiumQuayFixtures,
   }),
   "rome/porticus-aemilia": makeAventineLandmark({
     draw: drawPorticusAemilia, top: PORTICUS_AEMILIA_TOP, eave: 12, hallFrac: 0.72, openFloors: [0], noHallCheck: true, ownRoomType: "storage",
     what: "Porticus Aemilia (Navalia / Horrea): 410 x 58 m four-tier stepped opus incertum vaulted river warehouse for grain, oil and timber",
     rooms: [["storage", "Vaulted Riverfront Aisles"], ["works", "Annona Weighing Bay"]],
-    fixtures: emporiumHorreaFixtures("porticus"),
+    fixtures: horreaFixtures,
   }),
   "rome/horrea-galbana": makeAventineLandmark({
     draw: (m, map, b) => drawHorreaCourtyard(m, map, b, 3), top: HORREA_GALBANA_TOP, eave: 10, hallFrac: 0.7, openFloors: [0], noHallCheck: true, ownRoomType: "storage",
     what: "Horrea Galbana: triple-courtyard imperial brick grain and oil warehouse with raised suspensurae bays, bronze modius and Genius Horreorum shrine",
     rooms: [["storage", "Imperial Grain Bays"], ["chapel", "Genius Horreorum Shrine"]],
-    fixtures: emporiumHorreaFixtures("horrea"),
+    fixtures: horreaFixtures,
   }),
   "rome/horrea-lolliana": makeAventineLandmark({
     draw: (m, map, b) => drawHorreaCourtyard(m, map, b, 2), top: HORREA_LOLLIANA_TOP, eave: 10, hallFrac: 0.7, openFloors: [0], noHallCheck: true, ownRoomType: "storage",
     what: "Horrea Lolliana (Severan FUR fr. 25): twin-courtyard Emporium brick granary behind Porticus Aemilia",
     rooms: [["storage", "Twin Courtyard Granaries"]],
-    fixtures: emporiumHorreaFixtures("horrea"),
+    fixtures: horreaFixtures,
   }),
   "rome/monte-testaccio": makeAventineLandmark({
     draw: drawMonteTestaccio, top: TESTACCIO_TOP, eave: 8, noDoor: true,
@@ -209,7 +212,7 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
     finish: ROME_MARBLE_LOOK.finish,
     what: "Temple of Diana Aventina (FUR fr. 22): dipteral octastyle marble federal sanctuary with Ephesian wooden xoanon and bronze Lex Icilia stele",
     rooms: [["chapel", "Cella of Diana Aventina"], ["chapel", "Dipteral Marble Pronaos"]],
-    fixtures: aventineTempleFixtures("diana"),
+    fixtures: dianaFixtures,
   }),
   "rome/temple-minerva-aventina": makeAventineLandmark({
     draw: (m, map, b) => drawAventineTemple(m, map, b, "minerva"), top: TEMPLE_AV_TOP, eave: 10, noDoor: true, finish: ROME_MARBLE_LOOK.finish,

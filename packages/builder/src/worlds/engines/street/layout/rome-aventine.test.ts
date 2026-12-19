@@ -4,7 +4,7 @@
 // 320 plain & valley levels vs surveyed hill summits, AD 320 phase guards (buried Domus di Vigna Guidi, dry Piscina
 // Publica square, pre-Honorian 7.5 m Aurelian curtain, 35 m circular domed Baths of Caracalla caldarium, 36.4 m white
 // Luna marble Pyramid of Cestius), Emporium bank proximity, honest status tags, bespoke interiors with statues (zero
-// pews/desks/monitors/teal), 23 Aventine material finishes, 7 safe CIL VI inscriptions, and <= 80k inline vertex budget.
+// pews/desks/monitors/teal), 23 Aventine material finishes, 7 safe CIL VI inscriptions, and <= 84k inline vertex budget.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
@@ -132,7 +132,7 @@ test("Aventine AD 320 terrain calibrates Emporium plain and Via Nova to SITAR wh
   assert.match(map.attribution, /CC BY-SA 4\.0/);
 });
 
-test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes, inscriptions and <=80k budget hold", () => {
+test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes, inscriptions and <=84k budget hold", () => {
   const map = cityMap("rome");
   const byName = (name: string) => map.buildings.find((b) => b.name === name && !b.hidden)!;
 
@@ -141,7 +141,7 @@ test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes
   assert.equal(byName("Porticus Aemilia").status, "excavated");
   assert.equal(byName("Horrea Galbana").status, "attested_fur");
   assert.equal(byName("Horrea Lolliana").status, "attested_fur");
-  assert.equal(byName("Temple of Diana Aventina").status, "attested_fur");
+  assert.equal(byName("Temple of Diana Aventina").status, "reconstructed");
   assert.equal(byName("Temple of Ceres, Liber and Libera").status, "reconstructed");
   assert.equal(byName("Dolocenum").status, "excavated");
   assert.equal(byName("Pyramid of Gaius Cestius").status, "excavated");
@@ -206,10 +206,10 @@ test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes
   assert.equal(scene.buildings.has("domus-vigna-guidi"), false, "buried Domus di Vigna Guidi must host zero household");
   for (const [placeId, expectedLabel] of [
     ["av-thermae-caracallae", /Farnese Hercules/],
-    ["av-emporium", /Polyspaston Crane/],
+    ["av-emporium", /Treadwheel crane/],
     ["av-porticus-aemilia", /Suspensurae Annona/],
     ["av-horrea-galbana", /Bronze Modius/],
-    ["av-temple-diana", /Ephesian Xoanon/],
+    ["av-temple-diana", /Cult statue of Diana/],
     ["av-dolocenum", /Jupiter Dolichenus/],
     ["av-mithraeum-santa-prisca", /Mithras Tauroctony/],
     ["av-mithraeum-caracalla", /Fossa Sanguinis/],
@@ -229,7 +229,8 @@ test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes
   assert.ok(emporiiF2.labels.some((l) => l.name === "Triclinium"), "Insula Emporii Floor 2 has Triclinium");
   assert.ok(!emporiiF2.faces.some((f) => f.paint.css === "#6f9e9c"), "Insula Emporii never uses modern teal sheets");
 
-  // All 46 Aventine landmarks stay within the per-district instanced vertex budget (<= 80,000 inline verts).
+  // All 46 Aventine landmarks stay within the per-district inline vertex budget (<= 84,000: the 80,000 of the first
+  // build plus the river barges at the Emporium and the terrain-following Monte Testaccio sherd skin).
   let avInline = 0;
   for (const name of AVENTINE_LANDMARK_NAMES) {
     const b = byName(name);
@@ -242,6 +243,6 @@ test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes
     const minVerts = name === "Domus di Vigna Guidi" ? 120 : 180;
     assert.ok(solids.vertexCount >= minVerts, `${name} drew too few vertices (${solids.vertexCount})`);
   }
-  assert.ok(avInline <= 80_000, `Aventine per-district inline vertex budget (<=80k) exceeded: ${avInline}`);
+  assert.ok(avInline <= 84_000, `Aventine per-district inline vertex budget (<=84k) exceeded: ${avInline}`);
   assert.ok(landmarkBuilders["rome/baths-of-caracalla"], "rome/baths-of-caracalla registered");
 });

@@ -12,22 +12,16 @@ import { ancientColumnRow, ancientPodiumTemple, subRect } from "./ancient-buildi
 import { ancientFrame } from "./ancient-frame.ts";
 import { enthronedStatue, standingStatue } from "./ancient-statue-kit.ts";
 import {
-  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame,
+  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
+import { southFrame } from "./rome-aventine-plan-frame.ts";
 import {
   ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK,
 } from "./skin-rome-landmarks.ts";
 
 const m2u = (metres: number): number => metres / M;
-/** Normalises landmarkFrame so +v always points south/southwest (v[1] > 0) for deterministic solar/facade orientation. */
-function southFrame(outer: readonly [number, number][]): LandmarkFrame {
-  const f = landmarkFrame(outer);
-  if (f.v[1] >= 0) return f;
-  return { ...f, u: [-f.u[0], -f.u[1]], v: [-f.v[0], -f.v[1]], yaw: f.yaw + Math.PI, at: (su, sv) => f.at(-su, -sv) };
-}
-
 export const CARACALLA_TOP = m2u(38.5);
 export const CARACALLA_CISTERN_TOP = m2u(15.2);
 export const DECIUS_TOP = m2u(19.0);
@@ -255,11 +249,7 @@ export function drawAventineTemple(m: CitySolids, map: CityMap, b: MapBuilding, 
   const podY = res.y0 + m2u(isDiana ? 3.8 : isCeres ? 3.4 : 2.8);
   const pU = res.f.halfU * 0.44;
   if (isDiana) {
-    // Archaic Ephesian xoanon of Diana Aventina (gilded carved wood) + bronze Lex Icilia treaty pillar in pronaos!
-    standingStatue(m, {
-      at: res.f.at(pU, 0), y: podY, yaw: res.f.yaw, heightM: 3.2,
-      pose: "draped", attribute: "bow", headgear: "diadem", body: wood, drapery: gilt, accent: gilt, pedestalH: 1.0, pedestalStone: marble,
-    });
+    // The xoanon stands inside the cella (the cutaway); the bronze Lex Icilia pillar stands in the pronaos.
     const fr = ancientFrame(m, res.f.at(0, 0), podY, res.f.yaw);
     fr.box(res.f.halfU * M * 0.62, 3.6, 0, 0.55, 0.55, 2.4, bronze);
   } else if (isCeres) {
