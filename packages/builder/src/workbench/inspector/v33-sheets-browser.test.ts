@@ -106,13 +106,44 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       const inspector = page.locator("#inspector");
       assert.equal(await inspector.getAttribute("data-v33-view"), "overview");
 
-      // Header has Follow and FPV actions plus pulse strip and all 6 overview tiles.
-      await inspector.locator(".inspect-follow-btn").first().waitFor({ state: "visible" });
-      await inspector.locator(".v33-fpv-btn").waitFor({ state: "visible" });
+      // V33 today.jpg: a 424px sheet as tall as its content, the title row holds only Follow and Close, then the
+      // pulse, six tiles, Configure and the Key decision and What if links.
       await inspector.locator(".v33-pulse").waitFor({ state: "visible" });
-      for (const tile of ["mind", "phone", "needs", "wallet", "today", "live"]) {
-        await inspector.locator(`[data-v33-tile="${tile}"]`).waitFor({ state: "visible" });
-      }
+      const frame = await inspector.evaluate((el) => {
+        const r = el.getBoundingClientRect(), head = el.querySelector(".v33-sheet-head")!.getBoundingClientRect();
+        const tiles = [...el.querySelectorAll("[data-v33-tile]")].map((t) => t.getBoundingClientRect());
+        return { x: r.x, right: innerWidth - r.right, w: r.width, h: r.height, head: head.height, tiles: tiles.map((t) => [t.width, t.height]) };
+      });
+      assert.ok(Math.abs(frame.w - 424) <= 1 && Math.abs(frame.right - 16) <= 1, `424px sheet 16px from the edge (${frame.w}, ${frame.right})`);
+      assert.ok(frame.h > 440 && frame.h < 560, `sheet as tall as its content (${frame.h})`);
+      assert.ok(Math.abs(frame.head - 61) <= 2, `60px title row (${frame.head})`);
+      for (const [w, h] of frame.tiles) assert.ok(Math.abs((w ?? 0) - 196) <= 2 && Math.abs((h ?? 0) - 57) <= 1, `tile ${w}x${h}`);
+      const actions = await inspector.locator(".v33-sheet-head .ds-panel-actions button").evaluateAll((els) => els.map((b) => b.getAttribute("aria-label") ?? ""));
+      assert.equal(actions.length, 2, "only Follow and Close: " + actions.join(", "));
+      assert.match(actions[0] ?? "", /^(Follow|Stop following) Anneke de Vries$/);
+      assert.equal(actions[1], "Close inspector");
+      assert.deepEqual(await inspector.locator("[data-v33-tile]").evaluateAll((els) => els.map((el) => el.getAttribute("data-v33-tile"))),
+        ["mind", "phone", "needs", "wallet", "today", "live"]);
+      assert.deepEqual(await inspector.locator(".v33-links button").allInnerTexts(), ["Key decision ›", "What if ›"]);
+      // The old overview stack is gone: no portrait, FPV, Inside, star, place rows or Routine and Decision model links.
+      assert.equal(await inspector.locator(".v33-sheet-head .portrait, .v33-sheet-head .v33-fpv-btn, .v33-sheet-head .starred, .v33-sheet-head .inside-enter, .v33-group-links, .v33-link-row").count(), 0);
+      assert.match(await inspector.locator(".v33-sheet-head p").innerText(), /^[^·]+ · (At work|At home|On the move|.+)$/);
+      // Follow toggles, Key decision opens the mind and What if opens the timeline.
+      const follow = inspector.locator(".v33-sheet-head .inspect-follow-btn");
+      const following = await follow.getAttribute("aria-pressed");
+      await follow.click();
+      await inspector.locator(`.v33-sheet-head .inspect-follow-btn[aria-pressed="${following === "true" ? "false" : "true"}"]`).waitFor();
+      await inspector.locator('[data-v33-person-nav="decision"]').click();
+      assert.equal(await inspector.getAttribute("data-v33-view"), "mind");
+      await inspector.locator(".v33-sheet-back").click();
+      await inspector.locator('[data-v33-person-nav="what-if"]').click();
+      await page.locator('.live-timeline-toggle[aria-expanded="true"]').waitFor({ state: "attached" });
+      await page.getByRole("button", { name: "Collapse timeline" }).click();
+      await page.locator('.live-timeline-toggle[aria-expanded="false"]').waitFor({ state: "attached" });
+      // First-person view moved to Live activity, saving to the library to Configure.
+      await inspector.locator('[data-v33-tile="live"]').click();
+      await inspector.locator(".v33-sheet-head .v33-fpv-btn").waitFor({ state: "visible" });
+      await inspector.locator(".v33-sheet-back").click();
       assert.deepEqual(await axeViolations(page), [], "Amsterdam Person sheet dark AA");
 
       // Open Needs and Back to overview.
@@ -125,6 +156,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       // Open Configure hub -> verify all 8 tiles -> edit Identity -> promote Decision model to AI -> Review profile.
       await inspector.locator('[data-v33-person-nav="configure"]').click();
       assert.equal(await inspector.getAttribute("data-v33-view"), "configure");
+      await inspector.locator('.v33-sheet-head [data-action="save-agent"]').waitFor({ state: "visible" });
       for (const cfg of ["identity", "personality", "routine", "memory", "tools", "relationships", "appearance", "model"]) {
         await inspector.locator(`[data-v33-config-tile="${cfg}"]`).waitFor({ state: "visible" });
       }
@@ -172,7 +204,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
 
       // Open Civic / Government sheet via Build dock and verify V33 chain, constitution summary, and rules.
       await page.locator('[data-v33-tool="build"]').click();
-      await page.locator(".v33-tool-dock-build").getByRole("button", { name: /^Government & rules/ }).click();
+      await page.locator('.v33-tool-dock-build [data-build-category="government"]').click();
       const civic = page.locator('.government-panel[data-v33-sheet="civic"]');
       await civic.waitFor({ state: "visible" });
       await civic.locator(".v33-chain").waitFor({ state: "visible" });
