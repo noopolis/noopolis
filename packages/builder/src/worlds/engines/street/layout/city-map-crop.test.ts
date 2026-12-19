@@ -274,13 +274,16 @@ describe("Almagro couple 1-block + Dia supermarket crop", () => {
     assert.ok(meta?.cropped, "scene-covid-couple resolves to a cropped CityMap");
     assert.equal(croppedMapInfo(full), undefined, "full buenos-aires-almagro stays uncropped");
     assert.ok(full.buildings.length > 15_000, "full Almagro keeps all its buildings");
-    assert.ok(map.buildings.length < full.buildings.length * 0.1, `cropped Almagro has ${map.buildings.length} of ${full.buildings.length} buildings`);
+    assert.ok(map.buildings.length < 120, `tight single-block Almagro has ${map.buildings.length} buildings`);
 
     const layout = cityMapLayout(project);
     for (const id of ["home-mara-julian", "home-sosa", "home-nico", "dia-market"]) {
       assert.ok(layout.placed.some((p) => p.site.place.id === id), `${id} placed inside cropped area`);
     }
     const dia = layout.placed.find((p) => p.site.place.id === "dia-market")!;
+    const mara = layout.placed.find((p) => p.site.place.id === "home-mara-julian")!;
+    const diaDistM = Math.hypot(dia.entrance[0] - mara.entrance[0], dia.entrance[2] - mara.entrance[2]) * CITY_UNIT;
+    assert.ok(diaDistM > 5 && diaDistM < 80, `Dia supermarket sits right near Mara's building (${diaDistM.toFixed(1)} m)`);
     for (const id of ["home-mara-julian", "home-sosa", "home-nico"]) {
       const origin = layout.placed.find((p) => p.site.place.id === id)!;
       assert.ok(layout.streetPaths.walk.paths(origin.entrance)?.to(dia.entrance)?.length, `walk route connects ${id} to dia-market`);
@@ -295,6 +298,6 @@ describe("Almagro couple 1-block + Dia supermarket crop", () => {
         }
       }
     }
-    assert.ok(tiles > 5 && tiles < 100, `compact Almagro backdrop tile count: ${tiles}`);
+    assert.ok(tiles >= 1 && tiles < 30, `compact single-block Almagro backdrop tile count: ${tiles}`);
   });
 });

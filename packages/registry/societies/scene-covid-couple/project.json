@@ -9,20 +9,10 @@
     "worldLayout": "buenos-aires-almagro",
     "mapArea": {
       "polygon": [
-        [-34.614378, -58.430315],
-        [-34.6132, -58.427753],
-        [-34.613915, -58.427268],
-        [-34.611135, -58.42122],
-        [-34.61088, -58.417669],
-        [-34.610494, -58.41771],
-        [-34.610359, -58.415831],
-        [-34.611905, -58.415667],
-        [-34.61204, -58.417546],
-        [-34.611653, -58.417587],
-        [-34.611894, -58.420937],
-        [-34.614593, -58.426808],
-        [-34.615308, -58.426323],
-        [-34.616486, -58.428884]
+        [-34.61389, -58.428888],
+        [-34.61389, -58.42721],
+        [-34.61519, -58.42721],
+        [-34.61519, -58.428888]
       ],
       "crop": true
     },
@@ -247,6 +237,7 @@
         "name": "Día supermarket",
         "mapSymbol": "office",
         "buildingUse": "market",
+        "mapAt": [-34.614408, -58.428417],
         "description": "Día supermarket in Almagro. Neighbours meet in the checkout queue.",
         "dynamics": "Nico serves one shopper at a time.",
         "bundles": [
@@ -524,7 +515,7 @@
             "to": "dia-market",
             "departure": "09:30",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "party": "dia-morning-run",
             "channels": [
               "Building chat"
@@ -536,7 +527,7 @@
             "to": "home-vega",
             "departure": "10:15",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "party": "dia-morning-run",
             "channels": [
               "Building chat"
@@ -774,7 +765,7 @@
             "to": "dia-market",
             "departure": "09:30",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "party": "dia-morning-run",
             "channels": [
               "Building chat"
@@ -786,7 +777,7 @@
             "to": "home-ines-tomas",
             "departure": "10:15",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "party": "dia-morning-run",
             "channels": [
               "Building chat"
@@ -848,7 +839,7 @@
             "to": "dia-market",
             "departure": "09:32",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "channels": [
               "Building chat"
             ]
@@ -859,7 +850,7 @@
             "to": "home-sosa",
             "departure": "10:12",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "channels": [
               "Building chat"
             ]
@@ -1001,7 +992,7 @@
             "to": "dia-market",
             "departure": "07:40",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "channels": []
           },
           {
@@ -1010,7 +1001,7 @@
             "to": "home-nico",
             "departure": "15:00",
             "mode": "Walk",
-            "minutes": 18,
+            "minutes": 4,
             "channels": []
           }
         ]
