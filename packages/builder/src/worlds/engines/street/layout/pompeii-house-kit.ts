@@ -3,7 +3,7 @@ import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
 import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
-import { course, jar, thermopolium } from "./ancient-shop-kit.ts";
+import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import {
@@ -158,7 +158,6 @@ function foodTradeMaterials(plan: PompeiiHouse): Record<string, Material> {
 
 function furnishFoodTradeRoom(m: CitySolids, plan: PompeiiHouse, room: HouseRoom, detail: boolean, wallCap?: number): boolean {
   if (room.counter) {
-    if (plan.special === "inn" || plan.special === "philippus") return true;
     drawThermopoliumRoom(m, plan, room, detail);
     return true;
   }
@@ -246,8 +245,6 @@ export function pompeiiHouseMesh(
   if (plan.special === "poet" && detail) poet(m, plan.id, cutaway);
   if (plan.special === "faun" && detail) faunDetails(m, plan.id, plan.height, opts?.wallCap);
   if (plan.special === "ceii" && detail) ceiiDetails(m, plan.id);
-  if (plan.special === "inn") thermopolium(m, -6.45, detail);
-  if (plan.special === "philippus") thermopolium(m, -2.01, detail, true);
   if (twoLevels) workplace(m, plan.special === "stair", detail, cutaway);
   return m;
 }

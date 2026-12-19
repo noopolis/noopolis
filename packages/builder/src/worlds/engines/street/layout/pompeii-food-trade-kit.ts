@@ -40,7 +40,7 @@ export interface RoomPlacement {
   readonly hd: number;
 }
 
-/** Finds an axis-aligned rectangle strictly inside `room.ring` (and outside any `room.holes`). */
+/** Finds an axis-aligned rectangle strictly inside `room.ring` (with trim clearance) and outside any `room.holes`. */
 export function fitRoomRect(
   room: HouseRoom,
   hw: number,
@@ -49,13 +49,15 @@ export function fitRoomRect(
   zFracs: readonly number[] = [0.2, 0.5, 0.8, 0.08, 0.92, 0.35, 0.65],
 ): RoomPlacement | undefined {
   const [l, r, n, f] = boxOf(room.ring);
-  if (r - l < 2 * hw + 0.04 || f - n < 2 * hd + 0.04) return undefined;
-  const wantArea = 4 * hw * hd;
+  const pad = 0.035;
+  const pw = hw + pad, pd = hd + pad;
+  if (r - l < 2 * pw + 0.02 || f - n < 2 * pd + 0.02) return undefined;
+  const wantArea = 4 * pw * pd;
   for (const j of zFracs) {
     for (const i of xFracs) {
-      const x = l + hw + (r - l - 2 * hw) * i;
-      const z = n + hd + (f - n - 2 * hd) * j;
-      const bounds: Rect = [x - hw, x + hw, z - hd, z + hd];
+      const x = l + pw + (r - l - 2 * pw) * i;
+      const z = n + pd + (f - n - 2 * pd) * j;
+      const bounds: Rect = [x - pw, x + pw, z - pd, z + pd];
       if (
         Math.abs(ringArea(clipRing(room.ring, bounds)) - wantArea) < 1e-4
         && !room.holes?.some((h) => ringArea(clipRing(h, bounds)) > 1e-4)
@@ -125,12 +127,14 @@ export function drawThermopoliumRoom(m: CitySolids, plan: HousePlan, room: House
     m.box(x, 0.86, z, w + 0.03, 0.08, d + 0.03, C.marble);
   };
 
+  let placedU = false;
   if (shape === "U") {
     // U-shaped counter (e.g. Thermopolium of Vetutius Placidus I.8.8-9 with 12 attested dolia).
-    for (const s of [1, 0.86, 0.74, 0.62]) {
+    for (const s of [1, 0.86, 0.74, 0.62, 0.52]) {
       const hw = 1.95 * s, hd = 1.42 * s;
-      const place = fitRoomRect(room, hw, hd, [0.5, 0.35, 0.65, 0.2, 0.8], [0.22, 0.35, 0.5, 0.12]);
+      const place = fitRoomRect(room, hw, hd, [0.5, 0.35, 0.65, 0.2, 0.8], [0.22, 0.35, 0.5, 0.65, 0.12]);
       if (!place) continue;
+      placedU = true;
       const armT = 0.62 * s;
       const frontZ = place.z - hd + armT * 0.5;
       const sideLen = 2 * hd - armT;
@@ -166,7 +170,8 @@ export function drawThermopoliumRoom(m: CitySolids, plan: HousePlan, room: House
       drawOilLamp(m, place.x + hw * 0.35, 0.94, frontZ);
       break;
     }
-  } else {
+  }
+  if (!placedU) {
     // L-shaped or straight counter scaled cleanly to fit any surveyed room polygon.
     let placed = false;
     const isStraight = shape === "straight";
