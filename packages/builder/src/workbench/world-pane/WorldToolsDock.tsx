@@ -6,6 +6,7 @@ import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
 import { computeDockAnchor, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
 import { BuildDock } from "./BuildDock.tsx";
+import { BuildingBar } from "./BuildingBar.tsx";
 import { buildWorldDirectory, filterWorldDirectory, type FindFilter, type WorldToolId } from "./world-tools.ts";
 
 export interface WorldToolsDockProps {
@@ -122,7 +123,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
 
   return (
     <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined}>
-      <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
+      {!active && ui.governmentOpen ? <BuildingBar project={project} open="government" /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
         {TOOLS.map(({ id, label, icon }) => {
           const open = active === id;
           const engaged = open || (id === "build" && (!!ui.worldBuilderOpen || !!ui.shelf || !!ui.governmentOpen));
@@ -141,7 +142,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
             </button>
           );
         })}
-      </nav>
+      </nav>}
 
       {active && (
         <section
