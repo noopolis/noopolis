@@ -9,6 +9,7 @@ import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { distFile } from "../../../../../scripts/dist-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -31,7 +32,7 @@ async function openProject(browser: Browser, s: Society, { software = false, wid
     },
     { software },
   );
-  const url = new URL("../../../../../dist/offline.html", import.meta.url);
+  const url = distFile("offline.html");
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", s.id);
   if (place) {
@@ -113,7 +114,7 @@ test(
       await page.getByRole("button", { name: "Floor plan", exact: true }).getAttribute("aria-pressed"),
       "true",
     );
-    await page.getByRole("button", { name: "Canvas", exact: true }).click();
+    await page.getByRole("button", { name: "Team graph", exact: true }).click();
     await page.locator(".viewport").waitFor();
     await page.getByRole("button", { name: "World", exact: true }).click();
     assert.equal(await page.locator(".building-pane").getAttribute("data-scene"), "summit");

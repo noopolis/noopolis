@@ -10,6 +10,7 @@ import { launchChrome } from "./chrome-driver.ts";
 import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
+import { distFile } from "./dist-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 // The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
@@ -37,7 +38,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     };
   });
 
-  for (const [route, chrome] of [["", ".projects-opening"], ["library/", ".workspace-sidebar"], ["canvas/", ".rail"], ["agents/", ".rail"]] as const)
+  for (const [route, chrome] of [["", ".projects-opening"], ["library/", ".workspace-sidebar"], ["canvas/", ".v33-crumbs"], ["agents/", ".rail"]] as const)
     test(`/${route} paints its shell with JavaScript off`, async () => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       try {
@@ -53,7 +54,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     });
 
   test("the offline file carries the shell ahead of its code and the one deferred script that runs it", async () => {
-    const html = await readFile(new URL("../dist/offline.html", import.meta.url), "utf8");
+    const html = await readFile(distFile("offline.html"), "utf8");
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.indexOf('data-shell="static"') >= 0, "the offline body has no static shell");
     assert.ok(body.indexOf('data-shell="static"') < body.indexOf('<script type="text/plain" id="noopolis-app">'), "the shell must come before the code");
@@ -132,10 +133,11 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.locator(".live-dock").waitFor();
       assert.equal(await page.locator('[data-shell="static"]').count(), 0);
       assert.ok(held.some((url) => url.includes("/manifest-")), "the world chunk was never asked for");
-      // The chrome is usable: the view picker switches to the canvas and the rail leads to the agents page.
-      await page.getByRole("button", { name: "Canvas" }).click();
+      // The chrome is usable: the view picker switches to the team graph and the project menu leads to the agents page.
+      await page.getByRole("button", { name: "Team graph" }).click();
       await page.locator('[data-pane="canvas"]:not([hidden])').waitFor();
-      await page.getByRole("link", { name: "Agents" }).click();
+      await page.locator(".v33-project-trigger").click();
+      await page.getByRole("menuitem", { name: /^Agents/ }).click();
       await page.waitForURL(/\/agents\b/);
       await page.locator('.shell[data-page="agents"] .rail').waitFor();
       assert.deepEqual(errors, []);

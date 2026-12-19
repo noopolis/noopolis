@@ -108,8 +108,9 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.equal(sim.variables.temperature?.scope, "global");
   assert.ok(archive["preview/organization/teams/japan/TEAM.md"]);
   assert.ok(archive["checks/project.test.mjs"]);
-  await page.getByRole("link", { name: "Agents", exact: true }).click();
-  assert.equal(new URL(page.url()).pathname, "/agents");
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Agents/ }).click();
+  await page.waitForURL((at) => at.pathname === "/agents");
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   await page.getByLabel("Find an agent or role").fill(agent.name);
   assert.equal(await page.locator(".directory-card").count(), 1);
@@ -127,7 +128,7 @@ test("two views share selection and exports while keeping separate cameras on de
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   await page.getByRole("link", { name: "Project canvas" }).click();
   await canvas.locator(".viewport").waitFor();
-  await mode("Canvas").click();
+  await mode("Team graph").click();
   assert.equal(await world.count(), 0);
   await mode("Split").click();
   for (const width of [390, 320]) {

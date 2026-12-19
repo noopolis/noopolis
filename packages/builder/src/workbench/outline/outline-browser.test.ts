@@ -7,6 +7,7 @@ import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { distFile } from "../../../scripts/dist-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
 async function open(t: TestContext, project: Society): Promise<Page> {
@@ -16,7 +17,7 @@ async function open(t: TestContext, project: Society): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.onTestFinished(() => assert.deepEqual(errors, []));
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id, import.meta.url);
+  const url = new URL("?page=canvas&project=" + project.id, distFile("offline.html"));
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   return page;
 }
@@ -37,7 +38,8 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const world = page.locator('.orbit-pane[data-skin="metropolis"][data-live-tick="0"]');
   await world.waitFor();
   await capture(page, "outline-before");
-  await page.getByRole("button", { name: "Show project outline" }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project outline/ }).click();
   const outline = page.getByRole("complementary", { name: "Project outline" });
   await outline.waitFor();
   assert.equal(await outline.getAttribute("data-skin"), "metropolis");

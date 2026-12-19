@@ -190,7 +190,7 @@ test(
     await page.reload();
     await page.locator(".city-pane").waitFor();
     assert.equal(await text(), "4 residents · 4 bedrooms · 2 floors");
-    await page.getByRole("button", { name: "Canvas", exact: true }).click();
+    await page.getByRole("button", { name: "Team graph", exact: true }).click();
     await page.locator(".viewport").waitFor();
     await page.getByRole("button", { name: "World", exact: true }).click();
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();

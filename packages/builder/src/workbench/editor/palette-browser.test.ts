@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { distFile } from "../../../scripts/dist-driver.ts";
 
 // Text that runs past its own box or out of its surface, and the floating controls that meet each other.
 async function crowding(page: Page): Promise<string[]> {
@@ -42,7 +43,7 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
   t.onTestFinished(() => browser.close());
   for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 700 }]) {
     const page = await browser.newPage({ viewport, reducedMotion: "reduce", offline: true });
-    const url = new URL("../../../dist/offline.html", import.meta.url);
+    const url = distFile("offline.html");
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", society.id);
     url.hash = "world";
@@ -72,7 +73,8 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
         .map(([name]) => name);
     }), [], viewport.width + " toast");
     // The outline's selects show their whole choice.
-    await page.getByRole("button", { name: "Show project outline" }).click();
+    await page.locator(".v33-project-trigger").click();
+    await page.getByRole("menuitem", { name: /^Project outline/ }).click();
     const outline = page.getByRole("complementary", { name: "Project outline" });
     // A world preset keeps layout, looks and behavior in the closed Customize disclosure.
     await outline.locator(".outline-customize > summary").click();

@@ -13,11 +13,11 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 
 // The chrome the static shell paints, as the shell's element and the app's element that takes its place.
 const shellChrome: [shell: string, app: string][] = [
-  [".topbar", ".topbar"], [".rail", ".rail"], [".work-area", ".work-area"], [".header-picker", ".header-picker"],
+  [".topbar", ".topbar"], [".work-area", ".work-area"], [".header-picker", ".header-picker"],
   [".header-actions", ".header-actions"], [".skeleton-dock", ".live-strip"],
 ];
 // Controls whose place must hold from the app's first frame until every layer is in.
-const controls = ".topbar :is(a, button), .rail .rail-btn, .world-hud :is(h1, p, button, .stat-tile, .city-search), " +
+const controls = ".topbar :is(a, button), .world-hud :is(h1, p, button, .stat-tile, .city-search), " +
   ".live-strip > button, .add-wrap button, .map-dock button";
 
 interface Watch { boxes: Record<string, string>[]; shift: number; cameras: string[] }

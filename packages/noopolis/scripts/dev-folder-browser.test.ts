@@ -71,7 +71,8 @@ test("Vite runs the React source before a build, keeps browser history and refre
   assert.equal((await loadWorkspace(folder)).view.society?.name, "Night shift");
   assert.equal(new URL(page.url()).pathname, "/canvas");
   const documentId = await page.evaluate(() => (window as Named).nameOfThisDocument = crypto.randomUUID());
-  await page.getByRole("link", { name: "Agents", exact: true }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Agents/ }).click();
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/agents");
   const filter = page.getByRole("textbox", { name: "Find an agent or role" });

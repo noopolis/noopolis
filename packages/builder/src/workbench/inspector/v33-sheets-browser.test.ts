@@ -268,27 +268,21 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
     ] as const) {
       const { page, errors } = await openScene(browser, site.origin, society, 390, 844);
       try {
+        // The V33 World frame shows no world card at rest; an open interior keeps its HUD clear of the tools and bar.
         const tools = await boxOf(page, ".v33-tools-bar");
-        const hud = await boxOf(page, ".world-hud");
+        const hud = await page.locator(".world-hud").isVisible() ? await boxOf(page, ".world-hud") : null;
         const liveStrip = await boxOf(page, ".live-strip");
         const mapDock = await boxOf(page, ".map-dock");
-        assert.ok(tools && hud && liveStrip && mapDock, `${label}: phone chrome visible`);
-        assert.equal(overlaps(tools, hud), false, `${label}: tools vs hud`);
-        assert.equal(overlaps(hud, liveStrip), false, `${label}: hud vs liveStrip`);
+        assert.ok(tools && liveStrip && mapDock, `${label}: phone chrome visible`);
+        if (hud) {
+          assert.equal(overlaps(tools, hud), false, `${label}: tools vs hud`);
+          assert.equal(overlaps(hud, liveStrip), false, `${label}: hud vs liveStrip`);
+        }
         assert.equal(overlaps(liveStrip, mapDock), false, `${label}: liveStrip vs mapDock`);
 
-        // Uncluttered 3D world gap between compact HUD bottom and playback bar top.
-        const openWorldGap = liveStrip.y - hud.b;
+        // Uncluttered 3D world between the chrome above and the playback bar.
+        const openWorldGap = liveStrip.y - (hud?.b ?? tools.b);
         assert.ok(openWorldGap >= minWorldGap, `${label}: phone open 3D world gap ${Math.round(openWorldGap)}px >= ${minWorldGap}px`);
-
-        // Expand and collapse HUD details cleanly on phone.
-        const expandBtn = page.locator(".v33-hud-expand");
-        await expandBtn.click();
-        assert.equal(await expandBtn.getAttribute("aria-expanded"), "true");
-        const expandedHud = await boxOf(page, ".world-hud");
-        assert.ok(expandedHud && expandedHud.h > hud.h + 40, `${label}: expanded HUD reveals details`);
-        await expandBtn.click();
-        assert.equal(await expandBtn.getAttribute("aria-expanded"), "false");
 
         // Opening a person renders a V33 bottom sheet ABOVE the tools bar (no header overlap) with sky/world visible above.
         await selectPersonViaFind(page, personQuery, personName);

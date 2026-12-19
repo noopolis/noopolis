@@ -44,7 +44,8 @@ test("Imperial Rome looks chosen for a Metropolis city re-dresses the same layou
   assert.ok(before.dressing.includes("rail:ballast") && before.dressing.includes("station:shelter"), before.dressing.join(" "));
   assert.ok(before.vehicles.every(([, model]) => !romanModels.has(model)), JSON.stringify(before.vehicles));
   // The outline's Looks choice changes the skin alone; a world preset would also change the layout.
-  await page.getByRole("button", { name: "Show project outline" }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project outline/ }).click();
   const outline = page.getByRole("complementary", { name: "Project outline" });
   await outline.getByText("Customize", { exact: true }).click();
   await outline.getByRole("combobox", { name: "Looks", exact: true }).selectOption("rome");

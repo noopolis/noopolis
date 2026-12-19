@@ -1,6 +1,10 @@
-// Verifies V33 Slice 1 shell, top bar, downward/upward docked panels, bottom playback bar,
-// Escape dismissal, zero console/page errors, zero overlap at Desktop/iPad/Phone, and full feature parity.
+// The V33 World frame (Design Board V31 to V33, sky state) once Amsterdam has loaded: the header, toolbar, gesture
+// hint, minimap and playback bar sit on the design's boxes at desktop, tablet and phone; none of the legacy chrome
+// (rail, brand, Canvas, GitHub, Add, the resting world card) shows; every control still works and docks where the
+// design docks it; axe finds no serious violation; and a second project keeps every Builder feature reachable.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
@@ -9,17 +13,28 @@ import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../scripts/workspace-driver.ts";
 
+type Rect = [x: number, y: number, w: number, h: number];
 interface Box { x: number; y: number; w: number; h: number; r: number; b: number }
 
-const VIEWPORTS = [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "ipad", width: 1024, height: 768 },
-  { name: "phone", width: 390, height: 844 },
-] as const;
+// The design's boxes, measured from the Design Board's V33 sky frames (render-devices.mjs --v33).
+const DEVICES = [
+  { name: "desktop", width: 1440, height: 900, touch: false, boxes: {
+    ".topbar": [0, 0, 1440, 56], ".view-picker": [560, 6, 321, 44], ".v33-tools-bar": [16, 72, 344, 46],
+    ".gesture-hint": [567, 72, 306, 46], ".map-dock": [16, 742, 182, 142], ".live-strip": [214, 822, 1210, 62] } },
+  { name: "landscape", width: 1194, height: 834, touch: true, boxes: {
+    ".topbar": [0, 0, 1194, 56], ".view-picker": [437, 2, 321, 52], ".v33-tools-bar": [16, 72, 344, 54],
+    ".gesture-hint": [464, 72, 266, 54], ".map-dock": [16, 620, 182, 126], ".live-strip": [16, 758, 1162, 62] } },
+  { name: "portrait", width: 834, height: 1194, touch: true, boxes: {
+    ".topbar": [0, 0, 834, 56], ".view-picker": [269, 2, 297, 52], ".v33-tools-bar": [16, 72, 344, 54],
+    ".gesture-hint": [284, 128, 266, 54], ".map-dock": [16, 980, 182, 126], ".live-strip": [16, 1118, 802, 62] } },
+  { name: "phone", width: 390, height: 844, touch: true, boxes: {
+    ".topbar": [0, 0, 390, 104], ".view-picker": [195, 44, 187, 52], ".v33-tools-bar": [8, 44, 179, 52],
+    ".gesture-hint": [62, 104, 266, 44], ".map-dock": [0, 800, 390, 44], ".live-strip": [12, 746, 366, 54] } },
+] as const satisfies readonly { name: string; width: number; height: number; touch: boolean; boxes: Record<string, Rect> }[];
 
-function overlaps(a: Box, b: Box, tolerance = 1): boolean {
-  return a.x < b.r - tolerance && a.r > b.x + tolerance && a.y < b.b - tolerance && a.b > b.y + tolerance;
-}
+// The design's bar sits 14px above the bottom on tablets, the app keeps the 16px edge the desktop uses.
+const TOLERANCE = 2.5;
+const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 async function boxOf(page: Page, selector: string): Promise<Box | null> {
   return page.locator(selector).first().evaluate((el) => {
@@ -29,25 +44,34 @@ async function boxOf(page: Page, selector: string): Promise<Box | null> {
   });
 }
 
-async function openScene(browser: Browser, origin: string, society: Society, width: number, height: number): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+async function openScene(browser: Browser, origin: string, society: Society, device: { width: number; height: number; touch: boolean }): Promise<{ page: Page; errors: string[] }> {
+  const page = await browser.newPage({
+    viewport: { width: device.width, height: device.height }, deviceScaleFactor: 1, reducedMotion: "reduce",
+    hasTouch: device.touch, isMobile: device.touch,
+  });
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push("console.error: " + msg.text());
-  });
-  await openWithWorkspace(
-    page,
-    `${origin}canvas/?project=${society.id}#world`,
-    { ...emptyWorkspace(), active: society.id, societies: [society] },
-  );
+  page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
+  await openWithWorkspace(page, `${origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return { page, errors };
 }
 
-describe.skipIf(!driver)("V33 Slice 1 shell, docked panels, playback bar, and feature parity", () => {
+async function seriousViolations(page: Page): Promise<string[]> {
+  await page.addScriptTag({ content: await axeSource });
+  return page.evaluate(async () => {
+    type Result = { violations: { id: string; impact: string | null; nodes: { target: unknown[] }[] }[] };
+    const axe = (window as Window & { axe?: { run(context: object, options: object): Promise<Result> } }).axe;
+    if (!axe) throw Error("axe-core did not load");
+    const result = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+    return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).join(", "));
+  });
+}
+
+describe.skipIf(!driver)("V33 World frame", () => {
   let browser: Browser;
   let site: StaticSite;
 
@@ -60,53 +84,94 @@ describe.skipIf(!driver)("V33 Slice 1 shell, docked panels, playback bar, and fe
     };
   });
 
-  test("Amsterdam has zero overlap, clean docking, Escape dismissal, and zero errors at Desktop, iPad, and Phone", { timeout: 180_000 }, async () => {
+  test("Amsterdam matches the V33 sky frame, without legacy chrome, at desktop, tablet and phone", { timeout: 300_000 }, async () => {
     const amsterdam = validateSociety(registryDocument("society/amsterdam"));
-    for (const vp of VIEWPORTS) {
-      const { page, errors } = await openScene(browser, site.origin, amsterdam, vp.width, vp.height);
+    for (const device of DEVICES) {
+      const { page, errors } = await openScene(browser, site.origin, amsterdam, device);
+      const at = device.name;
       try {
-        // 1. Resting chrome has zero overlap between tools bar, world HUD, map dock, and playback bar.
-        const topbar = await boxOf(page, ".topbar");
-        const tools = await boxOf(page, ".v33-tools-bar");
-        const hud = await boxOf(page, ".world-hud");
-        const mapDock = await boxOf(page, ".map-dock");
-        const liveStrip = await boxOf(page, ".live-strip");
-        assert.ok(topbar && tools && hud && mapDock && liveStrip, `${vp.name}: core chrome present`);
-        assert.equal(overlaps(topbar, tools), false, `${vp.name}: topbar vs tools`);
-        assert.equal(overlaps(tools, hud), false, `${vp.name}: tools vs hud`);
-        assert.equal(overlaps(hud, mapDock), false, `${vp.name}: hud vs mapDock`);
-        assert.equal(overlaps(mapDock, liveStrip), false, `${vp.name}: mapDock vs liveStrip`);
-
-        // 2. Playback bar controls never overlap each other horizontally.
-        const stripChildren = await page.locator(".v33-live-strip > button, .v33-live-strip > .v33-speed-wrap, .v33-live-strip > .v33-live-utilities").evaluateAll((els) =>
-          els.map((el) => {
-            const r = el.getBoundingClientRect();
-            return { cls: el.className, x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom };
-          }).filter((item) => item.w > 0 && item.h > 0),
-        );
-        for (let i = 1; i < stripChildren.length; i++) {
-          const prev = stripChildren[i - 1];
-          const curr = stripChildren[i];
-          assert.ok(prev && curr && !overlaps(prev, curr), `${vp.name}: playback overlap between ${prev?.cls} and ${curr?.cls}`);
+        // The design's boxes.
+        for (const [selector, [x, y, w, h]] of Object.entries(device.boxes) as [string, Rect][]) {
+          const box = await boxOf(page, selector);
+          assert.ok(box, `${at}: ${selector} shows`);
+          for (const [key, want, got] of [["x", x, box.x], ["y", y, box.y], ["w", w, box.w], ["h", h, box.h]] as const)
+            assert.ok(Math.abs(got - want) <= TOLERANCE, `${at}: ${selector} ${key} ${got.toFixed(1)}, design ${want}`);
         }
-        assert.ok(liveStrip.x >= 0 && liveStrip.r <= vp.width + 1, `${vp.name}: playback bar inside viewport`);
 
-        // 3. Top bar Project Menu docks downward inside viewport and closes on Escape.
+        // No legacy chrome: rail, brand, Canvas, top-bar GitHub, Add and the resting world card stay out of the frame.
+        const legacy = await page.evaluate(() => {
+          const shown = (el: Element | null): boolean => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+          const named = (text: string): boolean => [...document.querySelectorAll("button, a")].some((el) => shown(el) && el.textContent?.trim() === text);
+          return {
+            rail: shown(document.querySelector(".rail")), brand: shown(document.querySelector(".topbar .brand")),
+            canvas: named("Canvas"), github: [...document.querySelectorAll(".topbar button")].some((el) => shown(el) && /GitHub/.test(el.textContent ?? "")),
+            add: shown(document.querySelector(".add-wrap")), hud: shown(document.querySelector(".world-hud")),
+          };
+        });
+        assert.deepEqual(legacy, { rail: false, brand: false, canvas: false, github: false, add: false, hud: false }, `${at}: legacy chrome`);
+        for (const name of ["World", "Team graph", "Split", "Export", "App settings"])
+          await page.getByRole("button", { name, exact: true }).waitFor();
+        await page.getByRole("link", { name: "My projects" }).waitFor();
+
+        // Type, colour and the waveform: the trail, the clock, the header's surface and the day so far in bars.
+        const look = await page.evaluate(() => {
+          const style = (selector: string): CSSStyleDeclaration => getComputedStyle(document.querySelector(selector) as Element);
+          const probe = document.body.appendChild(Object.assign(document.createElement("i"), { style: "background: var(--v33-header)" }));
+          const header = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          const name = style(".project-nameplate"), back = style(".v33-back"), time = style(".live-time");
+          return {
+            name: [name.fontSize, name.fontWeight, name.paddingLeft], back: [back.fontSize, back.fontWeight], time: [time.fontSize, time.fontWeight],
+            header: style(".topbar").backgroundColor === header, bars: document.querySelectorAll(".v33-wave-past .v33-wave-bars i").length,
+            future: !!document.querySelector(".v33-wave-future")?.getClientRects().length,
+            mini: [...document.querySelectorAll(".v33-wave-mini i")].filter((el) => el.getClientRects().length).length,
+          };
+        });
+        assert.deepEqual(look.name, ["14px", "650", "0px"], `${at}: project name`);
+        assert.deepEqual(look.back, ["13px", "600"], `${at}: My projects`);
+        assert.deepEqual(look.time, [at === "phone" ? "16px" : "18px", "650"], `${at}: clock`);
+        assert.ok(look.header, `${at}: the header uses the V33 surface`);
+        if (at === "phone") assert.equal(look.mini, 14, "phone: the compact waveform draws 14 bars");
+        else {
+          assert.ok(look.future, `${at}: the day ahead shows dashed`);
+          assert.ok(look.bars >= 2, `${at}: the waveform draws the day so far as bars`);
+        }
+
+        // Device behaviour: 44px targets on touch, no minimap and the credit under the bar on phones.
+        const targets = await page.locator(".live-strip button:visible, .v33-tools-bar button:visible").evaluateAll((els) =>
+          els.map((el) => [el.className, el.getBoundingClientRect().height] as const));
+        for (const [name, height] of targets) assert.ok(height >= (device.touch ? 43.5 : 35.5), `${at}: ${name} is ${height}px tall`);
+        const strip = await boxOf(page, ".live-strip"), credit = await boxOf(page, ".v33-osm-credit");
+        assert.ok(strip && credit, `${at}: the bar and the map credit show`);
+        if (at === "phone") {
+          assert.equal(await page.locator(".city-minimap-stage").isVisible(), false, "phone: no minimap");
+          assert.ok(credit.y >= strip.b - 1, "phone: the credit runs under the bar");
+          await page.getByText("Setup", { exact: true }).waitFor();
+        } else {
+          assert.ok(credit.b <= strip.y || credit.r <= strip.x, `${at}: the credit sits over the minimap`);
+          await page.getByText("Run setup", { exact: true }).waitFor();
+        }
+        assert.equal(await page.getByText(device.touch ? "Pinch to zoom" : "Scroll to zoom", { exact: true }).isVisible(), true, `${at}: gesture words`);
+
+        // The project menu docks down from the header and Escape closes it.
+        const topbar = await boxOf(page, ".topbar");
         await page.locator(".v33-project-trigger").click();
-        const projMenu = page.locator(".v33-project-menu");
-        await projMenu.waitFor({ state: "visible" });
-        const projBox = await boxOf(page, ".v33-project-menu");
-        assert.ok(projBox && projBox.y >= topbar.b - 1 && projBox.r <= vp.width, `${vp.name}: project menu anchored downward`);
+        const menu = page.locator(".v33-project-menu");
+        await menu.waitFor({ state: "visible" });
+        const menuBox = await boxOf(page, ".v33-project-menu");
+        assert.ok(topbar && menuBox && menuBox.y >= topbar.b - 1 && menuBox.r <= device.width, `${at}: project menu docks down`);
         await page.keyboard.press("Escape");
-        await projMenu.waitFor({ state: "detached" });
+        await menu.waitFor({ state: "detached" });
 
-        // 4. Find, Build, Measure panels dock downward from tools bar and close on Escape.
+        // Find and Measure dock under the toolbar (the Build panel's own place is checked by v33-slice4); Find searches.
+        const tools = await boxOf(page, ".v33-tools-bar");
         for (const tool of ["find", "build", "measure"] as const) {
           await page.locator(`[data-v33-tool="${tool}"]`).click();
           const dock = page.locator(`.v33-tool-dock-${tool}`);
           await dock.waitFor({ state: "visible" });
           const dockBox = await boxOf(page, `.v33-tool-dock-${tool}`);
-          assert.ok(dockBox && Math.abs(dockBox.y - tools.b) <= 2 && dockBox.r <= vp.width, `${vp.name}: ${tool} docked under tools bar`);
+          assert.ok(dockBox && dockBox.r <= device.width + 1, `${at}: ${tool} stays on screen`);
+          if (tool !== "build") assert.ok(tools && Math.abs(dockBox.y - tools.b) <= 2, `${at}: ${tool} docks under the toolbar`);
           if (tool === "find") {
             const search = dock.getByLabel("Search people or places");
             await search.fill("Anneke");
@@ -116,110 +181,97 @@ describe.skipIf(!driver)("V33 Slice 1 shell, docked panels, playback bar, and fe
           await page.keyboard.press("Escape");
           await dock.waitFor({ state: "detached" });
         }
+        assert.equal(await page.locator(".v33-tools-host").evaluate((el) => getComputedStyle(el).pointerEvents), "none", `${at}: the toolbar host lets drags reach the map`);
 
-        // 5. Empty canvas keeps pointer pass-through (tools host wrapper does not trap events).
-        const hostPe = await page.locator(".v33-tools-host").evaluate((el) => getComputedStyle(el).pointerEvents);
-        assert.equal(hostPe, "none", `${vp.name}: tools host passes pointer events to canvas`);
-
-        // 6. Single speed popover opens upward from playback bar and closes on Escape.
+        // Speed, Events, Run setup and the timeline open upward from the bar and close on Escape.
         await page.locator(".v33-speed-trigger").click();
-        const speedMenu = page.locator(".v33-speed-menu");
-        await speedMenu.waitFor({ state: "visible" });
-        const speedBox = await boxOf(page, ".v33-speed-menu");
-        assert.ok(speedBox && speedBox.b <= liveStrip.y + 4, `${vp.name}: speed menu opens upward`);
+        await page.locator(".v33-speed-menu").waitFor({ state: "visible" });
+        const speed = await boxOf(page, ".v33-speed-menu");
+        assert.ok(strip && speed && speed.b <= strip.y + 4, `${at}: speed opens upward`);
         await page.keyboard.press("Escape");
-        await speedMenu.waitFor({ state: "detached" });
-
-        // 7. Events and Session drawers open upward flush from playback bar and close on Escape.
-        await page.locator(".live-events").click();
-        await page.locator('.live-panel[data-view="events"]').waitFor({ state: "visible" });
-        await page.keyboard.press("Escape");
-        await page.locator(".live-panel").waitFor({ state: "detached" });
-
-        await page.getByRole("button", { name: "Edit live session" }).click();
-        await page.locator('.live-panel[data-view="settings"]').waitFor({ state: "visible" });
-        await page.keyboard.press("Escape");
-        await page.locator(".live-panel").waitFor({ state: "detached" });
-
-        // 8. Collapsible waveform / Timeline trigger expands upward and collapses on Escape.
+        await page.locator(".v33-speed-menu").waitFor({ state: "detached" });
+        for (const [name, view] of [["Show events console", "events"], ["Edit live session", "settings"]] as const) {
+          await page.getByRole("button", { name }).click();
+          await page.locator(`.live-panel[data-view="${view}"]`).waitFor({ state: "visible" });
+          const panel = await boxOf(page, ".live-panel");
+          assert.ok(panel && panel.b <= strip.y + 2, `${at}: ${view} opens upward`);
+          await page.keyboard.press("Escape");
+          await page.locator(".live-panel").waitFor({ state: "detached" });
+        }
         await page.locator(".live-timeline-toggle").click();
         await page.locator(".timeline-drawer").waitFor({ state: "visible" });
         await page.keyboard.press("Escape");
         await page.locator(".timeline-drawer").waitFor({ state: "detached" });
 
-        assert.deepEqual(errors, [], `${vp.name}: zero console and page errors`);
+        // The views switch the deck and come back to the world.
+        await page.getByRole("button", { name: "Team graph", exact: true }).click();
+        await page.locator('.editor-deck[data-view="map"]').waitFor();
+        await page.getByRole("button", { name: "World", exact: true }).click();
+        await page.locator('.editor-deck[data-view="3d"]').waitFor();
+
+        assert.deepEqual(await seriousViolations(page), [], `${at}: axe`);
+        assert.deepEqual(errors, [], `${at}: console and page errors`);
       } finally {
         await page.close();
       }
     }
   });
 
-  test("Almagro and Amsterdam preserve 100% of existing Builder features (zero features dropped)", { timeout: 180_000 }, async () => {
+  test("a building scene keeps every Builder feature reachable through the V33 frame", { timeout: 180_000 }, async () => {
     const almagro = validateSociety(registryDocument("society/scene-covid-couple"));
-    const { page, errors } = await openScene(browser, site.origin, almagro, 1440, 900);
+    const { page, errors } = await openScene(browser, site.origin, almagro, { width: 1440, height: 900, touch: false });
     try {
-      // Top bar: Export, GitHub, View switcher (World / Canvas / Split), Settings & Providers.
-      await page.getByRole("button", { name: "Export", exact: true }).waitFor();
-      await page.getByRole("button", { name: "GitHub", exact: true }).waitFor();
-      await page.getByRole("button", { name: "World", exact: true }).waitFor();
-      await page.getByRole("button", { name: "Canvas", exact: true }).waitFor();
-      await page.getByRole("button", { name: "Split", exact: true }).waitFor();
-      await page.getByRole("button", { name: "App settings", exact: true }).waitFor();
+      for (const name of ["Export", "World", "Team graph", "Split", "App settings"])
+        await page.getByRole("button", { name, exact: true }).waitFor();
 
-      // Project Menu exposes Outline, Project settings, Agents, Library, Providers, Open folder, Saved projects.
+      // The project menu holds what the rail and the top bar used to: outline, pages, folder, export and GitHub.
       await page.locator(".v33-project-trigger").click();
       const menu = page.locator(".v33-project-menu");
-      for (const label of ["Project outline", "Project settings", "Agents", "Library", "Providers & models", "Open folder", "Export project", "Send to GitHub", "My projects", "Saved projects"]) {
-        await menu.getByText(label).waitFor();
-      }
+      for (const label of ["Project outline", "Project settings", "Agents", "Library", "Providers & models", "About", "Open folder", "Export project", "Send to GitHub", "My projects", "Saved projects"])
+        await menu.getByText(label, { exact: true }).waitFor();
       await page.keyboard.press("Escape");
 
-      // World HUD: Trends, Credits, Search places & people, Live | Edit world, Chat, Floor selector & Close interior.
+      // An open interior keeps its HUD: trends, chat, the floor stepper, closing the interior and the world modes.
       await page.getByRole("button", { name: "Trends", exact: true }).waitFor();
-      await page.locator(".world-kpis-economy").waitFor({ state: "visible" });
-      await page.locator(".city-place-locator").waitFor({ state: "visible" });
       await page.locator(".world-hud-chat-btn").waitFor({ state: "visible" });
       await page.locator(".floor-stepper").waitFor({ state: "visible" });
       await page.locator("button[data-close-interior]").waitFor({ state: "visible" });
-
-      // Edit world / World Builder + Intervene / Close road & walkway tools.
       await page.locator('[data-action="world-mode"][data-id="edit"]').click();
       await page.locator(".world-builder-drawer").waitFor({ state: "visible" });
       await page.locator(".world-hud-place-grid").waitFor({ state: "visible" });
       await page.locator('[data-action="world-mode"][data-id="live"]').click();
       await page.locator(".world-builder-drawer").waitFor({ state: "detached" });
 
-      // Map dock: Street/Floor plan, Layers, Fit, Zoom in/out, Pan, Orbit, FPV.
-      await page.locator(".map-dock [data-city-plan]").waitFor({ state: "visible" });
-      await page.locator(".map-dock .map-layers-trigger").waitFor({ state: "visible" });
-      await page.locator('.map-dock [data-orbit-tool="pan"]').waitFor({ state: "visible" });
-      await page.locator('.map-dock [data-orbit-tool="orbit"]').waitFor({ state: "visible" });
-      await page.locator(".map-dock .first-person").waitFor({ state: "visible" });
-      await page.locator('.map-dock [data-action="zoom-in"]').waitFor({ state: "visible" });
-      await page.locator('.map-dock [data-action="zoom-out"]').waitFor({ state: "visible" });
+      // Measure reaches trends, the timeline, events and session activity.
+      await page.locator('[data-v33-tool="measure"]').click();
+      for (const label of ["Timeline tracks", "Events console", "Session activity"])
+        await page.locator(".v33-tool-dock-measure").getByText(label, { exact: true }).waitFor();
+      await page.keyboard.press("Escape");
 
-      // Playback bar: Play/Pause, Session activity, Speed, Timeline, Events, Session settings.
+      // The map dock's camera row and layers reveal over the minimap on hover and work.
+      await page.locator(".map-dock").hover();
+      for (const selector of ["[data-city-plan]", ".map-layers-trigger", '[data-orbit-tool="pan"]', '[data-orbit-tool="orbit"]', ".first-person", '[data-action="zoom-in"]', '[data-action="zoom-out"]'])
+        await page.locator(".map-dock " + selector).waitFor({ state: "visible" });
+      await page.locator('.map-dock [data-orbit-tool="orbit"]').click();
+      await page.locator('.map-dock [data-orbit-tool="orbit"][aria-pressed="true"]').waitFor();
+
+      // The playback bar.
       await page.locator(".live-play").waitFor({ state: "visible" });
-      await page.getByRole("button", { name: "Show session activity" }).waitFor();
-      await page.locator(".v33-speed-trigger").waitFor({ state: "visible" });
-      await page.getByRole("button", { name: "Show full timeline", exact: true }).waitFor();
-      await page.getByRole("button", { name: "Show events console" }).waitFor();
-      await page.getByRole("button", { name: "Edit live session" }).waitFor();
+      for (const name of ["Show session activity", "Show full timeline", "Show events console", "Edit live session"])
+        await page.getByRole("button", { name, exact: true }).waitFor();
 
-      // Keyboard shortcut N opens Add palette from the world pane and Escape closes it.
+      // N opens the Add palette from the world without the Add button; Escape closes it.
       await page.locator(".orbit-space").focus();
       await page.keyboard.press("n");
       await page.locator(".component-palette").waitFor({ state: "visible" });
       await page.keyboard.press("Escape");
       await page.locator(".component-palette").waitFor({ state: "detached" });
 
-      // Settings dialog opens with General, Providers, Memory tabs.
       await page.getByRole("button", { name: "App settings", exact: true }).click();
-      const dialog = page.locator("dialog[open]");
-      await dialog.getByRole("tab", { name: "Providers", exact: true }).waitFor();
+      await page.locator("dialog[open]").getByRole("tab", { name: "Providers", exact: true }).waitFor();
       await page.keyboard.press("Escape");
 
-      assert.deepEqual(errors, [], "Almagro feature parity run had zero console/page errors");
+      assert.deepEqual(errors, [], "console and page errors");
     } finally {
       await page.close();
     }

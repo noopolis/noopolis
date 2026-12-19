@@ -12,6 +12,7 @@ import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { sessionDownload } from "../../../scripts/session-download-driver.ts";
+import { distFile } from "../../../scripts/dist-driver.ts";
 
 const options = { skip: !driver, timeout: 90000 };
 
@@ -24,7 +25,7 @@ async function open(t: TestContext, project: Society, clock = false): Promise<Pa
   page.on("pageerror", (error) => errors.push(error.message));
   t.onTestFinished(() => assert.deepEqual(errors, []));
   if (clock) await page.clock.install();
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
+  const url = new URL("?page=canvas&project=" + project.id + "#world", distFile("offline.html"));
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   return page;
 }
@@ -40,7 +41,8 @@ async function capture(page: Page, name: string): Promise<void> {
 }
 
 async function government(page: Page) {
-  await page.getByRole("button", { name: "Show project outline" }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project outline/ }).click();
   const section = page.getByRole("complementary", { name: "Project outline" }).locator('[data-section="government"]');
   await section.locator(".civic-summary").waitFor();
   return section;
