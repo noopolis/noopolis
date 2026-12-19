@@ -168,19 +168,16 @@ export function drawPortaErcolano(m: CitySolids, map: CityMap): number {
     const atticTop = 8.25;
 
     // 1. Intermediate piers flanking central cartway: solid at outer/inner arch bays, arcaded in central court.
+    // AD 79 First Style white lime stucco coats the opus vittatum mixtum core down to the ground-level stone plinth.
     const pierSpans: readonly (readonly [number, number])[] = [
       [-halfD, -4.15], [-1.15, 1.15], [4.15, halfD],
     ];
     for (const sign of [-1, 1] as const) {
       for (const [v0, v1] of pierSpans) {
         const vc = (v0 + v1) / 2, len = v1 - v0;
-        // Opus vittatum mixtum base courses (alternating yellow tuff and Roman brick) to impost height.
-        box(sign * pierU, vc, -2.0, pierW, len, 2.55, G.incertum);
-        for (let k = 0; k < 5; k++) {
-          const y = 0.55 + k * 0.56;
-          box(sign * pierU, vc, y, pierW, len, 0.38, k % 2 === 0 ? G.yellowTuff : G.greyTuff);
-          box(sign * pierU, vc, y + 0.38, pierW, len, 0.18, G.brick);
-        }
+        box(sign * pierU, vc, -2.0, pierW, len, 2.0, G.incertum);
+        box(sign * pierU, vc, 0.0, pierW + 0.06, len + 0.02, 0.42, G.travertine);
+        box(sign * pierU, vc, 0.42, pierW, len, 2.93, G.stucco);
         box(sign * pierU, vc, 3.35, pierW + 0.12, len + 0.04, 0.22, G.travertine);
         box(sign * pierU, vc, 3.57, pierW, len, crown - 3.57, G.stucco);
       }
@@ -193,12 +190,9 @@ export function drawPortaErcolano(m: CitySolids, map: CityMap): number {
 
     // 2. Outer flank walls: full 1.75 m SW wing; NE wing thins on inner half (v < -1.0) to stay clear of VI.1.1 (b#310).
     const flankBox = (u: number, vc: number, w: number, len: number, overhang: number) => {
-      box(u, vc, -2.0, w, len, 2.55, G.incertum);
-      for (let k = 0; k < 4; k++) {
-        const y = 0.55 + k * 0.56;
-        box(u, vc, y, w, len, 0.38, k % 2 === 0 ? G.yellowTuff : G.greyTuff);
-        box(u, vc, y + 0.38, w, len, 0.18, G.brick);
-      }
+      box(u, vc, -2.0, w, len, 2.0, G.incertum);
+      box(u, vc, 0.0, w + Math.min(overhang, 0.04), len, 0.42, G.travertine);
+      box(u, vc, 0.42, w, len, 2.37, G.stucco);
       box(u, vc, 2.79, w + overhang, len, 0.18, G.travertine);
       box(u, vc, 2.97, w, len, crown - 2.97, G.stucco);
     };
@@ -212,12 +206,13 @@ export function drawPortaErcolano(m: CitySolids, map: CityMap): number {
     barrelVault(m, at(footU, 0), f.yaw, base + footSpring / M, footW, halfD * 2, base + crown / M, G.stucco);
     barrelVault(m, at(-footU, 0), f.yaw, base + footSpring / M, footW, halfD * 2, base + crown / M, G.stucco);
 
-    // 4. Raised basalt pedestrian footway paving (following local slope; central cartway stays open).
+    // 4. Raised basalt pedestrian footway paving (trimmed inside portals so slabs never clip outer sidewalk ramps).
+    const footHalfD = halfD - 0.25;
     for (const sign of [-1, 1] as const) {
       for (let i = 0; i < 4; i++) {
-        const v0 = -halfD + (i * halfD) / 2, vc = v0 + halfD / 4;
+        const v0 = -footHalfD + (i * footHalfD) / 2, vc = v0 + footHalfD / 4;
         const dh = (gateGrade(map, at(sign * footU, vc)) - base) * M;
-        box(sign * footU, vc, dh - 1.2, footW - 0.04, halfD / 2 - 0.02, 1.38, G.basalt);
+        box(sign * footU, vc, dh - 1.2, footW - 0.04, footHalfD / 2 - 0.02, 1.3, G.basalt);
       }
     }
 

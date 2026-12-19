@@ -12,7 +12,7 @@ import { room } from "./city-map-rooms.ts";
 import { drawNecropolisTomb, drawPortaErcolano } from "./pompeii-gate-ercolano.ts";
 import {
   GATE_COLORS as G, NOCERA_TOMBS, POMPEII_GATE_SPECS,
-  gateBounds, gateFrame, gateGrade, gateSkippedBuildings, withGateFinishes,
+  gateBounds, gateFrame, gateGrade, gateSkippedBuildings, gateSurveyedRings, withGateFinishes,
   type NecropolisTombSpec,
 } from "./pompeii-gates-data.ts";
 import { drawMarina } from "./pompeii-landmark-square.ts";
@@ -44,20 +44,13 @@ function wallBlock(
   box(0, 0, -3.2, w, d, topM + 3.2, stone);
   box(0, 0, topM, w + 0.14, d + 0.14, 0.18, G.travertine);
   if (!parapet) return;
-  const t = parapet.thickM, ph = parapet.heightM, cap = parapet.cap ?? G.greyTuff;
-  if (parapet.side === "u0") {
-    box(-w / 2 + t / 2, 0, topM + 0.18, t, d, ph, cap);
-    box(-w / 2 + t / 2, 0, topM + 0.18 + ph, t + 0.1, d + 0.08, 0.14, G.travertine);
-  } else if (parapet.side === "u1") {
-    box(w / 2 - t / 2, 0, topM + 0.18, t, d, ph, cap);
-    box(w / 2 - t / 2, 0, topM + 0.18 + ph, t + 0.1, d + 0.08, 0.14, G.travertine);
-  } else if (parapet.side === "v0") {
-    box(0, -d / 2 + t / 2, topM + 0.18, w, t, ph, cap);
-    box(0, -d / 2 + t / 2, topM + 0.18 + ph, w + 0.08, t + 0.1, 0.14, G.travertine);
-  } else {
-    box(0, d / 2 - t / 2, topM + 0.18, w, t, ph, cap);
-    box(0, d / 2 - t / 2, topM + 0.18 + ph, w + 0.08, t + 0.1, 0.14, G.travertine);
-  }
+  const t = parapet.thickM, ph = parapet.heightM, cap = parapet.cap ?? G.greyTuff, y = topM + 0.18;
+  const [px, pz, pw, pd] = parapet.side === "u0" ? [-w / 2 + t / 2, 0, t, d]
+    : parapet.side === "u1" ? [w / 2 - t / 2, 0, t, d]
+    : parapet.side === "v0" ? [0, -d / 2 + t / 2, w, t]
+    : [0, d / 2 - t / 2, w, t];
+  box(px, pz, y, pw, pd, ph, cap);
+  box(px, pz, y + ph, pw + 0.1, pd + 0.1, 0.14, G.travertine);
 }
 
 /**
@@ -121,6 +114,7 @@ interface BastionGateConfig {
   readonly pierW: number;
   readonly pierStone: string;
   readonly vaultStone: string;
+  readonly soffitStone?: string;
   readonly stuccoInterior: boolean;
   readonly yellowSocle?: boolean;
   readonly minervaKeystone?: boolean;
@@ -183,8 +177,9 @@ function drawBastionGate(m: CitySolids, map: CityMap, cfg: BastionGateConfig): n
       box(innerFaceU - sign * 0.05, -halfD + 0.62, -1.0, 0.1, 0.34, cfg.springM + 0.9, G.timber);
     }
 
-    // 2. Intact AD 79 semicircular barrel vault + upper cornice and rampart parapet.
-    barrelVault(m, at(0, 0), f.yaw, base + cfg.springM / M, spec.clearSpanM, spec.depthM, base + cfg.crownM / M, cfg.vaultStone);
+    // 2. Intact AD 79 semicircular barrel vault (dressed stone exterior spandrel, plastered soffit) + parapet.
+    barrelVault(m, at(0, 0), f.yaw, base + cfg.springM / M, spec.clearSpanM, spec.depthM, base + cfg.crownM / M,
+      cfg.vaultStone, cfg.soffitStone ?? cfg.vaultStone);
     const bridgeU0 = -(halfSpan + cfg.pierW);
     const bridgeU1 = cfg.innerTrimPosU ? cfg.innerTrimPosU.maxU : halfSpan + cfg.pierW;
     const bridgeW = bridgeU1 - bridgeU0, bridgeUc = (bridgeU0 + bridgeU1) / 2;
@@ -249,7 +244,8 @@ export function drawPortaNola(m: CitySolids, map: CityMap): number {
     parapetH: 0.95,
     pierW: 3.1, // Stays clear of b#200 at u <= -5.2 (halfSpan 1.75 + 3.1 = 4.85 m).
     pierStone: G.greyTuff,
-    vaultStone: G.stucco,
+    vaultStone: G.greyTuff,
+    soffitStone: G.stucco,
     stuccoInterior: true,
     minervaKeystone: true,
     // Reversed Porta Scea: short 14.8 m NW (+u) bastion tying to wall#1120; long 32.8 m SE (-u) bastion tying to wall#1125.
@@ -271,7 +267,8 @@ export function drawPortaSarno(m: CitySolids, map: CityMap): number {
     pierW: 3.4,
     pierStone: G.greyTuff,
     vaultStone: G.greyTuff,
-    stuccoInterior: false,
+    soffitStone: G.stucco,
+    stuccoInterior: true,
     southDrain: true,
     leftBastion: [1.8, 5.4, 2.92, 20.2, 7.2],
     rightBastion: [-5.4, -1.8, 2.92, 22.2, 7.1],
@@ -289,7 +286,8 @@ export function drawPortaNocera(m: CitySolids, map: CityMap): number {
     pierW: 3.3,
     pierStone: G.greyTuff,
     vaultStone: G.greyTuff,
-    stuccoInterior: false,
+    soffitStone: G.stucco,
+    stuccoInterior: true,
     // East (+u) tie stops strictly at u=+7.2 m meeting wall#1209; never touches amphitheatre SE wall.
     leftBastion: [1.85, 5.3, 2.97, 15.0, 7.2],
     rightBastion: [-5.3, -1.85, 2.97, 15.2, 7.2],
@@ -308,7 +306,8 @@ export function drawPortaStabia(m: CitySolids, map: CityMap): number {
     parapetH: 0.95,
     pierW: 3.4,
     pierStone: G.sarno,
-    vaultStone: G.stucco,
+    vaultStone: G.sarno,
+    soffitStone: G.stucco,
     stuccoInterior: true,
     yellowSocle: true,
     minervaNiche: true,
@@ -365,11 +364,16 @@ export const pompeiiGateLandmark: MapLandmark = {
   },
   skip: gateSkippedBuildings,
   bounds: (_map, b) => gateBounds(b),
+  rings: (_map, b) => gateSurveyedRings(b),
   top: POMPEII_GATE_TOP,
   noRoofName: true,
   plan(_map, b, own) {
+    const spec = b.name ? POMPEII_GATE_SPECS[b.name] : undefined;
+    const f = spec ? gateFrame(spec.centre, spec.outDeg) : undefined;
     const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
-    const width = Math.max(2, hi[1] - lo[1]);
+    const axis = f ? f.vAxis : u;
+    const through = spec ? spec.centre : b.centre;
+    const width = spec ? spec.clearSpanM / M : Math.max(2, hi[1] - lo[1]) * 0.5;
     const spare = (_floor: number, slot: number): StreetRoom => {
       const [kind, label] = spareRooms[slot % spareRooms.length]!;
       return room(kind, label);
@@ -379,8 +383,8 @@ export const pompeiiGateLandmark: MapLandmark = {
       spare,
       storeys: 1,
       eave: 3.6,
-      axis: u,
-      hall: { width: Math.min(4, width * 0.5), through: b.centre },
+      axis,
+      hall: { width: Math.min(4, width), through },
       finish: pompeiiWorkshopFinish,
       what: (b.name && GATE_DESCRIPTIONS[b.name]) ?? "Fortified Pompeian city gate with vaulted passage and watch bastions",
       fixtures: () => [],

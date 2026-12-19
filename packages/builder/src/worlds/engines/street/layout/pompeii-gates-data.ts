@@ -348,3 +348,20 @@ export function gateBounds(b: MapBuilding): readonly [number, number, number, nu
   }
   return [l, r, n, far];
 }
+
+/** Surveyed 2D footprint ring for picking and cutaway alignment on every attested Pompeii gate. */
+export function gateSurveyedRings(b: MapBuilding): readonly (readonly Point2[])[] | undefined {
+  const spec = b.name ? POMPEII_GATE_SPECS[b.name] : undefined;
+  if (!spec) return undefined;
+  const f = gateFrame(spec.centre, spec.outDeg);
+  if (spec.id === "porta-ercolano") {
+    // Matches the drawn triple-arched plan while staying strictly clear of VI.1.1 (b#310) on the inner NE flank.
+    return [[f.at(-4.71, -9.15), f.at(6.3, -9.15), f.at(6.3, 9.35), f.at(-6.3, 9.35), f.at(-6.3, -1.0), f.at(-4.71, -1.0)]];
+  }
+  if (spec.id === "porta-stabia") {
+    // Matches the recessed core gatehouse while staying clear of adjacent inner shop b#5 (u >= 3.9, v <= -2.3).
+    return [[f.at(-4.8, -3.0), f.at(3.8, -3.0), f.at(3.8, -2.05), f.at(4.8, -2.05), f.at(4.8, 3.0), f.at(-4.8, 3.0)]];
+  }
+  const hw = spec.widthM / 2, hd = spec.depthM / 2;
+  return [[f.at(-hw, -hd), f.at(hw, -hd), f.at(hw, hd), f.at(-hw, hd)]];
+}
