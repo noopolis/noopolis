@@ -29,7 +29,7 @@ export interface CaelianSite {
 /** Wall bearings (deg) the gates sit on, read from the OSM wall line (aurelian-wall-caelian-line.json). */
 export const CAELIAN_SITES: readonly CaelianSite[] = [
   // --- Regio II (Caelimontium) ---
-  { id: "claudium", name: "Claudium", lat: 41.88759, lon: 12.49337, w: 180, d: 200, deg: -8, use: "church", roof: "flat", heightM: 24, status: "reconstructed" },
+  { id: "claudium", name: "Claudium", lat: 41.88785, lon: 12.49337, w: 180, d: 190, deg: -8, use: "church", roof: "flat", heightM: 24, status: "reconstructed" },
   { id: "macellum-magnum", name: "Macellum Magnum", lat: 41.8842, lon: 12.4965, w: 90, d: 90, deg: -10, use: "civic", roof: "flat", heightM: 15, status: "reconstructed" },
   { id: "case-romane-celio", name: "Case Romane del Celio", lat: 41.88641, lon: 12.49188, w: 55, d: 42, deg: 8, use: "house", roof: "hipped", heightM: 15.5, status: "reconstructed" },
   { id: "castra-peregrina", name: "Castra Peregrina", lat: 41.8873, lon: 12.4958, w: 120, d: 88, deg: 8, use: "civic", roof: "hipped", heightM: 11, status: "reconstructed" },
