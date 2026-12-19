@@ -16,9 +16,19 @@ import {
   drawBakery, drawCastellumAquae, drawCityGate, drawFullonica, drawHouseOfTheFaun, drawThermopolium,
 } from "./pompeii-landmark-urban.ts";
 import {
-  arenaFixtures, bakeryFixtures, basilicaFixtures, castellumFixtures, fullonicaFixtures,
+  arenaFixtures, bakeryFixtures, castellumFixtures, fullonicaFixtures,
   houseOfTheFaunFixtures, templeFixtures, thermaeFixtures, thermopoliumFixtures,
 } from "./pompeii-landmark-interiors.ts";
+import {
+  basilicaEntry, basilicaPlan, eumachiaEntry, eumachiaPlan, macellumEntry, macellumPlan,
+} from "./pompeii-basilica-macellum-interiors.ts";
+import {
+  comitiumEntry, comitiumPlan, curiaAndMunicipalPlan, curiaEntry, holitoriumEntry, holitoriumPlan,
+  mensaPonderariaPlan,
+} from "./pompeii-civic-halls-interiors.ts";
+import {
+  apolloPlan, fortunaPlan, jupiterPlan, publicLaresPlan, vespasianPlan,
+} from "./pompeii-sacred-forum-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -27,7 +37,7 @@ import type { StreetRoom } from "./street-scene.ts";
 import { drawForumBaths, forumBathFixtures } from "./pompeii-landmark-baths.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
-import { drawMarina } from "./pompeii-landmark-square.ts";
+import { drawMarina, mensa } from "./pompeii-landmark-square.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 
 const plazaBounds: NonNullable<MapLandmark["bounds"]> = (_map, b) =>
@@ -43,86 +53,38 @@ function axisOf(b: MapBuilding): { axis: Point2; width: number } {
 
 const TEMPLE_OF_JUPITER: MapLandmark = {
   draw: drawTempleOfJupiter, bounds: plazaBounds, top: JUPITER_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("nave", "Cella of the Capitoline Triad"), ...own.flat()]],
-      spare: cycle([["chapel", "Pronaos"], ["storage", "Aerarium Vault"], ["chapel", "Juno Niche"], ["chapel", "Minerva Niche"]]),
-      storeys: 1, eave: 5.5, axis, hall: { width: Math.min(8, width * 0.55), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Temple of Jupiter (Capitolium) presiding over the northern Forum",
-      fixtures: (frame) => templeFixtures(frame, "Jupiter"),
-    };
-  },
+  entry: () => forumPoint(-4.5, -36),
+  plan: jupiterPlan,
 };
 
 const BASILICA: MapLandmark = {
   draw: drawBasilica, top: BASILICA_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("council", "Tribunal"), room("meeting", "Central Nave"), ...own.flat()]],
-      spare: cycle([["meeting", "North Aisle"], ["meeting", "South Aisle"], ["archive", "Legal Records"], ["reception", "Chalcidicum"]]),
-      storeys: 1, eave: 5.2, axis, hall: { width: Math.min(10, width * 0.52), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Basilica of Pompeii: civic law court and commercial exchange",
-      fixtures: basilicaFixtures,
-    };
-  },
+  entry: basilicaEntry,
+  plan: basilicaPlan,
 };
 
 const TEMPLE_OF_APOLLO: MapLandmark = {
   draw: drawTempleOfApollo, top: APOLLO_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("nave", "Cella of Apollo"), ...own.flat()]],
-      spare: cycle([["chapel", "East Portico"], ["chapel", "West Portico"], ["storage", "Priests' Sacristy"]]),
-      storeys: 1, eave: 4.5, axis, hall: { width: Math.min(8, width * 0.45), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Sanctuary and peripteral Temple of Apollo beside the Forum",
-      fixtures: (frame) => templeFixtures(frame, "Apollo"),
-    };
-  },
+  entry: () => forumPoint(-43, 42),
+  plan: apolloPlan,
 };
 
 const EUMACHIA: MapLandmark = {
   draw: drawEumachia, top: EUMACHIA_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("meeting", "Fullers' Court"), room("reception", "Chalcidicum"), ...own.flat()]],
-      spare: cycle([["storage", "Cryptoporticus"], ["meeting", "Apse of Concordia"], ["shop-floor", "Wool Exchange"]]),
-      storeys: 1, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Building of Eumachia: monumental hall of the fullers' guild",
-      fixtures: basilicaFixtures,
-    };
-  },
+  entry: eumachiaEntry,
+  plan: eumachiaPlan,
 };
 
 const MACELLUM: MapLandmark = {
   draw: drawMacellum, top: MACELLUM_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("shop-floor", "Tholos Fish Market"), room("shop-floor", "Forum Tabernae"), ...own.flat()]],
-      spare: cycle([["shop-floor", "Meat & Produce Stall"], ["chapel", "Imperial Cult Shrine"], ["storage", "Provisions Store"]]),
-      storeys: 1, eave: 3.8, axis, hall: { width: Math.min(9, width * 0.48), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Macellum: Pompeii's principal food market with central tholos",
-      fixtures: (frame) => arenaFixtures(frame, "Tholos Market Court"),
-    };
-  },
+  entry: macellumEntry,
+  plan: macellumPlan,
 };
 
 const CURIA: MapLandmark = {
   draw: municipalHall, bounds: plazaBounds, top: CURIA_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
-    return {
-      floors: [[room("council", "Ordo Decurionum Hall"), room("archive", "Tabularium"), ...own.flat()]],
-      spare: cycle([["office", "Duoviri Office"], ["office", "Aediles' Desk"], ["archive", "Public Rolls"]]),
-      storeys: 1, eave: 4.2, axis, hall: { width: Math.min(7, width * 0.52), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Curia of Pompeii: council chamber of the decuriones",
-      fixtures: basilicaFixtures,
-    };
-  },
+  entry: curiaEntry,
+  plan: curiaAndMunicipalPlan,
 };
 
 const THERMAE: MapLandmark = {
@@ -335,18 +297,6 @@ const CITY_GATE: MapLandmark = {
   },
 };
 
-function civic(draw: MapLandmark["draw"], name: string): MapLandmark {
-  return {
-    draw, top: 5.8, noRoofName: true, bounds: plazaBounds,
-    plan(_map, b, own) {
-      const { axis, width } = axisOf(b);
-      return { floors: [[room("meeting", name), ...own.flat()]], spare: cycle([["storage", "Store"]]),
-        storeys: 1, eave: 3.2, axis, hall: { width: width * .4, through: b.centre },
-        fill: false, openFloors: [0], finish: pompeiiCivicFinish, what: name, fixtures: () => [] };
-    },
-  };
-}
-
 export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/temple-of-jupiter": TEMPLE_OF_JUPITER,
   "pompeii/basilica": BASILICA,
@@ -362,13 +312,18 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
       return { ...THERMAE.plan(map, b, own), openFloors: [0], floors: [staff], fill: false, fixtures: forumBathFixtures };
     },
   },
-  "pompeii/holitorium": civic(holitorium, "Vegetable market"),
-  "pompeii/lares": civic(forumCourt, "Sanctuary of the Public Lares"),
-  "pompeii/genius-augusti": civic(forumCourt, "Temple of the Genius Augusti"),
-  "pompeii/comitium": civic(forumCourt, "Assembly court"),
+  "pompeii/holitorium": { draw: holitorium, top: 5.8, noRoofName: true, bounds: plazaBounds, entry: holitoriumEntry, plan: holitoriumPlan },
+  "pompeii/lares": { draw: forumCourt, top: 5.8, noRoofName: true, bounds: plazaBounds, entry: () => forumPoint(16, -26), plan: publicLaresPlan },
+  "pompeii/genius-augusti": { draw: forumCourt, top: 5.8, noRoofName: true, bounds: plazaBounds, entry: () => forumPoint(16, -3.5), plan: vespasianPlan },
+  "pompeii/comitium": { draw: forumCourt, top: 5.8, noRoofName: true, bounds: plazaBounds, entry: comitiumEntry, plan: comitiumPlan },
   "pompeii/fortuna": {
-    ...civic(fortuna, "Temple of Fortuna Augusta"),
+    draw: fortuna, top: 5.8, noRoofName: true,
     bounds: (_map, b) => boxOf([...b.rings[0]!, forumPoint(2, -157), forumPoint(10, -157)]),
+    plan: fortunaPlan,
+  },
+  "pompeii/mensa-ponderaria": {
+    draw: (m, map, b) => { mensa(m, map); return b.base + 2.6; },
+    top: 3.2, noRoofName: true, entry: () => forumPoint(-23, -11), plan: mensaPonderariaPlan,
   },
   "pompeii/amphitheatre": AMPHITHEATRE,
   "pompeii/palaestra-grande": PALAESTRA,
