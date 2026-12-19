@@ -52,6 +52,8 @@ export function applyCustomLook(scene: Object3D, c: Customization, look: CustomL
     if (!colour || Array.isArray(node.material) || !("color" in node.material)) return;
     const material = node.material.clone();
     (material as Material & { color: Color }).color.copy(colour);
+    // A hair cut-out's edge aliases into a jagged hairline; with multisampling, alpha to coverage draws it smooth.
+    if (hairNode && material.alphaTest > 0) material.alphaToCoverage = true;
     node.material = material;
     owned.push(material);
   });
