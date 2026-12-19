@@ -145,8 +145,13 @@ test("Aventine AD 320 phase guards, status honesty, interiors, statues, finishes
   assert.equal(byName("Temple of Ceres, Liber and Libera").status, "reconstructed");
   assert.equal(byName("Dolocenum").status, "excavated");
   assert.equal(byName("Pyramid of Gaius Cestius").status, "excavated");
-  assert.equal(byName("Porta Ostiensis").status, "excavated");
+  assert.equal(byName("Porta Ostiensis").status, "reconstructed");
   assert.equal(byName("Porta Ardeatina").status, "reconstructed");
+  // The plan caps the label: typological plans bake "reconstructed", published-plan reconstructions at most "attested_fur".
+  for (const name of ["Castra Cohortis IV Vigilum", "Privata Traiani", "Baths of Decius", "Domus Cilonis",
+    "Servian Wall Piazza Albania", "Servian Wall Santa Balbina", "Aurelian Wall Cestius East"]) {
+    assert.equal(byName(name).status, "reconstructed", name);
+  }
 
   // AD 320 phase guards:
   // 1) Domus di Vigna Guidi buried under Baths of Caracalla terrace since AD 212 (ruin, <= 1.5 m, noDoor, zero household).

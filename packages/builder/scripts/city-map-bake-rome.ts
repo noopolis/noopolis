@@ -14,10 +14,10 @@ import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-ro
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
-import { buildMonuments } from "./city-map-bake-rome-monuments.ts";
+import { buildMonuments, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
 import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
-import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
+import { buildRomeTerrain, romeTerrainFar } from "./city-map-bake-rome-terrain.ts";
 
 const ATTRIBUTION =
   "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata, Transtiberim, Aventine, Emporium and Piscina Publica floor medians calibrated and Severan Marble Plan footprints cross-checked)";
@@ -43,25 +43,33 @@ const nameOf = (name: string | undefined): number => {
 
 const tiber = buildTiber(proj);
 const { water, canals, island } = tiber;
+const nearZ = Math.round(Math.min(...zs));
 const bounds: [number, number, number, number] = [
-  Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
+  Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), nearZ, Math.max(Math.round(Math.max(...zs)), romeTerrainFar(nearZ)),
 ];
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
-const monuments = [
-  ...buildMonuments(proj),
-  ...buildCampusMartiusMonuments(proj),
-  ...buildTranstiberimMonuments(proj),
-  ...buildAventineMonuments(proj),
-];
-const covers = buildCovers(proj);
-const ways = buildWays(proj, tiber);
-const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
-const buildings = [...monuments, ...fabric].map((b) => {
+const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
+// Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
+// earlier building, cover, tree and street keeps its index and its position (tint, window and tree streams key on them).
+const aventineMonuments = buildAventineMonuments(proj);
+const allCovers = buildCovers(proj);
+const allWays = buildWays(proj, tiber);
+const covers = allCovers.filter((c) => !c.aventine);
+const ways = allWays.filter((w) => !w.aventine);
+const aventineCovers = allCovers.filter((c) => c.aventine);
+const aventineWays = allWays.filter((w) => w.aventine);
+const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water, {
+  monuments: aventineMonuments, covers: aventineCovers, ways: aventineWays,
+});
+// A base building the district was laid across keeps its slot as a one-point ring: nothing is drawn for it.
+const hollow = (b: RawBuilding): RawBuilding => b.superseded ? { ...b, rings: [[b.rings[0]![0]!]] } : b;
+const buildings = [...monuments, ...fabric, ...aventineMonuments].map((raw) => {
+  const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
-const trees = buildTrees(outline, buildings, covers, ways, water);
-const furniture = buildFurniture(ways);
+const trees = buildTrees(outline, buildings.filter((b) => !b.superseded), allCovers, allWays, water);
+const furniture = buildFurniture(allWays);
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -102,7 +110,7 @@ for (const rings of water) {
   file.water.rings.push(rings.length);
   for (const ring of rings) encodeRun(ring, file.water.rings);
 }
-for (const c of covers) {
+for (const c of allCovers.filter((cover) => !cover.ghost)) {
   file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
   file.cover.name.push(nameOf(c.name));
   file.cover.rings.push(c.rings.length);
@@ -112,7 +120,7 @@ for (const canal of canals) {
   file.canals.name.push(nameOf(canal.name));
   encodeRun(canal.points, file.canals.points);
 }
-for (const w of ways) {
+for (const w of allWays) {
   file.ways.kind.push(WAY_KINDS.indexOf(w.kind));
   file.ways.flags.push(w.flags ?? 0);
   file.ways.layer.push(0);
@@ -131,6 +139,6 @@ if (!Number.isFinite(MAP_QUANTUM)) throw Error("Invalid MAP_QUANTUM.");
 const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
-console.log(`baked rome: ${buildings.length} buildings (${monuments.length} monuments, ${fabric.length} urban blocks), ` +
-  `${ways.length} ways, ${covers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length} monuments, ${fabric.length} urban blocks), ` +
+  `${allWays.length} ways, ${allCovers.length - 1} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");

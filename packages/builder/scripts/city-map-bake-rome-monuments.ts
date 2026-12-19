@@ -14,6 +14,8 @@ export interface RawBuilding {
   year?: number;
   name?: string;
   status?: BuildingStatus;
+  /** Stands in the map only to keep later buildings' indices: nothing is drawn for it (a district laid across it). */
+  superseded?: true;
 }
 
 export const metres = (m: number): number => m / CITY_UNIT;

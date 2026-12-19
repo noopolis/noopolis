@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bakedStatuses, checkBakedStatuses, checkPlaceStatuses, type BakedMapNames } from "./verify-rome-baked-status.ts";
 
 export interface BaseRecord {
   id?: string;
@@ -13,6 +14,7 @@ export interface BaseRecord {
   status?: string;
   plan_basis?: string;
   plan_source?: string;
+  baked_names?: string[];
   district?: string;
   name?: string;
   subject?: string;
@@ -184,6 +186,17 @@ function checkRecord(
   }
 }
 
+const romeMapPath = resolve(here, "../../../registry/cities/rome/map.json");
+
+/** The baked Aventine map labels and the 30 place records must not claim more than their plans do. */
+function checkAventineBakedLabels(): string[] {
+  const read = (file: string): { buildings?: BaseRecord[]; places?: BaseRecord[] } =>
+    JSON.parse(readFileSync(join(here, file), "utf8")) as { buildings?: BaseRecord[]; places?: BaseRecord[] };
+  const plans = ["plans-aventine-hills.json", "plans-aventine-emporium.json"].flatMap((f) => read(f).buildings ?? []);
+  const baked = bakedStatuses(JSON.parse(readFileSync(romeMapPath, "utf8")) as BakedMapNames);
+  return [...checkBakedStatuses(plans, baked), ...checkPlaceStatuses(read("places-aventine.json").places ?? [], plans)];
+}
+
 export function verifyRomeSources(): RomeSourcesVerification {
   const errors: string[] = [];
   const summary: Record<string, { total: number; cm: number }> = {};
@@ -236,6 +249,8 @@ export function verifyRomeSources(): RomeSourcesVerification {
     }
     summary[fname] = { total, cm };
   }
+
+  errors.push(...checkAventineBakedLabels());
 
   const externalReadme = join(evidenceDir, "README.md");
   if (existsSync(externalReadme)) {

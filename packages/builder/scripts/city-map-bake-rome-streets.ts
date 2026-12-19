@@ -14,6 +14,10 @@ export interface RawCover {
   kind: CoverKind;
   name?: string;
   rings: P[][];
+  /** A cover of the Aventine district, laid after the base city. */
+  aventine?: true;
+  /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
+  ghost?: true;
 }
 
 export interface RawWay {
@@ -23,8 +27,8 @@ export interface RawWay {
   widthM?: number;
   /** The houses that front this street: tall insulae or courtyard domus. None for monumental streets. */
   fabric?: "insula" | "domus";
-  /** Run ribbon placement after base Rome/Campus/Transtiberim zones so earlier districts keep an identical PRNG stream. */
-  deferred?: true;
+  /** A street of the Aventine district, laid after the base city so earlier districts keep an identical fabric stream. */
+  aventine?: true;
   points: P[];
 }
 
@@ -52,6 +56,8 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     sq(41.8893, 12.4867, 250, 175, 26, "garden", "Horti Palatini"),
     sq(41.8878, 12.4922, 155, 115, -8, "garden", "Nemus Claudii"),
     sq(41.8928, 12.4876, 68, 56, 32, "garden", "Hortus Pacis"),
+    // The pre-Aventine grove stays a ghost: its tree-stream slot is kept, nothing is drawn for it.
+    { ...sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"), ghost: true },
     sq(41.8968, 12.4962, 150, 110, 10, "garden", "Horti Maecenatis"),
     ...buildCampusMartiusCovers(proj),
     ...buildTranstiberimCovers(proj),

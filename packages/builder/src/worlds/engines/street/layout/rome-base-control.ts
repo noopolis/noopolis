@@ -1,0 +1,106 @@
+// The control that keeps Rome's earlier districts byte-stable when a later district is baked: the base city's
+// buildings, trees and terrain rows must read exactly as they did before the Aventine (7c1d9dfce). The tint and
+// window hashes key on building index, so a district that shifts the fabric's order re-tints Campus Martius and
+// Transtiberim. A baked building the district was laid across stays in its slot as a one-point ring ("superseded").
+import { MAP_QUANTUM, decodeRingGroups, decodeTerrain, type CityMapFile } from "./city-map-format.ts";
+
+/** Buildings of the base city (monuments plus fabric) before the Aventine district was appended. */
+export const ROME_BASE_BUILDINGS = 5561;
+/** Terrain rows of the base grid; rows below stay identical (the grid grew south only). */
+export const ROME_BASE_TERRAIN_ROWS = 121;
+const CHUNK = 100;
+/** The north of the city: every building and tree with a centre z (scene units) below this lies in Campus Martius,
+ *  Transtiberim or the centre, clear of the Aventine. */
+const NORTH_Z = 300;
+
+export interface RomeBaseControl {
+  buildings: number;
+  superseded: number[];
+  chunk: number;
+  /** Per chunk of 100 base buildings (superseded ones skipped): rings, use, roof, year, status. */
+  layout: string[];
+  /** Every field, height and base too, for the base buildings in the north. */
+  north: string;
+  /** Terrain rows below ROME_BASE_TERRAIN_ROWS. */
+  terrain: string;
+  /** Furniture and trees in the north. */
+  scatter: string;
+}
+
+function fnv(values: Iterable<number | string>): string {
+  let h = 0x811c9dc5;
+  for (const v of values) {
+    const text = String(v) + ",";
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+const isSuperseded = (rings: readonly (readonly unknown[])[]): boolean => (rings[0]?.length ?? 0) < 2;
+
+/** The points of one encoded run that lie in the north (quantised units). */
+function northPoints(data: readonly number[]): [number, number][] {
+  const points: [number, number][] = [];
+  let x = 0, z = 0;
+  for (let i = 0; i < (data[0] ?? 0); i++) {
+    x += data[1 + 2 * i] ?? 0;
+    z += data[2 + 2 * i] ?? 0;
+    if (z / MAP_QUANTUM < NORTH_Z) points.push([x, z]);
+  }
+  return points;
+}
+
+/** The base buildings a map has laid a district across (one-point rings). */
+export function supersededBuildings(file: CityMapFile, buildings = ROME_BASE_BUILDINGS): number[] {
+  const groups = decodeRingGroups(file.buildings.rings);
+  return groups.slice(0, buildings).flatMap((rings, i) => isSuperseded(rings) ? [i] : []);
+}
+
+/**
+ * The control digests of a baked Rome map over its first `buildings` buildings, skipping `skip` (default: the ones
+ * the map itself marks superseded, so the stored base map is digested with the new map's list).
+ */
+export function romeBaseControl(
+  file: CityMapFile, skip: readonly number[] = supersededBuildings(file), buildings = ROME_BASE_BUILDINGS,
+): RomeBaseControl {
+  const groups = decodeRingGroups(file.buildings.rings);
+  const superseded = [...skip];
+  const skipped = new Set(skip);
+  const layout: string[] = [];
+  const north: (number | string)[] = [];
+  for (let start = 0; start < buildings; start += CHUNK) {
+    const chunk: (number | string)[] = [];
+    for (let i = start; i < Math.min(buildings, start + CHUNK); i++) {
+      const rings = groups[i] ?? [];
+      if (skipped.has(i)) continue;
+      const fields = [file.buildings.use[i], file.buildings.roof[i], file.buildings.year[i], file.buildings.status?.[i] ?? -1];
+      const ringValues = rings.flatMap((ring) => [ring.length, ...ring.flat()]);
+      chunk.push(i, ...fields.map((f) => f ?? -1), ...ringValues);
+      const z0 = rings[0]?.[0]?.[1] ?? 0;
+      if (z0 < NORTH_Z) north.push(i, file.buildings.height[i] ?? -1, file.buildings.base[i] ?? -1, ...ringValues);
+    }
+    layout.push(fnv(chunk));
+  }
+  const heights = Array.from(decodeTerrain(file.terrain ?? { cols: 0, rows: 0, heights: [] }));
+  const cols = file.terrain?.cols ?? 0;
+  return {
+    buildings, superseded, chunk: CHUNK, layout, north: fnv(north),
+    terrain: fnv(heights.slice(0, cols * ROME_BASE_TERRAIN_ROWS)),
+    scatter: fnv([...northPoints(file.trees).flat(), ...northPoints(file.furniture.points).flat()]),
+  };
+}
+
+/** What differs between a baked map and the stored control: empty when the base city reads as it did. */
+export function romeControlMismatches(actual: RomeBaseControl, expected: RomeBaseControl): string[] {
+  const out: string[] = [];
+  if (actual.superseded.join() !== expected.superseded.join()) {
+    out.push(`superseded base buildings differ: ${actual.superseded.length} vs ${expected.superseded.length}`);
+  }
+  actual.layout.forEach((digest, i) => {
+    if (digest !== expected.layout[i]) out.push(`base buildings ${i * CHUNK}-${i * CHUNK + CHUNK - 1} changed or shifted`);
+  });
+  if (actual.north !== expected.north) out.push("north buildings changed (height, base or footprint)");
+  if (actual.terrain !== expected.terrain) out.push("base terrain rows changed");
+  if (actual.scatter !== expected.scatter) out.push("north trees or furniture changed");
+  return out;
+}

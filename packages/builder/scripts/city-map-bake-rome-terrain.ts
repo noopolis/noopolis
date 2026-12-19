@@ -22,6 +22,11 @@ export interface BakedTerrain {
 
 const GRID_COLS = 136;
 const GRID_ROWS = 178;
+/** Row pitch of the original 148-row Rome grid (1,560 units over 147 intervals), kept when the grid grew south for the
+ *  Aventine so every Campus Martius and Transtiberim vertex sits where it did before. */
+const GRID_PITCH_Z = 1560 / 147;
+/** The far (south) bound of the Rome terrain grid for a given near bound. */
+export const romeTerrainFar = (near: number): number => near + (GRID_ROWS - 1) * GRID_PITCH_Z;
 /** Lowest dry ground above the river, so banks never sit awash. */
 const MIN_DRY_M = 2.4;
 

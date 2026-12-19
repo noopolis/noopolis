@@ -1,0 +1,79 @@
+// Data for the AD 320 Roman urban fabric generator (city-map-bake-rome-fabric.ts): the anchored named households and
+// the zones filled with insula, domus and horrea blocks, in the order the deterministic generator consumes them.
+
+export interface Zone {
+  id: string;
+  bounds: [s: number, w: number, n: number, e: number];
+  bearingDeg: number;
+  kind: "insula" | "domus" | "horrea";
+}
+
+export interface HouseholdParcel {
+  name: string;
+  lat: number;
+  lon: number;
+  wM: number;
+  dM: number;
+  bearingDeg: number;
+  kind: "domus" | "insula";
+  heightM: number;
+}
+
+// All 16 named Roman households anchored explicitly: 6 courtyard senatorial/priestly domus + 10 street-front insulae.
+export const HOUSEHOLD_PARCELS: readonly HouseholdParcel[] = [
+  // 6 Senatorial & Priestly Courtyard Domus (2 storeys, central peristyle/atrium courtyard hole, 9.2-10.6 m)
+  { name: "Domus of the Valerii", lat: 41.8971, lon: 12.4851, wM: 30, dM: 25, bearingDeg: 32, kind: "domus", heightM: 10.2 },
+  { name: "Domus of the Ceionii", lat: 41.8938, lon: 12.4816, wM: 28, dM: 24, bearingDeg: 22, kind: "domus", heightM: 9.8 },
+  { name: "House of the Capitoline Priests", lat: 41.8973, lon: 12.4864, wM: 28, dM: 24, bearingDeg: 30, kind: "domus", heightM: 9.6 },
+  { name: "Domus of the Aurelii", lat: 41.8907, lon: 12.4964, wM: 31, dM: 26, bearingDeg: 18, kind: "domus", heightM: 10.4 },
+  { name: "Domus of the Anicii", lat: 41.8855, lon: 12.4930, wM: 30, dM: 25, bearingDeg: -6, kind: "domus", heightM: 10.2 },
+  { name: "Domus of the Palatine Clerks", lat: 41.8899, lon: 12.4836, wM: 27, dM: 23, bearingDeg: 20, kind: "domus", heightM: 9.8 },
+  // 10 Multi-storey Brick Insulae (4-6 floors, 16.5-20.5 m eaves)
+  { name: "Insula Vici Iugarii", lat: 41.8907, lon: 12.4818, wM: 20, dM: 15, bearingDeg: 12, kind: "insula", heightM: 18.2 },
+  { name: "Insula Argileti", lat: 41.8941, lon: 12.4882, wM: 20, dM: 16, bearingDeg: 22, kind: "insula", heightM: 19.6 },
+  { name: "Insula Clivi Suburani", lat: 41.8953, lon: 12.4936, wM: 21, dM: 16, bearingDeg: 14, kind: "insula", heightM: 20.4 },
+  { name: "Insula Vici Patricii", lat: 41.8962, lon: 12.4919, wM: 20, dM: 15, bearingDeg: 26, kind: "insula", heightM: 19.2 },
+  { name: "Insula Vici Sandaliarii", lat: 41.8938, lon: 12.4916, wM: 19, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.8 },
+  { name: "Insula Collis Oppii", lat: 41.8941, lon: 12.4964, wM: 20, dM: 16, bearingDeg: 18, kind: "insula", heightM: 18.4 },
+  { name: "Insula Ludi Magni", lat: 41.8896, lon: 12.4966, wM: 20, dM: 15, bearingDeg: 12, kind: "insula", heightM: 17.6 },
+  { name: "Insula Vici Tusci", lat: 41.8906, lon: 12.4827, wM: 19, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.6 },
+  { name: "Insula Fori Boarii", lat: 41.8885, lon: 12.4826, wM: 20, dM: 15, bearingDeg: 10, kind: "insula", heightM: 17.4 },
+  { name: "Insula Transtiberina", lat: 41.8895, lon: 12.4762, wM: 20, dM: 16, bearingDeg: -12, kind: "insula", heightM: 17.8 },
+  { name: "Insula Portuensis", lat: 41.88615, lon: 12.47585, wM: 21, dM: 16, bearingDeg: -34, kind: "insula", heightM: 18.4 },
+];
+
+export const URBAN_ZONES: readonly Zone[] = [
+  // Subura & Argiletum dense 4-6 storey brick insulae (Regio IV).
+  { id: "subura-core", bounds: [41.8931, 12.4875, 41.8979, 12.4959], bearingDeg: 18, kind: "insula" },
+  { id: "subura-east", bounds: [41.8934, 12.4956, 41.8978, 12.4984], bearingDeg: 10, kind: "domus" },
+  // Quirinal / North Imperial Fora flanks.
+  { id: "quirinal", bounds: [41.8957, 12.4808, 41.8980, 12.4879], bearingDeg: 32, kind: "insula" },
+  // Campus Martius south of Via Lata, down to the left bank of the Tiber.
+  { id: "campus", bounds: [41.8915, 12.4715, 41.8978, 12.4818], bearingDeg: -20, kind: "insula" },
+  // Central & Western Campus Martius dense insulae around Stadium, Baths, Via Recta, Via Tecta and Via Lata.
+  { id: "campus-central-west", bounds: [41.8950, 12.4648, 41.9016, 12.4730], bearingDeg: -18, kind: "insula" },
+  { id: "campus-north-lata", bounds: [41.8978, 12.4730, 41.9052, 12.4822], bearingDeg: 10, kind: "insula" },
+  { id: "campus-north-maus", bounds: [41.9046, 12.4750, 41.9114, 12.4815], bearingDeg: 14, kind: "insula" },
+  // Eastern Via Lata / Quirinal slope domus & insulae north of Forum of Trajan.
+  { id: "via-lata-east", bounds: [41.8978, 12.4816, 41.9065, 12.4900], bearingDeg: 14, kind: "domus" },
+  // Vatican western bank opposite Campus Martius bend (north of Casa della Farnesina & Horti Getae).
+  { id: "vatican-bank", bounds: [41.8950, 12.4622, 41.9022, 12.4660], bearingDeg: -14, kind: "insula" },
+  // Velabrum & Forum Boarium shops and river horrea.
+  { id: "velabrum", bounds: [41.8893, 12.4810, 41.8917, 12.4846], bearingDeg: 16, kind: "insula" },
+  { id: "portus", bounds: [41.8858, 12.4798, 41.8887, 12.4825], bearingDeg: 8, kind: "horrea" },
+  // Oppian / Carinae slopes north & east of Colosseum.
+  { id: "oppian", bounds: [41.8900, 12.4935, 41.8937, 12.4984], bearingDeg: 18, kind: "domus" },
+  // Caelian Hill aristocratic domus south of Colosseum & along Arcus Neroniani.
+  { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
+  // Aventine northern slope aristocratic domus overlooking Circus Maximus (kept in original PRNG slot).
+  { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
+  // Transtiberim (Regio XIV): intra-mural working-class insulae and Via Portuensis riverfront horrea (clear of Tiber Island).
+  { id: "transtiberim-north", bounds: [41.8892, 12.4675, 41.8919, 12.4755], bearingDeg: -12, kind: "insula" },
+  { id: "transtiberim-central", bounds: [41.8862, 12.4685, 41.8895, 12.4785], bearingDeg: -12, kind: "insula" },
+  { id: "transtiberim-portuensis", bounds: [41.8842, 12.4735, 41.8870, 12.4782], bearingDeg: -34, kind: "horrea" },
+  // Aventine southern crest, Lesser Aventine, Emporium insulae & Testaccio horrea (appended after Transtiberim).
+  { id: "aventine-greater-south", bounds: [41.8818, 12.4796, 41.8838, 12.4875], bearingDeg: 22, kind: "domus" },
+  { id: "aventine-lesser", bounds: [41.8776, 12.4824, 41.8826, 12.4906], bearingDeg: -26, kind: "domus" },
+  { id: "aventine-emporium-insulae", bounds: [41.8772, 12.4765, 41.8834, 12.4812], bearingDeg: -22, kind: "insula" },
+  { id: "aventine-testaccio-horrea", bounds: [41.8758, 12.4718, 41.8788, 12.4788], bearingDeg: -34, kind: "horrea" },
+];

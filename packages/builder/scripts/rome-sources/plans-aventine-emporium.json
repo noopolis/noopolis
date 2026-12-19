@@ -9,6 +9,7 @@
   "buildings": [
     {
       "id": "plan-av-porticus-aemilia",
+      "baked_names": ["Porticus Aemilia"],
       "name": "Porticus Aemilia (Navalia River Warehouse)",
       "type": "horreum",
       "lon": 12.47368,
@@ -27,6 +28,7 @@
     },
     {
       "id": "plan-av-emporium",
+      "baked_names": ["Emporium River Port"],
       "name": "Emporium (Tiber River Port and Marmorata Quays)",
       "type": "port",
       "lon": 12.47412,
@@ -45,6 +47,7 @@
     },
     {
       "id": "plan-av-horrea-galbana",
+      "baked_names": ["Horrea Galbana"],
       "name": "Horrea Galbana (Imperial Grain Warehouses)",
       "type": "horreum",
       "lon": 12.47523,
@@ -63,6 +66,7 @@
     },
     {
       "id": "plan-av-horrea-lolliana",
+      "baked_names": ["Horrea Lolliana"],
       "name": "Horrea Lolliana",
       "type": "horreum",
       "lon": 12.47314,
@@ -80,6 +84,7 @@
     },
     {
       "id": "plan-av-monte-testaccio",
+      "baked_names": ["Monte Testaccio"],
       "name": "Monte Testaccio (Mons Testaceus)",
       "type": "industrial_mound",
       "lon": 12.47542,
@@ -98,6 +103,7 @@
     },
     {
       "id": "plan-av-pyramid-cestius",
+      "baked_names": ["Pyramid of Gaius Cestius"],
       "name": "Pyramid of Gaius Cestius",
       "type": "tomb",
       "lon": 12.48084,
@@ -115,6 +121,7 @@
     },
     {
       "id": "plan-av-arco-san-lazzaro",
+      "baked_names": ["Arco di San Lazzaro"],
       "name": "Arco di San Lazzaro (Emporium Street Arch)",
       "type": "arch",
       "lon": 12.47708,
@@ -132,6 +139,7 @@
     },
     {
       "id": "plan-av-servian-gates-walls",
+      "baked_names": ["Servian Wall Piazza Albania", "Servian Wall Santa Balbina", "Porta Trigemina", "Porta Naevia"],
       "name": "Servian Wall Aventine Remnants, Porta Trigemina and Porta Naevia",
       "type": "city_gate",
       "lon": 12.47938,
@@ -149,6 +157,7 @@
     },
     {
       "id": "plan-av-aurelian-gates-wall",
+      "baked_names": ["Porta Ostiensis", "Porta Ardeatina", "Aurelian Wall Testaccio Tiber", "Aurelian Wall Testaccio South", "Aurelian Wall Testaccio East", "Aurelian Wall Cestius West", "Aurelian Wall Cestius East", "Aurelian Wall Ostiensis East", "Aurelian Wall San Saba South", "Aurelian Wall Aventine Salient", "Aurelian Wall Vigna Cavalieri", "Aurelian Wall Ardeatina West", "Aurelian Wall Ardeatina East", "Aurelian Wall Postern South", "Aurelian Wall Appia Approach"],
       "name": "Southern Aurelian Wall Circuit, Porta Ostiensis and Porta Ardeatina",
       "type": "city_wall",
       "lon": 12.48143,
@@ -167,6 +176,7 @@
     },
     {
       "id": "plan-av-insula-emporii",
+      "baked_names": ["Insula Emporii"],
       "name": "Insula Emporii (Regio XIII Commercial Brick Tenement)",
       "type": "insula",
       "lon": 12.47655,

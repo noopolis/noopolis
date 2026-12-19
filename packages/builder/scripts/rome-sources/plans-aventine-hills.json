@@ -9,6 +9,7 @@
   "buildings": [
     {
       "id": "plan-av-thermae-caracallae",
+      "baked_names": ["Baths of Caracalla", "Baths of Caracalla Cistern"],
       "name": "Baths of Caracalla (Thermae Antoninianae)",
       "type": "bath",
       "lon": 12.49321,
@@ -29,6 +30,7 @@
     },
     {
       "id": "plan-av-thermae-decii",
+      "baked_names": ["Baths of Decius"],
       "name": "Baths of Decius (Thermae Decianae)",
       "type": "bath",
       "lon": 12.48127,
@@ -47,6 +49,7 @@
     },
     {
       "id": "plan-av-thermae-surae",
+      "baked_names": ["Baths of Licinius Sura"],
       "name": "Baths of Licinius Sura (Thermae Suranae)",
       "type": "bath",
       "lon": 12.48415,
@@ -65,6 +68,7 @@
     },
     {
       "id": "plan-av-temple-diana",
+      "baked_names": ["Temple of Diana Aventina"],
       "name": "Temple of Diana Aventina",
       "type": "temple",
       "lon": 12.48078,
@@ -83,6 +87,7 @@
     },
     {
       "id": "plan-av-temple-minerva",
+      "baked_names": ["Temple of Minerva Aventina"],
       "name": "Temple of Minerva Aventina",
       "type": "temple",
       "lon": 12.4818,
@@ -100,6 +105,7 @@
     },
     {
       "id": "plan-av-temple-juno-regina",
+      "baked_names": ["Temple of Juno Regina Aventina"],
       "name": "Temple of Juno Regina (Aventine)",
       "type": "temple",
       "lon": 12.47976,
@@ -117,6 +123,7 @@
     },
     {
       "id": "plan-av-temple-ceres",
+      "baked_names": ["Temple of Ceres, Liber and Libera"],
       "name": "Temple of Ceres, Liber and Libera",
       "type": "temple",
       "lon": 12.48188,
@@ -134,6 +141,7 @@
     },
     {
       "id": "plan-av-temple-mercury",
+      "baked_names": ["Temple of Mercury"],
       "name": "Temple of Mercury (Aedes Mercurii)",
       "type": "temple",
       "lon": 12.48342,
@@ -151,6 +159,7 @@
     },
     {
       "id": "plan-av-temple-dolichenus",
+      "baked_names": ["Dolocenum"],
       "name": "Dolocenum (Sanctuary of Jupiter Dolichenus)",
       "type": "temple",
       "lon": 12.4804,
@@ -169,6 +178,7 @@
     },
     {
       "id": "plan-av-temple-bona-dea",
+      "baked_names": ["Temple of Bona Dea Subsaxana"],
       "name": "Temple of Bona Dea Subsaxana",
       "type": "temple",
       "lon": 12.49048,
@@ -187,6 +197,7 @@
     },
     {
       "id": "plan-av-mithraeum-santa-prisca",
+      "baked_names": ["Mithraeum beneath Santa Prisca"],
       "name": "Mithraeum beneath Santa Prisca",
       "type": "temple",
       "lon": 12.48397,
@@ -204,6 +215,7 @@
     },
     {
       "id": "plan-av-mithraeum-caracalla",
+      "baked_names": ["Mithraeum of the Baths of Caracalla"],
       "name": "Mithraeum of the Baths of Caracalla",
       "type": "temple",
       "lon": 12.4908,
@@ -221,24 +233,26 @@
     },
     {
       "id": "plan-av-domus-cilonis",
+      "baked_names": ["Domus Cilonis"],
       "name": "Domus of L. Fabius Cilo (Domus Cilonis)",
       "type": "domus",
       "lon": 12.48967,
       "lat": 41.88053,
       "coord_frame": "Pleiades/Lanciani",
       "footprint_m": "54 x 32 Severan senatorial palace with preserved 34 x 18 apsed audience hall under S. Balbina",
-      "plan_basis": "excavated",
-      "plan_source": "Pleiades 356557089; Lanciani Tavola 41 (DOMVS CILONIS); extant Severan apsed aula in S. Balbina",
+      "plan_basis": "reconstructed from a published plan",
+      "plan_source": "Pleiades 356557089; Lanciani Tavola 41 (DOMVS CILONIS); extant Severan apsed aula in S. Balbina; only the aula survives, so the wings and peristyle are reconstructed from the published plan",
       "rooms": [
         {"code": "apsed-aula", "function": "34 x 18 apsed senatorial reception hall with polychrome opus sectile floor and stibadium dining apse", "dimensions_m": "34 x 18"},
         {"code": "peristyle", "function": "Colonnaded marble courtyard with stepped nymphaeum fountain", "dimensions_m": "22 x 16"}
       ],
       "source": "Pleiades 356557089; Lanciani Tavola 41; Notitia Regio XII (PD)",
       "licence": "CC BY 3.0 / Public Domain",
-      "status": "excavated"
+      "status": "reconstructed"
     },
     {
       "id": "plan-av-privata-traiani",
+      "baked_names": ["Privata Traiani"],
       "name": "Privata Traiani (Private House of Trajan)",
       "type": "domus",
       "lon": 12.48192,
@@ -256,6 +270,7 @@
     },
     {
       "id": "plan-av-domus-aventino",
+      "baked_names": ["Domus Aventino"],
       "name": "Domus Aventino (Piazza del Tempio di Diana / Piazza Albania)",
       "type": "domus",
       "lon": 12.48363,
@@ -273,6 +288,7 @@
     },
     {
       "id": "plan-av-casa-bellezza",
+      "baked_names": ["Casa Bellezza"],
       "name": "Casa Bellezza (Aventine Domus)",
       "type": "domus",
       "lon": 12.48329,
@@ -290,6 +306,7 @@
     },
     {
       "id": "plan-av-domus-vigna-guidi",
+      "baked_names": ["Domus di Vigna Guidi"],
       "name": "Domus di Vigna Guidi (Buried beneath Baths of Caracalla AD 212)",
       "type": "domus",
       "lon": 12.49455,
@@ -307,6 +324,7 @@
     },
     {
       "id": "plan-av-castra-vigilum-iv",
+      "baked_names": ["Castra Cohortis IV Vigilum"],
       "name": "Castra Cohortis IV Vigilum",
       "type": "barracks",
       "lon": 12.48564,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkBakedStatuses, checkPlaceStatuses } from "./verify-rome-baked-status.ts";
 import { checkPlanHonesty, verifyRomeSources } from "./verify-rome-sources.ts";
 
 describe("rome sources verification", () => {
@@ -31,5 +32,18 @@ describe("rome sources verification", () => {
       plan_source: "Pompeii Tannery I.5.2 comparative typology",
       status: "reconstructed",
     })).toEqual([]);
+  });
+
+  it("rejects a baked or place label stronger than its plan, and passes an honest one", () => {
+    const typological = { id: "plan-x", plan_basis: "typological", baked_names: ["Castra"] };
+    const published = { id: "plan-y", plan_basis: "reconstructed from a published plan", baked_names: ["Baths"] };
+    expect(checkBakedStatuses([typological], new Map([["Castra", "excavated"]]))).toHaveLength(1);
+    expect(checkBakedStatuses([typological], new Map([["Castra", "attested_fur"]]))).toHaveLength(1);
+    expect(checkBakedStatuses([published], new Map([["Baths", "excavated"]]))).toHaveLength(1);
+    expect(checkBakedStatuses([typological], new Map([["Castra", "reconstructed"]]))).toEqual([]);
+    expect(checkBakedStatuses([published], new Map([["Baths", "attested_fur"]]))).toEqual([]);
+    expect(checkBakedStatuses([typological], new Map())).toHaveLength(1);
+    expect(checkPlaceStatuses([{ id: "x", status: "excavated" }], [typological])).toHaveLength(1);
+    expect(checkPlaceStatuses([{ id: "x", status: "reconstructed" }], [typological])).toEqual([]);
   });
 });

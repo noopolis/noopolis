@@ -7,14 +7,14 @@ import type { CoverKind, WayKind } from "../src/worlds/engines/street/layout/cit
 import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 
-interface RawCover { kind: CoverKind; name?: string; rings: P[][] }
-interface RawWay { kind: WayKind; flags?: number; name?: string; widthM?: number; fabric?: "insula" | "domus"; deferred?: true; points: P[] }
+interface RawCover { kind: CoverKind; name?: string; rings: P[][]; aventine?: true }
+interface RawWay { kind: WayKind; flags?: number; name?: string; widthM?: number; fabric?: "insula" | "domus"; aventine?: true; points: P[] }
 
 /** Aventine, Emporium and Piscina Publica public plazas, sacred precincts and Baths of Caracalla gardens. */
 export function buildAventineCovers(proj: CityProjection): RawCover[] {
   const sq = (lat: number, lon: number, w: number, d: number, deg: number, kind: CoverKind, name?: string): RawCover => {
     const [x, z] = proj.project(lat, lon);
-    return { kind, ...(name && { name }), rings: [rectRing(x, z, w, d, deg)] };
+    return { kind, ...(name && { name }), rings: [rectRing(x, z, w, d, deg)], aventine: true };
   };
   return [
     // Piscina Publica (Regio XII): by AD 320 the old Republican pool had vanished (Festus 232 L); open travertine square.
@@ -42,9 +42,9 @@ export function buildAventineWays(
 ): RawWay[] {
   const p = (lat: number, lon: number): P => proj.project(lat, lon);
   const way = (kind: WayKind, name: string | undefined, widthM: number, points: P[], extra: Partial<RawWay> = {}): RawWay =>
-    ({ kind, ...(name && { name }), widthM, points, ...extra });
-  const insula = { fabric: "insula", deferred: true } as const;
-  const domus = { fabric: "domus", deferred: true } as const;
+    ({ kind, ...(name && { name }), widthM, points, aventine: true, ...extra });
+  const insula = { fabric: "insula" } as const;
+  const domus = { fabric: "domus" } as const;
 
   const n = {
     // Via Ostiensis: Portus Tiberinus -> Porta Trigemina -> Arco di San Lazzaro -> Emporium -> Porta Ostiensis -> South.

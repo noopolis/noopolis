@@ -1,0 +1,67 @@
+// The control that earlier Rome districts stay byte-stable under a later one: the Aventine appends its buildings after
+// the base fabric, grows the terrain grid south only and leaves the base trees and furniture where they were.
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { cityMap } from "./city-map-data.ts";
+import { files } from "./city-map-files-rome.ts";
+import type { CityMapFile } from "./city-map-format.ts";
+import control from "./rome-base-control.json" with { type: "json" };
+import {
+  ROME_BASE_BUILDINGS, ROME_BASE_TERRAIN_ROWS, romeBaseControl, romeControlMismatches, supersededBuildings,
+  type RomeBaseControl,
+} from "./rome-base-control.ts";
+
+const expected = control as RomeBaseControl;
+const file = files.map;
+
+/** The same map with the first `count` buildings repeated at the front: the shift an Aventine-first bake caused. */
+function shifted(map: CityMapFile, count: number): CityMapFile {
+  const front = (list: readonly number[]): number[] => [...list.slice(0, count), ...list];
+  const rings = map.buildings.rings;
+  let end = 0;
+  for (let i = 0; i < count; i++) {
+    const ringCount = rings[end++] ?? 0;
+    for (let r = 0; r < ringCount; r++) end += 1 + 2 * (rings[end] ?? 0);
+  }
+  return {
+    ...map,
+    buildings: {
+      ...map.buildings,
+      rings: [...rings.slice(0, end), ...rings],
+      use: front(map.buildings.use), roof: front(map.buildings.roof), height: front(map.buildings.height),
+      base: front(map.buildings.base), year: front(map.buildings.year), status: front(map.buildings.status ?? []),
+    },
+  };
+}
+
+test("Rome's base buildings, trees, furniture and terrain rows read as they did before the Aventine (7c1d9dfce)", () => {
+  assert.deepEqual(romeControlMismatches(romeBaseControl(file), expected), []);
+});
+
+test("the control fails when a district shifts the fabric index, as the Aventine-first bake did by 46", () => {
+  const mismatches = romeControlMismatches(romeBaseControl(shifted(file, 46)), expected);
+  assert.ok(mismatches.length > 10, `expected the shift to move most chunks, got ${mismatches.length}`);
+});
+
+test("the Aventine monuments are appended after the fabric and the base monuments keep their slots", () => {
+  const map = cityMap("rome");
+  const at = (name: string): number => map.buildings.find((b) => b.name === name)?.index ?? -1;
+  assert.ok(at("Baths of Caracalla") >= ROME_BASE_BUILDINGS, "Aventine monuments follow the base city");
+  assert.ok(at("Pantheon") >= 0 && at("Pantheon") < 130, "the Pantheon keeps its monument slot");
+  assert.ok(map.buildings.length > ROME_BASE_BUILDINGS + 800, "the district fabric follows the base fabric");
+});
+
+test("a few dozen base buildings are superseded in place, none among the monuments and none drawn", () => {
+  const superseded = supersededBuildings(file);
+  assert.ok(superseded.length > 0 && superseded.length < 60, `${superseded.length} superseded`);
+  assert.ok(Math.min(...superseded) >= 400, "no monument or early Campus Martius building is superseded");
+  const map = cityMap("rome");
+  for (const index of superseded) assert.ok((map.buildings[index]?.rings[0]?.length ?? 0) < 3);
+});
+
+test("the terrain grid grew south at the base pitch, so every Campus Martius and Transtiberim row is untouched", () => {
+  const terrain = file.terrain!;
+  const [, , near, far] = file.bounds;
+  assert.ok(terrain.rows > ROME_BASE_TERRAIN_ROWS);
+  assert.ok(Math.abs((far! - near!) / (terrain.rows - 1) - 1560 / 147) < 1e-9, "the row pitch is the base grid's");
+});
