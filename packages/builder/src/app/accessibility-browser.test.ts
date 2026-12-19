@@ -91,6 +91,9 @@ test("the world, its trends, Add dock, outline and session panels, and the canva
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.getByRole("region", { name: "Session activity" }).waitFor();
   assert.deepEqual(await violations(page), [], "session activity");
+  // The open panel stands over the pane beside it; close it before using what lies beneath.
+  await page.getByRole("button", { name: "Close session panel" }).click();
+  await page.getByRole("region", { name: "Session activity" }).waitFor({ state: "detached" });
   await page.getByRole("button", { name: "App settings", exact: true }).click();
   await page.locator("dialog[open]").getByRole("heading", { name: "Settings" }).waitFor();
   assert.deepEqual(await violations(page), [], "settings dialog");

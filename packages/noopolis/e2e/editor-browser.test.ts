@@ -83,7 +83,8 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), agent.id);
   assert.equal(await zoom(canvas), zoomed2d);
   assert.ok(await original?.evaluate((node) => node === document.querySelector("#orbit")));
-  await world.getByRole("button", { name: "Project settings", exact: true }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project settings/ }).click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
   await openTab("Tools");
   await page.getByText("Reader tools", { exact: true }).waitFor();

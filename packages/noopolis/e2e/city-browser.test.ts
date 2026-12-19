@@ -159,7 +159,9 @@ test(
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
     await page.locator(".orbit-path button").first().click();
-    await page.getByRole("region", { name: "World view" }).getByRole("button", { name: "Add", exact: true }).click();
+    // V33 adds to the world from Find's Add to world.
+    await page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true }).click();
+    await page.getByRole("button", { name: "Add to world", exact: true }).click();
     await page.locator('[data-pane="world"] [data-zoom-level="100"]').waitFor();
     await page.getByRole("tab", { name: "Families", exact: true }).click();
     const family = page.getByRole("button", { name: /Lumen household/ });

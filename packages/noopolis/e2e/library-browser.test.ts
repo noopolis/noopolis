@@ -144,7 +144,9 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   urls = [];
   delete files["/releases/relay.json"];
   await page.reload();
-  await page.getByRole("region", { name: "World view" }).getByRole("button", { name: "Add", exact: true }).click();
+  // V33 adds to the world from Find's Add to world.
+  await page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true }).click();
+  await page.getByRole("button", { name: "Add to world", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search components" }).fill("Relay");
   const paletteItem = page.locator(".palette-entry").filter({ hasText: "Signal studio" }).filter({ hasText: "Relay" });
   assert.equal(await paletteItem.getAttribute("draggable"), "true");

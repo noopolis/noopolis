@@ -59,6 +59,26 @@ async function openScene(browser: Browser, origin: string, society: Society, dev
   return { page, errors };
 }
 
+// The open clock panel: below the World tools, and every control in its form reachable by scrolling and hit by a tap.
+async function panelReach(page: Page): Promise<{ clear: boolean; tall: boolean; controls: number; missed: string[] }> {
+  return page.evaluate(() => {
+    const panel = document.querySelector(".live-panel") as HTMLElement, scroll = panel.querySelector(".activity-scroll") as HTMLElement;
+    const tools = (document.querySelector(".v33-tools-bar") as HTMLElement).getBoundingClientRect();
+    // Fields inside a closed disclosure are not drawn until it opens; its summary is the control then.
+    const controls = [...scroll.querySelectorAll<HTMLElement>("button, input, select, textarea, summary")].filter((el) => el.checkVisibility());
+    const missed: string[] = [];
+    for (const el of controls) {
+      el.scrollIntoView({ block: "nearest" });
+      const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const label = hit?.closest("label");
+      if (!hit || !(el.contains(hit) || hit.contains(el) || label?.contains(el) || (label && label.htmlFor === el.id)))
+        missed.push((el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName).slice(0, 40));
+    }
+    return { clear: panel.getBoundingClientRect().top >= tools.bottom, tall: scroll.clientHeight >= Math.min(scroll.scrollHeight, 200),
+      controls: controls.length, missed };
+  });
+}
+
 async function seriousViolations(page: Page): Promise<string[]> {
   await page.addScriptTag({ content: await axeSource });
   return page.evaluate(async () => {
@@ -195,6 +215,15 @@ describe.skipIf(!driver)("V33 World frame", () => {
           await page.locator(`.live-panel[data-view="${view}"]`).waitFor({ state: "visible" });
           const panel = await boxOf(page, ".live-panel");
           assert.ok(panel && panel.b <= strip.y + 2, `${at}: ${view} opens upward`);
+          // Beside the panel the world stays sharp and takes the pointer.
+          const beside = await page.evaluate(() => {
+            const p = (document.querySelector(".live-panel") as Element).getBoundingClientRect();
+            const bar = (document.querySelector(".live-strip") as Element).getBoundingClientRect(), x = p.left - 40;
+            if (x < bar.left) return true;
+            const hit = document.elementFromPoint(x, (p.top + bar.top) / 2);
+            return !hit?.closest(".live-mount") && getComputedStyle(document.querySelector(".live-dock") as Element).backdropFilter === "none";
+          });
+          assert.ok(beside, `${at}: ${view} leaves the world beside it live`);
           await page.keyboard.press("Escape");
           await page.locator(".live-panel").waitFor({ state: "detached" });
         }
@@ -274,6 +303,33 @@ describe.skipIf(!driver)("V33 World frame", () => {
       assert.deepEqual(errors, [], "console and page errors");
     } finally {
       await page.close();
+    }
+  });
+
+  test("Session settings show every option, scroll and work from the dock and from Home, on a narrow phone and desktop", { timeout: 240_000 }, async () => {
+    const amsterdam = validateSociety(registryDocument("society/amsterdam"));
+    for (const device of [{ width: 320, height: 568, touch: true }, { width: 1440, height: 900, touch: false }]) {
+      const at = `${device.width}x${device.height}`;
+      const { page, errors } = await openScene(browser, site.origin, amsterdam, device);
+      try {
+        await page.getByRole("button", { name: "Edit live session" }).click();
+        await page.locator('.live-panel[data-view="settings"] form.live-settings').waitFor({ state: "visible" });
+        const dock = await panelReach(page);
+        assert.ok(dock.controls > 3, `${at}: the dock's Session settings has its fields`);
+        assert.deepEqual(dock, { ...dock, clear: true, tall: true, missed: [] }, `${at}: dock route`);
+        await page.keyboard.press("Escape");
+        await page.locator(".live-panel").waitFor({ state: "detached" });
+        // Home links straight to the same panel.
+        await page.goto(site.origin);
+        await page.getByRole("link", { name: "Session settings", exact: true }).click();
+        await page.locator('.live-panel[data-view="settings"] form.live-settings').waitFor({ state: "visible" });
+        const home = await panelReach(page);
+        assert.deepEqual(home, { ...home, clear: true, tall: true, missed: [] }, `${at}: Home route`);
+        assert.equal(home.controls, dock.controls, `${at}: both routes show the same fields`);
+        assert.deepEqual(errors, [], `${at}: no page errors`);
+      } finally {
+        await page.close();
+      }
     }
   });
 });
