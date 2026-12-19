@@ -23,6 +23,7 @@ export interface PlanFurnished { apron?: number; label: string; seats: InteriorS
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
 const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "wc", "attic"]);
+const ROMAN_HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "storage"]);
 // A room furnished as a home: the kit whose light is baked (room-light.ts).
 export const isHomeRoom = (place: InteriorPlace, room: PlanRoom): boolean => place.cityArchitecture !== "roman" && HOME.has(room.type ?? "");
 
@@ -30,7 +31,8 @@ export const isHomeRoom = (place: InteriorPlace, room: PlanRoom): boolean => pla
 export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, slot: PlanSlot): PlanFurnished | undefined {
   const roman = place.cityArchitecture === "roman";
   if (!roman && !HOME.has(room.type ?? "")) return undefined;
-  if (roman && place.kind !== "house") return undefined;
+  const romanShopRoom = roman && room.type === "storage" && /^(taberna|thermopolium|horreum)\b/i.test(room.name ?? "");
+  if (roman && (place.kind !== "house" || !ROMAN_HOME.has(room.type ?? "") || romanShopRoom)) return undefined;
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
   if (slot.balcony && room.set === "galley") {

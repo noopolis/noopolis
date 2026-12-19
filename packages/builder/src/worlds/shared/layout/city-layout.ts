@@ -3,6 +3,7 @@ import type { Person, Relation, Society, Team } from "@noopolis/model";
 import { ageGroup, landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { venueProgram, venueRooms } from "./venue-programs.ts";
+import { romanVenueRooms } from "./roman-venue-programs.ts";
 import { orgSpecializedRooms } from "./org-interiors.ts";
 import { placeParcel } from "./city-parcels.ts";
 import type { CityBlock, CityDistrict, CityLayout, CityPlace, FloorPlace, FloorPlan, FloorRoom } from "./city-layout-types.ts";
@@ -55,8 +56,12 @@ function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {
 export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const { kind, members } = place;
   const rooms: FloorRoom[] = [];
-  // Roman places keep their own period rooms.
-  const venue = place.cityArchitecture === "roman" ? undefined : venueProgram(place.use);
+  // Roman places keep their own period venue rooms instead of collapsing to generic offices.
+  const roman = place.cityArchitecture === "roman";
+  const venue = roman ? undefined : venueProgram(place.use);
+  const romanRooms = roman && kind !== "house" && !place.departments?.length
+    ? romanVenueRooms(place.use, place.name, members)
+    : undefined;
   if (kind === "house") {
     rooms.push(
       { type: "living", name: "Living room", people: [] },
@@ -65,6 +70,7 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
     rooms.push({ type: "bath", name: "Bathroom", people: [] });
     rooms.push(...bedrooms(members, relations));
   } else if (venue) rooms.push(...venueRooms(venue, members));
+  else if (romanRooms) rooms.push(...romanRooms);
   else {
     const size = kind === "school" ? 8 : 4;
     const seated = new Set<string>();
@@ -88,7 +94,7 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const perFloor = venue?.perFloor ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
   const floors: FloorRoom[][] = [];
   for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
-  if (kind === "office" && !venue && floors[0]) {
+  if (kind === "office" && !venue && !romanRooms && floors[0]) {
     const extra = orgSpecializedRooms(place);
     if (extra.length) {
       rooms.push(...extra);

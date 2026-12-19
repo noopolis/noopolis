@@ -151,7 +151,7 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: room.people.length > 1 ? sx : x + rw * .3,
         station: furnishing.station, child: room.child });
     });
-  } else if (room.type === "bedroom") {
+  } else if (!roman && room.type === "bedroom") {
     rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
     beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
     if (!fitFixture(m, "wardrobe", outerRight - .54, .14, far + .85, 1.27, 1.25, .75, Math.PI)) {
@@ -163,18 +163,18 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       const sx = x + .94 + k * 1.04;
       seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
     });
-  } else if (room.type === "living" || room.type === "apartment") homePlaces = living(m, x, z);
-  else if (room.type === "kitchen") homePlaces = kitchenWork(m, (sink) => kitchen(sink, x, z));
-  else if (room.type === "bath") homePlaces = [bathroom(m, x, z)];
-  else if (room.type === "storage") storage(m, x, z);
-  else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
-  else if (furnishHallRoom(m, room.type, x, z, rw, far)) {
+  } else if (!roman && (room.type === "living" || room.type === "apartment")) homePlaces = living(m, x, z);
+  else if (!roman && room.type === "kitchen") homePlaces = kitchenWork(m, (sink) => kitchen(sink, x, z));
+  else if (!roman && room.type === "bath") homePlaces = [bathroom(m, x, z)];
+  else if (!roman && room.type === "storage") storage(m, x, z);
+  else if (!roman && room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
+  else if (!roman && furnishHallRoom(m, room.type, x, z, rw, far)) {
     // A hall room filling the floor area it was given, furnished by hall-interiors.
   }
   else if ((venue = roman ? undefined : furnishVenue({ m, x, w: rw - .2, back: far + .07, front: far + 2 * (z - far) - .85, door: x, owner: place.id,
     walk: { door: [x, far + 2 * (z - far)], apron: 2 * (z - far) * .15 } }, room))) {
     seats.push(...venue.seats);
-  } else if (furnishOrgRoom(m, room.type, x, z, far)) {
+  } else if (!roman && furnishOrgRoom(m, room.type, x, z, far)) {
     // Specialized organization room furnished by org-interiors.
   } else {
     const across = school ? 4 : 2,
@@ -188,7 +188,7 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
     });
     m.tag(place.id);
     if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
-    plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
+    if (!roman) plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
   }
   return { label, seats, beds, homePlaces: beds.length ? bedEdges(beds) : homePlaces, guests: venue?.guests };
 }

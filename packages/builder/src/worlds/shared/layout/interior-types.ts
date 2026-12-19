@@ -100,6 +100,7 @@ export interface Shell { width: number; depth: number; height: number; base: num
 // What the interior builders read from a street building.
 export interface InteriorPlace {
   id: string;
+  name?: string | undefined;
   kind: string;
   use: string;
   cityArchitecture?: string | undefined;

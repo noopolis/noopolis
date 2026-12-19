@@ -246,10 +246,10 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
   const key = custom?.toLowerCase() ?? "";
   switch (room.type) {
     case "living":
-      if (key === "atrium") { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
-      if (key === "triclinium") { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
-      if (key === "tablinum") { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
-      if (key === "peristylium") { peristyliumGarden(m, x, z); return { label: custom!, z: -.72 }; }
+      if (key.includes("atrium")) { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
+      if (key.includes("triclinium")) { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
+      if (key.includes("tablinum")) { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
+      if (key.includes("peristyl")) { peristyliumGarden(m, x, z); return { label: custom!, z: -.72 }; }
       if (custom) {
         // Cenaculum, Exedra, Vestibulum: timber Roman table, benches, lamp and storage amphora.
         m.box(x, .15, z + .08, 1.28, .66, .7, wood);
