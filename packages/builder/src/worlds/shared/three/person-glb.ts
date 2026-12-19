@@ -1,7 +1,7 @@
 // Characters in the noopolis.person-glb.v1 export contract:
 // self-contained glTF 2.0 people on the 65-joint MPFB2 skeleton, metres, +Y up, facing +Z, soles at y = 0, with the 52
 // ARKit face shapes across the head meshes. Read with stock three.js (GLTFLoader, with the meshopt decoder for the
-// builder's packed copies, scripts/pack-person-glb.mjs, and EXT_texture_webp). The loader uses only
+// builder's packed copies, scripts/pack-person-glb.ts, and EXT_texture_webp). The loader uses only
 // the documented contract. The loader and decoder come in a lazy chunk on the first character asked for.
 import type { Object3D } from "three";
 

@@ -1,5 +1,5 @@
 // The character files in the browser (#person-characters): each character (characters/*.glb, packed by
-// scripts/pack-person-glb.mjs) is an asset of its own that the build hashes and serves beside the page, fetched only
+// scripts/pack-person-glb.ts) is an asset of its own that the build hashes and serves beside the page, fetched only
 // when a person wearing it first comes close. No bytes ride in any script chunk, so a world without characters pays
 // nothing. The offline file has no files beside it: there no character loads and the people keep their own looks.
 // Node resolves #person-characters to person-files-node.ts.

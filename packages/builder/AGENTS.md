@@ -141,6 +141,15 @@ what the other folders use; when a new caller needs a file the facade does not l
   quadruped is drawn, an animal's own file when one comes close. Robots, specialist machines and birds each have
   a separate pair of far and close files. Until a model arrives, the look draws its procedural stand-in.
   A four-legged walk reads the model's leg height from its idle frame, so short legs take short steps.
+- A person may wear an authored character (`person.character`, such as `almagro/mara`): a `noopolis.person-glb.v1` file
+  in `shared/three/characters/`, packed by `scripts/pack-person-glb.ts` (meshopt geometry, WebP pictures, under 1 MB).
+  Each is a static asset of its own, fetched through `#person-characters` only when someone wearing it is drawn, so
+  worlds without characters pay nothing; the offline file carries none. `person-glb-layer.ts` draws one clone a
+  person, posed every frame from the look's own bone matrices (`layout/person-rig-targets.ts`, `person-glb-rig.ts`),
+  so it walks, sits, sleeps and applauds where the look would, blinks and breathes through the ARKit shapes, and is lit
+  by the scene's sun and sky. Until it loads, and wherever it cannot, the look draws as before. The pane's
+  `data-drawn-characters` counts the people drawn as characters. `person-glb-stage-test-support.ts` draws each posture
+  as the look and as its character side by side, for tuning the rig.
 - Room fixtures (kitchens, bathrooms, beds, sofas, desks, cafe tables, stair parts) are the authored interior kit
   (`blender/build_interiors.py`): `shared/three/interiors/{near,far}.glb`, loaded lazily when a cutaway opens, and
   each fixture's sheet in `shared/layout/interior-kit.json`, which layout reads without the models. Furnishing records
