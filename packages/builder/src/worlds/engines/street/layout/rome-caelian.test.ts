@@ -14,6 +14,7 @@ import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
+import { ARCUS_NERONIANI_LINE, CAELIAN_SITES } from "../../../../../scripts/city-map-bake-rome-caelian-data.ts";
 import { drawArcusNeroniani } from "./rome-landmark-imperial.ts";
 
 interface SourcePlace { id: string; name: string; lat: number; lon: number; status?: string }
@@ -31,7 +32,7 @@ const CAELIAN_LANDMARK_NAMES = [
 
 test("the Caelian places sit inside the extent, in the source count, and are built after the base so no index moves", () => {
   const src = JSON.parse(readFileSync(new URL("../../../../../scripts/rome-sources/places-caelian.json", import.meta.url), "utf8")) as { places: SourcePlace[] };
-  assert.equal(src.places.length, 32);
+  assert.equal(src.places.length, 33);
   const city = cityById("rome");
   const map = cityMap("rome");
   const [minLat, minLon, maxLat, maxLon] = city.definition.map.fetch[0]!;
@@ -98,8 +99,8 @@ test("Caelian interiors are bespoke Roman geometry with the gods' statues, not k
     ["ca-case-romane", /Pistrinum/],
     ["ca-castra-peregrina", /Jupiter Redux/],
     ["ca-basilica-hilariana", /Cybele enthroned/],
-    ["ca-lateran", /twelve apostles/],
-    ["ca-baptistery", /Font, the golden lamb/],
+    ["ca-lateran", /Altar under the ciborium/],
+    ["ca-baptistery", /Sunk font/],
     ["ca-lateran-works", /Lime kilns/],
     ["ca-thermae-severianae", /Domed caldarium/],
     ["ca-honos-virtus", /Spoils of Syracuse/],
@@ -112,7 +113,20 @@ test("Caelian interiors are bespoke Roman geometry with the gods' statues, not k
     assert.ok(fl.faces.length > 50, placeId + " drew too few faces (" + fl.faces.length + ")");
     assert.ok(fl.labels.some((l) => label.test(l.name)), placeId + " is missing a label matching " + String(label));
     assert.ok(!fl.faces.some((f) => f.paint.css === "rgb(158,198,189)"), placeId + " has a modern monitor colour");
+    assert.ok(!fl.labels.some((l) => /fastigium|lamb|stags/i.test(l.name)), placeId + " draws a gift dated near or after AD 324");
   }
+});
+
+test("AD 320 sources: no Marcus Aurelius at the Lateran, no lamb and stags drawn, the Macellum on S. Stefano Rotondo, the arcade at the Claudium", () => {
+  const read = (f: string): { items: { id: string; built?: boolean }[] } => JSON.parse(readFileSync(new URL("../../../../../scripts/rome-sources/" + f, import.meta.url), "utf8"));
+  const caelian = read("statues-caelian.json").items;
+  assert.equal(caelian.some((s) => s.id === "st-ca-marcus-aurelius"), false);
+  assert.equal(caelian.find((s) => s.id === "st-ca-baptistery-lamb-stags")?.built, false);
+  assert.equal(read("statues-outer-districts.json").items.find((s) => s.id === "st-out-lateran-fastigium")?.built, false);
+  const metres = (a: readonly [number, number], b: readonly [number, number]): number => Math.hypot((a[0] - b[0]) * 111200, (a[1] - b[1]) * 83000);
+  const macellum = CAELIAN_SITES.find((s) => s.id === "macellum-magnum")!;
+  assert.ok(metres([macellum.lat, macellum.lon], [41.88467, 12.49672]) < 15, "the Macellum box is centred on the OSM S. Stefano Rotondo");
+  assert.ok(metres(ARCUS_NERONIANI_LINE[0]!, [41.88645, 12.49392]) < 15, "the arcade starts at the Lanciani pier toward the Claudium");
 });
 
 test("the Caelian landmarks draw within the per-district inline vertex budget", () => {

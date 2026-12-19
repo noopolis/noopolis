@@ -81,12 +81,12 @@ export const romeCaelianLandmarks: Readonly<Record<string, MapLandmark>> = {
   }),
   "rome/lateran-basilica": makeAventineLandmark({
     draw: drawLateranBasilica, top: LATERAN_TOP, eave: 20, hallFrac: 0.8, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel", finish: ROME_BRICK_LOOK.finish,
-    what: "Basilica Constantiniana (Lateran), AD 320: the five-aisled brick basilica in its last building season, apse and nave walls up, the west half roofed, the east end in trusses and scaffold, the silver fastigium and cathedra",
+    what: "Basilica Constantiniana (Lateran), AD 320: the five-aisled brick basilica in its last building season, apse and nave walls up, the west half roofed, the east end in trusses and scaffold, the altar and cathedra",
     rooms: [["chapel", "Nave of the Basilica Constantiniana"], ["chapel", "Apse and Cathedra"]], fixtures: lateranFixtures,
   }),
   "rome/lateran-baptistery": makeAventineLandmark({
     draw: drawLateranBaptistery, top: BAPTISTERY_TOP, eave: 9, hallFrac: 0.8, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel", finish: ROME_BRICK_LOOK.finish,
-    what: "Lateran Baptistery (AD 320): a round brick drum under a timber cone, eight porphyry columns round the sunk font with the silver stags and the golden lamb (Liber Pontificalis)",
+    what: "Lateran Baptistery (AD 320): a round brick drum under a timber cone, eight porphyry columns round the sunk font (the lamb and stags of the Liber Pontificalis are later gifts and are not drawn)",
     rooms: [["chapel", "Font and Porphyry Columns"]], fixtures: baptisteryFixtures,
   }),
   "rome/lateran-works": makeAventineLandmark({
@@ -106,7 +106,7 @@ export const romeCaelianLandmarks: Readonly<Record<string, MapLandmark>> = {
   }),
   "rome/amba-aradam-barracks": makeAventineLandmark({
     draw: drawVignaGuidiRuin, top: m2u(1.4), eave: 2, noDoor: true,
-    what: "Hadrianic barracks at Amba Aradam (excavated 1886): the Castra Priora of the Equites Singulares cut down after AD 312, cells with black-and-white mosaics",
+    what: "Hadrianic barracks at Amba Aradam (excavated for Metro C 2010 to 2015): partly dismantled for the Aurelian Wall AD 271 to 275, the surviving cells cut down to about 3 m, black-and-white mosaic floors; not the Lateran Castra Priora",
     rooms: [["reception", "Barrack Cells with Mosaic Floors"]],
   }),
   "rome/domus-symmachorum": makeAventineLandmark({

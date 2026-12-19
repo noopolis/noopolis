@@ -1,5 +1,5 @@
 // Cutaway interiors of the AD 320 Caelian and Lateran cult and market buildings (pure CitySolids): the Lateran basilica
-// in its last building season (five aisles, silver fastigium, altar and cathedra, the unpaved east end with its masons),
+// in its last building season (five aisles, altar and cathedra, the unpaved east end with its masons),
 // the baptistery (porphyry columns round the font), the Claudium temple cella with the colossal Divus Claudius, the
 // Macellum Magnum (stalls, fish pond, tholos), the twin cellae of Honos and Virtus, the Basilica Hilariana, the tombs.
 // Every statue carries the label of what is attested and what is reconstructed. Zero pews, desks or monitors.
@@ -8,7 +8,7 @@ import { openScene, type Scene } from "./rome-caelian-plan-scene.ts";
 
 const ROW = (n: number, a: number, b: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / Math.max(1, n - 1));
 
-/** Constantinian Lateran basilica: nave and four aisles in colonnades, apse, ciborium and silver fastigium, unfinished east end. */
+/** Constantinian Lateran basilica: nave and four aisles in colonnades, apse, altar under a ciborium, unfinished east end. No fastigium: its donation is dated after AD 324. */
 export function lateranFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, "east"), { p } = s, hu = s.halfU, hv = s.halfV;
   const apse = -hu + 14, naveV = hv * 0.435, innerV = hv * 0.66, workU = hu * 0.12, cut = 4.5;
@@ -37,19 +37,12 @@ export function lateranFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.box(apse + 9, 0, 3.6, 4.0, 3.6, 0.35, p.gilt);
   s.label("Altar under the ciborium (reconstructed)", apse + 9, 0, 3.4);
   s.label("Cathedra in the apse", apse - 9.2, 0, 2.2);
-  // The fastigium: a silver architrave on four piers across the chancel, the Saviour and the apostles facing the nave.
-  const fu = apse + 17;
-  s.box(fu, 0, 2.0, 0.9, 2 * naveV * 0.9, 0.4, p.marble);
-  s.box(fu, 0, 3.6, 0.8, 2 * naveV * 0.9, 0.4, p.gilt);
-  for (const v of ROW(13, -naveV * 0.82, naveV * 0.82)) {
-    s.statue(fu + 0.2, v, { heightM: v === 0 ? 2.2 : 1.5, pose: "draped", attribute: Math.abs(v) < 0.1 ? "scroll" : "none", body: p.gilt, accent: p.gilt, baseM: 2.4, yawDeg: 0 });
-  }
-  s.label("Fastigium: silver Saviour and twelve apostles (Liber Pontificalis, reconstructed)", fu, 0, 4.4);
+  // The silver fastigium of the Liber Pontificalis is not drawn: its donation falls near or after AD 324.
   for (const side of [-1, 1]) for (const u of ROW(4, apse + 4, workU - 4)) { s.box(u, side * naveV * 0.55, 0, 0.14, 0.14, 1.7, p.bronze); s.box(u, side * naveV * 0.55, 1.7, 0.4, 0.4, 0.18, p.gilt); s.brazier(u + 0.9, side * naveV * 0.55, 0.8); }
   return s.faces();
 }
 
-/** The baptistery: eight porphyry columns round a sunk font, the silver lamb and the water-stags (Liber Pontificalis). */
+/** The baptistery: eight porphyry columns round a sunk font. No lamb or stags: their donation is dated near or after AD 324. */
 export function baptisteryFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, "east"), { p } = s, r = Math.min(s.halfU, s.halfV);
   s.disc(0, 0, r * 0.95, 0, p.floor);
@@ -59,20 +52,14 @@ export function baptisteryFixtures(frame: PlaceFrame): FloorFixtures[] {
     const a = (i * Math.PI) / 4 + Math.PI / 8;
     s.column(Math.cos(a) * 6.6, Math.sin(a) * 6.6, 0, 0.45, 4.2, "corinthian", p.porphyry, p.gilt);
   }
-  for (let i = 0; i < 7; i++) {
-    const a = (i * 2 * Math.PI) / 7;
-    s.box(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0.5, 0.35, 0.35, 0.6, p.gilt);
-  }
-  s.statue(0, -0.4, { heightM: 1.0, pose: "standing", attribute: "none", body: p.gilt, accent: p.gilt, baseM: 0.5, pedestalH: 0.5, pedestalStone: p.porphyry });
-  s.statue(r * 0.7, 0, { heightM: 1.5, pose: "draped", body: p.gilt, accent: p.gilt, pedestalH: 0.6, pedestalStone: p.marble, yawDeg: 180 });
-  s.label("Font, the golden lamb and seven silver stags (reconstructed from the Liber Pontificalis)", 0, 0, 2.0);
+  s.label("Sunk font (the later gifts of the Liber Pontificalis are not drawn)", 0, 0, 2.0);
   s.label("Eight porphyry columns (reconstructed)", r * 0.6, r * 0.5, 4.4);
   return s.faces();
 }
 
-/** The cella of the Divus Claudius temple on the Claudium terrace: colossal enthroned Claudius, altar, portico stubs, basin. */
+/** The cella of the Divus Claudius temple at the centre of the Claudium terrace (so the cutaway opens on it): colossal enthroned Claudius, altar, portico stubs, basin. */
 export function claudiumFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV, tv = -hv + 34;
+  const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV, tv = 0;
   s.slab(-hu * 0.9, hu * 0.9, -hv * 0.9, hv * 0.9, 0, p.floor, 0.04);
   s.slab(-26, 26, tv - 14, tv + 14, 0.05, p.giallo, 0.04);
   for (const u of ROW(8, -24, 24)) for (const side of [-1, 1]) s.stub(u, tv + side * 13.5, 0, 0.6, 4.5, p.marble);
