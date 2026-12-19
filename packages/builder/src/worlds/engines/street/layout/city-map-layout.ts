@@ -30,10 +30,7 @@ import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
 import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
-import {
-  adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops,
-  type RealTransitPlacement, type RealTransitPlacementData,
-} from "./city-stop-real.ts";
+import { adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";

@@ -7,6 +7,25 @@
     "description": "Mara and Julián stay in their third-floor flat during the March 2020 lockdown. Follow their neighbours across Almagro, from balconies to the supermarket.",
     "sceneRenderer": "city",
     "worldLayout": "buenos-aires-almagro",
+    "mapArea": {
+      "polygon": [
+        [-34.614378, -58.430315],
+        [-34.6132, -58.427753],
+        [-34.613915, -58.427268],
+        [-34.611135, -58.42122],
+        [-34.61088, -58.417669],
+        [-34.610494, -58.41771],
+        [-34.610359, -58.415831],
+        [-34.611905, -58.415667],
+        [-34.61204, -58.417546],
+        [-34.611653, -58.417587],
+        [-34.611894, -58.420937],
+        [-34.614593, -58.426808],
+        [-34.615308, -58.426323],
+        [-34.616486, -58.428884]
+      ],
+      "crop": true
+    },
     "behavior": "behavior/modern-city",
     "behaviorSettings": {
       "travelModes": [
