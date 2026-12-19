@@ -47,11 +47,15 @@ export function quantizations(files: readonly { path: string; size?: number }[])
   return [...main].map(([dtype, bytes]) => ({ dtype, bytes })).sort((a, b) => ORDER.indexOf(a.dtype) - ORDER.indexOf(b.dtype));
 }
 
+/** A repo's ONNX weights by quantization. The root listing is read first, so a repo without an onnx folder costs no
+ * failed request (the browser logs every 404 as an error). */
 export async function repoQuantizations(repo: string, send: Fetch = fetch): Promise<Quantization[]> {
-  const response = await send(HUB + "/" + repo + "/tree/main/onnx");
-  if (response.status === 404) return [];
-  if (!response.ok) throw Error("Could not read the model files.");
-  return quantizations(await response.json() as { path: string; size?: number }[]);
+  const listing = await send(HUB + "/" + repo + "/tree/main");
+  if (listing.status === 404) return [];
+  if (!listing.ok) throw Error("Could not read the model files.");
+  const root = await listing.json() as { type?: string; path: string }[];
+  if (!root.some((entry) => entry.type === "directory" && entry.path === "onnx")) return [];
+  return quantizations(await json<{ path: string; size?: number }[]>(HUB + "/" + repo + "/tree/main/onnx", send));
 }
 
 /** A WebLLM repo's download size: every file at its root. */

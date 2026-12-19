@@ -22,6 +22,23 @@ describe("Hugging Face Hub", () => {
     await expect(repoQuantizations("example/model", answer({}, 503))).rejects.toThrow();
   });
 
+  it("reads a repo's root first, so a repo without an onnx folder costs no failed request", async () => {
+    const asked: string[] = [];
+    const trees: Record<string, unknown> = {
+      "plain/model/tree/main": [{ type: "file", path: "README.md" }],
+      "onnx/model/tree/main": [{ type: "directory", path: "onnx" }],
+      "onnx/model/tree/main/onnx": [{ path: "onnx/model_q4.onnx", size: 919 }],
+    };
+    const send = (async (url: string | URL | Request) => {
+      const path = String(url).replace("https://huggingface.co/api/models/", "");
+      asked.push(path);
+      return path in trees ? Response.json(trees[path]) : new Response("", { status: 404 });
+    }) as typeof fetch;
+    expect(await repoQuantizations("plain/model", send)).toEqual([]);
+    expect(await repoQuantizations("onnx/model", send)).toEqual([{ dtype: "q4", bytes: 919 }]);
+    expect(asked).toEqual(["plain/model/tree/main", "onnx/model/tree/main", "onnx/model/tree/main/onnx"]);
+  });
+
   it("lists a repo's quantizations with their sizes, smallest-good first", () => {
     const files = [
       { path: "onnx/model.onnx", size: 315 }, { path: "onnx/model.onnx_data", size: 2090 }, { path: "onnx/model_q4f16.onnx", size: 570 },
