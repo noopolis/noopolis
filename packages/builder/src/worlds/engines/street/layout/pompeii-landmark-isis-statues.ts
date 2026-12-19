@@ -15,7 +15,7 @@ const CELLA_FLOOR_M = 2.15;
  * The Sacrarium doorway cuts the west wall at v 6.75..7.65, so the SW pedestal sits south of it.
  */
 export const ISIS_PLACEMENTS: readonly Placement[] = [
-  { id: "isis-portico-isis-mann976", u: -11.5, v: -8.3, facing: "+u" },
+  { id: "isis-portico-isis-mann976", u: -11.5, v: -9.35, facing: "+u" },
   { id: "isis-portico-venus-mann6298", u: -11.5, v: 8.5, facing: "+u" },
   { id: "isis-portico-herm-sorex", u: -10.2, v: 9.15, facing: "-v", footM: 0.5 },
   { id: "isis-harpocrates-shrine", u: 11.55, v: 0, z: 0.72, facing: "-u", baseM: 0, footM: 0.01 },
