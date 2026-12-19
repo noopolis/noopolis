@@ -1,12 +1,11 @@
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import type { CitySolids, Point2 } from "../../../shared/layout/index.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { capitolArches } from "./pompeii-landmark-square.ts";
-import { forumPoint } from "./pompeii-forum-frame.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
@@ -21,6 +20,19 @@ const boxAt = (m: CitySolids, f: LandmarkFrame, u: number, y: number, v: number,
   const [x, z] = f.at(u, v);
   m.box(x, y, z, l, h, w, col, f.yaw);
 };
+
+/** The footprint's extent across the frame axis along its centre line, in frame units: the real north and south walls. */
+export function forumSpanV(f: LandmarkFrame, ring: readonly Point2[], u = 0): readonly [lo: number, hi: number] {
+  const hits: number[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const au = (a[0] - f.cx) * f.u[0] + (a[1] - f.cz) * f.u[1], bu = (b[0] - f.cx) * f.u[0] + (b[1] - f.cz) * f.u[1];
+    if ((au - u) * (bu - u) > 0 || au === bu) continue;
+    const av = (a[0] - f.cx) * f.v[0] + (a[1] - f.cz) * f.v[1], bv = (b[0] - f.cx) * f.v[0] + (b[1] - f.cz) * f.v[1];
+    hits.push(av + ((u - au) / (bu - au)) * (bv - av));
+  }
+  return hits.length >= 2 ? [Math.min(...hits), Math.max(...hits)] : [-f.halfV, f.halfV];
+}
 
 const pedRoof = (m: CitySolids, f: LandmarkFrame, u: number, eave: number, v: number, l: number, rise: number, w: number, gable: string): number =>
   ancientPedimentRoof(m, subRect(f, u - l / 2, u + l / 2, v - w / 2, v + w / 2), eave, rise, {
@@ -62,9 +74,7 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
 
 /** Basilica of Pompeii (VIII.1.1): 55 m x 24 m judicial hall + eastern chalcidicum, 12-bay perimeter & clerestory nave. */
 export function drawBasilica(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame([
-    forumPoint(-91.6, 49.2), forumPoint(-26.6, 49.2), forumPoint(-26.6, 72.5), forumPoint(-91.6, 72.5),
-  ]), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const wallH = 3.4, clearH = 1.18;
@@ -118,11 +128,10 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
 
 /** Building of Eumachia (VII.9.1): monumental fullers' guild hall with chalcidicum, colonnaded court & apse. */
 export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame([
-    forumPoint(26.6, 6.6), forumPoint(89.4, 13.1), forumPoint(85.6, 50.7), forumPoint(22.8, 44.2),
-  ]), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.12);
+  // The shell spans the footprint frame like the interior (and the Basilica and Macellum), so painted walls and fixtures agree.
+  const cu = 0, cv = 0, len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const h = 3.15, wing = Math.min(2.8, wid * 0.2);
   prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
@@ -150,28 +159,28 @@ export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): numbe
 
 /** Macellum (VII.9.8): central food market with tabernae porticoes and 12-columned tholos fish pavilion. */
 export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame([
-    forumPoint(25, -71.7), forumPoint(74, -66.8), forumPoint(71, -36.8), forumPoint(22, -41.7),
-  ]), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+  // The north and south ranges stand on the footprint's real north and south walls (the south edge is notched).
+  const [vLo, vHi] = forumSpanV(f, outer), len = f.halfU * 1.94, wid = vHi - vLo, cv = (vLo + vHi) / 2;
   const h = 2.65, shopD = Math.min(2.4, wid * 0.18);
   prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.12, side * (wid / 2 - shopD / 2), len, h, shopD, side < 0 ? C.ochre : C.pompeianRed);
-    boxAt(m, f, 0, base + 0.12 + h, side * (wid / 2 - shopD / 2), len + 0.12, 0.22, shopD + 0.16, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.36, side * (wid / 2 - shopD - 0.2)), f.at(len * 0.36, side * (wid / 2 - shopD - 0.2)), 8, base + 0.12, h * 0.9, 0.13, "tuscan", C.marble, C.marbleShade, f.yaw);
+    const edge = side < 0 ? vLo : vHi, wing = edge - side * (shopD / 2), inner = edge - side * (shopD + 0.2);
+    boxAt(m, f, 0, base + 0.12, wing, len, h, shopD, side < 0 ? C.ochre : C.pompeianRed);
+    boxAt(m, f, 0, base + 0.12 + h, wing, len + 0.12, 0.22, shopD + 0.16, C.terracotta);
+    ancientColumnRow(m, f.at(-len * 0.36, inner), f.at(len * 0.36, inner), 8, base + 0.12, h * 0.9, 0.13, "tuscan", C.marble, C.marbleShade, f.yaw);
   }
   const eastSign = f.u[0] >= 0 ? 1 : -1;
-  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.12, 0, shopD * 1.2, h + 0.7, wid * 0.94, C.brick);
-  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.82 + h, 0, shopD * 1.3, 0.24, wid * 0.96, C.terracotta);
+  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.12, cv, shopD * 1.2, h + 0.7, wid * 0.94, C.brick);
+  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.82 + h, cv, shopD * 1.3, 0.24, wid * 0.96, C.terracotta);
   // Central 12-columned tholos fish pavilion with conical terracotta roof.
   const r = Math.min(2.65, Math.min(len, wid) * 0.20), tH = 2.55;
-  const [tx, tz] = f.at(0, 0);
+  const [tx, tz] = f.at(0, cv);
   lathe(m, tx, tz, [[r, base + 0.12], [r, base + 0.42], [0, base + 0.42]], 12, C.marble);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12;
-    const [cx, cz] = f.at(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86);
+    const [cx, cz] = f.at(Math.cos(a) * r * 0.86, cv + Math.sin(a) * r * 0.86);
     ancientColumn(m, cx, base + 0.42, cz, 0.13, tH, "tuscan", C.marble, C.marbleShade, a);
   }
   lathe(m, tx, tz, [[r * 1.08, base + 0.42 + tH], [r * 0.54, base + 0.42 + tH + 0.72], [0, base + 0.42 + tH + 1.32]], 12, C.terracotta);

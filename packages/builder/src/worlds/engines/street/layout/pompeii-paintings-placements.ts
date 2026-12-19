@@ -16,9 +16,9 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { findCityById } from "./city-registry.ts";
-import { forumPoint } from "./pompeii-forum-frame.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
+import { forumSpanV } from "./pompeii-landmark-forum.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
 import { isisInscriptionWallSegment, placeIsisRoomPaintings, placeIsisStreetPaintings } from "./pompeii-paintings-isis.ts";
@@ -45,19 +45,9 @@ function namedBuildings(map: CityMap): Map<string, MapBuilding> {
   return byName;
 }
 
-// Matches exact forumPoint frames from pompeii-landmark-forum.ts so paintings and notices sit flush on Forum walls.
-function forumLandmarkFrame(b: MapBuilding): LandmarkFrame {
-  if (b.name === "Basilica of Pompeii") {
-    return landmarkFrame([forumPoint(-91.6, 49.2), forumPoint(-26.6, 49.2), forumPoint(-26.6, 72.5), forumPoint(-91.6, 72.5)]);
-  }
-  if (b.name === "Building of Eumachia") {
-    return landmarkFrame([forumPoint(26.6, 6.6), forumPoint(89.4, 13.1), forumPoint(85.6, 50.7), forumPoint(22.8, 44.2)]);
-  }
-  if (b.name === "Macellum") {
-    return landmarkFrame([forumPoint(25, -71.7), forumPoint(74, -66.8), forumPoint(71, -36.8), forumPoint(22, -41.7)]);
-  }
-  return landmarkFrame(b.rings[0] ?? []);
-}
+// Landmark frames come straight from each building's footprint (b.rings[0]), the same frame the exterior and interior
+// builders use, so a later rebake of the footprint moves exterior, painted walls and interior together.
+const forumLandmarkFrame = (b: MapBuilding): LandmarkFrame => landmarkFrame(b.rings[0] ?? []);
 
 function outerNormal(a: Point2, b: Point2, rings: readonly (readonly Point2[])[]): Point2 {
   const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
@@ -211,7 +201,7 @@ function addFrameFloor(
 function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): void {
   const get = (name: string): MapBuilding | undefined => byName.get(name.toLowerCase());
 
-  // Basilica of Pompeii (VIII.1.1): First Style moulded stucco masonry blocks on perimeter walls.
+  // Basilica of Pompeii (VIII.1.1): First Style moulded stucco masonry blocks on the perimeter walls.
   const basilica = get("Basilica of Pompeii");
   if (basilica?.rings[0]) {
     const f = forumLandmarkFrame(basilica), base = landmarkBaseY(map, basilica) + 0.36;
@@ -219,6 +209,9 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
     for (const side of [-1, 1] as const) {
       addFrameWall(quads, f, -len * 0.44, side * wid * 0.5, len * 0.44, side * wid * 0.5, 0, side, base + 0.72, base + 3.25,
         `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}`, "VIII.1.1", "first", basilica.index, "street", false);
+      // The same First Style wall seen from the nave, on the inner face of the perimeter wall.
+      addFrameWall(quads, f, -len * 0.44, side * wid * 0.5, len * 0.44, side * wid * 0.5, 0, -side, base + 0.72, base + 3.25,
+        `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}/nave`, "VIII.1.1", "first", basilica.index, "street", false);
     }
   }
 
@@ -238,7 +231,7 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
       "r7-i8-p1/jupiter/floor", "VII.8.1a", "opus-sectile", jupiter.index, "street", false);
   }
 
-  // Temple of Apollo (VII.7.32): Fourth Style portico walls + polychrome opus sectile temenos pavement.
+  // Temple of Apollo (VII.7.32): Fourth Style portico walls (the opus sectile floor belongs to the cella and lives in the interior).
   const apollo = get("Temple of Apollo");
   if (apollo?.rings[0]) {
     const f = forumLandmarkFrame(apollo), base = landmarkBaseY(map, apollo) + 0.14;
@@ -248,19 +241,17 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
       addFrameWall(quads, f, cu - len * 0.44, innerV, cu + len * 0.44, innerV, 0, -side, base + 0.04, base + 2.1,
         `r7-i7-p32/apollo/portico/${side > 0 ? 0 : 1}`, "VII.7.32", "fourth-red-yellow", apollo.index, "street", false);
     }
-    addFrameFloor(quads, f, cu, cv, base + 0.02, len * 0.55, wid * 0.52,
-      "r7-i7-p32/apollo/floor", "VII.7.32", "opus-sectile", apollo.index, "street", false);
   }
 
   // Building of Eumachia (VII.9.1): Third Style black (Boscotrecase) & cinnabar red interior portico walls.
   const eumachia = get("Building of Eumachia");
   if (eumachia?.rings[0]) {
+    // Inner face of the perimeter wall: the outer wall plane of the shell, facing into the cryptoporticus.
     const f = forumLandmarkFrame(eumachia), base = landmarkBaseY(map, eumachia) + 0.14;
-    const { cu, cv, len, wid } = inscribedRect(f, eumachia.rings[0], 0.12);
-    const wing = Math.min(2.8, wid * 0.2);
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
     for (const side of [-1, 1] as const) {
-      const innerV = cv + side * (wid / 2 - wing);
-      addFrameWall(quads, f, cu - len * 0.38, innerV, cu + len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
+      const innerV = side * (wid / 2);
+      addFrameWall(quads, f, -len * 0.38, innerV, len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
         `r7-i9-p1/eumachia/portico/${side > 0 ? 0 : 1}`, "VII.9.1", side > 0 ? "third-black" : "third-red", eumachia.index, "street", false);
     }
   }
@@ -269,9 +260,10 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   const macellum = get("Macellum");
   if (macellum?.rings[0]) {
     const f = forumLandmarkFrame(macellum), base = landmarkBaseY(map, macellum) + 0.12;
-    const len = f.halfU * 1.94, wid = f.halfV * 1.94, shopD = Math.min(2.4, wid * 0.18);
+    // Inner face of the north and south perimeter walls, on the footprint's real edges (the south edge is notched).
+    const len = f.halfU * 1.94, span = forumSpanV(f, macellum.rings[0]);
     for (const side of [-1, 1] as const) {
-      const innerV = side * (wid * 0.5 - shopD);
+      const innerV = side < 0 ? span[0] : span[1];
       addFrameWall(quads, f, -len * 0.36, innerV, len * 0.36, innerV, 0, -side, base + 0.04, base + 2.55,
         `r7-i9-p8/macellum/portico/${side > 0 ? 0 : 1}`, "VII.9.8", "fourth-red-yellow", macellum.index, "street", false,
         PaintingAtlasLayer.artworkStillLife);
