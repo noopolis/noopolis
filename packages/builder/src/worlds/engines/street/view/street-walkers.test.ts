@@ -212,7 +212,7 @@ describe("street walkers LOD and crowd assembly", () => {
       crowd: { at: { [house.id]: 12 }, travelling: 0 },
       recordedCohortMoving: 0,
       renderTick: 0,
-      overlay: { id: house.id, first: 0, end: 0, amount: 1, layers: [], focus: { floor: house.shell.base } },
+      overlay: { id: house.id, first: 0, end: 0, amount: 1, layers: [], focus: { floor: house.shell.base, ring: [] } },
       selectedId: null,
     });
     assert.equal(res.robots.filter((r) => String(r.id).startsWith("crowd-at.")).length, 0);

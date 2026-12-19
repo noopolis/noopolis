@@ -44,10 +44,8 @@ function assignFlatBedrooms(level: StreetRoom[], own: readonly StreetRoom[]): vo
     if (i < beds.length) {
       const keepName = bed.name;
       Object.assign(bed, room, { name: keepName || room.name, people: [...room.people] });
-      delete bed.sleepers;
     } else {
       bed.people.push(...room.people);
-      delete bed.sleepers;
     }
   }
 }
