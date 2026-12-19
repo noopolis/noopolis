@@ -11,8 +11,9 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { romanStaffRooms, room } from "./city-map-rooms.ts";
 import { centralBathsCutaway, drawCentralBathsUnfinished, palaestraBathsCutaway } from "./pompeii-baths-interiors.ts";
-import { arenaFixtures, templeFixtures } from "./pompeii-landmark-interiors.ts";
-import { openStaffRooms, pompeiiBathsOpenFinish } from "./pompeii-work-leisure-kit.ts";
+import { templeFixtures } from "./pompeii-landmark-interiors.ts";
+import { samnitePalaestraCutaway } from "./pompeii-palaestra-interiors.ts";
+import { openStaffRooms, pompeiiBathsOpenFinish, pompeiiLeisureOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -313,14 +314,14 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
   },
   "pompeii/samnite-palaestra": {
     draw: drawSamnitePalaestra, top: 3.8, noRoofName: true,
-    plan(_map, b, own) {
+    plan(map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Samnite Palaestra Yard"), room("meeting", "West Exedra"), ...romanStaffRooms(own, "Palaestra Chamber")]],
-        spare: cycle([["passage", "North Doric Portico"], ["passage", "South Doric Portico"], ["storage", "Oiling Room"]]),
-        storeys: 1, eave: 3.0, axis, hall: { width: Math.min(8, width * 0.5), through: b.centre },
-        finish: pompeiiCivicFinish, what: "Area et porticus of Vibius Vinicus (VIII.7.29): Samnite Palaestra with Doric colonnade",
-        fixtures: (frame) => arenaFixtures(frame, "Samnite Palaestra"),
+        floors: [openStaffRooms(own)],
+        spare: cycle([["custom", ""]]),
+        storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 3.0, axis, hall: { width: Math.min(8, width * 0.5), through: b.centre },
+        finish: pompeiiLeisureOpenFinish, what: "Area et porticus of Vibius Vinicus (VIII.7.29): Samnite Palaestra with Doric colonnade",
+        fixtures: samnitePalaestraCutaway(map, b),
       };
     },
   },
