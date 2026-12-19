@@ -74,7 +74,7 @@ function makeAventineLandmark(spec: AventineLandmarkSpec): MapLandmark {
         floors.push([
           room("living", f === 1 ? "Triclinium" : `Cenaculum Flat ${f}`),
           room("bedroom", f === 1 ? "Master Cubiculum" : `Upper Cubiculum ${f}`),
-          room("passage", `Floor ${f + 1} Corridor`),
+          room("reception", `Floor ${f + 1} Corridor`),
         ]);
       }
       const baseFinish = spec.finish ?? ROME_BRICK_LOOK.finish;
@@ -114,13 +114,13 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/mithraeum-caracalla": makeAventineLandmark({
     draw: drawAventineMithraeum, top: MITHRAEUM_TOP, eave: 6, hallFrac: 0.68, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
     what: "Mithraeum of the Baths of Caracalla: Rome's largest vaulted mithraeum with reclining banquet podia, fossa sanguinis pit and tauroctony relief",
-    rooms: [["chapel", "Vaulted Speleum"], ["passage", "Initiates Vestibule"]],
+    rooms: [["chapel", "Vaulted Speleum"], ["chapel", "Initiates Vestibule"]],
     fixtures: mithraeumFixtures(true),
   }),
   "rome/domus-vigna-guidi": makeAventineLandmark({
     draw: drawVignaGuidiRuin, top: VIGNA_GUIDI_TOP, eave: 2, noDoor: true,
     what: "Domus di Vigna Guidi (AD 320 buried trace): Hadrianic house demolished and buried under the Baths of Caracalla terrace in AD 212",
-    rooms: [["passage", "Buried Hadrianic Footings"]],
+    rooms: [["reception", "Buried Hadrianic Footings"]],
   }),
   "rome/domus-cilonis": makeAventineLandmark({
     draw: (m, map, b) => drawAventineDomus(m, map, b, true), top: DOMUS_AV_TOP, eave: 9, hallFrac: 0.68, openFloors: [0], noHallCheck: true,
@@ -132,7 +132,7 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/temple-bona-dea": makeAventineLandmark({
     draw: (m, map, b) => drawAventineTemple(m, map, b, "bona-dea"), top: TEMPLE_AV_TOP, eave: 9, noDoor: true, finish: ROME_TRAVERTINE_LOOK.finish,
     what: "Temple of Bona Dea Subsaxana: walled women's healing sanctuary beneath the northeast rock cliff of the Lesser Aventine",
-    rooms: [["chapel", "Cella of Bona Dea"], ["passage", "Herb Garden Court"]],
+    rooms: [["chapel", "Cella of Bona Dea"], ["chapel", "Herb Garden Court"]],
     fixtures: aventineTempleFixtures("standard"),
   }),
   "rome/castra-vigilum-iv": makeAventineLandmark({
@@ -144,12 +144,12 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/porta-naevia": makeAventineLandmark({
     draw: (m, map, b) => drawAventineArch(m, map, b, "naevia"), top: ARCH_TOP, eave: 7, noDoor: true,
     what: "Porta Naevia: Republican Servian Wall tufa gate on the Lesser Aventine ridge carrying Via Ardeatina south",
-    rooms: [["passage", "Via Ardeatina Gate Arch"]],
+    rooms: [["reception", "Via Ardeatina Gate Arch"]],
   }),
   "rome/servian-wall": makeAventineLandmark({
     draw: (m, map, b) => drawServianWall(m, map, b, b.name === "Servian Wall Piazza Albania"), top: SERVIAN_WALL_TOP, eave: 6, noDoor: true,
     what: "Servian Wall Aventine remnant: 4th-century BC Grotta Oscura tufa opus quadratum curtain (with 87 BC Piazza Albania catapult arch)",
-    rooms: [["passage", "Republican Tufa Curtain"]],
+    rooms: [["reception", "Republican Tufa Curtain"]],
   }),
 
   // --- Regio XIII: Emporium, Porticus Aemilia, Horrea, Monte Testaccio, Pyramid & Insula Emporii ---
@@ -181,7 +181,7 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/monte-testaccio": makeAventineLandmark({
     draw: drawMonteTestaccio, top: TESTACCIO_TOP, eave: 8, noDoor: true,
     what: "Mons Testaceus (Monte Testaccio): stratified mound of ~53 million broken Baetican Dressel 20 olive-oil amphorae rising 35 m above the Emporium",
-    rooms: [["passage", "Amphora Sherd Terraces"]],
+    rooms: [["reception", "Amphora Sherd Terraces"]],
   }),
   "rome/pyramid-cestius": makeAventineLandmark({
     draw: drawPyramidCestius, top: PYRAMID_TOP, eave: 12, hallFrac: 0.48, openFloors: [0], noHallCheck: true, noDoor: true,
@@ -193,13 +193,13 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/arco-san-lazzaro": makeAventineLandmark({
     draw: (m, map, b) => drawAventineArch(m, map, b, "san-lazzaro"), top: ARCH_TOP, eave: 7, noDoor: true,
     what: "Arco di San Lazzaro: brick-and-tufa street archway spanning the Via Ostiensis entry to the Emporium warehouse quarter",
-    rooms: [["passage", "Emporium Vaulted Arch"]],
+    rooms: [["reception", "Emporium Vaulted Arch"]],
   }),
   "rome/insula-emporii": makeAventineLandmark({
     draw: (m, map, b) => drawAncientInsula(m, map, b, ROME_BRICK_LOOK, { storeys: 4, flatRoof: true, portico: true, leanUpper: true }),
     top: m2u(18.5), eave: 14, storeys: 4,
     what: "Insula Emporii: four-storey Regio XIII brick commercial tenement on Via Ostiensis with street tabernae, wine counter and upper cenacula flats",
-    rooms: [["shop-floor", "Taberna"], ["passage", "Brick Stairwell"], ["storage", "Amphora Loft"]],
+    rooms: [["shop-floor", "Taberna"], ["reception", "Brick Stairwell"], ["storage", "Amphora Loft"]],
     fixtures: aventineInsulaFixtures(4),
   }),
 
@@ -208,7 +208,7 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
     draw: (m, map, b) => drawAventineTemple(m, map, b, "diana"), top: DIANA_TOP, eave: 12, hallFrac: 0.7, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel",
     finish: ROME_MARBLE_LOOK.finish,
     what: "Temple of Diana Aventina (FUR fr. 22): dipteral octastyle marble federal sanctuary with Ephesian wooden xoanon and bronze Lex Icilia stele",
-    rooms: [["chapel", "Cella of Diana Aventina"], ["passage", "Dipteral Marble Pronaos"]],
+    rooms: [["chapel", "Cella of Diana Aventina"], ["chapel", "Dipteral Marble Pronaos"]],
     fixtures: aventineTempleFixtures("diana"),
   }),
   "rome/temple-minerva-aventina": makeAventineLandmark({
@@ -239,13 +239,13 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/dolocenum": makeAventineLandmark({
     draw: (m, map, b) => drawAventineTemple(m, map, b, "dolocenum"), top: DOLOCENUM_TOP, eave: 7, hallFrac: 0.7, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
     what: "Dolocenum (excavated 1935): brick Aventine sanctuary of Jupiter Optimus Maximus Dolichenus on a bull and Juno Dolichena with triple cult shrines",
-    rooms: [["chapel", "Triple Shrine of Jupiter Dolichenus"], ["passage", "Sacrificial Forecourt"]],
+    rooms: [["chapel", "Triple Shrine of Jupiter Dolichenus"], ["chapel", "Sacrificial Forecourt"]],
     fixtures: aventineTempleFixtures("dolocenum"),
   }),
   "rome/mithraeum-santa-prisca": makeAventineLandmark({
     draw: drawAventineMithraeum, top: MITHRAEUM_TOP, eave: 6, hallFrac: 0.68, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
     what: "Mithraeum beneath Santa Prisca: excavated vaulted cult nave with painted initiatory processions, banquet podia and stucco tauroctony niche",
-    rooms: [["chapel", "Santa Prisca Mithraeum Nave"], ["passage", "Mithraic Cryptoporticus"]],
+    rooms: [["chapel", "Santa Prisca Mithraeum Nave"], ["chapel", "Mithraic Cryptoporticus"]],
     fixtures: mithraeumFixtures(false),
   }),
   "rome/baths-of-decius": makeAventineLandmark({
@@ -278,7 +278,7 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/porta-trigemina": makeAventineLandmark({
     draw: (m, map, b) => drawAventineArch(m, map, b, "trigemina"), top: ARCH_TOP, eave: 8, noDoor: true,
     what: "Porta Trigemina: triple-arched Republican Servian travertine gate linking the Forum Boarium to Via Ostiensis and the Emporium",
-    rooms: [["passage", "Triple Via Ostiensis Archways"]],
+    rooms: [["reception", "Triple Via Ostiensis Archways"]],
   }),
 
   // --- Southern Aurelian Wall Gates (AD 275-320 pre-Honorian phase, clamped attic gallery windows) ---
@@ -286,14 +286,14 @@ export const romeAventineLandmarks: Readonly<Record<string, MapLandmark>> = {
     draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 2, heightM: 10.8, towerRadiusM: 3.8, outwardSign: 1, clampGallery: true }),
     top: m2u(15.2), eave: 8, hallFrac: 0.64, openFloors: [0], noHallCheck: true, noDoor: true,
     what: "Porta Ostiensis (AD 320 pre-Honorian phase): twin-arch Aurelian Wall highway gate beside the Pyramid of Cestius guarding Via Ostiensis",
-    rooms: [["passage", "Twin Via Ostiensis Carriageway"]],
+    rooms: [["reception", "Twin Via Ostiensis Carriageway"]],
     fixtures: aventineGateFixtures,
   }),
   "rome/porta-ardeatina": makeAventineLandmark({
     draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 1, heightM: 10.2, towerRadiusM: 3.5, outwardSign: 1, clampGallery: true }),
     top: m2u(14.5), eave: 8, hallFrac: 0.6, openFloors: [0], noHallCheck: true, noDoor: true,
     what: "Porta Ardeatina (AD 320 pre-1538 phase): travertine-faced Aurelian Wall gate spanning Via Ardeatina before the 1538 Sangallo bastion",
-    rooms: [["passage", "Via Ardeatina Gate Vault"]],
+    rooms: [["reception", "Via Ardeatina Gate Vault"]],
     fixtures: aventineGateFixtures,
   }),
 };

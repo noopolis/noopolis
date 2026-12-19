@@ -12,7 +12,7 @@ import { ancientColumnRow, ancientPodiumTemple, subRect } from "./ancient-buildi
 import { ancientFrame } from "./ancient-frame.ts";
 import { enthronedStatue, standingStatue } from "./ancient-statue-kit.ts";
 import {
-  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth,
+  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -21,6 +21,12 @@ import {
 } from "./skin-rome-landmarks.ts";
 
 const m2u = (metres: number): number => metres / M;
+/** Normalises landmarkFrame so +v always points south/southwest (v[1] > 0) for deterministic solar/facade orientation. */
+function southFrame(outer: readonly [number, number][]): LandmarkFrame {
+  const f = landmarkFrame(outer);
+  if (f.v[1] >= 0) return f;
+  return { ...f, u: [-f.u[0], -f.u[1]], v: [-f.v[0], -f.v[1]], yaw: f.yaw + Math.PI, at: (su, sv) => f.at(-su, -sv) };
+}
 
 export const CARACALLA_TOP = m2u(38.5);
 export const CARACALLA_CISTERN_TOP = m2u(15.2);
@@ -36,7 +42,7 @@ export const VIGNA_GUIDI_TOP = m2u(1.4);
 
 /** Baths of Caracalla (Thermae Antoninianae): 220 x 114 m bath block + projecting 35 m circular domed Caldarium. */
 export function drawBathsOfCaracalla(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = southFrame(outer), y0 = landmarkBaseY(map, b);
   const B = ROME_BRICK_LOOK, L = ROME_MARBLE_LOOK, S = ROME_STONES;
   const brick = ancientPaint("latericium", B.brick);
   const marble = ancientPaint("whiteMarble", L.marble);
@@ -83,7 +89,6 @@ export function drawBathsOfCaracalla(m: CitySolids, map: CityMap, b: MapBuilding
   // Central monumental 3-bay cross-vaulted Frigidarium clerestory rising 32.5 m with glazed Diocletianic thermal lunettes!
   const frigRing = subRect(f, -m2u(30), m2u(30), mainV0 + m2u(30), mainV1 - m2u(20));
   prism(m, frigRing, y0 + bodyH, y0 + frigH, brick, roof);
-  const frigMidV = (mainV0 + m2u(30) + mainV1 - m2u(20)) * 0.5;
   for (const side of [-1, 1] as const) {
     for (const du of [-18, 0, 18]) {
       const [wx, wz] = f.at(m2u(du), side > 0 ? mainV1 - m2u(20) + m2u(0.25) : mainV0 + m2u(30) - m2u(0.25));
@@ -133,24 +138,22 @@ export function drawBathsOfCaracalla(m: CitySolids, map: CityMap, b: MapBuilding
   // Arched sun-catching south thermal windows spaced around the circular Caldarium drum.
   for (let i = 0; i < 7; i++) {
     const ang = f.yaw + Math.PI * 0.12 + (Math.PI * 0.76 * i) / 6;
-    const wx = calX + Math.cos(ang) * (calR * 1.01);
-    const wz = calZ + Math.sin(ang) * (calR * 1.01);
+    const wx = calX + Math.cos(ang) * (calR * 1.01), wz = calZ + Math.sin(ang) * (calR * 1.01);
     m.box(wx, y0 + m2u(8.5), wz, m2u(0.55), m2u(9.2), m2u(4.4), i % 2 === 0 ? illuminated(B.dark) : B.dark, ang);
   }
-  void frigMidV;
   return domePeak + m2u(0.6);
 }
 
 /** Baths of Caracalla SW Piscina Thermarum cistern & curved stadium hemicycle (185 x 34 m). */
 export function drawCaracallaCistern(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = southFrame(outer), y0 = landmarkBaseY(map, b);
   const B = ROME_BRICK_LOOK;
   const brick = ancientPaint("latericium", B.brick), trav = ancientPaint("limestone", B.trim);
-  const marble = ancientPaint("whiteMarble", ROME_MARBLE_LOOK.marble);
+  const roof = ancientPaint("terracotta", B.roof), marble = ancientPaint("whiteMarble", ROME_MARBLE_LOOK.marble);
   const h1 = m2u(7.0), h2 = m2u(13.5);
 
   retainingPlinth(m, map, outer, y0, brick);
-  prism(m, outer, y0, y0 + h2, brick, trav);
+  prism(m, outer, y0, y0 + h2, brick, roof);
   for (const e of edgesOf(outer)) {
     band(m, e, y0 + h1, m2u(0.5), 0.16, trav);
     band(m, e, y0 + h2 - m2u(0.55), m2u(0.55), 0.18, trav);

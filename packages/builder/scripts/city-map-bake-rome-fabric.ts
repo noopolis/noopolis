@@ -134,15 +134,17 @@ const URBAN_ZONES: readonly Zone[] = [
   { id: "oppian", bounds: [41.8900, 12.4935, 41.8937, 12.4984], bearingDeg: 18, kind: "domus" },
   // Caelian Hill aristocratic domus south of Colosseum & along Arcus Neroniani.
   { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
-  // Aventine Greater & Lesser Hill aristocratic domus and Regio XIII Emporium commercial insulae / horrea (intra-mural).
-  { id: "aventine", bounds: [41.8820, 12.4796, 41.8860, 12.4875], bearingDeg: 22, kind: "domus" },
-  { id: "aventine-lesser", bounds: [41.8776, 12.4824, 41.8826, 12.4906], bearingDeg: -26, kind: "domus" },
-  { id: "aventine-emporium-insulae", bounds: [41.8772, 12.4765, 41.8834, 12.4812], bearingDeg: -22, kind: "insula" },
-  { id: "aventine-testaccio-horrea", bounds: [41.8758, 12.4718, 41.8788, 12.4788], bearingDeg: -34, kind: "horrea" },
+  // Aventine northern slope aristocratic domus overlooking Circus Maximus (kept in original PRNG slot).
+  { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
   // Transtiberim (Regio XIV): intra-mural working-class insulae and Via Portuensis riverfront horrea (clear of Tiber Island).
   { id: "transtiberim-north", bounds: [41.8892, 12.4675, 41.8919, 12.4755], bearingDeg: -12, kind: "insula" },
   { id: "transtiberim-central", bounds: [41.8862, 12.4685, 41.8895, 12.4785], bearingDeg: -12, kind: "insula" },
   { id: "transtiberim-portuensis", bounds: [41.8842, 12.4735, 41.8870, 12.4782], bearingDeg: -34, kind: "horrea" },
+  // Aventine southern crest, Lesser Aventine, Emporium insulae & Testaccio horrea (appended after Transtiberim).
+  { id: "aventine-greater-south", bounds: [41.8818, 12.4796, 41.8838, 12.4875], bearingDeg: 22, kind: "domus" },
+  { id: "aventine-lesser", bounds: [41.8776, 12.4824, 41.8826, 12.4906], bearingDeg: -26, kind: "domus" },
+  { id: "aventine-emporium-insulae", bounds: [41.8772, 12.4765, 41.8834, 12.4812], bearingDeg: -22, kind: "insula" },
+  { id: "aventine-testaccio-horrea", bounds: [41.8758, 12.4718, 41.8788, 12.4788], bearingDeg: -34, kind: "horrea" },
 ];
 
 /** Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households. */
@@ -222,99 +224,107 @@ export function buildUrbanFabric(
     if (!ok) throw Error("Failed to place anchored Roman household parcel: " + hp.name);
   }
 
-  // Phase 2: Tight street-fronting insula/domus ribbons directly facing every attested Roman street.
-  for (const way of ways) {
-    if (!way.fabric || (way.flags ?? 0) & WAY_BRIDGE) continue;
-    const isDomusWay = way.fabric === "domus";
-    const halfWayM = (way.widthM ?? 7.5) * 0.5;
-    for (let i = 0; i + 1 < way.points.length; i++) {
-      const a = way.points[i]!, b = way.points[i + 1]!;
-      const dx = b[0] - a[0], dz = b[1] - a[1], segLenM = Math.hypot(dx, dz) * CITY_UNIT;
-      if (segLenM < 18) continue;
-      const ux = dx / (segLenM / CITY_UNIT), uz = dz / (segLenM / CITY_UNIT);
-      const nx = -uz, nz = ux;
-      const bearingDeg = (Math.atan2(uz, ux) * 180) / Math.PI;
+  // Phase 2 helper: Tight street-fronting insula/domus ribbons directly facing every attested Roman street.
+  const placeWayRibbons = (list: readonly RawWay[]): void => {
+    for (const way of list) {
+      if (!way.fabric || (way.flags ?? 0) & WAY_BRIDGE) continue;
+      const isDomusWay = way.fabric === "domus";
+      const halfWayM = (way.widthM ?? 7.5) * 0.5;
+      for (let i = 0; i + 1 < way.points.length; i++) {
+        const a = way.points[i]!, b = way.points[i + 1]!;
+        const dx = b[0] - a[0], dz = b[1] - a[1], segLenM = Math.hypot(dx, dz) * CITY_UNIT;
+        if (segLenM < 18) continue;
+        const ux = dx / (segLenM / CITY_UNIT), uz = dz / (segLenM / CITY_UNIT);
+        const nx = -uz, nz = ux;
+        const bearingDeg = (Math.atan2(uz, ux) * 180) / Math.PI;
 
-      for (const side of [-1, 1] as const) {
-        let cursorM = 7;
-        let lotInBlock = 0;
-        while (cursorM < segLenM - 12) {
-          const wM = isDomusWay ? 26 + rand() * 6 : 19.5 + rand() * 6.5;
-          const dM = isDomusWay ? 22 + rand() * 5 : 17.5 + rand() * 4.5;
-          const alongM = cursorM + wM * 0.5;
-          if (alongM + wM * 0.5 > segLenM - 5) break;
-          const offsetM = halfWayM + 1.55 + dM * 0.5;
-          const cx = a[0] + ux * metres(alongM) + nx * metres(offsetM * side);
-          const cz = a[1] + uz * metres(alongM) + nz * metres(offsetM * side);
-          if (isDomusWay && rand() < 0.78) {
-            const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, bearingDeg);
-            tryPlace(rings, "house", "hipped", 9.0 + rand() * 2.2, 1.1, 1.0);
-          } else {
-            const rings = [rectRing(cx, cz, wM, dM, bearingDeg)];
-            const use: RawBuilding["use"] = rand() < 0.28 ? "shop" : "house";
-            const flat = rand() < 0.42;
-            // 4 to 6 floors: 15.2 to 21.0 m eaves (flat) or 16.5 to 22.0 m ridge (low-pitch terracotta).
-            const heightM = flat ? 15.2 + rand() * 5.8 : 16.8 + rand() * 5.2;
-            tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.1, 1.0);
+        for (const side of [-1, 1] as const) {
+          let cursorM = 7;
+          let lotInBlock = 0;
+          while (cursorM < segLenM - 12) {
+            const wM = isDomusWay ? 26 + rand() * 6 : 19.5 + rand() * 6.5;
+            const dM = isDomusWay ? 22 + rand() * 5 : 17.5 + rand() * 4.5;
+            const alongM = cursorM + wM * 0.5;
+            if (alongM + wM * 0.5 > segLenM - 5) break;
+            const offsetM = halfWayM + 1.55 + dM * 0.5;
+            const cx = a[0] + ux * metres(alongM) + nx * metres(offsetM * side);
+            const cz = a[1] + uz * metres(alongM) + nz * metres(offsetM * side);
+            if (isDomusWay && rand() < 0.78) {
+              const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, bearingDeg);
+              tryPlace(rings, "house", "hipped", 9.0 + rand() * 2.2, 1.1, 1.0);
+            } else {
+              const rings = [rectRing(cx, cz, wM, dM, bearingDeg)];
+              const use: RawBuilding["use"] = rand() < 0.28 ? "shop" : "house";
+              const flat = rand() < 0.42;
+              const heightM = flat ? 15.2 + rand() * 5.8 : 16.8 + rand() * 5.2;
+              tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.1, 1.0);
+            }
+            lotInBlock++;
+            const alleyGap = lotInBlock % (isDomusWay ? 2 : 3 + (Math.floor(rand() * 2))) === 0 ? 3.2 : 0.25;
+            cursorM += wM + alleyGap;
           }
-          lotInBlock++;
-          // Tight party-wall adjacency (0.25 m) within a block; narrow 3.2 m Roman angiportus alley every 3-4 lots.
-          const alleyGap = lotInBlock % (isDomusWay ? 2 : 3 + (Math.floor(rand() * 2))) === 0 ? 3.2 : 0.25;
-          cursorM += wM + alleyGap;
         }
       }
     }
-  }
+  };
 
-  // Phase 3: Dense contiguous multi-lot city blocks filling zone interiors (minimal party-wall gap, narrow 3 m alleys).
-  for (const zone of URBAN_ZONES) {
-    const [x0, z1] = proj.project(zone.bounds[0], zone.bounds[1]);
-    const [x1, z0] = proj.project(zone.bounds[2], zone.bounds[3]);
-    const a = (zone.bearingDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
-    const cxZone = (x0 + x1) / 2, czZone = (z0 + z1) / 2;
-    const spanU = Math.hypot(x1 - x0, z1 - z0) * 0.58;
-    const spanV = spanU;
+  // Phase 3 helper: Dense contiguous multi-lot city blocks filling zone interiors (minimal party-wall gap, narrow 3 m alleys).
+  const placeZoneBlocks = (zones: readonly Zone[]): void => {
+    for (const zone of zones) {
+      const [x0, z1] = proj.project(zone.bounds[0], zone.bounds[1]);
+      const [x1, z0] = proj.project(zone.bounds[2], zone.bounds[3]);
+      const a = (zone.bearingDeg * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const cxZone = (x0 + x1) / 2, czZone = (z0 + z1) / 2;
+      const spanU = Math.hypot(x1 - x0, z1 - z0) * 0.58;
+      const spanV = spanU;
 
-    const isDomus = zone.kind === "domus";
-    const isHorrea = zone.kind === "horrea";
-    const lotW = isDomus ? 28.0 : isHorrea ? 28.0 : 23.5;
-    const lotD = isDomus ? 24.0 : isHorrea ? 22.0 : 20.5;
-    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 2;
-    const lotsPerBlockV = isDomus ? 2 : 2;
-    const partyGap = 0.25;
-    const alleyGap = isDomus ? 3.6 : 3.0;
-    const blockPitchU = lotsPerBlockU * lotW + (lotsPerBlockU - 1) * partyGap + alleyGap;
-    const blockPitchV = lotsPerBlockV * lotD + (lotsPerBlockV - 1) * partyGap + alleyGap;
+      const isDomus = zone.kind === "domus";
+      const isHorrea = zone.kind === "horrea";
+      const lotW = isDomus ? 28.0 : isHorrea ? 28.0 : 23.5;
+      const lotD = isDomus ? 24.0 : isHorrea ? 22.0 : 20.5;
+      const lotsPerBlockU = 2, lotsPerBlockV = 2;
+      const partyGap = 0.25;
+      const alleyGap = isDomus ? 3.6 : 3.0;
+      const blockPitchU = lotsPerBlockU * lotW + (lotsPerBlockU - 1) * partyGap + alleyGap;
+      const blockPitchV = lotsPerBlockV * lotD + (lotsPerBlockV - 1) * partyGap + alleyGap;
 
-    for (let bu = -spanU; bu <= spanU; bu += metres(blockPitchU)) {
-      for (let bv = -spanV; bv <= spanV; bv += metres(blockPitchV)) {
-        for (let lu = 0; lu < lotsPerBlockU; lu++) {
-          for (let lv = 0; lv < lotsPerBlockV; lv++) {
-            const u = bu + metres(lu * (lotW + partyGap) + lotW * 0.5);
-            const v = bv + metres(lv * (lotD + partyGap) + lotD * 0.5);
-            const cx = cxZone + u * ca - v * sa;
-            const cz = czZone + u * sa + v * ca;
-            if (cx < x0 || cx > x1 || cz < z0 || cz > z1) continue;
-            const wM = lotW - 0.1 - rand() * 0.6;
-            const dM = lotD - 0.1 - rand() * 0.6;
-            if (isDomus && rand() < 0.82) {
-              const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, zone.bearingDeg);
-              tryPlace(rings, "house", "hipped", 8.8 + rand() * 2.4, 1.3, 1.2);
-            } else if (isHorrea) {
-              const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
-              tryPlace(rings, "works", "hipped", 13.5 + rand() * 3.0, 1.3, 1.2);
-            } else {
-              const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
-              const use: RawBuilding["use"] = rand() < 0.24 ? "shop" : "house";
-              const flat = rand() < 0.4;
-              const heightM = flat ? 15.0 + rand() * 6.0 : 16.5 + rand() * 5.4;
-              tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.3, 1.2);
+      for (let bu = -spanU; bu <= spanU; bu += metres(blockPitchU)) {
+        for (let bv = -spanV; bv <= spanV; bv += metres(blockPitchV)) {
+          for (let lu = 0; lu < lotsPerBlockU; lu++) {
+            for (let lv = 0; lv < lotsPerBlockV; lv++) {
+              const u = bu + metres(lu * (lotW + partyGap) + lotW * 0.5);
+              const v = bv + metres(lv * (lotD + partyGap) + lotD * 0.5);
+              const cx = cxZone + u * ca - v * sa;
+              const cz = czZone + u * sa + v * ca;
+              if (cx < x0 || cx > x1 || cz < z0 || cz > z1) continue;
+              const wM = lotW - 0.1 - rand() * 0.6;
+              const dM = lotD - 0.1 - rand() * 0.6;
+              if (isDomus && rand() < 0.82) {
+                const rings = courtyardRings(cx, cz, wM, dM, 6.2 + rand() * 0.7, zone.bearingDeg);
+                tryPlace(rings, "house", "hipped", 8.8 + rand() * 2.4, 1.3, 1.2);
+              } else if (isHorrea) {
+                const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
+                tryPlace(rings, "works", "hipped", 13.5 + rand() * 3.0, 1.3, 1.2);
+              } else {
+                const rings = [rectRing(cx, cz, wM, dM, zone.bearingDeg)];
+                const use: RawBuilding["use"] = rand() < 0.24 ? "shop" : "house";
+                const flat = rand() < 0.4;
+                const heightM = flat ? 15.0 + rand() * 6.0 : 16.5 + rand() * 5.4;
+                tryPlace(rings, use, flat ? "flat" : rand() < 0.55 ? "gabled" : "hipped", heightM, 1.3, 1.2);
+              }
             }
           }
         }
       }
     }
-  }
+  };
+
+  // Run base Rome + Campus Martius + Transtiberim first so their PRNG sequence is 100% invariant when districts are added.
+  const baseZoneEnd = URBAN_ZONES.findIndex((z) => z.id === "aventine-greater-south");
+  placeWayRibbons(ways.filter((w) => !w.deferred));
+  placeZoneBlocks(baseZoneEnd < 0 ? URBAN_ZONES : URBAN_ZONES.slice(0, baseZoneEnd));
+  placeWayRibbons(ways.filter((w) => w.deferred));
+  if (baseZoneEnd >= 0) placeZoneBlocks(URBAN_ZONES.slice(baseZoneEnd));
   return out;
 }
 

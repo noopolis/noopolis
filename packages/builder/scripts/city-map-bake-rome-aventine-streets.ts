@@ -8,7 +8,7 @@ import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 
 interface RawCover { kind: CoverKind; name?: string; rings: P[][] }
-interface RawWay { kind: WayKind; flags?: number; name?: string; widthM?: number; fabric?: "insula" | "domus"; points: P[] }
+interface RawWay { kind: WayKind; flags?: number; name?: string; widthM?: number; fabric?: "insula" | "domus"; deferred?: true; points: P[] }
 
 /** Aventine, Emporium and Piscina Publica public plazas, sacred precincts and Baths of Caracalla gardens. */
 export function buildAventineCovers(proj: CityProjection): RawCover[] {
@@ -34,18 +34,17 @@ export function buildAventineCovers(proj: CityProjection): RawCover[] {
 export function buildAventineWays(
   proj: CityProjection,
   anchors: {
-    portusS: P;
-    circusSW: P;
+    ostiensisS: P;
+    aventineTop: P;
     circusS: P;
-    portaCapena: P;
     appiaS: P;
   },
 ): RawWay[] {
   const p = (lat: number, lon: number): P => proj.project(lat, lon);
   const way = (kind: WayKind, name: string | undefined, widthM: number, points: P[], extra: Partial<RawWay> = {}): RawWay =>
     ({ kind, ...(name && { name }), widthM, points, ...extra });
-  const insula = { fabric: "insula" } as const;
-  const domus = { fabric: "domus" } as const;
+  const insula = { fabric: "insula", deferred: true } as const;
+  const domus = { fabric: "domus", deferred: true } as const;
 
   const n = {
     // Via Ostiensis: Portus Tiberinus -> Porta Trigemina -> Arco di San Lazzaro -> Emporium -> Porta Ostiensis -> South.
@@ -122,12 +121,13 @@ export function buildAventineWays(
   };
 
   return [
-    // Via Ostiensis: continuous basalt freight artery from Portus Tiberinus through Porta Trigemina, Arco di San Lazzaro and Porta Ostiensis.
+    // Via Ostiensis intra-mural continuation from n.ostiensisS through Arco di San Lazzaro, Emporium and Porta Ostiensis.
     way("main", "Via Ostiensis", 9.0, [
-      anchors.portusS, n.trigeminaN, n.trigeminaS, n.ostiensisBend,
-      n.sanLazzaroN, n.sanLazzaroS, n.marmorataMid, n.galbanaE,
-      n.ostiensisPreGate, n.portaOstiensisIn, n.portaOstiensisOut, n.viaOstiensisSouth,
+      anchors.ostiensisS, n.sanLazzaroN, n.sanLazzaroS, n.marmorataMid, n.galbanaE,
+      n.ostiensisPreGate, n.portaOstiensisIn, n.portaOstiensisOut,
     ], insula),
+    // Extra-mural Via Ostiensis south of the Aurelian Wall (open countryside outside Porta Ostiensis, zero fabric ribbon).
+    way("main", "Via Ostiensis", 9.0, [n.portaOstiensisOut, n.viaOstiensisSouth]),
 
     // Emporium riverfront quay road and warehouse service grid (unnamed port arteries).
     way("street", undefined, 8.0, [
@@ -138,9 +138,9 @@ export function buildAventineWays(
     ]),
     way("street", undefined, 7.0, [n.testaccioNW, n.testaccioN]),
 
-    // Clivus Publicius: Republican paved climb from Circus Maximus up to the Greater Aventine temple precinct.
+    // Clivus Publicius summit continuation from n.aventineTop west to Diana Aventina & Armilustrium.
     way("street", "Clivus Publicius", 7.5, [
-      anchors.circusSW, n.publiciusMid, n.publiciusSuraW, n.publiciusCrestE, n.publiciusCrestW, n.armilustriN,
+      anchors.aventineTop, n.publiciusCrestE, n.publiciusCrestW, n.armilustriN,
     ], domus),
 
     // Vicus Armilustri: Greater Aventine crest road connecting Juno Regina, Diana, Decius and Dolocenum down to Via Ostiensis.
@@ -159,8 +159,10 @@ export function buildAventineWays(
     // Via Ardeatina: from Vicus Piscinae Publicae through Porta Naevia past Castra IV Vigilum to Porta Ardeatina.
     way("main", "Via Ardeatina", 8.0, [
       n.piscinaW, n.naeviaN, n.naeviaApproach, n.naeviaSouth, n.ardeatinaMid, n.ardeatinaPreGate,
-      n.portaArdeatinaIn, n.portaArdeatinaOut, n.viaArdeatinaSouth,
+      n.portaArdeatinaIn, n.portaArdeatinaOut,
     ], domus),
+    // Extra-mural Via Ardeatina south of the Aurelian Wall (open countryside outside Porta Ardeatina, zero fabric ribbon).
+    way("main", "Via Ardeatina", 8.0, [n.portaArdeatinaOut, n.viaArdeatinaSouth]),
     way("street", undefined, 6.5, [n.albaniaE, n.sanSabaE, n.naeviaSouth], domus),
 
     // Via Nova Antoniniana: Caracalla's grand paved boulevard framing the NE facade of the Baths of Caracalla.
@@ -168,9 +170,9 @@ export function buildAventineWays(
       n.piscinaN, n.viaNovaNW, n.viaNovaMid, n.viaNovaSE, n.viaAppiaMid,
     ]),
 
-    // Via Appia southern continuation from Porta Capena along the east flank of the Baths of Caracalla toward Porta Appia.
+    // Via Appia southern continuation from n.appiaS along the east flank of the Baths of Caracalla toward Porta Appia.
     way("main", "Via Appia", 10.0, [
-      anchors.portaCapena, anchors.appiaS, n.caracallaAppiaN, n.viaAppiaMid, n.viaAppiaSouth, n.viaAppiaGate,
+      anchors.appiaS, n.caracallaAppiaN, n.viaAppiaMid, n.viaAppiaSouth, n.viaAppiaGate,
     ]),
     way("street", undefined, 7.5, [n.caracallaAppiaN, n.viaNovaMid]),
   ];

@@ -23,6 +23,8 @@ export interface RawWay {
   widthM?: number;
   /** The houses that front this street: tall insulae or courtyard domus. None for monumental streets. */
   fabric?: "insula" | "domus";
+  /** Run ribbon placement after base Rome/Campus/Transtiberim zones so earlier districts keep an identical PRNG stream. */
+  deferred?: true;
   points: P[];
 }
 
@@ -85,6 +87,8 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     horrea: p(41.8869, 12.4818), portusS: p(41.8866, 12.4805), circusNW: p(41.8878, 12.4825), circusN0: p(41.8880, 12.4835),
     circusN: p(41.8868, 12.4856), circusE: p(41.88535, 12.48861), circusSW: p(41.8865, 12.4821),
     circusS: p(41.8839, 12.4882),
+    publicius: p(41.8857, 12.4830), aventineTop: p(41.8846, 12.4838),
+    ostiensisMid: p(41.8850, 12.4791), ostiensisS: p(41.8836, 12.4778),
     // Campus Martius.
     campusS: p(41.89205, 12.47655), campusMid: p(41.89335, 12.47645), argentina: p(41.89480, 12.47745), botteghe: p(41.89480, 12.48105),
     regolaW: p(41.89250, 12.47255),
@@ -120,8 +124,9 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     way("main", undefined, 10, [n.metaSudans, n.colSouth, n.colSE, n.colEast]),
     way("street", undefined, 8, [n.colEast, n.labicanaE], domus),
     way("street", undefined, 8, [n.colSE, n.lateranE], domus),
-    // Between Palatine and Caelian to Porta Capena (Via Appia continues south in buildAventineWays).
+    // Between Palatine and Caelian to Porta Capena, where Via Appia begins (A).
     way("main", undefined, 10, [n.colSouth, n.gregorio, n.portaCapena]),
+    way("main", "Via Appia", 10, [n.portaCapena, n.appiaS]),
     way("street", "Clivus Scauri", 6, [n.gregorio, n.scauri, n.caelianTop], domus),
     way("street", undefined, 7, [n.caelianTop, n.caelianE], domus),
     // Forum to Velabrum and the river (A).
@@ -130,9 +135,11 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     way("street", "Via Nova", 7.5, [n.archTitus, n.novaMid, n.novaW, n.velabrumN]),
     way("main", undefined, 8.5, [n.holitorium, n.boariumN, n.boariumS, n.horrea, n.portusS], insula),
     way("street", undefined, 7, [n.velabrumS, n.boariumN]),
-    // Circus Maximus flanks; Clivus Publicius and Via Ostiensis continue into Regiones XII-XIII in buildAventineWays.
+    // Circus Maximus flanks; Clivus Publicius up the Aventine (A); Via Ostiensis south under it (B).
     way("main", undefined, 9.5, [n.circusNW, n.circusN0, n.circusN, n.circusE, n.portaCapena]),
     way("street", undefined, 8, [n.portusS, n.circusSW, n.circusS, n.portaCapena], domus),
+    way("street", "Clivus Publicius", 7.5, [n.circusSW, n.publicius, n.aventineTop], domus),
+    way("street", "Via Ostiensis", 9, [n.portusS, n.ostiensisMid, n.ostiensisS], insula),
     // Campus Martius: from Pons Fabricius past Circus Flaminius & Largo Argentina to Via Lata + full Lanciani net.
     way("street", undefined, 7, [n.holitorium, fabBank, n.campusS, n.campusMid, n.argentina], insula),
     way("street", undefined, 7, [n.argentina, n.botteghe, n.viaLataS], insula),
@@ -152,7 +159,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     }),
     // Aventine, Emporium & Piscina Publica street network (Lanciani Tavole 34, 35, 40, 41, 42, 44, 45, 46).
     ...buildAventineWays(proj, {
-      portusS: n.portusS, circusSW: n.circusSW, circusS: n.circusS, portaCapena: n.portaCapena, appiaS: n.appiaS,
+      ostiensisS: n.ostiensisS, aventineTop: n.aventineTop, circusS: n.circusS, appiaS: n.appiaS,
     }),
   ];
 }

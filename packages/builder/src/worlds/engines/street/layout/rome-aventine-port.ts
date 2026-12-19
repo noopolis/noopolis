@@ -9,7 +9,7 @@ import { ancientPaint, illuminated, type CitySolids, type Material } from "../..
 import { subRect } from "./ancient-building-kit.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import {
-  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth,
+  band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -33,9 +33,16 @@ function terrainY(map: CityMap, x: number, z: number, fallback: number): number 
   return map.hasTerrain ? GROUND_Y + map.groundOffset(x, z) : fallback;
 }
 
+/** Normalises landmarkFrame so +v always points inland SE (v[1] > 0) and -v faces the Tiber NW. */
+function inlandFrame(outer: readonly [number, number][]): LandmarkFrame {
+  const f = landmarkFrame(outer);
+  if (f.v[1] >= 0) return f;
+  return { ...f, u: [-f.u[0], -f.u[1]], v: [-f.v[0], -f.v[1]], yaw: f.yaw + Math.PI, at: (su, sv) => f.at(-su, -sv) };
+}
+
 /** Emporium River Port (Marmorata quays): stepped travertine landing ramps, mooring rings, marble blocks & cranes. */
 export function drawEmporiumPort(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = inlandFrame(outer), y0 = landmarkBaseY(map, b);
   const L = ROME_TRAVERTINE_LOOK, B = ROME_BRICK_LOOK, S = ROME_STONES;
   const trav = ancientPaint("limestone", L.stone), brick = ancientPaint("latericium", B.brick);
   const marble = ancientPaint("whiteMarble", ROME_MARBLE_LOOK.marble);
@@ -85,7 +92,7 @@ export function drawEmporiumPort(m: CitySolids, map: CityMap, b: MapBuilding): n
 
 /** Porticus Aemilia: colossal 4-tier stepped opus incertum vaulted river warehouse (410 x 58 m, 50 transverse bays). */
 export function drawPorticusAemilia(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = inlandFrame(outer), y0 = landmarkBaseY(map, b);
   const B = ROME_BRICK_LOOK, T = ROME_TUFF_LOOK;
   const incertum = ancientPaint("incertum", T.stone);
   const brick = ancientPaint("latericium", B.brick);
