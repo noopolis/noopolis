@@ -71,32 +71,47 @@ test("House of the Tragic Poet entrance steps use tuff only, stack cleanly and l
   }
 });
 
-test("Pompeii courtyard house roofs have uniform flat decks, safe ceiling clearance and non-crossing multi-hole triangulation", () => {
+test("Pompeii courtyard house roofs have compluviate inward slopes, safe clearance and exact plot-minus-courts area", () => {
   let checked = 0;
+  let slopedHouses = 0;
   for (const b of map.buildings) {
     const h = pompeiiHouse(b);
     if (!h) continue;
     const courts = h.rooms.flatMap((r) => {
-      if (r.use !== "atrium" && r.use !== "peristyle") return [];
+      if (r.use !== "atrium" && r.use !== "peristyle" && r.use !== "garden") return [];
+      if (r.use === "peristyle" && r.holes?.length) return [];
       const opening = h.courts?.[r.id] ?? courtOpening(r);
-      return opening ? [rectangle(opening)] : [];
+      return opening ? [{ r, opening }] : [];
     });
     if (!courts.length) continue;
     checked++;
     const mesh = pompeiiHouseMesh(h, false);
     const roof = mesh.owners.get(h.id + "/roof");
     assert.ok(roof, h.id + " roof exists");
-    const topTris = roof.faces.filter((f) => f.points.length === 3 && Math.abs(f.points[0]![1]! - (h.height + 0.38)) < 1e-3);
-    const woodTris = roof.faces.filter((f) => f.points.length === 3 && Math.abs(f.points[0]![1]! - h.height) < 1e-3);
-    assert.ok(topTris.length > 0 && woodTris.length === topTris.length, h.id + " paired roof and ceiling triangles");
-    for (const f of topTris) {
+    // Every quad in /roof is a strictly coplanar trapezoid (opposite edges share constant y), avoiding diagonal valley seams.
+    let hasInwardSlope = false;
+    for (const f of roof.faces) {
       for (const p of f.points) {
-        assert.ok(Math.abs(p[1]! - (h.height + 0.38)) < 1e-4, h.id + " flat roof deck avoids diagonal valley seams");
+        assert.ok(p[1]! >= h.height - 1e-3, `${h.id} roof face dips below wall top (${p[1]!.toFixed(3)} < ${h.height})`);
+      }
+      if (f.points.length === 4) {
+        const ys = f.points.map((p) => p[1]!);
+        const yMin = Math.min(...ys), yMax = Math.max(...ys);
+        if (yMax - yMin > 0.25) hasInwardSlope = true;
+        // Coplanarity check: volume of tetrahedron formed by the 4 vertices is zero.
+        const [a, b, c, d] = f.points as [number[], number[], number[], number[]];
+        const ux = b[0]! - a[0]!, uy = b[1]! - a[1]!, uz = b[2]! - a[2]!;
+        const vx = c[0]! - a[0]!, vy = c[1]! - a[1]!, vz = c[2]! - a[2]!;
+        const wx = d[0]! - a[0]!, wy = d[1]! - a[1]!, wz = d[2]! - a[2]!;
+        const det = ux * (vy * wz - vz * wy) - uy * (vx * wz - vz * wx) + uz * (vx * wy - vy * wx);
+        assert.ok(Math.abs(det) < 1e-4, `${h.id} roof quad must be coplanar (det=${det.toFixed(6)})`);
       }
     }
-    const expected = Math.abs(ringArea(h.plot)) - courts.reduce((s, r) => s + Math.abs(ringArea(r)), 0);
-    const actual = topTris.reduce((s, f) => s + Math.abs(ringArea(f.points.map((p) => [p[0]!, p[2]!]))), 0);
+    if (hasInwardSlope) slopedHouses++;
+    const expected = Math.abs(ringArea(h.plot)) - courts.reduce((s, { opening }) => s + Math.abs(ringArea(rectangle(opening))), 0);
+    const actual = roof.faces.reduce((s, f) => s + Math.abs(ringArea(f.points.map((p) => [p[0]!, p[2]!]))), 0) / 2;
     assert.ok(Math.abs(actual - expected) < 0.5, `${h.id} roof area matches plot minus courts (${actual.toFixed(1)} vs ${expected.toFixed(1)})`);
   }
-  assert.ok(checked >= 80, `checked ${checked} courtyarded Pompeii houses`);
+  assert.ok(checked >= 250, `checked ${checked} courtyarded Pompeii houses`);
+  assert.ok(slopedHouses >= 200, `expected >= 200 houses with inward compluviate slopes, got ${slopedHouses}`);
 });

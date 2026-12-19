@@ -23,6 +23,8 @@ import {
   houseOfTheFaunFixtures, templeFixtures, thermaeFixtures, thermopoliumFixtures,
 } from "./pompeii-landmark-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
+import { CUTAWAY_LEVEL_H, pompeiiHouseCutawayFixtures, type CutawayLabelSpec } from "./pompeii-house-cutaway.ts";
+import { pompeiiHouse } from "./pompeii-house-plan.ts";
 import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -229,43 +231,41 @@ const TEMPLE_OF_ISIS: MapLandmark = {
   },
 };
 
+const FAUN_LABELS: readonly CutawayLabelSpec[] = [
+  { name: "Fauces (HAVE Threshold)", local: [-10.15, -20.95] },
+  { name: "Tuscan Atrium & Bronze Faun", local: [-10.16, -8.91] },
+  { name: "Tetrastyle Atrium", local: [4.12, -7.06] },
+  { name: "Ionic Peristylium", local: [-6.96, 14.71] },
+  { name: "Alexander Mosaic Exedra", local: [-9.02, 27.04] },
+  { name: "Great Doric Peristylium", local: [-3.13, 48.48] },
+];
+
 const HOUSE_OF_THE_FAUN: MapLandmark = {
-  draw: drawHouseOfTheFaun, top: FAUN_TOP, noRoofName: true,
+  draw: drawHouseOfTheFaun, top: FAUN_TOP, noRoofName: true, wholeHome: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
+    const faunPlan = pompeiiHouse(b);
     const romanNumerals = ["I", "II", "III", "IV", "V", "VI"];
-    // Keep household members seated in their bedrooms, renamed as Roman cubicula; drop generic modern Living/Kitchen/Bathroom.
     const cubicula: StreetRoom[] = own.flat()
       .filter((r) => r.type === "bedroom" && r.people.length > 0)
       .map((r, i) => ({ ...r, name: "Cubiculum " + (romanNumerals[i] ?? String(i + 1)) }));
     return {
       floors: [[
-        room("shop-floor", "Taberna Occidentalis"),
-        room("shop-floor", "Taberna Orientalis"),
-        room("living", "Tablinum"),
-        room("living", "Triclinium Hibernum"),
-        room("living", "Triclinium Aestivum"),
-        room("kitchen", "Culina"),
-        room("bath", "Balneum"),
-        room("living", "Oecus"),
-        room("storage", "Ala Occidentalis"),
-        room("storage", "Ala Orientalis"),
-        ...cubicula,
+        room("shop-floor", "Taberna Occidentalis"), room("shop-floor", "Taberna Orientalis"),
+        room("living", "Tablinum"), room("living", "Triclinium Hibernum"), room("living", "Triclinium Aestivum"),
+        room("kitchen", "Culina"), room("bath", "Balneum"), room("living", "Oecus"),
+        room("storage", "Ala Occidentalis"), room("storage", "Ala Orientalis"), ...cubicula,
       ]],
       spare: cycle([
-        ["bedroom", "Cubiculum Hospitum"],
-        ["storage", "Cella Ostiarii"],
-        ["storage", "Apotheca"],
-        ["bedroom", "Cubiculum Servorum"],
-        ["chapel", "Lararium"],
-        ["living", "Triclinium Autumnale"],
-        ["living", "Exedra Minor"],
-        ["storage", "Cella Vinaria"],
+        ["bedroom", "Cubiculum Hospitum"], ["storage", "Cella Ostiarii"], ["storage", "Apotheca"],
+        ["bedroom", "Cubiculum Servorum"], ["chapel", "Lararium"], ["living", "Triclinium Autumnale"],
+        ["living", "Exedra Minor"], ["storage", "Cella Vinaria"],
       ]),
-      storeys: 1, eave: 3.0, axis, hall: { width: Math.min(9.2, width * 0.44), through: b.centre },
+      storeys: 1, fill: false, openFloors: [0], eave: 0.34 + CUTAWAY_LEVEL_H,
+      axis, hall: { width: Math.min(9.2, width * 0.44), through: b.centre },
       finish: pompeiiInteriorFinishes["peristyle-domus"]!,
       what: "House of the Faun (VI.12.2): 2,930 m2 aristocratic double-atrium domus with bronze Faun and Alexander Mosaic",
-      fixtures: houseOfTheFaunFixtures,
+      fixtures: (frame) => faunPlan ? pompeiiHouseCutawayFixtures(faunPlan, b.base, frame, FAUN_LABELS) : houseOfTheFaunFixtures(frame),
     };
   },
 };

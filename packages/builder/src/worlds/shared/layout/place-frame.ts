@@ -10,6 +10,11 @@ import type { VerticalLink } from "./vertical-links.ts";
 // about the plan origin, heights above the floor.
 export interface FloorFixtures {
   balconies?: { door: Point2; out: Point2; depth: number; y: number }[];
+  // True when `faces` and `labels` supply the entire floor architecture (e.g. surveyed Roman house plans),
+  // replacing generic footprint slabs, partition walls, and kit furniture in the cutaway.
+  replacesFloor?: boolean;
+  // Optional lazy face supplier built only when a cutaway opens, avoiding startup mesh work for live anchors.
+  cutawayFaces?: () => MeshFace[];
   faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.

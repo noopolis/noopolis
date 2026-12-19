@@ -11,6 +11,7 @@ import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
 import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
 import { servicePlace } from "./pompeii-house-plan.ts";
+import { domusCutawayOverrides } from "./pompeii-house-cutaway.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
@@ -172,10 +173,9 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
     // nave with them alongside, and a city hall seats its clerks in its great hall.
     const plan = place.plan as StreetBuilding["plan"];
-    // A household in a landmark lives in a furnished flat like any home; the landmark keeps only its exterior.
-    const landmark = site.building && !open && !isBuildingLayout(place.plan) && !homeSite(place) ? mapLandmark(map, site.building) : undefined;
+    const rawLandmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
+    const landmark = rawLandmark && (!homeSite(place) || rawLandmark.wholeHome) ? rawLandmark : undefined;
     if (landmark && site.building) {
-      // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
       const footprint = lazyFootprint({ rings: landmarkRings(map, site.building, landmark), door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
@@ -186,24 +186,22 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       && (plan.floors[0]?.length ?? 0) <= 6;
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
-    // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
     const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
-    // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
       city.definition.anchors[place.id]?.storey) : undefined;
-    // A flat with a separate stair hall puts its service rooms together by the entry.
-    // The living room gets the wider, glazed end of the wedge.
     if (home && shape?.stairHall) for (const rooms of home.floors) {
       const living = rooms.findIndex(r => r.type === "living"), kitchen = rooms.findIndex(r => r.type === "kitchen");
       if (living >= 0 && kitchen > living) [rooms[living], rooms[kitchen]] = [rooms[kitchen]!, rooms[living]!];
     }
-    const fixtures = home && site.building && site.building.rings.length > 1
+    const domusCut = domusCutawayOverrides(map, site.building);
+    const fixtures = domusCut?.fixtures ?? (home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
-      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures;
+      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures);
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
+      ...shape, floors: domusCut ? [(home?.floors ?? floors).flat()] : (home?.floors ?? floors), ...(home?.rows && { rows: home.rows }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
-      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && !domusCut && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(domusCut && { openFloors: domusCut.openFloors, storeys: domusCut.storeys, levels: domusCut.levels, fill: false }),
       ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
