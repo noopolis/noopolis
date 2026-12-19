@@ -6,6 +6,7 @@ import { projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/i
 import { count } from "@noopolis/ui";
 import { Action, DockCard, Icon } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
+import { galleryOrder } from "./ProjectGallery.tsx";
 
 function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {
   const kind = projectKindOf(project);
@@ -40,9 +41,7 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
   const [query, setQuery] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
   const search = query.trim().toLowerCase();
-  const projects = [...data.societies]
-    .reverse()
-    .sort((a, b) => Number(b.id === data.active) - Number(a.id === data.active));
+  const projects = galleryOrder(data);
   const matches = (p: Society): boolean =>
     [p.name, projectKindOf(p).name, count(p.people.length, "agent")]
       .join(" ")

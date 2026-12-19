@@ -1,0 +1,110 @@
+/* V33 Slice 4: Project home, My projects gallery, New simulation and the Library on the V33 surfaces: panel and sheet
+   fills, hairline borders, the accent eyebrow and the ivory or ink call to action. Tokens only. */
+
+/* Home hero: the greeting as one V33 card over the scene loop, eyebrow first. */
+.welcome-center:not(.choosing) .canvas-greeting.v33-hero {
+  display: grid; justify-items: center; gap: var(--space-1); width: min(100%, 1180px); box-sizing: border-box;
+  padding: clamp(18px, 3.4vh, 40px) clamp(16px, 4cqi, 56px);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg);
+  background: linear-gradient(115deg, var(--v33-pulse-start), var(--v33-sheet) 58%); box-shadow: var(--v33-shadow);
+  backdrop-filter: var(--glass-blur);
+}
+.v33-eyebrow {
+  color: var(--v33-accent); font-size: var(--text-sm); font-weight: var(--weight-heavy);
+  letter-spacing: var(--tracking-caps); text-transform: uppercase;
+}
+.canvas-greeting.v33-hero h1 { color: var(--ink-strong); }
+.canvas-greeting.v33-hero p { color: var(--ink-soft); }
+
+/* Our picks and the start row: V33 cards with the accent ring on hover. */
+.our-picks .pick-card {
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet); box-shadow: var(--v33-shadow);
+}
+.our-picks .pick-card:hover, .our-picks .pick-card:focus-visible { border-color: var(--v33-attach-border); box-shadow: 0 0 0 1px var(--v33-selected-ring), var(--v33-shadow); }
+.our-picks .pick-card .preset-name > .icon, .start-row > .icon:last-child { color: var(--v33-accent); }
+.start-row, .welcome-tools .welcome-action {
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet); box-shadow: var(--v33-shadow);
+}
+.start-row-mark { background: var(--v33-cta-bg); color: var(--v33-cta-ink); border-radius: var(--radius-md); }
+.start-row:hover, .start-row:focus-visible, .welcome-tools .welcome-action:hover, .welcome-tools .welcome-action:focus-visible {
+  border-color: var(--v33-attach-border); background: var(--v33-panel);
+}
+.ecosystem-footer { border-top-color: var(--v33-line); }
+
+/* Sidebar saved projects: V33 kind tiles and search sheet. */
+.saved-projects .dock-card-art { border-radius: var(--radius-sm); background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); }
+.search-modal { border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-panel); box-shadow: var(--v33-shadow); }
+
+/* My projects gallery. */
+.welcome-center.is-gallery { align-items: stretch; padding-top: clamp(20px, 5vh, 56px); }
+.v33-gallery { display: grid; gap: var(--space-4); width: min(100%, 1180px); margin-inline: auto; }
+.v33-gallery-head { display: flex; align-items: center; gap: var(--space-3); }
+.v33-gallery-head > div { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.v33-gallery-head small { color: var(--v33-accent); font-size: var(--text-sm); font-weight: var(--weight-heavy); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.v33-gallery-head h1 { margin: 0; color: var(--ink-strong); font-size: var(--text-display); font-weight: var(--weight-strong); }
+.v33-gallery-back { border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-sheet); }
+.v33-gallery-count { flex: none; color: var(--text-muted); font-size: var(--text-md); }
+.v33-gallery-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v33-gallery-actions > button {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-sheet); color: var(--ink-strong);
+  font-size: var(--text-md); font-weight: var(--weight-strong);
+}
+.v33-gallery-actions > .v33-gallery-cta { border-color: transparent; background: var(--v33-cta-bg); color: var(--v33-cta-ink); }
+.v33-gallery-actions > button:hover { border-color: var(--v33-attach-border); }
+.v33-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.v33-project-card { position: relative; min-width: 0; }
+.v33-project-open {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-2);
+  width: 100%; height: 100%; padding: 0 0 var(--space-3); overflow: hidden; text-align: left; cursor: pointer;
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet); color: var(--ink-strong);
+  box-shadow: var(--v33-shadow); backdrop-filter: var(--glass-blur); transition: border-color .15s, background-color .15s;
+}
+.v33-project-open:hover, .v33-project-open:focus-visible { border-color: var(--v33-attach-border); background: var(--v33-panel); }
+.v33-project-card.is-active .v33-project-open { border-color: var(--v33-selected-ring); box-shadow: 0 0 0 1px var(--v33-selected-ring), var(--v33-shadow); }
+.v33-project-art {
+  grid-column: 1 / -1; display: grid; place-items: center; aspect-ratio: 16 / 7; overflow: hidden;
+  background: linear-gradient(135deg, var(--v33-tile-blue-bg), var(--v33-well)); color: var(--v33-tile-blue-ink);
+}
+.v33-project-art[data-kind="organization"] { background: linear-gradient(135deg, var(--v33-tile-green-bg), var(--v33-well)); color: var(--v33-tile-green-ink); }
+.v33-project-art[data-kind="team"] { background: linear-gradient(135deg, var(--v33-tile-amber-bg), var(--v33-well)); color: var(--v33-tile-amber-ink); }
+.v33-project-art > .icon { width: 34px; height: 34px; }
+.v33-project-art img { width: 100%; height: 100%; object-fit: cover; }
+.v33-project-text { display: grid; gap: 2px; min-width: 0; padding-left: var(--space-3); }
+.v33-project-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33-project-text small { color: var(--text-muted); font-size: var(--text-sm); }
+.v33-project-open > .icon { margin-right: var(--space-3); width: 16px; height: 16px; color: var(--v33-accent); }
+.v33-project-badge {
+  position: absolute; top: var(--space-2); left: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill);
+  background: var(--v33-panel); color: var(--v33-status-live); font-size: var(--text-sm); font-weight: var(--weight-strong);
+}
+.v33-project-trash {
+  position: absolute; top: var(--space-2); right: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm);
+  background: var(--v33-panel); color: var(--ink-strong);
+}
+.v33-project-trash:hover, .v33-project-trash:focus-visible { border-color: var(--error-line); }
+.v33-gallery-empty { margin: 0; padding: var(--space-6); border: 1px dashed var(--v33-line); border-radius: var(--radius-lg); color: var(--text-muted); text-align: center; }
+
+/* New simulation: the chooser as a V33 sheet with a docked footer and the ivory or ink create button. */
+.starter-card { border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet); box-shadow: var(--v33-shadow); }
+.new-simulation .ui-cover-search { background: var(--v33-sheet); }
+.new-simulation .ui-cover-search > input { border-color: var(--v33-line); background: var(--v33-well); }
+.new-simulation > .create-actions { border-top-color: var(--v33-line); background: var(--v33-panel); }
+.new-simulation .ui-cover-tile { border-color: var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-panel); }
+.new-simulation .ui-cover-tile:hover { border-color: var(--v33-attach-border); background: var(--v33-raised); }
+.new-simulation .ui-cover-tile.is-active { border-color: var(--v33-attach-border); background: var(--v33-selected); box-shadow: 0 0 0 1px var(--v33-attach-border); }
+.new-simulation .ui-cover-group-label { color: var(--v33-accent); font-weight: var(--weight-strong); }
+.create-actions .button.coral-action { border-color: transparent; background: var(--v33-cta-bg); color: var(--v33-cta-ink); }
+
+/* Library: the same card surfaces and accent. */
+.browse-shell[data-page="library"] .preset-card { border-color: var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet); box-shadow: var(--v33-shadow); }
+.browse-shell[data-page="library"] .preset-card:hover { border-color: var(--v33-attach-border); }
+.library-page-head { border-bottom-color: var(--v33-line); }
+
+@media (max-width: 760px) {
+  .workspace-sidebar.is-browsing .saved-projects .recent-project { border-color: var(--v33-line); background: var(--v33-sheet); }
+  .v33-gallery-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 570px) {
+  .welcome-center:not(.choosing) .canvas-greeting.v33-hero { padding: var(--space-4); }
+}

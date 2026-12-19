@@ -22,7 +22,7 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   render();
   const target =
     id === "saved"
-      ? "#saved-search"
+      ? "#saved-search, .v33-gallery .v33-project-open, .v33-gallery-cta"
       : id === "presets"
         ? ".starter-tabs [aria-pressed=true]"
         : id === "folder"

@@ -3,6 +3,7 @@ import * as React from "react";
 import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { coverUrl, type ViewState } from "../shared/index.ts";
+import { ProjectGallery } from "./ProjectGallery.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 // One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
@@ -57,7 +58,8 @@ function OurPicks(): React.JSX.Element {
 function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
   return (
     <>
-      <header className="canvas-greeting">
+      <header className="canvas-greeting v33-hero">
+        <small className="v33-eyebrow">Noopolis builder</small>
         <h1>Welcome to Noopolis</h1>
         <p>
           Design teams and cities of AI agents visually, watch their day, and export ready-to-run{" "}
@@ -114,11 +116,11 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
-  const choosing = choosingStart(ui);
+  const choosing = choosingStart(ui), gallery = ui.start === "saved";
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
-      <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
-        {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices saved={data.societies.length > 0} />}
+      <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : gallery ? " is-gallery" : "")}>
+        {choosing ? starter?.({ data, ui, onCreate }) : gallery ? <ProjectGallery data={data} ui={ui} /> : <StartChoices saved={data.societies.length > 0} />}
       </div>
     </section>
   );
