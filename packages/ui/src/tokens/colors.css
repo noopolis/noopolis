@@ -192,6 +192,16 @@
   --base: var(--surface-base);
   --lime: var(--brand);
   --coral: var(--accent);
+  /* V33 Systems card art (builder styles/v33-systems.css): drawn on its own dark ground, the same in both themes,
+     as the Design-Board's card previews. Photographs stay photographs. */
+  --v33-art-ground: #141a22;
+  --v33-art-ground-deep: #101923;
+  --v33-art-bar: #325976;
+  --v33-art-ink: #23506b;
+  --v33-art-cloud: #dae5f6;
+  --v33-art-band: #21446a;
+  --v33-art-stand: #adc4da;
+  --v33-art-none: #92a4b0;
 }
 
 :root[data-theme="light"] {

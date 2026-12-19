@@ -21,6 +21,7 @@
   --text-hero-sm: clamp(45px, 7.8cqi, 99px);
   --text-hero: clamp(52px, 13.5cqi, 144px);
   --text-art: 69px; /* initials drawn as a portrait */
+  --text-tag: 8px; /* the CITY TV tag drawn on a Systems card */
   --leading-tight: 1.2;
   --leading-normal: 1.45;
   --leading-relaxed: 1.6;
