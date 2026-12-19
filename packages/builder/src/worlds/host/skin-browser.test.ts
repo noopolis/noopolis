@@ -113,9 +113,13 @@ test(
     assert.equal(saved.sceneRenderer, "city");
     assert.equal(saved.teams.find((g) => g.id === "airport")?.sceneRenderer, "hierarchy");
     assert.equal(saved.teams.find((g) => g.id === "summit-venue")?.sceneRenderer, "summit");
+    // Export opens its sheet; the Project ZIP tab downloads the same files the old one-click Export did.
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: /^Export / });
+    await sheet.getByRole("button", { name: /^Project ZIP/ }).click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export", exact: true }).click(),
+      sheet.getByRole("button", { name: "Download project ZIP" }).click(),
     ]);
     const files = unzipSync(await readFile(await download.path()));
     const design: Society = readDesign(strFromU8(must(files["noopolis.json"])));

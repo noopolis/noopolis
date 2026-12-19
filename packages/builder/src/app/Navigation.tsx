@@ -6,6 +6,7 @@ import { isSummitReplay } from "../simulation/summit/index.ts";
 import { type IconName } from "@noopolis/ui";
 import { Action, Icon } from "@noopolis/ui/react";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { ExportMenu } from "./ExportMenu.tsx";
 import { TopBarProjectMenu } from "./TopBarProjectMenu.tsx";
 
 type PageLink = [page: BuilderPage, icon: IconName, name: string];
@@ -159,9 +160,7 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
               className={"save-button" + (ui.dirty ? " pending" : "")}
             />
           )}
-          <button type="button" className="button project-action v33-export-btn" data-action="export" aria-label="Export" title="Export">
-            <UploadGlyph /><span>Export</span>
-          </button>
+          <ExportMenu project={editing} glyph={<UploadGlyph />} />
           <button
             type="button"
             className="button project-action v33-settings-btn"
