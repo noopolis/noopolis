@@ -1,15 +1,14 @@
-// Present-day bare-ground terrain for Imperial Rome: Regione Lazio CTRN 2002-2003 DTM, 5 m posting, element 374101
-// (CC BY 4.0, Regione Lazio, Legge Regionale 12/2016). The element covers the whole Rome extent. The DXF holds one
-// point per 5 m cell in Gauss-Boaga east (Monte Mario / Italy zone 2) metres. Downloaded once into .local/dem/rome/
+// Present-day bare-ground terrain for Imperial Rome: Regione Lazio CTRN 2002-2003 DTM, 5 m posting, elements 374101
+// (core) and 374062 (Campus Martius / north Rome) (CC BY 4.0, Regione Lazio, Legge Regionale 12/2016). Each DXF holds
+// one point per 5 m cell in Gauss-Boaga east (Monte Mario / Italy zone 2) metres. Downloaded once into .local/dem/rome/
 // (gitignored) and cached as a decimetre grid. docs/cities/rome/terrain.md records sources, registration and checks.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { inflateRawSync } from "node:zlib";
 
-const ELEMENT = "374101";
+const ELEMENTS = ["374101", "374062"] as const;
 const PORTAL = "https://geoportale.regione.lazio.it/cartografia/api";
-const ZIP_PATH = `/2002_2003_DTM_5MT_DXF/Roma/${ELEMENT}_dtm.zip`;
-const CACHE = new URL(`../../../.local/dem/rome/lazio-ctrn-${ELEMENT}.json`, import.meta.url);
+const cacheUrl = (element: string): URL => new URL(`../../../.local/dem/rome/lazio-ctrn-${element}.json`, import.meta.url);
 const STEP_M = 5;
 // Registration. The standard Monte Mario to WGS 84 translation (EPSG:1660, without rotations) leaves the grid about
 // 110 m north of TINITALY 1.1 (WGS 84 / UTM 32N). Correlating the two over the extent peaks at this shift (r 0.875
@@ -62,7 +61,7 @@ function unzipFirst(zip: Buffer): Buffer {
   return method === 8 ? inflateRawSync(data) : Buffer.from(data);
 }
 
-function parseDxfPoints(dxf: string): DtmCache {
+function parseDxfPoints(element: string, dxf: string): DtmCache {
   const lines = dxf.split(/\r?\n/), pts: number[] = [];
   for (let i = 0; i + 6 < lines.length; i++) {
     if (lines[i]!.trim() !== "AcDbPoint" || lines[i + 1]!.trim() !== "10") continue;
@@ -77,39 +76,49 @@ function parseDxfPoints(dxf: string): DtmCache {
   for (let i = 0; i < pts.length; i += 3) {
     dm[Math.round((pts[i + 1]! - n0) / STEP_M) * cols + Math.round((pts[i]! - e0) / STEP_M)] = Math.round(pts[i + 2]! * 10);
   }
-  return { element: ELEMENT, e0, n0, cols, rows, dm };
+  return { element, e0, n0, cols, rows, dm };
 }
 
-async function download(): Promise<Buffer> {
+async function download(element: string): Promise<Buffer> {
+  const zipPath = `/2002_2003_DTM_5MT_DXF/Roma/${element}_dtm.zip`;
   const token = await (await fetch(`${PORTAL}/login`, { method: "POST", body: "{}" })).text();
-  const res = await fetch(`${PORTAL}/raw${ZIP_PATH}`, { headers: { "X-Auth": token } });
-  if (!res.ok) throw Error(`Lazio DTM download failed (${res.status}). Fetch ${PORTAL}/raw${ZIP_PATH} by hand.`);
+  const res = await fetch(`${PORTAL}/raw${zipPath}`, { headers: { "X-Auth": token } });
+  if (!res.ok) throw Error(`Lazio DTM ${element} download failed (${res.status}). Fetch ${PORTAL}/raw${zipPath} by hand.`);
   return Buffer.from(await res.arrayBuffer());
 }
 
-/** Loads the cached Lazio DTM grid, downloading and converting element 374101 on first use. */
-export async function loadRomeDtm(): Promise<RomeDtm> {
-  let cache: DtmCache;
-  if (existsSync(CACHE)) cache = JSON.parse(await readFile(CACHE, "utf8")) as DtmCache;
-  else {
-    cache = parseDxfPoints(unzipFirst(await download()).toString("latin1"));
-    await mkdir(new URL("./", CACHE), { recursive: true });
-    await writeFile(CACHE, JSON.stringify(cache));
-  }
+async function loadElement(element: string): Promise<DtmCache> {
+  const file = cacheUrl(element);
+  if (existsSync(file)) return JSON.parse(await readFile(file, "utf8")) as DtmCache;
+  const cache = parseDxfPoints(element, unzipFirst(await download(element)).toString("latin1"));
+  await mkdir(new URL("./", file), { recursive: true });
+  await writeFile(file, JSON.stringify(cache));
+  return cache;
+}
+
+function sampleCache(cache: DtmCache, e: number, n: number): number {
   const { e0, n0, cols, rows, dm } = cache;
-  const cell = (c: number, r: number): number => {
-    if (c < 0 || r < 0 || c >= cols || r >= rows) return NaN;
-    const v = dm[r * cols + c]!;
-    return v <= -9999 ? NaN : v / 10;
-  };
+  const fx = (e - e0) / STEP_M, fy = (n - n0) / STEP_M;
+  if (fx < 0 || fy < 0 || fx > cols - 1 || fy > rows - 1) return NaN;
+  const c = Math.floor(fx), r = Math.floor(fy), dc = fx - c, dr = fy - r;
+  let sum = 0, w = 0;
+  for (const [cc, rr, ww] of [[c, r, (1 - dc) * (1 - dr)], [c + 1, r, dc * (1 - dr)], [c, r + 1, (1 - dc) * dr], [c + 1, r + 1, dc * dr]] as const) {
+    if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || ww <= 0) continue;
+    const raw = dm[rr * cols + cc]!;
+    if (raw > -9999) { sum += (raw / 10) * ww; w += ww; }
+  }
+  return w > 1e-6 ? sum / w : NaN;
+}
+
+/** Loads the cached Lazio DTM grids (374101 + 374062), downloading and converting on first use. */
+export async function loadRomeDtm(): Promise<RomeDtm> {
+  const caches = await Promise.all(ELEMENTS.map(loadElement));
   const at = (e: number, n: number): number => {
-    const fx = (e - e0) / STEP_M, fy = (n - n0) / STEP_M, c = Math.floor(fx), r = Math.floor(fy), dc = fx - c, dr = fy - r;
-    let sum = 0, w = 0;
-    for (const [cc, rr, ww] of [[c, r, (1 - dc) * (1 - dr)], [c + 1, r, dc * (1 - dr)], [c, r + 1, (1 - dc) * dr], [c + 1, r + 1, dc * dr]] as const) {
-      const v = cell(cc, rr);
-      if (!Number.isNaN(v) && ww > 0) { sum += v * ww; w += ww; }
+    for (const cache of caches) {
+      const v = sampleCache(cache, e, n);
+      if (!Number.isNaN(v)) return v;
     }
-    return w > 1e-6 ? sum / w : NaN;
+    return NaN;
   };
   const place = (lat: number, lon: number): [number, number] => {
     const [e, n] = gaussBoagaEast(lat, lon);

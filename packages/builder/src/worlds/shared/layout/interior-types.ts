@@ -36,7 +36,7 @@ export interface InteriorSeat {
 export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3 }
 
 // Dimensions travel with the pillow through every floor projection. Offset is across the mattress.
-export interface BedCover { edge: number; id: string; width: number; offset: number; length: number; height: number }
+export interface BedCover { edge: number; id: string; width: number; offset: number; length: number; height: number; color?: string }
 // A bed's sleeper in the local floor, with the room it has around its pillow.
 export interface Bed {
   cover: BedCover;

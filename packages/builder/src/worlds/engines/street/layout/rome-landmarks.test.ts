@@ -17,11 +17,11 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 18 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 104 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 18);
+  assert.equal(entries.length, 104);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -34,7 +34,8 @@ test("all 18 AD 320 Rome landmarks draw valid geometry, terrain elevation and no
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    assert.ok(Number.isFinite(top) && top > building.base + 2, `${areaId} top=${top} base=${building.base}`);
+    const minRise = building.use === "ruin" ? 0.5 : 2;
+    assert.ok(Number.isFinite(top) && top > building.base + minRise, `${areaId} top=${top} base=${building.base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);
@@ -84,7 +85,7 @@ test("Rome map carries the Lazio DTM relief across the seven hills and valleys w
   assert.ok(elevated > map.buildings.length * 0.9, `expected > 90% of buildings with non-zero baseM, got ${elevated}/${map.buildings.length}`);
 });
 
-test("all 16 Roman households resolve to their exact domus or insula typology and interiors", () => {
+test("all 24 Roman households resolve to their exact domus or insula typology and interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const homes = map.buildings.filter((b) => b.use === "house" && !b.outline && !b.hidden);
@@ -101,7 +102,7 @@ test("all 16 Roman households resolve to their exact domus or insula typology an
   const project = romeSociety();
   const layout = cityMapLayout(project);
   const homeSites = layout.placed.filter((p) => p.site.place.kind === "house");
-  assert.equal(homeSites.length, 16);
+  assert.equal(homeSites.length, 24);
   const byId = new Map(homeSites.map((p) => [p.site.place.id, p]));
   for (const hh of romeHouseholds) {
     const placed = byId.get(hh.id);
@@ -242,10 +243,18 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
   assert.ok(hasMaterial(septizodium, ROME_STONES.giltBronze), "Septizodium should have central imperial statue");
   assert.ok(hasMaterial(septizodium, ROME_BRICK_LOOK.water), "Septizodium should include front nymphaeum water basin");
 
-  // Guard total vertex budget across all 18 Rome landmarks so render/load costs stay bounded.
-  let totalVerts = 0;
+  // Guard total vertex budget across all 76 Rome landmarks (core 18 + 58 Campus Martius) so render/load costs stay bounded.
+  const coreIds = new Set([
+    "colosseum", "circus-maximus", "curia-julia", "basilica-julia", "basilica-aemilia", "basilica-maxentius",
+    "temple-saturn", "temple-jupiter", "tabularium", "basilica-ulpia", "temple-mars-ultor", "temple-venus-roma",
+    "palatine-palace", "baths-of-trajan", "theatre-marcellus", "arcus-neroniani", "colossus", "septizodium",
+  ]);
+  let coreVerts = 0, totalVerts = 0;
   for (const areaId of Object.keys(city.definition.landmarks)) {
-    totalVerts += drawByArea(areaId).vertexCount;
+    const v = drawByArea(areaId).vertexCount;
+    totalVerts += v;
+    if (coreIds.has(areaId)) coreVerts += v;
   }
-  assert.ok(totalVerts < 300_000, `Rome landmark vertex budget exceeded: ${totalVerts}`);
+  assert.ok(coreVerts < 300_000, `Core Rome landmark vertex budget exceeded: ${coreVerts}`);
+  assert.ok(totalVerts < 750_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
 });

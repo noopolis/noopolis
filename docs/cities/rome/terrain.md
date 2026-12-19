@@ -6,9 +6,9 @@ Code: `packages/builder/scripts/city-map-bake-rome-{dtm,levels,terrain,tiber}.ts
 
 ## Method
 
-1. Start from the present bare ground: Regione Lazio CTRN 2002-2003 5 m DTM, element 374101.
-2. Average it over each map cell (96 by 78 cells, about 21 m).
-3. Where the published AD 320 level differs from today, replace the later fill with that level (table below).
+1. Start from the present bare ground: Regione Lazio CTRN 2002-2003 5 m DTM, elements 374101 and 374062 (stitched across the northern Campus Martius).
+2. Average it over each map cell (about 21 m resolution).
+3. Where the published or SITAR-dated AD 320 level differs from today, replace the later fill with that level (table below).
 4. Take the river's normal level, 6 m a.s.l., as map height 0.
 5. Cut the traced channel to 0, keep the island 4 m above the river, and lower the bank to 10 m a.s.l. at the
    water's edge, rising to the surveyed ground over 45 m.
@@ -20,7 +20,8 @@ known overestimate in filled valleys (see Gaps).
 
 | Source | Use | Licence |
 |---|---|---|
-| [Regione Lazio CTRN 2002-2003 DTM 5 m](https://dati.lazio.it/en/dataset/carta-tecnica-regionale-2002-2003-5k-roma), element 374101, from the [geoportal](https://geoportale.regione.lazio.it/cartografia/2002_2003_DTM_5MT_DXF/Roma/) | Bare ground, 5 m points | CC BY 4.0 |
+| [Regione Lazio CTRN 2002-2003 DTM 5 m](https://dati.lazio.it/en/dataset/carta-tecnica-regionale-2002-2003-5k-roma), elements 374101 and 374062, from the [geoportal](https://geoportale.regione.lazio.it/cartografia/2002_2003_DTM_5MT_DXF/Roma/) | Bare ground, 5 m points | CC BY 4.0 |
+| [SITAR Open Geoservices](https://www.archeositarproject.it/open-data/) (`sitar:v_st_archaeo_part_altimetry`), by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma | Dated imperial floor medians for Campus Martius and Piazza Venezia / Via Lata (derived `map.json` carries CC BY-SA 4.0) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [TINITALY 1.1](https://doi.org/10.13127/tinitaly/1.1) (INGV), tile w46075_s10 | Registration check only | CC BY 4.0 |
 | [Pleiades](https://pleiades.stoa.org/downloads) | Bridge and gate points | CC BY 3.0 |
 
@@ -43,6 +44,13 @@ The old bake used Copernicus GLO-30. That is a surface model (rooftops), not bar
 | Arx (Aracoeli) | 45.5 | B | Platner, *Topography and Monuments* (1911): north summit 39 m above the mean Tiber ([LacusCurtius](https://penelope.uchicago.edu/Thayer/E/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/_Texts/PLATOP)). The DTM has no ground points under the church and the Vittoriano. |
 | River bank edge | 10.0 | C | Aldrete 2007: 10 m floods overran the Forum Boarium shore |
 | Tiber Island | river + 4 | C | No published level found; kept from the old bake |
+| Campus Martius central (Pantheon, Largo Argentina, Baths) | 12.16 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), median of 18 dated floors |
+| Campus Martius south (Circus Flaminius, Porticus Octaviae) | 12.02 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), median of 7 dated floors |
+| Piazza Venezia and Via Lata (Athenaeum, Via Lata south) | 14.60 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), median of 210 dated floors |
+| Campus Martius north (Mausoleum of Augustus, Ara Pacis) | 12.0 | B | Excavated Augustan Mausoleum (~10.6 m) and Domitianic Horologium/Ara Pacis (~12.0 m); Claridge 2010; SITAR Via Lata North median 14.34 m east of the basin |
+| Transtiberim plain (Excubitorium, S. Crisogono, S. Cecilia, Coriaria) | 11.8 | A | Excavated Excubitorium (~8 m below modern 18.6 m), S. Cecilia/S. Crisogono crypts, and [SITAR](https://www.archeositarproject.it/open-data/) Via G. Induno 4 (10.80 m) |
+| Transtiberim south (Via Portuensis, Porta Portuensis) | 12.0 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) Mura Portuensi / Via Portuense 12.10-12.38 m |
+| Transtiberim north quay (Cellae Vinariae, Farnesina) | 11.8 | B | Riverfront cellar and villa terraces along the Tiber right bank (Lanciani Tavola 20; Claridge 2010); steep Janiculum hill (42.9-82.6 m) kept unlowered |
 
 ## Before and after (map height above the river; a.s.l. = height + 6)
 
@@ -61,12 +69,9 @@ The old bake used Copernicus GLO-30. That is a surface model (rooftops), not bar
 
 Grid sampling smooths summits by 1 to 2 m (Palatine).
 
-## Independent check: SITAR excavation heights
+## SITAR excavation heights (CC BY-SA 4.0)
 
-[SITAR](https://www.archeositarproject.it/open-data/) (Soprintendenza Speciale di Roma) publishes excavation heights.
-The bake does not use them: SITAR is CC BY-SA 4.0, and putting its values in the map would put the map under
-share-alike. The owner has not decided that. The check below compares the median height of records dated in use
-around AD 320 with the new map. Some records are wall tops, not floors, so read medians with care.
+[SITAR](https://www.archeositarproject.it/open-data/) (Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma) publishes dated excavation heights under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). ShareAlike inputs were approved by the owner on 2026-12-18: Campus Martius central, Campus Martius south, and Piazza Venezia / Via Lata are now calibrated directly to SITAR dated floor medians (`sitar:v_st_archaeo_part_altimetry`), and `packages/registry/cities/rome/map.json` carries CC BY-SA 4.0 with full creator, source URL, licence link, and changes in its `attribution` field.
 
 | Site | SITAR median | New map a.s.l. | Difference |
 |---|---|---|---|
@@ -74,7 +79,9 @@ around AD 320 with the new map. Some records are wall tops, not floors, so read 
 | Via del Velabro | 11.6 | 12.0 | +0.4 |
 | Piazza della Madonna dei Monti | 25.0 | 24.9 | -0.1 |
 | Via Urbana 152 (Vicus Patricius) | 31.6 | 35.8 | +4.2 |
-| Piazza Venezia, Metro C | 15.0 | 19.7 | +4.7 |
+| Piazza Venezia / Via Lata (210 floors) | 14.60 | 14.60 | 0.0 |
+| Campus Martius central (18 floors) | 12.16 | 12.16 | 0.0 |
+| Campus Martius south (7 floors) | 12.02 | 12.02 | 0.0 |
 
 ## Tiber
 
@@ -85,11 +92,8 @@ C for the exact bank. It replaces the old polygon, which ran north through the C
 
 ## Gaps, by priority
 
-1. Piazza Venezia and the north fora: about 4 to 5 m of later fill remain. Metro C reports (Serlorenzi et al.) and
-   the Imperial Fora excavations publish levels; a citable, compatible level is needed.
-2. Vicus Patricius and the Subura slopes: the map is about 4 m high at Via Urbana. Same need.
-3. The Velia: the 1932 cut for Via dei Fori Imperiali removed most of the ridge. The DTM shows the cut.
-4. Campus Martius and Transtiberim: imperial levels are 4 to 8 m below today, but no measured level was found here.
-5. Ancient bank lines, quays and the Portus Tiberinus shore.
-6. The Tiber Island level and the island's ship-shaped travertine revetment.
-7. The SITAR share-alike decision. With approval, its dated floor heights could replace items 1 to 4.
+1. Vicus Patricius and the Subura slopes: the map is about 4 m high at Via Urbana; calibrated to SITAR in a later Subura pass.
+2. The Velia: the 1932 cut for Via dei Fori Imperiali removed most of the ridge. The DTM shows the cut.
+3. Aventine, Caelian, Esquiline and Quirinal districts outside Campus Martius and Transtiberim: imperial levels will be calibrated to SITAR as each district is built.
+4. Ancient bank lines, quays and the Portus Tiberinus shore.
+5. The Tiber Island elevation datum (ship-prow revetment and obelisk mast are now modelled in Transtiberim).

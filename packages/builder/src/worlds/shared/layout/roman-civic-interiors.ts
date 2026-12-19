@@ -13,7 +13,7 @@ import {
 } from "./roman-service-interiors.ts";
 import {
   ROMAN_PALETTE as C, romanAmphora, romanBakery, romanBrazier, romanColumn, romanFullonica,
-  romanOfficina, romanOilPress, romanTaberna, romanThermopolium,
+  romanOfficina, romanOilPress, romanTaberna, romanThermopolium, romanWorksYard,
 } from "./roman-workplace-interiors.ts";
 import { FACE_DOOR, staffAt } from "./venue-kit.ts";
 
@@ -123,9 +123,13 @@ function romanDesks(area: Area, place: InteriorPlace, room: PlanRoom, grid: Roma
   const { xs, rows } = grid;
   const use = place.use || "archive";
   const seats: InteriorSeat[] = [];
+  // Only draw workstations for assigned people plus at most 2 spare stations (never pack a hall with rows of desks).
+  const maxStations = Math.max(room.people.length, Math.min(2, xs.length * rows.length));
   let k = 0;
   for (const z of rows) {
+    if (k >= maxStations) break;
     xs.forEach((x, j) => {
+      if (k >= maxStations) return;
       const p = room.people[k++];
       if (!p) {
         romanWorkstation(m, x, z, use);
@@ -198,8 +202,19 @@ export function furnishRomanPlanRoom(
   const genericSpare = GENERIC_SPARE_NAMES.has(key) || /^office\s+\d+$/i.test(name);
   let label = name;
   const seats: InteriorSeat[] = [];
+  if (/rotunda of all gods|treadwheel crane quay|marmorarii carving shed/.test(key)) {
+    // Bespoke cutaway landmark fixtures own the floor; assigned attendants stand quietly without desks or pews.
+    room.people.forEach((p, i) => {
+      const sx = (i - (room.people.length - 1) / 2) * 0.9;
+      seats.push({ p, x: sx, z: 0, at: [sx, 0, 0], aisleX: sx, station: name });
+    });
+    return { label, seats, beds: [] };
+  }
   if (type === "custom") {
     return { label, seats: romanStandingSeats(area, room), beds: [] };
+  }
+  if (type === "works") {
+    return { label, seats: romanWorksYard(area, name, room.people), beds: [] };
   }
   if (type === "open-lot" || /\bruins?\b|open\s*enclosure/.test(key)) {
     return { label: key === "ruins" ? "Open Enclosure" : label, seats, beds: [] };

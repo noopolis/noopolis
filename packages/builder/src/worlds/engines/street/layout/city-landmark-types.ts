@@ -54,6 +54,8 @@ export interface MapLandmark {
   top?: number;
   // When true, the landmark's roof carries no painted rooftop title (it uses its own facade architecture/signage).
   noRoofName?: boolean;
+  // When true, city-map-scene skips stamping a generic ground-level door box (e.g. podium temples with frontal steps).
+  noDoor?: boolean;
   // Draws the exterior (tagged by the caller), the glass of the windows a household's `home` in it opens as figures a
   // view can leave out (city-map-windows.ts windowGlassFigure); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number;

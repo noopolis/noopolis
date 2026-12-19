@@ -276,3 +276,41 @@ export function romanOfficina(
   romanAmphora(m, -w / 2 + 0.4, front - 0.36, 0.95);
   return seatRomanWorkers(area, people, [[0, Math.max(back + 0.55, bz - 0.55)]], FACE_DOOR, "Craft bench");
 }
+
+/** [reconstructed] A Roman works yard by its name: stonecutters' blocks, fullers' rinsing tubs, a stable trough or a
+ *  craft bench, with its workers standing at the front. */
+export function romanWorksYard(area: Area, name: string, people: readonly Person[]): InteriorSeat[] {
+  const { m, w, back, front } = area;
+  const key = name.toLowerCase();
+  const deep = Math.max(1.6, front - back), cz = back + deep * 0.5;
+  if (/marble|crane|marmor|quay|porphyry/.test(key)) {
+    // Stonecutters' trestle, rough porphyry, giallo and marble blocks and chisels.
+    const blocks = ["#ebe3d4", "#d8b266", "#743640", "#827f78"] as const;
+    along(-w / 2 + 1.1, w / 2 - 1.1, 2.2).slice(0, 3).forEach((x, i) => {
+      m.box(x, FLOOR, cz, 1.1, 0.72 + (i % 2) * 0.18, 0.85, blocks[i % blocks.length]!);
+      m.box(x, FLOOR + 0.72 + (i % 2) * 0.18, cz + 0.25, 0.34, 0.08, 0.12, C.timber);
+    });
+    if (w >= 3.0) m.box(-w / 2 + 0.65, FLOOR, back + 0.45, 0.9, 0.76, 0.52, C.wood);
+  } else if (/fullon|rins|tread|press/.test(key)) {
+    // Stepped terracotta rinsing tubs and a wooden wool drying frame.
+    for (const x of along(-w / 2 + 0.9, w / 2 - 0.9, 1.6).slice(0, 3)) {
+      m.box(x, FLOOR, cz, 1.05, 0.56, 0.98, C.terracotta);
+      m.ground(x, cz, 0.78, 0.72, FLOOR + 0.57, C.waterCool);
+    }
+    if (w >= 2.6) m.box(0, FLOOR, back + 0.35, Math.min(2.2, w - 1.0), 1.25, 0.18, C.linen);
+  } else if (/stable|chariot|green|red/.test(key)) {
+    // Stone horse trough and timber stall divider.
+    m.box(0, FLOOR, back + 0.48, Math.min(2.2, w - 1.0), 0.65, 0.58, C.stone);
+    m.ground(0, back + 0.48, Math.min(1.8, w - 1.4), 0.36, FLOOR + 0.66, C.waterCool);
+    romanAmphora(m, w / 2 - 0.45, front - 0.4, 0.95);
+  } else {
+    // A single timber craft bench and amphorae.
+    m.box(0, FLOOR, back + 0.65, Math.min(2.2, w - 1.0), 0.78, 0.72, C.wood);
+    romanAmphora(m, -w / 2 + 0.45, front - 0.4, 0.95);
+    romanAmphora(m, w / 2 - 0.45, front - 0.4, 0.85);
+  }
+  return people.map((p, i) => {
+    const sx = (i - (people.length - 1) / 2) * 0.95;
+    return { p, x: sx, z: front - 0.45, at: [sx, 0, front - 0.45], aisleX: sx, station: name };
+  });
+}

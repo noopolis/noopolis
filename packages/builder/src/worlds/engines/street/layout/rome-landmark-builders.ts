@@ -19,6 +19,8 @@ import {
   BASILICA_ULPIA_TOP, drawBasilicaUlpia, drawTempleJupiter, drawTempleMarsUltor, drawTempleSaturn,
   drawTempleVenusRoma, TEMPLE_JUPITER_TOP, TEMPLE_MARS_TOP, TEMPLE_SATURN_TOP, TEMPLE_VENUS_ROMA_TOP,
 } from "./rome-landmark-temples.ts";
+import { romeCampusLandmarks } from "./rome-campus-landmark-builders.ts";
+import { romeTranstiberimLandmarks } from "./rome-transtiberim-landmark-builders.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -322,7 +324,7 @@ const SEPTIZODIUM: MapLandmark = {
   },
 };
 
-/** Imperial Rome's eighteen AD 320 landmark builders, by the name city.json gives them (rome/<name>). */
+/** Imperial Rome's AD 320 landmark builders (18 Forum/Imperial core + 59 Campus Martius + 20 Transtiberim), keyed by city.json id. */
 export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/colosseum": COLOSSEUM,
   "rome/circus-maximus": CIRCUS_MAXIMUS,
@@ -342,4 +344,6 @@ export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/arcus-neroniani": ARCUS_NERONIANI,
   "rome/colossus": COLOSSUS,
   "rome/septizodium": SEPTIZODIUM,
+  ...romeCampusLandmarks,
+  ...romeTranstiberimLandmarks,
 };

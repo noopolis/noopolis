@@ -12,9 +12,20 @@ export interface InscriptionAtlasEntry {
   readonly paint: "red_ochre_dipinto" | "black_dipinto" | "scratched_graffito";
 }
 
+export interface PaintingCreditEntry {
+  readonly id: string;
+  readonly subject: string;
+  readonly author: string;
+  readonly licence: string;
+  readonly licenceUrl?: string;
+  readonly sourceUrl?: string;
+  readonly changes?: string;
+}
+
 export interface PaintingAtlasSpec {
   readonly key: string;
   readonly inscriptions: readonly InscriptionAtlasEntry[];
+  readonly credits?: readonly PaintingCreditEntry[];
 }
 
 const ATLAS_W = 1024, ATLAS_H = 1024, COLS = 4, ROWS = 12;

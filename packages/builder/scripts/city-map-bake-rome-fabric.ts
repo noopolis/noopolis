@@ -108,6 +108,7 @@ const HOUSEHOLD_PARCELS: readonly HouseholdParcel[] = [
   { name: "Insula Vici Tusci", lat: 41.8906, lon: 12.4827, wM: 19, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.6 },
   { name: "Insula Fori Boarii", lat: 41.8885, lon: 12.4826, wM: 20, dM: 15, bearingDeg: 10, kind: "insula", heightM: 17.4 },
   { name: "Insula Transtiberina", lat: 41.8895, lon: 12.4762, wM: 20, dM: 16, bearingDeg: -12, kind: "insula", heightM: 17.8 },
+  { name: "Insula Portuensis", lat: 41.88615, lon: 12.47585, wM: 21, dM: 16, bearingDeg: -34, kind: "insula", heightM: 18.4 },
 ];
 
 const URBAN_ZONES: readonly Zone[] = [
@@ -117,7 +118,15 @@ const URBAN_ZONES: readonly Zone[] = [
   // Quirinal / North Imperial Fora flanks.
   { id: "quirinal", bounds: [41.8957, 12.4808, 41.8980, 12.4879], bearingDeg: 32, kind: "insula" },
   // Campus Martius south of Via Lata, down to the left bank of the Tiber.
-  { id: "campus", bounds: [41.8915, 12.4740, 41.8978, 12.4816], bearingDeg: -22, kind: "insula" },
+  { id: "campus", bounds: [41.8915, 12.4715, 41.8978, 12.4818], bearingDeg: -20, kind: "insula" },
+  // Central & Western Campus Martius dense insulae around Stadium, Baths, Via Recta, Via Tecta and Via Lata.
+  { id: "campus-central-west", bounds: [41.8950, 12.4648, 41.9016, 12.4730], bearingDeg: -18, kind: "insula" },
+  { id: "campus-north-lata", bounds: [41.8978, 12.4730, 41.9052, 12.4822], bearingDeg: 10, kind: "insula" },
+  { id: "campus-north-maus", bounds: [41.9046, 12.4750, 41.9114, 12.4815], bearingDeg: 14, kind: "insula" },
+  // Eastern Via Lata / Quirinal slope domus & insulae north of Forum of Trajan.
+  { id: "via-lata-east", bounds: [41.8978, 12.4816, 41.9065, 12.4900], bearingDeg: 14, kind: "domus" },
+  // Vatican western bank opposite Campus Martius bend (north of Casa della Farnesina & Horti Getae).
+  { id: "vatican-bank", bounds: [41.8950, 12.4622, 41.9022, 12.4660], bearingDeg: -14, kind: "insula" },
   // Velabrum & Forum Boarium shops and river horrea.
   { id: "velabrum", bounds: [41.8893, 12.4810, 41.8917, 12.4846], bearingDeg: 16, kind: "insula" },
   { id: "portus", bounds: [41.8858, 12.4798, 41.8887, 12.4825], bearingDeg: 8, kind: "horrea" },
@@ -127,8 +136,10 @@ const URBAN_ZONES: readonly Zone[] = [
   { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
   // Aventine northern slope aristocratic domus overlooking Circus Maximus.
   { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
-  // Transtiberim: dense working-class insulae on the right bank, south and west of the river.
-  { id: "transtiberim", bounds: [41.8838, 12.4740, 41.8905, 12.4795], bearingDeg: -12, kind: "insula" },
+  // Transtiberim (Regio XIV): intra-mural working-class insulae and Via Portuensis riverfront horrea (clear of Tiber Island).
+  { id: "transtiberim-north", bounds: [41.8892, 12.4675, 41.8919, 12.4755], bearingDeg: -12, kind: "insula" },
+  { id: "transtiberim-central", bounds: [41.8862, 12.4685, 41.8895, 12.4785], bearingDeg: -12, kind: "insula" },
+  { id: "transtiberim-portuensis", bounds: [41.8842, 12.4735, 41.8870, 12.4782], bearingDeg: -34, kind: "horrea" },
 ];
 
 /** Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households. */
@@ -225,8 +236,8 @@ export function buildUrbanFabric(
         let cursorM = 7;
         let lotInBlock = 0;
         while (cursorM < segLenM - 12) {
-          const wM = isDomusWay ? 24 + rand() * 6 : 14.5 + rand() * 5.5;
-          const dM = isDomusWay ? 20 + rand() * 5 : 14.0 + rand() * 4.5;
+          const wM = isDomusWay ? 26 + rand() * 6 : 19.5 + rand() * 6.5;
+          const dM = isDomusWay ? 22 + rand() * 5 : 17.5 + rand() * 4.5;
           const alongM = cursorM + wM * 0.5;
           if (alongM + wM * 0.5 > segLenM - 5) break;
           const offsetM = halfWayM + 1.55 + dM * 0.5;
@@ -263,9 +274,9 @@ export function buildUrbanFabric(
 
     const isDomus = zone.kind === "domus";
     const isHorrea = zone.kind === "horrea";
-    const lotW = isDomus ? 25.0 : isHorrea ? 24.0 : 16.5;
-    const lotD = isDomus ? 22.0 : isHorrea ? 18.0 : 15.0;
-    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 3;
+    const lotW = isDomus ? 28.0 : isHorrea ? 28.0 : 23.5;
+    const lotD = isDomus ? 24.0 : isHorrea ? 22.0 : 20.5;
+    const lotsPerBlockU = isDomus ? 2 : isHorrea ? 2 : 2;
     const lotsPerBlockV = isDomus ? 2 : 2;
     const partyGap = 0.25;
     const alleyGap = isDomus ? 3.6 : 3.0;

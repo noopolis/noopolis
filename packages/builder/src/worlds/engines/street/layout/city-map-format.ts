@@ -11,6 +11,8 @@ export const MAP_ATTRIBUTION = "Map data © OpenStreetMap contributors (ODbL)";
 // What a building is used for, which picks its look. Order is the file format.
 export const BUILDING_USES = ["house", "shop", "church", "civic", "works", "houseboat", "station", "ruin"] as const;
 export type BuildingUse = typeof BUILDING_USES[number];
+export const BUILDING_STATUSES = ["excavated", "attested_fur", "reconstructed", "guessed"] as const;
+export type BuildingStatus = typeof BUILDING_STATUSES[number];
 export const ROOF_SHAPES = ["unknown", "flat", "gabled", "hipped", "pyramidal", "skillion", "dome", "mansard", "gambrel", "round"] as const;
 export type RoofShape = typeof ROOF_SHAPES[number];
 // Land that is not water and not a building. Order is the file format and the draw order (later on top).
@@ -71,6 +73,8 @@ export interface CityMapFile {
     // Outlines drawn by their parts instead of themselves, and [part, outline] pairs.
     outline: number[];
     partOf: number[];
+    // Optional provenance status per building: index into BUILDING_STATUSES (-1 when unlabelled/filler).
+    status?: number[];
   };
   water: { rings: number[] };
   cover: { kind: number[]; name: number[]; rings: number[] };

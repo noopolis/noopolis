@@ -8,11 +8,26 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [12.4738, 41.8832],
-          [12.4988, 41.8832],
-          [12.4988, 41.8982],
-          [12.4738, 41.8982],
-          [12.4738, 41.8832]
+          [12.4605, 41.8785],
+          [12.4988, 41.8785],
+          [12.4988, 41.9122],
+          [12.4605, 41.9122],
+          [12.4605, 41.8785]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "campus-martius",
+      "properties": { "role": "district", "name": "Campus Martius & Via Lata" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4638, 41.8908],
+          [12.4838, 41.8908],
+          [12.4838, 41.9120],
+          [12.4638, 41.9120],
+          [12.4638, 41.8908]
         ]]
       }
     },
@@ -73,6 +88,21 @@
           [12.4896, 41.8932],
           [12.4742, 41.8932],
           [12.4742, 41.8836]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "transtiberim",
+      "properties": { "role": "district", "name": "Regio XIV Transtiberim & Tiber Island" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [12.4608, 41.8788],
+          [12.4793, 41.8788],
+          [12.4793, 41.8954],
+          [12.4608, 41.8954],
+          [12.4608, 41.8788]
         ]]
       }
     },
@@ -194,7 +224,7 @@
       "type": "Feature",
       "id": "theatre-marcellus",
       "properties": { "role": "landmark", "name": "Theatre of Marcellus" },
-      "geometry": { "type": "Point", "coordinates": [12.4799, 41.8919] }
+      "geometry": { "type": "Point", "coordinates": [12.47965, 41.89195] }
     },
     {
       "type": "Feature",
@@ -213,6 +243,522 @@
       "id": "septizodium",
       "properties": { "role": "landmark", "name": "Septizodium" },
       "geometry": { "type": "Point", "coordinates": [12.4885, 41.88555] }
+    },
+    {
+      "type": "Feature",
+      "id": "pantheon",
+      "properties": { "role": "landmark", "name": "Pantheon" },
+      "geometry": { "type": "Point", "coordinates": [12.47683, 41.89861] }
+    },
+    {
+      "type": "Feature",
+      "id": "pantheon-forecourt",
+      "properties": { "role": "landmark", "name": "Pantheon Forecourt Colonnade" },
+      "geometry": { "type": "Point", "coordinates": [12.47683, 41.89955] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-neptuni",
+      "properties": { "role": "landmark", "name": "Basilica Neptuni" },
+      "geometry": { "type": "Point", "coordinates": [12.47679, 41.89820] }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-agrippae",
+      "properties": { "role": "landmark", "name": "Thermae Agrippae" },
+      "geometry": { "type": "Point", "coordinates": [12.47672, 41.89693] }
+    },
+    {
+      "type": "Feature",
+      "id": "stagnum-agrippae",
+      "properties": { "role": "landmark", "name": "Stagnum Agrippae" },
+      "geometry": { "type": "Point", "coordinates": [12.47480, 41.89750] }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-alexandrinae",
+      "properties": { "role": "landmark", "name": "Thermae Alexandrinae" },
+      "geometry": { "type": "Point", "coordinates": [12.47492, 41.89896] }
+    },
+    {
+      "type": "Feature",
+      "id": "saepta-julia",
+      "properties": { "role": "landmark", "name": "Saepta Julia" },
+      "geometry": { "type": "Point", "coordinates": [12.47808, 41.89818] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-minerva-chalcidica",
+      "properties": { "role": "landmark", "name": "Temple of Minerva Chalcidica" },
+      "geometry": { "type": "Point", "coordinates": [12.47898, 41.89655] }
+    },
+    {
+      "type": "Feature",
+      "id": "iseum-campense",
+      "properties": { "role": "landmark", "name": "Iseum Campense" },
+      "geometry": { "type": "Point", "coordinates": [12.47930, 41.89795] }
+    },
+    {
+      "type": "Feature",
+      "id": "iseum-obelisks",
+      "properties": { "role": "landmark", "name": "Obelisks of the Iseum" },
+      "geometry": { "type": "Point", "coordinates": [12.47930, 41.89815] }
+    },
+    {
+      "type": "Feature",
+      "id": "stadium-domitiani",
+      "properties": { "role": "landmark", "name": "Stadium of Domitian" },
+      "geometry": { "type": "Point", "coordinates": [12.47310, 41.89889] }
+    },
+    {
+      "type": "Feature",
+      "id": "odeum-domitiani",
+      "properties": { "role": "landmark", "name": "Odeum of Domitian" },
+      "geometry": { "type": "Point", "coordinates": [12.47370, 41.89675] }
+    },
+    {
+      "type": "Feature",
+      "id": "theatre-pompei",
+      "properties": { "role": "landmark", "name": "Theatre of Pompey" },
+      "geometry": { "type": "Point", "coordinates": [12.47380, 41.89525] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-pompei",
+      "properties": { "role": "landmark", "name": "Porticus Pompei" },
+      "geometry": { "type": "Point", "coordinates": [12.47533, 41.89522] }
+    },
+    {
+      "type": "Feature",
+      "id": "curia-pompei",
+      "properties": { "role": "landmark", "name": "Curia Pompei" },
+      "geometry": { "type": "Point", "coordinates": [12.47644, 41.89535] }
+    },
+    {
+      "type": "Feature",
+      "id": "diribitorium",
+      "properties": { "role": "landmark", "name": "Diribitorium" },
+      "geometry": { "type": "Point", "coordinates": [12.47503, 41.89618] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-boni-eventus",
+      "properties": { "role": "landmark", "name": "Porticus of Bonus Eventus" },
+      "geometry": { "type": "Point", "coordinates": [12.47554, 41.89677] }
+    },
+    {
+      "type": "Feature",
+      "id": "argentina-temple-a",
+      "properties": { "role": "landmark", "name": "Largo Argentina Temple A" },
+      "geometry": { "type": "Point", "coordinates": [12.47679, 41.89565] }
+    },
+    {
+      "type": "Feature",
+      "id": "argentina-temple-b",
+      "properties": { "role": "landmark", "name": "Largo Argentina Temple B" },
+      "geometry": { "type": "Point", "coordinates": [12.47686, 41.89537] }
+    },
+    {
+      "type": "Feature",
+      "id": "argentina-temple-c",
+      "properties": { "role": "landmark", "name": "Largo Argentina Temple C" },
+      "geometry": { "type": "Point", "coordinates": [12.47677, 41.89515] }
+    },
+    {
+      "type": "Feature",
+      "id": "argentina-temple-d",
+      "properties": { "role": "landmark", "name": "Largo Argentina Temple D" },
+      "geometry": { "type": "Point", "coordinates": [12.47670, 41.89495] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-minucia",
+      "properties": { "role": "landmark", "name": "Porticus Minucia Frumentaria" },
+      "geometry": { "type": "Point", "coordinates": [12.47896, 41.89542] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-nymphs",
+      "properties": { "role": "landmark", "name": "Temple of the Nymphs" },
+      "geometry": { "type": "Point", "coordinates": [12.47896, 41.89542] }
+    },
+    {
+      "type": "Feature",
+      "id": "theatre-balbi",
+      "properties": { "role": "landmark", "name": "Theatre of Balbus" },
+      "geometry": { "type": "Point", "coordinates": [12.47860, 41.89438] }
+    },
+    {
+      "type": "Feature",
+      "id": "crypta-balbi",
+      "properties": { "role": "landmark", "name": "Crypta Balbi" },
+      "geometry": { "type": "Point", "coordinates": [12.47944, 41.89438] }
+    },
+    {
+      "type": "Feature",
+      "id": "divorum",
+      "properties": { "role": "landmark", "name": "Divorum" },
+      "geometry": { "type": "Point", "coordinates": [12.48038, 41.89606] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-octaviae",
+      "properties": { "role": "landmark", "name": "Porticus Octaviae" },
+      "geometry": { "type": "Point", "coordinates": [12.47857, 41.89268] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-apollo-sosianus",
+      "properties": { "role": "landmark", "name": "Temple of Apollo Sosianus" },
+      "geometry": { "type": "Point", "coordinates": [12.47955, 41.89250] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-bellona",
+      "properties": { "role": "landmark", "name": "Temple of Bellona" },
+      "geometry": { "type": "Point", "coordinates": [12.47992, 41.89244] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-jupiter-stator",
+      "properties": { "role": "landmark", "name": "Temple of Jupiter Stator" },
+      "geometry": { "type": "Point", "coordinates": [12.47876, 41.89270] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-juno-regina",
+      "properties": { "role": "landmark", "name": "Temple of Juno Regina" },
+      "geometry": { "type": "Point", "coordinates": [12.47840, 41.89282] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-philippi",
+      "properties": { "role": "landmark", "name": "Porticus Philippi" },
+      "geometry": { "type": "Point", "coordinates": [12.47730, 41.89322] }
+    },
+    {
+      "type": "Feature",
+      "id": "forum-holitorium",
+      "properties": { "role": "landmark", "name": "Forum Holitorium Temples" },
+      "geometry": { "type": "Point", "coordinates": [12.48018, 41.89140] }
+    },
+    {
+      "type": "Feature",
+      "id": "hadrianeum",
+      "properties": { "role": "landmark", "name": "Hadrianeum" },
+      "geometry": { "type": "Point", "coordinates": [12.47942, 41.89976] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-matidia",
+      "properties": { "role": "landmark", "name": "Temple of Diva Matidia" },
+      "geometry": { "type": "Point", "coordinates": [12.47825, 41.89982] }
+    },
+    {
+      "type": "Feature",
+      "id": "column-marcus-aurelius",
+      "properties": { "role": "landmark", "name": "Column of Marcus Aurelius" },
+      "geometry": { "type": "Point", "coordinates": [12.47999, 41.90085] }
+    },
+    {
+      "type": "Feature",
+      "id": "column-antoninus-pius",
+      "properties": { "role": "landmark", "name": "Column of Antoninus Pius" },
+      "geometry": { "type": "Point", "coordinates": [12.47867, 41.90065] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-europae",
+      "properties": { "role": "landmark", "name": "Porticus Europae" },
+      "geometry": { "type": "Point", "coordinates": [12.47905, 41.90200] }
+    },
+    {
+      "type": "Feature",
+      "id": "horologium-augusti",
+      "properties": { "role": "landmark", "name": "Horologium Augusti" },
+      "geometry": { "type": "Point", "coordinates": [12.47812, 41.90323] }
+    },
+    {
+      "type": "Feature",
+      "id": "ara-pacis",
+      "properties": { "role": "landmark", "name": "Ara Pacis Augustae" },
+      "geometry": { "type": "Point", "coordinates": [12.47909, 41.90284] }
+    },
+    {
+      "type": "Feature",
+      "id": "mausoleum-augusti",
+      "properties": { "role": "landmark", "name": "Mausoleum of Augustus" },
+      "geometry": { "type": "Point", "coordinates": [12.47641, 41.90600] }
+    },
+    {
+      "type": "Feature",
+      "id": "ustrinum-augusti",
+      "properties": { "role": "landmark", "name": "Ustrinum Domus Augustae" },
+      "geometry": { "type": "Point", "coordinates": [12.47740, 41.90560] }
+    },
+    {
+      "type": "Feature",
+      "id": "mausoleum-hadriani",
+      "properties": { "role": "landmark", "name": "Mausoleum of Hadrian" },
+      "geometry": { "type": "Point", "coordinates": [12.46636, 41.90320] }
+    },
+    {
+      "type": "Feature",
+      "id": "stabula-factionum",
+      "properties": { "role": "landmark", "name": "Stabula Quattuor Factionum" },
+      "geometry": { "type": "Point", "coordinates": [12.47194, 41.89704] }
+    },
+    {
+      "type": "Feature",
+      "id": "tomb-hirtius",
+      "properties": { "role": "landmark", "name": "Tomb of Aulus Hirtius" },
+      "geometry": { "type": "Point", "coordinates": [12.47160, 41.89652] }
+    },
+    {
+      "type": "Feature",
+      "id": "tarentum-altar",
+      "properties": { "role": "landmark", "name": "Tarentum Altar" },
+      "geometry": { "type": "Point", "coordinates": [12.46680, 41.89950] }
+    },
+    {
+      "type": "Feature",
+      "id": "pons-neronianus",
+      "properties": { "role": "landmark", "name": "Pons Neronianus Piers" },
+      "geometry": { "type": "Point", "coordinates": [12.46380, 41.90090] }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-novus",
+      "properties": { "role": "landmark", "name": "Arcus Novus of Diocletian" },
+      "geometry": { "type": "Point", "coordinates": [12.48131, 41.89811] }
+    },
+    {
+      "type": "Feature",
+      "id": "arch-claudius",
+      "properties": { "role": "landmark", "name": "Arch of Claudius" },
+      "geometry": { "type": "Point", "coordinates": [12.48075, 41.90015] }
+    },
+    {
+      "type": "Feature",
+      "id": "athenaeum-hadriani",
+      "properties": { "role": "landmark", "name": "Athenaeum of Hadrian" },
+      "geometry": { "type": "Point", "coordinates": [12.48324, 41.89586] }
+    },
+    {
+      "type": "Feature",
+      "id": "tomb-bibulus",
+      "properties": { "role": "landmark", "name": "Tomb of Bibulus" },
+      "geometry": { "type": "Point", "coordinates": [12.48320, 41.89523] }
+    },
+    {
+      "type": "Feature",
+      "id": "marble-yards-tor-di-nona",
+      "properties": { "role": "landmark", "name": "Tor di Nona Marble Yards" },
+      "geometry": { "type": "Point", "coordinates": [12.47133, 41.90211] }
+    },
+    {
+      "type": "Feature",
+      "id": "fullonica-teatro-marcello",
+      "properties": { "role": "landmark", "name": "Fullonica Teatro di Marcello" },
+      "geometry": { "type": "Point", "coordinates": [12.47936, 41.89098] }
+    },
+    {
+      "type": "Feature",
+      "id": "horrea-san-paolo",
+      "properties": { "role": "landmark", "name": "Horrea San Paolo alla Regola" },
+      "geometry": { "type": "Point", "coordinates": [12.47346, 41.89293] }
+    },
+    {
+      "type": "Feature",
+      "id": "horrea-santa-maria",
+      "properties": { "role": "landmark", "name": "Horrea Santa Maria in Via Lata" },
+      "geometry": { "type": "Point", "coordinates": [12.48092, 41.89815] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-aracoeli",
+      "properties": { "role": "landmark", "name": "Insula dell'Ara Coeli" },
+      "geometry": { "type": "Point", "coordinates": [12.48225, 41.89412] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-giulio-romano",
+      "properties": { "role": "landmark", "name": "Insula Via Giulio Romano" },
+      "geometry": { "type": "Point", "coordinates": [12.48195, 41.89440] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-via-lata",
+      "properties": { "role": "landmark", "name": "Via Lata Courtyard Insula" },
+      "geometry": { "type": "Point", "coordinates": [12.48025, 41.89750] }
+    },
+    {
+      "type": "Feature",
+      "id": "vicus-caprarius",
+      "properties": { "role": "landmark", "name": "Vicus Caprarius Insula" },
+      "geometry": { "type": "Point", "coordinates": [12.48410, 41.90043] }
+    },
+    {
+      "type": "Feature",
+      "id": "tiber-island-prow",
+      "properties": { "role": "landmark", "name": "Tiber Island Ship Prow" },
+      "geometry": { "type": "Point", "coordinates": [12.47868, 41.89008] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-aesculapius",
+      "properties": { "role": "landmark", "name": "Temple of Aesculapius" },
+      "geometry": { "type": "Point", "coordinates": [12.47818, 41.89036] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-faunus",
+      "properties": { "role": "landmark", "name": "Temple of Faunus" },
+      "geometry": { "type": "Point", "coordinates": [12.47625, 41.89103] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-veiovis",
+      "properties": { "role": "landmark", "name": "Temple of Veiovis" },
+      "geometry": { "type": "Point", "coordinates": [12.47735, 41.89080] }
+    },
+    {
+      "type": "Feature",
+      "id": "excubitorium-vigilum",
+      "properties": { "role": "landmark", "name": "Excubitorium Cohortis VII Vigilum" },
+      "geometry": { "type": "Point", "coordinates": [12.47445, 41.88877] }
+    },
+    {
+      "type": "Feature",
+      "id": "coriaria-septimiana",
+      "properties": { "role": "landmark", "name": "Coriaria Septimiana" },
+      "geometry": { "type": "Point", "coordinates": [12.47680, 41.88820] }
+    },
+    {
+      "type": "Feature",
+      "id": "janiculum-watermills",
+      "properties": { "role": "landmark", "name": "Janiculum Watermills" },
+      "geometry": { "type": "Point", "coordinates": [12.46345, 41.88778] }
+    },
+    {
+      "type": "Feature",
+      "id": "aqua-traiana",
+      "properties": { "role": "landmark", "name": "Aqua Traiana" },
+      "geometry": { "type": "Point", "coordinates": [12.46275, 41.88808] }
+    },
+    {
+      "type": "Feature",
+      "id": "lucus-furrinae",
+      "properties": { "role": "landmark", "name": "Sanctuary of the Syrian Gods" },
+      "geometry": { "type": "Point", "coordinates": [12.46558, 41.88439] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-santa-cecilia",
+      "properties": { "role": "landmark", "name": "Insula Santa Cecilia" },
+      "geometry": { "type": "Point", "coordinates": [12.47598, 41.88742] }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-san-crisogono",
+      "properties": { "role": "landmark", "name": "Domus San Crisogono" },
+      "geometry": { "type": "Point", "coordinates": [12.47352, 41.88911] }
+    },
+    {
+      "type": "Feature",
+      "id": "casa-farnesina",
+      "properties": { "role": "landmark", "name": "Casa della Farnesina" },
+      "geometry": { "type": "Point", "coordinates": [12.46665, 41.89440] }
+    },
+    {
+      "type": "Feature",
+      "id": "cella-vinaria-nova",
+      "properties": { "role": "landmark", "name": "Cellae Vinariae Novae" },
+      "geometry": { "type": "Point", "coordinates": [12.46835, 41.89348] }
+    },
+    {
+      "type": "Feature",
+      "id": "naumachia-augusti",
+      "properties": { "role": "landmark", "name": "Naumachia Augusti" },
+      "geometry": { "type": "Point", "coordinates": [12.47060, 41.88690] }
+    },
+    {
+      "type": "Feature",
+      "id": "balnea-ampelidis",
+      "properties": { "role": "landmark", "name": "Balnea Ampelidis" },
+      "geometry": { "type": "Point", "coordinates": [12.47120, 41.88920] }
+    },
+    {
+      "type": "Feature",
+      "id": "transtiberim-fur-insula",
+      "properties": { "role": "landmark", "name": "Transtiberim Commercial Insulae" },
+      "geometry": { "type": "Point", "coordinates": [12.47420, 41.88815] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-septimiana",
+      "properties": { "role": "landmark", "name": "Porta Septimiana" },
+      "geometry": { "type": "Point", "coordinates": [12.46761, 41.89224] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-aurelia",
+      "properties": { "role": "landmark", "name": "Porta Aurelia" },
+      "geometry": { "type": "Point", "coordinates": [12.46151, 41.88844] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-portuensis",
+      "properties": { "role": "landmark", "name": "Porta Portuensis" },
+      "geometry": { "type": "Point", "coordinates": [12.46980, 41.88055] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-north",
+      "properties": { "role": "landmark", "name": "Aurelian Wall North Bank" },
+      "geometry": { "type": "Point", "coordinates": [12.46885, 41.89212] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-corsini",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Corsini Slope" },
+      "geometry": { "type": "Point", "coordinates": [12.46680, 41.89100] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-janiculum-n",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Janiculum North" },
+      "geometry": { "type": "Point", "coordinates": [12.46380, 41.88915] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-janiculum-s",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Janiculum South" },
+      "geometry": { "type": "Point", "coordinates": [12.46354, 41.88708] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-nemus",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Nemus Slope" },
+      "geometry": { "type": "Point", "coordinates": [12.46734, 41.88540] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-south-straight",
+      "properties": { "role": "landmark", "name": "Aurelian Wall South Straight" },
+      "geometry": { "type": "Point", "coordinates": [12.46903, 41.88260] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-portuensis-w",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis West" },
+      "geometry": { "type": "Point", "coordinates": [12.46940, 41.88072] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-portuensis-e",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis Tiber" },
+      "geometry": { "type": "Point", "coordinates": [12.47010, 41.88048] }
     }
   ]
 }

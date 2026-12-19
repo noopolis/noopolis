@@ -58,3 +58,15 @@ test("rigid stone instances carry their length and ground gradient separately fr
   assert.equal(draws.visible(tiles, { ...view, perspective: { ...city, eye: [1, 28, 3] } }).length, 1);
   draws.dispose();
 });
+
+test("building-owned props hide when their building opens and keepFar masonry stays visible afar", () => {
+  const statue: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: 1, yaw: 0,
+    building: 42, masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1, keepFar: true } };
+  const draws = new TileProps();
+  const tiles = [{ tile: new MapTile(2, 0, 0, { flats: new Float32Array(), props: [statue] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 4, ox: 0, oy: 0, w: 200, h: 200 };
+  assert.equal(draws.visible(tiles, view).length, 1, "keepFar masonry stays drawn at city scale");
+  assert.equal(draws.visible(tiles, view, new Set([42])).length, 0, "opened cutaway hides its building props");
+  assert.equal(draws.visible(tiles, view, new Set([99])).length, 1, "unrelated hidden buildings keep props visible");
+  draws.dispose();
+});

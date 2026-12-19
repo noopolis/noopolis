@@ -51,12 +51,18 @@ describe("city-paintings streamed tile levels", () => {
     expect(roomFloats % (paintingFloats * 3)).toBe(0);
   });
 
-  it("adds zero painting spec or tile levels for Rome and Amsterdam controls", () => {
+  it("builds street inscriptions and room mosaic tiers for Rome Campus Martius while keeping Amsterdam as a zero-painting control", () => {
+    const romeMap = cityMap("rome");
+    const romeSpec = ancientPaintingSpec(romeMap);
+    expect(romeSpec).toBeDefined();
+    expect(romeSpec!.inscriptions.length).toBeGreaterThanOrEqual(10);
+    expect(romeSpec!.credits?.filter((c) => /CC BY-SA/.test(c.licence)).length).toBe(5);
+    const romeIndex = new BackdropIndex(romeMap, new Set());
+    expect(ancientPaintingLevels(romeMap, romeIndex)).toHaveLength(2);
+
     const index = new BackdropIndex(pompeiiMap, new Set());
-    for (const controlCity of ["rome", "amsterdam"] as const) {
-      const controlMap = { ...pompeiiMap, city: controlCity } as CityMap;
-      expect(ancientPaintingSpec(controlMap)).toBeUndefined();
-      expect(ancientPaintingLevels(controlMap, index)).toEqual([]);
-    }
+    const controlMap = { ...pompeiiMap, city: "amsterdam" } as CityMap;
+    expect(ancientPaintingSpec(controlMap)).toBeUndefined();
+    expect(ancientPaintingLevels(controlMap, index)).toEqual([]);
   });
 });

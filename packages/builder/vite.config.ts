@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
 import { staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
+import { cityMaps } from "./scripts/vite-city-maps.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
 
 // The editor builds from the model's TypeScript source, so a workspace build never bundles a stale dist/.
@@ -33,6 +34,7 @@ export default defineConfig({
   plugins: [
     react(),
     appShell(),
+    cityMaps(),
     marketplace(),
     generatedFiles(),
     staticPages(),
@@ -41,7 +43,19 @@ export default defineConfig({
   // model engines get chunks of their own, which the offline file loads from jsDelivr instead (ENGINE_CHUNKS).
   worker: {
     format: "es",
+    plugins: () => [{
+      name: "noopolis-worker-narrow-barrel",
+      enforce: "pre",
+      // society-wallets.ts reads only IndexedDB holdings helpers from the live barrel; resolving straight to
+      // session-holdings.ts keeps mind-session-worker from transforming the full live barrel and spawning
+      // recursive compile/record worker builds inside itself.
+      resolveId(source, importer) {
+        if (source.endsWith("/simulation/live/index.ts") && importer?.endsWith("/scripts/society-wallets.ts"))
+          return path.resolve(path.dirname(importer), "../src/simulation/live/session-holdings.ts");
+      },
+    }],
     rollupOptions: {
+      treeshake: { moduleSideEffects: actsOnLoad },
       output: {
         manualChunks: (id: string) => (id.includes("/@mlc-ai/web-llm/") ? "engine-webllm"
           : /\/(@huggingface\/transformers|onnxruntime-(web|common))\//.test(id) ? "engine-transformers" : undefined),

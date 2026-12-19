@@ -114,7 +114,7 @@ export function streetContext(project: Society): StreetContextReader {
     const build = streetSceneModel(sceneLayout(project));
     map = null;
     if (build) {
-      const city = build(project, true, false);
+      const city = cityOfLayout(sceneLayout(project)) ? cityMapScene(project, true, false, undefined, false) : build(project, true, false);
       map = { city, router: crowdRouter(city.streetRouter || createStreetRouter(city)),
         locate: streetLocator(city, project, streetNavigation(city, project).resolve) };
     }

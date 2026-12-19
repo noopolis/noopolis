@@ -85,7 +85,10 @@ type PlannedTrip = Trip & { from: string; to: string };
 type RouteLength = (from: string, to: string, mode: string) => { length?: number } | null | undefined;
 // What routines read from the streets: the resident scale, where a place stands and how long a route is.
 export interface RoutineStreets {
-  city: { residentScale?: number | undefined };
+  city: {
+    residentScale?: number | undefined;
+    buildings?: ReadonlyMap<string, { frame?: { lifts?: readonly unknown[] | undefined } | undefined }> | undefined;
+  };
   locate(place: string, actor: string): StreetSite;
   router: RouteLength | LiveStreets["router"];
 }
@@ -148,6 +151,10 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
   );
   const isWalk = (mode: string) => mode === "walk" || mode === "walking";
   const anchorOf = (id: string) => project.liveSession?.anchors?.[id] || byPlace.get(id)?.anchor || id;
+  const hasLift = (siteId: string | undefined): boolean =>
+    Boolean(siteId && streets?.city.buildings?.get(siteId)?.frame?.lifts?.length);
+  const locateForTrip = (key: string, actorId: string): StreetSite | undefined =>
+    streets ? streets.locate(key, streets.city.buildings ? "" : actorId) : undefined;
   // The physical length of a trip (street route or same-building indoor walk); undefined when offstage or in a world
   // without spatial routing so authored minutes stand; "unreachable" when both ends are on stage and no path joins them.
   const measureTrip = (fromPlace: string, toPlace: string, mode: string, actorId: string): { length?: number | "unreachable"; indoor?: boolean } => {
@@ -157,10 +164,13 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
       const length = indoorWalkLength(locateBuilding(fromKey, actorId), locateBuilding(toKey, actorId));
       return length !== undefined ? { length, indoor: true } : {};
     }
-    const from = streets.locate(fromKey, actorId), to = streets.locate(toKey, actorId);
+    const from = locateForTrip(fromKey, actorId), to = locateForTrip(toKey, actorId);
     if (!from?.siteId || !to?.siteId || from.offstage || to.offstage) return {};
     if (from.siteId === to.siteId) {
-      const length = isWalk(mode) ? indoorWalkLength(from, to) : undefined;
+      const a = streets.city.buildings ? streets.locate(fromKey, actorId) : from;
+      const b = streets.city.buildings ? streets.locate(toKey, actorId) : to;
+      if (a.offstage || b.offstage) return {};
+      const length = isWalk(mode) ? indoorWalkLength(a, b) : undefined;
       return length !== undefined ? { length, indoor: true } : { length: "unreachable" };
     }
     const routed = (streets.router as RouteLength)(from.siteId, to.siteId, mode);
@@ -198,8 +208,10 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
         "; this trip is left out.");
       continue;
     }
-    const fromSite = streets?.locate(trip.from, person.id);
-    const toSite = streets?.locate(trip.to, person.id);
+    const fromFast = locateForTrip(trip.from, person.id);
+    const toFast = locateForTrip(trip.to, person.id);
+    const fromSite = fromFast && hasLift(fromFast.siteId) ? streets?.locate(trip.from, person.id) : fromFast;
+    const toSite = toFast && hasLift(toFast.siteId) ? streets?.locate(trip.to, person.id) : toFast;
     const timing = length !== undefined ? tripIndoorFractions(length, mode, streetScale, fromSite, toSite) : undefined;
     const duration = length !== undefined
       ? (timing?.hasLift ? Math.max(1, Math.round(timing.totalSeconds / stepSec)) : physicalTravelTicks(length, mode, stepSec, streetScale))

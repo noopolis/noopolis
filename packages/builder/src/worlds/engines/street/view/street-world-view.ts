@@ -57,7 +57,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
   onLookChange(() => draw(), signal); onNamesChange(() => draw(), signal);
-  mountMapCredit(space, city.attribution, signal);
+  mountMapCredit(space, city.attribution, signal, mesh.backdrop?.paintings?.credits);
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const flight = cameraFlight(signal, pane);
   const inspectDriver = (id: string): void => inspect(id, true, true, true);

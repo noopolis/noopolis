@@ -7,11 +7,12 @@ import { cityMesh, type CityMesh } from "./city-mesh.ts";
 import { smoothLookMesh } from "./look-smooth.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 
-const models = new Map<boolean, CityMesh>();
+const models = new Map<string, CityMesh>();
 const bell = (n: number): number => Math.exp(-n * n);
 const head = .27, foot = 1.81;
-function cloth(double: boolean): CityMesh {
-  const cached = models.get(double);
+function cloth(double: boolean, color = "#6f9e9c"): CityMesh {
+  const key = (double ? "d:" : "s:") + color;
+  const cached = models.get(key);
   if (cached) return cached;
   const mesh = cityMesh(), weights = new Map<Point, readonly [number, number]>();
   const cols = 48, rows = 36;
@@ -38,7 +39,8 @@ function cloth(double: boolean): CityMesh {
       row.push(p);
       if (j === -1 || i === -1) continue;
       const prev = grid[i]!, a = prev[j]!, b = prev[j + 1]!, c = row[j]!;
-      const fabric = i < 3 ? "#e6d9c6" : i === 3 ? "#a3bbb5" : "#6f9e9c";
+      const hem = color === "#6f9e9c" ? "#a3bbb5" : "#d8bc9e";
+      const fabric = i < 3 ? "#e6d9c6" : i === 3 ? hem : color;
       for (const tri of [[a, b, p], [p, c, a]]) mesh.face(tri, fabric, surfaceLight(tri[0]!, tri[1]!, tri[2]!));
     }
   }
@@ -51,7 +53,7 @@ function cloth(double: boolean): CityMesh {
   const measures = { legR: 0, armZ: 0, legZ: 0, tune: 0 };
   mesh.skin = { rest: restSkeleton("lying", measures), measures, weights, buffer };
   mesh.radius = 3;
-  models.set(double, smoothLookMesh(mesh));
+  models.set(key, smoothLookMesh(mesh));
   return mesh;
 }
 
@@ -76,7 +78,7 @@ export function addCovers(parts: (BodyTraffic | BodyPart)[], traffic: readonly B
       const dx = robotPillowOffset * item.scale, dz = -cover.offset;
       const at = [x + c * dx - s * dz, y, z + s * dx + c * dz];
       const pose = new Float32Array(poseFloats);
-      part = { id: "duvet/" + cover.id, mesh: cloth(double), at, scale: cover.length / foot, turn: item.turn,
+      part = { id: "duvet/" + cover.id, mesh: cloth(double, cover.color), at, scale: cover.length / foot, turn: item.turn,
         step: 0, ink: [], roomLight: item.roomLight, pose };
       drape(pose, -motion.side, motion, part.scale, time, double);
       made.set(cover.id, part);

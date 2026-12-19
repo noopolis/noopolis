@@ -323,13 +323,13 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(lupanarBound[0]!.layer).toBe(PaintingAtlasLayer.plasterNeutralDado);
   });
 
-  it("leaves Rome and Amsterdam control cities unchanged", () => {
+  it("registers Pompeii and Rome paintings while leaving Amsterdam and Athens controls unchanged", () => {
     expect(hasCityPaintings("pompeii")).toBe(true);
-    expect(hasCityPaintings("rome")).toBe(false);
+    expect(hasCityPaintings("rome")).toBe(true);
+    expect(cityPaintingsData("rome")?.inscriptions.length).toBeGreaterThanOrEqual(10);
     expect(hasCityPaintings("amsterdam")).toBe(false);
-    expect(cityPaintingsData("rome")).toBeUndefined();
+    expect(hasCityPaintings("athens")).toBe(false);
     expect(cityPaintingsData("amsterdam")).toBeUndefined();
-    expect(resolveCityPaintings({ ...pompeiiMap, city: "rome" } as CityMap)).toBeNull();
     expect(resolveCityPaintings({ ...pompeiiMap, city: "amsterdam" } as CityMap)).toBeNull();
   });
 });

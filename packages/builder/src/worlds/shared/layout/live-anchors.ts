@@ -189,7 +189,15 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const common = commonAreaGroup(key);
     const group = common ? null : roomGroup(key, groups);
     const { site, district, room } = resolve(common || group || key, group ? key : undefined);
-    if (site) return indoors(site, room, agentId, !!common);
+    if (site) {
+      if (!agentId) {
+        const b = site.building;
+        const door = b.kind === "park" || b.serviceStops ? (b.stay ?? b.entrance) : b.entrance;
+        const at = b.kind === "park" ? b.stay : (door ?? b.stay);
+        return at ? { siteId: b.id, at, ...(door && { door }) } : { siteId: b.id, offstage: true };
+      }
+      return indoors(site, room, agentId, !!common);
+    }
     const siteId = district?.id || key;
     const port = city.streetPaths.ports.get(siteId);
     return port ? { siteId, at: port.walk } : { siteId, offstage: true };

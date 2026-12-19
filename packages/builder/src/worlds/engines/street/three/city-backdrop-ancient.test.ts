@@ -6,6 +6,7 @@ import { FacadeStyle, type TileSpan } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { drawClassicalBuildingDetails, drawClassicalNearDetails, outwardNormal } from "./city-backdrop-ancient.ts";
+import { drawLandmark } from "./city-backdrop-landmarks.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, GroundSink, rgb } from "./city-backdrop-sink.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -75,19 +76,23 @@ describe("city-backdrop-ancient & classical street furniture", () => {
     expect(hasColor(rVerts, water)).toBe(true);
   });
 
-  it("keeps near-detail vertex cost strictly bounded and terrain-seated in both Athens and Rome", () => {
+  it("instances classical insula details with bounded flat vertices and terrain-seated coordinates in Athens and Rome", () => {
     for (const city of ["athens", "rome"] as const) {
       const map = cityMap(city);
       const buildings = map.buildings.filter((b) => !b.hidden && !b.outline && (b.use === "house" || b.use === "shop")).slice(0, 120);
-      const sink = new BackdropSink(1 << 14);
+      const sink = new BackdropSink(1 << 14, city);
       const spans = new Map<number, TileSpan>();
       drawClassicalNearDetails(sink, map, buildings, spans);
       const verts = sink.result();
-      expect(spans.size).toBeGreaterThan(20);
+      expect(sink.props.length).toBeGreaterThan(80);
+      const protos = new Set(sink.props.map((p) => p.near));
+      expect(protos.size).toBeLessThanOrEqual(8);
+      for (const prop of sink.props) {
+        expect(prop.building).toBeDefined();
+        expect(prop.at[1]).toBeGreaterThanOrEqual(GROUND_Y - 0.1);
+      }
       const totalVertices = verts.length / 6;
-      const avgPerBuilding = totalVertices / spans.size;
-      // Guard against per-house detail explosion.
-      expect(avgPerBuilding).toBeLessThan(260);
+      expect(totalVertices / buildings.length).toBeLessThan(80);
       for (let i = 0; i + 5 < verts.length; i += 6) {
         const y = verts[i + 1]!;
         expect(Number.isFinite(verts[i]!)).toBe(true);
@@ -98,23 +103,42 @@ describe("city-backdrop-ancient & classical street furniture", () => {
     }
   });
 
-  it("draws classical stone bollards and benches in Athens without Amsterdam red bollards leaking in", () => {
+  it("instances classical street furniture in Athens and Rome without Amsterdam red bollards leaking in", () => {
     const map = cityMap("athens");
     const index = new DetailIndex(map);
-    const sink = new BackdropSink(1 << 13);
+    const sink = new BackdropSink(1 << 13, "athens");
     const ground = new GroundSink(1 << 10);
     for (let r = 0; r < index.rows; r++) {
       for (let c = 0; c < index.columns; c++) drawDetailFurniture(sink, ground, index, index.items(c, r));
     }
     const verts = sink.result();
-    expect(verts.length).toBeGreaterThan(0);
+    expect(sink.props.length).toBeGreaterThan(20);
     const amsterdamRed = rgb("#5e211b");
     let redCount = 0;
-    for (let i = 0; i + 5 < verts.length; i += 6) {
-      if (Math.abs(verts[i + 3]! - amsterdamRed[0]) < 0.03
-        && Math.abs(verts[i + 4]! - amsterdamRed[1]) < 0.03
-        && Math.abs(verts[i + 5]! - amsterdamRed[2]) < 0.03) redCount++;
-    }
+    const scan = (arr: Float32Array): void => {
+      for (let i = 0; i + 5 < arr.length; i += 6) {
+        if (Math.abs(arr[i + 3]! - amsterdamRed[0]) < 0.03
+          && Math.abs(arr[i + 4]! - amsterdamRed[1]) < 0.03
+          && Math.abs(arr[i + 5]! - amsterdamRed[2]) < 0.03) redCount++;
+      }
+    };
+    scan(verts);
+    for (const proto of new Set(sink.props.map((p) => p.near))) scan(proto);
     expect(redCount).toBe(0);
+  });
+
+  it("emits pure [0, 1] red channels on GPU-instanced landmark statues so trafficPass never tints them pink", () => {
+    const rome = cityMap("rome");
+    const porticus = rome.buildings.find((b) => b.name === "Porticus Pompei" && !b.hidden);
+    assert.ok(porticus);
+    const sink = new BackdropSink(1 << 14, "rome");
+    drawLandmark(sink, rome, porticus);
+    expect(sink.props.length).toBe(14);
+    for (const prop of sink.props) {
+      for (let i = 0; i + 5 < prop.near.length; i += 6) {
+        expect(prop.near[i + 3]!).toBeLessThanOrEqual(1.01);
+        expect(prop.near[i + 3]!).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });

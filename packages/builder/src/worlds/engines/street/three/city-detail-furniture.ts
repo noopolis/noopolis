@@ -25,6 +25,7 @@ import { SIDEWALK_Y, wayFrame } from "./city-detail-streets.ts";
 import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
+import { classicalStreetProp } from "./ancient-props.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
 import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
@@ -45,8 +46,9 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
   return found && { ...found, yaw: Math.atan2(found.along[1], found.along[0]) };
 }
 
-function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): void {
+function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPalette, y = WALK_Y): void {
   if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
+  if (classicalStreetProp(sink, "lamp", x, y, z, 0, city, d)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
   const customLamp = cityPalette(city).lamp;
   if (cityStreetscape(city)?.portenoPavement) boulevardLamp(solids, base);
@@ -61,13 +63,7 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): 
 
 function bollard(sink: BackdropSink, x: number, z: number, city: string, d: DetailPalette, y = WALK_Y): void {
   if (streetProp(sink, "bollard", x, y, z, 0, .365 / .84)) return;
-  if (d.style === "classical") {
-    // Carved classical limestone boundary stone (horos / kerb post) with stepped plinth and cap.
-    post(sink, x, y, z, 0.11, 0.06, d.bollard);
-    post(sink, x, y + 0.06, z, 0.085, 0.30, d.bollard);
-    post(sink, x, y + 0.36, z, 0.095, 0.04, d.bollardCap);
-    return;
-  }
+  if (classicalStreetProp(sink, "bollard", x, y, z, 0, city, d)) return;
   if (d.style === "tokyo") {
     post(sink, x, y, z, 0.075, 0.33, d.bollard);
     post(sink, x, y + 0.33, z, 0.06, 0.035, d.bollardCap);
@@ -80,15 +76,10 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
   post(sink, x, y + (florence ? 0.31 : 0.33), z, florence ? 0.075 : 0.06, 0.035, cap);
 }
 
-function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette, y = WALK_Y): void {
+function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, y = WALK_Y): void {
   if (streetProp(sink, "bench", x, y, z, yaw + Math.PI)) return;
+  if (classicalStreetProp(sink, "bench", x, y, z, yaw, city, d)) return;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  if (d.style === "classical") {
-    // Carved classical limestone/marble bench (Greek thakos / Roman scamnum): stone supports + stone slab, no iron backrest.
-    for (const u of [-0.28, 0.28]) block(sink, x + c * u, y, z + s * u, 0.09, 0.19, 0.22, d.bollard, yaw);
-    block(sink, x, y + 0.19, z, 0.78, 0.055, 0.26, d.bollardCap, yaw);
-    return;
-  }
   const iron = d.style === "tokyo" ? d.iron : IRON, wood = d.style === "tokyo" ? d.wood : WOOD;
   for (const u of [-0.27, 0.27]) block(sink, x + c * u, y, z + s * u, 0.04, 0.18, 0.2, iron, yaw);
   block(sink, x, y + 0.18, z, 0.75, 0.03, 0.2, wood, yaw);
@@ -97,13 +88,7 @@ function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette
 
 function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
   if (streetProp(sink, "bin", x, y, z, yaw)) return;
-  if (d.style === "classical") {
-    // Terracotta street dolium / storage vessel.
-    post(sink, x, y, z, 0.17, 0.10, d.binLid);
-    post(sink, x, y + 0.10, z, 0.22, 0.24, d.bin);
-    post(sink, x, y + 0.34, z, 0.16, 0.05, d.binLid);
-    return;
-  }
+  if (classicalStreetProp(sink, "bin", x, y, z, yaw, city, d)) return;
   if (d.style === "tokyo") {
     // Roadside beverage vending machine (jidohanbaiki, 1.83 m x 0.95 m x 0.70 m) with glowing cool-white display.
     const solids = citySolids(), accent = seed % 2 === 0 ? "#d43c2c" : "#1d68b8";
@@ -144,7 +129,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
   switch (item.kind) {
     case "lamp":
       if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
-      lantern(sink, item.at, city, WALK_Y + dy);
+      lantern(sink, item.at, city, d, WALK_Y + dy);
       return;
     case "bollard":
       bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
@@ -157,7 +142,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       return;
     default: {
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
-      if (item.kind === "bench") bench(sink, item.at, yaw, d, WALK_Y + dy);
+      if (item.kind === "bench") bench(sink, item.at, yaw, city, d, WALK_Y + dy);
       else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
       else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
     }

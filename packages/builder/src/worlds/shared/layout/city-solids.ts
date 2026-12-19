@@ -50,9 +50,33 @@ export interface MeshSink {
 // Scale is x, y, z, then the optional vertical scale of the part above a seat.
 export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; id?: string; watch?: number }
 
+// A repeated solid sub-model recorded for GPU instancing in backdrop tiles (e.g. classical statues).
+// Local origin is [0, 0, 0] with yaw 0; layout builds canonical geometry once per key and three/ instances it.
+export interface SolidInstance {
+  readonly key: string;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
+  readonly keepFar?: boolean;
+  readonly buildNear: (target: CitySolids) => void;
+  readonly buildFar?: (target: CitySolids) => void;
+}
+
+// A spatial culling bound for a contiguous vertex span [first, end) of a base CitySolids mesh (per place/district).
+export interface SolidSpan {
+  readonly box: readonly [number, number, number, number];
+  readonly floor: number;
+  readonly ceiling: number;
+  readonly first: number;
+  readonly end: number;
+  readonly district?: string;
+}
+
 // Recorded faces, grouped by owner, and the robots furnished among them.
 export interface CitySolids extends MeshSink {
   finishes?: AncientPalette | undefined;
+  instances?: SolidInstance[] | undefined;
+  culledSpans?: SolidSpan[] | undefined;
   readonly faces: MeshFace[];
   owners: Map<string, MeshOwner>;
   robotBodies: SeatedBody[];

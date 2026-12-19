@@ -5,18 +5,21 @@ import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
-  BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
+  BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
   ROOF_SHAPES, WAY_KINDS, encodeRun, type CityMapFile,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
+import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
+import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildMonuments } from "./city-map-bake-rome-monuments.ts";
 import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
 
-const ATTRIBUTION = "Imperial Rome AD 320 after Gismondi and Lanciani: Pleiades (CC BY), LTUR, Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0)";
+const ATTRIBUTION =
+  "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata and Transtiberim floor medians calibrated and Severan Marble Plan footprints cross-checked)";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
@@ -43,7 +46,7 @@ const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
 ];
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
-const monuments = buildMonuments(proj);
+const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 const covers = buildCovers(proj);
 const ways = buildWays(proj, tiber);
 const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
@@ -62,7 +65,7 @@ const file: CityMapFile = {
   outline: [],
   bounds,
   names,
-  buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
+  buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [], status: [] },
   water: { rings: [] },
   cover: { kind: [], name: [], rings: [] },
   canals: { name: [], points: [] },
@@ -85,6 +88,7 @@ buildings.forEach((b, index) => {
   file.buildings.height.push(Math.round(b.heightM * 10));
   file.buildings.base.push(Math.round((b.baseM ?? 0) * 10));
   file.buildings.year.push(b.year ?? 320);
+  file.buildings.status!.push(b.status ? BUILDING_STATUSES.indexOf(b.status) : -1);
   if (b.name) file.buildings.named.push(index, nameOf(b.name));
 });
 

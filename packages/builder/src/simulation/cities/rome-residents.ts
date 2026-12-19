@@ -117,6 +117,51 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Sergia Valeria", stratum: "M", role: "Potter & Lampmaker", place: "subura-macellum", mode: "Walk", trait: "Inventive", civicRole: "civis", fountain: "forum-boarium" },
     { name: "Eros (Freedman)", stratum: "C", role: "Tiber Bridge Client", place: "theatre-marcellus", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-aurelii", baths: true },
   ] },
+
+  // --- Campus Martius & Via Lata (Regio IX & W. Regio VII) ---
+  { id: "insula-aracoeli", name: "Insula dell'Ara Coeli", district: "campus-martius", address: "Via Lata South 4", kind: "insula", members: [
+    { name: "Marcus Vipsanius Librarius", stratum: "M", role: "Saepta Bookseller", place: "cm-saepta-julia", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Vipsania Marcia", stratum: "M", role: "Fullery Overseer", place: "cm-fullonica", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "cm-circus-flaminius" },
+    { name: "Gaius Cossutius Marmorarius", stratum: "M", role: "Marble Sculptor", place: "cm-marble-yards", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
+  ] },
+  { id: "insula-giulio-romano", name: "Insula Via Giulio Romano", district: "campus-martius", address: "Vicus Pallacinae 12", kind: "insula", members: [
+    { name: "Titus Statilius Annonarius", stratum: "S", role: "Annona Grain Clerk", place: "cm-porticus-minucia", mode: "Walk", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Statilia Procula", stratum: "M", role: "Baths Attendant", place: "cm-thermae-agrippae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
+    { name: "Drusus (Marble Carter)", stratum: "N", role: "Nocturnal Marble Carter", place: "cm-marble-yards", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
+  { id: "insula-via-lata", name: "Via Lata Courtyard Insula", district: "campus-martius", address: "Via Lata 42", kind: "insula", members: [
+    { name: "Quintus Caecilius Agonothetes", stratum: "M", role: "Capitoline Games Steward", place: "cm-stadium-domitiani", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Caecilia Faustina", stratum: "M", role: "Library Copyist", place: "cm-porticus-octaviae", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "cm-circus-flaminius" },
+    { name: "Publius Decimius", stratum: "M", role: "Theatre Stage Machinist", place: "cm-theatre-pompei", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["10:00", "18:30"] },
+    { name: "Gnaeus Domitius Architectus", stratum: "S", role: "Curator of Public Halls", place: "cm-basilica-neptuni", mode: "Walk", trait: "Methodical", civicRole: "aedile", baths: true },
+  ] },
+  { id: "vicus-caprarius", name: "Vicus Caprarius Insula", district: "campus-martius", address: "Vicus Caprarius 7", kind: "insula", members: [
+    { name: "Aulus Didius Aquarius", stratum: "M", role: "Aqua Virgo Cistern Engineer", place: "cm-thermae-alexandrinae", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["08:30", "17:30"] },
+    { name: "Didia Sabina", stratum: "P", role: "Pantheon Aedituus", place: "cm-pantheon", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Lucius Volusius Horrearius", stratum: "M", role: "Regola Warehouse Steward", place: "cm-horrea-regola", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "15:30"] },
+  ] },
+
+  // --- Regio XIV Transtiberim & Tiber Island ---
+  { id: "insula-santa-cecilia", name: "Insula Santa Cecilia", district: "transtiberim", address: "Via Portuensis 14", kind: "insula", members: [
+    { name: "Quintus Turranius Coriarius", stratum: "M", role: "Master Tanner", place: "tr-coriaria-septimiana", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
+    { name: "Turrania Rufina", stratum: "M", role: "Leather-Sole Cutter", place: "tr-coriaria-septimiana", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "tr-campus-codetanus" },
+    { name: "Gaius Sulpicius Sebaciarius", stratum: "V", role: "Cohort VII Vigiles Torchman", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+  ] },
+  { id: "transtiberim-fur-insula", name: "Transtiberim Commercial Insulae", district: "transtiberim", address: "Via Aurelia 38", kind: "insula", members: [
+    { name: "Marcus Antonius Medicus", stratum: "P", role: "Healer of Aesculapius", place: "tr-temple-aesculapius", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Antonia Crispina", stratum: "P", role: "Titulus Deaconess", place: "tr-domus-san-crisogono", mode: "Walk", trait: "Curious", civicRole: "civis", fountain: "tr-campus-codetanus" },
+    { name: "Decimus Larcius Balneator", stratum: "M", role: "Neighbourhood Bath Keeper", place: "tr-balnea-ampelidis", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
+  ] },
+  { id: "insula-via-aurelia", name: "Insula Viae Aureliae", district: "transtiberim", address: "Via Aurelia 18", kind: "insula", members: [
+    { name: "Lucius Arruntius Vinarius", stratum: "M", role: "Chief Wine Importer", place: "tr-cella-vinaria-nova", mode: "Horse", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Arruntia Paulina", stratum: "P", role: "Custodian of Furrina", place: "tr-lucus-furrinae", mode: "Walk", trait: "Observant", civicRole: "civis" },
+    { name: "Pamphilus (Cellar Freedman)", stratum: "F", role: "Dolia Cooper & Gauger", place: "tr-cella-vinaria-nova", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "tr-campus-codetanus" },
+  ] },
+  { id: "insula-portuensis", name: "Insula Portuensis", district: "transtiberim", address: "Via Portuensis 46", kind: "insula", members: [
+    { name: "Titus Vibius Molitor", stratum: "M", role: "Janiculum Master Miller", place: "tr-janiculum-watermills", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["05:00", "14:30"], baths: true },
+    { name: "Vibia Tertia", stratum: "V", role: "Cohort VII Night Watch", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Barates (Syrian Carter)", stratum: "N", role: "Night Flour & Wine Carter", place: "tr-janiculum-watermills", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -125,6 +170,10 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-argileti", "insula-boaria", "Decimus Octavius Pistor draws his nightly grain sacks from Gaius Cornelius Horrearius at the Tiber granaries."],
   ["insula-patricia", "insula-transtiberina", "Sextus Rufrius and Lucius Sergius share the night fire watch across the Subura and Tiber bridges."],
   ["insula-suburana", "insula-iugaria", "Aulus Caecilius Fullo cleans the ceremonial togas of the Forum magistrates."],
+  ["insula-aracoeli", "insula-via-lata", "Marcus Vipsanius Librarius supplies manuscripts to Caecilia Faustina at the Porticus Octaviae libraries."],
+  ["insula-giulio-romano", "vicus-caprarius", "Titus Statilius Annonarius inspects grain deliveries from Lucius Volusius Horrearius at Horrea San Paolo."],
+  ["insula-portuensis", "insula-via-aurelia", "Titus Vibius Molitor coordinates nightly flour and wine wagon runs through Porta Portuensis with Lucius Arruntius Vinarius."],
+  ["insula-santa-cecilia", "transtiberim-fur-insula", "Quintus Turranius Coriarius and Gaius Sulpicius Sebaciarius keep the Coriaria Septimiana vat yards safe from night fires."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

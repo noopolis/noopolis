@@ -4,6 +4,7 @@ import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type AncientPalette, type AncientPart, type BuildingFinishes } from "../../../shared/layout/index.ts";
 import { pompeiiBuildings, pompeiiFinishSites, pompeiiPalette } from "./skin-pompeii-materials.ts";
+import { romeBuildings } from "./skin-rome-materials.ts";
 
 export type { AncientPart, BuildingFinishes };
 
@@ -18,7 +19,7 @@ export interface AncientFinishes {
 }
 
 const finishes: Readonly<Record<string, AncientFinishes>> = {
-  rome: { profile: 1 },
+  rome: { profile: 1, buildings: romeBuildings },
   athens: { profile: 2 },
   pompeii: {
     // Via del Foro has its own surveyed pedestrian kerb. Do not mirror it or add a second row.

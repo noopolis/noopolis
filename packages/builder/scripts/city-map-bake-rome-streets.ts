@@ -6,6 +6,8 @@ import { WAY_BRIDGE, type CoverKind, type WayKind } from "../src/worlds/engines/
 import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 import { bridgeLandings, type RomeTiber } from "./city-map-bake-rome-tiber.ts";
+import { buildCampusMartiusCovers, buildCampusMartiusWays } from "./city-map-bake-rome-campus-streets.ts";
+import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-rome-transtiberim-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
@@ -41,7 +43,7 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     // Forum Holitorium south of the Theatre of Marcellus (Pleiades 423025; extent C).
     sq(41.8911, 12.4803, 55, 40, -20, "square", "Forum Holitorium"),
     // The sacred area of Largo Argentina, temples A to D (Pleiades; ancient name unknown, so no label).
-    sq(41.89528, 12.4768, 60, 45, 0, "square"),
+    sq(41.89530, 12.47685, 88, 90, 0, "square"),
     // Gardens and groves on the Oppian (Baths of Trajan peribolus), Palatine, Caelian, Aventine.
     sq(41.8921, 12.4958, 295, 225, 30, "garden", "Horti Traiani"),
     sq(41.8893, 12.4867, 250, 175, 26, "garden", "Horti Palatini"),
@@ -49,6 +51,8 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     sq(41.8928, 12.4876, 68, 56, 32, "garden", "Hortus Pacis"),
     sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"),
     sq(41.8968, 12.4962, 150, 110, 10, "garden", "Horti Maecenatis"),
+    ...buildCampusMartiusCovers(proj),
+    ...buildTranstiberimCovers(proj),
   ];
 }
 
@@ -83,10 +87,8 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     publicius: p(41.8857, 12.4830), aventineTop: p(41.8846, 12.4838),
     ostiensisMid: p(41.8850, 12.4791), ostiensisS: p(41.8836, 12.4778),
     // Campus Martius.
-    campusS: p(41.8925, 12.4772), argentina: p(41.8946, 12.4772), botteghe: p(41.8951, 12.4800),
-    // Transtiberim.
-    piscinula: p(41.8889, 12.4774), aureliaMid: p(41.8891, 12.4760), aureliaW: p(41.8894, 12.4742),
-    trastS: p(41.8875, 12.4782),
+    campusS: p(41.89205, 12.47655), campusMid: p(41.89335, 12.47645), argentina: p(41.89480, 12.47745), botteghe: p(41.89480, 12.48105),
+    regolaW: p(41.89250, 12.47255),
   };
   // Bridges cross the traced channel at their Pleiades mid points; each landing sits on dry ground.
   const byX = (pair: [P, P]): [west: P, east: P] => pair[0][0] < pair[1][0] ? pair : [pair[1], pair[0]];
@@ -135,19 +137,22 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     way("street", undefined, 8, [n.portusS, n.circusSW, n.circusS, n.portaCapena], domus),
     way("street", "Clivus Publicius", 7.5, [n.circusSW, n.publicius, n.aventineTop], domus),
     way("street", "Via Ostiensis", 9, [n.portusS, n.ostiensisMid, n.ostiensisS], insula),
-    // Campus Martius: from Pons Fabricius past the Porticus Octaviae to Largo Argentina and on to Via Lata (C).
-    way("street", undefined, 7, [n.holitorium, fabBank, n.campusS, n.argentina], insula),
+    // Campus Martius: from Pons Fabricius past Circus Flaminius & Largo Argentina to Via Lata + full Lanciani net.
+    way("street", undefined, 7, [n.holitorium, fabBank, n.campusS, n.campusMid, n.argentina], insula),
     way("street", undefined, 7, [n.argentina, n.botteghe, n.viaLataS], insula),
+    ...buildCampusMartiusWays(proj, tiber, {
+      viaLataN: n.viaLataN, viaLataS: n.viaLataS, argentina: n.argentina, botteghe: n.botteghe, campusS: n.campusS, holitorium: n.holitorium,
+    }),
     // Bridges at their Pleiades points (A), Pons Sublicius placed by the literature only (C).
-    way("street", "Pons Fabricius", 7, [fabBank, fabIsland], bridge),
-    way("footway", "Insula Tiberina", 5, [fabIsland, cesIsland]),
-    way("street", "Pons Cestius", 7, [cesIsland, cesBank], bridge),
+    way("pedestrian", "Pons Fabricius", 5.5, [fabBank, fabIsland], bridge),
+    way("pedestrian", "Pons Cestius", 5.5, [cesIsland, cesBank], bridge),
     way("main", "Pons Aemilius", 8, [aemE, aemW], bridge),
     way("street", "Pons Sublicius", 6.5, [subE, subW], bridge),
     way("street", undefined, 7, [n.boariumN, aemE]),
     way("street", undefined, 7, [n.portusS, subE]),
-    // Transtiberim: bank road between the bridges; Via Aurelia west from Pons Aemilius (B).
-    way("street", undefined, 7, [cesBank, n.piscinula, n.trastS, subW], insula),
-    way("main", "Via Aurelia", 8.5, [aemW, n.piscinula, n.aureliaMid, n.aureliaW], insula),
+    // Transtiberim & Insula Tiberina street network (Lanciani Tavole 20, 21, 27, 28, 33, 34).
+    ...buildTranstiberimWays(proj, tiber, {
+      regolaW: n.regolaW, fabIsland, cesIsland, cesBank, aemW, subW,
+    }),
   ];
 }
