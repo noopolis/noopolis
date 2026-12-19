@@ -114,6 +114,7 @@ test("all 14 active Pompeii temples and sanctuaries (excluding Temple of Isis) h
     assert.equal(sb.finish?.hall, undefined, `map/${mb.index} has no checkerboard floor`);
     assert.ok(sb.frame.openFloors?.includes(0), `map/${mb.index} opens without office partitions`);
     const fl = floorInWorld(sb, 0);
+    assert.equal(lastClippedCount(sb.frame), 0, `map/${mb.index} has zero footprint-clipped elements`);
     assert.equal(fl.partitions.length, 0, `map/${mb.index} has zero partitions`);
     assert.equal(fl.fixtures?.length ?? 0, 0, `map/${mb.index} has zero modern kit fixtures`);
     const labels = fl.labels.map((l) => l.name);
