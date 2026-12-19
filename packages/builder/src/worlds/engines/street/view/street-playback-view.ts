@@ -251,6 +251,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       openWindows: live.applause?.open, shut: live.shut });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
+    const characters = String(painter.characters());
+    if (pane.dataset.drawnCharacters !== characters) pane.dataset.drawnCharacters = characters;
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {

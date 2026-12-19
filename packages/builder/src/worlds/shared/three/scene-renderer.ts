@@ -53,6 +53,8 @@ export interface SceneRenderer {
   uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
+  // People the last paint drew as their authored characters (person-glb-layer.ts).
+  characters(): number;
   dispose(): void;
 }
 
@@ -383,6 +385,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
+    characters: () => people.drawn(),
     dispose() {
       scene.clear();
       models.dispose();

@@ -58,6 +58,8 @@ export interface ScenePainter {
   // while any are).
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
+  // People the last paint drew as their authored characters; none without WebGL.
+  characters(): number;
   // What each body posed at home was drawn doing in the last paint, by body id.
   posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
@@ -285,6 +287,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
     },
     memory: renderer.memory,
+    characters: renderer.characters,
     posed: () => posed,
     dispose() {
       backdrop.clear();
@@ -338,6 +341,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     prepareFloor: () => true,
     tiles: () => null,
     memory: () => null,
+    characters: () => 0,
     posed: () => new Map(),
     dispose: () => painter?.dispose(),
   };

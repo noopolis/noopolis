@@ -27,6 +27,7 @@ async function stillTheLook(source: CharacterSource, logged: boolean): Promise<v
     const drawn: Object3D[] = [];
     layer.emit(drawn, lighting);
     assert.deepEqual(drawn, []);
+    assert.equal(layer.drawn(), 0);
     await settle();
   }
   assert.equal(errors.mock.calls.length > 0, logged);

@@ -34,6 +34,7 @@ export class PersonLayer {
   private readonly sky = new HemisphereLight();
   private readonly sun = new DirectionalLight();
   private frame = 0;
+  private shown = 0;
   private disposed = false;
 
   private readonly source: CharacterSource;
@@ -76,6 +77,7 @@ export class PersonLayer {
 
   /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
   emit(target: Object3D[], lighting: SceneLighting): void {
+    this.shown = 0;
     for (const [id, { item, draw }] of this.draws) {
       const worn = this.wear(id, draw.character);
       if (!worn) continue;
@@ -88,12 +90,18 @@ export class PersonLayer {
       face(worn.morphs, draw);
       worn.holder.updateMatrixWorld(true);
       target.push(worn.holder);
+      this.shown++;
     }
     if (this.draws.size) {
       light(this.sky, this.sun, lighting);
       target.push(this.sky, this.sun);
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.worn.delete(id);
+  }
+
+  /** How many people the last frame drew as their characters. */
+  drawn(): number {
+    return this.shown;
   }
 
   /** Lets go of every character and the GPU resources they hold. */
@@ -162,15 +170,15 @@ function face(morphs: Morphs, draw: PersonCharacterDraw): void {
   }
 }
 
-const daylight = new Color(), skyTint = new Color();
-// The sky light from the scene's ambient and daylight gain, kept bright enough to read a face in a lit room at night;
+const daylight = new Color(), skyTint = new Color(), lamp = new Color();
+// The sky light from the scene's ambient and daylight gain, kept as bright and warm as a lamp-lit room at night;
 // the sun from its direction and colour.
 function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting): void {
   const [r = 1, g = 1, b = 1] = lighting.gain, ambient = lighting.sun?.ambient ?? [.55, .58, .62];
   daylight.setRGB(r, g, b);
   skyTint.setRGB(ambient[0] ?? .55, ambient[1] ?? .58, ambient[2] ?? .62).multiply(daylight);
-  const floor = .55, level = Math.max(skyTint.r, skyTint.g, skyTint.b);
-  if (level < floor) skyTint.lerp(new Color(1, .93, .84).multiplyScalar(floor), 1 - level / floor);
+  const floor = .7, level = Math.max(skyTint.r, skyTint.g, skyTint.b);
+  if (level < floor) skyTint.lerp(lamp.setRGB(1, .88, .74).multiplyScalar(floor), 1 - level / floor);
   sky.color.copy(skyTint);
   sky.groundColor.copy(skyTint).multiplyScalar(.45);
   sky.intensity = 1.6;
