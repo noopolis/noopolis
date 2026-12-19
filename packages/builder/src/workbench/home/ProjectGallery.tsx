@@ -1,5 +1,6 @@
 // The project library ("View all" on the home page): every project saved in this browser as a V33 picture card that
-// opens it, with delete, search, import and reopen folder in reach, then our picks in the same grid, which start a copy in one click.
+// opens it, with delete, search, import and reopen folder in reach; then, under their own heading, our picks, which
+// start a copy in one click. Picks never stand among the saved projects.
 import * as React from "react";
 import { folderDismissed } from "../../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
@@ -28,17 +29,21 @@ export function ProjectGallery({ data, ui }: { data: LibraryWorkspace; ui: ViewS
         </div>
       </div>
       <h1 id="v33h-library-title" className="v33h-h2">All simulations</h1>
-      <ul className="v33h-cards our-picks" aria-labelledby="v33h-library-title">
-        {shown.map((project) => (
-          <li key={project.id} className="v33h-saved">
-            <SavedCard project={project} active={project.id === data.active} picks={picks} />
-            <Action action="delete-project" label={"Delete " + project.name} icon="trash" className="v33h-trash" id={project.id} only />
-          </li>
-        ))}
-        {projects.length > 0 && !shown.length && <li className="v33h-empty">No saved project matches.</li>}
+      {projects.length > 0 ? (
+        <ul className="v33h-cards" aria-labelledby="v33h-library-title">
+          {shown.map((project) => (
+            <li key={project.id} className="v33h-saved">
+              <SavedCard project={project} active={project.id === data.active} picks={picks} />
+              <Action action="delete-project" label={"Delete " + project.name} icon="trash" className="v33h-trash" id={project.id} only />
+            </li>
+          ))}
+          {!shown.length && <li className="v33h-empty">No saved project matches.</li>}
+        </ul>
+      ) : <p className="v33h-empty">No saved projects yet. Start a new simulation, pick one below or import a project.</p>}
+      <h2 id="v33h-library-picks" className="v33h-h2">Our picks</h2>
+      <ul className="v33h-cards our-picks" aria-labelledby="v33h-library-picks">
         {pickCards().map((card) => <li key={card.key}>{card}</li>)}
       </ul>
-      {!projects.length && <p className="v33h-empty">No saved projects yet. Start a new simulation, pick one above or import a project.</p>}
     </section>
   );
 }
