@@ -6,6 +6,9 @@ import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
 import { computeDockAnchor, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
 import { BuildDock } from "./BuildDock.tsx";
+import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureDock.tsx";
+import { SystemsHost } from "./SystemsPanel.tsx";
+import { useInstrumentReadings } from "./use-instrument-readings.ts";
 import { BuildingBar } from "./BuildingBar.tsx";
 import { buildWorldDirectory, filterWorldDirectory, type FindFilter, type WorldToolId } from "./world-tools.ts";
 
@@ -43,6 +46,19 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const panelRef = React.useRef<HTMLElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
 
+  const placeIds = React.useMemo(() => project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => team.id), [project]);
+  const [request, setRequest] = React.useState<MeasureRequest | null>(null);
+  React.useEffect(() => {
+    // Systems and other panels open the instrument library here through one window event.
+    const onOpen = (event: Event): void => {
+      const view = event instanceof CustomEvent && event.detail?.view === "library" ? "library" : "readings";
+      setRequest((prev) => ({ view, nonce: (prev?.nonce ?? 0) + 1 }));
+      setActive("measure");
+    };
+    window.addEventListener(OPEN_MEASURE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_MEASURE_EVENT, onOpen);
+  }, []);
+  const readings = useInstrumentReadings(project.id, active === "measure", placeIds);
   const directory = React.useMemo(() => buildWorldDirectory(project), [project]);
   const matches = React.useMemo(() => filterWorldDirectory(directory, filter, query), [directory, filter, query]);
   const placeCount = React.useMemo(
@@ -123,6 +139,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
 
   return (
     <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined}>
+      <SystemsHost project={project} />
       {!active && ui.governmentOpen ? <BuildingBar project={project} open="government" /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
         {TOOLS.map(({ id, label, icon }) => {
           const open = active === id;
@@ -242,75 +259,8 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
           )}
 
           {active === "measure" && (
-            <>
-              <header className="v33-dock-head">
-                <div className="v33-dock-titles">
-                  <strong>Measure</strong>
-                  <small>{project.name} · Live data and trends</small>
-                </div>
-                <button type="button" className="v33-dock-close" aria-label="Close Measure" onClick={close}>
-                  <Icon name="x" />
-                </button>
-              </header>
-              <div className="v33-dock-body">
-                <div className="v33-dock-group">
-                  {hasTrends && (
-                    <button
-                      type="button"
-                      className="v33-dock-row"
-                      aria-pressed={trendsExpanded}
-                      onClick={() => {
-                        close();
-                        clickInWorld(barRef.current, ".world-kpis-expand");
-                      }}
-                    >
-                      <i><Icon name="vitals" /></i>
-                      <span>
-                        <b>{trendsExpanded ? "Hide live trends" : "Live trends"}</b>
-                        <small>Travelling, in-place, and vehicle sparklines</small>
-                      </span>
-                      <Icon name="right" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="v33-dock-row"
-                    onClick={() => {
-                      close();
-                      clickInWorld(barRef.current, ".live-timeline-toggle");
-                    }}
-                  >
-                    <i><Icon name="timeline" /></i>
-                    <span><b>Timeline tracks</b><small>Scrub movement, weather, and events</small></span>
-                    <Icon name="right" />
-                  </button>
-                  <button
-                    type="button"
-                    className="v33-dock-row"
-                    onClick={() => {
-                      close();
-                      clickInWorld(barRef.current, ".live-events");
-                    }}
-                  >
-                    <i><Icon name="alert" /></i>
-                    <span><b>Events console</b><small>Inspect every recorded simulation event</small></span>
-                    <Icon name="right" />
-                  </button>
-                  <button
-                    type="button"
-                    className="v33-dock-row"
-                    onClick={() => {
-                      close();
-                      clickInWorld(barRef.current, ".live-clock");
-                    }}
-                  >
-                    <i><Icon name="clock" /></i>
-                    <span><b>Session activity</b><small>Feed, people, transit, weather, and systems</small></span>
-                    <Icon name="right" />
-                  </button>
-                </div>
-              </div>
-            </>
+            <MeasureDock project={project} selected={ui.selected} store={readings.store} close={close}
+              press={(selector) => clickInWorld(barRef.current, selector)} hasTrends={hasTrends} trendsExpanded={trendsExpanded} request={request} />
           )}
         </section>
       )}

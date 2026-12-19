@@ -3,7 +3,8 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { sampledWindow, sparkPath, SAMPLE_WINDOW, type InstrumentKind, type PlaceReadingStore, type Sampling } from "./instrument-readings.ts";
+import { readout, sampledWindow, sparkPathOf, type InstrumentKind, type PlaceReadingStore, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
+import { InstrumentForm, KINDS, placesOf, UNAVAILABLE, type FormValue } from "./MeasureForms.tsx";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
 import { loadPrefs, savePrefs, type InstrumentPrefs } from "./use-instrument-readings.ts";
 
@@ -23,27 +24,11 @@ export interface MeasureDockProps {
 export const OPEN_MEASURE_EVENT = "noopolis:open-measure";
 export type MeasureRequest = { view: "library" | "readings"; nonce: number };
 
-type View = { id: "readings" } | { id: "library" } | { id: "settings"; kind: InstrumentKind };
+type View = { id: "readings" } | { id: "library" } | { id: "form"; kind: InstrumentKind };
 
-const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps"; blurb: string; unit: string }[] = [
-  { kind: "queue", label: "Queue", icon: "people", blurb: "People waiting for service", unit: "waiting" },
-  { kind: "visits", label: "Visits", icon: "footsteps", blurb: "Arrivals seen while the world plays", unit: "visits" },
-];
-// What the library lists but this build has no real source for yet: shown, never faked.
-const UNAVAILABLE: readonly { label: string; blurb: string }[] = [
-  { label: "Epidemiology", blurb: "New cases" },
-  { label: "Information spread", blurb: "People reached" },
-  { label: "Mobility", blurb: "Trip time" },
-  { label: "Social mixing", blurb: "Group contacts" },
-  { label: "Wealth", blurb: "Bank balances" },
-  { label: "Mood", blurb: "Stress level" },
-  { label: "Policy outcomes", blurb: "Time saved" },
-  { label: "Forecast accuracy", blurb: "Mean error" },
-];
-const SAMPLINGS: readonly Sampling[] = [5, 1];
-
-function Spark({ values, label }: { values: readonly number[]; label: string }): React.JSX.Element {
-  const d = sparkPath(values, 120, 36);
+function SparkSeries({ series, kind, sampling, label }: { series: PlaceReadings | undefined; kind: InstrumentKind | null; sampling: Sampling; label: string }): React.JSX.Element {
+  const list = series && kind ? sampledWindow(kind === "queue" ? series.queue : series.visitSeries, sampling) : [];
+  const d = sparkPathOf(list, sampling, 120, 36);
   return (
     <svg className="v33-spark" viewBox="0 0 120 36" role="img" aria-label={label} preserveAspectRatio="none">
       {d ? <path d={d} /> : null}
@@ -55,7 +40,7 @@ const placeName = (project: Society, id: string | undefined): string => project.
 
 /** The place the instruments read: the selected place, else the busiest one so far, else the first place. */
 export function measuredPlace(project: Society, selected: string | null | undefined, store: PlaceReadingStore): string | undefined {
-  const places = project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => team.id);
+  const places = placesOf(project).map((p) => p.id);
   if (selected && places.includes(selected)) return selected;
   return store.busiest(places) ?? places[0];
 }
@@ -66,22 +51,28 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     if (request) setView({ id: request.view });
   }, [request]);
   const [prefs, setPrefs] = React.useState<InstrumentPrefs>(() => loadPrefs(project.id));
-  const [draft, setDraft] = React.useState<Sampling>(5);
-  const placeId = measuredPlace(project, selected, store);
-  const readings = placeId ? store.of(placeId) : undefined;
-  const name = placeName(project, placeId);
+  const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5 });
+  const auto = measuredPlace(project, selected, store);
+  const validIds = new Set(placesOf(project).map((p) => p.id));
+  const placesFor = (kind: InstrumentKind): string[] => {
+    const chosen = (prefs.places[kind] ?? []).filter((id) => validIds.has(id));
+    return chosen.length ? chosen : auto ? [auto] : [];
+  };
+  const samplingOf = (kind: InstrumentKind): Sampling => prefs.sampling[kind] ?? 5;
   const installed = KINDS.filter((k) => prefs.installed.includes(k.kind));
   const update = (next: InstrumentPrefs): void => {
     setPrefs(next);
     savePrefs(project.id, next);
   };
-  const samplingOf = (kind: InstrumentKind): Sampling => prefs.sampling[kind] ?? 5;
-  const series = (kind: InstrumentKind): number[] =>
-    sampledWindow(kind === "queue" ? (readings?.queue ?? []) : (readings?.visitSeries ?? []), samplingOf(kind)).map((r) => r.value);
-  const headline = (kind: InstrumentKind): React.ReactNode => {
-    if (!readings) return <span className="v33-meas-empty">No readings yet</span>;
-    if (kind === "queue") return <><b>{readings.queue.at(-1)?.value ?? 0}</b> waiting</>;
-    return <><b>{readings.visits}</b> visits · {readings.people.size} {readings.people.size === 1 ? "person" : "people"}</>;
+  const open = (kind: InstrumentKind): void => {
+    setDraft({ places: prefs.places[kind] ?? [], sampling: samplingOf(kind) });
+    setView({ id: "form", kind });
+  };
+  const headline = (kind: InstrumentKind, place: PlaceReadings | undefined): React.ReactNode => {
+    const read = readout(place, kind);
+    if (!read) return <span className="v33-meas-empty">No readings yet</span>;
+    if (kind === "queue") return <><b>{read.value}</b> waiting</>;
+    return <><b>{read.value}</b> visits · {read.people} {read.people === 1 ? "person" : "people"}</>;
   };
   const sampleLabel = (kind: InstrumentKind): string => (kind === "queue" ? (samplingOf(kind) === 1 ? "Every tick" : "Every 5 ticks") : "Each arrival");
 
@@ -102,14 +93,13 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       <>
         {header("Instrument library", "Select a preview to configure", () => setView({ id: "readings" }))}
         <div className="v33-dock-body">
-          <small className="v33-dock-caption">{name || "This world"}</small>
+          <small className="v33-dock-caption">{placeName(project, auto) || "This world"}</small>
           <div className="v33-meas-tiles">
             {KINDS.map((k) => {
               const on = prefs.installed.includes(k.kind);
               return (
-                <button key={k.kind} type="button" className="v33-meas-tile" data-instrument={k.kind} data-installed={on}
-                  onClick={() => (on ? (setDraft(samplingOf(k.kind)), setView({ id: "settings", kind: k.kind })) : update({ ...prefs, installed: [...prefs.installed, k.kind] }))}>
-                  <Spark values={series(k.kind)} label={`${k.label} readings`} />
+                <button key={k.kind} type="button" className="v33-meas-tile" data-instrument={k.kind} data-installed={on} onClick={() => open(k.kind)}>
+                  <SparkSeries series={auto ? store.of(auto) : undefined} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} readings`} />
                   <b>{k.label}</b>
                   <small>{on ? "Installed" : "Add"}</small>
                 </button>
@@ -130,64 +120,60 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     );
   }
 
-  if (view.id === "settings") {
-    const k = KINDS.find((entry) => entry.kind === view.kind) ?? KINDS[0]!;
-    const times = sampledWindow(k.kind === "queue" ? (readings?.queue ?? []) : (readings?.visitSeries ?? []), draft);
+  if (view.id === "form") {
+    const kind = view.kind;
+    const on = prefs.installed.includes(kind);
+    const label = KINDS.find((k) => k.kind === kind)?.label ?? "";
+    const submit = (): void => {
+      update({
+        installed: on ? prefs.installed : [...prefs.installed, kind],
+        sampling: { ...prefs.sampling, [kind]: draft.sampling },
+        places: { ...prefs.places, [kind]: draft.places },
+      });
+      setView({ id: "readings" });
+    };
+    const shown = draft.places.length ? draft.places : auto ? [auto] : [];
     return (
       <>
-        {header("Instrument settings", "Installed · Measured readings", () => setView({ id: "readings" }))}
+        {header(on ? "Instrument settings" : "Add an instrument", on ? "Installed · Measured readings" : label, () => setView({ id: "readings" }))}
         <div className="v33-dock-body">
-          <div className="v33-meas-switch" role="group" aria-label="Installed instruments">
-            {KINDS.map((entry) => (
-              <button key={entry.kind} type="button" aria-pressed={entry.kind === k.kind} onClick={() => (setDraft(samplingOf(entry.kind)), setView({ id: "settings", kind: entry.kind }))}>{entry.label}</button>
-            ))}
-          </div>
-          <div className="v33-meas-place"><Icon name="bank" /><span><b>{name || "No place yet"}</b><small>{k.blurb}</small></span></div>
-          <div className="v33-meas-card">
-            <p className="v33-meas-value">{headline(k.kind)}</p>
-            <Spark values={sampledWindow(k.kind === "queue" ? (readings?.queue ?? []) : (readings?.visitSeries ?? []), draft).map((r) => r.value)} label={`${k.label} readings`} />
-            <div className="v33-meas-axis"><span>{times[0]?.time ?? ""}</span><span>{times.at(-1)?.time ?? ""}</span></div>
-          </div>
-          {k.kind === "queue" ? (
-            <>
-              <p className="v33-meas-row"><span>Readings per {SAMPLE_WINDOW} ticks</span></p>
-              <div className="v33-meas-switch" role="group" aria-label="Sampling">
-                {SAMPLINGS.map((s) => (
-                  <button key={s} type="button" aria-pressed={draft === s} onClick={() => setDraft(s)}>
-                    {s === 1 ? "Every tick" : "Every 5 ticks"} · {SAMPLE_WINDOW / s}
-                  </button>
-                ))}
+          {shown.map((id) => {
+            const list = sampledWindow(kind === "queue" ? (store.of(id)?.queue ?? []) : (store.of(id)?.visitSeries ?? []), draft.sampling);
+            return (
+              <div key={id} className="v33-meas-card" data-place={id}>
+                <p className="v33-meas-card-place"><Icon name="bank" /> {placeName(project, id)}</p>
+                <p className="v33-meas-value">{headline(kind, store.of(id))}</p>
+                <SparkSeries series={store.of(id)} kind={kind} sampling={draft.sampling} label={`${label} readings at ${placeName(project, id)}`} />
+                <div className="v33-meas-axis"><span>{list[0]?.time ?? ""}</span><span>{list.at(-1)?.time ?? ""}</span></div>
               </div>
-            </>
-          ) : <p className="v33-meas-row"><span>Counts each arrival as it happens</span></p>}
-          <div className="v33-dock-foot">
-            <button type="button" className="v33-dock-pill" onClick={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== k.kind) }); setView({ id: "readings" }); }}>
-              <span>Remove</span>
-            </button>
-            <button type="button" className="v33-dock-pill is-accent" data-measure="save"
-              onClick={() => { update({ ...prefs, sampling: { ...prefs.sampling, [k.kind]: draft } }); setView({ id: "readings" }); }}>
-              <Icon name="check" /><span>Save settings</span>
-            </button>
-          </div>
+            );
+          })}
+          <InstrumentForm project={project} kind={kind} installed={on} value={draft} onChange={setDraft} onSubmit={submit}
+            onRemove={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== kind) }); setView({ id: "readings" }); }} />
         </div>
       </>
     );
   }
 
+  const skipped = store.skipped;
   return (
     <>
       {header("Measure", `${installed.length} installed · Measured readings`)}
       <div className="v33-dock-body">
-        {name && <small className="v33-dock-caption v33-meas-place-name"><Icon name="bank" /> {name}</small>}
         {installed.length === 0 && <p className="v33-dock-empty">No instruments installed. Add one from the library.</p>}
-        {installed.map((k) => (
-          <button key={k.kind} type="button" className="v33-meas-card is-button" data-instrument={k.kind}
-            onClick={() => (setDraft(samplingOf(k.kind)), setView({ id: "settings", kind: k.kind }))}>
-            <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b></span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
-            <span className="v33-meas-card-body"><span className="v33-meas-value">{headline(k.kind)}</span><Spark values={series(k.kind)} label={`${k.label} readings`} /></span>
-          </button>
-        ))}
-        {!readings && <p className="v33-dock-empty">Readings start when the world plays.</p>}
+        {installed.flatMap((k) => placesFor(k.kind).map((id) => {
+          const place = store.of(id);
+          return (
+            <button key={k.kind + id} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={id} onClick={() => open(k.kind)}>
+              <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {placeName(project, id)}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
+              <span className="v33-meas-card-body"><span className="v33-meas-value">{headline(k.kind, place)}</span>
+                <SparkSeries series={place} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} readings at ${placeName(project, id)}`} /></span>
+            </button>
+          );
+        }))}
+        {store.tick < 0
+          ? <p className="v33-dock-empty">Readings start when the world plays.</p>
+          : <p className="v33-meas-note">Counted since {store.since || "the first frame"}{skipped > 0 ? `. ${skipped} ticks the clock jumped over are not measured` : ""}.</p>}
         <div className="v33-meas-more">
           {hasTrends && <button type="button" className="v33-dock-pill" aria-pressed={trendsExpanded} onClick={() => { close(); press(".world-kpis-expand"); }}><Icon name="vitals" /><span>{trendsExpanded ? "Hide live trends" : "Live trends"}</span></button>}
           <button type="button" className="v33-dock-pill" onClick={() => { close(); press(".live-timeline-toggle"); }}><Icon name="timeline" /><span>Timeline tracks</span></button>

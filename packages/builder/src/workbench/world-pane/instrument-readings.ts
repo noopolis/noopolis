@@ -41,6 +41,10 @@ export class PlaceReadingStore {
   private where = new Map<string, string | undefined>();
   private lastTick = -1;
   private watched = new Set<string>();
+  /** Ticks the clock jumped over, where nothing was measured. */
+  skipped = 0;
+  /** The clock time of the first frame counted, which every count starts from. */
+  since = "";
 
   /** Places to read on every frame, so a quiet place reads zero instead of nothing. */
   watch(ids: readonly string[]): void {
@@ -51,13 +55,19 @@ export class PlaceReadingStore {
     this.places.clear();
     this.where.clear();
     this.lastTick = -1;
+    this.skipped = 0;
+    this.since = "";
   }
 
   ingest(frame: ReadingFrame): void {
     if (frame.tick < this.lastTick) this.reset();
     const waiting = new Map<string, number>();
     const arrivals = new Map<string, number>();
-    const seeded = this.lastTick >= 0;
+    const gap = frame.tick - this.lastTick;
+    // A repeated tick refreshes the queue only. A jump ahead is not measured: people are placed again without being counted.
+    const seeded = this.lastTick >= 0 && gap === 1;
+    if (this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
+    if (this.lastTick < 0) this.since = frame.time;
     for (const agent of frame.agents) {
       if (agent.waiting && agent.to) waiting.set(agent.to, (waiting.get(agent.to) ?? 0) + 1);
       // The first frame only says who is already inside; an arrival is a change seen between frames.
@@ -73,7 +83,7 @@ export class PlaceReadingStore {
       push(place.queue, { tick: frame.tick, time: frame.time, value: waiting.get(id) ?? 0 });
       push(place.visitSeries, { tick: frame.tick, time: frame.time, value: place.visits });
     }
-    this.lastTick = frame.tick;
+    this.lastTick = Math.max(this.lastTick, frame.tick);
   }
 
   private read(id: string): PlaceReadings {
@@ -115,6 +125,31 @@ export function sampledWindow(series: readonly Reading[], sampling: Sampling): R
   if (!last) return [];
   const from = last.tick - SAMPLE_WINDOW + 1;
   return series.filter((reading) => reading.tick >= from && (sampling === 1 || (last.tick - reading.tick) % sampling === 0));
+}
+
+/** The chart path over the sampled window: x follows the tick, so ticks that were not measured show as a break. */
+export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, width: number, height: number, pad = 2): string {
+  const last = readings[readings.length - 1];
+  if (!last) return "";
+  const first = last.tick - SAMPLE_WINDOW + 1;
+  const values = readings.map((r) => r.value);
+  const lo = Math.min(...values);
+  const span = Math.max(...values) - lo;
+  let prev: number | undefined;
+  return readings.map((r) => {
+    const x = pad + ((r.tick - first) / (SAMPLE_WINDOW - 1)) * (width - pad * 2);
+    const y = span === 0 ? height / 2 : pad + (1 - (r.value - lo) / span) * (height - pad * 2);
+    const joined = prev !== undefined && r.tick - prev <= sampling;
+    prev = r.tick;
+    return `${joined ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(" ");
+}
+
+/** What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. */
+export function readout(place: PlaceReadings | undefined, kind: InstrumentKind): { value: number; people: number } | null {
+  if (!place) return null;
+  const last = (kind === "queue" ? place.queue : place.visitSeries).at(-1);
+  return last ? { value: last.value, people: place.people.size } : null;
 }
 
 /** The chart path for a series in a box, y up; a flat series sits on the middle line. */

@@ -22,8 +22,9 @@ export function readingFrame(detail: unknown, projectId: string): ReadingFrame |
   return { tick: detail.tick, time: typeof detail.time === "string" ? detail.time : "", agents };
 }
 
-export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling> }
-const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 } };
+/** What this browser keeps per project: installed kinds, how often each reads and the one or two places each watches (none: the busiest). */
+export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling>; places: Record<string, string[]> }
+const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 }, places: {} };
 const prefsKey = (projectId: string): string => `noopolis:instruments:${projectId}`;
 
 export function loadPrefs(projectId: string): InstrumentPrefs {
@@ -33,12 +34,18 @@ export function loadPrefs(projectId: string): InstrumentPrefs {
       const installed = raw.installed.filter((id: unknown): id is string => typeof id === "string");
       const sampling: Record<string, Sampling> = {};
       for (const [id, value] of Object.entries(raw.sampling)) if (value === 1 || value === 5) sampling[id] = value;
-      return { installed, sampling };
+      const places: Record<string, string[]> = {};
+      if (isRecord(raw.places)) {
+        for (const [id, list] of Object.entries(raw.places)) {
+          if (Array.isArray(list)) places[id] = list.filter((v: unknown): v is string => typeof v === "string").slice(0, 2);
+        }
+      }
+      return { installed, sampling, places };
     }
   } catch {
     // Storage can be blocked; the defaults still work.
   }
-  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling } };
+  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling }, places: {} };
 }
 
 export function savePrefs(projectId: string, prefs: InstrumentPrefs): void {
