@@ -30,7 +30,13 @@ const proj = cityProjection(city.map.origin);
 const extent = areas.features.find((f) => f.properties.role === "extent");
 if (extent?.geometry.type !== "Polygon") throw Error("cities/rome/areas.geo.json needs an extent Polygon.");
 const rawOutline: P[] = (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]) => proj.project(lat, lon));
-const outline: P[] = signedArea(rawOutline) > 0 ? rawOutline : [...rawOutline].reverse();
+// ROME_HIDE_AVENTINE is the debug switch for the control proof: see the note above the district geometry below.
+const hideMode = process.env["ROME_HIDE_AVENTINE"] ?? "";
+const hideAventine = hideMode === "1" || hideMode === "geometry";
+/** The south edge of the city outline before the Aventine extent was added (scene units). */
+const BASE_OUTLINE_FAR = 647.9;
+const wound: P[] = signedArea(rawOutline) > 0 ? rawOutline : [...rawOutline].reverse();
+const outline: P[] = hideMode === "1" ? wound.map((p): P => [p[0], Math.min(p[1], BASE_OUTLINE_FAR)]) : wound;
 const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
 
 const names: string[] = [], nameIndex = new Map<string, number>();
@@ -41,7 +47,7 @@ const nameOf = (name: string | undefined): number => {
   return idx;
 };
 
-const tiber = buildTiber(proj);
+const tiber = buildTiber(proj, hideMode === "1");
 const { water, canals, island } = tiber;
 const nearZ = Math.round(Math.min(...zs));
 const bounds: [number, number, number, number] = [
@@ -50,17 +56,15 @@ const bounds: [number, number, number, number] = [
 // The city before the Aventine district reached south to this z: its sky and weather keep to that box (map.core).
 const CORE_FAR = 648;
 const ROME_BASE_GRID_ROWS = 148;
-const terrain = await buildRomeTerrain(proj, bounds, water, island);
+const terrain = await buildRomeTerrain(proj, bounds, water, island, hideMode === "1");
 const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 // Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
 // earlier building, cover, tree and street keeps its index and its position (tint, window and tree streams key on them).
 // ROME_HIDE_AVENTINE=1 is the debug switch that leaves out the district's buildings, covers, streets, trees and lamps
 // and cuts the bounds and the terrain back to the base city's box, so the earlier districts draw as if the Aventine
 // geometry were hidden (=geometry keeps the grown bounds and terrain). See rome/aventine/README.md for the control.
-const hideMode = process.env["ROME_HIDE_AVENTINE"] ?? "";
-const hideAventine = hideMode === "1" || hideMode === "geometry";
 const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
-const allCovers = buildCovers(proj).filter((c) => !hideAventine || !c.aventine);
+const allCovers = buildCovers(proj).filter((c) => !hideAventine || !c.aventine).map((c) => (hideAventine && c.ghost ? { ...c, ghost: false } : c));
 const allWays = buildWays(proj, tiber).filter((w) => !hideAventine || !w.aventine);
 const covers = allCovers.filter((c) => !c.aventine);
 const ways = allWays.filter((w) => !w.aventine);
@@ -122,11 +126,13 @@ for (const rings of water) {
   file.water.rings.push(rings.length);
   for (const ring of rings) encodeRun(ring, file.water.rings);
 }
-for (const c of allCovers.filter((cover) => !cover.ghost)) {
+for (const c of allCovers) {
+  // A ghost keeps its cover slot as a one-point ring, so every later cover keeps its index (seeds, tints, tiles).
+  const rings = c.ghost ? [[c.rings[0]![0]!]] : c.rings;
   file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
-  file.cover.name.push(nameOf(c.name));
-  file.cover.rings.push(c.rings.length);
-  for (const ring of c.rings) encodeRun(ring, file.cover.rings);
+  file.cover.name.push(nameOf(c.ghost ? undefined : c.name));
+  file.cover.rings.push(rings.length);
+  for (const ring of rings) encodeRun(ring, file.cover.rings);
 }
 for (const canal of canals) {
   file.canals.name.push(nameOf(canal.name));
@@ -152,5 +158,5 @@ const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
 console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length} monuments, ${fabric.length} urban blocks), ` +
-  `${allWays.length} ways, ${allCovers.length - 1} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+  `${allWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");

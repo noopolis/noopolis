@@ -17,7 +17,7 @@ export interface RawCover {
   /** A cover of the Aventine district, laid after the base city. */
   aventine?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
-  ghost?: true;
+  ghost?: boolean;
 }
 
 export interface RawWay {

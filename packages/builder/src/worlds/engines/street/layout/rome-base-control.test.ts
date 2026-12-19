@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "./city-map-data.ts";
 import { files } from "./city-map-files-rome.ts";
-import type { CityMapFile } from "./city-map-format.ts";
+import { decodeRingGroups, type CityMapFile } from "./city-map-format.ts";
 import control from "./rome-base-control.json" with { type: "json" };
 import {
-  ROME_BASE_BUILDINGS, ROME_BASE_TERRAIN_ROWS, romeBaseControl, romeControlMismatches, supersededBuildings,
+  ROME_BASE_BUILDINGS, ROME_BASE_COVERS, ROME_BASE_TERRAIN_ROWS, ROME_GHOST_COVER, romeBaseControl, romeControlMismatches, supersededBuildings,
   type RomeBaseControl,
 } from "./rome-base-control.ts";
 
@@ -71,3 +71,23 @@ test("the sky and weather stay laid over the base city's box, so a cloud shadow 
   assert.deepEqual(map.core, [left, right, near, 648], "map.core is the box of 7c1d9dfce");
   assert.ok(map.bounds[3] > 648, "the district grew the bounds past it");
 });
+
+test("the base covers keep their slots: the grove the Aventine replaced is a one-point ring, not removed", () => {
+  const groups = decodeRingGroups(file.cover.rings);
+  assert.ok(groups.length > ROME_BASE_COVERS, "the district covers follow the base ones");
+  assert.equal(groups[ROME_GHOST_COVER]?.[0]?.length, 1, "the replaced grove holds its slot");
+  const dropped = { ...file, cover: { kind: file.cover.kind.filter((_, i) => i !== ROME_GHOST_COVER), name: file.cover.name.filter((_, i) => i !== ROME_GHOST_COVER), rings: dropGroup(file.cover.rings, ROME_GHOST_COVER) } };
+  assert.ok(romeControlMismatches(romeBaseControl(dropped), expected).some((m) => m.includes("covers")), "a removed cover shifts the later slots");
+});
+
+/** An encoded ring-group stream without group `at`. */
+function dropGroup(stream: readonly number[], at: number): number[] {
+  const out: number[] = [];
+  let i = 0, group = 0;
+  while (i < stream.length) {
+    const start = i, rings = stream[i++] ?? 0;
+    for (let r = 0; r < rings; r++) i += 1 + 2 * (stream[i] ?? 0);
+    if (group++ !== at) out.push(...stream.slice(start, i));
+  }
+  return out;
+}

@@ -9,8 +9,21 @@ import { ccw } from "./city-map-bake-rome-monuments.ts";
 
 type LatLon = readonly [lat: number, lon: number];
 
+/** The Emporium / Testaccio reach of the channel, traced from the Regione Lazio 5 m DTM element 374102 (h < 9.5 m a.s.l.). */
+const CHANNEL_SOUTH: readonly LatLon[] = [
+  [41.8782, 12.4704], [41.8772, 12.4704], [41.8760, 12.4709], [41.8748, 12.4712],
+  [41.8736, 12.4717], [41.8724, 12.4722], [41.8715, 12.4728],
+  [41.8715, 12.4716], [41.8724, 12.4713], [41.8736, 12.4707], [41.8748, 12.4701],
+  [41.8760, 12.4697], [41.8772, 12.4694], [41.8782, 12.4693],
+  [41.8795, 12.4698], [41.8805, 12.4704], [41.8815, 12.4717],
+];
+/** The same run as it stood before the Aventine reach was traced (the control build with the Aventine hidden). */
+const CHANNEL_SOUTH_BASE: readonly LatLon[] = [
+  [41.8782, 12.4705], [41.8782, 12.4694], [41.8795, 12.4698], [41.8805, 12.4704], [41.8815, 12.4717],
+];
+
 /** Outer channel, upstream (north Campus Martius bend) down the left bank to the south edge and back up the right bank. */
-const CHANNEL: readonly LatLon[] = [
+const CHANNEL_NORTH: readonly LatLon[] = [
   // Northern Campus Martius left bank (traced from Regione Lazio 5 m DTM element 374062, h < 9.5 m a.s.l.).
   [41.9125, 12.4720], [41.9112, 12.4724], [41.9096, 12.4731], [41.9080, 12.4744], [41.9064, 12.4748],
   [41.9048, 12.4748], [41.9036, 12.4741], [41.9026, 12.4725], [41.9020, 12.4700], [41.9017, 12.4680],
@@ -22,12 +35,10 @@ const CHANNEL: readonly LatLon[] = [
   [41.88778, 12.48038], [41.88713, 12.48019], [41.88591, 12.47937], [41.88522, 12.4787], [41.88418, 12.4773],
   [41.88335, 12.47638], [41.88299, 12.4759], [41.88292, 12.47561], [41.88216, 12.4744], [41.88176, 12.47402],
   [41.8815, 12.4733], [41.8805, 12.4719], [41.8795, 12.4709],
-  // Southern Emporium / Testaccio channel (Regione Lazio 5 m DTM element 374102, h < 9.5 m a.s.l.).
-  [41.8782, 12.4704], [41.8772, 12.4704], [41.8760, 12.4709], [41.8748, 12.4712],
-  [41.8736, 12.4717], [41.8724, 12.4722], [41.8715, 12.4728],
-  [41.8715, 12.4716], [41.8724, 12.4713], [41.8736, 12.4707], [41.8748, 12.4701],
-  [41.8760, 12.4697], [41.8772, 12.4694], [41.8782, 12.4693],
-  [41.8795, 12.4698], [41.8805, 12.4704], [41.8815, 12.4717],
+];
+
+/** Closing run of the left bank, up the right-hand channel past the island. */
+const CHANNEL_TAIL: readonly LatLon[] = [
   [41.8818, 12.47243], [41.88288, 12.47397], [41.88288, 12.47412], [41.88335, 12.47465],
   [41.88335, 12.47479], [41.88421, 12.4759], [41.88439, 12.476], [41.88465, 12.47648], [41.88493, 12.47667],
   [41.88547, 12.47749], [41.88695, 12.47889], [41.88753, 12.47918], [41.8881, 12.47923], [41.88889, 12.47884],
@@ -54,6 +65,9 @@ const FAIRWAY: readonly LatLon[] = [
   [41.89160, 12.4745], [41.89150, 12.4768], [41.89100, 12.4790], [41.89000, 12.4797], [41.88880, 12.4798],
   [41.88760, 12.4797], [41.88620, 12.4787], [41.88480, 12.4772], [41.88360, 12.4760], [41.88220, 12.4740],
   [41.88150, 12.4725], [41.88050, 12.4711], [41.87950, 12.4703], [41.87840, 12.4699],
+];
+/** The fairway south of the old city edge, laid with the Aventine reach. */
+const FAIRWAY_SOUTH: readonly LatLon[] = [
   [41.87720, 12.4699], [41.87600, 12.4703], [41.87480, 12.4706], [41.87360, 12.4712],
   [41.87240, 12.4717], [41.87180, 12.4721],
 ];
@@ -64,12 +78,13 @@ export interface RomeTiber {
   island: P[];
 }
 
-export function buildTiber(proj: CityProjection): RomeTiber {
+/** `baseOnly` draws the river as it was before the Aventine reach (the control build with the Aventine hidden). */
+export function buildTiber(proj: CityProjection, baseOnly = false): RomeTiber {
   const p = ([lat, lon]: LatLon): P => proj.project(lat, lon);
   const island = ccw(ISLAND.map(p), true);
   return {
-    water: [[ccw(CHANNEL.map(p), true), ccw(ISLAND.map(p), false)]],
-    canals: [{ name: "Tiberis", points: FAIRWAY.map(p) }],
+    water: [[ccw([...CHANNEL_NORTH, ...(baseOnly ? CHANNEL_SOUTH_BASE : CHANNEL_SOUTH), ...CHANNEL_TAIL].map(p), true), ccw(ISLAND.map(p), false)]],
+    canals: [{ name: "Tiberis", points: (baseOnly ? FAIRWAY : [...FAIRWAY, ...FAIRWAY_SOUTH]).map(p) }],
     island,
   };
 }

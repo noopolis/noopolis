@@ -131,9 +131,12 @@ export function zoneWeight(zone: GroundZone, eastM: number, northM: number): num
 }
 
 /** Applies every zone to a modern height `h` (m a.s.l.) at metres east/north of each zone centre. */
-export function ad320Height(h: number, offsetOf: (zone: GroundZone) => [eastM: number, northM: number]): number {
+export function ad320Height(
+  h: number, offsetOf: (zone: GroundZone) => [eastM: number, northM: number], withoutAventine = false,
+): number {
   let out = h;
   for (const zone of AD320_ZONES) {
+    if (withoutAventine && zone.id.startsWith("aventine-")) continue;
     const [e, n] = offsetOf(zone);
     if (zone.mode === "crest") {
       out = Math.max(out, zone.levelM - (zone.slope ?? 0.3) * Math.max(0, Math.hypot(e, n) - zone.alongM));

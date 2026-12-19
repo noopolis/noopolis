@@ -48,6 +48,8 @@ export async function buildRomeTerrain(
   bounds: readonly [left: number, right: number, near: number, far: number],
   water: readonly P[][][],
   island: readonly P[],
+  /** Leaves out the Aventine ground levels (the control build with the Aventine hidden). */
+  withoutAventine = false,
 ): Promise<BakedTerrain> {
   const dtm = await loadRomeDtm();
   const [left, right, near, far] = bounds;
@@ -78,7 +80,7 @@ export async function buildRomeTerrain(
         let modern = dtm.meanAt(lat, lon, cellHalfM);
         if (Number.isNaN(modern)) { gaps++; modern = dtm.meanAt(lat, lon, cellHalfM * 4); }
         if (Number.isNaN(modern)) throw Error(`Lazio DTM has no ground near ${lat.toFixed(5)}, ${lon.toFixed(5)}.`);
-        elevM = ad320Height(modern, offsetOf(x, z)) - TIBER_LEVEL_ASL;
+        elevM = ad320Height(modern, offsetOf(x, z), withoutAventine) - TIBER_LEVEL_ASL;
         // Before the embankment walls the bank fell to about BANK_EDGE_ASL at the water's edge.
         const bankDistM = riverOuter.length >= 3 ? distToPolygon(pt, riverOuter) * CITY_UNIT : Infinity;
         const edgeM = BANK_EDGE_ASL - TIBER_LEVEL_ASL;

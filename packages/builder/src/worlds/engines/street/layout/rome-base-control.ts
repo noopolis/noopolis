@@ -8,6 +8,10 @@ import { MAP_QUANTUM, decodeRingGroups, decodeTerrain, type CityMapFile } from "
 export const ROME_BASE_BUILDINGS = 5561;
 /** Terrain rows of the base grid; rows below stay identical (the grid grew south only). */
 export const ROME_BASE_TERRAIN_ROWS = 121;
+/** Covers of the base city; the tree, tint and decal streams key on a cover's index, so none may move. */
+export const ROME_BASE_COVERS = 28;
+/** The base grove the Aventine replaced: its slot stays, as a one-point ring, so the covers after it keep their index. */
+export const ROME_GHOST_COVER = 14;
 const CHUNK = 100;
 /** The north of the city: every building and tree with a centre z (scene units) below this lies in Campus Martius,
  *  Transtiberim or the centre, clear of the Aventine. */
@@ -25,6 +29,8 @@ export interface RomeBaseControl {
   terrain: string;
   /** Furniture and trees in the north. */
   scatter: string;
+  /** The base covers by slot (kind and rings), the ghost slot skipped. */
+  covers: string;
 }
 
 function fnv(values: Iterable<number | string>): string {
@@ -83,8 +89,11 @@ export function romeBaseControl(
   }
   const heights = Array.from(decodeTerrain(file.terrain ?? { cols: 0, rows: 0, heights: [] }));
   const cols = file.terrain?.cols ?? 0;
+  const coverRings = decodeRingGroups(file.cover.rings);
+  const covers = coverRings.slice(0, ROME_BASE_COVERS).flatMap((rings, i) =>
+    i === ROME_GHOST_COVER ? [] : [i, file.cover.kind[i] ?? -1, ...rings.flatMap((ring) => [ring.length, ...ring.flat()])]);
   return {
-    buildings, superseded, chunk: CHUNK, layout, north: fnv(north),
+    buildings, superseded, chunk: CHUNK, layout, north: fnv(north), covers: fnv(covers),
     terrain: fnv(heights.slice(0, cols * ROME_BASE_TERRAIN_ROWS)),
     scatter: fnv([...northPoints(file.trees).flat(), ...northPoints(file.furniture.points).flat()]),
   };
@@ -102,5 +111,6 @@ export function romeControlMismatches(actual: RomeBaseControl, expected: RomeBas
   if (actual.north !== expected.north) out.push("north buildings changed (height, base or footprint)");
   if (actual.terrain !== expected.terrain) out.push("base terrain rows changed");
   if (actual.scatter !== expected.scatter) out.push("north trees or furniture changed");
+  if (actual.covers !== expected.covers) out.push("base covers changed or shifted slot");
   return out;
 }
