@@ -2,7 +2,7 @@
 // and Castellum Aquae (VI.16). Theatre cutaways match the exact slice 4 exterior stage-edge frames
 // without modifying drawLargeTheatre or drawOdeon.
 import {
-  citySolids, inFootprint,
+  citySolids, illuminated, inFootprint,
   type CitySolids, type FloorFixtures, type PlaceFrame, type Point2, type Point3,
 } from "../../../shared/layout/index.ts";
 import { edgesOf } from "./city-landmark-kit.ts";
@@ -12,7 +12,7 @@ import { createWorkBridge, type WorkBridge } from "./pompeii-work-leisure-kit.ts
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const coccio = "#b68570", wood = "#7b4c2d", timber = "#623b23";
-const bronze = "#ae722f", lead = "#6f6860", marbleDark = "#cfc4ae";
+const bronze = "#ae722f", lead = "#6f6860", marbleDark = "#cfc4ae", lampGlow = illuminated("#ffbd61");
 
 interface StageFrame {
   readonly u: Point2;
@@ -169,6 +169,13 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
       }
     }
 
+    // Warm bronze stage footlights along the pulpitum front edge for night performances.
+    for (const off of [-4.2, -1.4, 1.4, 4.2]) {
+      const [lx, lz] = sf.at(off, 4.1);
+      w.lathe(m, lx, lz, [[0.14, 1.35], [0.16, 1.62]], 8, bronze);
+      w.oval(m, lx, lz, 0.11, 0.11, lampGlow, 1.65, 8);
+    }
+
     // [reconstructed] Rear postscaenium actors' service corridor with prop chests and mask racks.
     w.pave(m, [sf.at(-sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 1.35), sf.at(-sf.len * 0.44, 1.35)], coccio, 0.05);
     for (const off of [-3.2, 0, 3.2]) {
@@ -251,6 +258,12 @@ export function odeonCutaway(map: CityMap, b: MapBuilding): (frame: PlaceFrame) 
     }
     const [px, pz] = sf.at(0, 0.62);
     w.box(m, px, pz, 1.8, 0.68, 0.72, sf.yaw, timber);
+    // Warm bronze stage lamps along the Odeon pulpitum for evening recitals.
+    for (const off of [-2.4, 0, 2.4]) {
+      const [lx, lz] = sf.at(off, 3.15);
+      w.lathe(m, lx, lz, [[0.12, 1.15], [0.14, 1.42]], 8, bronze);
+      w.oval(m, lx, lz, 0.1, 0.1, lampGlow, 1.45, 8);
+    }
 
     const lbl = (name: string, su: number, sv: number, yM = 2.1) => ({ name, at: w.pt(sf.at(su, sv), yM) });
     return [{
@@ -283,46 +296,56 @@ export function castellumAquaeCutaway(map: CityMap, b: MapBuilding): (frame: Pla
     m.tag("castellum-aquae/interior");
     w.pave(m, outer, C.travertine, 0.02, 0.95);
 
-    // [excavated] Heavy brick exterior shell walls capped at cutaway height.
+    // [excavated] Brick perimeter walls capped low (1.55 m, south outflow sill 0.75 m) so all 3 outflow channels remain visible.
     for (let i = 0; i < outer.length; i++) {
-      w.wallRun(m, outer[i]!, outer[(i + 1) % outer.length]!, 4.2, 0.62, C.brick);
+      const a = outer[i]!, c = outer[(i + 1) % outer.length]!;
+      const isSouth = Math.hypot((a[0] + c[0]) * 0.5 - mid[0], (a[1] + c[1]) * 0.5 - mid[1]) < 0.8;
+      w.wallRun(m, a, c, isSouth ? 0.75 : 1.55, 0.52, C.brick);
     }
 
-    // [excavated] Circular pink cocciopesto settling basin (~4.6 m diameter inside the 6.8 x 5.5 m distribution chamber).
-    const basinCenter = b.centre;
-    w.lathe(m, basinCenter[0], basinCenter[1], [[2.42, 0], [2.42, 1.35], [2.05, 1.35], [2.05, 0.25]], 20, coccio);
-    w.oval(m, basinCenter[0], basinCenter[1], 2.02, 2.02, C.water, 1.05, 20);
+    // [excavated] Circular pink cocciopesto settling basin (~4.4 m diameter) with turquoise aqueduct water.
+    const basinCenter = atS(0, 1.62);
+    w.lathe(m, basinCenter[0], basinCenter[1], [[2.15, 0], [2.15, 1.12], [1.82, 1.12], [1.82, 0.22]], 20, coccio);
+    w.oval(m, basinCenter[0], basinCenter[1], 1.80, 1.80, C.water, 0.96, 20);
 
     // [excavated] North Aqua Augusta aqueduct inlet channel with bronze debris screen (transenna) & lead weir.
-    const [ix, iz] = atS(0, 2.35);
-    w.box(m, ix, iz, 1.15, 1.45, 1.4, yaw, coccio);
-    w.box(m, ix, iz, 0.68, 0.16, 1.35, yaw, C.water, 1.15);
-    const [sx, sz] = atS(0, 1.85);
-    w.box(m, sx, sz, 0.95, 0.95, 0.14, yaw, bronze, 0.55);
+    const [ix, iz] = atS(0, 2.45);
+    w.box(m, ix, iz, 1.15, 1.28, 1.15, yaw, coccio);
+    w.box(m, ix, iz, 0.72, 0.14, 1.12, yaw, C.water, 1.05);
+    const [sx, sz] = atS(0, 2.1);
+    w.box(m, sx, sz, 0.98, 0.95, 0.14, yaw, bronze, 0.45);
 
     // [excavated] Two parallel masonry & lead-sheathed dividing walls forming THREE distinct southern outflow channels.
-    for (const du of [-0.34, 0.34]) {
-      const [wx, wz] = atS(du, 0.85);
-      w.box(m, wx, wz, 0.24, 1.32, 2.1, yaw, lead, 0.12);
+    const [tkx, tkz] = atS(0, 0.62);
+    w.box(m, tkx, tkz, 3.6, 0.42, 2.05, yaw, coccio, 0.02);
+    for (const du of [-0.46, 0.46]) {
+      const [wx, wz] = atS(du, 0.65);
+      w.box(m, wx, wz, 0.26, 1.18, 2.15, yaw, lead, 0.15);
     }
     // Three outflow channels + bronze sluice gates + lead distribution mains exiting the south triple-arch facade.
-    for (const du of [-0.68, 0, 0.68]) {
-      const [cx, cz] = atS(du, 0.72);
-      w.box(m, cx, cz, 0.52, 0.12, 1.85, yaw, C.water, 0.95);
-      const [gx, gz] = atS(du, 0.42);
-      w.box(m, gx, gz, 0.56, 0.72, 0.12, yaw, bronze, 0.65);
-      const [px, pz] = atS(du, 0.14);
-      w.box(m, px, pz, 0.28, 0.28, 0.65, yaw, lead, 0.35);
+    for (const du of [-0.94, 0, 0.94]) {
+      const [cx, cz] = atS(du, 0.62);
+      w.box(m, cx, cz, 0.74, 0.14, 1.98, yaw, C.water, 0.88);
+      const [gx, gz] = atS(du, 0.36);
+      w.box(m, gx, gz, 0.78, 0.72, 0.14, yaw, bronze, 0.62);
+      const [px, pz] = atS(du, 0.08);
+      w.box(m, px, pz, 0.32, 0.32, 0.65, yaw, lead, 0.38);
+    }
+    // Warm oil-lamp lanterns flanking the inspection walkway for night legibility.
+    for (const du of [-1.25, 1.25]) {
+      const [lx, lz] = atS(du, 1.55);
+      w.lathe(m, lx, lz, [[0.14, 0], [0.16, 1.25]], 8, bronze);
+      w.oval(m, lx, lz, 0.12, 0.12, lampGlow, 1.28, 8);
     }
 
-    const lbl = (name: string, at: Point2, yM = 1.9) => ({ name, at: w.pt(at, yM) });
+    const lbl = (name: string, at: Point2, yM = 1.8) => ({ name, at: w.pt(at, yM) });
     return [{
       faces: m.faces,
       labels: [
-        lbl("Aqua Augusta Inlet", atS(0, 2.35), 2.1),
-        lbl("Circular Settling Basin", basinCenter, 1.9),
-        lbl("Three Outflow Channels", atS(0, 0.72), 1.9),
-        lbl("Sluice Gates & Lead Mains", atS(0.68, 0.35), 1.7),
+        lbl("Aqua Augusta Inlet", atS(0, 2.45), 2.0),
+        lbl("Circular Settling Basin", basinCenter, 1.8),
+        lbl("Three Outflow Channels", atS(0, 0.62), 1.8),
+        lbl("Sluice Gates & Lead Mains", atS(0.94, 0.32), 1.6),
       ],
     }];
   };

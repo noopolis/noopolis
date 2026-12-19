@@ -53,7 +53,7 @@ const FULLONICAE: Readonly<Record<string, PompeiiWorkSpec>> = {
     kind: "fullonica",
     title: "Fullonica of L. Veranius Hypsaeus",
     visit: "Fullonica of L. Veranius Hypsaeus (VI.8.21): fulling court with rinsing basins, saltus and cloth press",
-    workRooms: ["33"],
+    workRooms: ["33", "31"],
     frontRooms: ["35", "34"],
   },
   "r7-i2-p11": {
@@ -81,7 +81,7 @@ const FULLONICAE: Readonly<Record<string, PompeiiWorkSpec>> = {
     kind: "fullonica",
     title: "Fullonica of Dionysius",
     visit: "Fullonica of Dionysius (I.4.26): fulling stalls, rinsing vats, cloth press and drying rack",
-    workRooms: ["c"],
+    workRooms: ["c", "b"],
     frontRooms: ["a"],
   },
   "r1-i4-p7": {

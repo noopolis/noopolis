@@ -314,9 +314,9 @@ export function palaestraBathsCutaway(map: CityMap, b: MapBuilding): (frame: Pla
     // [excavated] Terraced southern bath suite (spaces c/b apodyterium, o frigidarium, n tepidarium, m caldarium).
     const rooms: readonly (BathRoom & { label: string })[] = [
       { kind: "apodyterium", centre: [-90.9, 125.1], width: 4.0, length: 6.4, yaw: PAL_BATH_YAW + Math.PI / 2, label: "Apodyterium" },
-      { kind: "frigidarium", centre: [-91.37, 133.46], width: 5.4, length: 5.4, yaw: PAL_BATH_YAW, label: "Frigidarium" },
-      { kind: "tepidarium", centre: [-87.45, 132.32], width: 4.8, length: 6.4, yaw: PAL_BATH_YAW + Math.PI / 2, label: "Tepidarium" },
-      { kind: "caldarium", centre: [-84.43, 132.10], width: 5.2, length: 8.8, yaw: PAL_BATH_YAW + Math.PI / 2, label: "Caldarium" },
+      { kind: "frigidarium", centre: [-91.37, 133.15], width: 5.2, length: 5.2, yaw: PAL_BATH_YAW, label: "Frigidarium" },
+      { kind: "tepidarium", centre: [-88.15, 131.65], width: 4.4, length: 5.6, yaw: PAL_BATH_YAW + Math.PI / 2, label: "Tepidarium" },
+      { kind: "caldarium", centre: [-85.55, 131.25], width: 4.4, length: 6.4, yaw: PAL_BATH_YAW + Math.PI / 2, label: "Caldarium" },
     ];
     for (const rm of rooms) drawSuiteRoom(br, m, rm, labels, rm.label);
 

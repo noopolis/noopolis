@@ -14,9 +14,22 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
-import { ALL_FULLONICA_IDS, ALL_HOUSE_BATH_IDS, ALL_TRADE_WORKSHOP_IDS } from "./pompeii-work-registry.ts";
 import { drawnScene } from "../three/street-drawing.ts";
 import type { StreetBuilding } from "./street-scene.ts";
+
+const FULLONICA_IDS = new Set([
+  "r1-i6-p7", "r6-i8-p21", "r7-i2-p11", "r7-i2-p41", "r1-i3-p15",
+  "r1-i4-p26", "r1-i4-p7", "r6-i15-p3", "r6-i16-p3",
+]);
+const TRADE_WORKSHOP_IDS = new Set([
+  "r1-i5-p2", "r9-i3-p16", "r8-i4-p1", "r5-i1-p4", "r5-i1-p5", "r9-i7-p1", "r9-i7-p2", "r9-i7-p7",
+  "r7-i14-p15", "r6-i3-p10", "r1-i6-p3", "r6-i13-p6", "r1-i6-p6", "r7-i4-p62", "r6-i7-p20", "r7-i14-p5",
+  "r1-i20-p5", "r9-i2-p11", "r9-i2-p12", "r1-i8-p13", "r7-i4-p24", "r9-i1-p3", "r8-i7-p24",
+  "r1-i7-p16", "r6-i1-p14", "r7-i9-p44", "r1-i2-p24",
+]);
+const HOUSE_BATH_IDS = new Set([
+  "r7-i16-pa", "r8-i2-p21", "r8-i5-p36", "r2-i4-p3", "r1-i10-p4", "r1-i6-p2", "r5-i2-pi", "r6-i11-p10",
+]);
 
 const BANNED_MODERN = /\b(sofa|tv|television|fridge|refrigerator|toilet|bathtub|shower|desk|till|kiosk|pew|office [0-9]|living room|bathroom|bedroom|kitchen)\b/i;
 
@@ -102,19 +115,19 @@ test("All 9 fullonicae, recorded-trade workshops, house-plot baths, and unmapped
     if (b.hidden || b.outline || b.partOf !== undefined) continue;
     const plan = pompeiiHouse(b);
     if (!plan) continue;
-    if (ALL_FULLONICA_IDS.has(plan.id)) {
-      const m = pompeiiHouseMesh(plan, true, undefined, { building: b });
+    if (FULLONICA_IDS.has(plan.id)) {
+      const m = pompeiiHouseMesh(plan, true);
       for (const part of ["fullonica-lacus", "fullonica-saltus", "fullonica-press", "fullonica-drying"]) {
         assert.ok((m.owners.get(`${plan.id}/work/${part}`)?.faces.length ?? 0) > 0, `${plan.id} emits ${part}`);
       }
       fullonicaCount++;
-    } else if (ALL_TRADE_WORKSHOP_IDS.has(plan.id)) {
-      const m = pompeiiHouseMesh(plan, true, undefined, { building: b });
+    } else if (TRADE_WORKSHOP_IDS.has(plan.id)) {
+      const m = pompeiiHouseMesh(plan, true);
       const workFaces = [...m.owners.entries()].filter(([k]) => k.includes("/work/")).reduce((s, [, o]) => s + o.faces.length, 0);
       assert.ok(workFaces > 0, `recorded workshop ${plan.id} emits trade fittings`);
       tradeCount++;
-    } else if (ALL_HOUSE_BATH_IDS.has(plan.id)) {
-      const m = pompeiiHouseMesh(plan, true, undefined, { building: b });
+    } else if (HOUSE_BATH_IDS.has(plan.id)) {
+      const m = pompeiiHouseMesh(plan, true);
       const workFaces = [...m.owners.entries()].filter(([k]) => k.includes("/work/")).reduce((s, [, o]) => s + o.faces.length, 0);
       assert.ok(workFaces > 0, `house-plot bath ${plan.id} emits balneum fittings`);
       bathCount++;
