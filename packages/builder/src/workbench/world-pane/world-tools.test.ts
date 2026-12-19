@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { emptySociety, validateSociety } from "@noopolis/model";
+import { emptySociety, type Society } from "@noopolis/model";
 import { buildWorldDirectory, filterWorldDirectory } from "./world-tools.ts";
 
 describe("world-tools directory search", () => {
-  const project = validateSociety({
+  const project: Society = {
     ...emptySociety("demo", "Amsterdam"),
     rootGroupId: "root",
     teams: [
@@ -13,10 +13,10 @@ describe("world-tools directory search", () => {
       { id: "bank-1", name: "Herengracht Guild Bank", groupType: "Bank", parentId: "root", color: "gold", description: "", mode: "flat", dynamics: "" },
     ],
     people: [
-      { id: "p-1", name: "Anneke de Vries", role: "Nurse", teamIds: ["home-1"], description: "", instructions: "" },
-      { id: "p-2", name: "Pieter Bakker", role: "Host", teamIds: ["bank-1"], description: "", instructions: "" },
+      { id: "p-1", name: "Anneke de Vries", role: "Nurse", teamIds: ["home-1"], story: "", goal: "", instructions: "", tools: [] },
+      { id: "p-2", name: "Pieter Bakker", role: "Host", teamIds: ["bank-1"], story: "", goal: "", instructions: "", tools: [] },
     ],
-  });
+  };
 
   test("lists people and non-root places with concise subtitles", () => {
     const entries = buildWorldDirectory(project);

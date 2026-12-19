@@ -132,7 +132,7 @@ export function LiveStripDock({
                   <i
                     key={index}
                     className={index < playedBars ? "is-past" : "is-future"}
-                    style={{ height: Math.round(height * 16) + "px" }}
+                    style={{ transform: `scaleY(${height})` }}
                   />
                 ))}
               </span>
