@@ -85,10 +85,10 @@ test("monuments stand on their published points, clear of each other and of the 
   // Pleiades points, the palace as the mean of its Domus Flavia, Domus Augustana and Stadium points, and the Baths of
   // Trajan midway between the excavated west and east exedrae (docs/cities/rome/streets.md).
   for (const [name, lat, lon, reachM] of [
-    ["Septizodium", 41.88555, 12.4885, 10], ["Templum Divi Claudii", 41.88759, 12.49337, 10], ["Colossus Solis", 41.89087, 12.49099, 3],
+    ["Septizodium", 41.88555, 12.4885, 10], ["Templum Divi Claudii", 41.88759, 12.49337, 30], ["Colossus Solis", 41.89087, 12.49099, 3],
     ["Domus Augustana", 41.88811, 12.48699, 15], ["Thermae Traiani", 41.8927, 12.496, 10], ["Amphitheatrum Flavium", 41.89026, 12.49239, 20],
   ] as const) {
-    // The Caelian district replaces the Templum Divi Claudii slot with its own Claudium on the same point.
+    // The Caelian district replaces the Templum Divi Claudii slot with its own Claudium on the same point, centred 29 m north so the platform clears the base Clivus Scauri end.
     const b = map.buildings.find((x) => x.name === name || (name === "Templum Divi Claudii" && x.name === "Claudium"));
     assert.ok(b, `${name} is mapped`);
     assert.ok(dist(b.centre, at(lat, lon)) <= reachM, `${name} is ${dist(b.centre, at(lat, lon)).toFixed(0)} m off its point`);
