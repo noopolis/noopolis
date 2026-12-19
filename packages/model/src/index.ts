@@ -86,6 +86,8 @@ export * from "./skins/travel-speeds.ts";
 export * from "./skins/skin-dressing.ts";
 export * from "./skins/character-dressing.ts";
 export * from "./skins/society-outfits.ts";
+export * from "./skins/roman-period-outfits.ts";
+export * from "./skins/roman-period-dress.ts";
 export * from "./skins/body-looks.ts";
 export * from "./skins/body-mix.ts";
 export * from "./behavior/behavior.ts";
