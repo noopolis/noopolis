@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { civicDecisions, defaultCivicRoles, emptySociety, type Person } from "@noopolis/model";
 import type { BodyAct } from "./live-acts.ts";
-import { openHearing, type HearingInput } from "./live-hearing.ts";
-import type { SimEvent } from "./live-types.ts";
+import { openHearing } from "./live-hearing.ts";
+import type { HearingInput, SimEvent } from "./live-types.ts";
 
 function fixture(): HearingInput {
   const person = (id: string, civicRole: string, seed = ""): Person => ({

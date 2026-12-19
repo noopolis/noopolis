@@ -1,14 +1,9 @@
 import { generateCameraReports, lawHistory, lawVariable, readAssignedCameraReports, verifyCameraReport,
-  type CivicDecision, type Civics, type CouncilHearing, type SimulatedCameraReport, type Society } from "@noopolis/model";
+  type CouncilHearing, type SimulatedCameraReport } from "@noopolis/model";
 import type { BodyAct } from "./live-acts.ts";
-import type { SimEvent, SimSample } from "./live-types.ts";
+import type { HearingInput, SimEvent, SimSample } from "./live-types.ts";
 
 export const isHearingEvent = (e: SimEvent): boolean => e.kind.startsWith("civic.") || e.kind === "world.act";
-
-export interface HearingInput extends Pick<Society, "people" | "teams"> {
-  civics: Civics & { hearing: CouncilHearing };
-  decisions: CivicDecision[];
-}
 
 type Evidence = CouncilHearing["evidence"][number];
 

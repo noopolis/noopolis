@@ -1,7 +1,8 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
 import type { BodyAct } from "./live-acts.ts";
-import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
+import type { CivicDecision, Civics, CompiledCrowdGroup, CouncilHearing, ResolvedCorridorTable, RoadChange, Society,
+  TransitLineSpec, WeatherReading } from "@noopolis/model";
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
   LiveFidelity, LiveSeekState, SessionTrafficCycleMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
@@ -272,9 +273,15 @@ export interface SessionTransport {
   rail?: { mode: "bus" | "train" | "tram" };
 }
 
+// The society and civics a council hearing reads.
+export interface HearingInput extends Pick<Society, "people" | "teams"> {
+  civics: Civics & { hearing: CouncilHearing };
+  decisions: CivicDecision[];
+}
+
 // live-session.json as the builder writes it.
 export interface SessionSettings {
-  hearing?: import("./live-hearing.ts").HearingInput;
+  hearing?: HearingInput;
   sceneDesign?: string;
   version: number;
   world: string;
