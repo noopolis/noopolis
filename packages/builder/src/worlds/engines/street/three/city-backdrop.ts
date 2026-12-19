@@ -126,7 +126,7 @@ export function* cityBackdropSteps(map: CityMap, skip: ReadonlySet<number>, opti
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     prepare: () => index.prepare(),
-    idle: warmLandmarks(map),
+    idle: warmLandmarks(map, skip, 2.5),
     levels: [
       {
         size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,

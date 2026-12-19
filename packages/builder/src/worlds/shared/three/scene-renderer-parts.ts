@@ -73,18 +73,19 @@ export function paintTilePaintings(
 ): void {
   let opaqueMat: ReturnType<SceneMaterials["painting"]> | null = null;
   let decalMat: ReturnType<SceneMaterials["painting"]> | null = null;
-  let ensured = false;
-  const ensure = (): void => {
-    if (!ensured && backdrop.paintings) {
-      ensured = true;
-      materials.ensurePaintings(renderer, backdrop.paintings);
-    }
+  let ensuredArt = false, ensuredText = false;
+  const ensure = (needsArt: boolean): void => {
+    if (!backdrop.paintings) return;
+    if (needsArt ? ensuredArt : ensuredText) return;
+    if (needsArt) ensuredArt = ensuredText = true;
+    else ensuredText = true;
+    materials.ensurePaintings(renderer, backdrop.paintings, needsArt);
   };
   for (const { tile, fade = 1 } of backdrop.tiles) {
     if (!fade || !tile.paintings) continue;
     const ranges = tiles.get(tile)?.[3];
     if (!ranges) continue;
-    ensure();
+    ensure(true);
     opaqueMat ??= materials.painting(false);
     emit(ranges.range(0, tile.paintings), materials.faded(opaqueMat, fade));
   }
@@ -92,10 +93,24 @@ export function paintTilePaintings(
     if (!fade || !tile.decals) continue;
     const ranges = tiles.get(tile)?.[4];
     if (!ranges) continue;
-    ensure();
+    ensure(false);
     decalMat ??= materials.painting(true);
     emit(ranges.range(0, tile.decals), materials.faded(decalMat, fade));
   }
+}
+
+/** Adds off-screen shadow-casting spans of a culled base layer to the sun shadow caster list. */
+export function castLayerSpans(ranges: VertexRanges, spans: readonly Span[] | undefined, casters: ShadowCaster[]): void {
+  if (!spans?.length) return;
+  for (const [from, to] of spans) if (to > from) casters.push({ geometry: ranges.range(from, to - from), instanced: false });
+}
+
+/** Compact signature of a layer's visible + shadow-only spans so shadow maps update when culled districts shift. */
+export function layerSpanSig(spans: readonly Span[] | undefined, shadowSpans: readonly Span[] | undefined): number {
+  let h = 0;
+  for (const [a, b] of spans ?? []) h = (((h * 31 + a) | 0) * 31 + b) | 0;
+  for (const [a, b] of shadowSpans ?? []) h = (((h * 31 + a) | 0) * 31 + b) | 0;
+  return h;
 }
 
 // A building tile outside the camera needs only the solid spans in the depth pass.

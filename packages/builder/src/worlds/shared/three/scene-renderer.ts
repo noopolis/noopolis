@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, paintTilePaintings, paintingLayout, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
+import { castLayerSpans, castTile, fresh, layerSpanSig, NightLight, paintTile, paintTilePaintings, paintingLayout, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
@@ -197,10 +197,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       models.set(vertices, (ranges = new VertexRanges(layout)));
       ranges.load(vertices);
     }
-    if (!drawn.has(vertices)) {
-      drawn.add(vertices);
-      ranges.begin();
-    }
+    if (!drawn.has(vertices)) { drawn.add(vertices); ranges.begin(); }
     return ranges;
   }
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
@@ -209,11 +206,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     const ranges = model(draw.vertices);
     const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
     if (draw.cutHeight !== undefined) {
-      for (const material of sections.materials(materials.model(false, "solid"), draw.cutHeight))
-        for (const part of parts) emit(part, material);
+      for (const material of sections.materials(materials.model(false, "solid"), draw.cutHeight)) for (const part of parts) emit(part, material);
       return;
     }
     opacity(draw.alpha, parts, bodies.draw(draw.bodies), draw.indoor);
+    if (draw.alpha >= 1) castLayerSpans(ranges, draw.shadowSpans, casters);
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items)); }
   function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false): void {
@@ -297,7 +294,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (dotMesh) overlay.push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
-      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
+      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
       instances.afterShadows();

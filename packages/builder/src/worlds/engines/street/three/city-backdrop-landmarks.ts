@@ -112,19 +112,23 @@ function landmarkBuilt(map: CityMap, whole: MapBuilding): BuiltLandmark {
   return entry;
 }
 
-/** One step of building the models of the map's landmarks before a tile asks for them, so the tile that holds one never
- *  spends its own turn on it (a cutaway opening a landmark builds that tile in the frame it opens). True when none is left. */
-export function warmLandmarks(map: CityMap): () => boolean {
-  const wholes = map.buildings.filter((b) => b.partOf === undefined && mapLandmark(map, b));
+/** One step of building backdrop-only landmark models before a tile asks for them, skipping society places in `skip`
+ *  (which live in the base scene mesh, never in backdrop tiles). When `budgetMs > 0`, batches cheap landmarks inside
+ *  the frame slice so large multi-district cities finish warming quickly without long tasks. True when none is left. */
+export function warmLandmarks(map: CityMap, skip?: ReadonlySet<number>, budgetMs = 0): () => boolean {
+  const wholes = map.buildings.filter((b) => b.partOf === undefined && !skip?.has(b.index) && mapLandmark(map, b));
   let next = 0;
   return () => {
+    const start = budgetMs > 0 ? globalThis.performance.now() : 0;
+    let builtAny = false;
     while (next < wholes.length) {
       const whole = wholes[next++]!;
       if (built.has(whole)) continue;
       landmarkBuilt(map, whole);
-      break;
+      builtAny = true;
+      if (budgetMs <= 0 || globalThis.performance.now() - start >= budgetMs) break;
     }
-    return next >= wholes.length;
+    return next >= wholes.length && (!builtAny || next >= wholes.length);
   };
 }
 

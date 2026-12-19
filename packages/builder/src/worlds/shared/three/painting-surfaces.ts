@@ -65,10 +65,10 @@ export class PaintingSurfaces {
     this.uniforms.paintingText.value = this.placeholderText;
   }
 
-  /** Lazily kicks off KTX2 atlas decoding and builds the per-city inscription texture when first drawn. */
-  ensure(renderer: WebGLRenderer, spec: PaintingAtlasSpec): void {
+  /** Lazily kicks off KTX2 atlas decoding (only when opaque frescoes are drawn) and builds the inscription texture. */
+  ensure(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void {
     if (this.disposed) return;
-    if (!this.artAttempted) {
+    if (needsArt && !this.artAttempted) {
       this.artAttempted = true;
       this.loadingArt = true;
       void import("./ancient-paintings-atlas.ts")

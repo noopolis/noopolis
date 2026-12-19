@@ -62,10 +62,21 @@ export interface SolidInstance {
   readonly buildFar?: (target: CitySolids) => void;
 }
 
+// A spatial culling bound for a contiguous vertex span [first, end) of a base CitySolids mesh (per place/district).
+export interface SolidSpan {
+  readonly box: readonly [number, number, number, number];
+  readonly floor: number;
+  readonly ceiling: number;
+  readonly first: number;
+  readonly end: number;
+  readonly district?: string;
+}
+
 // Recorded faces, grouped by owner, and the robots furnished among them.
 export interface CitySolids extends MeshSink {
   finishes?: AncientPalette | undefined;
   instances?: SolidInstance[] | undefined;
+  culledSpans?: SolidSpan[] | undefined;
   readonly faces: MeshFace[];
   owners: Map<string, MeshOwner>;
   robotBodies: SeatedBody[];

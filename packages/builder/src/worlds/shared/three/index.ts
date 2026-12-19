@@ -35,7 +35,7 @@ export { default as houseboatKit } from "./vehicles/houseboat.json" with { type:
 export { vehicleFrame } from "./vehicle-frame.ts";
 export * from "./tree-field.ts";
 export * from "./tree-assets.ts";
-export type { TileProp } from "./map-tiles-view.ts";
+export { castsIntoView, eyeTileDistance, parallelDistance, type TileProp } from "./map-tiles-view.ts";
 export { trafficInstanceFloats } from "./shader-chunks.ts";
 export { WAKES } from "./water-chunks.ts";
 export { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
@@ -45,5 +45,6 @@ export * from "./vehicle-parts.ts";
 export { Surface } from "./ground-shader.ts";
 export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
+export { PaintingSurfaces } from "./painting-surfaces.ts";
 export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";

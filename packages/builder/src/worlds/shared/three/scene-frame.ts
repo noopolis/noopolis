@@ -46,6 +46,8 @@ export interface LayerDraw {
   vertices: Vertices;
   cutHeight?: number;
   spans: readonly Span[];
+  // Off-screen spans of the same model that still cast sun shadows into the camera view.
+  shadowSpans?: readonly Span[];
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;

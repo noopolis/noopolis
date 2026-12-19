@@ -28,6 +28,8 @@ export interface AncientInsulaOptions {
   brickTone?: Material;
   /** Plaster / dado tone. */
   dadoTone?: Material;
+  /** Opt-in leaner upper-floor window recesses to keep vertex cost bounded on newer districts (default false). */
+  leanUpper?: boolean;
 }
 
 /** Draws a multi-storey Roman insula with open ground-floor tabernae, pergula windows, maeniana & upper cenacula. */
@@ -63,14 +65,18 @@ export function drawAncientInsula(
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei]!;
     const yaw = Math.atan2(e.u[1], e.u[0]);
-    const bays = Math.max(2, Math.round(e.length / m2u(4.0)));
+    const bays = Math.max(2, Math.round(e.length / m2u(opts.leanUpper ? 5.0 : 4.0)));
     const bayLen = e.length / bays;
     for (let i = 0; i <= bays; i++) {
       const t = (i * e.length) / bays;
       const px = e.a[0] + e.u[0] * t - e.n[0] * m2u(0.35);
       const pz = e.a[1] + e.u[1] * t - e.n[1] * m2u(0.35);
-      m.box(px, y0 + m2u(0.18), pz, m2u(0.75), m2u(0.65), m2u(0.78), trav, yaw);
-      m.box(px, y0 + m2u(0.83), pz, m2u(0.66), groundH - m2u(0.83), m2u(0.68), brick, yaw);
+      if (opts.leanUpper) {
+        m.box(px, y0 + m2u(0.18), pz, m2u(0.72), groundH - m2u(0.18), m2u(0.74), brick, yaw);
+      } else {
+        m.box(px, y0 + m2u(0.18), pz, m2u(0.75), m2u(0.65), m2u(0.78), trav, yaw);
+        m.box(px, y0 + m2u(0.83), pz, m2u(0.66), groundH - m2u(0.83), m2u(0.68), brick, yaw);
+      }
     }
     // Flat brick relieving lintel & pergula mezzanine band above ground tabernae.
     band(m, e, gTop - m2u(1.35), m2u(1.35), m2u(0.72), brick);
@@ -81,10 +87,17 @@ export function drawAncientInsula(
       const sx = e.a[0] + e.u[0] * mid - e.n[0] * m2u(0.55);
       const sz = e.a[1] + e.u[1] * mid - e.n[1] * m2u(0.55);
       // Square pergula (mezzanine sleeping loft) window above each taberna bay.
-      opening(m, e, {
-        at: mid, y: gTop - m2u(1.05), width: Math.min(m2u(1.4), bayLen * 0.45), height: m2u(0.75),
-        head: "square", glass: i % 2 === 0 ? illuminated(look.dark) : look.dark, frame: trav,
-      });
+      const pgW = Math.min(m2u(1.4), bayLen * 0.45);
+      const pgGlass = i % 2 === 0 ? illuminated(look.dark) : look.dark;
+      if (opts.leanUpper) {
+        m.box(e.a[0] + e.u[0] * mid + e.n[0] * m2u(0.08), gTop - m2u(1.05), e.a[1] + e.u[1] * mid + e.n[1] * m2u(0.08),
+          pgW, m2u(0.75), m2u(0.1), pgGlass, yaw);
+      } else {
+        opening(m, e, {
+          at: mid, y: gTop - m2u(1.05), width: pgW, height: m2u(0.75),
+          head: "square", glass: pgGlass, frame: trav,
+        });
+      }
       // Inside every open front taberna: travertine threshold, masonry shop counter or stacked wine amphorae & warm lamp!
       if (ei % 2 === 0 || bays >= 3) {
         const cx = e.a[0] + e.u[0] * mid - e.n[0] * m2u(0.95);
@@ -105,7 +118,7 @@ export function drawAncientInsula(
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei]!;
     const yaw = Math.atan2(e.u[1], e.u[0]);
-    const bays = Math.max(2, Math.round(e.length / m2u(3.4)));
+    const bays = Math.max(2, Math.round(e.length / m2u(opts.leanUpper ? 4.6 : 3.4)));
     const bayLen = e.length / bays;
 
     // Projecting timber & brick maenianum balcony on travertine corbels along main facades at 2nd and 3rd floor.
@@ -118,7 +131,7 @@ export function drawAncientInsula(
         const rx = (e.a[0] + e.b[0]) * 0.5 + e.n[0] * (depth - m2u(0.08));
         const rz = (e.a[1] + e.b[1]) * 0.5 + e.n[1] * (depth - m2u(0.08));
         m.box(rx, balY + m2u(0.88), rz, bw, m2u(0.14), m2u(0.12), shutter, yaw);
-        const corbels = Math.max(3, Math.round(bw / m2u(2.2)) + 1);
+        const corbels = Math.max(3, Math.round(bw / m2u(opts.leanUpper ? 3.8 : 2.2)) + 1);
         for (let c = 0; c < corbels; c++) {
           const offset = -bw * 0.45 + (c / (corbels - 1)) * bw * 0.9;
           m.box(mx + e.u[0] * offset, balY - m2u(0.32), mz + e.u[1] * offset, m2u(0.2), m2u(0.32), depth * 0.85, trav, yaw);
@@ -135,15 +148,22 @@ export function drawAncientInsula(
       for (let i = 0; i < bays; i++) {
         const at = ((i + 0.5) * e.length) / bays;
         const lit = ((ei * 7 + fl * 5 + i * 3) % 5) < 2;
-        opening(m, e, {
-          at, y: fy + fh * (fl === 1 ? 0.24 : 0.3),
-          width: Math.min(m2u(fl === 1 ? 1.55 : 1.15), bayLen * (fl === 1 ? 0.52 : 0.4)),
-          height: fh * (fl === 1 ? 0.58 : 0.48),
-          head: fl === 1 ? "round" : "square",
-          glass: lit ? illuminated(look.dark) : look.dark,
-          frame: fl === 1 ? trav : timber,
-          arcSteps: 4,
-        });
+        const ww = Math.min(m2u(fl === 1 ? 1.55 : 1.15), bayLen * (fl === 1 ? 0.52 : 0.4));
+        const wh = fh * (fl === 1 ? 0.58 : 0.48);
+        const wy = fy + fh * (fl === 1 ? 0.24 : 0.3);
+        const glass = lit ? illuminated(look.dark) : look.dark;
+        if (opts.leanUpper) {
+          const wx = e.a[0] + e.u[0] * at + e.n[0] * m2u(0.08);
+          const wz = e.a[1] + e.u[1] * at + e.n[1] * m2u(0.08);
+          if (fl === 1) m.box(wx, wy, wz, ww + m2u(0.18), wh + m2u(0.16), m2u(0.12), trav, yaw);
+          m.box(wx + e.n[0] * m2u(0.05), wy + m2u(0.08), wz + e.n[1] * m2u(0.05), ww, wh, m2u(0.08), glass, yaw);
+        } else {
+          opening(m, e, {
+            at, y: wy, width: ww, height: wh,
+            head: fl === 1 ? "round" : "square",
+            glass, frame: fl === 1 ? trav : timber, arcSteps: 4,
+          });
+        }
       }
     }
     band(m, e, eave - m2u(0.36), m2u(0.36), m2u(0.28), trav);

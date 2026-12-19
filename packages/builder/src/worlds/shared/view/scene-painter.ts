@@ -12,6 +12,7 @@ import {
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
+import { cullBaseSpans, intersectSpans } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
@@ -205,13 +206,20 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const figures = sectionSpans.length ? [...mesh.figures.values()].flat() : [];
       const cuts = sectionSpans.flatMap(({ building, height }) =>
         subtractSpans([building.span!], figures).map(span => ({ span, height })));
+      const shadowSun = quality.shadows !== "none" && lit.sun && lit.sun.shadowStrength > .01 ? lit.sun.shadowDirection : undefined;
       let base: LayerDraw | null = null;
       if (!overlay?.replaceAll) {
         const holes: Span[] = cuts.map(cut => cut.span);
         if (overlay && (overlay.end ?? count) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? count]);
         if (fadedSpans?.length) holes.push(...fadedSpans);
-        const kept = subtractSpans(spans(mesh, baseHidden, 0, count), holes);
-        base = { vertices: vertices(mesh), spans: kept, alpha: 1, bodies: instances(bodies.base?.parts, c) };
+        const rawSpans = spans(mesh, baseHidden, 0, count);
+        const culled = cullBaseSpans(mesh, c, count, shadowSun);
+        const kept = subtractSpans(intersectSpans(rawSpans, culled.visible), holes);
+        const shadowSpans = culled.shadow.length ? subtractSpans(intersectSpans(rawSpans, culled.shadow), holes) : undefined;
+        base = {
+          vertices: vertices(mesh), spans: kept, ...(shadowSpans?.length && { shadowSpans }),
+          alpha: 1, bodies: instances(bodies.base?.parts, c),
+        };
       }
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
@@ -244,8 +252,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
-          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow,
-          quality.shadows !== "none" && lit.sun && lit.sun.shadowStrength > .01 ? lit.sun.shadowDirection : undefined),
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,

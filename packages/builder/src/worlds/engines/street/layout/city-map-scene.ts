@@ -4,7 +4,7 @@
 import { authoredPublicServices } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { citySolids, type PlaceFrame, type SolidSpan } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { homeSite } from "./city-map-home-shape.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
@@ -33,12 +33,14 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
+  const culledSpans: SolidSpan[] = [];
   const interiors = new Map<string, number>();
   const memberships = new Map<string, StreetSite[]>();
   for (const [index, { site, centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
+    const faceStart = mesh.faces.length;
     const baseLift = map.hasTerrain && site.building ? site.building.base : 0;
     const shellBase = .34 + baseLift;
     let top = 1.2 + baseLift, noRoofName = ancientCity, inLandmark = false;
@@ -54,7 +56,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id,site.building.index);
-      else drawDoor(mesh, face.at, face.normal, .31 + baseLift);
+      else if (!landmark?.noDoor) drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
@@ -77,6 +79,28 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;
+    if (building.shell.end > first) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let fi = faceStart; fi < mesh.faces.length; fi++) {
+        for (const pt of mesh.faces[fi]!.points) {
+          const px = pt[0] ?? 0, py = pt[1] ?? 0, pz = pt[2] ?? 0;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+          if (pz < minZ) minZ = pz;
+          if (pz > maxZ) maxZ = pz;
+        }
+      }
+      if (minX <= maxX) {
+        const pad = 0.25;
+        culledSpans.push({
+          box: [minX - pad, maxX + pad, minZ - pad, maxZ + pad],
+          floor: minY - pad, ceiling: maxY + pad, first, end: building.shell.end,
+          ...(place.district && { district: place.district }),
+        });
+      }
+    }
     // A household up the stair, a landmark's included, lives on its flat's floor (the home's guest floor); every other
     // site starts on the ground.
     const streetSite: StreetSite = { ...building, building, floor: (!inLandmark || homeSite(place)) && footprint?.frame.guestFloor || 0 };
@@ -85,6 +109,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     siteOf.set(place.id, streetSite);
     for (const person of place.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], streetSite]);
   }
+  if (culledSpans.length) mesh.culledSpans = culledSpans;
 
   yield;
   const streetDistricts = new Map<string, StreetDistrict>(), footprints = new Map<string, DistrictFootprint>();

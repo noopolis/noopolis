@@ -341,7 +341,9 @@ export class SceneMaterials {
     });
   }
 
-  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec): void { this.paintingSurfaces.ensure(renderer, spec); }
+  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void {
+    this.paintingSurfaces.ensure(renderer, spec, needsArt);
+  }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial {
     return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));

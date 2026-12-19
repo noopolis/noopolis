@@ -15,7 +15,7 @@ import type { Point2 } from "./street-path-types.ts";
 const m2u = (metres: number): number => metres / M;
 
 export interface AncientWallOptions {
-  /** Curtain height above local ground in metres (12 m typical for heightened late-antique city walls). */
+  /** Curtain height above local ground in metres (7.5 m for AD 320 Aurelianic walls). */
   curtainM?: number;
   /** Spacing between projecting square towers in metres (29.6 m = 100 Roman feet). */
   towerSpacingM?: number;
@@ -26,9 +26,9 @@ export interface AncientWallOptions {
 export interface AncientGateOptions {
   /** Number of arched carriageway vaults (1 for single-arch gate, 2 for twin-arch main highway gate). */
   arches?: 1 | 2;
-  /** Flanking tower radius in metres (3.6 to 4.4 m for semicircular brick gate towers). */
+  /** Flanking tower radius in metres (3.5 to 4.0 m for semicircular brick gate towers). */
   towerRadiusM?: number;
-  /** Gatehouse curtain height in metres (13 to 15 m). */
+  /** Gatehouse curtain height in metres (10 to 11 m in AD 320 before Honorius). */
   heightM?: number;
   /** Outward side (+1 or -1 along local v) for projecting semicircular towers. */
   outwardSign?: 1 | -1;
@@ -45,7 +45,7 @@ function terrainY(map: CityMap, x: number, z: number, fallback: number): number 
   return map.hasTerrain ? GROUND_Y + map.groundOffset(x, z) : fallback;
 }
 
-/** Stepped terrain-following masonry city wall curtain with merlon parapet and projecting square artillery towers. */
+/** Stepped terrain-following masonry city wall curtain with merlon parapet and GPU-instanced projecting square towers. */
 export function drawAncientCityWall(
   m: CitySolids,
   map: CityMap,
@@ -57,15 +57,16 @@ export function drawAncientCityWall(
   const brick = ancientPaint("latericium", look.brick);
   const trav = ancientPaint("limestone", look.trim);
   const roof = ancientPaint("terracotta", look.roof);
-  const curtainH = m2u(opts.curtainM ?? 12.0);
+  const curtainM = opts.curtainM ?? 7.5;
+  const curtainH = m2u(curtainM);
   const thick = Math.max(m2u(3.2), f.halfV * 2);
   const outSign = opts.outwardSign ?? 1;
   const totalLenM = f.halfU * 2 * M;
-  const segCount = Math.max(4, Math.ceil(totalLenM / 14));
+  const segCount = Math.max(3, Math.ceil(totalLenM / 22));
   const segLen = (f.halfU * 2) / segCount;
   let peak = y0 + curtainH;
 
-  // Curtain segments track hill slopes cleanly with deep foundations so steep climbs never float.
+  // Curtain segments track hill slopes cleanly with buried foundations so steep climbs never float.
   for (let i = 0; i < segCount; i++) {
     const u0 = -f.halfU + i * segLen;
     const u1 = u0 + segLen;
@@ -75,46 +76,62 @@ export function drawAncientCityWall(
     const [bx, bz] = f.at(u1, 0);
     const gMid = terrainY(map, mx, mz, y0);
     const gMin = Math.min(gMid, terrainY(map, ax, az, y0), terrainY(map, bx, bz, y0));
-    const footY = gMin - m2u(1.4);
+    const footY = gMin - m2u(1.8);
     const topY = gMid + curtainH;
-    m.box(mx, footY, mz, segLen + m2u(0.3), topY - footY, thick, brick, f.yaw);
-    // Travertine stringcourse band near wall-walk level & merlon parapet along outer face.
-    m.box(mx, topY - m2u(1.2), mz, segLen + m2u(0.32), m2u(0.42), thick + m2u(0.28), trav, f.yaw);
+    m.box(mx, footY, mz, segLen + m2u(0.35), topY - footY, thick, brick, f.yaw);
+    // Travertine stringcourse coping and outer parapet with crenellated merlons.
+    m.box(mx, topY - m2u(0.42), mz, segLen + m2u(0.35), m2u(0.42), thick + m2u(0.24), trav, f.yaw);
     const [px, pz] = f.at(uMid, outSign * (thick * 0.36));
-    m.box(px, topY, pz, segLen * 0.92, m2u(1.25), m2u(0.75), brick, f.yaw);
-    // Crenellated merlons spaced along each curtain bay.
-    for (const frac of [-0.32, 0, 0.32]) {
+    m.box(px, topY, pz, segLen * 0.94, m2u(1.05), m2u(0.72), brick, f.yaw);
+    for (const frac of [-0.26, 0.26]) {
       const [cx, cz] = f.at(uMid + segLen * frac, outSign * (thick * 0.36));
-      m.box(cx, topY + m2u(1.25), cz, m2u(1.25), m2u(0.95), m2u(0.78), brick, f.yaw);
-      m.box(cx, topY + m2u(2.2), cz, m2u(1.32), m2u(0.18), m2u(0.84), trav, f.yaw);
+      m.box(cx, topY + m2u(1.05), cz, m2u(1.4), m2u(0.95), m2u(0.76), brick, f.yaw);
     }
-    if (topY + m2u(2.4) > peak) peak = topY + m2u(2.4);
+    if (topY + m2u(2.1) > peak) peak = topY + m2u(2.1);
   }
 
-  // Projecting square artillery towers every ~29.6 m (100 Roman feet) with arched casemate vents & tiled caps.
+  // Projecting square artillery towers every ~29.6 m (100 Roman feet): GPU-instanced with far LOD on backdrop tiles.
   const towerPitchM = opts.towerSpacingM ?? 29.6;
   const towerCount = Math.max(2, Math.floor(totalLenM / towerPitchM) + 1);
-  const towerW = m2u(6.8), towerD = m2u(6.4), towerExtra = m2u(4.4);
+  const towerW = m2u(6.6), towerD = m2u(6.2), towerExtra = m2u(3.2);
+  const skirt = m2u(2.2), towerBodyH = curtainH + towerExtra;
+  const towerKey = `ancient-wall-tower:${curtainM.toFixed(1)}:${outSign}:${look.brick}`;
+  const buildTowerNear = (target: CitySolids): void => {
+    target.box(0, -skirt, 0, towerW, towerBodyH + skirt, towerD, brick, 0);
+    target.box(0, curtainH - m2u(0.5), 0, towerW + m2u(0.32), m2u(0.42), towerD + m2u(0.32), trav, 0);
+    target.box(0, towerBodyH - m2u(0.48), 0, towerW + m2u(0.4), m2u(0.48), towerD + m2u(0.4), trav, 0);
+    for (const du of [-m2u(1.4), m2u(1.4)]) {
+      target.box(du, towerBodyH - m2u(2.6), outSign * (towerD * 0.51), m2u(1.05), m2u(1.65), m2u(0.22), look.dark, 0);
+    }
+    target.box(0, towerBodyH, 0, towerW + m2u(0.45), m2u(0.36), towerD + m2u(0.45), roof, 0);
+    target.box(0, towerBodyH + m2u(0.36), 0, towerW * 0.64, m2u(0.95), towerD * 0.64, roof, 0);
+  };
+  const buildTowerFar = (target: CitySolids): void => {
+    target.box(0, -skirt, 0, towerW, towerBodyH + skirt, towerD, brick, 0);
+    target.box(0, towerBodyH, 0, towerW + m2u(0.35), m2u(0.95), towerD + m2u(0.35), roof, 0);
+  };
   for (let i = 0; i < towerCount; i++) {
     const frac = towerCount === 1 ? 0.5 : i / (towerCount - 1);
     const u = -f.halfU + m2u(4.2) + frac * Math.max(0, f.halfU * 2 - m2u(8.4));
-    const [tx, tz] = f.at(u, outSign * m2u(1.8));
+    const [tx, tz] = f.at(u, outSign * m2u(1.7));
     const gT = terrainY(map, tx, tz, y0);
-    const footY = gT - m2u(1.6);
-    const tTop = gT + curtainH + towerExtra;
-    m.box(tx, footY, tz, towerW, tTop - footY, towerD, brick, f.yaw);
-    m.box(tx, gT + curtainH - m2u(0.6), tz, towerW + m2u(0.32), m2u(0.45), towerD + m2u(0.32), trav, f.yaw);
-    m.box(tx, tTop - m2u(0.55), tz, towerW + m2u(0.42), m2u(0.55), towerD + m2u(0.42), trav, f.yaw);
-    // Dark recessed ballista arch openings on outer tower face.
-    for (const du of [-m2u(1.5), m2u(1.5)]) {
-      const [wx, wz] = f.at(u + du, outSign * (m2u(1.8) + towerD * 0.51));
-      m.box(wx, tTop - m2u(3.2), wz, m2u(1.1), m2u(1.9), m2u(0.24), look.dark, f.yaw);
+    const tTop = gT + towerBodyH;
+    if (m.instances) {
+      m.instances.push({
+        key: towerKey,
+        at: [tx, gT, tz],
+        yaw: f.yaw,
+        scale: 1,
+        keepFar: true,
+        buildNear: buildTowerNear,
+        buildFar: buildTowerFar,
+      });
+    } else {
+      m.box(tx, gT - skirt, tz, towerW, towerBodyH + skirt, towerD, brick, f.yaw);
+      m.box(tx, tTop - m2u(0.48), tz, towerW + m2u(0.4), m2u(0.48), towerD + m2u(0.4), trav, f.yaw);
+      m.box(tx, tTop, tz, towerW + m2u(0.45), m2u(0.95), towerD + m2u(0.45), roof, f.yaw);
     }
-    // Low-pitched terracotta pyramidal tower roof.
-    m.box(tx, tTop, tz, towerW + m2u(0.5), m2u(0.36), towerD + m2u(0.5), roof, f.yaw);
-    m.box(tx, tTop + m2u(0.36), tz, towerW * 0.72, m2u(0.95), towerD * 0.72, roof, f.yaw);
-    m.box(tx, tTop + m2u(1.31), tz, towerW * 0.36, m2u(0.65), towerD * 0.36, roof, f.yaw);
-    if (tTop + m2u(2.1) > peak) peak = tTop + m2u(2.1);
+    if (tTop + m2u(1.6) > peak) peak = tTop + m2u(1.6);
   }
   return peak;
 }
@@ -133,9 +150,9 @@ export function drawAncientCityGate(
   const marble = ancientPaint("whiteMarble", look.marble);
   const roof = ancientPaint("terracotta", look.roof);
   const arches = opts.arches ?? 1;
-  const gateH = m2u(opts.heightM ?? 13.8);
-  const towerR = m2u(opts.towerRadiusM ?? 3.8);
-  const towerH = gateH + m2u(3.6);
+  const gateH = m2u(opts.heightM ?? 10.4);
+  const towerR = m2u(opts.towerRadiusM ?? 3.6);
+  const towerH = gateH + m2u(2.6);
   const outSign = opts.outwardSign ?? 1;
   const yFoot = Math.min(y0, ...outer.map((p) => terrainY(map, p[0], p[1], y0))) - m2u(0.8);
   const gateD = Math.min(f.halfV * 1.65, m2u(7.6));
