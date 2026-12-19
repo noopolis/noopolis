@@ -16,6 +16,7 @@ import { resolvePompeiiPaintings } from "./pompeii-paintings-placements.ts";
 import { createPlanBridge } from "./pompeii-sacred-civic-kit.ts";
 
 const BEHIND_M = 0.1;
+const END_M = 0.1; // a painted wall must end on the footprint edge
 const SKIRT_M = 0.25; // fixtures keep at least this margin from the footprint (see spanU/spanV margins)
 const WALLS = ["Basilica of Pompeii", "Building of Eumachia", "Macellum"] as const;
 const FORUM_LANDMARKS = [...WALLS, "Temple of Apollo"] as const;
@@ -49,7 +50,7 @@ function fixturesBehindPaintedWalls(map: ReturnType<typeof cityMap>, name: strin
   assert.ok(opened, `${name} opens`);
   const faces = floorInWorld(opened.building, 0).faces.filter((face) => {
     const ys = face.points.map((p) => p[1] ?? 0);
-    return Math.max(...ys) - Math.min(...ys) > 0.02;
+    return Math.max(...ys) - Math.min(...ys) > 0.1; // floor lips a few centimetres high are pavement edges, not fixtures
   });
   const hidden: string[] = [];
   for (const q of wallQuads(resolvePompeiiPaintings(map).quads, b.index)) {
@@ -83,6 +84,26 @@ test("each of the three halls keeps painted walls on both long sides", () => {
     const b = named(map, name), f = landmarkFrame(b.rings[0]!);
     const sides = new Set(wallQuads(quads, b.index).map((q) => Math.sign(((q.corners[0][0] - f.cx) * f.v[0] + (q.corners[0][2] - f.cz) * f.v[1]))));
     assert.equal(sides.size, 2, `${name} has painted walls on both long sides`);
+  }
+});
+
+test("every painted wall of the three halls starts and ends on the footprint edge and stays inside it", () => {
+  const map = cityMap("pompeii"), quads = resolvePompeiiPaintings(map).quads;
+  for (const name of WALLS) {
+    const b = named(map, name), ring = b.rings[0]!;
+    const all = wallQuads(quads, b.index), width = (q: PaintingQuad): number => Math.hypot(q.corners[1][0] - q.corners[0][0], q.corners[1][2] - q.corners[0][2]);
+    const walls = all.filter((q) => width(q) >= 0.5 * Math.max(...all.map(width))); // the wall itself, not the inset panels on it
+    assert.ok(walls.length >= 2, `${name} has painted walls (${all.length} quads, widths ${all.map((q) => width(q).toFixed(1)).join(', ')})`);
+    for (const q of walls) {
+      for (const c of [q.corners[0], q.corners[1]]) {
+        const d = distToRing(c[0], c[2], ring);
+        assert.ok(d <= END_M, `${name} wall ${q.recordId} has an end ${d.toFixed(2)} m from the footprint edge (limit ${END_M} m)`);
+      }
+      for (let t = 0; t <= 20; t++) {
+        const x = q.corners[0][0] + ((q.corners[1][0] - q.corners[0][0]) * t) / 20, z = q.corners[0][2] + ((q.corners[1][2] - q.corners[0][2]) * t) / 20;
+        assert.ok(inFootprint([x, z], b.rings) || distToRing(x, z, ring) <= END_M, `${name} wall ${q.recordId} leaves the footprint`);
+      }
+    }
   }
 });
 

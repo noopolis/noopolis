@@ -1,11 +1,12 @@
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
-import type { CitySolids, Point2 } from "../../../shared/layout/index.ts";
+import type { CitySolids } from "../../../shared/layout/index.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { capitolArches } from "./pompeii-landmark-square.ts";
+import { HALL_WALL_DEPTH, hallShell, type HallWall } from "./pompeii-hall-walls.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
@@ -21,18 +22,9 @@ const boxAt = (m: CitySolids, f: LandmarkFrame, u: number, y: number, v: number,
   m.box(x, y, z, l, h, w, col, f.yaw);
 };
 
-/** The footprint's extent across the frame axis along its centre line, in frame units: the real north and south walls. */
-export function forumSpanV(f: LandmarkFrame, ring: readonly Point2[], u = 0): readonly [lo: number, hi: number] {
-  const hits: number[] = [];
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
-    const au = (a[0] - f.cx) * f.u[0] + (a[1] - f.cz) * f.u[1], bu = (b[0] - f.cx) * f.u[0] + (b[1] - f.cz) * f.u[1];
-    if ((au - u) * (bu - u) > 0 || au === bu) continue;
-    const av = (a[0] - f.cx) * f.v[0] + (a[1] - f.cz) * f.v[1], bv = (b[0] - f.cx) * f.v[0] + (b[1] - f.cz) * f.v[1];
-    hits.push(av + ((u - au) / (bu - au)) * (bv - av));
-  }
-  return hits.length >= 2 ? [Math.min(...hits), Math.max(...hits)] : [-f.halfV, f.halfV];
-}
+/** A long wall as a slab standing inside the footprint with its outer face on the wall plane. */
+const wallSlab = (m: CitySolids, f: LandmarkFrame, w: HallWall, y: number, h: number, depth: number, col: string): void =>
+  boxAt(m, f, (w.u0 + w.u1) / 2, y, w.v - w.side * (depth / 2), w.u1 - w.u0, h, depth, col);
 
 const pedRoof = (m: CitySolids, f: LandmarkFrame, u: number, eave: number, v: number, l: number, rise: number, w: number, gable: string): number =>
   ancientPedimentRoof(m, subRect(f, u - l / 2, u + l / 2, v - w / 2, v + w / 2), eave, rise, {
@@ -76,20 +68,22 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
 export function drawBasilica(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+  // The hall stands on its two real long walls and the band between them that is solid footprint end to end.
+  const { lo, hi, cu, cv, len, wid } = hallShell(f, outer, HALL_WALL_DEPTH.basilica);
   const wallH = 3.4, clearH = 1.18;
   prism(m, outer, base, base + 0.36, C.tuff, C.travertine);
-  boxAt(m, f, 0, base + 0.36, 0, len, 0.72, wid, C.tuff);
-  boxAt(m, f, 0, base + 1.08, 0, len, wallH - 0.72, wid, C.plaster);
-  for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(-len * 0.45, side * (wid * 0.5 + 0.12)), f.at(len * 0.45, side * (wid * 0.5 + 0.12)), 12, base + 0.36, wallH, 0.21, "ionic", C.brick, C.travertine, f.yaw);
+  boxAt(m, f, cu, base + 0.36, cv, len, 0.72, wid, C.tuff);
+  boxAt(m, f, cu, base + 1.08, cv, len, wallH - 0.72, wid, C.plaster);
+  for (const w of [lo, hi]) {
+    wallSlab(m, f, w, base + 0.36, wallH, HALL_WALL_DEPTH.basilica, C.plaster);
+    ancientColumnRow(m, f.at(cu - len * 0.45, w.v - w.side * 0.2), f.at(cu + len * 0.45, w.v - w.side * 0.2), 12, base + 0.36, wallH, 0.21, "ionic", C.brick, C.travertine, f.yaw);
   }
   const eastSign = f.u[0] >= 0 ? 1 : -1;
-  ancientColumnRow(m, f.at(eastSign * (len * 0.49), -wid * 0.4), f.at(eastSign * (len * 0.49), wid * 0.4), 5, base + 0.36, wallH, 0.22, "ionic", C.marble, C.marbleShade, f.yaw);
+  ancientColumnRow(m, f.at(cu + eastSign * (len * 0.49), cv - wid * 0.4), f.at(cu + eastSign * (len * 0.49), cv + wid * 0.4), 5, base + 0.36, wallH, 0.22, "ionic", C.marble, C.marbleShade, f.yaw);
   const eave = base + 0.36 + wallH;
-  boxAt(m, f, 0, eave, 0, len + 0.36, 0.22, wid + 0.36, C.terracotta);
-  boxAt(m, f, -eastSign * len * 0.04, eave + 0.22, 0, len * 0.84, clearH, wid * 0.58, C.plaster);
-  return pedRoof(m, f, -eastSign * len * 0.04, eave + 0.22 + clearH, 0, len * 0.86, 1.32, wid * 0.62, C.marble);
+  boxAt(m, f, cu, eave, cv, len, 0.22, wid, C.terracotta);
+  boxAt(m, f, cu - eastSign * len * 0.04, eave + 0.22, cv, len * 0.84, clearH, wid * 0.58, C.plaster);
+  return pedRoof(m, f, cu - eastSign * len * 0.04, eave + 0.22 + clearH, cv, len * 0.86, 1.32, wid * 0.62, C.marble);
 }
 
 /** Temple of Apollo (VII.7.32): colonnaded 55 m x 35 m temenos sanctuary with central peripteral podium temple. */
@@ -130,30 +124,31 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
 export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  // The shell spans the footprint frame like the interior (and the Basilica and Macellum), so painted walls and fixtures agree.
-  const cu = 0, cv = 0, len = f.halfU * 1.94, wid = f.halfV * 1.94;
-  const h = 3.15, wing = Math.min(2.8, wid * 0.2);
+  // The long walls and the end blocks follow the footprint ring, so painted walls and fixtures agree with the shell.
+  const { lo, hi, u0, u1, cv, wid } = hallShell(f, outer, HALL_WALL_DEPTH.eumachia);
+  const h = 3.15, wing = HALL_WALL_DEPTH.eumachia, proj = 0.7;
   prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
-  for (const side of [-1, 1] as const) {
-    boxAt(m, f, cu, base + 0.14, cv + side * (wid / 2 - wing / 2), len, h, wing, C.brick);
-    boxAt(m, f, cu, base + 0.14 + h, cv + side * (wid / 2 - wing / 2), len, 0.22, wing, C.terracotta);
-    ancientColumnRow(m, f.at(cu - len * 0.36, cv + side * (wid / 2 - wing - 0.18)), f.at(cu + len * 0.36, cv + side * (wid / 2 - wing - 0.18)), 8, base + 0.14, h * 0.9, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
+  for (const w of [lo, hi]) {
+    const mid = (w.u0 + w.u1) / 2, span = w.u1 - w.u0, row = w.v - w.side * (wing + 0.18);
+    boxAt(m, f, mid, base + 0.14, w.v - w.side * (wing / 2), span, h, wing, C.brick);
+    boxAt(m, f, mid, base + 0.14 + h, w.v - w.side * (wing / 2), span, 0.22, wing, C.terracotta);
+    ancientColumnRow(m, f.at(mid - span * 0.36, row), f.at(mid + span * 0.36, row), 8, base + 0.14, h * 0.9, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
+  // West and east end blocks; the west one stays proj behind the band edge so its chalcidicum wings stay inside.
   const westSign = f.u[0] <= 0 ? 1 : -1;
-  const westEdge = cu + westSign * (len / 2);
-  boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.55, wid, C.marble);
-  boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.69 + h, cv, wing, 0.24, wid, C.terracotta);
-  // Projecting north and south chalcidicum wings flanking the recessed Forum portal, fitted inside P-LOD outer ring.
-  for (const [vLo, vHi, proj] of [[-7.95, 2.05, 0.64], [4.35, 7.8, 0.48]] as const) {
-    const pu = westEdge + westSign * (proj * 0.5);
-    const pv = (vLo + vHi) * 0.5, pw = vHi - vLo;
-    boxAt(m, f, pu, base + 0.14, pv, proj + 0.12, h + 0.55, pw, C.marble);
-    boxAt(m, f, pu, base + 0.69 + h, pv, proj + 0.12, 0.24, pw, C.terracotta);
+  const westEdge = westSign < 0 ? u0 + proj : u1 - proj, eastEdge = westSign < 0 ? u1 : u0;
+  boxAt(m, f, westEdge - westSign * (wing / 2), base + 0.14, cv, wing, h + 0.55, wid, C.marble);
+  boxAt(m, f, westEdge - westSign * (wing / 2), base + 0.69 + h, cv, wing, 0.24, wid, C.terracotta);
+  // Projecting north and south chalcidicum wings flanking the recessed Forum portal.
+  for (const [vLo, vHi, depth] of [[lo.v, 2.05, 0.64], [4.35, hi.v, 0.48]] as const) {
+    const pu = westEdge + westSign * (depth * 0.5), pv = (vLo + vHi) * 0.5, pw = vHi - vLo;
+    boxAt(m, f, pu, base + 0.14, pv, depth + 0.12, h + 0.55, pw, C.marble);
+    boxAt(m, f, pu, base + 0.69 + h, pv, depth + 0.12, 0.24, pw, C.terracotta);
   }
   ancientColumnRow(m, f.at(westEdge - westSign * 0.12, cv - wid * 0.42), f.at(westEdge - westSign * 0.12, cv + wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
-  boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.35, wid, C.brick);
-  boxAt(m, f, cu - westSign * (len / 2 - wing - 0.35), base + 0.14, cv, 1.2, h + 0.2, wid * 0.34, C.marble);
-  boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.49 + h, cv, wing, 0.22, wid, C.terracotta);
+  boxAt(m, f, eastEdge + westSign * (wing / 2), base + 0.14, cv, wing, h + 0.35, wid, C.brick);
+  boxAt(m, f, eastEdge + westSign * (wing + 0.35), base + 0.14, cv, 1.2, h + 0.2, wid * 0.34, C.marble);
+  boxAt(m, f, eastEdge + westSign * (wing / 2), base + 0.49 + h, cv, wing, 0.22, wid, C.terracotta);
   return base + h + 1.1;
 }
 
@@ -162,25 +157,25 @@ export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   // The north and south ranges stand on the footprint's real north and south walls (the south edge is notched).
-  const [vLo, vHi] = forumSpanV(f, outer), len = f.halfU * 1.94, wid = vHi - vLo, cv = (vLo + vHi) / 2;
-  const h = 2.65, shopD = Math.min(2.4, wid * 0.18);
+  const { lo, hi, u0, u1, cu, cv, len, wid } = hallShell(f, outer, HALL_WALL_DEPTH.macellum);
+  const h = 2.65, shopD = HALL_WALL_DEPTH.macellum;
   prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
-  for (const side of [-1, 1] as const) {
-    const edge = side < 0 ? vLo : vHi, wing = edge - side * (shopD / 2), inner = edge - side * (shopD + 0.2);
-    boxAt(m, f, 0, base + 0.12, wing, len, h, shopD, side < 0 ? C.ochre : C.pompeianRed);
-    boxAt(m, f, 0, base + 0.12 + h, wing, len + 0.12, 0.22, shopD + 0.16, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.36, inner), f.at(len * 0.36, inner), 8, base + 0.12, h * 0.9, 0.13, "tuscan", C.marble, C.marbleShade, f.yaw);
+  for (const w of [lo, hi]) {
+    const mid = (w.u0 + w.u1) / 2, span = w.u1 - w.u0, wing = w.v - w.side * (shopD / 2), inner = w.v - w.side * (shopD + 0.2);
+    boxAt(m, f, mid, base + 0.12, wing, span, h, shopD, w.side < 0 ? C.ochre : C.pompeianRed);
+    boxAt(m, f, mid, base + 0.12 + h, wing, span + 0.12, 0.22, shopD + 0.16, C.terracotta);
+    ancientColumnRow(m, f.at(mid - span * 0.36, inner), f.at(mid + span * 0.36, inner), 8, base + 0.12, h * 0.9, 0.13, "tuscan", C.marble, C.marbleShade, f.yaw);
   }
-  const eastSign = f.u[0] >= 0 ? 1 : -1;
-  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.12, cv, shopD * 1.2, h + 0.7, wid * 0.94, C.brick);
-  boxAt(m, f, eastSign * (len / 2 - shopD * 0.6), base + 0.82 + h, cv, shopD * 1.3, 0.24, wid * 0.96, C.terracotta);
+  const eastSign = f.u[0] >= 0 ? 1 : -1, eastU = eastSign > 0 ? u1 : u0;
+  boxAt(m, f, eastU - eastSign * shopD * 0.6, base + 0.12, cv, shopD * 1.2, h + 0.7, wid * 0.94, C.brick);
+  boxAt(m, f, eastU - eastSign * shopD * 0.6, base + 0.82 + h, cv, shopD * 1.3, 0.24, wid * 0.96, C.terracotta);
   // Central 12-columned tholos fish pavilion with conical terracotta roof.
   const r = Math.min(2.65, Math.min(len, wid) * 0.20), tH = 2.55;
-  const [tx, tz] = f.at(0, cv);
+  const [tx, tz] = f.at(cu, cv);
   lathe(m, tx, tz, [[r, base + 0.12], [r, base + 0.42], [0, base + 0.42]], 12, C.marble);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12;
-    const [cx, cz] = f.at(Math.cos(a) * r * 0.86, cv + Math.sin(a) * r * 0.86);
+    const [cx, cz] = f.at(cu + Math.cos(a) * r * 0.86, cv + Math.sin(a) * r * 0.86);
     ancientColumn(m, cx, base + 0.42, cz, 0.13, tH, "tuscan", C.marble, C.marbleShade, a);
   }
   lathe(m, tx, tz, [[r * 1.08, base + 0.42 + tH], [r * 0.54, base + 0.42 + tH + 0.72], [0, base + 0.42 + tH + 1.32]], 12, C.terracotta);

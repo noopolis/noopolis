@@ -18,7 +18,7 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import { findCityById } from "./city-registry.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
-import { forumSpanV } from "./pompeii-landmark-forum.ts";
+import { HALL_WALL_DEPTH, hallWall } from "./pompeii-hall-walls.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
 import { isisInscriptionWallSegment, placeIsisRoomPaintings, placeIsisStreetPaintings } from "./pompeii-paintings-isis.ts";
@@ -205,13 +205,13 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   const basilica = get("Basilica of Pompeii");
   if (basilica?.rings[0]) {
     const f = forumLandmarkFrame(basilica), base = landmarkBaseY(map, basilica) + 0.36;
-    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
     for (const side of [-1, 1] as const) {
-      addFrameWall(quads, f, -len * 0.44, side * wid * 0.5, len * 0.44, side * wid * 0.5, 0, side, base + 0.72, base + 3.25,
-        `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}`, "VIII.1.1", "first", basilica.index, "street", false);
-      // The same First Style wall seen from the nave, on the inner face of the perimeter wall.
-      addFrameWall(quads, f, -len * 0.44, side * wid * 0.5, len * 0.44, side * wid * 0.5, 0, -side, base + 0.72, base + 3.25,
-        `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}/nave`, "VIII.1.1", "first", basilica.index, "street", false);
+      const w = hallWall(f, basilica.rings[0], side, HALL_WALL_DEPTH.basilica);
+      // The same First Style wall seen from outside and, on the inner face of the perimeter wall, from the nave.
+      for (const [normal, tag] of [[side, ""], [-side, "/nave"]] as const) {
+        addFrameWall(quads, f, w.u0, w.v, w.u1, w.v, 0, normal, base + 0.72, base + 3.25,
+          `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}${tag}`, "VIII.1.1", "first", basilica.index, "street", false);
+      }
     }
   }
 
@@ -248,10 +248,9 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   if (eumachia?.rings[0]) {
     // Inner face of the perimeter wall: the outer wall plane of the shell, facing into the cryptoporticus.
     const f = forumLandmarkFrame(eumachia), base = landmarkBaseY(map, eumachia) + 0.14;
-    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
     for (const side of [-1, 1] as const) {
-      const innerV = side * (wid / 2);
-      addFrameWall(quads, f, -len * 0.38, innerV, len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
+      const w = hallWall(f, eumachia.rings[0], side, HALL_WALL_DEPTH.eumachia);
+      addFrameWall(quads, f, w.u0, w.v, w.u1, w.v, 0, -side, base + 0.04, base + 2.9,
         `r7-i9-p1/eumachia/portico/${side > 0 ? 0 : 1}`, "VII.9.1", side > 0 ? "third-black" : "third-red", eumachia.index, "street", false);
     }
   }
@@ -261,10 +260,9 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   if (macellum?.rings[0]) {
     const f = forumLandmarkFrame(macellum), base = landmarkBaseY(map, macellum) + 0.12;
     // Inner face of the north and south perimeter walls, on the footprint's real edges (the south edge is notched).
-    const len = f.halfU * 1.94, span = forumSpanV(f, macellum.rings[0]);
     for (const side of [-1, 1] as const) {
-      const innerV = side < 0 ? span[0] : span[1];
-      addFrameWall(quads, f, -len * 0.36, innerV, len * 0.36, innerV, 0, -side, base + 0.04, base + 2.55,
+      const w = hallWall(f, macellum.rings[0], side, HALL_WALL_DEPTH.macellum);
+      addFrameWall(quads, f, w.u0, w.v, w.u1, w.v, 0, -side, base + 0.04, base + 2.55,
         `r7-i9-p8/macellum/portico/${side > 0 ? 0 : 1}`, "VII.9.8", "fourth-red-yellow", macellum.index, "street", false,
         PaintingAtlasLayer.artworkStillLife);
     }
