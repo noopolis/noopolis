@@ -115,7 +115,14 @@ export interface PlanBridge {
   finish(): FloorFixtures[];
 }
 
-const clipRegistry = new WeakMap<PlaceFrame, number>();
+const CLIP_REGISTRY_KEY = Symbol.for("noopolis.pompeii.clipRegistry");
+const clipRegistry: WeakMap<PlaceFrame, number> = (() => {
+  const host = globalThis as Record<symbol, unknown>;
+  if (host[CLIP_REGISTRY_KEY] instanceof WeakMap) return host[CLIP_REGISTRY_KEY] as WeakMap<PlaceFrame, number>;
+  const map = new WeakMap<PlaceFrame, number>();
+  host[CLIP_REGISTRY_KEY] = map;
+  return map;
+})();
 
 /** Returns how many fixture primitives were clipped by footprint bounds on the last fixture build for `frame`. */
 export const lastClippedCount = (frame: PlaceFrame): number => clipRegistry.get(frame) ?? 0;

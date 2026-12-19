@@ -13,8 +13,12 @@ import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import { forumMetres } from "./pompeii-forum-frame.ts";
-import { lastClippedCount } from "./pompeii-sacred-civic-kit.ts";
 import type { StreetBuilding } from "./street-scene.ts";
+
+function lastClippedCount(frame: NonNullable<StreetBuilding["frame"]>): number {
+  const reg = (globalThis as Record<symbol, unknown>)[Symbol.for("noopolis.pompeii.clipRegistry")];
+  return reg instanceof WeakMap ? Number(reg.get(frame) ?? 0) : 0;
+}
 
 function pompeiiWorld() {
   const scene = cityMapScene(pompeiiSociety(), false, false);
