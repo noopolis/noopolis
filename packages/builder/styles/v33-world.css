@@ -34,6 +34,16 @@
 }
 .shell[data-page="map"] .city-pane .orbit-nodes .city-building .icon { width: 16px; height: 16px; color: var(--v33-accent); }
 .shell[data-page="map"] .city-pane .orbit-nodes .city-building::after { content: "\203A"; }
+/* The framed (Split overview) and chosen places keep their pin cards where the map also letters them, as the board's pins do. */
+.shell[data-page="map"] .city-pane .physical-place-names .city-building.city-world-label:is(.pinned, .chosen) { opacity: 1; pointer-events: auto; }
+/* The chosen place pin, and the framed household's, turns gold and grows a tail down to its door, so the selection is a shape as well as a colour. */
+.shell[data-page="map"] .city-pane .orbit-nodes > .city-building { max-width: none; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building span { white-space: nowrap; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned) { border-color: var(--v33-tile-amber-ink); color: var(--v33-tile-amber-ink); }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned) .icon { color: var(--v33-tile-amber-ink); }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned)::before {
+  content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; margin-left: -1px; background: var(--v33-tile-amber-ink);
+}
 /* People out of doors wear the V33 person pin: name and role on a dark card, then a chevron. */
 .shell[data-page="map"] .city-pane .orbit-nodes .city-street-name {
   gap: var(--space-1); padding: 6px var(--space-3); border: 1px solid var(--v33-line); border-radius: 12px;

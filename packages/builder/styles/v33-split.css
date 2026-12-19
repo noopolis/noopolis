@@ -1,0 +1,31 @@
+/* V33 Split (Design Board V33 split moves): the world on the left frames the Team graph overview's places with their
+   pins; no gesture hint and no minimap; the map credit is a small box over the bar's left end; the playback bar runs
+   under both panes. Phones stack the graph over the world and keep the World frame's bottom strip. */
+
+.shell[data-page="map"] .editor-deck[data-view="split"] .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+
+@media (min-width: 601px) {
+  /* The bar starts where it does in the World view and reaches across the graph pane, the same width again. */
+  .shell[data-page="map"] .editor-deck[data-view="split"] [data-pane="world"] .live-mount {
+    z-index: 3; right: calc(var(--w33-edge) - 100%);
+  }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock .city-minimap { display: none; }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock {
+    bottom: calc(var(--w33-edge) + 80px); width: auto; height: auto; padding: 0;
+    border: 0; background: none; box-shadow: none; backdrop-filter: none;
+  }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock:has(.map-credit) .v33-osm-credit {
+    position: relative; inset: auto; display: flex; min-height: 0; padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-panel); box-shadow: var(--v33-shadow);
+  }
+}
+@media (min-width: 601px) and (pointer: coarse) {
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock { bottom: calc(var(--w33-edge) + 78px); }
+}
+
+@media (max-width: 600px) {
+  /* The bottom strip's credit spans the strip unless the follow shots share it (v33-sheets.css). */
+  .shell[data-page="map"] .map-dock:has(.map-dock-shots[hidden]) .v33-osm-credit { width: auto; padding-inline: 0; }
+  /* A two-row header lays its rows out itself: the wrap spacer an older header used would push the actions in. */
+  .shell[data-page="map"] > header.topbar.v33-topbar::after { display: none; }
+}
