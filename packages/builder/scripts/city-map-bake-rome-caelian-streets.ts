@@ -66,12 +66,12 @@ export function buildCaelianWays(
     ], domus),
     // Via Latina: from the Appia near the Scipios to Porta Latina and out (Tav. 42).
     way("main", "Via Latina", 8, [p(41.87626, 12.49933), p(41.8764, 12.5012), p(41.87652, 12.50249), p(41.8762, 12.5040), p(41.8753, 12.5056), p(41.8738, 12.5085)]),
-    // Wall road inside the Aurelian Wall from Porta Metronia to the Lateran (Tav. 36, 37 "Via delle Mura").
-    way("street", undefined, 6, [p(41.88232, 12.49864), p(41.88290, 12.5008), p(41.8832, 12.5031), p(41.88404, 12.50461), p(41.88515, 12.5060)]),
+    // Wall road just inside the Aurelian Wall from Porta Metronia to the Lateran (Tav. 36, 37 "Via delle Mura"), 4 to 6 m clear of the wall.
+    way("street", undefined, 6, [p(41.88232, 12.49864), p(41.88269, 12.49925), p(41.88338, 12.50116), p(41.88336, 12.50307), p(41.88418, 12.50446), p(41.88466, 12.50602), p(41.88515, 12.50599)]),
     // Lanes of the eastern Caelian.
     way("street", undefined, 6.5, [p(41.88628, 12.49915), p(41.8856, 12.5003), p(41.8848, 12.5)], insula),
     way("street", undefined, 6.5, [p(41.8884, 12.4975), p(41.88875, 12.4990)], domus),
     // Appia and Latina cross-lane through the Horti Asiniani.
-    way("street", undefined, 6, [p(41.8756, 12.4990), p(41.8780, 12.5010), p(41.8800, 12.5030)]),
+    way("street", undefined, 6, [p(41.8756, 12.4990), p(41.8780, 12.5010)]),
   ];
 }

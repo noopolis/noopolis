@@ -105,13 +105,17 @@ test("monuments stand on their published points, clear of each other and of the 
     "Arcus Neroniani", "Arcus Novus of Diocletian", "Arch of Claudius",
     "Porta Septimiana", "Porta Aurelia", "Porta Portuensis", "Aqua Traiana",
     "Porta Trigemina", "Porta Naevia", "Porta Ostiensis", "Porta Ardeatina", "Arco di San Lazzaro",
+    "Porta Capena", "Porta Appia", "Porta Latina", "Porta Metronia", "Porta Asinaria", "Arcus Dolabellae et Silani", "Arch of Drusus", "Arcus Antoniniani",
   ]);
+  const gates = monuments.filter((m) => m.name?.startsWith("Porta ") && spanning.has(m.name));
   for (const w of map.ways) {
     for (let k = 1; k < w.points.length; k++) {
       const [a, b] = [w.points[k - 1]!, w.points[k]!], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
       for (let t = 0; t <= steps; t++) {
         const p: [number, number] = [a[0] + ((b[0] - a[0]) * t) / steps, a[1] + ((b[1] - a[1]) * t) / steps];
-        const hit = monuments.find((m) => !spanning.has(m.name ?? "") && inFootprint(p, m.rings));
+        // A road reaches a gate through the wall: the wall footprint is open within 40 m of a gate it spans.
+        const atGate = gates.some((g) => Math.hypot(p[0] - g.centre[0], p[1] - g.centre[1]) * CITY_UNIT <= 40);
+        const hit = monuments.find((m) => !spanning.has(m.name ?? "") && !(atGate && m.name?.startsWith("Aurelian Wall")) && inFootprint(p, m.rings));
         assert.ok(!hit, `${w.name ?? "a street"} crosses ${hit?.name} at ${p.map((v) => v.toFixed(0)).join(",")}`);
       }
     }
