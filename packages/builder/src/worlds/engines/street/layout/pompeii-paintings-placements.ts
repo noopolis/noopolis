@@ -300,8 +300,22 @@ function placeFaunRoomPaintings(_map: CityMap, byName: ReadonlyMap<string, MapBu
     const surf = makeFloorSurface(id, cx, cz, floorY, wM / CITY_UNIT, dM / CITY_UNIT, ex, ez, false);
     if (surf) quads.push(...paintFloorSurface(surf, { surfaceId: id, address: "VI.12.2", kind, ...(emblema !== undefined && { emblema, emblemaScale: 1 }), status: "excavated", source: "house-of-the-faun", notes: id }, faun.index, "room", POMPEII_EXCLUDED_ADDRESSES));
   };
-  addWall("r6-i12-p2/faun/peristyle/0", -18.88, 7.5, -18.88, 22.5, ex);
-  addWall("r6-i12-p2/faun/peristyle/1", 4.92, 22.5, 4.92, 7.5, [-ex[0], -ex[1]]);
+  // Align Ionic Peristylium (room 36) west and east frescoes directly onto its surveyed P-LOD wall edges.
+  const placePeristyleWall = (id: string, side: -1 | 1, z0: number, z1: number): void => {
+    const ring = plan.rooms.find((r) => r.id === "36")?.ring ?? [];
+    let best: [Point2, Point2] | undefined, bestSpan = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!, span = Math.abs(b[1] - a[1]);
+      if (span > bestSpan && ((side < 0 && a[0] < -15 && b[0] < -15) || (side > 0 && a[0] > 2 && b[0] > 2))) { best = [a, b]; bestSpan = span; }
+    }
+    const xAt = (z: number): number => best ? best[0][0] + ((z - best[0][1]) / (best[1][1] - best[0][1])) * (best[1][0] - best[0][0]) : (side < 0 ? -19.01 : 5.03);
+    const w0 = plan.world(xAt(z0), z0), w1 = plan.world(xAt(z1), z1), dx = w1[0] - w0[0], dz = w1[1] - w0[1], len = Math.hypot(dx, dz) || 1;
+    let nx = -dz / len, nz = dx / len;
+    if (nx * ex[0] * -side + nz * ex[1] * -side < 0) { nx = -nx; nz = -nz; }
+    addWall(id, xAt(z0), z0, xAt(z1), z1, [nx, nz]);
+  };
+  placePeristyleWall("r6-i12-p2/faun/peristyle/0", -1, 7.5, 22.5);
+  placePeristyleWall("r6-i12-p2/faun/peristyle/1", 1, 22.5, 7.5);
   addFloor("r6-i12-p2/faun/exedra37/alexander", -9.02, 27.3, 5.4, 3.0, "emblema", PaintingAtlasLayer.artworkAlexanderMosaic);
   addFloor("r6-i12-p2/faun/exedra37/nile", -9.02, 25.05, 3.4, 0.95, "emblema", PaintingAtlasLayer.artworkNileMosaic);
   addFloor("r6-i12-p2/faun/tablinum/sectile", -9.91, 1.81, 4.4, 3.8, "opus-sectile");

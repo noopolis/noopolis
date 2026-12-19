@@ -3,7 +3,7 @@
 // inferred room roles, doors, nested holes, and court openings so city load does zero inference.
 import { writeFile } from "node:fs/promises";
 import { cityProjection, CITY_UNIT, MAP_QUANTUM } from "@noopolis/model";
-import { parsePbmpTtl, projectLonLatRing, simplifyRing, ringArea2, centroid, type P } from "./city-map-bake-pompeii-data.ts";
+import { ensureCCW, parsePbmpTtl, projectLonLatRing, simplifyRing, ringArea2, centroid, type P } from "./city-map-bake-pompeii-data.ts";
 import { footprintOverlap, inFootprint, pointInRing, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import { courtOpening, romanHousePlan, type HousePlan, type HouseRoom } from "../src/worlds/engines/street/layout/ancient-house-plan.ts";
 import { inferRomanHouseRoles } from "../src/worlds/engines/street/layout/ancient-house-roles.ts";
@@ -121,6 +121,21 @@ function chooseFrontAngle(b: MapBuilding, rawRooms?: ReadonlyMap<string, P[]>): 
   return { deg: bestAngle, entryId: bestEntry };
 }
 
+// Preserves original P-LOD room vertex start order so housekit surface IDs (e.g. r6-i8-p5 wall/6) stay stable.
+function simplifySpaceRing(ring: readonly P[], tolerance: number): P[] {
+  const clean = ensureCCW(ring);
+  if (clean.length <= 4) return clean;
+  const out: P[] = [];
+  for (let i = 0; i < clean.length; i++) {
+    const prev = out.at(-1) ?? clean[clean.length - 1]!, curr = clean[i]!, next = clean[(i + 1) % clean.length]!;
+    const dx = next[0] - prev[0], dz = next[1] - prev[1], len = Math.hypot(dx, dz);
+    if (len < 1e-4) continue;
+    const dist = Math.abs((curr[0] - prev[0]) * dz - (curr[1] - prev[1]) * dx) / len;
+    if (dist >= tolerance || Math.hypot(curr[0] - prev[0], curr[1] - prev[1]) > 12) out.push(curr);
+  }
+  return out.length >= 3 ? ensureCCW(out) : clean;
+}
+
 const byProperty = new Map<string, Map<string, P[]>>();
 for (const s of await parsePbmpTtl(spaces)) {
   const [id, label] = s.id.split("-space-");
@@ -128,7 +143,7 @@ for (const s of await parsePbmpTtl(spaces)) {
   // The stair room is numbered with .18, but stands in the adjoining entrance parcel .20.
   const owner = id === "r7-i12-p18" && label === "g" ? "r7-i12-p20" : id;
   const rooms = byProperty.get(owner) ?? new Map<string, P[]>();
-  const ring = simplifyRing(s.ring.map(([lon, lat]) => projection.project(lat, lon)), fixed[owner] ? 0.012 : 0.075);
+  const ring = simplifySpaceRing(s.ring.map(([lon, lat]) => projection.project(lat, lon)), fixed[owner] ? 0.012 : 0.075);
   if (Math.abs(ringArea2(ring)) * CITY_UNIT ** 2 > 0.45) rooms.set(label, ring);
   byProperty.set(owner, rooms);
 }
@@ -197,11 +212,11 @@ let count = 0, named = 0, excavatedDomus = 0, reconstructedLots = 0;
 for (const p of await parsePbmpTtl(properties)) {
   const rawMap = byProperty.get(p.id) ?? new Map<string, P[]>();
   // When a P-LOD property has multiple disconnected components (e.g. r6-i16-p15), pick the one containing its spaces.
-  let ring = simplifyRing(projectLonLatRing(p.ring, projection), 0.14);
+  let ring = simplifyRing(projectLonLatRing(p.ring, projection), 0.04);
   if (p.components.length > 1 && rawMap.size > 0) {
     let bestIn = -1, bestArea = -1;
     for (const comp of p.components) {
-      const cr = simplifyRing(projectLonLatRing(comp, projection), 0.14);
+      const cr = simplifyRing(projectLonLatRing(comp, projection), 0.04);
       let inside = 0;
       for (const pts of rawMap.values()) if (pointInRing(centroid(pts), cr)) inside++;
       const a = Math.abs(ringArea(cr));

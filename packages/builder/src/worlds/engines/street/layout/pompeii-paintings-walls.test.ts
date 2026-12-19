@@ -39,6 +39,12 @@ function pushSolidsWalls(faces: readonly { points: readonly (readonly number[])[
 
 function buildingWallFaces(map: ReturnType<typeof cityMap>, b: MapBuilding, indoor: boolean): WallFace[] {
   const walls: WallFace[] = [];
+  const plan = pompeiiHouse(b);
+  if (plan && (indoor || b.name === "Casa col Cave canem")) {
+    const mesh = pompeiiHouseMesh(plan, indoor);
+    pushSolidsWalls(mesh.faces, walls, (p) => housePoint(plan, b.base, [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0]));
+    if (indoor) return walls;
+  }
   const lm = mapLandmark(map, b);
   if (lm) {
     const solids = citySolids();
@@ -46,12 +52,7 @@ function buildingWallFaces(map: ReturnType<typeof cityMap>, b: MapBuilding, indo
     pushSolidsWalls(solids.faces, walls);
     return walls;
   }
-  const plan = b.name === "Casa col Cave canem" ? pompeiiHouse(b) : null;
-  if (plan) {
-    const mesh = pompeiiHouseMesh(plan, indoor);
-    pushSolidsWalls(mesh.faces, walls, (p) => housePoint(plan, b.base, [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0]));
-    return walls;
-  }
+  if (walls.length) return walls;
   const outer = b.rings[0] ?? [];
   for (let i = 0; i < outer.length; i++) {
     walls.push({ a: outer[i]!, b: outer[(i + 1) % outer.length]!, y0: -100, y1: 100 });

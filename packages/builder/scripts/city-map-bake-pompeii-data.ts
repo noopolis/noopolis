@@ -102,11 +102,8 @@ export function parseTtlString(block: string, predicate: string): string {
   const escaped = predicate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = block.match(new RegExp(`${escaped}\\s+"((?:\\\\.|[^"\\\\])*)"`));
   if (!match?.[1]) return "";
-  try {
-    return (JSON.parse(`"${match[1]}"`) as string).replace(/\s+/g, " ").trim();
-  } catch {
-    return match[1].replace(/\\"/g, "\"").replace(/\\\\/g, "\\").replace(/\s+/g, " ").trim();
-  }
+  try { return (JSON.parse(`"${match[1]}"`) as string).replace(/\s+/g, " ").trim(); }
+  catch { return match[1].replace(/\\"/g, "\"").replace(/\\\\/g, "\\").replace(/\s+/g, " ").trim(); }
 }
 
 export async function parsePbmpTtl(filePath: string): Promise<PbmpEntity[]> {
@@ -171,11 +168,46 @@ export function ringArea2(ring: readonly P[]): number {
   return sum / 2;
 }
 
+function segHit(a: P, b: P, c: P, d: P): P | null {
+  const r0 = b[0] - a[0], r1 = b[1] - a[1], s0 = d[0] - c[0], s1 = d[1] - c[1], den = r0 * s1 - r1 * s0;
+  if (Math.abs(den) < 1e-10) return null;
+  const q0 = c[0] - a[0], q1 = c[1] - a[1], t = (q0 * s1 - q1 * s0) / den, u = (q0 * r1 - q1 * r0) / den;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 ? [a[0] + t * r0, a[1] + t * r1] : null;
+}
+
 export function ensureCCW(ring: readonly P[]): P[] {
-  const clean = ring.filter((p, i) => {
-    const prev = ring[(i - 1 + ring.length) % ring.length]!;
-    return Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.05;
-  });
+  let clean: P[] = [...ring];
+  for (let changed = true; changed && clean.length >= 3;) {
+    changed = false;
+    clean = clean.filter((p, i) => {
+      const prev = clean[(i - 1 + clean.length) % clean.length]!;
+      const keep = Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.05;
+      if (!keep) changed = true;
+      return keep;
+    });
+    for (let i = 0; i < clean.length && clean.length >= 3; i++) {
+      const prev = clean[(i - 1 + clean.length) % clean.length]!, next = clean[(i + 1) % clean.length]!;
+      if (Math.hypot(prev[0] - next[0], prev[1] - next[1]) <= 0.05) {
+        clean.splice(i, 1); changed = true; break;
+      }
+    }
+  }
+  for (let pass = 0; pass < 4 && clean.length >= 4; pass++) {
+    let fixed = false;
+    for (let i = 0; i < clean.length && !fixed; i++) {
+      const a = clean[i]!, b = clean[(i + 1) % clean.length]!;
+      for (let j = i + 2; j < clean.length; j++) {
+        if (i === 0 && j === clean.length - 1) continue;
+        const hit = segHit(a, b, clean[j]!, clean[(j + 1) % clean.length]!);
+        if (!hit) continue;
+        const l1: P[] = [hit, ...clean.slice(i + 1, j + 1)];
+        const l2: P[] = [hit, ...clean.slice(j + 1), ...clean.slice(0, i + 1)];
+        clean = Math.abs(ringArea2(l1)) >= Math.abs(ringArea2(l2)) ? l1 : l2;
+        fixed = true; break;
+      }
+    }
+    if (!fixed) break;
+  }
   if (clean.length < 3) return [];
   return ringArea2(clean) < 0 ? clean.reverse() : clean;
 }
@@ -245,13 +277,8 @@ export function buildFortificationWalls(
   // 1. Subdivide wallRing at ~4-unit steps so gate and tower clearances cut cleanly without long missing chords.
   const dense: P[] = [];
   for (let i = 0; i < wallRing.length; i++) {
-    const a = wallRing[i]!, b = wallRing[(i + 1) % wallRing.length]!;
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const steps = Math.max(1, Math.ceil(len / 4));
-    for (let s = 0; s < steps; s++) {
-      const t = s / steps;
-      dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-    }
+    const a = wallRing[i]!, b = wallRing[(i + 1) % wallRing.length]!, steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+    for (let s = 0; s < steps; s++) { const t = s / steps; dense.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
   }
   const blocked = (p: P): boolean =>
     gatePoints.some((g) => Math.hypot(p[0] - g[0], p[1] - g[1]) < 3.4) ||
@@ -263,32 +290,21 @@ export function buildFortificationWalls(
   const runs: P[][] = [];
   let current: P[] = [];
   for (const pt of ordered) {
-    if (blocked(pt)) {
-      if (current.length >= 2) runs.push(current);
-      current = [];
-    } else {
-      current.push(pt);
-    }
+    if (blocked(pt)) { if (current.length >= 2) runs.push(current); current = []; }
+    else current.push(pt);
   }
   if (current.length >= 2) runs.push(current);
 
   // 3. Emit continuous mitered ribbon polygons along each run (zero shrink, exact shared cross-section vertices).
   const walls: BakedBuilding[] = [];
   const miterOffset = (pts: readonly P[], idx: number): [P, P] => {
-    const p = pts[idx]!;
-    const prev = idx > 0 ? pts[idx - 1]! : p;
-    const next = idx + 1 < pts.length ? pts[idx + 1]! : p;
-    const segN = (a: P, b: P): P => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      return l > 1e-6 ? [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] : [0, 0];
-    };
-    const n0 = idx > 0 ? segN(prev, p) : segN(p, next);
-    const n1 = idx + 1 < pts.length ? segN(p, next) : segN(prev, p);
+    const p = pts[idx]!, prev = idx > 0 ? pts[idx - 1]! : p, next = idx + 1 < pts.length ? pts[idx + 1]! : p;
+    const segN = (a: P, b: P): P => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l > 1e-6 ? [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] : [0, 0]; };
+    const n0 = idx > 0 ? segN(prev, p) : segN(p, next), n1 = idx + 1 < pts.length ? segN(p, next) : segN(prev, p);
     let mx = n0[0] + n1[0], mz = n0[1] + n1[1];
     const mLen = Math.hypot(mx, mz);
     if (mLen < 1e-4) { mx = n0[0]; mz = n0[1]; } else { mx /= mLen; mz /= mLen; }
-    const dot = Math.max(0.55, mx * n0[0] + mz * n0[1]);
-    const scale = halfThick / dot;
+    const scale = halfThick / Math.max(0.55, mx * n0[0] + mz * n0[1]);
     return [[p[0] - mx * scale, p[1] - mz * scale], [p[0] + mx * scale, p[1] + mz * scale]];
   };
 
@@ -296,8 +312,7 @@ export function buildFortificationWalls(
     const offsets = run.map((_, i) => miterOffset(run, i));
     // Emit joined non-overlapping quads sharing exact mitered cross-sections (0 gap, 0 overlap, convex quads).
     for (let i = 0; i + 1 < run.length; i++) {
-      const [l0, r0] = offsets[i]!, [l1, r1] = offsets[i + 1]!;
-      const poly = ensureCCW([l0, l1, r1, r0]);
+      const [l0, r0] = offsets[i]!, [l1, r1] = offsets[i + 1]!, poly = ensureCCW([l0, l1, r1, r0]);
       if (poly.length >= 3 && Math.abs(ringArea2(poly)) > 0.2) {
         walls.push({ rings: [poly], use: "ruin", roof: "flat", heightDm: 78, baseDm: 0, year: 79 });
       }
@@ -317,21 +332,11 @@ export function buildUnexcavatedInfill(
   const ways: BakedWay[] = [];
   const gardens: P[][] = [];
   // Pompeii's eastern grid axis: ~22.5 degrees counter-clockwise from east.
-  const angle = -22.5 * (Math.PI / 180);
-  const ux = Math.cos(angle), uz = Math.sin(angle);
-  const vx = -uz, vz = ux;
+  const angle = -22.5 * (Math.PI / 180), ux = Math.cos(angle), uz = Math.sin(angle), vx = -uz, vz = ux;
   const toWorld = (u: number, v: number): P => [u * ux + v * vx, u * uz + v * vz];
-
-  const insideUnexcavated = (p: P): boolean =>
-    insideRing(p, wallRing) && unexcavatedRegions.some((r) => insideRing(p, r));
-
-  const hitsExisting = (box: readonly [number, number, number, number]): boolean => {
-    const pad = 1.6;
-    for (const e of existingBoxes) {
-      if (box[0] < e[1] + pad && box[1] > e[0] - pad && box[2] < e[3] + pad && box[3] > e[2] - pad) return true;
-    }
-    return false;
-  };
+  const insideUnexcavated = (p: P): boolean => insideRing(p, wallRing) && unexcavatedRegions.some((r) => insideRing(p, r));
+  const hitsExisting = (box: readonly [number, number, number, number]): boolean =>
+    existingBoxes.some((e) => box[0] < e[1] + 1.6 && box[1] > e[0] - 1.6 && box[2] < e[3] + 1.6 && box[3] > e[2] - 1.6);
 
   // Insula pitch: ~19 units E-W (~45 m) x ~28 units N-S (~67 m), with 2.4 unit (~5.8 m) streets.
   const pitchU = 20, pitchV = 28, streetW = 2.6;
@@ -364,32 +369,18 @@ export function buildUnexcavatedInfill(
           placedInBlock = true;
           const lotSeed = hashStr(`lot-${iu}-${iv}-${c}-${r}`);
           // ~14% of eastern lots are Roman market gardens / vineyards (horti).
-          if (iu > 4 && lotSeed % 7 === 0) {
-            gardens.push(ensureCCW(corners));
-            continue;
-          }
-          const poly = ensureCCW(corners);
-          const isShop = r === 0 && lotSeed % 3 === 0;
-          const heightDm = isShop ? 54 + (lotSeed % 14) : 58 + (lotSeed % 18);
+          if (iu > 4 && lotSeed % 7 === 0) { gardens.push(ensureCCW(corners)); continue; }
+          const poly = ensureCCW(corners), isShop = r === 0 && lotSeed % 3 === 0;
           buildings.push({
-            rings: [poly],
-            use: isShop ? "shop" : lotSeed % 8 === 0 ? "works" : "house",
-            roof: isShop ? "gabled" : "hipped",
-            heightDm,
-            baseDm: 0,
-            year: 79,
+            rings: [poly], use: isShop ? "shop" : lotSeed % 8 === 0 ? "works" : "house",
+            roof: isShop ? "gabled" : "hipped", heightDm: isShop ? 54 + (lotSeed % 14) : 58 + (lotSeed % 18), baseDm: 0, year: 79,
           });
         }
       }
       if (placedInBlock) {
-        const a = toWorld(iu * pitchU, iv * pitchV), b = toWorld(iu * pitchU, (iv + 1) * pitchV);
-        const cPt = toWorld((iu + 1) * pitchU, iv * pitchV);
-        if (insideUnexcavated(a) && insideUnexcavated(b)) {
-          ways.push({ kind: "street", flags: (blockSeed % 2 ? 4 : 0) | 64 | 128, layer: 0, widthDm: 28, lanes: 1, points: [a, b] });
-        }
-        if (insideUnexcavated(a) && insideUnexcavated(cPt)) {
-          ways.push({ kind: "street", flags: 64 | 128, layer: 0, widthDm: 30, lanes: 1, points: [a, cPt] });
-        }
+        const a = toWorld(iu * pitchU, iv * pitchV), b = toWorld(iu * pitchU, (iv + 1) * pitchV), cPt = toWorld((iu + 1) * pitchU, iv * pitchV);
+        if (insideUnexcavated(a) && insideUnexcavated(b)) ways.push({ kind: "street", flags: (blockSeed % 2 ? 4 : 0) | 64 | 128, layer: 0, widthDm: 28, lanes: 1, points: [a, b] });
+        if (insideUnexcavated(a) && insideUnexcavated(cPt)) ways.push({ kind: "street", flags: 64 | 128, layer: 0, widthDm: 30, lanes: 1, points: [a, cPt] });
       }
     }
   }

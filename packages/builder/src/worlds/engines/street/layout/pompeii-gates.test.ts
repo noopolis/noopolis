@@ -9,7 +9,7 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import {
   ERCOLANO_TOMBS, NOCERA_TOMBS, POMPEII_GATE_SPECS, PORTA_DI_CAPUA_AUDIT,
-  gateFrame, gateGrade,
+  gateFrame, gateGrade, gateSkippedBuildings,
 } from "./pompeii-gates-data.ts";
 
 function drawGate(name: string) {
@@ -66,8 +66,16 @@ test("Porta di Ercolano has a clear triple-arched plan, open central vantage cou
   assert.ok(facesInBox(m.faces, map, f, 3.3, 4.4, -8.0, 8.0, 2.8, 4.2) > 4, "SW footway vault present");
   assert.ok(facesInBox(m.faces, map, f, -4.4, -3.3, -8.0, 8.0, 2.8, 4.2) > 4, "NE footway vault present");
 
-  // Blocking fortification walls crossing Via delle Tombe are skipped.
-  assert.ok(skipped.size >= 3, "skips blocking outer walls at Ercolano");
+  // Blocking fortification walls crossing Via delle Tombe are absent from the bake or skipped at runtime.
+  const [su0, su1, sv0, sv1] = spec.wallSkipBox!;
+  const blockingErcolano = map.buildings.filter((w) => {
+    if (w.hidden || w.use !== "ruin" || skipped.has(w.index)) return false;
+    const [wu, wv] = f.toUV(w.centre);
+    return wu >= su0 && wu <= su1 && wv >= sv0 && wv <= sv1;
+  });
+  assert.equal(blockingErcolano.length, 0, "zero unskipped blocking outer walls remain at Ercolano");
+  const probeWall = { ...map.buildings[0]!, index: 999999, hidden: false, use: "ruin" as const, name: undefined, centre: f.at(0, 0), rings: [[f.at(-1, -1), f.at(1, -1), f.at(1, 1), f.at(-1, 1)]] };
+  assert.ok(gateSkippedBuildings({ ...map, buildings: [...map.buildings, probeWall] }, spec).includes(999999), "runtime wall skip still catches blocking walls at Ercolano");
 
   // Every immediate Via dei Sepolcri approach tomb emits ground-anchored solids outside the gate.
   for (const tomb of ERCOLANO_TOMBS) {

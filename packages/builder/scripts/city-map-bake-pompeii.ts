@@ -180,6 +180,18 @@ for (const p of props) {
   parcelRings.push(entry);
   if (p.id !== "r8-i7-p30" && p.id !== "r2-i6-p1") solidParcelRings.push(entry);
   protectedRings.push(makeRingEntry(ring));
+  // r6-i16-p15 (Casa dell'Ara Massima, ~190 m2) carries a stray VI.17.15 polygon as p.ring; emit its real parcel too.
+  if (p.id === "r6-i16-p15" && p.components.length === 2) {
+    const ara = p.components.find((part) => part !== p.ring);
+    const araRing = ara ? simplifyRing(projectLonLatRing(ara, proj), 0.04) : [];
+    if (araRing.length >= 3) {
+      propIdsByIndex.set(buildings.length, p.id);
+      buildings.push({ rings: [araRing], use: spec.use, roof: spec.roof, heightDm: spec.heightDm, baseDm: 0, year: 79, name: p.title || "Casa dell'Ara Massima" });
+      pushBox(araRing);
+      const araEntry = makeRingEntry(araRing);
+      parcelRings.push(araEntry); solidParcelRings.push(araEntry); protectedRings.push(araEntry);
+    }
+  }
 }
 const clippedMonuments = clipOsmMonumentsToParcels(buildings, osmMonumentCount, solidParcelRings, osmMonumentRings, protectedRings, recordLandmark);
 if (clippedMonuments) console.log(`OSM monuments clipped clear of surveyed P-LOD parcels: ${clippedMonuments}`);

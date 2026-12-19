@@ -31,7 +31,7 @@ function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material): v
 }
 
 function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: number, openings: HouseDoor[],
-  finish: HouseFinish, exterior: boolean): void {
+  finish: HouseFinish, exterior: boolean, trimOnly = false): void {
   const ornate = !exterior && finish.rich;
   const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, base + finish.wallCap) : top;
   ring.forEach(([x, z], i) => {
@@ -39,7 +39,7 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
     if (len < .005) return;
     const c = (u - x) / len, s = (v - z) / len;
     const p = (t: number, y: number, d = 0): Point3 => [x + t * c - d * s, y, z + t * s + d * c];
-    const key = id + "/wall/" + i;
+    const key = trimOnly ? id : id + "/wall/" + i;
     m.tag(key);
     const paint = finish.materials?.[key] ?? finish.plaster ?? "#e5c290";
     const band = (a: number, b: number, y: number, h: number, color: Material, d = 0): void => {
@@ -48,12 +48,13 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
     };
     const solid = (a: number, b: number): void => {
       if (b - a < .001) return;
-      if (exterior) {
-        if (!base) band(a, b, base - 6.5, base + .05, "#a19581");
-        band(a, b, base + (base ? 0 : .05), base + .84, "#ad5136");
-        band(a, b, base + .84, base + .89, "#e8d2ac");
-        band(a, b, base + .89, wallTop, paint);
+      if (trimOnly) {
+        band(a, b, base + .84, base + .89, "#e8d2ac", -.006);
         band(a, b, wallTop - .25, wallTop, wood, -.018);
+      } else if (exterior) {
+        if (!base) band(a, b, base - 6.5, base + .05, "#a19581");
+        band(a, b, base + (base ? 0 : .05), base + .89, "#ad5136");
+        band(a, b, base + .89, wallTop, paint);
       } else if (ornate && !finish.materials?.[key]) {
         band(a, b, base, base + .15, dark);
         band(a, b, base + .15, base + .85, "#632b21");
@@ -82,10 +83,12 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
     for (const [a, b] of cuts.sort((l, r) => l[0] - r[0])) {
       if (b <= from) continue;
       solid(from, a);
-      const lintel = base + (exterior ? 2.72 : (finish.lintel ?? 2.56));
-      if (exterior && !base) band(Math.max(a, from), b, -6.5, 0, "#a19581");
-      band(Math.max(a, from), b, lintel, wallTop, paint);
-      if (!exterior && lintel + .14 <= wallTop) band(Math.max(a, from), b, lintel, lintel + .14, wood, .012);
+      if (!trimOnly) {
+        const lintel = base + (exterior ? 2.72 : (finish.lintel ?? 2.56));
+        if (exterior && !base) band(Math.max(a, from), b, -6.5, 0, "#a19581");
+        band(Math.max(a, from), b, lintel, wallTop, paint);
+        if (!exterior && lintel + .14 <= wallTop) band(Math.max(a, from), b, lintel, lintel + .14, wood, .012);
+      }
       from = b;
     }
     solid(from, len);
@@ -346,7 +349,11 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     if (finish.storey) walls(m, plan.plot, plan.id + "/upper", finish.storey, h + .38, external.filter((d) => d[0] === "balcony" || d[0] === "landing"), finish, true);
     drawHouseRoof(m, plan.id, plan.plot, h, roofCourts);
   } else {
-    if (finish.wallCap === undefined) drawHouseRoofDetail(m, plan.id, plan.plot, h, roofCourts);
+    if (finish.wallCap === undefined) {
+      drawHouseRoofDetail(m, plan.id, plan.plot, h, roofCourts);
+      walls(m, plan.plot, plan.id + "/trim", 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true, true);
+      if (finish.storey) walls(m, plan.plot, plan.id + "/upper-trim", finish.storey, h + .38, external.filter((d) => d[0] === "balcony" || d[0] === "landing"), finish, true, true);
+    }
     for (const [, id, x, z, w] of external) {
       const room = plan.rooms.find((r) => r.id === id);
       if (room?.use !== "taberna" && room?.use !== "shop") continue;
