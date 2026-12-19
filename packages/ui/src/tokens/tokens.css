@@ -11,6 +11,7 @@
   --text-label: 13px; /* V33 panel captions and compact labels */
   --text-lg: 16px;
   --text-sheet: 17px; /* V33 sheet headlines */
+  --text-time: 18px; /* V33 playback clock */
   --text-xl: 20px;
   --text-2xl: 24px;
   /* Display sizes for page and panel heroes, fluid with the viewport or their container. */
@@ -24,7 +25,9 @@
   --leading-normal: 1.45;
   --leading-relaxed: 1.6;
   --weight-regular: 400;
+  --weight-book: 500; /* V33 captions and hints */
   --weight-medium: 560;
+  --weight-semi: 600; /* V33 frame labels */
   --weight-strong: 650;
   --weight-heavy: 720;
   --tracking-caps: 0.06em;

@@ -50,8 +50,12 @@ export function OrbitView({ card, actions, path, worldMode = "live" }: {
         </div>
       </div></div>
       <div className="view-layers" role="group" aria-label="Show on the map" />
+      {/* V33 names the map's source over the minimap; the full credit (every source and licence) opens with the controls. */}
+      <a className="v33-osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
     </div>
-    <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div>;
+    <span className="gesture-hint"><span data-camera-drag="">Drag to pan</span><i /><span className="hint-mouse">Scroll to zoom</span>
+      <span className="hint-touch">Pinch to zoom</span><i className="hint-rest" /><span className="hint-mouse hint-rest" data-camera-hint="">⌘ / Alt + drag to orbit</span>
+      <span className="hint-touch">Twist to rotate</span></span></div>;
 }
 
 export interface WorldMarkupProps {

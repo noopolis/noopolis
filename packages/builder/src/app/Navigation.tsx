@@ -70,8 +70,8 @@ function TopAction({ action, label, icon, className = "", ...props }: TopActionP
 }
 
 const views: [id: string, label: string, icon: IconName][] = [
-  ["3d", "World", "cube"],
-  ["map", "Canvas", "nodes"],
+  ["3d", "World", "globe"],
+  ["map", "Team graph", "nodes"],
   ["split", "Split", "split"],
 ];
 
@@ -94,6 +94,19 @@ function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   );
 }
 
+// V33 exports upward: the arrow leaves the tray.
+function UploadGlyph(): React.JSX.Element {
+  return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7 8L12 3L17 8M4 13V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V13" /></svg>;
+}
+
+// My projects opens the Projects page on its gallery of every saved project.
+export const myProjectsUrl = (): string => {
+  const url = new URL(pageUrl("home"));
+  url.searchParams.set("start", "projects");
+  return url.href;
+};
+
 export interface TopBarProps {
   project: Society | null | undefined;
   ui: ViewState;
@@ -102,17 +115,26 @@ export interface TopBarProps {
 
 export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Element {
   const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
+  // The V33 frame: the project pages lead back to My projects instead of showing the brand.
   return (
-    <header className="topbar">
-      <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
-        <b>Noopolis</b>
-      </AppLink>
+    <header className={"topbar" + (editing ? " v33-topbar" : "")}>
+      {editing ? (
+        <nav className="v33-crumbs" aria-label="Project">
+          <AppLink className="v33-back" href={myProjectsUrl()} aria-label="My projects">
+            <Icon name="left" /><span>My projects</span>
+          </AppLink>
+          <span className="topbar-slash" aria-hidden="true" />
+          <TopBarProjectMenu project={editing} ui={ui} />
+        </nav>
+      ) : (
+        <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
+          <b>Noopolis</b>
+        </AppLink>
+      )}
       {children}
-      {editing && <span className="topbar-slash" aria-hidden="true" />}
-      {editing && <TopBarProjectMenu project={editing} ui={ui} />}
       {ui.page === "map" && <ViewPicker ui={ui} />}
       {editing && (
-        <div className="header-actions">
+        <nav className="header-actions" aria-label="Project actions">
           {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
           )}
@@ -137,20 +159,20 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
               className={"save-button" + (ui.dirty ? " pending" : "")}
             />
           )}
-          <TopAction action="export" label="Export" icon="export" className="outline" />
-          <TopAction action="send-github" label="GitHub" title="Send project to GitHub" icon="code" className="outline" />
+          <button type="button" className="button project-action v33-export-btn" data-action="export" aria-label="Export" title="Export">
+            <UploadGlyph /><span>Export</span>
+          </button>
           <button
             type="button"
-            className="button project-action outline v33-settings-btn"
+            className="button project-action v33-settings-btn"
             data-action="app-settings"
             data-id="general"
             aria-label="App settings"
             title="Settings and Providers"
           >
-            <Icon name="cog" />
+            <Icon name="settings" />
           </button>
-          {/* Theme toggle hidden while Dark mode is the default; Light theme tokens remain intact in colors.css. */}
-        </div>
+        </nav>
       )}
     </header>
   );

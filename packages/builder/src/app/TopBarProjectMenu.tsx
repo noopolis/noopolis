@@ -140,6 +140,11 @@ export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): Reac
                   <span><b>Library</b><small>Worlds, teams, and tools</small></span>
                   <Icon name="right" />
                 </AppLink>
+                <AppLink role="menuitem" className="v33-dock-row" href={pageUrl("about")} onClick={close}>
+                  <i><Icon name="book" /></i>
+                  <span><b>About</b><small>How Noopolis works</small></span>
+                  <Icon name="right" />
+                </AppLink>
               </div>
               <div className="v33-dock-group">
                 <button type="button" role="menuitem" className="v33-dock-row" data-action="app-settings" data-id="providers" onClick={close}>

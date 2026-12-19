@@ -28,6 +28,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   let meta = false,
     drag: Drag | null = null,
     pinch: number | null = null,
+    twist: number | null = null,
     suppress = false,
     suppressContext = false;
   const touches = new Map<number, { x: number; y: number }>();
@@ -38,13 +39,16 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   const other = (): string => u.cameraTool === "orbit" ? "pan" : "orbit";
   const tool = (): string => actions.panOnly?.() ? "pan" : actions.orbitOnly?.() ? "orbit" : meta ? other() : u.cameraTool || "pan";
   const hint = controls.closest(".map-stage")?.querySelector("[data-camera-hint]");
+  const dragHint = controls.closest(".map-stage")?.querySelector("[data-camera-drag]");
   const clampViewTilt = (tilt: number): number => {
     const clamped = clampTilt(tilt);
     return actions.minTilt !== undefined ? Math.max(actions.minTilt, clamped) : clamped;
   };
   function sync(): void {
     space.dataset["mode"] = tool();
-    if (hint) hint.textContent = actions.panOnly?.() ? "Drag to pan" : "Hold ⌘ to " + other();
+    const resting = actions.panOnly?.() ? "pan" : actions.orbitOnly?.() ? "orbit" : u.cameraTool || "pan";
+    if (dragHint) dragHint.textContent = "Drag to " + resting;
+    if (hint) hint.textContent = actions.panOnly?.() || actions.orbitOnly?.() ? "" : "⌘ / Alt + drag to " + other();
     for (const button of controls.querySelectorAll<HTMLElement>("button"))
       button.setAttribute("aria-pressed", String(button.dataset["orbitTool"] === tool()));
   }
@@ -57,7 +61,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   function finish(e: PointerEvent): void {
     if (e.type === "lostpointercapture" && e.target !== space) return;
     touches.delete(e.pointerId);
-    if (touches.size < 2) pinch = null;
+    if (touches.size < 2) pinch = twist = null;
     if (drag?.id === e.pointerId) drag = null;
     try {
       if (space.hasPointerCapture(e.pointerId)) space.releasePointerCapture(e.pointerId);
@@ -82,7 +86,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     () => {
       modifier(false);
       drag = null;
-      pinch = null;
+      pinch = twist = null;
       touches.clear();
       space.classList.remove("dragging");
     },
@@ -112,6 +116,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
         const [a, b] = [...touches.values()];
         if (touches.size === 2 && a && b) {
           pinch = Math.hypot(a.x - b.x, a.y - b.y);
+          twist = Math.atan2(b.y - a.y, b.x - a.x);
           for (const id of touches.keys()) {
             try { space.setPointerCapture(id); } catch { /* ignore */ }
           }
@@ -137,6 +142,18 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
         const distance = Math.hypot(a.x - b.x, a.y - b.y);
         if (distance) actions.zoom(u.zoom * (distance / pinch - 1), local((a.x + b.x) / 2, (a.y + b.y) / 2));
         pinch = distance;
+        // Twisting two fingers turns the view around the middle of the screen, as a map app does.
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        if (twist !== null && !actions.panOnly?.()) {
+          const turn = Math.atan2(Math.sin(angle - twist), Math.cos(angle - twist));
+          if (Math.abs(turn) > 0.002) {
+            actions.orbitStart?.();
+            u.yaw -= turn;
+            actions.orbit?.();
+            actions.draw();
+          }
+        }
+        twist = angle;
         return;
       }
       const press = drag;

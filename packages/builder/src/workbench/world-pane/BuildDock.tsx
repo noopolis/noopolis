@@ -18,7 +18,7 @@ export interface BuildDockProps {
   intervene?(): void;
 }
 
-function worldSupport(project: Society): BuildWorldSupport {
+export function worldSupport(project: Society): BuildWorldSupport {
   try {
     const houses = populationInfo(project).supportsHouses;
     let transit = false;
@@ -32,7 +32,7 @@ function worldSupport(project: Society): BuildWorldSupport {
 const PLAYING = '[aria-label="Pause live simulation"]';
 
 /** Whether the live run beside this panel is playing, read from the playback bar's own Play/Pause button. */
-function useRunPlaying(node: React.RefObject<HTMLElement | null>): boolean {
+export function useRunPlaying(node: React.RefObject<HTMLElement | null>): boolean {
   const [playing, setPlaying] = React.useState(false);
   React.useEffect(() => {
     const pane = node.current?.closest<HTMLElement>(".map-panel");

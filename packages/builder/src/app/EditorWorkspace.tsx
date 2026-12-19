@@ -55,14 +55,15 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
       data-page={ui.page}
     >
       <TopBar project={project} ui={ui} />
-      <aside className="rail">
+      {/* V33 has no rail on the project canvas: the top bar and its project menu carry every link. */}
+      {ui.page !== "map" && <aside className="rail">
         <div className="rail-top">
-          <WorkspaceNav page={ui.page} hasProject outline={ui.page === "map" ? outline : undefined} />
+          <WorkspaceNav page={ui.page} hasProject />
         </div>
         <div className="rail-bottom">
           <Action action="app-settings" label="Settings" icon="cog" only className="rail-btn" />
         </div>
-      </aside>
+      </aside>}
       {outline && <ProjectOutline key={project.id} project={project} ui={ui} onAction={onAction} persist={() => editor.tools.persist()}
         sections={<LazyCivicsSection project={project} persist={() => editor.tools.persist()} />} />}
       <main className="work-area">
