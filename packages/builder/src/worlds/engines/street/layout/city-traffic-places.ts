@@ -6,6 +6,7 @@ import type { CityMap, MapWay } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { ringArea, ringCentre } from "./city-map-plane.ts";
 import type { Pins, WayIndex } from "./city-map-network.ts";
+import { areasOn } from "./city-map-area.ts";
 import type { City } from "./city-registry.ts";
 import type { CityTrafficProfile, DriveSide } from "./city-traffic-config.ts";
 import { spotFootprintClear } from "./city-traffic-clearance.ts";
@@ -288,7 +289,7 @@ export function extractTrafficPlaces(
     clearFallbackSeeds.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
   }
   const districtSeeds: Point2[] = [
-    ...city.areas.filter((a) => a.role === "district" || a.role === "neighbourhood" || a.role === "landmark").map((a) => a.at),
+    ...areasOn(city, map).filter((a) => a.role === "district" || a.role === "neighbourhood" || a.role === "landmark").map((a) => a.at),
     ...city.quarters,
     ...societyAnchorPoints,
     ...gridSeeds,
@@ -352,7 +353,7 @@ export function extractTrafficPlaces(
   const rankSeeds: { label?: string; at: Point2 }[] = [
     { label: `${city.definition.name} Station Taxi Rank`, at: city.arrival },
     ...osmTaxiSeeds,
-    ...city.areas.filter((a) => a.role === "landmark" || a.role === "district" || a.role === "neighbourhood").map((a) => ({ label: `${a.name} Taxi Rank`, at: a.at })),
+    ...areasOn(city, map).filter((a) => a.role === "landmark" || a.role === "district" || a.role === "neighbourhood").map((a) => ({ label: `${a.name} Taxi Rank`, at: a.at })),
     ...city.quarters.map((at, i) => ({ label: `${city.definition.name} Quarter ${i + 1} Taxi Rank`, at })),
     ...societyAnchorPoints.map((at, i) => ({ label: `${city.definition.name} Taxi Stand ${i + 1}`, at })),
     ...gridSeeds.map((at, i) => ({ label: `${city.definition.name} Central Taxi Rank ${i + 1}`, at })),

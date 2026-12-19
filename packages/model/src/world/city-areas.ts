@@ -20,6 +20,8 @@ const feature = z.strictObject({
     name: z.string().min(1),
     // A neighbourhood's district.
     district: z.string().optional(),
+    // Added past the city's core box (the map's `core`): left out of a map that stops at the core.
+    late: z.boolean().optional(),
   }),
   geometry,
 });
@@ -28,7 +30,7 @@ export type CityAreas = z.infer<typeof cityAreasSchema>;
 export type CityAreaFeature = CityAreas["features"][number];
 
 /** An area in scene units: its outer ring (empty for a point) and its point (a point's place, a polygon's centre). */
-export interface CityArea { id: string; role: CityAreaRole; name: string; district?: string; ring: [number, number][]; at: [number, number] }
+export interface CityArea { id: string; role: CityAreaRole; name: string; district?: string; late?: boolean; ring: [number, number][]; at: [number, number] }
 
 /** Parses areas.geo.json, read as unknown: ids unique, one extent at most, neighbourhoods in known districts. */
 export function parseCityAreas(input: unknown): CityAreas {
@@ -48,16 +50,16 @@ export function parseCityAreas(input: unknown): CityAreas {
 /** The areas projected into scene units. */
 export function projectAreas(areas: CityAreas, projection: CityProjection): CityArea[] {
   return areas.features.map((f): CityArea => {
-    const { role, name, district } = f.properties;
+    const { role, name, district, late } = f.properties;
     if (f.geometry.type === "Point") {
       const [lon, lat] = f.geometry.coordinates;
       const at = projection.point([lat, lon]);
-      return { id: f.id, role, name, ...(district && { district }), ring: [], at };
+      return { id: f.id, role, name, ...(district && { district }), ...(late && { late }), ring: [], at };
     }
     const outer = f.geometry.coordinates[0] ?? [];
     // GeoJSON closes its rings; the scene's rings do not repeat the first point.
     const ring = outer.slice(0, -1).map(([lon, lat]) => projection.point([lat, lon]));
-    return { id: f.id, role, name, ...(district && { district }), ring, at: polygonCentre(ring) };
+    return { id: f.id, role, name, ...(district && { district }), ...(late && { late }), ring, at: polygonCentre(ring) };
   });
 }
 

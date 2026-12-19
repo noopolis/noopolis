@@ -109,7 +109,7 @@
     {
       "type": "Feature",
       "id": "aventine",
-      "properties": { "role": "district", "name": "Regiones XII-XIII Aventine, Emporium & Piscina Publica" },
+      "properties": { "role": "district", "name": "Regiones XII-XIII Aventine, Emporium & Piscina Publica", "late": true },
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
@@ -778,277 +778,277 @@
     {
       "type": "Feature",
       "id": "baths-of-caracalla",
-      "properties": { "role": "landmark", "name": "Baths of Caracalla" },
+      "properties": { "role": "landmark", "name": "Baths of Caracalla", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49308, 41.87928] }
     },
     {
       "type": "Feature",
       "id": "baths-of-caracalla-cistern",
-      "properties": { "role": "landmark", "name": "Baths of Caracalla Cistern" },
+      "properties": { "role": "landmark", "name": "Baths of Caracalla Cistern", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49142, 41.87792] }
     },
     {
       "type": "Feature",
       "id": "mithraeum-caracalla",
-      "properties": { "role": "landmark", "name": "Mithraeum of the Baths of Caracalla" },
+      "properties": { "role": "landmark", "name": "Mithraeum of the Baths of Caracalla", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49082, 41.87975] }
     },
     {
       "type": "Feature",
       "id": "domus-vigna-guidi",
-      "properties": { "role": "landmark", "name": "Domus di Vigna Guidi" },
+      "properties": { "role": "landmark", "name": "Domus di Vigna Guidi", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49468, 41.87865] }
     },
     {
       "type": "Feature",
       "id": "domus-cilonis",
-      "properties": { "role": "landmark", "name": "Domus Cilonis" },
+      "properties": { "role": "landmark", "name": "Domus Cilonis", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48967, 41.88053] }
     },
     {
       "type": "Feature",
       "id": "temple-bona-dea",
-      "properties": { "role": "landmark", "name": "Temple of Bona Dea Subsaxana" },
+      "properties": { "role": "landmark", "name": "Temple of Bona Dea Subsaxana", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49048, 41.88108] }
     },
     {
       "type": "Feature",
       "id": "castra-vigilum-iv",
-      "properties": { "role": "landmark", "name": "Castra Cohortis IV Vigilum" },
+      "properties": { "role": "landmark", "name": "Castra Cohortis IV Vigilum", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48564, 41.87860] }
     },
     {
       "type": "Feature",
       "id": "porta-naevia",
-      "properties": { "role": "landmark", "name": "Porta Naevia" },
+      "properties": { "role": "landmark", "name": "Porta Naevia", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48848, 41.87933] }
     },
     {
       "type": "Feature",
       "id": "servian-wall-albania",
-      "properties": { "role": "landmark", "name": "Servian Wall Piazza Albania" },
+      "properties": { "role": "landmark", "name": "Servian Wall Piazza Albania", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48470, 41.88086] }
     },
     {
       "type": "Feature",
       "id": "servian-wall-balbina",
-      "properties": { "role": "landmark", "name": "Servian Wall Santa Balbina" },
+      "properties": { "role": "landmark", "name": "Servian Wall Santa Balbina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48898, 41.88118] }
     },
     {
       "type": "Feature",
       "id": "emporium-river-port",
-      "properties": { "role": "landmark", "name": "Emporium River Port" },
+      "properties": { "role": "landmark", "name": "Emporium River Port", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47302, 41.88110] }
     },
     {
       "type": "Feature",
       "id": "porticus-aemilia",
-      "properties": { "role": "landmark", "name": "Porticus Aemilia" },
+      "properties": { "role": "landmark", "name": "Porticus Aemilia", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47360, 41.88015] }
     },
     {
       "type": "Feature",
       "id": "horrea-galbana",
-      "properties": { "role": "landmark", "name": "Horrea Galbana" },
+      "properties": { "role": "landmark", "name": "Horrea Galbana", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47575, 41.87945] }
     },
     {
       "type": "Feature",
       "id": "horrea-lolliana",
-      "properties": { "role": "landmark", "name": "Horrea Lolliana" },
+      "properties": { "role": "landmark", "name": "Horrea Lolliana", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47295, 41.87785] }
     },
     {
       "type": "Feature",
       "id": "monte-testaccio",
-      "properties": { "role": "landmark", "name": "Monte Testaccio" },
+      "properties": { "role": "landmark", "name": "Monte Testaccio", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47542, 41.87605] }
     },
     {
       "type": "Feature",
       "id": "pyramid-cestius",
-      "properties": { "role": "landmark", "name": "Pyramid of Gaius Cestius" },
+      "properties": { "role": "landmark", "name": "Pyramid of Gaius Cestius", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48084, 41.87642] }
     },
     {
       "type": "Feature",
       "id": "arco-san-lazzaro",
-      "properties": { "role": "landmark", "name": "Arco di San Lazzaro" },
+      "properties": { "role": "landmark", "name": "Arco di San Lazzaro", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47708, 41.88208] }
     },
     {
       "type": "Feature",
       "id": "insula-emporii",
-      "properties": { "role": "landmark", "name": "Insula Emporii" },
+      "properties": { "role": "landmark", "name": "Insula Emporii", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47655, 41.88115] }
     },
     {
       "type": "Feature",
       "id": "temple-diana-aventina",
-      "properties": { "role": "landmark", "name": "Temple of Diana Aventina" },
+      "properties": { "role": "landmark", "name": "Temple of Diana Aventina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48078, 41.88368] }
     },
     {
       "type": "Feature",
       "id": "temple-minerva-aventina",
-      "properties": { "role": "landmark", "name": "Temple of Minerva Aventina" },
+      "properties": { "role": "landmark", "name": "Temple of Minerva Aventina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48185, 41.88392] }
     },
     {
       "type": "Feature",
       "id": "temple-juno-regina-aventine",
-      "properties": { "role": "landmark", "name": "Temple of Juno Regina Aventina" },
+      "properties": { "role": "landmark", "name": "Temple of Juno Regina Aventina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47976, 41.88451] }
     },
     {
       "type": "Feature",
       "id": "temple-ceres-aventine",
-      "properties": { "role": "landmark", "name": "Temple of Ceres, Liber and Libera" },
+      "properties": { "role": "landmark", "name": "Temple of Ceres, Liber and Libera", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48192, 41.88810] }
     },
     {
       "type": "Feature",
       "id": "temple-mercury-aventine",
-      "properties": { "role": "landmark", "name": "Temple of Mercury" },
+      "properties": { "role": "landmark", "name": "Temple of Mercury", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48342, 41.88496] }
     },
     {
       "type": "Feature",
       "id": "dolocenum",
-      "properties": { "role": "landmark", "name": "Dolocenum" },
+      "properties": { "role": "landmark", "name": "Dolocenum", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48040, 41.88240] }
     },
     {
       "type": "Feature",
       "id": "mithraeum-santa-prisca",
-      "properties": { "role": "landmark", "name": "Mithraeum beneath Santa Prisca" },
+      "properties": { "role": "landmark", "name": "Mithraeum beneath Santa Prisca", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48397, 41.88307] }
     },
     {
       "type": "Feature",
       "id": "baths-of-decius",
-      "properties": { "role": "landmark", "name": "Baths of Decius" },
+      "properties": { "role": "landmark", "name": "Baths of Decius", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48127, 41.88304] }
     },
     {
       "type": "Feature",
       "id": "baths-of-sura",
-      "properties": { "role": "landmark", "name": "Baths of Licinius Sura" },
+      "properties": { "role": "landmark", "name": "Baths of Licinius Sura", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48415, 41.88412] }
     },
     {
       "type": "Feature",
       "id": "privata-traiani",
-      "properties": { "role": "landmark", "name": "Privata Traiani" },
+      "properties": { "role": "landmark", "name": "Privata Traiani", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48192, 41.88255] }
     },
     {
       "type": "Feature",
       "id": "domus-aventino",
-      "properties": { "role": "landmark", "name": "Domus Aventino" },
+      "properties": { "role": "landmark", "name": "Domus Aventino", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48363, 41.88083] }
     },
     {
       "type": "Feature",
       "id": "casa-bellezza",
-      "properties": { "role": "landmark", "name": "Casa Bellezza" },
+      "properties": { "role": "landmark", "name": "Casa Bellezza", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48329, 41.88387] }
     },
     {
       "type": "Feature",
       "id": "porta-trigemina",
-      "properties": { "role": "landmark", "name": "Porta Trigemina" },
+      "properties": { "role": "landmark", "name": "Porta Trigemina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47938, 41.88547] }
     },
     {
       "type": "Feature",
       "id": "porta-ostiensis",
-      "properties": { "role": "landmark", "name": "Porta Ostiensis" },
+      "properties": { "role": "landmark", "name": "Porta Ostiensis", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48143, 41.87665] }
     },
     {
       "type": "Feature",
       "id": "porta-ardeatina",
-      "properties": { "role": "landmark", "name": "Porta Ardeatina" },
+      "properties": { "role": "landmark", "name": "Porta Ardeatina", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49253, 41.87418] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-testaccio-tiber",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio Tiber" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio Tiber", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47380, 41.87298] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-testaccio-s",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio South" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio South", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47594, 41.87380] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-testaccio-e",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio East" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Testaccio East", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47778, 41.87483] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-cestius-w",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Cestius West" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Cestius West", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.47975, 41.87592] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-cestius-e",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Cestius East" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Cestius East", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48112, 41.87653] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-ostiensis-e",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Ostiensis East" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Ostiensis East", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48320, 41.87652] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-sansaba-s",
-      "properties": { "role": "landmark", "name": "Aurelian Wall San Saba South" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall San Saba South", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48558, 41.87650] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-salient",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Aventine Salient" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Aventine Salient", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48721, 41.87718] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-vigna-cav",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Vigna Cavalieri" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Vigna Cavalieri", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.48931, 41.87686] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-ardeatina-w",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Ardeatina West" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Ardeatina West", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49148, 41.87508] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-ardeatina-e",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Ardeatina East" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Ardeatina East", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49378, 41.87398] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-postern-s",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Postern South" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Postern South", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49610, 41.87354] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-appia-approach",
-      "properties": { "role": "landmark", "name": "Aurelian Wall Appia Approach" },
+      "properties": { "role": "landmark", "name": "Aurelian Wall Appia Approach", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49784, 41.87327] }
     }
   ]
