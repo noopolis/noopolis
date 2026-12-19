@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
 import { nativeWorld } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
-import { citySurfaceIndex } from "./city-surfaces.ts";
+import { citySurfaceIndexInSteps } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";
 import type { GuestPlace, SeatedFloor, WalkPassage } from "./indoor-walk.ts";
@@ -228,7 +228,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       Math.min(...limits.map(b => b[2])), Math.max(...limits.map(b => b[3]))];
     const faces = yield* geometry();
     yield;
-    return prepared ??= { surface: citySurfaceIndex(bounds, faces), exits: seatExitLanes(floor) };
+    return prepared ??= { surface: yield* citySurfaceIndexInSteps(bounds, faces), exits: seatExitLanes(floor) };
   }
   function prepare(passage: WalkPassage): RoomSpot[] {
     const { surface, exits } = finishSteps(surfaceSteps());

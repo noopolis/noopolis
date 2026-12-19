@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
+import { streetLocator } from "../../../shared/layout/index.ts";
 import { cutawayBuilder } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -120,4 +121,32 @@ test("cutaways for Tragic Poet, House of the Faun, and House of the Ceii match t
   }
   assert.ok(ceiiExtResidualM <= 0.01, `House of the Ceii exterior-vs-cutaway residual ${ceiiExtResidualM.toFixed(4)} m <= 0.01 m`);
   assert.ok(ceiiLiveResidualM <= 0.01, `House of the Ceii live-vs-cutaway residual ${ceiiLiveResidualM.toFixed(4)} m <= 0.01 m`);
+});
+
+test("Pompeii startup keeps domus cutaway geometry lazy with no room explosion or prepare long task", () => {
+  const project = pompeiiSociety();
+  const city = cityMapScene(project);
+  const seen = new Set<string>();
+  for (const place of city.places.values()) {
+    const b = place.building;
+    if (seen.has(b.id) || !b.frame) continue;
+    seen.add(b.id);
+    const custom = b.frame.fixtures?.[0];
+    if (!custom?.replacesFloor) continue;
+    assert.equal(b.plan.floors.length, 1, `${b.id} domus cutaway stays single-storey`);
+    assert.ok((b.plan.floors[0]?.length ?? 0) <= 25, `${b.id} avoids room explosion (${b.plan.floors[0]?.length ?? 0})`);
+    assert.equal(custom.faces.length, 0, `${b.id} defers cutaway faces until cutaway opens`);
+    assert.ok(typeof custom.cutawayFaces === "function", `${b.id} exposes lazy cutawayFaces builder`);
+  }
+  const loc = streetLocator(city, project, (id) => ({ site: city.places.get(id) }), false);
+  const steps = loc.prepare();
+  let maxStepMs = 0;
+  for (;;) {
+    const t0 = performance.now();
+    const res = steps.next();
+    const dt = performance.now() - t0;
+    if (dt > maxStepMs) maxStepMs = dt;
+    if (res.done) break;
+  }
+  assert.ok(maxStepMs < 35, `streetLocator.prepare() max step ${maxStepMs.toFixed(1)} ms < 35 ms`);
 });

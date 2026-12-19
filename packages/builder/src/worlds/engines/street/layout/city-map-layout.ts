@@ -198,10 +198,10 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
       ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures);
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
+      ...shape, floors: domusCut ? [(home?.floors ?? floors).flat()] : (home?.floors ?? floors), ...(home?.rows && { rows: home.rows }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
-      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
-      ...(domusCut && { openFloors: domusCut.openFloors, storeys: domusCut.storeys, levels: domusCut.levels }),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && !domusCut && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(domusCut && { openFloors: domusCut.openFloors, storeys: domusCut.storeys, levels: domusCut.levels, fill: false }),
       ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);

@@ -91,23 +91,26 @@ export function pompeiiHouseCutawayFixtures(
   frame: PlaceFrame,
   customLabels?: readonly CutawayLabelSpec[],
 ): FloorFixtures[] {
-  const mesh = pompeiiHouseMesh(plan, true, undefined, { wallCap: CUTAWAY_WALL_CAP });
   const floorBase = frame.levels[0] ?? (GROUND_Y + buildingBase + plan.sill);
   const toLocal = (p: readonly number[]): Point3 => {
     const world = housePoint(plan, buildingBase, p);
     const [px, , pz] = toPlan(frame, world);
     return [px - frame.x, world[1] - floorBase, pz - frame.z];
   };
-  const faces: MeshFace[] = mesh.faces.map((face) => ({
-    ...face,
-    points: face.points.map(toLocal),
-  }));
+  let builtFaces: MeshFace[] | undefined;
+  const cutawayFaces = (): MeshFace[] => {
+    if (!builtFaces) {
+      const mesh = pompeiiHouseMesh(plan, true, undefined, { wallCap: CUTAWAY_WALL_CAP });
+      builtFaces = mesh.faces.map((face) => ({ ...face, points: face.points.map(toLocal) }));
+    }
+    return builtFaces;
+  };
   const labelSpecs = customLabels ?? defaultLabels(plan);
   const labels: FloorFixtures["labels"] = labelSpecs.map(({ name, local: [lx, lz] }) => ({
     name,
     at: toLocal([lx, 1.35, lz]),
   }));
-  return [{ replacesFloor: true, faces, labels }];
+  return [{ replacesFloor: true, faces: [], cutawayFaces, labels }];
 }
 
 /** Returns FootprintInput overrides for a placed Pompeii society household backed by a real house plot. */
