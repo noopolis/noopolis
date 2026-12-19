@@ -182,19 +182,29 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       const cityCard = dock.locator('[data-instrument="visits"][data-place="scope:city"]');
       assert.equal(Number(/(\d+)\s*visits/.exec(await cityCard.innerText())?.[1]), cityVisits);
       assert.ok(cityVisits >= busiest[0].visits + (busiest[1]?.visits ?? 0));
-      // District totals equal the raw tally summed over the district's places.
-      const district = scopesOf(amsterdam).find((sc) => sc.kind === "district" && sc.ids.some((id) => busiest.some((b) => b.id === id)));
-      if (district) {
-        const expected = await page.evaluate((ids) => {
-          const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number }> } }).__tally!;
-          return ids.reduce((n, id) => n + (t.byPlace.get(id)?.visits ?? 0), 0);
-        }, district.ids);
-        await dock.locator('[data-instrument="visits"]').first().click();
-        await dock.getByLabel("Where to measure").selectOption(district.value);
-        await dock.locator('[data-measure="save"]').click();
-        const card = dock.locator(`[data-instrument="visits"][data-place="${district.value}"]`);
-        assert.equal(Number(/(\d+)\s*visits/.exec(await card.innerText())?.[1]), expected, "district " + district.label);
-      }
+      // District total: the named district "centrum" (Centrum & Dam, three places) must hold recorded visits, a separate place
+      // outside it must also have activity, and the panel must equal the raw tally inside the district and exclude the outside.
+      const district = scopesOf(amsterdam).find((sc) => sc.value === "district:centrum");
+      assert.ok(district && district.kind === "district" && district.ids.length >= 2, "Amsterdam names a district of two or more places");
+      const raw = await page.evaluate((ids) => {
+        const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number }> } }).__tally!;
+        const inside = ids.reduce((n, id) => n + (t.byPlace.get(id)?.visits ?? 0), 0);
+        const outside = [...t.byPlace.entries()].filter(([id]) => !ids.includes(id)).map(([id, e]) => ({ id, visits: e.visits })).filter((e) => e.visits > 0);
+        return { inside, outside };
+      }, district.ids);
+      assert.ok(raw.inside > 0, "the district has recorded visits: " + JSON.stringify(raw));
+      assert.ok(raw.outside.length > 0, "a place outside the district has activity: " + JSON.stringify(raw));
+      const outsideVisits = raw.outside.reduce((n, e) => n + e.visits, 0);
+      await dock.locator('[data-instrument="visits"]').first().click();
+      await dock.getByLabel("Where to measure").selectOption(district.value);
+      await dock.locator('[data-measure="save"]').click();
+      const districtCard = dock.locator(`[data-instrument="visits"][data-place="${district.value}"]`);
+      const shown = Number(/(\d+)\s*visits/.exec(await districtCard.innerText())?.[1]);
+      // NOOPOLIS_NEGATIVE_CONTROL=1 expects the wrong answer (outside visits added) and must fail.
+      const expected = raw.inside + (process.env["NOOPOLIS_NEGATIVE_CONTROL"] ? outsideVisits : 0);
+      assert.equal(shown, expected, `district total ${shown} vs raw inside ${raw.inside} (outside ${outsideVisits})`);
+      assert.notEqual(shown, raw.inside + outsideVisits, "the outside visits are excluded");
+      if (shotDir) await (await import("node:fs/promises")).writeFile(`${shotDir}/district.json`, JSON.stringify({ district: district.value, places: district.ids, panel: shown, rawInside: raw.inside, outside: raw.outside }, null, 1));
       const note = await dock.locator(".v33-meas-note").innerText();
       assert.match(note, /Counted since/);
       assert.match(note, /Counted since 11:1\d/);

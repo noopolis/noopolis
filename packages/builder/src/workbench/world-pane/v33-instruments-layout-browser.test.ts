@@ -108,6 +108,25 @@ describe.skipIf(!driver)("V33 Measure library and settings layouts", () => {
           .filter(({ r }) => r.width > 0 && (r.height < min || r.width < min)).map(({ el, r }) => `${el.textContent?.trim().slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`), layout.touch ? 44 : 32);
         assert.deepEqual(small2, [], "settings touch targets");
         assert.deepEqual(await axeViolations(page, ".v33-tool-dock-measure"), []);
+        // Save and Remove stay reachable: scroll the sheet's body, then both sit inside the sheet and above the playback bar.
+        await dock.getByLabel("Where to measure").selectOption({ index: 1 });
+        const reach = async (name: string) => {
+          const button = dock.getByRole("button", { name, exact: true });
+          await button.scrollIntoViewIfNeeded();
+          const rects = await page.evaluate((label) => {
+            const b = [...document.querySelectorAll<HTMLElement>(".v33-tool-dock-measure button")].find((el) => el.textContent?.trim() === label)!.getBoundingClientRect();
+            const d = document.querySelector(".v33-tool-dock-measure")!.getBoundingClientRect();
+            const bar = document.querySelector(".live-dock")?.getBoundingClientRect();
+            return { top: b.top, bottom: b.bottom, dockTop: d.top, dockBottom: d.bottom, barTop: bar?.top ?? Infinity, h: b.height };
+          }, name);
+          assert.ok(rects.top >= rects.dockTop - 1 && rects.bottom <= rects.dockBottom + 1, `${name} inside the sheet: ${JSON.stringify(rects)}`);
+          assert.ok(rects.bottom <= rects.barTop + 1, `${name} clear of the playback bar: ${JSON.stringify(rects)}`);
+          assert.ok(rects.h >= (layout.touch ? 44 : 32), `${name} target height ${rects.h}`);
+        };
+        await reach("Remove");
+        await reach("Save settings");
+        await dock.getByRole("button", { name: "Save settings", exact: true }).click();
+        await dock.getByText("Measure", { exact: true }).first().waitFor();
         await page.keyboard.press("Escape");
         await dock.waitFor({ state: "detached" });
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-v33-tool")), "measure");
