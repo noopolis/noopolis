@@ -257,6 +257,7 @@
       {
         "id": "mara",
         "name": "Mara",
+        "character": "almagro/mara",
         "role": "Teacher",
         "householdRole": "adult",
         "teamIds": [
@@ -369,6 +370,7 @@
       {
         "id": "julian",
         "name": "Julián",
+        "character": "almagro/julian",
         "role": "Sound engineer",
         "householdRole": "adult",
         "teamIds": [
@@ -464,6 +466,7 @@
       {
         "id": "lucia",
         "name": "Lucía Vega",
+        "character": "almagro/lucia",
         "age": 37,
         "role": "Translator",
         "householdRole": "adult",
@@ -538,6 +541,7 @@
       {
         "id": "diego",
         "name": "Diego Ruiz",
+        "character": "almagro/diego",
         "age": 39,
         "role": "Printer",
         "householdRole": "adult",
@@ -586,6 +590,7 @@
       {
         "id": "alma",
         "name": "Alma Ruiz",
+        "character": "almagro/child",
         "age": 8,
         "role": "Pupil",
         "householdRole": "child",
@@ -618,6 +623,7 @@
       {
         "id": "rosa",
         "name": "Rosa Paz",
+        "character": "almagro/rosa",
         "age": 73,
         "role": "Retired tailor",
         "householdRole": "adult",
@@ -666,6 +672,7 @@
       {
         "id": "ines",
         "name": "Inés Gil",
+        "character": "almagro/ines",
         "age": 32,
         "role": "Musician",
         "householdRole": "adult",
@@ -714,6 +721,7 @@
       {
         "id": "tomas",
         "name": "Tomás Vidal",
+        "character": "almagro/tomas",
         "age": 33,
         "role": "Cook",
         "householdRole": "adult",
@@ -788,6 +796,7 @@
       {
         "id": "vale",
         "name": "Valeria Sosa",
+        "character": "almagro/vale",
         "age": 40,
         "role": "Bookkeeper",
         "householdRole": "adult",
@@ -860,6 +869,7 @@
       {
         "id": "martin",
         "name": "Martín Sosa",
+        "character": "almagro/martin",
         "age": 42,
         "role": "Mechanic",
         "householdRole": "adult",
@@ -908,6 +918,7 @@
       {
         "id": "bruno",
         "name": "Bruno Sosa",
+        "character": "almagro/child",
         "age": 9,
         "role": "Pupil",
         "householdRole": "child",
@@ -940,6 +951,7 @@
       {
         "id": "nico",
         "name": "Nico Costa",
+        "character": "almagro/nico",
         "age": 28,
         "role": "Cashier",
         "householdRole": "adult",
