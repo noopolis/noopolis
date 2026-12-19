@@ -4,7 +4,7 @@ import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { SAMPLE_WINDOW, sampledWindow, type InstrumentKind, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
 import { Chart } from "./MeasureCharts.tsx";
-import { scopesOf, type Scope } from "./instrument-scopes.ts";
+import { scopeArt, scopesOf, type Scope } from "./instrument-scopes.ts";
 
 export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps"; blurb: string; cityBlurb: string }[] = [
   { kind: "queue", label: "Queue", icon: "people", blurb: "People waiting for service", cityBlurb: "People waiting" },
@@ -56,16 +56,15 @@ export function Library({ project, placeLabel, installed, readingsFor, samplingO
       <div className="v33-meas-tiles v33-meas-tiles-wide">
         {KINDS.map((k) => (
           <button key={k.kind} type="button" className="v33-meas-tile is-wide" data-instrument={k.kind} data-scope="city" onClick={() => onPick(k.kind, "city")}>
-            <span className="v33-meas-tile-top"><Icon name={k.icon} /><Chart series={readingsFor("city")} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} across the city`} /></span>
-            <b>City {k.label.toLowerCase()}</b>
-            <small>{k.cityBlurb}</small>
+            <Icon name={k.icon} />
+            <span className="v33-meas-tile-copy"><b>City {k.label.toLowerCase()}</b><small>{k.cityBlurb}</small></span>
+            <Chart series={readingsFor("city")} kind={k.kind} sampling={samplingOf(k.kind)} label={`${k.label} across the city`} />
           </button>
         ))}
         {UNAVAILABLE.map((u) => (
           <div key={u.label} className="v33-meas-tile is-wide is-unavailable" aria-disabled="true">
-            <span className="v33-meas-tile-top"><Icon name={u.icon} /></span>
-            <b>{u.label}</b>
-            <small>{u.blurb}</small>
+            <Icon name={u.icon} />
+            <span className="v33-meas-tile-copy"><b>{u.label}</b><small>{u.blurb}</small></span>
           </div>
         ))}
       </div>
@@ -102,6 +101,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, onKi
   const [first = "", second = ""] = value.places;
   const setScopes = (a: string, b: string): void => onChange({ ...value, places: [a, b].filter((id) => id && scopes.some((s) => s.value === id)) });
   const taken = new Set([first, second]);
+  const art = scopeArt(project, scopes.find((s) => s.value === first));
   return (
     <>
       <div className="v33-meas-tabs" role="group" aria-label="Instruments">
@@ -114,7 +114,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, onKi
         <div className="v33-meas-tab is-unavailable" aria-disabled="true"><b>Spending</b></div>
       </div>
       <label className="v33-meas-where">
-        <Icon name="bank" />
+        {art ? <span className="v33-meas-art" data-art={art} aria-hidden="true" /> : <Icon name={scopes.find((s) => s.value === first)?.kind === "place" ? "home" : "globe"} />}
         <span><b>{scopes.find((s) => s.value === first)?.label ?? "Busiest place so far"}</b><small>{k.blurb}</small></span>
         <select aria-label="Where to measure" value={first} onChange={(event) => setScopes(event.currentTarget.value, second)}>
           <option value="">Busiest place so far</option>

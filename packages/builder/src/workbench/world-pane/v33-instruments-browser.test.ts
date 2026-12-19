@@ -7,6 +7,7 @@ import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { scopesOf } from "./instrument-scopes.ts";
 import { axeViolations, openScene } from "./v33-browser-test-support.ts";
 
 const shotDir = process.env["NOOPOLIS_INSTRUMENT_SHOTS"];
@@ -181,6 +182,19 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       const cityCard = dock.locator('[data-instrument="visits"][data-place="scope:city"]');
       assert.equal(Number(/(\d+)\s*visits/.exec(await cityCard.innerText())?.[1]), cityVisits);
       assert.ok(cityVisits >= busiest[0].visits + (busiest[1]?.visits ?? 0));
+      // District totals equal the raw tally summed over the district's places.
+      const district = scopesOf(amsterdam).find((sc) => sc.kind === "district" && sc.ids.some((id) => busiest.some((b) => b.id === id)));
+      if (district) {
+        const expected = await page.evaluate((ids) => {
+          const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number }> } }).__tally!;
+          return ids.reduce((n, id) => n + (t.byPlace.get(id)?.visits ?? 0), 0);
+        }, district.ids);
+        await dock.locator('[data-instrument="visits"]').first().click();
+        await dock.getByLabel("Where to measure").selectOption(district.value);
+        await dock.locator('[data-measure="save"]').click();
+        const card = dock.locator(`[data-instrument="visits"][data-place="${district.value}"]`);
+        assert.equal(Number(/(\d+)\s*visits/.exec(await card.innerText())?.[1]), expected, "district " + district.label);
+      }
       const note = await dock.locator(".v33-meas-note").innerText();
       assert.match(note, /Counted since/);
       assert.match(note, /Counted since 11:1\d/);

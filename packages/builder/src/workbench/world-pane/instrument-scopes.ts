@@ -57,3 +57,18 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
     people,
   };
 }
+
+export type ScopeArt = "bank" | "hall" | "home";
+
+/**
+ * A real picture of the place, only where the local picture shows that kind of place: the bank and the city hall by what the
+ * place is, the De Vries house by name. Every other scope has no picture and the row keeps its icon.
+ */
+export function scopeArt(project: Society, scope: Scope | undefined): ScopeArt | undefined {
+  if (!scope || scope.kind !== "place") return undefined;
+  const team = project.teams.find((t) => t.id === scope.ids[0]);
+  if (!team) return undefined;
+  if (team.buildingUse === "bank") return "bank";
+  if (team.buildingUse === "city-hall") return "hall";
+  return /de vries/i.test(team.name) ? "home" : undefined;
+}

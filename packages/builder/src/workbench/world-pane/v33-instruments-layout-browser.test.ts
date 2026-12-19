@@ -8,6 +8,7 @@ import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { scopesOf } from "./instrument-scopes.ts";
 import { axeViolations, settle } from "./v33-browser-test-support.ts";
 
 const LAYOUTS = [
@@ -61,6 +62,15 @@ describe.skipIf(!driver)("V33 Measure library and settings layouts", () => {
           assert.equal(await page.locator('[data-v33-tool="measure"]').isVisible(), true, "the tools bar stays beside the sheet");
         }
         assert.ok(lib.bottom <= lib.vh - 40, "the sheet clears the playback bar");
+        // No scrolling and no clipped control when the sheet fits: every tile sits inside the sheet's visible body.
+        const fit = await dock.evaluate((root) => {
+          const body = root.querySelector<HTMLElement>(".v33-dock-body")!;
+          const r = body.getBoundingClientRect();
+          const clipped = [...body.querySelectorAll<HTMLElement>("button")].filter((b) => { const x = b.getBoundingClientRect(); return x.bottom > r.bottom + 1 || x.top < r.top - 1; }).length;
+          return { overflow: body.scrollHeight - body.clientHeight, clipped };
+        });
+        if (layout.name === "desktop") assert.deepEqual(fit, { overflow: 0, clipped: 0 }, "the library fits at 1440x900 without scrolling");
+        else assert.ok(fit.overflow >= 0, "narrow layouts may scroll inside the sheet");
         if (shotDir) await page.screenshot({ path: `${shotDir}/${layout.name}-library.png` });
         // Touch targets: every control in the sheet is at least 44 px on touch layouts, 32 px with a pointer.
         const small = await dock.evaluate((root, min) => [...root.querySelectorAll<HTMLElement>("button, select, [role=button]")]
@@ -82,6 +92,16 @@ describe.skipIf(!driver)("V33 Measure library and settings layouts", () => {
         await dock.getByRole("button", { name: /^Every tick · 60$/ }).waitFor();
         await dock.getByRole("button", { name: "Save settings" }).waitFor();
         assert.ok(await dock.locator("svg.v33-spark.is-large").count() >= 1, "the large chart");
+        // Place picture: a bank shows its picture, a market has none and keeps an icon.
+        const amsterdam = validateSociety(registryDocument("society/amsterdam"));
+        const bank = amsterdam.teams.find((t) => t.buildingUse === "bank");
+        const market = amsterdam.teams.find((t) => t.buildingUse !== "bank" && t.buildingUse !== "city-hall" && t.id !== amsterdam.rootGroupId && !/de vries/i.test(t.name) && scopesOf(amsterdam).some((s) => s.value === t.id));
+        assert.ok(bank && market);
+        await dock.getByLabel("Where to measure").selectOption(bank.id);
+        await dock.locator('.v33-meas-art[data-art="bank"]').waitFor();
+        if (shotDir) await page.screenshot({ path: `${shotDir}/${layout.name}-settings-bank.png` });
+        await dock.getByLabel("Where to measure").selectOption(market.id);
+        assert.equal(await dock.locator(".v33-meas-art").count(), 0, "no picture for a place the pictures do not show");
         if (shotDir) await page.screenshot({ path: `${shotDir}/${layout.name}-settings.png` });
         const small2 = await dock.evaluate((root, min) => [...root.querySelectorAll<HTMLElement>("button, select")]
           .filter((el) => !el.closest("[aria-disabled=true]")).map((el) => ({ el, r: el.getBoundingClientRect() }))

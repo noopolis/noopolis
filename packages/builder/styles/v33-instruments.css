@@ -6,7 +6,7 @@
 @media (min-width: 601px) {
   .v33-dock-panel.v33-tool-dock-side {
     left: auto !important; right: 17px; top: 72px !important; width: min(424px, calc(50vw - 20px)) !important;
-    max-height: calc(100vh - 72px - 96px) !important;
+    max-height: calc(100vh - 72px - 92px) !important;
     border-top: 1px solid var(--v33-line); border-radius: var(--radius-lg);
   }
 }
@@ -52,11 +52,12 @@
 .v33-meas-tile small { color: var(--ink-muted); }
 .v33-meas-tile[data-installed="true"] small { color: var(--series-3); }
 .v33-meas-tile:hover:not(.is-unavailable) { background: var(--soft-hover); }
-.v33-meas-tile.is-wide { justify-items: start; text-align: left; min-height: 80px; }
-.v33-meas-tile-top { display: flex; align-items: flex-start; justify-content: space-between; width: 100%; gap: var(--space-2); color: var(--v33-accent); }
-.v33-meas-tile-top .v33-spark { width: 64px; height: 28px; }
+.v33-meas-tile.is-wide { grid-template-columns: auto 1fr auto; align-items: center; justify-items: start; text-align: left; min-height: 56px; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.v33-meas-tile.is-wide > .icon { color: var(--v33-accent); }
+.v33-meas-tile-copy { display: grid; min-width: 0; }
+.v33-meas-tile.is-wide .v33-spark { width: 48px; height: 24px; }
 .v33-meas-tile.is-unavailable { cursor: default; opacity: .72; }
-.v33-meas-tile.is-unavailable .v33-meas-tile-top { color: var(--ink-muted); }
+.v33-meas-tile.is-unavailable > .icon { color: var(--ink-muted); }
 
 /* Settings. */
 .v33-meas-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
@@ -65,7 +66,7 @@
 .v33-meas-tab[aria-pressed="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
 .v33-meas-tab.is-unavailable { cursor: default; opacity: .72; align-content: end; }
 .v33-meas-where { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); }
-.v33-meas-where > span { display: grid; flex: 1; min-width: 0; }
+.v33-meas-where > span:not(.v33-meas-art) { display: grid; flex: 1; min-width: 0; }
 .v33-meas-where small { color: var(--ink-muted); }
 .v33-meas-where select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .v33-meas-where:focus-within { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
@@ -86,3 +87,9 @@
   .v33-tool-dock-measure .v33-dock-close { width: 44px; height: 44px; }
   .v33-tool-dock-measure .v33-dock-pill { min-height: 44px; }
 }
+
+/* A real picture of the place, shown only where the picture shows that kind of place (see scopeArt). */
+.v33-meas-art { flex: none; width: 48px; height: 48px; border-radius: var(--radius-sm); background: var(--v33-raised) center / cover no-repeat; }
+.v33-meas-art[data-art="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); background-position: 50% 52%; }
+.v33-meas-art[data-art="hall"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-meas-art[data-art="home"] { background-image: url("../src/assets/build-home-de-vries.webp"); }
