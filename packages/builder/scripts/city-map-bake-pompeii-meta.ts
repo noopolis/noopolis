@@ -1,6 +1,6 @@
 // Static metadata, landmark definitions and city.json / areas.geo.json builders for the Pompeii AD 79 map bake.
 import { readFile } from "node:fs/promises";
-import { forumPoint } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
+import { forumPoint, marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-buildings.ts";
 import {
@@ -262,6 +262,34 @@ export async function loadOpenHouseGardens(
     }
   }
   return gardens;
+}
+
+/** Builds a city gate footprint ring (open-ended C-shaped vault for Porta Marina so Via Marina stays unobstructed). */
+export function buildGateRing(spec: GateSpec, [gx, gz]: P): P[] {
+  const a = spec.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
+  const marina = spec.id === "porta-marina";
+  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
+  const advance = marina ? 9 / CITY_UNIT : 0;
+  const cx = gx + ux * advance, cz = gz + uz * advance;
+  if (!marina) {
+    return ensureCCW([
+      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+    ]);
+  }
+  const wallT = 1.2 / CITY_UNIT, endT = 0.6 / CITY_UNIT;
+  return ensureCCW([
+    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+    [cx + ux * hw - vx * (hd - wallT), cz + uz * hw - vz * (hd - wallT)],
+    [cx - ux * (hw - endT) - vx * (hd - wallT), cz - uz * (hw - endT) - vz * (hd - wallT)],
+    [cx - ux * (hw - endT) + vx * (hd - wallT), cz - uz * (hw - endT) + vz * (hd - wallT)],
+    [cx + ux * hw + vx * (hd - wallT), cz + uz * hw + vz * (hd - wallT)],
+    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+  ]);
 }
 
 /** Keeps an OSM tree when it stands outside solid buildings or inside an open unroofed house garden. */

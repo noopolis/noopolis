@@ -371,6 +371,7 @@ export function filterInteriorFootways(ways: BakedWay[], buildingRings: readonly
       }
     }
     flush();
+    if (inLen === 0) { out.push(w); kept++; continue; }
     const mostlyInside = totalLen > 0 && inLen / totalLen >= 0.5;
     let added = false;
     for (const run of runs) {

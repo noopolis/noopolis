@@ -6,6 +6,7 @@ import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids, footprintOverlap, inFootprint, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { WAY_PASSAGE } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
 import { cityMapLayout } from "../src/worlds/engines/street/layout/city-map-layout.ts";
 import { nearestOnRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
@@ -117,9 +118,10 @@ test("citywide fixed landmarks stay inside footprints, parcel simplification hol
   assert.equal(simp.length, 4, `small rectangular parcel preserves all 4 corners, got ${simp.length}`);
   assert.ok(footprintOverlap([simp], [smallShop]) / ringArea(smallShop) > 0.99, "parcel area preserved > 99%");
 
-  // Footways and steps inside visible buildings stay under 8% each (down from 58% and 76%).
+  // Footways and steps inside closed buildings stay under 8% each (open-air venues like Amphitheatre & Triangular Forum carry real steps/tunnels).
   const map = cityMap("pompeii");
   const visible = map.buildings.filter((b) => !b.hidden && !b.outline && (b.rings[0]?.length ?? 0) >= 3);
+  const closed = visible.filter((b) => b.name !== "Amphitheatre of Pompeii" && b.name !== "Triangular Forum");
   for (const kind of ["footway", "steps"] as const) {
     let total = 0, inside = 0;
     for (const w of map.ways) {
@@ -130,14 +132,14 @@ test("citywide fixed landmarks stay inside footprints, parcel simplification hol
         for (let k = 0; k < steps; k++) {
           const p: Point2 = [a[0] + ((b[0] - a[0]) * (k + 0.5)) / steps, a[1] + ((b[1] - a[1]) * (k + 0.5)) / steps];
           total += len / steps;
-          if (visible.some((bld) => p[0] >= bld.box[0] && p[0] <= bld.box[1] && p[1] >= bld.box[2] && p[1] <= bld.box[3] && inFootprint(p, bld.rings))) {
+          if (closed.some((bld) => p[0] >= bld.box[0] && p[0] <= bld.box[1] && p[1] >= bld.box[2] && p[1] <= bld.box[3] && inFootprint(p, bld.rings))) {
             inside += len / steps;
           }
         }
       }
     }
     const pct = total > 0 ? (100 * inside) / total : 0;
-    assert.ok(pct < 8, `${kind} length inside buildings is ${pct.toFixed(1)}% (limit < 8%)`);
+    assert.ok(pct < 8, `${kind} length inside closed buildings is ${pct.toFixed(1)}% (limit < 8%)`);
   }
 
   // Via del Foro carriageway clashes stay <= 5 buildings (down from 42).
@@ -190,6 +192,21 @@ test("citywide fixed landmarks stay inside footprints, parcel simplification hol
       });
     }));
   assert.equal(roofTrees.length, 0, `${roofTrees.length} trees stand inside roofed Pompeii buildings`);
+
+  // Amphitheatre II.6.1 footprint trims to surveyed P-LOD space-85 ellipse (no city-wall wedge),
+  // Piazzale cover clears the arena, and WSW stairs + West narrow passage connect into the walk graph.
+  const amph = map.buildings.find((b) => !b.hidden && b.name === "Amphitheatre of Pompeii");
+  assert.ok(amph, "Amphitheatre of Pompeii present");
+  assert.ok(ringArea(amph.rings[0]!) < 2000, `Amphitheatre area ${ringArea(amph.rings[0]!).toFixed(0)} sq.u trimmed clear of city-wall wedge`);
+  const piazzale = map.cover.find((c) => c.name === "Piazzale dell'Anfiteatro");
+  assert.ok(piazzale && footprintOverlap(piazzale.rings, amph.rings) <= 0.05, "Piazzale cover stays clear of Amphitheatre ellipse");
+  const westPassage = map.ways.find((w) => w.kind === "footway" && (w.flags & WAY_PASSAGE) !== 0
+    && w.points.some(([x, z]) => Math.hypot(x - 211.5, z + 1.3) * CITY_UNIT < 4));
+  assert.ok(westPassage, "Amphitheatre West narrow passage footway present");
+  const amphWays = map.ways.filter((w) => ["pedestrian", "footway", "steps"].includes(w.kind)
+    && w.points.some(([x, z]) => Math.hypot(x - 231.7, z + 12.9) * CITY_UNIT < 120));
+  const wswStairs = amphWays.filter((w) => w.kind === "steps" && w.points.length >= 4);
+  assert.ok(wswStairs.length >= 2, `both WSW double stair flights snapped onto Piazzale and upper rim (found ${wswStairs.length})`);
 });
 
 test("door routes from Stabian Baths and all society landmarks reach a real street", () => {

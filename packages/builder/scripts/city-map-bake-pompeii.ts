@@ -7,7 +7,6 @@ import {
   WAY_ONEWAY, WAY_PASSAGE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT,
   type CoverKind, type FurnitureKind, type WayKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import { marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { settle } from "./city-map-settle.ts";
 import {
   MAIN_ARTERIES, ONEWAY_STREETS, PBMP_LANDMARKS, PEDESTRIAN_STREETS, POMPEII_ORIGIN,
@@ -17,7 +16,7 @@ import {
 } from "./city-map-bake-pompeii-data.ts";
 import {
   OPEN_COVERS, OSM_MONUMENT_SPECS, PBMP_LABEL_OVERRIDES, POMPEII_GATE_SPECS,
-  buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, keepOsmTree,
+  buildGateRing, buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, keepOsmTree,
   loadOpenHouseGardens, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
 import {
@@ -26,6 +25,9 @@ import {
 } from "./city-map-bake-pompeii-geo.ts";
 import { bakePompeiiTerrainAndHorizon } from "./city-map-bake-pompeii-terrain.ts";
 import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
+import {
+  amphitheatreFootprintFromSpaces, clipCoverClearOfRing, connectAmphitheatreAccess, snapDanglingSteps,
+} from "./city-map-bake-pompeii-access.ts";
 import { centerWaysInCorridors, filterInteriorFootways } from "./city-map-bake-pompeii-ways.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
@@ -34,12 +36,14 @@ const demDir = new URL("../../../.local/dem/pompeii", import.meta.url).pathname;
 const outDir = new URL("../../registry/cities/pompeii/", import.meta.url);
 
 const proj = cityProjection(POMPEII_ORIGIN);
-const [regions, props, osm, cityEntities] = await Promise.all([
+const [regions, props, spaces, osm, cityEntities] = await Promise.all([
   parsePbmpTtl(pbmpDir + "region.ttl"),
   parsePbmpTtl(pbmpDir + "property.ttl"),
+  parsePbmpTtl(pbmpDir + "space.ttl"),
   loadOsmRaw(osmPath),
   parsePbmpTtl(pbmpDir + "city.ttl"),
 ]);
+const amphRing = amphitheatreFootprintFromSpaces(spaces, proj);
 
 // Fit citywide affine transform registering OSM coordinates onto the P-LOD/PBMP survey frame.
 const osmToPlod = fitOsmToPlodAffine(props, osm, proj);
@@ -165,14 +169,15 @@ for (const p of props) {
   if (!lm && overlapsAnyPolygon(ring, osmMonumentRings, 0.15, 0.25)) continue;
   const spec = lm ?? pbmpUseAndHeight(p);
   const name = PBMP_LABEL_OVERRIDES[p.id] ?? lm?.name ?? (p.title.length > 3 && p.areaSqm > 260 ? p.title : undefined);
+  const outRing = p.id === "r2-i6-p1" && amphRing ? amphRing : ring;
   propIdsByIndex.set(buildings.length, p.id);
-  buildings.push({ rings: [ring], use: spec.use, roof: spec.roof, heightDm: spec.heightDm, baseDm: 0, year: 79, ...(name && { name }) });
-  if (lm) recordLandmark(lm.name, ring);
+  buildings.push({ rings: [outRing], use: spec.use, roof: spec.roof, heightDm: spec.heightDm, baseDm: 0, year: 79, ...(name && { name }) });
+  if (lm) recordLandmark(lm.name, outRing);
   pushBox(ring);
-  const entry = makeRingEntry(ring);
+  const entry = makeRingEntry(outRing);
   parcelRings.push(entry);
-  if (p.id !== "r8-i7-p30") solidParcelRings.push(entry);
-  protectedRings.push(entry);
+  if (p.id !== "r8-i7-p30" && p.id !== "r2-i6-p1") solidParcelRings.push(entry);
+  protectedRings.push(makeRingEntry(ring));
 }
 const clippedMonuments = clipOsmMonumentsToParcels(buildings, osmMonumentCount, solidParcelRings, osmMonumentRings, protectedRings, recordLandmark);
 if (clippedMonuments) console.log(`OSM monuments clipped clear of surveyed P-LOD parcels: ${clippedMonuments}`);
@@ -192,41 +197,16 @@ for (const el of osm.elements) {
 }
 {
   const [ax, az] = proj.point([40.7512, 14.4950]);
-  covers.push({ kind: "square", name: "Piazzale dell'Anfiteatro", rings: [ensureCCW([[ax - 16, az - 18], [ax + 12, az - 18], [ax + 12, az + 18], [ax - 16, az + 18]])] });
+  const rawPiazzale = ensureCCW([[ax - 16, az - 18], [ax + 12, az - 18], [ax + 12, az + 18], [ax - 16, az + 18]]);
+  covers.push({ kind: "square", name: "Piazzale dell'Anfiteatro", rings: [amphRing ? clipCoverClearOfRing(rawPiazzale, amphRing) : rawPiazzale] });
 }
 
 // 4. Seven arched city gates, standing fortification towers, and standing wall curtains.
 const gatePoints: P[] = [];
 for (const g of POMPEII_GATE_SPECS) {
-  const [gx, gz] = mapOsmPoint(proj.point([g.lat, g.lon]));
-  gatePoints.push([gx, gz]);
-  const a = g.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
-  // Via Marina runs uphill through the gate. The OSM node is near the outer portal.
-  const marina = g.id === "porta-marina";
-  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
-  const advance = marina ? 9 / CITY_UNIT : 0;
-  const cx = gx + ux * advance, cz = gz + uz * advance;
-  // Porta Marina spans Via Marina with a vaulted open carriage passage between two 1.2 m side bastions:
-  // emit an open-ended C-shaped ground footprint sharing the exact 34.3 m x 10.3 m outer corners so
-  // landmarkFrame() stays identical while Via Marina passes cleanly through the gate vault.
-  const wallT = 1.2 / CITY_UNIT, endT = 0.6 / CITY_UNIT;
-  const ring = marina
-    ? ensureCCW([
-      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-      [cx + ux * hw - vx * (hd - wallT), cz + uz * hw - vz * (hd - wallT)],
-      [cx - ux * (hw - endT) - vx * (hd - wallT), cz - uz * (hw - endT) - vz * (hd - wallT)],
-      [cx - ux * (hw - endT) + vx * (hd - wallT), cz - uz * (hw - endT) + vz * (hd - wallT)],
-      [cx + ux * hw + vx * (hd - wallT), cz + uz * hw + vz * (hd - wallT)],
-      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-    ])
-    : ensureCCW([
-      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-    ]);
+  const pt = mapOsmPoint(proj.point([g.lat, g.lon]));
+  gatePoints.push(pt);
+  const ring = buildGateRing(g, pt);
   buildings.push({ rings: [ring], use: "civic", roof: "flat", heightDm: 102, baseDm: 0, year: 79, name: g.name });
   recordLandmark(g.name, ring);
   pushBox(ring);
@@ -336,7 +316,9 @@ const footwayBlockers = [
   ...infill.buildings.map((b) => makeRingEntry(b.rings[0]!)),
 ];
 const footwaySummary = filterInteriorFootways(ways, footwayBlockers);
-console.log(`Interior footways: dropped ${footwaySummary.dropped}, kept ${footwaySummary.kept} clear exterior segments`);
+const amphAccess = connectAmphitheatreAccess(ways);
+const snappedSteps = snapDanglingSteps(ways, 8.0, footwayBlockers);
+console.log(`Interior footways: dropped ${footwaySummary.dropped}, kept ${footwaySummary.kept}; amph rim=${amphAccess.rimClosed} west=${amphAccess.westPassageAdded}; snapped steps=${snappedSteps}`);
 for (const g of infill.gardens) {
   covers.push({ kind: "garden", rings: [g] });
   const c = centroid(g);
