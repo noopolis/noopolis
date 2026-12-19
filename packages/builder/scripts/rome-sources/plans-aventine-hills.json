@@ -74,8 +74,8 @@
       "lon": 12.48078,
       "lat": 41.88368,
       "coord_frame": "Lanciani/FUR",
-      "footprint_m": "60 x 40 octastyle dipteral white marble federal temple inside colonnaded precinct",
-      "plan_basis": "reconstructed from a published plan",
+      "footprint_m": "60 x 40 octastyle dipteral (the form is a reconstruction: not on the FUR fragment, which gives the site) white marble federal temple inside colonnaded precinct",
+      "plan_basis": "typological",
       "plan_source": "Severan FUR fr. 22 (facts); Lanciani Tavola 34; Strabo 4.1.5 (PD)",
       "rooms": [
         {"code": "pronaos", "function": "Octastyle marble porch holding the bronze Lex Icilia and federal Latin treaty stele", "dimensions_m": "28 x 12"},
@@ -83,7 +83,7 @@
       ],
       "source": "Severan FUR fr. 22 (facts); Lanciani Tavola 34; Strabo 4.1.5 (PD)",
       "licence": "Public Domain / published facts",
-      "status": "attested_fur"
+      "status": "reconstructed"
     },
     {
       "id": "plan-av-temple-minerva",

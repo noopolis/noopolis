@@ -66,6 +66,7 @@ export function buildAventineMonuments(proj: CityProjection): RawBuilding[] {
 
   // True AD 320 southern Aurelian Wall vertices traced on Lanciani Tavole 44, 45, 46 (black MVRI VRBIS line).
   // Pre-Honorian AD 275-320 curtain height 7.5 m; straight pre-1538 line east of Porta Ardeatina (zero Sangallo bastion).
+  // Whether Maxentius raised the curtain before AD 320 is disputed, so the 7.5 m height is a reconstruction.
   const wTiber = [41.87255, 12.47242] as const;
   const wCampoBoario = [41.87342, 12.47517] as const;
   const wTestaccioS = [41.87417, 12.47671] as const;
@@ -110,7 +111,7 @@ export function buildAventineMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.88115, 12.47655, 32, 22, -22, "house", "flat", 18.0, "Insula Emporii", "reconstructed"),
 
     // --- Regio XIII (Greater Aventine Summit & Slopes): Federal Temples, Baths, Mithraeum, Aristocratic Domus ---
-    rect(41.88368, 12.48078, 56, 36, -38, "church", "gabled", 21.0, "Temple of Diana Aventina", "attested_fur"),
+    rect(41.88368, 12.48078, 56, 36, -38, "church", "gabled", 21.0, "Temple of Diana Aventina", "reconstructed"),
     rect(41.88392, 12.48185, 34, 22, -38, "church", "gabled", 15.5, "Temple of Minerva Aventina", "attested_fur"),
     rect(41.88451, 12.47976, 34, 20, -45, "church", "gabled", 16.0, "Temple of Juno Regina Aventina", "reconstructed"),
     rect(41.88810, 12.48192, 32, 24, -16, "church", "gabled", 17.5, "Temple of Ceres, Liber and Libera", "reconstructed"),
