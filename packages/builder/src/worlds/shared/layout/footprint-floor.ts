@@ -27,6 +27,7 @@ import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./inte
 import { bodyScale, type PlaceFrame } from "./place-frame.ts";
 import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
 import { isHomeRoom } from "./plan-furnish-home.ts";
+import { romanFloorColor } from "./roman-venue-programs.ts";
 import { windowPlaces } from "./home-windows.ts";
 import { litFloor, roomLight } from "./room-light.ts";
 import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
@@ -79,8 +80,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index), outer = wallEdges(ring), glazed = windowWalls(outer, frame.party);
 
   shell.tag(place.id);
-  const underground = !!frame.underground;
-  if (!underground) for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
+  const underground = !!frame.underground, roman = place.cityArchitecture === "roman";
+  if (!underground) for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), roman ? "#d4c7b0" : SLAB);
   yield;
   // A landmark's fixtures (pews, pillars, a vault) are laid out on first ask, a step of their own.
   const fixtures = frame.fixtures?.[index];
@@ -89,17 +90,17 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   yield;
   // A floor of fixtures alone (a station's platforms) has no hall to its rooms. A finish paves the ground floor's hall
   // in stone and boards the halls above.
-  const finish = place.finish;
+  const finish = place.finish, hallColor = roman ? "#cfc2aa" : HALL;
   if (!underground && (rooms.length || !fixtures))
-    for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), HALL);
+    for (const part of partsIn(frame, [-Infinity, Infinity, layout.hall[0], layout.hall[1]])) shell.face(flat(part, .125 * k), hallColor);
   if (rooms.length && finish?.hall && !index) chequerHall(shell, frame, finish.hall, .127 * k);
-  else if (rooms.length && finish) boardedHall(shell, frame, .127 * k, finish);
+  else if (rooms.length && finish && !roman) boardedHall(shell, frame, .127 * k, finish);
   for (const lane of lanes) {
-    for (const part of partsIn(frame, lane)) shell.face(flat(part, .125 * k), HALL);
+    for (const part of partsIn(frame, lane)) shell.face(flat(part, .125 * k), hallColor);
     if (!open) for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
   }
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
-  if (full && !underground) for (const [a, b] of frame.stairHall ? [] : outer) {
+  if (full && !underground && !frame.noStubs) for (const [a, b] of frame.stairHall ? [] : outer) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < .05) continue;
     const inX = -(b[1] - a[1]) / length * .04, inZ = (b[0] - a[0]) / length * .04;
@@ -150,13 +151,14 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
     // A home's rooms have their light baked (room-light.ts): the floor is laid once the furniture is known.
-    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), baked = lit && full && !underground && isHomeRoom(place, room);
+    const floorColor = roman ? romanFloorColor(place, room, finish) : (finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type));
+    const baked = lit && full && !underground && isHomeRoom(place, room);
     if (!baked) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
-    plankSeams(shell, room, rect, k, .132 * k, finish);
+    if (!roman) plankSeams(shell, room, rect, k, .132 * k, finish);
     if (!open) wallsOf(walls, piece, k, piece === suite?.bath);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
-    // hall lies toward -z is turned half round; a hall room keeps the plan's axes (a nave's altar at the far end).
-    const hall = isHallRoom(room.type), turn = hall ? 1 : door, cx = (l + r) / 2, cz = (n + f) / 2;
+    // hall lies toward -z is turned half round; a non-Roman hall room keeps the plan's axes (a nave's altar at the far end).
+    const hall = !roman && isHallRoom(room.type), turn = hall ? 1 : door, cx = (l + r) / 2, cz = (n + f) / 2;
     // A galley alongside the WC shares its plumbing wall. Its back is the side partition, clear of the glass.
     const balcony = !!fixtures?.balconies?.length, across = piece === suite?.bedroom ? -1 : balcony && room.set === "galley" ? 1 : 0;
     const width = (across ? f - n : r - l) / k, depth = (across ? r - l : f - n) / k;
@@ -169,7 +171,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       return across ? [v * across, -u * across] : [u, v];
     };
     const doorAt = toRoom([doorX, doorZ]);
-    const furnished = hall
+    const furnished = hall && place.cityArchitecture !== "roman"
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
       : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, balcony, walk: { door: doorAt, apron: APRON } });
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
@@ -195,7 +197,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const unturned = (p: readonly number[]): Point3 => [(p[0] ?? 0) * k, (p[1] ?? 0) * k, (p[2] ?? 0) * k];
     beds.push(...projectBeds(furnished.beds, unturned, k, k, k).map((bed) => ({ ...bed, at: into([bed.at[0] / k, bed.at[1] / k, bed.at[2] / k]),
       heading: bed.heading + spin })));
-    labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
+    if (furnished.label) labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
     const apron = "apron" in furnished && typeof furnished.apron === "number" ? furnished.apron : APRON;
     passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: apron * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),

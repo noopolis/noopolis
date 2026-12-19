@@ -122,10 +122,12 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
   const underground = frame?.underground;
+  const custom = frame?.fixtures?.[floor.index];
+  const customFloor = !!custom?.replacesFloor;
   const walls = frame
     ? underground
       ? { perimeter: [], contours: [] }
-      : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
+      : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), customFloor ? [] : floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   const cutBottom = base - 0.55;
   const clearPanes = frame?.fixtures?.[floor.index]?.balconies?.length;
@@ -202,8 +204,25 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
       if (upper.length >= 3) front.surface(upper, face.paint, place.id);
     } else open.surface(wall, face.paint, place.id);
   }
-  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure, f.shade);
-  open.robotBodies.push(...floor.robotBodies);
+  let inside = floor;
+  if (customFloor && frame && custom) {
+    const customBase = frame.levels[floor.index] ?? base;
+    const into = (p: readonly number[]): Point3 => toWorld(frame, [frame.x + (p[0] ?? 0), customBase + (p[1] ?? 0), frame.z + (p[2] ?? 0)]);
+    const customFaces = custom.cutawayFaces ? custom.cutawayFaces() : custom.faces;
+    for (let i = 0; i < customFaces.length; i++) {
+      if (i && i % SECTION_FACES === 0) yield;
+      const f = customFaces[i]!;
+      open.surface(f.points.map(into), f.paint, f.owner ?? place.id, f.figure, f.shade);
+    }
+    inside = {
+      ...floor,
+      fixtures: [],
+      labels: custom.labels.map((label) => ({ name: label.name, at: into(label.at) })),
+    };
+  } else {
+    for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure, f.shade);
+    open.robotBodies.push(...floor.robotBodies);
+  }
   const groundCut = frame?.underground ? undergroundGroundCut(frame) : undefined;
   return {
     mesh: open,
@@ -215,7 +234,7 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
     id: place.id,
     first: shell.first,
     end: shell.end,
-    inside: floor,
+    inside,
   };
 }
 

@@ -180,6 +180,16 @@ export function drawDoor(m: CitySolids, at: Point2, normal: Point2, base: number
     [x + along[0] * (half + .08), base + 1.17, z + along[1] * (half + .08)], [x - along[0] * (half + .08), base + 1.17, z - along[1] * (half + .08)]], stone);
 }
 
+/** A classical Roman timber-and-travertine doorway on an ancient street facade (no modern green painted slab). */
+export function drawAncientDoor(m: CitySolids, at: Point2, normal: Point2, base: number): void {
+  const along: Point2 = [-normal[1], normal[0]], out = .03, half = .32;
+  const x = at[0] + normal[0] * out, z = at[1] + normal[1] * out;
+  m.face([[x - along[0] * half, base, z - along[1] * half], [x + along[0] * half, base, z + along[1] * half],
+    [x + along[0] * half, base + 1.04, z + along[1] * half], [x - along[0] * half, base + 1.04, z - along[1] * half]], "#6e4b34");
+  m.face([[x - along[0] * (half + .09), base + 1.04, z - along[1] * (half + .09)], [x + along[0] * (half + .09), base + 1.04, z + along[1] * (half + .09)],
+    [x + along[0] * (half + .09), base + 1.17, z + along[1] * (half + .09)], [x - along[0] * (half + .09), base + 1.17, z - along[1] * (half + .09)]], "#d4cbb8");
+}
+
 /** An open place (a square or garden): its ground, tagged so it can be picked, a hair under the map's ground, which
  *  draws its paving or grass over it. */
 export function drawOpenGround(m: CitySolids, ring: readonly Point2[], id: string, paint: Material, map?: CityMap): void {

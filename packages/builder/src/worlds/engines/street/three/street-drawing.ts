@@ -10,8 +10,9 @@ import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
-import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
+import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
+import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
@@ -56,7 +57,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.mesh.backdrop = overview
       ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : backdrop;
-    drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
+    drawn.visits = withPompeiiDomusVisits(map, mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city)), (b) => !!mapLandmark(map, b));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
     if (hasLandmarkNightEffects(map.city)) {

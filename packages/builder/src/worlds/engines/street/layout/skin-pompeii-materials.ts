@@ -66,6 +66,8 @@ record("VIII.1.gate", ["Porta Marina"], "incertum", "greyTuff", "basalt", { [C.t
 record("VII.8.arch-ne", ["Forum Honorary Arches", "Arch of Caligula"], "latericium", "whiteMarble", "limestone",
   { ...brickCore, [C.travertine]: paint("whiteMarble"), [C.ochre]: paint("whiteMarble") });
 record("VIII.1.3", ["Temple of Venus"], "incertum", "whiteMarble", "limestone", rubble);
+record("VIII.7.28", ["Temple of Isis"], "latericium", "plaster", "cocciopesto",
+  { [C.tuff]: "greyTuff", [C.tuffDark]: "greyTuff", [C.brick]: "latericium", [C.marble]: "whiteMarble", [C.marbleShade]: "whiteMarble" }, "plaster");
 record("VI.8.5", ["VI.8.3", "VI.8.4", "Casa col Cave canem", "House of the Tragic Poet", "House of the Tragic Poet (VI.8.3-5)"],
   "greyTuff", "plaster", "tesserae");
 record("VI.12.2", ["House of the Faun"], "greyTuff", "greyTuff", "sectile",
@@ -78,6 +80,8 @@ record("VI.8.20", ["VI.8.21", "Domus et officina fullonica of L. Veranius Hypsae
 record("VI.8.22", ["VI.8.23", "House of the Large Fountain", "House of the Small Fountain", "Casa della fontana piccola"],
   "incertum", "sarno", "cocciopesto", rubble);
 record("VI.8.8", ["VI.8.9", "VII.4.4", "VII.11.1"], "incertum", "plaster", "cocciopesto", rubble, "sarno");
+record("II.6.1", ["Amphitheatre of Pompeii", "II.6"], "incertum", "greyTuff", "sarno",
+  { ...brickCore, [C.tuffDark]: "yellowTuff", [C.limestone]: "sarno" }, "greyTuff", "plaster");
 export const pompeiiBuildings: ReadonlyMap<string, BuildingFinishes> = buildings;
 
 // Unnamed properties in the pilot bake. Use a surveyed point inside the footprint, never a mutable map index.
