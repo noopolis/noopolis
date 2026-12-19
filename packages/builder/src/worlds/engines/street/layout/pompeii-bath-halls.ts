@@ -53,7 +53,7 @@ export function drawHalls(
     br.pave(m, ring, h.floor, 0.03, 0.97);
     wallBoxes += drawHallWalls(br, m, ring, { heightM: h.heightM, thickM: job.thickM ?? 0.5, upper: h.upper, dado: h.dado, dadoM: h.bare ? 0 : 1.0 }, doors.get(h.id) ?? [], book);
     const rect = orientedRect(ring);
-    if (h.vault === "barrel") drawVaultHaunches(br, m, rect, h.heightM, h.upper);
+    if (h.vault === "barrel") drawVaultHaunches(br, m, rect, h.heightM - 1.75, h.upper);
     if (h.vault === "dome") {
       const rad = Math.sqrt(ringAreaM2(ring) / Math.PI), y = h.heightM;
       br.lathe(m, rect.cx, rect.cz, [[rad + 0.25, y], [rad * 0.93, y + 0.55], [rad * 0.78, y + 1.05], [rad * 0.6, y + 1.45]], 20, h.upper);

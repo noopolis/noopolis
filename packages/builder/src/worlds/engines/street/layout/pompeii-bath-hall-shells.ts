@@ -4,7 +4,7 @@ import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { lathe, prism, ridgeRoof, walls } from "./city-landmark-kit.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import type { HallSpec } from "./pompeii-bath-halls.ts";
-import { ringAreaM2, ringCentroid, ringOf } from "./pompeii-bath-hall-kit.ts";
+import { orientedRect, rectPoint, ringAreaM2, ringCentroid, ringOf } from "./pompeii-bath-hall-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { SpaceRings } from "./pompeii-bath-plod-spaces.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
@@ -24,7 +24,11 @@ export function drawHallShells(
       lathe(m, cx, cz, [[r * 1.04, eave], [r * 0.92, eave + 0.42], [r * 0.62, eave + 0.86], [r * 0.22, eave + 1.1], [r * 0.22, eave + 1.2]], 16, C.terracottaDark);
       top = Math.max(top, eave + 1.2);
     } else {
-      ridgeRoof(m, ring, eave, 0.55, C.terracotta, wall, C.terracottaDark);
+      // Tiled ridge roof on the room's bounding rectangle; an L-shaped or ragged room keeps a flat terrace instead.
+      const rect = orientedRect(ring);
+      if (ringAreaM2(ring) / (rect.longM * rect.shortM) < 0.8) continue;
+      const hl = rect.longM / 2, hs = rect.shortM / 2;
+      ridgeRoof(m, [rectPoint(rect, -hl, -hs), rectPoint(rect, hl, -hs), rectPoint(rect, hl, hs), rectPoint(rect, -hl, hs)], eave, 0.55, C.terracotta, wall, C.terracottaDark);
       top = Math.max(top, eave + 0.55);
     }
   }
