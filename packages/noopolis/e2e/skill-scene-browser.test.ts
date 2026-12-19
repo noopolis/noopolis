@@ -14,7 +14,7 @@ import { unzipSync } from "fflate";
 import { CLI, effectiveSociety, planEvent, reopenCommand, startLauncher } from "../scripts/check-simulation.ts";
 import { runInBrowser, type Run } from "../scripts/simulation-browser.ts";
 import { judge } from "../scripts/simulation-verdict.ts";
-import { driver, launch } from "./browser.ts";
+import { driver, exportProjectZip, launch } from "./browser.ts";
 
 const example = fileURLToPath(new URL("../../../skills/noopolis-simulation/references/example.noopolis.json", import.meta.url));
 const built = existsSync(CLI);
@@ -78,9 +78,7 @@ test("the editor's Export ZIP and noopolis compile write the same bytes for the 
   await page.goto(canvasOnly.href);
   const exportButton = page.getByRole("button", { name: "Export", exact: true });
   await exportButton.waitFor();
-  const download = page.waitForEvent("download");
-  await exportButton.click();
-  const archive = unzipSync(await readFile(await (await download).path()));
+  const archive = unzipSync(await readFile(await exportProjectZip(page)));
   const compile = spawnSync(process.execPath, [CLI, "compile", folder, "--out", out], { encoding: "utf8" });
   assert.equal(compile.status, 0, compile.stdout + compile.stderr);
   const written = async (dir: string, prefix = ""): Promise<string[]> => (await readdir(path.join(dir, prefix), { withFileTypes: true }))

@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import type { Locator } from "playwright-core";
 import { startNoopolis } from "../server/server.ts";
 import type { Society } from "@noopolis/model";
-import { closed, driver, launch } from "./browser.ts";
+import { closed, driver, exportProjectZip, launch } from "./browser.ts";
 import { FORMAT, attachAsset, setAgentMind } from "@noopolis/model";
 import { summitWorld } from "@noopolis/builder/summit";
 
@@ -101,9 +101,7 @@ test("two views share selection and exports while keeping separate cameras on de
   await world.locator("#orbit").waitFor();
   assert.equal(await mode("Split").getAttribute("aria-pressed"), "true");
   assert.match(await canvas.locator(".canvas-heading").innerText(), /Japan/);
-  const download = page.waitForEvent("download");
-  await button("Export").click();
-  const archive = unzipSync(await readFile(await (await download).path()));
+  const archive = unzipSync(await readFile(await exportProjectZip(page)));
   const sim = parse(file(archive, "Simfile")) as { clock: { tick: string }; variables: Record<string, { scope: string }> };
   assert.equal(sim.clock.tick, "2s");
   assert.equal(sim.variables.temperature?.scope, "global");
@@ -116,13 +114,15 @@ test("two views share selection and exports while keeping separate cameras on de
   await page.getByLabel("Find an agent or role").fill(agent.name);
   assert.equal(await page.locator(".directory-card").count(), 1);
   await page.locator(".directory-card").click();
-  await openTab("Look");
+  // The V33 person sheet opens each part of an agent from Configure: its look, then its tools.
+  await inspector.getByRole("button", { name: /^Configure / }).click();
+  await inspector.getByRole("button", { name: /^Appearance/ }).click();
   assert.match(await inspector.innerText(), /Inherited from G7 world/);
+  await inspector.getByRole("button", { name: /^Back to Configure / }).click();
+  await inspector.getByRole("button", { name: /^Tools/ }).click();
   await page.getByLabel("Group tools for export").selectOption(second.id);
   assert.equal(await page.getByText("Office calendar", { exact: true }).count(), 0);
-  const roleDownload = page.waitForEvent("download");
-  await button("Export").click();
-  const roleArchive = unzipSync(await readFile(await (await roleDownload).path()));
+  const roleArchive = unzipSync(await readFile(await exportProjectZip(page)));
   const manifest = parse(file(roleArchive, "agents/" + agent.id + "/Spawnfile")) as Manifest;
   assert.deepEqual(manifest.environment.mcp_servers.map((server) => server.name), ["society-web"]);
   await page.goto(new URL("people.html?project=" + project.id, url).href);
