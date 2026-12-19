@@ -1,0 +1,115 @@
+/* V33 Slice 3: Settings as a docked sheet (General, Providers with Local / Browser, Custom / Endpoint and Hosted,
+   Memory), and the Session settings summary. All colours, font sizes and font weights resolve through tokens. */
+
+#dialog:has(.app-settings-form.v33-settings) {
+  background: var(--v33-sheet);
+  border: 1px solid var(--v33-line);
+  border-top: 2px solid var(--v33-attach-border);
+  box-shadow: var(--v33-dock-down-shadow);
+}
+@media (min-width: 761px) {
+  /* Docks under the top bar's settings button instead of floating in the middle of the world. */
+  #dialog:has(.app-settings-form.v33-settings) {
+    margin: calc(var(--header-height, 48px) + var(--space-1)) var(--space-3) auto auto;
+    width: min(46rem, calc(100% - 1.5rem));
+    height: min(calc(100dvh - var(--header-height, 48px) - var(--space-3)), 51rem);
+    max-height: calc(100dvh - var(--header-height, 48px) - var(--space-3));
+    border-top-left-radius: var(--radius-xs);
+    border-top-right-radius: var(--radius-xs);
+  }
+  #dialog:has(.app-settings-form.v33-settings)::backdrop { backdrop-filter: none; }
+}
+.v33-settings .form-head { border-bottom-color: var(--v33-line); }
+.v33-settings .form-head-avatar { background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); border-color: var(--v33-line); }
+.v33-settings .form-tabs-bar { border-bottom: 1px solid var(--v33-line); background: transparent; }
+.v33-settings .agent-modal-tabs .ui-tab[data-active] { color: var(--v33-accent); }
+.v33-settings .agent-modal-tabs .ui-tab[data-active]::after { background: var(--v33-accent); }
+.v33-settings .form-foot { border-top: 1px solid var(--v33-line); }
+.v33-settings .ui-section { border-color: var(--v33-line); }
+
+/* Provider sources as one segmented control. */
+.v33-settings .providers-sources .ui-tabs-list { padding: 3px; border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-settings .providers-sources .ui-tab[data-active] { background: var(--v33-selected); color: var(--ink-strong); }
+
+/* Hosted providers as cards with a connection state. */
+.v33-ready-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-pill);
+  font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-muted); white-space: nowrap;
+}
+.v33-ready-chip::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--text-faint); }
+.v33-ready-chip[data-connected="true"] { color: var(--v33-status-live); }
+.v33-ready-chip[data-connected="true"]::before { background: var(--v33-status-live); }
+.v33-hosted .v33-host-card {
+  margin-top: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft);
+}
+.v33-hosted .v33-host-card.is-connected { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.v33-hosted .v33-host-card.is-connected .ui-row-desc { color: var(--v33-status-live); }
+.v33-settings .v33-host-add { border-color: var(--v33-selected-ring); color: var(--v33-accent); }
+
+/* Memory: how memory works, then word and meaning search side by side. */
+.v33-memory-how {
+  display: grid; gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: linear-gradient(115deg, var(--v33-pulse-start), var(--v33-pulse-end));
+}
+.v33-memory-head { display: flex; align-items: center; gap: var(--space-2); }
+.v33-memory-head > i {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; font-style: normal;
+  border-radius: var(--radius-sm); background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink);
+}
+.v33-memory-head > span { display: grid; gap: 1px; min-width: 0; }
+.v33-memory-head b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-memory-head small, .v33-memory-steps small { font-size: var(--text-sm); color: var(--ink-soft); }
+.v33-memory-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.v33-memory-steps li {
+  display: grid; gap: 2px; padding: var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-well);
+}
+.v33-memory-steps .icon { width: 18px; height: 18px; color: var(--v33-accent); }
+.v33-memory-steps b { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-memory-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-memory-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: start; align-content: start;
+  gap: 2px; padding: var(--space-3); text-align: left; cursor: pointer;
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong);
+}
+.v33-memory-card:hover { background: var(--soft-hover); }
+.v33-memory-card[aria-pressed="true"] { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.v33-memory-card b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-memory-card small { font-size: var(--text-sm); color: var(--text-muted); }
+.v33-memory-card em { margin-top: var(--space-1); font-size: var(--text-sm); font-style: normal; font-weight: var(--weight-medium); color: var(--ink-soft); }
+
+/* Session settings: the run at a glance above its fields. */
+.v33-session-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-2); }
+.v33-session-tile {
+  display: grid; gap: 2px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well);
+}
+.v33-session-tile dt { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.v33-session-tile dt i { display: inline-grid; font-style: normal; color: var(--v33-accent); }
+.v33-session-tile dt .icon { width: 14px; height: 14px; }
+.v33-session-tile dd { display: grid; gap: 1px; margin: 0; min-width: 0; }
+.v33-session-tile dd b {
+  font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.v33-session-tile dd small { font-size: var(--text-sm); color: var(--text-muted); }
+
+/* World rules and installed tools share the sheet surface inside the inspector. */
+dialog:has(.sim-edit-form) { border-color: var(--v33-line); background: var(--v33-sheet); }
+
+/* Short windows: the docked sheet starts under the top bar, so General tightens its rows to fit without scrolling. */
+@media (max-height: 760px) and (min-width: 761px) {
+  .v33-settings[data-settings-tab="general"] .app-settings-body { padding-block: var(--space-2); }
+  .v33-settings[data-settings-tab="general"] .ui-row { padding-block: var(--space-1); }
+  .v33-settings .form-head { padding-block: var(--space-2); }
+}
+@media (max-width: 760px) {
+  .v33-memory-steps { grid-template-columns: 1fr; }
+  .v33-memory-steps li { grid-template-columns: auto auto 1fr; align-items: center; gap: var(--space-2); }
+}
+@media (max-width: 420px) {
+  .v33-memory-cards { grid-template-columns: 1fr; }
+}

@@ -11,6 +11,7 @@ import { Field, NumberInput } from "@noopolis/ui/react";
 import { applyWorldTransport, configureDaylight, configureWeather, hasTodayWeather, readWorldTransport, todayForecast } from "../../simulation/world/index.ts";
 import { PublicTransportFields, useTechnicalDetails, type ServicePatch } from "../shared/index.ts";
 import { messageOf } from "./live-log.ts";
+import { SessionSummary } from "./SessionSummary.tsx";
 import { dayOfYear, daysInMonth, monthDay, monthNames, ticksFrom, ticksShown } from "./session-units.ts";
 
 export type LiveSettingsSection = "engine" | "transit" | "daylight" | "weather";
@@ -126,7 +127,12 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
     } catch (err) { setError(messageOf(err)); }
     finally { setSaving(false); }
   }
+  const season = weather === "climate"
+    ? (climatePresets.find(preset => preset.id === config.preset)?.name ?? "Climate") + " · " + startDay.day + " " + monthNames[startDay.month]
+    : weather === "off" ? "Off" : weather === "native" ? "Custom forecast" : weather === "scripted" ? "Fixed sequence" : "Random rain";
   return <form className="live-settings" data-section={section} onSubmit={save}>
+    {!section && <SessionSummary startMinute={input.settings.startMinute} step={step} days={length ? Math.max(1, Math.round(length / perDay)) : null}
+      season={season} decisions={mode === "weighted" ? "Draw with probabilities" : "Follow the script"} />}
     {shows("engine") && <><div className="live-fields">{technical ? <><Field title="Seed" name="seed" required maxLength={160} value={input.seed} />
       <Field title="Stop after (ticks)" name="ticks" type="number" min={1} max={MAX_WORLD_TICKS} step={1} placeholder="Never" maxLength={null} value={length} /></>
       : <><input type="hidden" name="seed" value={input.seed} />

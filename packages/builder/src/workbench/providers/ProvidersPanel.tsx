@@ -10,9 +10,10 @@ import { HostedProviders } from "./HostedProviders.tsx";
 import { takeProvidersSource } from "../shared/index.ts";
 import { useProviders } from "./use-providers.ts";
 
+// Local / Browser runs in this browser, Custom / Endpoint reaches a local server or any OpenAI-compatible URL.
 const SOURCES = [
-  { value: "browser", label: "In this browser" },
-  { value: "endpoints", label: "Local and custom" },
+  { value: "browser", label: "Local / Browser" },
+  { value: "endpoints", label: "Custom / Endpoint" },
   { value: "hosted", label: "Hosted" },
 ] as const;
 type Source = (typeof SOURCES)[number]["value"];

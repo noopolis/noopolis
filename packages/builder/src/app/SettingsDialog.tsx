@@ -107,7 +107,7 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
   }
 
   return (
-    <div className="app-settings-form" data-settings-tab={tab}>
+    <div className="app-settings-form v33-settings" data-settings-tab={tab}>
       <header className="form-head">
         <div className="form-head-who">
           <span className="form-head-avatar" aria-hidden="true">
