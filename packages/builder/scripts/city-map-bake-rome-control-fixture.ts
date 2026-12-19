@@ -1,6 +1,6 @@
 // Writes the control fixture the Rome base-city test compares against, from the baked map of the commit before a
 // district was added (git show 7c1d9dfce:packages/registry/cities/rome/map.json > base-map.json):
-//   node --conditions=noopolis-source packages/builder/scripts/rome-base-control-fixture.ts base-map.json
+//   node --conditions=noopolis-source packages/builder/scripts/city-map-bake-rome-control-fixture.ts base-map.json
 import { readFile, writeFile } from "node:fs/promises";
 import type { CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { romeBaseControl, supersededBuildings } from "../src/worlds/engines/street/layout/rome-base-control.ts";
