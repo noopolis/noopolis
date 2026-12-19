@@ -201,4 +201,21 @@ describe("street walkers LOD and crowd assembly", () => {
       `moving cohort drivers are subtracted once, not twice (${actual.drawnWalkers} vs double-subtracted ${doubleSubtracted.drawnWalkers})`,
     );
   });
+
+  it("never scatters anonymous crowd figures inside an opened residential house cutaway", () => {
+    const house = [...city.buildings.values()].find((b) => b.kind === "house");
+    assert.ok(house, "sample city has a residential house");
+    const camClose = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 6, orbitPan: { x: 0, y: 0 } }, 1280, 800, false, [house.x, house.shell.base, house.z]);
+    const res = walkers.prepare({
+      camera: camClose,
+      walkers: [],
+      crowd: { at: { [house.id]: 12 }, travelling: 0 },
+      recordedCohortMoving: 0,
+      renderTick: 0,
+      overlay: { id: house.id, first: 0, end: 0, amount: 1, layers: [], focus: { floor: house.shell.base } },
+      selectedId: null,
+    });
+    assert.equal(res.robots.filter((r) => String(r.id).startsWith("crowd-at.")).length, 0);
+    assert.equal(res.drawnWalkers, 0);
+  });
 });
