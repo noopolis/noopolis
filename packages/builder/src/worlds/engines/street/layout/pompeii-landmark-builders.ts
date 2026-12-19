@@ -255,12 +255,13 @@ const BAKERY_MODESTUS: MapLandmark = {
   draw: drawBakery, top: WORKSHOP_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
+    const modPlan = pompeiiHouse(b);
     return {
-      floors: [[room("workshop", "Mill Court"), room("kitchen", "Bread Oven"), room("shop-floor", "Loaf Counter"), ...romanStaffRooms(own, "Pistrinum Chamber")]],
+      floors: [[room("workshop", "Pistrinum"), ...romanStaffRooms(own, "Pistrinum Chamber")]],
       spare: cycle([["storage", "Grain Store"], ["storage", "Mule Stall"], ["bedroom", "Baker's Quarters"]]),
-      storeys: 1, eave: 2.9, axis, hall: { width: Math.min(6, width * 0.45), through: b.centre },
-      finish: pompeiiWorkshopFinish, what: "Bakery of Modestus (VII.1.36): rotary lava mills and domed brick bread oven",
-      fixtures: bakeryFixtures,
+      storeys: 1, fill: false, openFloors: [0], eave: 0.34 + CUTAWAY_LEVEL_H, axis, hall: { width: Math.min(6, width * 0.45), through: b.centre },
+      finish: pompeiiWorkshopFinish, what: "Bakery of Modestus (VII.1.36): four rotary lava mills, domed brick oven, kneading rooms and stable",
+      fixtures: (frame) => modPlan ? pompeiiHouseCutawayFixtures(modPlan, b.base, frame) : bakeryFixtures(frame),
     };
   },
 };
@@ -283,13 +284,14 @@ const THERMOPOLIUM_PLACIDUS: MapLandmark = {
   draw: drawThermopolium, top: WORKSHOP_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
+    const placPlan = pompeiiHouse(b);
     return {
-      floors: [[room("shop-floor", "Thermopolium Dolia Counter"), room("kitchen", "Back Hearth"), ...romanStaffRooms(own, "Taberna Chamber")]],
+      floors: [[room("shop-floor", "Taberna"), ...romanStaffRooms(own, "Taberna Chamber")]],
       spare: cycle([["living", "Rear Triclinium"], ["storage", "Wine Amphora Cellar"], ["bedroom", "Innkeeper's Room"]]),
-      storeys: 1, eave: 2.9, axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
+      storeys: 1, fill: false, openFloors: [0], eave: 0.34 + CUTAWAY_LEVEL_H, axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
       finish: pompeiiInteriorFinishes["taberna-house"]!,
-      what: "Thermopolium of Vetutius Placidus (I.8.8): hot-food counter with inset dolia on Via dell'Abbondanza",
-      fixtures: thermopoliumFixtures,
+      what: "Thermopolium of Vetutius Placidus (I.8.8-9): U-shaped 12-dolia counter, lararium, back dining and viridarium",
+      fixtures: (frame) => placPlan ? pompeiiHouseCutawayFixtures(placPlan, b.base, frame) : thermopoliumFixtures(frame),
     };
   },
 };

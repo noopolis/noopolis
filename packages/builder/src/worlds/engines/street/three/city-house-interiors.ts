@@ -17,7 +17,8 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
   for (const b of index.map.buildings) {
     const landmark = mapLandmark(index.map, b);
     const plotId = housePlotId(b);
-    if (!plotId || (!placed.has(b.index) && !index.drawsHouse(b)) || (landmark && plotId !== "r6-i12-p2")) continue;
+    const houseLandmark = plotId === "r6-i12-p2" || plotId === "r1-i8-p9" || plotId === "r7-i1-p36";
+    if (!plotId || (!placed.has(b.index) && !index.drawsHouse(b)) || (landmark && !houseLandmark)) continue;
     ceiling = Math.max(ceiling,GROUND_Y+b.base+3);
     const key = index.key(size,b.centre), [l,r,n,f] = b.box;
     const cell = cells.get(key) ?? { box:[l,r,n,f], houses:[] };

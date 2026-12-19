@@ -54,6 +54,7 @@ export const POMPEII_LANDMARK_IDS: readonly { id: string; name: string; builder:
   { id: "temple-of-jupiter", name: "Temple of Jupiter", builder: "pompeii/temple-of-jupiter" },
   { id: "basilica", name: "Basilica of Pompeii", builder: "pompeii/basilica" },
   { id: "temple-of-apollo", name: "Temple of Apollo", builder: "pompeii/temple-of-apollo" },
+  { id: "mensa-ponderaria", name: "Mensa Ponderaria", builder: "pompeii/mensa-ponderaria" },
   { id: "eumachia", name: "Building of Eumachia", builder: "pompeii/eumachia" },
   { id: "macellum", name: "Macellum", builder: "pompeii/macellum" },
   { id: "curia", name: "Curia of Pompeii", builder: "pompeii/curia" },

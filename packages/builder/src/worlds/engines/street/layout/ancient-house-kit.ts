@@ -1,7 +1,5 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
-import {
-  citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2,
-} from "../../../shared/layout/index.ts";
+import { citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bridgeRoofHoles, drawHouseRoof, drawHouseRoofDetail, type RoofCourt } from "./ancient-house-roof.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
@@ -20,6 +18,8 @@ export interface HouseFinish {
   lintel?: number;
   // Optional cutaway ceiling cap (metres): caps interior walls/columns cleanly and omits overhead roof beams.
   wallCap?: number;
+  pavedCourts?: ReadonlySet<string>;
+  customRoom?: (m: CitySolids, room: HouseRoom, detail: boolean) => boolean;
 }
 
 const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
@@ -33,7 +33,7 @@ function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material): v
 function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: number, openings: HouseDoor[],
   finish: HouseFinish, exterior: boolean, trimOnly = false): void {
   const ornate = !exterior && finish.rich;
-  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, base + finish.wallCap) : top;
+  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, finish.wallCap) : top;
   ring.forEach(([x, z], i) => {
     const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
     if (len < .005) return;
@@ -329,20 +329,20 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     const baseHoles = [...impluvia.values()].map(rectangle);
     paving(m, [plan.plot, ...baseHoles], 0, stone);
     // Lean overhead impluvium basins (9 quads vs 36 box faces) and flat open gardens (1 quad) in the far shell.
-    for (const { opening: [l, r, a, b], kind } of courts) {
+    for (const { r, opening: [l, r2, a, b], kind } of courts) {
       if (kind === "atrium") {
-        const il = l + .08, ir = r - .08, ia = a + .08, ib = b - .08;
+        const il = l + .08, ir = r2 - .08, ia = a + .08, ib = b - .08;
         m.face([[il, -.06, ib], [ir, -.06, ib], [ir, -.06, ia], [il, -.06, ia]], "#528987", 0.96);
-        m.face([[l, -.18, a], [r, -.18, a], [r, .02, a], [l, .02, a]], ivory, 0.9);
-        m.face([[r, -.18, b], [l, -.18, b], [l, .02, b], [r, .02, b]], ivory, 0.86);
+        m.face([[l, -.18, a], [r2, -.18, a], [r2, .02, a], [l, .02, a]], ivory, 0.9);
+        m.face([[r2, -.18, b], [l, -.18, b], [l, .02, b], [r2, .02, b]], ivory, 0.86);
         m.face([[l, -.18, b], [l, -.18, a], [l, .02, a], [l, .02, b]], ivory, 0.88);
-        m.face([[r, -.18, a], [r, -.18, b], [r, .02, b], [r, .02, a]], ivory, 0.88);
-        m.face([[l - .06, .02, a + .06], [r + .06, .02, a + .06], [r + .06, .02, a - .06], [l - .06, .02, a - .06]], ivory, 0.95);
-        m.face([[l - .06, .02, b + .06], [r + .06, .02, b + .06], [r + .06, .02, b - .06], [l - .06, .02, b - .06]], ivory, 0.95);
+        m.face([[r2, -.18, a], [r2, -.18, b], [r2, .02, b], [r2, .02, a]], ivory, 0.88);
+        m.face([[l - .06, .02, a + .06], [r2 + .06, .02, a + .06], [r2 + .06, .02, a - .06], [l - .06, .02, a - .06]], ivory, 0.95);
+        m.face([[l - .06, .02, b + .06], [r2 + .06, .02, b + .06], [r2 + .06, .02, b - .06], [l - .06, .02, b - .06]], ivory, 0.95);
         m.face([[l - .06, .02, b - .06], [l + .06, .02, b - .06], [l + .06, .02, a + .06], [l - .06, .02, a + .06]], ivory, 0.95);
-        m.face([[r - .06, .02, b - .06], [r + .06, .02, b - .06], [r + .06, .02, a + .06], [r - .06, .02, a + .06]], ivory, 0.95);
+        m.face([[r2 - .06, .02, b - .06], [r2 + .06, .02, b - .06], [r2 + .06, .02, a + .06], [r2 - .06, .02, a + .06]], ivory, 0.95);
       } else {
-        m.face([[l, .02, b], [r, .02, b], [r, .02, a], [l, .02, a]], "#65733e", 0.94);
+        m.face([[l, .02, b], [r2, .02, b], [r2, .02, a], [l, .02, a]], finish.pavedCourts?.has(r.id) ? "#958376" : "#65733e", 0.94);
       }
     }
     walls(m, plan.plot, plan.id, 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true);
@@ -364,11 +364,13 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     for (const { r, opening, kind } of courts) {
       m.tag(plan.id + "/" + r.id + "/court");
       if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.wallCap);
+      else if (finish.pavedCourts?.has(r.id)) continue;
       else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap);
       else walledGarden(m, opening);
     }
   }
   for (const room of plan.rooms) {
+    if (detail && room.upper && finish.wallCap !== undefined && (finish.storey ?? 0) >= finish.wallCap - 0.1) continue;
     const key = plan.id + "/" + room.id;
     if (detail) {
       const y = room.upper ? (finish.storey ?? 0) : 0;
@@ -388,7 +390,9 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       }
       m.tag(key + "/fittings");
     }
-    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) furnishings(m, room, detail);
+    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) {
+      if (!finish.customRoom?.(m, room, detail)) furnishings(m, room, detail);
+    }
   }
   return m;
 }

@@ -3,7 +3,10 @@
 import { CITY_UNIT, type CityProjection } from "@noopolis/model";
 import { WAY_PASSAGE } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { orientRing, subtractPolygon } from "../src/worlds/engines/street/layout/city-map-clip.ts";
-import { pointInRing, ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
+import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { nearestOnRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import type { HousePlan, HouseRoom } from "../src/worlds/engines/street/layout/ancient-house-plan.ts";
+import { inFootprint, pointInRing, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import {
   projectLonLatRing, simplifyRing,
   type BakedWay, type P, type PbmpEntity,
@@ -194,4 +197,80 @@ export function snapDanglingSteps(
     }
   }
   return snapped;
+}
+
+/** Relocates inferred street doors probing into an adjacent building onto an unblocked street edge in the same room component. */
+export function relocateBlockedStreetDoors(
+  plan: HousePlan,
+  b: MapBuilding,
+  cx: number,
+  cz: number,
+  cos: number,
+  sin: number,
+  visibleBuildings: readonly MapBuilding[],
+): void {
+  const outerRing = b.rings[0];
+  if (!outerRing?.length) return;
+  const toWorld = (lx: number, lz: number): P => [cx + (lx * cos + lz * sin) / CITY_UNIT, cz + (lx * sin - lz * cos) / CITY_UNIT];
+  const toLocal = (wx: number, wz: number): Point2 => [((wx - cx) * cos + (wz - cz) * sin) * CITY_UNIT, ((wx - cx) * sin - (wz - cz) * cos) * CITY_UNIT];
+  const hitsOther = (probe: P): boolean => visibleBuildings.some(
+    (o) => o !== b && probe[0] >= o.box[0] && probe[0] <= o.box[1] && probe[1] >= o.box[2] && probe[1] <= o.box[3] && inFootprint(probe, o.rings),
+  );
+  const doorBlocked = (lx: number, lz: number): boolean => {
+    const hit = nearestOnRing(toWorld(lx, lz), outerRing);
+    let [nx, nz] = hit.normal;
+    if (pointInRing([hit.at[0] + nx * 0.05, hit.at[1] + nz * 0.05], outerRing)) { nx = -nx; nz = -nz; }
+    return hitsOther([hit.at[0] + nx * 0.45, hit.at[1] + nz * 0.45]);
+  };
+  const openPts: P[] = [];
+  for (let ei = 0; ei < outerRing.length; ei++) {
+    const ea = outerRing[ei]!, eb = outerRing[(ei + 1) % outerRing.length]!, elen = Math.hypot(eb[0] - ea[0], eb[1] - ea[1]);
+    if (elen < 0.35) continue;
+    let nx = (eb[1] - ea[1]) / elen, nz = -(eb[0] - ea[0]) / elen;
+    const mid: P = [(ea[0] + eb[0]) * 0.5, (ea[1] + eb[1]) * 0.5];
+    if (pointInRing([mid[0] + nx * 0.05, mid[1] + nz * 0.05], outerRing)) { nx = -nx; nz = -nz; }
+    for (const t of [0.25, 0.5, 0.75]) {
+      const pt: P = [ea[0] + (eb[0] - ea[0]) * t, ea[1] + (eb[1] - ea[1]) * t];
+      if (!hitsOther([pt[0] + nx * 0.45, pt[1] + nz * 0.45])) openPts.push(pt);
+    }
+  }
+  if (!openPts.length) return;
+  const compOf = (startId: string): Set<string> => {
+    const seen = new Set([startId]), q = [startId];
+    while (q.length) {
+      const cur = q.pop()!;
+      for (const [da, db] of plan.doors) {
+        if (da === "street" || db === "street") continue;
+        if (da === cur && !seen.has(db)) { seen.add(db); q.push(db); }
+        else if (db === cur && !seen.has(da)) { seen.add(da); q.push(da); }
+      }
+    }
+    return seen;
+  };
+  const findBest = (target: HouseRoom, width: number) => {
+    const maxDist = width * 0.5 + 0.14;
+    let best: { pt: Point2; dist: number } | undefined;
+    for (const wp of openPts) {
+      const loc = toLocal(wp[0], wp[1]);
+      const near = nearestOnRing(loc, target.ring);
+      if (near.distance > maxDist * 2) continue;
+      const pt: Point2 = [(loc[0] + near.at[0]) * 0.5, (loc[1] + near.at[1]) * 0.5];
+      if (nearestOnRing(pt, plan.plot).distance >= maxDist || nearestOnRing(pt, target.ring).distance >= maxDist) continue;
+      if (doorBlocked(pt[0], pt[1])) continue;
+      if (!best || near.distance < best.dist) best = { pt, dist: near.distance };
+    }
+    return best;
+  };
+  for (let i = plan.doors.length - 1; i >= 0; i--) {
+    const d = plan.doors[i]!;
+    if (d[0] !== "street" || !doorBlocked(d[2], d[3])) continue;
+    const rm = plan.rooms.find((r) => r.id === d[1]);
+    if (!rm) continue;
+    const best = findBest(rm, d[4]);
+    if (best) { d[2] = best.pt[0]; d[3] = best.pt[1]; continue; }
+    const sameComp = compOf(rm.id);
+    const alt = plan.rooms.filter((r) => sameComp.has(r.id)).map((r) => ({ r, hit: findBest(r, d[4]) }))
+      .filter((x) => x.hit).sort((a, c) => a.hit!.dist - c.hit!.dist)[0];
+    if (alt?.hit) { d[1] = alt.r.id; d[2] = alt.hit.pt[0]; d[3] = alt.hit.pt[1]; }
+  }
 }

@@ -16,9 +16,10 @@ import {
 } from "./city-map-bake-pompeii-data.ts";
 import {
   OPEN_COVERS, OSM_MONUMENT_SPECS, PBMP_LABEL_OVERRIDES, POMPEII_GATE_SPECS,
-  buildGateRing, buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, keepOsmTree,
-  loadOpenHouseGardens, normalizeOsmMonumentRing,
+  buildGateRing, buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels,
+  encodePompeiiMapFile, keepOsmTree, loadOpenHouseGardens, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
+import { appendDeferredParcels, emitDeferredParcels } from "./city-map-bake-pompeii-parcels.ts";
 import {
   applyAffinePoint, applyAffineRing, applyMeasuredStreetWidths, dropIsolatedWallStubs,
   filterStandingWalls, fitOsmToPlodAffine, makeRingEntry, overlapsAnyPolygon, type RingEntry,
@@ -123,7 +124,6 @@ for (const spec of OSM_MONUMENT_SPECS) {
   protectedRings.push(entry);
 }
 const osmMonumentCount = buildings.length;
-
 // The smaller component of r8-i2-p13 fits the middle hall between the two apsidal offices.
 {
   const lot = props.find((p) => p.id === "r8-i2-p13");
@@ -193,6 +193,8 @@ for (const p of props) {
     }
   }
 }
+// Mensa Ponderaria and space-only shops: registered now, appended last so no building index moves.
+const deferredParcels = emitDeferredParcels(spaces, proj, buildings, { parcel: parcelRings, solid: solidParcelRings, protect: protectedRings });
 const clippedMonuments = clipOsmMonumentsToParcels(buildings, osmMonumentCount, solidParcelRings, osmMonumentRings, protectedRings, recordLandmark);
 if (clippedMonuments) console.log(`OSM monuments clipped clear of surveyed P-LOD parcels: ${clippedMonuments}`);
 
@@ -343,8 +345,7 @@ for (const g of infill.gardens) {
 for (const w of filterInfillWays(infill.ways, [...solidParcelRings, ...osmMonumentRings])) ways.push(w);
 
 // Pedestrian crossings across the Forum plaza so every Forum landmark connects directly.
-const fS = proj.point([40.74892, 14.48495]), fM = proj.point([40.74942, 14.48476]), fN = proj.point([40.74985, 14.48458]);
-const fW = proj.point([40.74938, 14.48445]), fE = proj.point([40.74946, 14.48512]);
+const fS = proj.point([40.74892, 14.48495]), fM = proj.point([40.74942, 14.48476]), fN = proj.point([40.74985, 14.48458]), fW = proj.point([40.74938, 14.48445]), fE = proj.point([40.74946, 14.48512]);
 ways.push(
   { kind: "pedestrian", flags: 0, layer: 0, name: "Forum of Pompeii", widthDm: 46, lanes: 1, points: [fS, fM, fN] },
   { kind: "pedestrian", flags: 0, layer: 0, name: "Forum of Pompeii", widthDm: 40, lanes: 1, points: [fW, fM, fE] },
@@ -382,6 +383,7 @@ for (const w of ways) {
 appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildings, trees, mapOsmPoint, viaMarinaWestEnd);
 const joinedComponents = connectStreetComponents(ways, footwayBlockers, 10.0);
 if (joinedComponents) console.log(`Connected street components: ${joinedComponents} links`);
+appendDeferredParcels(deferredParcels, buildings, propIdsByIndex, pushBox, recordLandmark);
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file = encodePompeiiMapFile({
   attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM); Paintings atlas (ancient-paintings.ktx2, CC BY-SA 3.0): Achilles and Briseis by Sailko, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; https://creativecommons.org/licenses/by-sa/3.0/; changes: crop, KTX2 layer 12)",
