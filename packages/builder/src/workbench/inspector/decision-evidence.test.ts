@@ -55,3 +55,25 @@ describe("decision evidence", () => {
     expect(readMoment("https://x.test/?moment=anneke~own~-1")).toBeNull();
   });
 });
+
+describe("a saved moment past the live view's latest 60 records", () => {
+  it("keeps its own records from everything the browser keeps", async () => {
+    const { getAgentPov, povRecords, recordLiveFrame, resetAgentPov } = await import("./agent-pov.ts");
+    const kit = { id: "kit", name: "Kit Vos", role: "Reporter", story: "", goal: "", instructions: "", teamIds: [], tools: [] };
+    const society = { id: "press", name: "Press", description: "", teams: [], people: [kit], relations: [] };
+    resetAgentPov();
+    for (let tick = 1; tick <= 100; tick++) {
+      recordLiveFrame({
+        type: "frame", simTime: tick, localMinute: 480 + tick,
+        frame: { tick, loop: 0, agents: [{ id: "kit", place: "desk" }] },
+        events: [], messages: [{ from: "kit", text: "Line " + tick, status: "delivered" }], actResults: [], done: false, warnings: [],
+      }, society, { places: { desk: { label: "Newsroom" } }, settings: { roadLabels: {} } });
+    }
+    expect(getAgentPov(society, kit).feed.some((e) => e.text === "Line 5")).toBe(false);
+    const feed = povRecords(society, "kit");
+    const saved = decisionEvidence({ name: kit.name, feed, deeds: [], view: "own", time: "08:05", tick: 100, cutoff: 5 });
+    expect(saved.facts.at(-1)?.text).toBe("Line 5");
+    expect(saved.facts.every((f) => f.tick <= 5)).toBe(true);
+    resetAgentPov();
+  });
+});

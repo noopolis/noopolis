@@ -54,3 +54,22 @@
 }
 .ds-panel-foot .v33-evidence-save { flex: none; width: auto; }
 .v33-evidence-save .icon, .v33-evidence-back .icon { width: 16px; height: 16px; }
+
+/* The evidence bar takes the playback bar's place while What changed? is open; the playback bar is hidden, not removed. */
+body[data-evidence-bar] .live-dock { visibility: hidden; }
+.v33-evidence-bar {
+  position: fixed; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-2);
+  padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-lg);
+  background: var(--v33-panel); box-shadow: var(--v33-shadow); color: var(--ink-strong); font-variant-numeric: tabular-nums;
+}
+.v33-evidence-bar[data-placed="edge"] { left: 16px; right: 16px; bottom: 16px; height: 60px; }
+.v33-evidence-bar b { font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap; }
+.v33-evidence-bar button {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-strong);
+  font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-evidence-bar button:hover { background: var(--soft-hover); }
+.v33-evidence-bar .icon { flex: none; width: 18px; height: 18px; }
+.v33-evidence-bar-person { justify-self: start; }
+.v33-evidence-bar-go { justify-self: end; }

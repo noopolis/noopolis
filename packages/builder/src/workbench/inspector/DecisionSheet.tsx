@@ -5,7 +5,9 @@ import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
 import { momentUrl, recentDeeds } from "../shared/index.ts";
-import type { AgentPovSnapshot } from "./agent-pov.ts";
+import { povRecords, type AgentPovSnapshot } from "./agent-pov.ts";
+import { POV_KEEP } from "./pov-history.ts";
+import { EvidenceBar } from "./EvidenceBar.tsx";
 import { decisionEvidence, type EvidenceFact, type EvidenceView } from "./decision-evidence.ts";
 import { decisionState, setDecisionState } from "./decision-state.ts";
 import { firstNameOf, type PersonViewId } from "./person-sheet.ts";
@@ -42,9 +44,13 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
   const state = decisionState(person.id);
   const evidenceView: EvidenceView = view === "known" ? "own" : view === "decision" ? "observer" : state.origin;
   const deeds = recentDeeds(society.id, person.id);
+  // Every record this browser keeps, not only the live view's latest 60, so an older saved moment keeps its own.
+  const records = povRecords(society, person.id);
   const time = state.cutoff === undefined ? pov.time
-    : pov.feed.find((entry) => entry.tick <= state.cutoff!)?.time ?? pov.time;
-  const evidence = decisionEvidence({ name: person.name, feed: pov.feed, deeds, view: evidenceView, time, tick: pov.tick, cutoff: state.cutoff });
+    : records.find((entry) => entry.tick <= state.cutoff!)?.time ?? pov.time;
+  // At the keep limit the oldest records are gone: a moment from before them cannot show what it held.
+  const dropped = records.length >= POV_KEEP && state.cutoff !== undefined && (records.at(-1)?.tick ?? 0) > state.cutoff;
+  const evidence = decisionEvidence({ name: person.name, feed: records, deeds, view: evidenceView, time, tick: pov.tick, cutoff: state.cutoff });
   const openFact = (fact: EvidenceFact): void => {
     setDecisionState(person.id, { origin: evidenceView, fact });
     onNavigate("decision-fact");
@@ -59,16 +65,17 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
     setDecisionState(person.id, { origin: evidenceView, saved, cutoff: saved.tick });
     onNavigate("decision-saved");
   };
-  const saveButton = (
-    <button type="button" className="v33-evidence-save" data-v33-decision="save" onClick={save}>
-      <Icon name="document" />Save moment
-    </button>
+  const reading = view === "decision" || view === "known";
+  const bar = (
+    <EvidenceBar name={first} moment={time + " · " + (state.cutoff === undefined ? "Live" : "Recorded")} onPerson={() => onNavigate("overview")}
+      action={reading ? { id: "save", label: "Save moment", icon: "document", run: save }
+        : { id: "evidence", label: "Evidence", icon: "eye", run: () => onNavigate(viewOf(state.origin)) }} />
   );
 
   if (view === "decision-fact" && state.fact) {
     const fact = state.fact;
     return (
-      <PanelBody label={fact.source} foot={
+      <>{bar}<PanelBody label={fact.source} foot={
         <button type="button" className="v33-evidence-back" onClick={() => onNavigate(viewOf(state.origin))}>
           <Icon name="left" />Back to evidence
         </button>
@@ -86,14 +93,14 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
             </button>
           )}
         </div>
-      </PanelBody>
+      </PanelBody></>
     );
   }
 
   if (view === "decision-saved" && state.saved) {
     const saved = state.saved, own = saved.view === "own";
     return (
-      <PanelBody label="Moment saved" foot={
+      <>{bar}<PanelBody label="Moment saved" foot={
         <button type="button" className="v33-cta-btn" data-v33-decision="reopen" onClick={() => {
           setDecisionState(person.id, { origin: saved.view, cutoff: saved.tick, fact: null });
           onNavigate(viewOf(saved.view));
@@ -109,15 +116,15 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
             {own ? "Local link · Only " + first + "’s records through " + time + "." : "Local link · Records from this browser through " + time + ". Later actions unknown."}
           </small>
         </div>
-      </PanelBody>
+      </PanelBody></>
     );
   }
 
   const own = evidenceView === "own";
   return (
-    <PanelBody label="What changed?" foot={own
-      ? <div className="v33-evidence-foot"><small>Resident view · Observer notes hidden</small>{saveButton}</div>
-      : <div className="v33-evidence-foot"><small>{state.cutoff === undefined ? "Live · Follows the clock" : "Cut at " + time}</small>{saveButton}</div>}>
+    <>{bar}<PanelBody label="What changed?" foot={own
+      ? <div className="v33-evidence-foot"><small>Resident view · Observer notes hidden</small></div>
+      : <div className="v33-evidence-foot"><small>{state.cutoff === undefined ? "Live · Follows the clock" : "Cut at " + time}</small></div>}>
       <div className="v33-evidence" data-evidence-view={evidenceView} data-facts={evidence.facts.length}>
         <div className="v33-evidence-views" role="group" aria-label="Whose evidence">
           <button type="button" aria-pressed={!own} onClick={() => switchTo("observer")}><Icon name="eye" />Observer</button>
@@ -135,6 +142,11 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
           ))}
         </div>
         <small className="v33-evidence-note">{evidence.footnote}</small>
+        {dropped && (
+          <small className="v33-evidence-note" data-v33-decision="dropped">
+            {"This browser keeps the latest " + POV_KEEP + " records of " + first + ". Older ones from this moment are gone."}
+          </small>
+        )}
         {state.cutoff !== undefined && pov.tick < state.cutoff && (
           <small className="v33-evidence-note" data-v33-decision="ahead">
             This run has not reached the saved moment yet. Records show as the session plays or resumes.
@@ -149,6 +161,6 @@ export function DecisionSheet({ view, society, person, pov, onNavigate }: Decisi
           </button>
         )}
       </div>
-    </PanelBody>
+    </PanelBody></>
   );
 }

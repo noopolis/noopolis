@@ -1,6 +1,9 @@
 import { sessionDisk } from "../../simulation/live/index.ts";
 import type { FeedPart } from "../shared/index.ts";
 
+/** How many live-view entries this browser keeps a person, in memory and on disk; older ones are dropped. */
+export const POV_KEEP = 1024;
+
 export type PovKind = "perception" | "feeling" | "thought" | "speech" | "action" | "tool";
 export interface PovEntry {
   id: string;
@@ -39,7 +42,7 @@ export async function saveProfileHistory(project: string, tick: number, previous
     let count = 0;
     while (entries[count]?.tick === tick) count++;
     if (count) store.put({ id, entries: entries.slice(0, count) } satisfies SavedEntries, [project, id, tick]);
-    if (count && entries.length >= 1024) store.delete(IDBKeyRange.bound([project, id, 0], [project, id, entries.at(-1)!.tick], false, true));
+    if (count && entries.length >= POV_KEEP) store.delete(IDBKeyRange.bound([project, id, 0], [project, id, entries.at(-1)!.tick], false, true));
   }
 }
 
@@ -58,7 +61,7 @@ export async function readProfileHistory(project: string) {
         seq = Math.max(seq, row.seq);
       } else agents.get(row.id)?.entries.unshift(...row.entries);
     }
-    for (const state of agents.values()) state.entries = state.entries.slice(0, 1024);
+    for (const state of agents.values()) state.entries = state.entries.slice(0, POV_KEEP);
   }
   return { agents, seq };
 }

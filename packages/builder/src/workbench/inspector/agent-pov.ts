@@ -23,7 +23,7 @@ import {
   type UtilityDecision,
 } from "./agent-needs.ts";
 
-import { readProfileHistory, saveProfileHistory, type AgentMemoryState, type PovEntry } from "./pov-history.ts";
+import { POV_KEEP, readProfileHistory, saveProfileHistory, type AgentMemoryState, type PovEntry } from "./pov-history.ts";
 export type { PovEntry, PovKind } from "./pov-history.ts";
 
 export interface AgentPovSnapshot {
@@ -97,7 +97,7 @@ const pushEntry = (state: AgentMemoryState, entry: Omit<PovEntry, "id">): void =
   const prev = state.entries[0];
   if (prev && prev.kind === entry.kind && prev.text === entry.text && prev.tick === entry.tick) return;
   state.entries.unshift({ ...entry, id: `pov-${++seq}` });
-  if (state.entries.length > 1024) state.entries.length = 1024;
+  if (state.entries.length > POV_KEEP) state.entries.length = POV_KEEP;
 };
 
 const toNeedsFrame = (data: FrameReply): LiveNeedsFrameInput => ({
@@ -317,6 +317,14 @@ export function povMoment(society: Society, personId: string): { live: boolean; 
   const frame = store.projectId === society.id ? replay ?? store.frame : null;
   return { live: !!frame, replaying: !!replay && frame === replay, tick: frame?.frame.tick ?? 0, agent: frame?.frame.agents.find((a) => a.id === personId),
     minute: frame?.frame.daylight?.minute ?? frame?.localMinute ?? society.liveSession?.startMinute ?? 540 };
+}
+
+/** Every entry this browser keeps for one person (up to POV_KEEP, newest first), up to the frame shown. The live view
+ * shows the latest 60; What changed? reads them all, so a saved moment keeps its records while the run goes on. */
+export function povRecords(society: Society, personId: string): readonly PovEntry[] {
+  const frame = store.projectId === society.id ? replay ?? store.frame : null;
+  const entries = store.projectId === society.id ? store.agents.get(personId)?.entries ?? [] : [];
+  return frame ? entries.filter((entry) => entry.tick <= frame.frame.tick) : entries;
 }
 
 export function getAgentPov(society: Society, person: Person): AgentPovSnapshot {
