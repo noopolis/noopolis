@@ -174,7 +174,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       out.push({ shape: vertices(mesh), at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink, roomLight: item.roomLight,
         deformation: rig?.deformation ?? item.deformation ?? null, gait: rig?.gait ?? mesh.gait, palette: item.palette, normals: mesh.normals,
         frame: mesh.idleFrame, bones: mesh.skin && bones(mesh), pose: item.pose, surface: mesh.surfaceData, triangleIndices: mesh.triangleIndices,
-        cabin: item.cabin });
+        cabin: item.cabin, character: item.character });
     }
     return out;
   };

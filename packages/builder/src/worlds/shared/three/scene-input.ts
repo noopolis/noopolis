@@ -1,6 +1,6 @@
 // What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
 // traffic bodies and the street's district titles. The three.js and software painters both read these.
-import type { Palette, Point, VehicleRig } from "../layout/index.ts";
+import type { Palette, PersonCharacterDraw, Point, VehicleRig } from "../layout/index.ts";
 import type { BackdropFocus, CityMesh, MeshFace } from "./city-mesh.ts";
 
 export type SceneMesh = CityMesh;
@@ -39,6 +39,8 @@ export interface TrafficItem {
   rig?: VehicleRig | undefined;
   // A posed person's bone matrices (body-pose.ts skinMatrices), for a model that has a skin.
   pose?: Float32Array | undefined;
+  // The authored character a person part stands for (person-glb-layer.ts).
+  character?: PersonCharacterDraw | undefined;
 }
 
 // The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's

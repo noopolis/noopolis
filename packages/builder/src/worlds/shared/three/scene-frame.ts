@@ -6,7 +6,7 @@ import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeFrame } from "./tree-field.ts";
-import type { BodyGait, Palette, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
+import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -39,6 +39,8 @@ export interface BodyInstance {
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;
+  // A person who wears an authored character, drawn as it once it is in (person-glb-layer.ts).
+  character?: PersonCharacterDraw | undefined;
 }
 
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.

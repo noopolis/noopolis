@@ -1,4 +1,4 @@
-import type { BedMotion, BodyActivity, Palette, Point, RestTag, RobotHardware, VehicleRig } from "../layout/index.ts";
+import type { BedMotion, BodyActivity, Palette, PersonCharacterDraw, Point, RestTag, RobotHardware, VehicleRig } from "../layout/index.ts";
 import type { LookModel } from "./body-look-models.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Tray } from "./worn-look.ts";
@@ -86,4 +86,6 @@ export interface BodyPart {
   rig?: VehicleRig | undefined;
   // Its bone matrices, when the body is posed at rest (body-acting.ts).
   pose?: Float32Array | undefined;
+  // The authored character this part of a person stands for (person-glb-layer.ts).
+  character?: PersonCharacterDraw | undefined;
 }

@@ -13,6 +13,8 @@ import { SkyDraws } from "./sky-draws.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
+import { PersonLayer } from "./person-glb-layer.ts";
+import { loadCharacterFile } from "#person-characters";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
@@ -67,6 +69,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
+  // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
+  const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -203,9 +207,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const part of parts) emit(part, material);
       return;
     }
-    opacity(draw.alpha, parts, bodies.draw(draw.bodies), draw.indoor);
+    opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor);
   }
-  function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items)); }
+  function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(people.others(items))); }
   function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
@@ -240,7 +244,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
-      far.begin(frame); bodies.begin();
+      far.begin(frame); bodies.begin(); people.begin();
       sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
@@ -308,6 +312,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
+      people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
@@ -383,7 +388,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       programs.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

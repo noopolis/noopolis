@@ -4,13 +4,13 @@ import { distantPerson } from "./look-person-distant.ts";
 import { readyBodyGeometry } from "./body-build-budget.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
-import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
+import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
-import type { FaceExpression, WornNow } from "../../core/index.ts";
-import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
+import type { FaceExpression, ProfileLook, WornNow } from "../../core/index.ts";
+import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { isPhoneScreen, type PhoneScreen, type Point, type SceneCamera } from "../layout/index.ts";
+import { isPhoneScreen, type PersonCharacterDraw, type PhoneScreen, type Point, type SceneCamera } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { crowdStride, peopleMotion } from "./people-motion.ts";
@@ -168,6 +168,14 @@ function turnOf({ body, item }: { body: RobotBody; item: ItemFields }): readonly
   return body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
 }
 
+// A person's standing leg (hip to knee to ankle) in units of the look drawn at `size`: what sizes the character that
+// replaces it, so it is the same height sitting, standing and asleep. A bed draws the standing model at its own size.
+function standingLegs(look: LookModel, id: string, scale: number, size: number, bed: boolean, profile: ProfileLook | undefined): number | undefined {
+  const standing = look.pose === "standing" ? look : lookModel("person", id, "standing", look.child, undefined, profile);
+  const skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
+  return standing && skin && restLegLength(skin.rest) * (bed ? 1 : restingSize(standing, scale) / size);
+}
+
 function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
   dress: WornLook | undefined, face: FaceExpression | undefined, acting: FrameActing): BodyPart[] {
   const { body, item, idle, id, at, scale } = candidate;
@@ -208,8 +216,14 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     }
     const deformation = signals && !pose ? packIdle(signals) : undefined;
     const things = resting?.props.flatMap((prop) => look.prop(prop, prop === "phone" || prop === "meme" ? acting.phone?.(id) : undefined) ?? []) ?? [];
-    return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
-      ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }) }));
+    // A person who wears an authored character is drawn as it once it is in; the props stay the look's.
+    const worn = look.look === "person" ? looks?.character?.(id) : undefined;
+    const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, id, rest: skin.rest, measures: skin.measures, pose,
+      legs: standingLegs(look, id, scale, size, !!bed, profile) ?? restLegLength(skin.rest),
+      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0 } : undefined;
+    return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
+      ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
+      ...(character && i < meshes.length && { character }) }));
   }
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;

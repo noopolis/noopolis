@@ -80,6 +80,7 @@ export * from "./body-idle.ts";
 export * from "./body-idle-pose.ts";
 export * from "./body-skeleton.ts";
 export * from "./body-pose.ts";
+export * from "./person-rig-targets.ts";
 export * from "./bed-motion.ts";
 export * from "./rest-poses.ts";
 export * from "./home-place.ts";

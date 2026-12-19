@@ -6,7 +6,12 @@ import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks">;
 
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
-export type LiveLooks = BodyLookOf & { profile?: (id: string) => ProfileLook | undefined; hasPerson?: boolean };
+export type LiveLooks = BodyLookOf & {
+  profile?: (id: string) => ProfileLook | undefined;
+  // The authored character a person wears over its person look (person.character), by agent id.
+  character?: (id: string) => string | undefined;
+  hasPerson?: boolean;
+};
 
 // Lookups between two reads of the clock: a crowd asks for every walker's look each frame, and the clock costs more
 // than the lookup.
@@ -16,12 +21,13 @@ const LOOKUPS_PER_CHECK = 64;
  * wherever none is chosen. */
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
+  let worn: ReadonlyMap<string, string> = new Map();
   let lookups = 0;
   const hasPerson = (project.bodyLooks?.mix?.some((entry) => entry.look === "person" && entry.share > 0) ?? false)
     || project.people.some((person) => person.bodyLook === "person");
   const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
     project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
-      (p.appearance ? JSON.stringify(p.appearance) : "")).join(",");
+      (p.appearance ? JSON.stringify(p.appearance) : "") + ":" + (p.character ?? "")).join(",");
   const fresh = (): void => {
     if (key !== undefined && ++lookups < LOOKUPS_PER_CHECK) return;
     lookups = 0;
@@ -29,7 +35,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     if (at - checked <= 200) return;
     checked = at;
     const next = stamp();
-    if (next !== key) { key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people); }
+    if (next !== key) {
+      key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people);
+      worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
+    }
   };
   const looks: LiveLooks = (id) => {
     fresh();
@@ -38,6 +47,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   looks.profile = (id) => {
     fresh();
     return shown.get(id);
+  };
+  looks.character = (id) => {
+    fresh();
+    return worn.get(id);
   };
   looks.hasPerson = hasPerson;
   return looks;

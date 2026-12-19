@@ -94,6 +94,10 @@
       "browser": "./src/worlds/shared/three/body-files-browser.ts",
       "default": "./src/worlds/shared/three/body-files-node.ts"
     },
+    "#person-characters": {
+      "browser": "./src/worlds/shared/three/person-files-browser.ts",
+      "default": "./src/worlds/shared/three/person-files-node.ts"
+    },
     "#engine-payload": {
       "browser": "./src/simulation/live/engine-payload-browser.ts",
       "default": "./src/simulation/live/engine-payload.ts"
