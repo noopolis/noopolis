@@ -1,6 +1,7 @@
 import {
   sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera,
 } from "../../../shared/layout/index.ts";
+import type { WorldInspect } from "../../../core/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { findUndergroundStation, undergroundStationId } from "../layout/city-map-underground.ts";
@@ -146,4 +147,19 @@ export function openStreetPlace(id: string, roomKey: string | undefined, target:
     return unit ? target.go(unit.id) : target.go(target.projectId, null, building);
   }
   return target.go(key);
+}
+
+// While someone is followed, opening a place points the follow's floor at its building and inspects it; the camera
+// stays on the person.
+export function pointWhileFollowing(id: string, target: { city: DrawnStreetScene; ui: StreetUi; inspect: WorldInspect;
+  floorIndex(building: StreetBuilding): number; sync(): void; draw(): void }): void {
+  const { city, ui } = target, building = city.buildings.get(id) ?? city.places.get(id)?.building;
+  if (building && building.kind !== "park") {
+    ui.cityTarget = building.id;
+    if (ui.cityFloorPlace !== building.id) Object.assign(ui, { cityFloorPlace: building.id, cityFloor: 0 });
+    target.sync();
+    target.draw();
+  }
+  const unit = building && !city.places.has(id) ? (building.unitSites.find(unit => unit.floor === target.floorIndex(building)) || building.unitSites[0]) : undefined;
+  target.inspect(unit?.id || id, false, true, true);
 }

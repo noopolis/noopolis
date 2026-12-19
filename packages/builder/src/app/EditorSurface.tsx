@@ -4,7 +4,7 @@
 // view keeps the first pane mounted.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
+import { CanvasPane, overviewFrame, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
 import type { WorldDebug } from "../worlds/contract/index.ts";
 import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
 import { WorldPane, WorldToolsDock, type WorldMount } from "../workbench/world-pane/index.ts";
@@ -114,12 +114,14 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
   }, [editor, onMount]);
   const worldHidden = hidden(ui.view, "world"), canvasHidden = hidden(ui.view, "canvas");
   const rumor = React.useMemo(() => rumorOptions(location.search), []);
+  // In Split the world frames what the Team graph overview beside it shows.
+  const frame = React.useMemo(() => overviewFrame(project), [project, revision]);
   return <>
     <div className="editor-deck" data-view={ui.view}>
       <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
         {!worldHidden && <div className="live-mount" ref={attachDock} />}
         {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
-          actions={tools} onMount={onWorld} />}
+          actions={tools} onMount={onWorld} frame={ui.view === "split" ? frame : undefined} />}
         {!worldHidden && overlay}
         {!worldHidden && rumor && <RumorOverlay options={rumor} />}
       </section>

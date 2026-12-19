@@ -30,6 +30,8 @@ export interface WorldPaneProps {
   // The app actions the engine calls (focusChanged, visitScene, persist, ...).
   actions: object;
   previewTitle?: string | undefined;
+  // Places the world frames together while its camera is still the opening one (Split frames the graph's overview).
+  frame?: readonly string[] | undefined;
   onMount(mount: WorldMount | null): void;
 }
 
@@ -63,11 +65,22 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   // A group choosing its building on the map makes the world a chooser, in this mount and every one after it.
   const choice = React.useRef(placeChoice(ui));
   choice.current = placeChoice(ui);
+  // Frames the places once a mount, and only on the camera the world opened with: a view someone moved stays put.
+  const framing = React.useRef({ ids: props.frame, done: -1 });
+  framing.current.ids = props.frame;
+  const frameOnce = React.useCallback((mount: Mounted | null, view: ProjectView) => {
+    const { ids, done } = framing.current, camera = view as ProjectView & { zoom?: number; cityAnchor?: unknown };
+    if (!mount || !ids?.length || done === mount.generation) return;
+    if ((camera.zoom ?? 1) !== 1 || camera.cityAnchor || mount.graph.frame(ids, coveredBelow(mount.liveMount))) framing.current.done = mount.generation;
+  }, []);
+  const view = React.useRef(ui);
+  view.current = ui;
   const register = React.useCallback((mount: Mounted | null) => {
     current.current = mount;
     mount?.graph.choosePlace(choice.current);
+    frameOnce(mount, view.current);
     onMount.current(mount);
-  }, []);
+  }, [frameOnce]);
   React.useLayoutEffect(() => {
     const mounted = current.current;
     if (!mounted || mounted.generation !== generation || !keep) return;
@@ -80,6 +93,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
     }
     mounted.selected = ui.selected;
     mounted.graph.choosePlace(choice.current);
+    frameOnce(mounted, ui);
   });
   return <>
     <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
@@ -260,4 +274,12 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
   }, []);
   // The engine owns the markup once it is drawn, so it is never drawn again.
   return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} worldBuilderOpen={ui.worldBuilderOpen} stage={stage} />, []);
+}
+
+// How much of the world pane's bottom the graph pane covers (a phone's Split stacks the graph over the world).
+function coveredBelow(inside: HTMLElement | null): number {
+  const pane = inside?.closest("[data-pane]"), graph = pane?.parentElement?.querySelector('[data-pane="canvas"]');
+  if (!pane || !graph) return 0;
+  const world = pane.getBoundingClientRect(), over = graph.getBoundingClientRect();
+  return over.left < world.right - 1 && over.top > world.top ? Math.max(0, world.bottom - over.top) : 0;
 }

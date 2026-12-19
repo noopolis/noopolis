@@ -18,6 +18,8 @@ export interface CityLabelUi {
   cityPlan?: boolean | undefined;
   showVitals?: boolean | undefined;
   showSentiments?: boolean | undefined;
+  // Places a framing pinned (the Split overview's): their pins show even where the map letters their names.
+  cityPinned?: readonly string[] | null | undefined;
   zoom: number;
 }
 // A name set into the mesh: the button follows it when the signs are used.
@@ -214,6 +216,11 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
         ? "districts"
         : "places";
     if (mode !== nextMode) setLabels(nextMode, inside, visitors);
+    // A place pin shows the selection where it stands, without rebuilding the labels.
+    for (const n of labels) if (n.place) {
+      n.el.classList.toggle("chosen", n.id === u.selected);
+      n.el.classList.toggle("pinned", !!n.id && !!u.cityPinned?.includes(n.id));
+    }
     const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
     const names = namesShown();
     const at = labels.map(n => {

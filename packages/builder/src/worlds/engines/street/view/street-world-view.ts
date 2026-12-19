@@ -17,7 +17,8 @@ import { streetCameraModes } from "./street-camera-modes.ts";
 import { occludingBuildings } from "./street-occluders.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
-import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
+import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, pointWhileFollowing, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
+import { frameStreetPlaces } from "./street-frame-places.ts";
 import { mountStreetMinimap } from "./street-minimap.ts";
 import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, captureEyeCamera, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
@@ -285,21 +286,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function open(id: string, roomKey?: string): void {
     if (floors.open(id)) return;
     const targetId = id.startsWith("@region/") ? id.slice(8) : id;
-    if (follow.active) {
-      if (project.people.some(p => p.id === targetId)) return inspect(targetId, true, true, true);
-      const building = buildings.get(targetId) ?? places.get(targetId)?.building;
-      if (building && building.kind !== "park") {
-        ui.cityTarget = building.id;
-        if (ui.cityFloorPlace !== building.id) {
-          ui.cityFloorPlace = building.id;
-          ui.cityFloor = 0;
-        }
-        follow.sync();
-        draw();
-      }
-      const unit = building && !places.has(targetId) ? (building.unitSites.find(unit => unit.floor === floorIndex(building)) || building.unitSites[0]) : undefined;
-      return inspect(unit?.id || targetId, false, true, true);
-    }
+    if (follow.active && project.people.some(p => p.id === targetId)) return inspect(targetId, true, true, true);
+    if (follow.active) return pointWhileFollowing(targetId, { city, ui, inspect, floorIndex, sync: () => follow.sync(), draw });
     if (project.people.some(p => p.id === targetId)) inspect(targetId, true);
     else openPlace(id, roomKey);
   }
@@ -372,6 +360,12 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     // The place, district or traveller under a point in canvas pixels.
     pick: ({ x, y }: WorldPoint): string | null => { const actor = live.actorAt(x, y); return live.districtAt(x, y) || actorId(actor) || (camera && placeAt(mesh, camera, x, y, overlay ?? (fadedIds ? { layers: [], ghostIds: fadedIds } : null))) || null; },
     focus: (id: string) => { go(id, null, null, false); },
+    // Frames places on the whole world without opening one, unless a place, district or follow already holds the view.
+    frame(ids: readonly string[], bottom = 0): boolean {
+      if (target || district || landmark || follow.active || !frameStreetPlaces(ids, { ui, homeBounds, homeHeight: city.height,
+        w: space.clientWidth, h: space.clientHeight, bottom, building: id => places.get(id)?.building ?? buildings.get(id) })) return false;
+      halt(); flight.cancel(); draw(); return true;
+    },
     follow(id: string): boolean { return !follow.active && destinations.some(p => p.id === id) && go(id, ui.selected); },
     followAgent(id: string, name?: string): boolean {
       const person = project.people.find(p => p.id === id);

@@ -20,6 +20,8 @@ export interface WorldGraph {
   followAgent(id: string, name?: string): boolean;
   // Flies the camera to a place or group and opens it.
   visitPlace(id: string): boolean;
+  // Frames places together on the whole world (the Team graph overview's, beside it in Split); false when it cannot.
+  frame(ids: readonly string[], bottom?: number): boolean;
   // Starts or stops choosing a new group's building on a real city's map.
   choosePlace(choice: PlaceChoice | null): void;
   // The debug pointer's view of the world (`?debug`), or null when the engine offers none.
@@ -47,6 +49,7 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     follow: (id) => !!call("follow", id),
     followAgent: (id, name) => !!call("followAgent", id, name),
     visitPlace: (id) => !!call("visitPlace", id),
+    frame: (ids, bottom) => !!call("frame", ids, bottom),
     choosePlace: (choice) => void call("choosePlace", choice),
     debug: () => scene.debug?.() ?? null,
     dispose: () => void call("dispose"),
@@ -58,5 +61,5 @@ export function worldGraph(scene: MountedScene): WorldGraph {
 export function pendingGraph(owner: string): WorldGraph {
   const idle = (): void => {};
   return { owner, canFocus: false, draw: idle, resize: idle, zoom: idle, fit: idle, focus: idle, select: idle, setLiveFrame: idle,
-    follow: () => false, followAgent: () => false, visitPlace: () => false, choosePlace: idle, debug: () => null, dispose: idle };
+    follow: () => false, followAgent: () => false, visitPlace: () => false, frame: () => false, choosePlace: idle, debug: () => null, dispose: idle };
 }
