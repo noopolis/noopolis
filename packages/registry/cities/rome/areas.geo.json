@@ -9,7 +9,9 @@
         "type": "Polygon",
         "coordinates": [[
           [12.4605, 41.8718],
-          [12.4988, 41.8718],
+          [12.5135, 41.8718],
+          [12.5135, 41.8898],
+          [12.4988, 41.8898],
           [12.4988, 41.9122],
           [12.4605, 41.9122],
           [12.4605, 41.8718]
@@ -1050,6 +1052,174 @@
       "id": "aurelian-wall-appia-approach",
       "properties": { "role": "landmark", "name": "Aurelian Wall Appia Approach", "late": true },
       "geometry": { "type": "Point", "coordinates": [12.49784, 41.87327] }
+    },
+    {
+      "type": "Feature",
+      "id": "caelian-district",
+      "properties": { "role": "district", "name": "Caelian, Lateran & Porta Capena", "late": true, "outer": true },
+      "geometry": { "type": "Polygon", "coordinates": [[[12.4895, 41.8718], [12.5135, 41.8718], [12.5135, 41.8898], [12.4895, 41.8898], [12.4895, 41.8718]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "claudium",
+      "properties": { "role": "landmark", "name": "Claudium", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49337, 41.88759] }
+    },
+    {
+      "type": "Feature",
+      "id": "macellum-magnum",
+      "properties": { "role": "landmark", "name": "Macellum Magnum", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49694, 41.88487] }
+    },
+    {
+      "type": "Feature",
+      "id": "case-romane-celio",
+      "properties": { "role": "landmark", "name": "Case Romane del Celio", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49188, 41.88641] }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-peregrina",
+      "properties": { "role": "landmark", "name": "Castra Peregrina", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4958, 41.8873] }
+    },
+    {
+      "type": "Feature",
+      "id": "statio-vigilum-v",
+      "properties": { "role": "landmark", "name": "Statio Cohortis V Vigilum", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49598, 41.88475] }
+    },
+    {
+      "type": "Feature",
+      "id": "basilica-hilariana",
+      "properties": { "role": "landmark", "name": "Basilica Hilariana", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49662, 41.88582] }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-dolabellae",
+      "properties": { "role": "landmark", "name": "Arcus Dolabellae et Silani", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49518, 41.88561] }
+    },
+    {
+      "type": "Feature",
+      "id": "caput-africae",
+      "properties": { "role": "landmark", "name": "Caput Africae", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4956, 41.88815] }
+    },
+    {
+      "type": "Feature",
+      "id": "lateran-basilica",
+      "properties": { "role": "landmark", "name": "Basilica Constantiniana", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.5058, 41.886] }
+    },
+    {
+      "type": "Feature",
+      "id": "lateran-baptistery",
+      "properties": { "role": "landmark", "name": "Lateran Baptistery", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50429, 41.88615] }
+    },
+    {
+      "type": "Feature",
+      "id": "lateran-works",
+      "properties": { "role": "landmark", "name": "Lateran Works", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50755, 41.88555] }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-nova-ruin",
+      "properties": { "role": "landmark", "name": "Castra Nova Equitum Singularium", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50585, 41.88495] }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-faustae",
+      "properties": { "role": "landmark", "name": "Domus Faustae", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.505, 41.8853] }
+    },
+    {
+      "type": "Feature",
+      "id": "amba-aradam-barracks",
+      "properties": { "role": "landmark", "name": "Hadrianic Barracks at Amba Aradam", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.503, 41.88273] }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-symmachorum",
+      "properties": { "role": "landmark", "name": "Domus Symmachorum", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4992, 41.8852] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-capena",
+      "properties": { "role": "landmark", "name": "Porta Capena", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4905, 41.88394] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-honos-virtus",
+      "properties": { "role": "landmark", "name": "Temple of Honos and Virtus", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4922, 41.8832] }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-severianae",
+      "properties": { "role": "landmark", "name": "Thermae Severianae", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4978, 41.8815] }
+    },
+    {
+      "type": "Feature",
+      "id": "arch-drusus",
+      "properties": { "role": "landmark", "name": "Arch of Drusus", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50144, 41.87378] }
+    },
+    {
+      "type": "Feature",
+      "id": "sepulcrum-scipionum",
+      "properties": { "role": "landmark", "name": "Sepulcrum Scipionum", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50055, 41.87596] }
+    },
+    {
+      "type": "Feature",
+      "id": "columbarium-hylas",
+      "properties": { "role": "landmark", "name": "Columbarium of Pomponius Hylas", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50214, 41.87639] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-appia",
+      "properties": { "role": "landmark", "name": "Porta Appia", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50153, 41.87348] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-latina",
+      "properties": { "role": "landmark", "name": "Porta Latina", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50249, 41.87652] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-metronia",
+      "properties": { "role": "landmark", "name": "Porta Metronia", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.49864, 41.88232] }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-asinaria",
+      "properties": { "role": "landmark", "name": "Porta Asinaria", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.50869, 41.88568] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-caelian",
+      "properties": { "role": "landmark", "name": "Aurelian Wall Caelian", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.5025, 41.8745] }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-antoniniani",
+      "properties": { "role": "landmark", "name": "Arcus Antoniniani", "late": true, "outer": true },
+      "geometry": { "type": "Point", "coordinates": [12.4992, 41.8758] }
     }
   ]
 }

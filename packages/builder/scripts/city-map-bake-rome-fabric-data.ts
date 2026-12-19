@@ -42,7 +42,8 @@ export const HOUSEHOLD_PARCELS: readonly HouseholdParcel[] = [
   { name: "Insula Portuensis", lat: 41.88615, lon: 12.47585, wM: 21, dM: 16, bearingDeg: -34, kind: "insula", heightM: 18.4 },
 ];
 
-export const URBAN_ZONES: readonly Zone[] = [
+/** The zones of the base city (before any district), in the order the generator consumes them. */
+export const ZONES_BASE: readonly Zone[] = [
   // Subura & Argiletum dense 4-6 storey brick insulae (Regio IV).
   { id: "subura-core", bounds: [41.8931, 12.4875, 41.8979, 12.4959], bearingDeg: 18, kind: "insula" },
   { id: "subura-east", bounds: [41.8934, 12.4956, 41.8978, 12.4984], bearingDeg: 10, kind: "domus" },
@@ -71,9 +72,33 @@ export const URBAN_ZONES: readonly Zone[] = [
   { id: "transtiberim-north", bounds: [41.8892, 12.4675, 41.8919, 12.4755], bearingDeg: -12, kind: "insula" },
   { id: "transtiberim-central", bounds: [41.8862, 12.4685, 41.8895, 12.4785], bearingDeg: -12, kind: "insula" },
   { id: "transtiberim-portuensis", bounds: [41.8842, 12.4735, 41.8870, 12.4782], bearingDeg: -34, kind: "horrea" },
+];
+
+/** The Aventine district's zones, laid after the base city. */
+export const ZONES_AVENTINE: readonly Zone[] = [
   // Aventine southern crest, Lesser Aventine, Emporium insulae & Testaccio horrea (appended after Transtiberim).
   { id: "aventine-greater-south", bounds: [41.8818, 12.4796, 41.8838, 12.4875], bearingDeg: 22, kind: "domus" },
   { id: "aventine-lesser", bounds: [41.8776, 12.4824, 41.8826, 12.4906], bearingDeg: -26, kind: "domus" },
   { id: "aventine-emporium-insulae", bounds: [41.8772, 12.4765, 41.8834, 12.4812], bearingDeg: -22, kind: "insula" },
   { id: "aventine-testaccio-horrea", bounds: [41.8758, 12.4718, 41.8788, 12.4788], bearingDeg: -34, kind: "horrea" },
+];
+
+/** The Caelian district's zones, laid after the Aventine (Regio II eastern ridge, Lateran north and the Via Appia horti). */
+/** The four Caelian households, as fabric parcels with the same interiors as the base households. */
+export const HOUSEHOLD_PARCELS_CAELIAN: readonly HouseholdParcel[] = [
+  { name: "Domus Laterani", lat: 41.8868, lon: 12.5022, wM: 29, dM: 24, bearingDeg: -12, kind: "domus", heightM: 10.4 },
+  { name: "Domus Claudiana", lat: 41.8870, lon: 12.4990, wM: 28, dM: 24, bearingDeg: 8, kind: "domus", heightM: 10.2 },
+  { name: "Insula Clivi Scauri", lat: 41.8868, lon: 12.4961, wM: 20, dM: 15, bearingDeg: 8, kind: "insula", heightM: 17.8 },
+  { name: "Insula Vici Drusiani", lat: 41.8836, lon: 12.4975, wM: 20, dM: 15, bearingDeg: -20, kind: "insula", heightM: 17.2 },
+];
+
+export const ZONES_CAELIAN: readonly Zone[] = [
+  // Eastern Caelian domus around the Navicella road and the Domus Symmachorum.
+  { id: "caelian-east", bounds: [41.8838, 12.4984, 41.8878, 12.5042], bearingDeg: 8, kind: "domus" },
+  // Senatorial and imperial domus north of the Lateran along Via Caelimontana, up to the Esquiline edge.
+  { id: "lateran-north", bounds: [41.8878, 12.4996, 41.8897, 12.5118], bearingDeg: -12, kind: "domus" },
+  // Dense Regio I insulae at the head of Via Appia, outside Porta Capena.
+  { id: "porta-capena-insulae", bounds: [41.8822, 12.4895, 41.8845, 12.4938], bearingDeg: 28, kind: "insula" },
+  // Sparse suburban villas and horti along the intramural Via Appia and Via Latina.
+  { id: "appia-intramural", bounds: [41.8742, 12.4992, 41.8800, 12.5022], bearingDeg: 58, kind: "domus" },
 ];

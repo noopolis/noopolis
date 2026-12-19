@@ -9,6 +9,7 @@ import { bridgeLandings, type RomeTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildCampusMartiusCovers, buildCampusMartiusWays } from "./city-map-bake-rome-campus-streets.ts";
 import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-rome-transtiberim-streets.ts";
 import { buildAventineCovers, buildAventineWays } from "./city-map-bake-rome-aventine-streets.ts";
+import { buildCaelianCovers, buildCaelianWays } from "./city-map-bake-rome-caelian-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
@@ -16,6 +17,8 @@ export interface RawCover {
   rings: P[][];
   /** A cover of the Aventine district, laid after the base city. */
   aventine?: true;
+  /** A cover of the Caelian district, laid after the Aventine. */
+  caelian?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
   ghost?: boolean;
 }
@@ -29,6 +32,8 @@ export interface RawWay {
   fabric?: "insula" | "domus";
   /** A street of the Aventine district, laid after the base city so earlier districts keep an identical fabric stream. */
   aventine?: true;
+  /** A street of the Caelian district, laid after the Aventine. */
+  caelian?: true;
   points: P[];
 }
 
@@ -62,6 +67,7 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     ...buildCampusMartiusCovers(proj),
     ...buildTranstiberimCovers(proj),
     ...buildAventineCovers(proj),
+    ...buildCaelianCovers(proj),
   ];
 }
 
@@ -167,5 +173,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     ...buildAventineWays(proj, {
       ostiensisS: n.ostiensisS, aventineTop: n.aventineTop, circusS: n.circusS, appiaS: n.appiaS,
     }),
+    // Caelian, Lateran and Porta Capena street network (Lanciani Tavole 36, 37, 42).
+    ...buildCaelianWays(proj, { scauri: n.scauri, lateranE: n.lateranE, aventineAppiaS: p(41.8758, 12.4981) }),
   ];
 }

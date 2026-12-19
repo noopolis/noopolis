@@ -20,7 +20,14 @@ export interface BakedTerrain {
   buildingBaseM(ring: readonly P[]): number;
 }
 
-const GRID_COLS = 136;
+/** Columns of the base grid and of the grid grown east for the Caelian. */
+export const ROME_BASE_COLS = 136;
+const GRID_COLS = 188;
+/** Column pitch of the base 136-column grid (1,324 units over 135 intervals), kept when the grid grew east for the
+ *  Caelian so every earlier vertex sits where it did before. */
+const GRID_PITCH_X = 1324 / 135;
+/** The right (east) bound of the full Rome terrain grid for a given left bound. */
+export const romeTerrainRight = (left: number): number => left + (GRID_COLS - 1) * GRID_PITCH_X;
 const GRID_ROWS = 178;
 /** Row pitch of the original 148-row Rome grid (1,560 units over 147 intervals), kept when the grid grew south for the
  *  Aventine so every Campus Martius and Transtiberim vertex sits where it did before. */
@@ -50,11 +57,13 @@ export async function buildRomeTerrain(
   island: readonly P[],
   /** Leaves out the Aventine ground levels (the control build with the Aventine hidden). */
   withoutAventine = false,
+  /** The grid's columns: the full grid, or the base 136 for the control build with the Caelian hidden. */
+  gridCols = GRID_COLS,
 ): Promise<BakedTerrain> {
   const dtm = await loadRomeDtm();
   const [left, right, near, far] = bounds;
   const riverOuter = water[0]?.[0] ?? [];
-  const cellHalfM = Math.min((right - left) / (GRID_COLS - 1), (far - near) / (GRID_ROWS - 1)) * CITY_UNIT / 2;
+  const cellHalfM = Math.min((right - left) / (gridCols - 1), (far - near) / (GRID_ROWS - 1)) * CITY_UNIT / 2;
   const zoneCentres = new Map<string, P>();
   const offsetOf = (x: number, z: number) => (zone: GroundZone): [number, number] => {
     let c = zoneCentres.get(zone.id);
@@ -62,13 +71,13 @@ export async function buildRomeTerrain(
     return [(x - c[0]) * CITY_UNIT, -(z - c[1]) * CITY_UNIT];
   };
 
-  const rawDm = new Array<number>(GRID_COLS * GRID_ROWS).fill(0);
-  const metresGrid = new Float64Array(GRID_COLS * GRID_ROWS);
+  const rawDm = new Array<number>(gridCols * GRID_ROWS).fill(0);
+  const metresGrid = new Float64Array(gridCols * GRID_ROWS);
   let gaps = 0;
   for (let r = 0; r < GRID_ROWS; r++) {
     const z = near + ((far - near) * r) / (GRID_ROWS - 1);
-    for (let c = 0; c < GRID_COLS; c++) {
-      const x = left + ((right - left) * c) / (GRID_COLS - 1);
+    for (let c = 0; c < gridCols; c++) {
+      const x = left + ((right - left) * c) / (gridCols - 1);
       const pt: P = [x, z];
       let elevM: number;
       if (riverOuter.length >= 3 && pointInPolygon(pt, riverOuter) && !(island.length >= 3 && pointInPolygon(pt, island))) {
@@ -90,22 +99,22 @@ export async function buildRomeTerrain(
         }
         elevM = Math.max(MIN_DRY_M, elevM);
       }
-      const idx = r * GRID_COLS + c;
+      const idx = r * gridCols + c;
       metresGrid[idx] = elevM;
       rawDm[idx] = Math.round(elevM * 10);
     }
   }
   if (gaps) console.log(`rome terrain: ${gaps} cells filled from a wider DTM window`);
 
-  const encoded = encodeTerrain(GRID_COLS, GRID_ROWS, rawDm);
-  const invW = right > left ? (GRID_COLS - 1) / (right - left) : 0;
+  const encoded = encodeTerrain(gridCols, GRID_ROWS, rawDm);
+  const invW = right > left ? (gridCols - 1) / (right - left) : 0;
   const invD = far > near ? (GRID_ROWS - 1) / (far - near) : 0;
   const elevMetres = (x: number, z: number): number => {
-    const fx = Math.max(0, Math.min(GRID_COLS - 1, (x - left) * invW));
+    const fx = Math.max(0, Math.min(gridCols - 1, (x - left) * invW));
     const fz = Math.max(0, Math.min(GRID_ROWS - 1, (z - near) * invD));
-    const c0 = Math.min(GRID_COLS - 2, Math.floor(fx)), r0 = Math.min(GRID_ROWS - 2, Math.floor(fz));
+    const c0 = Math.min(gridCols - 2, Math.floor(fx)), r0 = Math.min(GRID_ROWS - 2, Math.floor(fz));
     const dc = fx - c0, dr = fz - r0;
-    const i0 = r0 * GRID_COLS + c0, i1 = i0 + GRID_COLS;
+    const i0 = r0 * gridCols + c0, i1 = i0 + gridCols;
     const h00 = metresGrid[i0]!, h10 = metresGrid[i0 + 1]!, h01 = metresGrid[i1]!, h11 = metresGrid[i1 + 1]!;
     return (h00 * (1 - dc) + h10 * dc) * (1 - dr) + (h01 * (1 - dc) + h11 * dc) * dr;
   };

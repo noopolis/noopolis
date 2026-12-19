@@ -14,13 +14,17 @@ import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-ro
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
+import { buildCaelianMonuments, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
+import { HOUSEHOLD_PARCELS_CAELIAN, ZONES_AVENTINE, ZONES_CAELIAN } from "./city-map-bake-rome-fabric-data.ts";
 import { buildMonuments, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
 import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
-import { buildRomeTerrain, romeTerrainFar } from "./city-map-bake-rome-terrain.ts";
+import { buildRomeTerrain, ROME_BASE_COLS, romeTerrainFar, romeTerrainRight } from "./city-map-bake-rome-terrain.ts";
 
-const ATTRIBUTION =
+const ATTRIBUTION_AVENTINE =
   "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata, Transtiberim, Aventine, Emporium and Piscina Publica floor medians calibrated and Severan Marble Plan footprints cross-checked)";
+const ATTRIBUTION_FULL =
+  "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata, Transtiberim, Aventine, Emporium and Piscina Publica floor medians calibrated and Severan Marble Plan footprints cross-checked; Caelian, Lateran and Porta Capena: Regione Lazio CTRN DTM elements 374103 and 374104 added, Aurelian Wall line from OpenStreetMap coordinates only, sites registered on Lanciani Tavole 36, 37 and 42)";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
@@ -29,10 +33,17 @@ const proj = cityProjection(city.map.origin);
 
 const extent = areas.features.find((f) => f.properties.role === "extent");
 if (extent?.geometry.type !== "Polygon") throw Error("cities/rome/areas.geo.json needs an extent Polygon.");
-const rawOutline: P[] = (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]) => proj.project(lat, lon));
-// ROME_HIDE_AVENTINE is the debug switch for the control proof: see the note above the district geometry below.
+// ROME_HIDE_AVENTINE and ROME_HIDE_CAELIAN are the debug switches for the control proofs: see the notes above the
+// district geometry below. Hiding the Aventine hides the Caelian too (both were laid after the base city).
 const hideMode = process.env["ROME_HIDE_AVENTINE"] ?? "";
+const caelianMode = process.env["ROME_HIDE_CAELIAN"] ?? "";
 const hideAventine = hideMode === "1" || hideMode === "geometry";
+const hideCaelian = hideAventine || caelianMode === "1" || caelianMode === "geometry";
+/** The city outline before the Caelian lobe was added east of it: the Aventine-era rectangle. */
+const AVENTINE_EXTENT: [lon: number, lat: number][] = [[12.4605, 41.8718], [12.4988, 41.8718], [12.4988, 41.9122], [12.4605, 41.9122]];
+const outlineLonLat = caelianMode === "1" || hideMode === "1" ? AVENTINE_EXTENT
+  : (extent.geometry.coordinates[0] ?? []).slice(0, -1).map(([lon, lat]): [number, number] => [lon, lat]);
+const rawOutline: P[] = outlineLonLat.map(([lon, lat]) => proj.project(lat, lon));
 /** The south edge of the city outline before the Aventine extent was added (scene units). */
 const BASE_OUTLINE_FAR = 647.9;
 const wound: P[] = signedArea(rawOutline) > 0 ? rawOutline : [...rawOutline].reverse();
@@ -53,30 +64,50 @@ const nearZ = Math.round(Math.min(...zs));
 const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), nearZ, Math.max(Math.round(Math.max(...zs)), romeTerrainFar(nearZ)),
 ];
+// The city before the Caelian lobe reached east of it: the right edge of its box (map.inner).
+const INNER_RIGHT = Math.round(proj.project(41.9, 12.4988)[0]);
+if (!hideCaelian) bounds[1] = Math.max(bounds[1], romeTerrainRight(bounds[0]));
 // The city before the Aventine district reached south to this z: its sky and weather keep to that box (map.core).
 const CORE_FAR = 648;
 const ROME_BASE_GRID_ROWS = 148;
-const terrain = await buildRomeTerrain(proj, bounds, water, island, hideMode === "1");
+const terrain = await buildRomeTerrain(proj, bounds, water, island, hideMode === "1", hideCaelian ? ROME_BASE_COLS : undefined);
 const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 // Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
 // earlier building, cover, tree and street keeps its index and its position (tint, window and tree streams key on them).
 // ROME_HIDE_AVENTINE=1 is the debug switch that leaves out the district's buildings, covers, streets, trees and lamps
 // and cuts the bounds and the terrain back to the base city's box, so the earlier districts draw as if the Aventine
 // geometry were hidden (=geometry keeps the grown bounds and terrain). See rome/aventine/README.md for the control.
+// The Caelian, Lateran and Porta Capena district (Regiones I and II) is laid after the Aventine the same way: its
+// buildings, covers, streets and fabric are appended after everything the Aventine appended, no earlier index moves.
+// ROME_HIDE_CAELIAN=1 leaves out its buildings, covers, streets, trees and lamps and cuts the bounds, outline and
+// terrain back to the Aventine-era box (=geometry keeps the grown bounds and terrain), so every earlier district draws
+// exactly as at 63c27ebcd. See rome/caelian/README.md for the control.
 const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
-const allCovers = buildCovers(proj).filter((c) => !hideAventine || !c.aventine).map((c) => (hideAventine && c.ghost ? { ...c, ghost: false } : c));
-const allWays = buildWays(proj, tiber).filter((w) => !hideAventine || !w.aventine);
-const covers = allCovers.filter((c) => !c.aventine);
-const ways = allWays.filter((w) => !w.aventine);
-const aventineCovers = allCovers.filter((c) => c.aventine);
-const aventineWays = allWays.filter((w) => w.aventine);
-const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water, hideAventine ? undefined : {
-  monuments: aventineMonuments, covers: aventineCovers, ways: aventineWays,
-});
-// A base building the district was laid across keeps its slot as a one-point ring: nothing is drawn for it.
-const hollow = (b: RawBuilding): RawBuilding => b.superseded ? { ...b, rings: [[b.rings[0]![0]!]] } : b;
+const caelianMonuments = hideCaelian ? [] : buildCaelianMonuments(proj);
+const hides = (c: { aventine?: true; caelian?: true }): boolean => (hideAventine && !!c.aventine) || (hideCaelian && !!c.caelian);
+const allCovers = buildCovers(proj).filter((c) => !hides(c)).map((c) => (hideAventine && c.ghost ? { ...c, ghost: false } : c));
+const allWays = buildWays(proj, tiber).filter((w) => !hides(w));
+const covers = allCovers.filter((c) => !c.aventine && !c.caelian);
+const ways = allWays.filter((w) => !w.aventine && !w.caelian);
+const aventine = { monuments: aventineMonuments, covers: allCovers.filter((c) => c.aventine), ways: allWays.filter((w) => w.aventine), zones: ZONES_AVENTINE };
+const caelian = {
+  monuments: caelianMonuments, covers: allCovers.filter((c) => c.caelian), ways: allWays.filter((w) => w.caelian), zones: ZONES_CAELIAN, households: HOUSEHOLD_PARCELS_CAELIAN,
+  replaces: CAELIAN_SUPERSEDED_MONUMENTS,
+};
+const fabricAll = buildUrbanFabric(proj, outline, monuments, covers, ways, water, [...(hideAventine ? [] : [aventine]), ...(hideCaelian ? [] : [caelian])]);
+const fabric = fabricAll.filter((b) => b.stage !== 1);
+const caelianFabric = fabricAll.filter((b) => b.stage === 1);
+// A base building the district was laid across keeps its slot as a one-point ring: nothing is drawn for it, not even a name.
+const hollow = (b: RawBuilding): RawBuilding => {
+  if (!b.superseded) return b;
+  const hollowed: RawBuilding = { ...b, rings: [[b.rings[0]![0]!]] };
+  delete hollowed.name;
+  return hollowed;
+};
+// The base monuments the Caelian replaces (the hand-placed Claudium and Neronian arcade) keep their slots too.
+const baseMonuments = monuments.map((m): RawBuilding => !hideCaelian && m.name && CAELIAN_SUPERSEDED_MONUMENTS.has(m.name) ? { ...m, superseded: true } : m);
 if (hideMode === "1") bounds[3] = CORE_FAR;
-const buildings = [...monuments, ...fabric, ...aventineMonuments].map((raw) => {
+const buildings = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonuments, ...caelianFabric].map((raw) => {
   const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
@@ -86,12 +117,13 @@ const furniture = buildFurniture(allWays);
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
-  attribution: ATTRIBUTION,
+  attribution: hideCaelian ? ATTRIBUTION_AVENTINE : ATTRIBUTION_FULL,
   unit: CITY_UNIT,
   origin: city.map.origin,
   outline: [],
   bounds,
-  core: [bounds[0], bounds[1], bounds[2], CORE_FAR],
+  core: [bounds[0], INNER_RIGHT, bounds[2], CORE_FAR],
+  ...(!hideCaelian && { inner: [bounds[0], INNER_RIGHT, bounds[2], romeTerrainFar(bounds[2])] }),
   names,
   buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [], status: [] },
   water: { rings: [] },
@@ -157,6 +189,6 @@ if (!Number.isFinite(MAP_QUANTUM)) throw Error("Invalid MAP_QUANTUM.");
 const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
-console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length} monuments, ${fabric.length} urban blocks), ` +
+console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length + caelianMonuments.length} monuments, ${fabric.length} urban blocks), ` +
   `${allWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");

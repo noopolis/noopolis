@@ -11,7 +11,7 @@ import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.
 import { CITY_UNIT, WAY_BRIDGE, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import { courtyardRings, metres, rectRing, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
-import { HOUSEHOLD_PARCELS, URBAN_ZONES, type Zone } from "./city-map-bake-rome-fabric-data.ts";
+import { HOUSEHOLD_PARCELS, ZONES_BASE, type HouseholdParcel, type Zone } from "./city-map-bake-rome-fabric-data.ts";
 import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
 
 // Deterministic hash PRNG so the baked map is 100% reproducible.
@@ -76,6 +76,12 @@ export interface DistrictObstacles {
   monuments: readonly RawBuilding[];
   covers: readonly RawCover[];
   ways: readonly RawWay[];
+  /** The fabric zones this district lays, in the order the generator consumes them. */
+  zones: readonly Zone[];
+  /** Named household parcels the district places before its street ribbons. */
+  households?: readonly HouseholdParcel[];
+  /** Base monuments (by mapped name) the district replaces: they leave the obstacle lists. */
+  replaces?: ReadonlySet<string>;
 }
 
 type Placed = { rings: P[][]; box: [number, number, number, number] };
@@ -96,7 +102,7 @@ export function buildUrbanFabric(
   covers: readonly RawCover[],
   ways: readonly RawWay[],
   water: readonly P[][][],
-  district?: DistrictObstacles,
+  districts: readonly DistrictObstacles[] = [],
 ): RawBuilding[] {
   const rand = rng(320_0753);
   let placed: Placed[] = monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
@@ -104,6 +110,7 @@ export function buildUrbanFabric(
   let plazas = plazasOf(covers);
   let wayList: readonly RawWay[] = ways;
   const out: RawBuilding[] = [];
+  let stage = -1;
 
   const hitsAny = (rings: P[][], list: readonly { rings: P[][]; box: [number, number, number, number] }[], pad: number): boolean => {
     const [l, r, n, f] = boxOf(rings[0]!);
@@ -138,33 +145,36 @@ export function buildUrbanFabric(
       if (hitsAny(buffered, monumentBoxes, 0)) return false;
     }
     placed.push({ rings, box: boxOf(outer) });
-    out.push({ rings, use, roof, heightM: Math.round(heightM * 10) / 10, year: 320, ...(name && { name }) });
+    out.push({ rings, use, roof, heightM: Math.round(heightM * 10) / 10, year: 320, ...(name && { name }), ...(stage >= 0 && { stage }) });
     return true;
   };
 
-  // Phase 1: Place all 16 explicit named Roman household parcels first (zero chance of collision or missing domus).
-  for (const hp of HOUSEHOLD_PARCELS) {
-    const [cx, cz] = proj.project(hp.lat, hp.lon);
-    const rings = hp.kind === "domus"
-      ? courtyardRings(cx, cz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
-      : [rectRing(cx, cz, hp.wM, hp.dM, hp.bearingDeg)];
-    const roof: RawBuilding["roof"] = hp.kind === "domus" ? "hipped" : "flat";
-    let ok = tryPlace(rings, "house", roof, hp.heightM, 1.0, 0.8, hp.name);
-    if (!ok) {
-      // Spiral micro-search within 22 m if a street alignment shifted slightly.
-      for (let rad = 3; rad <= 22 && !ok; rad += 3) {
-        for (let a = 0; a < 12 && !ok; a++) {
-          const ang = (a * Math.PI * 2) / 12;
-          const sx = cx + metres(rad * Math.cos(ang)), sz = cz + metres(rad * Math.sin(ang));
-          const shifted = hp.kind === "domus"
-            ? courtyardRings(sx, sz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
-            : [rectRing(sx, sz, hp.wM, hp.dM, hp.bearingDeg)];
-          ok = tryPlace(shifted, "house", roof, hp.heightM, 0.9, 0.5, hp.name);
+  // Phase 1: Place the explicit named Roman household parcels first (zero chance of collision or missing domus).
+  const placeHouseholds = (list: readonly HouseholdParcel[]): void => {
+    for (const hp of list) {
+      const [cx, cz] = proj.project(hp.lat, hp.lon);
+      const rings = hp.kind === "domus"
+        ? courtyardRings(cx, cz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
+        : [rectRing(cx, cz, hp.wM, hp.dM, hp.bearingDeg)];
+      const roof: RawBuilding["roof"] = hp.kind === "domus" ? "hipped" : "flat";
+      let ok = tryPlace(rings, "house", roof, hp.heightM, 1.0, 0.8, hp.name);
+      if (!ok) {
+        // Spiral micro-search within 22 m (90 m in a later district) if a street alignment shifted slightly.
+        for (let rad = 3; rad <= (stage >= 0 ? 90 : 22) && !ok; rad += 3) {
+          for (let a = 0; a < 12 && !ok; a++) {
+            const ang = (a * Math.PI * 2) / 12;
+            const sx = cx + metres(rad * Math.cos(ang)), sz = cz + metres(rad * Math.sin(ang));
+            const shifted = hp.kind === "domus"
+              ? courtyardRings(sx, sz, hp.wM, hp.dM, 6.4, hp.bearingDeg)
+              : [rectRing(sx, sz, hp.wM, hp.dM, hp.bearingDeg)];
+            ok = tryPlace(shifted, "house", roof, hp.heightM, 0.9, 0.5, hp.name);
+          }
         }
       }
+      if (!ok) throw Error("Failed to place anchored Roman household parcel: " + hp.name);
     }
-    if (!ok) throw Error("Failed to place anchored Roman household parcel: " + hp.name);
-  }
+  };
+  placeHouseholds(HOUSEHOLD_PARCELS);
 
   // Phase 2 helper: Tight street-fronting insula/domus ribbons directly facing every attested Roman street.
   const placeWayRibbons = (list: readonly RawWay[]): void => {
@@ -261,29 +271,32 @@ export function buildUrbanFabric(
     }
   };
 
-  // Base city: households, street ribbons, then the zones that existed before the district.
-  const districtZone = URBAN_ZONES.findIndex((z) => z.id === "aventine-greater-south");
-  const baseZones = districtZone < 0 ? URBAN_ZONES : URBAN_ZONES.slice(0, districtZone);
+  // Base city: households, street ribbons, then the zones that existed before any district.
   placeWayRibbons(ways);
-  placeZoneBlocks(baseZones);
-  if (!district) return out;
+  placeZoneBlocks(ZONES_BASE);
 
-  // District: its obstacles join, base buildings across them are superseded in place, then its own fabric.
-  const districtMonuments = district.monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
-  const districtPlazas = plazasOf(district.covers);
-  out.forEach((b, i) => {
-    const outer = b.rings[0]!;
-    if (hitsAny(b.rings, districtMonuments, metres(1.2)) || hitsAny(b.rings, districtPlazas, 0) ||
-      nearWays(outer, district.ways, metres(1.1))) out[i] = { ...b, superseded: true };
-  });
-  const superseded = new Set(out.filter((b) => b.superseded).map((b) => b.rings));
-  placed = placed.filter((p) => !superseded.has(p.rings));
-  placed.push(...districtMonuments);
-  monumentBoxes.push(...districtMonuments);
-  plazas = [...plazas, ...districtPlazas];
-  wayList = [...ways, ...district.ways];
-  placeWayRibbons(district.ways);
-  placeZoneBlocks(URBAN_ZONES.slice(districtZone));
+  // Each district in turn: its obstacles join, buildings across them are superseded in place, then its own fabric.
+  for (const [index, district] of districts.entries()) {
+    stage = index;
+    const districtMonuments = district.monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
+    const districtPlazas = plazasOf(district.covers);
+    out.forEach((b, i) => {
+      const outer = b.rings[0]!;
+      if (hitsAny(b.rings, districtMonuments, metres(1.2)) || hitsAny(b.rings, districtPlazas, 0) ||
+        nearWays(outer, district.ways, metres(1.1))) out[i] = { ...b, superseded: true };
+    });
+    const superseded = new Set(out.filter((b) => b.superseded).map((b) => b.rings));
+    const replaced = new Set(monuments.filter((m) => m.name && district.replaces?.has(m.name)).map((m) => m.rings));
+    placed = placed.filter((p) => !superseded.has(p.rings) && !replaced.has(p.rings));
+    monumentBoxes.splice(0, monumentBoxes.length, ...monumentBoxes.filter((p) => !replaced.has(p.rings)));
+    placed.push(...districtMonuments);
+    monumentBoxes.push(...districtMonuments);
+    plazas = [...plazas, ...districtPlazas];
+    wayList = [...wayList, ...district.ways];
+    placeHouseholds(district.households ?? []);
+    placeWayRibbons(district.ways);
+    placeZoneBlocks(district.zones);
+  }
   return out;
 }
 

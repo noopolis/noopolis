@@ -11,7 +11,7 @@
   "map": {
     "origin": [41.8925, 12.4853],
     "fetch": [
-      [41.8718, 12.4605, 41.9122, 12.4988]
+      [41.8718, 12.4605, 41.9122, 12.5135]
     ],
     "clip": "extent",
     "maxBytes": 2000000
@@ -150,6 +150,28 @@
     "av-piscina-publica": { "cover": "Piscina Publica" },
     "domus-cilonis": { "building": "Domus Cilonis" },
     "domus-aventino": { "building": "Domus Aventino" },
+    "ca-claudium": { "building": "Claudium" },
+    "ca-macellum": { "building": "Macellum Magnum" },
+    "ca-case-romane": { "building": "Case Romane del Celio" },
+    "ca-castra-peregrina": { "building": "Castra Peregrina" },
+    "ca-basilica-hilariana": { "building": "Basilica Hilariana" },
+    "ca-lateran": { "building": "Basilica Constantiniana" },
+    "ca-baptistery": { "building": "Lateran Baptistery" },
+    "ca-lateran-works": { "building": "Lateran Works" },
+    "ca-castra-nova": { "building": "Castra Nova Equitum Singularium" },
+    "ca-porta-capena": { "building": "Porta Capena" },
+    "ca-honos-virtus": { "building": "Temple of Honos and Virtus" },
+    "ca-porta-asinaria": { "building": "Porta Asinaria" },
+    "ca-porta-appia": { "building": "Porta Appia" },
+    "ca-porta-latina": { "building": "Porta Latina" },
+    "ca-arch-drusus": { "building": "Arch of Drusus" },
+    "ca-scipios": { "building": "Sepulcrum Scipionum" },
+    "ca-thermae-severianae": { "building": "Thermae Severianae" },
+    "ca-arcus-dolabellae": { "building": "Arcus Dolabellae et Silani" },
+    "domus-laterani": { "building": "Domus Laterani" },
+    "domus-claudiana": { "building": "Domus Claudiana" },
+    "insula-scauri": { "building": "Insula Clivi Scauri" },
+    "insula-peregrinorum": { "building": "Insula Vici Drusiani" },
     "privata-traiani": { "building": "Privata Traiani" },
     "insula-emporii": { "building": "Insula Emporii" }
   },
@@ -421,7 +443,34 @@
     "aurelian-wall-ardeatina-w": "rome/aurelian-wall",
     "aurelian-wall-ardeatina-e": "rome/aurelian-wall",
     "aurelian-wall-postern-s": "rome/aurelian-wall",
-    "aurelian-wall-appia-approach": "rome/aurelian-wall"
+    "aurelian-wall-appia-approach": "rome/aurelian-wall",
+    "claudium": "rome/claudium",
+    "macellum-magnum": "rome/macellum-magnum",
+    "case-romane-celio": "rome/case-romane-celio",
+    "castra-peregrina": "rome/castra-peregrina",
+    "statio-vigilum-v": "rome/statio-vigilum-v",
+    "basilica-hilariana": "rome/basilica-hilariana",
+    "arcus-dolabellae": "rome/arcus-dolabellae",
+    "caput-africae": "rome/caput-africae",
+    "lateran-basilica": "rome/lateran-basilica",
+    "lateran-baptistery": "rome/lateran-baptistery",
+    "lateran-works": "rome/lateran-works",
+    "castra-nova-ruin": "rome/castra-nova-ruin",
+    "domus-faustae": "rome/domus-faustae",
+    "amba-aradam-barracks": "rome/amba-aradam-barracks",
+    "domus-symmachorum": "rome/domus-symmachorum",
+    "porta-capena": "rome/porta-capena",
+    "temple-honos-virtus": "rome/temple-honos-virtus",
+    "thermae-severianae": "rome/thermae-severianae",
+    "arch-drusus": "rome/arch-drusus",
+    "sepulcrum-scipionum": "rome/sepulcrum-scipionum",
+    "columbarium-hylas": "rome/columbarium-hylas",
+    "porta-appia": "rome/porta-appia",
+    "porta-latina": "rome/porta-latina",
+    "porta-metronia": "rome/porta-metronia",
+    "porta-asinaria": "rome/porta-asinaria",
+    "aurelian-wall-caelian": "rome/aurelian-wall",
+    "arcus-antoniniani": "rome/arcus-neroniani"
   },
   "transport": {
     "tram": false,
@@ -452,7 +501,12 @@
           "Vicus Piscinae Publicae",
           "Via Ardeatina",
           "Via Nova Antoniniana",
-          "Via Appia"
+          "Via Appia",
+          "Clivus Scauri",
+          "Vicus Drusianus",
+          "Via Caelimontana",
+          "Via Tusculana",
+          "Via Latina"
         ],
         "uses": ["house", "shop", "civic", "church"]
       }
