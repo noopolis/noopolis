@@ -279,7 +279,13 @@ export function odeonCutaway(map: CityMap, b: MapBuilding): (frame: PlaceFrame) 
   };
 }
 
-/** AD 79 cutaway interior for Pompeii's Castellum Aquae (VI.16): circular settling basin & 3 outflow channels. */
+/**
+ * AD 79 cutaway interior for Pompeii's Castellum Aquae (VI.16).
+ * Source: Mau 1899 has no text on the Castellum. The three-way split (one pipe for fountains, one for baths, one for
+ * private houses, from a tank in three compartments) is the distribution tank described in Vitruvius, De Architectura
+ * VIII.6.1-2 (Morgan 1914 translation, public domain, Gutenberg 20239). The circular basin, the baffle walls, the
+ * bronze screen, the sluice gates and the lead mains are RECONSTRUCTED and are labelled so.
+ */
 export function castellumAquaeCutaway(map: CityMap, b: MapBuilding): (frame: PlaceFrame) => FloorFixtures[] {
   const outer = b.rings[0] ?? [];
   const edges = edgesOf(outer);
@@ -303,26 +309,26 @@ export function castellumAquaeCutaway(map: CityMap, b: MapBuilding): (frame: Pla
       w.wallRun(m, a, c, isSouth ? 0.75 : 1.55, 0.52, C.brick);
     }
 
-    // [excavated] Circular pink cocciopesto settling basin (~4.4 m diameter) with turquoise aqueduct water.
+    // [reconstructed] Circular pink cocciopesto basin (~4.4 m diameter) with aqueduct water.
     const basinCenter = atS(0, 1.62);
     w.lathe(m, basinCenter[0], basinCenter[1], [[2.15, 0], [2.15, 1.12], [1.82, 1.12], [1.82, 0.22]], 20, coccio);
     w.oval(m, basinCenter[0], basinCenter[1], 1.80, 1.80, C.water, 0.96, 20);
 
-    // [excavated] North Aqua Augusta aqueduct inlet channel with bronze debris screen (transenna) & lead weir.
+    // [reconstructed] North inlet channel with bronze debris screen (transenna) & lead weir.
     const [ix, iz] = atS(0, 2.45);
     w.box(m, ix, iz, 1.15, 1.28, 1.15, yaw, coccio);
     w.box(m, ix, iz, 0.72, 0.14, 1.12, yaw, C.water, 1.05);
     const [sx, sz] = atS(0, 2.1);
     w.box(m, sx, sz, 0.98, 0.95, 0.14, yaw, bronze, 0.45);
 
-    // [excavated] Two parallel masonry & lead-sheathed dividing walls forming THREE distinct southern outflow channels.
+    // [Vitruvius VIII.6.1-2 three-way split; walls reconstructed] Two dividing walls forming THREE outflow channels.
     const [tkx, tkz] = atS(0, 0.62);
     w.box(m, tkx, tkz, 3.6, 0.42, 2.05, yaw, coccio, 0.02);
     for (const du of [-0.46, 0.46]) {
       const [wx, wz] = atS(du, 0.65);
       w.box(m, wx, wz, 0.26, 1.18, 2.15, yaw, lead, 0.15);
     }
-    // Three outflow channels + bronze sluice gates + lead distribution mains exiting the south triple-arch facade.
+    // [reconstructed] Three outflow channels + bronze sluice gates + lead mains exiting the south facade.
     for (const du of [-0.94, 0, 0.94]) {
       const [cx, cz] = atS(du, 0.62);
       w.box(m, cx, cz, 0.74, 0.14, 1.98, yaw, C.water, 0.88);
@@ -342,10 +348,10 @@ export function castellumAquaeCutaway(map: CityMap, b: MapBuilding): (frame: Pla
     return [{
       faces: m.faces,
       labels: [
-        lbl("Aqua Augusta Inlet", atS(0, 2.45), 2.0),
-        lbl("Circular Settling Basin", basinCenter, 1.8),
-        lbl("Three Outflow Channels", atS(0, 0.62), 1.8),
-        lbl("Sluice Gates & Lead Mains", atS(0.94, 0.32), 1.6),
+        lbl("Aqua Augusta Inlet (Reconstructed)", atS(0, 2.45), 2.0),
+        lbl("Circular Basin (Reconstructed)", basinCenter, 1.8),
+        lbl("Three Outflow Channels (Vitruvius VIII.6)", atS(0, 0.62), 1.8),
+        lbl("Sluice Gates & Lead Mains (Reconstructed)", atS(0.94, 0.32), 1.6),
       ],
     }];
   };
