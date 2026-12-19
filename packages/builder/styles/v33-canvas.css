@@ -133,16 +133,22 @@
 .v33g-home .v33g-port { border-color: var(--group-gold); }
 .v33g-home [data-tie="home-in"] { top: -4px; }
 .v33g-home .v33g-fork { top: calc(var(--g-head-h) - 3px); }
-.v33g-home-head { display: flex; align-items: stretch; justify-content: center; gap: var(--space-1); width: var(--g-head-w); height: var(--g-head-h); }
+/* The head is one row the width of the board's: the name fills it and View members sits over its end, two buttons. */
+.v33g-home-head { --g-open-w: 125px; position: relative; display: flex; align-items: stretch; width: var(--g-head-w); height: var(--g-head-h); }
 .v33g-home-name, .v33g-home-open {
   display: inline-flex; align-items: center; gap: 7px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
   background: none; white-space: nowrap;
 }
-.v33g-home-name { color: var(--group-gold); font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33g-home-name {
+  flex: 1; justify-content: center; padding-right: var(--g-open-w); color: var(--group-gold); font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+.v33g-home-open { position: absolute; top: 0; right: 0; bottom: 0; width: var(--g-open-w); z-index: 1; }
 .v33g-home-name svg { width: 18px; height: 18px; }
 .v33g-home-open { gap: 10px; color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-medium); }
 .v33g-home-open svg { width: 14px; height: 14px; }
 .v33g-home-name.chosen { box-shadow: inset 0 0 0 2px var(--v33-selected-ring); }
+.v33g-home-head:has(> .chosen) { width: calc(var(--g-head-w) - 22px); }
 .v33g-members { display: flex; gap: var(--g-member-gap); margin-top: calc(var(--g-members-top) - var(--g-head-h)); }
 .v33g-member {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
@@ -209,7 +215,7 @@
   .v33g-place-text { gap: 2px; }
   .v33g-place-text b { font-size: var(--text-sm); }
   .v33g-place-text b svg { display: none; }
-  .v33g-home-head { gap: var(--space-2); }
+  .v33g-home-head { --g-open-w: 117px; }
   .v33g-home-name { font-size: var(--text-md); }
   .v33g-home-open { font-size: var(--text-sm); }
   .v33g-member .avatar { width: 32px; height: 32px; }

@@ -47,7 +47,7 @@ function ties(stage: HTMLElement): Tie[] {
 }
 
 export function TeamOverview({ project: s, model, selected, split, onGraph, onAllGroups }: TeamOverviewProps): React.JSX.Element {
-  const [open, setOpen] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<string | null>(null), [picked, setPicked] = React.useState<string | null>(null);
   const sheet = React.useMemo(() => (open && !split ? teamSheet(s, model, open) : null), [s, model, open, split]);
   const area = React.useRef<HTMLDivElement>(null), stage = React.useRef<HTMLDivElement>(null);
   const [scale, setScale] = React.useState(1), [lines, setLines] = React.useState<Tie[]>([]);
@@ -81,11 +81,14 @@ export function TeamOverview({ project: s, model, selected, split, onGraph, onAl
     onGraph(graph);
     return () => { observer.disconnect(); onGraph(null); };
   }, []);
-  const current = split ? selected : sheet?.id;
+  const current = split ? picked ?? selected : sheet?.id;
   const chosen = (id: string): string => (id === current ? " chosen" : "");
-  // A node: in Split the app's select action, in the Team graph its side sheet.
+  // A node: in Split the first press only chooses it, so the graph stays beside the world as on the board, and a press on
+  // the chosen node runs the app's select action, which opens its details; in the Team graph its side sheet. The choice
+  // waits a task: React re-renders inside the click, and the app's listener must not see the chosen node's action yet.
   const node = (id: string): Record<string, string | boolean | (() => void)> => split
-    ? { "data-action": "select", "data-id": id, "aria-pressed": id === current }
+    ? id === current ? { "data-action": "select", "data-id": id, "aria-pressed": true }
+      : { "data-id": id, "aria-pressed": false, onClick: () => { setTimeout(() => setPicked(id)); } }
     : { "data-id": id, "aria-pressed": id === current, onClick: () => setOpen(id) };
   const { hub, places, household } = model;
   return <div className="v33-graph" data-graph-overview="" data-sheet-kind={sheet?.kind}><div className="v33g-area" ref={area}><div className="v33g-body">

@@ -147,10 +147,23 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
           const dock = await box('[data-pane="world"] .live-dock');
           assert.ok(dock.top >= stage.bottom, "phone: the playback bar sits under the household");
         }
-        // In Split a node selects through the app's select action, so the world follows it; no sheet opens.
-        await graph.getByRole("button", { name: /^Inspect Anneke de Vries/ }).click();
+        // In Split a node is chosen for the world beside it, as on the board: no sheet or inspector covers the graph.
+        const anneke = graph.getByRole("button", { name: /^Inspect Anneke de Vries/ });
+        await anneke.click();
         await graph.locator('.v33g-member.chosen[data-id="anneke-de-vries"]').waitFor();
         assert.equal(await graph.locator(".v33g-sheet").count(), 0, `${size}: Split keeps the world beside the graph`);
+        assert.equal(await page.locator(".shell.inspect-open").count(), 0, `${size}: choosing in Split opens no inspector`);
+        const uncovered = await graph.locator(".v33g-member, .v33g-home-name").evaluateAll((els) => els.every((el) => {
+          const b = el.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return !!hit && el.contains(hit);
+        }));
+        assert.ok(uncovered, `${size}: the household stays in reach`);
+        // Every action stays one press away: the chosen node opens its details, another node is chosen instead.
+        await graph.getByRole("button", { name: /^Inspect Pieter de Vries/ }).click();
+        await graph.locator('.v33g-member.chosen[data-id="pieter-de-vries"]').waitFor();
+        assert.equal(await page.locator(".shell.inspect-open").count(), 0, `${size}: choosing another opens no inspector`);
+        await graph.getByRole("button", { name: /^Inspect Pieter de Vries/ }).click();
+        await page.locator('.shell.inspect-open #inspector[data-entity="pieter-de-vries"]').waitFor({ state: "visible" });
         assert.deepEqual(errors, [], `${size}: console and page errors`);
       } finally {
         await page.close();
