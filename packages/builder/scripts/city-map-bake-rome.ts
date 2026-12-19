@@ -53,14 +53,18 @@ const terrain = await buildRomeTerrain(proj, bounds, water, island);
 const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 // Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
 // earlier building, cover, tree and street keeps its index and its position (tint, window and tree streams key on them).
-const aventineMonuments = buildAventineMonuments(proj);
-const allCovers = buildCovers(proj);
-const allWays = buildWays(proj, tiber);
+// ROME_HIDE_AVENTINE=1 is the debug switch that leaves out every building, cover, street, tree and lamp of the
+// district while keeping the grown bounds, terrain, river and core: the map the earlier districts would draw if the
+// Aventine geometry were hidden, for proving they render as before (see rome/aventine/README.md).
+const hideAventine = process.env["ROME_HIDE_AVENTINE"] === "1";
+const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
+const allCovers = buildCovers(proj).filter((c) => !hideAventine || !c.aventine);
+const allWays = buildWays(proj, tiber).filter((w) => !hideAventine || !w.aventine);
 const covers = allCovers.filter((c) => !c.aventine);
 const ways = allWays.filter((w) => !w.aventine);
 const aventineCovers = allCovers.filter((c) => c.aventine);
 const aventineWays = allWays.filter((w) => w.aventine);
-const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water, {
+const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water, hideAventine ? undefined : {
   monuments: aventineMonuments, covers: aventineCovers, ways: aventineWays,
 });
 // A base building the district was laid across keeps its slot as a one-point ring: nothing is drawn for it.
