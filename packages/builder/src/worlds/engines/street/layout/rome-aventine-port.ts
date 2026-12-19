@@ -5,7 +5,7 @@
 // - Monte Testaccio (terraced Dressel 20 amphora-sherd mound rising to ~35 m above the Emporium plain)
 // - Pyramid of Gaius Cestius (29.6 x 29.6 m, 36.4 m white Luna marble pyramid integrated into the Aurelian Wall)
 // - Arco di San Lazzaro, Porta Trigemina, Porta Naevia & Servian Wall Grotta Oscura tufa ashlar remnants.
-import { ancientPaint, illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import { ancientPaint, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { subRect } from "./ancient-building-kit.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import {
@@ -14,6 +14,7 @@ import {
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
+import { drawEmporiumBoats } from "./rome-aventine-boats.ts";
 import {
   ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK,
 } from "./skin-rome-landmarks.ts";
@@ -87,6 +88,7 @@ export function drawEmporiumPort(m: CitySolids, map: CityMap, b: MapBuilding): n
       fr.box(u - 2.2, -depM * 0.24, 3.95, 0.34, 0.34, 0.28, illuminated("#ffba5a"));
     }
   }
+  drawEmporiumBoats(m, map, (u, v) => f.at(u / M, v / M), f.yaw);
   return y0 + m2u(10.2);
 }
 
@@ -200,30 +202,37 @@ export function drawHorreaCourtyard(
   return y0 + wallH + m2u(1.4);
 }
 
-/** Monte Testaccio (Mons Testaceus): stepped terraced amphora-sherd mound crowning the surveyed 39 m DTM hill. */
+/** Monte Testaccio (Mons Testaceus): the surveyed DTM hill skinned in terraced amphora sherds, 120 m wide, about 30 m above the plain. */
 export function drawMonteTestaccio(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const sherdA = ancientPaint("terracotta", "#b66846");
-  const sherdB = ancientPaint("terracotta", "#9d573a");
-  const sherdC = ancientPaint("cocciopesto", "#c47c58");
+  const sherds = [ancientPaint("terracotta", "#b66846"), ancientPaint("terracotta", "#9d573a"), ancientPaint("cocciopesto", "#c47c58")];
   const lime = ancientPaint("limestone", "#cfc2a8");
-  retainingPlinth(m, map, outer, y0, sherdB);
-  const tiers: readonly [scale: number, h0: number, h1: number, mat: Material][] = [
-    [1.0, -1.5, 2.4, sherdA],
-    [0.84, 2.4, 4.8, sherdB],
-    [0.68, 4.8, 7.2, sherdC],
-    [0.52, 7.2, 9.2, sherdA],
-    [0.36, 9.2, 10.6, sherdB],
-  ];
-  const [cx, cz] = f.at(0, 0);
-  for (const [sc, h0, h1, mat] of tiers) {
-    const ring = outer.map(([x, z]) => [cx + (x - cx) * sc, cz + (z - cz) * sc] as [number, number]);
-    prism(m, ring, y0 + m2u(h0), y0 + m2u(h1), mat, sc < 0.4 ? sherdC : lime);
+  if (!map.hasTerrain) {
+    prism(m, outer, y0 - m2u(1.5), y0 + m2u(2.4), sherds[0]!, lime);
+    return y0 + m2u(11.0);
   }
-  // Ascending terraced mule-and-cart ramp cutting diagonally up the west amphora slope + lime-dusted sherd retaining ledges.
-  const fr = ancientFrame(m, f.at(0, 0), y0, f.yaw);
-  for (let i = 0; i < 4; i++) {
-    fr.box(-28 + i * 11, -18 + i * 5, 1.2 + i * 2.2, 14, 4.2, 1.1, lime);
+  // The mound is the terrain itself: a skin of cells laid 0.5 m over it, banded by height into the sherd terraces the
+  // excavations found, with the lime-dusted mule track climbing the west flank. Cells over the plain are left bare.
+  const step = m2u(8), lift = m2u(0.5), plain = 11;
+  let xs = Infinity, xe = -Infinity, zs = Infinity, ze = -Infinity;
+  for (const [x, z] of outer) { xs = Math.min(xs, x); xe = Math.max(xe, x); zs = Math.min(zs, z); ze = Math.max(ze, z); }
+  const grow = 0.22, cx = (xs + xe) / 2, cz = (zs + ze) / 2;
+  const x0 = cx - ((xe - xs) / 2) * (1 + grow), z0 = cz - ((ze - zs) / 2) * (1 + grow);
+  const nx = Math.ceil(((xe - xs) * (1 + grow)) / step), nz = Math.ceil(((ze - zs) * (1 + grow)) / step);
+  const high = (x: number, z: number): number => map.groundOffset(x, z) * M;
+  const lift3 = (x: number, z: number): [number, number, number] => [x, GROUND_Y + map.groundOffset(x, z) + lift, z];
+  const [ux, uz] = f.u;
+  for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < nz; j++) {
+      const xa = x0 + i * step, xb = xa + step, za = z0 + j * step, zb = za + step;
+      const lows = [high(xa, za), high(xb, za), high(xb, zb), high(xa, zb)], top = Math.max(...lows);
+      if (Math.min(...lows) < plain) continue;
+      const rise = Math.floor((top - plain) / 3.2);
+      const du = ((xa + xb) / 2 - f.cx) * ux + ((za + zb) / 2 - f.cz) * uz;
+      const dv = (((xa + xb) / 2 - f.cx) * f.v[0] + ((za + zb) / 2 - f.cz) * f.v[1]) * M;
+      const track = du * M > -34 && du * M < 18 && Math.abs(dv - (-18 + (du * M + 28) * 0.45)) < 3.2;
+      m.face([lift3(xa, za), lift3(xb, za), lift3(xb, zb), lift3(xa, zb)], track ? lime : sherds[rise % 3]!, 0.86 + 0.05 * (rise % 3));
+    }
   }
   return y0 + m2u(11.0);
 }
