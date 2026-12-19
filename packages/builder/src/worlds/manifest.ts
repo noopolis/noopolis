@@ -79,3 +79,6 @@ export const placeAt: typeof pickPlace = pickPlace;
 // heights, and the palette unpacker.
 export { readGlb, dogBreeds, dogCoat, dogLegs } from "./shared/three/index.ts";
 export { unpackRgb } from "./shared/layout/index.ts";
+
+// The portrait preview of a person on a customizable base, from the same file and look the world draws.
+export { drawCharacterPortrait, type PortraitFrame } from "./shared/three/index.ts";

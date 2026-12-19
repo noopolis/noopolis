@@ -6,8 +6,9 @@ import { arkitShapes, glbJson, personGlbContract, personGlbInfo, personJoints } 
 
 const folder = new URL("./characters/", import.meta.url);
 const project = new URL("../../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
-// Crowd detail, meshopt geometry and WebP pictures keep each person under a megabyte, the child smaller.
-const adultBytes = 1_000_000, childBytes = 650_000, allBytes = 10_000_000;
+// Crowd detail, meshopt geometry and WebP pictures keep each person under a megabyte, the child smaller. A
+// customizable base carries every face control, its identity morphs and a hair library for everyone who wears it.
+const adultBytes = 1_000_000, childBytes = 650_000, baseBytes = 2_750_000, allBytes = 10_000_000;
 
 const bytesOf = async (id: string): Promise<Uint8Array> => {
   const bytes = await loadCharacterFile(id);
@@ -23,6 +24,12 @@ test("every committed character keeps the noopolis.person-glb.v1 contract, packe
   assert.ok(found.length >= 11, "the Almagro residents and the child");
   for (const id of found) {
     const bytes = await bytesOf(id), doc = glbJson(bytes), info = personGlbInfo(doc), child = info.kind === "child";
+    if (info.customization) {
+      assert.ok(bytes.byteLength <= baseBytes, `${id}: ${bytes.byteLength} bytes`);
+      assert.equal(info.customization.identity.length, 12, id);
+      assert.ok(Object.keys(info.customization.face).length >= 10 && Object.keys(info.customization.hair).length >= 7, id);
+      continue;
+    }
     total += bytes.byteLength;
     assert.equal(info.detail, "crowd", id);
     assert.equal(info.headModel, child ? "mpfb2-child" : "gnm-head-v4", id);

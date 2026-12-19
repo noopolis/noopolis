@@ -33,6 +33,36 @@ export interface PersonGlbInfo {
   kind: "adult" | "child";
   heightM: number;
   name: string;
+  // A customizable base's controls (noopolis.person-custom.v1, person-custom.ts); absent on an authored character.
+  customization?: Customization;
+}
+
+/** What a customizable base carries: morph names by face control, the identity morphs, hair meshes by cut, wardrobe
+ * meshes by layer, the optional layers and the colours baked into each texture. */
+export interface Customization {
+  schema: "noopolis.person-custom.v1";
+  sex: "woman" | "man";
+  face: Record<string, string>;
+  identity: string[];
+  hair: Record<string, string>;
+  wardrobe: Record<string, string>;
+  optional: string[];
+  base: Record<string, string>;
+  exposedBase: [number, number, number];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const strings = (value: unknown): value is Record<string, string> => isRecord(value) && Object.values(value).every((v) => typeof v === "string");
+
+/** The customization a GLB's metadata carries, when it is well formed. */
+function customization(extras: Record<string, unknown>): Customization | undefined {
+  const c = extras["customization"];
+  if (!isRecord(c) || c["schema"] !== "noopolis.person-custom.v1") return undefined;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const exposed = Array.isArray(c["exposedBase"]) ? c["exposedBase"].map(Number) : [];
+  if (!strings(c["face"]) || !strings(c["hair"]) || !strings(c["wardrobe"]) || !strings(c["base"]) || exposed.length !== 3) return undefined;
+  return { schema: "noopolis.person-custom.v1", sex: c["sex"] === "man" ? "man" : "woman", face: c["face"], identity: list(c["identity"]),
+    hair: c["hair"], wardrobe: c["wardrobe"], optional: list(c["optional"]), base: c["base"], exposedBase: [exposed[0] ?? 0, exposed[1] ?? 0, exposed[2] ?? 0] };
 }
 
 interface Gltf {
@@ -67,8 +97,9 @@ export function personGlbInfo(doc: Gltf): PersonGlbInfo {
   const joints = doc.skins?.[0]?.joints.map((index) => doc.nodes?.[index]?.name) ?? [];
   if (joints.length !== 65) fail("65 skin joints");
   for (const name of personJoints) if (!joints.includes(name)) fail("joint " + name);
-  const names = new Set<string>();
+  const names = new Set<string>(), custom = customization(extras), extra = new Set([...Object.values(custom?.face ?? {}), ...(custom?.identity ?? [])]);
   for (const mesh of doc.meshes ?? []) for (const name of mesh.extras?.targetNames ?? []) {
+    if (extra.has(name)) continue;
     if (!arkitShapes.includes(name)) fail("ARKit morph names, not " + name);
     names.add(name);
   }
@@ -76,7 +107,7 @@ export function personGlbInfo(doc: Gltf): PersonGlbInfo {
   const recipe = doc.scenes?.[0]?.extras?.personRecipe, height = recipe?.body?.heightM;
   if (!recipe || typeof height !== "number" || !(height > .5 && height < 2.5)) fail("scenes[0].extras.personRecipe with body.heightM");
   return { detail: detail as PersonGlbInfo["detail"], headModel: headModel as string, kind: recipe?.kind === "child" ? "child" : "adult",
-    heightM: height as number, name: typeof recipe?.name === "string" ? recipe.name : "" };
+    heightM: height as number, name: typeof recipe?.name === "string" ? recipe.name : "", ...(custom && { customization: custom }) };
 }
 
 /** A loaded character: its scene (bones and skinned meshes, cloned for each body that wears it) and metadata. */

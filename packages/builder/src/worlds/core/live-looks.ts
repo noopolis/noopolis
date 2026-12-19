@@ -1,6 +1,6 @@
 // The body each walker wears, following the design while the world stays mounted. A body is looks only, so
 // changing an agent's body shows on the next frames instead of drawing the whole world again.
-import { bodyLookResolver, type BodyLookOf, type Society } from "@noopolis/model";
+import { bodyLookResolver, customLook, type BodyLookOf, type CustomLook, type Society } from "@noopolis/model";
 import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 
 type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks">;
@@ -10,6 +10,8 @@ export type LiveLooks = BodyLookOf & {
   profile?: (id: string) => ProfileLook | undefined;
   // The authored character a person wears over its person look (person.character), by agent id.
   character?: (id: string) => string | undefined;
+  // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
+  custom?: (id: string) => CustomLook | undefined;
   hasPerson?: boolean;
 };
 
@@ -21,7 +23,7 @@ const LOOKUPS_PER_CHECK = 64;
  * wherever none is chosen. */
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
-  let worn: ReadonlyMap<string, string> = new Map();
+  let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
   let lookups = 0;
   const hasPerson = (project.bodyLooks?.mix?.some((entry) => entry.look === "person" && entry.share > 0) ?? false)
     || project.people.some((person) => person.bodyLook === "person");
@@ -38,6 +40,7 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     if (next !== key) {
       key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people);
       worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
+      custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
     }
   };
   const looks: LiveLooks = (id) => {
@@ -51,6 +54,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   looks.character = (id) => {
     fresh();
     return worn.get(id);
+  };
+  looks.custom = (id) => {
+    fresh();
+    return custom.get(id);
   };
   looks.hasPerson = hasPerson;
   return looks;

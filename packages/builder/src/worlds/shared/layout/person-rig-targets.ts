@@ -3,6 +3,7 @@
 // The look's bone matrices already hold every observed posture (walking, seated at a desk or on a sofa, asleep in
 // bed, applauding at a window), so a character drawn from these targets sits, lies and reaches where the look does.
 // Everything here is in the look's own model frame (+X ahead, +Y up, +Z its right) and units. Pure; looks only.
+import type { CustomLook } from "@noopolis/model";
 import { bone, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
 
 type Vec3 = Triple;
@@ -90,6 +91,8 @@ export function restLegLength(rest: RestSkeleton): number {
  * and measures, its bone matrices this frame, and the face's signals (idle clock in seconds, mid-blink, jaw open). */
 export interface PersonCharacterDraw {
   character: string;
+  // The person's look on a customizable base (model appearance-custom.ts); absent on an authored character.
+  custom?: CustomLook | undefined;
   id: string;
   rest: RestSkeleton;
   measures: SkeletonMeasures;

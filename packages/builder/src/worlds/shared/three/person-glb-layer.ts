@@ -7,12 +7,14 @@
 // through the contract's ARKit shapes. Each frame lights the characters by the scene's sun and sky.
 import { Color, DirectionalLight, Group, HemisphereLight, Mesh, Scene, type Material, type Object3D, type Texture } from "three";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
+import { customLookKey } from "@noopolis/model";
+import { applyCustomLook } from "./person-custom.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
 interface Loaded { character: PersonCharacter; clone: (scene: Object3D) => Object3D }
-interface Worn { character: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number }
+interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number; owned: Material[] }
 interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
@@ -79,7 +81,7 @@ export class PersonLayer {
   emit(target: Object3D[], lighting: SceneLighting): void {
     this.shown = 0;
     for (const [id, { item, draw }] of this.draws) {
-      const worn = this.wear(id, draw.character);
+      const worn = this.wear(id, draw);
       if (!worn) continue;
       worn.used = this.frame;
       const size = item.scale, scale = size * draw.legs / worn.rig.legLength;
@@ -96,7 +98,7 @@ export class PersonLayer {
       light(this.sky, this.sun, lighting);
       target.push(this.sky, this.sun);
     }
-    for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.worn.delete(id);
+    for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
   }
 
   /** How many people the last frame drew as their characters. */
@@ -109,7 +111,7 @@ export class PersonLayer {
     this.disposed = true;
     for (const loaded of this.loaded.values()) if (loaded) release(loaded.character.scene);
     this.loaded.clear();
-    this.worn.clear();
+    for (const [id, worn] of this.worn) this.forget(id, worn);
     this.draws.clear();
     this.sky.dispose();
     this.sun.dispose();
@@ -131,12 +133,22 @@ export class PersonLayer {
     }
   }
 
-  private wear(id: string, character: string): Worn | undefined {
-    const had = this.worn.get(id);
-    if (had?.character === character) return had;
-    const loaded = this.loaded.get(character);
+  private forget(id: string, worn: Worn): void {
+    for (const material of worn.owned) material.dispose();
+    this.worn.delete(id);
+  }
+
+  // A person's clone, made again when its character or its custom look changes (a look is edited in place on a clone
+  // at rest, so an edit takes a fresh clone).
+  private wear(id: string, draw: PersonCharacterDraw): Worn | undefined {
+    const { character } = draw, had = this.worn.get(id);
+    const loaded = this.loaded.get(character), custom = loaded?.character.info.customization;
+    const key = custom && draw.custom ? customLookKey(draw.custom) : "";
+    if (had?.character === character && had.key === key) return had;
     if (!loaded) return undefined;
+    if (had) this.forget(id, had);
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
+    const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {
@@ -145,7 +157,7 @@ export class PersonLayer {
       for (const shape of shapes) if (node.morphTargetDictionary[shape] !== undefined) found[shape] = node.morphTargetDictionary[shape];
       morphs.push({ mesh: node, shapes: found });
     });
-    const worn = { character, holder, rig: personRig(scene), morphs, used: this.frame };
+    const worn = { character, key, holder, rig: personRig(scene), morphs, used: this.frame, owned };
     this.worn.set(id, worn);
     return worn;
   }

@@ -2,6 +2,7 @@
 // each in the Look tab, or describes the person in plain words in the profile ("dark curly hair, olive skin, a grey
 // hoodie"); a pick wins over the description, and what neither gives stays the body's own seeded look. Looks only.
 import { z } from "zod";
+import { bodyShapeSchema, complexionSchema, faceShapeSchema, HAIR_CUTS, seedSchema, wearSchema } from "./appearance-shape.ts";
 
 export const HAIR_STYLES = ["bald", "balding", "buzz", "short", "sidepart", "curly", "afro", "bob", "long", "ponytail", "bun",
   "braids", "headscarf"] as const;
@@ -60,6 +61,14 @@ export const appearanceSchema = z.strictObject({
   facialHair: z.enum(FACIAL_HAIR).optional(),
   skin: z.enum(keysOf(SKIN_TONES)).optional(),
   glasses: z.enum(GLASSES).optional(),
+  // A customizable adult base (person.character custom/woman or custom/man, appearance-custom.ts): the seed that fills
+  // every field below nobody set, then face and body proportions, complexion, hair cut and wardrobe colours.
+  seed: seedSchema.optional(),
+  face: faceShapeSchema.optional(),
+  body: bodyShapeSchema.optional(),
+  complexion: complexionSchema.optional(),
+  hairCut: z.enum(HAIR_CUTS).optional(),
+  wear: wearSchema.optional(),
 });
 export type Appearance = z.infer<typeof appearanceSchema>;
 
@@ -74,6 +83,8 @@ export interface AppearancePicks {
   topCut?: TopCut;
   bottom?: ClothesColorId;
   shoes?: ClothesColorId;
+  /** How much taller than its build the body stands: 1 is its own height. */
+  height?: number;
 }
 
 // Words, longest first, so "light brown" is read before "brown". Each pattern is matched on whole words.
@@ -142,17 +153,23 @@ export function describedAppearance(text: string | undefined): AppearancePicks {
 }
 
 /** A person's look as their profile gives it: the description, then every pick made by hand over it. */
+export const PICKED = ["hair", "hairColor", "facialHair", "skin", "glasses"] as const;
+/** How far a body's height control (-1 to 1) moves its height. */
+export const HEIGHT_RANGE = 0.08;
+
 export function appearanceOf(person: { appearance?: Appearance | undefined }): AppearancePicks {
-  const { description, ...chosen } = person.appearance ?? {};
-  const picks = describedAppearance(description);
-  for (const [key, value] of Object.entries(chosen)) if (value !== undefined) Object.assign(picks, { [key]: value });
+  const appearance = person.appearance ?? {};
+  const picks = describedAppearance(appearance.description);
+  for (const key of PICKED) if (appearance[key] !== undefined) Object.assign(picks, { [key]: appearance[key] });
+  const height = appearance.body?.height;
+  if (height) picks.height = 1 + HEIGHT_RANGE * height;
   return picks;
 }
 
 /** The appearance with one field set, or cleared back to the profile when `value` is empty; undefined once nothing
  *  is left. A value the field does not allow leaves the appearance as it was. */
-export function withAppearance(appearance: Appearance | undefined, field: keyof Appearance, value: string): Appearance | undefined {
-  const next: Record<string, string | undefined> = { ...appearance, [field]: value.trim() || undefined };
+export function withAppearance(appearance: Appearance | undefined, field: (typeof PICKED)[number] | "description" | "hairCut", value: string): Appearance | undefined {
+  const next: Record<string, unknown> = { ...appearance, [field]: value.trim() || undefined };
   if (!next[field]) delete next[field];
   const parsed = appearanceSchema.safeParse(next);
   if (!parsed.success) return appearance;

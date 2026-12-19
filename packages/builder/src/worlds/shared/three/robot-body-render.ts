@@ -218,7 +218,8 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const things = resting?.props.flatMap((prop) => look.prop(prop, prop === "phone" || prop === "meme" ? acting.phone?.(id) : undefined) ?? []) ?? [];
     // A person who wears an authored character is drawn as it once it is in; the props stay the look's.
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
-    const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, id, rest: skin.rest, measures: skin.measures, pose,
+    const custom = worn ? looks?.custom?.(id) : undefined;
+    const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
       legs: standingLegs(look, id, scale, size, !!bed, profile) ?? restLegLength(skin.rest),
       time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0 } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
