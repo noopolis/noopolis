@@ -311,13 +311,16 @@ function drawTunnelRun(
       const pA = (lat: number): Point2 => f.at(ua + nau * lat, va + nav * lat);
       const pB = (lat: number): Point2 => f.at(ub + nbu * lat, vb + nbv * lat);
 
-      const fL0 = pA(-halfW - 0.12), fR0 = pA(halfW + 0.12), fL1 = pB(-halfW - 0.12), fR1 = pB(halfW + 0.12);
-      m.face([[fL0[0], ya, fL0[1]], [fR0[0], ya, fR0[1]], [fR1[0], yb, fR1[1]], [fL1[0], yb, fL1[1]]], MAT.basalt!, 0.88);
+      const edge = halfW + 0.12, fC0 = f.at(ua, va), fC1 = f.at(ub, vb);
+      const fL0 = pA(-edge), fR0 = pA(edge), fL1 = pB(-edge), fR1 = pB(edge);
+      const yFL0 = Math.max(ya, f.tunnelFloorY(ua - nau * edge, va - nav * edge)), yFR0 = Math.max(ya, f.tunnelFloorY(ua + nau * edge, va + nav * edge));
+      const yFL1 = Math.max(yb, f.tunnelFloorY(ub - nbu * edge, vb - nbv * edge)), yFR1 = Math.max(yb, f.tunnelFloorY(ub + nbu * edge, vb + nbv * edge));
+      m.face([[fL0[0], yFL0, fL0[1]], [fC0[0], ya, fC0[1]], [fC1[0], yb, fC1[1]], [fL1[0], yFL1, fL1[1]]], MAT.basalt!, 0.88);
+      m.face([[fC0[0], ya, fC0[1]], [fR0[0], yFR0, fR0[1]], [fR1[0], yFR1, fR1[1]], [fC1[0], yb, fC1[1]]], MAT.basalt!, 0.88);
       if (streetEntryApron && seg === 0 && k === 0) {
-        const aL = f.at(ua - tu * 0.9 - nau * (halfW + 0.12), va - tv * 0.9 - nav * (halfW + 0.12));
-        const aR = f.at(ua - tu * 0.9 + nau * (halfW + 0.12), va - tv * 0.9 + nav * (halfW + 0.12));
+        const aL = f.at(ua - tu * 0.9 - nau * edge, va - tv * 0.9 - nav * edge), aR = f.at(ua - tu * 0.9 + nau * edge, va - tv * 0.9 + nav * edge);
         const yAp = f.groundY(ua - tu * 0.9, va - tv * 0.9) - mToU(0.05);
-        m.face([[aL[0], yAp, aL[1]], [aR[0], yAp, aR[1]], [fR0[0], ya, fR0[1]], [fL0[0], ya, fL0[1]]], MAT.basalt!, 0.84);
+        m.face([[aL[0], yAp, aL[1]], [aR[0], yAp, aR[1]], [fR0[0], yFR0, fR0[1]], [fL0[0], yFL0, fL0[1]]], MAT.basalt!, 0.84);
       }
       if (floorOnly) continue;
 
