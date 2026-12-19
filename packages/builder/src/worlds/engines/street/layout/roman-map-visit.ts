@@ -5,6 +5,9 @@ import type { FloorFixtures, InteriorFinish, PlaceFrame } from "../../../shared/
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import { findCityById } from "./city-registry.ts";
+import {
+  matchPlodCivicSpec, openReconstructedCivicFixtures, plodCivicFixtures,
+} from "./pompeii-civic-plod-plans.ts";
 import { pompeiiForumHallFinish, pompeiiMacellumFinish, pompeiiSacredFinish } from "./pompeii-sacred-civic-kit.ts";
 import { sanctuaryVisitFixtures } from "./pompeii-sacred-district-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
@@ -193,6 +196,30 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, cityI
         spare: () => room("open-lot", "Open Enclosure"),
         finish: pompeiiWorkshopFinish,
       };
+  }
+  if (pompeii && b.use === "civic") {
+    const plod = matchPlodCivicSpec(b);
+    if (plod) {
+      return {
+        floors: [[]],
+        storeys: 1, fill: false, openFloors: [0],
+        what: plod.what,
+        spare: pompeiiCivicSpare,
+        finish: pompeiiForumHallFinish,
+        fixtures: plodCivicFixtures(plod, b),
+      };
+    }
+    const unexcavatedPrecinct = area >= 180;
+    return {
+      floors: [[room("open-civic", unexcavatedPrecinct ? "Unexcavated Civic Precinct (Reconstructed)" : "Civic Hall (Reconstructed)")]],
+      storeys: 1, fill: false, openFloors: [0],
+      what: unexcavatedPrecinct
+        ? "An unexcavated Pompeian civic precinct (reconstructed open enclosure)"
+        : "A single-space Pompeian civic hall (reconstructed)",
+      spare: pompeiiCivicSpare,
+      finish: pompeiiForumHallFinish,
+      fixtures: openReconstructedCivicFixtures(b, unexcavatedPrecinct),
+    };
   }
   const named = b.use !== "house" && b.use !== "church" ? romanNamedSubtype(b, storeys, pompeii) : undefined;
   if (named) return named;
