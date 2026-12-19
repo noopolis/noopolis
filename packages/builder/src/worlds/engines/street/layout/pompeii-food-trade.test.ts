@@ -16,8 +16,10 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import {
-  POMPEII_BAKERY_SPECS, POMPEII_HOSPITIA_SPECS, POMPEII_THERMOPOLIA_SPECS,
+  POMPEII_BAKERY_SPECS, POMPEII_HOSPITIA_SPECS, POMPEII_SPACE_ALIASES, POMPEII_THERMOPOLIA_SPECS,
+  POMPEII_UNBOUND_RECORDED_BARS,
 } from "./pompeii-food-trade-data.ts";
+import { POMPEII_FIT_NOTES, type FitRecord } from "./pompeii-food-trade-fit.ts";
 import { withPompeiiDomusVisits } from "./pompeii-house-cutaway.ts";
 import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { housePlotId, pompeiiHouse } from "./pompeii-house-plan.ts";
@@ -35,16 +37,8 @@ const BANNED_TITLES = new Set([
   "Warehouse", "Railway station", "Houseboat", "Ruin",
 ]);
 
-const RECORDED_ALIAS_HOSTS: Readonly<Record<string, string>> = {
-  "I.8.8": "r1-i8-p9",
-  "I.11.11": "r1-i11-p12",
-  "V.3.thermopolium": "r5-i3-p10",
-  "VI.8.8": "r6-i8-p12",
-  "VI.8.9": "r6-i8-p12",
-  "VI.10.1": "r6-i10-p2",
-  "VII.2.44": "r7-i2-p35",
-  "VII.4.4": "r7-i4-p3",
-};
+// Recorded rows with no P-LOD id: the count is kept, the host plot is a reconstruction.
+const NO_PLOD_HOSTS: Readonly<Record<string, string>> = { "I.11.11": "r1-i11-p12", "V.3.thermopolium": "r5-i3-p10" };
 
 const pomMap = cityMap("pompeii");
 const pomProject = pompeiiSociety();
@@ -67,6 +61,39 @@ function isPointBlockedByNeighbor(pt: Point2, self: MapBuilding): boolean {
   return pomMap.buildingsNear(probe[0], probe[1]).some(
     (o) => o.index !== self.index && !o.hidden && !o.outline && inFootprint(probe, o.rings),
   );
+}
+
+/** True when `roomId` is reached from the street through the plan's doors. */
+function reachableFromStreet(plan: NonNullable<ReturnType<typeof pompeiiHouse>>, roomId: string): boolean {
+  const seen = new Set<string>(["street"]);
+  const queue = ["street"];
+  while (queue.length) {
+    const here = queue.shift()!;
+    for (const [a, b] of plan.doors) {
+      const next = a === here ? b : b === here ? a : undefined;
+      if (next && !seen.has(next)) { seen.add(next); queue.push(next); }
+    }
+  }
+  return seen.has(roomId);
+}
+
+const noteKey = (r: FitRecord): string => `${r.plan}/${r.room}/${r.fixture}`;
+// A drop is always a shortfall; a shrink counts only for attested fixtures (reconstructed sizes are fitted to the room).
+const isShortfall = (r: FitRecord): boolean => r.placed < r.wanted || (r.attested && r.scale < 0.999);
+
+/** Every fit record of every food-trade plan, drawn at detail with the cutaway wall cap. */
+function allFitRecords(): FitRecord[] {
+  const out: FitRecord[] = [];
+  const seen = new Set<string>();
+  for (const b of pomMap.buildings) {
+    const pid = !b.hidden && !b.outline ? housePlotId(b) : undefined;
+    if (!pid || seen.has(pid)) continue;
+    const plan = pompeiiHouse(b);
+    if (!plan || !(b.use === "shop" || POMPEII_THERMOPOLIA_SPECS[pid] || POMPEII_BAKERY_SPECS[pid] || POMPEII_HOSPITIA_SPECS[pid])) continue;
+    seen.add(pid);
+    pompeiiHouseMesh(plan, true, undefined, { wallCap: 3.05, onFit: (r) => out.push(r) });
+  }
+  return out;
 }
 
 test("every Pompeii food-trade, bakery, Lupanar and hospitium building has AD 79 interiors, Roman arch, zero modern kits or desks and zero out-of-room vertices", () => {
@@ -132,6 +159,9 @@ test("every Pompeii food-trade, bakery, Lupanar and hospitium building has AD 79
     const specialFix = (mesh.owners.get(`${plan.id}/fixtures`)?.faces.length ?? 0)
       + (mesh.owners.get("r7-i12-p20/g/latrine")?.faces.length ?? 0);
     assert.ok(fittingFaces + specialFix > 0, `${pid} (${sb.name}) must contain AD 79 type fixtures`);
+    for (const r of plan.rooms) {
+      if (r.counter && !r.upper) assert.ok(reachableFromStreet(plan, r.id), `${pid} counter room ${r.id} must be reachable from the street`);
+    }
   }
   assert.equal(outRoomVerts, 0, `expected 0 out-of-room fixture vertices, got ${outRoomVerts}`);
   assert.ok(checkedCutaways >= 500, `checked ${checkedCutaways} cutaways`);
@@ -165,36 +195,103 @@ test("every Pompeii food-trade, bakery, Lupanar and hospitium building has AD 79
   assert.ok(lupMaxY <= 3.1, `Lupanar ground cutaway omits upper floor and vault (maxY=${lupMaxY.toFixed(2)})`);
 });
 
-test("excavated thermopolia counters and dolia counts match shops-thermopolia.json", () => {
+test("every recorded dolia count sits on the counter of its own P-LOD parcel", () => {
   const src = JSON.parse(
     readFileSync(new URL("../../../../../scripts/pompeii-sources/shops-thermopolia.json", import.meta.url), "utf8"),
   ) as { thermopolia: ThermoSourceRow[] };
-
-  let directCount = 0;
-  let recordedChecked = 0;
-  for (const row of src.thermopolia) {
-    const rawPid = row.plod_id?.replace("urn:p-lod:id:", "");
-    const hostPid = RECORDED_ALIAS_HOSTS[row.address] ?? rawPid;
-    if (!hostPid) continue;
+  const counterOf = (hostPid: string, prefix: string) => {
     const b = buildingByPlot(hostPid);
-    if (!b) continue;
-    const plan = pompeiiHouse(b);
-    assert.ok(plan, `missing house plan for thermopolium ${row.address} (${hostPid})`);
-    const barRoom = plan.rooms.find((r) => !r.upper && r.counter);
-    assert.ok(barRoom?.counter, `missing dolia counter for ${row.address} (${hostPid})`);
-    if (rawPid && b && housePlotId(b) === rawPid) directCount++;
+    assert.ok(b, `no building for host plot ${hostPid}`);
+    const plan = pompeiiHouse(b)!;
+    const rooms = plan.rooms.filter((r) => !r.upper && r.counter);
+    assert.equal(rooms.length, 1, `${hostPid} carries exactly one counter`);
+    assert.ok(rooms[0]!.id.startsWith(prefix), `counter of ${hostPid} must sit in its own parcel rooms (${prefix}*), got ${rooms[0]!.id}`);
+    return rooms[0]!.counter!;
+  };
+  const shapeOf = (row: ThermoSourceRow): string =>
+    row.counter_shape.startsWith("U") ? "U" : row.counter_shape.startsWith("straight") ? "straight" : "L";
 
-    if (row.dolia_count !== null) {
-      recordedChecked++;
-      // VI.8.8 (3) and VI.8.9 (4) share merged host parcel r6-i8-p12 (uses 4-dolium VI.8.9 counter).
-      const wantDolia = row.address === "VI.8.8" ? 4 : row.dolia_count;
-      assert.equal(barRoom.counter.dolia, wantDolia, `${row.address} (${hostPid}) dolia count`);
-      const wantShape = row.counter_shape.startsWith("U") ? "U" : row.counter_shape.startsWith("straight") ? "straight" : "L";
-      assert.equal(barRoom.counter.shape ?? (barRoom.counter.straight ? "straight" : "L"), wantShape, `${row.address} (${hostPid}) counter shape`);
+  const tally = { bound: 0, reconstructed: 0, unbound: 0, unrecorded: 0 };
+  for (const row of src.thermopolia) {
+    const plod = row.plod_id?.replace("urn:p-lod:id:", "") ?? null;
+    if (row.dolia_count === null) {
+      // Unverified rows (VII.2.33, VII.5.17): a reconstructed default counter, never an attested count.
+      const spec = plod ? POMPEII_THERMOPOLIA_SPECS[plod] : undefined;
+      if (spec) assert.equal(spec.attested, false, `${row.address} has no recorded count and must stay reconstructed`);
+      tally.unrecorded++;
+      continue;
+    }
+    if (!plod) {
+      const host = NO_PLOD_HOSTS[row.address];
+      assert.ok(host, `${row.address} needs a reconstructed host`);
+      assert.equal(POMPEII_THERMOPOLIA_SPECS[host]!.attested, false, `${row.address} has no P-LOD id: reconstructed, not attested`);
+      assert.equal(counterOf(host, "").dolia, row.dolia_count, `${row.address} recorded count`);
+      tally.reconstructed++;
+      continue;
+    }
+    const unbound = POMPEII_UNBOUND_RECORDED_BARS[row.address];
+    if (unbound) {
+      assert.equal(unbound.dolia, row.dolia_count);
+      assert.equal(buildingByPlot(plod), undefined, `${row.address} (${plod}) is listed unbound but has a building`);
+      tally.unbound++;
+      continue;
+    }
+    const alias = POMPEII_SPACE_ALIASES[plod];
+    const host = alias?.host ?? plod;
+    const spec = POMPEII_THERMOPOLIA_SPECS[host]!;
+    assert.equal(spec.attested, true, `${row.address} (${plod}) is recorded with a P-LOD id: attested`);
+    assert.equal(spec.parcel ?? host, plod, `${row.address} counter must belong to parcel ${plod}`);
+    const counter = counterOf(host, alias?.prefix ?? "");
+    assert.equal(counter.dolia, row.dolia_count, `${row.address} (${plod}) dolia count`);
+    assert.equal(counter.shape ?? (counter.straight ? "straight" : "L"), shapeOf(row), `${row.address} (${plod}) counter shape`);
+    tally.bound++;
+  }
+  assert.deepEqual(tally, { bound: 13, reconstructed: 2, unbound: 1, unrecorded: tally.unrecorded }, "all 16 recorded rows accounted for");
+
+  // No spec may claim an attested count without a recorded parcel: every attested spec has a JSON row with its P-LOD id.
+  const recordedParcels = new Set(src.thermopolia.filter((r) => r.dolia_count !== null && r.plod_id).map((r) => r.plod_id!.replace("urn:p-lod:id:", "")));
+  for (const [host, spec] of Object.entries(POMPEII_THERMOPOLIA_SPECS)) {
+    if (spec.attested) assert.ok(recordedParcels.has(spec.parcel ?? host), `${host} is attested without a recorded parcel`);
+  }
+});
+
+test("no attested fixture is dropped or shrunk without a documented record", () => {
+  const records = allFitRecords();
+  assert.ok(records.length > 500, `expected fit records for the food-trade plans, got ${records.length}`);
+  for (const r of records) {
+    if (r.fixture === "mills") assert.equal(r.wanted, Math.min(4, Math.max(2, POMPEII_BAKERY_SPECS[r.plan]!.mills)), `${r.plan} must want its recorded mill count`);
+  }
+  const shortfalls = new Set(records.filter(isShortfall).map(noteKey));
+  const documented = new Set(Object.keys(POMPEII_FIT_NOTES));
+  const undocumented = [...shortfalls].filter((k) => !documented.has(k));
+  const stale = [...documented].filter((k) => !shortfalls.has(k));
+  assert.deepEqual(undocumented, [], "every dropped or shrunk fixture must be listed in POMPEII_FIT_NOTES with its room size");
+  assert.deepEqual(stale, [], "POMPEII_FIT_NOTES lists only fixtures that are really short");
+  // Attested counts (recorded dolia, recorded mills) are never part of the exceptions.
+  const attestedDrops = records.filter((r) => r.attested && (r.fixture === "dolia" || r.fixture === "mills") && r.placed < r.wanted);
+  assert.deepEqual(attestedDrops.map(noteKey), [], "an attested dolia or mill count dropped");
+});
+
+test("domus hybrids keep their domestic finishes and couches", () => {
+  const hybrids = Object.entries({ ...POMPEII_THERMOPOLIA_SPECS, ...POMPEII_BAKERY_SPECS }).filter(([, s]) => s.domusHybrid);
+  assert.ok(hybrids.length >= 12, `expected the domus-hybrid plans, got ${hybrids.length}`);
+  const SHOP_FLOOR = "#b58670", TAVERN_OAK = "#b58555";
+  let domestic = 0;
+  for (const [pid] of hybrids) {
+    const b = buildingByPlot(pid);
+    if (!b) continue;
+    const plan = pompeiiHouse(b)!;
+    const mesh = pompeiiHouseMesh(plan, true);
+    for (const r of plan.rooms) {
+      if (r.upper || !["atrium", "tablinum", "peristyle", "cubiculum", "triclinium"].includes(r.use)) continue;
+      domestic++;
+      const floor = mesh.owners.get(`${plan.id}/${r.id}/floor`)?.faces[0]?.paint;
+      assert.notEqual(JSON.stringify(floor), JSON.stringify(SHOP_FLOOR), `${pid} ${r.use} ${r.id} must keep its domestic floor`);
+      const tavern = mesh.owners.get(`${plan.id}/${r.id}/fittings`)?.faces.some((f) => JSON.stringify(f.paint) === JSON.stringify(TAVERN_OAK));
+      assert.notEqual(tavern, true, `${pid} ${r.use} ${r.id} must keep couches, not tavern tables`);
     }
   }
-  assert.ok(directCount >= 75, `expected >= 75 direct P-LOD thermopolia with counters, got ${directCount}`);
-  assert.equal(recordedChecked, 16, `expected all 16 recorded-dolia entries verified, got ${recordedChecked}`);
+  assert.ok(domestic >= 20, `expected domestic rooms in the hybrids, got ${domestic}`);
 });
 
 test("blocked thermopolium and bakery doors connect cleanly to the walk graph and Mensa Ponderaria binds to r7-i7-p31", () => {
@@ -254,6 +351,11 @@ test("blocked thermopolium and bakery doors connect cleanly to the walk graph an
   const areaM2 = Math.abs(ringArea(mensa.site.building.rings[0]!)) * CITY_UNIT ** 2;
   assert.ok(areaM2 >= 4 && areaM2 <= 12, `Mensa Ponderaria parcel area ${areaM2.toFixed(2)} m2 should match ~7 m2 recess`);
   assert.notEqual(housePlotId(mensa.site.building), "r7-i7-p30", "Mensa Ponderaria must not bind to VII.7.30");
+  // Appended parcels (Mensa Ponderaria, the space-only thermopolium VII.4.4) come last: no earlier building index moves.
+  const tail = pomMap.buildings.slice(-2).map((b) => b.index);
+  assert.ok(tail.includes(mensa.site.building.index), "Mensa Ponderaria is appended at the end of the building list");
+  const vii44 = buildingByPlot("r7-i4-p4");
+  assert.ok(vii44 && tail.includes(vii44.index), "thermopolium VII.4.4 (r7-i4-p4) is appended at the end of the building list");
 });
 
 test("controls: Rome, Athens and Amsterdam remain unchanged by Pompeii food-trade interiors", () => {

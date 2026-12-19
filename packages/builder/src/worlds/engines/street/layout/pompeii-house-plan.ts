@@ -267,12 +267,17 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (barSpec) {
     const streetIds = new Set(plan.doors.filter(([from]) => from === "street").map(([, to]) => to));
     const isCoreDomus = (u: RoomUse): boolean => u === "atrium" || u === "peristyle" || u === "tablinum";
-    const sales = plan.rooms.find((r) => !r.upper && r.use === "shop" && streetIds.has(r.id))
-      ?? plan.rooms.find((r) => !r.upper && r.use === "shop")
-      ?? plan.rooms.find((r) => !r.upper && r.use === "taberna" && streetIds.has(r.id))
-      ?? plan.rooms.find((r) => !r.upper && r.id === plan.doors[0]?.[1] && !isCoreDomus(r.use))
-      ?? plan.rooms.find((r) => !r.upper && streetIds.has(r.id) && !isCoreDomus(r.use))
-      ?? plan.rooms.find((r) => !r.upper && !isCoreDomus(r.use));
+    // A recorded parcel merged into a host plot keeps its counter in its own rooms (room ids carry the parcel prefix).
+    const pool = plan.rooms.filter((r) => !r.upper && (!barSpec.roomPrefix || r.id.startsWith(barSpec.roomPrefix)));
+    const nextToStreet = (r: HouseRoom): boolean =>
+      plan.doors.some(([a, bb]) => (a === r.id && streetIds.has(bb)) || (bb === r.id && streetIds.has(a)));
+    const sales = pool.find((r) => r.use === "shop" && streetIds.has(r.id))
+      ?? pool.find((r) => r.use === "shop")
+      ?? pool.find((r) => r.use === "taberna" && streetIds.has(r.id))
+      ?? pool.find((r) => r.id === plan.doors[0]?.[1] && !isCoreDomus(r.use))
+      ?? pool.find((r) => streetIds.has(r.id) && !isCoreDomus(r.use))
+      ?? pool.filter((r) => !isCoreDomus(r.use) && nextToStreet(r)).sort((a, c) => Math.abs(ringArea(c.ring)) - Math.abs(ringArea(a.ring)))[0]
+      ?? pool.filter((r) => !isCoreDomus(r.use)).sort((a, c) => Math.abs(ringArea(c.ring)) - Math.abs(ringArea(a.ring)))[0];
     if (sales) {
       if (!isCoreDomus(sales.use)) sales.use = "shop";
       sales.counter = {

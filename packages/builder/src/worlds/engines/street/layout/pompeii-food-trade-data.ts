@@ -8,11 +8,14 @@ export type TabernaTrade = "wine" | "fish" | "pottery" | "bread" | "cloth" | "pr
 export interface ThermopoliumSpec {
   readonly dolia: number;
   readonly shape: CounterShape;
+  /** True only when shops-thermopolia.json records this count for a P-LOD parcel whose own spaces carry the counter. */
   readonly attested: boolean;
   readonly boiler?: boolean;
   readonly lararium?: boolean;
-  readonly dining?: boolean;
   readonly domusHybrid?: boolean;
+  /** Recorded parcel when it is merged into a host plot (see POMPEII_SPACE_ALIASES) and its room id prefix. */
+  readonly parcel?: string;
+  readonly roomPrefix?: string;
 }
 
 export interface BakerySpec {
@@ -36,25 +39,30 @@ export interface HospitiumSpec {
 const DEFAULT_BAR: ThermopoliumSpec = { dolia: 3, shape: "L", attested: false, lararium: true };
 const HYBRID_BAR: ThermopoliumSpec = { dolia: 3, shape: "L", attested: false, lararium: true, domusHybrid: true };
 
-// Recorded counter shapes and dolia counts from shops-thermopolia.json (Ellis 2004; Mau 1899; Parco Archeologico).
+// Counter shape and dolia count recorded in shops-thermopolia.json (Ellis 2004; Mau 1899; Parco Archeologico), keyed by the
+// plot that holds the recorded parcel's own P-LOD spaces. `attested` holds only when the JSON row carries that P-LOD id.
 const RECORDED_BARS: Readonly<Record<string, ThermopoliumSpec>> = {
-  "r1-i8-p9": { dolia: 12, shape: "U", attested: true, boiler: true, lararium: true, dining: true },
-  "r9-i11-p2": { dolia: 4, shape: "L", attested: true, boiler: true, lararium: true, dining: true },
+  "r1-i8-p9": { dolia: 12, shape: "U", attested: true, boiler: true, lararium: true, parcel: "r1-i8-p8", roomPrefix: "" },
+  "r9-i11-p2": { dolia: 4, shape: "L", attested: true, boiler: true, lararium: true },
   "r9-i7-p24": { dolia: 6, shape: "L", attested: true, lararium: true },
   "r7-i11-p1": { dolia: 4, shape: "L", attested: true, lararium: true },
-  "r7-i12-p15": { dolia: 2, shape: "straight", attested: true, lararium: true, dining: true },
+  "r7-i12-p15": { dolia: 2, shape: "straight", attested: true, lararium: true },
   "r7-i6-p34": { dolia: 3, shape: "L", attested: true, lararium: true },
   "r1-i2-p8": { dolia: 4, shape: "L", attested: true, lararium: true },
   "r2-i1-p1": { dolia: 4, shape: "L", attested: true, lararium: true },
   "r6-i1-p17": { dolia: 3, shape: "L", attested: true, lararium: true },
-  "r6-i10-p2": { dolia: 4, shape: "L", attested: true, lararium: true, dining: true },
-  "r1-i11-p12": { dolia: 5, shape: "L", attested: true, lararium: true, domusHybrid: true },
-  "r7-i4-p3": { dolia: 4, shape: "L", attested: true, lararium: true },
-  "r6-i8-p12": { dolia: 4, shape: "L", attested: true, lararium: true, domusHybrid: true },
-  "r7-i2-p35": { dolia: 5, shape: "L", attested: true, lararium: true, domusHybrid: true },
-  "r5-i3-p10": { dolia: 8, shape: "L", attested: true, lararium: true, domusHybrid: true },
-  "r7-i5-p17": { dolia: 5, shape: "L", attested: true, lararium: true, dining: true },
-  "r7-i2-p33": { dolia: 7, shape: "U", attested: true, lararium: true },
+  "r6-i10-p2": { dolia: 4, shape: "L", attested: true, lararium: true, parcel: "r6-i10-p1", roomPrefix: "p1-" },
+  "r6-i8-p12": { dolia: 4, shape: "L", attested: true, lararium: true, domusHybrid: true, parcel: "r6-i8-p9", roomPrefix: "p9-" },
+  "r7-i2-p45": { dolia: 5, shape: "L", attested: true, lararium: true, domusHybrid: true, parcel: "r7-i2-p44", roomPrefix: "p44-" },
+  "r7-i4-p4": { dolia: 4, shape: "L", attested: true, lararium: true },
+  // JSON rows without a P-LOD id (I.11.11, V.3 Regio V thermopolium): the count is recorded, the parcel is not.
+  "r1-i11-p12": { dolia: 5, shape: "L", attested: false, lararium: true, domusHybrid: true },
+  "r5-i3-p10": { dolia: 8, shape: "L", attested: false, lararium: true, domusHybrid: true },
+};
+
+// Recorded counts with no parcel to hold them: VI.8.8 (r6-i8-p8) has an area in P-LOD but no polygon and no spaces.
+export const POMPEII_UNBOUND_RECORDED_BARS: Readonly<Record<string, { dolia: number; why: string }>> = {
+  "VI.8.8": { dolia: 3, why: "r6-i8-p8 has no property polygon and no spaces in P-LOD, so no plan can hold the counter" },
 };
 
 // All remaining excavated Pompeii thermopolia, cauponae and popinae (P-LOD CC BY + Ellis 2004).
@@ -64,7 +72,7 @@ const STANDARD_BAR_IDS: readonly string[] = [
   "r1-i13-p16", "r1-i2-p1", "r1-i2-p13", "r1-i2-p18", "r1-i3-p11", "r1-i3-p2", "r1-i3-p22", "r1-i3-p28",
   "r1-i4-p11", "r1-i4-p27", "r1-i7-p14", "r1-i7-p8", "r1-i8-p10", "r1-i9-p11", "r1-i9-p4", "r2-i2-p3",
   "r2-i8-p2", "r3-i11-p1", "r3-i6-p4", "r3-i6-p6", "r3-i8-p4", "r9-i1-p13", "r9-i1-p15", "r9-i1-p6",
-  "r9-i1-p8", "r9-i12-p8", "r9-i14-p1", "r9-i3-p13", "r9-i7-p23", "r9-i7-p25", "r9-i7-p26", "r5-i1-p1", "r5-i1-p13",
+  "r9-i1-p8", "r9-i12-p8", "r9-i14-p1", "r9-i3-p13", "r7-i2-p33", "r7-i5-p17", "r9-i7-p23", "r9-i7-p25", "r9-i7-p26", "r5-i1-p1", "r5-i1-p13",
   "r5-i2-p3", "r5-i4-p6", "r6-i1-p18", "r6-i1-p5", "r6-i10-p3", "r6-i13-p17", "r6-i14-p1", "r6-i16-p12",
   "r6-i16-p2", "r6-i16-p40", "r6-i2-p1", "r6-i3-p20", "r6-i4-p1", "r6-i4-p8", "r7-i11-p13", "r7-i12-p34",
   "r7-i13-p20", "r7-i15-p10", "r7-i15-p5", "r7-i16-p7", "r7-i3-p9", "r7-i5-p14", "r7-i7-p18", "r7-i9-p22",
@@ -213,6 +221,9 @@ export const POMPEII_SPACE_ALIASES: Readonly<Record<string, { host: string; pref
   "r1-i1-p6": { host: "r1-i1-p8", prefix: "p6-" },
   "r1-i1-p7": { host: "r1-i1-p8", prefix: "p7-" },
   "r1-i1-p9": { host: "r1-i1-p8", prefix: "p9-" },
+  // Recorded thermopolia whose P-LOD property has no polygon: their own spaces sit inside these host plots (no overlap).
+  "r6-i8-p9": { host: "r6-i8-p12", prefix: "p9-" },
+  "r7-i2-p44": { host: "r7-i2-p45", prefix: "p44-" },
 };
 
 // Reconstructed shop-parcel overrides on domus-hybrids where a street taberna/bakery room must keep domestic roles intact.

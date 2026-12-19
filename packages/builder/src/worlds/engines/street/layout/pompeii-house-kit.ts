@@ -13,9 +13,9 @@ import {
 import {
   POMPEII_BAKERY_SPECS, POMPEII_HOSPITIA_SPECS, POMPEII_THERMOPOLIA_SPECS, tabernaTradeFor,
 } from "./pompeii-food-trade-data.ts";
-import {
-  drawBackStoreRoom, drawTabernaRoom, drawTavernDining, drawThermopoliumRoom,
-} from "./pompeii-food-trade-kit.ts";
+import type { FitRecord, FitReport } from "./pompeii-food-trade-fit.ts";
+import { drawTavernDining, drawThermopoliumRoom } from "./pompeii-food-trade-kit.ts";
+import { drawBackStoreRoom, drawTabernaRoom } from "./pompeii-taberna-kit.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -142,28 +142,35 @@ function foodTradeMaterials(plan: PompeiiHouse): Record<string, Material> {
   const bak = POMPEII_BAKERY_SPECS[plan.id];
   const bar = POMPEII_THERMOPOLIA_SPECS[plan.id];
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
+  const hybrid = Boolean(bak?.domusHybrid || bar?.domusHybrid);
   const isFoodTrade = Boolean(bak || bar || hosp || plan.planKind === "shop-dwelling");
   for (const r of plan.rooms) {
     if (r.upper) continue;
     const key = `${plan.id}/${r.id}/floor`;
+    const shopRoom = r.use === "taberna" || r.use === "shop" || Boolean(r.counter);
+    // A domus that carries a bar or bakery keeps its domestic finishes: only the trade rooms get shop floors.
+    const stable = Boolean(bak?.stable && r.use === "store" && Math.abs(ringArea(r.ring)) >= 14);
+    if (hybrid && !shopRoom && r.use !== "bakery" && !stable) continue;
     if (r.use === "bakery" || hosp?.yardRooms?.includes(r.id)) out[key] = "#958376";
-    else if (hosp?.stableRooms?.includes(r.id) || (bak?.stable && r.use === "store" && Math.abs(ringArea(r.ring)) >= 14)) out[key] = "#958778";
+    else if (hosp?.stableRooms?.includes(r.id) || stable) out[key] = "#958778";
     else if (r.use === "triclinium" && isFoodTrade) out[key] = "#ede0c9";
-    else if (r.use === "taberna" || r.use === "shop" || r.counter || isFoodTrade) {
+    else if (shopRoom || isFoodTrade) {
       if (r.use !== "garden") out[key] = "#b58670";
     }
   }
   return out;
 }
 
-function furnishFoodTradeRoom(m: CitySolids, plan: PompeiiHouse, room: HouseRoom, detail: boolean, wallCap?: number): boolean {
+function furnishFoodTradeRoom(
+  m: CitySolids, plan: PompeiiHouse, room: HouseRoom, detail: boolean, wallCap?: number, report?: FitReport,
+): boolean {
   if (room.counter) {
-    drawThermopoliumRoom(m, plan, room, detail);
+    drawThermopoliumRoom(m, plan, room, detail, report);
     return true;
   }
   const bak = POMPEII_BAKERY_SPECS[plan.id];
   if (room.use === "bakery") {
-    drawBakeryCourt(m, room, bak?.mills ?? 2, detail);
+    drawBakeryCourt(m, room, bak?.mills ?? 2, detail, report && ((r) => report({ ...r, attested: Boolean(bak?.attested) })));
     return true;
   }
   if (!detail) return false;
@@ -174,26 +181,28 @@ function furnishFoodTradeRoom(m: CitySolids, plan: PompeiiHouse, room: HouseRoom
     if (hosp.diningRooms?.includes(room.id)) { drawTavernDining(m, room); return true; }
     if (room.use === "cubiculum") { drawHospitiumGuestRoom(m, room); return true; }
     if (room.use === "shop") {
-      drawThermopoliumRoom(m, plan, { ...room, counter: { dolia: 3, straight: false, shape: "L", lararium: true } }, true);
+      drawThermopoliumRoom(m, plan, { ...room, counter: { dolia: 3, straight: false, shape: "L", lararium: true } }, true, report);
       return true;
     }
-    if (room.use === "taberna") { drawTabernaRoom(m, room, "wine", wallCap); return true; }
+    if (room.use === "taberna") { drawTabernaRoom(m, room, "wine", wallCap, report); return true; }
     if (room.use === "latrine") { drawLatrineRoom(m, room); return true; }
     if (room.use === "stairs") { drawStairRoom(m, room, wallCap); return true; }
     if (room.use === "store") { drawBackStoreRoom(m, room); return true; }
     return false;
   }
+  const bar = POMPEII_THERMOPOLIA_SPECS[plan.id];
+  // Atrium, tablinum, peristyle, cubicula and triclinia of a domus hybrid stay domestic: the bar or bakery owns only its shop rooms.
+  const hybrid = Boolean(bak?.domusHybrid || bar?.domusHybrid);
   if (bak) {
-    if (room.use === "taberna") { drawTabernaRoom(m, room, "bread", wallCap); return true; }
-    if (room.use === "room") { drawKneadingRoom(m, room); return true; }
+    if (room.use === "taberna") { drawTabernaRoom(m, room, "bread", wallCap, report); return true; }
+    if (room.use === "room" && !hybrid) { drawKneadingRoom(m, room); return true; }
     if (room.use === "store") {
       if (bak.stable && Math.abs(ringArea(room.ring)) >= 14) drawStableRoom(m, room);
       else drawBackStoreRoom(m, room);
       return true;
     }
   }
-  const bar = POMPEII_THERMOPOLIA_SPECS[plan.id];
-  if (bar) {
+  if (bar && !hybrid) {
     if (room.use === "triclinium" && !(plan.id === "r1-i8-p9" && (room.id === "3" || room.id === "10"))) {
       return drawTavernDining(m, room);
     }
@@ -202,7 +211,7 @@ function furnishFoodTradeRoom(m: CitySolids, plan: PompeiiHouse, room: HouseRoom
     if (room.use === "store") { drawBackStoreRoom(m, room); return true; }
   }
   if (room.use === "taberna") {
-    drawTabernaRoom(m, room, tabernaTradeFor(plan.id), wallCap);
+    drawTabernaRoom(m, room, tabernaTradeFor(plan.id), wallCap, report);
     return true;
   }
   if (room.use === "latrine") { drawLatrineRoom(m, room); return true; }
@@ -213,6 +222,8 @@ function furnishFoodTradeRoom(m: CitySolids, plan: PompeiiHouse, room: HouseRoom
 
 export interface PompeiiHouseMeshOptions {
   wallCap?: number;
+  /** Receives one record per food-trade fixture group, so a dropped or shrunk fixture never goes unreported. */
+  onFit?: (record: FitRecord) => void;
 }
 
 export function pompeiiHouseMesh(
@@ -223,6 +234,8 @@ export function pompeiiHouseMesh(
 ): CitySolids {
   const twoLevels = plan.special === "lupanar" || plan.special === "stair";
   const cutaway = opts?.wallCap !== undefined;
+  const onFit = opts?.onFit;
+  const report: FitReport | undefined = onFit && ((r) => onFit({ plan: plan.id, ...r }));
   const shade = [...plan.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 0) % 4;
   const plaster = plan.special ? "#e5c290" : ["#e5c290", "#e2b474", "#e8d2ac", "#d6b398"][shade]!;
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
@@ -233,7 +246,7 @@ export function pompeiiHouseMesh(
     ...(plan.special === "lupanar" && { lintel: 2.12 }),
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
     ...(pavedCourts && { pavedCourts }),
-    customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap),
+    customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
     materials: { ...foodTradeMaterials(plan), ...(plan.special === "poet" && poetFloors), ...materials },
   }, detail);
   const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus";

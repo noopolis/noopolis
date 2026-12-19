@@ -4,7 +4,8 @@ import { illuminated, ringArea, type CitySolids, type Point2 } from "../../../sh
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { boxOf } from "./city-map-plane.ts";
-import { drawOilLamp, fitRoomRect } from "./pompeii-food-trade-kit.ts";
+import { drawOilLamp } from "./pompeii-food-trade-kit.ts";
+import { fitRoomRect, fitsAt, reportFit, type FitReport } from "./pompeii-food-trade-fit.ts";
 
 const C = {
   brick: "#aa6340",
@@ -64,76 +65,71 @@ function drawBrickOven(m: CitySolids, x: number, z: number, s: number, detail: b
   drawOilLamp(m, x - 0.86 * s, 1.38, z - 0.52 * s);
 }
 
-/** Draws a Pompeian pistrinum mill court: domed brick oven + exact recorded count (2..4) of lava mills with turning clearance. */
-export function drawBakeryCourt(m: CitySolids, room: HouseRoom, millCount: number, detail: boolean): void {
+/** Mill centres inside `room`: whole mills only, at the widest turning gap that holds `count`, clear of the oven block. */
+function packMills(room: HouseRoom, count: number, oven: { x: number; z: number; hw: number; hd: number } | undefined): { points: Point2[]; s: number } {
+  const [l, r, n, f] = boxOf(room.ring);
+  let best: { points: Point2[]; s: number } = { points: [], s: 1 };
+  for (const s of [1, 0.85, 0.72]) {
+    const half = 0.82 * s;
+    const cand: Point2[] = [];
+    for (let x = l + half; x <= r - half + 1e-6; x += 0.25) {
+      for (let z = n + half; z <= f - half + 1e-6; z += 0.25) {
+        if (oven && Math.abs(x - oven.x) < oven.hw + 0.62 * s && Math.abs(z - oven.z) < oven.hd + 0.62 * s) continue;
+        if (fitsAt(room, x, z, half, half)) cand.push([x, z]);
+      }
+    }
+    const anchor: Point2 = [(l + r) / 2, n + 0.38 * (f - n)];
+    cand.sort((a, c) => Math.hypot(a[0] - anchor[0], a[1] - anchor[1]) - Math.hypot(c[0] - anchor[0], c[1] - anchor[1]));
+    for (const gap of [2.05, 1.85, 1.68, 1.55, 1.42]) {
+      const pts: Point2[] = [];
+      for (const c of cand) {
+        if (pts.length < count && pts.every(([px, pz]) => Math.hypot(c[0] - px, c[1] - pz) >= gap * s)) pts.push(c);
+      }
+      if (pts.length > best.points.length) best = { points: pts, s };
+      if (pts.length >= count) return { points: pts, s };
+    }
+  }
+  return best;
+}
+
+/** Draws a Pompeian pistrinum mill court: domed brick oven + the recorded count (2..4) of lava mills with turning clearance. */
+export function drawBakeryCourt(m: CitySolids, room: HouseRoom, millCount: number, detail: boolean, report?: FitReport): void {
   const count = Math.max(2, Math.min(4, millCount));
   // 1. Place the brick oven along the rear half of the mill court (1.14 * s half-depth clears dome radius 1.08 * s).
-  let ovenPos: Point2 | undefined;
+  let oven: { x: number; z: number; hw: number; hd: number } | undefined;
   let ovenScale = 1;
   for (const s of [1, 0.86, 0.72, 0.6]) {
     const p = fitRoomRect(room, 1.65 * s, 1.14 * s, [0.5, 0.35, 0.65, 0.2, 0.8], [0.88, 0.78, 0.68, 0.94]);
     if (!p) continue;
-    ovenPos = [p.x, p.z];
+    oven = { x: p.x, z: p.z, hw: 1.65 * s, hd: 1.14 * s };
     ovenScale = s;
     drawBrickOven(m, p.x, p.z, s, detail);
     break;
   }
-  if (!ovenPos) {
+  if (!oven) {
     for (const s of [0.85, 0.7, 0.56]) {
       const p = fitRoomRect(room, 1.18 * s, 0.98 * s, [0.5, 0.3, 0.7], [0.85, 0.7, 0.5]);
       if (!p) continue;
-      ovenPos = [p.x, p.z];
+      oven = { x: p.x, z: p.z, hw: 1.18 * s, hd: 0.98 * s };
       ovenScale = s;
-      if (!detail) { m.box(p.x, 0, p.z, 2.1 * s, 1.35, 1.3 * s, C.brick); return; }
       m.box(p.x, 0, p.z, 2.1 * s, 1.35, 1.3 * s, C.brick);
-      course(m, p.x, 1.35, p.z, 0.96 * s, 0.52 * s, 0.48, C.brickMid, 12);
-      m.box(p.x, 0.74, p.z - 0.64 * s, 0.62 * s, 0.16, 0.12, illuminated("#f08a38"));
+      if (detail) {
+        course(m, p.x, 1.35, p.z, 0.96 * s, 0.52 * s, 0.48, C.brickMid, 12);
+        m.box(p.x, 0.74, p.z - 0.64 * s, 0.62 * s, 0.16, 0.12, illuminated("#f08a38"));
+      }
       break;
     }
   }
+  reportFit(report, room, "oven", true, 1, oven ? 1 : 0, ovenScale);
   if (!detail) return;
 
-  // 2. Place exact recorded count of rotary lava mills with animal turning clearance around each mill.
-  const placedMills: Point2[] = [];
-  const clearOf = (x: number, z: number, minGap: number): boolean => {
-    if (ovenPos && Math.hypot(x - ovenPos[0], z - ovenPos[1]) < 1.9 * ovenScale + 0.5) return false;
-    return placedMills.every(([mx, mz]) => Math.hypot(x - mx, z - mz) >= minGap);
-  };
-  const gridSlots: readonly [number, number][] = count === 4
-    ? [[0.28, 0.25], [0.72, 0.25], [0.28, 0.55], [0.72, 0.55], [0.5, 0.22], [0.2, 0.42], [0.8, 0.42], [0.5, 0.48]]
-    : count === 3
-      ? [[0.25, 0.28], [0.75, 0.28], [0.5, 0.54], [0.25, 0.54], [0.75, 0.54], [0.5, 0.25]]
-      : [[0.3, 0.34], [0.7, 0.34], [0.5, 0.26], [0.5, 0.54], [0.28, 0.52], [0.72, 0.52]];
-
-  for (const s of [1, 0.85, 0.72, 0.6]) {
-    const clearance = 0.85 * s;
-    const minGap = 2.05 * s;
-    for (const [fx, fz] of gridSlots) {
-      if (placedMills.length >= count) break;
-      const p = fitRoomRect(room, clearance, clearance, [fx], [fz]);
-      if (!p || !clearOf(p.x, p.z, minGap)) continue;
-      placedMills.push([p.x, p.z]);
-      drawHourglassMill(m, p.x, p.z, s);
-    }
-    if (placedMills.length >= count) break;
-  }
-  // Fallback grid scan if irregular polygon missed preferred fractions.
-  if (placedMills.length < count) {
-    for (const s of [0.72, 0.58]) {
-      for (const fz of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-        for (const fx of [0.18, 0.38, 0.62, 0.82]) {
-          if (placedMills.length >= count) break;
-          const p = fitRoomRect(room, 0.72 * s, 0.72 * s, [fx], [fz]);
-          if (!p || !clearOf(p.x, p.z, 1.55 * s)) continue;
-          placedMills.push([p.x, p.z]);
-          drawHourglassMill(m, p.x, p.z, s);
-        }
-      }
-    }
-  }
+  // 2. The recorded count of rotary lava mills with animal turning clearance around each mill.
+  const packed = packMills(room, count, oven);
+  for (const [x, z] of packed.points) drawHourglassMill(m, x, z, packed.s);
+  reportFit(report, room, "mills", true, count, packed.points.length, packed.s);
   // Flour amphorae in front corner.
   const amp = fitRoomRect(room, 0.24, 0.24, [0.12, 0.88], [0.14, 0.86]);
-  if (amp && clearOf(amp.x, amp.z, 0.9)) jar(m, amp.x, 0, amp.z, 0.18, C.clay);
+  if (amp && packed.points.every(([x, z]) => Math.hypot(amp.x - x, amp.z - z) >= 0.9)) jar(m, amp.x, 0, amp.z, 0.18, C.clay);
 }
 
 /** Bakery kneading & shaping room: heavy timber mensae, dough rounds, scored panis quadratus loaves & bread peels. */
