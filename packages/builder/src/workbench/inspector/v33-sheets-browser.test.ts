@@ -193,7 +193,8 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       assert.equal(await inspector.getAttribute("data-v33-view"), "overview");
 
       // Open a Place via Project outline: the V33 Place sheet is a picture and three rows, no tab strip.
-      await page.getByRole("button", { name: "Show project outline" }).click();
+      await page.locator(".v33-project-trigger").click();
+      await page.getByRole("menuitem", { name: /^Project outline/ }).click();
       const outline = page.getByRole("complementary", { name: "Project outline" });
       await outline.waitFor({ state: "visible" });
       await outline.locator('[data-section="organization"]').getByRole("button", { name: /^Oude Kerk/ }).first().click();
@@ -215,14 +216,33 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await inspector.getByRole("button", { name: /^Back to Oude Kerk/ }).click();
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
 
-      // Open Civic / Government sheet via Build dock and verify V33 chain, constitution summary, and rules.
+      // Build > Government opens the V33 Civic hub: four models, two rows and the constitution button, no editor stack.
       await page.locator('[data-v33-tool="build"]').click();
       await page.locator('.v33-tool-dock-build [data-build-category="government"]').click();
       const civic = page.locator('.government-panel[data-v33-sheet="civic"]');
       await civic.waitFor({ state: "visible" });
-      await civic.locator(".v33-chain").waitFor({ state: "visible" });
-      await civic.getByLabel("Constitution summary").waitFor({ state: "visible" });
+      assert.equal(await civic.getAttribute("data-v33-view"), "hub");
+      assert.equal((await civic.locator("h2").innerText()).trim(), "Change government model");
+      assert.match(await civic.locator(".ds-panel-titles p").innerText(), /^(Government active|Ready to seat) · Stadhuis/);
+      assert.deepEqual(await civic.locator("[data-civic-model] b").allInnerTexts(), ["Monarchy", "Venetian republic", "Direct democracy", "Representative"]);
+      assert.equal(await civic.locator('[data-civic-model][aria-disabled="true"]').count(), 4, "models the city cannot run yet say so");
+      assert.deepEqual(await civic.locator("[data-civic-nav] b").allInnerTexts(), ["Mayor and council set laws", "Separate powers"]);
+      assert.equal(await civic.locator(".v33-chain, .v33-spec-list, .civic-rules, details").count(), 0, "the hub keeps the editor stack out");
+      const civicBox = await civic.boundingBox();
+      assert.ok(civicBox && Math.abs(civicBox.width - 424) <= 1 && civicBox.height > 300 && civicBox.height < 460, "Civic hub is 424 wide with its own height");
       assert.deepEqual(await axeViolations(page), [], "Civic sheet dark AA");
+      // Each row opens the real editors, with a way back to the hub.
+      await civic.getByRole("button", { name: /^Compose a constitution/ }).click();
+      await civic.getByRole("list", { name: "Rulebook" }).waitFor({ state: "attached" });
+      assert.equal(await civic.getAttribute("data-v33-view"), "rules");
+      await civic.locator(".v33-chain").waitFor({ state: "visible" });
+      await civic.getByRole("button", { name: "Back to Change government model" }).click();
+      await civic.locator('[data-civic-nav="roles"]').click();
+      await civic.locator(".v33-civic-roles[open]").waitFor({ state: "visible" });
+      await civic.getByRole("button", { name: "Back to Change government model" }).click();
+      await civic.locator('[data-civic-nav="seat"]').click();
+      assert.equal(await civic.getAttribute("data-v33-view"), "seat");
+      await civic.getByRole("button", { name: "Back to Change government model" }).click();
 
       // Light mode accessibility check on Civic sheet and Person sheet.
       await page.evaluate(() => {

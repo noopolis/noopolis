@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
-import { summarizeCivicSheet } from "./civic-sheet.ts";
+import { lawmaking, summarizeCivicSheet } from "./civic-sheet.ts";
 
 describe("V33 Civic sheet summary", () => {
   test("summarizes Rome's active government, seat, and rules", () => {
@@ -23,5 +23,13 @@ describe("V33 Civic sheet summary", () => {
     assert.equal(summary.chain.length, 3);
     assert.equal(summary.specs.length, 4);
     assert.ok(summary.subtitle.length > 0);
+  });
+
+  test("names who sets laws from the roles that may enact", () => {
+    const rome = validateSociety(registryDocument("society/rome"));
+    rome.civics!.roles = [{ id: "mayor", name: "Mayor", rank: 1, reportsTo: null, dress: "government", permissions: ["read", "enact"] }];
+    assert.deepEqual(lawmaking(rome), { title: "Mayor sets laws", sub: "Current · Executive authority", shared: false });
+    rome.civics!.roles.push({ id: "legislator", name: "Legislator", rank: 2, reportsTo: "mayor", dress: "government", permissions: ["read", "enact"] });
+    assert.equal(lawmaking(rome).title, "Mayor and council set laws");
   });
 });
