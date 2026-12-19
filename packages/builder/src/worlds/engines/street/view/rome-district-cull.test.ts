@@ -11,6 +11,7 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { WATER_Y } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { cityById } from "../layout/city-registry.ts";
+import { streetContext } from "../layout/street-paths-context.ts";
 import { GroundSink } from "../three/city-backdrop-sink.ts";
 import { drawTerrainLand } from "../three/city-backdrop-terrain.ts";
 import { groundPalette, Layer, LAYERS } from "../three/city-ground-layers.ts";
@@ -83,5 +84,19 @@ describe("per-district culling, Tiber water, and lazy painting atlas budgets", (
     surfaces.ensure({} as never, { key: "rome:16", inscriptions: [], credits: [] }, false);
     assert.equal(surfaces.pending(), false, "decal-only ensure(needsArt=false) must not eagerly fetch ancient-paintings-atlas");
     surfaces.dispose();
+  });
+
+  it("keeps streetContext mesh-free and locates place entrances without building interior floor meshes", () => {
+    const ctx = streetContext(romeSociety())();
+    assert.ok(ctx, "Rome streetContext resolves");
+    assert.equal(ctx.city.mesh.vertexCount, 0, "compile-worker streetContext must skip 3D landmark mesh generation");
+    const circus = ctx.city.buildings.get("circus-maximus");
+    assert.ok(circus, "Circus Maximus exists in Rome streetContext");
+    let floorsRead = 0;
+    Object.defineProperty(circus.plan, "floors", { get() { floorsRead++; return []; }, configurable: true });
+    const anchor = ctx.locate("circus-maximus", "");
+    assert.equal(anchor.siteId, "circus-maximus");
+    assert.ok(!anchor.offstage && anchor.door, "exterior door resolves for walk-node binding");
+    assert.equal(floorsRead, 0, "empty-agentId locate must never trigger lazy interior floor planning");
   });
 });
