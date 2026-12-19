@@ -163,7 +163,7 @@
       "lon": 12.48143,
       "lat": 41.87665,
       "coord_frame": "Pleiades/Lanciani",
-      "footprint_m": "2.4 km southern Aurelian Wall (7.5 m pre-Honorian curtain, 3.5 m thick, towers every 29.6 m), Porta Ostiensis (26 x 14) and Porta Ardeatina (20 x 12)",
+      "footprint_m": "2.4 km southern Aurelian Wall (7.5 m pre-Honorian curtain, 3.5 m thick, towers every 29.6 m; whether Maxentius raised the curtain before AD 320 is disputed, so the height is a reconstruction), Porta Ostiensis (26 x 14) and Porta Ardeatina (20 x 12)",
       "plan_basis": "reconstructed from a published plan",
       "plan_source": "Pleiades 520255117; Lanciani Tavole 44-46 (MVRI VRBIS, PORTA OSTIENSIS, PORTA ARDEATINA pre-1538 Sangallo); Dey 2011 / Richmond 1930 AD 320 pre-Honorian phase",
       "rooms": [
