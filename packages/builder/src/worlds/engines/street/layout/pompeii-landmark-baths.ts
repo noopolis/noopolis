@@ -42,7 +42,7 @@ export function drawStabianBaths(m: CitySolids, map: CityMap, b: MapBuilding): n
   for (const [a, c, count] of STABIAN_PORTICO_RUNS) ancientColumnRow(m, a, c, count, y, portH, .13, "doric", C.limestone, C.marbleShade);
 
   drawParcelWalls(m, outer, y, C.plaster);
-  const top = drawHallShells(m, STABIAN_SPACES, STABIAN_HALLS, y, wallColour);
+  const top = drawHallShells(m, STABIAN_SPACES, STABIAN_HALLS, y, wallColour, outer);
   return Math.max(top, y + 4.05);
 }
 
