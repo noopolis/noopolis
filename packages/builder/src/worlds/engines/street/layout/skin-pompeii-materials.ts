@@ -78,6 +78,8 @@ record("VI.8.20", ["VI.8.21", "Domus et officina fullonica of L. Veranius Hypsae
 record("VI.8.22", ["VI.8.23", "House of the Large Fountain", "House of the Small Fountain", "Casa della fontana piccola"],
   "incertum", "sarno", "cocciopesto", rubble);
 record("VI.8.8", ["VI.8.9", "VII.4.4", "VII.11.1"], "incertum", "plaster", "cocciopesto", rubble, "sarno");
+record("II.6.1", ["Amphitheatre of Pompeii", "II.6"], "incertum", "greyTuff", "sarno",
+  { ...brickCore, [C.tuffDark]: "yellowTuff", [C.limestone]: "sarno" }, "greyTuff", "plaster");
 export const pompeiiBuildings: ReadonlyMap<string, BuildingFinishes> = buildings;
 
 // Unnamed properties in the pilot bake. Use a surveyed point inside the footprint, never a mutable map index.

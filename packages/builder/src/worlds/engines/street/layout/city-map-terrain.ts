@@ -11,6 +11,7 @@ export interface TerrainPlateauSpec {
   readonly box: MapBox;
   readonly elevation: number;
   readonly cliffWidth: number;
+  readonly profile?: "smooth" | "linear" | undefined;
 }
 
 export interface TerrainField {
@@ -129,7 +130,7 @@ export function createTerrainField(
         h = target;
       } else {
         const u = 1 - sd / pad;
-        const t = u * u * (3 - 2 * u);
+        const t = p.profile === "linear" ? u : u * u * (3 - 2 * u);
         h = h + (target - h) * t;
       }
     }

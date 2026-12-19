@@ -57,9 +57,8 @@ function aliasHousePlots(rawHouses: HousePlots, mapFile: CityMapFile): HousePlot
   return out;
 }
 
-const mapFile = map as CityMapFile;
 export const files: CityMapFiles = {
-  houses: aliasHousePlots(houses as HousePlots, mapFile),
-  map: mapFile,
+  houses: aliasHousePlots(houses as HousePlots, map as CityMapFile),
+  map: map as CityMapFile,
   settled: settled as SettledMap,
 };
