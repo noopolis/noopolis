@@ -137,18 +137,44 @@ export function inferRomanHouseRoles(plot: readonly Point2[], rooms: HouseRoom[]
 
   // 1. Preserve bakeries, bars, explicit non-domus works, and small/narrow shop dwellings.
   if (opts.isBakery) {
+    if (list.length === 1) {
+      frontMost.room.use = "bakery";
+      return { planKind: "shop-dwelling" };
+    }
     frontMost.room.use = "taberna";
-    const work = list.filter((g) => g !== frontMost && g.area > 12).sort((a, b) => b.area - a.area)[0];
+    const work = list.filter((g) => g !== frontMost && g.area > 12).sort((a, b) => b.area - a.area)[0]
+      ?? list.filter((g) => g !== frontMost).sort((a, b) => b.area - a.area)[0];
     if (work) work.room.use = "bakery";
+    const others = list.filter((g) => g !== frontMost && g !== work).sort((a, b) => b.area - a.area);
+    let hasKnead = false, hasStable = false;
+    for (const g of others) {
+      if (!hasKnead && g.area >= 10 && (!work || work.neighbors.has(g.room.id))) {
+        g.room.use = "room";
+        hasKnead = true;
+      } else if (!hasStable && g.area >= 12) {
+        g.room.use = "store";
+        hasStable = true;
+      } else if (g.area >= 7 && g.area <= 28 && g.aspect <= 2.3) {
+        g.room.use = "cubiculum";
+      } else {
+        g.room.use = "store";
+      }
+    }
     return { planKind: "shop-dwelling" };
   }
   const preserveSimple = (): RoleInferenceResult => {
     frontMost.room.use = opts.isBar ? "shop" : (opts.shopOnly || opts.shops || opts.isNonDomus ? "taberna" : "room");
+    let barDining = false;
     for (const g of list) {
       if (g === frontMost) continue;
-      g.room.use = opts.shopOnly || opts.isBar || opts.isNonDomus
-        ? (g.touchesPlot && g.box[2] < pn + 1.5 ? "taberna" : "store")
-        : (g.area >= 6 ? "cubiculum" : "store");
+      if (opts.isBar && !barDining && g.area >= 8 && !(g.touchesPlot && g.box[2] < pn + 1.5)) {
+        g.room.use = "triclinium";
+        barDining = true;
+      } else {
+        g.room.use = opts.shopOnly || opts.isBar || opts.isNonDomus
+          ? (g.touchesPlot && g.box[2] < pn + 1.5 ? "taberna" : "store")
+          : (g.area >= 6 ? "cubiculum" : "store");
+      }
     }
     return { planKind: rooms.length <= 4 || opts.shopOnly || opts.isBar || opts.isNonDomus ? "shop-dwelling" : "irregular" };
   };

@@ -16,7 +16,7 @@ export interface HouseRoom {
   upper?: boolean;
   tetrastyle?: boolean;
   unroofed?: boolean;
-  counter?: { dolia: number; straight: boolean };
+  counter?: { dolia: number; straight: boolean; shape?: "L" | "U" | "straight"; boiler?: boolean; lararium?: boolean };
 }
 export type HouseDoor = [from: string, to: string, x: number, z: number, width: number];
 export interface HousePlan {

@@ -8,6 +8,10 @@ import { inferRomanHouseRoles } from "./ancient-house-roles.ts";
 import { clipPolygonPieces, orientRing } from "./city-map-clip.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import {
+  POMPEII_BAKERY_SPECS, POMPEII_FOOD_TRADE_UNROOFED, POMPEII_FOOD_TRADE_USES,
+  POMPEII_HOSPITIA_SPECS, POMPEII_THERMOPOLIA_SPECS,
+} from "./pompeii-food-trade-data.ts";
 
 const ROLE_TO_CODE: Readonly<Record<RoomUse, string>> = {
   fauces: "f", taberna: "t", atrium: "a", ala: "l", cubiculum: "c", tablinum: "b", triclinium: "r",
@@ -44,18 +48,15 @@ function fitBakedRing(raw: Point2[], plot: Point2[]): Point2[] | undefined {
 
 const poet = "r6-i8-p5", faun = "r6-i12-p2", ceii = "r1-i6-p15";
 const lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
-// P-LOD named bakeries and district bakery inventory. Equipment locations are reconstructed.
-const bakeries = new Set(["r7-i12-p13","r7-i2-p3","r6-i3-p3","r6-i6-p4","r7-i1-p36","r7-i12-p11","r9-i3-p12","r7-i16-p9"]);
-// District shop inventory, P-LOD and Ellis 2004. Unmeasured counters use three vessels.
-const bars = new Set([
-  "r9-i1-p13","r9-i1-p15","r9-i1-p6","r9-i1-p8","r9-i2-p25","r9-i3-p13","r9-i7-p23",
-  "r9-i7-p24","r9-i7-p25","r9-i7-p26","r6-i2-p1","r6-i3-p20","r6-i4-p8","r7-i11-p1",
-  "r7-i11-p13","r7-i12-p15","r7-i12-p34","r7-i13-p20","r7-i13-p24","r7-i15-p10","r7-i15-p5",
-  "r7-i16-p7","r7-i5-p14","r7-i6-p34","r7-i7-p18","r7-i9-p22","r7-i9-p57","r8-i3-p15","r1-i4-p11",
-]);
-const dolia: Record<string,number> = { "r9-i7-p24":6, "r7-i11-p1":4, "r7-i12-p15":2, "r7-i6-p34":3 };
+const placidus = "r1-i8-p9", modestus = "r7-i1-p36";
+// P-LOD named bakeries and district bakery inventory (pure non-hybrid commercial pistrina + hybrid specs).
+const bakeries = new Set(Object.keys(POMPEII_BAKERY_SPECS));
+// Citywide thermopolia and cauponae inventory, P-LOD and Ellis 2004. Unmeasured counters use three vessels.
+const bars = new Set(Object.keys(POMPEII_THERMOPOLIA_SPECS));
 // Attested room uses from published Pompeian excavation plans (Mau 1899; Hoffmann & Faber 2009; Michel 1990).
 const uses: Record<string, Record<string, RoomUse>> = {
+  ...Object.fromEntries(Object.entries(POMPEII_FOOD_TRADE_USES).map(([k, v]) => [k, { ...v }])),
+  ...Object.fromEntries(Object.entries(POMPEII_HOSPITIA_SPECS).map(([k, v]) => [k, { ...v.rooms }])),
   [poet]: { 1:"fauces", "2a":"taberna", "2b":"taberna", 3:"atrium", 4:"stairs", 5:"cubiculum",
     "6a":"cubiculum", "6b":"cubiculum", "6c":"store", "6d":"cubiculum", 7:"ala", 8:"tablinum", 9:"corridor",
     10:"peristyle", 12:"cubiculum", 13:"kitchen", 14:"cubiculum", 15:"triclinium", 16:"corridor", 17:"store" },
@@ -86,6 +87,7 @@ const tetrastyleRooms: Record<string, ReadonlySet<string>> = {
   [ceii]: new Set(["b"]),
 };
 const unroofedRooms: Record<string, ReadonlySet<string>> = {
+  ...POMPEII_FOOD_TRADE_UNROOFED,
   [faun]: new Set(["39"]),
   [ceii]: new Set(["h"]),
 };
@@ -153,11 +155,12 @@ export interface PompeiiHouse extends HousePlan {
   height: number;
   // Scene units above the terrain seat. Keep the service floor clear of the raised pedestrian pavement.
   sill: number;
-  special?: "poet" | "faun" | "ceii" | "inn" | "philippus" | "lupanar" | "stair";
+  special?: "poet" | "faun" | "ceii" | "inn" | "philippus" | "lupanar" | "stair" | "placidus" | "modestus";
 }
 const cache = new WeakMap<MapBuilding,PompeiiHouse>();
 const specials: Record<string, PompeiiHouse["special"]> = {
   [poet]:"poet", [faun]:"faun", [ceii]:"ceii", [inn]:"inn", [philippus]:"philippus", [lupanar]:"lupanar", [stair]:"stair",
+  [placidus]:"placidus", [modestus]:"modestus",
 };
 export const POMPEII_BAKERIES = bakeries;
 export const POMPEII_BARS = bars;
@@ -236,7 +239,9 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     ...(hasBaked && { preFitted: true }),
     ...(!hasBaked && !uses[id] && rooms.length && {
       inferRoles: (fittedPlot, fittedRooms) => inferRomanHouseRoles(fittedPlot, fittedRooms, {
-        domus: isDomus, shops: hasShops, shopOnly, isBakery: bakeries.has(id), isBar: bars.has(id),
+        domus: isDomus, shops: hasShops, shopOnly,
+        isBakery: !!POMPEII_BAKERY_SPECS[id] && !POMPEII_BAKERY_SPECS[id]?.domusHybrid,
+        isBar: !!POMPEII_THERMOPOLIA_SPECS[id] && !POMPEII_THERMOPOLIA_SPECS[id]?.domusHybrid,
       }).planKind,
     }),
     ...(doors[id] ? { doors: [...doors[id]] } : decodedDoors ? { doors: decodedDoors } : {}),
@@ -250,15 +255,33 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
       else plan.doors.push([...fix]);
     }
   }
-  if (id === "r6-i6-p21") {
-    const back = plan.rooms.find(r => r.id === "back");
-    if (back) back.use = "bakery";
+  const bakerySpec = POMPEII_BAKERY_SPECS[id];
+  if (bakerySpec && !plan.rooms.some((r) => r.use === "bakery")) {
+    const work = (bakerySpec.workRoom ? plan.rooms.find((r) => !r.upper && r.id === bakerySpec.workRoom) : undefined)
+      ?? plan.rooms
+        .filter((r) => !r.upper && r.use !== "atrium" && r.use !== "tablinum" && r.use !== "peristyle" && r.use !== "fauces")
+        .sort((a, c) => Math.abs(ringArea(c.ring)) - Math.abs(ringArea(a.ring)))[0];
+    if (work) work.use = "bakery";
   }
-  if (bars.has(id)) {
-    const sales = plan.rooms.find(r => r.id === plan.doors[0]?.[1]);
+  const barSpec = POMPEII_THERMOPOLIA_SPECS[id];
+  if (barSpec) {
+    const streetIds = new Set(plan.doors.filter(([from]) => from === "street").map(([, to]) => to));
+    const isCoreDomus = (u: RoomUse): boolean => u === "atrium" || u === "peristyle" || u === "tablinum";
+    const sales = plan.rooms.find((r) => !r.upper && r.use === "shop" && streetIds.has(r.id))
+      ?? plan.rooms.find((r) => !r.upper && r.use === "shop")
+      ?? plan.rooms.find((r) => !r.upper && r.use === "taberna" && streetIds.has(r.id))
+      ?? plan.rooms.find((r) => !r.upper && r.id === plan.doors[0]?.[1] && !isCoreDomus(r.use))
+      ?? plan.rooms.find((r) => !r.upper && streetIds.has(r.id) && !isCoreDomus(r.use))
+      ?? plan.rooms.find((r) => !r.upper && !isCoreDomus(r.use));
     if (sales) {
-      sales.use = "shop";
-      sales.counter = { dolia: dolia[id] ?? 3, straight: id === "r7-i12-p15" };
+      if (!isCoreDomus(sales.use)) sales.use = "shop";
+      sales.counter = {
+        dolia: barSpec.dolia,
+        straight: barSpec.shape === "straight",
+        shape: barSpec.shape,
+        ...(barSpec.boiler && { boiler: true }),
+        ...(barSpec.lararium && { lararium: true }),
+      };
     }
   }
   if (id === lupanar) {
@@ -275,8 +298,8 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (id === stair) plan.doors.push(["landing", "g", -3.25, .97, .94]);
   const special = specials[id];
   const house: PompeiiHouse = { ...plan, world, ...(special && { special }),
-    sill: special && special !== "poet" && special !== "faun" && special !== "ceii" ? .13 : 0,
-    height: id === stair || id === lupanar ? 6.25 : id === faun ? 5.8 : id === poet ? 5.2 : id === ceii ? 4.85 : id === inn || id === philippus ? 3.9 : 4.65,
+    sill: special && special !== "poet" && special !== "faun" && special !== "ceii" && special !== "placidus" && special !== "modestus" ? .13 : 0,
+    height: id === stair || id === lupanar ? 6.25 : id === faun ? 5.8 : id === poet ? 5.2 : id === ceii || id === placidus || id === modestus ? 4.85 : id === inn || id === philippus ? 3.9 : 4.65,
     courts: { ...decodedCourts, ...(attestedCourts[id] ?? {}) },
   };
   if (id === lupanar) house.place = { id: "vii-12-18-lupanar", stand: world(-1.75, -1.5), staff: world(0, .45) };
