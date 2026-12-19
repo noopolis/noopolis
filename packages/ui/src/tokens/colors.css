@@ -112,6 +112,29 @@
   --up: var(--positive);
   --down: var(--negative);
 
+  /* V33 dark translucent shell, anchored dock surfaces and tool accents. */
+  --v33-header: rgb(18 23 32 / 0.96);
+  --v33-panel: rgb(24 30 40 / 0.95);
+  --v33-sheet: rgb(21 26 34 / 0.94);
+  --v33-well: #090e16;
+  --v33-raised: #252d39;
+  --v33-line: rgb(218 233 255 / 0.15);
+  --v33-selected: #2a435b;
+  --v33-selected-ring: rgb(165 219 255 / 0.28);
+  --v33-join: #2e4257;
+  --v33-join-fade: rgb(46 66 87 / 0.68);
+  --v33-attach-border: #9ec6e6;
+  --v33-accent: #acd9ff;
+  --v33-accent-ink: #10151d;
+  --v33-tool-find: #acd9ff;
+  --v33-tool-build: #ffd39d;
+  --v33-tool-measure: #8de3c9;
+  --v33-shadow: 0 8px 24px rgb(5 10 20 / 0.36), 0 1px 3px rgb(5 10 20 / 0.22);
+  --v33-dock-up-shadow: 0 -6px 24px rgb(5 10 20 / 0.34);
+  --v33-dock-down-shadow: 0 10px 28px rgb(5 10 20 / 0.42);
+  --v33-wave-future: rgb(213 229 255 / 0.28);
+  --v33-highlight-top: rgb(255 255 255 / 0.06);
+
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
   --muted: var(--text-muted);
@@ -227,6 +250,29 @@
   --cutaway-partition-fill: rgb(23 25 32 / 0.025);
   --cutaway-partition-stroke: rgb(75 82 98 / 0.38);
   --cutaway-perimeter: rgb(75 82 98 / 0.60);
+
+  /* V33 light-mode shell, anchored dock surfaces and tool accents. */
+  --v33-header: rgb(250 249 246 / 0.96);
+  --v33-panel: rgb(255 255 255 / 0.96);
+  --v33-sheet: rgb(252 252 250 / 0.96);
+  --v33-well: #e8e6df;
+  --v33-raised: #eae8e2;
+  --v33-line: rgb(23 25 32 / 0.14);
+  --v33-selected: #dce6fc;
+  --v33-selected-ring: rgb(43 84 189 / 0.28);
+  --v33-join: #e4ecfb;
+  --v33-join-fade: rgb(228 236 251 / 0.72);
+  --v33-attach-border: #4970d4;
+  --v33-accent: #2b54bd;
+  --v33-accent-ink: #ffffff;
+  --v33-tool-find: #2b54bd;
+  --v33-tool-build: #8a5200;
+  --v33-tool-measure: #006d6e;
+  --v33-shadow: 0 8px 24px rgb(20 24 34 / 0.12), 0 1px 3px rgb(20 24 34 / 0.08);
+  --v33-dock-up-shadow: 0 -6px 24px rgb(20 24 34 / 0.12);
+  --v33-dock-down-shadow: 0 10px 28px rgb(20 24 34 / 0.14);
+  --v33-wave-future: rgb(23 25 32 / 0.20);
+  --v33-highlight-top: rgb(255 255 255 / 0.55);
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

@@ -113,3 +113,4 @@ export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";
 export { chatPlace, hasChat } from "./chat-place.ts";
 export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";
 export { noteInWorld } from "./world-notes.ts";
+export { computeDockAnchor, type DockAlign, type DockAnchorInput, type DockAnchorStyle, type DockDirection, type RectLike } from "./dock-anchor.ts";
