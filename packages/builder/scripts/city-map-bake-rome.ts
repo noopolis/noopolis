@@ -49,14 +49,16 @@ const bounds: [number, number, number, number] = [
 ];
 // The city before the Aventine district reached south to this z: its sky and weather keep to that box (map.core).
 const CORE_FAR = 648;
+const ROME_BASE_GRID_ROWS = 148;
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
 const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 // Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
 // earlier building, cover, tree and street keeps its index and its position (tint, window and tree streams key on them).
-// ROME_HIDE_AVENTINE=1 is the debug switch that leaves out every building, cover, street, tree and lamp of the
-// district while keeping the grown bounds, terrain, river and core: the map the earlier districts would draw if the
-// Aventine geometry were hidden, for proving they render as before (see rome/aventine/README.md).
-const hideAventine = process.env["ROME_HIDE_AVENTINE"] === "1";
+// ROME_HIDE_AVENTINE=1 is the debug switch that leaves out the district's buildings, covers, streets, trees and lamps
+// and cuts the bounds and the terrain back to the base city's box, so the earlier districts draw as if the Aventine
+// geometry were hidden (=geometry keeps the grown bounds and terrain). See rome/aventine/README.md for the control.
+const hideMode = process.env["ROME_HIDE_AVENTINE"] ?? "";
+const hideAventine = hideMode === "1" || hideMode === "geometry";
 const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
 const allCovers = buildCovers(proj).filter((c) => !hideAventine || !c.aventine);
 const allWays = buildWays(proj, tiber).filter((w) => !hideAventine || !w.aventine);
@@ -69,6 +71,7 @@ const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water, h
 });
 // A base building the district was laid across keeps its slot as a one-point ring: nothing is drawn for it.
 const hollow = (b: RawBuilding): RawBuilding => b.superseded ? { ...b, rings: [[b.rings[0]![0]!]] } : b;
+if (hideMode === "1") bounds[3] = CORE_FAR;
 const buildings = [...monuments, ...fabric, ...aventineMonuments].map((raw) => {
   const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
@@ -97,7 +100,9 @@ const file: CityMapFile = {
   furniture: { kind: [], points: [] },
   barriers: { kind: [], points: [] },
   horizon: await countryside("rome"),
-  terrain: { cols: terrain.cols, rows: terrain.rows, heights: terrain.heights },
+  terrain: hideMode === "1"
+    ? { cols: terrain.cols, rows: ROME_BASE_GRID_ROWS, heights: terrain.heights.slice(0, terrain.cols * ROME_BASE_GRID_ROWS) }
+    : { cols: terrain.cols, rows: terrain.rows, heights: terrain.heights },
 };
 
 encodeRun(outline, file.outline);
