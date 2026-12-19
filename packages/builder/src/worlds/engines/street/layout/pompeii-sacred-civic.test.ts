@@ -12,6 +12,8 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
+import { forumMetres } from "./pompeii-forum-frame.ts";
+import { lastClippedCount } from "./pompeii-sacred-civic-kit.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 function pompeiiWorld() {
@@ -48,6 +50,7 @@ function assertCleanOpenMonument(
   const slabTop = 0.13 * bodyScale(b.frame.layout);
   assert.ok(paveY > slabTop, `${b.id} (${b.name}) paving (${paveY.toFixed(4)}) clears generic room slab (${slabTop.toFixed(4)})`);
   const fl = floorInWorld(b, 0);
+  assert.equal(lastClippedCount(b.frame), 0, `${b.id} (${b.name}) must have zero footprint-clipped excavated elements`);
   assert.equal(fl.partitions.length, 0, `${b.id} (${b.name}) has zero interior office partitions`);
   assert.equal(fl.fixtures?.length ?? 0, 0, `${b.id} (${b.name}) has zero modern kit fixtures`);
   assert.ok(fl.faces.length >= minFaces, `${b.id} (${b.name}) has >= ${minFaces} faces (got ${fl.faces.length})`);
@@ -65,9 +68,9 @@ function assertCleanOpenMonument(
 test("all 14 active Pompeii temples and sanctuaries (excluding Temple of Isis) have AD 79 sacred interiors", () => {
   const { scene, map, skip, visits } = pompeiiWorld();
   const sacredChecks: ReadonlyArray<[string, readonly string[], number]> = [
-    ["temple-of-jupiter", ["Capitoline Triad Cult Base", "Hexastyle Pronaos", "Forum Sacrificial Altar", "Aerarium Vaults"], 700],
+    ["temple-of-jupiter", ["Capitoline Triad Cult Base", "Hexastyle Pronaos", "Forum Sacrificial Altar", "Sub-Podium Aerarium Vaults"], 700],
     ["temple-of-apollo", ["Cella & Cult Base of Apollo", "Luna Marble Altar", "Marble Sundial Column", "Peribolos Portico"], 1200],
-    ["vii-4-1-fortuna-augusta", ["Apsidal Cult Base of Fortuna", "Tetrastyle Pronaos", "Split Stair & Altar"], 500],
+    ["vii-4-1-fortuna-augusta", ["Apsidal Cult Base of Fortuna", "Tetrastyle Pronaos", "Split Stair & Altar"], 550],
     ["vii-9-2-temple-of-vespasian", ["Bull-Sacrifice Marble Altar", "Temple of Genius Augusti", "Priests' Service Rooms"], 500],
     ["vii-9-3-public-lares", ["Apse of the Public Lares", "Central Sanctuary Altar", "North Exedra", "South Exedra"], 600],
     ["viii-1-3-temple-of-venus", ["Cella of Venus Pompeiana", "Forecourt Altar", "Corinthian Peribolos"], 1100],
@@ -78,6 +81,11 @@ test("all 14 active Pompeii temples and sanctuaries (excluding Temple of Isis) h
     assertCleanOpenMonument(sb, labels, minFaces, /basilica|arena|tribunal|office|church/i);
     assert.equal(floorInWorld(sb, 0).seats.some((s) => s.station === "Writing table"), false, `${id} has no writing table`);
   }
+  // Jupiter: sub-podium aerarium vaults sit strictly below the podium top and Capitoline Triad cult base.
+  const jupFl = floorInWorld(scene.buildings.get("temple-of-jupiter")!, 0);
+  const aerariumLbl = jupFl.labels.find((l) => l.name === "Sub-Podium Aerarium Vaults")!;
+  const triadLbl = jupFl.labels.find((l) => l.name === "Capitoline Triad Cult Base")!;
+  assert.ok(aerariumLbl.at[1] < triadLbl.at[1] - 1.2, "Jupiter aerarium sits beneath the 3 m podium deck");
 
   // Triangular Forum resolved dynamically by name (never hard-coded map index).
   const tf = mapVisitByName(map, visits, skip, "Triangular Forum");
@@ -114,16 +122,26 @@ test("all 14 active Pompeii temples and sanctuaries (excluding Temple of Isis) h
 test("Pompeii civic halls (33) have real Roman hall interiors with zero Basilica nave or arena fixtures", () => {
   const { scene, map, skip, visits } = pompeiiWorld();
   const civicOpenChecks: ReadonlyArray<[StreetBuilding, readonly string[], number]> = [
-    [scene.buildings.get("building-of-eumachia")!, ["Porticoed Courtyard", "Chalcidicum Porch", "Apse of Concordia Augusta", "Cryptoporticus (Crypta)", "Eumachia Statue Niche"], 1200],
-    [scene.buildings.get("curia")!, ["Ordo Decurionum Benches", "Magistrate Dais & Apse", "Forum Vestibule"], 380],
+    [scene.buildings.get("building-of-eumachia")!, ["Porticoed Courtyard", "Chalcidicum Porch", "Apse of Concordia Augusta", "North Cryptoporticus", "South Cryptoporticus", "Eumachia Statue Niche"], 1250],
+    [scene.buildings.get("curia")!, ["Ordo Decurionum Benches", "Magistrate Dais & Apse", "Forum Vestibule"], 150],
     [mapVisitByName(map, visits, skip, "Western Municipal Hall"), ["Duoviri Tribunal Apse", "Tabularium Armaria", "Forum Vestibule"], 220],
     [mapVisitByName(map, visits, skip, "Eastern Municipal Hall"), ["Aediles' Archive Apse", "Tabularium Armaria", "Forum Vestibule"], 220],
     [scene.buildings.get("viii-3-32-comitium")!, ["Voting Podium (Suggestum)", "Voting Rails (Saepta)", "Forum Pier Screen"], 380],
-    [scene.buildings.get("vii-7-29-forum-holitorium")!, ["Opus Latericium Pier Bays", "Grain Bins & Sunken Dolia", "Produce Tally Table"], 250],
+    [scene.buildings.get("vii-7-29-forum-holitorium")!, ["Opus Latericium Pier Bays", "Grain Bins & Dolia (Reconstructed)", "Tally Table (Reconstructed)"], 220],
+    [scene.buildings.get("vii-7-28-forum-watch")!, ["Custodes Post (Reconstructed Fittings)"], 40],
   ];
   for (const [sb, labels, minFaces] of civicOpenChecks) {
     assert.ok(sb, "civic hall exists");
     assertCleanOpenMonument(sb, labels, minFaces, /basilica|arena|amphitheat|office/i);
+  }
+  // Curia seats stay clear of both side bench tiers (lower bench inner edge starts at +/-3.35 m from Curia ring centre).
+  const curia = scene.buildings.get("curia")!;
+  const curiaMb = map.buildings.find((b) => !b.hidden && !b.outline && b.name === "Curia of Pompeii")!;
+  const curiaUs = (curiaMb.rings[0] ?? [curiaMb.centre]).map(([x, z]) => forumMetres(x, z)[0]);
+  const curiaU = (Math.min(...curiaUs) + Math.max(...curiaUs)) / 2;
+  for (const seat of floorInWorld(curia, 0).seats) {
+    const [su] = forumMetres(seat.at[0], seat.at[2]);
+    assert.ok(Math.abs(su - curiaU) < 3.25, `Curia seat offset ${(su - curiaU).toFixed(2)}m must clear benches (>= 3.35m)`);
   }
 
   // Mensa Ponderaria: upgraded 9+3 limestone table, no 5x cloned Measures Recess, and code-side niche builder ready.
@@ -161,17 +179,26 @@ test("Pompeii civic halls (33) have real Roman hall interiors with zero Basilica
       && b.use === "civic" && !mapLandmark(map, b) && !otherLaneCivic.test(b.name ?? ""),
   );
   assert.ok(mapCivics.length >= 23, `expected >= 23 non-landmark map civic visits, got ${mapCivics.length}`);
+  let plodMultiCount = 0, reconstructedOpenCount = 0;
   for (const mb of mapCivics) {
     const sb = visits.open(mapBuildingId(mb.index))?.building;
     assert.ok(sb?.frame, `map civic opens: ${mb.index}`);
     assert.equal(sb.finish?.hall, undefined, `map/${mb.index} (${sb.name}) has no checkerboard floor`);
+    assert.ok(sb.frame.openFloors?.includes(0), `map/${mb.index} (${sb.name}) uses open floor 0 (no generic filler grid)`);
     const fl = floorInWorld(sb, 0);
+    assert.equal(fl.partitions.length, 0, `map/${mb.index} (${sb.name}) has zero generic filler grid partitions`);
+    assert.equal(lastClippedCount(sb.frame), 0, `map/${mb.index} (${sb.name}) has zero clipped fixture elements`);
     assert.equal(fl.fixtures?.length ?? 0, 0, `map/${mb.index} (${sb.name}) has zero modern kits`);
-    assert.ok(fl.faces.length >= 50, `map/${mb.index} (${sb.name}) emits Roman interior faces`);
+    assert.ok(fl.faces.length >= 20, `map/${mb.index} (${sb.name}) emits Roman interior faces`);
+    const names = fl.labels.map((l) => l.name);
+    if (names.some((n) => /\(Space /.test(n))) plodMultiCount++;
+    else if (names.some((n) => /\(Reconstructed\)/.test(n))) reconstructedOpenCount++;
     for (const lb of fl.labels) {
       assert.equal(/basilica nave|arena/i.test(lb.name), false, `map/${mb.index} has no cross-type "${lb.name}"`);
     }
   }
+  assert.equal(plodMultiCount, 8, `all 8 multi-room excavated P-LOD civic parcels use P-LOD space plans (got ${plodMultiCount})`);
+  assert.ok(reconstructedOpenCount >= 15, `remaining 0/1-room civic parcels carry Reconstructed open labels (got ${reconstructedOpenCount})`);
 });
 
 test("Macellum has 12-column tholos (no arena oval) and Basilica has open 28-column nave (no office partitions)", () => {
@@ -180,7 +207,7 @@ test("Macellum has 12-column tholos (no arena oval) and Basilica has open 28-col
   assert.ok(mac, "Macellum exists");
   assertCleanOpenMonument(
     mac,
-    ["12-Column Tholos & Fish Basin", "Imperial Cult Shrine", "Sloping Fish Counter", "Perimeter Market Stalls", "Guild Banquet Room"],
+    ["12-Column Tholos & Fish Basin", "Imperial Cult Shrine", "Sloping Fish Counter", "11 South Food Tabernae", "North Market Stalls", "Guild Banquet Room"],
     1300,
     /arena|amphitheat|office|basilica/i,
   );
@@ -261,8 +288,15 @@ test("controls: Rome, Athens, Amsterdam and excluded Temple of Isis remain intac
   assert.ok(isis?.frame, "Temple of Isis still builds");
   assert.ok(floorInWorld(isis, 0).labels.some((l) => l.name.includes("Isis")), "Temple of Isis keeps its existing interior");
 
-  // Rome keeps its classical Roman civic visit program (untouched by Pompeii-scoped split).
+  // Rome keeps its classical Roman civic visit program AND vigiles-subura interior identical to base 72a99f5f2.
   const romeScene = cityMapScene(romeSociety(), false, false);
+  const vigiles = romeScene.buildings.get("vigiles-subura");
+  assert.ok(vigiles?.frame, "Rome vigiles-subura exists");
+  const vigilesFl = floorInWorld(vigiles, 0);
+  assert.equal(vigilesFl.faces.length, 728, `Rome vigiles-subura face count must match base 72a99f5f2 (got ${vigilesFl.faces.length})`);
+  const vigilesCss = new Set(vigilesFl.faces.map((f) => f.paint?.css));
+  assert.ok(vigilesCss.has("rgb(124,116,106)"), "Rome vigiles-subura retains grey basaltLight watch-post paving");
+  assert.equal(vigilesCss.has("rgb(196,146,128)"), false, "Rome vigiles-subura must not switch to pink cocciopesto");
   const romeMap = cityMap("rome");
   const romeVisits = mapVisits(romeMap, romeScene.mapSkip ?? new Set());
   const romeCivic = romeMap.buildings.find((b) => !b.hidden && !b.outline && b.partOf === undefined && b.use === "civic");

@@ -4,9 +4,8 @@ import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts"
 import type { LandmarkPlan } from "./city-landmark-types.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
 import {
   MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawCurvedApse,
   drawMarketStall, drawRoundLathe, drawSacrificialAltar, drawStairRun, openStaffRooms,
