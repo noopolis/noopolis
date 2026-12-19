@@ -44,6 +44,8 @@ export interface CityMap {
   city: string;
   attribution: string;
   bounds: MapBox;
+  /** The box the city covered before a district was added past it (the sky and weather keep to it). */
+  core?: MapBox;
   outline: Point2[];
   buildings: MapBuilding[];
   water: MapRings[];
@@ -337,6 +339,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     city: id,
     attribution: roofs ? file.attribution + "; " + roofs.attribution : file.attribution,
     bounds,
+    ...(file.core && { core: [file.core[0] ?? 0, file.core[1] ?? 0, file.core[2] ?? 0, file.core[3] ?? 0] as MapBox }),
     outline: runs(file.outline)[0] ?? [],
     buildings,
     water,

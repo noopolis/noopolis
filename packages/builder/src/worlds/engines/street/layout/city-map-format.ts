@@ -58,6 +58,8 @@ export interface CityMapFile {
   // The clipped area, one ring, and its box [left, right, near, far].
   outline: number[];
   bounds: number[];
+  // The box the city covered before a district was added past it: the sky and weather keep to it.
+  core?: number[];
   names: string[];
   buildings: {
     // Per building: ring count, then each ring (outer first) as count, x0, z0, dx, dz...

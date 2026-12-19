@@ -16,6 +16,8 @@ export interface WeatherSurface {
 // A city as far as weather needs: its bounds, mesh and the base of each building.
 export interface WeatherCity {
   bounds: Bounds;
+  // The box the weather is laid over, when a district was added past the bounds the sky was first fitted to.
+  weatherBounds?: Bounds | undefined;
   mesh: { faces: readonly MeshFace[]; backdrop?: { land: Float32Array } | undefined };
   buildings: ReadonlyMap<string, { shell?: { base: number } | undefined }>;
 }
@@ -49,8 +51,8 @@ export function streetWeatherSurface(city: WeatherCity): WeatherSurface {
 
 /** Stepped weather surface builder so indexing real-city meshes with transit stops yields between face batches. */
 export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void, WeatherSurface, void> {
-  const base = city.buildings.values().next().value?.shell?.base ?? 0;
-  const { height, sample } = yield* citySurfaceIndexInSteps(city.bounds, city.mesh.faces, (face: MeshFace, top: number) =>
+  const base = city.buildings.values().next().value?.shell?.base ?? 0, bounds = city.weatherBounds ?? city.bounds;
+  const { height, sample } = yield* citySurfaceIndexInSteps(bounds, city.mesh.faces, (face: MeshFace, top: number) =>
     face.pavement || top <= ((face.owner === null ? undefined : city.buildings.get(face.owner))?.shell?.base ?? base) + .65);
   function at(x: number, z: number, groundOnly: boolean): number {
     const y = sample(x, z, groundOnly);
@@ -61,7 +63,7 @@ export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void,
   let surfaceHeight = height;
   if (flats?.length) {
     yield;
-    land = landOf(city.bounds, flats);
+    land = landOf(bounds, flats);
     let maxLandY = base;
     for (let i = 1; i < flats.length; i += 6) {
       const y = flats[i] ?? base;
@@ -70,7 +72,7 @@ export function* streetWeatherSurfaceInSteps(city: WeatherCity): Generator<void,
     if (maxLandY > base + 4) surfaceHeight = Math.max(surfaceHeight, maxLandY + 24);
   }
   return {
-    bounds: city.bounds, ground: base, height: surfaceHeight,
+    bounds, ground: base, height: surfaceHeight,
     inside: (x, z) => Number.isFinite(sample(x, z, true)),
     groundAt: (x, z) => at(x, z, true),
     roofAt: (x, z) => at(x, z, false),

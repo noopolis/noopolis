@@ -47,6 +47,8 @@ const nearZ = Math.round(Math.min(...zs));
 const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), nearZ, Math.max(Math.round(Math.max(...zs)), romeTerrainFar(nearZ)),
 ];
+// The city before the Aventine district reached south to this z: its sky and weather keep to that box (map.core).
+const CORE_FAR = 648;
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
 const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
 // Everything the Aventine district adds is laid after the base city and appended after the base fabric, so every
@@ -78,6 +80,7 @@ const file: CityMapFile = {
   origin: city.map.origin,
   outline: [],
   bounds,
+  core: [bounds[0], bounds[1], bounds[2], CORE_FAR],
   names,
   buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [], status: [] },
   water: { rings: [] },

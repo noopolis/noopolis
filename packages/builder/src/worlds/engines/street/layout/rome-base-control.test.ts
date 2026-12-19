@@ -65,3 +65,9 @@ test("the terrain grid grew south at the base pitch, so every Campus Martius and
   assert.ok(terrain.rows > ROME_BASE_TERRAIN_ROWS);
   assert.ok(Math.abs((far! - near!) / (terrain.rows - 1) - 1560 / 147) < 1e-9, "the row pitch is the base grid's");
 });
+
+test("the sky and weather stay laid over the base city's box, so a cloud shadow falls where it did before the Aventine", () => {
+  const map = cityMap("rome"), [left, right, near] = file.bounds;
+  assert.deepEqual(map.core, [left, right, near, 648], "map.core is the box of 7c1d9dfce");
+  assert.ok(map.bounds[3] > 648, "the district grew the bounds past it");
+});

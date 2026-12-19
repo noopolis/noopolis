@@ -186,6 +186,8 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   id?: string;
   mesh: M;
   bounds: StreetBounds;
+  // The box the sky and weather are laid over: a map whose district was added later keeps the sky it had.
+  weatherBounds?: StreetBounds | undefined;
   frame?: StreetBounds | undefined;
   hub?: TransitHub | null | undefined;
   height: number;

@@ -88,7 +88,8 @@ export function* cityBackdropSteps(map: CityMap, skip: ReadonlySet<number>, opti
     return whole;
   }
   const top = index.top;
-  const [l, r, n, f] = map.bounds;
+  // A district added past the city's first box leaves the depth range, and so the look of every earlier view, as it was.
+  const [l, r, n, f] = map.core ?? map.bounds;
   const maxTerrain = map.maxGroundOffset;
   const hasBridgeRail = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);

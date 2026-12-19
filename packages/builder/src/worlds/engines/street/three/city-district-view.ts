@@ -120,6 +120,7 @@ export function createDistrictView(footprints: Map<string, DistrictFootprint> = 
   // city's depth buffer can otherwise flicker nearly coplanar roads or trim.
   let extent=1;
   for (const area of footprints.values()) {
+    if (area.late) continue;
     const [l,r,n,f]=area.bounds;
     const reach=Math.max(Math.abs(l),Math.abs(r))+Math.max(Math.abs(n),Math.abs(f));
     extent=Math.max(extent,reach+Math.max(Math.abs(area.roofY),Math.abs(area.groundY))+Math.max(r-l,f-n)*1.8);

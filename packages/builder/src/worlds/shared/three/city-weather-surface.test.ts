@@ -32,4 +32,12 @@ describe("streetWeatherSurfaceInSteps", () => {
       assert.equal(stepped.groundAt(x, z), sync.groundAt(x, z));
     }
   });
+
+  test("lays the weather over weatherBounds when a district was added past the bounds", () => {
+    const mesh = cityMesh();
+    mesh.box(0, 0, 0, 2, 3, 2, "#c87a52");
+    const city: WeatherCity = { bounds: [-10, 210, -10, 400], weatherBounds: [-10, 210, -10, 170], mesh, buildings: new Map() };
+    assert.deepEqual(streetWeatherSurface(city).bounds, [-10, 210, -10, 170]);
+    assert.deepEqual(streetWeatherSurface({ ...city, weatherBounds: undefined }).bounds, [-10, 210, -10, 400]);
+  });
 });
