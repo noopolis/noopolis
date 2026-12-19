@@ -11,6 +11,7 @@ functions only; the builder draws the phone.
 | `moltnet-rooms.ts` | A person's rooms: home, family (with relatives outside the society), building, workplaces, direct conversations, the Agora's public room. Shared ids, so everyone in a room sees one room. |
 | `moltnet-lines.ts` | What people write, by room topic and part of the day: each opener with the replies that fit it. |
 | `moltnet-seeded.ts` | A mechanical person's seeded talk: exchanges per room, drawn from the society id. |
+| `moltnet-trips.ts` | Coordinated shopping-trip talk between real flat residents who share trips to a local shop or market. |
 | `moltnet-inbox.ts` | `phoneInbox`: rooms, messages and the Agora at a minute. `registerMoltnetSource` is the one door other features use to add rooms, talk and posts (a crowd's lives, a rumor in `buildingRoom(home)`); `runMessages` and `runPosts` turn a run's chat into Moltnet messages and Agora posts. |
 
 ## Rules

@@ -8,6 +8,11 @@
     "sceneRenderer": "city",
     "worldLayout": "buenos-aires-almagro",
     "behavior": "behavior/modern-city",
+    "behaviorSettings": {
+      "travelModes": [
+        "walk"
+      ]
+    },
     "worldFocus": {
       "place": "home-mara-julian",
       "lock": false,
@@ -460,8 +465,8 @@
           "Resourceful"
         ],
         "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
-        "goal": "Check with Rosa before buying milk at Día. Ask Nico about flour.",
-        "instructions": "Check with Rosa before buying milk at Día. Ask Nico about flour.",
+        "goal": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
+        "instructions": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -501,7 +506,10 @@
             "departure": "09:30",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
           },
           {
             "id": "lucia-back",
@@ -510,7 +518,10 @@
             "departure": "10:15",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
           }
         ]
       },
@@ -704,8 +715,8 @@
           "Resourceful"
         ],
         "story": "Inés and Tomás live two floors above Mara and organise the evening applause.",
-        "goal": "Find out from Nico when bread arrives.",
-        "instructions": "Find out from Nico when bread arrives.",
+        "goal": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
+        "instructions": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
         "clothes": {
           "worn": {
             "top": "shirt",
@@ -742,19 +753,25 @@
             "id": "tomas-out",
             "from": "home-ines-tomas",
             "to": "dia-market",
-            "departure": "09:43",
+            "departure": "09:30",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
           },
           {
             "id": "tomas-back",
             "from": "dia-market",
             "to": "home-ines-tomas",
-            "departure": "10:23",
+            "departure": "10:15",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
           }
         ]
       },
@@ -810,19 +827,23 @@
             "id": "vale-out",
             "from": "home-sosa",
             "to": "dia-market",
-            "departure": "09:36",
+            "departure": "09:32",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "channels": [
+              "Building chat"
+            ]
           },
           {
             "id": "vale-back",
             "from": "dia-market",
             "to": "home-sosa",
-            "departure": "10:10",
+            "departure": "10:12",
             "mode": "Walk",
             "minutes": 18,
-            "channels": []
+            "channels": [
+              "Building chat"
+            ]
           }
         ]
       },

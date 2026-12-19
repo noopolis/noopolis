@@ -13,7 +13,7 @@ import { PUBLIC_ROOM, type MoltnetContact, type MoltnetRoom, type RoomTopic } fr
 const NAMES = ["Nico", "Sofi", "Lucas", "Ana", "Tom", "Eva", "Leo", "Mia", "Sam", "Ines", "Max", "Lena", "Dani", "Paula", "Jonas", "Clara",
   "Rosa", "Marco", "Irene", "Hugo"];
 // The most direct conversations one phone lists, and the most society neighbours a building room holds.
-const MOST_DIRECT = 9, MOST_NEIGHBOURS = 8;
+const MOST_DIRECT = 9, MOST_NEIGHBOURS = 12;
 
 /** A home's building room: the stable id another source writes into to add its own talk (a rumor, a notice). */
 export const buildingRoom = (home: string): string => "building-" + home;
@@ -64,7 +64,7 @@ export function moltnetRooms(s: Society, person: Person): { rooms: MoltnetRoom[]
     const district = home.parentId ?? undefined;
     const homes = new Set(s.teams.filter((t) => t.groupType === "Household" && t.parentId === district && t.id !== home.id).map((t) => t.id));
     const near = s.people.filter((p) => p.teamIds.some((id) => homes.has(id))).slice(0, MOST_NEIGHBOURS).map((p) => p.id);
-    const strangers = buildingNeighbours(s, home.id);
+    const strangers = near.length >= 2 ? [] : buildingNeighbours(s, home.id);
     contacts.push(...strangers);
     rooms.push(room(buildingRoom(home.id), "room", "Building", "neighbours", [...homeMembers, ...near, ...strangers.map((c) => c.id)]));
   }
