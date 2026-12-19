@@ -20,7 +20,10 @@ export function prismOf(b: MapBuilding, city?: string): [floor: number, top: num
 
 /** The building a ray from `origin` along `toward` (pointing at the viewer) meets nearest the viewer; buildings
  * `skip` rules out (places, outlines) are passed through. */
-export function pickMapBuilding(map: CityMap, origin: Vec3, toward: Vec3, skip: (b: MapBuilding) => boolean): MapBuilding | undefined {
+export function pickMapBuilding(
+  map: CityMap, origin: Vec3, toward: Vec3, skip: (b: MapBuilding) => boolean,
+  ringsOf?: (b: MapBuilding) => readonly (readonly Point2[])[],
+): MapBuilding | undefined {
   const [ox, oy, oz] = origin, [dx, dy, dz] = toward;
   // The stretch of ray between the ground and the ceiling, and its ground track.
   const t0 = Math.abs(dy) < 1e-9 ? -1e3 : (Math.min(GROUND_Y, waterLevel(map.city)) - .1 - oy) / dy, t1 = Math.abs(dy) < 1e-9 ? 1e3 : (CEILING - oy) / dy;
@@ -34,27 +37,32 @@ export function pickMapBuilding(map: CityMap, origin: Vec3, toward: Vec3, skip: 
   }
   let best: MapBuilding | undefined, nearest = -Infinity;
   for (const b of seen) {
-    if (skip(b) || (b.rings[0]?.length ?? 0) < 3) continue;
-    const hit = prismHit(b, origin, toward, lo, hi, map.city);
+    if (skip(b)) continue;
+    const rings = ringsOf ? ringsOf(b) : b.rings;
+    if ((rings[0]?.length ?? 0) < 3) continue;
+    const hit = prismHit(b, origin, toward, lo, hi, map.city, rings);
     if (hit !== undefined && hit > nearest) [best, nearest] = [b, hit];
   }
   return best;
 }
 
 /** How far along the ray (from `origin` along `toward`) it last stands in a building's prism, within [lo, hi]. */
-export function prismHit(b: MapBuilding, origin: Vec3, toward: Vec3, lo = -Infinity, hi = Infinity, city?: string): number | undefined {
+export function prismHit(
+  b: MapBuilding, origin: Vec3, toward: Vec3, lo = -Infinity, hi = Infinity, city?: string,
+  rings: readonly (readonly Point2[])[] = b.rings,
+): number | undefined {
   const [floor, top] = prismOf(b, city), oy = origin[1], dy = toward[1] || 1e-9;
   const ya = (floor - oy) / dy, yb = (top - oy) / dy;
-  return lastInside(b, origin, toward, Math.max(lo, Math.min(ya, yb)), Math.min(hi, Math.max(ya, yb)));
+  return lastInside(rings, origin, toward, Math.max(lo, Math.min(ya, yb)), Math.min(hi, Math.max(ya, yb)));
 }
 
 // The greatest t in [from, to] where the ray's ground point lies on the footprint.
-function lastInside(b: MapBuilding, [ox, , oz]: Vec3, [dx, , dz]: Vec3, from: number, to: number): number | undefined {
+function lastInside(rings: readonly (readonly Point2[])[], [ox, , oz]: Vec3, [dx, , dz]: Vec3, from: number, to: number): number | undefined {
   if (to < from) return undefined;
   const at = (t: number): Point2 => [ox + dx * t, oz + dz * t];
   // Where the track crosses the footprint's edges splits [from, to] into runs wholly inside or outside.
   const cuts = [from, to];
-  for (const ring of b.rings)
+  for (const ring of rings)
     for (let i = 0; i < ring.length; i++) {
       const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
       const ex = bx - ax, ez = bz - az, det = dx * ez - dz * ex;
@@ -64,6 +72,6 @@ function lastInside(b: MapBuilding, [ox, , oz]: Vec3, [dx, , dz]: Vec3, from: nu
     }
   cuts.sort((p, q) => q - p);
   for (let i = 0; i + 1 < cuts.length; i++)
-    if (inFootprint(at((cuts[i]! + cuts[i + 1]!) / 2), b.rings)) return cuts[i];
+    if (inFootprint(at((cuts[i]! + cuts[i + 1]!) / 2), rings)) return cuts[i];
   return undefined;
 }

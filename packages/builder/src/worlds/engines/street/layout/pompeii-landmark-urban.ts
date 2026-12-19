@@ -10,7 +10,6 @@ import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 export const FAUN_TOP = 3.6;
 export const CASTELLUM_TOP = 4.2;
 export const WORKSHOP_TOP = 3.2;
-export const GATE_TOP = 4.5;
 
 const boxAt = (m: CitySolids, f: LandmarkFrame, u: number, y: number, v: number, l: number, h: number, w: number, col: string): void => {
   const [x, z] = f.at(u, v);
@@ -115,23 +114,4 @@ export function drawThermopolium(m: CitySolids, map: CityMap, b: MapBuilding): n
   prism(m, outer, base + 1.0, base + 0.12 + h, C.ochre);
   ridgeRoof(m, outer, base + 0.12 + h, 0.66, C.terracotta, C.plaster, C.terracottaDark);
   return base + 0.12 + h + 0.66;
-}
-
-/** Vaulted Roman City Gate (Porta Marina, Ercolano, Vesuvio, Nola, Sarno, Nocera, Stabia): twin bastions & arch. */
-export function drawCityGate(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
-  retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
-  const pierW = len * 0.28, clearH = 2.2, atticH = 1.65;
-  for (const side of [-1, 1] as const) {
-    boxAt(m, f, side * (len / 2 - pierW / 2), base, 0, pierW, clearH + atticH, wid, C.tuff);
-    boxAt(m, f, side * (len / 2 - pierW / 2), base + clearH + atticH, 0, pierW + 0.16, 0.22, wid + 0.16, C.travertine);
-  }
-  boxAt(m, f, 0, base + clearH, 0, len - pierW * 1.4, atticH, wid * 0.92, C.tuff);
-  boxAt(m, f, 0, base + clearH + atticH, 0, len + 0.12, 0.24, wid + 0.12, C.travertine);
-  for (const uFrac of [-0.36, -0.12, 0.12, 0.36]) {
-    boxAt(m, f, uFrac * len, base + clearH + atticH + 0.24, wid * 0.42, 0.45, 0.42, 0.24, C.tuffDark);
-    boxAt(m, f, uFrac * len, base + clearH + atticH + 0.24, -wid * 0.42, 0.45, 0.42, 0.24, C.tuffDark);
-  }
-  return base + clearH + atticH + 0.72;
 }
