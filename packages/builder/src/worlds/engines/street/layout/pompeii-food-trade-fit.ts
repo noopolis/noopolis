@@ -98,14 +98,14 @@ export function fitRoomRect(
   return hit && { x: hit.x0 + pw, z: hit.z0 + pd, hw, hd };
 }
 
-// Attested fixtures that are placed in full but drawn smaller than life size because the P-LOD room is too small or
-// has a notch. Nothing is dropped: every count matches the record. Each entry gives the draw scale and the room size.
-// The test fails when an attested fixture falls short without an entry here, or when an entry is no longer short.
+// Attested fixtures that are placed in full but drawn smaller than life size. Nothing is dropped: every count matches
+// the record. Each entry gives the draw scale, the room size and the real limit. The test fails when an attested fixture
+// falls short without an entry here, or when an entry is no longer short.
 export const POMPEII_FIT_NOTES: Readonly<Record<string, string>> = {
-  "r1-i3-p27/h/oven": "1 of 1 oven at scale 0.72; room 5.88 x 10.45 m, the oven pad collides with the room walls at full size",
-  "r1-i8-p7/1/mills": "2 of 2 mills at scale 0.72; room 3.65 x 5.84 m, a wall notch splits the rear of the room",
-  "r6-i5-p15/3/oven": "1 of 1 oven at scale 0.72; room 5.31 x 9.54 m, the oven pad collides with the room walls at full size",
-  "r6-i6-p4/3/mills": "2 of 2 mills at scale 0.85; room 5.26 x 6.71 m, two full-size mills leave no walking gap",
-  "r9-i7-p24/front/counter": "1 of 1 counter at scale 0.84; room 4.62 x 4.42 m, the U counter must clear the street door",
+  "r1-i3-p27/h/oven": "1 of 1 oven at scale 0.86, turned a quarter turn; room 5.88 x 10.45 m, the full pad fits in no orientation and 0.86 is the largest turned fit",
+  "r1-i8-p7/1/mills": "2 of 2 mills at scale 0.72; room 3.65 x 5.84 m, the oven stays full size and the mill pair shares the rest with 0.62 m oven clearance, so it shrinks",
+  "r6-i5-p15/3/mills": "2 of 2 mills at scale 0.85; room 5.31 x 9.54 m, the oven is turned to stay full size and the mill pair shares the rest of the room",
+  "r6-i6-p4/3/mills": "2 of 2 mills at scale 0.85; room 5.26 x 6.71 m, the mill pair shares the room with the oven block and its 0.62 m clearance",
+  "r9-i7-p24/front/counter": "1 of 1 L counter at scale 0.84; room 4.62 x 4.42 m, the largest L that keeps its arms and trim inside the room polygon",
   "r9-i7-p24/front/dolia": "6 of 6 dolia at scale 0.84; room 4.62 x 4.42 m, the jars follow the scaled counter",
 };

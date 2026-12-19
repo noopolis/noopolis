@@ -7,6 +7,8 @@ import { boxOf } from "./city-map-plane.ts";
 import { drawOilLamp } from "./pompeii-food-trade-kit.ts";
 import { fitRoomRect, fitsAt, reportFit, type FitReport } from "./pompeii-food-trade-fit.ts";
 
+type Mat = Parameters<CitySolids["box"]>[6];
+
 const C = {
   brick: "#aa6340",
   brickMid: "#ba6947",
@@ -45,24 +47,29 @@ function drawHourglassMill(m: CitySolids, x: number, z: number, s = 1): void {
 }
 
 /** Domed Pompeian brick bread oven (furnus) with ash pit, glowing fire mouth, flue hood and water trough. */
-function drawBrickOven(m: CitySolids, x: number, z: number, s: number, detail: boolean): void {
+function drawBrickOven(m: CitySolids, x: number, z: number, s: number, detail: boolean, turned = false): void {
+  // `turned` rotates the whole oven a quarter turn about its centre (width runs along z) for narrow rooms.
+  const bx = (du: number, y: number, dv: number, w: number, h: number, d: number, c: Mat): void =>
+    turned ? m.box(x + dv, y, z + du, d, h, w, c) : m.box(x + du, y, z + dv, w, h, d, c);
+  const round = (du: number, y: number, dv: number, rw: number, rd: number, h: number, c: Mat): void =>
+    course(m, turned ? x + dv : x + du, y, turned ? z + du : z + dv, turned ? rd : rw, turned ? rw : rd, h, c, 12);
   if (!detail) {
-    m.box(x, 0, z, 2.24 * s, 1.38, 1.42 * s, C.brick);
+    bx(0, 0, 0, 2.24 * s, 1.38, 1.42 * s, C.brick);
     return;
   }
   // Masonry podium with vaulted under-hearth ash pit (cinerarium) and arched glowing fire mouth.
-  m.box(x, 0, z, 2.3 * s, 1.38, 1.46 * s, C.brick);
-  m.box(x, 0.04, z - 0.72 * s, 0.88 * s, 0.42, 0.1, C.dark);
-  m.box(x, 0.76, z - 0.72 * s, 0.94 * s, 0.48, 0.12, C.dark);
-  m.box(x, 0.78, z - 0.74 * s, 0.72 * s, 0.16, 0.14, illuminated("#f28f34"));
+  bx(0, 0, 0, 2.3 * s, 1.38, 1.46 * s, C.brick);
+  bx(0, 0.04, -0.72 * s, 0.88 * s, 0.42, 0.1, C.dark);
+  bx(0, 0.76, -0.72 * s, 0.94 * s, 0.48, 0.12, C.dark);
+  bx(0, 0.78, -0.74 * s, 0.72 * s, 0.16, 0.14, illuminated("#f28f34"));
   // Stepped brick oven dome and square smoke hood (fumarium).
-  course(m, x, 1.38, z + 0.06 * s, 1.08 * s, 0.76 * s, 0.5, C.brickMid, 12);
-  course(m, x, 1.88, z + 0.06 * s, 0.76 * s, 0.3 * s, 0.3, C.brickWarm, 12);
-  m.box(x, 2.16, z - 0.28 * s, 0.62 * s, 0.42, 0.54 * s, C.brickDark);
+  round(0, 1.38, 0.06 * s, 1.08 * s, 0.76 * s, 0.5, C.brickMid);
+  round(0, 1.88, 0.06 * s, 0.76 * s, 0.3 * s, 0.3, C.brickWarm);
+  bx(0, 2.16, -0.28 * s, 0.62 * s, 0.42, 0.54 * s, C.brickDark);
   // Side stone water trough (labrum) for wetting dough and oven swabs (fits within 1.65 * s half-width).
-  m.box(x + 1.36 * s, 0, z - 0.25 * s, 0.52 * s, 0.62, 0.72 * s, C.stone);
-  m.box(x + 1.36 * s, 0.54, z - 0.25 * s, 0.38 * s, 0.1, 0.58 * s, C.water);
-  drawOilLamp(m, x - 0.86 * s, 1.38, z - 0.52 * s);
+  bx(1.36 * s, 0, -0.25 * s, 0.52 * s, 0.62, 0.72 * s, C.stone);
+  bx(1.36 * s, 0.54, -0.25 * s, 0.38 * s, 0.1, 0.58 * s, C.water);
+  drawOilLamp(m, turned ? x - 0.52 * s : x - 0.86 * s, 1.38, turned ? z - 0.86 * s : z - 0.52 * s);
 }
 
 /** Mill centres inside `room`: whole mills only, at the widest turning gap that holds `count`, clear of the oven block. */
@@ -100,10 +107,13 @@ export function drawBakeryCourt(m: CitySolids, room: HouseRoom, millCount: numbe
   let ovenScale = 1;
   for (const s of [1, 0.86, 0.72, 0.6]) {
     const p = fitRoomRect(room, 1.65 * s, 1.14 * s, [0.5, 0.35, 0.65, 0.2, 0.8], [0.88, 0.78, 0.68, 0.94]);
-    if (!p) continue;
-    oven = { x: p.x, z: p.z, hw: 1.65 * s, hd: 1.14 * s };
+    // A quarter turn keeps the full-size oven in narrow rooms (r6-i5-p15) before the scale is reduced.
+    const q = p ? undefined : fitRoomRect(room, 1.14 * s, 1.65 * s, [0.88, 0.78, 0.68, 0.94], [0.5, 0.35, 0.65, 0.2, 0.8]);
+    const hit = p ?? q;
+    if (!hit) continue;
+    oven = { x: hit.x, z: hit.z, hw: hit.hw, hd: hit.hd };
     ovenScale = s;
-    drawBrickOven(m, p.x, p.z, s, detail);
+    drawBrickOven(m, hit.x, hit.z, s, detail, !p);
     break;
   }
   if (!oven) {
