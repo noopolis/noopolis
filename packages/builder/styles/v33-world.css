@@ -34,6 +34,15 @@
 }
 .shell[data-page="map"] .city-pane .orbit-nodes .city-building .icon { width: 16px; height: 16px; color: var(--v33-accent); }
 .shell[data-page="map"] .city-pane .orbit-nodes .city-building::after { content: "\203A"; }
+/* People out of doors wear the V33 person pin: name and role on a dark card, then a chevron. */
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name {
+  gap: var(--space-1); padding: 6px var(--space-3); border: 1px solid var(--v33-line); border-radius: 12px;
+  background: var(--v33-panel); color: var(--w33-ink); box-shadow: var(--v33-shadow);
+  font: var(--weight-strong) var(--text-label) var(--sans);
+}
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name small { margin: 0; color: inherit; font: inherit; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name small::before { content: "\00B7\00A0"; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name::after { content: "\203A"; margin-left: var(--space-1); }
 
 /* Header. */
 .shell[data-page="map"] > .topbar.v33-topbar {
@@ -186,22 +195,39 @@
 @container orbit-stage (max-width: 1180px) {
   .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { display: flex; }
 }
+/* A pane too narrow for the toolbar and the hint side by side (Split) drops the hint under the toolbar. */
 @media (max-width: 950px) {
+  .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 72px; }
+}
+@container orbit-stage (max-width: 800px) {
   .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 72px; }
 }
 .shell[data-page="map"] .map-stage:has(.v33-tools-host.is-open) .gesture-hint { visibility: hidden; }
 /* Add lives in Build (and the N key); V33 shows no separate Add button over the world. */
 .shell[data-page="map"] .editor-deck [data-pane="world"] .add-wrap { display: none; }
 
-/* World overview: hidden at rest. Live trends from Measure and an open interior bring it in under the toolbar. */
+/* World overview: hidden at rest. Live trends from Measure, an open place or district (its trail leads back) and an
+   open interior bring it in under the toolbar. A building world keeps it: its floors and room finder live there. */
 .shell[data-page="map"] .orbit-pane > .world-hud { display: none; }
-.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]), :has(.street-interior-close:not([hidden])), [data-world-mode="edit"]) {
+.shell[data-page="map"] .orbit-pane.building-pane > .world-hud,
+.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])),
+  :has(.street-interior-close:not([hidden])), [data-world-mode="edit"], :has(> .street-follow:not([hidden]))) {
   display: flex;
   top: calc(var(--w33-edge) + var(--w33-hit) + 18px);
   left: var(--w33-edge);
   width: 344px;
   border-radius: var(--radius-md);
 }
+/* It ends above the map dock and scrolls past that, so it never covers the dock's controls. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .orbit-pane > .world-hud {
+    max-height: calc(100% - 3 * var(--w33-edge) - var(--w33-hit) - 18px - var(--w33-map) - var(--space-3));
+  }
+}
+/* Following or choosing someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow:not([hidden])):not(
+  :has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden])),
+  [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
 
 /* Minimap: 182px wide at the bottom left, the map credit across its top. The camera row, the layers and the full
    credit open above it on hover or focus; a world without a minimap keeps them as the card itself. */
@@ -251,23 +277,37 @@
   background: var(--v33-panel);
   border: 1px solid var(--v33-line);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity .12s;
+  transition: opacity .12s, visibility 0s .12s;
 }
+/* Bottom up: Layers, the camera row, then the full credit, whose height follows its sources. */
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .view-layers {
+  bottom: calc(100% + var(--space-2)); height: 40px; align-items: center; border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-dock-camera { bottom: calc(100% + var(--space-2) + 40px); height: 40px; }
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-credit {
-  bottom: calc(100% + var(--space-2)); margin: 0; border-radius: 0 0 var(--radius-md) var(--radius-md); text-align: left;
-}
-.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .view-layers { bottom: calc(100% + var(--space-2) + var(--w33-credit, 64px)); height: 40px; align-items: center; }
-.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-dock-camera {
-  bottom: calc(100% + var(--space-2) + var(--w33-credit, 64px) + 40px); height: 40px; border-radius: var(--radius-md) var(--radius-md) 0 0;
+  bottom: calc(100% + var(--space-2) + 80px); margin: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; text-align: left;
 }
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])):is(:hover, :focus-within) :is(.map-dock-camera, .view-layers, .map-credit) {
-  opacity: 1; pointer-events: auto;
+  opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s;
 }
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden]))::before {
   content: ""; position: absolute; left: 0; width: 280px; bottom: 100%; height: var(--space-2);
 }
-.shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) { width: auto; padding: var(--space-1) var(--space-2); background: var(--v33-panel); }
+/* A world without a minimap keeps the camera row and layers in the minimap's width, clear of the playback bar. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) {
+    display: flex; flex-direction: column; width: var(--w33-side); max-width: none; padding: var(--space-1) var(--space-2);
+    background: var(--v33-panel);
+  }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera { flex-wrap: wrap; height: auto; row-gap: 2px; }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera > * { flex: none; }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera :is(.icon-btn, .orbit-tools button) {
+    width: 30px; padding: 7px;
+  }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .view-layers { flex-wrap: wrap; }
+}
 
 /* Touch screens: the playback bar spans the pane, so the minimap rides above it. */
 @media (pointer: coarse) {

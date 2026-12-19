@@ -24,6 +24,12 @@ function nameTag(person: Person): HTMLButtonElement {
   el.setAttribute("aria-label", "Inspect " + person.name);
   name.textContent = person.name;
   el.append(name);
+  // The role beside the name, as V33's person pins read ("Anneke · Nurse").
+  if (person.role) {
+    const role = document.createElement("small");
+    role.textContent = person.role;
+    el.append(role);
+  }
   return el;
 }
 
