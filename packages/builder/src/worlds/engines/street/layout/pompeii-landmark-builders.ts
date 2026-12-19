@@ -34,7 +34,8 @@ import type { StreetRoom } from "./street-scene.ts";
 
 import { STABIAN_BATH_YAW, drawForumBaths, drawStabianBaths } from "./pompeii-landmark-baths.ts";
 import { forumBathCutaway, stabianBathCutaway } from "./pompeii-baths-interiors.ts";
-import { pompeiiBathsOpenFinish } from "./pompeii-work-leisure-kit.ts";
+import { pompeiiWorkLabels } from "./pompeii-work-house-fittings.ts";
+import { openStaffRooms, pompeiiBathsOpenFinish, pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
 import { pompeiiGateLandmark } from "./pompeii-gates-builders.ts";
@@ -304,12 +305,17 @@ const FULLONICA_STEPHANUS: MapLandmark = {
   draw: drawFullonica, top: WORKSHOP_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
+    const stephanusPlan = pompeiiHouse(b);
     return {
-      floors: [[room("workshop", "Fulling & Rinsing Court"), room("shop-floor", "Cloth Press Front"), ...romanStaffRooms(own, "Fullonica Chamber")]],
-      spare: cycle([["storage", "Fuller's Earth Store"], ["living", "Atrium Basin"], ["bedroom", "Upper Drying Loft"]]),
-      storeys: 1, eave: 3.0, axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
-      finish: pompeiiWorkshopFinish, what: "Fullonica of Stephanus (I.6.7): cloth laundering basins and drying pergula",
-      fixtures: fullonicaFixtures,
+      floors: [openStaffRooms(own)],
+      spare: cycle([["custom", ""]]),
+      storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 0.34 + CUTAWAY_LEVEL_H,
+      axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
+      finish: pompeiiWorkOpenFinish,
+      what: "Fullonica of Stephanus (I.6.7): cloth press, atrium washing vat, rinsing basins and treading stalls",
+      fixtures: (frame) => stephanusPlan
+        ? pompeiiHouseCutawayFixtures(stephanusPlan, b.base, frame, pompeiiWorkLabels(stephanusPlan, b), b)
+        : fullonicaFixtures(frame),
     };
   },
 };

@@ -69,10 +69,19 @@ export function drawBakery(m: CitySolids, map: CityMap, b: MapBuilding): number 
   return base + h + 1.3;
 }
 
-/** Fullonica of Stephanus (I.6.7): two-storey fullery with upper pergula drying terrace on Via dell'Abbondanza. */
-export function drawFullonica(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b), h = 2.55;
+/** Fullonica of Stephanus (I.6.7): measured P-LOD cloth laundry with open Via dell'Abbondanza entrance. */
+export function drawFullonica(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number {
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
+  const plan = pompeiiHouse(b);
+  if (plan) {
+    const ownerId = m.faces.at(-1)?.owner ?? home ?? null;
+    for (const face of pompeiiHouseMesh(plan, false).faces) {
+      m.surface(face.points.map((p) => housePoint(plan, b.base, p)), face.paint, ownerId, face.figure, face.shade);
+    }
+    return GROUND_Y + b.base + (plan.height + 1.45) / CITY_UNIT;
+  }
+  const h = 2.55;
   prism(m, outer, base, base + 0.12, C.travertine);
   prism(m, outer, base + 0.12, base + 0.97, C.pompeianRed);
   prism(m, outer, base + 0.97, base + 0.12 + h, C.plaster);

@@ -4,8 +4,10 @@ import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
 import { course, jar, thermopolium } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import type { MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
+import { drawPompeiiWorkAndBathFittings } from "./pompeii-work-house-fittings.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", bronze = "#5c6858", red = "#9e3824", marble = "#ece4d4";
@@ -120,6 +122,7 @@ function workplace(m: CitySolids, stair: boolean, detail: boolean): void {
 
 export interface PompeiiHouseMeshOptions {
   wallCap?: number;
+  building?: MapBuilding;
 }
 
 export function pompeiiHouseMesh(
@@ -150,6 +153,7 @@ export function pompeiiHouseMesh(
   if (plan.special === "inn") thermopolium(m, -6.45, detail);
   if (plan.special === "philippus") thermopolium(m, -2.01, detail, true);
   if (twoLevels) workplace(m, plan.special === "stair", detail);
+  if (detail) drawPompeiiWorkAndBathFittings(m, plan, opts?.building);
   return m;
 }
 
