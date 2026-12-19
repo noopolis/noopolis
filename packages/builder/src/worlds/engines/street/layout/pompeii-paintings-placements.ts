@@ -19,8 +19,10 @@ import { findCityById } from "./city-registry.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
+import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
 import { TRAGIC_POET_FLOOR_BINDINGS, TRAGIC_POET_WALL_BINDINGS } from "./pompeii-paintings-rooms.ts";
+import { extractLandmarkWallSegments, type WallSegment } from "./pompeii-paintings-walls.ts";
 
 export interface PlacedInscription {
   readonly record: InscriptionRecord; readonly slotIndex: number; readonly buildingIndex: number;
@@ -29,7 +31,6 @@ export interface PlacedInscription {
 export interface PlacedCityPaintings {
   readonly quads: readonly PaintingQuad[]; readonly inscriptions: readonly PlacedInscription[]; readonly tragicPoetBuildingIndex: number | null;
 }
-interface WallSegment { a: Point2; b: Point2; normal: Point2; yBase: number; len: number; edgeIndex: number; indoor: boolean }
 
 const fullCache = new WeakMap<CityMap, PlacedCityPaintings>();
 const streetCache = new WeakMap<CityMap, readonly PaintingQuad[]>();
@@ -67,9 +68,10 @@ function outerNormal(a: Point2, b: Point2, rings: readonly (readonly Point2[])[]
 
 function directionBias(wallFace: string, normal: Point2): number {
   const s = wallFace.toLowerCase();
+  const hasNorth = s.includes("north"), hasSouth = s.includes("south");
   let score = 0;
-  if (s.includes("south") || s.includes("abbondanza") || s.includes("terme")) score += normal[1] * 1.4;
-  if (s.includes("north") || s.includes("fortuna")) score += -normal[1] * 1.4;
+  if (hasSouth || (!hasNorth && (s.includes("abbondanza") || s.includes("terme")))) score += normal[1] * 1.4;
+  if (hasNorth || (!hasSouth && s.includes("fortuna"))) score += -normal[1] * 1.4;
   if (s.includes("east") || s.includes("foro")) score += normal[0] * 1.2;
   if (s.includes("west")) score += -normal[0] * 1.2;
   return score;
@@ -87,22 +89,6 @@ function findBuildingForInscription(
   const inside = near.find((b) => inFootprint(pt, b.rings));
   if (inside) return inside;
   return near.sort((a, b) => Math.hypot(a.centre[0] - pt[0], a.centre[1] - pt[1]) - Math.hypot(b.centre[0] - pt[0], b.centre[1] - pt[1]))[0];
-}
-
-function landmarkWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
-  const outer = b.rings[0] ?? [];
-  if (outer.length < 3) return [];
-  const f = forumLandmarkFrame(b);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
-  const base = landmarkBaseY(map, b) + (b.name === "Basilica of Pompeii" ? 0.74 : 0.16);
-  const c0 = f.at(-len * 0.5, -wid * 0.5), c1 = f.at(len * 0.5, -wid * 0.5);
-  const c2 = f.at(len * 0.5, wid * 0.5), c3 = f.at(-len * 0.5, wid * 0.5);
-  const corners: readonly Point2[] = [c0, c1, c2, c3];
-  const normals: readonly Point2[] = [[-f.v[0], -f.v[1]], [f.u[0], f.u[1]], [f.v[0], f.v[1]], [-f.u[0], -f.u[1]]];
-  return [0, 1, 2, 3].map((i) => {
-    const a = corners[i]!, p = corners[(i + 1) % 4]!;
-    return { a, b: p, normal: normals[i]!, yBase: base, len: Math.hypot(p[0] - a[0], p[1] - a[1]), edgeIndex: i, indoor: false };
-  });
 }
 
 function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] | null {
@@ -155,7 +141,7 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
 }
 
 function buildingWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
-  if (mapLandmark(map, b)) return landmarkWallSegments(map, b);
+  if (mapLandmark(map, b)) return extractLandmarkWallSegments(map, b);
   const housePiers = houseExteriorWallSegments(map, b);
   if (housePiers) return housePiers;
   const outer = b.rings[0] ?? [];
@@ -254,13 +240,13 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   const apollo = get("Temple of Apollo");
   if (apollo?.rings[0]) {
     const f = forumLandmarkFrame(apollo), base = landmarkBaseY(map, apollo) + 0.14;
-    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+    const { cu, cv, len, wid } = inscribedRect(f, apollo.rings[0], 0.12);
     for (const side of [-1, 1] as const) {
-      const innerV = side * (wid * 0.5 - 0.39);
-      addFrameWall(quads, f, -len * 0.44, innerV, len * 0.44, innerV, 0, -side, base + 0.04, base + 2.1,
+      const innerV = cv + side * (wid / 2 - 0.38);
+      addFrameWall(quads, f, cu - len * 0.44, innerV, cu + len * 0.44, innerV, 0, -side, base + 0.04, base + 2.1,
         `r7-i7-p32/apollo/portico/${side > 0 ? 0 : 1}`, "VII.7.32", "fourth-red-yellow", apollo.index, "street", false);
     }
-    addFrameFloor(quads, f, 0, 0, base + 0.02, len * 0.55, wid * 0.52,
+    addFrameFloor(quads, f, cu, cv, base + 0.02, len * 0.55, wid * 0.52,
       "r7-i7-p32/apollo/floor", "VII.7.32", "opus-sectile", apollo.index, "street", false);
   }
 
@@ -268,10 +254,11 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
   const eumachia = get("Building of Eumachia");
   if (eumachia?.rings[0]) {
     const f = forumLandmarkFrame(eumachia), base = landmarkBaseY(map, eumachia) + 0.14;
-    const len = f.halfU * 1.94, wid = f.halfV * 1.94, wing = Math.min(2.8, wid * 0.2);
+    const { cu, cv, len, wid } = inscribedRect(f, eumachia.rings[0], 0.12);
+    const wing = Math.min(2.8, wid * 0.2);
     for (const side of [-1, 1] as const) {
-      const innerV = side * (wid * 0.5 - wing);
-      addFrameWall(quads, f, -len * 0.38, innerV, len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
+      const innerV = cv + side * (wid / 2 - wing);
+      addFrameWall(quads, f, cu - len * 0.38, innerV, cu + len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
         `r7-i9-p1/eumachia/portico/${side > 0 ? 0 : 1}`, "VII.9.1", side > 0 ? "third-black" : "third-red", eumachia.index, "street", false);
     }
   }

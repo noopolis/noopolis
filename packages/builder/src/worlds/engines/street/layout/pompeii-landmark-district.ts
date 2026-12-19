@@ -43,9 +43,19 @@ function basePlinth(m: CitySolids, map: CityMap, b: MapBuilding, pad = 0.12): nu
 
 /** Finds a maximal axis-aligned rectangle [cu, cv, len, wid] strictly inside `ring` in frame `f` (with margin). */
 export function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.25): { cu: number; cv: number; len: number; wid: number } {
-  const nu = 24, nv = 24;
-  const us = Array.from({ length: nu }, (_, i) => -f.halfU + ((i + 0.5) / nu) * (2 * f.halfU));
-  const vs = Array.from({ length: nv }, (_, i) => -f.halfV + ((i + 0.5) / nv) * (2 * f.halfV));
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const p of ring) {
+    const dx = p[0] - f.cx, dz = p[1] - f.cz;
+    const u = dx * f.u[0] + dz * f.u[1], v = dx * f.v[0] + dz * f.v[1];
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  if (!Number.isFinite(minU)) { minU = -f.halfU; maxU = f.halfU; minV = -f.halfV; maxV = f.halfV; }
+  const nu = 28, nv = 28;
+  const us = Array.from({ length: nu }, (_, i) => minU + ((i + 0.5) / nu) * (maxU - minU));
+  const vs = Array.from({ length: nv }, (_, i) => minV + ((i + 0.5) / nv) * (maxV - minV));
   const ok = Array.from({ length: nv }, (_, iv) => us.map((u) => inFootprint(f.at(u, vs[iv]!), [ring])));
   let bestArea = 0, best: [number, number, number, number] = [0, nu - 1, 0, nv - 1];
   for (let r0 = 0; r0 < nv; r0++) {
@@ -60,9 +70,21 @@ export function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin 
       }
     }
   }
-  const [c0, c1, r0, r1] = best;
-  const u0 = us[c0]! + margin, u1 = us[c1]! - margin;
-  const v0 = vs[r0]! + margin, v1 = vs[r1]! - margin;
+  let [u0, u1, v0, v1] = [us[best[0]]!, us[best[1]]!, vs[best[2]]!, vs[best[3]]!];
+  const expand = (inside: number, limit: number, check: (val: number) => boolean): number => {
+    let lo = inside, hi = limit;
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (check(mid)) lo = mid; else hi = mid;
+    }
+    return lo;
+  };
+  const okU = (u: number): boolean => Array.from({ length: 17 }, (_, k) => v0 + ((v1 - v0) * k) / 16).every((v) => inFootprint(f.at(u, v), [ring]));
+  const okV = (v: number): boolean => Array.from({ length: 17 }, (_, k) => u0 + ((u1 - u0) * k) / 16).every((u) => inFootprint(f.at(u, v), [ring]));
+  u0 = expand(u0, minU, okU) + margin;
+  u1 = expand(u1, maxU, okU) - margin;
+  v0 = expand(v0, minV, okV) + margin;
+  v1 = expand(v1, maxV, okV) - margin;
   return { cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, len: Math.max(2, u1 - u0), wid: Math.max(2, v1 - v0) };
 }
 
@@ -115,9 +137,12 @@ export function drawCentralBaths(m: CitySolids, map: CityMap, b: MapBuilding): n
   const tabD = Math.min(2.2, wid * 0.13), tabH = 2.25;
   boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y, cv, tabD, tabH, wid * 0.94, C.brick);
   boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y + tabH, cv, tabD + 0.1, 0.22, wid * 0.96, C.terracotta);
+  const sideU0 = cu - eastSign * (len / 2);
+  const sideLen = Math.min(palLen + tabD, len * 0.62);
+  const sideU = sideU0 + eastSign * (sideLen / 2);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, palU, y, cv + side * (wid / 2 - tabD / 2), palLen + tabD, tabH, tabD, C.ochre);
-    boxAt(m, f, palU, y + tabH, cv + side * (wid / 2 - tabD / 2), palLen + tabD + 0.08, 0.22, tabD + 0.1, C.terracotta);
+    boxAt(m, f, sideU, y, cv + side * (wid / 2 - tabD / 2), sideLen, tabH, tabD, C.ochre);
+    boxAt(m, f, sideU, y + tabH, cv + side * (wid / 2 - tabD / 2), sideLen + 0.08, 0.22, tabD + 0.1, C.terracotta);
     ancientColumnRow(m, f.at(palU - palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)),
       f.at(palU + palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)), 9, y, tabH * 0.92, 0.14, "doric", C.travertine, C.marble, f.yaw);
   }

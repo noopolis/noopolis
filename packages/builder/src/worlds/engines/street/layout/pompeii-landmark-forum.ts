@@ -131,9 +131,17 @@ export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     ancientColumnRow(m, f.at(cu - len * 0.36, cv + side * (wid / 2 - wing - 0.18)), f.at(cu + len * 0.36, cv + side * (wid / 2 - wing - 0.18)), 8, base + 0.14, h * 0.9, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
   const westSign = f.u[0] <= 0 ? 1 : -1;
+  const westEdge = cu + westSign * (len / 2);
   boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.55, wid, C.marble);
   boxAt(m, f, cu + westSign * (len / 2 - wing / 2), base + 0.69 + h, cv, wing, 0.24, wid, C.terracotta);
-  ancientColumnRow(m, f.at(cu + westSign * (len / 2 - 0.12), cv - wid * 0.42), f.at(cu + westSign * (len / 2 - 0.12), cv + wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
+  // Projecting north and south chalcidicum wings flanking the recessed Forum portal, fitted inside P-LOD outer ring.
+  for (const [vLo, vHi, proj] of [[-7.95, 2.05, 0.64], [4.35, 7.8, 0.48]] as const) {
+    const pu = westEdge + westSign * (proj * 0.5);
+    const pv = (vLo + vHi) * 0.5, pw = vHi - vLo;
+    boxAt(m, f, pu, base + 0.14, pv, proj + 0.12, h + 0.55, pw, C.marble);
+    boxAt(m, f, pu, base + 0.69 + h, pv, proj + 0.12, 0.24, pw, C.terracotta);
+  }
+  ancientColumnRow(m, f.at(westEdge - westSign * 0.12, cv - wid * 0.42), f.at(westEdge - westSign * 0.12, cv + wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
   boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.14, cv, wing, h + 0.35, wid, C.brick);
   boxAt(m, f, cu - westSign * (len / 2 - wing - 0.35), base + 0.14, cv, 1.2, h + 0.2, wid * 0.34, C.marble);
   boxAt(m, f, cu - westSign * (len / 2 - wing / 2), base + 0.49 + h, cv, wing, 0.22, wid, C.terracotta);
