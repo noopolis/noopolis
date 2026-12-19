@@ -142,13 +142,13 @@ export function quadriporticusEntry(): Point2 {
   return [4.4, 96.4];
 }
 
-/** Draws the reconstructed upper timber gallery walkway and corner stairs inside Quadriporticus exterior. */
+/** Draws the upper timber gallery walkway and corner stairs inside Quadriporticus exterior. The wooden gallery and the stairway are attested (Mau 1899 ch. XXIII, pp. 157-164); the deck width and balustrade are reconstructed. */
 export function drawQuadriporticusGallery(m: CitySolids, map: CityMap, b: MapBuilding): void {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   const { cu, cv, len, wid } = inscribedRect(f, outer, 0.25);
   const y = base + 0.1, h = 2.45, wing = Math.min(2.4, Math.min(len, wid) * 0.2);
   const balY = y + h * 0.56;
-  // [excavated/reconstructed] Upper timber gallery deck & balustrade cantilevered inside the 4 barracks ranges.
+  // [attested: Mau 1899 ch. XXIII, low wooden gallery to the upper rooms; deck width reconstructed] Upper timber gallery deck & balustrade inside the 4 barracks ranges.
   for (const side of [-1, 1] as const) {
     const gv = cv + side * (wid / 2 - wing - 0.56);
     const [gx, gz] = f.at(cu, gv);
@@ -212,7 +212,7 @@ export function quadriporticusCutaway(map: CityMap, b: MapBuilding): (frame: Pla
           w.box(m, cx + 0.05, cz, 0.22, 1.1, 0.65, f.yaw, iron);
         }
       }
-      // [reconstructed] Upper timber gallery balcony walkway cantilevered along the cell front wall.
+      // [attested: Mau 1899 ch. XXIII; balcony depth reconstructed] Upper timber gallery walkway along the cell front wall.
       const galV = cv + side * (wid * 0.5 - wing - 0.55);
       const [gx, gz] = f.at(cu, galV);
       w.box(m, gx, gz, (len - wing * 2) * M, 0.22, 1.35, f.yaw, timber, 2.75);
@@ -248,7 +248,7 @@ export function quadriporticusCutaway(map: CityMap, b: MapBuilding): (frame: Pla
       w.box(m, rx, rz, 0.14, 0.18, (wid - wing * 2) * M, f.yaw, wood, 3.65);
     }
 
-    // [excavated] Corner wooden staircases rising from portico to upper timber gallery.
+    // [attested: Mau 1899 ch. XXIII, broad stairway to the wooden gallery; corner placement reconstructed] Wooden staircases rising to the upper gallery.
     for (const [su, sv] of [[cu - cHalfU + 0.6, cv - cHalfV - 0.8], [cu + cHalfU - 0.6, cv + cHalfV + 0.8]] as const) {
       for (let st = 0; st < 8; st++) {
         const [sx, sz] = f.at(su + st * 0.16, sv);
