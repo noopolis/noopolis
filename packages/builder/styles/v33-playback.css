@@ -147,10 +147,20 @@
 .v33-live-utilities .icon, .v33-live-utilities .v33-bar-glyph { width: 18px; height: 18px; color: var(--v33-accent); }
 .v33-setup-short { display: none; }
 
-/* An open panel grows up from its own button and shares its surface. */
-.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] {
-  background: none; border: 0; box-shadow: none;
+/* An open panel grows up from its own button and shares its surface. It is as tall as its content, up to the World
+   tools, and scrolls past that; the Events console takes the whole height for its list. */
+/* Only the panel and the bar take the pointer and blur what lies behind them; the rest of the pane stays live. */
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) {
+  top: calc(2 * var(--w33-edge) + var(--w33-hit)); pointer-events: none;
 }
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] {
+  flex: 0 1 auto; justify-content: flex-end; background: none; border: 0; box-shadow: none; backdrop-filter: none; pointer-events: none;
+}
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] > * { pointer-events: auto; }
+.shell[data-page="map"] .live-dock[data-open] > .live-strip { flex: none; }
+.shell[data-page="map"] .live-dock[data-open] > .live-panel:not([data-view="events"]) { flex: 0 1 auto; }
+.shell[data-page="map"] .live-dock[data-open] > .live-panel:not([data-view="events"]) .activity-scroll { flex: 0 1 auto; }
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open]:has(> .live-panel[data-view="events"]) { flex: 1 1 auto; }
 .shell[data-page="map"] .live-dock[data-open] > :not(.live-strip) {
   align-self: flex-end;
   width: min(440px, 100%);
