@@ -1,0 +1,49 @@
+/* V33 Slice 4: What if on the playback bar. Hovering the waveform (a long press on touch, the arrow keys on focus)
+   pins a moment and opens a small card upward from it, as the speed popover does. Tokens only. */
+
+.v33-wave-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.v33-wave-wrap > .v33-wave-toggle { width: 100%; }
+.v33-wave-track { position: relative; }
+.v33-wave-pin {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--moment) * 100%); width: 2px; margin-left: -1px;
+  border-radius: var(--radius-pill); background: var(--ink-strong); box-shadow: 0 0 0 2px var(--v33-well); pointer-events: none;
+}
+.v33-wave-pin::before {
+  content: ""; position: absolute; top: -3px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
+  border-radius: var(--radius-pill); background: var(--v33-accent); box-shadow: 0 0 0 2px var(--v33-well);
+}
+
+.v33-whatif-tip {
+  position: absolute; z-index: 30; bottom: calc(100% + 14px); left: clamp(0px, calc(var(--moment) * 100% - 120px), calc(100% - 240px));
+  display: grid; gap: var(--space-1); width: 240px; max-width: calc(100vw - 2 * var(--space-3)); box-sizing: border-box;
+  padding: var(--space-3); border: 1px solid var(--v33-line); border-top: 2px solid var(--v33-attach-border); border-radius: var(--radius-md);
+  background: var(--v33-panel); box-shadow: var(--v33-dock-up-shadow); backdrop-filter: var(--glass-blur); color: var(--ink-strong);
+  text-align: left;
+}
+/* A clear bridge over the gap, so the pointer can travel from the waveform into the card. */
+.v33-whatif-tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; }
+.v33-whatif-head { display: flex; align-items: baseline; gap: var(--space-2); }
+.v33-whatif-time { font-size: var(--text-lg); font-weight: var(--weight-heavy); font-variant-numeric: tabular-nums; }
+.v33-whatif-head small, .v33-whatif-note { margin: 0; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-tight); }
+.v33-whatif-tip[data-past="true"] .v33-whatif-head small { color: var(--v33-status-live); }
+.v33-whatif-tip > strong { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-whatif-event {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: var(--space-2);
+  border-left: 2px solid var(--v33-tool-build); color: var(--ink-soft); font-size: var(--text-sm);
+}
+.v33-whatif-actions { display: flex; gap: var(--space-1); margin-top: var(--space-1); }
+.v33-whatif-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); flex: 1 1 auto; min-height: 36px;
+  padding: 0 var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm);
+  background: var(--v33-raised); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-whatif-actions .v33-whatif-go { border-color: transparent; background: var(--v33-accent); color: var(--v33-accent-ink); }
+.v33-whatif-actions button:hover { border-color: var(--v33-selected-ring); }
+.v33-whatif-actions .v33-whatif-go:hover { background: var(--accent-hover); }
+.v33-whatif-glyph { width: 15px; height: 15px; flex: none; }
+@media (pointer: coarse) { .v33-whatif-actions button { min-height: 44px; } }
+/* On a phone the card spans the playback bar, anchored to the dock, so it never leaves the screen. */
+@media (max-width: 600px) {
+  .v33-wave-wrap { position: static; }
+  .v33-whatif-tip { left: 0; right: 0; width: auto; max-width: none; }
+}

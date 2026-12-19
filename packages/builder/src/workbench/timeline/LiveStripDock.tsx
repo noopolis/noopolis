@@ -1,5 +1,5 @@
 // The V33 bottom playback bar (.live-dock): circular play/pause, live clock and weather pill,
-// single speed popover, collapsible waveform/timeline trigger, and upward-docked Events/Session drawers.
+// single speed popover, collapsible waveform/timeline trigger with What if on hover, and upward-docked Events/Session drawers.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather } from "../../simulation/live/index.ts";
@@ -11,6 +11,7 @@ import { LiveSpeedMenu } from "./LiveSpeedMenu.tsx";
 import type { TimelineSnapshot } from "./timeline-history.ts";
 import { ModelNotice } from "./ModelNotice.tsx";
 import { TinyModelNotice } from "./TinyModelNotice.tsx";
+import { WaveformWhatIf } from "./WaveformWhatIf.tsx";
 
 export type ClockView = "activity" | "settings" | "laws" | "events";
 
@@ -43,6 +44,8 @@ export interface LiveStripDockProps {
   onSpeedChange?(speed: number): void;
   onToggleView(next: ClockView): void;
   onExpandTimeline(): void;
+  /** What if on the waveform seeks here: the recording behind the clock, the live clock ahead. */
+  onSeekToMinute?: ((minute: number) => void) | undefined;
 }
 
 function PlayGlyph({ running }: { running: boolean }): React.JSX.Element {
@@ -59,10 +62,9 @@ function PlayGlyph({ running }: { running: boolean }): React.JSX.Element {
 
 export function LiveStripDock({
   project, output, failure, stepping, compiling, running, speed, runningSpeed, stepMs, minute, sky, weather, face, view,
-  timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline,
+  timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline, onSeekToMinute,
 }: LiveStripDockProps): React.JSX.Element {
   const wave = React.useMemo(() => buildWaveformData(timeline, 22), [timeline]);
-  const playedBars = Math.max(2, Math.round(wave.bars.length * wave.progress));
 
   return (
     <div
@@ -118,28 +120,7 @@ export function LiveStripDock({
           <LiveSpeedMenu speed={speed} runningSpeed={runningSpeed} onSpeedChange={onSpeedChange} />
         )}
         {!failure && (
-          <button
-            type="button"
-            className="live-timeline-toggle v33-wave-toggle"
-            aria-label="Show full timeline"
-            title="Expand timeline"
-            aria-expanded={timelineOpen}
-            onClick={onExpandTimeline}
-          >
-            <span className="v33-wave-track" aria-hidden="true">
-              <span className="v33-wave-bars">
-                {wave.bars.map((height, index) => (
-                  <i
-                    key={index}
-                    className={index < playedBars ? "is-past" : "is-future"}
-                    style={{ transform: `scaleY(${height})` }}
-                  />
-                ))}
-              </span>
-            </span>
-            <span className="v33-wave-label">Timeline</span>
-            <Icon name="down" />
-          </button>
+          <WaveformWhatIf wave={wave} timeline={timeline} timelineOpen={timelineOpen} onExpandTimeline={onExpandTimeline} onSeekToMinute={onSeekToMinute} />
         )}
         <div className="v33-live-utilities">
           {project.civics && (
