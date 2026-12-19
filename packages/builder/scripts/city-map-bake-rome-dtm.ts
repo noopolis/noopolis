@@ -1,12 +1,13 @@
 // Present-day bare-ground terrain for Imperial Rome: Regione Lazio CTRN 2002-2003 DTM, 5 m posting, elements 374101
-// (core) and 374062 (Campus Martius / north Rome) (CC BY 4.0, Regione Lazio, Legge Regionale 12/2016). Each DXF holds
-// one point per 5 m cell in Gauss-Boaga east (Monte Mario / Italy zone 2) metres. Downloaded once into .local/dem/rome/
-// (gitignored) and cached as a decimetre grid. docs/cities/rome/terrain.md records sources, registration and checks.
+// (core), 374062 (Campus Martius / north Rome) and 374102 (Aventine / Emporium / south Rome) (CC BY 4.0, Regione Lazio,
+// Legge Regionale 12/2016). Each DXF holds one point per 5 m cell in Gauss-Boaga east (Monte Mario / Italy zone 2)
+// metres. Downloaded once into .local/dem/rome/ (gitignored) and cached as a decimetre grid. docs/cities/rome/terrain.md
+// records sources, registration and checks.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { inflateRawSync } from "node:zlib";
 
-const ELEMENTS = ["374101", "374062"] as const;
+const ELEMENTS = ["374101", "374062", "374102"] as const;
 const PORTAL = "https://geoportale.regione.lazio.it/cartografia/api";
 const cacheUrl = (element: string): URL => new URL(`../../../.local/dem/rome/lazio-ctrn-${element}.json`, import.meta.url);
 const STEP_M = 5;
@@ -110,7 +111,7 @@ function sampleCache(cache: DtmCache, e: number, n: number): number {
   return w > 1e-6 ? sum / w : NaN;
 }
 
-/** Loads the cached Lazio DTM grids (374101 + 374062), downloading and converting on first use. */
+/** Loads the cached Lazio DTM grids (374101 + 374062 + 374102), downloading and converting on first use. */
 export async function loadRomeDtm(): Promise<RomeDtm> {
   const caches = await Promise.all(ELEMENTS.map(loadElement));
   const at = (e: number, n: number): number => {

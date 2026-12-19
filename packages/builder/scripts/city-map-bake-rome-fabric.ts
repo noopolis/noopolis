@@ -134,8 +134,11 @@ const URBAN_ZONES: readonly Zone[] = [
   { id: "oppian", bounds: [41.8900, 12.4935, 41.8937, 12.4984], bearingDeg: 18, kind: "domus" },
   // Caelian Hill aristocratic domus south of Colosseum & along Arcus Neroniani.
   { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
-  // Aventine northern slope aristocratic domus overlooking Circus Maximus.
-  { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
+  // Aventine Greater & Lesser Hill aristocratic domus and Regio XIII Emporium commercial insulae / horrea (intra-mural).
+  { id: "aventine", bounds: [41.8820, 12.4796, 41.8860, 12.4875], bearingDeg: 22, kind: "domus" },
+  { id: "aventine-lesser", bounds: [41.8776, 12.4824, 41.8826, 12.4906], bearingDeg: -26, kind: "domus" },
+  { id: "aventine-emporium-insulae", bounds: [41.8772, 12.4765, 41.8834, 12.4812], bearingDeg: -22, kind: "insula" },
+  { id: "aventine-testaccio-horrea", bounds: [41.8758, 12.4718, 41.8788, 12.4788], bearingDeg: -34, kind: "horrea" },
   // Transtiberim (Regio XIV): intra-mural working-class insulae and Via Portuensis riverfront horrea (clear of Tiber Island).
   { id: "transtiberim-north", bounds: [41.8892, 12.4675, 41.8919, 12.4755], bearingDeg: -12, kind: "insula" },
   { id: "transtiberim-central", bounds: [41.8862, 12.4685, 41.8895, 12.4785], bearingDeg: -12, kind: "insula" },

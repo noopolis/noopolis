@@ -103,6 +103,19 @@ export const AD320_ZONES: readonly GroundZone[] = [
     mode: "cap", levelM: 11.8, capModernM: 19.0, confidence: "B",
     source: "Excavated riverfront Cellae Vinariae Novae and Casa della Farnesina terrace levels along the Tiber right bank north of Porta Septimiana (Lanciani Tavola 20; Claridge 2010 facts)",
   },
+  // Aventine / Emporium / Testaccio alluvial plain and Via Nova / Via Appia valley calibrated to SITAR dated excavations
+  // (CC BY-SA 4.0) while leaving Greater Aventine (42-48 m), Lesser Aventine (37-41 m), Monte Testaccio sherd mound
+  // (~39-42 m) and the Severan platform of Baths of Caracalla (~26 m) at their surveyed heights.
+  {
+    id: "aventine-emporium-plain", at: [41.8788, 12.4765], alongM: 420, acrossM: 320, bearingDeg: 25, featherM: 80,
+    mode: "cap", levelM: 13.0, capModernM: 16.5, confidence: "A",
+    source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) medians: Via Marmorata 13.26 m, Via Galvani 13.05 m, Piazza Ostiense 12.87 m (21 finds) below modern 14.4-15.7 m Emporium plain; capped so Monte Testaccio mound stays prominent",
+  },
+  {
+    id: "aventine-caracalla-valley", at: [41.8820, 12.4922], alongM: 280, acrossM: 120, bearingDeg: -42, featherM: 55,
+    mode: "cap", levelM: 18.5, capModernM: 23.0, confidence: "A",
+    source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) medians: Via delle Terme di Caracalla 17.82 m (49 finds) and P.le Numa Pompilio 21.77 m (25 finds) below modern 22-25 m valley fill, leaving Baths of Caracalla terrace (~26 m) unlowered",
+  },
 ];
 
 /** Weight 1 inside the zone's ellipse, easing to 0 across its feather. */

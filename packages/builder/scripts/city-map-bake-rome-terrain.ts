@@ -21,7 +21,7 @@ export interface BakedTerrain {
 }
 
 const GRID_COLS = 136;
-const GRID_ROWS = 148;
+const GRID_ROWS = 178;
 /** Lowest dry ground above the river, so banks never sit awash. */
 const MIN_DRY_M = 2.4;
 

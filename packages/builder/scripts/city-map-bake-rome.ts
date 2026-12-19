@@ -13,13 +13,14 @@ import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
+import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
 import { buildMonuments } from "./city-map-bake-rome-monuments.ts";
 import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
 
 const ATTRIBUTION =
-  "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata and Transtiberim floor medians calibrated and Severan Marble Plan footprints cross-checked)";
+  "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata, Transtiberim, Aventine, Emporium and Piscina Publica floor medians calibrated and Severan Marble Plan footprints cross-checked)";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
@@ -46,7 +47,12 @@ const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
 ];
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
-const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj), ...buildTranstiberimMonuments(proj)];
+const monuments = [
+  ...buildMonuments(proj),
+  ...buildCampusMartiusMonuments(proj),
+  ...buildTranstiberimMonuments(proj),
+  ...buildAventineMonuments(proj),
+];
 const covers = buildCovers(proj);
 const ways = buildWays(proj, tiber);
 const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);

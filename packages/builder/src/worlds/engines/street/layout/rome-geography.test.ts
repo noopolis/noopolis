@@ -102,6 +102,7 @@ test("monuments stand on their published points, clear of each other and of the 
   const spanning = new Set([
     "Arcus Neroniani", "Arcus Novus of Diocletian", "Arch of Claudius",
     "Porta Septimiana", "Porta Aurelia", "Porta Portuensis", "Aqua Traiana",
+    "Porta Trigemina", "Porta Naevia", "Porta Ostiensis", "Porta Ardeatina", "Arco di San Lazzaro",
   ]);
   for (const w of map.ways) {
     for (let k = 1; k < w.points.length; k++) {

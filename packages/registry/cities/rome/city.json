@@ -11,7 +11,7 @@
   "map": {
     "origin": [41.8925, 12.4853],
     "fetch": [
-      [41.8785, 12.4605, 41.9122, 12.4988]
+      [41.8718, 12.4605, 41.9122, 12.4988]
     ],
     "clip": "extent",
     "maxBytes": 2000000
@@ -24,7 +24,8 @@
     [41.8906, 12.4932],
     [41.8880, 12.4855],
     [41.8986, 12.4768],
-    [41.8886, 12.4730]
+    [41.8886, 12.4730],
+    [41.8805, 12.4820]
   ],
   "labels": {
     "aliases": {
@@ -47,7 +48,22 @@
       "Sanctuary of the Syrian Gods": "Sanctuary of the Syrian Gods (Lucus Furrinae)",
       "Domus San Crisogono": "Domus & Constantinian Titulus San Crisogono",
       "Cellae Vinariae Novae": "Cellae Vinariae Novae et Arruntianae",
-      "Balnea Ampelidis": "Balnea Ampelidis, Prisci et Dianae"
+      "Balnea Ampelidis": "Balnea Ampelidis, Prisci et Dianae",
+      "Baths of Caracalla": "Thermae Antoninianae (Baths of Caracalla)",
+      "Baths of Caracalla Cistern": "Piscina Thermarum Antoninianarum",
+      "Emporium River Port": "Emporium · Marmorata River Port",
+      "Porticus Aemilia": "Porticus Aemilia (Navalia / Horrea)",
+      "Horrea Galbana": "Horrea Galbana (Imperial Grain Warehouses)",
+      "Horrea Lolliana": "Horrea Lolliana (Severan FUR fr. 25)",
+      "Monte Testaccio": "Mons Testaceus (Monte Testaccio)",
+      "Pyramid of Gaius Cestius": "Sepulcrum C. Cestii (Pyramid of Cestius)",
+      "Temple of Diana Aventina": "Aedes Dianae Aventinae",
+      "Temple of Ceres, Liber and Libera": "Aedes Cereris, Liberi et Liberae",
+      "Dolocenum": "Dolocenum (Sanctuary of Jupiter Dolichenus)",
+      "Castra Cohortis IV Vigilum": "Castra of Cohort IV of the Vigiles",
+      "Domus Cilonis": "Domus L. Fabii Cilonis",
+      "Baths of Decius": "Thermae Decianae (Baths of Decius)",
+      "Baths of Licinius Sura": "Thermae Suranae (Baths of Licinius Sura)"
     },
     "skip": "^(insula|taberna|domus\\s+\\d|horrea\\s+\\d)\\b"
   },
@@ -121,7 +137,21 @@
     "tr-campus-codetanus": { "cover": "Campus Codetanus" },
     "insula-santa-cecilia": { "building": "Insula Santa Cecilia" },
     "transtiberim-fur-insula": { "building": "Transtiberim Commercial Insulae" },
-    "insula-portuensis": { "building": "Insula Portuensis" }
+    "insula-portuensis": { "building": "Insula Portuensis" },
+    "av-thermae-caracallae": { "building": "Baths of Caracalla" },
+    "av-emporium": { "building": "Emporium River Port" },
+    "av-porticus-aemilia": { "building": "Porticus Aemilia" },
+    "av-horrea-galbana": { "building": "Horrea Galbana" },
+    "av-temple-diana": { "building": "Temple of Diana Aventina" },
+    "av-dolocenum": { "building": "Dolocenum" },
+    "av-mithraeum-santa-prisca": { "building": "Mithraeum beneath Santa Prisca" },
+    "av-mithraeum-caracalla": { "building": "Mithraeum of the Baths of Caracalla" },
+    "av-castra-vigilum-iv": { "building": "Castra Cohortis IV Vigilum" },
+    "av-piscina-publica": { "cover": "Piscina Publica" },
+    "domus-cilonis": { "building": "Domus Cilonis" },
+    "domus-aventino": { "building": "Domus Aventino" },
+    "privata-traiani": { "building": "Privata Traiani" },
+    "insula-emporii": { "building": "Insula Emporii" }
   },
   "typologies": [
     {
@@ -345,7 +375,53 @@
     "aurelian-wall-nemus": "rome/aurelian-wall",
     "aurelian-wall-south-straight": "rome/aurelian-wall",
     "aurelian-wall-portuensis-w": "rome/aurelian-wall",
-    "aurelian-wall-portuensis-e": "rome/aurelian-wall"
+    "aurelian-wall-portuensis-e": "rome/aurelian-wall",
+    "baths-of-caracalla": "rome/baths-of-caracalla",
+    "baths-of-caracalla-cistern": "rome/baths-of-caracalla-cistern",
+    "mithraeum-caracalla": "rome/mithraeum-caracalla",
+    "domus-vigna-guidi": "rome/domus-vigna-guidi",
+    "domus-cilonis": "rome/domus-cilonis",
+    "temple-bona-dea": "rome/temple-bona-dea",
+    "castra-vigilum-iv": "rome/castra-vigilum-iv",
+    "porta-naevia": "rome/porta-naevia",
+    "servian-wall-albania": "rome/servian-wall",
+    "servian-wall-balbina": "rome/servian-wall",
+    "emporium-river-port": "rome/emporium-river-port",
+    "porticus-aemilia": "rome/porticus-aemilia",
+    "horrea-galbana": "rome/horrea-galbana",
+    "horrea-lolliana": "rome/horrea-lolliana",
+    "monte-testaccio": "rome/monte-testaccio",
+    "pyramid-cestius": "rome/pyramid-cestius",
+    "arco-san-lazzaro": "rome/arco-san-lazzaro",
+    "insula-emporii": "rome/insula-emporii",
+    "temple-diana-aventina": "rome/temple-diana-aventina",
+    "temple-minerva-aventina": "rome/temple-minerva-aventina",
+    "temple-juno-regina-aventine": "rome/temple-juno-regina-aventine",
+    "temple-ceres-aventine": "rome/temple-ceres-aventine",
+    "temple-mercury-aventine": "rome/temple-mercury-aventine",
+    "dolocenum": "rome/dolocenum",
+    "mithraeum-santa-prisca": "rome/mithraeum-santa-prisca",
+    "baths-of-decius": "rome/baths-of-decius",
+    "baths-of-sura": "rome/baths-of-sura",
+    "privata-traiani": "rome/privata-traiani",
+    "domus-aventino": "rome/domus-aventino",
+    "casa-bellezza": "rome/casa-bellezza",
+    "porta-trigemina": "rome/porta-trigemina",
+    "porta-ostiensis": "rome/porta-ostiensis",
+    "porta-ardeatina": "rome/porta-ardeatina",
+    "aurelian-wall-testaccio-tiber": "rome/aurelian-wall",
+    "aurelian-wall-testaccio-s": "rome/aurelian-wall",
+    "aurelian-wall-testaccio-e": "rome/aurelian-wall",
+    "aurelian-wall-cestius-w": "rome/aurelian-wall",
+    "aurelian-wall-cestius-e": "rome/aurelian-wall",
+    "aurelian-wall-ostiensis-e": "rome/aurelian-wall",
+    "aurelian-wall-sansaba-s": "rome/aurelian-wall",
+    "aurelian-wall-salient": "rome/aurelian-wall",
+    "aurelian-wall-vigna-cav": "rome/aurelian-wall",
+    "aurelian-wall-ardeatina-w": "rome/aurelian-wall",
+    "aurelian-wall-ardeatina-e": "rome/aurelian-wall",
+    "aurelian-wall-postern-s": "rome/aurelian-wall",
+    "aurelian-wall-appia-approach": "rome/aurelian-wall"
   },
   "transport": {
     "tram": false,
@@ -369,7 +445,14 @@
           "Vicus Pallacinae",
           "Via Aurelia",
           "Via Portuensis",
-          "Vicus Censorius"
+          "Vicus Censorius",
+          "Via Ostiensis",
+          "Clivus Publicius",
+          "Vicus Armilustri",
+          "Vicus Piscinae Publicae",
+          "Via Ardeatina",
+          "Via Nova Antoniniana",
+          "Via Appia"
         ],
         "uses": ["house", "shop", "civic", "church"]
       }
