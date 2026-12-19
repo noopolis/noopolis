@@ -282,6 +282,14 @@ button.v33-spec-row:hover { background: var(--soft); }
   background: linear-gradient(transparent, var(--v33-place-veil)), url("../src/assets/place-lobby.webp") center / cover;
   color: var(--v33-photo-ink); font-size: var(--text-md); font-weight: var(--weight-strong);
 }
+.v33-place-photo { position: relative; }
+.v33-place-photo .v33-place-inside {
+  position: absolute; top: var(--space-2); right: var(--space-2); display: inline-flex; align-items: center; gap: var(--space-1);
+  min-height: 32px; padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-sm);
+  background: var(--v33-place-veil); color: var(--v33-photo-ink); font: var(--weight-medium) var(--text-sm) / 1 var(--sans); cursor: pointer;
+}
+.v33-place-photo .v33-place-inside .icon { width: 14px; height: 14px; }
+.v33-place-photo .v33-place-inside:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .v33-place-photo[data-place-art="home"] { background: linear-gradient(transparent, var(--v33-place-veil)), url("../src/assets/build-home-de-vries.webp") center / cover; }
 
 /* A place opened from Find or the map shows its V33 Place sheet on tablets and phones too: the world opens the place
@@ -302,3 +310,39 @@ button.v33-spec-row:hover { background: var(--soft); }
   .shell[data-page="map"] .map-dock:has(.map-dock-shots) .v33-osm-credit { width: 112px; padding-inline: var(--space-2); text-align: center; }
   .shell[data-page="map"] .map-dock:has(.map-dock-shots) .map-dock-shots { margin-inline-start: 112px; }
 }
+
+/* The day rail's home and workplace ends are links to those places. */
+.inspector.v33-sheet .v33-pulse-link {
+  min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+}
+.inspector.v33-sheet .v33-pulse-link:hover { color: var(--ink-strong); }
+.inspector.v33-sheet .v33-pulse-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+/* Visitor history and What if: the place's recorded entries, staff apart, and the shop comparisons as drafts. */
+.inspector.v33-sheet[data-v33-sheet="place"]:is([data-v33-view="visits"], [data-v33-view="whatif"]) .ds-panel-content {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3);
+}
+.v33-visits, .v33-visits-group, .v33-whatif-picks, .v33-whatif-draft { display: flex; flex-direction: column; gap: var(--space-2); }
+.v33-visits-total {
+  display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: var(--space-2); padding: var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft);
+}
+.v33-visits-total b { font-size: var(--text-sheet); font-weight: var(--weight-heavy); color: var(--v33-accent); }
+.v33-visits-total span { color: var(--ink-strong); font-weight: var(--weight-semi); }
+.v33-visits-total small { grid-column: 1 / -1; color: var(--ink-soft); font-size: var(--text-sm); }
+.v33-visits-label { display: flex; justify-content: space-between; color: var(--ink-soft); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.v33-visits-empty { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); }
+.v33-row.v33-visit time, .v33-row .v33-row-hint { margin-left: auto; flex: none; color: var(--ink-soft); font-size: var(--text-sm); }
+:is(.v33-visits, .v33-whatif-picks, .v33-whatif-draft) .v33-row > span { display: grid; min-width: 0; }
+.v33-whatif-picks .v33-row[aria-pressed="true"] { border-color: var(--v33-accent); }
+.v33-whatif-arms { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0; }
+.v33-whatif-arms figure { display: grid; gap: var(--space-1); margin: 0; }
+.v33-whatif-art { height: 76px; border-radius: var(--radius-sm); background: url("../src/assets/place-lobby.webp") center / cover; }
+.v33-whatif-arms [data-arm="b"] .v33-whatif-art { filter: brightness(1.35); }
+.v33-whatif-arms figcaption { display: flex; align-items: center; gap: var(--space-1); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-semi); }
+.v33-whatif-arms em {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: var(--radius-xs);
+  background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); font-style: normal;
+}
+.v33-whatif-copy { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }

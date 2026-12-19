@@ -82,6 +82,9 @@ export interface PersonPulseSummary {
   progressPercent: number;
   startLabel: string;
   endLabel: string;
+  /** The home or workplace an end names, so the sheet links to it. */
+  startId?: string | undefined;
+  endId?: string | undefined;
 }
 
 /** Maps an InspectorTab value from app state into the corresponding V33 Person sheet view. */
@@ -250,7 +253,7 @@ export function personPulseSummary(
   const home = livesAt(society, person);
   const startLabel = pov.live ? `${pov.mood}` : home ? `Home: ${home.name}` : "Paused";
   const endLabel = work ? `Work: ${work.name}` : `${person.trips?.length ?? 0} trips`;
-  return { headline, subline, progressPercent, startLabel, endLabel };
+  return { headline, subline, progressPercent, startLabel, endLabel, startId: !pov.live ? home?.id : undefined, endId: work?.id };
 }
 
 /** Builds the 8 V33 Configure tiles with live summaries reflecting current persisted fields. */

@@ -201,18 +201,20 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await page.locator('#inspector[data-v33-sheet="place"]').waitFor({ state: "visible" });
       assert.equal(await inspector.getAttribute("data-v33-view"), "hub");
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
-      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "people", "what-if"]);
+      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "visits"], "a church sells nothing, so it has no shop What if");
       assert.equal(await inspector.locator('[role="tablist"], .v33-place-hero, .v33-resident-strip').count(), 0, "hub keeps the old tab stack out");
       const placeBox = await inspector.boundingBox();
       assert.ok(placeBox && Math.abs(placeBox.width - 424) <= 1, "Place sheet is 424 wide");
       assert.deepEqual(await axeViolations(page), [], "Place sheet dark AA");
-      // Settings opens the place's sections with a way back; People opens its members.
+      // Settings opens the place's sections with a way back; Visitor history opens the recorded entries.
       await inspector.locator('[data-v33-place-nav="settings"]').click();
       await inspector.locator('[role="tablist"]').waitFor({ state: "visible" });
       await inspector.getByRole("button", { name: /^Back to Oude Kerk/ }).click();
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
-      await inspector.locator('[data-v33-place-nav="people"]').click();
-      await page.waitForFunction(() => document.querySelector("#inspector")?.getAttribute("data-v33-view") === "members");
+      await inspector.locator('[data-v33-place-nav="visits"]').click();
+      await page.waitForFunction(() => document.querySelector("#inspector")?.getAttribute("data-v33-view") === "visits");
+      assert.equal((await inspector.locator("h2").innerText()).trim(), "Visitor history");
+      await inspector.locator(".v33-visits[data-v33-visits]").waitFor();
       await inspector.getByRole("button", { name: /^Back to Oude Kerk/ }).click();
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
 

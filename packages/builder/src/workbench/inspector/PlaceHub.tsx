@@ -1,15 +1,26 @@
 // The V33 Place sheet (Design-Board v33-desktop-hardware.jpg): a picture with the place's hours or status, then three
-// rows. Settings opens the place's existing sections (details, place, members, how they work, ties); People opens
-// its members; What if opens the playback timeline, where What if lives.
+// rows. Settings opens the place's existing sections (details, place, members, how they work, ties). A home's second
+// row opens its residents; any other place shows its Visitor history from the recording, and one with visiting hours
+// (a shop that sells) its What if drafts.
+// Show inside on the picture opens the place's interior where the world draws one.
 import * as React from "react";
 import { children, isHousehold, isPerson, placeWindows, type Society, type Team } from "@noopolis/model";
-import { Icon, PanelBody } from "@noopolis/ui/react";
-import { timeText } from "../shared/index.ts";
+import { Action, Icon, PanelBody } from "@noopolis/ui/react";
+import { closeOpenInterior, timeText, useOpenInterior } from "../shared/index.ts";
 import { groupKindTitle } from "./place-kind.ts";
+import { PlaceVisitsView } from "./PlaceVisits.tsx";
+import { PlaceWhatIfView } from "./PlaceWhatIf.tsx";
+import { isDistrictGroup } from "./world-edit.ts";
+
+export type PlaceView = "hub" | "visits" | "whatif";
 
 export interface PlaceHubProps {
   s: Society;
   team: Team;
+  view: PlaceView;
+  onView(view: PlaceView): void;
+  /** The world draws interiors here (not on the map view). */
+  showInterior: boolean;
   /** Opens the place's sections, on `tab` when given. */
   openSections(tab?: "members"): void;
 }
@@ -23,32 +34,46 @@ export function placeStatus(s: Society, team: Team): string {
   return groupKindTitle(team) + " · " + people + " " + word;
 }
 
-export function PlaceHub({ s, team, openSections }: PlaceHubProps): React.JSX.Element {
-  const kind = groupKindTitle(team);
+/** Whether the place sells to visitors (a shop), the places the What if drafts are about. */
+export const sells = (team: Team): boolean => !!team.affordances?.some((a) => a.kind === "store_goods");
+
+/** The sheet's title and subtitle for a view other than the hub. */
+export function placeViewTitle(team: Team, view: PlaceView): { title: string; subtitle: string } | null {
+  if (view === "visits") return { title: "Visitor history", subtitle: team.name + " · Recorded entries" };
+  if (view === "whatif") return { title: "What if", subtitle: team.name + " · Draft" };
+  return null;
+}
+
+function Row({ nav, icon, title, hint, onClick }: { nav: string; icon: "settings" | "people" | "clock" | "layers"; title: string; hint: string; onClick(): void }): React.JSX.Element {
+  return <button type="button" className="v33-row" data-v33-place-nav={nav} onClick={onClick}>
+    <i><Icon name={icon} /></i>
+    <span><b>{title}</b><small>{hint}</small></span>
+    <Icon name="right" />
+  </button>;
+}
+
+export function PlaceHub({ s, team, view, onView, showInterior, openSections }: PlaceHubProps): React.JSX.Element {
+  const openInterior = useOpenInterior();
+  if (view === "visits") return <PlaceVisitsView s={s} team={team} />;
+  if (view === "whatif") return <PlaceWhatIfView team={team} showVisits={() => onView("visits")} />;
+  const kind = groupKindTitle(team), home = isHousehold(team);
   const people = children(s, team.id).filter(isPerson).length;
-  const openWhatIf = (event: React.MouseEvent<HTMLElement>): void => {
-    event.currentTarget.closest(".shell, body")?.querySelector<HTMLElement>(".live-timeline-toggle")?.click();
-  };
+  const canInterior = showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park";
   return (
     <PanelBody label={team.name}>
-      <div className="v33-place-photo" data-place-art={isHousehold(team) ? "home" : "lobby"}>
+      <div className="v33-place-photo" data-place-art={home ? "home" : "lobby"}>
         <b>{placeStatus(s, team)}</b>
+        {canInterior && (openInterior === team.id
+          ? <button type="button" className="v33-place-inside" onClick={closeOpenInterior}><Icon name="x" /><span>Close interior</span></button>
+          : <Action action="visit-place" label="Show inside" icon="open" className="v33-place-inside" id={team.id} canvas />)}
       </div>
-      <button type="button" className="v33-row" data-v33-place-nav="settings" onClick={() => openSections()}>
-        <i><Icon name="settings" /></i>
-        <span><b>{kind} settings</b><small>Details, opening hours &amp; staff</small></span>
-        <Icon name="right" />
-      </button>
-      <button type="button" className="v33-row" data-v33-place-nav="people" onClick={() => openSections("members")}>
-        <i><Icon name="people" /></i>
-        <span><b>{isHousehold(team) ? "Residents" : "People"}</b><small>{people} {people === 1 ? "person" : "people"} · See who is here</small></span>
-        <Icon name="right" />
-      </button>
-      <button type="button" className="v33-row" data-v33-place-nav="what-if" onClick={openWhatIf}>
-        <i><Icon name="layers" /></i>
-        <span><b>What if</b><small>Try a change from any moment</small></span>
-        <Icon name="right" />
-      </button>
+      <Row nav="settings" icon="settings" title={kind + " settings"} hint="Details, opening hours & staff" onClick={() => openSections()} />
+      {home
+        ? <Row nav="people" icon="people" title="Residents" hint={people + " " + (people === 1 ? "person" : "people") + " · See who is here"} onClick={() => openSections("members")} />
+        : <>
+          <Row nav="visits" icon="clock" title="Visitor history" hint="See recorded entries" onClick={() => onView("visits")} />
+          {sells(team) && <Row nav="what-if" icon="layers" title="What if" hint="Compare two shop windows" onClick={() => onView("whatif")} />}
+        </>}
     </PanelBody>
   );
 }

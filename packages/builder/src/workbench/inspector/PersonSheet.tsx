@@ -44,6 +44,13 @@ const needTone = (key: "energy" | "hunger" | "social" | "mood", value: number): 
   return value <= 30 ? "negative" : value <= 55 ? "warning" : "positive";
 };
 
+/** One end of the day rail: the home or workplace it names opens that place (the city scopes to it). */
+function PulseEnd({ label, id }: { label: string; id: string | undefined }): React.JSX.Element {
+  return id
+    ? <button type="button" className="v33-pulse-link t-clip" data-action="select" data-id={id}>{label}</button>
+    : <span className="t-clip">{label}</span>;
+}
+
 function NeedsSubSheet({ society, person, pov, onNavigate }: {
   society: Society;
   person: Person;
@@ -292,8 +299,8 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
           <span className="v33-rail-fill" style={{ width: `${pulse.progressPercent}%` }} />
         </div>
         <div className="v33-pulse-ends">
-          <span className="t-clip">{pulse.startLabel}</span>
-          <span className="t-clip">{pulse.endLabel}</span>
+          <PulseEnd label={pulse.startLabel} id={pulse.startId} />
+          <PulseEnd label={pulse.endLabel} id={pulse.endId} />
         </div>
       </div>
 

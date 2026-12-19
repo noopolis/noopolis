@@ -20,7 +20,7 @@ import { GroupWork } from "./GroupWork.tsx";
 import { NewGroupPanel, typeWord } from "./NewGroupPanel.tsx";
 import { groupKindTitle } from "./place-kind.ts";
 import { PersonSheet } from "./PersonSheet.tsx";
-import { PlaceHub } from "./PlaceHub.tsx";
+import { PlaceHub, placeViewTitle, type PlaceView } from "./PlaceHub.tsx";
 import { takeOpenedMoment } from "./decision-state.ts";
 import { personSheetMeta, personViewFromTab, tabForPersonView, type PersonViewId } from "./person-sheet.ts";
 import { TiesTab } from "./TiesTab.tsx";
@@ -168,6 +168,11 @@ function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; projec
     ui.tab = tab;
     setPlaceSections(sections && group ? group.id : null);
   };
+  // The hub's own views (Visitor history, What if) belong to the place they were opened on.
+  const [placeViewOf, setPlaceViewOf] = React.useState<{ id: string; view: PlaceView } | null>(null);
+  React.useEffect(() => setPlaceViewOf(null), [ui.selected]);
+  const placeView: PlaceView = group && placeViewOf?.id === group.id ? placeViewOf.view : "hub";
+  const showPlaceView = (view: PlaceView): void => setPlaceViewOf(group ? { id: group.id, view } : null);
 
   const navigatePerson = React.useCallback((next: PersonViewId): void => {
     const mappedTab = tabForPersonView(next) ?? "about";
@@ -215,6 +220,7 @@ function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; projec
   const headerSub = personMeta ? personMeta.subtitle : group ? [groupKindTitle(group), district].filter(Boolean).join(" · ") : "Society";
   const backTarget = personMeta?.backTo ?? null;
   const placeHub = sheetKind === "place" && !placeOpen;
+  const placeSub = placeHub && group ? placeViewTitle(group, placeView) : null;
 
   return (
     <aside
@@ -223,14 +229,14 @@ function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; projec
       data-entity={ui.selected ?? undefined}
       data-tab={ui.tab}
       data-v33-sheet={sheetKind}
-      data-v33-view={person ? activePersonView : placeHub ? "hub" : ui.tab}
+      data-v33-view={person ? activePersonView : placeHub ? placeView : ui.tab}
       aria-label="Inspector"
     >
       <div className="v33-sheet-handle" aria-hidden="true" />
       <PanelHeader
-        className={backTarget || (sheetKind === "place" && placeOpen) ? "v33-sheet-head has-back" : "v33-sheet-head"}
-        title={headerTitle}
-        subtitle={headerSub}
+        className={backTarget || (sheetKind === "place" && (placeOpen || placeSub)) ? "v33-sheet-head has-back" : "v33-sheet-head"}
+        title={placeSub?.title ?? headerTitle}
+        subtitle={placeSub?.subtitle ?? headerSub}
         avatar={
           backTarget ? (
             <button
@@ -240,6 +246,11 @@ function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; projec
               title={personMeta?.backLabel || "Back"}
               onClick={() => navigatePerson(backTarget)}
             >
+              <Icon name="left" />
+            </button>
+          ) : placeSub ? (
+            <button type="button" className="v33-sheet-back" aria-label={"Back to " + node.name} title={"Back to " + node.name}
+              onClick={() => showPlaceView("hub")}>
               <Icon name="left" />
             </button>
           ) : sheetKind === "place" && placeOpen ? (
@@ -308,7 +319,8 @@ function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; projec
           onNavigate={navigatePerson}
         />
       ) : (
-        placeHub && group ? <PlaceHub s={project} team={group} openSections={(tab) => openPlace(tab ?? "about", true)} /> : <>
+        placeHub && group ? <PlaceHub s={project} team={group} view={placeView} onView={showPlaceView} showInterior={ui.view !== "map"}
+          openSections={(tab) => openPlace(tab ?? "about", true)} /> : <>
           <PanelTabs tabs={groupTabs.map(([id, label]) => ({ id, label }))} current={ui.tab} label="Inspector sections" action="tab" />
           <GroupContent s={project} n={node} ui={ui} type={type as "society" | "team"} relations={relations} data={data} />
         </>

@@ -5,7 +5,7 @@
 // returns to the run untouched.
 import * as React from "react";
 import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
-import { onMindEvent, setReplayTick, showProfileReplay } from "../shared/index.ts";
+import { onMindEvent, publishSessionRecords, setReplayTick, showProfileReplay } from "../shared/index.ts";
 import { keepFeed, type FrameReply, type LogLine } from "./live-log.ts";
 import { wallTicks } from "./events/index.ts";
 
@@ -99,6 +99,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   viewRef.current = view;
   const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>(projectId));
   React.useEffect(() => () => { recorder.current?.dispose(); recorder.current = null; }, []);
+  // Other sheets read the same recording (a place's visitor history).
+  React.useEffect(() => publishSessionRecords(projectId, { scan: (tick, max) => store().scan(tick, max), range: () => store().range() }), [projectId]);
   React.useEffect(() => onMindEvent((project, event) => {
     if (project !== projectId || (event.kind !== "voice" && event.kind !== "say") || !event.agent || !event.text) return;
     voices.current.push({ tick: liveTick.current, agent: event.agent, text: event.text });

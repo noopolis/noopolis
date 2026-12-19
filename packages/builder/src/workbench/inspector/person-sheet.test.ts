@@ -1,7 +1,7 @@
 // Unit tests for V33 Person sheet routing, parent back-navigation, live tile summaries, and Configure tiles.
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { setAgentMind, validateSociety } from "@noopolis/model";
+import { livesAt, setAgentMind, validateSociety, worksAt } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import {
   configureTileSummaries,
@@ -77,6 +77,12 @@ describe("V33 Person sheet model", () => {
     assert.equal(pulse.headline, "Walking along Damrak");
     assert.equal(pulse.subline, "11:10 · Damrak");
     assert.ok(pulse.progressPercent >= 6 && pulse.progressPercent <= 96);
+    // The rail's ends link to the home and workplace they name; live, the start shows the mood instead of the home.
+    assert.equal(pulse.endId, worksAt(amsterdam, anneke)?.id);
+    assert.equal(pulse.startId, undefined);
+    const paused = personPulseSummary(amsterdam, anneke, { activity: "", time: "07:00", place: "", live: false, mood: "" });
+    assert.equal(paused.startId, livesAt(amsterdam, anneke)?.id);
+    assert.ok(paused.startId && paused.endId, "Anneke has a home and a workplace");
   });
 
   test("produces all 8 Configure tiles and reflects Mechanical vs AI model promotion", () => {
