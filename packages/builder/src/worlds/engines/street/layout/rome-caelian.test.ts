@@ -145,3 +145,14 @@ test("a map without the Caelian does not turn base blocks under its landmark poi
   assert.ok(mapLandmark(full, block), "with the Caelian in the map its Claudium point makes the block a landmark");
   assert.equal(mapLandmark(hidden, block), undefined, "an ordinary block drawn as the Claudium in a map without the Caelian");
 });
+
+test("every landmark area of the Caelian and of the aqueduct arcades resolves to a mapped building within 40 units", () => {
+  const map = cityMap("rome"), city = cityById("rome");
+  const ids = ["claudium", "domus-faustae", "arcus-antoniniani", "arcus-neroniani"];
+  for (const id of ids) {
+    const area = city.areas.find((a) => a.id === id && a.role === "landmark")!;
+    const near = map.buildings.some((b) => b.name === area.name && !b.hidden
+      && Math.hypot(b.centre[0] - area.at[0], b.centre[1] - area.at[1]) < 40 && mapLandmark(map, b) === landmarkBuilders[city.definition.landmarks[id]!]);
+    assert.ok(near, id + " has no mapped " + area.name + " within 40 units of its area point");
+  }
+});

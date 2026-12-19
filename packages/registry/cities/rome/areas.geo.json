@@ -1135,7 +1135,7 @@
       "type": "Feature",
       "id": "domus-faustae",
       "properties": { "role": "landmark", "name": "Domus Faustae", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.505, 41.8853] }
+      "geometry": { "type": "Point", "coordinates": [12.50575, 41.88665] }
     },
     {
       "type": "Feature",
@@ -1219,7 +1219,7 @@
       "type": "Feature",
       "id": "arcus-antoniniani",
       "properties": { "role": "landmark", "name": "Arcus Antoniniani", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.4992, 41.8758] }
+      "geometry": { "type": "Point", "coordinates": [12.50005, 41.8744] }
     }
   ]
 }

@@ -61,7 +61,7 @@ export const CAELIAN_SITES: readonly CaelianSite[] = [
 /** The Arcus Neroniani (Aqua Claudia, Caelimontani branch) from the Arcus Dolabellae east to the district edge:
  *  Lanciani Tav. 36 and 37 piers, OSM ruin nodes at Piazza Celimontana and Piazza San Giovanni (coordinates only). */
 export const ARCUS_NERONIANI_LINE: readonly (readonly [number, number])[] = [
-  [41.88561, 12.49518], [41.88535, 12.49585], [41.88555, 12.497], [41.88611, 12.49797], [41.88628, 12.49915],
+  [41.88678, 12.49455], [41.88561, 12.49518], [41.88535, 12.49585], [41.88555, 12.497], [41.88611, 12.49797], [41.88628, 12.49915],
   [41.88728, 12.50298], [41.88775, 12.50724], [41.88855, 12.5103], [41.8897, 12.5124],
 ];
 
