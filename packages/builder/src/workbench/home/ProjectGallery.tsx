@@ -1,4 +1,4 @@
-// My projects: every saved project as a V33 gallery card, opened from "Open saved" on the Projects page. A card opens
+// My projects: every saved project as a V33 gallery card, opened from "My projects" on the Projects page. A card opens
 // its project or deletes it with the same actions as the sidebar rows; the header keeps New simulation, Import project
 // and Reopen folder in reach. Only projects saved in this browser show; nothing here is sample data.
 import * as React from "react";

@@ -20,16 +20,14 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   ui.start = id;
   ui.navOpen = false;
   render();
-  const target =
-    id === "saved"
-      ? "#saved-search, .v33-gallery .v33-project-open, .v33-gallery-cta"
-      : id === "presets"
-        ? ".starter-tabs [aria-pressed=true]"
-        : id === "folder"
-          ? "#open-folder-panel button"
-          : id === "welcome"
-            ? `[data-action="starter"][data-id="${previous}"]`
-            : "#blank-project [name=name]";
+  const targets: Record<string, string> = {
+    saved: "#saved-search",
+    projects: ".v33-gallery .v33-project-open",
+    presets: ".starter-tabs [aria-pressed=true]",
+    folder: "#open-folder-panel button",
+    welcome: `[data-action="starter"][data-id="${previous}"]`,
+  };
+  const target = targets[id] ?? "#blank-project [name=name]";
   const el =
     [...app.querySelectorAll<HTMLElement>(target)].find((node) => node.getClientRects().length) ||
     app.querySelector<HTMLElement>(".welcome-tools button");

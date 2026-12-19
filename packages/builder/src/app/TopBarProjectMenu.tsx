@@ -13,6 +13,13 @@ export interface TopBarProjectMenuProps {
 
 const MENU_WIDTH = 312;
 
+// My projects opens the Projects page on its gallery of every saved project.
+const projectsUrl = (): string => {
+  const url = new URL(pageUrl("home"));
+  url.searchParams.set("start", "projects");
+  return url.href;
+};
+
 export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const [anchor, setAnchor] = React.useState<DockAnchorStyle | null>(null);
@@ -157,7 +164,7 @@ export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): Reac
                 </button>
               </div>
               <div className="v33-dock-foot">
-                <AppLink role="menuitem" className="v33-dock-pill" href={pageUrl("home")} onClick={close}>
+                <AppLink role="menuitem" className="v33-dock-pill" href={projectsUrl()} onClick={close}>
                   <Icon name="left" />
                   <span>My projects</span>
                 </AppLink>

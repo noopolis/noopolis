@@ -92,7 +92,7 @@ const readView = (id: string): StoredView | null => {
   return stored && typeof stored === "object" ? (stored as StoredView) : null;
 };
 
-const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved"]);
+const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved", "projects"]);
 
 export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
   if (page === "home" || page === "about" || !s) {

@@ -97,6 +97,7 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
         {saved && (
           <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
         )}
+        {saved && <Action action="starter" id="projects" label="My projects" icon="grid" className="welcome-action" aria-controls="starter-content" />}
       </div>
       <EcosystemFooter />
     </>
@@ -116,7 +117,7 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
-  const choosing = choosingStart(ui), gallery = ui.start === "saved";
+  const choosing = choosingStart(ui), gallery = ui.start === "projects";
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : gallery ? " is-gallery" : "")}>

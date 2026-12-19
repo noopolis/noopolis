@@ -7,7 +7,7 @@ import { registryWorld, type LibraryWorkspace } from "../../simulation/catalog/i
 import type { ViewState } from "../shared/index.ts";
 import { galleryOrder, ProjectGallery } from "./ProjectGallery.tsx";
 
-const ui: ViewState = { page: "home", start: "saved", starterType: "society", memories: new Map(), focus: "" };
+const ui: ViewState = { page: "home", start: "projects", starterType: "society", memories: new Map(), focus: "" };
 
 test("My projects lists every saved project as a card that opens or deletes it, the open one first", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
