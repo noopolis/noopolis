@@ -52,7 +52,7 @@ function facesInBox(
 test("Porta di Ercolano has a clear triple-arched plan, open central vantage court and immediate Via dei Sepolcri tombs", () => {
   const spec = POMPEII_GATE_SPECS["Porta di Ercolano"]!;
   const f = gateFrame(spec.centre, spec.outDeg);
-  const { map, m, skipped } = drawGate("Porta di Ercolano");
+  const { map, b, m, skipped } = drawGate("Porta di Ercolano");
 
   // Central 4.45 m carriage passage and both 1.37 m side pedestrian footways stay strictly clear.
   assert.equal(facesInBox(m.faces, map, f, -1.95, 1.95, -9.15, 9.15, 0.15, 3.2), 0, "central cartway clear");
@@ -74,8 +74,9 @@ test("Porta di Ercolano has a clear triple-arched plan, open central vantage cou
     return wu >= su0 && wu <= su1 && wv >= sv0 && wv <= sv1;
   });
   assert.equal(blockingErcolano.length, 0, "zero unskipped blocking outer walls remain at Ercolano");
-  const probeWall = { ...map.buildings[0]!, index: 999999, hidden: false, use: "ruin" as const, name: undefined, centre: f.at(0, 0), rings: [[f.at(-1, -1), f.at(1, -1), f.at(1, 1), f.at(-1, 1)]] };
-  assert.ok(gateSkippedBuildings({ ...map, buildings: [...map.buildings, probeWall] }, spec).includes(999999), "runtime wall skip still catches blocking walls at Ercolano");
+  const baseWall = map.buildings.find((w) => !w.name && !w.hidden)!;
+  const probeWall = { ...baseWall, index: 999999, use: "ruin" as const, centre: f.at(0, 0), rings: [[f.at(-1, -1), f.at(1, -1), f.at(1, 1), f.at(-1, 1)]] };
+  assert.ok(gateSkippedBuildings({ ...map, buildings: [...map.buildings, probeWall] }, b).includes(999999), "runtime wall skip still catches blocking walls at Ercolano");
 
   // Every immediate Via dei Sepolcri approach tomb emits ground-anchored solids outside the gate.
   for (const tomb of ERCOLANO_TOMBS) {
