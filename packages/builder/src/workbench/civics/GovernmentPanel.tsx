@@ -1,11 +1,13 @@
-// V33 Civic / Government Docked Sheet: governance chain diagram, constitution charter summary,
-// town hall seating, plain-word rulebook with template tiles, roles/permissions, and scheduled agenda.
-// Each change saves immediately and a playing city carries on with the updated rules.
+// V33 Civic / Government Docked Sheet. It opens on the hub (CivicHub: government models, how laws pass, the
+// constitution); its rows open the editors: governance chain, constitution summary, town hall seating, the
+// plain-word rulebook, roles and permissions, and scheduled changes. Each change saves immediately and a playing
+// city carries on with the updated rules.
 import * as React from "react";
 import { civicIdFrom, civicRoles, clockTime, ruleSentence, saveCivics, startingCivics, weekdayName, weekdayOf, type Society } from "@noopolis/model";
 import { Action, Icon, PanelHeader } from "@noopolis/ui/react";
 import { liveMoment, onLiveFrame } from "../shared/index.ts";
 import { AgendaEditor } from "./AgendaEditor.tsx";
+import { CivicHub, type CivicSection } from "./CivicHub.tsx";
 import { summarizeCivicSheet } from "./civic-sheet.ts";
 import { RoleEditor } from "./RoleEditor.tsx";
 import { RuleEditor, type Later } from "./RuleEditor.tsx";
@@ -14,7 +16,7 @@ import { closablePlaces, draftOf, effectPreview, newDraft, ruleText, touched, ty
 
 export interface GovernmentPanelProps {
   project: Society;
-  // Where it opens: "seat", a rule kind to start ("quiet", "closing", "words") or the whole panel.
+  // Where it opens: "seat", a rule kind to start ("quiet", "closing", "words"), else ("start" or none) the hub.
   start?: string | undefined;
   persist(): void;
 }
@@ -99,12 +101,34 @@ export function GovernmentPanel({ project, start, persist }: GovernmentPanelProp
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   };
   const scroll = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { if (start === "seat") scroll.current?.querySelector<HTMLElement>("select")?.focus(); }, [start]);
+  // "all" (the outline's Open government and rules) shows every editor with nothing picked.
+  const [section, setSection] = React.useState<CivicSection | "all" | null>(() =>
+    (start === "seat" ? "seat" : isKind(start) ? "rules" : start === "all" ? "all" : null));
+  React.useEffect(() => {
+    const root = scroll.current;
+    if (!section || section === "all") return;
+    if (section === "seat") root?.querySelector<HTMLElement>("select")?.focus();
+    else root?.querySelector<HTMLElement>(section === "roles" ? ".v33-civic-roles > summary" : '[aria-label="Rules"] button')?.focus();
+    root?.querySelector<HTMLElement>(section === "roles" ? ".v33-civic-roles" : section === "rules" ? '[aria-label="Rules"]' : "select")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [section]);
   const summary = summarizeCivicSheet(project);
 
-  return <aside className="inspector v33-sheet government-panel" data-v33-sheet="civic" role="region" aria-labelledby="government-title">
-    <div className="v33-sheet-handle" aria-hidden="true" />
-    <PanelHeader className="v33-sheet-head" title="Government and rules" subtitle={summary.subtitle} icon="bank" titleId="government-title">
+  if (!section) return <aside className="inspector v33-sheet government-panel" data-v33-sheet="civic" data-v33-view="hub" role="region" aria-labelledby="government-title">
+    <PanelHeader className="v33-sheet-head has-back" title="Change government model" subtitle={summary.subtitle} titleId="government-title"
+      avatar={<Action action="close-government" label="Close government and rules" icon="left" only className="v33-sheet-back" />} />
+    <div className="government-scroll" ref={scroll}>
+      <CivicHub project={project} open={setSection} />
+    </div>
+    <footer className="v33-civic-foot">
+      <button type="button" className="v33-cta-btn" data-civic-nav="rules" onClick={() => setSection("rules")}>Compose a constitution ›</button>
+    </footer>
+  </aside>;
+
+  return <aside className="inspector v33-sheet government-panel" data-v33-sheet="civic" data-v33-view={section} role="region" aria-labelledby="government-title">
+    <PanelHeader className="v33-sheet-head has-back" title="Government and rules" subtitle={summary.subtitle} titleId="government-title"
+      avatar={<button type="button" className="v33-sheet-back" aria-label="Back to Change government model" title="Back to Change government model"
+        onClick={() => setSection(null)}><Icon name="left" /></button>}>
       <Action action="close-government" label="Close government and rules" icon="x" only />
     </PanelHeader>
     <div className="government-scroll" ref={scroll}>
@@ -133,7 +157,7 @@ export function GovernmentPanel({ project, start, persist }: GovernmentPanelProp
         <SeatEditor project={project} apply={apply} />
       </div>
       <Rules project={project} apply={apply} start={start} />
-      <details className="civic-panel-section v33-civic-details">
+      <details className="civic-panel-section v33-civic-details v33-civic-roles" open={section === "roles" || undefined}>
         <summary><span>Roles and permissions</span><small>{summary.roleCount}</small></summary>
         <RoleEditor project={project} apply={apply} />
       </details>

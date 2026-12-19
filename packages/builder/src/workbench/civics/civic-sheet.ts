@@ -69,3 +69,12 @@ export function summarizeCivicSheet(project: Society): CivicSheetSummary {
     specs,
   };
 }
+
+/** Who may change the rulebook: the mayor alone, or the mayor and the council. */
+export function lawmaking(project: Society): { title: string; sub: string; shared: boolean } {
+  const enact = new Set(civicRoles(project).filter((role) => role.permissions.includes("enact")).map((role) => role.id));
+  const shared = enact.has("legislator");
+  return enact.has("mayor") && !shared
+    ? { title: "Mayor sets laws", sub: "Current · Executive authority", shared }
+    : { title: shared ? "Mayor and council set laws" : "Council sets laws", sub: "Current · " + (shared ? "Shared authority" : "Legislative authority"), shared };
+}

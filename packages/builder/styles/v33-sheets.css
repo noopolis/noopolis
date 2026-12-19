@@ -171,7 +171,13 @@ button.v33-spec-row:hover { background: var(--soft); }
 .v33-resident-pill:hover, .v33-resident-more:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
 
 /* V33 Civic / Government Chain & Cards. */
-.government-panel.v33-sheet .government-scroll { display: flex; flex-direction: column; gap: var(--space-3); }
+.government-panel.v33-sheet .government-scroll { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--space-3); min-height: 0; overflow-y: auto; }
+/* The hub (v33-desktop-hall.jpg): model tiles, two rows, the constitution button on a ruled foot. */
+.government-panel.v33-sheet[data-v33-view="hub"] .government-scroll { gap: 9px; padding: var(--space-3); }
+.government-panel .v33-row[aria-disabled="true"] { cursor: default; }
+.government-panel .v33-row[aria-disabled="true"]:hover { background: var(--soft); border-color: var(--v33-line); }
+.v33-civic-foot { display: flex; flex: none; justify-content: flex-end; padding: var(--space-3); border-top: 1px solid var(--v33-line); }
+.v33-civic-foot .v33-cta-btn { min-height: 44px; }
 .v33-chain { display: flex; flex: none; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
 .v33-chain-node { position: relative; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 3px; text-align: center; }
 .v33-chain-node + .v33-chain-node::before { content: "\203A"; position: absolute; left: -8px; top: 4px; font-size: var(--text-lg); color: var(--text-muted); }

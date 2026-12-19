@@ -28,7 +28,7 @@ export function CivicsSection({ project }: CivicsSectionProps): React.JSX.Elemen
       {rules.length > 0 && <ul className="civic-rule-names">{rules.map((rule) => <li key={rule.id}>{rule.title} <small>version {rule.version}</small></li>)}</ul>}
       <div className="civic-row">
         {!hall && <button type="button" className="button outline" data-action="add-place" data-id="city-hall">Add a city hall</button>}
-        <button type="button" className="button outline" data-action="government" data-id="start">Open government and rules</button>
+        <button type="button" className="button outline" data-action="government" data-id="all">Open government and rules</button>
       </div>
     </div>
   </details>;
