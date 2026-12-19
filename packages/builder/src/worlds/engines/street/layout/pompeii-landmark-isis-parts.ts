@@ -273,14 +273,9 @@ export function drawPorticoColonnade(ctx: IsisCtx): void {
   for (const side of [-1, 1] as const) {
     ctx.box(11.45, 0.72, side * 0.68, 0.24, nh - 0.72, 0.24, ISIS_MAT.stuccoWhite);
   }
-  ctx.lathe(11.55, 0, [[0.14, 0.72], [0.10, 1.25], [0.08, 1.42], [0.02, 1.48]], 8, ISIS_MAT.gold);
   ctx.lamp(11.24, 0.88, 0);
   if (!ctx.cutaway) ctx.box(11.56, nh, 0, 0.64, 0.22, 1.72, ISIS_MAT.marble);
-
-  // SW Portico votive statue plinth of Isis (L. Caecilius Phoebus dedication)
-  ctx.box(-10.10, 0, 7.75, 0.92, 1.12, 0.88, ISIS_MAT.marble);
-  ctx.box(-10.10, 1.12, 7.75, 0.98, 0.12, 0.94, ISIS_MAT.marbleShade);
-  ctx.lathe(-10.10, 7.75, [[0.16, 1.24], [0.12, 1.88], [0.09, 2.08], [0.02, 2.15]], 8, ISIS_MAT.stuccoWhite);
+  // Portico statues (Isis NW, Venus and the Sorex herm SW) come from the sacred records: see pompeii-landmark-isis-statues.ts.
 }
 
 /** Helper building a planar polygon face from local-metre UV vertices via ear clipping. */
