@@ -239,13 +239,16 @@
   .v33g-places, .v33g-hub, .v33g-home [data-tie="home-in"], .v33g-bottom { display: none; }
 }
 
-/* Phone Split (board v33-mobile-split): the world fills the deck under the tools row, the household sits in a band over
-   its lower part and the playback bar and the map credit stay at the foot, over both. */
+/* Phone Split with the Team graph overview (board v33-mobile-split): the world fills the deck under the tools row, the
+   household sits in a band over its lower part and the playback bar and the map credit stay at the foot, over both. The
+   band keeps the board's height and the world takes what is left. The full group editor keeps the stacked panes. */
 @media (max-width: 600px) {
-  .shell[data-page="map"] .editor-deck[data-view="split"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 424px minmax(0, 1fr) 102px; }
-  .editor-deck[data-view="split"] [data-pane="world"] { grid-row: 1 / -1; grid-column: 1; }
-  .editor-deck[data-view="split"] [data-pane="canvas"] { grid-row: 2; grid-column: 1; z-index: 1; border-top: 1px solid var(--v33-line); }
-  .editor-deck[data-view="split"] .traffic-legend-card { display: none; }
+  .shell[data-page="map"] .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 214px 102px;
+  }
+  .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) [data-pane="world"] { grid-row: 1 / -1; grid-column: 1; }
+  .editor-deck[data-view="split"] [data-pane="canvas"]:has(> .v33-graph) { grid-row: 2; grid-column: 1; z-index: 1; border-top: 1px solid var(--v33-line); }
+  .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) .traffic-legend-card { display: none; }
 }
 /* Phones: the full group editor's zoom row rises above the playback bar that docks over the graph. */
 @media (max-width: 600px) {
