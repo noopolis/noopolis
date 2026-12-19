@@ -10,6 +10,7 @@
   --text-md: 14px; /* body, labels and titles */
   --text-label: 13px; /* V33 panel captions and compact labels */
   --text-lg: 16px;
+  --text-sheet: 17px; /* V33 sheet headlines */
   --text-xl: 20px;
   --text-2xl: 24px;
   /* Display sizes for page and panel heroes, fluid with the viewport or their container. */

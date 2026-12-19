@@ -3,10 +3,10 @@
 // - Places, households, organizations, and society render V33 docked sheets with clean tabs and quick interior/chat actions.
 // - Drafts and Inside-the-head views keep their dedicated flows inside the same V33 docked sheet surface.
 import * as React from "react";
-import { entity, innerParts, isSimulation, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { entity, isSimulation, kind, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
-import { Portrait, groupIcon, hasChat, installLiveObserve, onLiveFrame, type InspectorTab, type ViewState } from "../shared/index.ts";
+import { groupIcon, hasChat, installLiveObserve, onLiveFrame, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, getAgentPov, recordLiveFrame, resumeProfiles, showProfileReplay, subscribeAgentPov } from "./agent-pov.ts";
 import { Overview } from "./Overview.tsx";
 import { NewAgentPanel } from "./AgentStep.tsx";
@@ -210,8 +210,6 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             >
               <Icon name="left" />
             </button>
-          ) : person ? (
-            <Portrait agent={person} society={project} />
           ) : undefined
         }
         icon={group ? groupIcon(group) : "globe"}
@@ -225,11 +223,11 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             title={(isFollowing ? "Stop following " : "Follow ") + person.name}
             onClick={toggleFollow}
           >
-            <Icon name="target" />
+            <Icon name="globe" />
             <span>{isFollowing ? "Following" : "Follow"}</span>
           </button>
         )}
-        {person && isSimulation(project) && !backTarget && (
+        {person && isSimulation(project) && activePersonView === "live" && (
           <button
             type="button"
             className={"inspect-follow-btn v33-fpv-btn" + (isFpv ? " is-active" : "")}
@@ -242,12 +240,6 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             <span>FPV</span>
           </button>
         )}
-        {person && innerParts(person).length > 0 && !backTarget && (
-          <button type="button" className="inspect-follow-btn inside-enter" data-action="inside" data-id={"enter:" + person.id}
-            aria-label={"Go inside " + person.name + "'s head"} title={"Watch " + person.name + "'s inner parts talk"}>
-            <Icon name="people" /><span>Inside</span>
-          </button>
-        )}
         {chat && (
           <button type="button" className={"inspect-follow-btn" + (chatOpen ? " is-active" : "")} data-action="chat" data-id={group.id}
             aria-pressed={chatOpen} title={(chatOpen ? "Close the chat of " : "Read everything said in ") + group.name}>
@@ -255,7 +247,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
           </button>
         )}
         {!agent && !own && <Action action="edit-society" label={"Edit " + noun} icon="edit" id={node.id} only />}
-        {!backTarget && (
+        {(person ? activePersonView === "configure" : !backTarget) && (
           <Action
             action={agent ? "save-agent" : "favourite"}
             id={node.id}

@@ -155,8 +155,11 @@ export function personSheetMeta(
   const backLabel = backTo === "configure" ? `Back to Configure ${first}` : `Back to ${person.name}`;
 
   if (view === "overview") {
-    const placePart = pov.live && pov.place ? pov.place : worksAt(society, person)?.name || livesAt(society, person)?.name || "";
-    const subtitle = [role, placePart].filter(Boolean).join(" · ");
+    // The design names where they are as a state: At work, At home, or the place they are in.
+    const work = worksAt(society, person)?.name, home = livesAt(society, person)?.name;
+    const where = !pov.live ? work || home || "" : !pov.place ? "On the move"
+      : pov.place === work ? "At work" : pov.place === home ? "At home" : pov.place;
+    const subtitle = [role, where].filter(Boolean).join(" · ");
     return { title: person.name, subtitle, backTo: null, backLabel: "" };
   }
   if (view === "configure") {

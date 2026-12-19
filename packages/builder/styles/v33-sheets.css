@@ -197,3 +197,66 @@ button.v33-spec-row:hover { background: var(--soft); }
 @media (max-width: 1120px) {
   .inspector.v33-sheet .v33-fpv-btn span { display: none; }
 }
+
+/* V33 sheet frame (Design-Board v33.css .sheet33 and v31-panels.css): 424px wide (400px up to 950px), 16px from the
+   top bar and the right edge, as tall as its content. A 60px title row with borderless 44px close and back buttons;
+   12px body padding with 9px gaps; 57px tiles 7px apart on a faint white well. */
+@media (min-width: 601px) {
+  .shell .inspector.v33-sheet {
+    top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-4); bottom: auto;
+    width: 424px; height: auto; max-height: calc(100% - var(--header-height, 48px) - 128px);
+    background: var(--v33-sheet); border-color: var(--v33-sheet-border); border-radius: var(--radius-lg);
+    box-shadow: var(--v33-sheet-shadow); color: var(--v33-ink);
+  }
+}
+@media (min-width: 601px) and (max-width: 950px) { .shell .inspector.v33-sheet { width: 400px; } }
+/* As tall as the content: the body and its scroller take their content's height until the sheet's limit. */
+.shell .inspector.v33-sheet > .ds-panel-body, .shell .inspector.v33-sheet > .ds-panel-body > .ds-panel-scroll { flex: 0 1 auto; min-height: 0; }
+.shell .inspector.v33-sheet .v33-sheet-head { min-height: 60px; padding: var(--space-2); gap: var(--space-1); border-bottom-color: var(--v33-sheet-stroke); }
+.inspector.v33-sheet .v33-sheet-head .ds-panel-glyph { display: none; }
+.inspector.v33-sheet .v33-sheet-head:not(.has-back) .ds-panel-titles { margin-left: var(--space-2); }
+.inspector.v33-sheet .v33-sheet-head h2 { font-size: var(--text-lg); font-weight: var(--weight-heavy); line-height: 1.3; color: var(--v33-ink); }
+.inspector.v33-sheet .v33-sheet-head p { font-size: var(--text-label); font-weight: var(--weight-medium); line-height: 1.4; color: var(--v33-sheet-muted); }
+.inspector.v33-sheet .v33-sheet-head .ds-panel-actions { gap: var(--space-1); }
+.shell .inspector.v33-sheet .v33-sheet-back,
+.shell .inspector.v33-sheet .v33-sheet-head .ds-panel-actions > .icon-btn {
+  width: 44px; height: 44px; min-width: 44px; border: 0; background: none; color: var(--v33-sheet-muted);
+}
+.inspector.v33-sheet .v33-sheet-back .icon, .inspector.v33-sheet .v33-sheet-head .icon-btn .icon { width: 18px; height: 18px; }
+.shell .inspector.v33-sheet .inspect-follow-btn {
+  height: auto; min-height: 42px; gap: var(--space-2); padding: 6px var(--space-3); border: 1px solid var(--v33-sheet-stroke);
+  border-radius: 10px; background: var(--v33-sheet-well); color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-strong);
+}
+.shell .inspector.v33-sheet .inspect-follow-btn .icon { width: 18px; height: 18px; }
+.shell .inspector.v33-sheet .inspect-follow-btn.is-active { border-color: var(--v33-selected-ring); background: var(--v33-selected); color: var(--v33-accent); }
+.inspector.v33-sheet[data-v33-sheet="person"] > .ds-panel-body .ds-panel-scroll { padding: 0; }
+.inspector.v33-sheet[data-v33-sheet="person"] .ds-panel-content { display: flex; flex-direction: column; gap: 9px; padding: var(--space-3); }
+.inspector.v33-sheet .v33-pulse { gap: 0; padding: var(--space-3); border-color: var(--v33-sheet-stroke); }
+.inspector.v33-sheet .v33-pulse-head { display: block; font-size: var(--text-sheet); font-weight: var(--weight-strong); line-height: 1.32; color: var(--v33-ink); }
+.inspector.v33-sheet .v33-pulse > small { font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.35; color: var(--v33-sheet-muted); }
+.inspector.v33-sheet .v33-rail { height: 6px; margin: var(--space-3) 0 7px; border-radius: 5px; }
+.inspector.v33-sheet .v33-pulse-ends { font-size: var(--text-sm); color: var(--v33-sheet-ends); }
+.inspector.v33-sheet .v33-tiles { gap: 7px; }
+.shell .inspector.v33-sheet .v33-row {
+  min-height: 57px; gap: var(--space-2); padding: 9px; border-color: var(--v33-sheet-stroke); border-radius: 10px;
+  background: var(--v33-sheet-well); line-height: 1.25;
+}
+.inspector.v33-sheet .v33-row:hover { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.inspector.v33-sheet .v33-row > i { width: 32px; height: 32px; border-radius: 9px; }
+.inspector.v33-sheet .v33-row > i .icon { width: 18px; height: 18px; }
+.inspector.v33-sheet .v33-row b { font-size: var(--text-md); font-weight: var(--weight-strong); line-height: 1.25; color: var(--v33-ink); }
+.inspector.v33-sheet .v33-row small { font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.35; color: var(--v33-sheet-muted); }
+.inspector.v33-sheet .v33-row > .icon { width: 13px; height: 13px; color: var(--v33-sheet-muted); }
+.inspector.v33-sheet .v33-configure-entry { border-color: var(--v33-sheet-stroke); background: var(--v33-sheet-well); }
+.inspector.v33-sheet .v33-links { gap: 5px; }
+.inspector.v33-sheet .v33-links button {
+  min-height: 44px; padding: 5px; border-color: var(--v33-sheet-stroke); border-radius: 10px; background: var(--v33-sheet-well);
+  color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-strong);
+}
+.inspector.v33-sheet .v33-links button:hover { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+@media (max-width: 600px) {
+  .shell.show-mobile-inspector .inspector.v33-sheet { left: 10px; right: 10px; height: auto; font-size: var(--text-label); }
+  .shell .inspector.v33-sheet .v33-sheet-head { min-height: 52px; padding: var(--space-1); }
+  .inspector.v33-sheet[data-v33-sheet="person"] .ds-panel-content { gap: 7px; padding: 9px; }
+  .shell .inspector.v33-sheet .v33-row { gap: 6px; padding: 7px; }
+}

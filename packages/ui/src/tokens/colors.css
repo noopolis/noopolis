@@ -155,6 +155,12 @@
   --v33-system-line: #bae2ff;
   --v33-system-node: #ace1ff;
   --v33-system-node-ring: #21334a;
+  --v33-sheet-well: rgb(255 255 255 / 0.035);
+  --v33-sheet-stroke: rgb(255 255 255 / 0.10);
+  --v33-sheet-border: rgb(255 255 255 / 0.125);
+  --v33-sheet-muted: #b4bfce;
+  --v33-sheet-ends: #d4e5fb;
+  --v33-sheet-shadow: 0 12px 30px rgb(0 0 0 / 0.33);
 
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
@@ -314,6 +320,12 @@
   --v33-system-line: #2b54bd;
   --v33-system-node: #4970d4;
   --v33-system-node-ring: #ffffff;
+  --v33-sheet-well: rgb(23 25 32 / 0.035);
+  --v33-sheet-stroke: rgb(23 25 32 / 0.12);
+  --v33-sheet-border: rgb(23 25 32 / 0.14);
+  --v33-sheet-muted: #494e5c;
+  --v33-sheet-ends: #33394a;
+  --v33-sheet-shadow: 0 12px 30px rgb(20 24 34 / 0.14);
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

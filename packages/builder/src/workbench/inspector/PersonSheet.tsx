@@ -1,23 +1,11 @@
 // V33 Person / Agent Docked Sheet: live activity pulse strip, compact 2-column tile grid
 // (Mind, Phone, Needs, Wallet, Today, Live activity), Configure tile hub, and focused sub-sheets.
 import * as React from "react";
-import {
-  entity,
-  innerParts,
-  isHousehold,
-  isSimulation,
-  memoryEntries,
-  personTitle,
-  tone,
-  type Person,
-  type Relation,
-  type Society,
-  type Team,
-} from "@noopolis/model";
+import { innerParts, isSimulation, memoryEntries, personTitle, type Person, type Relation, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
-import { CanvasIcon, Card, Chip, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
+import { Card, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { groupIcon, type ViewState } from "../shared/index.ts";
+import type { ViewState } from "../shared/index.ts";
 import { AgentBank } from "./AgentBank.tsx";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import type { AgentPovSnapshot } from "./agent-pov.ts";
@@ -48,8 +36,6 @@ export interface PersonSheetProps {
   data: LibraryWorkspace;
   onNavigate(view: PersonViewId): void;
 }
-
-const placeLabel = (team: Team): string => (isHousehold(team) ? "Home" : team.groupType || "Place");
 
 const needTone = (key: "energy" | "hunger" | "social" | "mood", value: number): "positive" | "warning" | "negative" | "info" => {
   if (key === "hunger") return value >= 72 ? "negative" : value >= 48 ? "warning" : "positive";
@@ -266,13 +252,14 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
     );
   }
 
-  // Root V33 Person overview sheet
+  // Root V33 Person overview sheet (Design-Board v33-desktop-today.jpg): the pulse, six tiles, Configure and two links.
+  // What if lives on the playback timeline, so its link opens the timeline.
+  const openWhatIf = (event: React.MouseEvent<HTMLElement>): void => {
+    event.currentTarget.closest(".shell, body")?.querySelector<HTMLElement>(".live-timeline-toggle")?.click();
+  };
   const pulse = personPulseSummary(society, person, pov);
   const memCount = memoryEntries(person.seed ?? "").length;
   const sim = isSimulation(society);
-  const groups = person.teamIds
-    .map((id) => entity(society, id))
-    .filter((team): team is Team => !!team && "parentId" in team && team.id !== society.rootGroupId);
 
   const rootTiles: readonly {
     id: string;
@@ -289,16 +276,13 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
     { id: "needs", title: "Needs", sub: needSummaryLabel(pov.needs), icon: "vitals", view: "needs" },
     { id: "wallet", title: "Wallet", sub: walletSummaryLabel(society, person, pov), icon: "bank", view: "wallet" },
     { id: "today", title: "Today", sub: memCount > 0 ? `${memCount} ${memCount === 1 ? "memory" : "memories"}` : "Routine & notes", icon: "clock", view: "today" },
-    { id: "live", title: "Live activity", sub: pov.live ? "See live feed" : "Vitals & stream", icon: "globe", view: "live", tab: "live" },
+    { id: "live", title: "Live activity", sub: "See their view", icon: "globe", view: "live", tab: "live" },
   ];
 
   return (
     <PanelBody label={person.name}>
       <div className="v33-pulse" data-mind-now data-tick={pov.live ? pov.tick : ""}>
-        <div className="v33-pulse-head">
-          <strong className="t-clip" title={pulse.headline}>{pulse.headline}</strong>
-          <Chip tone="brand">{pov.mood}</Chip>
-        </div>
+        <strong className="v33-pulse-head t-clip" title={pulse.headline}>{pulse.headline}</strong>
         <small className="t-clip">{pulse.subline}</small>
         <div className="v33-rail" aria-hidden="true">
           <span className="v33-rail-fill" style={{ width: `${pulse.progressPercent}%` }} />
@@ -337,29 +321,11 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
         <Icon name="right" />
       </button>
 
-      {groups.length > 0 && (
-        <div className="v33-group-links" role="group" aria-label="Places and groups">
-          {groups.map((team) => (
-            <button key={team.id} type="button" className="v33-link-row" data-action="select" data-id={team.id}>
-              <i className={"insp-glyph " + tone(society, team)}><CanvasIcon name={groupIcon(team)} /></i>
-              <span className="t-clip"><b>{team.name}</b><small>{placeLabel(team)}</small></span>
-              <Icon name="right" />
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="v33-links">
-        <button type="button" data-action="tab" data-id="routine" onClick={() => onNavigate("cfg-routine")}>
-          Routine <Icon name="right" />
-        </button>
-        <button type="button" data-action="tab" data-id="memory" onClick={() => onNavigate("cfg-model")}>
-          Decision model <Icon name="right" />
-        </button>
+        <button type="button" data-v33-person-nav="decision" onClick={() => onNavigate("mind")}>Key decision ›</button>
+        <button type="button" data-v33-person-nav="what-if" onClick={openWhatIf}>What if ›</button>
         {innerParts(person).length > 0 && (
-          <button type="button" data-action="inside" data-id={"enter:" + person.id}>
-            Inside <Icon name="right" />
-          </button>
+          <button type="button" data-action="inside" data-id={"enter:" + person.id}>Inside ›</button>
         )}
       </div>
     </PanelBody>
