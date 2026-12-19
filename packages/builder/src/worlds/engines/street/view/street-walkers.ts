@@ -77,7 +77,8 @@ const INITIAL_DOT_CAPACITY = 128;
 function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPlaceArea | undefined {
   if (!overlay || (overlay.amount ?? 0) <= 0.5 || !overlay.id) return undefined;
   const building = city.buildings.get(overlay.id);
-  if (!building) return undefined;
+  // Private homes and residential blocks hold only their own named residents, never scattered crowd figures.
+  if (!building || building.kind === "house") return undefined;
   return {
     id: building.id,
     x: building.x,

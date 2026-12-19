@@ -70,7 +70,7 @@ export const typologyOf = (city: City, b: MapBuilding): CityTypology | undefined
 export function homeTypology(city: City, b: MapBuilding, grid: FootprintGrid): CityTypology | undefined {
   const typology = typologyOf(city, b);
   if (!typology) return undefined;
-  if (typology.program === "courtyard-house" || (grid.cells >= 2 && ["casa-chorizo", "conventillo"].includes(typology.id))) return typology;
+  if (typology.program === "courtyard-house" || (grid.cells >= 2 && ["casa-chorizo", "conventillo", "propiedad-horizontal"].includes(typology.id))) return typology;
   return grid.cells >= 2 && grid.storeys >= 2 ? typology : undefined;
 }
 
@@ -101,7 +101,7 @@ function typologyPlan(city: City, b: MapBuilding, grid: FootprintGrid, household
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);
-  const local = patioHome(typology, grid, bedrooms);
+  const local = patioHome(typology, grid, bedrooms, b.index);
   if (local) return local;
   if (typology.id === "gruenderzeit-altbau") return altbauFlats(typology, grid, b.index, bedrooms);
   if (typology.id === "plattenbau-wbs70") return plattenbauFlats(typology, grid, b.index, bedrooms);

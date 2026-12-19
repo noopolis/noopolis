@@ -3,6 +3,7 @@ export { buildingPaint, buildingFinishes, type AncientPart } from "./ancient-fin
 export * from "./city-cycle-audit.ts";
 export * from "./city-cycle-lower.ts";
 export * from "./city-personal-transport.ts";
+export * from "./city-map-block-crop.ts";
 export * from "./city-map-layout.ts";
 export * from "./city-map-levels.ts";
 export * from "./city-map-population.ts";

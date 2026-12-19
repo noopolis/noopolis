@@ -29,20 +29,42 @@ export function mapHouseholds(project: Society, city: City) {
   return { places, districts, flats };
 }
 
-export function sharedHome(city: City, building: MapBuilding, grid: FootprintGrid, rooms: StreetRoom[], id: string, flats: Flat[] = []) {
-  const home = homePlan(city, building, grid, rooms, city.definition.anchors[id]?.storey);
-  if (!home) return;
-  for (const { place, floor } of flats) {
-    const own = (place.plan as StreetPlan).floors.flat().filter(r => r.type === "bedroom");
-    const level = home.floors[floor];
-    const beds = level?.filter(r => r.type === "bedroom") ?? [];
-    // A compact flat shares its last bedroom instead of spilling into the next household.
-    for (const [i, room] of own.entries()) {
-      const bed = beds[Math.min(i, beds.length - 1)];
-      if (!bed) continue;
-      if (i < beds.length) Object.assign(bed, room, { people: [...room.people] });
-      else bed.people.push(...room.people);
+function assignFlatBedrooms(level: StreetRoom[], own: readonly StreetRoom[]): void {
+  const beds = level.filter((r) => r.type === "bedroom");
+  // Ensure even a compact flat has a bedroom on its own floor so residents never drop or spill elsewhere.
+  if (!beds.length && own.length) {
+    const created: StreetRoom = { ...own[0]!, people: [] };
+    level.push(created);
+    beds.push(created);
+  }
+  // A compact flat shares its last bedroom instead of spilling into the next household.
+  for (const [i, room] of own.entries()) {
+    const bed = beds[Math.min(i, beds.length - 1)];
+    if (!bed) continue;
+    if (i < beds.length) {
+      const keepName = bed.name;
+      Object.assign(bed, room, { name: keepName || room.name, people: [...room.people] });
+    } else {
+      bed.people.push(...room.people);
     }
+  }
+}
+
+export function sharedHome(city: City, building: MapBuilding, grid: FootprintGrid, rooms: StreetRoom[], id: string, flats: Flat[] = []) {
+  const primaryStorey = city.definition.anchors[id]?.storey;
+  const primaryRooms = flats.length ? [] : rooms;
+  const home = homePlan(city, building, grid, primaryRooms, primaryStorey);
+  if (!home) return;
+  if (flats.length) {
+    const ownFloor = Math.min(primaryStorey ?? 0, home.floors.length - 1);
+    const primaryBeds = rooms.filter((r) => r.type === "bedroom" && r.people.length > 0);
+    if (home.floors[ownFloor]) assignFlatBedrooms(home.floors[ownFloor]!, primaryBeds);
+    home.storey = ownFloor;
+  }
+  for (const { place, floor } of flats) {
+    const own = (place.plan as StreetPlan).floors.flat().filter((r) => r.type === "bedroom" && r.people.length > 0);
+    const level = home.floors[floor];
+    if (level) assignFlatBedrooms(level, own);
   }
   return home;
 }

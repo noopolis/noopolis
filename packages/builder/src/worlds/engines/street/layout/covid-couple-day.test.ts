@@ -109,9 +109,22 @@ test("Palacio Raggio has four separate homes and two households live in neighbou
       assert.equal(locate.houseSpot(id, person.id, 240)?.inside.floor, floor);
     }
   }
-  const nearby = ["home-sosa", "home-nico"].map(id => city.places.get(id)!.building);
-  assert.equal(new Set([block, ...nearby]).size, 3);
-  assert.ok(nearby.every(b => Math.hypot(b.x - block.x, b.z - block.z) < 40));
+  const nearby = ["home-sosa", "home-nico"].map(id => city.places.get(id)!);
+  assert.equal(new Set([block, ...nearby.map(s => s.building)]).size, 3);
+  assert.ok(nearby.every(s => Math.hypot(s.building.x - block.x, s.building.z - block.z) < 40));
+  // Every household (in Palacio Raggio and in neighbouring buildings) stays strictly on its own floor with porteno finish.
+  for (const id of ["home-vega", "home-mara-julian", "home-rosa", "home-ines-tomas", "home-sosa", "home-nico"]) {
+    const flat = city.places.get(id)!;
+    assert.ok(flat.building.finish?.calefon, id + " carries porteno interior finish");
+    for (const person of flat.members) {
+      for (let m = 0; m < 1440; m += 30) {
+        const spot = locate.houseSpot(id, person.id, m);
+        if (!spot) continue;
+        assert.equal(spot.inside.id, flat.building.id, `${person.id} stays in own building at ${clock(m)}`);
+        assert.equal(spot.inside.floor, flat.floor, `${person.id} stays on own floor ${flat.floor} at ${clock(m)}`);
+      }
+    }
+  }
   for (const id of ["lucia", "vale", "tomas", "nico"]) {
     const visitor = locate("dia-market", id);
     assert.ok("inside" in visitor && visitor.inside?.id === "dia-market", id);

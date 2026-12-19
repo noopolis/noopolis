@@ -8,7 +8,9 @@ import {
   citySolids, inFootprint, ringArea, footprintGrid, planFootprint, storeysOf, frameBox,
 } from "../../../shared/layout/index.ts";
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
-import { homePlan } from "./city-map-homes.ts";
+import { CITY_UNIT } from "@noopolis/model";
+import { buenosAiresHouseTitle } from "./buenos-aires-homes.ts";
+import { homePlan, typologyOf } from "./city-map-homes.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./city-map-pick.ts";
@@ -85,12 +87,21 @@ const plainPaint: ShellPaint = (b) => [b.use === "church" ? "#5b3a32" : "#7a3529
 const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
   b.parts?.length ? b.parts.map((index) => map.buildings[index]!).filter(Boolean) : [b];
 
-/** What a map building is called: its mapped name, else what it is ("Canal house", "Shop"). */
+const isBuenosAires = (cityId: string): boolean => cityId === "buenos-aires" || cityId === "buenos-aires-almagro";
+
+/** What a map building is called: its mapped name, else its local kind ("Canal house", "Casa chorizo", "Shop"). */
 export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
   switch (b.use) {
-    case "house": return map.city === "florence" ? (area < 40 ? "Casa a schiera" : "Palazzo") : area < 40 ? "Canal house" : "Apartment block";
+    case "house":
+      if (map.city === "florence") return area < 40 ? "Casa a schiera" : "Palazzo";
+      if (isBuenosAires(map.city)) {
+        const typology = typologyOf(cityById(map.city), b);
+        return buenosAiresHouseTitle(typology?.id, area, (b.top - b.base) * CITY_UNIT);
+      }
+      if (map.city === "amsterdam") return area < 40 ? "Canal house" : "Apartment block";
+      return area < 40 ? "Townhouse" : "Apartment block";
     case "shop": return "Shop";
     case "church": return "Church";
     case "civic": return "Office building";
@@ -103,19 +114,21 @@ export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
 
 // One flat a floor, or the start of one on a small floor: living room, kitchen, bedroom and bathroom in turn. The
 // footprint fills the rest of each floor with more (city-map-rooms.ts).
-const flats = (count: number): StreetRoom[] => Array.from({ length: count }, (_, i) => spareRoom("house", "house", 0, i));
+const flats = (count: number, cityId: string): StreetRoom[] => isBuenosAires(cityId)
+  ? [room("living", "Living comedor"), room("kitchen", "Cocina"), room("bedroom", "Dormitorio"), room("bath", "Baño")].slice(0, count)
+  : Array.from({ length: count }, (_, i) => spareRoom("house", "house", 0, i));
 
 interface Plan { floors: StreetRoom[][]; storeys?: number; rows?: 1 | 2; eave?: number; fill?: boolean; what: string }
 
 // The floors a building gets for what it is: the rooms it must have, in order; the footprint fills each floor out.
-function planOf(b: MapBuilding, storeys: number, area: number): Plan {
+function planOf(b: MapBuilding, storeys: number, area: number, cityId: string): Plan {
   const perFloor = area < 10 ? 2 : area < 25 ? 3 : 4;
   const each = (make: (floor: number) => StreetRoom[]): StreetRoom[][] => Array.from({ length: storeys }, (_, floor) => make(floor));
   switch (b.use) {
-    case "house": return { floors: each(() => flats(perFloor)), what: "Flats" };
+    case "house": return { floors: each(() => flats(perFloor, cityId)), what: isBuenosAires(cityId) ? "Porteño flats" : "Flats" };
     case "shop": return {
       floors: each((floor) => floor === 0 ? [room("shop-floor", "Shop", 3), room("storage", "Stock room")]
-        : floor === 1 ? [room("storage", "Stock room")] : flats(perFloor)),
+        : floor === 1 ? [room("storage", "Stock room")] : flats(perFloor, cityId)),
       what: "A shop with stock rooms above",
     };
     case "civic": return {
@@ -192,7 +205,9 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   if (landmark) return landmarkVisit(map, b, landmark, door, floor, mapBuildingTitle(map, b));
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
   const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
-  const plan: Plan = home ?? planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
+  const fallbackType = b.use === "house" ? typologyOf(city, b)?.id : undefined;
+  const plan: Plan = home ?? planOf(b, storeysOf(floor, eave), area, map.city);
+  const finish = homeFinish(home?.type ?? fallbackType ?? "");
   const footprint = planFootprint({
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),

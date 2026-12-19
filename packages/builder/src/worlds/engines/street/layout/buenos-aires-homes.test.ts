@@ -9,6 +9,8 @@ import { cityRoofStyle } from "./city-roof-style.ts";
 import { eaveOf } from "./city-map-places.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { homeFinish } from "./city-home-finishes.ts";
+import { cityMap } from "./city-map-data.ts";
+import { mapBuildingId, mapBuildingTitle, mapVisits } from "./city-map-visit.ts";
 
 const city = cityById("buenos-aires");
 test("Almagro connects to its own street network when the Obelisco is outside the working pages", async () => {
@@ -52,4 +54,31 @@ test("a one-storey casa chorizo opens rooms along one tiled side patio", () => {
   assert.equal(home.rows, 1);
   assert.ok(home.fixtures);
   assert.deepEqual(home.floors[0]?.map(each => each.name), ["Sala", "Dormitorio", "Cocina", "Baño"]);
+});
+
+test("Almagro neighbours never fall back to Canal house labels or Dutch room names", () => {
+  const almagroMap = cityMap("buenos-aires-almagro");
+  const houses = almagroMap.buildings.filter((b) => !b.hidden && !b.outline && b.partOf === undefined && b.use === "house");
+  assert.ok(houses.length > 1000);
+  for (const b of houses) {
+    assert.notEqual(mapBuildingTitle(almagroMap, b), "Canal house");
+  }
+  const unnamedTitles = new Set(houses.filter((b) => !b.name).map((b) => mapBuildingTitle(almagroMap, b)));
+  assert.ok(unnamedTitles.has("Casa porteña") || unnamedTitles.has("Edificio porteño"));
+  const visits = mapVisits(almagroMap, new Set());
+  const sample = houses.filter((b) => !b.name).slice(0, 12);
+  for (const b of sample) {
+    const opened = visits.open(mapBuildingId(b.index));
+    assert.ok(opened, "opens house " + b.index);
+    assert.ok(opened.building.finish?.calefon, "carries porteno interior finish");
+    const roomNames = opened.building.plan.floors.flat().map((r) => r.name);
+    for (const dutch of ["Front room", "Back room", "Box room", "Small bedroom", "Shower room"]) {
+      assert.ok(!roomNames.includes(dutch), `unexpected Dutch room ${dutch} in Almagro house ${b.index}`);
+    }
+  }
+  // Amsterdam keeps Canal house for narrow houses.
+  const amsMap = cityMap("amsterdam");
+  const narrow = amsMap.buildings.find((b) => !b.hidden && !b.outline && b.partOf === undefined && !b.name && b.use === "house");
+  assert.ok(narrow);
+  assert.ok(amsMap.buildings.some((b) => !b.hidden && !b.name && b.use === "house" && mapBuildingTitle(amsMap, b) === "Canal house"));
 });

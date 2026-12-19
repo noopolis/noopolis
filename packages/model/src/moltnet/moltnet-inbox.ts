@@ -10,6 +10,7 @@ import { phoneRoom, type ChatMessage } from "../project/chat-rooms.ts";
 import type { Person, Society } from "../project/schema.ts";
 import { moltnetRooms } from "./moltnet-rooms.ts";
 import { seededRoom, writesOwnMessages } from "./moltnet-seeded.ts";
+import { tripCoordinationMessages } from "./moltnet-trips.ts";
 import { PUBLIC_ROOM, type MoltnetAddition, type MoltnetInbox, type MoltnetMessage, type MoltnetRoom } from "./moltnet-types.ts";
 
 /** What a source is asked: whose phone, in which society, at which minute of the day. */
@@ -71,8 +72,11 @@ export function phoneInbox(s: Society, person: Person, minute: number, chat: rea
     for (const contact of part.contacts ?? []) if (!contacts.some((c) => c.id === contact.id)) contacts.push(contact);
   }
   const own = new Set(rooms.map((room) => room.id)), seeded = !writesOwnMessages(s, person);
-  const messages = [...(seeded ? rooms.flatMap((room) => seededRoom(s, room)) : []), ...added.flatMap((part) => part.messages ?? [])]
-    .filter((message) => message.minute <= minute && own.has(message.target.id));
+  const messages = [
+    ...(seeded ? rooms.flatMap((room) => seededRoom(s, room)) : []),
+    ...(seeded ? tripCoordinationMessages(s, rooms) : []),
+    ...added.flatMap((part) => part.messages ?? []),
+  ].filter((message) => message.minute <= minute && own.has(message.target.id));
   for (const message of runMessages(chat)) {
     if (!own.has(message.target.id)) {
       const [a = "", b = ""] = message.target.id.split("--");

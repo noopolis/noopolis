@@ -137,17 +137,21 @@ test("Clank & Slop works on one floor of the Leipziger Straße tower, in the mid
     assert.ok(scene.buildings.has(id), id + " stands inside the area");
 });
 
-test("Almagro neighbours meet at Día during the cashier's shift and walk home before the applause", () => {
+test("Almagro neighbours coordinate Dia trips together with zero stray cohorts and resident-only chat", () => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));
-  project.population = undefined;
   const input = sessionInput(compileProject(project, liveSessionFiles));
   const world = parseWorldSource(input.world, input.worldFiles);
+  assert.deepEqual(Object.keys(world.cohorts ?? {}), [], "lockdown scene spawns zero stranger cohorts");
+  const residentIds = project.people.map(p => p.id).sort();
+  assert.deepEqual(Object.keys(world.presence ?? {}).sort(), residentIds, "only real flat residents exist in presence");
+  const party = world.groups?.["dia-morning-run"];
+  assert.ok(party && party.members.includes("lucia") && party.members.includes("tomas"), "Lucia and Tomas walk to Dia together");
   const routes = Object.values(world.routes ?? {});
-  const visitors = project.people.filter(p => p.trips?.some(t => t.to === "dia-market"));
+  const visitors = project.people.filter(p => (p.trips?.length ?? 0) > 0);
   assert.deepEqual(visitors.map(p => p.id).sort(), ["lucia", "nico", "tomas", "vale"]);
   for (const person of visitors) {
     const [out, back] = person.trips!;
-    assert.ok(out && back && out.from === back.to && out.to === back.from);
+    assert.ok(out && back && out.to === "dia-market" && out.from === back.to && out.to === back.from);
     for (const trip of [out, back]) {
       const route = routes.find(r => r.from === trip.from && r.to === trip.to);
       assert.ok(route?.travel_ticks);

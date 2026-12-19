@@ -120,6 +120,9 @@ describe("the city's cars and opening hours", () => {
     });
     const anchors = (cohort: string, key: string): string[] => (world.cohorts?.[cohort]?.anchors?.[key] as string[] | undefined) ?? [];
     expect(anchors("city-drivers", "dest")).toEqual(["office"]);
+    for (const privateHome of ["home", "home-2", "home-3", "home-4"]) {
+      expect(anchors("city-drivers", "home")).not.toContain(privateHome);
+    }
     expect(anchors("city-taxis", "fare3")).not.toContain("bakery");
     expect(anchors("city-taxis", "fare1")).toContain("bakery");
   });

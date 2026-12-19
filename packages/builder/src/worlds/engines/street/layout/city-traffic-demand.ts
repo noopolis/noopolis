@@ -324,15 +324,15 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       carveFromCrowd(placed);
     }
   } else if (profile.carShare > 0) {
-    // Strangers neither live nor work in a home of the society's own when it has too few to share out.
-    const own = privateHomes(world);
+    // Strangers never live or work in a private home of the society's own.
+    const own = privateHomes(world), commercialSet = new Set(commercial);
     const allPlaces = Object.entries(world.places)
       .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number" && !own.has(id));
-    const presenceHomes = [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number");
-    const homePool = presenceHomes.length >= 4 ? presenceHomes : allPlaces.filter(([, p]) => String(p.kind ?? "") !== "square").map(([id]) => id);
-    const homeIds = homePool.slice(0, 12).filter((id) => ensureHomeCurb(id));
+    const publicHomes = allPlaces.filter(([id, p]) => String(p.kind ?? "") !== "square" && !commercialSet.has(id)).map(([id]) => id);
+    const curbHomes = publicHomes.slice(0, 12).filter((id) => ensureHomeCurb(id));
+    const homeIds = curbHomes.length ? curbHomes : [...parkingIds];
     const destIds = commercial.filter((id) => !homeIds.includes(id)).filter(openFor(460, 1140));
-    const fallbackDest = destIds.length ? destIds : allPlaces.slice(-6).map(([id]) => id).filter(openFor(460, 1140));
+    const fallbackDest = destIds.length ? destIds : allPlaces.slice(-6).map(([id]) => id).filter((id) => !homeIds.includes(id)).filter(openFor(460, 1140));
     const count = Math.max(6, Math.min(24, Math.round(140 * profile.carShare)));
     if (homeIds.length && fallbackDest.length) {
       world.cohorts["city-drivers"] = {
