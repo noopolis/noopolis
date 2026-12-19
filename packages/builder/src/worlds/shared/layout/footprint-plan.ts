@@ -57,6 +57,8 @@ export interface FootprintInput<R> {
   levelNames?: readonly string[] | undefined;
   // Floors whose rooms share one open space, with no walls between them.
   openFloors?: readonly number[] | undefined;
+  // When true, suppresses generic cutaway outer wall stubs (used by landmarks drawing their own doorway-split walls).
+  noStubs?: boolean | undefined;
   // The middle of each window column on its outer walls, in the world, so someone at a window stands at one.
   windows?: readonly Point2[] | undefined;
   // Stretches of the outline shared with the next flat, in the world: walls with no window in them.
@@ -78,6 +80,7 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
   }) }),
   ...(input.levelNames && { levelNames: input.levelNames }),
   ...(input.openFloors?.length && { openFloors: input.openFloors }),
+  ...(input.noStubs && { noStubs: true }),
   ...(input.stairHall && { stairHall: input.stairHall.map(local) }),
   ...(input.party?.length && { party: input.party.map(([a, b]): [Point2, Point2] => [local(a), local(b)]) }),
 });

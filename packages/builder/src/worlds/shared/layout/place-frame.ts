@@ -10,6 +10,11 @@ import type { VerticalLink } from "./vertical-links.ts";
 // about the plan origin, heights above the floor.
 export interface FloorFixtures {
   balconies?: { door: Point2; out: Point2; depth: number; y: number }[];
+  // True when `faces` and `labels` supply the entire floor architecture (e.g. surveyed Roman house plans),
+  // replacing generic footprint slabs, partition walls, and kit furniture in the cutaway.
+  replacesFloor?: boolean;
+  // Optional lazy face supplier built only when a cutaway opens, avoiding startup mesh work for live anchors.
+  cutawayFaces?: () => MeshFace[];
   faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
@@ -97,6 +102,8 @@ export interface PlaceFrame {
   wells?: readonly OpenWell[] | undefined;
   // Floors laid out open: their rooms share one space, with no walls between them (a café round a tower's core).
   openFloors?: readonly number[] | undefined;
+  // When true, suppresses generic cutaway outer wall stubs (used by landmarks drawing their own doorway-split walls).
+  noStubs?: boolean | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).

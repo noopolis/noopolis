@@ -149,6 +149,8 @@ const terrainPlateauSchema = z.strictObject({
   elevationM: z.number(),
   // Optional outer slope/cliff transition width in metres (defaults to 6 m for near-vertical rock cliffs).
   cliffWidthM: z.number().positive().optional(),
+  // Optional transition slope profile ("smooth" cubic smoothstep by default, or "linear" constant-grade ramp).
+  profile: z.enum(["smooth", "linear"]).optional(),
 });
 export type TerrainPlateau = z.infer<typeof terrainPlateauSchema>;
 

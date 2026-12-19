@@ -1,8 +1,5 @@
-// A real city's layout (docs/cities.md): where each place stands on the real map, its door, curb and ride, the walk, road and tram
-// networks pruned to the trips between doors and stops, and each building's floors. Working it out takes a few hundred
-// milliseconds, so it is done in two parts that are plain numbers and typed arrays (`layOutMap`, then the floors), and
-// the layout is assembled from them at a fraction of that cost (`assemble`). A page has its worker work the parts out
-// and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
+// A real city's layout (docs/cities.md): where each place stands on the map, its door, curb, ride, pruned networks and floors.
+// Built in two parts (`layOutMap`, then floors) so a worker can pass typed arrays to `adoptMapLayoutPart` (`assemble`).
 import type { Society } from "@noopolis/model";
 import {
   cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type LazyFootprint, isBuildingLayout, type InteriorFinish,
@@ -11,6 +8,7 @@ import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
 import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
 import { servicePlace } from "./pompeii-house-plan.ts";
+import { domusCutawayOverrides } from "./pompeii-house-cutaway.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
@@ -23,7 +21,8 @@ import { landmarkFootprint } from "./city-landmark-types.ts";
 import { landmarkRings, mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
 import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
-import { spareRoom } from "./city-map-rooms.ts";
+import { romanStaffRooms, spareRoom } from "./city-map-rooms.ts";
+import { isRomanCity } from "./roman-map-visit.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
@@ -169,41 +168,38 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const site = sites.get(id);
     if (!site) return [];
     const { place } = site, open = place.kind === "park" || !!site.cover;
-    // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
-    // nave with them alongside, and a city hall seats its clerks in its great hall.
+    // Floors follow the footprint; a small temple gets one tall cella/nave and a city hall seats clerks in its great hall.
     const plan = place.plan as StreetBuilding["plan"];
-    // A household in a landmark lives in a furnished flat like any home; the landmark keeps only its exterior.
-    const landmark = site.building && !open && !isBuildingLayout(place.plan) && !homeSite(place) ? mapLandmark(map, site.building) : undefined;
+    const rawLandmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
+    const landmark = rawLandmark && (!homeSite(place) || rawLandmark.wholeHome) ? rawLandmark : undefined;
     if (landmark && site.building) {
-      // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
       const footprint = lazyFootprint({ rings: landmarkRings(map, site.building, landmark), door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
         scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }
-    const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
-      && (plan.floors[0]?.length ?? 0) <= 6;
-    const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
-      : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
-    // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
+    const roman = isRomanCity(city.id);
+    const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1 && (plan.floors[0]?.length ?? 0) <= 6;
+    const rawFloors = nave ? [[{ type: roman ? "chapel" : "nave", name: roman ? "Cella" : "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
+      : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map((r) => greatHall(r, roman))) : plan.floors;
+    const floors = roman && !homeSite(place) ? rawFloors.map((rooms) => romanStaffRooms([rooms], place.use === "temple" ? "Sanctuary Chamber" : "Tabularium")) : rawFloors;
     const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
-    // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
       city.definition.anchors[place.id]?.storey) : undefined;
-    // A flat with a separate stair hall puts its service rooms together by the entry.
-    // The living room gets the wider, glazed end of the wedge.
     if (home && shape?.stairHall) for (const rooms of home.floors) {
       const living = rooms.findIndex(r => r.type === "living"), kitchen = rooms.findIndex(r => r.type === "kitchen");
       if (living >= 0 && kitchen > living) [rooms[living], rooms[kitchen]] = [rooms[kitchen]!, rooms[living]!];
     }
-    const fixtures = home && site.building && site.building.rings.length > 1
+    const domusCut = domusCutawayOverrides(map, site.building);
+    const fixtures = domusCut?.fixtures ?? (home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
-      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures;
+      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures);
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
-      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
-      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...shape, floors: domusCut ? [(home?.floors ?? floors).flat()] : (home?.floors ?? floors), ...(home?.rows && { rows: home.rows }),
+      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot, roman)),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && !domusCut && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(domusCut && { openFloors: domusCut.openFloors, storeys: domusCut.storeys, levels: domusCut.levels, fill: false }),
       ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
@@ -218,8 +214,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
 }
 
 // A city hall's clerks work in its great hall, the Burgerzaal, which runs from the hall to the outer wall.
-const greatHall = (room: StreetRoom): StreetRoom =>
-  room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: "Burgerzaal", share: 3 } : room;
+const greatHall = (room: StreetRoom, ancient = false): StreetRoom =>
+  room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: ancient ? "Curia Hall" : "Burgerzaal", share: 3 } : room;
 
 // The heavy part: sites, doors and networks, worked out from the map.
 function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
@@ -272,7 +268,8 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const entry = service?.door ?? landmark?.entry?.(map, site.building!);
     const curb = entry ? pinWalk(entry) : pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
     if (!curb) continue;
-    const face = nearestOnRing(service?.door ?? curb.at, ring);
+    const customRing = landmark?.rings?.(map, site.building!)?.[0];
+    const face = nearestOnRing(service?.door ?? (customRing ? entry : undefined) ?? curb.at, customRing ?? ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
     const doorLift = map.hasTerrain ? map.groundOffset(doorAt[0], doorAt[1]) + 0.06 : 0;

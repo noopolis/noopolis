@@ -60,9 +60,10 @@ export function mapVisits(map: CityMap, skip: ReadonlySet<number>, paint: ShellP
     const b = map.buildings[mapBuildingIndex(id) ?? -1];
     return b?.partOf !== undefined ? map.buildings[b.partOf] : b;
   };
+  const ringsOf = (b: MapBuilding): readonly (readonly Point2[])[] => mapLandmark(map, b)?.rings?.(map, b) ?? b.rings;
   return {
     pick(origin, toward) {
-      const b = pickMapBuilding(map, origin, toward, ruled);
+      const b = pickMapBuilding(map, origin, toward, ruled, ringsOf);
       return b ? mapBuildingId(b.partOf ?? b.index) : null;
     },
     title: (id) => {
@@ -167,7 +168,9 @@ function streetDoor(map: CityMap, b: MapBuilding, pieces: readonly MapBuilding[]
 function landmarkVisit(map: CityMap, b: MapBuilding, landmark: MapLandmark, door: Point2, floor: number, name: string): MapVisit {
   const id = mapBuildingId(b.index), own = landmark.plan(map, b, []), kind = b.use === "house" ? "house" : "office";
   const cityArchitecture = isRomanCity(map.city) ? "roman" : undefined;
-  const footprint = planFootprint({ rings: landmarkRings(map, b, landmark), door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
+  const rings = landmarkRings(map, b, landmark);
+  const visitDoor = rings === b.rings || !rings[0]?.length ? door : nearestOnRing(door, rings[0]).at;
+  const footprint = planFootprint({ rings, door: visitDoor, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
     ...landmarkFootprint(own) });
   const shell = citySolids();
   shell.tag(id);
@@ -176,7 +179,7 @@ function landmarkVisit(map: CityMap, b: MapBuilding, landmark: MapLandmark, door
     id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
     ...(cityArchitecture && { cityArchitecture }),
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
-    entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: own.what, finish: own.finish,
+    entrance: [visitDoor[0], WALK_Y, visitDoor[1]], anchor: [x, top + .4, z], unitSites: [], visit: own.what, finish: own.finish,
   };
   return { building, shell };
 }
