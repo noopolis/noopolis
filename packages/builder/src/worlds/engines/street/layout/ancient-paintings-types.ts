@@ -180,9 +180,10 @@ export interface CityPaintingsData {
 }
 
 const FORBIDDEN_SEXUAL_RE = /\b(priapus|phall(?:us|ic)|erotic|pornograph\w*|pedic\w*|fellat\w*|futu\w*|brothel\s+panel|lupanar\s+(?:panel|fresco|graffit\w*))\b/i;
-const ALLOWED_LICENCE_RE = /^(public\s*domain|cc0(\s*1\.0)?|cc\s*by(?:-sa)?(\s*[0-9.]+)?|original\s+(procedural|repainted))/i;
+const OPEN_IMAGE_LICENCE_RE = /^(public\s+domain\s+mark\s+1\.0|cc0\s+1\.0|cc\s+by(?:-sa)?\s+\d+\.\d+)$/i;
+const ORIGINAL_LICENCE_RE = /^original\s+(procedural|repainted)$/i;
 const FORBIDDEN_LICENCE_RE = /(by-nc|by-nd|noncommercial|noderiv|all\s*rights\s*reserved|restricted|google)/i;
-const SHARE_ALIKE_RE = /by-sa/i;
+const HTTPS_URL_RE = /^https:\/\/\S+$/i;
 
 /** Returns false for any sexual/erotic record or prohibited Lupanar artwork/inscription. */
 export function isSafePaintingText(text: string): boolean {
@@ -197,13 +198,18 @@ export function isSafeInscription(record: InscriptionRecord, excludedAddresses: 
   return isSafePaintingText(combined);
 }
 
-/** Validates a shipped atlas credit record: open images require PD/CC0/CC BY/CC BY-SA licence, author, and source URL (plus licenceUrl and changes for CC BY-SA). */
+/** Validates a shipped atlas credit record: open images require a versioned PD/CC0/CC BY/CC BY-SA licence, HTTPS source and licence URLs, and changes. */
 export function isValidShippedCredit(credit: ShippedImageCredit): boolean {
   if (!credit.id || !credit.subject || !credit.author || !credit.licence) return false;
   if (!isSafePaintingText(`${credit.id} ${credit.subject} ${credit.notes}`)) return false;
   if (FORBIDDEN_LICENCE_RE.test(credit.licence)) return false;
-  if (!ALLOWED_LICENCE_RE.test(credit.licence.trim())) return false;
-  if (credit.origin === "open-image" && (!credit.sourceFile || !credit.sourceUrl)) return false;
-  if (SHARE_ALIKE_RE.test(credit.licence) && (!credit.licenceUrl || !credit.changes)) return false;
-  return true;
+  const licence = credit.licence.trim();
+  if (credit.origin === "open-image") {
+    if (!OPEN_IMAGE_LICENCE_RE.test(licence)) return false;
+    if (!credit.sourceFile || !credit.sourceUrl || !HTTPS_URL_RE.test(credit.sourceUrl)) return false;
+    if (!credit.licenceUrl || !HTTPS_URL_RE.test(credit.licenceUrl)) return false;
+    if (!credit.changes || !credit.changes.trim()) return false;
+    return true;
+  }
+  return ORIGINAL_LICENCE_RE.test(licence);
 }

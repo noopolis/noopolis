@@ -168,17 +168,53 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(pompeiiMap.attribution).toContain("Sailko, CC BY-SA 3.0");
     expect(pompeiiMap.attribution).toContain("https://creativecommons.org/licenses/by-sa/3.0/");
     expect(pompeiiMap.attribution).toContain("crop, KTX2 layer 12");
-    // NC and ND licences stay rejected.
+    // NC, ND, unversioned licences, missing licenceUrl and missing changes stay rejected.
     expect(isValidShippedCredit({ ...achilles, licence: "CC BY-NC 4.0" })).toBe(false);
     expect(isValidShippedCredit({ ...achilles, licence: "CC BY-ND 4.0" })).toBe(false);
+    expect(isValidShippedCredit({ ...achilles, licence: "Public domain" })).toBe(false);
+    expect(isValidShippedCredit({ ...achilles, licence: "CC0" })).toBe(false);
+    expect(isValidShippedCredit({ ...achilles, licence: "CC BY-SA" })).toBe(false);
+    const { licenceUrl: achillesLicUrl, ...withoutLicenceUrl } = achilles;
+    const { changes: achillesChanges, ...withoutChanges } = achilles;
+    expect(achillesLicUrl).toBeTruthy();
+    expect(achillesChanges).toBeTruthy();
+    expect(isValidShippedCredit(withoutLicenceUrl)).toBe(false);
+    expect(isValidShippedCredit(withoutChanges)).toBe(false);
+    expect(isValidShippedCredit({ ...achilles, changes: "   " })).toBe(false);
 
-    // Layer 14 (Admetus & Alcestis) uses Gary Todd's Flickr Public Domain Mark photo, not the newspaper upload.
+    // Every shipped open-image credit carries a versioned licence, HTTPS licenceUrl and sourceUrl, and changes.
+    const openCredits = POMPEII_PAINTING_CREDITS.filter((c) => c.origin === "open-image");
+    expect(openCredits.length).toBeGreaterThanOrEqual(14);
+    for (const credit of openCredits) {
+      expect(credit.licence, `Unversioned licence on ${credit.id}`).toMatch(/\d+\.\d+$/);
+      expect(credit.licenceUrl, `Missing HTTPS licenceUrl on ${credit.id}`).toMatch(/^https:\/\//);
+      expect(credit.sourceUrl, `Missing HTTPS sourceUrl on ${credit.id}`).toMatch(/^https:\/\//);
+      expect(credit.changes?.trim().length ?? 0, `Missing changes on ${credit.id}`).toBeGreaterThan(0);
+    }
+
+    // Layer 14 (Admetus & Alcestis) uses Gary Todd's Flickr Public Domain Mark 1.0 photo, not the newspaper upload.
     const admetus = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAdmetusAlcestis)!;
     expect(admetus.author).toContain("Gary Todd");
-    expect(admetus.licence).toBe("Public domain");
+    expect(admetus.licence).toBe("Public Domain Mark 1.0");
+    expect(admetus.licenceUrl).toBe("https://creativecommons.org/publicdomain/mark/1.0/");
     expect(admetus.sourceUrl).toContain("48452647967");
     expect(admetus.sourceUrl).not.toContain("alcesti_e_admeto2");
     expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("alcesti e admeto2"))).toBe(true);
+
+    // Layers 20..23 (Temple of Isis MANN frescoes) cite verified Wikimedia Commons URLs, Public Domain Mark 1.0 and changes.
+    const isisExpected: ReadonlyArray<[number, string]> = [
+      [PaintingAtlasLayer.artworkIsisPorticoPriest, "48452085592"],
+      [PaintingAtlasLayer.artworkIsisIoCanopus, "48451916801"],
+      [PaintingAtlasLayer.artworkIsisNavigium, "48452126807"],
+      [PaintingAtlasLayer.artworkIsisOsiris, "48451971331"],
+    ];
+    for (const [layer, flickrId] of isisExpected) {
+      const credit = POMPEII_PAINTING_CREDITS.find((c) => c.layer === layer)!;
+      expect(credit.licence).toBe("Public Domain Mark 1.0");
+      expect(credit.licenceUrl).toBe("https://creativecommons.org/publicdomain/mark/1.0/");
+      expect(credit.sourceUrl).toContain(flickrId);
+      expect(credit.changes).toContain(`KTX2 layer ${layer}`);
+    }
   });
 
   it("orients wall inscriptions and Cave Canem floor left-to-right and front-facing without mirroring", () => {
