@@ -7,7 +7,7 @@ import { files } from "./city-map-files-rome.ts";
 import { decodeRingGroups, type CityMapFile } from "./city-map-format.ts";
 import control from "./rome-base-control.json" with { type: "json" };
 import {
-  ROME_BASE_BUILDINGS, ROME_BASE_COVERS, ROME_BASE_TERRAIN_ROWS, ROME_GHOST_COVER, romeBaseControl, romeControlMismatches, supersededBuildings,
+  ROME_BASE_BUILDINGS, ROME_BASE_COVERS, ROME_BASE_TERRAIN_COLS, ROME_BASE_TERRAIN_ROWS, ROME_GHOST_COVER, romeBaseControl, romeControlMismatches, supersededBuildings,
   type RomeBaseControl,
 } from "./rome-base-control.ts";
 
@@ -51,25 +51,33 @@ test("the Aventine monuments are appended after the fabric and the base monument
   assert.ok(map.buildings.length > ROME_BASE_BUILDINGS + 800, "the district fabric follows the base fabric");
 });
 
-test("a few dozen base buildings are superseded in place, none among the monuments and none drawn", () => {
+test("a few dozen base buildings are superseded in place, only two monuments (the Claudian temple block and the Caelian arcade) and none drawn", () => {
   const superseded = supersededBuildings(file);
-  assert.ok(superseded.length > 0 && superseded.length < 60, `${superseded.length} superseded`);
-  assert.ok(Math.min(...superseded) >= 400, "no monument or early Campus Martius building is superseded");
+  assert.ok(superseded.length > 0 && superseded.length < 400, `${superseded.length} superseded`);
+  assert.deepEqual(superseded.filter((i) => i < 400), [26, 27], "the Caelian replaces the Templum Divi Claudii and the Arcus Neroniani block");
   const map = cityMap("rome");
   for (const index of superseded) assert.ok((map.buildings[index]?.rings[0]?.length ?? 0) < 3);
 });
 
-test("the terrain grid grew south at the base pitch, so every Campus Martius and Transtiberim row is untouched", () => {
+test("the terrain grid grew south and east at the base pitch, so every Campus Martius and Transtiberim vertex is untouched", () => {
   const terrain = file.terrain!;
-  const [, , near, far] = file.bounds;
+  const [left, right, near, far] = file.bounds;
   assert.ok(terrain.rows > ROME_BASE_TERRAIN_ROWS);
+  assert.ok(terrain.cols > ROME_BASE_TERRAIN_COLS, "the Caelian grew the grid east");
   assert.ok(Math.abs((far! - near!) / (terrain.rows - 1) - 1560 / 147) < 1e-9, "the row pitch is the base grid's");
+  assert.ok(Math.abs((right! - left!) / (terrain.cols - 1) - 1324 / (ROME_BASE_TERRAIN_COLS - 1)) < 1e-9, "the column pitch is the base grid's");
 });
 
 test("the sky and weather stay laid over the base city's box, so a cloud shadow falls where it did before the Aventine", () => {
-  const map = cityMap("rome"), [left, right, near] = file.bounds;
-  assert.deepEqual(map.core, [left, right, near, 648], "map.core is the box of 7c1d9dfce");
+  const map = cityMap("rome"), [left, , near] = file.bounds;
+  assert.deepEqual(map.core, [left, 467, near, 648], "map.core is the box of 7c1d9dfce");
   assert.ok(map.bounds[3] > 648, "the district grew the bounds past it");
+});
+
+test("the Caelian reaches past the Aventine-era box: map.inner is that box, the bounds grew east of it", () => {
+  const map = cityMap("rome"), [left, , near] = file.bounds;
+  assert.deepEqual(map.inner?.slice(0, 3), [left, 467, near], "map.inner keeps the Aventine's right edge");
+  assert.ok(map.bounds[1] > 467 + 400, "the bounds grew east past it");
 });
 
 test("the base covers keep their slots: the grove the Aventine replaced is a one-point ring, not removed", () => {

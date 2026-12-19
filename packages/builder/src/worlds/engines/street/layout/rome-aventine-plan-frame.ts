@@ -18,6 +18,13 @@ export function southFrame(outer: readonly [number, number][]): LandmarkFrame {
   return { ...f, u: [-f.u[0], -f.u[1]], v: [-f.v[0], -f.v[1]], yaw: f.yaw + Math.PI, at: (su, sv) => f.at(-su, -sv) };
 }
 
+/** landmarkFrame turned so +u points east (a basilica with its apse to the west): the Caelian Lateran exteriors. */
+export function eastFrame(outer: readonly [number, number][]): LandmarkFrame {
+  const f = landmarkFrame(outer);
+  if (f.u[0] >= 0) return f;
+  return { ...f, u: [-f.u[0], -f.u[1]], v: [-f.v[0], -f.v[1]], yaw: f.yaw + Math.PI, at: (su, sv) => f.at(-su, -sv) };
+}
+
 export interface PlanKit {
   m: CitySolids;
   /** Half-extent of the footprint along u and v, in metres. */
@@ -46,11 +53,11 @@ export interface PlanKit {
 
 /** Reads a plan frame's footprint into the exterior frame the landmark draws with. */
 /** `south` reads the frame the way the Aventine baths and port draw it; a temple reads its own raw landmarkFrame. */
-export function planKit(frame: PlaceFrame, m: CitySolids, south = true): PlanKit {
+export function planKit(frame: PlaceFrame, m: CitySolids, south: boolean | "east" = true): PlanKit {
   const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw);
   const world = (p: Point2): [number, number] => [frame.x + c * p[0] - s * p[1], frame.z + s * p[0] + c * p[1]];
   const ring = (frame.rings[0] ?? []).map(world) as [number, number][];
-  const f = south ? southFrame(ring) : landmarkFrame(ring);
+  const f = south === "east" ? eastFrame(ring) : south ? southFrame(ring) : landmarkFrame(ring);
   const ringOf = ([wx, wz]: Point2): Point2 => [c * (wx - frame.x) + s * (wz - frame.z), -s * (wx - frame.x) + c * (wz - frame.z)];
   const at = (u: number, v: number): Point2 => ringOf(f.at(u / M, v / M));
   const turn = f.yaw - frame.yaw;

@@ -29,6 +29,8 @@ export const romeDistricts: readonly RomeDistrict[] = [
     description: "Regio XIV across the Tiber and Insula Tiberina: Temple of Aesculapius, Janiculum Watermills on the Aqua Traiana, Coriaria Septimiana tanneries, Cellae Vinariae wine cellars, Excubitorium of Cohort VII Vigiles, Syrian Sanctuary, Constantinian Titulus San Crisogono and the Aurelian Wall circuit." },
   { id: "aventine", name: "Regiones XII-XIII Aventine, Emporium & Piscina Publica", streets: "Via Ostiensis, Clivus Publicius, Vicus Armilustri, Vicus Piscinae Publicae, Via Ardeatina and Via Nova Antoniniana",
     description: "Regiones XII and XIII: Baths of Caracalla, Emporium river port, Porticus Aemilia, Horrea Galbana, Monte Testaccio, Pyramid of Gaius Cestius, Temples of Diana Aventina and Jupiter Dolichenus, Santa Prisca and Caracalla Mithraea, Castra Cohortis IV Vigilum, senatorial Aventine domus and the southern Aurelian Wall gates." },
+  { id: "caelian", name: "Regiones I-II Caelian & Porta Capena", streets: "Clivus Scauri, Via Caelimontana, Via Tusculana, Via Appia, Via Latina and the Lateran road",
+    description: "Regiones I and II: Temple of Divus Claudius, Macellum Magnum, Castra Peregrina, the Lateran Basilica under construction on the razed Castra Nova, Case Romane, Baths of Severus, Porta Capena and the Aurelian Wall gates on the south-east." },
 ];
 
 const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
@@ -224,6 +226,37 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "av-piscina-publica", name: "Piscina Publica Square & Fountain", district: "aventine", use: "plaza", outdoor: true,
     description: "Open travertine district square and public fountain of Regio XII where the old Republican pool stood before Festus's time.",
     affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
+  // Regiones I-II: Caelian & Porta Capena
+  { id: "ca-claudium", name: "Temple of Divus Claudius", district: "caelian", use: "temple",
+    description: "Agrippina's temple of the deified Claudius on its arcaded Caelian terrace, a Corinthian portico before the podium and the five-metre enthroned cult statue.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "ca-macellum", name: "Macellum Magnum", district: "caelian", use: "market",
+    description: "Nero's circular provisions market on the Caelian: a ring of shops about a central tholos with a fountain.",
+    affordances: [work(marketDay, "economic"), offer("errands", ["errands", "store_goods", "social"], marketDay, "economic")] },
+  { id: "ca-case-romane", name: "Case Romane del Celio", district: "caelian", use: "workshop",
+    description: "Brick insulae and a Roman house on the Clivus Scauri with a street-front bakery, a tavern and a small private bath.",
+    affordances: [work(["05:30", "19:00"], "economic"), offer("errands", ["errands", "social"], ["06:00", "19:30"], "economic")] },
+  { id: "ca-castra-peregrina", name: "Castra Peregrina", district: "caelian", use: "fire-station",
+    description: "Barracks of the soldiers from the provinces who run the grain and courier service, with a shrine of Jupiter Redux.",
+    affordances: [work(["00:00", "24:00"], "repressive"), offer("enforce", ["enforce", "errands"], ["00:00", "24:00"], "repressive")] },
+  { id: "ca-basilica-hilariana", name: "Basilica Hilariana", district: "caelian", use: "temple",
+    description: "The hall of the college of the Dendrophori on the Caelian where the Great Mother and Attis are served.",
+    affordances: [offer("worship", ["worship", "social"], ["07:00", "21:00"], "ideological"), work(["07:00", "21:00"], "ideological")] },
+  { id: "ca-lateran", name: "Lateran Basilica", district: "caelian", use: "temple",
+    description: "Constantine's five-aisled basilica on the razed barracks site: the west half is roofed, the east end is still in trusses and scaffold.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(["06:00", "18:00"], "ideological")] },
+  { id: "ca-baptistery", name: "Lateran Baptistery", district: "caelian", use: "temple",
+    description: "A round baptistery drum with a timber cone roof beside the new basilica, the date and the shape of its first form being uncertain.",
+    affordances: [offer("worship", ["worship", "social"], ["06:00", "18:00"], "ideological"), work(["06:00", "18:00"], "ideological")] },
+  { id: "ca-lateran-works", name: "Lateran Works", district: "caelian", use: "workshop",
+    description: "Lime kilns, stone stacks, column drums, a crane and masons' sheds that serve the building of the basilica.",
+    affordances: [work(["05:00", "18:30"], "economic"), offer("store_goods", ["store_goods", "errands"], ["05:30", "18:00"], "economic")] },
+  { id: "ca-thermae-severianae", name: "Baths of Severus", district: "caelian", use: "baths",
+    description: "The Severan baths on the Caelian road: a small brick suite with a frigidarium, a hot room and a pool.",
+    affordances: [work(["10:00", "20:00"], "economic"), offer("leisure", ["leisure", "social", "care"], bathHours, "economic")] },
+  { id: "ca-honos-virtus", name: "Temple of Honos and Virtus", district: "caelian", use: "temple",
+    description: "The twin cella of Honos and Virtus by Porta Capena, its two bronze cult statues set side by side.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
 ];
 
 export function romePlace(id: string): RomePlace {

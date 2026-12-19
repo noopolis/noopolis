@@ -184,6 +184,28 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Sentia Sabina", stratum: "M", role: "Marmorata Dock Crane Clerk", place: "av-emporium", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "av-piscina-publica" },
     { name: "Hispallus (Baetican Carter)", stratum: "N", role: "Night Olive-Oil & Grain Carter", place: "av-horrea-galbana", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
+
+  // --- Regiones I-II Caelian & Porta Capena ---
+  { id: "domus-laterani", name: "Domus Laterani", district: "caelian", address: "Via dei Laterani 3", kind: "domus", members: [
+    { name: "Flavius Valerius Lateranus", stratum: "S", role: "Overseer of the Lateran Works", place: "ca-lateran", mode: "Horse", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Valeria Fausta", stratum: "P", role: "Keeper of the Baptistery", place: "ca-baptistery", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Hilarus (Dendrophorus)", stratum: "F", role: "Basilica Hilariana Attendant", place: "ca-basilica-hilariana", mode: "Walk", trait: "Observant", civicRole: "civis" },
+  ] },
+  { id: "domus-claudiana", name: "Domus Claudiana", district: "caelian", address: "Via Caelimontana 12", kind: "domus", members: [
+    { name: "Titus Claudius Flaminalis", stratum: "P", role: "Priest of Divus Claudius", place: "ca-claudium", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Claudia Honoria", stratum: "P", role: "Attendant of Honos and Virtus", place: "ca-honos-virtus", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Lucius Annius Macellarius", stratum: "M", role: "Macellum Magnum Provisions Dealer", place: "ca-macellum", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-laterani" },
+  ] },
+  { id: "insula-scauri", name: "Insula Scauri", district: "caelian", address: "Clivus Scauri 21", kind: "insula", members: [
+    { name: "Gaius Pomponius Pistor", stratum: "M", role: "Baker of the Case Romane", place: "ca-case-romane", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["04:30", "13:00"], baths: true },
+    { name: "Lucius Cornelius Lapicida", stratum: "M", role: "Stonecutter at the Lateran Works", place: "ca-lateran-works", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["06:00", "16:30"] },
+    { name: "Syrus (Night Lime Carter)", stratum: "N", role: "Lime and Brick Carter", place: "ca-lateran-works", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
+  { id: "insula-peregrinorum", name: "Insula Peregrinorum", district: "caelian", address: "Vicus Drusianus 8", kind: "insula", members: [
+    { name: "Marcus Aurelius Frumentarius", stratum: "V", role: "Castra Peregrina Centurion", place: "ca-castra-peregrina", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Aurelia Balnearia", stratum: "M", role: "Baths of Severus Attendant", place: "ca-thermae-severianae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:30"] },
+    { name: "Dama (Caelian Carter)", stratum: "N", role: "Night Grain Carter", place: "ca-macellum", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -198,6 +220,8 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-santa-cecilia", "transtiberim-fur-insula", "Quintus Turranius Coriarius and Gaius Sulpicius Sebaciarius keep the Coriaria Septimiana vat yards safe from night fires."],
   ["domus-cilonis", "privata-traiani", "Lucius Fabius Cilo and Marcus Ulpius Annonarius oversee the Baths of Caracalla and the Annona grain landings at the Emporium."],
   ["domus-aventino", "insula-emporii", "Publius Aelius Praefectus coordinates Cohort IV Vigiles night patrols with Gnaeus Sentius Mensores around Horrea Galbana and Porticus Aemilia."],
+  ["domus-laterani", "insula-scauri", "Flavius Valerius Lateranus orders limestone, lime and column drums for the Lateran basilica from Gaius Pomponius Pistor's neighbours the stonecutters."],
+  ["domus-claudiana", "insula-peregrinorum", "Titus Claudius Flaminalis and Marcus Aurelius Frumentarius agree the escort of the Claudian procession down the Clivus Scauri."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

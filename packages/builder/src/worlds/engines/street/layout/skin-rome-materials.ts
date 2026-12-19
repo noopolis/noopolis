@@ -157,5 +157,27 @@ record([
   "Aurelian Wall Appia Approach",
 ], "latericium", "latericium", "limestone", "limestone", "latericium");
 
+// 24 Caelian, Lateran and Porta Capena material profiles (materials-caelian.json).
+record(["Claudium"], "latericium", "limestone", "cocciopesto", "whiteMarble", "plaster");
+record(["Macellum Magnum"], "latericium", "plaster", "limestone", "whiteMarble", "plaster");
+record(["Case Romane del Celio"], "latericium", "plaster", "tesserae", "limestone", "plaster");
+record(["Castra Peregrina", "Statio Cohortis V Vigilum"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Basilica Hilariana"], "latericium", "plaster", "tesserae", "greyTuff", "plaster");
+record(["Arcus Dolabellae et Silani", "Arch of Drusus"], "limestone", "limestone", "basalt", "limestone", "limestone");
+record(["Caput Africae"], "latericium", "plaster", "cocciopesto", "limestone", "plaster");
+record(["Basilica Constantiniana"], "latericium", "latericium", "sectile", "colouredMarble", "colouredMarble");
+record(["Lateran Baptistery"], "latericium", "plaster", "sectile", "colouredMarble", "plaster");
+record(["Lateran Works"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Castra Nova Equitum Singularium", "Hadrianic Barracks at Amba Aradam"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Domus Faustae", "Domus Symmachorum"], "latericium", "plaster", "sectile", "whiteMarble", "colouredMarble");
+record(["Porta Capena"], "greyTuff", "greyTuff", "basalt", "greyTuff", "greyTuff");
+record(["Temple of Honos and Virtus"], "limestone", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Thermae Severianae"], "latericium", "plaster", "tesserae", "whiteMarble", "colouredMarble");
+record(["Sepulcrum Scipionum"], "greyTuff", "plaster", "limestone", "greyTuff", "plaster");
+record(["Columbarium of Pomponius Hylas"], "latericium", "plaster", "tesserae", "latericium", "plaster");
+record(["Porta Appia", "Porta Latina", "Porta Metronia", "Porta Asinaria"], "latericium", "limestone", "basalt", "limestone", "limestone");
+record(["Aurelian Wall Caelian"], "latericium", "latericium", "limestone", "limestone", "latericium");
+record(["Arcus Antoniniani"], "latericium", "latericium", "cocciopesto", "limestone", "limestone");
+
 /** Per-building material lookup for AD 320 Campus Martius, Transtiberim and Aventine monuments, workshops and insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

@@ -22,6 +22,7 @@ import {
 import { romeCampusLandmarks } from "./rome-campus-landmark-builders.ts";
 import { romeTranstiberimLandmarks } from "./rome-transtiberim-landmark-builders.ts";
 import { romeAventineLandmarks } from "./rome-aventine-landmark-builders.ts";
+import { romeCaelianLandmarks } from "./rome-caelian-landmark-builders.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -348,4 +349,5 @@ export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   ...romeCampusLandmarks,
   ...romeTranstiberimLandmarks,
   ...romeAventineLandmarks,
+  ...romeCaelianLandmarks,
 };

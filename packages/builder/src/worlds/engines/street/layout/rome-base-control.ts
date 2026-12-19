@@ -1,5 +1,6 @@
 // The control that keeps Rome's earlier districts byte-stable when a later district is baked: the base city's
-// buildings, trees and terrain rows must read exactly as they did before the Aventine (7c1d9dfce). The tint and
+// buildings, trees and terrain rows must read exactly as they did before the Aventine (7c1d9dfce), and the Caelian
+// (feat/rome-caelian) grows the terrain grid east and the building list after the Aventine's without touching either. The tint and
 // window hashes key on building index, so a district that shifts the fabric's order re-tints Campus Martius and
 // Transtiberim. A baked building the district was laid across stays in its slot as a one-point ring ("superseded").
 import { MAP_QUANTUM, decodeRingGroups, decodeTerrain, type CityMapFile } from "./city-map-format.ts";
@@ -8,6 +9,8 @@ import { MAP_QUANTUM, decodeRingGroups, decodeTerrain, type CityMapFile } from "
 export const ROME_BASE_BUILDINGS = 5561;
 /** Terrain rows of the base grid; rows below stay identical (the grid grew south only). */
 export const ROME_BASE_TERRAIN_ROWS = 121;
+/** Terrain columns of the base grid; the Caelian grew the grid east at the same pitch, so these columns stay identical. */
+export const ROME_BASE_TERRAIN_COLS = 136;
 /** Covers of the base city; the tree, tint and decal streams key on a cover's index, so none may move. */
 export const ROME_BASE_COVERS = 28;
 /** The base grove the Aventine replaced: its slot stays, as a one-point ring, so the covers after it keep their index. */
@@ -16,6 +19,9 @@ const CHUNK = 100;
 /** The north of the city: every building and tree with a centre z (scene units) below this lies in Campus Martius,
  *  Transtiberim or the centre, clear of the Aventine. */
 const NORTH_Z = 300;
+/** West of the Caelian: its streets, furniture and trees start east of this x (scene units), so the scatter control
+ *  reads the Campus Martius, Transtiberim and the Circus side but not the district beside the Palatine. */
+const NORTH_X = 100;
 
 export interface RomeBaseControl {
   buildings: number;
@@ -25,7 +31,7 @@ export interface RomeBaseControl {
   layout: string[];
   /** Every field, height and base too, for the base buildings in the north. */
   north: string;
-  /** Terrain rows below ROME_BASE_TERRAIN_ROWS. */
+  /** Terrain rows below ROME_BASE_TERRAIN_ROWS over the first ROME_BASE_TERRAIN_COLS columns. */
   terrain: string;
   /** Furniture and trees in the north. */
   scatter: string;
@@ -51,7 +57,7 @@ function northPoints(data: readonly number[]): [number, number][] {
   for (let i = 0; i < (data[0] ?? 0); i++) {
     x += data[1 + 2 * i] ?? 0;
     z += data[2 + 2 * i] ?? 0;
-    if (z / MAP_QUANTUM < NORTH_Z) points.push([x, z]);
+    if (z / MAP_QUANTUM < NORTH_Z && x / MAP_QUANTUM < NORTH_X) points.push([x, z]);
   }
   return points;
 }
@@ -94,7 +100,8 @@ export function romeBaseControl(
     i === ROME_GHOST_COVER ? [] : [i, file.cover.kind[i] ?? -1, ...rings.flatMap((ring) => [ring.length, ...ring.flat()])]);
   return {
     buildings, superseded, chunk: CHUNK, layout, north: fnv(north), covers: fnv(covers),
-    terrain: fnv(heights.slice(0, cols * ROME_BASE_TERRAIN_ROWS)),
+    terrain: fnv(Array.from({ length: ROME_BASE_TERRAIN_ROWS * ROME_BASE_TERRAIN_COLS }, (_, i) =>
+      heights[Math.floor(i / ROME_BASE_TERRAIN_COLS) * cols + (i % ROME_BASE_TERRAIN_COLS)] ?? NaN)),
     scatter: fnv([...northPoints(file.trees).flat(), ...northPoints(file.furniture.points).flat()]),
   };
 }

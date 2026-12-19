@@ -18,9 +18,10 @@ export function areaRing(city: City, area: MapArea): Point2[] {
 }
 
 /** A city's areas that a map holds: the late ones (added past the core box) only when the map reaches past its core. */
-export function areasOn(city: City, map: Pick<CityMap, "bounds" | "core">): readonly CityArea[] {
-  const [l, r, n, f] = map.bounds, [cl = l, cr = r, cn = n, cf = f] = map.core ?? [];
-  return l < cl || r > cr || n < cn || f > cf ? city.areas : city.areas.filter((area) => !area.late);
+export function areasOn(city: City, map: Pick<CityMap, "bounds" | "core" | "inner">): readonly CityArea[] {
+  const [l, r, n, f] = map.bounds, [cl = l, cr = r, cn = n, cf = f] = map.core ?? [], [il = l, ir = r, iN = n, iF = f] = map.inner ?? [];
+  const pastCore = l < cl || r > cr || n < cn || f > cf, pastInner = l < il || r > ir || n < iN || f > iF;
+  return pastCore && pastInner ? city.areas : city.areas.filter((area) => (pastCore || !area.late) && (pastInner || !area.outer));
 }
 
 export const insideArea = (ring: readonly Point2[], p: Point2): boolean => insideRing(p, ring);

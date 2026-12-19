@@ -38,7 +38,7 @@ function axisOf(b: MapBuilding): { axis: Point2; width: number } {
   return { axis: u, width: Math.max(2, hi[1] - lo[1]) };
 }
 
-interface AventineLandmarkSpec {
+export interface AventineLandmarkSpec {
   draw: MapLandmark["draw"];
   top: number;
   what: string;
@@ -56,7 +56,7 @@ interface AventineLandmarkSpec {
 
 const GENERIC_OWN = /^(Office|Records room|Grain store|Textile workshop|Workshop|Studio|Market hall|Bank hall|Temple hall|Bath hall) [0-9]+$/;
 
-function makeAventineLandmark(spec: AventineLandmarkSpec): MapLandmark {
+export function makeAventineLandmark(spec: AventineLandmarkSpec): MapLandmark {
   const storeys = spec.storeys ?? 1;
   return {
     draw: spec.draw,
