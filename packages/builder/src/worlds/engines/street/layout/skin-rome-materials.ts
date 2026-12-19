@@ -123,9 +123,39 @@ record(["Balnea Ampelidis"], "latericium", "plaster", "tesserae", "whiteMarble",
 record(["Porta Septimiana", "Porta Aurelia", "Porta Portuensis"], "latericium", "limestone", "basalt", "limestone", "limestone");
 record([
   "Aurelian Wall North Bank", "Aurelian Wall Corsini Slope", "Aurelian Wall Janiculum North",
-  "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall Portuensis West",
-  "Aurelian Wall Portuensis Tiber",
+  "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall South Straight",
+  "Aurelian Wall Portuensis West", "Aurelian Wall Portuensis Tiber",
 ], "latericium", "latericium", "limestone", "limestone", "latericium");
 
-/** Per-building material lookup for AD 320 Campus Martius and Transtiberim monuments, workshops and flagship insulae. */
+// 23 Aventine, Emporium, Testaccio and Piscina Publica material profiles (materials-aventine.json).
+record(["Baths of Caracalla"], "latericium", "whiteMarble", "sectile", "limestone", "colouredMarble");
+record(["Baths of Caracalla Cistern"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
+record(["Baths of Decius", "Baths of Licinius Sura"], "latericium", "plaster", "sectile", "colouredMarble", "whiteMarble");
+record(["Emporium River Port"], "latericium", "limestone", "limestone", "limestone", "limestone");
+record(["Porticus Aemilia"], "incertum", "incertum", "cocciopesto", "incertum", "cocciopesto");
+record(["Horrea Galbana", "Horrea Lolliana"], "latericium", "latericium", "cocciopesto", "limestone", "latericium");
+record(["Monte Testaccio"], "terracotta", "terracotta", "cocciopesto", "terracotta", "terracotta");
+record(["Pyramid of Gaius Cestius"], "latericium", "whiteMarble", "whiteMarble", "whiteMarble", "plaster", "whiteMarble");
+record(["Temple of Diana Aventina", "Temple of Minerva Aventina", "Temple of Juno Regina Aventina"], "limestone", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Temple of Ceres, Liber and Libera", "Temple of Mercury"], "limestone", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Temple of Bona Dea Subsaxana"], "greyTuff", "limestone", "limestone", "limestone", "plaster");
+record(["Dolocenum"], "latericium", "plaster", "sectile", "whiteMarble", "plaster");
+record(["Mithraeum beneath Santa Prisca", "Mithraeum of the Baths of Caracalla"], "latericium", "plaster", "tesserae", "latericium", "plaster");
+record(["Castra Cohortis IV Vigilum"], "latericium", "latericium", "tesserae", "limestone", "plaster");
+record(["Domus Cilonis"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Privata Traiani", "Domus Aventino", "Casa Bellezza"], "latericium", "plaster", "tesserae", "whiteMarble", "plaster");
+record(["Domus di Vigna Guidi"], "reticulatum", "reticulatum", "tesserae", "reticulatum", "reticulatum");
+record(["Insula Emporii"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Arco di San Lazzaro", "Porta Trigemina", "Porta Naevia"], "greyTuff", "limestone", "basalt", "limestone", "limestone");
+record(["Servian Wall Piazza Albania", "Servian Wall Santa Balbina"], "yellowTuff", "yellowTuff", "yellowTuff", "yellowTuff", "greyTuff");
+record(["Porta Ostiensis", "Porta Ardeatina"], "latericium", "limestone", "basalt", "limestone", "limestone");
+record([
+  "Aurelian Wall Testaccio Tiber", "Aurelian Wall Testaccio South", "Aurelian Wall Testaccio East",
+  "Aurelian Wall Cestius West", "Aurelian Wall Cestius East", "Aurelian Wall Ostiensis East",
+  "Aurelian Wall San Saba South", "Aurelian Wall Aventine Salient", "Aurelian Wall Vigna Cavalieri",
+  "Aurelian Wall Ardeatina West", "Aurelian Wall Ardeatina East", "Aurelian Wall Postern South",
+  "Aurelian Wall Appia Approach",
+], "latericium", "latericium", "limestone", "limestone", "latericium");
+
+/** Per-building material lookup for AD 320 Campus Martius, Transtiberim and Aventine monuments, workshops and insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

@@ -54,6 +54,28 @@ describe("per-district culling, Tiber water, and lazy painting atlas budgets", (
     assert.equal(trVisibleVerts, 0, `Campus Martius view must draw 0 Transtiberim vertices, got ${trVisibleVerts}`);
     assert.equal(trShadowVerts, 0, `Campus Martius view must cast 0 Transtiberim shadow vertices, got ${trShadowVerts}`);
 
+    // Verify Aventine also submits ZERO base triangles (main or shadow) from both Campus Martius and Transtiberim!
+    const avSpans = spans.filter((s) => s.district === "aventine");
+    assert.ok(avSpans.length >= 10, `expected Aventine spans, got ${avSpans.length}`);
+    let avCmVis = 0, avCmShad = 0;
+    for (const s of avSpans) {
+      if (overlaps(culled.visible, s.first, s.end)) avCmVis += s.end - s.first;
+      if (overlaps(culled.shadow, s.first, s.end)) avCmShad += s.end - s.first;
+    }
+    assert.equal(avCmVis, 0, `Campus Martius view must draw 0 Aventine vertices, got ${avCmVis}`);
+    assert.equal(avCmShad, 0, `Campus Martius view must cast 0 Aventine shadow vertices, got ${avCmShad}`);
+
+    const [tx, tz] = city.projection.project(41.88911, 12.47352);
+    const trCam = orthoCameraAt(tx, tz, 5.5);
+    const trCulled = cullBaseSpans(mesh, trCam, mesh.vertices.length / 6, sun);
+    let avTrVis = 0, avTrShad = 0;
+    for (const s of avSpans) {
+      if (overlaps(trCulled.visible, s.first, s.end)) avTrVis += s.end - s.first;
+      if (overlaps(trCulled.shadow, s.first, s.end)) avTrShad += s.end - s.first;
+    }
+    assert.equal(avTrVis, 0, `Transtiberim view must draw 0 Aventine vertices, got ${avTrVis}`);
+    assert.equal(avTrShad, 0, `Transtiberim view must cast 0 Aventine shadow vertices, got ${avTrShad}`);
+
     // Verify Campus Martius itself IS visible from this pose!
     const cmSpans = spans.filter((s) => s.district === "campus-martius");
     const cmVisible = cmSpans.filter((s) => overlaps(culled.visible, s.first, s.end)).length;

@@ -162,6 +162,28 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Vibia Tertia", stratum: "V", role: "Cohort VII Night Watch", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
     { name: "Barates (Syrian Carter)", stratum: "N", role: "Night Flour & Wine Carter", place: "tr-janiculum-watermills", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
+
+  // --- Regiones XII-XIII Aventine, Emporium & Piscina Publica ---
+  { id: "domus-cilonis", name: "Domus Cilonis", district: "aventine", address: "Vicus Piscinae Publicae 18", kind: "domus", members: [
+    { name: "Lucius Fabius Cilo", stratum: "S", role: "Curator of the Antonine Baths", place: "av-thermae-caracallae", mode: "Horse", trait: "Methodical", civicRole: "senator", baths: true },
+    { name: "Fabia Marcella", stratum: "P", role: "Priestess of Diana Aventina", place: "av-temple-diana", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Eutychus (Aventine Steward)", stratum: "F", role: "Baths Mithraeum Pater", place: "av-mithraeum-caracalla", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "av-piscina-publica" },
+  ] },
+  { id: "domus-aventino", name: "Domus Aventino", district: "aventine", address: "Vicus Armilustri 24", kind: "domus", members: [
+    { name: "Gaius Iulius Dolichenus", stratum: "P", role: "Sacerdos of Jupiter Dolichenus", place: "av-dolocenum", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Iulia Prisca", stratum: "P", role: "Santa Prisca Mithraeum Custodian", place: "av-mithraeum-santa-prisca", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "av-piscina-publica" },
+    { name: "Publius Aelius Praefectus", stratum: "V", role: "Cohort IV Vigiles Centurion", place: "av-castra-vigilum-iv", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+  ] },
+  { id: "privata-traiani", name: "Privata Traiani", district: "aventine", address: "Clivus Publicius 9", kind: "domus", members: [
+    { name: "Marcus Ulpius Annonarius", stratum: "S", role: "Procurator of Horrea Galbana", place: "av-horrea-galbana", mode: "Horse", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Ulpia Severa", stratum: "M", role: "Emporium Marble Factor", place: "av-emporium", mode: "Walk", trait: "Sociable", civicRole: "civis", baths: true },
+    { name: "Titus Flavius Balneator", stratum: "M", role: "Hypocaust Engineer", place: "av-thermae-caracallae", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["09:00", "18:30"] },
+  ] },
+  { id: "insula-emporii", name: "Insula Emporii", district: "aventine", address: "Via Ostiensis 32", kind: "insula", members: [
+    { name: "Gnaeus Sentius Mensores", stratum: "M", role: "Porticus Aemilia Grain Measurer", place: "av-porticus-aemilia", mode: "Walk", trait: "Practical", civicRole: "civis", patronHome: "domus-cilonis", baths: true },
+    { name: "Sentia Sabina", stratum: "M", role: "Marmorata Dock Crane Clerk", place: "av-emporium", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "av-piscina-publica" },
+    { name: "Hispallus (Baetican Carter)", stratum: "N", role: "Night Olive-Oil & Grain Carter", place: "av-horrea-galbana", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -174,6 +196,8 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-giulio-romano", "vicus-caprarius", "Titus Statilius Annonarius inspects grain deliveries from Lucius Volusius Horrearius at Horrea San Paolo."],
   ["insula-portuensis", "insula-via-aurelia", "Titus Vibius Molitor coordinates nightly flour and wine wagon runs through Porta Portuensis with Lucius Arruntius Vinarius."],
   ["insula-santa-cecilia", "transtiberim-fur-insula", "Quintus Turranius Coriarius and Gaius Sulpicius Sebaciarius keep the Coriaria Septimiana vat yards safe from night fires."],
+  ["domus-cilonis", "privata-traiani", "Lucius Fabius Cilo and Marcus Ulpius Annonarius oversee the Baths of Caracalla and the Annona grain landings at the Emporium."],
+  ["domus-aventino", "insula-emporii", "Publius Aelius Praefectus coordinates Cohort IV Vigiles night patrols with Gnaeus Sentius Mensores around Horrea Galbana and Porticus Aemilia."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {
