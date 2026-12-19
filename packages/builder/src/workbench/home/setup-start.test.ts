@@ -10,7 +10,7 @@ const withRoles = (roles: string[]): Society => {
 };
 
 test("a setup counts residents, the role a whole team shares, or an organization's teams", () => {
-  assert.equal(startSummary("society", { ...emptySociety(), people: canalStudio().people }), "6 residents");
+  assert.equal(startSummary("society", { ...emptySociety("Residents"), people: canalStudio().people }), "6 residents");
   assert.equal(startSummary("team", withRoles(Array(6).fill("Product designer"))), "6 designers");
   assert.equal(startSummary("team", withRoles(["Product designer", "User researcher"])), "2 people");
   assert.equal(startSummary("team", withRoles(["Barista"])), "1 person");

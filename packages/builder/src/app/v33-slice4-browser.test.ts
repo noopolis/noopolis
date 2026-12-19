@@ -88,7 +88,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         // The open project's World settings and Session settings, as the design has them; app Settings and the
         // Library stay in the footer.
         const settings = page.getByRole("group", { name: "Settings of " + saved[0]!.name });
-        for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]])
+        for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]] as const)
           assert.match((await settings.getByRole("link", { name: label, exact: true }).getAttribute("href")) ?? "", new RegExp("project=" + saved[0]!.id + "&panel=" + panel));
         for (const [role, name] of [["link", "Library"], ["button", "Settings"], ["button", "Open saved"]] as const)
           await page.locator(".v33h-footer").getByRole(role, { name, exact: true }).waitFor();

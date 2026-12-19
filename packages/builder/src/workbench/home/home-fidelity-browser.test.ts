@@ -1,6 +1,7 @@
 // The V33 home with the design's saved projects: each card's words and picture come from the project, the open
 // project's World settings and Session settings open its outline and its run setup, the first Tab stop shows its
-// ring, and every footer link and delete button takes a 44 px touch.
+// ring, the library lays the six saved projects on the board's card boxes, and every footer link and delete button
+// takes a 44 px touch.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -38,6 +39,20 @@ test("the home shows the design's projects from their data and opens the open pr
 
   // Open saved reaches the library; a delete button takes touches 7 px beyond its 30 px face.
   await page.locator(".v33h-footer").getByRole("button", { name: "Open saved", exact: true }).click();
+  // The library holds the design's six saved projects on the board's two rows of card boxes; our picks follow
+  // under their own heading, below the last saved card.
+  const picksHeading = page.getByRole("heading", { name: "Our picks", exact: true });
+  await picksHeading.waitFor();
+  const saved = page.getByRole("list", { name: "All simulations" }).locator(".v33h-card");
+  assert.deepEqual(await saved.evaluateAll((all) => all.map((card) => {
+    const { x, y, width, height } = card.getBoundingClientRect();
+    return [card.querySelector("b")?.textContent, ...[x, y, width, height].map(Math.round)];
+  })), [
+    ["Amsterdam", 190, 205, 344, 197], ["Canal Studio", 548, 205, 344, 197], ["Winter study", 906, 205, 344, 197],
+    ["Morning events", 190, 417, 344, 197], ["Bank counters", 548, 417, 344, 197], ["Canal Hardware", 906, 417, 344, 197],
+  ]);
+  const picksTop = (await picksHeading.boundingBox())!.y;
+  assert.ok(picksTop > 417 + 197, "our picks start below the saved projects");
   const trash = (await page.locator(".v33h-trash").first().boundingBox())!;
   assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.classList.contains("v33h-trash"), [trash.x - 6, trash.y + trash.height / 2]), true);
   await page.getByRole("button", { name: "‹ My projects" }).click();
