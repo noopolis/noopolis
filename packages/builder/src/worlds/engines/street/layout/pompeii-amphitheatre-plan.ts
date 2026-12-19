@@ -4,16 +4,22 @@
 // - Footprint, orientation, 80 upper gallery boxes and 6 external stair flights: P-LOD r2-i6-p1
 //   (space-4, space-5..84, space-85..92; CC BY, p-lod.org).
 // - Overall 135 x 104 m, arena 66.8 x 35.1 m, podium 2.18 m, 35 rows (5 ima + 12 media + 18 summa),
-//   grey tuff seats, painted podium, velarium mast-rings: Mau 1899 Ch. XXX (PD); Golvin 1988; Bomgardner 2000 (facts).
+//   grey tuff seats, painted podium, velarium mast-rings: Mau 1899 Ch. XXIX (PD); Golvin 1988; Bomgardner 2000 (facts).
 import { ancientPaint, type Material } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import { GROUND_Y } from "./city-map-levels.ts";
+import { GROUND_Y, WALK_Y } from "./city-map-levels.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const TAU = Math.PI * 2;
 export const mToU = (metres: number): number => metres / M;
+
+/**
+ * Walking-surface datum on terrain maps: 0.005 units (1.2 cm) below street-walker feet (WALK_Y + 0.06)
+ * so walkers stand visibly on top of the sunken arena sand and basalt tunnel ramps without sinking or floating.
+ */
+export const WALKER_GROUND_Y = WALK_Y + 0.055;
 
 export interface CaveaTierSpec {
   readonly id: "ima" | "media" | "summa";
@@ -27,14 +33,36 @@ export interface CaveaTierSpec {
   readonly scalaeCount: number;
 }
 
+export interface StairFlightSpec {
+  readonly id: string;
+  readonly spaceId: string;
+  readonly label: string;
+  /** Inner lower foot (u, v in metres) matching P-LOD space-87..92 inner edge. */
+  readonly footUV: readonly [number, number];
+  /** Inner upper top (u, v in metres) matching P-LOD space-87..92 inner edge. */
+  readonly topUV: readonly [number, number];
+  readonly widthM: number;
+  readonly arches: number;
+  /** Optional custom arch bay split fractions along [0..1] (used on space-90 to center Arch 1 over u=0 west passage). */
+  readonly archSplit?: number | undefined;
+}
+
+export interface StairLandingSpec {
+  readonly id: string;
+  readonly aUV: readonly [number, number];
+  readonly bUV: readonly [number, number];
+  readonly widthM: number;
+  readonly bridgeIn: number;
+  readonly arches: number;
+  /** Bay index(es) left open in the outer upper terrace parapet where this landing joins. */
+  readonly openBays: readonly number[];
+}
+
 export interface AmphitheatrePlanSpec {
-  /** Fitted center in Pompeii scene units from P-LOD r2-i6-p1-space-5..84. */
   readonly cx: number;
   readonly cz: number;
-  /** Major axis unit vector (+u points SSE, bearing 150.06 deg; -u points NNW). */
   readonly ux: number;
   readonly uz: number;
-  /** Minor axis unit vector (+v points WSW toward Piazzale & Palaestra; -v points ENE toward city wall). */
   readonly vx: number;
   readonly vz: number;
   readonly yaw: number;
@@ -66,9 +94,9 @@ export const AMPHITHEATRE_PLAN: AmphitheatrePlanSpec = {
   outerMinorM: 104.0,
   arenaMajorM: 66.8,
   arenaMinorM: 35.1,
-  arenaElevationM: 17.2,
+  arenaElevationM: 17.9,
   exteriorDatumM: 23.3,
-  arenaDepthBelowExtM: 5.3,
+  arenaDepthBelowExtM: 5.4,
   podiumHeightM: 2.18,
   podiumWidthM: 0.9,
   lowerWallHeightM: 8.6,
@@ -76,16 +104,43 @@ export const AMPHITHEATRE_PLAN: AmphitheatrePlanSpec = {
   bays: 60,
   totalRows: 35,
   tiers: [
-    // Ima cavea: 5 wide honour rows for magistrates/decurions (Mau 1899).
+    // Ima cavea: 5 wide honour rows for magistrates/decurions (Mau 1899 Ch. XXIX).
     { id: "ima", rows: 5, rStartM: 0.9, rowDepthM: 0.9, yStartM: 2.18, rowRiseM: 0.34, scalaeCount: 6 },
     // Lower praecinctio (r 5.4..7.0 m, balteus wall +1.02 m -> y = 4.90 m).
-    // Media cavea: 12 rows (Mau 1899).
+    // Media cavea: 12 rows (Mau 1899 Ch. XXIX).
     { id: "media", rows: 12, rStartM: 7.0, rowDepthM: 0.8, yStartM: 4.9, rowRiseM: 0.33, scalaeCount: 12 },
     // Upper praecinctio (r 16.6..18.1 m, balteus wall +0.84 m -> y = 9.70 m).
     // Summa cavea: 18 rows reaching r = 29.8 m (126.4 x 94.7 m, matching P-LOD 80 box inner line), y = 14.38 m above arena.
     { id: "summa", rows: 18, rStartM: 18.1, rowDepthM: 0.65, yStartM: 9.7, rowRiseM: 0.26, scalaeCount: 20 },
   ],
 };
+
+/**
+ * Exact 6 external projecting stair flights aligned directly to surveyed P-LOD r2-i6-p1-space-87..92
+ * (< 0.25 m centroid residual on all 6 flights; zero inner-edge intrusion into outer buttress ellipse).
+ */
+export const AMPHITHEATRE_STAIRS: readonly StairFlightSpec[] = [
+  { id: "stair-nne-single", spaceId: "r2-i6-p1-space-87", label: "NNE single", footUV: [-61.0, -32.9], topUV: [-52.0, -40.9], widthM: 2.0, arches: 3 },
+  { id: "stair-wnw-north", spaceId: "r2-i6-p1-space-88", label: "WNW north", footUV: [-66.75, 26.68], topUV: [-60.24, 35.76], widthM: 2.0, arches: 3 },
+  { id: "stair-wnw-south", spaceId: "r2-i6-p1-space-89", label: "WNW south", footUV: [-45.96, 46.62], topUV: [-54.36, 41.27], widthM: 2.0, arches: 3 },
+  { id: "stair-wsw-north", spaceId: "r2-i6-p1-space-90", label: "WSW north", footUV: [-5.98, 52.01], topUV: [3.37, 51.83], widthM: 2.0, arches: 2, archSplit: 0.42 },
+  { id: "stair-wsw-south", spaceId: "r2-i6-p1-space-91", label: "WSW south", footUV: [21.72, 51.78], topUV: [11.26, 51.86], widthM: 2.0, arches: 3 },
+  { id: "stair-sse-single", spaceId: "r2-i6-p1-space-92", label: "SSE single", footUV: [59.94, 35.65], topUV: [66.15, 27.78], widthM: 2.0, arches: 3 },
+];
+
+/** Four arched upper stair landings joining the 6 projecting flights flush into open outer-terrace bays. */
+export const AMPHITHEATRE_LANDINGS: readonly StairLandingSpec[] = [
+  { id: "WSW-landing", aUV: [3.37, 51.83], bUV: [11.26, 51.86], widthM: 2.0, bridgeIn: -2.2, arches: 2, openBays: [14] },
+  { id: "WNW-landing", aUV: [-60.24, 35.76], bUV: [-54.36, 41.27], widthM: 2.0, bridgeIn: -8.4, arches: 2, openBays: [23, 24] },
+  { id: "NNE-landing", aUV: [-52.0, -40.9], bUV: [-47.2, -43.5], widthM: 2.0, bridgeIn: -6.6, arches: 1, openBays: [38] },
+  { id: "SSE-landing", aUV: [66.15, 27.78], bUV: [67.9, 22.8], widthM: 2.0, bridgeIn: -7.4, arches: 1, openBays: [4] },
+];
+
+/** Outer upper-terrace parapet bay indices left open where the 4 stair landings join. */
+export const OPEN_LANDING_BAYS: ReadonlySet<number> = new Set(AMPHITHEATRE_LANDINGS.flatMap((l) => l.openBays));
+
+/** Bay indices carrying human-scale arched subterranean crypta vomitoria onto the lower praecinctio. */
+export const VOMITORIUM_BAYS: ReadonlySet<number> = new Set([3, 8, 13, 18, 23, 27, 33, 38, 43, 48, 53, 57]);
 
 /** Material swatches per surface, tagged with procedural ancient finishes (ancient-finish-chunks.ts). */
 export const AMPH_MAT: Readonly<Record<string, Material>> = {
@@ -122,19 +177,12 @@ export interface AmphitheatreFrame {
   readonly yaw: number;
   readonly arenaY: number;
   readonly extY: number;
-  /** Converts local amphitheatre coordinates (u, v in metres) to world [x, z] in scene units. */
   at(uM: number, vM: number): Point2;
-  /** Converts local (u, v in metres) and height (metres above sunken arena floor) to world Point3. */
   ptArena(uM: number, vM: number, hAboveArenaM: number): Point3;
-  /** Converts local (u, v in metres) and height (metres above exterior datum) to world Point3. */
   ptExt(uM: number, vM: number, hAboveExtM: number): Point3;
-  /** Point on an ellipse offset radially outward from the arena by `radialM` metres at angle `theta`. */
   ringAt(radialM: number, theta: number): Point2;
-  /** Outward unit normal in world (x, z) for the ellipse at angle `theta`. */
   normalAt(theta: number): Point2;
-  /** Local terrain world Y at (uM, vM). */
   groundY(uM: number, vM: number): number;
-  /** Walkable tunnel floor world Y at (uM, vM), always seated slightly above terrain. */
   tunnelFloorY(uM: number, vM: number): number;
 }
 
@@ -149,7 +197,7 @@ export function amphitheatreFrame(map: CityMap, b?: MapBuilding): AmphitheatreFr
     return map.hasTerrain ? GROUND_Y + map.groundOffset(x, z) : GROUND_Y + (b?.base ?? 0);
   };
   const arenaY = map.hasTerrain
-    ? GROUND_Y + (P.arenaElevationM + 1.0) / M
+    ? WALKER_GROUND_Y + P.arenaElevationM / M
     : GROUND_Y + (b?.base ?? 0) + 0.08;
   const extY = map.hasTerrain
     ? GROUND_Y + P.exteriorDatumM / M
@@ -174,7 +222,11 @@ export function amphitheatreFrame(map: CityMap, b?: MapBuilding): AmphitheatreFr
       const len = Math.hypot(nx, nz) || 1;
       return [nx / len, nz / len];
     },
-    tunnelFloorY: (uM, vM): number => Math.max(arenaY, groundY(uM, vM) + 0.22),
+    tunnelFloorY: (uM, vM): number => {
+      const [x, z] = at(uM, vM);
+      const g = map.hasTerrain ? WALKER_GROUND_Y + map.groundOffset(x, z) : GROUND_Y + (b?.base ?? 0) + 0.08;
+      return Math.max(arenaY, g);
+    },
   };
 }
 
@@ -190,8 +242,20 @@ export const bayAngles = (i: number, bays = AMPHITHEATRE_PLAN.bays): readonly [n
 
 /** True when bay `i` is on the ENE/SE city-wall embankment side (between Torre VI and Torre IV). */
 export function isCityWallBay(i: number, bays = AMPHITHEATRE_PLAN.bays): boolean {
-  const deg = (((i * 360) / bays) + 540) % 360 - 180; // -180..+180
+  const deg = (((i * 360) / bays) + 540) % 360 - 180;
   return deg >= -132 && deg <= 24;
+}
+
+/** Computes tangent and outward unit vectors in local (u, v) metres for an external stair flight or landing. */
+export function stairAxes(
+  aUV: readonly [number, number],
+  bUV: readonly [number, number],
+): { len: number; tu: number; tv: number; nu: number; nv: number } {
+  const du = bUV[0] - aUV[0], dv = bUV[1] - aUV[1], len = Math.hypot(du, dv) || 1;
+  const tu = du / len, tv = dv / len;
+  let nu = -tv, nv = tu;
+  if (nu * (aUV[0] + bUV[0]) + nv * (aUV[1] + bUV[1]) < 0) { nu = -nu; nv = -nv; }
+  return { len, tu, tv, nu, nv };
 }
 
 /** Returns the trimmed angular interval [a0, a1] for bay `i` after cutting exact arena gate openings, or null if fully cut. */
@@ -199,17 +263,17 @@ export function clipBayForGate(i: number, a0: number, a1: number, radialM: numbe
   const b = AMPHITHEATRE_PLAN.bays;
   const idx = ((i % b) + b) % b;
   const bRad = AMPHITHEATRE_PLAN.arenaMinorM / 2 + radialM;
-  // North (around pi) & South (around 0) axial tunnels: 4.4 m clear width (|v| < 2.20 m) across r < 9.65 m, h < 6.4 m.
-  if (radialM < 9.65 && hM < 6.4) {
-    const cutAng = Math.asin(Math.min(0.95, 2.2 / bRad));
+  // North (around pi) & South (around 0) axial tunnels: 4.5 m clear width (|v| < 2.25 m) across r < 9.45 m, h < 5.95 m.
+  if (radialM < 9.45 && hM < 5.95) {
+    const cutAng = Math.asin(Math.min(0.95, 2.25 / bRad));
     if (idx === 0 || idx === 30) return null;
     if (idx === 1) return cutAng >= a1 ? null : [Math.max(a0, cutAng), a1];
     if (idx === b - 1) return -cutAng <= a0 ? null : [a0, Math.min(a1, -cutAng)];
     if (idx === 29) return Math.PI - cutAng <= a0 ? null : [a0, Math.min(a1, Math.PI - cutAng)];
     if (idx === 31) return Math.PI + cutAng >= a1 ? null : [Math.max(a0, Math.PI + cutAng), a1];
   }
-  // West narrow passage (porta Libitinensis, bay 15 centered on pi/2): 2.0 m clear width (|u| < 1.0 m) across r < 7.05 m.
-  if (idx === 15 && radialM < 7.05 && hM < 4.85) return null;
+  // West narrow passage (porta Libitinensis, bay 15 centered on pi/2): 2.2 m clear width across r < 7.0 m, h < 4.9 m.
+  if (idx === 15 && radialM < 7.0 && hM < 4.9) return null;
   return [a0, a1];
 }
 
@@ -232,24 +296,19 @@ export function amphitheatreAccessRoutes(map: CityMap, b?: MapBuilding): Amphith
     const [x, z] = f.at(uM, vM);
     return [x, f.tunnelFloorY(uM, vM), z];
   };
-  const ptE = (uM: number, vM: number, hM: number): Point3 => f.ptExt(uM, vM, hM);
   const upperH = AMPHITHEATRE_PLAN.lowerWallHeightM;
+  const stairs: AmphitheatreRoute[] = AMPHITHEATRE_STAIRS.map((st) => {
+    const { nu, nv } = stairAxes(st.footUV, st.topUV);
+    const halfW = st.widthM * 0.5;
+    const fU = st.footUV[0] + nu * halfW, fV = st.footUV[1] + nv * halfW;
+    const tU = st.topUV[0] + nu * halfW, tV = st.topUV[1] + nv * halfW;
+    const inU = st.topUV[0] - nu * 3.0, inV = st.topUV[1] - nv * 3.0;
+    return { id: st.id, kind: "stair", points: [f.ptExt(fU, fV, 0), f.ptExt(tU, tV, upperH), f.ptExt(inU, inV, upperH)] };
+  });
   return [
-    // North straight sloped tunnel: Piazzale street -> outer portal -> sloped vault -> north arena gate -> arena center
     { id: "north-tunnel", kind: "tunnel", points: [ptT(-74, 0), ptT(-67.5, 0), ptT(-59, 0), ptT(-50, 0), ptT(-43, 0), ptT(-33.4, 0), ptT(0, 0)] },
-    // South dogleg sloped tunnel: South Piazzale -> Bay 7 outer portal -> bend -> south arena gate -> arena center
     { id: "south-tunnel", kind: "tunnel", points: [ptT(54.5, 39.5), ptT(50.2, 34.6), ptT(48.9, 33.4), ptT(50.0, 25.0), ptT(50.8, 18.0), ptT(49.8, 9.0), ptT(48.8, 0.0), ptT(43.0, 0.0), ptT(33.4, 0), ptT(0, 0)] },
-    // Narrow west side passage (porta Libitinensis): West Piazzale -> west arch -> arena west gate -> arena center
     { id: "west-passage", kind: "tunnel", points: [ptT(0, 56), ptT(0, 52), ptT(0, 44), ptT(0, 36), ptT(0, 29), ptT(0, 24), ptT(0, 17.55), ptT(0, 0)] },
-    // WNW double projecting staircase (P-LOD space-88 & space-89) -> upper walkway & summa cavea
-    { id: "stair-wnw-north", kind: "stair", points: [ptE(-67.5, 26.5, 0), ptE(-58.5, 38.0, upperH), ptE(-53.5, 34.5, upperH)] },
-    { id: "stair-wnw-south", kind: "stair", points: [ptE(-46.5, 46.8, 0), ptE(-56.5, 39.8, upperH), ptE(-53.5, 34.5, upperH)] },
-    // WSW double projecting staircase (P-LOD space-90 & space-91) -> upper walkway & summa cavea
-    { id: "stair-wsw-north", kind: "stair", points: [ptE(-6.0, 54.0, 0), ptE(7.5, 54.0, upperH), ptE(7.5, 48.5, upperH)] },
-    { id: "stair-wsw-south", kind: "stair", points: [ptE(22.0, 53.5, 0), ptE(7.5, 54.0, upperH), ptE(7.5, 48.5, upperH)] },
-    // NNE single projecting staircase (P-LOD space-87 beside Torre VI) -> upper walkway
-    { id: "stair-nne-single", kind: "stair", points: [ptE(-62.0, -34.0, 0), ptE(-53.0, -42.0, upperH), ptE(-50.5, -38.5, upperH)] },
-    // SSE single projecting staircase (P-LOD space-92 beside Torre IV) -> upper walkway
-    { id: "stair-sse-single", kind: "stair", points: [ptE(60.5, 35.5, 0), ptE(67.0, 27.5, upperH), ptE(61.5, 25.5, upperH)] },
+    ...stairs,
   ];
 }

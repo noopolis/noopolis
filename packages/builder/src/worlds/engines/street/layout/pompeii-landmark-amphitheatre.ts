@@ -12,7 +12,10 @@ import {
 } from "./pompeii-amphitheatre-plan.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export { AMPHITHEATRE_PLAN, amphitheatreAccessRoutes, amphitheatreFrame } from "./pompeii-amphitheatre-plan.ts";
+export {
+  AMPHITHEATRE_LANDINGS, AMPHITHEATRE_PLAN, AMPHITHEATRE_STAIRS, OPEN_LANDING_BAYS, VOMITORIUM_BAYS,
+  WALKER_GROUND_Y, amphitheatreAccessRoutes, amphitheatreFrame, stairAxes,
+} from "./pompeii-amphitheatre-plan.ts";
 
 /** Peak height in scene units above exterior datum (parapet + velarium masts). */
 export const AMPHITHEATRE_TOP = 6.6;
@@ -25,9 +28,14 @@ export function drawAmphitheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
   return f.extY + mToU(P.summaParapetTopAboveExtM + 3.0);
 }
 
-/** Street-side entrance at the North axial tunnel mouth facing Piazzale dell'Anfiteatro (joins OSM w[42]/w[151]). */
+/**
+ * Arena-edge entry at the inner mouth of the West passage (porta Libitinensis, u = 0, v = 17.55 m):
+ * pins the walk curb onto the sunken arena network so residents from the Forum/north enter through the
+ * North vaulted tunnel across the arena, while visitors from Palaestra Grande walk past the WSW stairs
+ * and down the sloped West passage into the arena.
+ */
 export function amphitheatreEntry(map: CityMap, b: MapBuilding): Point2 {
-  return amphitheatreFrame(map, b).at(-69.5, 0);
+  return amphitheatreFrame(map, b).at(0, P.arenaMinorM / 2);
 }
 
 /** World AABB covering the surveyed 135 x 104 m ellipse, all 4 external staircases and tunnel street approaches. */
@@ -38,7 +46,7 @@ export function amphitheatreBounds(map: CityMap, b: MapBuilding): readonly [numb
     pts.push(f.ringAt(36.0, (i / 16) * TAU));
   }
   const extras: readonly (readonly [number, number])[] = [
-    [-74, 0], [56, 44], [0, 57], [-70, 26], [-45, 49], [-7, 56], [23, 56], [-64, -44], [69, 38],
+    [-75, 0], [56, 44], [0, 58], [-70, 28], [-56, 44], [-46, 50], [-7, 56], [23, 56], [-64, -44], [70, 38],
   ];
   for (const [u, v] of extras) pts.push(f.at(u, v));
   return boxOf(pts);
