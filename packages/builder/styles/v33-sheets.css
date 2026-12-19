@@ -265,6 +265,9 @@ button.v33-spec-row:hover { background: var(--soft); }
   .shell .inspector.v33-sheet .v33-sheet-head { min-height: 52px; padding: var(--space-1); }
   .inspector.v33-sheet[data-v33-sheet="person"] .ds-panel-content { gap: 7px; padding: 9px; }
   .shell .inspector.v33-sheet .v33-row { gap: 6px; padding: 7px; }
+  .government-panel.v33-sheet[data-v33-view="hub"] .government-scroll { gap: 7px; padding: 9px; }
+  .government-panel.v33-sheet[data-v33-view="hub"] .v33-tiles { gap: 7px; }
+  .government-panel.v33-sheet[data-v33-view="hub"] .v33-tiles .v33-row b { font-size: var(--text-label); }
 }
 
 /* V33 Place hub (Design-Board hardware.jpg): a 136px picture with its hours, then rows. */
