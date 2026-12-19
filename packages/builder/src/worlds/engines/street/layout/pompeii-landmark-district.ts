@@ -10,7 +10,8 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { romanStaffRooms, room } from "./city-map-rooms.ts";
-import { centralBathsCutaway, drawCentralBathsUnfinished, palaestraBathsCutaway } from "./pompeii-baths-interiors.ts";
+import { palaestraBathsCutaway } from "./pompeii-baths-interiors.ts";
+import { centralBathsCutaway, drawCentralBathsUnfinished } from "./pompeii-central-baths.ts";
 import { templeFixtures } from "./pompeii-landmark-interiors.ts";
 import { samnitePalaestraCutaway } from "./pompeii-palaestra-interiors.ts";
 import { inscribedRect, openStaffRooms, pompeiiBathsOpenFinish, pompeiiLeisureOpenFinish } from "./pompeii-work-leisure-kit.ts";
@@ -18,7 +19,7 @@ import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiCivicFinish } from "./ski
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
-export { drawCentralBathsUnfinished as drawCentralBaths } from "./pompeii-baths-interiors.ts";
+export { drawCentralBathsUnfinished as drawCentralBaths } from "./pompeii-central-baths.ts";
 export { inscribedRect } from "./pompeii-work-leisure-kit.ts";
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>

@@ -33,7 +33,8 @@ import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 import { STABIAN_BATH_YAW, drawForumBaths, drawStabianBaths } from "./pompeii-landmark-baths.ts";
-import { forumBathCutaway, stabianBathCutaway } from "./pompeii-baths-interiors.ts";
+import { forumBathCutaway } from "./pompeii-forum-baths.ts";
+import { stabianBathCutaway } from "./pompeii-stabian-baths.ts";
 import { palaestraGrandeCutaway, quadriporticusCutaway, quadriporticusEntry } from "./pompeii-palaestra-interiors.ts";
 import { castellumAquaeCutaway, largeTheatreCutaway, odeonCutaway } from "./pompeii-theatre-castellum-interiors.ts";
 import { pompeiiWorkLabels } from "./pompeii-work-house-fittings.ts";
