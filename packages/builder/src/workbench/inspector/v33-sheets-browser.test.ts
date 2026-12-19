@@ -192,15 +192,28 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await inspector.locator('[data-v33-person-nav="overview"]').click();
       assert.equal(await inspector.getAttribute("data-v33-view"), "overview");
 
-      // Open a Place via Project outline and verify Place V33 hero + resident strip.
+      // Open a Place via Project outline: the V33 Place sheet is a picture and three rows, no tab strip.
       await page.getByRole("button", { name: "Show project outline" }).click();
       const outline = page.getByRole("complementary", { name: "Project outline" });
       await outline.waitFor({ state: "visible" });
       await outline.locator('[data-section="organization"]').getByRole("button", { name: /^Oude Kerk/ }).first().click();
       await page.locator('#inspector[data-v33-sheet="place"]').waitFor({ state: "visible" });
-      await inspector.locator(".v33-place-hero").waitFor({ state: "visible" });
-      await inspector.locator(".v33-resident-strip").waitFor({ state: "visible" });
+      assert.equal(await inspector.getAttribute("data-v33-view"), "hub");
+      await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
+      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "people", "what-if"]);
+      assert.equal(await inspector.locator('[role="tablist"], .v33-place-hero, .v33-resident-strip').count(), 0, "hub keeps the old tab stack out");
+      const placeBox = await inspector.boundingBox();
+      assert.ok(placeBox && Math.abs(placeBox.width - 424) <= 1, "Place sheet is 424 wide");
       assert.deepEqual(await axeViolations(page), [], "Place sheet dark AA");
+      // Settings opens the place's sections with a way back; People opens its members.
+      await inspector.locator('[data-v33-place-nav="settings"]').click();
+      await inspector.locator('[role="tablist"]').waitFor({ state: "visible" });
+      await inspector.getByRole("button", { name: /^Back to Oude Kerk/ }).click();
+      await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
+      await inspector.locator('[data-v33-place-nav="people"]').click();
+      await page.waitForFunction(() => document.querySelector("#inspector")?.getAttribute("data-v33-view") === "members");
+      await inspector.getByRole("button", { name: /^Back to Oude Kerk/ }).click();
+      await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
 
       // Open Civic / Government sheet via Build dock and verify V33 chain, constitution summary, and rules.
       await page.locator('[data-v33-tool="build"]').click();
