@@ -152,7 +152,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Antonia Crispina", stratum: "P", role: "Titulus Deaconess", place: "tr-domus-san-crisogono", mode: "Walk", trait: "Curious", civicRole: "civis", fountain: "tr-campus-codetanus" },
     { name: "Decimus Larcius Balneator", stratum: "M", role: "Neighbourhood Bath Keeper", place: "tr-balnea-ampelidis", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
   ] },
-  { id: "domus-farnesina", name: "Domus della Farnesina", district: "transtiberim", address: "Ripa Septimiana 3", kind: "domus", members: [
+  { id: "insula-via-aurelia", name: "Insula Viae Aureliae", district: "transtiberim", address: "Via Aurelia 18", kind: "insula", members: [
     { name: "Lucius Arruntius Vinarius", stratum: "M", role: "Chief Wine Importer", place: "tr-cella-vinaria-nova", mode: "Horse", trait: "Methodical", civicRole: "civis", baths: true },
     { name: "Arruntia Paulina", stratum: "P", role: "Custodian of Furrina", place: "tr-lucus-furrinae", mode: "Walk", trait: "Observant", civicRole: "civis" },
     { name: "Pamphilus (Cellar Freedman)", stratum: "F", role: "Dolia Cooper & Gauger", place: "tr-cella-vinaria-nova", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "tr-campus-codetanus" },
@@ -172,7 +172,7 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-suburana", "insula-iugaria", "Aulus Caecilius Fullo cleans the ceremonial togas of the Forum magistrates."],
   ["insula-aracoeli", "insula-via-lata", "Marcus Vipsanius Librarius supplies manuscripts to Caecilia Faustina at the Porticus Octaviae libraries."],
   ["insula-giulio-romano", "vicus-caprarius", "Titus Statilius Annonarius inspects grain deliveries from Lucius Volusius Horrearius at Horrea San Paolo."],
-  ["insula-portuensis", "domus-farnesina", "Titus Vibius Molitor coordinates nightly flour and wine wagon runs through Porta Portuensis with Lucius Arruntius Vinarius."],
+  ["insula-portuensis", "insula-via-aurelia", "Titus Vibius Molitor coordinates nightly flour and wine wagon runs through Porta Portuensis with Lucius Arruntius Vinarius."],
   ["insula-santa-cecilia", "transtiberim-fur-insula", "Quintus Turranius Coriarius and Gaius Sulpicius Sebaciarius keep the Coriaria Septimiana vat yards safe from night fires."],
 ];
 

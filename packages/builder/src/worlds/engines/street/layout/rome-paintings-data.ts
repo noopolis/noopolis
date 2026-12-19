@@ -190,8 +190,7 @@ export const ROME_WALL_BINDINGS: readonly WallPaintingBinding[] = [
   { surfaceId: "insula-aracoeli/piano-nobile/wall/west", address: "Insula dell'Ara Coeli", style: "fourth-red-yellow", status: "reconstructed", source: "Packer 1968", notes: "Red/yellow linear painted plaster in 2nd-floor cenaculum" },
   { surfaceId: "vicus-caprarius/domus/wall/south", address: "Vicus Caprarius Insula", style: "fourth-yellow-white", status: "excavated", source: "Insler / Vicus Caprarius excavation", notes: "Painted plaster & marble dado in Severan/4th-c. domus" },
   { surfaceId: "saepta-julia/portico/wall/west", address: "Saepta Julia", style: "second", status: "reconstructed", source: "Cassius Dio 53.27", notes: "Argonaut myth mural panels along Porticus Argonautarum" },
-  { surfaceId: "casa-farnesina/cubiculum/wall/north", address: "Casa della Farnesina", style: "fourth-red-yellow", status: "excavated", source: "Palazzo Massimo Farnesina frescoes (facts)", notes: "Third-Style Pompeian red and white painted plaster panels" },
-  { surfaceId: "insula-santa-cecilia/cenaculum/wall/east", address: "Insula Santa Cecilia", style: "fourth-yellow-white", status: "excavated", source: "Santa Cecilia crypt excavations", notes: "Painted domestic plaster & household lararium niche" },
+  { surfaceId: "insula-santa-cecilia/cenaculum/wall/east", address: "Insula Santa Cecilia", style: "fourth-yellow-white", status: "reconstructed", source: "Santa Cecilia crypt excavations", notes: "Painted domestic plaster & household lararium niche" },
 ];
 
 export const ROME_FLOOR_BINDINGS: readonly FloorPaintingBinding[] = [
@@ -200,7 +199,7 @@ export const ROME_FLOOR_BINDINGS: readonly FloorPaintingBinding[] = [
   { surfaceId: "insula-aracoeli/piano-nobile/floor", address: "Insula dell'Ara Coeli", kind: "mosaic-bw", status: "reconstructed", source: "Ostia/Rome insula typology", notes: "Black-and-white geometric tesserae mosaic in piano nobile" },
   { surfaceId: "fullonica-teatro-marcello/court/floor", address: "Fullonica Teatro di Marcello", kind: "cocciopesto", status: "excavated", source: "Flohr 2013", notes: "Waterproof crushed-terracotta opus signinum working floor" },
   { surfaceId: "excubitorium-vigilum/court/floor", address: "Excubitorium Cohortis VII Vigilum", kind: "mosaic-bw", status: "excavated", source: "Extant 1866 excavation", notes: "Black-and-white marine creatures tesserae mosaic surrounding hexagonal fountain" },
-  { surfaceId: "coriaria-septimiana/vat-yard/floor", address: "Coriaria Septimiana", kind: "cocciopesto", status: "excavated", source: "Santa Cecilia / Coriaria excavations", notes: "Waterproof crushed-terracotta cocciopesto around circular tanning vats" },
+  { surfaceId: "coriaria-septimiana/vat-yard/floor", address: "Coriaria Septimiana", kind: "cocciopesto", status: "reconstructed", source: "Pompeii Tannery I.5.2 comparative typology", notes: "Waterproof crushed-terracotta cocciopesto around circular tanning vats" },
   { surfaceId: "domus-san-crisogono/aula/floor", address: "Domus San Crisogono", kind: "opus-sectile", status: "excavated", source: "Krautheimer / S. Crisogono crypt", notes: "Constantinian polychrome marble opus sectile assembly floor" },
 ];
 

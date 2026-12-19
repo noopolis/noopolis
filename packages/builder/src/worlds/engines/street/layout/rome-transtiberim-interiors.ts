@@ -1,7 +1,7 @@
 // Bespoke cutaway interior fixtures for AD 320 Transtiberim and Insula Tiberina landmarks (pure CitySolids):
 // - Temple of Aesculapius: marble cella, standing Aesculapius with serpent staff, incubation couches & sacred well.
-// - Sanctuary of the Syrian Gods (Lucus Furrinae): sacred spring court, western apsidal hall with Jupiter
-//   Heliopolitanus & flanking bulls + Atargatis, and eastern octagonal mystery chapel with Chronos-Aion & Osiris.
+// - Sanctuary of the Syrian Gods (Lucus Furrinae, AD 320 Phase 2): sacred spring court, Antonine shrine with Jupiter
+//   Heliopolitanus & flanking bulls + Atargatis, sacrificial altar & CIL VI 422 votive stelae (no AD 360 chapel).
 // - Excubitorium Cohortis VII Vigilum: B&W marine mosaic court, hexagonal fountain, lararium, fire-pump & plunge bath.
 // - Constantinian San Crisogono hall church, Balnea Ampelidis baths, workshops (tannery/watermill/wine-horrea),
 //   fortified Aurelian gates, and multi-storey insulae. Zero pews, zero modern desks, zero modern monitors.
@@ -106,7 +106,8 @@ export function aesculapiusFixtures(frame: PlaceFrame): FloorFixtures[] {
   }];
 }
 
-/** Sanctuary of the Syrian Gods (Lucus Furrinae) cutaway: central spring, west Jupiter Heliopolitanus apse & east octagonal chapel. */
+/** Sanctuary of the Syrian Gods (Lucus Furrinae, AD 320 Antonine/Severan Phase 2) cutaway: central spring of Nymph
+ *  Furrina, western Antonine shrine with Jupiter Heliopolitanus & bulls + Atargatis, and eastern sacrificial altar. */
 export function lucusFurrinaeFixtures(frame: PlaceFrame): FloorFixtures[] {
   const L = ROME_MARBLE_LOOK, B = ROME_BRICK_LOOK, S = ROME_STONES;
   const { minX, maxX, minZ, maxZ } = ringBounds(frame.rings);
@@ -115,19 +116,18 @@ export function lucusFurrinaeFixtures(frame: PlaceFrame): FloorFixtures[] {
   const m = citySolids();
   const trav = ancientPaint("limestone", L.stone);
   const marble = ancientPaint("whiteMarble", L.marble);
-  const brick = ancientPaint("latericium", B.brick);
-  const basalt = ancientPaint("basalt", "#3b3a38");
+  const bronze = ancientPaint("bronze", S.bronze);
   const gilt = ancientPaint("bronze", S.giltBronze);
   const porphyry = ancientPaint("colouredMarble", S.porphyry);
 
-  // Travertine sanctuary court pavement + central sacred spring basin of nymph Furrina.
+  // Travertine temenos court pavement + central marble-rimmed sacred spring basin of Nymph Furrina.
   m.ground(cx, cz, spanX, spanZ, FLOOR + 0.004, trav);
   if (fitsBox(frame.rings, cx, cz, 2.2, 2.2)) {
     lathe(m, cx, cz, [[0.92, FLOOR], [0.92, FLOOR + 0.44], [0.76, FLOOR + 0.44]], 12, marble);
     m.oval(cx, FLOOR + 0.38, cz, 0.72, 0.72, B.water, 12);
   }
 
-  // Western apsidal cult hall (-x): enthroned Jupiter Heliopolitanus flanked by two marble bulls + Atargatis!
+  // Western Antonine shrine dais (-x): enthroned Jupiter Heliopolitanus flanked by two marble bulls + Atargatis.
   const westX = minX + Math.min(2.4, spanX * 0.22);
   if (fitsBox(frame.rings, westX, cz, 2.0, 2.6)) {
     m.box(westX, FLOOR, cz, 1.75, 0.36, 2.4, porphyry);
@@ -135,7 +135,6 @@ export function lucusFurrinaeFixtures(frame: PlaceFrame): FloorFixtures[] {
       at: [westX, cz], y: FLOOR + 0.36, yaw: 0, heightM: 2.9,
       body: marble, drapery: gilt, throne: marble, accent: gilt, headgear: "modius", pedestalH: 0.45, pedestalStone: trav,
     });
-    // Flanking sacred bulls of Hadad / Jupiter Heliopolitanus.
     for (const side of [-1, 1] as const) {
       const bz = cz + side * 0.82;
       m.box(westX + 0.28, FLOOR + 0.36, bz, 0.52, 0.46, 0.28, marble);
@@ -149,29 +148,24 @@ export function lucusFurrinaeFixtures(frame: PlaceFrame): FloorFixtures[] {
     }
   }
 
-  // Eastern octagonal mystery chapel (+x): low octagonal masonry curb, triangular altar, gilded Chronos-Aion & basalt Osiris!
-  const eastX = maxX - Math.min(2.6, spanX * 0.24);
-  if (fitsBox(frame.rings, eastX, cz, 2.8, 2.8)) {
-    lathe(m, eastX, cz, [[1.35, FLOOR], [1.35, FLOOR + 0.24]], 8, brick);
-    m.oval(eastX, FLOOR + 0.25, cz, 1.18, 1.18, marble, 8);
-    // Triangular mystery altar at centre + gilded bronze serpent-wrapped Chronos-Aion + dark basalt Osiris!
-    lathe(m, eastX, cz, [[0.42, FLOOR + 0.25], [0.42, FLOOR + 0.72]], 3, marble);
-    standingStatue(m, {
-      at: [eastX + 0.45, cz - 0.48], y: FLOOR + 0.25, yaw: Math.PI, heightM: 2.0,
-      pose: "standing", attribute: "serpent-staff", body: gilt, accent: gilt, pedestalH: 0.35, pedestalStone: marble,
-    });
-    standingStatue(m, {
-      at: [eastX + 0.45, cz + 0.48], y: FLOOR + 0.25, yaw: Math.PI, heightM: 2.0,
-      pose: "draped", attribute: "sceptre", body: basalt, accent: gilt, pedestalH: 0.35, pedestalStone: marble,
-    });
+  // Eastern temenos forecourt (+x): carved marble sacrificial altar, votive stelae (CIL VI 422) & warm bronze braziers.
+  const eastX = maxX - Math.min(2.4, spanX * 0.22);
+  if (fitsBox(frame.rings, eastX, cz, 2.2, 2.6)) {
+    m.box(eastX, FLOOR, cz, 1.05, 0.62, 1.05, marble);
+    m.box(eastX, FLOOR + 0.62, cz, 1.2, 0.14, 1.2, trav);
+    for (const side of [-1, 1] as const) {
+      m.box(eastX + 0.3, FLOOR, cz + side * 1.15, 0.36, 1.15, 0.22, marble);
+      m.box(eastX - 0.45, FLOOR, cz + side * 0.92, 0.34, 0.64, 0.34, bronze);
+      m.box(eastX - 0.45, FLOOR + 0.64, cz + side * 0.92, 0.22, 0.14, 0.22, illuminated("#ffba5a"));
+    }
   }
 
   return [{
     faces: m.faces,
     labels: [
-      { name: "Jupiter Heliopolitanus Apse", at: [westX, 1.5, cz] },
+      { name: "Antonine Shrine of Jupiter Heliopolitanus", at: [westX, 1.5, cz] },
       { name: "Spring of Nymph Furrina", at: [cx, 0.9, cz] },
-      { name: "Octagonal Chapel (Chronos-Aion & Osiris)", at: [eastX, 1.4, cz] },
+      { name: "Sacrificial Altar & Votive Stelae", at: [eastX, 1.2, cz] },
     ],
   }];
 }
@@ -180,11 +174,14 @@ export function lucusFurrinaeFixtures(frame: PlaceFrame): FloorFixtures[] {
 export function excubitoriumFixtures(frame: PlaceFrame): FloorFixtures[] {
   const B = ROME_BRICK_LOOK, L = ROME_MARBLE_LOOK, S = ROME_STONES;
   const { minX, maxX, minZ, maxZ } = ringBounds(frame.rings);
+  // Test against the outer shell rectangle so bridged courtyard rings never reject the central mosaic or fountain!
+  const fitsRect = (x: number, z: number, w: number, d: number): boolean =>
+    x - w / 2 >= minX + 0.1 && x + w / 2 <= maxX - 0.1 && z - d / 2 >= minZ + 0.1 && z + d / 2 <= maxZ - 0.1;
   const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
   const spanX = Math.max(4, maxX - minX - 0.8), spanZ = Math.max(3, maxZ - minZ - 0.8);
   const m = citySolids();
-  const whiteTess = ancientPaint("tesserae", "#e8e2d4");
-  const blackTess = ancientPaint("basalt", "#3c3b3a");
+  const whiteTess = ancientPaint("tesserae", "#ebe5d7");
+  const blackTess = ancientPaint("basalt", "#323130");
   const brick = ancientPaint("latericium", B.brick);
   const trav = ancientPaint("limestone", B.trim);
   const marble = ancientPaint("whiteMarble", L.marble);
@@ -192,43 +189,59 @@ export function excubitoriumFixtures(frame: PlaceFrame): FloorFixtures[] {
   const gilt = ancientPaint("bronze", S.giltBronze);
   const timber = ancientPaint("timber", B.timber);
 
-  // Black-and-white marine mosaic courtyard floor (checker tesserae bands).
+  // Excavated black-and-white marine mosaic courtyard floor: white tessera ground, dark basalt frame & marine checker band.
   m.ground(cx, cz, spanX, spanZ, FLOOR + 0.004, whiteTess);
-  for (let ix = -2; ix <= 2; ix++) {
-    for (let iz = -1; iz <= 1; iz++) {
-      if (((ix + iz) & 1) !== 0) continue;
-      const tx = cx + ix * 1.15, tz = cz + iz * 1.15;
-      if (fitsBox(frame.rings, tx, tz, 0.9, 0.9)) m.ground(tx, tz, 0.82, 0.82, FLOOR + 0.01, blackTess);
+  const courtW = Math.min(5.6, spanX * 0.5), courtD = Math.min(4.6, spanZ * 0.48);
+  if (fitsRect(cx, cz, courtW, courtD)) {
+    // Dark outer border framing the marine mosaic carpet around the hexagonal fountain.
+    m.ground(cx, cz - courtD * 0.46, courtW, 0.24, FLOOR + 0.009, blackTess);
+    m.ground(cx, cz + courtD * 0.46, courtW, 0.24, FLOOR + 0.009, blackTess);
+    m.ground(cx - courtW * 0.46, cz, 0.24, courtD, FLOOR + 0.009, blackTess);
+    m.ground(cx + courtW * 0.46, cz, 0.24, courtD, FLOOR + 0.009, blackTess);
+    for (let ix = -2; ix <= 2; ix++) {
+      for (let iz = -2; iz <= 2; iz++) {
+        if (ix === 0 && iz === 0) continue;
+        if (((ix + iz) & 1) !== 0) continue;
+        const tx = cx + ix * 0.92, tz = cz + iz * 0.78;
+        if (fitsRect(tx, tz, 0.68, 0.6)) m.ground(tx, tz, 0.62, 0.54, FLOOR + 0.011, blackTess);
+      }
+    }
+    // Four corner brick courtyard arcade piers framing the open central impluvium court.
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-1, 1] as const) {
+        m.box(cx + sx * (courtW * 0.52), FLOOR, cz + sz * (courtD * 0.52), 0.34, 1.35, 0.34, brick);
+      }
     }
   }
-  // Central hexagonal fountain basin!
-  if (fitsBox(frame.rings, cx, cz, 1.8, 1.8)) {
-    lathe(m, cx, cz, [[0.82, FLOOR], [0.82, FLOOR + 0.44], [0.68, FLOOR + 0.44]], 6, trav);
-    m.oval(cx, FLOOR + 0.38, cz, 0.64, 0.64, B.water, 6);
+  // Central hexagonal marble-rimmed fountain basin filled with clear turquoise water!
+  if (fitsRect(cx, cz, 2.0, 2.0)) {
+    lathe(m, cx, cz, [[0.94, FLOOR], [0.94, FLOOR + 0.48], [0.76, FLOOR + 0.48]], 6, marble);
+    m.oval(cx, FLOOR + 0.42, cz, 0.74, 0.74, B.water, 6);
+    lathe(m, cx, cz, [[0.18, FLOOR + 0.42], [0.14, FLOOR + 0.72]], 6, trav);
   }
-  // Brick-and-terracotta arched Lararium shrine with bronze Genius statue at -x wall.
-  const larX = minX + Math.min(1.6, spanX * 0.18);
-  if (fitsBox(frame.rings, larX, cz, 1.2, 1.6)) {
+  // Brick-and-terracotta arched Lararium shrine with bronze Genius statue on west courtyard side.
+  const larX = minX + Math.min(1.6, spanX * 0.16);
+  if (fitsRect(larX, cz, 1.2, 1.6)) {
     m.box(larX, FLOOR, cz, 0.92, 1.25, 1.35, brick);
     m.box(larX, FLOOR + 1.25, cz, 1.05, 0.18, 1.48, marble);
     standingStatue(m, {
-      at: [larX + 0.62, cz], y: FLOOR, yaw: 0, heightM: 1.7,
+      at: [larX + 0.64, cz], y: FLOOR, yaw: 0, heightM: 1.7,
       pose: "draped", attribute: "patera", body: bronze, accent: gilt, pedestalH: 0.45, pedestalStone: trav,
     });
   }
-  // Vigiles fire-fighting equipment rack: bronze force pump (sipho), pitch-lined water buckets (hamae) & ladder!
-  const eqX = maxX - Math.min(1.8, spanX * 0.2);
-  if (fitsBox(frame.rings, eqX, cz - spanZ * 0.22, 1.5, 0.9)) {
+  // Vigiles fire-fighting equipment rack: bronze force pump (sipho), pitch-lined water buckets (hamae) & watch lamp.
+  const eqX = maxX - Math.min(1.8, spanX * 0.18);
+  if (fitsRect(eqX, cz - spanZ * 0.22, 1.5, 0.9)) {
     m.box(eqX, FLOOR, cz - spanZ * 0.22, 1.15, 0.56, 0.56, bronze);
     m.box(eqX, FLOOR + 0.56, cz - spanZ * 0.22, 0.24, 0.42, 0.24, gilt);
     for (let k = -1; k <= 1; k++) {
       lathe(m, eqX + k * 0.36, cz + spanZ * 0.22, [[0.14, FLOOR], [0.16, FLOOR + 0.34]], 8, timber);
     }
   }
-  // Small Vigiles plunge bath room in corner.
-  const bathZ = cz + spanZ * 0.26;
-  if (fitsBox(frame.rings, cx, bathZ, 2.2, 1.8)) {
-    bathRoom(m, { kind: "frigidarium", centre: [cx, bathZ], width: 4.4, length: 3.6, yaw: 0 }, FLOOR, B);
+  // Small Vigiles plunge bath cleanly inside south guard wing (outside the central mosaic court).
+  const bathZ = maxZ - Math.min(1.55, spanZ * 0.18);
+  if (fitsRect(cx, bathZ, 2.1, 1.5)) {
+    bathRoom(m, { kind: "frigidarium", centre: [cx, bathZ], width: 3.8, length: 2.6, yaw: 0 }, FLOOR, B);
   }
 
   return [{

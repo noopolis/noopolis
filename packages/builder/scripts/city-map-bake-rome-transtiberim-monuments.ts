@@ -32,10 +32,10 @@ function wallSegment(
   const cz = (az + bz) * 0.5 + uz * (shiftM / CITY_UNIT);
   const deg = (Math.atan2(dz, dx) * 180) / Math.PI;
   return {
-    rings: [rectRing(cx, cz, lenM, 3.6, deg)],
+    rings: [rectRing(cx, cz, lenM, 3.5, deg)],
     use: "civic",
     roof: "flat",
-    heightM: 12.0,
+    heightM: 7.5,
     year: 320,
     name,
     status,
@@ -60,53 +60,61 @@ export function buildTranstiberimMonuments(proj: CityProjection): RawBuilding[] 
     return { rings: courtyardRings(x, z, w, d, wing, deg), use, roof, heightM, year: 320, name, status };
   };
 
-  // Transtiberim Aurelian Wall Janiculum wedge vertices (Lanciani Tavole 20, 27, 33, 34).
+  // True AD 320 Aurelian Wall Janiculum circuit traced on Lanciani Tavole 20, 27, 33, 34 (black MVRI VRBIS line)
+  // down to ancient Porta Portuensis (~510 m SSW of 1644 Porta Portese, Pleiades 591390532 / Richmond 1930).
   const wBankN = [41.89202, 12.47030] as const;
   const wSeptimiana = [41.89224, 12.46761] as const;
   const wCorsini = [41.88985, 12.46605] as const;
   const wAurelia = [41.88844, 12.46151] as const;
-  const wSpada = [41.88740, 12.46580] as const;
-  const wNemusBend = [41.88535, 12.47305] as const;
-  const wPortuensis = [41.88394, 12.47399] as const;
-  const wBankS = [41.88360, 12.47485] as const;
+  const wSpada = [41.88648, 12.46568] as const;
+  const wNemusTurn = [41.88433, 12.46901] as const;
+  const wSouthTurn = [41.88090, 12.46905] as const;
+  const wPortuensis = [41.88055, 12.46980] as const;
+  const wBankS = [41.88040, 12.47036] as const;
 
   return [
     // --- Insula Tiberina (Tiber Island): travertine ship prow, Aesculapius sanctuary, Veiovis & Faunus ---
     rect(41.89008, 12.47868, 26, 14, 37, "civic", "flat", 12.0, "Tiber Island Ship Prow", "excavated"),
     rect(41.89036, 12.47818, 32, 18, 37, "church", "gabled", 14.0, "Temple of Aesculapius", "reconstructed"),
-    rect(41.89086, 12.47704, 20, 14, 37, "church", "gabled", 12.0, "Temple of Veiovis", "guessed"),
-    rect(41.89098, 12.47634, 24, 14, 37, "church", "gabled", 12.5, "Temple of Faunus", "reconstructed"),
+    rect(41.89080, 12.47735, 20, 14, 37, "church", "gabled", 12.0, "Temple of Veiovis", "guessed"),
+    rect(41.89103, 12.47625, 20, 12, 37, "church", "gabled", 12.5, "Temple of Faunus", "reconstructed"),
 
     // --- Civic, Religious, Bath and Residential Landmarks of Regio XIV ---
-    court(41.88877, 12.47445, 28, 24, 7.0, -12, "civic", "hipped", 11.5, "Excubitorium Cohortis VII Vigilum", "excavated"),
+    rect(41.88877, 12.47445, 28, 24, -12, "civic", "hipped", 11.5, "Excubitorium Cohortis VII Vigilum", "excavated"),
     rect(41.88911, 12.47352, 35, 19, -12, "church", "gabled", 14.5, "Domus San Crisogono", "excavated"),
     rect(41.88920, 12.47120, 36, 26, -12, "civic", "dome", 13.0, "Balnea Ampelidis", "guessed"),
-    rect(41.88780, 12.47050, 68, 44, -12, "civic", "flat", 4.0, "Naumachia Augusti", "reconstructed"),
-    rect(41.88439, 12.46558, 32, 20, 15, "church", "gabled", 10.5, "Sanctuary of the Syrian Gods", "excavated"),
+    // Naumachia Augusti in AD 320: dry silted depression with weathered opus reticulatum embankment ruins (no water).
+    rect(41.88690, 12.47060, 68, 44, -12, "ruin", "flat", 2.2, "Naumachia Augusti", "guessed"),
+    // Lucus Furrinae in AD 320: Antonine/Severan Phase 2 sacred grove shrine (pre-AD 350-363 Phase 3 rebuild).
+    rect(41.88439, 12.46558, 32, 20, 15, "church", "gabled", 8.5, "Sanctuary of the Syrian Gods", "reconstructed"),
 
     // --- Industrial Workshops, Watermills, Aqueduct and Riverfront Wine Warehouses ---
-    rect(41.88785, 12.47555, 32, 24, -12, "works", "hipped", 9.5, "Coriaria Septimiana", "excavated"),
-    rect(41.88860, 12.46380, 36, 24, 12, "works", "gabled", 10.5, "Janiculum Watermills", "excavated"),
-    rect(41.88846, 12.46292, 76, 6.5, -10, "civic", "flat", 12.0, "Aqua Traiana", "excavated"),
-    court(41.89348, 12.46835, 52, 30, 9.0, 40, "works", "hipped", 12.5, "Cellae Vinariae Novae", "excavated"),
+    // Coriaria Septimiana at Lanciani Tav. 28 label (comparative typology; 2013-2016 site lies ~500 m SW).
+    rect(41.88820, 12.47680, 28, 22, -12, "works", "hipped", 9.0, "Coriaria Septimiana", "reconstructed"),
+    // Janiculum Watermills & Aqua Traiana south of Via Aurelia on Lanciani Tav. 27 MOLINAE / AAR site.
+    rect(41.88778, 12.46345, 34, 20, -16, "works", "gabled", 10.0, "Janiculum Watermills", "reconstructed"),
+    rect(41.88808, 12.46275, 54, 6.0, 16, "civic", "flat", 11.5, "Aqua Traiana", "excavated"),
+    rect(41.89348, 12.46835, 52, 30, 40, "works", "hipped", 12.5, "Cellae Vinariae Novae", "reconstructed"),
 
-    // --- Flagship Transtiberim Insulae & Riverfront Domus (households anchored with bespoke exteriors) ---
-    rect(41.88742, 12.47598, 30, 22, -12, "house", "flat", 18.0, "Insula Santa Cecilia", "excavated"),
+    // --- Flagship Transtiberim Insulae & Buried 1st-c. Casa della Farnesina Ruin Trace ---
+    rect(41.88742, 12.47598, 30, 22, -12, "house", "flat", 18.0, "Insula Santa Cecilia", "reconstructed"),
     court(41.88815, 12.47420, 34, 26, 7.5, -12, "house", "hipped", 17.5, "Transtiberim Commercial Insulae", "attested_fur"),
-    court(41.89455, 12.46692, 38, 24, 6.2, 40, "house", "hipped", 10.2, "Casa della Farnesina", "excavated"),
+    // Augustan Casa della Farnesina was flooded and buried/overbuilt in the 1st c. AD; shown only as low ruin footing.
+    rect(41.89440, 12.46665, 34, 20, 40, "ruin", "flat", 2.0, "Casa della Farnesina", "excavated"),
 
-    // --- Aurelian Wall Transtiberim Gates (AD 275 Aurelianic / AD 312 Maxentian phase) ---
-    rect(wSeptimiana[0], wSeptimiana[1], 24, 14, -16, "civic", "flat", 16.0, "Porta Septimiana", "excavated"),
-    rect(wAurelia[0], wAurelia[1], 24, 14, 72, "civic", "flat", 16.0, "Porta Aurelia", "reconstructed"),
-    rect(wPortuensis[0], wPortuensis[1], 28, 15, 34, "civic", "flat", 16.5, "Porta Portuensis", "reconstructed"),
+    // --- Aurelian Wall Transtiberim Gates (AD 275 Aurelianic / AD 320 pre-Honorian phase, ~12 m towers) ---
+    rect(wSeptimiana[0], wSeptimiana[1], 24, 13, -16, "civic", "flat", 12.0, "Porta Septimiana", "excavated"),
+    rect(wAurelia[0], wAurelia[1], 24, 13, 72, "civic", "flat", 12.0, "Porta Aurelia", "reconstructed"),
+    rect(wPortuensis[0], wPortuensis[1], 26, 14, 42, "civic", "flat", 12.5, "Porta Portuensis", "reconstructed"),
 
-    // --- Aurelian Wall Transtiberim Janiculum Circuit (continuous 3.6 m brick curtain with 29.6 m towers) ---
-    wallSegment(proj, wBankN[0], wBankN[1], wSeptimiana[0], wSeptimiana[1], 0, 14, "Aurelian Wall North Bank", "excavated"),
-    wallSegment(proj, wSeptimiana[0], wSeptimiana[1], wCorsini[0], wCorsini[1], 14, 1.1, "Aurelian Wall Corsini Slope", "excavated"),
-    wallSegment(proj, wCorsini[0], wCorsini[1], wAurelia[0], wAurelia[1], 1.1, 14, "Aurelian Wall Janiculum North", "excavated"),
-    wallSegment(proj, wAurelia[0], wAurelia[1], wSpada[0], wSpada[1], 14, 1.1, "Aurelian Wall Janiculum South", "excavated"),
-    wallSegment(proj, wSpada[0], wSpada[1], wNemusBend[0], wNemusBend[1], 1.1, 1.1, "Aurelian Wall Nemus Slope", "excavated"),
-    wallSegment(proj, wNemusBend[0], wNemusBend[1], wPortuensis[0], wPortuensis[1], 1.1, 16, "Aurelian Wall Portuensis West", "excavated"),
-    wallSegment(proj, wPortuensis[0], wPortuensis[1], wBankS[0], wBankS[1], 16, 0, "Aurelian Wall Portuensis Tiber", "reconstructed"),
+    // --- Aurelian Wall Transtiberim Janiculum Circuit (AD 320 7.5 m Aurelianic curtain on Lanciani MVRI VRBIS) ---
+    wallSegment(proj, wBankN[0], wBankN[1], wSeptimiana[0], wSeptimiana[1], 0, 13, "Aurelian Wall North Bank", "reconstructed"),
+    wallSegment(proj, wSeptimiana[0], wSeptimiana[1], wCorsini[0], wCorsini[1], 13, 1.1, "Aurelian Wall Corsini Slope", "excavated"),
+    wallSegment(proj, wCorsini[0], wCorsini[1], wAurelia[0], wAurelia[1], 1.1, 13, "Aurelian Wall Janiculum North", "excavated"),
+    wallSegment(proj, wAurelia[0], wAurelia[1], wSpada[0], wSpada[1], 13, 1.1, "Aurelian Wall Janiculum South", "reconstructed"),
+    wallSegment(proj, wSpada[0], wSpada[1], wNemusTurn[0], wNemusTurn[1], 1.1, 1.1, "Aurelian Wall Nemus Slope", "reconstructed"),
+    wallSegment(proj, wNemusTurn[0], wNemusTurn[1], wSouthTurn[0], wSouthTurn[1], 1.1, 1.1, "Aurelian Wall South Straight", "reconstructed"),
+    wallSegment(proj, wSouthTurn[0], wSouthTurn[1], wPortuensis[0], wPortuensis[1], 1.1, 14, "Aurelian Wall Portuensis West", "reconstructed"),
+    wallSegment(proj, wPortuensis[0], wPortuensis[1], wBankS[0], wBankS[1], 14, 0, "Aurelian Wall Portuensis Tiber", "reconstructed"),
   ];
 }

@@ -144,8 +144,8 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
       viaLataN: n.viaLataN, viaLataS: n.viaLataS, argentina: n.argentina, botteghe: n.botteghe, campusS: n.campusS, holitorium: n.holitorium,
     }),
     // Bridges at their Pleiades points (A), Pons Sublicius placed by the literature only (C).
-    way("street", "Pons Fabricius", 7, [fabBank, fabIsland], bridge),
-    way("street", "Pons Cestius", 7, [cesIsland, cesBank], bridge),
+    way("pedestrian", "Pons Fabricius", 5.5, [fabBank, fabIsland], bridge),
+    way("pedestrian", "Pons Cestius", 5.5, [cesIsland, cesBank], bridge),
     way("main", "Pons Aemilius", 8, [aemE, aemW], bridge),
     way("street", "Pons Sublicius", 6.5, [subE, subW], bridge),
     way("street", undefined, 7, [n.boariumN, aemE]),

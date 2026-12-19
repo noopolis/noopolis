@@ -8,11 +8,11 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [12.4605, 41.8820],
-          [12.4988, 41.8820],
+          [12.4605, 41.8785],
+          [12.4988, 41.8785],
           [12.4988, 41.9122],
           [12.4605, 41.9122],
-          [12.4605, 41.8820]
+          [12.4605, 41.8785]
         ]]
       }
     },
@@ -98,11 +98,11 @@
       "geometry": {
         "type": "Polygon",
         "coordinates": [[
-          [12.4608, 41.8824],
-          [12.4793, 41.8824],
+          [12.4608, 41.8788],
+          [12.4793, 41.8788],
           [12.4793, 41.8954],
           [12.4608, 41.8954],
-          [12.4608, 41.8824]
+          [12.4608, 41.8788]
         ]]
       }
     },
@@ -614,13 +614,13 @@
       "type": "Feature",
       "id": "temple-faunus",
       "properties": { "role": "landmark", "name": "Temple of Faunus" },
-      "geometry": { "type": "Point", "coordinates": [12.47634, 41.89098] }
+      "geometry": { "type": "Point", "coordinates": [12.47625, 41.89103] }
     },
     {
       "type": "Feature",
       "id": "temple-veiovis",
       "properties": { "role": "landmark", "name": "Temple of Veiovis" },
-      "geometry": { "type": "Point", "coordinates": [12.47704, 41.89086] }
+      "geometry": { "type": "Point", "coordinates": [12.47735, 41.89080] }
     },
     {
       "type": "Feature",
@@ -632,19 +632,19 @@
       "type": "Feature",
       "id": "coriaria-septimiana",
       "properties": { "role": "landmark", "name": "Coriaria Septimiana" },
-      "geometry": { "type": "Point", "coordinates": [12.47555, 41.88785] }
+      "geometry": { "type": "Point", "coordinates": [12.47680, 41.88820] }
     },
     {
       "type": "Feature",
       "id": "janiculum-watermills",
       "properties": { "role": "landmark", "name": "Janiculum Watermills" },
-      "geometry": { "type": "Point", "coordinates": [12.46380, 41.88860] }
+      "geometry": { "type": "Point", "coordinates": [12.46345, 41.88778] }
     },
     {
       "type": "Feature",
       "id": "aqua-traiana",
       "properties": { "role": "landmark", "name": "Aqua Traiana" },
-      "geometry": { "type": "Point", "coordinates": [12.46292, 41.88846] }
+      "geometry": { "type": "Point", "coordinates": [12.46275, 41.88808] }
     },
     {
       "type": "Feature",
@@ -668,7 +668,7 @@
       "type": "Feature",
       "id": "casa-farnesina",
       "properties": { "role": "landmark", "name": "Casa della Farnesina" },
-      "geometry": { "type": "Point", "coordinates": [12.46692, 41.89455] }
+      "geometry": { "type": "Point", "coordinates": [12.46665, 41.89440] }
     },
     {
       "type": "Feature",
@@ -680,7 +680,7 @@
       "type": "Feature",
       "id": "naumachia-augusti",
       "properties": { "role": "landmark", "name": "Naumachia Augusti" },
-      "geometry": { "type": "Point", "coordinates": [12.47050, 41.88780] }
+      "geometry": { "type": "Point", "coordinates": [12.47060, 41.88690] }
     },
     {
       "type": "Feature",
@@ -710,7 +710,7 @@
       "type": "Feature",
       "id": "porta-portuensis",
       "properties": { "role": "landmark", "name": "Porta Portuensis" },
-      "geometry": { "type": "Point", "coordinates": [12.47399, 41.88394] }
+      "geometry": { "type": "Point", "coordinates": [12.46980, 41.88055] }
     },
     {
       "type": "Feature",
@@ -734,25 +734,31 @@
       "type": "Feature",
       "id": "aurelian-wall-janiculum-s",
       "properties": { "role": "landmark", "name": "Aurelian Wall Janiculum South" },
-      "geometry": { "type": "Point", "coordinates": [12.46375, 41.88790] }
+      "geometry": { "type": "Point", "coordinates": [12.46354, 41.88708] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-nemus",
       "properties": { "role": "landmark", "name": "Aurelian Wall Nemus Slope" },
-      "geometry": { "type": "Point", "coordinates": [12.46940, 41.88638] }
+      "geometry": { "type": "Point", "coordinates": [12.46734, 41.88540] }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-south-straight",
+      "properties": { "role": "landmark", "name": "Aurelian Wall South Straight" },
+      "geometry": { "type": "Point", "coordinates": [12.46903, 41.88260] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-portuensis-w",
       "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis West" },
-      "geometry": { "type": "Point", "coordinates": [12.47350, 41.88468] }
+      "geometry": { "type": "Point", "coordinates": [12.46940, 41.88072] }
     },
     {
       "type": "Feature",
       "id": "aurelian-wall-portuensis-e",
       "properties": { "role": "landmark", "name": "Aurelian Wall Portuensis Tiber" },
-      "geometry": { "type": "Point", "coordinates": [12.47448, 41.88374] }
+      "geometry": { "type": "Point", "coordinates": [12.47010, 41.88048] }
     }
   ]
 }

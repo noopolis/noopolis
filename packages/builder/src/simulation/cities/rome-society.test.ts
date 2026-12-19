@@ -77,7 +77,7 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
   assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
   const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
-  assert.equal(salutatioPlaces.length, 7, "all 7 senatorial/priestly/riverfront domus host morning salutatio");
+  assert.equal(salutatioPlaces.length, 6, "all 6 senatorial/priestly domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.

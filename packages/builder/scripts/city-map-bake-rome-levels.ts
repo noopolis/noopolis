@@ -94,9 +94,9 @@ export const AD320_ZONES: readonly GroundZone[] = [
     source: "Excavated Excubitorium Cohortis VII Vigilum (~8 m below modern 18.6 m street), S. Cecilia and S. Crisogono crypts (~11.5-12.0 m a.s.l.), and SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) Via G. Induno 4 (10.80 m) below modern 16.8-18.7 m Lazio CTRN DTM alluvial fill",
   },
   {
-    id: "transtiberim-south-portuensis", at: [41.8848, 12.4734], alongM: 240, acrossM: 240, bearingDeg: 10, featherM: 80,
+    id: "transtiberim-south-portuensis", at: [41.8824, 12.4716], alongM: 340, acrossM: 340, bearingDeg: 25, featherM: 90,
     mode: "cap", levelM: 12.0, capModernM: 19.0, confidence: "A",
-    source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) Mura Portuensi / Via Portuense dated walls at 12.10-12.38 m a.s.l. and Via G. Induno 4 imperial strata at 10.8-13.4 m a.s.l.",
+    source: "SITAR sitar:v_st_archaeo_part_altimetry (CC BY-SA 4.0, https://www.archeositarproject.it/open-data/) Mura Portuensi / Via Portuense dated walls at 12.10-12.38 m a.s.l. and Via G. Induno 4 imperial strata at 10.8-13.4 m a.s.l., extending south to ancient Porta Portuensis",
   },
   {
     id: "transtiberim-north-farnesina", at: [41.8938, 12.4673], alongM: 210, acrossM: 120, bearingDeg: 40, featherM: 60,

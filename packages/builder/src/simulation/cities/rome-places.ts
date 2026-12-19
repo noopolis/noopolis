@@ -168,7 +168,7 @@ export const romePlaces: readonly RomePlace[] = [
     description: "White marble healing sanctuary on Insula Tiberina with flanking incubation porticoes, sacred well and standing cult statue.",
     affordances: [offer("worship", ["worship", "care", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
   { id: "tr-lucus-furrinae", name: "Sanctuary of the Syrian Gods", district: "transtiberim", use: "temple",
-    description: "Walled Janiculum hillside sanctuary of Jupiter Heliopolitanus, Atargatis, Chronos-Aion and the sacred spring of nymph Furrina.",
+    description: "Walled Janiculum hillside sanctuary (AD 320 Antonine/Severan phase) of Jupiter Heliopolitanus, Atargatis and the sacred spring of nymph Furrina.",
     affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
   { id: "tr-excubitorium", name: "Excubitorium Cohortis VII Vigilum", district: "transtiberim", use: "fire-station",
     description: "Fire-watch guardhouse of Cohort VII of the Vigiles patrolling Transtiberim's riverfront warehouses and brick insulae after dark.",

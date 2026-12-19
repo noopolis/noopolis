@@ -1,6 +1,6 @@
-// AD 320 Transtiberim (Regio XIV) and Insula Tiberina bespoke landmark registry: wires all 26 Transtiberim
-// landmark buildings (20 unique builders including the shared Aurelian Wall builder across 7 circuit segments)
-// to their exterior geometry and authentic cutaway interiors.
+// AD 320 Transtiberim (Regio XIV) and Insula Tiberina bespoke landmark registry: wires all 27 Transtiberim
+// landmark buildings (20 unique builders including the shared Aurelian Wall builder across 8 circuit segments)
+// to their AD 320 exterior geometry and authentic cutaway interiors.
 import { orientedBox, type FloorFixtures, type InteriorFinish, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { drawAncientAqueduct, drawAncientCityGate, drawAncientCityWall } from "./ancient-fortification-kit.ts";
 import { drawTanneryWorkshop, drawWatermillComplex, drawWineHorrea } from "./ancient-industry-kit.ts";
@@ -41,6 +41,7 @@ interface TranstiberimLandmarkSpec {
   hallFrac?: number;
   openFloors?: readonly number[];
   noHallCheck?: boolean;
+  noDoor?: boolean;
   ownRoomType?: string;
   finish?: InteriorFinish;
   fixtures?: (frame: PlaceFrame) => FloorFixtures[];
@@ -54,6 +55,7 @@ function makeTranstiberimLandmark(spec: TranstiberimLandmarkSpec): MapLandmark {
     draw: spec.draw,
     top: spec.top,
     noRoofName: true,
+    ...(spec.noDoor && { noDoor: true }),
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       const staffLabel = spec.rooms[0]?.[1] ?? "Attendants";
@@ -99,19 +101,19 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
     rooms: [["passage", "Ship-Prow Terrace"], ["chapel", "Obelisk Mast Plinth"]],
   }),
   "rome/temple-aesculapius": makeTranstiberimLandmark({
-    draw: drawTempleAesculapius, top: AESCULAPIUS_TOP, eave: 10, hallFrac: 0.7, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
+    draw: drawTempleAesculapius, top: AESCULAPIUS_TOP, eave: 10, hallFrac: 0.7, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel",
     finish: ROME_MARBLE_LOOK.finish,
     what: "Temple of Aesculapius on Insula Tiberina: white marble healing sanctuary with standing cult statue, sacred well and incubation porticoes",
     rooms: [["chapel", "Cella of Aesculapius"], ["meeting", "Abaton Incubation Portico"]],
     fixtures: aesculapiusFixtures,
   }),
   "rome/temple-faunus": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawIslandTemple(m, map, b, "faunus"), top: FAUNUS_TOP, eave: 9, finish: ROME_TRAVERTINE_LOOK.finish,
+    draw: (m, map, b) => drawIslandTemple(m, map, b, "faunus"), top: FAUNUS_TOP, eave: 9, noDoor: true, finish: ROME_TRAVERTINE_LOOK.finish,
     what: "Temple of Faunus (Aedes Fauni): Vitruvian prostyle hexastyle podium temple at the northwest tip of Tiber Island",
     rooms: [["chapel", "Cella of Faunus"], ["passage", "Ionic Pronaos"]],
   }),
   "rome/temple-veiovis": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawIslandTemple(m, map, b, "veiovis"), top: VEIOVIS_TOP, eave: 9, finish: ROME_MARBLE_LOOK.finish,
+    draw: (m, map, b) => drawIslandTemple(m, map, b, "veiovis"), top: VEIOVIS_TOP, eave: 9, noDoor: true, finish: ROME_MARBLE_LOOK.finish,
     what: "Temple of Veiovis / Jupiter Jurarius: tetrastyle marble oath sanctuary beside Vicus Censorius on Tiber Island",
     rooms: [["chapel", "Cella of Veiovis"], ["passage", "Oath Altar Porch"]],
   }),
@@ -124,9 +126,9 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
     fixtures: excubitoriumFixtures,
   }),
   "rome/lucus-furrinae": makeTranstiberimLandmark({
-    draw: drawLucusFurrinae, top: LUCUS_TOP, eave: 9, hallFrac: 0.72, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
-    what: "Sanctuary of the Syrian Gods (Lucus Furrinae): walled Janiculum spring court, western Jupiter Heliopolitanus apse and eastern octagonal chapel",
-    rooms: [["chapel", "Syrian Sanctuary Court"], ["chapel", "East Mystery Chapel"]],
+    draw: drawLucusFurrinae, top: LUCUS_TOP, eave: 7, hallFrac: 0.72, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
+    what: "Sanctuary of the Syrian Gods (Lucus Furrinae, AD 320 Antonine/Severan Phase 2): walled Janiculum spring court, shrine of Jupiter Heliopolitanus and Atargatis, and sacred spring of nymph Furrina",
+    rooms: [["chapel", "Syrian Sanctuary Court"], ["chapel", "Antonine Shrine Porch"]],
     fixtures: lucusFurrinaeFixtures,
   }),
   "rome/domus-san-crisogono": makeTranstiberimLandmark({
@@ -143,9 +145,9 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
     fixtures: balneaAmpelidisFixtures,
   }),
   "rome/naumachia-augusti": makeTranstiberimLandmark({
-    draw: drawNaumachiaAugusti, top: NAUMACHIA_TOP, eave: 5,
-    what: "Naumachia Augusti embankment terrace and sunken reflecting basin in the Nemus Caesarum grove",
-    rooms: [["passage", "Opus Reticulatum Embankment"], ["meeting", "Nemus Caesarum Terrace"]],
+    draw: drawNaumachiaAugusti, top: NAUMACHIA_TOP, eave: 3, noDoor: true,
+    what: "Naumachia Augusti (AD 320 silted depression): dry earthen basin and low weathered opus reticulatum embankment ruins in the Nemus Caesarum",
+    rooms: [["passage", "Weathered Reticulatum Embankment"], ["meeting", "Silted Nemus Caesarum Hollow"]],
   }),
 
   // --- Workshops, Janiculum Watermills, Aqua Traiana & Riverfront Wine Warehouses ---
@@ -173,51 +175,51 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
     fixtures: transtiberimIndustryFixtures("wine-horrea"),
   }),
 
-  // --- Flagship Transtiberim Insulae & Riverfront Domus ---
+  // --- Flagship Transtiberim Insulae & Buried 1st-c. Riverfront Ruin Trace ---
   "rome/insula-santa-cecilia": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientInsula(m, map, b, ROME_BRICK_LOOK, { storeys: 4, flatRoof: true, portico: true }), top: m2u(18.5), eave: 14, storeys: 4,
+    draw: (m, map, b) => drawAncientInsula(m, map, b, ROME_BRICK_LOOK, { storeys: 4, flatRoof: true, portico: true, leanUpper: true }), top: m2u(18.5), eave: 14, storeys: 4,
     what: "Insula Santa Cecilia: four-storey 2nd-3rd c. Transtiberim brick tenement with street tabernae, lararium, private balneum and cenacula",
     rooms: [["shop-floor", "Taberna"], ["passage", "Brick Stairwell"], ["storage", "Pergula Loft"]],
     fixtures: transtiberimInsulaFixtures(4),
   }),
   "rome/transtiberim-fur-insula": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientInsula(m, map, b, ROME_BRICK_LOOK, { storeys: 4, flatRoof: false, portico: true, courtyard: true }), top: m2u(18.0), eave: 14, storeys: 4,
+    draw: (m, map, b) => drawAncientInsula(m, map, b, ROME_BRICK_LOOK, { storeys: 4, flatRoof: false, portico: true, courtyard: true, leanUpper: true }), top: m2u(18.0), eave: 14, storeys: 4,
     what: "Transtiberim Commercial Insulae (FUR frr. 28a-c): four-storey courtyard commercial insula and ground-floor river-trade tabernae",
     rooms: [["shop-floor", "Taberna"], ["passage", "Commercial Lightwell"], ["living", "Steward's Flat"]],
     fixtures: transtiberimInsulaFixtures(4),
   }),
   "rome/casa-farnesina": makeTranstiberimLandmark({
-    draw: drawCasaFarnesina, top: FARNESINA_TOP, eave: 8, storeys: 2, finish: ROME_MARBLE_LOOK.finish,
-    what: "Casa della Farnesina: riverfront terraced Roman domus with curved Tiber exedra and Third-Style painted reception rooms",
-    rooms: [["reception", "Curved Tiber Exedra"], ["living", "Painted Reception Wing"]],
+    draw: drawCasaFarnesina, top: FARNESINA_TOP, eave: 3, storeys: 1, noDoor: true, finish: ROME_TRAVERTINE_LOOK.finish,
+    what: "Buried 1st-century foundation traces of the Augustan Villa della Farnesina beside the AD 320 riverfront warehouses",
+    rooms: [["passage", "Buried Riverfront Footings"]],
   }),
 
-  // --- Aurelian Wall Transtiberim Gates & Maxentian-Heightened Janiculum Curtain ---
+  // --- Aurelian Wall Transtiberim Gates & AD 320 Aurelian/Maxentian Janiculum Curtain ---
   "rome/porta-septimiana": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 1, heightM: 13.5, towerRadiusM: 3.6, outwardSign: -1 }),
-    top: m2u(17.5), eave: 10, hallFrac: 0.6, openFloors: [0], noHallCheck: true,
+    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 1, heightM: 10.2, towerRadiusM: 3.5, outwardSign: -1 }),
+    top: m2u(14.5), eave: 8, hallFrac: 0.6, openFloors: [0], noHallCheck: true, noDoor: true,
     what: "Porta Septimiana: Severan travertine archway integrated into the northern Transtiberim Aurelian Wall with twin semicircular towers",
     rooms: [["passage", "Severan Gate Passage"]],
     fixtures: transtiberimGateFixtures,
   }),
   "rome/porta-aurelia": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 1, heightM: 13.8, towerRadiusM: 3.8, outwardSign: 1 }),
-    top: m2u(17.8), eave: 10, hallFrac: 0.6, openFloors: [0], noHallCheck: true,
-    what: "Porta Aurelia (San Pancrazio): Aurelian Wall hilltop gate crowning the Janiculum apex over Via Aurelia",
+    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 1, heightM: 10.4, towerRadiusM: 3.6, outwardSign: 1 }),
+    top: m2u(14.8), eave: 8, hallFrac: 0.6, openFloors: [0], noHallCheck: true, noDoor: true,
+    what: "Porta Aurelia (San Pancrazio): AD 320 Aurelian Wall hilltop gate crowning the Janiculum apex over Via Aurelia",
     rooms: [["passage", "Via Aurelia Summit Gate"]],
     fixtures: transtiberimGateFixtures,
   }),
   "rome/porta-portuensis": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 2, heightM: 14.2, towerRadiusM: 4.1, outwardSign: 1 }),
-    top: m2u(18.2), eave: 10, hallFrac: 0.64, openFloors: [0], noHallCheck: true,
-    what: "Porta Portuensis: monumental twin-arch Aurelian Wall highway gate guarding Via Portuensis toward Portus",
+    draw: (m, map, b) => drawAncientCityGate(m, map, b, ROME_BRICK_LOOK, { arches: 2, heightM: 10.8, towerRadiusM: 3.8, outwardSign: 1 }),
+    top: m2u(15.2), eave: 8, hallFrac: 0.64, openFloors: [0], noHallCheck: true, noDoor: true,
+    what: "Porta Portuensis: twin-arch AD 320 Aurelian Wall highway gate guarding Via Portuensis south of the Nemus Caesarum",
     rooms: [["passage", "Twin Portus Carriageway"]],
     fixtures: transtiberimGateFixtures,
   }),
   "rome/aurelian-wall": makeTranstiberimLandmark({
-    draw: (m, map, b) => drawAncientCityWall(m, map, b, ROME_BRICK_LOOK, { curtainM: 12.0, towerSpacingM: 29.6, outwardSign: 1 }),
-    top: m2u(16.5), eave: 10,
-    what: "Aurelian Walls (AD 320 Maxentian phase): 12 m brick-faced concrete curtain wall climbing the Janiculum with square towers every 29.6 m",
+    draw: (m, map, b) => drawAncientCityWall(m, map, b, ROME_BRICK_LOOK, { curtainM: 7.5, towerSpacingM: 29.6, outwardSign: 1 }),
+    top: m2u(11.8), eave: 7, noDoor: true,
+    what: "Aurelian Walls (AD 320 Aurelian/Maxentian phase): 7.5 m brick-faced concrete curtain wall climbing the Janiculum with square towers every 29.6 m",
     rooms: [["passage", "Wall-Walk Patrol Gallery"]],
   }),
 };

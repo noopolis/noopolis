@@ -11,7 +11,7 @@
   "map": {
     "origin": [41.8925, 12.4853],
     "fetch": [
-      [41.8820, 12.4605, 41.9122, 12.4988]
+      [41.8785, 12.4605, 41.9122, 12.4988]
     ],
     "clip": "extent",
     "maxBytes": 2000000
@@ -121,7 +121,6 @@
     "tr-campus-codetanus": { "cover": "Campus Codetanus" },
     "insula-santa-cecilia": { "building": "Insula Santa Cecilia" },
     "transtiberim-fur-insula": { "building": "Transtiberim Commercial Insulae" },
-    "domus-farnesina": { "building": "Casa della Farnesina" },
     "insula-portuensis": { "building": "Insula Portuensis" }
   },
   "typologies": [
@@ -344,6 +343,7 @@
     "aurelian-wall-janiculum-n": "rome/aurelian-wall",
     "aurelian-wall-janiculum-s": "rome/aurelian-wall",
     "aurelian-wall-nemus": "rome/aurelian-wall",
+    "aurelian-wall-south-straight": "rome/aurelian-wall",
     "aurelian-wall-portuensis-w": "rome/aurelian-wall",
     "aurelian-wall-portuensis-e": "rome/aurelian-wall"
   },
