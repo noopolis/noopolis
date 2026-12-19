@@ -91,6 +91,8 @@ export interface MetreFrame {
   yaw: number;
   at(uM: number, vM: number): Point2;
   inside(uM: number, vM: number): boolean;
+  spanV(uM: number, marginM?: number): readonly [number, number] | null;
+  spanU(vM: number, marginM?: number): readonly [number, number] | null;
   box(uM: number, vM: number, zM: number, lenM: number, widM: number, hM: number, mat: Material, yawOff?: number): void;
   oval(uM: number, vM: number, zM: number, rxM: number, rzM: number, mat: Material, sides?: number): void;
   col(uM: number, vM: number, zM: number, rM: number, hM: number, order: AncientOrder, shaft?: Material, cap?: Material): void;
@@ -103,6 +105,7 @@ export interface PlanBridge {
   labels: FloorFixtures["labels"];
   floorBase: number;
   yGround: number;
+  clippedCount(): number;
   toLocal(worldPt: Point2): Point2;
   insideLocal(localPt: Point2): boolean;
   insideWorld(worldPt: Point2): boolean;
@@ -112,10 +115,31 @@ export interface PlanBridge {
   finish(): FloorFixtures[];
 }
 
+const clipRegistry = new WeakMap<PlaceFrame, number>();
+
+/** Returns how many fixture primitives were clipped by footprint bounds on the last fixture build for `frame`. */
+export const lastClippedCount = (frame: PlaceFrame): number => clipRegistry.get(frame) ?? 0;
+
+function ringScan(poly: readonly Point2[], axis: 0 | 1, coord: number): readonly [number, number] | null {
+  const hits: number[] = [], other = axis === 0 ? 1 : 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+    const a0 = a[axis]!, b0 = b[axis]!;
+    if ((a0 <= coord && b0 > coord) || (b0 <= coord && a0 > coord)) {
+      const t = (coord - a0) / (b0 - a0);
+      hits.push(a[other]! + t * (b[other]! - a[other]!));
+    }
+  }
+  if (hits.length < 2) return null;
+  hits.sort((x, y) => x - y);
+  return [hits[0]!, hits[hits.length - 1]!];
+}
+
 /** Bridges world-space P-LOD / Forum coordinates directly into PlaceFrame local coordinates for cutaway fixtures. */
 export function createPlanBridge(frame: PlaceFrame, map?: CityMap, b?: MapBuilding): PlanBridge {
   const m = citySolids();
   const labels: FloorFixtures["labels"] = [];
+  let clipped = 0;
   const k = bodyScale(frame.layout);
   const floorBase = (frame.levels[0] ?? 0.34) + 0.014;
   const lmBase = map && b ? landmarkBaseY(map, b) : floorBase - 0.05;
@@ -140,23 +164,36 @@ export function createPlanBridge(frame: PlaceFrame, map?: CityMap, b?: MapBuildi
   function metreFrame(originWorld: Point2, yLocal: number, yawWorld: number): MetreFrame {
     const origin = toLocal(originWorld);
     const yaw = yawWorld - frame.yaw;
-    const cos = Math.cos(yaw) / M, sin = Math.sin(yaw) / M;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const cos = c / M, sin = s / M;
     const at = (uM: number, vM: number): Point2 => [origin[0] + cos * uM - sin * vM, origin[1] + sin * uM + cos * vM];
     const inside = (uM: number, vM: number): boolean => insideLocal(at(uM, vM));
+    const ringM: Point2[] = (frame.rings[0] ?? []).map(([lx, lz]) => {
+      const dx = (lx - origin[0]) * M, dz = (lz - origin[1]) * M;
+      return [dx * c + dz * s, -dx * s + dz * c];
+    });
+    const spanV = (uM: number, marginM = 0.25): readonly [number, number] | null => {
+      const s0 = ringScan(ringM, 0, uM);
+      return s0 && s0[1] - s0[0] > marginM * 2 ? [s0[0] + marginM, s0[1] - marginM] : null;
+    };
+    const spanU = (vM: number, marginM = 0.25): readonly [number, number] | null => {
+      const s0 = ringScan(ringM, 1, vM);
+      return s0 && s0[1] - s0[0] > marginM * 2 ? [s0[0] + marginM, s0[1] - marginM] : null;
+    };
 
     function box(uM: number, vM: number, zM: number, lenM: number, widM: number, hM: number, mat: Material, yawOff = 0): void {
       const [x, z] = at(uM, vM);
-      if (!insideLocal([x, z])) return;
+      if (!insideLocal([x, z])) { clipped++; return; }
       m.box(x, yLocal + zM / M, z, lenM / M, hM / M, widM / M, mat, yaw + yawOff);
     }
     function oval(uM: number, vM: number, zM: number, rxM: number, rzM: number, mat: Material, sides = 10): void {
       const [x, z] = at(uM, vM);
-      if (!insideLocal([x, z])) return;
+      if (!insideLocal([x, z])) { clipped++; return; }
       m.oval(x, yLocal + zM / M, z, rxM / M, rzM / M, mat, sides);
     }
     function col(uM: number, vM: number, zM: number, rM: number, hM: number, order: AncientOrder, shaft: Material = MAT.marble, cap: Material = MAT.marbleShade): void {
       const [x, z] = at(uM, vM);
-      if (!insideLocal([x, z])) return;
+      if (!insideLocal([x, z])) { clipped++; return; }
       ancientColumn(m, x, yLocal + zM / M, z, rM / M, hM / M, order, shaft, cap, yaw);
     }
     function colRow(
@@ -171,15 +208,16 @@ export function createPlanBridge(frame: PlaceFrame, map?: CityMap, b?: MapBuildi
     }
     function label(name: string, uM: number, vM: number, zM: number): void {
       const [x, z] = at(uM, vM);
-      if (!insideLocal([x, z])) return;
+      if (!insideLocal([x, z])) { clipped++; return; }
       labels.push({ name, at: [x, yLocal + zM / M, z] });
     }
-    return { m, labels, base: yLocal, yaw, at, inside, box, oval, col, colRow, label };
+    return { m, labels, base: yLocal, yaw, at, inside, spanV, spanU, box, oval, col, colRow, label };
   }
 
   return {
-    m, labels, floorBase, yGround, toLocal, insideLocal, insideWorld, yOfWorld, paveFootprint, metreFrame,
-    finish: () => [{ faces: m.faces, labels }],
+    m, labels, floorBase, yGround, clippedCount: () => clipped,
+    toLocal, insideLocal, insideWorld, yOfWorld, paveFootprint, metreFrame,
+    finish: () => { clipRegistry.set(frame, clipped); return [{ faces: m.faces, labels }]; },
   };
 }
 
@@ -195,7 +233,7 @@ export function drawSacrificialAltar(f: MetreFrame, uM: number, vM: number, zM: 
   f.oval(uM, vM, zM + 1.33 * s, 0.26 * s, 0.26 * s, MAT.bronze, 8);
 }
 
-/** [excavated] Cella cult-statue pedestal (single deity or triple-bay Capitoline Triad) with bronze/gilt cult figures. */
+/** [excavated] Cella cult-statue pedestal (single deity or triple-bay Capitoline Triad) with [reconstructed] cult figures. */
 export function drawCultPedestal(f: MetreFrame, uM: number, vM: number, zM: number, depthM: number, widthM: number, heightM: number, bays = 1): void {
   f.box(uM, vM, zM, depthM + 0.35, widthM + 0.4, 0.22, MAT.marbleShade);
   f.box(uM, vM, zM + 0.22, depthM, widthM, heightM, MAT.marble);
@@ -204,10 +242,51 @@ export function drawCultPedestal(f: MetreFrame, uM: number, vM: number, zM: numb
   for (let i = 0; i < bays; i++) {
     const frac = bays === 1 ? 0 : (i / (bays - 1) - 0.5) * 0.68;
     const sv = vM + frac * widthM;
-    const figH = bays === 3 && i === 1 ? 1.85 : 1.55;
-    f.box(uM, sv, topZ, 0.62, 0.68, 0.24, MAT.colouredMarble);
-    f.box(uM, sv, topZ + 0.24, 0.48, 0.52, figH, MAT.gold);
+    const s = bays === 3 && i === 1 ? 1.15 : 0.96;
+    // Articulated classical cult statue silhouette (plinth, draped lower figure/throne, torso, shoulders, head, sceptre).
+    f.box(uM, sv, topZ, 0.62 * s, 0.68 * s, 0.22, MAT.colouredMarble);
+    const base = topZ + 0.22;
+    f.box(uM, sv, base, 0.52 * s, 0.56 * s, 0.72 * s, MAT.marble);
+    f.box(uM, sv, base + 0.72 * s, 0.34 * s, 0.42 * s, 0.48 * s, MAT.gold);
+    f.box(uM, sv, base + 1.18 * s, 0.28 * s, 0.58 * s, 0.16 * s, MAT.gold);
+    f.box(uM, sv, base + 1.34 * s, 0.22 * s, 0.22 * s, 0.26 * s, MAT.marbleShade);
+    f.box(uM + 0.12 * s, sv + 0.34 * s, base + 0.15 * s, 0.06, 0.06, 1.48 * s, MAT.bronze);
   }
+}
+
+/** [excavated] Semicircular curved masonry apse wall (and optional curved floor dais) centered at (uC, vC). */
+export function drawCurvedApse(
+  f: MetreFrame, uC: number, vC: number, zM: number, rM: number, hM: number,
+  startRad: number, endRad: number, segs: number, thickM: number, mat: Material, daisMat?: Material, daisH = 0.22,
+): void {
+  const n = Math.max(4, segs);
+  const step = (endRad - startRad) / n;
+  const chord = 2 * rM * Math.sin(Math.abs(step) / 2) + thickM * 0.45;
+  const yTop = f.base + (zM + daisH) / M;
+  const cPt = f.at(uC, vC);
+  for (let i = 0; i < n; i++) {
+    const a0 = startRad + step * i, a1 = startRad + step * (i + 1), am = (a0 + a1) / 2;
+    f.box(uC + Math.cos(am) * rM, vC + Math.sin(am) * rM, zM, thickM, chord, hM, mat, am);
+    if (daisMat) {
+      const p0 = f.at(uC + Math.cos(a0) * rM, vC + Math.sin(a0) * rM);
+      const p1 = f.at(uC + Math.cos(a1) * rM, vC + Math.sin(a1) * rM);
+      f.m.face([[cPt[0], yTop, cPt[1]], [p0[0], yTop, p0[1]], [p1[0], yTop, p1[1]]], daisMat);
+    }
+  }
+}
+
+/** [reconstructed] Open post-and-rail timber fence (Comitium saepta polling lanes, never solid opaque walls). */
+export function drawPostAndRail(
+  f: MetreFrame, u0: number, v0: number, u1: number, v1: number, zM: number, hM: number, posts: number, mat: Material = MAT.timber,
+): void {
+  const n = Math.max(2, posts), du = u1 - u0, dv = v1 - v0, len = Math.hypot(du, dv), ang = Math.atan2(dv, du);
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    f.box(u0 + du * t, v0 + dv * t, zM, 0.12, 0.12, hM, mat, ang);
+  }
+  const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+  f.box(um, vm, zM + hM * 0.44, len, 0.08, 0.09, mat, ang);
+  f.box(um, vm, zM + hM * 0.88, len, 0.08, 0.09, mat, ang);
 }
 
 /** [excavated] Stepped masonry stairs ascending along +u from u0 (bottom) to u1 (top). */
