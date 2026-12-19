@@ -35,12 +35,13 @@ export interface RoadJoinContext {
   readonly groundOffset?: (x: number, z: number) => number;
 }
 
-interface BoundaryExit { x: number; z: number; ux: number; uz: number }
+interface BoundaryExit { x: number; z: number; ux: number; uz: number; halfW: number }
 
 const MAX_ROAD_SEG = 8;
 const EXIT_SNAP_DIST = 18;
 const EXIT_TUCK = 2;
 const EXIT_SEAM_BLEND = 36;
+const EXIT_WIDTH_TAPER = 24;
 
 function collectBoundaryExits(join: RoadJoinContext): BoundaryExit[] {
   const [ml, mr, mn, mf] = join.bounds;
@@ -53,7 +54,7 @@ function collectBoundaryExits(join: RoadJoinContext): BoundaryExit[] {
       if (Math.abs(x - ml) >= 1 && Math.abs(x - mr) >= 1 && Math.abs(z - mn) >= 1 && Math.abs(z - mf) >= 1) continue;
       const dx = x - prev[0]!, dz = z - prev[1]!, len = Math.hypot(dx, dz);
       if (len < 1e-3) continue;
-      exits.push({ x, z, ux: dx / len, uz: dz / len });
+      exits.push({ x, z, ux: dx / len, uz: dz / len, halfW: (way.width ?? 3) * 0.5 });
     }
   }
   return exits;
@@ -80,13 +81,13 @@ function alignRoadPoints(
   road: readonly number[],
   exits: readonly BoundaryExit[],
   bounds?: Bounds4,
-): [number, number][] {
+): { pts: [number, number][]; exit: BoundaryExit | null } {
   const pts: [number, number][] = [];
   for (let i = 1; i + 1 < road.length; i += 2) pts.push([road[i]!, road[i + 1]!]);
-  if (!bounds || exits.length === 0 || pts.length < 2) return pts;
+  if (!bounds || exits.length === 0 || pts.length < 2) return { pts, exit: null };
   const [ml, mr, mn, mf] = bounds;
   const inside = (p: readonly [number, number]): boolean => p[0] > ml && p[0] < mr && p[1] > mn && p[1] < mf;
-  if (!inside(pts[0]!)) return pts;
+  if (!inside(pts[0]!)) return { pts, exit: null };
   for (let j = 0; j + 1 < pts.length; j++) {
     if (!inside(pts[j]!) || inside(pts[j + 1]!)) continue;
     const cross = boundsExitCross(pts[j]!, pts[j + 1]!, bounds);
@@ -100,9 +101,9 @@ function alignRoadPoints(
     const rest = pts.slice(j + 1);
     // Drop a tiny near-boundary jog if the next outside waypoint sits right beside the snapped gate exit.
     if (rest.length >= 2 && Math.hypot(rest[0]![0] - best.x, rest[0]![1] - best.z) < 12) rest.shift();
-    return [[best.x - best.ux * EXIT_TUCK, best.z - best.uz * EXIT_TUCK], [best.x, best.z], ...rest];
+    return { pts: [[best.x - best.ux * EXIT_TUCK, best.z - best.uz * EXIT_TUCK], [best.x, best.z], ...rest], exit: best };
   }
-  return pts;
+  return { pts, exit: null };
 }
 
 function roadElevation(x: number, z: number, nx: number, nz: number, outer: number, sampleH: HeightFn, join?: RoadJoinContext): number {
@@ -194,9 +195,7 @@ function pitchedRoof(
 function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn, exits: readonly BoundaryExit[], join?: RoadJoinContext): void {
   if (road.length < 5) return;
   const halfW = (road[0] ?? 18) * 0.05;
-  const kerbW = Math.min(0.45, halfW * 0.25);
-  const outer = halfW + kerbW;
-  const aligned = alignRoadPoints(road, exits, join?.bounds);
+  const { pts: aligned, exit: joinExit } = alignRoadPoints(road, exits, join?.bounds);
   if (aligned.length < 2) return;
   // Subdivide finely so road chords hug triangulated horizon hills without dipping underground.
   const samples: [number, number][] = [aligned[0]!];
@@ -209,6 +208,15 @@ function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn
   }
   const n = samples.length;
   if (n < 2) return;
+  // The carriageway takes the gate way width at the snapped exit and eases to its own width over EXIT_WIDTH_TAPER.
+  const hw = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!joinExit) { hw[i] = halfW; continue; }
+    const d = i === 0 ? 0 : Math.hypot(samples[i]![0] - joinExit.x, samples[i]![1] - joinExit.z);
+    const t = Math.min(1, d / EXIT_WIDTH_TAPER);
+    hw[i] = joinExit.halfW + (halfW - joinExit.halfW) * t * t * (3 - 2 * t);
+  }
+  const kerbOf = (w: number): number => Math.min(0.45, w * 0.25);
   const segNx = new Float64Array(n - 1), segNz = new Float64Array(n - 1);
   for (let i = 0; i < n - 1; i++) {
     const dx = samples[i + 1]![0] - samples[i]![0], dz = samples[i + 1]![1] - samples[i]![1];
@@ -230,12 +238,12 @@ function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn
       }
     }
     mx[i] = nx; mz[i] = nz;
-    ys[i] = roadElevation(samples[i]![0], samples[i]![1], nx, nz, outer, sampleH, join);
+    ys[i] = roadElevation(samples[i]![0], samples[i]![1], nx, nz, hw[i]! + kerbOf(hw[i]!), sampleH, join);
   }
   // Lift any segment whose chord midpoint would skim a convex terrain ridge between samples.
   for (let i = 0; i < n - 1; i++) {
     const cx = (samples[i]![0] + samples[i + 1]![0]) * 0.5, cz = (samples[i]![1] + samples[i + 1]![1]) * 0.5;
-    const midY = roadElevation(cx, cz, segNx[i]!, segNz[i]!, outer, sampleH, join);
+    const midY = roadElevation(cx, cz, segNx[i]!, segNz[i]!, (hw[i]! + hw[i + 1]!) * 0.5 + kerbOf((hw[i]! + hw[i + 1]!) * 0.5), sampleH, join);
     const chordY = (ys[i]! + ys[i + 1]!) * 0.5;
     if (midY > chordY) { const lift = midY - chordY; ys[i]! += lift; ys[i + 1]! += lift; }
   }
@@ -243,16 +251,17 @@ function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn
     const [ax, az] = samples[i]!, [bx, bz] = samples[i + 1]!;
     const anx = mx[i]!, anz = mz[i]!, bnx = mx[i + 1]!, bnz = mz[i + 1]!;
     const ya = ys[i]!, yb = ys[i + 1]!;
-    const aL: [number, number, number] = [ax - anx * halfW, ya, az - anz * halfW];
-    const bL: [number, number, number] = [bx - bnx * halfW, yb, bz - bnz * halfW];
-    const bR: [number, number, number] = [bx + bnx * halfW, yb, bz + bnz * halfW];
-    const aR: [number, number, number] = [ax + anx * halfW, ya, az + anz * halfW];
+    const wa = hw[i]!, wb = hw[i + 1]!, oa = wa + kerbOf(wa), ob = wb + kerbOf(wb);
+    const aL: [number, number, number] = [ax - anx * wa, ya, az - anz * wa];
+    const bL: [number, number, number] = [bx - bnx * wb, yb, bz - bnz * wb];
+    const bR: [number, number, number] = [bx + bnx * wb, yb, bz + bnz * wb];
+    const aR: [number, number, number] = [ax + anx * wa, ya, az + anz * wa];
     sink.quad(aL, bL, bR, aR, ROAD_DARK);
     // Grounded stone kerb embankments flanking the carriageway down into the horizon terrain.
-    const aLo = [ax - anx * outer, Math.min(ya - 0.14, GROUND_Y + sampleH(ax - anx * outer, az - anz * outer) - 0.2), az - anz * outer] as const;
-    const bLo = [bx - bnx * outer, Math.min(yb - 0.14, GROUND_Y + sampleH(bx - bnx * outer, bz - bnz * outer) - 0.2), bz - bnz * outer] as const;
-    const aRo = [ax + anx * outer, Math.min(ya - 0.14, GROUND_Y + sampleH(ax + anx * outer, az + anz * outer) - 0.2), az + anz * outer] as const;
-    const bRo = [bx + bnx * outer, Math.min(yb - 0.14, GROUND_Y + sampleH(bx + bnx * outer, bz + bnz * outer) - 0.2), bz + bnz * outer] as const;
+    const aLo = [ax - anx * oa, Math.min(ya - 0.14, GROUND_Y + sampleH(ax - anx * oa, az - anz * oa) - 0.2), az - anz * oa] as const;
+    const bLo = [bx - bnx * ob, Math.min(yb - 0.14, GROUND_Y + sampleH(bx - bnx * ob, bz - bnz * ob) - 0.2), bz - bnz * ob] as const;
+    const aRo = [ax + anx * oa, Math.min(ya - 0.14, GROUND_Y + sampleH(ax + anx * oa, az + anz * oa) - 0.2), az + anz * oa] as const;
+    const bRo = [bx + bnx * ob, Math.min(yb - 0.14, GROUND_Y + sampleH(bx + bnx * ob, bz + bnz * ob) - 0.2), bz + bnz * ob] as const;
     sink.quad(aLo, bLo, [bL[0], yb - 0.02, bL[2]], [aL[0], ya - 0.02, aL[2]], ROAD_KERB);
     sink.quad([aR[0], ya - 0.02, aR[2]], [bR[0], yb - 0.02, bR[2]], bRo, aRo, ROAD_KERB);
   }
