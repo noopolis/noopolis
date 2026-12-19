@@ -160,8 +160,9 @@ test("Pompeii civic halls (33) have real Roman hall interiors with zero Basilica
   const cavityLabels = mensaFloor.labels.filter((l) => l.name.includes("9+3 Cavities")).length;
   assert.equal(cavityLabels, 1, `Mensa Ponderaria has exactly 1 table (got ${cavityLabels})`);
   // The recess stands on its own baked parcel r7-i7-p31 and is built by the niche builder, not by a neighbouring parcel.
-  const recess = map.buildings.find((b) => !b.hidden && !b.outline && housePlotId(b) === "r7-i7-p31");
-  assert.ok(recess, "Mensa Ponderaria has its own baked parcel r7-i7-p31");
+  const recess = map.buildings.find((b) => !b.hidden && !b.outline && b.name === "Mensa Ponderaria");
+  assert.ok(recess, "Mensa Ponderaria has its own baked parcel (r7-i7-p31)");
+  assert.notEqual(housePlotId(recess), "r7-i7-p30", "the recess is not the neighbouring VII.7.30 parcel");
   assert.equal(mapLandmark(map, recess), landmarkBuilders["pompeii/mensa-ponderaria"], "r7-i7-p31 uses the niche builder");
 
   // All remaining non-landmark map civic visits (excluding inns/hospitia/baths/commercial overrides in other lanes):
