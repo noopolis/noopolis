@@ -244,11 +244,14 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       assert.equal(await civic.getAttribute("data-v33-view"), "seat");
       await civic.getByRole("button", { name: "Back to Change government model" }).click();
 
-      // Light mode accessibility check on Civic sheet and Person sheet.
+      // Light mode accessibility check on Civic sheet and Person sheet. The Building bar stands in for the tools
+      // while Government is open; Done brings the tools back.
       await page.evaluate(() => {
         document.documentElement.dataset["theme"] = "light";
       });
       assert.deepEqual(await axeViolations(page), [], "Civic sheet light AA");
+      await page.locator(".v33-building-bar .v33-build-done").click();
+      await civic.waitFor({ state: "detached" });
       await selectPersonViaFind(page, "Anneke", "Anneke de Vries");
       assert.deepEqual(await axeViolations(page), [], "Person sheet light AA");
 

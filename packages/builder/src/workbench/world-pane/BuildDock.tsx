@@ -109,6 +109,7 @@ export function BuildDock({ project, close }: BuildDockProps): React.JSX.Element
               data-action={category.action}
               data-id={category.actionId}
               data-tab={category.tab}
+              data-target={category.target}
               onClick={close}
             >
               <span className="v33-build-photo" aria-hidden="true">{category.id === "systems" && <SystemsArt />}</span>

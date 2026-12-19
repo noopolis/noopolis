@@ -4,53 +4,13 @@
 // Session settings shows its summary, Robot mind's Open Providers lands on Browser models, WCAG 2.2 AA in dark and
 // light, zero console or page errors, and every earlier Build, Settings and Session control stays reachable.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { beforeAll, describe, test } from "vitest";
-import type { Browser, Page } from "playwright-core";
-import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import type { Browser } from "playwright-core";
+import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
-
-const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-interface AxeResult { violations: { id: string; impact: string | null; nodes: { target: unknown[] }[] }[] }
-interface Axe { run(context: object, options: object): Promise<AxeResult> }
-
-async function settle(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-}
-
-async function axeViolations(page: Page, include: string): Promise<string[]> {
-  await settle(page);
-  if (!(await page.evaluate(() => Boolean((window as Window & { axe?: Axe }).axe)))) await page.addScriptTag({ content: await axeSource });
-  return page.evaluate(async (scope): Promise<string[]> => {
-    const axe = (window as Window & { axe?: Axe }).axe;
-    if (!axe) throw Error("axe-core did not load");
-    const result = await axe.run({ include: [[scope]] },
-      { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
-    return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical")
-      .map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).join(", "));
-  }, include);
-}
-
-async function openScene(browser: Browser, origin: string, society: Society, width = 1440, height = 900): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
-  const errors: string[] = [];
-  page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
-  page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
-  await openWithWorkspace(page, `${origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
-  await settle(page);
-  return { page, errors };
-}
-
-async function openBuild(page: Page): Promise<void> {
-  await page.locator('[data-v33-tool="build"]').click();
-  await page.locator(".v33-tool-dock-build .v33-build-tiles").waitFor({ state: "visible" });
-}
+import { axeViolations, openBuild, openScene } from "./v33-browser-test-support.ts";
 
 describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, Memory and Session settings", () => {
   let browser: Browser;
@@ -115,12 +75,11 @@ describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, 
       // Hover lifts a tile to the selected surface.
       await tiles.first().hover();
       assert.notEqual(await tiles.first().evaluate((el) => getComputedStyle(el).backgroundColor), await tiles.nth(1).evaluate((el) => getComputedStyle(el).backgroundColor));
-      // Person opens the Add panel on Agents.
+      // Person starts the New resident flow (its steps are covered in v33-build-flows-browser.test.ts).
       await dock.locator('[data-build-category="person"]').click();
-      await page.locator(".component-palette").waitFor({ state: "visible" });
-      await page.locator('.component-palette [aria-selected="true"], .component-palette [aria-pressed="true"]', { hasText: "Agents" }).first().waitFor();
-      await page.keyboard.press("Escape");
-      await page.locator(".component-palette").waitFor({ state: "detached" });
+      await page.locator('#inspector[data-v33-flow="resident"]').waitFor({ state: "visible" });
+      await page.locator("#inspector").getByRole("button", { name: "Cancel new resident" }).click();
+      await page.locator('#inspector[data-v33-flow]').waitFor({ state: "detached" });
 
       // Systems opens the World builder on Transit, with the live preview card.
       await openBuild(page);
@@ -131,10 +90,9 @@ describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, 
       await builder.locator(".wb-preview .wb-section-card[data-section='transit']").waitFor();
       assert.match(await builder.locator(".wb-preview").innerText(), /No changes yet/);
 
-      // Shop switches the open builder to Places; a draft shows its pending change and delta.
-      await openBuild(page);
-      await dock.locator('[data-build-category="shop"]').click();
-      await builder.getByRole("tab", { name: "Places", exact: true, selected: true }).waitFor();
+      // The builder's Places tab drafts a pending change and shows its delta; Edit world holds the street tools.
+      await builder.getByRole("tab", { name: "Places", exact: true }).click();
+      await page.locator(".world-hud-place-grid").waitFor({ state: "visible" });
       await builder.getByRole("tab", { name: "Population", exact: true }).click();
       const agents = builder.getByRole("spinbutton", { name: "Agents" });
       await agents.fill("64");
@@ -143,21 +101,13 @@ describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, 
       assert.deepEqual(await axeViolations(page, ".world-builder-drawer"), [], "World builder dark AA");
       await builder.getByRole("button", { name: "Reset" }).click();
       await builder.locator(".wb-preview[data-pending='0']").waitFor();
-      await builder.getByRole("button", { name: "Close world builder" }).click();
+      await page.locator('[data-action="world-mode"][data-id="live"]').first().click();
       await builder.waitFor({ state: "detached" });
 
       // Government opens the civic sheet.
       await openBuild(page);
       await dock.locator('[data-build-category="government"]').click();
       await page.locator(".government-panel").waitFor({ state: "visible" });
-
-      // Edit world and its street tools stay reachable: Shop enters Edit world, whose place grid holds them.
-      await openBuild(page);
-      await dock.locator('[data-build-category="shop"]').click();
-      await page.locator(".world-builder-drawer").waitFor({ state: "visible" });
-      await page.locator(".world-hud-place-grid").waitFor({ state: "visible" });
-      await page.locator('[data-action="world-mode"][data-id="live"]').first().click();
-      await page.locator(".world-builder-drawer").waitFor({ state: "detached" });
 
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {

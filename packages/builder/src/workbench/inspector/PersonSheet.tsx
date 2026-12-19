@@ -1,7 +1,7 @@
 // V33 Person / Agent Docked Sheet: live activity pulse strip, compact 2-column tile grid
 // (Mind, Phone, Needs, Wallet, Today, Live activity), Configure tile hub, and focused sub-sheets.
 import * as React from "react";
-import { innerParts, isSimulation, memoryEntries, personTitle, type Person, type Relation, type Society } from "@noopolis/model";
+import { innerParts, isSimulation, memoryEntries, personTitle, worksAt, type Person, type Relation, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Card, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
@@ -218,7 +218,8 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
           </div>
         }
       >
-        <PersonProfileBanner society={society} person={person} subtitle={role} liveStatus={liveStatus} />
+        <PersonProfileBanner society={society} person={person} subtitle={[role, worksAt(society, person)?.name].filter(Boolean).join(" · ")}
+          liveStatus={liveStatus} />
         <div className="v33-tiles" role="group" aria-label={"Configure " + first}>
           {tiles.map((tile) => (
             <button

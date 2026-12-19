@@ -2,7 +2,7 @@
 // Tools, Relationships, Appearance, Decision model, and Review profile summary.
 // Every field edits and persists through the exact same handlers as the original tabs.
 import * as React from "react";
-import { isSimulation, type GraphNode, type Person, type Relation, type Society } from "@noopolis/model";
+import { isSimulation, livesAt, worksAt, type GraphNode, type Person, type Relation, type Society } from "@noopolis/model";
 import { Card, DocRow, Icon, PanelBody, Section } from "@noopolis/ui/react";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Portrait, type ViewState } from "../shared/index.ts";
@@ -53,8 +53,9 @@ export function PersonProfileBanner({
 }): React.JSX.Element {
   return (
     <div className="v33-profile-card">
-      <span className="v33-profile-avatar">
-        <Portrait agent={person} society={society} />
+      {/* The design's picture of them at work, their own portrait on it. */}
+      <span className="v33-profile-art" data-art={livesAt(society, person) && !worksAt(society, person) ? "home" : "third"}>
+        <span className="v33-preset-face"><Portrait agent={person} society={society} /></span>
       </span>
       <div className="v33-profile-copy">
         <strong className="t-clip" title={person.name}>{person.name}</strong>

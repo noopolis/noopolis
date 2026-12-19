@@ -16,11 +16,11 @@ export function addPerson(ui: ViewState, groupId: string | null, inline: boolean
   if (ui.draft) confirmDraft(ui);
   editProject((society) => {
     const group = society.teams.find((team) => team.id === groupId);
-    const { draft } = startAgent(society, group, inline, { selected: ui.selected, tab: ui.tab });
+    const { draft } = startAgent(society, group, inline, { selected: ui.selected, tab: ui.tab, mobile: !!ui.mobileInspector });
     ui.draft = draft;
     if (inline) return;
     openSidebar(ui);
-    Object.assign(ui, { selected: draft.id, tab: "about" });
+    Object.assign(ui, { selected: draft.id, tab: "about", mobileInspector: true });
   }, { redraw: true });
 }
 

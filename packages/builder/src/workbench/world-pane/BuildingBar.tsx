@@ -55,6 +55,7 @@ export function BuildingBar({ project, open }: BuildingBarProps): React.JSX.Elem
             data-action={category.action}
             data-id={category.actionId}
             data-tab={category.tab}
+            data-target={category.target}
             aria-pressed={category.id === open}
           >
             <Icon name={category.icon} />

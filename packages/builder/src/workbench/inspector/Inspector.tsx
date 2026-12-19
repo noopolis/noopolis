@@ -10,6 +10,8 @@ import { groupIcon, hasChat, installLiveObserve, onLiveFrame, type InspectorTab,
 import { enrichLiveFrame, getAgentPov, recordLiveFrame, resumeProfiles, showProfileReplay, subscribeAgentPov } from "./agent-pov.ts";
 import { Overview } from "./Overview.tsx";
 import { NewAgentPanel } from "./AgentStep.tsx";
+import { AddPlace } from "./AddPlace.tsx";
+import { AddResident } from "./AddResident.tsx";
 import { cancelDraft } from "./draft-actions.ts";
 import { GroupMembers } from "./GroupMembers.tsx";
 import { GroupOverview } from "./GroupOverview.tsx";
@@ -63,6 +65,14 @@ function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element
   const node = draft && (draft.kind === "group" ? s.teams.find((team) => team.id === draft.id) : s.people.find((p) => p.id === draft.id));
   if (!draft || !node) return null;
   const group = draft.kind === "group" ? node as Team : null;
+  // The V33 Build flows: New resident in a simulation, New home and New shop from the Build panel.
+  const flow = draft.kind === "agent" ? (isSimulation(s) ? "resident" : null) : draft.build ?? null;
+  if (flow) return (
+    <aside className="inspector v33-sheet is-draft" id="inspector" data-entity={draft.id} data-draft={draft.kind} data-v33-flow={flow} aria-label="Inspector">
+      {draft.kind === "agent" ? <AddResident s={s} ui={ui} draft={draft} />
+        : <AddPlace s={s} ui={ui} draft={draft} flow={flow === "home" ? "home" : "shop"} />}
+    </aside>
+  );
   return (
     <aside className="inspector v33-sheet is-draft" id="inspector" data-entity={draft.id} data-draft={draft.kind} aria-label="Inspector">
       <PanelHeader title={group ? "New " + typeWord(s, group) : "New agent"} subtitle={node.name + " · not added yet"}
@@ -74,7 +84,23 @@ function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element
   );
 }
 
+// Drafts and the inner council take the whole sheet; the entity sheet below keeps its hooks in one stable order.
 export function Inspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {
+  const draft = ui.draft;
+  const inline = draft?.kind === "agent" && draft.inline && ui.selected === draft.group && ui.tab === "members";
+  if (draft && !inline) return <DraftPanel s={project} ui={ui} />;
+  if (ui.inside?.heads.length) {
+    return (
+      <aside className="inspector v33-sheet is-inside" id="inspector" data-inside={ui.inside.heads.join(" ")} data-heads={ui.inside.heads.length} aria-label="Inside the head">
+        <React.Suspense fallback={loading("the inner council")}><InsideHead society={project} view={ui.inside} /></React.Suspense>
+      </aside>
+    );
+  }
+
+  return <EntityInspector data={data} project={project} ui={ui} />;
+}
+
+function EntityInspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {
   const [followingId, setFollowingId] = React.useState<string | null>(
     () => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["following"] ?? null,
   );
@@ -104,17 +130,6 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
     observer.observe(btn, { attributes: true, attributeFilter: ["aria-pressed"] });
     return () => observer.disconnect();
   }, [project.id, ui.selected]);
-
-  const draft = ui.draft;
-  const inline = draft?.kind === "agent" && draft.inline && ui.selected === draft.group && ui.tab === "members";
-  if (draft && !inline) return <DraftPanel s={project} ui={ui} />;
-  if (ui.inside?.heads.length) {
-    return (
-      <aside className="inspector v33-sheet is-inside" id="inspector" data-inside={ui.inside.heads.join(" ")} data-heads={ui.inside.heads.length} aria-label="Inside the head">
-        <React.Suspense fallback={loading("the inner council")}><InsideHead society={project} view={ui.inside} /></React.Suspense>
-      </aside>
-    );
-  }
 
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node);
@@ -236,7 +251,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
         }
         icon={group ? groupIcon(group) : "globe"}
       >
-        {person && (
+        {person && activePersonView !== "configure" && !activePersonView.startsWith("cfg-") && (
           <button
             type="button"
             className={"inspect-follow-btn" + (isFollowing ? " is-active" : "")}

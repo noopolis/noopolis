@@ -134,13 +134,19 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         break;
       }
       case "new-team": {
-        // The new group is in the project at once, on the map and the canvas; the sidebar sets it up.
+        // The new group is in the project at once, on the map and the canvas; the sidebar sets it up in place of
+        // the Government sheet the Building bar may have open.
         if (ui.draft) confirmDraft(ui);
+        ui.governmentOpen = false;
         // Into the group asked for (the Add panel's "Into", the project itself included), else the open group.
         const parent = n && kind(s, n) === "team" ? n.id : n?.id === s.id ? s.rootGroupId || null
           : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null;
+        // The Build panel's Home and Shop start a household or a workplace set up in the V33 steps ("build/home").
+        const build = ui.connectTarget === "build/home" ? "home" as const : ui.connectTarget === "build/shop" ? "shop" as const : undefined;
         const { team, draft } = startGroup(s, { parent, building: mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
-          type: /^type\/(\w+)$/.exec(ui.connectTarget ?? "")?.[1], back: { selected: ui.selected, tab: ui.tab } });
+          type: build ? (build === "home" ? "Household" : "Organization") : /^type\/(\w+)$/.exec(ui.connectTarget ?? "")?.[1],
+          back: { selected: ui.selected, tab: ui.tab, mobile: !!ui.mobileInspector } });
+        if (build) draft.build = build;
         const dropped = ui.dropPosition?.(team);
         if (dropped) team.position = dropped;
         else ui.autoFit = true;
@@ -151,6 +157,7 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       }
       case "new-person": {
         // A new agent starts from its short step (name, role, look) in the sidebar, already in its group.
+        ui.governmentOpen = false;
         const parent = n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
         addPerson(ui, s.teams.some((team) => team.id === parent) ? parent : null, false);
         break;

@@ -44,7 +44,15 @@ function Where({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): Reac
   </Section>;
 }
 
-export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; draft: GroupDraft }): React.JSX.Element | null {
+export interface NewGroupPanelProps {
+  s: Society;
+  ui: ViewState;
+  draft: GroupDraft;
+  // A Build flow (New home, New shop) has chosen the type already and brings its own foot.
+  flow?: { foot: React.ReactNode } | undefined;
+}
+
+export function NewGroupPanel({ s, ui, draft, flow }: NewGroupPanelProps): React.JSX.Element | null {
   useDraftLeave(ui);
   const team = s.teams.find((group) => group.id === draft.id);
   if (!team) return null;
@@ -56,12 +64,12 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
     const moved = person && joinGroup(society, person, t.id);
     if (moved) draft.moved = [...draft.moved ?? [], moved];
   }, true);
-  return <PanelBody label="New group" foot={<DraftFoot ui={ui} add={"Add " + typeWord(s, team)} />}>
-    <Section title="Kind of group">
+  return <PanelBody label="New group" foot={flow ? flow.foot : <DraftFoot ui={ui} add={"Add " + typeWord(s, team)} />}>
+    {!flow && <Section title="Kind of group">
       <ChoiceTiles label="Group type" value={team.groupType ?? "Team"} options={typesIn(parent)} className="group-types"
         onChange={(type) => changeGroup(ui, draft, (society) => retypeGroup(society, draft, type), true)} />
-    </Section>
-    {picksKind(s, team) && <Section title="Kind of place">
+    </Section>}
+    {!flow && picksKind(s, team) && <Section title="Kind of place">
       <PlaceKindTiles team={team} onChange={(kind) => changeGroup(ui, draft, (society, t) => setPlaceKind(society, t, kind, draft), true)} />
     </Section>}
     <Section title="About it">

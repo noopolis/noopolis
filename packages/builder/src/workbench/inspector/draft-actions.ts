@@ -55,6 +55,7 @@ export function cancelDraft(ui: ViewState): void {
   const draft = ui.draft;
   if (!draft) return;
   Object.assign(ui, { draft: null, placing: null, selected: draft.back.selected, tab: draft.back.tab ?? "about" });
+  if (draft.back.mobile !== undefined) ui.mobileInspector = draft.back.mobile;
   editProject((s) => {
     if (draft.kind === "group") dropGroup(s, draft);
     else dropAgent(s, draft);

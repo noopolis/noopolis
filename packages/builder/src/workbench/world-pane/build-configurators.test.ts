@@ -34,15 +34,15 @@ describe("V33 Build configurators", () => {
     assert.deepEqual(categories.map((c) => c.hint), ["Sites & teams", "Living space", "Storefront", "New resident", "Add features", "City services"]);
   });
 
-  test("street worlds open shops and systems in the world builder, other worlds in the Add panel", () => {
+  test("Home, Shop and Person start their V33 step flows; street worlds open systems in the world builder", () => {
     const street = Object.fromEntries(buildCategories(project, { houses: true, transit: true }).map((c) => [c.id, c]));
-    assert.deepEqual([street["shop"]?.action, street["shop"]?.actionId, street["shop"]?.tab], ["world-mode", "edit", "places"]);
+    assert.deepEqual([street["home"]?.action, street["home"]?.actionId, street["home"]?.target], ["new-team", project.id, "build/home"]);
+    assert.deepEqual([street["shop"]?.action, street["shop"]?.actionId, street["shop"]?.target], ["new-team", project.id, "build/shop"]);
+    assert.deepEqual([street["person"]?.action, street["person"]?.actionId], ["new-person", project.id]);
     assert.deepEqual([street["systems"]?.action, street["systems"]?.tab], ["world-mode", "transit"]);
     assert.equal(street["government"]?.action, "government");
     const office = Object.fromEntries(buildCategories(project, { houses: false, transit: false }).map((c) => [c.id, c]));
-    assert.deepEqual([office["shop"]?.action, office["shop"]?.tab], ["shelf", "organizations"]);
     assert.deepEqual([office["systems"]?.action, office["systems"]?.tab], ["shelf", "simulation"]);
-    assert.deepEqual([office["person"]?.action, office["person"]?.tab], ["shelf", "agents"]);
   });
 
   test("an empty world says it has no government yet", () => {

@@ -8,7 +8,8 @@ import { editProject } from "./project-edits.ts";
 // Where the sidebar goes back to when a draft is cancelled.
 export type InspectorTab = "about" | "live" | "look" | "relations" | "tools" | "simulation" | "routine" | "memory" | "memories" | "talk" | "phone"
   | "place" | "members" | "dynamics";
-export interface DraftReturn { selected: string | null | undefined; tab: InspectorTab | undefined }
+// `mobile` is whether the phone sheet was open, so cancelling a draft started from the Build panel closes it again.
+export interface DraftReturn { selected: string | null | undefined; tab: InspectorTab | undefined; mobile?: boolean | undefined }
 
 export interface GroupDraft {
   kind: "group";
@@ -23,6 +24,8 @@ export interface GroupDraft {
   back: DraftReturn;
   // Where the people who joined it from elsewhere lived or worked before, so cancelling puts them back.
   moved?: Moved[];
+  // The Build flow that started it (V33 New home or New shop), which sets it up in steps.
+  build?: "home" | "shop";
 }
 
 /** Someone who joined a group already in the project and so now lives or works there: where they did before. */

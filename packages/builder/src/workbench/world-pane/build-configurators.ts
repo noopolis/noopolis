@@ -13,10 +13,12 @@ export interface BuildCategory {
   /** The caption under the label, as the V33 Build panel words it. */
   hint: string;
   icon: IconName;
-  /** The `data-action` the tile dispatches, and its optional `data-id` and `data-tab`. */
-  action: "shelf" | "government" | "world-mode";
+  /** The `data-action` the tile dispatches, and its optional `data-id`, `data-tab` and `data-target`. */
+  action: "shelf" | "government" | "world-mode" | "new-person" | "new-team";
   actionId?: string;
   tab?: string;
+  /** Home and Shop start their V33 step flows ("build/home", "build/shop"). */
+  target?: string;
 }
 
 export interface BuildCounts {
@@ -65,14 +67,11 @@ export function buildCategories(project: Society, support: BuildWorldSupport): B
     { id: "office", label: "Office", summary: plural(c.offices, "workplace"), hint: "Sites & teams", icon: "org",
       action: "shelf", tab: "organizations" },
     { id: "home", label: "Home", summary: plural(c.homes, "home"), hint: "Living space", icon: "home",
-      action: "shelf", tab: "families" },
-    support.houses
-      ? { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefront", icon: "marketplace",
-        action: "world-mode", actionId: "edit", tab: "places" }
-      : { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefront", icon: "marketplace",
-        action: "shelf", tab: "organizations" },
+      action: "new-team", actionId: project.id, target: "build/home" },
+    { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefront", icon: "marketplace",
+      action: "new-team", actionId: project.id, target: "build/shop" },
     { id: "person", label: "Person", summary: plural(c.people, "resident"), hint: "New resident", icon: "person",
-      action: "shelf", tab: "agents" },
+      action: "new-person", actionId: project.id },
     { id: "government", label: "Government", summary: government, hint: "Add features", icon: "bank",
       action: "government" },
     support.transit
