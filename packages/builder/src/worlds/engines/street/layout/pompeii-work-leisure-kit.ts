@@ -84,10 +84,12 @@ export interface WorkBridge {
 }
 
 /** Transforms world-coordinate Pompeii monument geometry into PlaceFrame-local coordinates cleanly above floor slabs. */
-export function createWorkBridge(frame: PlaceFrame, map: CityMap, b: MapBuilding): WorkBridge {
-  const floorBase = frame.levels[0] ?? (GROUND_Y + (map.hasTerrain ? b.base : 0));
+export function createWorkBridge(frame: PlaceFrame, map: CityMap, b: MapBuilding, floorIndex = 0): WorkBridge {
+  const floorBase = frame.levels[floorIndex] ?? frame.levels[0] ?? (GROUND_Y + (map.hasTerrain ? b.base : 0));
   const k = bodyScale(frame.layout);
-  const yGround = Math.max(0.145 * k, landmarkBaseY(map, b) + 0.12 - floorBase);
+  const yGround = floorIndex === 0
+    ? Math.max(0.145 * k, landmarkBaseY(map, b) + 0.12 - floorBase)
+    : 0.145 * k;
   const toLocal = (worldXZ: readonly [number, number]): Point2 => {
     const [px, , pz] = toPlan(frame, [worldXZ[0], 0, worldXZ[1]]);
     return [px - frame.x, pz - frame.z];

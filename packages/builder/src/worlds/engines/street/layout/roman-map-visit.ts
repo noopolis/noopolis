@@ -1,10 +1,14 @@
 // Roman map-visit titles, room programs, spare rooms and period finishes for classical Roman cities (Pompeii, Rome).
 // Leaves non-Roman cities (Amsterdam, Athens, Florence, Berlin, Paris, Tokyo, etc.) completely unchanged.
 import { layoutRegistry } from "@noopolis/model";
-import type { InteriorFinish } from "../../../shared/layout/index.ts";
-import type { MapBuilding } from "./city-map-data.ts";
+import type { FloorFixtures, InteriorFinish, PlaceFrame } from "../../../shared/layout/index.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import { findCityById } from "./city-registry.ts";
+import {
+  pompeiiOpenLotFixtures, pompeiiReconstructedWorkshopFixtures, pompeiiWallTowerFixtures,
+} from "./pompeii-towers-lots-interiors.ts";
+import { pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from "./skin-pompeii-landmarks.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -15,6 +19,9 @@ export interface RomanVisitPlan {
   rows?: 1 | 2;
   eave?: number;
   fill?: boolean;
+  openFloors?: readonly number[];
+  noStubs?: boolean;
+  fixtures?: (frame: PlaceFrame) => FloorFixtures[];
   what: string;
   spare: (floor: number, slot: number) => StreetRoom;
   finish: InteriorFinish;
@@ -158,9 +165,27 @@ function romanNamedSubtype(b: MapBuilding, storeys: number): RomanVisitPlan | un
 }
 
 /** Room program, spare-room generator and period floor finish for any non-landmark Roman map visit. */
-export function romanPlanOf(b: MapBuilding, storeys: number, area: number): RomanVisitPlan {
+export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?: CityMap): RomanVisitPlan {
+  const isPompeii = map?.city === "pompeii";
   if (b.use === "ruin") {
     const tower = /^torre\b|tower/i.test(b.name ?? "");
+    if (isPompeii && map) {
+      return tower
+        ? {
+          floors: [[], []], storeys: 2, fill: false, openFloors: [0, 1], noStubs: true,
+          what: "A Pompeii city-wall defensive tower (multi-storey guard chamber and rampart floor)",
+          spare: () => room("custom", ""),
+          finish: pompeiiWorkOpenFinish,
+          fixtures: pompeiiWallTowerFixtures(map, b),
+        }
+        : {
+          floors: [[]], storeys: 1, fill: false, openFloors: [0], noStubs: true,
+          what: "An open Pompeii lot or unexcavated urban enclosure",
+          spare: () => room("custom", ""),
+          finish: pompeiiWorkOpenFinish,
+          fixtures: pompeiiOpenLotFixtures(map, b),
+        };
+    }
     return tower
       ? {
         floors: [[room("watch-tower", "Rampart Chamber")]],
@@ -221,6 +246,15 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number): Roma
         finish: pompeiiCivicFinish,
       };
     case "works":
+      if (isPompeii && map) {
+        return {
+          floors: [[]], storeys: 1, fill: false, openFloors: [0], noStubs: true,
+          what: "A reconstructed Pompeii craft officina",
+          spare: () => room("custom", ""),
+          finish: pompeiiWorkOpenFinish,
+          fixtures: pompeiiReconstructedWorkshopFixtures(map, b),
+        };
+      }
       return {
         floors: each((floor) => floor === 0
           ? [room("officina", "Officina", 3), room("storage", "Cella penaria")]
