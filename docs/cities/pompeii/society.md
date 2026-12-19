@@ -27,7 +27,7 @@ Place IDs for all added buildings encode the Fiorelli P-LOD address so they rema
 | `forum-pompeii` | Forum of Pompeii | VII.8 | `urn:p-lod:id:r7-i8-p1` | Attested civic plaza |
 | `temple-of-jupiter` | Temple of Jupiter | VII.8.1 | `urn:p-lod:id:r7-i8-p1` | Attested temple |
 | `temple-of-apollo` | Temple of Apollo | VII.7.32 | `urn:p-lod:id:r7-i7-p32` | Attested temple |
-| `vii-7-31-mensa-ponderaria` | Mensa Ponderaria | VII.7.31 | `urn:p-lod:id:r7-i7-p31` | Attested weights table (*CIL* X 793); alcove sits in the east wall of the Temple of Apollo and binds to adjacent baked parcel `VII.7.30` |
+| `vii-7-31-mensa-ponderaria` | Mensa Ponderaria | VII.7.31 | `urn:p-lod:id:r7-i7-p31` | Attested weights table (*CIL* X 793); alcove sits in the east wall of the Temple of Apollo and binds to its own baked parcel `r7-i7-p31` |
 | `vii-7-29-forum-holitorium` | Forum Holitorium | VII.7.29 | `urn:p-lod:id:r7-i7-p29` | Attested produce/grain hall (*Fora venalia*), unfinished in AD 79 |
 | `vii-7-28-forum-watch` | Forum Custodes Post | VII.7.28 | `urn:p-lod:id:r7-i7-p28` | Excavated municipal public building; night watch/lamp-keeper station role is **modeled** |
 | `building-of-eumachia` | Building of Eumachia | VII.9.1 | `urn:p-lod:id:r7-i9-p1` | Attested guild/civic hall |

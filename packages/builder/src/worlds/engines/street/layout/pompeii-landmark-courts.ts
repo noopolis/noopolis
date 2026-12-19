@@ -7,7 +7,7 @@ import { edgesOf, landmarkBaseY, prism, retainingPlinth, ridgeRoof } from "./cit
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { forumMetres, forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
-import { mercuryArch, mensa, sidePortico, southPortico } from "./pompeii-landmark-square.ts";
+import { mercuryArch, sidePortico, southPortico } from "./pompeii-landmark-square.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look } from "./skin-pompeii-landmarks.ts";
 
 function foundation(m: CitySolids, map: CityMap, b: MapBuilding, floorTop: Material = C.marbleShade) {
@@ -41,7 +41,6 @@ export function municipalHall(m: CitySolids, map: CityMap, b: MapBuilding) {
 export function holitorium(m: CitySolids, map: CityMap, b: MapBuilding) {
   const y = foundation(m, map, b);
   withBuildingFinishes(m, map.city, "VII.8.1", () => sidePortico(m, map, true));
-  withBuildingFinishes(m, map.city, "VII.7.31", () => mensa(m, map));
   const { box } = ancientFrame(m, forumPoint(-30.8, -42.7), y, forumYaw);
   box(-4.4, 0, 0, .55, 34, 6.1, C.brick);
   for (const sign of [-1, 1]) {

@@ -74,8 +74,11 @@ test("porticoes rise in two orders, the measures sit at Apollo and arches span t
       assert.ok(points.some((p) => Math.hypot(p.u - u, p.v - v) < 2 && Math.abs(p.h - y) < .04));
     }
   }
-  assert.equal(west.filter((p) => Math.abs(p.u + 25.5) < 1 && Math.abs(p.v + 11.2) < 1.4
-    && (Math.abs(p.h - 1.015) < .001 || Math.abs(p.h - 1.645) < .001)).length, 12 * 8);
+  // The measures table belongs to the Mensa Ponderaria parcel (VII.7.31, r7-i7-p31); the Holitorium no longer draws it.
+  const onTable = (p: { u: number; v: number; h: number }) => Math.abs(p.u + 25.5) < 1 && Math.abs(p.v + 11.2) < 1.4
+    && (Math.abs(p.h - 1.015) < .001 || Math.abs(p.h - 1.645) < .001);
+  assert.equal(model("Mensa Ponderaria").points.filter(onTable).length, 12 * 8);
+  assert.equal(west.filter(onTable).length, 0);
   const north = model("Temple of Jupiter").points;
   for (const [points, u, v] of [[north, -15.95, -47.25], [north, 6.9, -78.65], [north, -17.2, -75.5],
     [south, -2.05, 64.35], [model("Temple of Fortuna Augusta").points, 5.9, -154.7]] as const) {

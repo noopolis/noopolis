@@ -5,14 +5,14 @@ import { test } from "vitest";
 import {
   amsterdamSociety, athensSociety, pompeiiSociety, romeSociety,
 } from "../../../../simulation/cities/index.ts";
-import { bodyScale, floorInWorld, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
+import { bodyScale, floorInWorld, inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
-import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import { forumMetres } from "./pompeii-forum-frame.ts";
+import { housePlotId } from "./pompeii-house-plan.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 function lastClippedCount(frame: NonNullable<StreetBuilding["frame"]>): number {
@@ -149,32 +149,20 @@ test("Pompeii civic halls (33) have real Roman hall interiors with zero Basilica
     assert.ok(Math.abs(su - curiaU) < 3.25, `Curia seat offset ${(su - curiaU).toFixed(2)}m must clear benches (>= 3.35m)`);
   }
 
-  // Mensa Ponderaria: upgraded 9+3 limestone table, no 5x cloned Measures Recess, and code-side niche builder ready.
+  // Mensa Ponderaria: upgraded 9+3 limestone table and no 5x cloned Measures Recess.
   const mensa = scene.buildings.get("vii-7-31-mensa-ponderaria");
   assert.ok(mensa?.frame, "Mensa Ponderaria exists");
   assert.equal(mensa.finish?.hall, undefined, "Mensa Ponderaria has no checkerboard hall finish");
   const mensaFloor = floorInWorld(mensa, 0);
   assert.equal(mensaFloor.fixtures?.length ?? 0, 0, "Mensa Ponderaria has zero modern kit fixtures");
   assert.equal(mensaFloor.seats.some((s) => s.station === "Writing table"), false, "Mensa Ponderaria has no writing desk");
-  const recessCount = mensaFloor.labels.filter((l) => l.name === "Measures Recess").length;
-  assert.equal(recessCount, 1, `Mensa Ponderaria has exactly 1 Measures Recess (got ${recessCount})`);
-  const mensaBuilder = landmarkBuilders["pompeii/mensa-ponderaria"];
-  assert.ok(mensaBuilder, "code-side pompei/mensa-ponderaria builder registered for alignment rebake");
-  const sampleRecess: MapBuilding = {
-    index: 9999, use: "civic", name: "Mensa Ponderaria", base: 11.2, top: 14.4,
-    roof: "flat", year: 79, box: [-145.6, -144.2, 70.5, 71.9],
-    centre: [-144.9, 71.2], rings: [[[-145.6, 70.5], [-144.2, 70.5], [-144.2, 71.9], [-145.6, 71.9]]],
-  };
-  const mensaPlan = mensaBuilder.plan(map, sampleRecess, []);
-  const mensaFp = planFootprint({
-    rings: sampleRecess.rings, door: sampleRecess.rings[0]![0]!, base: 0.34, eave: mensaPlan.eave,
-    kind: "office", scale: RESIDENT_SCALE, floors: mensaPlan.floors, spare: mensaPlan.spare,
-    storeys: mensaPlan.storeys, rows: 1, axis: mensaPlan.axis, hall: mensaPlan.hall,
-    fixtures: mensaPlan.fixtures,
-    ...(mensaPlan.openFloors && { openFloors: mensaPlan.openFloors }),
-    ...(mensaPlan.fill !== undefined && { fill: mensaPlan.fill }),
-  });
-  assert.ok((mensaFp.frame.fixtures?.[0]?.labels ?? []).some((l) => l.name.includes("9+3 Cavities")));
+  assert.equal(mensaFloor.labels.filter((l) => l.name === "Measures Recess").length, 0, "Mensa Ponderaria has no cloned Measures Recess");
+  const cavityLabels = mensaFloor.labels.filter((l) => l.name.includes("9+3 Cavities")).length;
+  assert.equal(cavityLabels, 1, `Mensa Ponderaria has exactly 1 table (got ${cavityLabels})`);
+  // The recess stands on its own baked parcel r7-i7-p31 and is built by the niche builder, not by a neighbouring parcel.
+  const recess = map.buildings.find((b) => !b.hidden && !b.outline && housePlotId(b) === "r7-i7-p31");
+  assert.ok(recess, "Mensa Ponderaria has its own baked parcel r7-i7-p31");
+  assert.equal(mapLandmark(map, recess), landmarkBuilders["pompeii/mensa-ponderaria"], "r7-i7-p31 uses the niche builder");
 
   // All remaining non-landmark map civic visits (excluding inns/hospitia/baths/commercial overrides in other lanes):
   // zero checkerboard, zero modern kits, zero Basilica/Arena labels.

@@ -234,7 +234,7 @@ export function forumWatchPlan(map: CityMap, b: MapBuilding, own: readonly (read
   };
 }
 
-/** Code-side Mensa Ponderaria (VII.7.31, r7-i7-p31) niche interior ready once alignment bakes the r7-i7-p31 parcel. */
+/** Code-side Mensa Ponderaria (VII.7.31, r7-i7-p31) niche interior on its own baked r7-i7-p31 parcel. */
 export function mensaPonderariaPlan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan {
   const { axis, width } = axisOf(b);
   return {
