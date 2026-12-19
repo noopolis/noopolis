@@ -6,6 +6,7 @@ import { Card, PanelBody, Row, Section, ToggleSwitch } from "@noopolis/ui/react"
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { BodyLookPicker, ModelPortrait } from "../shared/index.ts";
 import { editAgent } from "./agent-edit.ts";
+import { lookSource } from "./person-sheet.ts";
 import { AppearancePicker } from "./AppearancePicker.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
@@ -39,6 +40,9 @@ export function BodyCard({ society, person }: { society: Society; person: Person
   const mixed = bodyLookResolver({ ...society, people: society.people.map((p) => (p.id === person.id ? { id: p.id } : p)) })?.(person.id) ?? "robot";
   return (
     <Card>
+      <Row label="Look from" hint="A look of their own, or the one the project's skin and body mix give them.">
+        <span className="ds-inline" data-look-source>{lookSource(society, person)}</span>
+      </Row>
       {isSimulation(society) && (
         <Row stack label="Body" htmlFor="agent-body-look" hint="How they look in the world. World mix follows the world's own mix of bodies.">
           <span className="insp-body-look">

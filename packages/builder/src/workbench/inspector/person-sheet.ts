@@ -2,7 +2,6 @@
 import {
   availableConnections,
   bodyLook,
-  isSimulation,
   livesAt,
   memoryEntries,
   openingBank,
@@ -251,9 +250,15 @@ export function personPulseSummary(
   const progressPercent = Math.max(6, Math.min(96, Math.round(((minute - 360) / 960) * 100)));
   const work = worksAt(society, person);
   const home = livesAt(society, person);
-  const startLabel = pov.live ? `${pov.mood}` : home ? `Home: ${home.name}` : "Paused";
+  // The rail runs from home to work, live or not, so both ends stay links; the mood has its own Mind and Needs tiles.
+  const startLabel = home ? `Home: ${home.name}` : pov.live ? pov.mood : "Paused";
   const endLabel = work ? `Work: ${work.name}` : `${person.trips?.length ?? 0} trips`;
-  return { headline, subline, progressPercent, startLabel, endLabel, startId: !pov.live ? home?.id : undefined, endId: work?.id };
+  return { headline, subline, progressPercent, startLabel, endLabel, startId: home?.id, endId: work?.id };
+}
+
+/** Where a person's drawn look comes from: their own choice, else the project whose skin and body mix dress them. */
+export function lookSource(society: Society, person: Person): string {
+  return person.bodyLook ? "Chosen for " + person.name : "Inherited from " + society.name;
 }
 
 /** Builds the 8 V33 Configure tiles with live summaries reflecting current persisted fields. */
@@ -273,7 +278,7 @@ export function configureTileSummaries(society: Society, person: Person): Config
     : itemCount > 0 ? `${itemCount} ${itemCount === 1 ? "item" : "items"}` : "Items & tools";
   const relCount = society.relations.filter((r) => r.from === person.id || r.to === person.id).length;
   const relSub = relCount > 0 ? `${relCount} ${relCount === 1 ? "tie" : "ties"}` : "Family & team";
-  const lookSub = person.bodyLook ? bodyLook(person.bodyLook).name : person.appearance?.description ? "Custom look" : isSimulation(society) ? "World mix" : "Body & senses";
+  const lookSub = person.bodyLook ? bodyLook(person.bodyLook).name : person.appearance?.description ? "Custom look" : lookSource(society, person);
   const mind = agentMind(society, person);
   const modelSub = mind.body === "llm" ? (person.model ? `AI · ${person.model}` : "AI model") : "Mechanical";
 

@@ -5,6 +5,7 @@ import { livesAt, setAgentMind, validateSociety, worksAt } from "@noopolis/model
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import {
   configureTileSummaries,
+  lookSource,
   needSummaryLabel,
   parentViewOf,
   personPulseSummary,
@@ -77,12 +78,20 @@ describe("V33 Person sheet model", () => {
     assert.equal(pulse.headline, "Walking along Damrak");
     assert.equal(pulse.subline, "11:10 · Damrak");
     assert.ok(pulse.progressPercent >= 6 && pulse.progressPercent <= 96);
-    // The rail's ends link to the home and workplace they name; live, the start shows the mood instead of the home.
+    // The rail's ends link to the home and workplace they name, live or paused, so a resident away from home can go back.
     assert.equal(pulse.endId, worksAt(amsterdam, anneke)?.id);
-    assert.equal(pulse.startId, undefined);
+    assert.equal(pulse.startId, livesAt(amsterdam, anneke)?.id);
+    assert.equal(pulse.startLabel, "Home: " + livesAt(amsterdam, anneke)?.name);
     const paused = personPulseSummary(amsterdam, anneke, { activity: "", time: "07:00", place: "", live: false, mood: "" });
     assert.equal(paused.startId, livesAt(amsterdam, anneke)?.id);
     assert.ok(paused.startId && paused.endId, "Anneke has a home and a workplace");
+  });
+
+  test("names where a look comes from: the person's own choice, else the project that dresses them", () => {
+    const plain = { ...anneke, bodyLook: undefined, appearance: undefined };
+    assert.equal(lookSource(amsterdam, plain), "Inherited from " + amsterdam.name);
+    assert.equal(configureTileSummaries(amsterdam, plain).find((tile) => tile.id === "appearance")?.sub, "Inherited from " + amsterdam.name);
+    assert.equal(lookSource(amsterdam, { ...anneke, bodyLook: "robot" }), "Chosen for " + anneke.name);
   });
 
   test("produces all 8 Configure tiles and reflects Mechanical vs AI model promotion", () => {
