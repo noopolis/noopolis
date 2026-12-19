@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
-import { citySolids, floorPlan } from "./index.ts";
+import { floorPlan } from "./city-layout.ts";
+import { citySolids } from "./city-solids.ts";
 import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
 import { isRomanDeskVenue, romanVenueType, type RomanVenueType } from "./roman-venue-programs.ts";
 
