@@ -325,13 +325,10 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
     }
   } else if (profile.carShare > 0) {
     // Strangers never live or work in a private home of the society's own.
-    const own = privateHomes(world);
-    const commercialSet = new Set(commercial);
+    const own = privateHomes(world), commercialSet = new Set(commercial);
     const allPlaces = Object.entries(world.places)
       .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number" && !own.has(id));
-    const publicHomes = allPlaces
-      .filter(([id, p]) => String(p.kind ?? "") !== "square" && !commercialSet.has(id))
-      .map(([id]) => id);
+    const publicHomes = allPlaces.filter(([id, p]) => String(p.kind ?? "") !== "square" && !commercialSet.has(id)).map(([id]) => id);
     const curbHomes = publicHomes.slice(0, 12).filter((id) => ensureHomeCurb(id));
     const homeIds = curbHomes.length ? curbHomes : [...parkingIds];
     const destIds = commercial.filter((id) => !homeIds.includes(id)).filter(openFor(460, 1140));

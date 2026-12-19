@@ -19,7 +19,45 @@ function patio(frame: PlaceFrame) {
   return [{ faces: tiles.faces, labels: [{ name: "Patio", at: [(start + end) / 2, .25, centre] as [number, number, number] }] }];
 }
 
-export function patioHome({ id, what }: CityTypology, grid: FootprintGrid, bedrooms: readonly StreetRoom[]) {
+const BA_HOUSE_TITLES: Readonly<Record<string, string>> = {
+  "casa-chorizo": "Casa chorizo",
+  conventillo: "Conventillo",
+  "petit-hotel": "Petit hôtel",
+  "renta-francesa": "Casa de renta",
+  "torre-portena": "Torre porteña",
+};
+
+/** Porteño building title for an unnamed Buenos Aires / Almagro house, by typology and height. */
+export function buenosAiresHouseTitle(typologyId: string | undefined, area: number, heightM: number): string {
+  if (typologyId && BA_HOUSE_TITLES[typologyId]) return BA_HOUSE_TITLES[typologyId]!;
+  return heightM <= 7.5 && area < 40 ? "Casa porteña" : "Edificio porteño";
+}
+
+function propiedadHorizontal(typology: CityTypology, { storeys, cells }: FootprintGrid, seed: number, bedrooms: readonly StreetRoom[]) {
+  const shower = !!typology.shower, suite = seed % 2 === 0;
+  const flat = (own: readonly StreetRoom[]): StreetRoom[] => {
+    const back = (own.length ? own : cells >= 3 ? [room("bedroom", "Dormitorio")] : []).map((r, i) => i ? r : { ...r, suite });
+    return [
+      room("living", "Living comedor"),
+      { ...room("wc", "Toilette"), closet: true },
+      ...back,
+      ...(shower && cells >= 3 ? [{ ...room("bath", "Baño"), closet: true }] : []),
+      { ...room("kitchen", "Cocina"), set: "galley" },
+    ];
+  };
+  const rest = [...bedrooms], floors: StreetRoom[][] = [flat(rest.splice(0, Math.max(1, cells - 2)))];
+  while (rest.length && floors.length < storeys) floors.push([...rest.splice(0, cells), { ...room("bath", "Baño"), closet: true }]);
+  while (floors.length < storeys) floors.push(flat([]));
+  floors.at(-1)!.push(...rest);
+  return {
+    type: typology.id, floors, what: typology.what ?? "A propiedad horizontal block of porteño flats",
+    spare: (_floor: number, slot: number) => slot % 2 ? { ...room("living", "Escritorio"), set: "study" } : room("bedroom", "Dormitorio"),
+  };
+}
+
+export function patioHome(typology: CityTypology, grid: FootprintGrid, bedrooms: readonly StreetRoom[], seed = 0) {
+  const { id, what } = typology;
+  if (id === "propiedad-horizontal") return propiedadHorizontal(typology, grid, seed, bedrooms);
   const shared = id === "conventillo", single = id === "casa-chorizo", mansion = id === "petit-hotel";
   if (!shared && !single && !mansion && id !== "renta-francesa" && id !== "torre-portena") return undefined;
   const beds = [...bedrooms], floors: StreetRoom[][] = [];

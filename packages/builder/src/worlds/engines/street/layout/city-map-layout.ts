@@ -10,6 +10,7 @@ import {
 import { homeFinish } from "./city-home-finishes.ts";
 import { mapHouseholds, sharedHome, type Flat } from "./city-map-flats.ts";
 import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
+import { typologyOf } from "./city-map-homes.ts";
 import { servicePlace } from "./pompeii-house-plan.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
@@ -206,7 +207,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
       ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
-    const finish = home && homeFinish(home.type);
+    const finish = homeFinish(home?.type ?? (homeSite(place) && site.building ? typologyOf(city, site.building)?.id ?? "" : ""));
     return [{ site, flats: flats.get(id), ...door, plan, footprint, ...(finish && { finish }) }];
   });
   const realStops = data.realStops ? adoptRealTransitStops(map, data.realStops) : undefined;

@@ -214,7 +214,7 @@ function balconyFloors(frame: PlaceFrame, outer: Point2[]): FloorFixtures[] {
 
 const RAGGIO_SPARE = spareProgram([
   [["storage", "Porter's lodge"], ["cafe", "Bar"]],
-  [["living", "Front room"], ["bedroom", "Bedroom"], ["kitchen", "Kitchen"]],
+  [["living", "Living comedor"], ["bedroom", "Dormitorio"], ["kitchen", "Cocina"]],
 ]);
 
 export const PALACIO_RAGGIO: MapLandmark = {
@@ -237,7 +237,7 @@ export const PALACIO_RAGGIO: MapLandmark = {
   plan(_map, b, own) {
     const f = landmarkFrame(b.rings[0] ?? []);
     return {
-      floors: [[room("lobby", "Marble hall", 2), room("cafe", "Bar", 2)], own.flat().length ? own.flat() : [room("living", "Front room", 2)]],
+      floors: [[room("lobby", "Marble hall", 2), room("cafe", "Bar", 2)], own.flat().length ? own.flat() : [room("living", "Living comedor", 2)]],
       spare: RAGGIO_SPARE, storeys: 2, eave: metres(8.4), axis: f.u, hall: { width: 3, through: b.centre },
       finish: RAGGIO_FINISH, what: "Palacio Raggio, Gino Aloisi's academic apartment house on the Rivadavia wedge (1924)",
       fixtures: raggioFixtures,
