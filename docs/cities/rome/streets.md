@@ -31,6 +31,9 @@ Main sources: [Lanciani, *Forma Urbis Romae*](https://commons.wikimedia.org/wiki
 | Vicus Piscinae Publicae | Circus Maximus south past Piscina Publica and Lesser Aventine to Porta Ostiensis (CIL VI 975; Lanciani Tav. 35, 41, 44) | A |
 | Via Ardeatina | South from Vicus Piscinae Publicae through Porta Naevia past Castra Cohortis IV Vigilum to Porta Ardeatina (Lanciani Tav. 41, 45) | A |
 | Via Nova Antoniniana | Caracalla's grand paved boulevard fronting the NE facade of the Baths of Caracalla (HA Caracalla 9.9; Lanciani Tav. 42) | A |
+| Via Caelimontana | Ridge road from the Lateran node past San Clemente to the Lateran and Porta Asinaria (Lanciani Tav. 36-37) | A |
+| Vicus Drusianus | Porta Metronia up the Navicella slope, east of the Macellum Magnum, to the Arcus Dolabellae (Lanciani Tav. 36, 42) | B |
+| Via Latina | From the intramural Via Appia south-east to Porta Latina (Lanciani Tav. 42) | A |
 | Via Aurelia | West from Pons Aemilius along Via della Lungaretta up Janiculum through Porta Aurelia (Lanciani Tav. 27-28) | A |
 | Via Portuensis | Southwest from Pons Aemilius past Coriaria Septimiana and S. Cecilia through Porta Portuensis (Lanciani Tav. 28, 34) | A |
 | Vicus Censorius | Tiber Island street between Pons Fabricius and Pons Cestius (Pleiades 894727084; CIL VI 975) | B |
@@ -116,6 +119,7 @@ The Circus north road now meets the Circus at its north-east bend, between the S
    `sitar:forma_urbis` fragments (CC BY-SA 4.0) in the Central Core / Esquiline passes.
 4. Transtiberim street grid, five bridges (including Pons Aurelius), Vicus Censorius, Via Portuensis and the Aurelian Wall Janiculum circuit are now built in `city-map-bake-rome-transtiberim-{streets,monuments}.ts` (see [transtiberim.md](transtiberim.md)).
 5. Aventine, Emporium, Testaccio and Piscina Publica streets, plazas, monuments and the southern Aurelian Wall circuit (Porta Ostiensis and Porta Ardeatina) are now built in `city-map-bake-rome-aventine-{streets,monuments}.ts` (see [aventine.md](aventine.md)).
+6. Caelian, Lateran and Porta Capena streets, monuments and the Aurelian Wall reach with Porta Metronia, Porta Asinaria, Porta Latina and Porta Appia are built in `city-map-bake-rome-caelian-{data,streets,monuments}.ts` (see [caelian.md](caelian.md)).
 
 Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
 Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.

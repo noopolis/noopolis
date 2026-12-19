@@ -96,6 +96,6 @@ C for the exact bank. It replaces the old polygon, which ran north through the C
 
 1. Vicus Patricius and the Subura slopes: the map is about 4 m high at Via Urbana; calibrated to SITAR in a later Subura pass.
 2. The Velia: the 1932 cut for Via dei Fori Imperiali removed most of the ridge. The DTM shows the cut.
-3. Aventine, Caelian, Esquiline and Quirinal districts outside Campus Martius and Transtiberim: imperial levels will be calibrated to SITAR as each district is built.
+3. Esquiline and Quirinal districts outside the built ones: imperial levels will be calibrated to SITAR as each district is built. The Caelian (DTM elements 374113, 374114, 374073, 374074) keeps its surveyed ground, with no SITAR fill correction.
 4. Ancient bank lines, quays and the Portus Tiberinus shore.
 5. The Tiber Island elevation datum (ship-prow revetment and obelisk mast are now modelled in Transtiberim).
