@@ -4,9 +4,9 @@ import { buildingFinishes, buildingPaint, ancientFinishes, withBuildingFinishes 
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 describe("building finishes", () => {
-  it("looks up all 25 surveyed profiles by address and keeps material roles distinct", () => {
+  it("looks up all 26 surveyed profiles by address and keeps material roles distinct", () => {
     const records = new Set(ancientFinishes("pompeii")?.buildings?.values());
-    expect(records.size).toBe(25);
+    expect(records.size).toBe(26);
     for (const record of records) {
       expect(buildingFinishes("pompeii", record.address)).toBe(record);
       for (const part of ["wall", "facing", "floor", "roof"] as const) expect(record.parts?.[part]?.finish).toBeTruthy();
