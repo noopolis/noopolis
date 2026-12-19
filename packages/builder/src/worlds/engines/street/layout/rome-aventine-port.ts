@@ -216,7 +216,7 @@ export function drawMonteTestaccio(m: CitySolids, map: CityMap, b: MapBuilding):
   const step = m2u(8), lift = m2u(0.5), plain = 11;
   let xs = Infinity, xe = -Infinity, zs = Infinity, ze = -Infinity;
   for (const [x, z] of outer) { xs = Math.min(xs, x); xe = Math.max(xe, x); zs = Math.min(zs, z); ze = Math.max(ze, z); }
-  const grow = 0.22, cx = (xs + xe) / 2, cz = (zs + ze) / 2;
+  const grow = 0.12, cx = (xs + xe) / 2, cz = (zs + ze) / 2;
   const x0 = cx - ((xe - xs) / 2) * (1 + grow), z0 = cz - ((ze - zs) / 2) * (1 + grow);
   const nx = Math.ceil(((xe - xs) * (1 + grow)) / step), nz = Math.ceil(((ze - zs) * (1 + grow)) / step);
   const high = (x: number, z: number): number => map.groundOffset(x, z) * M;

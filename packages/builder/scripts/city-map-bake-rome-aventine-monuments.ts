@@ -104,8 +104,8 @@ export function buildAventineMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.88015, 12.47360, 410, 58, -45, "works", "flat", 15.5, "Porticus Aemilia", "excavated"),
     rect(41.87945, 12.47575, 150, 175, -32, "works", "hipped", 13.5, "Horrea Galbana", "attested_fur"),
     rect(41.87785, 12.47295, 92, 68, -38, "works", "hipped", 13.0, "Horrea Lolliana", "attested_fur"),
-    // Monte Testaccio amphora-sherd hill crowning the surveyed 42 m DTM mound (reaches ~35 m above Emporium plain).
-    { rings: [ellipseRing(testX, testZ, 62, 43, 12, 20)], use: "ruin", roof: "flat", heightM: 10.0, year: 320, name: "Monte Testaccio", status: "excavated" },
+    // Monte Testaccio amphora-sherd hill: the footprint spans the surveyed DTM mound (reaches ~30 m above the Emporium plain), kept free of housing.
+    { rings: [ellipseRing(testX, testZ, 75, 88, 12, 24)], use: "ruin", roof: "flat", heightM: 10.0, year: 320, name: "Monte Testaccio", status: "excavated" },
     rect(wCestius[0], wCestius[1], 29.6, 29.6, 27, "civic", "flat", 36.4, "Pyramid of Gaius Cestius", "excavated"),
     rect(41.88208, 12.47708, 14, 6.5, -22, "civic", "flat", 9.5, "Arco di San Lazzaro", "excavated"),
     rect(41.88115, 12.47655, 32, 22, -22, "house", "flat", 18.0, "Insula Emporii", "reconstructed"),
