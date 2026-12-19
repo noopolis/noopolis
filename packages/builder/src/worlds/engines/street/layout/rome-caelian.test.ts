@@ -14,6 +14,7 @@ import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
+import { drawArcusNeroniani } from "./rome-landmark-imperial.ts";
 
 interface SourcePlace { id: string; name: string; lat: number; lon: number; status?: string }
 
@@ -155,4 +156,16 @@ test("every landmark area of the Caelian and of the aqueduct arcades resolves to
       && Math.hypot(b.centre[0] - area.at[0], b.centre[1] - area.at[1]) < 40 && mapLandmark(map, b) === landmarkBuilders[city.definition.landmarks[id]!]);
     assert.ok(near, id + " has no mapped " + area.name + " within 40 units of its area point");
   }
+});
+
+test("a map without the Caelian draws the arcade foot the base arcade always had", () => {
+  const map = cityMap("rome"), b = map.buildings.find((x) => x.name === "Arcus Neroniani" && !x.hidden && x.index >= BASE_BUILDINGS)!;
+  const without = Object.create(map, { inner: { value: undefined } }) as typeof map;
+  const lowestY = (m: typeof map): number => {
+    const solids = citySolids();
+    solids.instances = [];
+    drawArcusNeroniani(solids, m, b);
+    return Math.min(...solids.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0)));
+  };
+  assert.ok(lowestY(map) < lowestY(without), "with the Caelian the pier foot reaches the lowest ground under the pier");
 });
