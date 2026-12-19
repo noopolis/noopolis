@@ -8,8 +8,8 @@ import { romanWorkstation } from "./roman-interiors.ts";
 import { isRomanDeskVenue, romanVenueType, type RomanVenueType } from "./roman-venue-programs.ts";
 import {
   romanBathRoom, romanBathService, romanCastellum, romanCellBedroom, romanGateOrWatch,
-  romanGuildOrMeasures, romanHearthKitchen, romanHospitium, romanLupanar, romanPalaestra,
-  romanPorticoPassage, romanSpectacleRoom, romanStorage,
+  romanGuildOrMeasures, romanHearthKitchen, romanHospitium, romanLupanar, romanOpenStation,
+  romanPalaestra, romanPorticoPassage, romanSpectacleRoom, romanStorage,
 } from "./roman-service-interiors.ts";
 import {
   ROMAN_PALETTE as C, romanAmphora, romanBakery, romanBrazier, romanColumn, romanFullonica,
@@ -145,7 +145,7 @@ const GENERIC_SPARE_NAMES = new Set([
   "offices", "meeting room", "break room", "archive", "stock room", "stores", "storage", "sacristy", "nave", "burgerzaal",
 ]);
 
-function romanVenueFallback(area: Area, venue: RomanVenueType, people: readonly Person[], spare: boolean): { seats: InteriorSeat[]; label: string } {
+function romanVenueFallback(area: Area, venue: RomanVenueType, people: readonly Person[], spare: boolean, roomType = ""): { seats: InteriorSeat[]; label: string } {
   switch (venue) {
     case "lupanar": return { seats: romanLupanar(area, people), label: spare ? "Cella" : "Cellae & Corridor" };
     case "pistrinum": return { seats: romanBakery(area, people, false), label: spare ? "Grain & Dough Room" : "Kneading & Mill Court" };
@@ -170,7 +170,15 @@ function romanVenueFallback(area: Area, venue: RomanVenueType, people: readonly 
     case "spoliarium": return { seats: romanSpectacleRoom(area, people, "spoliarium"), label: "Spoliarium" };
     case "watch-post": return { seats: romanGateOrWatch(area, people, false), label: "Custodes Chamber" };
     case "guild-hall": return { seats: romanGuildOrMeasures(area, people, "guild"), label: "Cloth Inspection Hall" };
-    case "mensa-ponderaria": return { seats: romanGuildOrMeasures(area, people, "measures"), label: "Measures Recess" };
+    case "mensa-ponderaria": {
+      if (!spare) return { seats: romanGuildOrMeasures(area, people, "measures"), label: "Measures Recess" };
+      const spareLabel = roomType === "archive"
+        ? "Aediles' Archive"
+        : roomType === "storage" || roomType === "stockroom"
+          ? "Grain & Liquid Measures"
+          : "Weights Store";
+      return { seats: romanStorage(area, people, "weights"), label: spareLabel };
+    }
     case "argentaria": return { seats: romanTaberna(area, people, "banker"), label: "Argentaria Counter" };
     default: return { seats: romanArchive(area, people), label: "Tabularium" };
   }
@@ -193,6 +201,10 @@ export function furnishRomanPlanRoom(
 
   if (type === "open-lot" || /\bruins?\b|open\s*enclosure/.test(key)) {
     return { label: key === "ruins" ? "Open Enclosure" : label, seats, beds: [] };
+  }
+  if (type.startsWith("open-")) {
+    seats.push(...romanOpenStation(area, type, room.people));
+    return { label, seats, beds: [] };
   }
   if (type === "watch-tower") {
     seats.push(...romanGateOrWatch(area, room.people, true));
@@ -325,7 +337,7 @@ export function furnishRomanPlanRoom(
     return { label, seats, beds: [] };
   }
   if (venue && !isRomanDeskVenue(venue) && (genericSpare || type === "spare-office" || type === "office" || type === "archive")) {
-    const fallback = romanVenueFallback(area, venue, room.people, type === "spare-office" || type === "archive" || genericSpare);
+    const fallback = romanVenueFallback(area, venue, room.people, type === "spare-office" || type === "archive" || genericSpare, type);
     seats.push(...fallback.seats);
     return { label: genericSpare ? fallback.label : label, seats, beds: [] };
   }
@@ -354,7 +366,7 @@ export function furnishRomanPlanRoom(
     return { label: key === "offices" ? "Tabularium" : label, seats, beds: [] };
   }
   if (venue && !isRomanDeskVenue(venue)) {
-    const fallback = romanVenueFallback(area, venue, room.people, false);
+    const fallback = romanVenueFallback(area, venue, room.people, false, type);
     seats.push(...fallback.seats);
     return { label: genericSpare ? fallback.label : label, seats, beds: [] };
   }

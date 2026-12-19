@@ -164,19 +164,22 @@ export function romanHearthKitchen(area: Area, people: readonly Person[]): Inter
   return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, back + 1.15)]], FACE_BACK, "Hearth");
 }
 
-/** City gate bastion / custodes watch post / wall tower: [excavated] basalt/tuff paving, [reconstructed] guard bench. */
+/** City gate bastion / custodes watch post / wall tower: [excavated] basalt/cocciopesto paving, [reconstructed] guard bench. */
 export function romanGateOrWatch(area: Area, people: readonly Person[], isTower: boolean): InteriorSeat[] {
   const { m, w, back, front } = area, deep = Math.max(1.2, front - back);
-  m.ground(0, 0, Math.max(0.6, w - 0.18), Math.max(0.6, area.d - 0.18), FLOOR + 0.008, isTower ? C.tuff : C.basaltLight);
-  // [reconstructed] Simple wooden guard bench and bronze brazier (no kiosks, bins or modern counters).
+  m.ground(0, 0, Math.max(0.6, w - 0.18), Math.max(0.6, area.d - 0.18), FLOOR + 0.008, isTower ? C.tuff : C.cocciopesto);
+  // [reconstructed] Wooden guard bench, oil-lamp rack, water buckets and bronze brazier (no kiosks, bins or desks).
   m.box(0, FLOOR, back + 0.42, Math.min(1.8, w - 0.9), 0.44, 0.44, C.wood);
   romanBrazier(m, -Math.min(w / 2 - 0.42, 1.1), back + 0.52);
   if (isTower) {
     // [excavated] Masonry rampart stair stub.
     m.box(w / 2 - 0.5, FLOOR, back + Math.min(0.85, deep * 0.42), 0.66, 0.76, Math.min(1.2, deep * 0.5), C.tuff);
   } else {
-    // [reconstructed] Timber oil-lamp & weapon rack.
+    // [reconstructed] Timber oil-lamp & bucket rack and bronze water buckets (situlae) for night fire patrol.
     m.box(w / 2 - 0.44, FLOOR, back + 0.46, 0.56, 1.18, 0.36, C.timber);
+    for (const bx of [-0.35, 0.35]) {
+      m.oval(bx, FLOOR + 0.24, Math.min(front - 0.38, back + 1.15), 0.14, 0.14, C.bronze, 8);
+    }
   }
   return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, back + 0.95)]], FACE_DOOR, "Watch post");
 }
@@ -234,16 +237,26 @@ export function romanGuildOrMeasures(
 ): InteriorSeat[] {
   const { m, w, back, front } = area, deep = Math.max(1.2, front - back);
   if (mode === "measures") {
-    // [excavated] Recessed Sarno limestone measuring table with calibrated circular volume cavities.
-    const mw = Math.min(w - 0.8, 2.8), z = back + 0.62;
-    m.box(0, FLOOR, z, mw, 0.78, 0.7, C.stone);
-    m.box(0, FLOOR + 0.78, z, mw + 0.06, 0.1, 0.76, C.trim);
-    const cavities = Math.max(3, Math.min(5, Math.floor(mw / 0.48)));
-    for (let i = 0; i < cavities; i++) {
-      const cx = -mw * 0.34 + (cavities > 1 ? (mw * 0.68 * i) / (cavities - 1) : 0);
-      m.oval(cx, FLOOR + 0.89, z, 0.12 + (i % 3) * 0.02, 0.12 + (i % 3) * 0.02, C.basalt, 10);
+    // [excavated] Travertine niche, tuff jambs and two-tiered Sarno limestone Mensa Ponderaria (9 lower + 3 upper cavities, CIL X 793).
+    m.ground(0, 0, Math.max(0.6, w - 0.16), Math.max(0.6, area.d - 0.16), FLOOR + 0.008, C.trim);
+    const mw = Math.min(w - 0.9, 2.7), z = back + 0.66;
+    for (const sx of [-1, 1] as const) {
+      m.box(sx * (mw * 0.5 + 0.16), FLOOR, z - 0.12, 0.24, 1.65, 0.88, C.tuff);
+      m.box(sx * (mw * 0.36), FLOOR, z, 0.22, 0.78, 0.44, C.stone);
     }
-    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, z + 0.72)]], FACE_BACK, "Measures inspection");
+    m.box(0, FLOOR + 0.78, z, mw, 0.14, 0.58, C.stone);
+    for (let i = 0; i < 9; i++) {
+      const cx = -mw * 0.4 + (mw * 0.8 * i) / 8;
+      m.oval(cx, FLOOR + 0.93, z, 0.085 - i * 0.003, 0.085 - i * 0.003, C.basalt, 8);
+    }
+    // [reconstructed] Upper restored 3-cavity slab and bronze balance scale (statera).
+    m.box(0, FLOOR + 1.24, z - 0.18, mw * 0.9, 0.12, 0.38, C.marble);
+    for (let i = 0; i < 3; i++) {
+      m.oval((i - 1) * mw * 0.24, FLOOR + 1.37, z - 0.18, 0.11, 0.11, C.basalt, 8);
+    }
+    romanAmphora(m, -w / 2 + 0.42, front - 0.36, 0.9);
+    if (w >= 3.0) m.box(w / 2 - 0.55, FLOOR, Math.min(front - 0.4, z + 0.8), 0.7, 0.44, 0.42, C.wood);
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, z + 0.76)]], FACE_BACK, "Measures inspection");
   }
   if (mode === "guild") {
     // [reconstructed] Cloth inspection tables and folded woollen bales + [excavated] marble columns.
@@ -304,4 +317,35 @@ export function romanStorage(area: Area, people: readonly Person[], key: string)
   }
   if (w >= 2.2 && deep >= 1.6) m.box(w / 2 - 0.55, FLOOR, front - 0.42, 0.76, 0.5, 0.52, C.wood);
   return seatRomanWorkers(area, people, [[0, front - 0.42]], FACE_BACK, "Store");
+}
+
+/** Lightweight portable Roman seating for open-floor monument cutaways (no duplicate tribunals, altars or partitions). */
+export function romanOpenStation(area: Area, type: string, people: readonly Person[]): InteriorSeat[] {
+  const { m, w, back, front } = area;
+  const tz = (back + front) * 0.5;
+  const span = Math.min(w - 0.9, 1.9);
+  if (type === "open-sanctuary") {
+    romanBrazier(m, 0, back + 0.48);
+    if (w >= 2.4) romanAmphora(m, w / 2 - 0.42, back + 0.46, 0.85);
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz)]], FACE_DOOR, "Sanctuary rite");
+  }
+  if (type === "open-tribunal" || type === "open-council") {
+    // [reconstructed] Portable wooden scribes' table and wooden bench inside open hall.
+    if (span >= 0.9) m.box(0, FLOOR, tz, span, 0.42, 0.42, C.wood);
+    return seatRomanWorkers(
+      area, people, [[0, Math.min(front - 0.35, tz + 0.55)]], FACE_DOOR,
+      type === "open-tribunal" ? "Tribunal bench" : "Council bench",
+    );
+  }
+  if (type === "open-assembly") {
+    if (span >= 0.9) m.box(0, FLOOR, tz, span, 0.42, 0.42, C.wood);
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz + 0.55)]], FACE_DOOR, "Voting assembly");
+  }
+  if (type === "open-guild" || type === "open-market" || type === "open-horreum") {
+    if (span >= 0.9) m.box(0, FLOOR, tz, span, 0.72, 0.64, C.wood);
+    romanAmphora(m, -w / 2 + 0.4, tz, 0.9);
+    const station = type === "open-guild" ? "Cloth inspection" : type === "open-market" ? "Market stall" : "Grain store";
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz + 0.65)]], FACE_BACK, station);
+  }
+  return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz)]], FACE_BACK, "Measures inspection");
 }
