@@ -115,6 +115,17 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
           <CanvasIcon name="settings" />
         </button>
       )}
+      {!previewTitle && (
+        <button
+          type="button"
+          className="icon-btn v33-hud-expand"
+          aria-expanded="false"
+          aria-label="Toggle world overview details"
+          title="World overview and edit tools"
+        >
+          <CanvasIcon name="down" />
+        </button>
+      )}
     </div>
     <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
     {live && <PendingKpis hasCrowd={Boolean(s.population || s.populationSettings) || (s.people.length > 0 && streetOnMap(s))} />}</header>;

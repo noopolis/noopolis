@@ -205,11 +205,20 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     };
     // A world mounts once: the pane gives each mount its own key.
   }, []);
+  const wasEditing = React.useRef(!!ui.worldBuilderOpen);
   React.useLayoutEffect(() => {
     const hud = stage.current?.querySelector<HTMLElement>(".world-hud");
     if (!hud) return;
     const editing = !!ui.worldBuilderOpen;
     hud.dataset["worldMode"] = editing ? "edit" : "live";
+    if (editing) {
+      hud.dataset["phoneExpanded"] = "true";
+      hud.querySelector<HTMLButtonElement>(".v33-hud-expand")?.setAttribute("aria-expanded", "true");
+    } else if (wasEditing.current) {
+      delete hud.dataset["phoneExpanded"];
+      hud.querySelector<HTMLButtonElement>(".v33-hud-expand")?.setAttribute("aria-expanded", "false");
+    }
+    wasEditing.current = editing;
     const liveBtn = hud.querySelector<HTMLButtonElement>('[data-action="world-mode"][data-id="live"]');
     const editBtn = hud.querySelector<HTMLButtonElement>('[data-action="world-mode"][data-id="edit"]');
     if (liveBtn) liveBtn.setAttribute("aria-pressed", String(!editing));
@@ -227,6 +236,14 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       !!value && (DIRECT_BUILDING_KINDS as readonly string[]).includes(value);
     const onClick = (event: MouseEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
+      const expandBtn = target?.closest<HTMLButtonElement>(".v33-hud-expand");
+      if (expandBtn) {
+        const next = hud.dataset["phoneExpanded"] !== "true";
+        if (next) hud.dataset["phoneExpanded"] = "true";
+        else delete hud.dataset["phoneExpanded"];
+        expandBtn.setAttribute("aria-expanded", String(next));
+        return;
+      }
       const placeBtn = target?.closest<HTMLButtonElement>("[data-place-building]");
       const kind = placeBtn?.dataset["placeBuilding"];
       if (!isPlaceKind(kind)) return;
