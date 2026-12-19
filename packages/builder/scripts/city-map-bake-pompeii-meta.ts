@@ -176,50 +176,6 @@ export function clipOsmMonumentsToParcels(
   return clipped;
 }
 
-/** Carves the attested Mensa Ponderaria recess (r7-i7-p31-space-1) from Temple of Apollo and emits its own parcel. */
-export function emitMensaPonderariaParcel(
-  spaces: readonly PbmpEntity[],
-  proj: { project(lat: number, lon: number): P },
-  buildings: BakedBuilding[],
-  propIdsByIndex: Map<number, string>,
-  parcelRings: RingEntry[],
-  solidParcelRings: RingEntry[],
-  protectedRings: RingEntry[],
-  pushBox: (ring: readonly P[]) => void,
-  recordLandmark: (name: string, ring: readonly P[]) => void,
-): void {
-  const space = spaces.find((s) => s.id === "r7-i7-p31-space-1");
-  if (!space) return;
-  const ring = simplifyRing(space.ring.map(([lon, lat]) => proj.project(lat, lon)), 0.04);
-  if (ring.length < 3) return;
-  const apolloIdx = buildings.findIndex((b) => b.name === "Temple of Apollo");
-  if (apolloIdx >= 0) {
-    const apollo = buildings[apolloIdx]!;
-    const { pieces } = subtractPolygon(orientRing(apollo.rings[0]!, true), orientRing(ring, true));
-    const carved = pieces.sort((a, c) => ringArea(c) - ringArea(a))[0];
-    if (carved && ringArea(carved) > ringArea(apollo.rings[0]!) * 0.9) {
-      const next = simplifyRing(carved, 0.04);
-      apollo.rings = [next];
-      const nextEntry = makeRingEntry(next);
-      const replaceIn = (arr: RingEntry[]): void => {
-        const i = arr.findIndex((e) => footprintOverlap([e.ring], [next]) > ringArea(next) * 0.9);
-        if (i >= 0) arr[i] = nextEntry;
-      };
-      replaceIn(parcelRings);
-      replaceIn(solidParcelRings);
-      replaceIn(protectedRings);
-    }
-  }
-  propIdsByIndex.set(buildings.length, "r7-i7-p31");
-  buildings.push({ rings: [ring], use: "civic", roof: "flat", heightDm: 50, baseDm: 0, year: 79, name: "Mensa Ponderaria" });
-  recordLandmark("Mensa Ponderaria", ring);
-  pushBox(ring);
-  const entry = makeRingEntry(ring);
-  parcelRings.push(entry);
-  solidParcelRings.push(entry);
-  protectedRings.push(entry);
-}
-
 interface HousePlotRow {
   id: string;
   cx: number;

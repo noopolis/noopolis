@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { cityProjection, CITY_UNIT, MAP_QUANTUM } from "@noopolis/model";
 import { ensureCCW, parsePbmpTtl, projectLonLatRing, simplifyRing, ringArea2, centroid, type P } from "./city-map-bake-pompeii-data.ts";
 import { relocateBlockedStreetDoors } from "./city-map-bake-pompeii-access.ts";
+import { spaceOnlyEntities } from "./city-map-bake-pompeii-parcels.ts";
 import { footprintOverlap, inFootprint, pointInRing, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import { courtOpening, romanHousePlan, type HousePlan, type HouseRoom } from "../src/worlds/engines/street/layout/ancient-house-plan.ts";
 import { inferRomanHouseRoles } from "../src/worlds/engines/street/layout/ancient-house-roles.ts";
@@ -144,7 +145,8 @@ function simplifySpaceRing(ring: readonly P[], tolerance: number): P[] {
 }
 
 const byProperty = new Map<string, Map<string, P[]>>();
-for (const s of await parsePbmpTtl(spaces)) {
+const spaceEntities = await parsePbmpTtl(spaces);
+for (const s of spaceEntities) {
   const [id, rawLabel] = s.id.split("-space-");
   if (!id || !rawLabel || /via-|vicolo-/i.test(rawLabel)) continue;
   // The Lupanar stair room is numbered with .18 but stands in .20; multi-door food-trade complexes merge verified aliases.
@@ -218,7 +220,7 @@ const rows: string[] = [];
 const seenKeys = new Set<string>();
 let count = 0, named = 0, excavatedDomus = 0, reconstructedLots = 0;
 
-for (const p of await parsePbmpTtl(properties)) {
+for (const p of [...await parsePbmpTtl(properties), ...spaceOnlyEntities(spaceEntities, projection, map.buildings)]) {
   const rawMap = byProperty.get(p.id) ?? new Map<string, P[]>();
   // When a P-LOD property has multiple disconnected components (e.g. r6-i16-p15, r1-i9-p11), pick the one matching a settled plot and holding its spaces.
   let ring = simplifyRing(projectLonLatRing(p.ring, projection), 0.04);
