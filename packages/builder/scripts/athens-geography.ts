@@ -1,5 +1,5 @@
 // Measured historical geography of Classical Athens (c. 400 BC), as [latitude, longitude] in WGS84.
-// The generator draws from these lines and athens-geography.test.ts checks the baked map against them.
+// The generator draws from these lines and city-map-bake-athens-geography.test.ts checks the baked map against them.
 // Sources, methods and confidence: docs/cities/athens/topography.md.
 
 export type LatLon = readonly [number, number];

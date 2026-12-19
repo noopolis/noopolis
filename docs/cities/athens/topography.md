@@ -5,7 +5,7 @@ This file records where the ground, the wall, the stream and the main roads come
 and what is still missing. Shared source rules are in `docs/cities/ancient-source-atlas.md`.
 
 Generator: `packages/builder/scripts/city-map-generate-athens.ts`. Measured inputs: `athens-geography.ts`,
-`athens-terrain.ts`, `athens-copernicus-30m.json`, `athens-open-ground.json`. Test: `athens-geography.test.ts`.
+`athens-terrain.ts`, `athens-copernicus-30m.json`, `athens-open-ground.json`. Test: `city-map-bake-athens-geography.test.ts`.
 
 ## Sources
 
@@ -75,7 +75,7 @@ under about 2 m. Outside the excavations no measured ancient level exists for th
 ## Agora placement (applied)
 
 Centres and long axes come from the OSM footprints (read as coordinates, ODbL, credited on the map).
-`athens-geography.test.ts` holds each to its footprint and checks that no Agora building overlaps another or a street.
+`city-map-bake-athens-geography.test.ts` holds each to its footprint and checks that no Agora building overlaps another or a street.
 
 | Building | Before | Now | Confidence |
 |---|---|---|---|
