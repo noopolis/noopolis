@@ -1,6 +1,7 @@
 // V33 anchored Project Menu: drops downward from the project title in the top bar
 // with full project, workspace, providers, folder, and export access.
 import * as React from "react";
+import { createPortal } from "react-dom";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { AppLink, computeDockAnchor, pageUrl, type DockAnchorStyle, type ViewState } from "../workbench/shared/index.ts";
@@ -89,84 +90,86 @@ export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): Reac
         <span className="project-nameplate">{project.name}</span>
         <Icon name="down" />
       </button>
-      {open && (
-        <div
-          ref={panelRef}
-          role="menu"
-          aria-label="Project menu"
-          className="v33-dock-panel v33-project-menu"
-          data-dock-direction="down"
-          style={anchor ? { left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight } : undefined}
-        >
-          <header className="v33-dock-head">
-            <div className="v33-dock-titles">
-              <strong>{project.name}</strong>
-              <small>Project menu</small>
-            </div>
-            <button type="button" className="v33-dock-close" aria-label="Close project menu" onClick={close}>
-              <Icon name="x" />
-            </button>
-          </header>
-          <div className="v33-dock-body">
-            <div className="v33-dock-group">
-              {ui.page === "map" && (
-                <button type="button" role="menuitem" className="v33-dock-row" data-action="outline" onClick={close}>
-                  <i><Icon name="menu" /></i>
-                  <span><b>{outlineOpen ? "Hide project outline" : "Project outline"}</b><small>Structure, skin, and civics</small></span>
+      {open &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="menu"
+            aria-label="Project menu"
+            className="v33-dock-panel v33-project-menu"
+            data-dock-direction="down"
+            style={anchor ? { left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight } : undefined}
+          >
+            <header className="v33-dock-head">
+              <div className="v33-dock-titles">
+                <strong>{project.name}</strong>
+                <small>Project menu</small>
+              </div>
+              <button type="button" className="v33-dock-close" aria-label="Close project menu" onClick={close}>
+                <Icon name="x" />
+              </button>
+            </header>
+            <div className="v33-dock-body">
+              <div className="v33-dock-group">
+                {ui.page === "map" && (
+                  <button type="button" role="menuitem" className="v33-dock-row" data-action="outline" onClick={close}>
+                    <i><Icon name="menu" /></i>
+                    <span><b>{outlineOpen ? "Hide project outline" : "Project outline"}</b><small>Structure, skin, and civics</small></span>
+                    <Icon name="right" />
+                  </button>
+                )}
+                <button type="button" role="menuitem" className="v33-dock-row" data-action="project-settings" onClick={close}>
+                  <i><Icon name="settings" /></i>
+                  <span><b>Project settings</b><small>Simulation, rules, and layout</small></span>
                   <Icon name="right" />
                 </button>
-              )}
-              <button type="button" role="menuitem" className="v33-dock-row" data-action="project-settings" onClick={close}>
-                <i><Icon name="settings" /></i>
-                <span><b>Project settings</b><small>Simulation, rules, and layout</small></span>
-                <Icon name="right" />
-              </button>
-              <AppLink role="menuitem" className="v33-dock-row" href={pageUrl("agents")} onClick={close}>
-                <i><Icon name="agent" /></i>
-                <span><b>Agents</b><small>Directory and profiles</small></span>
-                <Icon name="right" />
-              </AppLink>
-              <AppLink role="menuitem" className="v33-dock-row" href={pageUrl("library")} onClick={close}>
-                <i><Icon name="library" /></i>
-                <span><b>Library</b><small>Worlds, teams, and tools</small></span>
-                <Icon name="right" />
-              </AppLink>
+                <AppLink role="menuitem" className="v33-dock-row" href={pageUrl("agents")} onClick={close}>
+                  <i><Icon name="agent" /></i>
+                  <span><b>Agents</b><small>Directory and profiles</small></span>
+                  <Icon name="right" />
+                </AppLink>
+                <AppLink role="menuitem" className="v33-dock-row" href={pageUrl("library")} onClick={close}>
+                  <i><Icon name="library" /></i>
+                  <span><b>Library</b><small>Worlds, teams, and tools</small></span>
+                  <Icon name="right" />
+                </AppLink>
+              </div>
+              <div className="v33-dock-group">
+                <button type="button" role="menuitem" className="v33-dock-row" data-action="app-settings" data-id="providers" onClick={close}>
+                  <i><Icon name="nodes" /></i>
+                  <span><b>Providers &amp; models</b><small>Local, custom, and hosted LLMs</small></span>
+                  <Icon name="right" />
+                </button>
+                <button type="button" role="menuitem" className="v33-dock-row" data-action="open-folder" onClick={close}>
+                  <i><Icon name="open" /></i>
+                  <span><b>Open folder</b><small>Load a local project directory</small></span>
+                  <Icon name="right" />
+                </button>
+                <button type="button" role="menuitem" className="v33-dock-row" data-action="export" onClick={close}>
+                  <i><Icon name="export" /></i>
+                  <span><b>Export project</b><small>Download Spawnfile &amp; Simfile</small></span>
+                  <Icon name="right" />
+                </button>
+                <button type="button" role="menuitem" className="v33-dock-row" data-action="send-github" onClick={close}>
+                  <i><Icon name="code" /></i>
+                  <span><b>Send to GitHub</b><small>Review and publish changes</small></span>
+                  <Icon name="right" />
+                </button>
+              </div>
+              <div className="v33-dock-foot">
+                <AppLink role="menuitem" className="v33-dock-pill" href={pageUrl("home")} onClick={close}>
+                  <Icon name="left" />
+                  <span>My projects</span>
+                </AppLink>
+                <AppLink role="menuitem" className="v33-dock-pill" href={pageUrl("home") + "#saved-projects"} onClick={close}>
+                  <Icon name="layers" />
+                  <span>Saved projects</span>
+                </AppLink>
+              </div>
             </div>
-            <div className="v33-dock-group">
-              <button type="button" role="menuitem" className="v33-dock-row" data-action="app-settings" data-id="providers" onClick={close}>
-                <i><Icon name="nodes" /></i>
-                <span><b>Providers &amp; models</b><small>Local, custom, and hosted LLMs</small></span>
-                <Icon name="right" />
-              </button>
-              <button type="button" role="menuitem" className="v33-dock-row" data-action="open-folder" onClick={close}>
-                <i><Icon name="open" /></i>
-                <span><b>Open folder</b><small>Load a local project directory</small></span>
-                <Icon name="right" />
-              </button>
-              <button type="button" role="menuitem" className="v33-dock-row" data-action="export" onClick={close}>
-                <i><Icon name="export" /></i>
-                <span><b>Export project</b><small>Download Spawnfile &amp; Simfile</small></span>
-                <Icon name="right" />
-              </button>
-              <button type="button" role="menuitem" className="v33-dock-row" data-action="send-github" onClick={close}>
-                <i><Icon name="code" /></i>
-                <span><b>Send to GitHub</b><small>Review and publish changes</small></span>
-                <Icon name="right" />
-              </button>
-            </div>
-            <div className="v33-dock-foot">
-              <AppLink role="menuitem" className="v33-dock-pill" href={pageUrl("home")} onClick={close}>
-                <Icon name="left" />
-                <span>My projects</span>
-              </AppLink>
-              <AppLink role="menuitem" className="v33-dock-pill" href={pageUrl("home") + "#saved-projects"} onClick={close}>
-                <Icon name="layers" />
-                <span>Saved projects</span>
-              </AppLink>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.querySelector("#app") ?? document.body,
+        )}
     </div>
   );
 }

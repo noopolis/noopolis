@@ -5,12 +5,20 @@ import * as React from "react";
 function measure(stage: HTMLElement): void {
   const pane = stage.querySelector<HTMLElement>(".orbit-pane"), dock = stage.querySelector<HTMLElement>(".map-dock");
   const hud = stage.querySelector<HTMLElement>(".world-hud");
+  const panel = stage.closest<HTMLElement>(".map-panel");
   if (!pane || !dock || !hud) return;
   const box = pane.getBoundingClientRect(), controls = dock.getBoundingClientRect(), card = hud.getBoundingClientRect();
-  // Only controls at the bottom under the card count; with the timeline open they move to the top right.
-  const under = controls.height > 0 && controls.left < card.right && controls.top > box.top + box.height / 2;
+  // Only controls anchored in the lower half under the card count; a tall minimap on iPad can cross mid-height,
+  // so test the dock's bottom edge rather than its top edge.
+  const under = controls.height > 0 && controls.left < card.right && controls.bottom > box.top + box.height / 2;
   const value = (under ? Math.round(box.bottom - controls.top) : 0) + "px";
   if (pane.style.getPropertyValue("--map-dock-clearance") !== value) pane.style.setProperty("--map-dock-clearance", value);
+  if (panel) {
+    const dockBottom = controls.height > 0 ? Math.round(box.bottom - controls.top) + "px" : "0px";
+    if (panel.style.getPropertyValue("--map-dock-clearance") !== dockBottom) {
+      panel.style.setProperty("--map-dock-clearance", dockBottom);
+    }
+  }
 }
 
 /** Keeps --map-dock-clearance in step with the pane and the map controls' size and the palette moving the controls above playback. */

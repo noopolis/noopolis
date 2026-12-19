@@ -3,6 +3,7 @@
 
 /* Top bar: V33 translucent header, skewed project divider, interactive project trigger, inset view well. */
 .shell .topbar {
+  z-index: 24;
   background: var(--v33-header);
   border-bottom: 1px solid var(--v33-line);
   backdrop-filter: var(--glass-blur);
@@ -434,20 +435,34 @@
   background: var(--v33-panel);
   border-color: var(--v33-line);
   box-shadow: var(--v33-shadow);
-  max-height: calc(100% - 74px - var(--map-dock-clearance, 56px));
+  max-height: calc(100% - 82px - var(--map-dock-clearance, 56px));
 }
 .map-panel:has(.v33-tools-host) .world-hud .world-kpis { margin-top: var(--space-2); }
 .map-panel:has(.v33-tools-host) .world-hud .world-hud-actions { padding-top: var(--space-2); }
 
+/* Keep upward playback drawers above top-left world tools when open. */
+.editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) {
+  z-index: 16;
+}
+
 /* V33 Bottom Playback Bar, single speed popover, collapsible waveform strip, and upward drawers. */
-.editor-deck [data-pane="world"] { --clock-width: min(636px, calc(100% - 256px)); }
+.editor-deck [data-pane="world"] { --clock-width: 632px; }
 .skeleton-dock {
+  width: var(--clock-width, 632px);
   height: 58px;
   box-sizing: border-box;
   background: var(--v33-panel);
   border-color: var(--v33-line);
 }
+.editor-deck [data-pane="world"] .live-dock.v33-live-dock {
+  width: min(var(--clock-width), calc(100vw - 260px));
+  max-width: 100%;
+}
+.editor-deck [data-pane="world"] .live-dock.v33-live-dock[data-open] {
+  width: min(680px, calc(100vw - 96px));
+}
 .editor-deck [data-pane="world"] .live-strip.v33-live-strip {
+  width: 100%;
   height: 58px;
   min-height: 58px;
   box-sizing: border-box;
@@ -634,31 +649,45 @@
 }
 
 /* Tablet and narrow pane sizing: zero overlap with bottom-left map dock. */
-@container orbit-stage (max-width: 980px) {
-  .editor-deck [data-pane="world"] { --clock-width: min(560px, calc(100% - 248px)); }
+@media (max-width: 1120px) {
+  .editor-deck [data-pane="world"] { --clock-width: 560px; }
+  .editor-deck [data-pane="world"] .live-dock.v33-live-dock {
+    width: min(var(--clock-width), calc(100vw - 320px));
+  }
   .v33-wave-label { display: none; }
 }
-@container orbit-stage (max-width: 780px) {
-  .editor-deck [data-pane="world"] { --clock-width: min(540px, calc(100% - 16px)); }
+@container (max-width: 820px) {
+  .editor-deck [data-pane="world"] .live-dock.v33-live-dock {
+    width: min(540px, calc(100vw - 84px));
+  }
+  .v33-wave-label { display: none; }
 }
 
-/* Phone responsive layout (<= 600px / <= 620px stage): clean rows, zero overlaps. */
-@container orbit-stage (max-width: 620px) {
+/* Phone responsive layout (<= 600px / <= 620px pane): clean rows, zero overlaps. */
+@media (max-width: 620px) {
   .v33-tools-host {
     top: 8px;
     left: 8px;
     right: 52px;
     width: auto;
   }
-  .v33-tools-bar { height: 36px; padding: 2px; }
+  .v33-tools-bar { height: 36px; padding: 2px; gap: 2px; }
   .v33-tool-btn { height: 30px; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm); }
+  .v33-tool-btn .icon { width: 14px; height: 14px; }
   .map-panel:has(.v33-tools-host) .orbit-pane > .world-hud {
     top: auto;
     margin-top: 52px;
   }
-  .editor-deck [data-pane="world"] .live-dock.v33-live-dock {
-    width: calc(100vw - 16px);
-    max-width: calc(100vw - 16px);
+  .editor-deck [data-pane="world"] .live-mount {
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--map-dock-clearance, 108px) + 8px);
+    max-width: none;
+  }
+  .editor-deck [data-pane="world"] .live-dock.v33-live-dock,
+  .editor-deck [data-pane="world"] .live-dock.v33-live-dock[data-open] {
+    width: 100%;
+    max-width: 100%;
   }
   .editor-deck [data-pane="world"] .live-strip.v33-live-strip {
     height: 48px;
@@ -668,9 +697,10 @@
   }
   .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-play { width: 34px; height: 34px; }
   .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock { height: 36px; padding: 0 var(--space-1) 0 2px; gap: var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock-readout { width: 68px; }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-speed-trigger { min-width: 42px; height: 34px; padding: 0 var(--space-1); }
+  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock-readout { width: 70px; }
+  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-speed-trigger { min-width: 44px; height: 34px; padding: 0 var(--space-1); }
   .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-wave-toggle { height: 34px; padding: 0 var(--space-1); }
+  .v33-wave-label { display: none; }
   .v33-wave-bars i:nth-child(n + 11) { display: none; }
   .v33-live-utilities { padding-left: var(--space-1); gap: 2px; }
   .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button {
