@@ -4,6 +4,7 @@ import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
+import { theatreLifePoses } from "../layout/pompeii-theatre-life.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 
 interface Spot { x: number; z: number; heading: number }
@@ -28,6 +29,7 @@ function sites(map: CityMap) {
 }
 
 export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[]) {
+  if (map?.city === "pompeii") theatreLifePoses(map, minute, emit);
   if (!map || map.city !== "amsterdam" || minute < 0 || (minute >= 420 && minute < 1200)) return;
   const { stops, club } = sites(map);
   const time = minute < 420 ? minute + 1440 : minute;
