@@ -3,6 +3,7 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { POMPEII_BAKERIES, POMPEII_BARS, type PompeiiHouse } from "./pompeii-house-plan.ts";
+import { POMPEII_FOOD_TRADE_PIDS } from "./pompeii-food-trade-ids.ts";
 import { GENERIC_WORK_SOURCE, WORK_SOURCES } from "./pompeii-work-sources.ts";
 
 export interface CutawayLabelSpec {
@@ -178,12 +179,6 @@ const TRADE_WORKSHOPS: Readonly<Record<string, WorkBase>> = {
     visit: "Bronze-smith and surveyor workshop of Verus (I.6.3): forge hearth, anvil, crucible bench and bronze vessels",
     workRooms: ["a", "b"],
   },
-  "r6-i13-p6": {
-    kind: "smith",
-    title: "Casa del focolare di ferro (VI.13.6)",
-    visit: "Domus with iron-hearth metalworking workshop (VI.13.6)",
-    workRooms: ["6", "9"],
-  },
   "r1-i6-p6": {
     kind: "smith",
     title: "Officina of Ingenuus (I.6.6)",
@@ -234,11 +229,6 @@ const TRADE_WORKSHOPS: Readonly<Record<string, WorkBase>> = {
     title: "Oil Press of Sex. Numisius Iucundus",
     visit: "Officina olearia (VII.4.24): rotary basalt olive crusher (trapetum), lever press (torcularium) and oil dolia",
     workRooms: ["1", "7"],
-  },
-  "r9-i1-p3": {
-    kind: "oil-press",
-    title: "Officina olearia (IX.1.3)",
-    visit: "Roman oil press and merchant workshop (IX.1.3): lever press, basalt olive mill and sunken dolia",
   },
   // Sculptor / marble cutter (marmorarius)
   "r8-i7-p24": {
@@ -321,16 +311,18 @@ const HOUSE_PLOT_BATHS: Readonly<Record<string, WorkBase>> = {
   },
 };
 
-// Food trade (bakeries, bars, inns, brothels) is owned by wave 2. Decided by type, never by a list of parcel ids.
+// Food trade (bakeries, bars, inns, brothels) is owned by wave 2. Decided from the food data by P-LOD id
+// (pompeii-food-trade-ids.ts), checked before the trade table, then by type for parcels the data does not list.
 const FOOD_TRADE_NAME = /pistrin|panific|bak(e|ing)|boulang|forn[oi]\b|\bmill\b|caupon|popin|thermopol|osteria|hospit|inn\b|lupanar|brothel/i;
 
 function ownedByFoodTrade(plan: PompeiiHouse, b?: MapBuilding): boolean {
-  return POMPEII_BAKERIES.has(plan.id) || POMPEII_BARS.has(plan.id) || !!plan.special
+  return POMPEII_FOOD_TRADE_PIDS.has(plan.id) || POMPEII_BAKERIES.has(plan.id) || POMPEII_BARS.has(plan.id) || !!plan.special
     || plan.rooms.some((r) => r.use === "bakery") || FOOD_TRADE_NAME.test(b?.name ?? "");
 }
 
 /** Returns the wave-3 work/fullonica/bath spec for a house-plot id, or undefined for regular domus / wave-2 venues. */
 export function pompeiiWorkSpecById(id: string): PompeiiWorkSpec | undefined {
+  if (POMPEII_FOOD_TRADE_PIDS.has(id)) return undefined; // the food lane owns it, whatever the trade table says
   const base = FULLONICAE[id] ?? TRADE_WORKSHOPS[id] ?? HOUSE_PLOT_BATHS[id];
   const src = WORK_SOURCES[id];
   return base && src ? { ...base, ...src } : undefined;

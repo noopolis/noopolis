@@ -56,7 +56,7 @@ test("Central Baths have no frigidarium and keep shops, store room and entrance 
 
 test("Every recorded-trade parcel has its own source and generic workshops say Reconstructed", () => {
   const ids = [...ALL_FULLONICA_IDS, ...ALL_TRADE_WORKSHOP_IDS, ...ALL_HOUSE_BATH_IDS];
-  assert.equal(ids.length, 9 + 27 + 8);
+  assert.equal(ids.length, 9 + 25 + 8);
   const sources = new Set<string>();
   for (const id of ids) {
     const spec = pompeiiWorkSpecById(id)!;

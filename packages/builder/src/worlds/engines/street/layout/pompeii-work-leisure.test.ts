@@ -23,8 +23,8 @@ const FULLONICA_IDS = new Set([
 ]);
 const TRADE_WORKSHOP_IDS = new Set([
   "r1-i5-p2", "r9-i3-p16", "r8-i4-p1", "r5-i1-p4", "r5-i1-p5", "r9-i7-p1", "r9-i7-p2", "r9-i7-p7",
-  "r7-i14-p15", "r6-i3-p10", "r1-i6-p3", "r6-i13-p6", "r1-i6-p6", "r7-i4-p62", "r6-i7-p20", "r7-i14-p5",
-  "r1-i20-p5", "r9-i2-p11", "r9-i2-p12", "r1-i8-p13", "r7-i4-p24", "r9-i1-p3", "r8-i7-p24",
+  "r7-i14-p15", "r6-i3-p10", "r1-i6-p3", "r1-i6-p6", "r7-i4-p62", "r6-i7-p20", "r7-i14-p5",
+  "r1-i20-p5", "r9-i2-p11", "r9-i2-p12", "r1-i8-p13", "r7-i4-p24", "r8-i7-p24",
   "r1-i7-p16", "r6-i1-p14", "r7-i9-p44", "r1-i2-p24",
 ]);
 const HOUSE_BATH_IDS = new Set([
@@ -134,7 +134,7 @@ test("All 9 fullonicae, recorded-trade workshops, house-plot baths, and unmapped
     }
   }
   assert.equal(fullonicaCount, 9, "all 9 excavated fullonicae carry saltus, lacus, press, and drying fittings");
-  assert.equal(tradeCount, 27, "all 27 recorded-trade workshops carry trade-specific fittings");
+  assert.equal(tradeCount, 25, "all 25 recorded-trade workshops carry trade-specific fittings (r9-i1-p3 and r6-i13-p6 belong to the food lane)");
   assert.equal(bathCount, 8, "Suburban, Sarno, Republican, and 5 private domus baths carry bath fittings");
 
   // Shop-dwelling Oil Press (r7-i4-p24) keeps domestic rooms intact alongside its press hall.

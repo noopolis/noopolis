@@ -42,7 +42,6 @@ export const WORK_SOURCES: Readonly<Record<string, WorkSource>> = {
   // Smiths
   "r6-i3-p10": { source: 'P-LOD property r6-i3-p10 "Bottega del ferraio"; forge, anvil and trough are the general Roman smithy type' },
   "r1-i6-p3": { source: 'P-LOD property r1-i6-p3 "Taberna et officina of Verus, faber aerarius et gromaticus"; forge and bench are the general Roman smithy type' },
-  "r6-i13-p6": { source: 'P-LOD property r6-i13-p6 "Casa del focolare di ferro" (the iron hearth gives the name); bench and anvil are reconstructed', reconstructed: true },
   "r1-i6-p6": { source: 'P-LOD property r1-i6-p6 is titled "Cenaculum of Ingenuus", which is not a smithy; the smith fittings are reconstructed', reconstructed: true },
   // Gem cutters, mould makers and silversmiths
   "r7-i4-p62": { source: 'P-LOD property r7-i4-p62 "Casa delle forme" (moulds, "Officina di un stuccatore"); the gem-cutting bench is reconstructed', reconstructed: true },
@@ -55,7 +54,6 @@ export const WORK_SOURCES: Readonly<Record<string, WorkSource>> = {
   "r1-i8-p13": { source: 'P-LOD property r1-i8-p13 "Officina of A. Granius Romanus"; the pottery trade is not recorded, kiln is reconstructed', reconstructed: true },
   // Oil
   "r7-i4-p24": { source: 'P-LOD property r7-i4-p24 "Officina olearia of Sextus Numisius Iucundus"; crusher and press follow the Mau 1899 Fig. 166 olive press (wall painting) and Fig. 186 olive crusher (Boscoreale)' },
-  "r9-i1-p3": { source: 'P-LOD property r9-i1-p3 "Bottega del mercante di olio" records an oil merchant, not a press; the press is reconstructed', reconstructed: true },
   // Sculptor, painters, stationers
   "r8-i7-p24": { source: 'P-LOD property r8-i7-p24 "Officina da marmoraro" and "Officina staturaria"; marble blocks and trestle are reconstructed from the trade' },
   "r1-i7-p16": { source: 'P-LOD property r1-i7-p16 "Officina scriptoria of Astylus, Iarinus, Papilio, Tychicus"; pigment jars and trestle are reconstructed' },
