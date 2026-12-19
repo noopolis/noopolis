@@ -33,6 +33,16 @@ export function blankProject(name: string, type = "society", world = "", area?: 
   return project;
 }
 
+/** A new simulation from the starter chooser: Metropolis starts populated with mechanical residents; other worlds use blankProject. */
+export function startSimulation(name: string, type = "society", world = "", area?: string): Society {
+  if (type === "society" && world === "metropolis") {
+    const project = projectFromTemplate(previewTemplate("", "metropolis"), name);
+    project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };
+    return project;
+  }
+  return blankProject(name, type, world, area);
+}
+
 export function templateType(template: LibraryItem): ProjectKind {
   if (template.societyPreset) return isProjectKind(template.societyPreset.projectType) ? template.societyPreset.projectType : "society";
   if (template.marketplaceSlug) return "organization";

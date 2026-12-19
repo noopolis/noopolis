@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { chosenSkin, innerParts, validateSociety } from "@noopolis/model";
-import { blankProject } from "./projects.ts";
+import { agentBody, chosenSkin, innerParts, isLlmAgent, validateSociety } from "@noopolis/model";
+import { blankProject, startSimulation } from "./projects.ts";
 import { organizationStart } from "./world-starts.ts";
 
 test("an office start is the town with an office standing in its street, and a mind start puts a robot to work in it", () => {
@@ -18,9 +18,19 @@ test("an office start is the town with an office standing in its street, and a m
       const [robot] = people;
       assert.ok(robot?.teamIds.includes(offices[0]?.id ?? "") && robot.work === offices[0]?.id, "it works in the office");
       assert.equal(robot?.senses?.body, "robot");
+      assert.ok(robot && isLlmAgent(s, robot) && agentBody(s, robot) === "llm", "robot mind runs 100% on LLM agents");
       assert.ok(robot && innerParts(robot).some((part) => part.name === "Shadow"), "its inner mind holds the Jungian parts");
     }
   }
+});
+
+test("starting Metropolis from New simulation preseeds mechanical residents on the metropolis grid", () => {
+  const s = startSimulation("Metropolis society", "society", "metropolis");
+  validateSociety(s);
+  assert.equal(s.name, "Metropolis society");
+  assert.equal(chosenSkin(s), "metropolis");
+  assert.ok(s.people.length > 0 && s.teams.length > 0, "preseeded with residents and buildings");
+  assert.ok(s.people.every((person) => agentBody(s, person) === "mechanical"), "all Metropolis starter residents are mechanical");
 });
 
 test("a new organization stands in the town as its own office building, with its staff at work inside", () => {

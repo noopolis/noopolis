@@ -11,7 +11,7 @@ import { CoverPicker, Icon, LinkButton, Segmented, type CoverPickerItem } from "
 import { skins, startAreas } from "../../worlds/contract/index.ts";
 import { WorldCover } from "../shared/index.ts";
 import {
-  cityLine, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
+  cityLine, cityStarts, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
 } from "./start-choices.ts";
 
 const EMPTY_TOWN: WorldOption = { id: "", name: "Empty town", description: "A small made-up town. Add people and places as you go.", tags: [], layout: undefined };
@@ -36,8 +36,8 @@ function useGroups(starts: StartGroups): { id: string; label: string; large?: bo
       id: pick.id, label: pick.name, detail: pick.description, keywords: "pick story " + (pick.design?.description ?? ""), cover: presetCover(pick),
     })) },
     { id: "cities", label: "Real cities", options: starts.cities.map((card) => ({
-      id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id, card.starts),
-      keywords: [card.description, card.tags.join(" "), "city map", ...card.starts.map((start) => start.name + " " + start.description)].join(" "),
+      id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id, cityStarts(card)),
+      keywords: [card.description, card.tags.join(" "), "city map", ...cityStarts(card).map((start) => start.name + " " + start.description)].join(" "),
     })) },
     { id: "blank", label: "Made-up worlds", options: [
       { id: "", label: EMPTY_TOWN.name, detail: "Add people as you go", keywords: "new nothing scratch blank", cover: <span className="empty-town-art" /> },
@@ -62,22 +62,32 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
   const [area, setArea] = React.useState("");
   const name = React.useRef<HTMLInputElement>(null);
   const city = starts.cities.find((card) => card.id === choice);
+  const cityOptions = city ? cityStarts(city) : [];
   const world: WorldOption | PresetOption | undefined = city ?? starts.blank.find((each) => each.id === choice)
     ?? [...starts.picks, ...starts.rest].find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
-  const preset = choice.startsWith(TEMPLATE) ? choice : city?.starts.some((each) => each.id === start) ? start : "";
-  const presetName = [...starts.picks, ...starts.rest, ...(city?.starts ?? [])].find((each) => each.id === preset)?.name;
+  const preset = choice.startsWith(TEMPLATE) ? choice : cityOptions.some((each) => each.id === start) ? start : "";
+  const presetName = [...starts.picks, ...starts.rest, ...cityOptions].find((each) => each.id === preset)?.name;
   const areas = React.useMemo(() => city ? startAreas(city.layout) : [], [city]);
   const areaName = areas.find((each) => each.id === area)?.name;
   const placeholder = defaultName(choice ? areaName ?? world?.name : undefined, presetName);
   function choose(next: string): void {
+    const nextCity = starts.cities.find((card) => card.id === next);
     setChoice(next);
-    setStart("");
+    setStart(nextCity?.defaultStart?.id ?? nextCity?.starts[0]?.id ?? "");
     setArea("");
   }
   function create(value = choice): void {
     const typed = name.current?.value.trim() || "";
-    const template = value === choice ? preset : value.startsWith(TEMPLATE) ? value : "";
-    const label = value === choice ? placeholder : defaultName(groups.flatMap((group) => group.options).find((option) => option.id === value)?.label, undefined);
+    const directCity = value !== choice ? starts.cities.find((card) => card.id === value) : undefined;
+    const template = value === choice
+      ? preset
+      : value.startsWith(TEMPLATE)
+        ? value
+        : directCity?.defaultStart?.id ?? directCity?.starts[0]?.id ?? "";
+    const directPreset = directCity ? cityStarts(directCity).find((each) => each.id === template)?.name : undefined;
+    const label = value === choice
+      ? placeholder
+      : defaultName(groups.flatMap((group) => group.options).find((option) => option.id === value)?.label, directPreset);
     const title = typed || label;
     if (template) onCreate(title, "society", "", template.slice(TEMPLATE.length));
     else onCreate(title, "society", value, undefined, value === choice && area ? area : undefined);
@@ -103,9 +113,9 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
       <footer className="create-actions">
         <div className="new-simulation-chosen" aria-live="polite">
           <p><span>Creating in</span> <strong>{world?.name ?? "Untitled simulation"}</strong></p>
-          {city?.starts.length ? (
+          {city && cityOptions.length ? (
             <Segmented label={"How " + city.name + " starts"} value={preset} onChange={setStart} className="new-simulation-start"
-              options={[{ id: "", label: "Empty" }, ...city.starts.map((each) => ({ id: each.id, label: startLabel(each) }))]} />
+              options={[...cityOptions.map((each) => ({ id: each.id, label: startLabel(each) })), { id: "", label: "Empty" }]} />
           ) : areas.length ? null : <p className="new-simulation-about">{world?.description}</p>}
           {areas.length && !preset ? (
             <label className="new-simulation-area">

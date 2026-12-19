@@ -1,8 +1,8 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { blueprintRegistry, emptyWorkspace } from "@noopolis/model";
+import { agentBody, blueprintRegistry, emptyWorkspace } from "@noopolis/model";
 import { placeExample } from "../../simulation/catalog/index.ts";
-import { cityLine, defaultName, groupStarts, startGroups, startLabel, worldLine, type PresetOption } from "./start-choices.ts";
+import { cityLine, cityStarts, defaultName, groupStarts, startGroups, startLabel, worldLine, type PresetOption } from "./start-choices.ts";
 
 const city = (id: string) => ({ id, name: id, description: id + " on its real map.", tags: [], layout: id });
 const preset = (id: string, layout: string | undefined, people = 3): PresetOption => ({ id, name: id, description: "", layout, people });
@@ -17,8 +17,9 @@ test("each real city shows once, with the ready-made simulations on its map as w
   assert.deepEqual(rest.map((each) => each.id), ["mind"]);
   const [amsterdam, , tokyo] = cities;
   assert.ok(amsterdam && tokyo && amsterdam.starts[1]);
-  assert.equal(cityLine(amsterdam), "Empty, or 2 ready-made");
-  assert.equal(cityLine(tokyo), "Empty, add your people");
+  assert.equal(cityLine(amsterdam), "63 people · +1");
+  assert.equal(cityLine(tokyo), "Real city map");
+  assert.equal(amsterdam.defaultStart?.id, "society-amsterdam");
   assert.equal(startLabel(amsterdam.starts[1]), "society-amsterdam-pilot · 1 person");
 });
 
@@ -43,8 +44,26 @@ test("the registry's other ready-made Amsterdams start the Amsterdam card instea
   assert.equal(new Set(cities.map((card) => card.name)).size, cities.length);
   for (const line of [...cities.map(cityLine), ...blank.map((each) => worldLine(each.id))]) assert.ok(line.length <= 24, line);
   assert.equal(worldLine("metropolis"), "Made-up streets");
-  assert.equal(worldLine("building"), "An office in a street", "the office start opens in the street, not as rooms");
+  assert.equal(worldLine("mind"), "A robot in an office");
+  assert.deepEqual(blank.map((each) => each.id), ["metropolis", "mind"], "Hierarchy, World Summit, and Office building are removed from Made-up worlds");
   assert.match(blank.find((each) => each.id === "mind")?.description ?? "", /robot/i);
+});
+
+test("every real city defaults to its preseeded standard population running as mechanical agents", () => {
+  const { cities } = startGroups({ ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] });
+  assert.ok(cities.length > 0);
+  for (const card of cities) {
+    assert.ok(card.defaultStart, card.name + " has a default populated start");
+    assert.ok(card.defaultStart.people > 0, card.name + " starts preseeded with residents");
+    const design = card.defaultStart.design;
+    assert.ok(design, card.name + " default start carries its society design");
+    assert.ok(design.people.every((person) => agentBody(design, person) === "mechanical"), card.name + " defaults to mechanical agents");
+    assert.equal(cityStarts(card)[0]?.id, card.defaultStart.id, card.name + " puts its standard population first");
+  }
+  const evian = cities.find((card) => card.id === "evian");
+  const doral = cities.find((card) => card.id === "doral");
+  assert.ok(evian && cityStarts(evian).some((each) => each.id === "template:society-g7-world"), "G7 summit preset stays intact");
+  assert.ok(doral && cityStarts(doral).some((each) => each.id === "template:society-g20-world"), "G20 summit preset stays intact");
 });
 
 test("our picks come first and are the one way into their stories, and every city card has its own picture", () => {

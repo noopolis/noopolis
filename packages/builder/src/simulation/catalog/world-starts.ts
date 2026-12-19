@@ -3,7 +3,7 @@
 // empty town's world, so the first view is a world, and the office and the robot are ordinary groups and agents. A new
 // organization stands in that town too, as its own office building.
 import {
-  groupPurpose, setSkin, jungianParts, sceneLayout, setInnerParts, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
+  groupPurpose, setAgentMind, setSkin, jungianParts, sceneLayout, setInnerParts, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
 } from "@noopolis/model";
 
 // The New simulation choices that start in a place, by the id the picker gives them.
@@ -41,6 +41,7 @@ function robot(s: Society, work: Team): Person {
     goal: "Keep the office running and answer the people who work in it.", instructions: "",
     teamIds: [work.id], work: work.id, bodyLook: "android", senses: { body: "robot" } };
   setInnerParts(person, jungianParts("anima"));
+  setAgentMind(person, { body: "llm" });
   s.people.push(person);
   return person;
 }

@@ -74,6 +74,7 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   // Amsterdam is a pick (the busy city) and once among the real cities (empty, or another ready-made start).
   assert.equal(form.split('aria-label="Real cities"')[1]?.match(/aria-label="Amsterdam"/g)?.length, 1);
   assert.match(form, /Creating in<\/span> <strong>Empty town<\/strong>/);
+  assert.doesNotMatch(form, /aria-label="(?:Hierarchy|World Summit|Office building)"/);
   assert.doesNotMatch(form, /<select/);
   assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);
   // The preset chooser opens on Our picks: each pick with its own line, before the kinds.

@@ -132,7 +132,7 @@ const action: Dispatch = async (name, id, options) => {
 };
 const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void =>
   void (template ? action("start-template", template, { name })
-    : loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world, area)))).catch(report);
+    : loadWorkbench().then(({ startSimulation }) => projects.openNew(startSimulation(name, type, world, area)))).catch(report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
