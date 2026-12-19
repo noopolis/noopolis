@@ -28,7 +28,8 @@ import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
 import {
   amphitheatreFootprintFromSpaces, clipCoverClearOfRing, connectAmphitheatreAccess, snapDanglingSteps,
 } from "./city-map-bake-pompeii-access.ts";
-import { centerWaysInCorridors, filterInteriorFootways } from "./city-map-bake-pompeii-ways.ts";
+import { centerWaysInCorridors } from "./city-map-bake-pompeii-ways.ts";
+import { filterInfillWays, filterInteriorFootways, pruneOrphanedFootways } from "./city-map-bake-pompeii-footways.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
 const osmPath = new URL("../../../.local/osm/pompeii/raw.json", import.meta.url).pathname;
@@ -318,13 +319,14 @@ const footwayBlockers = [
 const footwaySummary = filterInteriorFootways(ways, footwayBlockers);
 const amphAccess = connectAmphitheatreAccess(ways);
 const snappedSteps = snapDanglingSteps(ways, 8.0, footwayBlockers);
-console.log(`Interior footways: dropped ${footwaySummary.dropped}, kept ${footwaySummary.kept}; amph rim=${amphAccess.rimClosed} west=${amphAccess.westPassageAdded}; snapped steps=${snappedSteps}`);
+const pruneSummary = pruneOrphanedFootways(ways, footwaySummary.clippedKeys);
+console.log(`Interior footways: dropped ${footwaySummary.dropped}, kept ${footwaySummary.kept}, pruned ${pruneSummary.prunedStubs} stubs/${pruneSummary.prunedIslands} islands; amph rim=${amphAccess.rimClosed} west=${amphAccess.westPassageAdded}; snapped steps=${snappedSteps}`);
 for (const g of infill.gardens) {
   covers.push({ kind: "garden", rings: [g] });
   const c = centroid(g);
   trees.push(c, [c[0] + 1.8, c[1] - 1.4]);
 }
-for (const w of infill.ways) ways.push(w);
+for (const w of filterInfillWays(infill.ways, [...solidParcelRings, ...osmMonumentRings])) ways.push(w);
 
 // Pedestrian crossings across the Forum plaza so every Forum landmark connects directly.
 const fS = proj.point([40.74892, 14.48495]), fM = proj.point([40.74942, 14.48476]), fN = proj.point([40.74985, 14.48458]);
