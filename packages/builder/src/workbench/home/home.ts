@@ -1,8 +1,9 @@
 // Projects page actions: switching the starter panel and focusing its first control.
 import { isProjectKind } from "../../simulation/catalog/index.ts";
 import type { ViewState } from "../shared/index.ts";
+import { setupOf } from "./home-parts.tsx";
 
-// Opens a starter panel (welcome, saved, presets, folder or a blank project kind) and focuses its first control.
+// Opens a Projects page view (home, library, a new simulation step, presets or folder) and focuses its first control.
 export function showStarter(id: string, ui: ViewState, render: () => void, app: ParentNode): void {
   const previous = ui.start;
   const url = new URL(location.href);
@@ -21,15 +22,16 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   ui.navOpen = false;
   render();
   const targets: Record<string, string> = {
-    saved: "#saved-search",
-    projects: ".v33-gallery .v33-project-open",
+    saved: ".v33h-library .v33h-card",
+    projects: ".v33h-library .v33h-card",
+    new: ".v33h-kinds .v33h-card",
     presets: ".starter-tabs [aria-pressed=true]",
     folder: "#open-folder-panel button",
     welcome: `[data-action="starter"][data-id="${previous}"]`,
   };
-  const target = targets[id] ?? "#blank-project [name=name]";
+  const target = targets[id] ?? (setupOf(id)?.step === "review" ? ".v33h-primary" : "#blank-project [name=name]");
   const el =
     [...app.querySelectorAll<HTMLElement>(target)].find((node) => node.getClientRects().length) ||
-    app.querySelector<HTMLElement>(".welcome-tools button");
+    app.querySelector<HTMLElement>(".v33h-cta");
   el?.focus({ preventScroll: true });
 }

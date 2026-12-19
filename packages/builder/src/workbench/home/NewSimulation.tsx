@@ -1,18 +1,19 @@
-// The one way to start a simulation: a name and where it starts, picked from pictures. Our picks come first, as large
-// cards, then real cities, one card each; a city with ready-made simulations on its map offers them as ways to start it, beside Empty. Then the
-// empty town and the other made-up worlds, then the ready-made simulations on no city's map. The bar above Create
-// always says what is chosen, even while a search hides its card. A city too large for one world (Buenos Aires) starts
-// empty in the area picked under it, the whole city round its centre by default. Teams and organizations are a quiet
-// link below.
+// Where a new society happens, picked from pictures: our picks first, then real cities, one card each; a city with
+// ready-made simulations on its map offers them as ways to start it, beside Empty. Then the empty town and the other
+// made-up worlds, then the ready-made simulations on no city's map. A city too large for one world (Buenos Aires)
+// starts empty in the area picked under it, the whole city round its centre by default. The setup step
+// (ProjectSetup.tsx) shows the choice on its card and this picker behind its world button.
 import * as React from "react";
 import { blueprintRegistry } from "@noopolis/model";
 import { placeExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { CoverPicker, Icon, LinkButton, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
+import { CoverPicker, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
 import { skins, startAreas } from "../../worlds/contract/index.ts";
 import { WorldCover } from "../shared/index.ts";
+import { KindArt } from "./home-parts.tsx";
 import {
   cityLine, cityStarts, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
 } from "./start-choices.ts";
+import type { SetupStart } from "./setup-start.ts";
 
 const EMPTY_TOWN: WorldOption = { id: "", name: "Empty town", description: "A small made-up town. Add people and places as you go.", tags: [], layout: undefined };
 
@@ -52,86 +53,59 @@ function useGroups(starts: StartGroups): { id: string; label: string; large?: bo
 /** Makes the project: its name, kind, world and, for a ready-made one, its template. */
 export type CreateProject = (name: string, type: string, world: string, template?: string, area?: string) => void;
 
-export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCreate: CreateProject }): React.JSX.Element {
+/** A new society's start: where it happens, how a city starts and in which area, and how to create it. */
+export function useSocietyStart(data: LibraryWorkspace, onCreate: CreateProject): SetupStart {
   const starts = React.useMemo(() => startGroups(data), [data]);
   const groups = useGroups(starts);
-  const [choice, setChoice] = React.useState("");
+  const [choice, setChoice] = React.useState(() => starts.picks[0]?.id ?? "");
   // How a city starts: "" empty, else a ready-made simulation on its map.
   const [start, setStart] = React.useState("");
   // Where an empty paged city starts: "" its centre, else one of its areas.
   const [area, setArea] = React.useState("");
-  const name = React.useRef<HTMLInputElement>(null);
   const city = starts.cities.find((card) => card.id === choice);
   const cityOptions = city ? cityStarts(city) : [];
   const world: WorldOption | PresetOption | undefined = city ?? starts.blank.find((each) => each.id === choice)
     ?? [...starts.picks, ...starts.rest].find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
   const preset = choice.startsWith(TEMPLATE) ? choice : cityOptions.some((each) => each.id === start) ? start : "";
-  const presetName = [...starts.picks, ...starts.rest, ...cityOptions].find((each) => each.id === preset)?.name;
+  const presetOption = [...starts.picks, ...starts.rest, ...cityOptions].find((each) => each.id === preset);
   const areas = React.useMemo(() => city ? startAreas(city.layout) : [], [city]);
   const areaName = areas.find((each) => each.id === area)?.name;
-  const placeholder = defaultName(choice ? areaName ?? world?.name : undefined, presetName);
   function choose(next: string): void {
     const nextCity = starts.cities.find((card) => card.id === next);
     setChoice(next);
     setStart(nextCity?.defaultStart?.id ?? nextCity?.starts[0]?.id ?? "");
     setArea("");
   }
-  function create(value = choice): void {
-    const typed = name.current?.value.trim() || "";
-    const directCity = value !== choice ? starts.cities.find((card) => card.id === value) : undefined;
-    const template = value === choice
-      ? preset
-      : value.startsWith(TEMPLATE)
-        ? value
-        : directCity?.defaultStart?.id ?? directCity?.starts[0]?.id ?? "";
-    const directPreset = directCity ? cityStarts(directCity).find((each) => each.id === template)?.name : undefined;
-    const label = value === choice
-      ? placeholder
-      : defaultName(groups.flatMap((group) => group.options).find((option) => option.id === value)?.label, directPreset);
-    const title = typed || label;
-    if (template) onCreate(title, "society", "", template.slice(TEMPLATE.length));
-    else onCreate(title, "society", value, undefined, value === choice && area ? area : undefined);
-  }
-  return (
-    <form id="blank-project" className="new-simulation" data-kind="society"
-      onSubmit={(event) => { event.preventDefault(); create(); }}>
-      <label className="project-name">
-        Name
-        <input ref={name} name="name" autoComplete="off" placeholder={placeholder} maxLength={120} />
-      </label>
-      <fieldset className="new-simulation-world">
-        <legend>Where it happens</legend>
+  const cover = presetOption ? presetCover(presetOption) : city ? worldCover(city.id, cityOptions) : choice ? worldCover(choice) : null;
+  return {
+    world: areaName ?? world?.name ?? "Untitled simulation",
+    people: presetOption?.people,
+    design: presetOption?.design,
+    sample: !!preset,
+    cover: cover ?? <KindArt kind="society" />,
+    defaultName: defaultName(choice ? areaName ?? world?.name : undefined, presetOption?.name),
+    create: (name) => {
+      if (preset) onCreate(name, "society", "", preset.slice(TEMPLATE.length));
+      else onCreate(name, "society", choice, undefined, area || undefined);
+    },
+    picker: (
+      <div className="new-simulation" data-kind="society">
         <CoverPicker label="Where it happens" name="world" value={choice} groups={groups} onChange={choose}
-          onConfirm={create} searchLabel="Search cities and ready-made simulations"
-          emptyText="No city or simulation matches. Try another name." />
-        <p className="create-other">
-          Only designing agents to export?
-          <LinkButton data-action="starter" data-id="organization">Start an organization</LinkButton>
-          <LinkButton data-action="starter" data-id="team">Start a team</LinkButton>
-        </p>
-      </fieldset>
-      <footer className="create-actions">
-        <div className="new-simulation-chosen" aria-live="polite">
-          <p><span>Creating in</span> <strong>{world?.name ?? "Untitled simulation"}</strong></p>
-          {city && cityOptions.length ? (
-            <Segmented label={"How " + city.name + " starts"} value={preset} onChange={setStart} className="new-simulation-start"
-              options={[...cityOptions.map((each) => ({ id: each.id, label: startLabel(each) })), { id: "", label: "Empty" }]} />
-          ) : areas.length ? null : <p className="new-simulation-about">{world?.description}</p>}
-          {areas.length && !preset ? (
-            <label className="new-simulation-area">
-              <span>Area</span>
-              <select aria-label={"Where in " + (city?.name ?? "the city")} value={area} onChange={(event) => { setArea(event.currentTarget.value); }}>
-                <option value="">Whole city, from the centre</option>
-                {areas.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
-              </select>
-            </label>
-          ) : null}
-        </div>
-        <button type="submit" className="button coral-action">
-          <Icon name="plus" />
-          Create simulation
-        </button>
-      </footer>
-    </form>
-  );
+          searchLabel="Search cities and ready-made simulations" emptyText="No city or simulation matches. Try another name." />
+        {city && cityOptions.length ? (
+          <Segmented label={"How " + city.name + " starts"} value={preset} onChange={setStart} className="new-simulation-start"
+            options={[...cityOptions.map((each) => ({ id: each.id, label: startLabel(each) })), { id: "", label: "Empty" }]} />
+        ) : null}
+        {areas.length && !preset ? (
+          <label className="new-simulation-area">
+            <span>Area</span>
+            <select aria-label={"Where in " + (city?.name ?? "the city")} value={area} onChange={(event) => { setArea(event.currentTarget.value); }}>
+              <option value="">Whole city, from the centre</option>
+              {areas.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
+            </select>
+          </label>
+        ) : null}
+      </div>
+    ),
+  };
 }

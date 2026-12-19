@@ -1,65 +1,21 @@
-// The Projects page chooser: the blank project form, the preset chooser and the open-a-folder panel. It loads with
-// the workbench chunk, so the welcome choices draw without the catalog's presets and previews.
+// The Projects page chooser: the setup steps of a new simulation, the preset chooser and the open-a-folder panel. It
+// loads with the workbench chunk, so the home page draws without the catalog's presets and previews.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, organizationStart, pickedPresets, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates,
+  isProjectKind, libraryKind, pickedPresets, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates,
   sharedItems, type LibraryWorkspace, type ProjectKind, type Template,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
-import { NewSimulation, type CreateProject } from "./NewSimulation.tsx";
+import { Back, setupOf } from "./home-parts.tsx";
+import type { CreateProject } from "./NewSimulation.tsx";
+import { OpenFolder } from "./OpenFolder.tsx";
+import { ProjectSetup } from "./ProjectSetup.tsx";
 
 export type { CreateProject };
-import { OpenFolder } from "./OpenFolder.tsx";
-
-// Creates a project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone), or a
-// copy of a ready-made preset under that name.
-
-const hints: Record<ProjectKind, string> = {
-  society: "Bring organizations together in a shared world.",
-  organization: "Build an organization you can reuse in other societies.",
-  team: "Build a team you can add to an organization or society.",
-};
-
-const fieldValue = (form: HTMLFormElement, name: string): string => {
-  const field = form.elements.namedItem(name);
-  return field instanceof HTMLInputElement ? field.value : "";
-};
-
-function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProject }): React.JSX.Element {
-  function submit(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const name = form.elements.namedItem("name");
-    const placeholder = name instanceof HTMLInputElement ? name.placeholder : "";
-    onCreate(fieldValue(form, "name").trim() || placeholder, kind, kind === "organization" ? organizationStart : "");
-  }
-  return (
-    <form id="blank-project" data-kind={kind} onSubmit={submit}>
-      <p className="form-hint">{hints[kind]}</p>
-      <label className="project-name">
-        {projectKinds[kind].name} name
-        <input name="name" autoComplete="off" placeholder={"Untitled " + kind} maxLength={120} />
-      </label>
-      <div className="create-actions">
-        <button type="submit" className="button coral-action">
-          <Icon name="plus" />
-          Create {kind}
-        </button>
-        <Action
-          action="starter"
-          id="presets"
-          label="Choose a preset"
-          icon="library"
-          className="button outline"
-        />
-      </div>
-    </form>
-  );
-}
 
 // The chooser's tabs: Our picks first, then one per project kind.
 type StarterTab = ProjectKind | "picks";
@@ -148,27 +104,15 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: StarterT
 export interface StartProjectProps { data: LibraryWorkspace; ui: ViewState; onCreate: CreateProject }
 
 export function StartProject({ data, ui, onCreate }: StartProjectProps): React.JSX.Element {
-  const type = isProjectKind(ui.start) ? ui.start : null;
+  const setup = setupOf(ui.start);
+  if (setup) return <ProjectSetup data={data} kind={setup.kind} step={setup.step} onCreate={onCreate} />;
   const openingFolder = ui.start === "folder";
   const starterType = isStarterTab(ui.starterType) ? ui.starterType : "picks";
-  const starterTitle = type === "society" ? "New simulation" : type ? "New " + type : openingFolder ? "Open a folder" : "Choose a preset";
   return (
-    <section className={"starter-card" + (type === "society" ? " simulation-chooser" : type || openingFolder ? "" : " preset-chooser")} aria-labelledby="starter-title">
-      <header>
-        <h1 id="starter-title" tabIndex={-1}>
-          {starterTitle}
-        </h1>
-        <Action action="starter" id="welcome" label="Close chooser" icon="x" only />
-      </header>
-      {type === "society" ? (
-        <NewSimulation data={data} onCreate={onCreate} />
-      ) : type ? (
-        <BlankForm key={type} kind={type} onCreate={onCreate} />
-      ) : openingFolder ? (
-        <OpenFolder ui={ui} />
-      ) : (
-        <StarterPresets data={data} type={starterType} />
-      )}
+    <section className={"v33h-chooser" + (openingFolder ? "" : " preset-chooser")} aria-labelledby="starter-title">
+      <Back to={isProjectKind(ui.starterType) ? ui.starterType : "new"} />
+      <h1 id="starter-title" className="v33h-title" tabIndex={-1}>{openingFolder ? "Open a folder" : "Choose a preset"}</h1>
+      {openingFolder ? <OpenFolder ui={ui} /> : <StarterPresets data={data} type={starterType} />}
     </section>
   );
 }

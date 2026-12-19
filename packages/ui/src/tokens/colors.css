@@ -163,6 +163,24 @@
   --v33-sheet-shadow: 0 12px 30px rgb(0 0 0 / 0.33);
   --v33-place-veil: rgb(16 21 29 / 0.93);
   --v33-photo-ink: #f4f6fb;
+  /* V33 home and project setup (styles/v33-home.css). */
+  --v33-home-page: #11141a;
+  --v33-home-well: rgb(255 255 255 / 0.035);
+  --v33-home-line: rgb(255 255 255 / 0.10);
+  --v33-home-ink: #f4f6fb;
+  --v33-home-muted: #b4bfce;
+  --v33-home-lead: #cad6e4;
+  --v33-home-accent: #addaff;
+  --v33-home-cta: #badeff;
+  --v33-home-cta-ink: #142233;
+  --v33-home-hero-start: #131e2d;
+  --v33-home-hero-mid: rgb(20 32 48 / 0.92);
+  --v33-home-hero-end: rgb(20 32 48 / 0.20);
+  --v33-home-step: #303747;
+  --v33-home-field: #121820;
+  --v33-home-field-line: #53677d;
+  --v33-home-pressed: rgb(86 135 192 / 0.18);
+  --v33-home-pressed-line: rgb(119 183 239 / 0.40);
 
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
@@ -330,6 +348,24 @@
   --v33-sheet-shadow: 0 12px 30px rgb(20 24 34 / 0.14);
   --v33-place-veil: rgb(16 21 29 / 0.88);
   --v33-photo-ink: #f4f6fb;
+  /* V33 home and project setup in light mode. */
+  --v33-home-page: #f3f2ee;
+  --v33-home-well: rgb(23 25 32 / 0.035);
+  --v33-home-line: rgb(23 25 32 / 0.14);
+  --v33-home-ink: #171920;
+  --v33-home-muted: #494e5c;
+  --v33-home-lead: #33394a;
+  --v33-home-accent: #2b54bd;
+  --v33-home-cta: #2b54bd;
+  --v33-home-cta-ink: #ffffff;
+  --v33-home-hero-start: #f7f6f2;
+  --v33-home-hero-mid: rgb(247 246 242 / 0.92);
+  --v33-home-hero-end: rgb(247 246 242 / 0.25);
+  --v33-home-step: #d5d3cc;
+  --v33-home-field: #ffffff;
+  --v33-home-field-line: #8f96a6;
+  --v33-home-pressed: #dce6fc;
+  --v33-home-pressed-line: #4970d4;
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

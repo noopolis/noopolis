@@ -115,7 +115,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     if (session.page !== "home") return navigate("home");
     render();
     dialog.addEventListener("close", () => {
-      const target = app.querySelector<HTMLElement>('#saved-search, .project-row:not([hidden]) .recent-project, .welcome-action');
+      const target = app.querySelector<HTMLElement>('.v33h-saved .v33h-card, .v33h-cta');
       target?.focus({ preventScroll: true });
     }, { once: true });
   }

@@ -1,112 +1,74 @@
-// The Projects page canvas: the welcome choices, or the chooser (StartProject.tsx) once one is picked.
+// The Projects page canvas in the V33 look: the home (hero, Continue working, quick links), the project library, the
+// first step of a new simulation (what are you building) and, from the workbench chunk, the setup steps and choosers.
 import * as React from "react";
-import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon, PresetCard } from "@noopolis/ui/react";
-import { coverUrl, type ViewState } from "../shared/index.ts";
+import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { Action, Icon } from "@noopolis/ui/react";
+import { AppLink, pageUrl, type ViewState } from "../shared/index.ts";
+import { Back, HomeCard, KindArt, setupKinds, setupOf, Steps } from "./home-parts.tsx";
+import { galleryOrder, pickCards, SavedCard, usePickIds } from "./project-cards.tsx";
 import { ProjectGallery } from "./ProjectGallery.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
-// One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
-const starts = [
-  ["society", "New simulation", "Start with an empty town, or pick a real city or a ready-made simulation."],
-] as const;
-
 const ecosystem = {
+  "GitHub repositories": "https://github.com/orgs/noopolis/repositories",
   Spawnfile: "https://spawnfile.com/",
   Simfile: "https://simfile.org/",
   Moltnet: "https://moltnet.dev/",
-  "GitHub organization": "https://github.com/noopolis",
 };
 
-function EcosystemFooter(): React.JSX.Element {
-  return (
-    <footer className="ecosystem-footer">
-      <span id="ecosystem-heading">Our open-source ecosystem</span>
-      <nav aria-labelledby="ecosystem-heading">
-        {Object.entries(ecosystem).map(([name, url]) => (
-          <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>
-        ))}
-      </nav>
-    </footer>
-  );
-}
-
-// Our picks: the stories we open first, each a big cover card that starts it in one click.
-function OurPicks(): React.JSX.Element {
-  return (
-    <section className="our-picks" aria-labelledby="our-picks-heading">
-      <h2 id="our-picks-heading">Our picks</h2>
-      <div className="our-picks-grid">
-        {homePicks().map((pick) => (
-          <PresetCard
-            key={pick.id}
-            as="button"
-            className="pick-card"
-            dataAction="start-template"
-            dataId={pick.id}
-            cover={<span className="world-cover is-capture"><img src={coverUrl(pick.id)} alt="" decoding="async" draggable={false} /></span>}
-            title={pick.name}
-            headerEnd={<Icon name="right" />}
-            description={pick.line}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
+function HomeStart({ data }: { data: LibraryWorkspace }): React.JSX.Element {
+  const saved = galleryOrder(data).slice(0, 3);
+  const picks = usePickIds();
   return (
     <>
-      <header className="canvas-greeting v33-hero">
-        <small className="v33-eyebrow">Noopolis builder</small>
-        <h1>Welcome to Noopolis</h1>
-        <p>
-          Design teams and cities of AI agents visually, watch their day, and export ready-to-run{" "}
-          <a
-            href={ecosystem.Spawnfile}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open Spawnfile in a new tab"
-          >
-            Spawnfile
-          </a>{" "}
-          (agents &amp; teams) and{" "}
-          <a
-            href={ecosystem.Simfile}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open Simfile in a new tab"
-          >
-            Simfile
-          </a>{" "}
-          (shared world) projects.
-        </p>
-      </header>
-      <OurPicks />
-      <div className="welcome-tools" role="group" aria-label="Start a project">
-        {starts.map(([id, label, detail]) => (
-          <button key={id} type="button" className={"start-row " + id} aria-label={label} data-action="starter" data-id={id}
-            aria-controls="starter-content">
-            <span className="start-row-mark"><Icon name="plus" /></span>
-            <strong>{label}</strong>
-            <span className="start-row-detail">{detail}</span>
-            <Icon name="right" />
-          </button>
-        ))}
-        {saved && (
-          <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
-        )}
-        {saved && <Action action="starter" id="projects" label="My projects" icon="grid" className="welcome-action" aria-controls="starter-content" />}
+      <section className="v33h-hero" aria-labelledby="v33h-hero-title">
+        <small>Noopolis builder</small>
+        <h1 id="v33h-hero-title">Build a world.{" "}<br />Watch it unfold.</h1>
+        <p>Give AI agents roles and routines. Run their day, change one thing and compare what happens.</p>
+        <button type="button" className="v33h-cta" data-action="starter" data-id="new"><Icon name="plus" />New simulation</button>
+      </section>
+      <div className="v33h-heading">
+        <h2 id="v33h-continue">{saved.length ? "Continue working" : "Our picks"}</h2>
+        <button type="button" className="v33h-quiet" data-action="starter" data-id="projects">View all ›</button>
       </div>
-      <EcosystemFooter />
+      <div className={"v33h-cards" + (saved.length ? "" : " our-picks our-picks-grid")} role="list" aria-labelledby="v33h-continue">
+        {saved.length
+          ? saved.map((project) => (
+            <div role="listitem" key={project.id}><SavedCard project={project} active={project.id === data.active} picks={picks} /></div>
+          ))
+          : pickCards(4).map((card) => <div role="listitem" key={card.key}>{card}</div>)}
+      </div>
+      <div className="v33h-links" role="group" aria-label="Quick links">
+        <Action action="app-settings" id="general" label="Settings" className="v33h-quiet" />
+        <AppLink className="v33h-quiet" href={pageUrl("library")}>Library</AppLink>
+      </div>
+      <footer className="v33h-footer">
+        <AppLink href={pageUrl("about")}>About</AppLink>
+        {Object.entries(ecosystem).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
+      </footer>
     </>
   );
 }
 
-/** Whether the Projects page shows the chooser: a blank project form, the presets or the folder panel. */
+// Step 1 of a new simulation: Team, Organization or Society.
+function ChooseKind(): React.JSX.Element {
+  return (
+    <>
+      <Back to="welcome" />
+      <Steps at={0} />
+      <h1 id="starter-title" className="v33h-title" tabIndex={-1}>What are you building?</h1>
+      <div className="v33h-cards v33h-kinds">
+        {setupKinds.map((kind) => (
+          <HomeCard key={kind.id} data-action="starter" data-id={kind.id} art={<KindArt kind={kind.id} />} title={kind.name} line={kind.line} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Whether the Projects page shows a chooser from the workbench chunk: a setup step, the presets or the folder panel. */
 export const choosingStart = (ui: Pick<ViewState, "start">): boolean =>
-  isProjectKind(ui.start) || ui.start === "presets" || ui.start === "folder";
+  isProjectKind(ui.start) || !!setupOf(ui.start) || ui.start === "presets" || ui.start === "folder";
 
 export interface WelcomeProps {
   data: LibraryWorkspace;
@@ -117,11 +79,13 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
-  const choosing = choosingStart(ui), gallery = ui.start === "projects";
+  const view = choosingStart(ui) ? "setup" : ui.start === "projects" || ui.start === "saved" ? "library" : ui.start === "new" ? "new" : "home";
   return (
-    <section className="viewport welcome-canvas" aria-label="Welcome canvas">
-      <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : gallery ? " is-gallery" : "")}>
-        {choosing ? starter?.({ data, ui, onCreate }) : gallery ? <ProjectGallery data={data} ui={ui} /> : <StartChoices saved={data.societies.length > 0} />}
+    <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
+      <div id="starter-content" className="v33h-article" data-view={view}>
+        {view === "setup" ? starter?.({ data, ui, onCreate })
+          : view === "library" ? <ProjectGallery data={data} ui={ui} />
+            : view === "new" ? <ChooseKind /> : <HomeStart data={data} />}
       </div>
     </section>
   );
