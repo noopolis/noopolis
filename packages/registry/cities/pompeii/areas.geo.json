@@ -3293,6 +3293,21 @@
     },
     {
       "type": "Feature",
+      "id": "mensa-ponderaria",
+      "properties": {
+        "role": "landmark",
+        "name": "Mensa Ponderaria"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.484485,
+          40.74941
+        ]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "eumachia",
       "properties": {
         "role": "landmark",
