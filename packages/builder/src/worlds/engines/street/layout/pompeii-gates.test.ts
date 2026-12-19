@@ -2,7 +2,7 @@
 // blocking-wall skips, Porta di Capua non-fabrication, AD 79 masonry finishes, picking and road connectivity.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { StreetGraph, citySolids, inFootprint, pointInRing, type Point2 } from "../../../shared/layout/index.ts";
+import { StreetGraph, citySolids, pointInRing, type Point2 } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -76,11 +76,31 @@ test("Porta di Ercolano has a clear triple-arched plan, open central vantage cou
       `Ercolano approach tomb drawn: ${tomb.label}`);
   }
 
-  // Authentic opus vittatum mixtum + white lime stucco finishes present.
+  // Intact AD 79 white lime stucco covers piers down to the travertine splash plinth (no bare brick/yellow-tuff bands).
   const finishes = new Set(m.faces.map((face) => face.paint.finish));
-  for (const expected of ["incertum", "yellowTuff", "latericium", "plaster", "limestone", "basalt"] as const) {
+  for (const expected of ["incertum", "plaster", "limestone", "basalt"] as const) {
     assert.ok(finishes.has(expected), `Porta di Ercolano uses ${expected}`);
   }
+  assert.equal(finishes.has("latericium"), false, "Porta di Ercolano lower piers are plastered in AD 79, not bare brick");
+  assert.equal(finishes.has("yellowTuff"), false, "Porta di Ercolano lower piers are plastered in AD 79, not bare yellow tuff");
+  const lowerPierFinishes = new Set(
+    m.faces.filter((face) => {
+      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity, minH = Infinity, maxH = -Infinity;
+      for (const [x, y, z] of face.points) {
+        const [u, v] = f.toUV([x!, z!]);
+        const h = (y! - gateGrade(map, [x!, z!])) * M;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+        if (h < minH) minH = h;
+        if (h > maxH) maxH = h;
+      }
+      const midU = Math.abs((minU + maxU) / 2);
+      return midU > 2.2 && midU < 3.3 && minV >= -9.15 && maxV <= 9.15 && minH >= 0.45 && maxH <= 3.32;
+    }).map((face) => face.paint.finish),
+  );
+  assert.deepEqual([...lowerPierFinishes], ["plaster"], "Porta di Ercolano lower 0.42-3.35 m piers are smooth white stucco");
 });
 
 test("all 7 attested gates have clear passages, wall skips, zero neighbor overlap, covering bounds and no fabricated Porta di Capua", () => {
@@ -145,6 +165,14 @@ test("all 7 attested gates have clear passages, wall skips, zero neighbor overla
     }
   }
 
+  // Samnite bastion gates (Nola, Sarno, Nocera, Stabia) combine dressed stone exteriors with plastered vault interiors.
+  for (const name of ["Porta Nola", "Porta Sarno", "Porta Nocera", "Porta di Stabia"] as const) {
+    const { m } = drawGate(name);
+    const finishes = new Set(m.faces.map((face) => face.paint.finish));
+    assert.ok(finishes.has("plaster"), `${name} has plastered vaulted passage interior`);
+    assert.ok(finishes.has("greyTuff") || finishes.has("sarno"), `${name} keeps dressed stone exterior`);
+  }
+
   // Porta Nocera draws all 11 immediate necropolis tomb shapes.
   const noc = drawGate("Porta Nocera");
   const nocF = gateFrame(POMPEII_GATE_SPECS["Porta Nocera"]!.centre, POMPEII_GATE_SPECS["Porta Nocera"]!.outDeg);
@@ -199,31 +227,39 @@ test("every attested Pompeii gate stays pickable and connects inside-to-outside 
 
   for (const [name, spec] of Object.entries(POMPEII_GATE_SPECS)) {
     const b = map.buildings.find((lot) => !lot.hidden && lot.name === name)!;
-    // Find a solid interior point of the gate's pick prism (handles Porta Marina's C-shaped footprint).
-    let pickPt: Point2 = b.centre;
-    if (!inFootprint(pickPt, b.rings)) {
-      outer: for (let x = b.box[0]; x <= b.box[1]; x += 0.3) {
-        for (let z = b.box[2]; z <= b.box[3]; z += 0.3) {
-          if (inFootprint([x, z], b.rings)) { pickPt = [x, z]; break outer; }
-        }
-      }
-    }
-    const picked = visits.pick([pickPt[0], b.top + 8, pickPt[1]], [0, -1, 0]);
-    assert.equal(picked, mapBuildingId(b.index), `${name} picks its building id`);
-    assert.equal(visits.title(picked!), name, `${name} pick title matches`);
+    const expectedId = mapBuildingId(b.index);
+    // Picking at the drawn surveyed centre opens every attested gate, and cutaway centres on the drawn gate.
+    const pickedCentre = visits.pick([spec.centre[0], b.top + 8, spec.centre[1]], [0, -1, 0]);
+    assert.equal(pickedCentre, expectedId, `${name} picks at its drawn surveyed centre`);
+    assert.equal(visits.title(pickedCentre!), name, `${name} pick title matches`);
+    const opened = visits.open(expectedId);
+    assert.ok(opened, `${name} opens cutaway visit`);
+    const openOffsetM = Math.hypot(opened.building.x - spec.centre[0], opened.building.z - spec.centre[1]) * M;
+    assert.ok(openOffsetM <= 0.5, `${name} cutaway sits on drawn gate (offset ${openOffsetM.toFixed(2)} m)`);
 
     const f = gateFrame(spec.centre, spec.outDeg);
+    if (name === "Porta di Ercolano") {
+      for (const v of [-6, -3, 0, 3, 6]) {
+        const pt = f.at(0, v);
+        assert.equal(visits.pick([pt[0], b.top + 8, pt[1]], [0, -1, 0]), expectedId, `Ercolano picks along axis v=${v}m`);
+      }
+    }
+
     const inPt = f.at(0, -18), outPt = f.at(0, 28);
-    // Walkers use main roads, streets and pedestrian paths (Porta Marina is pedestrian-only).
-    const activeWalk = spec.carriesCarts ? cartGraph : walkGraph;
-    const wA = nearest(activeWalk.nodes, inPt), wB = nearest(activeWalk.nodes, outPt);
-    const walkLegs = activeWalk.g.paths([wA[0], 0, wA[1]]).to([wB[0], 0, wB[1]]);
-    assert.ok(walkLegs && walkLegs.length > 0, `${name} has connected inside-to-outside walk path`);
+    // Walkers use walkGraph (all road, pedestrian and footway links) across every attested gate.
+    const wA = nearest(walkGraph.nodes, inPt);
+    const outCandidates = walkGraph.nodes
+      .filter((n) => Math.hypot(n[0] - outPt[0], n[1] - outPt[1]) * M < 18)
+      .sort((p, q) => Math.hypot(p[0] - outPt[0], p[1] - outPt[1]) - Math.hypot(q[0] - outPt[0], q[1] - outPt[1]));
+    const walkLegs = outCandidates
+      .map((wB) => walkGraph.g.paths([wA[0], 0, wA[1]]).to([wB[0], 0, wB[1]]))
+      .find((legs) => legs && legs.length > 0);
+    assert.ok(walkLegs && walkLegs.length > 0, `${name} has connected inside-to-outside walk path on walkGraph`);
 
     if (spec.carriesCarts) {
       const cA = nearest(cartGraph.nodes, inPt), cB = nearest(cartGraph.nodes, outPt);
       const cartLegs = cartGraph.g.paths([cA[0], 0, cA[1]]).to([cB[0], 0, cB[1]]);
-      assert.ok(cartLegs && cartLegs.length > 0, `${name} has connected inside-to-outside cart path`);
+      assert.ok(cartLegs && cartLegs.length > 0, `${name} has connected inside-to-outside cart path on cartGraph`);
     }
   }
 });
