@@ -68,7 +68,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const shots = streetCameraModes({ pane, ui, city, people: project.people.map(p => p.id), building: id => buildings.get(id) ?? visits.get(id), follow,
     camera: () => camera, floor: () => overlay?.inside, interrupt: () => { halt(); flight.cancel(); tip.hide(); },
     trackingPose, agentPose, vehicles: () => live.vehicles(), drawnVehicles: () => live.drawnVehicles(), draw, chosen: () => director?.viewerShot(), touring: () => !!director?.active, signal });
-  const story = city.mapCity ? mountCityDirector({ pane, space, ui, project, city, follow, flight, shots, trackingPose, vehicles: () => live.vehicles(),
+  const story = city.mapCity || skin === "metropolis" ? mountCityDirector({ pane, space, ui, project, city, follow, flight, shots, trackingPose, vehicles: () => live.vehicles(),
     camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf, tell: actions.tell, writer: actions.writer }) : undefined, director = story?.director;
   const halt = (): void => { if (shots.firstPerson) shots.escape(); tour?.stop(); director?.stop(); }; // anything else that moves the camera ends a tour
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
@@ -149,7 +149,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (classic && !target && !mark && !follow.active) {
       tourEvents = new AbortController();
       tour = cityTour({ pane, toolbar, state: ui, bounds: scopeBounds, places: districtBuildings.filter(b => b.kind !== "park"),
-        camera: () => camera, draw, signal: tourEvents.signal, autoplay: !district && !ui.shelf && ui.focus === project.id });
+        camera: () => camera, draw, signal: tourEvents.signal, autoplay: !district && !ui.shelf && !ui.cityTourOffer && ui.focus === project.id });
     } else ui.cityTourSeen = true; // The intro is a town's first view only: a world that opened on a place has had its own.
   }
   function visitUnit(building: StreetBuilding, index: number): void {

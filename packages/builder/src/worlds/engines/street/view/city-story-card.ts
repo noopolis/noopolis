@@ -39,6 +39,35 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   return node;
 }
 
+export interface OfferCard {
+  readonly card: HTMLDivElement;
+  readonly play: HTMLButtonElement;
+  readonly explore: HTMLButtonElement;
+  readonly help: HTMLButtonElement;
+}
+
+/** The optional opening choice card for a real city or Metropolis: tour, explore, or add an agent or org. */
+export function offerCard(pane: HTMLElement, title: string): OfferCard {
+  const card = el("div", "city-story-card");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-label", "Explore " + title);
+  const play = el("button", "city-story-play", "Take a tour");
+  const explore = el("button", "city-story-explore", "Explore by myself");
+  const help = el("button", "city-story-help", "Help me add an agent or org");
+  help.dataset["action"] = "shelf";
+  for (const button of [play, explore, help]) button.type = "button";
+  const choices = el("div", "city-story-choices");
+  choices.append(play, explore, help);
+  card.append(
+    el("strong", "city-story-title", title + " is live"),
+    el("p", "city-story-text", "Take a tour, look around on your own, or get help adding an agent or organization."),
+    choices,
+  );
+  card.hidden = true;
+  pane.append(card);
+  return { card, play, explore, help };
+}
+
 export function storyCard(pane: HTMLElement): StoryCard {
   const root = el("section", "city-story"), head = el("div", "city-story-head"), step = el("span", "city-story-step");
   const dots = el("span", "city-story-dots"), name = el("strong", "city-story-name"), scroll = el("div", "city-story-scroll");

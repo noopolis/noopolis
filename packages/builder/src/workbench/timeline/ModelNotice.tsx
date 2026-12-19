@@ -4,7 +4,7 @@
 import * as React from "react";
 import { agentBody, isSimulation, setAgentMind, type Society } from "@noopolis/model";
 import { Action, Icon } from "@noopolis/ui/react";
-import { editProject, needsModel, useConfiguredModels } from "../shared/index.ts";
+import { editProject, needsModel, openProvidersAt, useConfiguredModels } from "../shared/index.ts";
 
 const dismissed = new Set<string>();
 
@@ -40,9 +40,9 @@ export function ModelNotice({ project, running }: { project: Society; running: b
   });
   return (
     <div className="live-model-notice" role="status">
-      <p><Icon name="alert" /><span><b>{waiting.length === 1 ? "1 agent needs a model" : waiting.length + " agents need a model"}</b> to think: {names}. Until then they stand still.</span></p>
+      <p><Icon name="alert" /><span><b>{waiting.length === 1 ? "1 agent needs a model" : waiting.length + " agents need a model"}</b> to think: {names}. Configure one in the Providers tab (you can at least install a local browser model).</span></p>
       <div className="live-model-actions">
-        <Action action="app-settings" id="providers" label="Set up a model" className="button ink" />
+        <Action action="app-settings" id="providers" label="Open Providers" className="button ink" onClick={() => openProvidersAt("browser")} />
         <button type="button" className="button outline" onClick={toRules}>Run them on rules</button>
         {close}
       </div>

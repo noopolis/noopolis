@@ -15,6 +15,20 @@ export const canvasViews: Record<string, CanvasView> = {
   ...Object.fromEntries(skins.all.map((skin): [string, CanvasView] => ["#" + skin.id, "3d"])),
 };
 const prefix = "noopolis.view.v2.";
+const NEW_OFFER = "noopolis.new-offer";
+
+/** Marks a freshly created project so its optional start choice card offers once across SPA or file:// page loads. */
+export function markNewOffer(id: string): void {
+  try { sessionStorage.setItem(NEW_OFFER, id); } catch { /* session storage is optional */ }
+}
+
+function takeNewOffer(id: string): boolean {
+  try {
+    if (sessionStorage.getItem(NEW_OFFER) !== id) return false;
+    sessionStorage.removeItem(NEW_OFFER);
+    return true;
+  } catch { return false; }
+}
 const fields = [
   "focus",
   "selected",
@@ -134,6 +148,7 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
   return {
     ...state,
     page,
+    ...(page === "map" && takeNewOffer(s.id) ? { cityTourOffer: true } : {}),
     ...(view ? { view } : {}),
     ...(linkedPlace
       ? {

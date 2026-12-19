@@ -5,6 +5,7 @@ import {
 } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
+import { markNewOffer } from "./page-state.ts";
 import type { Shell } from "./shell.ts";
 
 export interface ProjectActions {
@@ -102,6 +103,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     const fillFolder = folder?.source === "empty" && !session.folderId && !readFolderDraft(folder);
     if (fillFolder) session.folderId = project.id;
     session.data.societies.push(project);
+    markNewOffer(project.id);
     openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project, undefined) : "");
     ui.cityTourOffer = true;
   }

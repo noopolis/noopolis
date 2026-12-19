@@ -11,6 +11,7 @@ import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
+import { StartOfferCard } from "./StartOfferCard.tsx";
 import { useDockClearance } from "./dock-clearance.ts";
 import { useFirstViewLoading } from "./first-view-loading.ts";
 
@@ -79,8 +80,11 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
     mounted.selected = ui.selected;
     mounted.graph.choosePlace(choice.current);
   });
-  return <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
-    current={() => current.current} />;
+  return <>
+    <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
+      current={() => current.current} />
+    {!props.previewTitle && <StartOfferCard key={project.id} project={project} ui={ui} />}
+  </>;
 }
 
 interface WorldMountProps extends WorldPaneProps {

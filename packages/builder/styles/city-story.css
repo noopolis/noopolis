@@ -1,18 +1,31 @@
-/* The city tour of a real map: the opening card in the middle of the world, and the story card under it while it plays. */
-.orbit-pane .city-story-card {
+/* The opening choice card of a new simulation, and the story card under the world while a tour plays. */
+.orbit-pane .city-story-card,
+.map-panel > .city-story-card {
   position: absolute; z-index: 8; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  display: grid; gap: var(--space-2); width: min(340px, calc(100% - 32px)); padding: var(--space-4);
+  display: grid; gap: var(--space-2); width: min(380px, calc(100% - 32px)); padding: var(--space-4);
   border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg);
   background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 12px 32px var(--shadow-lg);
   color: var(--ink-strong); font: var(--weight-medium) var(--text-md) / 1.35 var(--sans, sans-serif); text-align: center;
 }
 .city-story-title { font: var(--weight-strong) var(--text-lg) / 1.2 var(--sans, sans-serif); }
 .city-story-text { margin: 0 0 var(--space-1); color: var(--ink-dim); }
-.city-story-choices { display: flex; gap: var(--space-2); }
+.city-story-providers {
+  display: grid; gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-1);
+  border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md);
+  background: var(--surface-hover); text-align: left;
+}
+.city-story-providers p { margin: 0; color: var(--ink-strong); font-size: var(--text-sm); line-height: 1.4; }
+.city-story-providers button {
+  justify-self: start; height: 30px; padding: 0 12px; border-radius: var(--radius-md); cursor: pointer;
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans, sans-serif); white-space: nowrap;
+}
+.city-story-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .city-story-choices button, .city-story-resume, .city-story-stop {
   flex: 1 1 0; height: 32px; padding: 0 12px; border-radius: var(--radius-md); cursor: pointer;
   font: var(--weight-strong) var(--text-sm) / 1 var(--sans, sans-serif); white-space: nowrap;
 }
+.city-story-help { flex: 1 0 100%; border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }
+.city-story-help:hover { background: var(--soft-hover); }
 .city-story-play { border: 0; background: var(--accent); color: var(--text-on-accent); }
 .city-story-play:hover { background: var(--accent-hover); }
 .city-story-explore, .city-story-resume, .city-story-stop { border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }

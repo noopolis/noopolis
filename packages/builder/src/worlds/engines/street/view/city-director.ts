@@ -12,7 +12,7 @@ import type { ShotMode } from "../layout/street-shot.ts";
 import { momentWorld, type MomentTransit } from "./city-moment-world.ts";
 import { findMoments, type Moment, type MomentKind, type MomentSubject } from "./city-moments.ts";
 import type { CityFilm } from "./city-film.ts";
-import { storyCard, type StoryCard, type StoryChapterBlock } from "./city-story-card.ts";
+import { offerCard, storyCard, type StoryCard, type StoryChapterBlock } from "./city-story-card.ts";
 import { lifeChapter } from "./city-life-chapter.ts";
 import { storyChapter, type Chapter } from "./city-story-chapter.ts";
 import { storyClock, storyFacts, type StoryFacts } from "./city-story-facts.ts";
@@ -75,12 +75,6 @@ const FILL_MS = 15000, FAST_FILL_MS = 60000;
 const PACE = 10, FAST = 60;
 const pace = (speed: number | null): boolean => window.dispatchEvent(new CustomEvent("noopolis:tour-pace", { detail: { speed } }));
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text) node.textContent = text;
-  return node;
-}
 const entryOf = (subject: MomentSubject): FollowEntry => ({ id: subject.id, name: subject.name, type: subject.type,
   ...(subject.vehicleId ? { vehicleId: subject.vehicleId } : {}), ...(subject.span ? { span: subject.span } : {}) });
 
@@ -91,16 +85,7 @@ interface Playing { chapter: Chapter; plan: Plan; from: number; block?: StoryCha
 
 export function cityDirector({ pane, ui, project, transit, offer, follow, look, visible, flying, drawn, tell, shot, film: filmOf, signal }: CityDirectorOptions): CityDirector {
   const world = { ...momentWorld(project, transit), drawn }, title = project.name, plot = tourPlot(project.people.map(p => p.id), world);
-  const card = el("div", "city-story-card");
-  card.setAttribute("role", "dialog");
-  card.setAttribute("aria-label", "Explore " + title);
-  const play = el("button", "city-story-play", "Play the tour"), explore = el("button", "city-story-explore", "Explore by myself");
-  const choices = el("div", "city-story-choices");
-  choices.append(play, explore);
-  card.append(el("strong", "city-story-title", title + " is live"), el("p", "city-story-text", "Watch real moments in the city, or look around on your own."), choices);
-  for (const button of [play, explore]) button.type = "button";
-  card.hidden = true;
-  pane.append(card);
+  const { card, play, explore, help } = offerCard(pane, title);
   const story = storyCard(pane);
   let film: CityFilm | null | undefined;
   const steer = (move: () => void): void => {
@@ -364,6 +349,10 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   signal.addEventListener("abort", () => clearInterval(waiting), { once: true });
   play.addEventListener("click", () => answer(true), { signal });
   explore.addEventListener("click", () => answer(false), { signal });
+  help.addEventListener("click", () => answer(false), { signal });
+  window.addEventListener("keydown", (event) => {
+    if (!card.hidden && event.key === "Escape" && !document.querySelector("#dialog[open]")) answer(false);
+  }, { signal });
   story.resume.addEventListener("click", start, { signal });
   story.replay.addEventListener("click", start, { signal });
   story.explore.addEventListener("click", () => { story.hide(); state("exploring"); }, { signal });
