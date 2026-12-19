@@ -4,6 +4,7 @@ import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
 import { houseColumnOrder } from "./pompeii-house-column.ts";
 import { floorMaterial, houseFloors } from "./pompeii-floors.ts";
+import { drawStatueModel, solidsSink, statueModels } from "./pompeii-statues.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -65,14 +66,8 @@ function faunDetails(m: CitySolids, id: string, h: number, wallCap?: number): vo
   m.tag(id + "/27/faun-statue");
   const fx = -10.16, fz = -8.91;
   m.box(fx, -.18, fz, .76, .34, .76, marble);
-  m.box(fx, .16, fz, .54, .68, .54, ivory);
-  m.box(fx, .84, fz, .60, .08, .60, marble);
-  // Stylized bronze Dancing Faun silhouette (legs, torso, raised arms, head).
-  course(m, fx, .92, fz, .11, .09, .36, bronze, 10);
-  course(m, fx, 1.28, fz, .10, .12, .26, bronze, 10);
-  course(m, fx, 1.54, fz, .08, .08, .15, bronze, 10);
-  m.box(fx - .14, 1.48, fz, .06, .24, .06, bronze, .32);
-  m.box(fx + .14, 1.48, fz, .06, .24, .06, bronze, -.32);
+  // The bronze dancing satyr of the atrium on a moulded plinth (pompeii-statues.ts, record faun-dancing-satyr).
+  drawStatueModel(solidsSink(m), { ...statueModels["faun-dancing-satyr"]!, plinthM: .76 }, { x: fx, y: .16, z: fz, yaw: 0 });
   // Marble wellhead (puteal) on the south axis behind the main impluvium.
   course(m, fx, .01, -5.85, .36, .31, .68, marble, 14);
   m.oval(fx, .70, -5.85, .24, .24, "#382723", 12);
