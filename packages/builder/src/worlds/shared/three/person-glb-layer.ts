@@ -20,10 +20,10 @@ type Shape = typeof shapes[number];
 // Frames a person may go unseen before its clone is let go.
 const idleFrames = 240;
 
-/** Fetches a character's bytes by id (#person-characters), and links its programs, lit as `lights` light it, before
- * its first draw (WebGLRenderer.compileAsync). */
+/** Fetches a character's bytes by id (#person-characters; undefined where the page carries none, quietly), and links
+ * its programs, lit as `lights` light it, before its first draw (WebGLRenderer.compileAsync). */
 export interface CharacterSource {
-  load(id: string): Promise<Uint8Array>;
+  load(id: string): Promise<Uint8Array | undefined>;
   prepare(scene: Object3D, lights: Scene): Promise<unknown>;
 }
 
@@ -110,6 +110,7 @@ export class PersonLayer {
   private async fetch(id: string): Promise<void> {
     try {
       const [bytes, { clone }] = await Promise.all([this.source.load(id), import("three/examples/jsm/utils/SkeletonUtils.js")]);
+      if (!bytes) return;
       const character = await parsePersonGlb(bytes);
       character.scene.traverse((node) => { if (node instanceof Mesh) node.frustumCulled = false; });
       // A character whose joints the rig cannot find keeps its people in their own look.

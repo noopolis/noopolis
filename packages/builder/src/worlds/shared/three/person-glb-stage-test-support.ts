@@ -46,7 +46,9 @@ function posed(posture: Posture, id: string, child: boolean): { model: LookModel
 /** Pictures of the look and its character in each posture, side by side. */
 export async function renderCharacterPoses(shot: CharacterShot): Promise<CharacterPicture[]> {
   await Promise.all(bodyFiles.map((file) => preloadBodyModels([file]).catch(() => undefined)));
-  const character = await parsePersonGlb(await loadCharacterFile(shot.character)), size = shot.size ?? 420;
+  const bytes = await loadCharacterFile(shot.character);
+  if (!bytes) return [];
+  const character = await parsePersonGlb(bytes), size = shot.size ?? 420;
   const canvas = document.createElement("canvas"), gl = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   gl.setSize(size * 1.5, size, false);
   gl.setClearColor(0xe9e4da, 1);

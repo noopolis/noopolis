@@ -10,5 +10,5 @@ export const characterPath = (id: string): string => "./characters/" + id.replac
 export const hasCharacterFile = (id: string): boolean => existsSync(new URL(characterPath(id), import.meta.url));
 
 /** The bytes of a character file by its id. */
-export const loadCharacterFile = async (id: string): Promise<Uint8Array> =>
+export const loadCharacterFile = async (id: string): Promise<Uint8Array | undefined> =>
   new Uint8Array(await readFile(new URL(characterPath(id), import.meta.url)));
