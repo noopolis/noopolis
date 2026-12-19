@@ -2,8 +2,10 @@
 
 ## Setup
 
-Use Node.js 22.18 or later and the pnpm version in `packageManager`
-(`corepack enable` installs it). Install once at the root; pnpm links the
+Use Node.js 22.23.4 or later on 22, or Node.js 24 or 26 and later (root `engines`;
+`.nvmrc` pins the CI version), and the pnpm version in `packageManager`
+(`corepack enable` installs it). Astro refuses older 22 releases, and the dev tools skip
+Node 23 and 25. Install once at the root; pnpm links the
 workspaces with `pnpm install`.
 
 ## Choosing checks

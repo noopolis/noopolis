@@ -11,7 +11,8 @@ npx noopolis ./amsterdam
 
 ## Repository
 
-This is a pnpm workspace. With Node.js 22.18 or later and pnpm (the version in
+This is a pnpm workspace. With Node.js 22.23.4 or later on 22, or Node.js 24 or 26 and
+later (the website's Astro build refuses older 22 releases), and pnpm (the version in
 `packageManager`, for example through `corepack enable`):
 
 ```sh

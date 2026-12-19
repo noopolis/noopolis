@@ -5,6 +5,9 @@
   "private": true,
   "description": "Noopolis website: the builder at /, documentation and blog.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

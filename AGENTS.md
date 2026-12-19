@@ -7,7 +7,7 @@ Lasting decisions are in [docs/architecture.md](docs/architecture.md).
 
 ## Layout
 
-A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
+A pnpm workspace (Node.js `^22.23.4 || ^24 || >=26` as in root `engines`, pnpm from `packageManager`).
 
 | Path | Package | Holds |
 |---|---|---|
