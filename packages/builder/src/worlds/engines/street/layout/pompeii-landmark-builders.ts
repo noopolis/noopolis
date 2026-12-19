@@ -23,9 +23,11 @@ import {
   basilicaEntry, basilicaPlan, eumachiaEntry, eumachiaPlan, macellumEntry, macellumPlan,
 } from "./pompeii-basilica-macellum-interiors.ts";
 import {
-  comitiumEntry, comitiumPlan, curiaAndMunicipalPlan, curiaEntry, holitoriumEntry, holitoriumPlan,
-  mensaPonderariaPlan,
+  comitiumEntry, comitiumPlan, curiaAndMunicipalPlan, curiaEntry, forumWatchPlan,
+  holitoriumEntry, holitoriumPlan, mensaPonderariaPlan,
 } from "./pompeii-civic-halls-interiors.ts";
+import { landmarkBaseY, prism, retainingPlinth, ridgeRoof } from "./city-landmark-kit.ts";
+import { POMPEII_LM as PLM } from "./skin-pompeii-landmarks.ts";
 import {
   apolloPlan, fortunaPlan, jupiterPlan, publicLaresPlan, vespasianPlan,
 } from "./pompeii-sacred-forum-interiors.ts";
@@ -324,6 +326,17 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/mensa-ponderaria": {
     draw: (m, map, b) => { mensa(m, map); return b.base + 2.6; },
     top: 3.2, noRoofName: true, entry: () => forumPoint(-23, -11), plan: mensaPonderariaPlan,
+  },
+  "pompeii/forum-watch": {
+    draw: (m, map, b) => {
+      const ring = b.rings[0]!, y = landmarkBaseY(map, b);
+      retainingPlinth(m, map, ring, y, PLM.tuff);
+      prism(m, ring, y, y + 0.55, PLM.pompeianRed);
+      prism(m, ring, y + 0.55, y + 2.75, PLM.plaster);
+      ridgeRoof(m, ring, y + 2.75, 0.52, PLM.terracotta, PLM.plaster, PLM.terracottaDark);
+      return y + 3.27;
+    },
+    top: 3.6, noRoofName: true, plan: forumWatchPlan,
   },
   "pompeii/amphitheatre": AMPHITHEATRE,
   "pompeii/palaestra-grande": PALAESTRA,
