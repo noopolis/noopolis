@@ -10,6 +10,10 @@
 import { CITY_UNIT, type CityProjection } from "@noopolis/model";
 import type { CityHorizonFeaturesFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import type { BakedBuilding, BakedWay, P } from "./city-map-bake-pompeii-data.ts";
+import {
+  POMPEII_GATE_SPECS, buildGateAlignedWayPoints, buildGateNecropolisBranches,
+  findOutermostGateStreetVertex, inSurveyedTombZone,
+} from "./city-map-bake-pompeii-gates.ts";
 
 type LatLon = readonly [number, number];
 type Pt = readonly [number, number];
@@ -18,21 +22,21 @@ type Pt = readonly [number, number];
 // 0=villa, 1=peristyle, 2=tomb, 3=port/horrea, 4=barge, 5=vine-row, 6=olive-tree, 7=cypress
 const K_VILLA = 0, K_PERISTYLE = 1, K_TOMB = 2, K_PORT = 3, K_BARGE = 4, K_VINE = 5, K_OLIVE = 6, K_CYPRESS = 7;
 
-const ROAD_LINES: readonly { widthM: number; pts: readonly LatLon[] }[] = [
+const ROAD_LINES: readonly { gateId?: string; widthM: number; pts: readonly LatLon[] }[] = [
   // Via dei Sepolcri (Road of the Tombs): Porta di Ercolano NW past Diomedes & Mysteries toward Oplontis/Herculaneum.
-  { widthM: 7.0, pts: [[40.75183, 14.48111], [40.75215, 14.4796], [40.75275, 14.4780], [40.7539, 14.4762], [40.7565, 14.4685], [40.7595, 14.4585], [40.7640, 14.4480]] },
+  { gateId: "porta-ercolano", widthM: 7.0, pts: [[40.75183, 14.48111], [40.75215, 14.4796], [40.75275, 14.4780], [40.7539, 14.4762], [40.7565, 14.4685], [40.7595, 14.4585], [40.7640, 14.4480]] },
   // Via Vesuviana: Porta Vesuvio NNW toward Boscoreale villas and the Vesuvian foothills.
-  { widthM: 6.5, pts: [[40.75338, 14.48410], [40.7565, 14.4832], [40.7615, 14.4818], [40.7675, 14.4795], [40.7735, 14.4780], [40.7810, 14.4740], [40.7890, 14.4680]] },
+  { gateId: "porta-vesuvio", widthM: 6.5, pts: [[40.75338, 14.48410], [40.7565, 14.4832], [40.7615, 14.4818], [40.7675, 14.4795], [40.7735, 14.4780], [40.7810, 14.4740], [40.7890, 14.4680]] },
   // Via Nolana: Porta Nola NE across the northern ager toward Nola.
-  { widthM: 6.2, pts: [[40.75372, 14.49080], [40.7568, 14.4935], [40.7625, 14.4985], [40.7700, 14.5060], [40.7785, 14.5150]] },
+  { gateId: "porta-nola", widthM: 6.2, pts: [[40.75372, 14.49080], [40.7568, 14.4935], [40.7625, 14.4985], [40.7700, 14.5060], [40.7785, 14.5150]] },
   // Via Sarnensis: Porta Sarno E across the eastern plain.
-  { widthM: 5.5, pts: [[40.75281, 14.49442], [40.7535, 14.5015], [40.7545, 14.5120], [40.7555, 14.5250]] },
+  { gateId: "porta-sarno", widthM: 5.5, pts: [[40.75281, 14.49442], [40.7535, 14.5015], [40.7545, 14.5120], [40.7555, 14.5250]] },
   // Via Nuceria: Porta Nocera SE/E through the Nuceria Gate Necropolis toward Nuceria Alfaterna.
-  { widthM: 6.5, pts: [[40.74951, 14.49344], [40.7486, 14.4965], [40.7472, 14.5030], [40.7455, 14.5140], [40.7435, 14.5280]] },
+  { gateId: "porta-nocera", widthM: 6.5, pts: [[40.74951, 14.49344], [40.7486, 14.4965], [40.7472, 14.5030], [40.7455, 14.5140], [40.7435, 14.5280]] },
   // Via Stabiana south: Porta di Stabia S straight to the Sarno River Port (Bottaro) and Stabiae road.
-  { widthM: 7.2, pts: [[40.74833, 14.48996], [40.7455, 14.4882], [40.7422, 14.4864], [40.7396, 14.4852]] },
+  { gateId: "porta-stabia", widthM: 7.2, pts: [[40.74833, 14.48996], [40.7455, 14.4882], [40.7422, 14.4864], [40.7396, 14.4852]] },
   // Via Marina: Porta Marina SW down the volcanic escarpment toward the Bay of Naples shore & port branch.
-  { widthM: 6.0, pts: [[40.74851, 14.48308], [40.7468, 14.4805], [40.7448, 14.4775], [40.7425, 14.4762]] },
+  { gateId: "porta-marina", widthM: 6.0, pts: [[40.74851, 14.48308], [40.7468, 14.4805], [40.7448, 14.4775], [40.7425, 14.4762]] },
   // Cross-ager rural decumanus linking Villa of the Mysteries, Boscoreale (Villa Regina / Fannius Synistor) and Via Nolana.
   { widthM: 4.5, pts: [[40.7536, 14.4774], [40.7590, 14.4755], [40.7664, 14.4728], [40.7717, 14.4776], [40.7736, 14.4820], [40.7685, 14.4885], [40.7625, 14.4985]] },
   // Upper foothill trackway linking Boscotrecase (Agrippa Postumus) and Boscoreale villas.
@@ -272,14 +276,20 @@ export function appendSuburbanGateWays(
 ): void {
   const [l, r, n, f] = bounds;
   const inBox = (p: Pt): boolean => p[0] > l + 4 && p[0] < r - 4 && p[1] > n + 4 && p[1] < f - 4;
-  // First 7 ROAD_LINES are the 7 gate exits.
+  const gateById = new Map(POMPEII_GATE_SPECS.map((g) => [g.id, g]));
+  // First 7 ROAD_LINES are the 7 gate exits: trace the outermost existing street terminal and align along the gate axis.
   for (let i = 0; i < 7; i++) {
     const road = ROAD_LINES[i]!;
-    const pts = road.pts.map(([lat, lon], idx) => {
+    const spec = road.gateId ? gateById.get(road.gateId) : undefined;
+    const rawPts = road.pts.map(([lat, lon], idx) => {
       const p: P = proj.project(lat, lon);
-      if (i === 6 && idx === 0 && viaMarinaWestEnd) return viaMarinaWestEnd;
+      if (spec?.id === "porta-marina" && idx === 0 && viaMarinaWestEnd) return viaMarinaWestEnd;
       return mapGatePoint ? mapGatePoint(p) : p;
     });
+    const terminal = spec?.centre ? findOutermostGateStreetVertex(spec, ways) : null;
+    const pts = spec?.centre && terminal
+      ? buildGateAlignedWayPoints(spec, terminal.pt, rawPts.slice(1))
+      : rawPts;
     const seg: P[] = [];
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k]!, b = pts[k + 1]!;
@@ -291,7 +301,13 @@ export function appendSuburbanGateWays(
       else { const c = clipSegmentToBounds(a, b, bounds); seg.push([c[0], c[1]]); break; }
     }
     if (seg.length >= 2) {
-      ways.push({ kind: "street", flags: 0, layer: 0, widthDm: Math.round(road.widthM * 10), lanes: 2, points: seg });
+      const widthM = spec?.centre && (spec.outerBastionM[0] > 0 || spec.outerBastionM[1] > 0)
+        ? Math.min(road.widthM, Math.max(3.2, spec.clearSpanM - 0.1))
+        : road.widthM;
+      ways.push({ kind: "street", flags: 0, layer: 0, widthDm: Math.round(widthM * 10), lanes: 2, points: seg });
+    }
+    if (spec) {
+      for (const branch of buildGateNecropolisBranches(spec)) ways.push(branch);
     }
   }
   // Place near-gate tombs & cypresses along Via dei Sepolcri (ROAD_LINES[0]) and Nuceria Gate Necropolis (ROAD_LINES[4]).
@@ -310,7 +326,7 @@ export function appendSuburbanGateWays(
       const nx = -uz, nz = ux, side = i % 2 === 0 ? 1 : -1;
       const cx = seg.a[0] + (seg.b[0] - seg.a[0]) * t + nx * (7.8 / CITY_UNIT) * side;
       const cz = seg.a[1] + (seg.b[1] - seg.a[1]) * t + nz * (7.8 / CITY_UNIT) * side;
-      if (!inBox([cx, cz]) || insideWall([cx, cz])) continue;
+      if (!inBox([cx, cz]) || insideWall([cx, cz]) || inSurveyedTombZone([cx, cz])) continue;
       const rv = hash01(seed + i * 11);
       const hw = (2.1 + rv * 1.1) / CITY_UNIT, hd = (1.9 + rv * 0.9) / CITY_UNIT;
       const ring: P[] = [

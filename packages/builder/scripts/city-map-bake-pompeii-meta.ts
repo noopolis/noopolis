@@ -1,6 +1,6 @@
 // Static metadata, landmark definitions and city.json / areas.geo.json builders for the Pompeii AD 79 map bake.
 import { readFile } from "node:fs/promises";
-import { forumPoint, marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
+import { forumPoint } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-buildings.ts";
 import {
@@ -16,14 +16,9 @@ import {
   type BakedBuilding, type BakedWay, type P, type PbmpEntity,
 } from "./city-map-bake-pompeii-data.ts";
 import { boxesMeet, makeRingEntry, ringBox, type RingEntry } from "./city-map-bake-pompeii-geo.ts";
+import { POMPEII_GATE_SPECS, buildGateRing, type GateSpec } from "./city-map-bake-pompeii-gates.ts";
 
-export interface GateSpec {
-  id: string;
-  name: string;
-  lat: number;
-  lon: number;
-  angleDeg: number;
-}
+export { POMPEII_GATE_SPECS, buildGateRing, type GateSpec };
 
 export interface OsmMonumentSpec {
   match: RegExp;
@@ -53,16 +48,6 @@ export const OSM_MONUMENT_SPECS: readonly OsmMonumentSpec[] = [
   { match: /^Teatro Grande/i, name: "Large Theatre", use: "civic", heightDm: 135, roof: "flat" },
   { match: /^Teatro Piccolo/i, name: "Odeon", use: "civic", heightDm: 118, roof: "hipped" },
   { match: /^Castellum Aquae$/i, name: "Castellum Aquae", use: "works", heightDm: 95, roof: "flat" },
-];
-
-export const POMPEII_GATE_SPECS: readonly GateSpec[] = [
-  { id: "porta-marina", name: "Porta Marina", lat: 40.74851, lon: 14.48308, angleDeg: -16.5 },
-  { id: "porta-ercolano", name: "Porta di Ercolano", lat: 40.75183, lon: 14.48111, angleDeg: -38 },
-  { id: "porta-vesuvio", name: "Porta Vesuvio", lat: 40.75338, lon: 14.48410, angleDeg: 16 },
-  { id: "porta-nola", name: "Porta Nola", lat: 40.75372, lon: 14.49080, angleDeg: -10 },
-  { id: "porta-sarno", name: "Porta Sarno", lat: 40.75281, lon: 14.49442, angleDeg: -50 },
-  { id: "porta-nocera", name: "Porta Nocera", lat: 40.74951, lon: 14.49344, angleDeg: 32 },
-  { id: "porta-stabia", name: "Porta di Stabia", lat: 40.74833, lon: 14.48996, angleDeg: 22 },
 ];
 
 export const POMPEII_LANDMARK_IDS: readonly { id: string; name: string; builder: string }[] = [
@@ -262,34 +247,6 @@ export async function loadOpenHouseGardens(
     }
   }
   return gardens;
-}
-
-/** Builds a city gate footprint ring (open-ended C-shaped vault for Porta Marina so Via Marina stays unobstructed). */
-export function buildGateRing(spec: GateSpec, [gx, gz]: P): P[] {
-  const a = spec.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
-  const marina = spec.id === "porta-marina";
-  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
-  const advance = marina ? 9 / CITY_UNIT : 0;
-  const cx = gx + ux * advance, cz = gz + uz * advance;
-  if (!marina) {
-    return ensureCCW([
-      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-    ]);
-  }
-  const wallT = 1.2 / CITY_UNIT, endT = 0.6 / CITY_UNIT;
-  return ensureCCW([
-    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-    [cx + ux * hw - vx * (hd - wallT), cz + uz * hw - vz * (hd - wallT)],
-    [cx - ux * (hw - endT) - vx * (hd - wallT), cz - uz * (hw - endT) - vz * (hd - wallT)],
-    [cx - ux * (hw - endT) + vx * (hd - wallT), cz - uz * (hw - endT) + vz * (hd - wallT)],
-    [cx + ux * hw + vx * (hd - wallT), cz + uz * hw + vz * (hd - wallT)],
-    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-  ]);
 }
 
 /** Keeps an OSM tree when it stands outside solid buildings or inside an open unroofed house garden. */

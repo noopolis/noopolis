@@ -266,3 +266,98 @@ export function filterInfillWays(ways: readonly BakedWay[], blockers: readonly R
     return true;
   });
 }
+
+function nearestOnWay(p: P, pts: readonly P[]): { q: P; seg: number; t: number; distU: number } {
+  let best = { q: pts[0]!, seg: 0, t: 0, distU: Infinity };
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i]!, b = pts[i + 1]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+    const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+    const q: P = [a[0] + dx * t, a[1] + dz * t];
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (d < best.distU) best = { q, seg: i, t, distU: d };
+  }
+  return best;
+}
+
+/**
+ * Joins small disconnected street/pedestrian islands (e.g. unexcavated infill grids or plaza crosses)
+ * into the main walkable street network whenever a short building-free link exists.
+ */
+export function connectStreetComponents(
+  ways: BakedWay[],
+  blockers: readonly RingEntry[],
+  maxGapM = 10.0,
+): number {
+  const grid = new BlockerGrid(blockers);
+  const maxGapU = maxGapM / CITY_UNIT;
+  let joined = 0;
+
+  for (let round = 0; round < 12; round++) {
+    const adj = new Map<string, Set<string>>();
+    const ptOf = new Map<string, P>();
+    const kindOf = new Map<string, string>();
+    for (const w of ways) {
+      if (!WALK_KINDS.has(w.kind)) continue;
+      for (let i = 0; i < w.points.length; i++) {
+        const p = w.points[i]!, k = qKey(p);
+        if (!ptOf.has(k)) { ptOf.set(k, p); kindOf.set(k, w.kind); }
+        if (i > 0) {
+          const prev = qKey(w.points[i - 1]!);
+          if (prev !== k) {
+            let sa = adj.get(prev); if (!sa) adj.set(prev, (sa = new Set())); sa.add(k);
+            let sb = adj.get(k); if (!sb) adj.set(k, (sb = new Set())); sb.add(prev);
+          }
+        }
+      }
+    }
+    const visited = new Set<string>();
+    const comps: string[][] = [];
+    for (const k of adj.keys()) {
+      if (visited.has(k)) continue;
+      const q = [k]; visited.add(k); const members: string[] = [];
+      while (q.length) {
+        const u = q.pop()!; members.push(u);
+        for (const nb of adj.get(u) ?? []) if (!visited.has(nb)) { visited.add(nb); q.push(nb); }
+      }
+      comps.push(members);
+    }
+    if (comps.length <= 1) break;
+    comps.sort((a, b) => b.length - a.length);
+    const mainSet = new Set(comps[0]!);
+    const mainWays = ways.filter((w) => ANCHOR_KINDS.has(w.kind) && w.points.length >= 2 && w.points.some((p) => mainSet.has(qKey(p))));
+
+    let anyLinked = false;
+    for (let ci = 1; ci < comps.length; ci++) {
+      let best: { from: P; target: BakedWay; q: P; seg: number; t: number; distU: number } | null = null;
+      for (const k of comps[ci]!) {
+        const p = ptOf.get(k)!;
+        for (const tw of mainWays) {
+          const hit = nearestOnWay(p, tw.points);
+          if (hit.distU > maxGapU || (best && hit.distU >= best.distU)) continue;
+          if (grid.segmentHits(p, hit.q, 0.5)) continue;
+          best = { from: p, target: tw, ...hit };
+        }
+      }
+      if (!best) continue;
+      const a = best.target.points[best.seg]!, b = best.target.points[best.seg + 1]!;
+      let junction: P;
+      if (Math.hypot(best.q[0] - a[0], best.q[1] - a[1]) < 0.08) junction = a;
+      else if (Math.hypot(best.q[0] - b[0], best.q[1] - b[1]) < 0.08) junction = b;
+      else { best.target.points.splice(best.seg + 1, 0, best.q); junction = best.q; }
+      const usePed = kindOf.get(qKey(best.from)) === "pedestrian" || best.target.kind === "pedestrian";
+      ways.push({
+        kind: usePed ? "pedestrian" : "street",
+        flags: 0,
+        layer: 0,
+        widthDm: 26,
+        lanes: 1,
+        points: [[best.from[0], best.from[1]], [junction[0], junction[1]]],
+      });
+      joined++;
+      anyLinked = true;
+    }
+    if (!anyLinked) break;
+  }
+  return joined;
+}

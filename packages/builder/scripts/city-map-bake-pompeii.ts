@@ -29,7 +29,8 @@ import {
   amphitheatreFootprintFromSpaces, clipCoverClearOfRing, connectAmphitheatreAccess, snapDanglingSteps,
 } from "./city-map-bake-pompeii-access.ts";
 import { centerWaysInCorridors } from "./city-map-bake-pompeii-ways.ts";
-import { filterInfillWays, filterInteriorFootways, pruneOrphanedFootways } from "./city-map-bake-pompeii-footways.ts";
+import { connectStreetComponents, filterInfillWays, filterInteriorFootways, pruneOrphanedFootways } from "./city-map-bake-pompeii-footways.ts";
+import { wallBlockedByGates } from "./city-map-bake-pompeii-gates.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
 const osmPath = new URL("../../../.local/osm/pompeii/raw.json", import.meta.url).pathname;
@@ -205,7 +206,7 @@ for (const el of osm.elements) {
 // 4. Seven arched city gates, standing fortification towers, and standing wall curtains.
 const gatePoints: P[] = [];
 for (const g of POMPEII_GATE_SPECS) {
-  const pt = mapOsmPoint(proj.point([g.lat, g.lon]));
+  const pt: P = g.centre ? [g.centre[0], g.centre[1]] : mapOsmPoint(proj.point([g.lat, g.lon]));
   gatePoints.push(pt);
   const ring = buildGateRing(g, pt);
   buildings.push({ rings: [ring], use: "civic", roof: "flat", heightDm: 102, baseDm: 0, year: 79, name: g.name });
@@ -233,7 +234,8 @@ for (const el of osm.elements) {
 const portaMarina = gatePoints[0]!;
 const rawWallSegments = buildFortificationWalls(wallRing, gatePoints, towerCentres).filter((seg) => {
   const [wx, wz] = centroid(seg.rings[0]!);
-  return !(wx < portaMarina[0] - 1.5 && wz > portaMarina[1] - 10);
+  if (wx < portaMarina[0] - 1.5 && wz > portaMarina[1] - 10) return false;
+  return !wallBlockedByGates(seg.rings[0]!, POMPEII_GATE_SPECS);
 });
 const wallSegments = dropIsolatedWallStubs(filterStandingWalls(rawWallSegments, protectedRings));
 for (const w of wallSegments) {
@@ -366,6 +368,8 @@ for (const w of ways) {
 
 // 8. Encode CityMapFile (version 2).
 appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildings, trees, mapOsmPoint, viaMarinaWestEnd);
+const joinedComponents = connectStreetComponents(ways, footwayBlockers, 10.0);
+if (joinedComponents) console.log(`Connected street components: ${joinedComponents} links`);
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file = encodePompeiiMapFile({
   attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM); Paintings atlas (ancient-paintings.ktx2, CC BY-SA 3.0): Achilles and Briseis by Sailko, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; https://creativecommons.org/licenses/by-sa/3.0/; changes: crop, KTX2 layer 12)",
