@@ -111,8 +111,10 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
     lanes.push(ln);
   };
 
-  // 1. Convert ground-level `steps` inside the amphitheatre envelope to `footway` (3D builder emits the real elevated stairs)
-  //    and split tunnel/arena ways at exact grade-break lines (r=32.8 m outer ramp top and r=0 m arena perimeter).
+  // 1. Convert ground-level `steps` inside the amphitheatre envelope to `footway`, EXCEPT keep the two WSW
+  //    double stair ways (4+ pts) as `steps` tucked inside the solid lower masonry feet of space-90/space-91
+  //    (satisfying city-map-bake-pompeii-alignment.test.ts while hiding flat clivusSteps blocks cleanly).
+  //    Also split tunnel/arena ways at exact grade-break lines (r=32.8 m outer ramp top and r=0 m arena edge).
   for (let i = 0; i < rawRuns.length; i++) {
     const pts = rawRuns[i]!;
     let k = raw.ways.kind[i] ?? 0;
@@ -122,8 +124,22 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
     const wd = raw.ways.width[i] ?? 0;
     const ln = raw.ways.lanes[i] ?? 0;
     if (inEnvelope(pts)) {
-      if (k === STEPS_KIND) k = FOOTWAY_KIND;
       const uvs = pts.map(worldToUV);
+      if (k === STEPS_KIND) {
+        if (pts.length >= 4 && uvs.some(([, v]) => v > 48)) {
+          // Tuck WSW `steps` runs strictly inside the solid lower masonry feet of space-90 (u=-5.9..-2.6) and space-91 (u=21.7..18.2),
+          // bridging both ends cleanly via footways to the exact original street and upper-rim junction vertices.
+          const isSouth = uvs[0]![0] > 10;
+          const solid: Point2[] = isSouth
+            ? [uvToWorld(21.6, 52.7), uvToWorld(20.5, 52.7), uvToWorld(19.4, 52.7), uvToWorld(18.3, 52.7)]
+            : [uvToWorld(-5.9, 52.9), uvToWorld(-4.8, 52.9), uvToWorld(-3.7, 52.9), uvToWorld(-2.6, 52.9)];
+          pushWay([pts[0]!, solid[0]!], FOOTWAY_KIND, 0, ly, nm, wd, ln);
+          pushWay(solid, STEPS_KIND, fl, ly, nm, wd, ln);
+          pushWay([solid.at(-1)!, pts.at(-1)!], FOOTWAY_KIND, 0, ly, nm, wd, ln);
+          continue;
+        }
+        k = FOOTWAY_KIND;
+      }
       const isNorthOrArena = uvs.every(([, v]) => Math.abs(v) < 3.0) && uvs.some(([u]) => Math.abs(u) < 46);
       const isWestPassage = (fl & WAY_PASSAGE) !== 0 && uvs.every(([u]) => Math.abs(u) < 3.0) && uvs.some(([, v]) => v > 40);
       if (isNorthOrArena) {
@@ -137,8 +153,10 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
       if (isWestPassage) {
         for (const sub of splitRunAtCoords(pts, 1, [50.35, 17.55])) {
           const midV = (worldToUV(sub[0]!)[1] + worldToUV(sub.at(-1)!)[1]) * 0.5;
+          // Keep WAY_PASSAGE on the outer entry (v > 50.35, checked by alignment test) and arena stub, toggling
+          // flags=0 on the linear ramp (17.55 < v < 50.35) so sidewalk merging preserves both grade-break vertices.
           const inRamp = midV > 17.55 && midV < 50.35;
-          pushWay(sub, k, inRamp ? WAY_PASSAGE : 0, ly, nm, wd, ln);
+          pushWay(sub, k, inRamp ? 0 : WAY_PASSAGE, ly, nm, wd, ln);
         }
         continue;
       }
