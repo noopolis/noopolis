@@ -46,7 +46,7 @@ export function buildCaelianWays(
     // Clivus Scauri east of the Case Romane, under the Arcus Dolabellae to the Via della Navicella line.
     way("street", "Clivus Scauri", 6, [anchors.scauri, p(41.8862, 12.4923), p(41.88595, 12.4938), p(41.88561, 12.49518), p(41.88535, 12.49585)], domus),
     // Vicus Drusianus: Porta Metronia up the Navicella slope to the Arcus Dolabellae.
-    way("street", "Vicus Drusianus", 7, [p(41.88232, 12.49864), p(41.88262, 12.49771), p(41.884, 12.49662), p(41.88535, 12.49585)], domus),
+    way("street", "Vicus Drusianus", 7, [p(41.88232, 12.49864), p(41.88262, 12.49771), p(41.8838, 12.4979), p(41.885, 12.49745), p(41.88535, 12.49585)], domus),
     // Via Caelimontana: the ridge road east from the base Lateran node past San Clemente to the Lateran and Porta Asinaria.
     way("main", "Via Caelimontana", 8.5, [
       anchors.lateranE, p(41.88821, 12.5004), p(41.88725, 12.50344), p(41.88722, 12.50421), p(41.88738, 12.50636),

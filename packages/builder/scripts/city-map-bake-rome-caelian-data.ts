@@ -30,7 +30,7 @@ export interface CaelianSite {
 export const CAELIAN_SITES: readonly CaelianSite[] = [
   // --- Regio II (Caelimontium) ---
   { id: "claudium", name: "Claudium", lat: 41.88759, lon: 12.49337, w: 180, d: 200, deg: -8, use: "church", roof: "flat", heightM: 24, status: "reconstructed" },
-  { id: "macellum-magnum", name: "Macellum Magnum", lat: 41.88487, lon: 12.49694, w: 90, d: 90, deg: -10, use: "civic", roof: "flat", heightM: 15, status: "reconstructed" },
+  { id: "macellum-magnum", name: "Macellum Magnum", lat: 41.8842, lon: 12.4965, w: 90, d: 90, deg: -10, use: "civic", roof: "flat", heightM: 15, status: "reconstructed" },
   { id: "case-romane-celio", name: "Case Romane del Celio", lat: 41.88641, lon: 12.49188, w: 55, d: 42, deg: 8, use: "house", roof: "hipped", heightM: 15.5, status: "reconstructed" },
   { id: "castra-peregrina", name: "Castra Peregrina", lat: 41.8873, lon: 12.4958, w: 120, d: 88, deg: 8, use: "civic", roof: "hipped", heightM: 11, status: "reconstructed" },
   { id: "statio-vigilum-v", name: "Statio Cohortis V Vigilum", lat: 41.88475, lon: 12.49598, w: 44, d: 32, deg: 0, use: "civic", roof: "hipped", heightM: 9, status: "reconstructed" },
@@ -39,9 +39,9 @@ export const CAELIAN_SITES: readonly CaelianSite[] = [
   { id: "caput-africae", name: "Caput Africae", lat: 41.88815, lon: 12.4956, w: 58, d: 44, deg: 6, use: "civic", roof: "hipped", heightM: 10, status: "guessed", court: 6.5 },
   { id: "lateran-basilica", name: "Basilica Constantiniana", lat: 41.886, lon: 12.5058, w: 98, d: 55, deg: -12, use: "church", roof: "gabled", heightM: 31, status: "reconstructed" },
   { id: "lateran-baptistery", name: "Lateran Baptistery", lat: 41.88615, lon: 12.50429, w: 22, d: 22, deg: 0, use: "church", roof: "dome", heightM: 14, status: "reconstructed", round: 22 },
-  { id: "lateran-works", name: "Lateran Works", lat: 41.88555, lon: 12.50755, w: 46, d: 40, deg: -12, use: "works", roof: "flat", heightM: 9, status: "reconstructed" },
-  { id: "castra-nova-ruin", name: "Castra Nova Equitum Singularium", lat: 41.88495, lon: 12.50585, w: 96, d: 70, deg: -12, use: "ruin", roof: "flat", heightM: 1.2, status: "guessed" },
-  { id: "domus-faustae", name: "Domus Faustae", lat: 41.8853, lon: 12.505, w: 60, d: 44, deg: -12, use: "house", roof: "hipped", heightM: 12, status: "reconstructed", court: 7 },
+  { id: "lateran-works", name: "Lateran Works", lat: 41.8861, lon: 12.50682, w: 46, d: 40, deg: -12, use: "works", roof: "flat", heightM: 9, status: "reconstructed" },
+  { id: "castra-nova-ruin", name: "Castra Nova Equitum Singularium", lat: 41.88541, lon: 12.50626, w: 96, d: 70, deg: -12, use: "ruin", roof: "flat", heightM: 1.2, status: "guessed" },
+  { id: "domus-faustae", name: "Domus Faustae", lat: 41.88665, lon: 12.50575, w: 60, d: 44, deg: -12, use: "house", roof: "hipped", heightM: 12, status: "reconstructed", court: 7 },
   { id: "amba-aradam-barracks", name: "Hadrianic Barracks at Amba Aradam", lat: 41.88273, lon: 12.503, w: 100, d: 18, deg: -18.5, use: "ruin", roof: "flat", heightM: 3, status: "excavated" },
   { id: "domus-symmachorum", name: "Domus Symmachorum", lat: 41.8852, lon: 12.4992, w: 70, d: 54, deg: 8, use: "house", roof: "hipped", heightM: 11.5, status: "reconstructed", court: 7.5 },
   // --- Regio I (Porta Capena) ---
