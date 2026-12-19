@@ -130,7 +130,11 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-mode":
       case "world-builder": {
         const open = name === "world-mode" ? id === "edit" : !ui.worldBuilderOpen;
-        if (open === !!ui.worldBuilderOpen) break;
+        if (open && options.tab) ui.worldBuilderTab = options.tab;
+        if (open === !!ui.worldBuilderOpen) {
+          if (open && options.tab) render(true);
+          break;
+        }
         if (open) {
           Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: false, worldBuilderOpen: true });
         } else {
@@ -220,6 +224,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       case "group-palette":
       case "shelf":
+        // A Build category opens the Add panel on its own tab, even when the panel is already open.
+        if (name === "shelf" && options.tab) Object.assign(ui, { paletteTab: options.tab, shelf: false });
         ui.sessionActivityOpen = false;
         ui.worldBuilderOpen = false;
         ui.liveRunOpen = false;

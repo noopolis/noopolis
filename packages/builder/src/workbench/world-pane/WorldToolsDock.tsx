@@ -5,6 +5,7 @@ import type { Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
 import { computeDockAnchor, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
+import { BuildDock } from "./BuildDock.tsx";
 import { buildWorldDirectory, filterWorldDirectory, type FindFilter, type WorldToolId } from "./world-tools.ts";
 
 export interface WorldToolsDockProps {
@@ -235,65 +236,8 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
           )}
 
           {active === "build" && (
-            <>
-              <header className="v33-dock-head">
-                <div className="v33-dock-titles">
-                  <strong>Build</strong>
-                  <small>{project.name} · Add and edit</small>
-                </div>
-                <button type="button" className="v33-dock-close" aria-label="Close Build" onClick={close}>
-                  <Icon name="x" />
-                </button>
-              </header>
-              <div className="v33-dock-body">
-                <div className="v33-dock-group">
-                  <button type="button" className="v33-dock-row" data-action="shelf" onClick={close}>
-                    <i><Icon name="plus" /></i>
-                    <span><b>Add to society</b><small>People, groups, places, and tools</small></span>
-                    <Icon name="right" />
-                  </button>
-                  <button
-                    type="button"
-                    className="v33-dock-row"
-                    data-action="world-mode"
-                    data-id={ui.worldBuilderOpen ? "live" : "edit"}
-                    aria-pressed={!!ui.worldBuilderOpen}
-                    onClick={close}
-                  >
-                    <i><Icon name="edit" /></i>
-                    <span>
-                      <b>{ui.worldBuilderOpen ? "Exit Edit world" : "Edit world"}</b>
-                      <small>{ui.worldBuilderOpen ? "Resume live simulation" : "Place buildings and edit land"}</small>
-                    </span>
-                    <Icon name="right" />
-                  </button>
-                  <button type="button" className="v33-dock-row" data-action="government" onClick={close}>
-                    <i><Icon name="document" /></i>
-                    <span><b>Government &amp; rules</b><small>Civic seats, roles, and laws</small></span>
-                    <Icon name="right" />
-                  </button>
-                  {hasIntervene && (
-                    <button
-                      type="button"
-                      className="v33-dock-row"
-                      onClick={() => {
-                        close();
-                        clickInWorld(barRef.current, '[data-action="world-mode"][data-id="edit"]');
-                      }}
-                    >
-                      <i><Icon name="road" /></i>
-                      <span><b>Close road or walkway</b><small>Street interventions while paused or live</small></span>
-                      <Icon name="right" />
-                    </button>
-                  )}
-                  <button type="button" className="v33-dock-row" data-action="outline" onClick={close}>
-                    <i><Icon name="layers" /></i>
-                    <span><b>Project outline</b><small>Skin, behavior, and hierarchy</small></span>
-                    <Icon name="right" />
-                  </button>
-                </div>
-              </div>
-            </>
+            <BuildDock project={project} ui={ui} hasIntervene={hasIntervene} close={close}
+              intervene={() => clickInWorld(barRef.current, '[data-action="world-mode"][data-id="edit"]')} />
           )}
 
           {active === "measure" && (

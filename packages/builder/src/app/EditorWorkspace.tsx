@@ -86,6 +86,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
           key={project.id}
           project={project}
           persist={editor.tools.persist}
+          tab={ui.worldBuilderTab}
           close={() => editor.tools.setWorldBuilder(false)}
         />
       ) : inspector ? (

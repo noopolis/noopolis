@@ -1,5 +1,5 @@
-// Right-hand frosted-glass World builder drawer: population, transit, places and routines
-// edited directly over the live 3D simulation without blocking the canvas.
+// Right-hand V33 World builder sheet: population, transit, places and routines edited directly over the live 3D
+// simulation without blocking the canvas, under a live preview of what applying the draft changes.
 import * as React from "react";
 import { validateSociety, type CivicPlaceKind, type Society } from "@noopolis/model";
 import { projectFiles } from "../../simulation/export/index.ts";
@@ -16,11 +16,14 @@ import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
 import { WorldPlacement } from "./WorldPlacement.tsx";
 import { WorldDailyLife } from "./WorldDailyLife.tsx";
 import { WorldTransportFields } from "./WorldTransportFields.tsx";
+import { WorldBuilderPreview, type BuilderSection } from "./WorldBuilderPreview.tsx";
 
 // Saves the checked draft as the project.
 export type PersistDraft = (markDirty: boolean, draft: Society) => void;
 
-type BuilderTab = "population" | "transit" | "places" | "routines";
+type BuilderTab = BuilderSection;
+const isBuilderTab = (value: string | undefined): value is BuilderTab =>
+  value === "population" || value === "transit" || value === "places" || value === "routines";
 
 type Attempt<T> = { value: T; error?: undefined } | { value?: undefined; error: string };
 function attempt<T>(operation: () => T): Attempt<T> {
@@ -39,14 +42,21 @@ function CountField({ label, value, change, min, max }: CountFieldProps): React.
   );
 }
 
-export interface WorldBuilderDrawerProps { project: Society; persist: PersistDraft; close(): void }
+export interface WorldBuilderDrawerProps {
+  project: Society;
+  persist: PersistDraft;
+  /** The section a Build category asked for: population, transit, places or routines. */
+  tab?: string | undefined;
+  close(): void;
+}
 
-export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDrawerProps): React.JSX.Element {
+export function WorldBuilderDrawer({ project, persist, tab, close }: WorldBuilderDrawerProps): React.JSX.Element {
   const operation = React.useRef<AbortController | null>(null);
   const current = React.useRef(project);
   current.current = project;
 
-  const [activeTab, setActiveTab] = React.useState<BuilderTab>("population");
+  const [activeTab, setActiveTab] = React.useState<BuilderTab>(isBuilderTab(tab) ? tab : "population");
+  React.useEffect(() => { if (isBuilderTab(tab)) setActiveTab(tab); }, [tab]);
   const [counts, setCounts] = React.useState<WorldTotals>({});
   const [transport, setTransport] = React.useState<ServicePatch>({});
   const [facilities, setFacilities] = React.useState<FacilityChoices>({});
@@ -93,9 +103,15 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
     .map(([n, noun]) => n + " generated " + noun + (n === 1 ? "" : "s"))
     .join(" and ");
 
-  const hasChanges =
-    Object.keys(counts).length > 0 || Object.keys(transport).length > 0 || Object.keys(facilities).length > 0 ||
-    Object.keys(activities).length > 0 || fillExisting || civic.length > 0;
+  const pending = Object.keys(counts).length + Object.keys(transport).length + Object.keys(facilities).length +
+    Object.keys(activities).length + (fillExisting ? 1 : 0) + civic.length;
+  const hasChanges = pending > 0;
+  const tripsBefore = React.useMemo(() => project.people.reduce((sum, person) => sum + (person.trips?.length || 0), 0), [project]);
+  const stats = [
+    ...(totals.supportsHouses ? [{ label: totals.houses === 1 ? "House" : "Houses", value: totals.houses, before: initial.houses }] : []),
+    { label: totals.agents === 1 ? "Agent" : "Agents", value: totals.agents, before: initial.agents },
+    { label: "Trips", value: journeys, before: tripsBefore },
+  ];
 
   const availableTabs: readonly (readonly [BuilderTab, string])[] = [
     ["population", "Population"],
@@ -178,7 +194,7 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   }
 
   return (
-    <aside className="inspector world-builder-drawer" role="region" aria-labelledby="world-builder-title"
+    <aside className="inspector world-builder-drawer v33-builder-sheet" role="region" aria-labelledby="world-builder-title"
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
       <form className="wb-form" onSubmit={save}>
         <PanelHeader title="World builder" subtitle={project.name} icon="globe" titleId="world-builder-title">
@@ -191,17 +207,10 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
           onPick={setActiveTab} />
 
         <div className="wb-scroll">
+          <WorldBuilderPreview section={visibleTab} stats={stats} pending={pending} />
           <div className="wb-tab-body">
             {visibleTab === "population" && (
               <>
-                <dl className="activity-summary-strip wb-summary-strip" aria-live="polite">
-                  {totals.supportsHouses && (
-                    <div className="stat-tile"><dt>{totals.houses === 1 ? "House" : "Houses"}</dt><dd>{totals.houses}</dd></div>
-                  )}
-                  <div className="stat-tile"><dt>{totals.agents === 1 ? "Agent" : "Agents"}</dt><dd>{totals.agents}</dd></div>
-                  <div className="stat-tile"><dt>Trips</dt><dd>{journeys}</dd></div>
-                </dl>
-
                 <section className="wb-section" aria-label="Population counts">
                   <div className="activity-section-head"><h3 className="t-caption activity-section-title">Size</h3></div>
                   <div className="builder-counts">
