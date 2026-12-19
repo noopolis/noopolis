@@ -6,7 +6,7 @@ describe("rome sources verification", () => {
   it("validates every rome source dataset with zero schema, licence, honesty, exclusion, or formatting errors", () => {
     const { errors, summary } = verifyRomeSources();
     expect(errors).toEqual([]);
-    expect(Object.keys(summary).length).toBe(26);
+    expect(Object.keys(summary).length).toBe(30);
   });
 
   it("rejects any typological or guessed plan that claims the excavated label", () => {
