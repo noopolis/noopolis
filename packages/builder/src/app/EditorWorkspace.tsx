@@ -50,7 +50,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
         (liveRun ? " live-run-open" : "") +
         (chat ? " chat-open" : "") +
         (outline ? " outline-open" : "") +
-        (ui.mobileInspector || palette || worldBuilder ? " show-mobile-inspector" : "")
+        (ui.mobileInspector || palette || worldBuilder || government ? " show-mobile-inspector" : "")
       }
       data-page={ui.page}
     >

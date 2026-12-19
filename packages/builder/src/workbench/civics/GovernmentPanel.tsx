@@ -1,11 +1,12 @@
-// Government and rules, in a panel beside the city, never over it: the town hall and who governs there, the
-// rulebook in plain words, and the role catalog and scheduled changes for those who want them. Each change saves
-// at once, and a city that is playing carries on from where it is with the new rules.
+// V33 Civic / Government Docked Sheet: governance chain diagram, constitution charter summary,
+// town hall seating, plain-word rulebook with template tiles, roles/permissions, and scheduled agenda.
+// Each change saves immediately and a playing city carries on with the updated rules.
 import * as React from "react";
 import { civicIdFrom, civicRoles, clockTime, ruleSentence, saveCivics, startingCivics, weekdayName, weekdayOf, type Society } from "@noopolis/model";
-import { Action, PanelHeader } from "@noopolis/ui/react";
+import { Action, Icon, PanelHeader } from "@noopolis/ui/react";
 import { liveMoment, onLiveFrame } from "../shared/index.ts";
 import { AgendaEditor } from "./AgendaEditor.tsx";
+import { summarizeCivicSheet } from "./civic-sheet.ts";
 import { RoleEditor } from "./RoleEditor.tsx";
 import { RuleEditor, type Later } from "./RuleEditor.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
@@ -46,7 +47,6 @@ function Rules({ project, apply, start }: { project: Society; apply(change: () =
       const id = old?.id ?? civicIdFrom(draft.title, civics.rulebook.rules.map((rule) => rule.id));
       const text = ruleText(draft, id, placeName);
       if (later) {
-        // A lawmaker brings it in at that day and time; the agenda plays it and the Laws panel shows it.
         const kind = old ? "amend" : "enact";
         civics.agenda.push({ kind, id: civicIdFrom(kind + "-" + id, civics.agenda.map((c) => c.id)), day: later.day, time: later.time, by: later.by, rule: text });
         saveCivics(project, civics);
@@ -65,8 +65,11 @@ function Rules({ project, apply, start }: { project: Society; apply(change: () =
     civics.rulebook.rules.splice(index, 1);
     saveCivics(project, civics);
   });
-  return <section className="civic-panel-section" aria-label="Rules">
-    <h3>Rules</h3>
+  return <section className="civic-panel-section v33-civic-card" aria-label="Rules">
+    <div className="v33-civic-section-head">
+      <h3>Rules</h3>
+      <span className="v33-civic-badge">{rules.length}</span>
+    </div>
     {moment && <p className="civic-hint">In the city now: {weekdayName(weekdayOf(moment.day))} {clockTime(moment.minute)}.</p>}
     {!rules.length && <p className="civic-hint">No rules yet. Start with one of these:</p>}
     <ol className="civic-rules" aria-label="Rulebook">{rules.map((rule, index) => <li key={rule.id} aria-label={"Rule " + rule.title}>
@@ -97,16 +100,47 @@ export function GovernmentPanel({ project, start, persist }: GovernmentPanelProp
   };
   const scroll = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { if (start === "seat") scroll.current?.querySelector<HTMLElement>("select")?.focus(); }, [start]);
-  return <aside className="inspector government-panel" role="region" aria-labelledby="government-title">
-    <PanelHeader title="Government and rules" subtitle={project.name} icon="document" titleId="government-title">
+  const summary = summarizeCivicSheet(project);
+
+  return <aside className="inspector v33-sheet government-panel" data-v33-sheet="civic" role="region" aria-labelledby="government-title">
+    <div className="v33-sheet-handle" aria-hidden="true" />
+    <PanelHeader className="v33-sheet-head" title="Government and rules" subtitle={summary.subtitle} icon="bank" titleId="government-title">
       <Action action="close-government" label="Close government and rules" icon="x" only />
     </PanelHeader>
     <div className="government-scroll" ref={scroll}>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <SeatEditor project={project} apply={apply} />
+
+      <div className="v33-chain" aria-label="Governance structure">
+        {summary.chain.map((step) => (
+          <span key={step.detail} className="v33-chain-node">
+            <Icon name={step.icon} />
+            <strong className="t-clip" title={step.label}>{step.label}</strong>
+            <small>{step.detail}</small>
+          </span>
+        ))}
+      </div>
+
+      <div className="v33-spec-list" aria-label="Constitution summary">
+        {summary.specs.map((spec) => (
+          <div key={spec.key} className="v33-spec-row is-static">
+            <span className="v33-spec-key">{spec.key}</span>
+            <strong className="v33-spec-val">{spec.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      <div className="v33-civic-card">
+        <SeatEditor project={project} apply={apply} />
+      </div>
       <Rules project={project} apply={apply} start={start} />
-      <details className="civic-panel-section"><summary>Roles and permissions</summary><RoleEditor project={project} apply={apply} /></details>
-      <details className="civic-panel-section"><summary>Scheduled changes</summary><AgendaEditor project={project} apply={apply} /></details>
+      <details className="civic-panel-section v33-civic-details">
+        <summary><span>Roles and permissions</span><small>{summary.roleCount}</small></summary>
+        <RoleEditor project={project} apply={apply} />
+      </details>
+      <details className="civic-panel-section v33-civic-details">
+        <summary><span>Scheduled changes</span><small>{summary.agendaCount}</small></summary>
+        <AgendaEditor project={project} apply={apply} />
+      </details>
     </div>
   </aside>;
 }

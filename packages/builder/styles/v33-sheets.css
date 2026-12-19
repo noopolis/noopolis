@@ -1,0 +1,451 @@
+/* V33 Slice 2: Docked Inspector Sheets (Person, Configure Tiles, Place/Building, Civic/Government, and Chat).
+   All colours, font sizes, and font weights resolve strictly through @noopolis/ui tokens. */
+
+.inspector.v33-sheet {
+  top: calc(var(--header-height, 48px) + var(--float-inset));
+  right: var(--float-inset);
+  bottom: var(--float-inset);
+  width: var(--inspect-width, clamp(336px, 27vw, 392px));
+  background: var(--v33-sheet);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--v33-shadow);
+  backdrop-filter: var(--glass-blur);
+  color: var(--ink-strong);
+  z-index: 22;
+}
+.v33-sheet-handle { display: none; }
+
+.inspector.v33-sheet .v33-sheet-head {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--v33-line);
+  background: transparent;
+}
+.inspector.v33-sheet .v33-sheet-head.has-back .ds-panel-avatar {
+  background: transparent;
+  border: 0;
+  width: auto;
+  height: auto;
+  overflow: visible;
+}
+.v33-sheet-back {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  color: var(--ink-strong);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.v33-sheet-back:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+.v33-sheet-back .icon { width: 16px; height: 16px; }
+
+.inspector.v33-sheet .inspect-follow-btn {
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-color: var(--v33-line);
+  background: var(--v33-raised);
+  color: var(--ink-strong);
+}
+.inspector.v33-sheet .inspect-follow-btn:hover {
+  border-color: var(--v33-selected-ring);
+  background: var(--soft-hover);
+  color: var(--ink-strong);
+}
+.inspector.v33-sheet .inspect-follow-btn.is-active {
+  border-color: var(--v33-selected-ring);
+  background: var(--v33-selected);
+  color: var(--ink-strong);
+}
+.inspector.v33-sheet .inspect-follow-btn.is-active .icon { color: var(--v33-accent); }
+.inspector.v33-sheet .ds-tabs {
+  border-bottom: 1px solid var(--v33-line);
+  background: transparent;
+}
+.inspector.v33-sheet .ds-tabs button.current {
+  color: var(--v33-accent);
+  border-bottom-color: var(--v33-accent);
+}
+
+/* Live activity pulse card (Person root sheet). */
+.v33-pulse {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(115deg, var(--v33-pulse-start), var(--v33-pulse-end));
+}
+.v33-pulse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.v33-pulse-head strong {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  color: var(--ink-strong);
+}
+.v33-pulse > small {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.v33-rail {
+  height: 6px;
+  margin: var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--v33-pulse-rail);
+  overflow: hidden;
+}
+.v33-rail-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--v33-pulse-fill);
+}
+.v33-pulse-ends {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* 2-column V33 tile grid and full-width action rows. */
+.v33-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.v33-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 54px;
+  padding: var(--space-2);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  color: var(--ink-strong);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.v33-row:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+.v33-row > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--v33-tile-blue-bg);
+  color: var(--v33-tile-blue-ink);
+  font-style: normal;
+}
+.v33-tiles .v33-row:nth-child(3n + 2) > i {
+  background: var(--v33-tile-green-bg);
+  color: var(--v33-tile-green-ink);
+}
+.v33-tiles .v33-row:nth-child(3n) > i {
+  background: var(--v33-tile-amber-bg);
+  color: var(--v33-tile-amber-ink);
+}
+.v33-row > i .icon { width: 17px; height: 17px; }
+.v33-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.v33-row b {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  color: var(--ink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v33-row small {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v33-row > .icon { flex: none; width: 14px; height: 14px; color: var(--text-muted); }
+.v33-configure-entry {
+  background: var(--v33-raised);
+  border-color: var(--v33-selected-ring);
+}
+
+/* Profile banner card inside Configure sub-sheets. */
+.v33-profile-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+}
+.v33-profile-avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--v33-raised);
+}
+.v33-profile-avatar .portrait { width: 100%; height: 100%; border-radius: 0; }
+.v33-profile-copy { display: grid; gap: 2px; min-width: 0; }
+.v33-profile-copy strong { font-size: var(--text-lg); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-profile-copy small { font-size: var(--text-sm); color: var(--text-muted); }
+.v33-profile-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--v33-status-live);
+}
+.v33-status-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--v33-status-live); flex: none; }
+
+/* Places & groups quick links and footer action pills. */
+.v33-group-links { display: grid; gap: var(--space-1); }
+.v33-link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  color: var(--ink-strong);
+  text-align: left;
+  cursor: pointer;
+}
+.v33-link-row:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+.v33-link-row > span { flex: 1 1 auto; min-width: 0; display: grid; }
+.v33-link-row b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-link-row small { font-size: var(--text-sm); color: var(--text-muted); }
+.v33-link-row > .icon { flex: none; width: 14px; height: 14px; color: var(--text-muted); }
+
+.v33-links { display: flex; gap: var(--space-1); }
+.v33-links button {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 38px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+  color: var(--ink-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.v33-links button:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+.v33-links button .icon { width: 13px; height: 13px; color: var(--text-muted); }
+
+/* Spec lists, cognitive flow card, and primary CTA footer. */
+.v33-spec-list {
+  display: grid;
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+  overflow: hidden;
+}
+.v33-spec-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 42px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  text-align: left;
+  font-size: var(--text-md);
+}
+button.v33-spec-row { cursor: pointer; }
+button.v33-spec-row:hover { background: var(--soft); }
+.v33-spec-row + .v33-spec-row { border-top: 1px solid var(--v33-line); }
+.v33-spec-key { flex: 1 1 auto; min-width: 0; color: var(--ink-soft); font-size: var(--text-sm); }
+.v33-spec-val { flex: 0 1 auto; max-width: 55%; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--v33-accent); }
+.v33-spec-row .icon { flex: none; width: 15px; height: 15px; color: var(--text-muted); }
+
+.v33-mind-wrap { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.v33-flow-card {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+}
+.v33-flow-row { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; font-size: var(--text-sm); }
+.v33-flow-row i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+  background: var(--v33-tile-blue-bg);
+  color: var(--v33-tile-blue-ink);
+  font-style: normal;
+}
+.v33-flow-row i .icon { width: 13px; height: 13px; }
+.v33-flow-row small { margin-left: auto; color: var(--v33-accent); font-variant-numeric: tabular-nums; }
+.v33-inline-action { margin-top: var(--space-1); min-height: 44px; }
+
+.v33-sheet-foot-row { display: flex; justify-content: flex-end; width: 100%; }
+.v33-sheet-foot-split { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
+.v33-sheet-foot-split .insp-remove { width: auto; flex: none; }
+.v33-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 38px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--v33-cta-bg);
+  color: var(--v33-cta-ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+.v33-cta-btn:hover { opacity: 0.92; }
+.v33-cta-btn .icon { width: 14px; height: 14px; }
+
+/* V33 Place / Building / Household Hero Card. */
+.v33-place-hero {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+}
+.v33-place-hero-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.v33-place-hero-head strong { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-place-count { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--v33-accent); }
+.v33-place-status { font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); }
+.v33-place-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.v33-place-actions > button { flex: 1 1 auto; min-height: 36px; }
+.v33-resident-strip { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--v33-line); }
+.v33-resident-pill, .v33-resident-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 2px var(--space-2) 2px 3px;
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  color: var(--ink-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.v33-resident-pill .avatar { width: 22px; height: 22px; border-radius: var(--radius-pill); }
+.v33-resident-more { padding-inline: var(--space-2); color: var(--v33-accent); }
+.v33-resident-pill:hover, .v33-resident-more:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+
+/* V33 Civic / Government Chain & Cards. */
+.v33-chain {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+}
+.v33-chain-node {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  text-align: center;
+}
+.v33-chain-node + .v33-chain-node::before {
+  content: "\203A";
+  position: absolute;
+  left: -8px;
+  top: 4px;
+  font-size: var(--text-lg);
+  color: var(--text-muted);
+}
+.v33-chain-node .icon { width: 22px; height: 22px; color: var(--v33-accent); }
+.v33-chain-node strong { max-width: 100%; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-chain-node small { font-size: var(--text-sm); color: var(--text-muted); }
+
+.v33-civic-card {
+  padding: var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+}
+.v33-civic-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.v33-civic-section-head h3 { margin: 0; }
+.v33-civic-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--v33-selected);
+  color: var(--v33-accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.v33-civic-details {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--soft);
+}
+.v33-civic-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  min-height: 32px;
+  list-style: none;
+}
+.v33-civic-details > summary small { color: var(--v33-accent); font-weight: var(--weight-strong); }
+
+/* V33 Chat Window docked sheet styling. */
+.chat-window {
+  background: var(--v33-sheet);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--v33-shadow);
+  backdrop-filter: var(--glass-blur);
+}

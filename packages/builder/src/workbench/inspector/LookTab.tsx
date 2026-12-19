@@ -26,7 +26,7 @@ function setSenses(person: Person, senses: Senses): void {
   else person.senses = senses;
 }
 
-function Body({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+export function BodyCard({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const senses: Senses = person.senses ?? { body: "human" };
   // Picking a look also sets how the body hears; the hearing can still be changed on its own.
   const wear = (look: BodyLookId | undefined): void => editAgent(person.id, (agent) => {
@@ -73,7 +73,7 @@ function Body({ society, person }: { society: Society; person: Person }): React.
 export function LookTab({ society, person, data }: { society: Society; person: Person; data: LibraryWorkspace }): React.JSX.Element {
   return (
     <PanelBody label="Look">
-      <Section title="Body" label="Body"><Body society={society} person={person} /></Section>
+      <Section title="Body" label="Body"><BodyCard society={society} person={person} /></Section>
       {isSimulation(society) && <Section title="Appearance" label="Appearance"><AppearancePicker person={person} /></Section>}
       <ToolsPanel s={society} n={person as GraphNode} data={data} />
     </PanelBody>

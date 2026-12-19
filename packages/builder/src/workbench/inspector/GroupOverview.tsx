@@ -1,12 +1,13 @@
-// A group's Overview tab: its name, purpose, colour, who leads it and which group it is part of, edited in place, with
-// the ways to look at it and, quietly at the end, the buttons that remove it.
+// A group's Overview tab: V33 Place/Group hero card (interior toggle, focus, chat, residents strip),
+// inline editable details (name, purpose, colour, leader, parent), and removal actions at the end.
 import * as React from "react";
 import {
-  COLORS, children, descendants, isOrganization, isPerson, placeMembers, staffHomeOf, tone, type Society, type Team,
+  COLORS, children, descendants, isHousehold, isOrganization, isPerson, placeMembers, staffHomeOf, tone, type Society, type Team,
 } from "@noopolis/model";
 import { Action, Card, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
-import { editProject } from "../shared/index.ts";
+import { Avatar, closeOpenInterior, editProject, hasChat, useOpenInterior } from "../shared/index.ts";
 import { removeGroup } from "./group-removal.ts";
+import { groupKindTitle } from "./place-kind.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const colourNames: Record<string, string> = { blue: "Blue", coral: "Coral", green: "Green", gold: "Gold" };
@@ -34,10 +35,54 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
   const parents = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id)
     && (group.id === team.parentId || !staffHomeOf(s, group)))];
   const remove = (withPeople: boolean) => (): void => editProject((society) => removeGroup(society, team.id, withPeople), { redraw: true, undo: true });
-  // A household's or team's people can go with it; an organization already takes the people who belong only to it.
   const takesPeople = !isOrganization(team) && placeMembers(s, team).length;
-  // Removing sits quietly at the end of the tab, never in the corner where Add was just pressed.
+  const openInterior = useOpenInterior();
+  const canInterior = showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park";
+  const interiorOpen = canInterior && openInterior === team.id;
+  const chatAvailable = hasChat(s, team);
+  const kindLabel = groupKindTitle(team);
+  const countWord = isHousehold(team) ? (people.length === 1 ? "resident" : "residents") : (people.length === 1 ? "member" : "members");
+
   return <PanelBody label="Overview">
+    <div className={"v33-place-hero " + tone(s, team)}>
+      <div className="v33-place-hero-head">
+        <strong>{kindLabel}</strong>
+        <span className="v33-place-count">{people.length} {countWord}</span>
+      </div>
+      <small className="v33-place-status">
+        {interiorOpen ? "Interior open · Use the floor selector to switch storeys" : team.description || "Inspect interior, focus camera, or edit below"}
+      </small>
+      <div className="v33-place-actions">
+        {canInterior && (
+          interiorOpen ? (
+            <button type="button" className="button outline" onClick={closeOpenInterior}>
+              <Icon name="x" />
+              <span>Close interior</span>
+            </button>
+          ) : (
+            <Action action="visit-place" label="Show inside" icon="open" className="button outline" id={team.id} canvas />
+          )
+        )}
+        <Action action="focus" label="Focus on it" icon="fit" className="button outline" id={team.id} canvas />
+        {chatAvailable && <Action action="chat" label="Chat" icon="chat" className="button outline" id={team.id} />}
+      </div>
+      {people.length > 0 && (
+        <div className="v33-resident-strip" role="list" aria-label={isHousehold(team) ? "Residents" : "Members"}>
+          {people.slice(0, 6).map((person) => (
+            <button key={person.id} type="button" role="listitem" className="v33-resident-pill" data-action="select" data-id={person.id}>
+              <Avatar society={s} agent={person} />
+              <span className="t-clip">{person.name}</span>
+            </button>
+          ))}
+          {people.length > 6 && (
+            <button type="button" className="v33-resident-more" data-action="tab" data-id="members">
+              +{people.length - 6} more
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+
     <Section title="About">
       <Card>
         <Row label="Name" htmlFor="group-name">
@@ -70,12 +115,8 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
         </Row>
       </Card>
     </Section>
-    <Section title="See it">
+    <Section title="Structure">
       <div className={"group-views " + tone(s, team)}>
-        {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && (
-          <Action action="visit-place" label="Show inside" icon="open" className="button outline" id={team.id} canvas />
-        )}
-        <Action action="focus" label="Focus on it" icon="fit" className="button outline" id={team.id} canvas />
         <Action action="new-team" label="Add a group inside" icon="plus" className="button subtle" id={team.id} canvas />
       </div>
     </Section>
