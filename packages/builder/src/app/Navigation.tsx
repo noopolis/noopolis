@@ -6,6 +6,7 @@ import { isSummitReplay } from "../simulation/summit/index.ts";
 import { type IconName } from "@noopolis/ui";
 import { Action, Icon } from "@noopolis/ui/react";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { TopBarProjectMenu } from "./TopBarProjectMenu.tsx";
 
 type PageLink = [page: BuilderPage, icon: IconName, name: string];
 const workspaceLinks: PageLink[] = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
@@ -107,13 +108,8 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
         <b>Noopolis</b>
       </AppLink>
       {children}
-      {editing && (
-        <div className="topbar-project">
-          <span className="project-nameplate" title={editing.name}>
-            {editing.name}
-          </span>
-        </div>
-      )}
+      {editing && <span className="topbar-slash" aria-hidden="true" />}
+      {editing && <TopBarProjectMenu project={editing} ui={ui} />}
       {ui.page === "map" && <ViewPicker ui={ui} />}
       {editing && (
         <div className="header-actions">
@@ -143,6 +139,16 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
           )}
           <TopAction action="export" label="Export" icon="export" className="outline" />
           <TopAction action="send-github" label="GitHub" title="Send project to GitHub" icon="code" className="outline" />
+          <button
+            type="button"
+            className="button project-action outline v33-settings-btn"
+            data-action="app-settings"
+            data-id="general"
+            aria-label="App settings"
+            title="Settings and Providers"
+          >
+            <Icon name="cog" />
+          </button>
           {/* Theme toggle hidden while Dark mode is the default; Light theme tokens remain intact in colors.css. */}
         </div>
       )}
