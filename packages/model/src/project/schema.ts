@@ -195,6 +195,10 @@ export const personSchema = z.looseObject({
   civicRole: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
   // The body this person wears in the world, over the world's mix (skins/body-looks.ts). Looks only.
   bodyLook: bodyLookIdSchema.optional(),
+  // The authored character a person body wears, by its id in the builder's character catalog ("almagro/mara": a
+  // noopolis.person-glb.v1 model). Drawn once it loads; the person look stands in until then and wherever it is
+  // missing. Looks only.
+  character: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/).optional(),
   // How a person body looks: hair, skin, glasses and clothes colours, picked or described (appearance.ts). Looks only.
   appearance: appearanceSchema.optional(),
   // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
