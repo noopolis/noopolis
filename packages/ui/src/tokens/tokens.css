@@ -8,6 +8,7 @@
   /* Type scale. Every font size in every stylesheet is one of these; builder styles/stylesheets.test.ts rejects any other. 12px is the floor (readability). */
   --text-sm: 12px; /* secondary text */
   --text-md: 14px; /* body, labels and titles */
+  --text-label: 13px; /* V33 panel captions and compact labels */
   --text-lg: 16px;
   --text-xl: 20px;
   --text-2xl: 24px;

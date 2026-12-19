@@ -147,6 +147,14 @@
   --v33-status-live: #8edfc0;
   --v33-cta-bg: #f1eee9;
   --v33-cta-ink: #171c23;
+  /* V33 Build panel and inspectors (builder styles/v33-configurators.css, v33-sheets.css). */
+  --v33-ink: #f2f6fc;
+  --v33-muted: #b2becd;
+  --v33-photo-veil: rgb(16 32 57 / 0.53);
+  --v33-system-fill: rgb(100 200 255 / 0.14);
+  --v33-system-line: #bae2ff;
+  --v33-system-node: #ace1ff;
+  --v33-system-node-ring: #21334a;
 
   /* Aliases kept for existing stylesheets. */
   --ink: var(--text-strong);
@@ -299,6 +307,13 @@
   --v33-status-live: #007375;
   --v33-cta-bg: #181a20;
   --v33-cta-ink: #f6f5f0;
+  --v33-ink: #171920;
+  --v33-muted: #494e5c;
+  --v33-photo-veil: rgb(232 236 244 / 0.42);
+  --v33-system-fill: rgb(43 84 189 / 0.14);
+  --v33-system-line: #2b54bd;
+  --v33-system-node: #4970d4;
+  --v33-system-node-ring: #ffffff;
 }
 
 /* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */

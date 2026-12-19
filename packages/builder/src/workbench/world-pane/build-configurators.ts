@@ -4,17 +4,15 @@ import { governmentPlaceKinds, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 
 export type BuildCategoryId = "office" | "home" | "shop" | "person" | "government" | "systems";
-export type BuildTone = "blue" | "green" | "amber";
 
 export interface BuildCategory {
   id: BuildCategoryId;
   label: string;
   /** A short live preview of what the world already has, such as "20 homes". */
   summary: string;
-  /** What choosing the category does, in a few words. */
+  /** The caption under the label, as the V33 Build panel words it. */
   hint: string;
   icon: IconName;
-  tone: BuildTone;
   /** The `data-action` the tile dispatches, and its optional `data-id` and `data-tab`. */
   action: "shelf" | "government" | "world-mode";
   actionId?: string;
@@ -64,23 +62,23 @@ export function buildCategories(project: Society, support: BuildWorldSupport): B
     ? [c.civic ? plural(c.civic, "hall") : "", c.rules ? plural(c.rules, "rule") : ""].filter(Boolean).join(" · ")
     : "No government yet";
   return [
-    { id: "office", label: "Office", summary: plural(c.offices, "workplace"), hint: "Sites and teams", icon: "org", tone: "blue",
+    { id: "office", label: "Office", summary: plural(c.offices, "workplace"), hint: "Sites & teams", icon: "org",
       action: "shelf", tab: "organizations" },
-    { id: "home", label: "Home", summary: plural(c.homes, "home"), hint: "Living space", icon: "home", tone: "green",
+    { id: "home", label: "Home", summary: plural(c.homes, "home"), hint: "Living space", icon: "home",
       action: "shelf", tab: "families" },
     support.houses
-      ? { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefronts and daily places", icon: "marketplace",
-        tone: "amber", action: "world-mode", actionId: "edit", tab: "places" }
-      : { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefronts and goods", icon: "marketplace",
-        tone: "amber", action: "shelf", tab: "organizations" },
-    { id: "person", label: "Person", summary: plural(c.people, "resident"), hint: "New resident", icon: "person", tone: "blue",
+      ? { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefront", icon: "marketplace",
+        action: "world-mode", actionId: "edit", tab: "places" }
+      : { id: "shop", label: "Shop", summary: plural(c.shops, "shop"), hint: "Storefront", icon: "marketplace",
+        action: "shelf", tab: "organizations" },
+    { id: "person", label: "Person", summary: plural(c.people, "resident"), hint: "New resident", icon: "person",
       action: "shelf", tab: "agents" },
-    { id: "government", label: "Government", summary: government, hint: "Constitution and roles", icon: "bank", tone: "green",
+    { id: "government", label: "Government", summary: government, hint: "Add features", icon: "bank",
       action: "government" },
     support.transit
-      ? { id: "systems", label: "Systems", summary: "Transit and services", hint: "City services", icon: "bus", tone: "amber",
+      ? { id: "systems", label: "Systems", summary: "Transit and services", hint: "City services", icon: "layers",
         action: "world-mode", actionId: "edit", tab: "transit" }
-      : { id: "systems", label: "Systems", summary: "World systems", hint: "Weather, clock and transport", icon: "layers", tone: "amber",
+      : { id: "systems", label: "Systems", summary: "World systems", hint: "City services", icon: "layers",
         action: "shelf", tab: "simulation" },
   ];
 }

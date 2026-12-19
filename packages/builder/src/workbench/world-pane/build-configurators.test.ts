@@ -31,6 +31,7 @@ describe("V33 Build configurators", () => {
     const categories = buildCategories(project, { houses: true, transit: true });
     assert.deepEqual(categories.map((c) => c.id), ["office", "home", "shop", "person", "government", "systems"]);
     assert.deepEqual(categories.map((c) => c.summary), ["1 workplace", "2 homes", "1 shop", "1 resident", "1 hall", "Transit and services"]);
+    assert.deepEqual(categories.map((c) => c.hint), ["Sites & teams", "Living space", "Storefront", "New resident", "Add features", "City services"]);
   });
 
   test("street worlds open shops and systems in the world builder, other worlds in the Add panel", () => {

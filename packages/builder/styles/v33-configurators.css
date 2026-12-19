@@ -1,37 +1,66 @@
 /* V33 Slice 3: Build configurator tiles in the Build dock, and the World builder as a V33 docked sheet with a live
    preview card. All colours, font sizes and font weights resolve through @noopolis/ui tokens. */
 
-/* Build dock: six visual category tiles. */
-.v33-build-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+/* Build mode (V33 build.jpg): while Build is open the Find, Build and Measure bar gives its place to the Building
+   bar, and the Add shelf hangs from it with the six illustrated categories. Measures from Design-Board v31-build.css
+   and v33.css: a 380px shelf, 10px padding, 2 columns 7px apart, 65px pictures. */
+.v33-tools-host[data-v33-open-tool="build"] .v33-tools-bar { visibility: hidden; }
+.v33-dock-panel.v33-tool-dock-build {
+  width: auto !important; max-width: calc(100vw - 2 * var(--space-3));
+  margin-top: calc(-1 * var(--v33-build-lift, 0px));
+  overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none;
+}
+.v33-build { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; color: var(--v33-ink); }
+.v33-build small { display: block; color: var(--v33-muted); font-size: var(--text-label); font-weight: var(--weight-medium); line-height: 1.3; }
+.v33-build-mode, .v33-build-shelf {
+  border: 1px solid var(--v33-line); background: var(--v33-panel); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+}
+.v33-build-mode {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-md);
+  font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight);
+}
+.v33-build-state { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); }
+.v33-build-state > .icon { width: 18px; height: 18px; color: var(--v33-tool-build); }
+.v33-build-state small { font-size: var(--text-sm); line-height: 1.25; }
+.v33-build-done {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding-inline: var(--space-3);
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-accent); color: var(--v33-accent-ink);
+  font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-build-done .icon { width: 18px; height: 18px; }
+.v33-build-done:focus-visible, .v33-build-tile:focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+.v33-build-shelf {
+  display: grid; gap: 6px; width: 380px; max-width: 100%; min-height: 0; overflow: auto; padding: 10px;
+  border-top: 2px solid var(--v33-attach-border); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-lg) var(--radius-lg);
+}
+.v33-build-head { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--v33-line); }
+.v33-build-head strong { font-size: var(--text-lg); font-weight: var(--weight-heavy); line-height: 1.3; }
+.v33-build-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .v33-build-tile {
-  --tile-bg: var(--v33-tile-blue-bg);
-  --tile-ink: var(--v33-tile-blue-ink);
-  display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); place-items: stretch; justify-content: stretch;
-  overflow: hidden; min-height: 108px; padding: 0;
-  border: 1px solid var(--v33-line); border-radius: var(--radius-md);
-  background: var(--soft); color: var(--ink-strong); text-align: left; cursor: pointer;
-  transition: background .15s, border-color .15s, transform .15s;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-1);
+  overflow: hidden; padding: 0 0 7px; border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--v33-raised); color: var(--v33-ink); text-align: left; cursor: pointer;
+  font-size: var(--text-md); font-weight: var(--weight-strong); line-height: 1.3;
 }
-.v33-build-tile[data-tone="green"] { --tile-bg: var(--v33-tile-green-bg); --tile-ink: var(--v33-tile-green-ink); }
-.v33-build-tile[data-tone="amber"] { --tile-bg: var(--v33-tile-amber-bg); --tile-ink: var(--v33-tile-amber-ink); }
-.v33-build-tile:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
-.v33-build-tile:focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
-.v33-build-art {
-  position: relative; display: grid; place-items: center; height: 40px;
-  background:
-    radial-gradient(circle at 22% 30%, var(--v33-highlight-top), transparent 42%),
-    linear-gradient(135deg, var(--tile-bg), var(--v33-well));
-  border-bottom: 1px solid var(--v33-line); color: var(--tile-ink);
+.v33-build-tile:hover { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.v33-build-photo {
+  grid-column: 1 / -1; height: 65px; background: center / cover no-repeat;
+  mask-image: linear-gradient(black 80%, transparent);
 }
-.v33-build-art .icon { width: 24px; height: 24px; }
-.v33-build-copy { display: grid; align-content: start; gap: 1px; min-width: 0; padding: var(--space-2); }
-.v33-build-copy b { font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
-.v33-build-copy small, .v33-build-copy em {
-  font-size: var(--text-sm); font-weight: var(--weight-regular); font-style: normal; line-height: var(--leading-tight);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.v33-build-copy small { color: var(--text-muted); }
-.v33-build-copy em { margin-top: 3px; color: var(--ink-soft); font-weight: var(--weight-medium); }
+.v33-build-tile[data-build-category="office"] .v33-build-photo { background-image: url("../src/assets/build-third.webp"); background-size: 170%; background-position: 0 29%; }
+.v33-build-tile[data-build-category="home"] .v33-build-photo { background-image: url("../src/assets/build-home-de-vries.webp"); }
+.v33-build-tile[data-build-category="shop"] .v33-build-photo { background-image: url("../src/assets/build-herengracht-bank.webp"); background-size: 140%; background-position: 55% 52%; }
+.v33-build-tile[data-build-category="person"] .v33-build-photo { background-image: url("../src/assets/build-third.webp"); background-size: 230%; background-position: 73% 98%; }
+.v33-build-tile[data-build-category="government"] .v33-build-photo { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-build-tile[data-build-category="systems"] .v33-build-photo { background-image: url("../src/assets/build-sky.webp"); }
+.v33-build-photo svg { display: block; width: 100%; height: 100%; background: var(--v33-photo-veil); }
+.v33-build-photo path { fill: var(--v33-system-fill); stroke: var(--v33-system-line); stroke-width: 2; }
+.v33-build-photo circle { fill: var(--v33-system-node); stroke: var(--v33-system-node-ring); stroke-width: 2; }
+.v33-build-copy { min-width: 0; padding-left: var(--space-3); }
+.v33-build-copy b { display: block; font-weight: var(--weight-strong); }
+.v33-build-copy small { font-size: var(--text-sm); }
+.v33-build-tile > .icon { width: 18px; height: 18px; margin-right: var(--space-3); color: var(--v33-accent); }
 
 /* World builder as a V33 docked sheet. */
 .inspector.world-builder-drawer.v33-builder-sheet {
@@ -82,11 +111,17 @@
 .wb-section-card small { font-size: var(--text-sm); color: var(--text-muted); }
 
 @media (max-width: 600px) {
-  .v33-build-tile { min-height: 96px; }
-  .v33-build-art { height: 36px; }
-  .v33-build-art .icon { width: 20px; height: 20px; }
-  .v33-build-copy { padding: var(--space-1) var(--space-2) var(--space-2); }
-  .v33-build-copy small { display: none; }
+  .v33-dock-panel.v33-tool-dock-build { left: var(--space-2) !important; max-width: calc(100vw - var(--space-4)); }
+  .v33-build-mode { font-size: var(--text-label); }
+  .v33-build-state { gap: var(--space-1); padding-inline: var(--space-1); }
+  .v33-build-done { padding-inline: var(--space-2); }
+  .v33-build-done .icon { display: none; }
+  .v33-build-shelf { width: calc(100vw - var(--space-4)); padding: var(--space-2); }
+  .v33-build-head { padding: 0 var(--space-1) var(--space-2); }
+  .v33-build-tile { display: flex; align-items: center; justify-content: flex-start; gap: 0; padding: 0; }
+  .v33-build-photo { flex: none; width: 65px; height: 65px; mask-image: linear-gradient(90deg, black 75%, transparent); }
+  .v33-build-copy { padding-left: var(--space-1); font-size: var(--text-label); }
+  .v33-build-tile > .icon { display: none; }
   .wb-preview { padding: var(--space-2); }
 }
 

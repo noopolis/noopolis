@@ -1,20 +1,21 @@
-// The V33 Build dock: six visual configurator tiles (office, home, shop, person, government, systems) with live
-// summaries of what the world holds, then the world tools every earlier Build panel offered.
+// The V33 Build panel (Design-Board v33-desktop-build.jpg): the Building bar with its Done button takes the World
+// tools bar's place, and the Add shelf below it offers six illustrated categories. Each tile opens the existing
+// editor for its category; the world's live count stays in the tile's accessible name.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { populationInfo, readWorldTransport } from "../../simulation/world/index.ts";
 import type { ProjectView } from "../shared/index.ts";
-import { buildCategories, countBuild, type BuildWorldSupport } from "./build-configurators.ts";
+import { populationInfo, readWorldTransport } from "../../simulation/world/index.ts";
+import { buildCategories, type BuildWorldSupport } from "./build-configurators.ts";
 
 export interface BuildDockProps {
   project: Society;
-  ui: ProjectView;
-  /** The street world offers road and walkway interventions. */
-  hasIntervene: boolean;
   close(): void;
-  /** Opens the street's Intervene tools. */
-  intervene(): void;
+  /** Still passed by the tools bar. The tiles reach Edit world (Shop, Systems), the Add panel (Office, Home,
+   * Person) and Government, so the panel no longer lists these as rows. */
+  ui?: ProjectView;
+  hasIntervene?: boolean;
+  intervene?(): void;
 }
 
 function worldSupport(project: Society): BuildWorldSupport {
@@ -28,85 +29,99 @@ function worldSupport(project: Society): BuildWorldSupport {
   }
 }
 
-export function BuildDock({ project, ui, hasIntervene, close, intervene }: BuildDockProps): React.JSX.Element {
+const PLAYING = '[aria-label="Pause live simulation"]';
+
+/** Whether the live run beside this panel is playing, read from the playback bar's own Play/Pause button. */
+function useRunPlaying(node: React.RefObject<HTMLElement | null>): boolean {
+  const [playing, setPlaying] = React.useState(false);
+  React.useEffect(() => {
+    const pane = node.current?.closest<HTMLElement>(".map-panel");
+    if (!pane) return;
+    const read = (): void => setPlaying(!!pane.querySelector(PLAYING));
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(pane, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-label"] });
+    return () => watch.disconnect();
+  }, [node]);
+  return playing;
+}
+
+/** Lifts the panel over the World tools bar it replaces, by that bar's own height. */
+function useLift(node: React.RefObject<HTMLElement | null>): void {
+  React.useLayoutEffect(() => {
+    const dock = node.current?.closest<HTMLElement>(".v33-tool-dock-build");
+    const bar = dock?.closest(".v33-tools-host")?.querySelector<HTMLElement>(".v33-tools-bar");
+    if (!dock || !bar) return;
+    const lift = (): void => dock.style.setProperty("--v33-build-lift", bar.offsetHeight + "px");
+    lift();
+    const watch = new ResizeObserver(lift);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [node]);
+}
+
+function SystemsArt(): React.JSX.Element {
+  const nodes = [[22, 43], [57, 16], [94, 37], [66, 48]] as const;
+  return (
+    <svg viewBox="0 0 120 64" aria-hidden="true">
+      <path d="M22 43 57 16 94 37 66 48Z" />
+      {nodes.map(([x, y]) => <circle key={x} cx={x} cy={y} r="5" />)}
+    </svg>
+  );
+}
+
+export function BuildDock({ project, close }: BuildDockProps): React.JSX.Element {
+  const root = React.useRef<HTMLDivElement>(null);
+  const done = React.useRef<HTMLButtonElement>(null);
   const support = React.useMemo(() => worldSupport(project), [project]);
   const categories = React.useMemo(() => buildCategories(project, support), [project, support]);
-  const counts = React.useMemo(() => countBuild(project), [project]);
-  const editing = !!ui.worldBuilderOpen;
+  const playing = useRunPlaying(root);
+  useLift(root);
+  React.useEffect(() => { done.current?.focus({ preventScroll: true }); }, []);
+  const finish = (): void => {
+    const tool = root.current?.closest(".v33-tools-host")?.querySelector<HTMLElement>('[data-v33-tool="build"]');
+    close();
+    requestAnimationFrame(() => tool?.focus({ preventScroll: true }));
+  };
   return (
-    <>
-      <header className="v33-dock-head">
-        <div className="v33-dock-titles">
-          <strong>Add to {project.name}</strong>
-          <small>Choose a category · {counts.people} people · {counts.homes + counts.offices + counts.shops + counts.civic} places</small>
-        </div>
-        <button type="button" className="v33-dock-close" aria-label="Close Build" onClick={close}>
-          <Icon name="x" />
+    <div ref={root} className="v33-build">
+      <div className="v33-build-mode" role="group" aria-label="Build mode">
+        <span className="v33-build-state">
+          <Icon name="cube" />
+          <span>Building<small>{playing ? "Run live" : "Run paused"}</small></span>
+        </span>
+        <button ref={done} type="button" className="v33-build-done" onClick={finish}>
+          <Icon name="check" />Done
         </button>
-      </header>
-      <div className="v33-dock-body">
-        <div className="v33-build-tiles" role="group" aria-label="Build categories">
+      </div>
+      <div className="v33-build-shelf">
+        <header className="v33-build-head">
+          <strong>Add to {project.name}</strong>
+          <small>Choose a category</small>
+        </header>
+        <nav className="v33-build-tiles" aria-label="Build categories">
           {categories.map((category) => (
             <button
               key={category.id}
               type="button"
               className="v33-build-tile"
               data-build-category={category.id}
-              data-tone={category.tone}
               data-action={category.action}
               data-id={category.actionId}
               data-tab={category.tab}
               onClick={close}
             >
-              <span className="v33-build-art" aria-hidden="true"><Icon name={category.icon} /></span>
+              <span className="v33-build-photo" aria-hidden="true">{category.id === "systems" && <SystemsArt />}</span>
               <span className="v33-build-copy">
                 <b>{category.label}</b>
                 <small>{category.hint}</small>
-                <em>{category.summary}</em>
+                <span className="ui-sr-only">{category.summary}</span>
               </span>
+              <Icon name={category.icon} />
             </button>
           ))}
-        </div>
-        <div className="v33-dock-group" role="group" aria-label="World tools">
-          <button
-            type="button"
-            className="v33-dock-row"
-            data-action="world-mode"
-            data-id={editing ? "live" : "edit"}
-            aria-pressed={editing}
-            onClick={close}
-          >
-            <i><Icon name="edit" /></i>
-            <span>
-              <b>{editing ? "Exit Edit world" : "Edit world"}</b>
-              <small>{editing ? "Resume live simulation" : "Population, transit, places and routines"}</small>
-            </span>
-            <Icon name="right" />
-          </button>
-          {hasIntervene && (
-            <button type="button" className="v33-dock-row" onClick={() => { close(); intervene(); }}>
-              <i><Icon name="road" /></i>
-              <span><b>Close road or walkway</b><small>Street interventions while paused or live</small></span>
-              <Icon name="right" />
-            </button>
-          )}
-          <button type="button" className="v33-dock-row" data-action="shelf" onClick={close}>
-            <i><Icon name="plus" /></i>
-            <span><b>Add to society</b><small>People, groups, places, and tools</small></span>
-            <Icon name="right" />
-          </button>
-          <button type="button" className="v33-dock-row" data-action="government" onClick={close}>
-            <i><Icon name="document" /></i>
-            <span><b>Government &amp; rules</b><small>Civic seats, roles, and laws</small></span>
-            <Icon name="right" />
-          </button>
-          <button type="button" className="v33-dock-row" data-action="outline" onClick={close}>
-            <i><Icon name="layers" /></i>
-            <span><b>Project outline</b><small>Skin, behavior, and hierarchy</small></span>
-            <Icon name="right" />
-          </button>
-        </div>
+        </nav>
       </div>
-    </>
+    </div>
   );
 }
