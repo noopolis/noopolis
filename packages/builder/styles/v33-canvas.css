@@ -1,0 +1,61 @@
+/* V33 Slice 4: the Team graph canvas, its Add palette and the Split view on the same surfaces as the World view:
+   panel fills, hairline borders, selected fill and ring, docked sheet. Nodes, wires and group colours stay as they
+   are, so a group reads the same in every view. Tokens only. */
+
+/* Floating canvas controls wear the world tools bar's panel. */
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) {
+  gap: 2px; padding: var(--space-1); border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--v33-panel); box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow); backdrop-filter: var(--glass-blur);
+}
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) .icon-btn {
+  width: 32px; height: 32px; padding: 7px; border-radius: var(--radius-sm); color: var(--ink-strong);
+}
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) .icon-btn:hover { background: var(--soft); }
+.editor-deck [data-pane="canvas"] .stage-tools .on { background: var(--v33-selected); color: var(--ink-strong); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.editor-deck [data-pane="canvas"] .stage-tools i { background: var(--v33-line); }
+.editor-deck [data-pane="canvas"] .canvas-tools [data-zoom] {
+  min-width: 48px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-strong);
+}
+.editor-deck [data-pane="canvas"] .canvas-tools [data-zoom]:hover { background: var(--soft); }
+.editor-deck [data-pane="canvas"] .gesture-hint {
+  padding: var(--space-1) var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-pill);
+  background: var(--v33-panel); color: var(--text-muted); font-size: var(--text-sm); backdrop-filter: var(--glass-blur);
+}
+.editor-deck [data-pane="canvas"] .gesture-hint i { background: var(--text-muted); }
+
+/* The opened group's header and the agents strip are the world's top and bottom chrome. */
+.editor-deck [data-pane="canvas"] > .map-title { background: var(--v33-header); border-bottom: 1px solid var(--v33-line); }
+.editor-deck [data-pane="canvas"] > .map-title .canvas-heading { color: var(--ink-strong); }
+.editor-deck [data-pane="canvas"] > .map-title p { color: var(--text-muted); }
+.editor-deck [data-pane="canvas"] > .cast-strip { background: var(--v33-header); border-top: 1px solid var(--v33-line); }
+.editor-deck [data-pane="canvas"] > .cast-strip .cast-caption small { background: var(--v33-raised); color: var(--ink-strong); }
+.editor-deck [data-pane="canvas"] > .cast-strip .cast-btn:hover { box-shadow: 0 0 0 2px var(--v33-selected-ring); }
+
+/* Split: one seam in the V33 line colour with the accent on the joint, so both panes read as one app. */
+.editor-deck[data-view="split"] [data-pane="canvas"] { border-left: 1px solid var(--v33-line); box-shadow: inset 1px 0 var(--v33-highlight-top); }
+.editor-deck[data-view="split"] [data-pane="canvas"] > .map-title { box-shadow: inset 2px 0 var(--v33-attach-border); }
+@media (max-width: 715px) {
+  .editor-deck[data-view="split"] [data-pane="canvas"] { border-left: 0; border-top: 1px solid var(--v33-line); box-shadow: none; }
+}
+
+/* The Add palette docks as a V33 sheet. */
+.shell .inspector.component-palette {
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet);
+  box-shadow: var(--v33-shadow); backdrop-filter: var(--glass-blur);
+}
+.component-palette .palette-head { border-bottom: 1px solid var(--v33-line); background: transparent; }
+.component-palette .palette-body { border-top-color: var(--v33-line); }
+.component-palette .ds-rail { border-right-color: var(--v33-line); }
+.component-palette .ds-rail button.current { color: var(--ink-strong); background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.component-palette .palette-search { border-color: var(--v33-line); background: var(--v33-well); }
+.component-palette .palette-search:focus-within { border-color: var(--v33-attach-border); }
+.component-palette .palette-target .ui-dropdown-trigger { border-color: var(--v33-line); background: var(--v33-raised); }
+.component-palette .palette-kinds { background: var(--v33-sheet); }
+.component-palette .palette-kinds button[aria-pressed="true"] { color: var(--ink-strong); background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.component-palette .palette-entry { border: 1px solid transparent; border-radius: var(--radius-md); }
+.component-palette .palette-entry:hover, .component-palette .palette-entry:focus-visible { border-color: var(--v33-line); background: var(--soft-hover); }
+.component-palette .palette-entry .dock-card-art { border-radius: var(--radius-sm); }
+.component-palette .palette-entry.icon-art .dock-card-art { background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); }
+
+/* A group's kind label keeps its group colour at full strength, so it reads at WCAG AA on light group fills too. */
+.editor-deck [data-pane="canvas"] .group-title small { opacity: 1; }
