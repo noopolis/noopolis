@@ -24,7 +24,7 @@ import type { PompeiiHouse } from "./pompeii-house-plan.ts";
 import { drawPompeiiWorkAndBathFittings } from "./pompeii-work-house-fittings.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", bronze = "#5c6858", red = "#9e3824", marble = "#ece4d4";
+const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", red = "#9e3824", marble = "#ece4d4";
 
 function poet(m: CitySolids, id: string, cutaway: boolean): void {
   for (const [room, x, z, w, d] of [["3", -.9, -3.69, 5.62, 8.29], ["8", -1.82, 3.04, 4.27, 3.45], ["15", 8.31, 10.69, 5.03, 5.11]] as const) {

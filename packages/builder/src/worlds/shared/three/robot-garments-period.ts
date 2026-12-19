@@ -121,9 +121,9 @@ export function drawPeriodHeadwear(mesh: MeshSink, kind: PeriodHeadwear, width: 
   shell(mesh, "y", [[-.012, y, 0, .205, width * 1.06], [-.012, y + .08, 0, .2, width * 1.08], [-.02, y + .15, 0, .16, width * .9]], bronze, 12, .6);
   mesh.face([[-.17, y + .02, -width], [-.17, y + .02, width], [-.27, y - .1, width * .8], [-.27, y - .1, -width * .8]], bronze, .8);
   if (kind === "galea") {
-    mesh.box(-.02, y + .16, 0, .1, .04, .03, "#9a3b2f");
+    mesh.box(-.02, y + .12, 0, .1, .04, .03, "#9a3b2f");
     return;
   }
   mesh.face([[.2, y + .01, -width * .9], [.2, y + .01, width * .9], [.3, y - .02, width * .7], [.3, y - .02, -width * .7]], bronze);
-  mesh.box(-.02, y + .15, 0, .26, .07, .028, "#9a3b2f");
+  mesh.box(-.02, y + .1, 0, .26, .07, .028, "#9a3b2f");
 }
