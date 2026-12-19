@@ -4,7 +4,7 @@
 // `customLook` returns. Adults only: a minor never wears a custom base. Looks only.
 import { isMinor } from "./age.ts";
 import { appearanceSchema, CLOTHES_COLORS, HAIR_COLORS, SKIN_TONES, type Appearance, type ClothesColorId, type HairColorId, type SkinToneId } from "./appearance.ts";
-import { BODY_CONTROLS, FACE_CONTROLS, HAIR_CUTS, IDENTITY_COUNT, IDENTITY_LIMIT, WEAR_SLOTS, type BodyControl, type FaceControl, type HairCut,
+import { BODY_CONTROLS, FACE_CONTROLS, HAIR_CUTS, IDENTITY_COUNT, IDENTITY_LIMIT, IDENTITY_REACH, WEAR_SLOTS, type BodyControl, type FaceControl, type HairCut,
   type WearLayer, type WearSlot } from "./appearance-shape.ts";
 import type { Person } from "./schema.ts";
 
@@ -102,6 +102,8 @@ export function customLook(person: Pick<Person, "id" | "character" | "appearance
   const a = person.appearance ?? {}, look = seededLook(lookSeed(person), person.character);
   for (const c of FACE_CONTROLS) look.face[c] = a.face?.[c] ?? look.face[c];
   if (a.face?.identity) look.identity = [...a.face.identity];
+  const reach = Math.hypot(...look.identity);
+  if (reach > IDENTITY_REACH) look.identity = look.identity.map((v) => v * IDENTITY_REACH / reach);
   for (const c of BODY_CONTROLS) look.body[c] = a.body?.[c] ?? look.body[c];
   if (a.skin) look.skin = SKIN_TONES[a.skin];
   look.shade = a.complexion?.shade ?? look.shade;

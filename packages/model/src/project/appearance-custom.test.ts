@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appearanceOf, appearanceSchema, type Appearance } from "./appearance.ts";
 import { customLook, seededLook, seedOf, withCustom } from "./appearance-custom.ts";
-import { FACE_CONTROLS, IDENTITY_COUNT } from "./appearance-shape.ts";
+import { FACE_CONTROLS, IDENTITY_COUNT, IDENTITY_LIMIT, IDENTITY_REACH } from "./appearance-shape.ts";
 
 const adult = { id: "anneke", character: "custom/woman", age: 34 } as const;
 
@@ -62,6 +62,16 @@ describe("saved appearances", () => {
     expect(appearanceSchema.safeParse({ face: { jaw: 2 } }).success).toBe(false);
     expect(appearanceSchema.safeParse({ face: { identity: [1] } }).success).toBe(false);
     expect(appearanceSchema.safeParse({ hairCut: "mohawk" }).success).toBe(false);
+  });
+});
+
+describe("identity reach", () => {
+  it("keeps every seeded identity and scales longer saved ones down to the reach", () => {
+    for (let seed = 0; seed < 2000; seed++) expect(Math.hypot(...seededLook(seed, "custom/man").identity)).toBeLessThan(IDENTITY_REACH);
+    const all = Array<number>(IDENTITY_COUNT).fill(IDENTITY_LIMIT);
+    const look = customLook({ id: "x", character: "custom/man", age: 30, appearance: { face: { identity: all } } });
+    expect(Math.hypot(...(look?.identity ?? []))).toBeCloseTo(IDENTITY_REACH);
+    expect(look?.identity[0]).toBeCloseTo(IDENTITY_REACH / Math.sqrt(IDENTITY_COUNT));
   });
 });
 

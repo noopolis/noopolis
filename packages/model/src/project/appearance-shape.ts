@@ -23,6 +23,9 @@ export const BODY_CONTROL_NAMES: Readonly<Record<BodyControl, string>> = {
 export const IDENTITY_COUNT = 12;
 /** The largest identity weight a seed or a save may give. */
 export const IDENTITY_LIMIT = 2.5;
+/** The longest identity a look may draw: just past the longest of 10,000 seeds (5.2). Longer saved weights scale down
+ * to it, so no face reaches shapes the neck join was not built for. */
+export const IDENTITY_REACH = 5.5;
 
 /** The hair cuts the customizable bases carry, by the CC0 hair asset each names. */
 export const HAIR_CUTS = ["bob02", "ponytail01", "short02", "short03", "short03-side", "short04", "short02-swept", "bald"] as const;
