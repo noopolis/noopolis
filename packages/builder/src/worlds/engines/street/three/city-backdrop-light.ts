@@ -33,7 +33,10 @@ const WINDOW_STEP = 1.4, WINDOW_SOURCE = 190, WINDOW_REACH = 1.3, WINDOWS_LIT = 
 /** The baked light of the map's lamps and of the red-light fronts, yielded in small chunks so large maps never stall a frame. */
 export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): Generator<void, LightMap> {
   const [l, r, n, f] = map.bounds;
-  const texel = Math.max(LIGHT_TEXEL, (r - l) / (MAX_LIGHT_DIM - 1), (f - n) / (MAX_LIGHT_DIM - 1));
+  // The texel is sized for the box the city covered before a district was added, so a late district never coarsens
+  // the light of the streets that were already there.
+  const [cl, cr, cn, cf] = map.core ?? map.bounds;
+  const texel = Math.max(LIGHT_TEXEL, (cr - cl) / (MAX_LIGHT_DIM - 1), (cf - cn) / (MAX_LIGHT_DIM - 1));
   const width = Math.max(1, Math.ceil((r - l) / texel) + 1), height = Math.max(1, Math.ceil((f - n) / texel) + 1);
   const data = new Uint8Array(width * height * 4);
   yield;
