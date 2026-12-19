@@ -40,7 +40,7 @@ export const CAELIAN_SITES: readonly CaelianSite[] = [
   { id: "lateran-basilica", name: "Basilica Constantiniana", lat: 41.886, lon: 12.5058, w: 98, d: 55, deg: -12, use: "church", roof: "gabled", heightM: 31, status: "reconstructed" },
   { id: "lateran-baptistery", name: "Lateran Baptistery", lat: 41.88615, lon: 12.50429, w: 22, d: 22, deg: 0, use: "church", roof: "dome", heightM: 14, status: "reconstructed", round: 22 },
   { id: "lateran-works", name: "Lateran Works", lat: 41.8861, lon: 12.50682, w: 46, d: 40, deg: -12, use: "works", roof: "flat", heightM: 9, status: "reconstructed" },
-  { id: "castra-nova-ruin", name: "Castra Nova Equitum Singularium", lat: 41.88541, lon: 12.50626, w: 96, d: 70, deg: -12, use: "ruin", roof: "flat", heightM: 1.2, status: "guessed" },
+  { id: "castra-nova-ruin", name: "Castra Nova Equitum Singularium", lat: 41.88548, lon: 12.50626, w: 88, d: 62, deg: -12, use: "ruin", roof: "flat", heightM: 1.2, status: "guessed" },
   { id: "domus-faustae", name: "Domus Faustae", lat: 41.88665, lon: 12.50575, w: 60, d: 44, deg: -12, use: "house", roof: "hipped", heightM: 12, status: "reconstructed", court: 7 },
   { id: "amba-aradam-barracks", name: "Hadrianic Barracks at Amba Aradam", lat: 41.88273, lon: 12.503, w: 100, d: 18, deg: -18.5, use: "ruin", roof: "flat", heightM: 3, status: "excavated" },
   { id: "domus-symmachorum", name: "Domus Symmachorum", lat: 41.8852, lon: 12.4992, w: 70, d: 54, deg: 8, use: "house", roof: "hipped", heightM: 11.5, status: "reconstructed", court: 7.5 },
