@@ -328,7 +328,7 @@
   .map-panel:has(.v33-tools-host) .orbit-pane > .world-hud { top: auto; margin-top: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shell :is(button, a) { transition: none; }
+  .shell :is(button, a, select, input, textarea, .project-action) { transition: none; }
 }
 @media (max-width: 600px) {
   .shell[data-page="map"] { grid-template-rows: 86px minmax(0, 1fr) 43px; --header-height: 86px; }

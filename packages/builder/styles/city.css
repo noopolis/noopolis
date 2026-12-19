@@ -31,7 +31,7 @@
 .floor-stepper :focus-visible, .floor-landing :focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:1px; }
 .floor-landings { position:absolute; inset:0; pointer-events:none; }
 .floor-landing { position:absolute; left:0; top:0; pointer-events:auto; border-radius:5px; }
-.floor-landing button { width:23px; height:22px; font-size:var(--text-md); }
+.floor-landing button { width:24px; height:24px; font-size:var(--text-md); }
 .floor-landing::after { content:""; pointer-events:none; position:absolute; left:var(--stem-x); top:var(--stem-y); height:1px; width:var(--stem-length); background:var(--city-floor-landing-fill); box-shadow:0 1px var(--city-floor-landing-shadow); transform-origin:0 0; transform:rotate(var(--stem-angle)); }
 .city-pane .orbit-path { left: 73px; right: 138px; top: 52px; gap: 4px; }
 .city-pane .orbit-path button, .city-pane .orbit-path span { color: var(--city-button-ink-4); }

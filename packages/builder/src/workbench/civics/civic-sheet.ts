@@ -53,7 +53,7 @@ export function summarizeCivicSheet(project: Society): CivicSheetSummary {
     { key: "Government", value: civics?.government?.name || `${project.name} Council` },
     { key: "Council seats", value: council.length > 0 ? `${council.length} seated` : "None seated" },
     { key: "Active laws", value: `${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}` },
-    { key: "Scheduled changes", value: agendaCount > 0 ? `${agendaCount} queued` : "None" },
+    { key: "Upcoming agenda", value: agendaCount > 0 ? `${agendaCount} queued` : "None" },
   ];
 
   return {

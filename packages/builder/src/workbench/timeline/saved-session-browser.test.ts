@@ -47,7 +47,7 @@ async function inspect(page: Page, name: string) {
   const follow = panel.getByRole("button", { name: "Follow Stefan Becker", exact: true }).first();
   await follow.click();
   const inspector = page.locator('#inspector[data-entity="stefan-becker"]');
-  await inspector.getByRole("tab", { name: "Live", exact: true }).click();
+  await inspector.locator('button[data-action="tab"][data-id="live"]').first().click();
   const holding = inspector.getByLabel("Holding now", { exact: true });
   await holding.getByText("160", { exact: true }).waitFor();
   const profile = await inspector.locator(".pov-now").innerText();

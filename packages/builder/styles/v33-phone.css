@@ -7,7 +7,8 @@
 @media (max-width: 620px) {
   /* Full-bleed 3D world canvas so the city or interior stays generously visible above the playback bar. */
   .map-panel:has(.v33-tools-host) .orbit-pane {
-    position: relative;
+    position: absolute;
+    inset: 0;
     display: block;
   }
   .map-panel:has(.v33-tools-host) .orbit-pane > .orbit-space {
@@ -112,6 +113,10 @@
   }
 
   /* V33 Bottom Docked Inspector / Civic Sheet on phone: above tools bar (z-index 26), leaving the 3D world visible above. */
+  .shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount,
+  .shell.inspect-open[data-page="map"] .map-stage .add-wrap {
+    right: 8px;
+  }
   .show-mobile-inspector .inspector.v33-sheet {
     display: flex;
     position: fixed;
@@ -120,8 +125,8 @@
     top: auto;
     bottom: 48px;
     width: auto;
-    height: auto;
-    max-height: min(66dvh, calc(100dvh - 154px));
+    height: min(56dvh, 460px);
+    max-height: calc(100dvh - 154px);
     border-radius: var(--radius-lg);
     box-shadow: var(--v33-dock-up-shadow);
     z-index: 26;
