@@ -18,6 +18,7 @@ import { pompeiiWorkLabels } from "./pompeii-work-house-fittings.ts";
 import { pompeiiBathsOpenFinish, pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { pompeiiWorkSpec, type CutawayLabelSpec } from "./pompeii-work-registry.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
+import { pompeiiGardenLabels } from "./pompeii-garden-kit.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 export type { CutawayLabelSpec } from "./pompeii-work-registry.ts";
@@ -178,7 +179,7 @@ export function pompeiiHouseCutawayFixtures(
     }
     return builtFaces;
   };
-  const labelSpecs = customLabels ?? CURATED_CUTAWAY_LABELS[plan.id] ?? mergeLabels(plan, building);
+  const labelSpecs = [...(customLabels ?? CURATED_CUTAWAY_LABELS[plan.id] ?? mergeLabels(plan, building)), ...pompeiiGardenLabels(plan)];
   const labels: FloorFixtures["labels"] = labelSpecs.map(({ name, local: [lx, lz] }) => ({
     name,
     at: toLocal([lx, 1.35, lz]),

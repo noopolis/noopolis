@@ -2,6 +2,7 @@ import { illuminated, ringArea, type CitySolids, type Material } from "../../../
 import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
 import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
+import { drawPompeiiGardens, gardenOwnedRooms } from "./pompeii-garden-kit.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -243,15 +244,18 @@ export function pompeiiHouseMesh(
   const plaster = plan.special ? "#e5c290" : ["#e5c290", "#e2b474", "#e8d2ac", "#d6b398"][shade]!;
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
   const pavedCourts = hosp?.yardRooms?.length ? new Set(hosp.yardRooms) : undefined;
+  const gardenOwned = gardenOwnedRooms(plan);
   const m = drawHouse(plan, {
     height: plan.height, plaster, courts: plan.courts, rich: plan.special === "poet", finishes: houseFinishes,
     ...(twoLevels && { storey: 3.04 }),
     ...(plan.special === "lupanar" && { lintel: 2.12 }),
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
     ...(pavedCourts && { pavedCourts }),
+    ...(gardenOwned.size && { gardenOwned }),
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
     materials: { ...foodTradeMaterials(plan), ...(plan.special === "poet" && poetFloors), ...materials },
   }, detail);
+  if (detail) drawPompeiiGardens(m, plan);
   const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus";
   if (detail && (plan.special === "poet" || plan.special === "faun" || plan.special === "ceii" || serviceSpecial)) {
     entryPiers(m, plan, serviceSpecial, plan.special === "lupanar" ? 2.16 : 2.63);

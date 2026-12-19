@@ -19,6 +19,7 @@ export interface HouseFinish {
   // Optional cutaway ceiling cap (metres): caps interior walls/columns cleanly and omits overhead roof beams.
   wallCap?: number;
   pavedCourts?: ReadonlySet<string>;
+  gardenOwned?: ReadonlySet<string>; // rooms whose floor and planting the garden kit draws; the court keeps its columns
   customRoom?: (m: CitySolids, room: HouseRoom, detail: boolean) => boolean;
 }
 
@@ -153,10 +154,10 @@ function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean
   }
 }
 
-function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, wallCap?: number): void {
+function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, wallCap?: number, planted = true): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
   const colTop = wallCap !== undefined ? Math.min(h, wallCap) : h;
-  m.box(x, .018, z, w, .045, d, "#65733e");
+  if (planted) m.box(x, .018, z, w, .045, d, "#65733e");
   for (const sign of [-1, 1]) {
     const u = x + w * sign / 2, v = z + d * sign / 2;
     m.box(u, .012, z, .18, .135, d + .18, ivory);
@@ -186,7 +187,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
     }
   }
   // Planted Mediterranean garden beds and shrubs inside the open peristyle court.
-  const rows = Math.max(2, Math.min(6, Math.round(d / 2.4)));
+  const rows = planted ? Math.max(2, Math.min(6, Math.round(d / 2.4))) : 0;
   for (const sign of [-1, 1]) {
     for (let i = 1; i <= rows; i++) {
       const v = a + d * i / (rows + 1), px = x + sign * w * .31;
@@ -194,7 +195,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
       course(m, px, .54, v, .42, .08, .28 + (i % 3) * .17, "#799350", 7);
     }
   }
-  if (w >= 7 && d >= 7) {
+  if (planted && w >= 7 && d >= 7) {
     // Central garden water basin along the axial garden path in large peristyles.
     const bw = Math.min(3.2, w * .22), bd = Math.min(4.2, d * .22);
     m.box(x, .05, z, bw + .32, .22, bd + .32, ivory);
@@ -214,14 +215,14 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
   }
 }
 
-function walledGarden(m: CitySolids, [l, r, a, b]: Rect): void {
+function walledGarden(m: CitySolids, [l, r, a, b]: Rect, planted = true): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
-  m.box(x, .016, z, w, .04, d, "#647340");
+  if (planted) m.box(x, .016, z, w, .04, d, "#647340");
   for (const sign of [-1, 1]) {
     m.box(x + sign * w / 2, .012, z, .14, .12, d, stone);
     m.box(x, .012, z + sign * d / 2, Math.max(.1, w - .14), .12, .14, stone);
   }
-  const shrubs = Math.max(2, Math.min(5, Math.round(d / 2.0)));
+  const shrubs = planted ? Math.max(2, Math.min(5, Math.round(d / 2.0))) : 0;
   for (let i = 1; i <= shrubs; i++) {
     const v = a + d * i / (shrubs + 1);
     for (const sign of [-1, 1]) {
@@ -365,8 +366,8 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       m.tag(plan.id + "/" + r.id + "/court");
       if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.wallCap);
       else if (finish.pavedCourts?.has(r.id)) continue;
-      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap);
-      else walledGarden(m, opening);
+      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap, !finish.gardenOwned?.has(r.id));
+      else walledGarden(m, opening, !finish.gardenOwned?.has(r.id));
     }
   }
   for (const room of plan.rooms) {
