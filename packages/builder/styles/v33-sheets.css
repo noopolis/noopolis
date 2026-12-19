@@ -302,6 +302,10 @@ button.v33-spec-row:hover { background: var(--soft); }
     position: fixed; left: 10px; right: 10px; top: auto; bottom: 48px; width: auto; height: auto;
     max-height: calc(100dvh - 154px); border-radius: var(--radius-lg); box-shadow: var(--v33-dock-up-shadow); z-index: 26;
   }
+  /* An open Session panel (or any open clock panel) sits above the Place sheet, so its Close and the playback bar stay
+     reachable; the sheet keeps its own Close at the top. */
+  .shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { z-index: 27; }
+  .shell[data-page="map"]:has(#inspector[data-v33-sheet="place"]) .live-dock[data-open] > :is(.live-panel, .live-strip) { background: var(--v33-sheet) !important; backdrop-filter: none; }
 }
 
 /* Following someone on a phone puts the camera shots in the bottom strip: the map credit keeps the strip's start, in
