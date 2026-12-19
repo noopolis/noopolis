@@ -85,6 +85,12 @@ describe.skipIf(!driver)("V33 What changed? evidence and saved moments", () => {
     const reopened = again.locator('#inspector[data-v33-sheet="person"] [data-evidence-view="own"]');
     await reopened.waitFor({ timeout: 60_000 });
     await again.locator('[data-v33-decision="follow-clock"]').waitFor();
+    // A narrow screen shows the sheet only when asked: the saved address asks.
+    const narrow = await context.newPage();
+    await narrow.setViewportSize({ width: 834, height: 1194 });
+    narrow.on("pageerror", (err) => errors.push(err.message));
+    await narrow.goto(page.url());
+    await narrow.locator('#inspector [data-evidence-view="own"]').waitFor({ state: "visible", timeout: 60_000 });
     assert.deepEqual(errors, []);
     await context.close();
   });

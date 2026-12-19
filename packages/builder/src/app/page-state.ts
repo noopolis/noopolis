@@ -181,7 +181,8 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
     worldBuilderOpen: openWorldBuilder,
     liveRunOpen: false,
     chatOpen: null,
-    mobileInspector: false,
+    // Narrow screens show the sheet only when asked; a saved moment asks.
+    mobileInspector: !!momentPerson,
     pendingPort: null,
     navOpen: false,
     dirty: false,
