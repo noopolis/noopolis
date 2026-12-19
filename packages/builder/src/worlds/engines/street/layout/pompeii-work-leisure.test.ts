@@ -61,12 +61,12 @@ test("Pompeii baths, palaestrae, barracks, theatres, and Castellum Aquae have pe
 
   const requiredLabels: Readonly<Record<string, readonly string[]>> = {
     "stabian-baths": ["Natatio", "Palaestra", "Apodyterium", "Frigidarium", "Tepidarium", "Caldarium", "Praefurnium & Hypocaust"],
-    "forum-baths": ["Apodyterium", "Frigidarium", "Tepidarium", "Caldarium", "Palaestra", "Praefurnium & Hypocaust"],
+    "forum-baths": ["Apodyterium", "Frigidarium", "Tepidarium", "Caldarium", "Colonnaded Garden Court", "Praefurnium & Hypocaust"],
     "palaestra-grande": ["Central Natatio", "Plane-Tree Alleys (Platanus)", "Ionic Portico"],
     quadriporticus: ["Gladiator Training Court", "Gladiator Cellae", "Upper Timber Gallery", "Barracks Culina & Mess"],
     "large-theatre": ["Orchestra", "Ima & Media Cavea", "Pulpitum Stage", "Scaenae Frons", "Tribunalia"],
     odeon: ["Roofed Cavea (Theatrum Tectum)", "Opus Sectile Orchestra", "Tribunalia & Telamones", "Pulpitum & Scaenae Frons"],
-    "castellum-aquae": ["Aqua Augusta Inlet", "Circular Settling Basin", "Three Outflow Channels"],
+    "castellum-aquae": ["Aqua Augusta Inlet (Reconstructed)", "Circular Basin (Reconstructed)", "Three Outflow Channels (Vitruvius VIII.6)"],
     "fullonica-stephanus": ["Lacus & Saltus (Fulling Vats)", "Atrium Washing Basin", "Drying Space (Pergula)", "Cloth Press (Pressorium)"],
   };
 
@@ -169,11 +169,11 @@ test("Every Pompeii city-wall tower is multi-storey with stairs and every open l
     assert.equal(vis.building.plan.floors.length, 2, `${t.name} has 2 storeys`);
     const vCut = cutawayBuilder({ owners: { get: (id) => vis.shell.owners.get(id) } });
     const g0 = checkCutawayClean(vis.building, vCut, `${t.name}#0`);
-    assert.ok(g0.labels.includes("Guard Chamber & Stair"), `${t.name} floor 0 has guard chamber & stair`);
+    assert.ok(g0.labels.includes("Vaulted Guard Chamber & Inside Stair"), `${t.name} floor 0 has vaulted guard chamber & inside stair`);
     const sec1 = vCut(vis.building, 1, 1, 0);
     assert.ok(sec1, `${t.name} floor 1 cutaway builds`);
     assert.equal(sec1.contours.filter((c) => !c.exterior).length, 0, `${t.name} floor 1 has zero partitions`);
-    assert.ok(sec1.inside.labels.some((l) => l.name === "Upper Rampart Floor"), `${t.name} floor 1 has rampart deck`);
+    assert.ok(sec1.inside.labels.some((l) => l.name === "Upper Vaulted Storey & Battlemented Terrace"), `${t.name} floor 1 has battlemented terrace`);
   }
 
   assert.ok(openLots.length >= 220, `expected >= 220 open lots, got ${openLots.length}`);
