@@ -90,6 +90,16 @@ function ellipseRing(radialM: number, count = 48): Point2[] {
   return ring;
 }
 
+function stripRing(aUV: readonly [number, number], bUV: readonly [number, number], halfWM: number): Point2[] {
+  const du = bUV[0] - aUV[0], dv = bUV[1] - aUV[1], len = Math.hypot(du, dv) || 1;
+  const nu = (-dv / len) * halfWM, nv = (du / len) * halfWM;
+  const p0 = uvToWorld(aUV[0] - nu, aUV[1] - nv), p1 = uvToWorld(bUV[0] - nu, bUV[1] - nv);
+  const p2 = uvToWorld(bUV[0] + nu, bUV[1] + nv), p3 = uvToWorld(aUV[0] + nu, aUV[1] + nv);
+  return [p0, p1, p2, p3, p0];
+}
+
+const ptKey = (p: Point2): string => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`;
+
 /** Returns a patched copy of Pompeii's CityMapFile with connected amphitheatre stairs and clean tunnel surfaces. */
 export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
   const rawRuns = decodeRuns(raw.ways.points);
@@ -100,6 +110,24 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
   const name: number[] = [];
   const width: number[] = [];
   const lanes: number[] = [];
+
+  // Pull any outer-rim loop vertices sitting slightly outside the outer facade wall (0.985 < eNorm < 1.06)
+  // onto r = 33.4 m (upper ambulatory centerline) and remap shared junction endpoints so connectivity stays 0.00 m.
+  const remap = new Map<string, Point2>();
+  for (const pts of rawRuns) {
+    if (pts.length < 20) continue;
+    const first = pts[0]!, last = pts.at(-1)!;
+    if (Math.hypot(first[0] - last[0], first[1] - last[1]) > 0.2 || !inEnvelope(pts)) continue;
+    for (const p of pts) {
+      const [u, v] = worldToUV(p);
+      const eNorm = Math.hypot(u / 67.55, v / 51.7);
+      if (eNorm > 0.985 && eNorm < 1.06) {
+        const scale = 0.982 / eNorm;
+        remap.set(ptKey(p), uvToWorld(u * scale, v * scale));
+      }
+    }
+  }
+  const mapPts = (pts: readonly Point2[]): Point2[] => pts.map((p) => remap.get(ptKey(p)) ?? [p[0], p[1]]);
 
   const pushWay = (pts: Point2[], k: number, fl: number, ly: number, nm: number, wd: number, ln: number): void => {
     runs.push(pts);
@@ -116,7 +144,7 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
   //    (satisfying city-map-bake-pompeii-alignment.test.ts while hiding flat clivusSteps blocks cleanly).
   //    Also split tunnel/arena ways at exact grade-break lines (r=32.8 m outer ramp top and r=0 m arena edge).
   for (let i = 0; i < rawRuns.length; i++) {
-    const pts = rawRuns[i]!;
+    const pts = mapPts(rawRuns[i]!);
     let k = raw.ways.kind[i] ?? 0;
     const fl = raw.ways.flags[i] ?? 0;
     const ly = raw.ways.layer[i] ?? 0;
@@ -190,19 +218,22 @@ export function patchPompeiiAmphitheatreMap(raw: CityMapFile): CityMapFile {
   for (const r of runs) encodeRun(r, wayPoints);
 
   // 3. Add split unnamed `square` cover rings (flat arena oval + sloped cavea/tunnel annulus) tucked inside the
-  //    outer buttress line so baked footway ribbons never bleed through the arena sand or 3 tunnel floors,
-  //    while never crossing the r=0 grade break (zero chord bowing).
+  //    outer facade line (r=34.10 m) plus two narrow strips hidden strictly beneath the North/South basalt aprons
+  //    so baked footway ribbons never bleed through the arena sand or any of the 3 tunnel floors.
   const coverGroups = decodeRingGroups(raw.cover.rings);
   const coverKind = [...raw.cover.kind];
   const coverName = [...raw.cover.name];
   const arenaRing = ellipseRing(0, 48);
-  const outerRing = ellipseRing(33.9, 48);
-  coverGroups.push([arenaRing]);
-  coverKind.push(SQUARE_COVER);
-  coverName.push(0);
-  coverGroups.push([outerRing, [...arenaRing].reverse()]);
-  coverKind.push(SQUARE_COVER);
-  coverName.push(0);
+  const outerRing = ellipseRing(34.1, 48);
+  const addSquare = (rings: Point2[][]): void => {
+    coverGroups.push(rings);
+    coverKind.push(SQUARE_COVER);
+    coverName.push(0);
+  };
+  addSquare([arenaRing]);
+  addSquare([outerRing, [...arenaRing].reverse()]);
+  addSquare([stripRing([-73.1, 0], [-66.0, 0], 1.95)]);
+  addSquare([stripRing([54.0, 38.0], [48.2, 32.8], 1.95)]);
 
   const coverRings: number[] = [];
   for (const group of coverGroups) {

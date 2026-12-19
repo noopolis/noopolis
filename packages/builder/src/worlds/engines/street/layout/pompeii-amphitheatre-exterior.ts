@@ -11,16 +11,10 @@ import {
 } from "./pompeii-amphitheatre-plan.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const quad = (m: CitySolids, a: Point2, b: Point2, y0: number, y1: number, mat: Material, light: number): void => {
+const quad = (m: CitySolids, a: Point2, b: Point2, y0: number, y1: number, mat: Material, light: number): void =>
   m.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], mat, light);
-};
-
-const flatBand = (
-  m: CitySolids, in0: Point2, in1: Point2, out0: Point2, out1: Point2, y: number, mat: Material, light: number,
-): void => {
+const flatBand = (m: CitySolids, in0: Point2, in1: Point2, out0: Point2, out1: Point2, y: number, mat: Material, light: number): void =>
   m.face([[out0[0], y, out0[1]], [out1[0], y, out1[1]], [in1[0], y, in1[1]], [in0[0], y, in0[1]]], mat, light);
-};
-
 const lerp2 = (p: Point2, q: Point2, t: number): Point2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 
 /** Draws a 3D recessed semicircular arch bay between inner/outer corner pairs from ySpring to yTop. */
@@ -43,12 +37,8 @@ function drawArchBay(
     const rim0 = Math.min(yTop, y0 + mToU(0.45)), rim1 = Math.min(yTop, y1 + mToU(0.45));
     m.face([[i0[0], y0, i0[1]], [o0[0], y0, o0[1]], [o1[0], y1, o1[1]], [i1[0], y1, i1[1]]], MAT.incertum!, 0.62 + 0.16 * Math.sin((phi0 + phi1) * 0.5));
     m.face([[o0[0], y0, o0[1]], [o1[0], y1, o1[1]], [o1[0], rim1, o1[1]], [o0[0], rim0, o0[1]]], archRingMat, outLight * 0.96);
-    if (yTop > Math.max(rim0, rim1) + 0.01) {
-      m.face([[o0[0], rim0, o0[1]], [o1[0], rim1, o1[1]], [o1[0], yTop, o1[1]], [o0[0], yTop, o0[1]]], MAT.incertum!, outLight);
-    }
-    if (open && yTop > Math.max(y0, y1) + 0.01) {
-      m.face([[i1[0], y1, i1[1]], [i0[0], y0, i0[1]], [i0[0], yTop, i0[1]], [i1[0], yTop, i1[1]]], MAT.incertum!, outLight * 0.85);
-    }
+    if (yTop > Math.max(rim0, rim1) + 0.01) m.face([[o0[0], rim0, o0[1]], [o1[0], rim1, o1[1]], [o1[0], yTop, o1[1]], [o0[0], yTop, o0[1]]], MAT.incertum!, outLight);
+    if (open && yTop > Math.max(y0, y1) + 0.01) m.face([[i1[0], y1, i1[1]], [i0[0], y0, i0[1]], [i0[0], yTop, i0[1]], [i1[0], yTop, i1[1]]], MAT.incertum!, outLight * 0.85);
   }
 }
 
@@ -67,10 +57,7 @@ function drawOuterFacadeAndAgger(m: CitySolids, f: AmphitheatreFrame): void {
 
     const pIn0 = f.ringAt(rBack, a0), pIn1 = f.ringAt(rBack, a1);
     const pOut0 = f.ringAt(rPier, a0), pOut1 = f.ringAt(rPier, a1);
-    const gLocal = Math.min(
-      f.groundY((P.outerMajorM / 2) * Math.cos(a0), (P.outerMinorM / 2) * Math.sin(a0)),
-      f.groundY((P.outerMajorM / 2) * Math.cos(a1), (P.outerMinorM / 2) * Math.sin(a1)),
-    );
+    const gLocal = Math.min(f.groundY((P.outerMajorM / 2) * Math.cos(a0), (P.outerMinorM / 2) * Math.sin(a0)), f.groundY((P.outerMajorM / 2) * Math.cos(a1), (P.outerMinorM / 2) * Math.sin(a1)));
     const yFoot = gLocal - mToU(0.9);
     flatBand(m, pIn0, pIn1, pOut0, pOut1, yWalk, MAT.sarno!, 0.94);
 
@@ -234,6 +221,47 @@ function drawStairBridgeLanding(m: CitySolids, f: AmphitheatreFrame, spec: Stair
 function drawExternalStaircases(m: CitySolids, f: AmphitheatreFrame): void {
   for (const st of AMPHITHEATRE_STAIRS) drawExternalStairFlight(m, f, st);
   for (const ld of AMPHITHEATRE_LANDINGS) drawStairBridgeLanding(m, f, ld);
+  // Solid vertical corner wedge piers sealing the outer-face miter gap where curved flights meet landings.
+  const yTop = f.extY + mToU(P.lowerWallHeightM), yPara = yTop + mToU(1.1);
+  for (const st of AMPHITHEATRE_STAIRS) {
+    for (const ld of AMPHITHEATRE_LANDINGS) {
+      const atA = Math.hypot(st.topUV[0] - ld.aUV[0], st.topUV[1] - ld.aUV[1]) < 0.05;
+      const atB = Math.hypot(st.topUV[0] - ld.bUV[0], st.topUV[1] - ld.bUV[1]) < 0.05;
+      if (!atA && !atB) continue;
+      const sa = stairAxes(st.footUV, st.topUV), la = stairAxes(ld.aUV, ld.bUV);
+      const outPt = (ax: { nu: number; nv: number }, d: number): Point2 => f.at(st.topUV[0] + ax.nu * d, st.topUV[1] + ax.nv * d);
+      const pSt = outPt(sa, st.widthM), pLd = outPt(la, ld.widthM);
+      if (Math.hypot(pSt[0] - pLd[0], pSt[1] - pLd[1]) < 0.02) continue;
+      const [p0, p1] = atA ? [pSt, pLd] : [pLd, pSt];
+      const [p0I, p1I] = atA ? [outPt(sa, st.widthM - 0.36), outPt(la, ld.widthM - 0.36)] : [outPt(la, ld.widthM - 0.36), outPt(sa, st.widthM - 0.36)];
+      const pIn = f.at(st.topUV[0], st.topUV[1]), yFoot = f.groundY(st.topUV[0], st.topUV[1]) - mToU(0.8);
+      const light = bayLight([f.ux * la.nu + f.vx * la.nv, f.uz * la.nu + f.vz * la.nv]);
+      quad(m, p0, p1, yFoot, yTop, MAT.yellowTuff!, light);
+      quad(m, p0, p1, yTop, yPara, MAT.incertum!, light);
+      quad(m, p1I, p0I, yTop, yPara, MAT.greyTuff!, light * 0.86);
+      m.face([[pIn[0], yTop, pIn[1]], [p0[0], yTop, p0[1]], [p1[0], yTop, p1[1]]], MAT.sarno!, 0.96);
+      m.face([[p0[0], yPara, p0[1]], [p1[0], yPara, p1[1]], [p1I[0], yPara, p1I[1]], [p0I[0], yPara, p0I[1]]], MAT.sarno!, 0.98);
+    }
+  }
+}
+
+/** Emits a brick arch ring + masonry spandrel bulkhead over a tunnel vault cross-section. */
+function drawVaultHeadwall(
+  m: CitySolids, ptAt: (lat: number) => Point2, halfW: number, ySpring: number, vaultRiseM: number,
+  yTop: number, wallMat: Material, flip: boolean,
+): void {
+  const segs = 8;
+  for (let s = 0; s < segs; s++) {
+    const a0 = (s / segs) * Math.PI, a1 = ((s + 1) / segs) * Math.PI;
+    const p0 = ptAt(-Math.cos(a0) * halfW), p1 = ptAt(-Math.cos(a1) * halfW);
+    const y0 = ySpring + Math.sin(a0) * mToU(vaultRiseM), y1 = ySpring + Math.sin(a1) * mToU(vaultRiseM);
+    const r0 = Math.min(yTop, y0 + mToU(0.35)), r1 = Math.min(yTop, y1 + mToU(0.35));
+    const [q0, q1, qa, qb, ra, rb] = flip ? [p1, p0, y1, y0, r1, r0] : [p0, p1, y0, y1, r0, r1];
+    m.face([[q0[0], qa, q0[1]], [q1[0], qb, q1[1]], [q1[0], rb, q1[1]], [q0[0], ra, q0[1]]], MAT.brick!, 0.87);
+    if (yTop > Math.max(ra, rb) + 0.01) {
+      m.face([[q0[0], ra, q0[1]], [q1[0], rb, q1[1]], [q1[0], yTop, q1[1]], [q0[0], yTop, q0[1]]], wallMat, flip ? 0.78 : 0.86);
+    }
+  }
 }
 
 interface TunnelRunOpts {
@@ -242,75 +270,70 @@ interface TunnelRunOpts {
   readonly vaultRiseM: number;
   readonly roofed: boolean;
   readonly withLamps: boolean;
-  /** Emits only the grounded basalt floor slab (walls owned by outer facade piers or arena gate cheeks). */
   readonly floorOnly?: boolean;
-  /** Emits a sloped ground-threshold apron at the street start so the basalt floor merges seamlessly into Piazzale. */
   readonly streetEntryApron?: boolean;
-  /** Closes the arena-side vaulted portal headwall flush to this height above arena (omits outer headwall to avoid Z-fighting). */
   readonly innerHeadwallTopM?: number;
+  readonly outerBulkheadTopM?: number;
 }
 
-/** Draws a grounded walkable sloped tunnel or street approach with solid 3D masonry walls, plinths & barrel vault. */
+/** Draws a grounded walkable sloped tunnel with watertight mitered corners, outer bulkhead & barrel vault. */
 function drawTunnelRun(
   m: CitySolids, f: AmphitheatreFrame, pts: readonly (readonly [number, number])[], opts: TunnelRunOpts,
 ): void {
-  const { halfW, springHM, vaultRiseM, roofed, withLamps, floorOnly, streetEntryApron, innerHeadwallTopM } = opts;
+  const { halfW, springHM, vaultRiseM, roofed, withLamps, floorOnly, streetEntryApron, innerHeadwallTopM, outerBulkheadTopM } = opts;
   const wallT = 0.65, vaultSegs = 8, lampGlow = illuminated("#f4b759");
+  const segN: [number, number][] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const du = pts[i + 1]![0] - pts[i]![0], dv = pts[i + 1]![1] - pts[i]![1], l = Math.hypot(du, dv) || 1;
+    segN.push([-dv / l, du / l]);
+  }
+  const miters: [number, number][] = pts.map((_, i) => {
+    if (i === 0) return segN[0]!;
+    if (i === pts.length - 1) return segN.at(-1)!;
+    const [n0u, n0v] = segN[i - 1]!, [n1u, n1v] = segN[i]!;
+    const denom = Math.max(0.55, 1 + n0u * n1u + n0v * n1v);
+    return [(n0u + n1u) / denom, (n0v + n1v) / denom];
+  });
 
   for (let seg = 0; seg + 1 < pts.length; seg++) {
     const [u0, v0] = pts[seg]!, [u1, v1] = pts[seg + 1]!;
-    const segLen = Math.hypot(u1 - u0, v1 - v0);
-    const steps = Math.max(1, Math.ceil(segLen / 4.0));
+    const segLen = Math.hypot(u1 - u0, v1 - v0), steps = Math.max(1, Math.ceil(segLen / 4.0));
     const tu = (u1 - u0) / segLen, tv = (v1 - v0) / segLen;
-    const nu = -tv, nv = tu;
+    const [m0u, m0v] = miters[seg]!, [m1u, m1v] = miters[seg + 1]!;
 
     for (let k = 0; k < steps; k++) {
       const tA = k / steps, tB = (k + 1) / steps;
-      const ua = u0 + (u1 - u0) * tA, va = v0 + (v1 - v0) * tA;
-      const ub = u0 + (u1 - u0) * tB, vb = v0 + (v1 - v0) * tB;
+      const ua = u0 + (u1 - u0) * tA, va = v0 + (v1 - v0) * tA, ub = u0 + (u1 - u0) * tB, vb = v0 + (v1 - v0) * tB;
+      const nau = m0u + (m1u - m0u) * tA, nav = m0v + (m1v - m0v) * tA, nbu = m0u + (m1u - m0u) * tB, nbv = m0v + (m1v - m0v) * tB;
       const ya = f.tunnelFloorY(ua, va), yb = f.tunnelFloorY(ub, vb);
-      const yBaseA = Math.min(ya, f.groundY(ua, va)) - mToU(0.65);
-      const yBaseB = Math.min(yb, f.groundY(ub, vb)) - mToU(0.65);
+      const yBaseA = Math.min(ya, f.groundY(ua, va)) - mToU(0.65), yBaseB = Math.min(yb, f.groundY(ub, vb)) - mToU(0.65);
       const ySa = ya + mToU(springHM), ySb = yb + mToU(springHM);
-      const pA = (lat: number): Point2 => f.at(ua + nu * lat, va + nv * lat);
-      const pB = (lat: number): Point2 => f.at(ub + nu * lat, vb + nv * lat);
+      const pA = (lat: number): Point2 => f.at(ua + nau * lat, va + nav * lat);
+      const pB = (lat: number): Point2 => f.at(ub + nbu * lat, vb + nbv * lat);
 
-      // Basalt floor slab seated at walker-ground level (+1.2 cm under walker feet).
       const fL0 = pA(-halfW - 0.12), fR0 = pA(halfW + 0.12), fL1 = pB(-halfW - 0.12), fR1 = pB(halfW + 0.12);
       m.face([[fL0[0], ya, fL0[1]], [fR0[0], ya, fR0[1]], [fR1[0], yb, fR1[1]], [fL1[0], yb, fL1[1]]], MAT.basalt!, 0.88);
-
-      // Sloped street-entry apron merging the basalt floor cleanly into Piazzale ground (zero floating step/gap).
       if (streetEntryApron && seg === 0 && k === 0) {
-        const aL = f.at(ua - tu * 0.9 - nu * (halfW + 0.12), va - tv * 0.9 - nv * (halfW + 0.12));
-        const aR = f.at(ua - tu * 0.9 + nu * (halfW + 0.12), va - tv * 0.9 + nv * (halfW + 0.12));
+        const aL = f.at(ua - tu * 0.9 - nau * (halfW + 0.12), va - tv * 0.9 - nav * (halfW + 0.12));
+        const aR = f.at(ua - tu * 0.9 + nau * (halfW + 0.12), va - tv * 0.9 + nav * (halfW + 0.12));
         const yAp = f.groundY(ua - tu * 0.9, va - tv * 0.9) - mToU(0.05);
         m.face([[aL[0], yAp, aL[1]], [aR[0], yAp, aR[1]], [fR0[0], ya, fR0[1]], [fL0[0], ya, fL0[1]]], MAT.basalt!, 0.84);
       }
-
       if (floorOnly) continue;
 
-      // Solid 3D masonry flanking walls seated deeply into terrain (never floating, never paper-thin).
       for (const side of [-1, 1] as const) {
-        const wA = pA(side * halfW), wB = pB(side * halfW);
-        const oA = pA(side * (halfW + wallT)), oB = pB(side * (halfW + wallT));
+        const wA = pA(side * halfW), wB = pB(side * halfW), oA = pA(side * (halfW + wallT)), oB = pB(side * (halfW + wallT));
         const yDa = ya + mToU(1.1), yDb = yb + mToU(1.1);
-        const wH0 = roofed ? ySa : ya + mToU(springHM);
-        const wH1 = roofed ? ySb : yb + mToU(springHM);
-        // Inner wall face (tuff dado + opus incertum upper wall).
         m.face([[wA[0], yBaseA, wA[1]], [wB[0], yBaseB, wB[1]], [wB[0], yDb, wB[1]], [wA[0], yDa, wA[1]]], MAT.greyTuff!, 0.74);
-        m.face([[wA[0], yDa, wA[1]], [wB[0], yDb, wB[1]], [wB[0], wH1, wB[1]], [wA[0], wH0, wA[1]]], MAT.incertum!, 0.8);
+        m.face([[wA[0], yDa, wA[1]], [wB[0], yDb, wB[1]], [wB[0], ySb, wB[1]], [wA[0], ySa, wA[1]]], MAT.incertum!, 0.8);
         if (!roofed) {
-          // Outer grounded wall face + Sarno coping top + solid street-end pier cap.
-          m.face([[oB[0], yBaseB, oB[1]], [oA[0], yBaseA, oA[1]], [oA[0], wH0, oA[1]], [oB[0], wH1, oB[1]]], MAT.incertum!, 0.84);
-          m.face([[wA[0], wH0, wA[1]], [wB[0], wH1, wB[1]], [oB[0], wH1, oB[1]], [oA[0], wH0, oA[1]]], MAT.sarno!, 0.95);
-          if (seg === 0 && k === 0) {
-            m.face([[wA[0], yBaseA, wA[1]], [oA[0], yBaseA, oA[1]], [oA[0], wH0, oA[1]], [wA[0], wH0, wA[1]]], MAT.sarno!, 0.88);
-          }
+          m.face([[oB[0], yBaseB, oB[1]], [oA[0], yBaseA, oA[1]], [oA[0], ySa, oA[1]], [oB[0], ySb, oB[1]]], MAT.incertum!, 0.84);
+          m.face([[wA[0], ySa, wA[1]], [wB[0], ySb, wB[1]], [oB[0], ySb, oB[1]], [oA[0], ySa, oA[1]]], MAT.sarno!, 0.95);
+          if (seg === 0 && k === 0) m.face([[wA[0], yBaseA, wA[1]], [oA[0], yBaseA, oA[1]], [oA[0], ySa, oA[1]], [wA[0], ySa, wA[1]]], MAT.sarno!, 0.88);
         }
       }
       if (!roofed) continue;
 
-      // Barrel vault ceiling with alternating brick strengthening ribs and opus incertum bays.
       const vaultMat = k % 2 === 0 ? MAT.brick! : MAT.incertum!;
       for (let s = 0; s < vaultSegs; s++) {
         const a0 = (s / vaultSegs) * Math.PI, a1 = ((s + 1) / vaultSegs) * Math.PI;
@@ -319,31 +342,23 @@ function drawTunnelRun(
         const qA0 = pA(l0), qA1 = pA(l1), qB0 = pB(l0), qB1 = pB(l1);
         m.face([[qA0[0], ySa + h0, qA0[1]], [qB0[0], ySb + h0, qB0[1]], [qB1[0], ySb + h1, qB1[1]], [qA1[0], ySa + h1, qA1[1]]], vaultMat, 0.56 + 0.18 * Math.sin((a0 + a1) * 0.5));
       }
-
-      // Close inner arena-side portal spandrel flush with cavea masonry + Sarno lintel (outer mouth framed by facade arch).
-      const atEnd = seg === pts.length - 2 && k === steps - 1;
-      if (atEnd && innerHeadwallTopM !== undefined) {
-        const crownTop = f.arenaY + mToU(innerHeadwallTopM);
-        for (let s = 0; s < vaultSegs; s++) {
-          const a0 = (s / vaultSegs) * Math.PI, a1 = ((s + 1) / vaultSegs) * Math.PI;
-          const p0 = pB(-Math.cos(a0) * halfW), p1 = pB(-Math.cos(a1) * halfW);
-          const h0 = Math.sin(a0) * mToU(vaultRiseM), h1 = Math.sin(a1) * mToU(vaultRiseM);
-          const rim0 = Math.min(crownTop, ySb + h0 + mToU(0.32)), rim1 = Math.min(crownTop, ySb + h1 + mToU(0.32));
-          m.face([[p0[0], ySb + h0, p0[1]], [p1[0], ySb + h1, p1[1]], [p1[0], rim1, p1[1]], [p0[0], rim0, p0[1]]], MAT.brick!, 0.88);
-          if (crownTop > Math.max(rim0, rim1) + 0.01) {
-            m.face([[p0[0], rim0, p0[1]], [p1[0], rim1, p1[1]], [p1[0], crownTop, p1[1]], [p0[0], crownTop, p0[1]]], MAT.greyTuff!, 0.86);
-          }
-        }
-        const cL = pB(-halfW - 0.15), cR = pB(halfW + 0.15);
-        const cLb = f.at(ub - tu * 0.5 - nu * (halfW + 0.15), vb - tv * 0.5 - nv * (halfW + 0.15));
-        const cRb = f.at(ub - tu * 0.5 + nu * (halfW + 0.15), vb - tv * 0.5 + nv * (halfW + 0.15));
-        flatBand(m, cL, cR, cLb, cRb, crownTop, MAT.sarno!, 0.96);
+      if (seg === 0 && k === 0 && outerBulkheadTopM !== undefined) {
+        const bulkTop = f.extY + mToU(outerBulkheadTopM);
+        drawVaultHeadwall(m, pA, halfW, ySa, vaultRiseM, bulkTop, MAT.incertumDark!, true);
+        quad(m, pA(-halfW), pA(-halfW - 1.5), yBaseA, bulkTop, MAT.incertumDark!, 0.76);
+        quad(m, pA(halfW + 1.5), pA(halfW), yBaseA, bulkTop, MAT.incertumDark!, 0.76);
       }
-
+      if (seg === pts.length - 2 && k === steps - 1 && innerHeadwallTopM !== undefined) {
+        const crownTop = f.arenaY + mToU(innerHeadwallTopM);
+        drawVaultHeadwall(m, pB, halfW, ySb, vaultRiseM, crownTop, MAT.greyTuff!, false);
+        const cL = pB(-halfW - 0.15), cR = pB(halfW + 0.15);
+        flatBand(m, cL, cR, f.at(ub - tu * 0.5 - nbu * (halfW + 0.15), vb - tv * 0.5 - nbv * (halfW + 0.15)), f.at(ub - tu * 0.5 + nbu * (halfW + 0.15), vb - tv * 0.5 + nbv * (halfW + 0.15)), crownTop, MAT.sarno!, 0.96);
+      }
       if (withLamps && k % 2 === 1) {
         const um = (ua + ub) * 0.5, vm = (va + vb) * 0.5, ym = (ya + yb) * 0.5;
+        const nmu = (nau + nbu) * 0.5, nmv = (nav + nbv) * 0.5;
         for (const side of [-1, 1] as const) {
-          const [lx, lz] = f.at(um + nu * side * (halfW - 0.16), vm + nv * side * (halfW - 0.16));
+          const [lx, lz] = f.at(um + nmu * side * (halfW - 0.16), vm + nmv * side * (halfW - 0.16));
           m.box(lx, ym + mToU(2.05), lz, mToU(0.24), mToU(0.26), mToU(0.24), lampGlow, f.yaw);
         }
       }
@@ -351,24 +366,24 @@ function drawTunnelRun(
   }
 }
 
-/** Builds all three entrance tunnels + grounded street approach ramps (vault recessed inside outer facade arch). */
+/** Builds all three entrance tunnels + grounded street approach ramps (bulkheads flush at rBack=32.35 m). */
 function drawEntranceTunnels(m: CitySolids, f: AmphitheatreFrame): void {
   // 1. North main sloped entrance tunnel (straight along -u major axis; Golvin 4.26 m width, 3.80 m clear vault).
   drawTunnelRun(m, f, [[-73.2, 0], [-67.55, 0]], { halfW: 2.2, springHM: 1.05, vaultRiseM: 0, roofed: false, withLamps: false, streetEntryApron: true });
-  drawTunnelRun(m, f, [[-67.55, 0], [-65.6, 0]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
-  drawTunnelRun(m, f, [[-65.6, 0], [-42.85, 0]], { halfW: 2.15, springHM: 2.35, vaultRiseM: 1.45, roofed: true, withLamps: true, innerHeadwallTopM: 5.95 });
+  drawTunnelRun(m, f, [[-67.55, 0], [-65.75, 0]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
+  drawTunnelRun(m, f, [[-65.75, 0], [-42.85, 0]], { halfW: 2.15, springHM: 2.35, vaultRiseM: 1.45, roofed: true, withLamps: true, innerHeadwallTopM: 5.95, outerBulkheadTopM: 7.55 });
   drawTunnelRun(m, f, [[-42.85, 0], [-33.0, 0]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
 
-  // 2. South main sloped entrance tunnel (dogleg SW from Bay 7 around Torre IV & city wall; vault recessed inside Bay 7).
-  drawTunnelRun(m, f, [[54.5, 39.5], [50.3, 34.8]], { halfW: 2.2, springHM: 1.05, vaultRiseM: 0, roofed: false, withLamps: false, streetEntryApron: true });
-  drawTunnelRun(m, f, [[50.3, 34.8], [48.9, 33.3]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
-  drawTunnelRun(m, f, [[48.9, 33.3], [50.8, 18.0], [48.8, 0.0], [42.85, 0.0]], { halfW: 2.15, springHM: 2.35, vaultRiseM: 1.45, roofed: true, withLamps: true, innerHeadwallTopM: 5.95 });
+  // 2. South main sloped entrance tunnel (dogleg SW from Bay 7 around Torre IV & city wall; watertight mitered corners).
+  drawTunnelRun(m, f, [[53.8, 37.84], [50.2, 34.59]], { halfW: 2.2, springHM: 1.05, vaultRiseM: 0, roofed: false, withLamps: false, streetEntryApron: true });
+  drawTunnelRun(m, f, [[50.2, 34.59], [48.86, 33.39]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
+  drawTunnelRun(m, f, [[48.86, 33.39], [47.2, 31.89], [50.2, 18.0], [48.8, 0.0], [42.85, 0.0]], { halfW: 2.15, springHM: 2.35, vaultRiseM: 1.45, roofed: true, withLamps: true, innerHeadwallTopM: 5.95, outerBulkheadTopM: 7.55 });
   drawTunnelRun(m, f, [[42.85, 0.0], [33.0, 0.0]], { halfW: 2.15, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
 
   // 3. Narrow west side passage (porta Libitinensis, straight along +v minor axis under WSW stair Arch 1).
   drawTunnelRun(m, f, [[0, 56.2], [0, 51.7]], { halfW: 1.02, springHM: 0.85, vaultRiseM: 0, roofed: false, withLamps: false, streetEntryApron: true });
-  drawTunnelRun(m, f, [[0, 51.7], [0, 49.75]], { halfW: 0.98, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
-  drawTunnelRun(m, f, [[0, 49.75], [0, 24.55]], { halfW: 0.98, springHM: 2.05, vaultRiseM: 0.85, roofed: true, withLamps: true, innerHeadwallTopM: 4.9 });
+  drawTunnelRun(m, f, [[0, 51.7], [0, 49.9]], { halfW: 0.98, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
+  drawTunnelRun(m, f, [[0, 49.9], [0, 24.55]], { halfW: 0.98, springHM: 2.05, vaultRiseM: 0.85, roofed: true, withLamps: true, innerHeadwallTopM: 4.9, outerBulkheadTopM: 5.8 });
   drawTunnelRun(m, f, [[0, 24.55], [0, 17.2]], { halfW: 0.98, springHM: 0, vaultRiseM: 0, roofed: false, withLamps: false, floorOnly: true });
 }
 

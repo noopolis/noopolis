@@ -19,6 +19,7 @@ import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
+import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -194,7 +195,8 @@ export function decodeCityMap(id: string, files: CityMapFiles, settling: Settlin
 }
 
 // The map decoded in steps a few hundred shapes long.
-function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile): Generator<void, CityMap, void> {
+function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile): Generator<void, CityMap, void> {
+  const file = id === "pompeii" ? patchPompeiiAmphitheatreMap(rawFile) : rawFile;
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / CITY_UNIT;
   const named = new Map<number, string>();

@@ -6,7 +6,6 @@ import { pointInRing } from "../../../shared/layout/index.ts";
 import { eachRingGroup, type CityMapFile } from "./city-map-format.ts";
 import { boxOf } from "./city-map-plane.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
-import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 
 type HousePlots = NonNullable<CityMapFiles["houses"]>;
 type HouseRow = HousePlots[string];
@@ -58,9 +57,8 @@ function aliasHousePlots(rawHouses: HousePlots, mapFile: CityMapFile): HousePlot
   return out;
 }
 
-const mapFile = patchPompeiiAmphitheatreMap(map as CityMapFile);
 export const files: CityMapFiles = {
-  houses: aliasHousePlots(houses as HousePlots, mapFile),
-  map: mapFile,
+  houses: aliasHousePlots(houses as HousePlots, map as CityMapFile),
+  map: map as CityMapFile,
   settled: settled as SettledMap,
 };
