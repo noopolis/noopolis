@@ -13,7 +13,6 @@ export const PALAESTRA_TOP = 3.6;
 export const THEATRE_TOP = 6.2;
 export const ODEON_TOP = 5.4;
 export const QUADRIPORTICUS_TOP = 4.0;
-export const ISIS_TOP = 4.6;
 export const BATHS_TOP = 5.2;
 
 const boxAt = (m: CitySolids, f: LandmarkFrame, u: number, y: number, v: number, l: number, h: number, w: number, col: string): void => {
@@ -181,26 +180,6 @@ export function drawQuadriporticus(m: CitySolids, map: CityMap, b: MapBuilding):
     ancientColumnRow(m, f.at(cu + end * (len / 2 - wing - 0.16), cv - wid * 0.38), f.at(cu + end * (len / 2 - wing - 0.16), cv + wid * 0.38), 8, y, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
   return y + h + 0.35;
-}
-
-/** Temple of Isis (VIII.7.28): walled Pompeian-red stucco sanctuary with tetrastyle temple and purgatorium shrine. */
-export function drawTempleOfIsis(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
-  retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94, wallH = 2.05, portD = Math.min(1.6, wid * 0.2);
-  boxAt(m, f, 0, base, 0, len, 0.12, wid, C.travertine);
-  for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.12, side * (wid / 2 - 0.18), len, wallH, 0.36, C.pompeianRed);
-    boxAt(m, f, 0, base + 0.12 + wallH, side * (wid / 2 - portD / 2), len, 0.18, portD, C.terracotta);
-  }
-  for (const end of [-1, 1] as const) boxAt(m, f, end * (len / 2 - 0.18), base + 0.12, 0, 0.36, wallH, wid, C.pompeianRed);
-  const tLen = len * 0.36, tWid = wid * 0.38;
-  boxAt(m, f, -len * 0.05, base + 0.12, 0, tLen, 0.85, tWid, C.marble);
-  boxAt(m, f, -len * 0.12, base + 0.97, 0, tLen * 0.56, 2.05, tWid * 0.72, C.plaster);
-  ancientColumnRow(m, f.at(-len * 0.05 + tLen * 0.42, -tWid * 0.38), f.at(-len * 0.05 + tLen * 0.42, tWid * 0.38), 4, base + 0.97, 2.05, 0.14, "corinthian", C.marble, C.marbleShade, f.yaw);
-  const top = pedRoof(m, f, -len * 0.05, base + 3.02, 0, tLen + 0.14, 0.82, tWid + 0.14, C.marble);
-  boxAt(m, f, len * 0.26, base + 0.12, wid * 0.22, 1.35, 1.65, 1.15, C.plaster);
-  return top;
 }
 
 /** Generic Roman Thermae fallback: colonnaded palaestra, vaulted bath wing & frigidarium dome strictly inside footprint. */

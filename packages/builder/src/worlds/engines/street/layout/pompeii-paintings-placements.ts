@@ -21,6 +21,7 @@ import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
+import { isisInscriptionWallSegment, placeIsisRoomPaintings, placeIsisStreetPaintings } from "./pompeii-paintings-isis.ts";
 import { TRAGIC_POET_FLOOR_BINDINGS, TRAGIC_POET_WALL_BINDINGS } from "./pompeii-paintings-rooms.ts";
 import { extractLandmarkWallSegments, type WallSegment } from "./pompeii-paintings-walls.ts";
 
@@ -141,6 +142,7 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
 }
 
 function buildingWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
+  if (b.name === "Temple of Isis") return [isisInscriptionWallSegment(map, b)];
   if (mapLandmark(map, b)) return extractLandmarkWallSegments(map, b);
   const housePiers = houseExteriorWallSegments(map, b);
   if (housePiers) return housePiers;
@@ -358,8 +360,8 @@ export function resolvePompeiiPaintingTier(map: CityMap, tier: "street" | "room"
   const store = tier === "street" ? streetCache : roomCache, hit = store.get(map);
   if (hit) return hit;
   const byName = namedBuildings(map), { quads } = placeInscriptions(map, byName, tier);
-  if (tier === "street") placeForumStreetPaintings(map, byName, quads);
-  else { placeFaunRoomPaintings(map, byName, quads); placeTragicPoetOnHouseKit(map, byName, quads); }
+  if (tier === "street") { placeForumStreetPaintings(map, byName, quads); placeIsisStreetPaintings(map, byName.get("temple of isis"), quads); }
+  else { placeFaunRoomPaintings(map, byName, quads); placeIsisRoomPaintings(map, byName.get("temple of isis"), quads); placeTragicPoetOnHouseKit(map, byName, quads); }
   store.set(map, quads);
   return quads;
 }
@@ -369,7 +371,8 @@ export function resolvePompeiiPaintings(map: CityMap): PlacedCityPaintings {
   const hit = fullCache.get(map);
   if (hit) return hit;
   const byName = namedBuildings(map), { quads, inscriptions } = placeInscriptions(map, byName);
-  placeForumStreetPaintings(map, byName, quads); placeFaunRoomPaintings(map, byName, quads);
+  placeForumStreetPaintings(map, byName, quads); placeIsisStreetPaintings(map, byName.get("temple of isis"), quads);
+  placeFaunRoomPaintings(map, byName, quads); placeIsisRoomPaintings(map, byName.get("temple of isis"), quads);
   const result: PlacedCityPaintings = { quads, inscriptions, tragicPoetBuildingIndex: placeTragicPoetOnHouseKit(map, byName, quads) };
   fullCache.set(map, result);
   return result;

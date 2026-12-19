@@ -1,4 +1,4 @@
-// Lazy chunk for the compressed mipmapped 20-layer ancient paintings KTX2 2D texture array.
+// Lazy chunk for the compressed mipmapped 24-layer ancient paintings KTX2 2D texture array.
 // Loaded on demand only for ancient cities that declare paintings; modern cities and controls never load it.
 // Derived asset ancient-paintings.ktx2 is licensed CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type CompressedArrayTexture, type WebGLRenderer } from "three";

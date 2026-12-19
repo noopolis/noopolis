@@ -145,6 +145,14 @@ const GENERIC_SPARE_NAMES = new Set([
   "offices", "meeting room", "break room", "archive", "stock room", "stores", "storage", "sacristy", "nave", "burgerzaal",
 ]);
 
+function romanStandingSeats(area: Area, room: PlanRoom): InteriorSeat[] {
+  const { w, back, front } = area, cz = (back + front) * 0.5;
+  return room.people.map((p, k): InteriorSeat => {
+    const sx = Math.max(-w / 2 + 0.4, Math.min(w / 2 - 0.4, (k - (room.people.length - 1) / 2) * 0.72));
+    return { p, x: sx, z: cz, at: [sx, 0, cz], aisleX: sx };
+  });
+}
+
 function romanVenueFallback(area: Area, venue: RomanVenueType, people: readonly Person[], spare: boolean): { seats: InteriorSeat[]; label: string } {
   switch (venue) {
     case "lupanar": return { seats: romanLupanar(area, people), label: spare ? "Cella" : "Cellae & Corridor" };
@@ -190,7 +198,9 @@ export function furnishRomanPlanRoom(
   const genericSpare = GENERIC_SPARE_NAMES.has(key) || /^office\s+\d+$/i.test(name);
   let label = name;
   const seats: InteriorSeat[] = [];
-
+  if (type === "custom") {
+    return { label, seats: romanStandingSeats(area, room), beds: [] };
+  }
   if (type === "open-lot" || /\bruins?\b|open\s*enclosure/.test(key)) {
     return { label: key === "ruins" ? "Open Enclosure" : label, seats, beds: [] };
   }
@@ -334,7 +344,7 @@ export function furnishRomanPlanRoom(
     else seats.push(...romanBreakroom(area, room.people));
     return { label: key === "break room" ? "Triclinium" : label, seats, beds: [] };
   }
-  if (type === "reception") {
+  if (type === "reception" || type === "ticket-hall" || type === "waiting") {
     seats.push(...romanReception(area, room.people));
     return { label: key === "reception" ? "Vestibulum" : label, seats, beds: [] };
   }

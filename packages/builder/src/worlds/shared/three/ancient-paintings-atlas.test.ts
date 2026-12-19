@@ -19,14 +19,14 @@ function mockRenderer(): WebGLRenderer {
 }
 
 describe("ancient paintings KTX2 atlas and lazy GPU surface manager", () => {
-  it("ships ancient-paintings.ktx2 as a compact 20-layer 256x256 mipmapped array under 400 KB", () => {
+  it("ships ancient-paintings.ktx2 as a compact 24-layer 256x256 mipmapped array under 400 KB", () => {
     const bytes = readFileSync(new URL("./ancient-paintings.ktx2", import.meta.url));
     expect(bytes.byteLength).toBeLessThan(400 * 1024);
     expect(bytes.toString("ascii", 1, 7)).toBe("KTX 20");
     expect(bytes.readUInt32LE(12)).toBe(0); // VK_FORMAT_UNDEFINED (Basis supercompressed)
     expect(bytes.readUInt32LE(20)).toBe(256); // width
     expect(bytes.readUInt32LE(24)).toBe(256); // height
-    expect(bytes.readUInt32LE(32)).toBe(20); // layerCount
+    expect(bytes.readUInt32LE(32)).toBe(24); // layerCount
     expect(bytes.readUInt32LE(40)).toBe(9); // levelCount (256..1 mip chain)
   });
 
@@ -52,7 +52,7 @@ describe("ancient paintings KTX2 atlas and lazy GPU surface manager", () => {
     expect(surfaces.pending()).toBe(false);
     expect(loader.loadAsync).not.toHaveBeenCalled();
 
-    const fakeAtlas = new CompressedArrayTexture([], 256, 256, 20, RGBA_BPTC_Format);
+    const fakeAtlas = new CompressedArrayTexture([], 256, 256, 24, RGBA_BPTC_Format);
     const disposeSpy = vi.spyOn(fakeAtlas, "dispose");
     loader.loadAsync.mockResolvedValueOnce(fakeAtlas);
 

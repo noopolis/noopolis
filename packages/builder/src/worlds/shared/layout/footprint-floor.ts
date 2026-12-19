@@ -100,7 +100,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     if (!open) for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
   }
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
-  if (full && !underground) for (const [a, b] of frame.stairHall ? [] : outer) {
+  if (full && !underground && !frame.noStubs) for (const [a, b] of frame.stairHall ? [] : outer) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < .05) continue;
     const inX = -(b[1] - a[1]) / length * .04, inZ = (b[0] - a[0]) / length * .04;
@@ -171,7 +171,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       return across ? [v * across, -u * across] : [u, v];
     };
     const doorAt = toRoom([doorX, doorZ]);
-    const furnished = hall
+    const furnished = hall && place.cityArchitecture !== "roman"
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
       : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, balcony, walk: { door: doorAt, apron: APRON } });
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
@@ -197,7 +197,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const unturned = (p: readonly number[]): Point3 => [(p[0] ?? 0) * k, (p[1] ?? 0) * k, (p[2] ?? 0) * k];
     beds.push(...projectBeds(furnished.beds, unturned, k, k, k).map((bed) => ({ ...bed, at: into([bed.at[0] / k, bed.at[1] / k, bed.at[2] / k]),
       heading: bed.heading + spin })));
-    labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
+    if (furnished.label) labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
     const apron = "apron" in furnished && typeof furnished.apron === "number" ? furnished.apron : APRON;
     passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: apron * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),

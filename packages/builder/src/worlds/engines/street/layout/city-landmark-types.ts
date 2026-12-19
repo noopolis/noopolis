@@ -40,6 +40,7 @@ export interface LandmarkPlan {
   // Halls open through several storeys (a chamber under its galleries) and each floor's own name.
   wells?: FootprintInput<StreetRoom>["wells"];
   openFloors?: readonly number[];
+  noStubs?: boolean;
   levelNames?: readonly string[];
   axis: Point2;
   hall: { width: number; through: Point2 };
@@ -71,7 +72,7 @@ export interface MapLandmark {
   skip?(map: CityMap, b: MapBuilding): number[];
   // Optional expanded 2D bounding box [minX, maxX, minZ, maxZ] when a landmark extends beyond its anchor footprint.
   bounds?(map: CityMap, b: MapBuilding): readonly [number, number, number, number];
-  // Optional surveyed 2D footprint rings when a landmark's true plan differs from its baked outline (picking and cutaway).
+  // Optional surveyed 2D footprint rings when a landmark's true plan differs from its baked outline (picking, layout and cutaway).
   rings?(map: CityMap, b: MapBuilding): readonly (readonly Point2[])[] | undefined;
   // Optional preferred street-side entrance seed (for open-base monuments crossed by public footpaths).
   entry?(map: CityMap, b: MapBuilding): Point2 | undefined;
@@ -102,11 +103,11 @@ export interface LandmarkHome {
 
 /** What a landmark's plan sets of its footprint's planning, beside the outline, door, height and scale. */
 export const landmarkFootprint = (own: LandmarkPlan): Pick<FootprintInput<StreetRoom>, "floors" | "spare" | "storeys" | "fill" | "axis"
-  | "hall" | "fixtures" | "levels" | "ceilings" | "lifts" | "guestFloor" | "wells" | "levelNames" | "openFloors"> => ({
+  | "hall" | "fixtures" | "levels" | "ceilings" | "lifts" | "guestFloor" | "wells" | "levelNames" | "openFloors" | "noStubs"> => ({
   floors: own.floors, spare: own.spare, storeys: own.storeys, ...(own.fill !== undefined && { fill: own.fill }),
   axis: own.axis, hall: own.hall, fixtures: own.fixtures,
   ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
   ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),
   ...(own.wells && { wells: own.wells }), ...(own.levelNames && { levelNames: own.levelNames }),
-  ...(own.openFloors && { openFloors: own.openFloors }),
+  ...(own.openFloors && { openFloors: own.openFloors }), ...(own.noStubs && { noStubs: true }),
 });
