@@ -146,10 +146,11 @@ export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, wi
 }
 
 /** What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. */
-export function readout(place: PlaceReadings | undefined, kind: InstrumentKind): { value: number; people: number } | null {
+export function readout(place: PlaceReadings | undefined, kind: InstrumentKind): { value: number; people: number; peak: number } | null {
   if (!place) return null;
-  const last = (kind === "queue" ? place.queue : place.visitSeries).at(-1);
-  return last ? { value: last.value, people: place.people.size } : null;
+  const series = kind === "queue" ? place.queue : place.visitSeries;
+  const last = series.at(-1);
+  return last ? { value: last.value, people: place.people.size, peak: Math.max(...series.map((r) => r.value)) } : null;
 }
 
 /** The chart path for a series in a box, y up; a flat series sits on the middle line. */

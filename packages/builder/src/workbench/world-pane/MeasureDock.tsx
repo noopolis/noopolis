@@ -71,7 +71,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const headline = (kind: InstrumentKind, place: PlaceReadings | undefined): React.ReactNode => {
     const read = readout(place, kind);
     if (!read) return <span className="v33-meas-empty">No readings yet</span>;
-    if (kind === "queue") return <><b>{read.value}</b> waiting</>;
+    if (kind === "queue") return <><b>{read.value}</b> waiting <small className="v33-meas-peak" data-peak={read.peak}>peak {read.peak}</small></>;
     return <><b>{read.value}</b> visits · {read.people} {read.people === 1 ? "person" : "people"}</>;
   };
   const sampleLabel = (kind: InstrumentKind): string => (kind === "queue" ? (samplingOf(kind) === 1 ? "Every tick" : "Every 5 ticks") : "Each arrival");

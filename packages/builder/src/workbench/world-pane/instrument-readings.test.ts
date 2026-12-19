@@ -61,7 +61,7 @@ describe("place readings", () => {
     store.watch(["quiet"]);
     assert.equal(readout(store.of("quiet"), "queue"), null);
     store.ingest(frame(0, []));
-    assert.deepEqual(readout(store.of("quiet"), "queue"), { value: 0, people: 0 });
+    assert.deepEqual(readout(store.of("quiet"), "queue"), { value: 0, people: 0, peak: 0 });
     assert.equal(readout(store.of("never"), "visits"), null);
   });
 });
