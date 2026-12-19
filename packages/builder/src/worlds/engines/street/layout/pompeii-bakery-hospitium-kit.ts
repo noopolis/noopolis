@@ -1,5 +1,5 @@
 // Pompeii AD 79 bakery (pistrinum) and hospitium/inn interior builders (layout layer: zero three.js).
-// Sources: Mau 1899 ch. 49-50 (PD); Mayeske 1972; Monteix 2016; DeFelice 2001.
+// Sources: Mau 1899 ch. 47 bakers and ch. 49 inns (PD); Mayeske 1972; Monteix 2016.
 import { illuminated, ringArea, type CitySolids, type Point2 } from "../../../shared/layout/index.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";

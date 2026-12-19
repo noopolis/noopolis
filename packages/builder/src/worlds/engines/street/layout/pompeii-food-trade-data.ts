@@ -1,5 +1,5 @@
 // Surveyed and catalogued Pompeii AD 79 food-and-trade inventory (layout layer: zero three.js).
-// Sources: PBMP / P-LOD (CC BY, p-lod.org), Ellis 2004, Mayeske 1972 / Monteix 2016, Mau 1899 (PD), McGinn 2004.
+// Sources: PBMP / P-LOD (CC BY, p-lod.org), Ellis 2004, Mayeske 1972 / Monteix 2016, Mau 1899 (PD; bakers ch. 47, inns and wineshops ch. 49).
 import type { RoomUse } from "./ancient-house-plan.ts";
 
 export type CounterShape = "L" | "U" | "straight";
@@ -39,7 +39,7 @@ export interface HospitiumSpec {
 const DEFAULT_BAR: ThermopoliumSpec = { dolia: 3, shape: "L", attested: false, lararium: true };
 const HYBRID_BAR: ThermopoliumSpec = { dolia: 3, shape: "L", attested: false, lararium: true, domusHybrid: true };
 
-// Counter shape and dolia count recorded in shops-thermopolia.json (Ellis 2004; Mau 1899; Parco Archeologico), keyed by the
+// Counter shape and dolia count recorded in shops-thermopolia.json (Ellis 2004, JRA 17, 371-384; Parco Archeologico), keyed by the
 // plot that holds the recorded parcel's own P-LOD spaces. `attested` holds only when the JSON row carries that P-LOD id.
 const RECORDED_BARS: Readonly<Record<string, ThermopoliumSpec>> = {
   "r1-i8-p9": { dolia: 12, shape: "U", attested: true, boiler: true, lararium: true, parcel: "r1-i8-p8", roomPrefix: "" },
@@ -113,8 +113,8 @@ export const POMPEII_BAKERY_SPECS: Readonly<Record<string, BakerySpec>> = {
   "r7-i4-p29": { mills: 2, oven: true, attested: false, domusHybrid: true },
 };
 
-// Attested room uses for Thermopolium of Vetutius Placidus (I.8.8-9, Spinazzola 1953 / PPM I)
-// and Bakery of Modestus (VII.1.36, Mau 1899 ch. 49; Monteix 2016).
+// Attested room uses for Thermopolium of Vetutius Placidus (I.8.8-9, P-LOD r1-i8-p8/p9)
+// and Bakery of Modestus (VII.1.36, Mau 1899 ch. 47; Monteix 2016).
 export const POMPEII_FOOD_TRADE_USES: Readonly<Record<string, Readonly<Record<string, RoomUse>>>> = {
   "r1-i8-p9": {
     1: "shop", 2: "triclinium", 3: "triclinium", 4: "room", 5: "kitchen",
@@ -138,7 +138,7 @@ export const POMPEII_FOOD_TRADE_UNROOFED: Readonly<Record<string, ReadonlySet<st
   "r7-i11-p11": new Set(["v"]),
 };
 
-// Attested room programs for the five Pompeii hospitia and inns (Mau 1899 ch. 50; DeFelice 2001).
+// Attested room programs for the five Pompeii hospitia and inns (Mau 1899 ch. 49 on inns; P-LOD parcels).
 export const POMPEII_HOSPITIA_SPECS: Readonly<Record<string, HospitiumSpec>> = {
   "r1-i1-p8": {
     attested: true,
