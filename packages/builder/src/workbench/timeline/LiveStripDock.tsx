@@ -1,5 +1,6 @@
-// The V33 bottom playback bar (.live-dock): circular play/pause, live clock and weather pill,
-// single speed popover, collapsible waveform/timeline trigger with What if on hover, and upward-docked Events/Session drawers.
+// The V33 bottom playback bar (.live-dock): the transport (round play, the time and run state, one speed control), the
+// activity waveform up to now with the day still ahead dashed (a click opens the timeline, hover gives What if), and the
+// Events and Run setup panels, which open upward from their own buttons.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather } from "../../simulation/live/index.ts";
@@ -48,14 +49,20 @@ export interface LiveStripDockProps {
   onSeekToMinute?: ((minute: number) => void) | undefined;
 }
 
-function PlayGlyph({ running }: { running: boolean }): React.JSX.Element {
+// The V33 bar's own glyphs: a solid play and pause, the events list and the run setup sliders.
+const glyphs = {
+  play: "M6 4.9a1.4 1.4 0 0 1 2.1-1.2l12 7.1a1.4 1.4 0 0 1 0 2.4l-12 7.1A1.4 1.4 0 0 1 6 19.1Z",
+  pause: "M6 4h4v16H6zM14 4h4v16h-4z",
+  events: "M9 5h12M9 12h12M9 19h12M3 5h.75M3 12h.75M3 19h.75",
+  setup: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0M18 17a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0",
+} as const;
+
+export function BarGlyph({ name }: { name: keyof typeof glyphs }): React.JSX.Element {
+  const solid = name === "play" || name === "pause";
   return (
-    <svg viewBox="0 0 24 24" className="v33-play-glyph" aria-hidden="true" fill="currentColor">
-      {running ? (
-        <path d="M6.5 4.5h3.8v15H6.5zM13.7 4.5h3.8v15h-3.8z" />
-      ) : (
-        <path d="M7.2 4.9a1.4 1.4 0 0 1 2.1-1.2l11.2 7.1a1.4 1.4 0 0 1 0 2.4l-11.2 7.1a1.4 1.4 0 0 1-2.1-1.2Z" />
-      )}
+    <svg viewBox="0 0 24 24" className={"v33-bar-glyph v33-bar-glyph-" + name} aria-hidden="true" fill={solid ? "currentColor" : "none"}
+      stroke={solid ? "none" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={glyphs[name]} />
     </svg>
   );
 }
@@ -64,7 +71,7 @@ export function LiveStripDock({
   project, output, failure, stepping, compiling, running, speed, runningSpeed, stepMs, minute, sky, weather, face, view,
   timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline, onSeekToMinute,
 }: LiveStripDockProps): React.JSX.Element {
-  const wave = React.useMemo(() => buildWaveformData(timeline, 22), [timeline]);
+  const wave = React.useMemo(() => buildWaveformData(timeline, 48), [timeline]);
 
   return (
     <div
@@ -84,41 +91,44 @@ export function LiveStripDock({
       {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
       {!view && !timelineOpen && !failure && <TinyModelNotice project={project} />}
       <div className="live-strip v33-live-strip" hidden={timelineOpen}>
-        {!failure && (
+        <div className="v33-transport">
+          {!failure && (
+            <button
+              type="button"
+              className="live-play"
+              aria-label={running ? "Pause live simulation" : "Play live simulation"}
+              title={running ? "Pause" : "Play"}
+              onClick={onToggleRun}
+            >
+              <BarGlyph name={running ? "pause" : "play"} />
+            </button>
+          )}
+          {/* The clock reads as the bar's time; it opens the session activity it always did. */}
           <button
             type="button"
-            className="live-play"
-            aria-label={running ? "Pause live simulation" : "Play live simulation"}
-            title={running ? "Pause" : "Play"}
-            onClick={onToggleRun}
+            className="live-clock"
+            ref={triggerRef}
+            aria-label="Show session activity"
+            aria-expanded={view === "activity"}
+            title={sky || undefined}
+            onClick={() => onToggleView("activity")}
           >
-            <PlayGlyph running={running} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="live-clock"
-          ref={triggerRef}
-          aria-label="Show session activity"
-          aria-expanded={view === "activity"}
-          onClick={() => onToggleView("activity")}
-        >
-          {minute !== undefined && !failure ? (
-            <SkyDial face={face} state={{ minute, cloud: weather?.cloud ?? 0, rain: weather?.rain ?? 0, wind: weather?.wind ?? 0 }} />
-          ) : (
-            !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />
-          )}
-          <span className="live-clock-readout">
-            <span className="live-time">
-              <span className={"live-dot" + (running && !failure ? " on" : "")} />
-              {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}
+            {minute !== undefined && !failure && (
+              <SkyDial face={face} state={{ minute, cloud: weather?.cloud ?? 0, rain: weather?.rain ?? 0, wind: weather?.wind ?? 0 }} />
+            )}
+            <span className="live-clock-readout">
+              <b className="live-time">
+                <span className={"live-dot" + (running && !failure ? " on" : "")} />
+                {failure ? "Issue" : minute !== undefined ? timeText(minute) : "--:--"}
+              </b>
+              <span className="live-run-state">{failure ? "Session" : !output ? "Opening" : running ? "Running" : "Paused"}</span>
+              {sky && <span className="live-sky">{sky}</span>}
             </span>
-            {(sky || (!output && !failure)) && <span className="live-sky">{sky || " "}</span>}
-          </span>
-        </button>
-        {!failure && onSpeedChange && (
-          <LiveSpeedMenu speed={speed} runningSpeed={runningSpeed} onSpeedChange={onSpeedChange} />
-        )}
+          </button>
+          {!failure && onSpeedChange && (
+            <LiveSpeedMenu speed={speed} runningSpeed={runningSpeed} onSpeedChange={onSpeedChange} />
+          )}
+        </div>
         {!failure && (
           <WaveformWhatIf wave={wave} timeline={timeline} timelineOpen={timelineOpen} onExpandTimeline={onExpandTimeline} onSeekToMinute={onSeekToMinute} />
         )}
@@ -131,7 +141,8 @@ export function LiveStripDock({
               aria-expanded={view === "laws"}
               onClick={() => onToggleView("laws")}
             >
-              Laws
+              <Icon name="book" />
+              <span>Laws</span>
             </button>
           )}
           {!failure && (
@@ -139,11 +150,11 @@ export function LiveStripDock({
               type="button"
               className="live-events"
               aria-label="Show events console"
-              title="Events console"
+              title="Events"
               aria-expanded={view === "events"}
               onClick={() => onToggleView("events")}
             >
-              <Icon name="timeline" />
+              <BarGlyph name="events" />
               <span>Events</span>
             </button>
           )}
@@ -152,12 +163,13 @@ export function LiveStripDock({
             className="v33-session-btn"
             ref={settingsTriggerRef}
             aria-label="Edit live session"
-            title="Session settings"
+            title="Run setup"
             aria-expanded={view === "settings"}
             onClick={() => onToggleView("settings")}
           >
-            <Icon name="settings" />
-            <span>Session</span>
+            <BarGlyph name="setup" />
+            <span className="v33-setup-long">Run setup</span>
+            <span className="v33-setup-short" aria-hidden="true">Setup</span>
           </button>
         </div>
       </div>

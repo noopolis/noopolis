@@ -1,199 +1,209 @@
-/* V33 Slice 1: Bottom Playback Bar, Single Speed Popover, Collapsible Waveform Strip, and Upward Drawers.
-   All colours, font sizes, and font weights resolve strictly through @noopolis/ui tokens. */
+/* V33 playback bar (Design Board V31 bar lane, V32 resting bar): the transport, the activity waveform up to now with
+   the day ahead dashed, Timeline, then Events and Run setup behind a rule. On a desktop it sits beside the minimap;
+   on touch screens it spans the pane with the minimap above it; on phones it is one compact row over the credit. */
 
-.editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { z-index: 16; }
 .editor-deck [data-pane="world"] { --clock-width: 632px; }
 .skeleton-dock {
   width: var(--clock-width, 632px);
-  height: 58px;
+  height: 62px;
   box-sizing: border-box;
   background: var(--v33-panel);
   border-color: var(--v33-line);
 }
-.editor-deck [data-pane="world"] .live-dock.v33-live-dock {
-  width: min(var(--clock-width), calc(100vw - 260px));
-  max-width: 100%;
+.shell[data-page="map"] .skeleton-dock {
+  left: calc(2 * var(--w33-edge) + var(--w33-side)); right: var(--w33-edge); bottom: var(--w33-edge);
+  width: auto; padding: var(--space-2); border-radius: 16px;
 }
-.editor-deck [data-pane="world"] .live-dock.v33-live-dock[data-open="events"] {
-  width: min(680px, calc(100vw - 96px));
+.editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { z-index: 16; }
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
+  top: auto;
+  left: calc(2 * var(--w33-edge) + var(--w33-side));
+  right: var(--w33-edge);
+  bottom: var(--w33-edge);
+  max-width: none;
 }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip {
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock.v33-live-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   width: 100%;
-  height: 58px;
-  min-height: 58px;
-  box-sizing: border-box;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--v33-panel);
-  border: 1px solid var(--v33-line);
-  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  max-width: none;
 }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-play {
-  background: var(--v33-accent);
-  color: var(--v33-accent-ink);
-}
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-play:hover { background: var(--accent-hover); }
-.v33-play-glyph { width: 19px; height: 19px; display: block; }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock { flex: 0 0 auto; }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock-readout { width: 96px; }
+.v33-play-glyph, .v33-bar-glyph { width: 18px; height: 18px; flex: none; display: block; }
 
-/* Single speed control and upward speed popover. */
-.v33-speed-wrap { position: relative; flex: none; }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-speed-trigger {
+/* The bar. */
+.shell[data-page="map"] .live-strip.v33-live-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  background: var(--v33-panel);
+  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  backdrop-filter: blur(16px);
+  color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-label) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.shell[data-page="map"] .live-strip.v33-live-strip button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  min-width: 52px;
-  height: 36px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--v33-line);
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--v33-raised);
-  color: var(--ink-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
-  font-variant-numeric: tabular-nums;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-.v33-speed-trigger .icon { width: 13px; height: 13px; color: var(--text-muted); transform: rotate(180deg); transition: transform .15s; }
-.v33-speed-trigger[aria-expanded="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
-.v33-speed-trigger[aria-expanded="true"] .icon { transform: none; color: var(--v33-accent); }
+.shell[data-page="map"] .live-strip.v33-live-strip button:hover { background: var(--soft); }
+.v33-transport { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play {
+  width: 44px; padding: 0; border-radius: 50%; background: var(--v33-accent); color: var(--v33-accent-ink);
+}
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play:hover { background: var(--accent-hover); }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play .v33-bar-glyph { width: 21px; height: 21px; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-clock { min-width: 0; width: 50px; padding: 0; justify-content: flex-start; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-clock:hover { background: none; }
+.shell[data-page="map"] .live-strip .live-clock :is(.sky-dial, .live-dot, .live-sky) { display: none; }
+.shell[data-page="map"] .live-strip .live-clock-readout { display: grid; gap: 1px; width: auto; text-align: left; }
+.shell[data-page="map"] .live-strip .live-clock .live-time {
+  display: block; font-size: var(--text-time); font-weight: var(--weight-strong); line-height: 1.1; letter-spacing: -.03em;
+}
+.shell[data-page="map"] .live-strip .live-run-state {
+  color: var(--w33-muted); font: var(--weight-book) var(--text-sm) / 1.2 var(--sans); white-space: nowrap;
+}
+
+/* One speed control; its menu opens upward. */
+.v33-speed-wrap { position: relative; flex: none; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--text-md); }
+.v33-speed-trigger .icon { width: 16px; height: 16px; color: var(--w33-muted); transform: rotate(180deg); }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger[aria-expanded="true"] { background: var(--v33-raised); }
+.v33-speed-trigger[aria-expanded="true"] .icon { transform: none; }
 .v33-speed-trigger.is-limited { font-style: italic; }
 .v33-speed-menu {
   position: absolute;
-  bottom: calc(100% + 12px);
+  bottom: calc(100% + var(--space-4));
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
   display: grid;
-  gap: 2px;
-  min-width: 98px;
+  width: 100px;
   padding: var(--space-1);
   border: 1px solid var(--v33-line);
   border-radius: var(--radius-md);
-  background: var(--v33-panel);
-  box-shadow: var(--v33-dock-up-shadow);
-  backdrop-filter: var(--glass-blur);
-}
-.v33-speed-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 34px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-strong);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.v33-speed-menu button:hover { background: var(--soft); }
-.v33-speed-menu button[aria-checked="true"] { background: var(--v33-selected); color: var(--ink-strong); }
-.v33-speed-menu button .icon { width: 14px; height: 14px; color: var(--v33-accent); }
-
-/* Collapsible waveform + Timeline trigger inside playback bar (compositor-only bar scaling = 0 CLS). */
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-wave-toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: auto;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--v33-line);
-  border-radius: var(--radius-md);
   background: var(--v33-well);
-  color: var(--ink-strong);
+  box-shadow: var(--v33-shadow);
 }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-wave-toggle:hover {
-  background: var(--v33-raised);
-  border-color: var(--v33-selected-ring);
-}
-.v33-wave-track { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 24px; overflow: hidden; }
-.v33-wave-bars { display: flex; align-items: center; justify-content: space-between; gap: 2px; width: 100%; height: 18px; }
-.v33-wave-bars i {
-  flex: 0 0 2px;
-  height: 18px;
-  border-radius: var(--radius-pill);
-  background: var(--v33-wave-future);
-  transform-origin: center;
-}
-.v33-wave-bars i.is-past { background: var(--v33-accent); }
-.v33-wave-label { flex: none; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--ink-strong); }
-.v33-wave-toggle .icon { flex: none; width: 14px; height: 14px; color: var(--text-muted); transform: rotate(180deg); }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-menu button { justify-content: space-between; font-size: var(--text-md); }
+.v33-speed-menu button[aria-checked="true"] { background: var(--v33-selected); }
+.v33-speed-menu .icon { width: 18px; height: 18px; color: var(--v33-accent); }
 
-/* Playback bar right utilities (Laws / Events / Session) + upward docked panel join. */
-.v33-live-utilities {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--v33-line);
+/* The waveform: past bars up to the needle, the rest of the day dashed, then Timeline. */
+.v33-wave-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle {
+  flex: 1 1 auto; width: 100%; min-width: 0; gap: var(--space-1); padding: 0 var(--space-3) 0 var(--space-3);
+  border-radius: var(--radius-md); background: var(--v33-well);
 }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button {
-  height: 36px;
-  padding: 0 var(--space-2);
-  gap: var(--space-1);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-strong);
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle:hover { background: var(--v33-well); }
+/* The track never reflows as the day runs: the bars keep a fixed pitch from the start and scale in place, the needle
+   moves by a transform and the day ahead is clipped, so the bar shifts no layout. */
+.v33-wave-track {
+  position: relative; flex: 1 1 auto; min-width: 0; height: 44px; margin-right: var(--space-3);
+  overflow: clip; overflow-clip-margin: var(--space-2);
 }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button .icon { width: 15px; height: 15px; color: var(--v33-accent); }
-.editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button:hover { background: var(--soft); border-color: var(--v33-line); }
-.editor-deck [data-pane="world"] .live-dock[data-open] {
-  background: var(--v33-panel);
-  border-color: var(--v33-line);
+.v33-wave-past { position: absolute; inset: 0; display: flex; align-items: center; gap: 1.7px; }
+.v33-wave-bars { display: contents; }
+.v33-wave-bars i, .v33-wave-mini i {
+  flex: none; width: 2.5px; height: 16px; border-radius: 3px; transform: scaleY(calc((3 + 13 * var(--bar, .3)) / 16));
+  background: var(--v33-accent); opacity: calc(.36 + .4 * var(--bar, .3));
+}
+.v33-wave-needle { position: absolute; inset: 0; transform: translateX(calc(var(--now) * 100%)); pointer-events: none; }
+.v33-wave-needle::after,
+.v33-wave-needle::before { content: ""; position: absolute; left: -5px; top: 8px; width: 2px; height: 28px; border-radius: 4px; background: var(--w33-ink); }
+.v33-wave-needle::before { left: -8px; top: 7px; width: 8px; height: 6px; }
+.v33-wave-future {
+  position: absolute; left: 0; right: 0; top: 18px; height: 8px; clip-path: inset(0 0 0 calc(var(--now) * 100% + 2px));
+  background: repeating-linear-gradient(90deg, var(--v33-wave-future) 0 2px, transparent 2px 6px);
+}
+.v33-wave-mini { display: none; }
+.v33-wave-label { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; white-space: nowrap; }
+.v33-wave-chevron { width: 16px; height: 16px; color: var(--w33-muted); }
+
+/* Events and Run setup behind a rule. */
+.v33-live-utilities { position: relative; display: flex; align-items: center; flex: none; }
+.v33-live-utilities::before { content: ""; position: absolute; left: 0; height: 22px; border-left: 1px solid var(--v33-line); }
+.v33-live-utilities .icon, .v33-live-utilities .v33-bar-glyph { width: 18px; height: 18px; color: var(--v33-accent); }
+.v33-setup-short { display: none; }
+
+/* An open panel grows up from its own button and shares its surface. */
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] {
+  background: none; border: 0; box-shadow: none;
+}
+.shell[data-page="map"] .live-dock[data-open] > :not(.live-strip) {
+  align-self: flex-end;
+  width: min(440px, 100%);
+  border: 1px solid var(--v33-line);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(var(--v33-panel) calc(100% - 84px), var(--v33-join));
   box-shadow: var(--v33-dock-up-shadow);
 }
-.editor-deck [data-pane="world"] .live-dock[data-open] .live-strip.v33-live-strip {
-  border-top: 1px solid var(--v33-line);
-  background: transparent;
-  box-shadow: none;
+.shell[data-page="map"] .live-dock[data-open] .live-strip.v33-live-strip { border-top-right-radius: 0; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button[aria-expanded="true"] {
+  position: relative; border-radius: 0 0 var(--radius-md) var(--radius-md); background: linear-gradient(var(--v33-join), var(--v33-join-fade));
 }
-.editor-deck [data-pane="world"] .live-dock[data-open] .live-strip.v33-live-strip button[aria-expanded="true"] {
-  background: linear-gradient(var(--v33-join), var(--v33-join-fade));
-  border-color: var(--v33-selected-ring);
-  color: var(--ink-strong);
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button[aria-expanded="true"]::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--space-2) + 2px); background: var(--v33-join);
 }
 .v33-live-dock .live-panel .live-log li p { line-height: var(--leading-relaxed); }
 .v33-live-dock .feed-mention { display: inline-flex; align-items: center; min-height: 24px; }
 .timeline-drawer { background: var(--v33-panel); border-color: var(--v33-line); box-shadow: var(--v33-dock-up-shadow); }
 
-@media (prefers-reduced-motion: reduce) {
-  .editor-deck [data-pane="world"] .live-strip button { transition: none; }
+/* Touch screens: the bar spans the pane and the minimap sits above it. */
+@media (pointer: coarse) {
+  .shell[data-page="map"] :is(.editor-deck [data-pane="world"] .live-mount, .skeleton-dock) { left: var(--w33-edge); }
 }
 
-@media (max-width: 1120px) {
-  .editor-deck [data-pane="world"] { --clock-width: 560px; }
-  .editor-deck [data-pane="world"] .live-dock.v33-live-dock { width: min(var(--clock-width), calc(100vw - 320px)); }
-  .v33-wave-label { display: none; }
+/* Phones: one compact row over the credit. */
+@media (max-width: 600px) {
+  .shell[data-page="map"] :is(.editor-deck [data-pane="world"] .live-mount, .skeleton-dock) { left: var(--w33-edge); right: var(--w33-edge); bottom: 44px; }
+  .shell[data-page="map"] .skeleton-dock { height: 54px; padding: var(--space-1); }
+  .shell[data-page="map"] .live-strip.v33-live-strip { gap: 0; padding: var(--space-1); }
+  .v33-transport { gap: 0; padding-right: 2px; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .live-play { margin-right: var(--space-1); }
+  .shell[data-page="map"] .live-strip.v33-live-strip .live-clock { width: 44px; }
+  .shell[data-page="map"] .live-strip .live-clock .live-time { font-size: var(--text-lg); }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { padding: 0; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle {
+    flex-direction: column; gap: 2px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  }
+  .v33-wave-track { display: none; }
+  .v33-wave-mini { position: relative; display: flex; align-items: center; justify-content: space-between; width: 72px; height: 16px; padding-right: var(--space-1); }
+  .v33-wave-mini i { width: 2px; height: 9px; transform: scaleY(calc((3 + 13 * var(--bar, .3)) / 16)); }
+  .v33-wave-mini::after { content: ""; position: absolute; right: 0; width: 2px; height: 18px; border-radius: 2px; background: var(--w33-ink); }
+  .v33-wave-label .v33-wave-chevron { display: none; }
+  .v33-live-utilities { margin-left: 2px; }
+  .v33-live-utilities::before { display: none; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button {
+    flex-direction: column; gap: var(--space-1); padding: 0; font-size: var(--text-sm);
+  }
+  .v33-live-utilities .icon, .v33-live-utilities .v33-bar-glyph { width: 16px; height: 16px; }
+  .v33-setup-long { display: none; }
+  .v33-setup-short { display: inline; }
+  .shell[data-page="map"] .live-dock[data-open] > :not(.live-strip) { width: 100%; }
 }
-@container (max-width: 820px) {
-  .editor-deck [data-pane="world"] .live-dock.v33-live-dock { width: min(540px, calc(100vw - 84px)); }
-  .v33-wave-label { display: none; }
-}
-@media (max-width: 620px) {
-  .editor-deck [data-pane="world"] .live-mount { left: 8px; right: 8px; bottom: calc(var(--map-dock-clearance, 108px) + 8px); max-width: none; }
-  .editor-deck [data-pane="world"] .live-dock.v33-live-dock,
-  .editor-deck [data-pane="world"] .live-dock.v33-live-dock[data-open] { width: 100%; max-width: 100%; }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip { height: 48px; min-height: 48px; gap: var(--space-1); padding: var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-play { width: 34px; height: 34px; }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock { height: 36px; padding: 0 var(--space-1) 0 2px; gap: var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .live-clock-readout { width: 70px; }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-speed-trigger { min-width: 44px; height: 34px; padding: 0 var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-wave-toggle { height: 34px; padding: 0 var(--space-1); }
-  .v33-wave-label { display: none; }
-  .v33-wave-bars i:nth-child(n + 11) { display: none; }
-  .v33-live-utilities { padding-left: var(--space-1); gap: 2px; }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button { height: 34px; min-width: 34px; padding: 0 var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip.v33-live-strip .v33-live-utilities button > span { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .editor-deck [data-pane="world"] .live-strip button { transition: none; }
 }

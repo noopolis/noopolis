@@ -3,7 +3,6 @@
 // recorded there, and offers the real next steps: replay the recording from there (behind the clock) or jump the live
 // clock to it (ahead), and the full timeline. It shows nothing until the timeline has a sample.
 import * as React from "react";
-import { Icon } from "@noopolis/ui/react";
 import { timeText } from "./live-log.ts";
 import type { TimelineSnapshot } from "./timeline-history.ts";
 import type { WaveformData } from "./live-waveform.ts";
@@ -19,6 +18,23 @@ export interface WaveformWhatIfProps {
 }
 
 const LONG_PRESS_MS = 450;
+// The V33 waveform's spacing: 76 bars across the past of a desktop bar.
+const BAR_PITCH = 4.2;
+// Room left clear before the needle.
+const NEEDLE_GAP = 8;
+
+function resample(bars: readonly number[], count: number): number[] {
+  if (!bars.length) return [];
+  return Array.from({ length: count }, (_, i) => {
+    const from = Math.floor((i / count) * bars.length), to = Math.max(from + 1, Math.floor(((i + 1) / count) * bars.length));
+    return Math.max(...bars.slice(from, to));
+  });
+}
+
+function UpGlyph(): React.JSX.Element {
+  return <svg viewBox="0 0 24 24" className="v33-wave-chevron" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round"><path d="m6 15 6-6 6 6" /></svg>;
+}
 
 function BranchGlyph(): React.JSX.Element {
   return (
@@ -59,7 +75,19 @@ export function WaveformWhatIf({ wave, timeline, timelineOpen, onExpandTimeline,
   const [moment, setMoment] = React.useState<WhatIfMoment | null>(null);
   const wrap = React.useRef<HTMLDivElement>(null), track = React.useRef<HTMLSpanElement>(null), toggle = React.useRef<HTMLButtonElement>(null);
   const press = React.useRef<ReturnType<typeof setTimeout> | null>(null), pressed = React.useRef(false);
-  const playedBars = Math.max(2, Math.round(wave.bars.length * wave.progress));
+  // The past keeps one bar every few pixels whatever the hour, like the drawn day: resample the recorded bars to it.
+  // Bars sit at a fixed pitch from the start and scale in place, so nothing already drawn moves as the day runs.
+  const [trackWidth, setTrackWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const el = track.current?.querySelector(".v33-wave-past");
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setTrackWidth(entry?.contentRect.width ?? 0));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const pastBars = React.useMemo(() => resample(wave.bars.slice(0, Math.max(2, Math.round(wave.bars.length * wave.progress))),
+    Math.floor(Math.max(0, trackWidth * wave.progress - NEEDLE_GAP) / BAR_PITCH)), [wave, trackWidth]);
+  const miniBars = React.useMemo(() => resample(wave.bars, 14), [wave]);
   const fractionAt = (clientX: number): number => {
     const box = track.current?.getBoundingClientRect();
     return box && box.width ? (clientX - box.left) / box.width : 0;
@@ -108,16 +136,22 @@ export function WaveformWhatIf({ wave, timeline, timelineOpen, onExpandTimeline,
         onContextMenu={(event) => { if (pressed.current) event.preventDefault(); }}
         onClick={() => { if (pressed.current) { pressed.current = false; return; } setMoment(null); onExpandTimeline(); }}
       >
-        <span className="v33-wave-track" ref={track} aria-hidden="true">
-          <span className="v33-wave-bars">
-            {wave.bars.map((height, index) => (
-              <i key={index} className={index < playedBars ? "is-past" : "is-future"} style={{ transform: `scaleY(${height})` }} />
-            ))}
+        <span className="v33-wave-track" ref={track} aria-hidden="true" style={{ "--now": wave.progress } as React.CSSProperties}>
+          <span className="v33-wave-past">
+            <span className="v33-wave-bars">
+              {pastBars.map((height, index) => (
+                <i key={index} style={{ "--bar": height } as React.CSSProperties} />
+              ))}
+            </span>
           </span>
+          <span className="v33-wave-future" />
+          <span className="v33-wave-needle" />
           {moment && <span className="v33-wave-pin" style={{ "--moment": moment.fraction } as React.CSSProperties} />}
         </span>
-        <span className="v33-wave-label">Timeline</span>
-        <Icon name="down" />
+        <span className="v33-wave-mini" aria-hidden="true">
+          {miniBars.map((height, index) => <i key={index} style={{ "--bar": height } as React.CSSProperties} />)}
+        </span>
+        <span className="v33-wave-label">Timeline<UpGlyph /></span>
       </button>
       {moment && !timelineOpen && (
         <WhatIfTip
