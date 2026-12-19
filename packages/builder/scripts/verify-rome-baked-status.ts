@@ -1,6 +1,13 @@
 // A baked building label can never be stronger than its plan: a typological plan caps at "reconstructed", a plan
 // reconstructed from a published plan caps at "attested_fur", only an excavated plan may bake "excavated".
-import type { BaseRecord } from "./verify-rome-sources.ts";
+
+/** The fields of a source record that the status checks read. */
+interface BaseRecord {
+  id?: string;
+  status?: string;
+  plan_basis?: string;
+  baked_names?: string[];
+}
 
 const STATUS_RANK: Readonly<Record<string, number>> = { guessed: 0, reconstructed: 1, attested_fur: 2, excavated: 3 };
 const BASIS_CAP: Readonly<Record<string, number>> = {
