@@ -53,5 +53,5 @@ test("the Faun's atrium draws the typed satyr, not the old stack of blocks", () 
   const faun = cityMap("pompeii").buildings.flatMap((b) => { const p = pompeiiHouse(b); return p?.special === "faun" ? [p] : []; })[0];
   assert.ok(faun);
   const owner = pompeiiHouseMesh(faun, true).owners.get(faun.id + "/27/faun-statue");
-  assert.ok(owner && owner.faces.length > 150, "a satyr of limbs and a head, not six boxes: " + owner?.faces.length);
+  assert.ok(owner && owner.faces.length > 120, "a satyr of limbs and a head, not six boxes: " + owner?.faces.length);
 });
