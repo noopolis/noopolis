@@ -367,6 +367,8 @@
   .shell[data-page="map"] .v33-tools-host {
     position: fixed; z-index: 25; top: var(--w33-hit); left: var(--space-2); right: auto; width: calc(49vw - var(--space-3));
   }
+  /* An open tool panel is what the person just asked for: it sits over a place sheet (z-index 26) it shares the screen with. */
+  .shell[data-page="map"] .v33-tools-host.is-open { z-index: 27; }
   .shell[data-page="map"] .v33-tools-bar { gap: 0; border: 0; box-shadow: none; background: var(--v33-raised); }
   .shell[data-page="map"] .v33-tool-btn + .v33-tool-btn::before { display: none; }
   .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 0; min-height: var(--w33-hit); }

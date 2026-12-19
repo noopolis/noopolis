@@ -5,8 +5,9 @@
 .shell[data-page="map"] .editor-deck[data-view="split"] .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
 
 @media (min-width: 601px) {
-  /* The bar starts where it does in the World view and reaches across the graph pane, the same width again. */
-  .shell[data-page="map"] .editor-deck[data-view="split"] [data-pane="world"] .live-mount {
+  /* The bar starts where it does in the World view and reaches across the graph overview's pane, the same width
+     again; the full group editor keeps its agent strip along that edge, so the bar stays in the world pane there. */
+  .shell[data-page="map"] .editor-deck[data-view="split"]:has([data-pane="canvas"] [data-graph-overview]) [data-pane="world"] .live-mount {
     z-index: 3; right: calc(var(--w33-edge) - 100%);
   }
   .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock .city-minimap { display: none; }
