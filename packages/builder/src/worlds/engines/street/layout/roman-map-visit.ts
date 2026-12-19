@@ -1,10 +1,12 @@
 // Roman map-visit titles, room programs, spare rooms and period finishes for classical Roman cities (Pompeii, Rome).
 // Leaves non-Roman cities (Amsterdam, Athens, Florence, Berlin, Paris, Tokyo, etc.) completely unchanged.
 import { layoutRegistry } from "@noopolis/model";
-import type { InteriorFinish } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, InteriorFinish, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import { findCityById } from "./city-registry.ts";
+import { pompeiiForumHallFinish, pompeiiMacellumFinish, pompeiiSacredFinish } from "./pompeii-sacred-civic-kit.ts";
+import { sanctuaryVisitFixtures } from "./pompeii-sacred-district-interiors.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from "./skin-pompeii-landmarks.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -15,6 +17,8 @@ export interface RomanVisitPlan {
   rows?: 1 | 2;
   eave?: number;
   fill?: boolean;
+  openFloors?: readonly number[];
+  fixtures?: (frame: PlaceFrame) => FloorFixtures[];
   what: string;
   spare: (floor: number, slot: number) => StreetRoom;
   finish: InteriorFinish;
@@ -58,13 +62,18 @@ const officinaSpare = (_floor: number, slot: number): StreetRoom =>
 const civicSpare = (_floor: number, slot: number): StreetRoom =>
   slot % 2 ? room("archive", "Tabularium") : room("meeting", "Council chamber");
 
+const pompeiiCivicSpare = (_floor: number, slot: number): StreetRoom =>
+  slot % 3 === 0 ? room("archive", "Tabularium")
+    : slot % 3 === 1 ? room("storage", "Cella penaria")
+      : room("passage", "Portico");
+
 const sanctuarySpare = (_floor: number, slot: number): StreetRoom =>
   slot % 2 ? room("sacrarium", "Portico shrine") : room("storage", "Aerarium");
 
 const hospitiumSpare = (floor: number, slot: number): StreetRoom =>
   floor === 0 && slot === 0 ? room("storage", "Wine cellar") : room("bedroom", "Guest cubiculum");
 
-function romanNamedSubtype(b: MapBuilding, storeys: number): RomanVisitPlan | undefined {
+function romanNamedSubtype(b: MapBuilding, storeys: number, pompeii: boolean): RomanVisitPlan | undefined {
   const n = (b.name ?? "").toLowerCase();
   if (!n) return undefined;
   if (/\bhospitium|diversorium|statio\s+(?:of\s+the\s+)?mulion/.test(n)) {
@@ -142,7 +151,16 @@ function romanNamedSubtype(b: MapBuilding, storeys: number): RomanVisitPlan | un
       storeys: 1,
       what: "A Roman athletic and training court",
       spare: (_f, s) => s % 2 ? room("storage", "Weapons Rack") : room("bedroom", "Barracks Cell"),
-      finish: pompeiiCivicFinish,
+      finish: pompeii ? pompeiiForumHallFinish : pompeiiCivicFinish,
+    };
+  }
+  if (/\bbottega\b/.test(n)) {
+    return {
+      floors: [[room("taberna", "Taberna", 3), room("guild-hall", "Trade Room"), room("storage", "Cella penaria")]],
+      storeys: 1,
+      what: "A Roman commercial hall and taberna",
+      spare: tabernaSpare,
+      finish: pompeii ? pompeiiMacellumFinish : pompeiiInteriorFinishes["taberna-house"]!,
     };
   }
   if (/balne|therm/.test(n)) {
@@ -158,7 +176,8 @@ function romanNamedSubtype(b: MapBuilding, storeys: number): RomanVisitPlan | un
 }
 
 /** Room program, spare-room generator and period floor finish for any non-landmark Roman map visit. */
-export function romanPlanOf(b: MapBuilding, storeys: number, area: number): RomanVisitPlan {
+export function romanPlanOf(b: MapBuilding, storeys: number, area: number, cityId = ""): RomanVisitPlan {
+  const pompeii = cityId === "pompeii";
   if (b.use === "ruin") {
     const tower = /^torre\b|tower/i.test(b.name ?? "");
     return tower
@@ -175,7 +194,7 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number): Roma
         finish: pompeiiWorkshopFinish,
       };
   }
-  const named = b.use !== "house" && b.use !== "church" ? romanNamedSubtype(b, storeys) : undefined;
+  const named = b.use !== "house" && b.use !== "church" ? romanNamedSubtype(b, storeys, pompeii) : undefined;
   if (named) return named;
 
   const each = (make: (floor: number) => StreetRoom[]): StreetRoom[][] =>
@@ -204,6 +223,28 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number): Roma
         finish: pompeiiInteriorFinishes["taberna-house"]!,
       };
     case "civic":
+      if (pompeii) {
+        if (area < 10) {
+          return {
+            floors: [area < 4 ? [room("council", "Civic Hall")] : [room("council", "Civic Hall"), room("archive", "Tabularium")]],
+            storeys: 1, fill: false, openFloors: [0],
+            what: "A Roman civic hall",
+            spare: pompeiiCivicSpare,
+            finish: pompeiiForumHallFinish,
+          };
+        }
+        return {
+          floors: area < 60
+            ? [[room("reception", "Vestibulum"), room("council", "Collegium Hall"), room("archive", "Tabularium")]]
+            : each((floor) => floor === 0
+              ? [room("reception", "Vestibulum"), room("council", "Civic Hall"), room("archive", "Tabularium"), room("passage", "Portico")]
+              : [room("archive", "Tabularium"), room("storage", "Public Rolls")]),
+          storeys: area < 60 ? 1 : Math.min(2, Math.max(1, storeys)),
+          what: "A Roman civic hall",
+          spare: pompeiiCivicSpare,
+          finish: pompeiiForumHallFinish,
+        };
+      }
       return {
         floors: each((floor) => floor === 0
           ? [room("reception", "Vestibulum"), room("council", "Curia hall"), room("archive", "Tabularium")]
@@ -214,6 +255,25 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number): Roma
         finish: pompeiiCivicFinish,
       };
     case "church":
+      if (pompeii && area >= 14) {
+        return {
+          floors: [[]],
+          storeys: 1, fill: false, openFloors: [0],
+          what: "A Roman podium sanctuary with forecourt altar and cella",
+          spare: sanctuarySpare,
+          finish: pompeiiSacredFinish,
+          fixtures: sanctuaryVisitFixtures,
+        };
+      }
+      if (pompeii) {
+        return {
+          floors: [[room("cella", "Cella")]],
+          storeys: 1, rows: 1, fill: false, openFloors: [0],
+          what: "A Roman sanctuary",
+          spare: sanctuarySpare,
+          finish: pompeiiSacredFinish,
+        };
+      }
       return {
         floors: [area < 20 ? [room("cella", "Cella")] : [room("cella", "Cella", 6), room("sacrarium", "Pronaos")]],
         storeys: 1, rows: 1, what: "A Roman sanctuary",

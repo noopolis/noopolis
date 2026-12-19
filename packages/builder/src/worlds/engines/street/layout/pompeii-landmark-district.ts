@@ -11,7 +11,8 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
-import { arenaFixtures, templeFixtures, thermaeFixtures } from "./pompeii-landmark-interiors.ts";
+import { arenaFixtures, thermaeFixtures } from "./pompeii-landmark-interiors.ts";
+import { triangularForumPlan, venusPlan } from "./pompeii-sacred-district-interiors.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiBathsFinish, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -306,16 +307,7 @@ function bathFixturesFor(b: MapBuilding, scale: number): (frame: PlaceFrame) => 
 export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/temple-of-venus": {
     draw: drawTempleOfVenus, top: 6.2, noRoofName: true,
-    plan(_map, b, own) {
-      const { axis, width } = axisOf(b);
-      return {
-        floors: [[room("nave", "Cella of Venus Pompeiana"), room("reception", "Sanctuary Terrace"), ...own.flat()]],
-        spare: cycle([["chapel", "West Portico"], ["chapel", "East Portico"], ["storage", "Sacristy"]]),
-        storeys: 1, eave: 4.6, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
-        finish: pompeiiCivicFinish, what: "Temple of Venus (VIII.1.3): terraced sanctuary above Porta Marina",
-        fixtures: (frame) => templeFixtures(frame, "Venus"),
-      };
-    },
+    plan: venusPlan,
   },
   "pompeii/central-baths": {
     draw: drawCentralBaths, top: 5.4, noRoofName: true,
@@ -358,15 +350,6 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
   },
   "pompeii/triangular-forum": {
     draw: drawTriangularForum, top: 5.2, noRoofName: true,
-    plan(_map, b, own) {
-      const { axis, width } = axisOf(b);
-      return {
-        floors: [[room("nave", "Doric Temple of Athena"), room("reception", "Ionic Propylon"), ...own.flat()]],
-        spare: cycle([["passage", "East Doric Portico"], ["passage", "West Doric Portico"], ["chapel", "Tholos Well-House"]]),
-        storeys: 1, eave: 3.8, axis, hall: { width: Math.min(12, width * 0.42), through: b.centre },
-        finish: pompeiiCivicFinish, what: "Triangular Forum / Acropoli pompeiana (VIII.7.30): colonnaded sanctuary around the Doric Temple",
-        fixtures: (frame) => templeFixtures(frame, "Athena"),
-      };
-    },
+    plan: triangularForumPlan,
   },
 };
