@@ -60,7 +60,7 @@ function GroupContent({ s, n, ui, type, relations, data }: GroupContentProps): R
 }
 
 // The setup panel of the new group or agent being added, with Cancel in the header.
-function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element | null {
+function DraftPanel({ s, ui, data }: { s: Society; ui: ViewState; data: LibraryWorkspace }): React.JSX.Element | null {
   const draft = ui.draft;
   const node = draft && (draft.kind === "group" ? s.teams.find((team) => team.id === draft.id) : s.people.find((p) => p.id === draft.id));
   if (!draft || !node) return null;
@@ -69,7 +69,7 @@ function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element
   const flow = draft.kind === "agent" ? (isSimulation(s) ? "resident" : null) : draft.build ?? null;
   if (flow) return (
     <aside className="inspector v33-sheet is-draft" id="inspector" data-entity={draft.id} data-draft={draft.kind} data-v33-flow={flow} aria-label="Inspector">
-      {draft.kind === "agent" ? <AddResident s={s} ui={ui} draft={draft} />
+      {draft.kind === "agent" ? <AddResident s={s} ui={ui} draft={draft} data={data} />
         : <AddPlace s={s} ui={ui} draft={draft} flow={flow === "home" ? "home" : "shop"} />}
     </aside>
   );
@@ -88,7 +88,7 @@ function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element
 export function Inspector({ data, project, ui }: { data: LibraryWorkspace; project: Society; ui: ViewState }): React.JSX.Element {
   const draft = ui.draft;
   const inline = draft?.kind === "agent" && draft.inline && ui.selected === draft.group && ui.tab === "members";
-  if (draft && !inline) return <DraftPanel s={project} ui={ui} />;
+  if (draft && !inline) return <DraftPanel s={project} ui={ui} data={data} />;
   if (ui.inside?.heads.length) {
     return (
       <aside className="inspector v33-sheet is-inside" id="inspector" data-inside={ui.inside.heads.join(" ")} data-heads={ui.inside.heads.length} aria-label="Inside the head">

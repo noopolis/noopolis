@@ -14,7 +14,9 @@ export interface BuildCategory {
   hint: string;
   icon: IconName;
   /** The `data-action` the tile dispatches, and its optional `data-id`, `data-tab` and `data-target`. */
-  action: "shelf" | "government" | "world-mode" | "new-person" | "new-team";
+  action?: "shelf" | "government" | "world-mode" | "new-person" | "new-team";
+  /** A sheet of the world pane the tile opens instead of an action: Systems opens Add a system. */
+  opens?: "add-system";
   actionId?: string;
   tab?: string;
   /** Home and Shop start their V33 step flows ("build/home", "build/shop"). */
@@ -74,10 +76,7 @@ export function buildCategories(project: Society, support: BuildWorldSupport): B
       action: "new-person", actionId: project.id },
     { id: "government", label: "Government", summary: government, hint: "Add features", icon: "bank",
       action: "government" },
-    support.transit
-      ? { id: "systems", label: "Systems", summary: "Transit and services", hint: "City services", icon: "layers",
-        action: "world-mode", actionId: "edit", tab: "transit" }
-      : { id: "systems", label: "Systems", summary: "World systems", hint: "City services", icon: "layers",
-        action: "shelf", tab: "simulation" },
+    { id: "systems", label: "Systems", summary: support.transit ? "Transit and services" : "World systems", hint: "City services", icon: "layers",
+      opens: "add-system" },
   ];
 }

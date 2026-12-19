@@ -75,6 +75,18 @@ describe.skipIf(!driver)("V33 Build flows: New resident, New home and New shop",
       await flow.getByLabel("Job", { exact: true }).fill("Night baker");
       await flow.getByLabel("Job", { exact: true }).blur();
       assert.deepEqual(await axeViolations(page, "#inspector"), [], "Configure step AA");
+      // The full sidebar: six sections, each the resident's own editor on the draft, with Add resident kept below.
+      const tabs = flow.getByRole("tablist", { name: "Resident sections" });
+      assert.deepEqual(await tabs.getByRole("tab").allInnerTexts(), ["Profile", "Mind", "Memory", "Routine", "Ties", "Look"]);
+      for (const [tab, mark] of [["Mind", '[data-resident-tab="mind"]'], ["Routine", '[data-resident-tab="routine"]'], ["Look", '[data-resident-tab="look"]']] as const) {
+        await tabs.getByRole("tab", { name: tab }).click();
+        await flow.locator(mark + " .ds-panel-body").first().waitFor({ state: "visible" });
+        assert.equal(await tabs.getByRole("tab", { name: tab }).getAttribute("aria-selected"), "true");
+        await flow.getByRole("button", { name: "Add resident" }).waitFor({ state: "visible" });
+      }
+      assert.deepEqual(await axeViolations(page, "#inspector"), [], "Configure Look tab AA");
+      await tabs.getByRole("tab", { name: "Profile" }).click();
+      assert.equal(await flow.getByLabel("Job", { exact: true }).inputValue(), "Night baker");
       await flow.getByRole("button", { name: "Add resident" }).click();
       await page.locator('#inspector[data-v33-sheet="person"]').waitFor({ state: "visible" });
       await page.waitForFunction(([key, count]) => JSON.parse(localStorage.getItem(String(key)) ?? "null")?.societies?.[0]?.people?.length === count,

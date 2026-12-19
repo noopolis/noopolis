@@ -33,7 +33,7 @@ async function press(selector: string): Promise<boolean> {
 }
 
 /** Session activity on its Systems tab and Services page, where the run's Weather settings are. */
-async function openWeather(): Promise<void> {
+export async function openWeather(): Promise<void> {
   if (!document.querySelector(`${MAP} .live-panel[data-view="activity"]`)) await press(".live-clock");
   const tab = [...document.querySelectorAll<HTMLElement>(`${MAP} [role="tab"]`)].find((el) => el.textContent?.trim() === "Systems");
   tab?.click();

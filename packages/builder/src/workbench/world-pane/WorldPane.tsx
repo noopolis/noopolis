@@ -12,6 +12,7 @@ import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
 import { WorldToolsDock } from "./WorldToolsDock.tsx";
+import { AddSystemHost } from "./AddSystemSheet.tsx";
 import { StartOfferCard } from "./StartOfferCard.tsx";
 import { useDockClearance } from "./dock-clearance.ts";
 import { useFirstViewLoading } from "./first-view-loading.ts";
@@ -99,6 +100,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
     <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
       current={() => current.current} />
     {!props.previewTitle && <WorldToolsDock project={project} ui={ui} />}
+    {!props.previewTitle && <AddSystemHost project={project} />}
     {!props.previewTitle && <StartOfferCard key={project.id} project={project} ui={ui} />}
   </>;
 }

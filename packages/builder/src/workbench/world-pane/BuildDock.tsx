@@ -6,6 +6,7 @@ import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import type { ProjectView } from "../shared/index.ts";
 import { populationInfo, readWorldTransport } from "../../simulation/world/index.ts";
+import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { buildCategories, type BuildWorldSupport } from "./build-configurators.ts";
 
 export interface BuildDockProps {
@@ -110,7 +111,7 @@ export function BuildDock({ project, close }: BuildDockProps): React.JSX.Element
               data-id={category.actionId}
               data-tab={category.tab}
               data-target={category.target}
-              onClick={close}
+              onClick={() => { close(); if (category.opens) window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); }}
             >
               <span className="v33-build-photo" aria-hidden="true">{category.id === "systems" && <SystemsArt />}</span>
               <span className="v33-build-copy">

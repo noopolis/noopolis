@@ -267,3 +267,21 @@
   overflow: hidden; box-shadow: none; outline: none;
 }
 .v33-field:focus-within { border-color: var(--v33-accent); }
+
+/* Add a system (Design-Board v33 addsystem): each card names its kind over its title; the two packages sit as tiles. */
+.v33-add-system .v33-sys-card em { color: var(--v33-accent); font-size: var(--text-sm); font-style: normal; font-weight: var(--weight-semi); }
+.v33-add-system-packages { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.v33-add-system .v33-add-system-packages .v33-sys-field { flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-2) var(--space-3); text-align: left; }
+.v33-add-system .v33-add-system-packages .v33-sys-field small { color: var(--v33-accent); white-space: normal; font-weight: var(--weight-semi); }
+.v33-add-system .v33-add-system-packages .v33-sys-field b { margin-left: 0; text-align: left; font-weight: var(--weight-medium); }
+
+/* New resident Configure: the picked strip and six section tabs stay pinned; each section's editor scrolls below. */
+.v33-resident-head { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) 0; }
+.v33-resident-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--v33-sheet-stroke); overflow-x: auto; }
+.v33-resident-tabs > button {
+  flex: 1 0 auto; min-height: 36px; padding: 0 var(--space-2); border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--v33-sheet-muted); font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-resident-tabs > button[aria-selected="true"] { color: var(--v33-ink); border-bottom-color: var(--v33-selected-ring); }
+.v33-resident-panel { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.v33-resident-panel > .ds-panel-body, .v33-resident-panel > .ds-panel-body > .ds-panel-scroll { flex: 0 1 auto; min-height: 0; }

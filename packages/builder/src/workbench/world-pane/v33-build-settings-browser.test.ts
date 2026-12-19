@@ -81,9 +81,17 @@ describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, 
       await page.locator("#inspector").getByRole("button", { name: "Cancel new resident" }).click();
       await page.locator('#inspector[data-v33-flow]').waitFor({ state: "detached" });
 
-      // Systems opens the World builder on Transit, with the live preview card.
+      // Systems opens Add a system; its Transit card opens the World builder on Transit, with the live preview card.
       await openBuild(page);
       await dock.locator('[data-build-category="systems"]').click();
+      const addSystem = page.getByRole("region", { name: "Add a system" });
+      await addSystem.waitFor({ state: "visible" });
+      assert.deepEqual(await addSystem.locator("[data-sys-card] > span:not(.v33-art) > b").allInnerTexts(),
+        ["Weather service", "TV bulletin", "Visit counter", "Shared weather", "Public transport"]);
+      assert.deepEqual(await addSystem.locator("[data-sys-card]:disabled").evaluateAll((els) => els.map((el) => el.getAttribute("data-sys-card"))), ["bulletin", "linked"]);
+      assert.deepEqual(await axeViolations(page, ".v33-add-system"), [], "Add a system dark AA");
+      await addSystem.locator('[data-sys-card="transit"]').click();
+      await addSystem.waitFor({ state: "detached" });
       const builder = page.locator(".world-builder-drawer.v33-builder-sheet");
       await builder.waitFor({ state: "visible" });
       await builder.getByRole("tab", { name: "Transit", exact: true, selected: true }).waitFor();

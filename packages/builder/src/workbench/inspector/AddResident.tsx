@@ -10,6 +10,8 @@ import { FlowCta, FlowHead, LabelRow, PresetCard, StartPair, StepBar } from "./B
 import { cancelDraft, changeAgent, confirmDraft } from "./draft-actions.ts";
 import { useDraftLeave } from "./draft-fields.tsx";
 import { ResidentFields } from "./ResidentFields.tsx";
+import { ResidentTabList, ResidentTabPanel, type ResidentTab } from "./ResidentTabs.tsx";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 
 type Step = "start" | "copy" | "kind" | "configure";
 const stepIndex: Record<Step, number> = { start: 0, copy: 0, kind: 1, configure: 2 };
@@ -43,10 +45,11 @@ function CopyList({ s, draft, onPick }: { s: Society; draft: AgentDraft; onPick(
   </>;
 }
 
-export function AddResident({ s, ui, draft }: { s: Society; ui: ViewState; draft: AgentDraft }): React.JSX.Element | null {
+export function AddResident({ s, ui, draft, data }: { s: Society; ui: ViewState; draft: AgentDraft; data: LibraryWorkspace }): React.JSX.Element | null {
   useDraftLeave(ui);
   const [step, setStep] = React.useState<Step>("start");
   const [picked, setPicked] = React.useState<string>("");
+  const [tab, setTab] = React.useState<ResidentTab>("profile");
   const person = s.people.find((p) => p.id === draft.id);
   if (!person) return null;
   const first = firstName(person.name), body = agentBody(s, person);
@@ -74,11 +77,34 @@ export function AddResident({ s, ui, draft }: { s: Society; ui: ViewState; draft
         <FlowCta label="Add resident" icon="check" onClick={() => confirmDraft(ui)} />
       </div> : undefined;
 
+  const flowHead = <FlowHead title="New resident" sub={"Step " + (stepIndex[step] + 1) + " of 3 · " + subs[step]} back={backStep[step]}
+      backLabel={step === "start" ? "Cancel new resident" : "Back"} />;
+  const stepBar = <StepBar steps={STEPS} at={stepIndex[step]} go={(index) => to(index === 0 ? "start" : index === 1 ? "kind" : "configure")} />;
+  if (step === "configure") {
+    // The full sidebar the kind step promises: the picked strip and the six sections pinned, each section's editor below.
+    const head = <div className="v33-resident-head">
+      {stepBar}
+      <div className="v33-picked is-large">
+        <i className="v33-face"><Portrait agent={person} society={s} /></i>
+        <span><b>{person.name}</b><small className="t-clip">{[person.role || "Resident", home].join(" · ")}</small></span>
+        <em className={"v33-kind-pill is-" + body}>{kinds[body].title}</em>
+      </div>
+      <ResidentTabList tab={tab} onTab={setTab} />
+    </div>;
+    return <>
+      {flowHead}
+      {tab === "profile" ? <PanelBody label="New resident" head={head} foot={foot}>
+        <div role="tabpanel" id="resident-tab-panel" aria-labelledby="resident-tab-profile" data-resident-tab="profile">
+          <ResidentFields s={s} ui={ui} draft={draft} />
+        </div>
+      </PanelBody> : <>{head}<ResidentTabPanel tab={tab} s={s} person={person} ui={ui} data={data} foot={foot} /></>}
+    </>;
+  }
+
   return <>
-    <FlowHead title="New resident" sub={"Step " + (stepIndex[step] + 1) + " of 3 · " + subs[step]} back={backStep[step]}
-      backLabel={step === "start" ? "Cancel new resident" : "Back"} />
+    {flowHead}
     <PanelBody label="New resident" foot={foot}>
-      <StepBar steps={STEPS} at={stepIndex[step]} go={(index) => to(index === 0 ? "start" : index === 1 ? "kind" : "configure")} />
+      {stepBar}
       {step === "start" && <>
         <LabelRow title="Start from a preset" note="Visual templates" />
         <div className="v33-preset-grid">
@@ -110,14 +136,6 @@ export function AddResident({ s, ui, draft }: { s: Society; ui: ViewState; draft
           <span className="v33-tags">{kinds[id].tags.map((tag) => <span key={tag}>{tag}</span>)}</span>
         </button>)}
         <div className="v33-flow-note"><Icon name="layers" /><span>Next: full sidebar with Profile, Mind, Memory, Routine, Ties and Look.</span></div>
-      </>}
-      {step === "configure" && <>
-        <div className="v33-picked is-large">
-          <i className="v33-face"><Portrait agent={person} society={s} /></i>
-          <span><b>{person.name}</b><small className="t-clip">{[person.role || "Resident", home].join(" · ")}</small></span>
-          <em className={"v33-kind-pill is-" + body}>{kinds[body].title}</em>
-        </div>
-        <ResidentFields s={s} ui={ui} draft={draft} />
       </>}
     </PanelBody>
   </>;

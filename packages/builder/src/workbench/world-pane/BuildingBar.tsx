@@ -4,6 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
+import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { buildCategories, type BuildCategoryId } from "./build-configurators.ts";
 import { useRunPlaying, worldSupport } from "./BuildDock.tsx";
 
@@ -52,11 +53,13 @@ export function BuildingBar({ project, open }: BuildingBarProps): React.JSX.Elem
             type="button"
             className="v33-building-tab"
             data-build-category={category.id}
-            data-action={category.action}
+            // Systems leaves the Building bar for the Add a system sheet.
+            data-action={category.opens ? "close-government" : category.action}
             data-id={category.actionId}
             data-tab={category.tab}
             data-target={category.target}
             aria-pressed={category.id === open}
+            onClick={category.opens ? () => window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)) : undefined}
           >
             <Icon name={category.icon} />
             <span>{category.label}</span>
