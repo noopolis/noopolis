@@ -30,7 +30,7 @@ export interface CaelianSite {
 export const CAELIAN_SITES: readonly CaelianSite[] = [
   // --- Regio II (Caelimontium) ---
   { id: "claudium", name: "Claudium", lat: 41.88785, lon: 12.49337, w: 180, d: 190, deg: -8, use: "church", roof: "flat", heightM: 24, status: "reconstructed" },
-  { id: "macellum-magnum", name: "Macellum Magnum", lat: 41.8842, lon: 12.4965, w: 90, d: 90, deg: -10, use: "civic", roof: "flat", heightM: 15, status: "reconstructed" },
+  { id: "macellum-magnum", name: "Macellum Magnum", lat: 41.88467, lon: 12.49672, w: 90, d: 90, deg: -10, use: "civic", roof: "flat", heightM: 15, status: "reconstructed" },
   { id: "case-romane-celio", name: "Case Romane del Celio", lat: 41.88641, lon: 12.49188, w: 55, d: 42, deg: 8, use: "house", roof: "hipped", heightM: 15.5, status: "reconstructed" },
   { id: "castra-peregrina", name: "Castra Peregrina", lat: 41.88605, lon: 12.49574, w: 120, d: 88, deg: 8, use: "civic", roof: "hipped", heightM: 11, status: "reconstructed" },
   { id: "statio-vigilum-v", name: "Statio Cohortis V Vigilum", lat: 41.88383, lon: 12.49529, w: 44, d: 32, deg: 0, use: "civic", roof: "hipped", heightM: 9, status: "reconstructed" },
@@ -43,7 +43,7 @@ export const CAELIAN_SITES: readonly CaelianSite[] = [
   { id: "castra-nova-ruin", name: "Castra Nova Equitum Singularium", lat: 41.88548, lon: 12.50626, w: 88, d: 62, deg: -12, use: "ruin", roof: "flat", heightM: 1.2, status: "guessed" },
   { id: "domus-faustae", name: "Domus Faustae", lat: 41.88665, lon: 12.50575, w: 60, d: 44, deg: -12, use: "house", roof: "hipped", heightM: 12, status: "reconstructed", court: 7 },
   { id: "amba-aradam-barracks", name: "Hadrianic Barracks at Amba Aradam", lat: 41.88273, lon: 12.503, w: 100, d: 18, deg: -18.5, use: "ruin", roof: "flat", heightM: 3, status: "excavated" },
-  { id: "domus-symmachorum", name: "Domus Symmachorum", lat: 41.8852, lon: 12.4992, w: 70, d: 54, deg: 8, use: "house", roof: "hipped", heightM: 11.5, status: "reconstructed", court: 7.5 },
+  { id: "domus-symmachorum", name: "Domus Symmachorum", lat: 41.8853, lon: 12.4982, w: 70, d: 54, deg: 8, use: "house", roof: "hipped", heightM: 11.5, status: "reconstructed", court: 7.5 },
   // --- Regio I (Porta Capena) ---
   { id: "porta-capena", name: "Porta Capena", lat: 41.88394, lon: 12.4905, w: 13, d: 10, deg: 118, use: "civic", roof: "flat", heightM: 13, status: "reconstructed" },
   { id: "temple-honos-virtus", name: "Temple of Honos and Virtus", lat: 41.8832, lon: 12.4922, w: 28, d: 18, deg: 28, use: "church", roof: "gabled", heightM: 17, status: "reconstructed" },
@@ -61,7 +61,7 @@ export const CAELIAN_SITES: readonly CaelianSite[] = [
 /** The Arcus Neroniani (Aqua Claudia, Caelimontani branch) from the Arcus Dolabellae east to the district edge:
  *  Lanciani Tav. 36 and 37 piers, OSM ruin nodes at Piazza Celimontana and Piazza San Giovanni (coordinates only). */
 export const ARCUS_NERONIANI_LINE: readonly (readonly [number, number])[] = [
-  [41.88678, 12.49455], [41.88561, 12.49518], [41.88535, 12.49585], [41.88555, 12.497], [41.88611, 12.49797], [41.88628, 12.49915],
+  [41.88645, 12.49392], [41.88603, 12.49458], [41.88535, 12.49585], [41.88555, 12.497], [41.88611, 12.49797], [41.88628, 12.49915],
   [41.88728, 12.50298], [41.88775, 12.50724], [41.88855, 12.5103], [41.8897, 12.5124],
 ];
 

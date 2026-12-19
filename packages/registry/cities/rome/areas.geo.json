@@ -1069,7 +1069,7 @@
       "type": "Feature",
       "id": "macellum-magnum",
       "properties": { "role": "landmark", "name": "Macellum Magnum", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.49694, 41.88487] }
+      "geometry": { "type": "Point", "coordinates": [12.49672, 41.88467] }
     },
     {
       "type": "Feature",
@@ -1147,7 +1147,7 @@
       "type": "Feature",
       "id": "domus-symmachorum",
       "properties": { "role": "landmark", "name": "Domus Symmachorum", "late": true, "outer": true },
-      "geometry": { "type": "Point", "coordinates": [12.4992, 41.8852] }
+      "geometry": { "type": "Point", "coordinates": [12.4982, 41.8853] }
     },
     {
       "type": "Feature",
