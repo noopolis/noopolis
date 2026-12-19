@@ -47,6 +47,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
+  // The minute the worker is jumping to, until its jump ends: a session taking over mid-jump runs the jump again.
+  const seekingTo = React.useRef<number | null>(null);
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
   const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
@@ -59,6 +61,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setSeeking(true);
     clearSeekTimer();
     seekTargetText.current = timeText(targetMin);
+    seekingTo.current = targetMin;
     seekTimer.current = setTimeout(() => setSeekingLabel(`Jumping to ${seekTargetText.current}…`), 100);
     w.postMessage({ type: "seek", tick: jump.tick, restart: jump.restart, fidelity: "coarse", targetMinute: targetMin });
   };
@@ -218,6 +221,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         }
         pending(false);
         setSeeking(false);
+        seekingTo.current = null;
         clearSeekTimer();
         setSeekingLabel("");
         engines();
@@ -279,7 +283,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       // The new session takes over once caught up, the same state as if it had played from the start.
       engine = worker.current = upgrade;
       next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden }),
-        (opened, frame) => { upgrade.terminate(); next = null; start(opened, frame); }, warm.current);
+        (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current);
       warm.current = null;
     } else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
