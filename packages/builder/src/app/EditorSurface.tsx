@@ -1,4 +1,5 @@
-// The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world.
+// The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world, or over
+// the Team graph when the world is hidden, so the clock stays in reach in every view.
 // Each pane owns its camera, listeners and resize observer; opening the inspector or adding the second
 // view keeps the first pane mounted.
 import * as React from "react";
@@ -123,6 +124,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
         {!worldHidden && rumor && <RumorOverlay options={rumor} />}
       </section>
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
+        {!canvasHidden && worldHidden && <div className="graph-dock" data-pane="world"><div className="live-mount" ref={attachDock} /></div>}
         {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
         {!canvasHidden && worldHidden && overlay}
       </section>
