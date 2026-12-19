@@ -1,7 +1,7 @@
 // A new team's or organization's start: empty, or a copy of a ready-made one, picked from pictures.
 import * as React from "react";
 import {
-  libraryKind, organizationStart, presetCoverId, projectFromTemplate, projectTemplates, type LibraryWorkspace, type ProjectKind,
+  libraryKind, organizationStart, presetCoverId, projectFromTemplate, projectTemplates, startSimulation, type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { CoverPicker, type CoverPickerItem } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
@@ -22,6 +22,9 @@ export function useTemplateStart(data: LibraryWorkspace, kind: Exclude<ProjectKi
     }), [data, kind]);
   const [choice, setChoice] = React.useState(() => templates[0]?.template.id ?? "");
   const chosen = templates.find((each) => each.template.id === choice);
+  const blankWorld = kind === "organization" ? organizationStart : "";
+  const blank = React.useMemo(() => startSimulation("Untitled " + name, kind, blankWorld), [name, kind, blankWorld]);
+  const design = chosen?.design ?? blank;
   const groups = React.useMemo((): { id: string; label: string; options: CoverPickerItem<string>[] }[] => [
     { id: "blank", label: "Start empty", options: [{ id: "", label: "Empty " + name, detail: "Add people as you go", keywords: "new blank", cover: <KindArt kind={kind} /> }] },
     { id: "samples", label: "Ready-made " + name + "s", options: templates.map(({ template, design, cover }) => ({
@@ -29,15 +32,15 @@ export function useTemplateStart(data: LibraryWorkspace, kind: Exclude<ProjectKi
     })) },
   ], [templates, kind, name]);
   return {
-    world: chosen?.template.name ?? "Empty " + name,
-    people: chosen ? chosen.design.people.length : 0,
-    design: chosen?.design,
+    world: skins.resolve(design).name,
+    design,
     sample: !!chosen,
-    cover: chosen?.cover ?? <KindArt kind={kind} />,
+    // The board's picture of the kind; the chooser behind the world button shows each start's own.
+    cover: <KindArt kind={kind} />,
     defaultName: chosen?.template.name ?? "Untitled " + name,
     create: (title) => {
       if (chosen) onCreate(title, kind, "", chosen.template.id);
-      else onCreate(title, kind, kind === "organization" ? organizationStart : "");
+      else onCreate(title, kind, blankWorld);
     },
     picker: <CoverPicker label={"How the " + name + " starts"} name="start" value={choice} groups={groups} onChange={setChoice}
       searchLabel={"Search ready-made " + name + "s"} emptyText={"No " + name + " matches. Try another name."} />,

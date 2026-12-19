@@ -33,9 +33,11 @@ export interface LivePlaybackProps {
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
+  // Opens with the Run setup panel showing.
+  settingsOpen?: boolean;
 }
 type Frame = FrameReply["frame"];
-export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
+export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, settingsOpen }: LivePlaybackProps): React.JSX.Element | null {
   // Compile on a worker while meshes mount. The dock stays busy until the input is ready.
   const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
   const restored = React.useRef(false), restartProject = React.useRef("");
@@ -80,7 +82,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
   React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
-  const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>("");
+  const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>(() => (settingsOpen ? "settings" : ""));
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
   const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());

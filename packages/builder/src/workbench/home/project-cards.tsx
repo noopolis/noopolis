@@ -1,7 +1,7 @@
 // Saved projects and our picks as V33 picture cards, shared by the home page and the project library.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { homePicks, projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { homePicks, kindOfProject, projectKindOf, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
 import { coverUrl } from "../shared/index.ts";
 import { CoverArt, HomeCard, KindArt } from "./home-parts.tsx";
@@ -11,16 +11,42 @@ export function galleryOrder(data: Pick<LibraryWorkspace, "societies" | "active"
   return [...data.societies].reverse().sort((a, b) => Number(b.id === data.active) - Number(a.id === data.active));
 }
 
-/** A saved project's card line: its kind and how many people it has. */
-export const projectLine = (project: Society): string =>
-  projectKindOf(project).name + " · " + count(project.people.length, "person", "people");
+// The city a project's map is, named from its layout id: "new-york" reads New York.
+const cityName = (layout: string): string => layout.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+
+// A run's first day, as the board writes it: Jan 18.
+const dayName = (date: string): string =>
+  new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * A saved project's card line. A run on a calendar day names its city and that day; otherwise the kind and its count:
+ * a society's people, a team's desks (one a member) and an organization's teams.
+ */
+export function projectLine(project: Society): string {
+  const date = project.liveSession?.date;
+  if (date && project.worldLayout) return cityName(project.worldLayout) + " · " + dayName(date);
+  const kind = kindOfProject(project), name = projectKindOf(project).name;
+  if (kind === "team") return name + " · " + count(project.people.length, "desk");
+  if (kind === "organization")
+    return name + " · " + count(project.teams.filter((team) => team.id !== project.rootGroupId).length, "team");
+  return name + " · " + count(project.people.length, "person", "people");
+}
+
+/** Which board picture a saved project shows: a dated run, Amsterdam's map, a team or an organization; else none. */
+function boardArt(project: Society): string | undefined {
+  const kind = kindOfProject(project);
+  if (project.liveSession?.date) return "study";
+  if (kind === "team" || kind === "organization") return kind;
+  return project.worldLayout === "amsterdam" ? "society" : undefined;
+}
 
 export const usePickIds = (): ReadonlySet<string> => React.useMemo(() => new Set(homePicks().map((pick) => pick.id)), []);
 
-/** A saved project's art: its pick's cover when it is one of our picks, else the picture of its kind. */
+/** A saved project's art: the board's picture for it, else its pick's cover, else the picture of its kind. */
 export function ProjectArt({ project, picks }: { project: Society; picks: ReadonlySet<string> }): React.JSX.Element {
-  const cover = [project.id, "society-" + project.id].find((id) => picks.has(id));
-  return cover ? <CoverArt src={coverUrl(cover)} /> : <KindArt kind={projectKindOf(project).name.toLowerCase()} />;
+  const art = boardArt(project);
+  const cover = art ? undefined : [project.id, "society-" + project.id].find((id) => picks.has(id));
+  return cover ? <CoverArt src={coverUrl(cover)} /> : <KindArt kind={art ?? projectKindOf(project).name.toLowerCase()} />;
 }
 
 /** A saved project's card, which opens it. */

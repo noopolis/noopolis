@@ -142,6 +142,8 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openWorldBuilder = page === "map" && new URL(location.href).searchParams.get("builder") === "world";
   const openPalette = !openWorldBuilder && page === "map" && new URL(location.href).searchParams.get("add") === "1";
+  // The home's World settings and Session settings links open the project with its outline or its run setup.
+  const panel = page === "map" ? new URL(location.href).searchParams.get("panel") : null;
   const view = page === "map" && canvasViews[location.hash];
   const place = page === "map" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
@@ -170,6 +172,8 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
           orbitPan: { x: 0, y: 0 },
         }
       : {}),
+    ...(panel === "outline" ? { outline: true } : {}),
+    sessionSettingsOpen: panel === "session",
     shelf: openPalette,
     ...(momentPerson ? { selected: momentPerson } : {}),
     inspectorOpen: page === "library" || openWorldBuilder ? false : !!momentPerson || !!state.inspectorOpen,

@@ -5,7 +5,7 @@
 // (ProjectSetup.tsx) shows the choice on its card and this picker behind its world button.
 import * as React from "react";
 import { blueprintRegistry } from "@noopolis/model";
-import { placeExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { placeExample, startSimulation, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { CoverPicker, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
 import { skins, startAreas } from "../../worlds/contract/index.ts";
 import { WorldCover } from "../shared/index.ts";
@@ -76,11 +76,14 @@ export function useSocietyStart(data: LibraryWorkspace, onCreate: CreateProject)
     setStart(nextCity?.defaultStart?.id ?? nextCity?.starts[0]?.id ?? "");
     setArea("");
   }
-  const cover = presetOption ? presetCover(presetOption) : city ? worldCover(city.id, cityOptions) : choice ? worldCover(choice) : null;
+  const design = React.useMemo(() => presetOption?.design ?? startSimulation("Untitled simulation", "society", choice, area || undefined),
+    [presetOption, choice, area]);
+  // The whole of Amsterdam shows the board's labelled map; any other world shows its own picture.
+  const boardMap = (presetOption?.layout ?? world?.layout) === "amsterdam";
+  const cover = boardMap ? null : presetOption ? presetCover(presetOption) : city ? worldCover(city.id, cityOptions) : choice ? worldCover(choice) : null;
   return {
     world: areaName ?? world?.name ?? "Untitled simulation",
-    people: presetOption?.people,
-    design: presetOption?.design,
+    design,
     sample: !!preset,
     cover: cover ?? <KindArt kind="society" />,
     defaultName: defaultName(choice ? areaName ?? world?.name : undefined, presetOption?.name),

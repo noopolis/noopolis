@@ -16,6 +16,9 @@
 }
 .browse-shell:is([data-page="home"], [data-page="about"]) .brand { gap: 10px; }
 .browse-shell:is([data-page="home"], [data-page="about"]) .brand::before { width: 30px; height: 30px; }
+/* The logo link is 44px tall for touch; the bar centres it, so nothing moves. */
+.browse-shell:is([data-page="home"], [data-page="about"]) .brand { min-height: 44px; }
+.browse-shell:is([data-page="home"], [data-page="about"]) .brand:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
 .browse-shell:is([data-page="home"], [data-page="about"]) .brand b { font-size: var(--text-v33h-brand); font-weight: var(--weight-heavy); letter-spacing: 0; }
 .projects-opening { margin: var(--space-10) auto; text-align: center; color: var(--v33-home-muted); }
 
@@ -70,14 +73,19 @@
 .v33h-art[data-art="team"] { background-image: url("../src/assets/home/team.webp"); }
 .v33h-art[data-art="organization"] { background-image: url("../src/assets/home/organization.webp"); }
 .v33h-art[data-art="society"] { background-image: url("../src/assets/home/sky.webp"); }
+.v33h-art[data-art="study"] { background-image: url("../src/assets/home/study.webp"); }
 .v33h-card-text { display: grid; min-width: 0; padding: 0 14px; }
 .v33h-card-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .v33h-card > .icon { margin-right: 14px; }
 .v33h-links { display: flex; gap: 5px; max-width: 390px; margin-top: 14px; }
 .v33h-links > * { flex: 1; font-size: var(--text-v33h-small); }
-.v33h-footer { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-10); color: var(--v33-home-muted); font-size: var(--text-sm); }
-.v33h-footer a { color: inherit; }
-.v33h-footer a:hover { color: var(--v33-home-ink); }
+.v33h-footer { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-4); margin-top: var(--space-10); color: var(--v33-home-muted); font-size: var(--text-sm); }
+/* Each footer item is a 44px target; the negative margins keep the row where its text alone would sit. */
+.v33h-page .v33h-footer > :is(a, button) {
+  display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-block: -12px; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit;
+}
+.v33h-page .v33h-footer > :is(a, button):hover { color: var(--v33-home-ink); }
 
 /* Project library. */
 .v33h-tools { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
@@ -88,6 +96,8 @@
 .v33h-page .v33h-trash { position: absolute; top: var(--space-2); right: var(--space-2); border: 1px solid var(--v33-home-line); border-radius: var(--radius-sm);
   background: var(--v33-home-page); color: var(--v33-home-ink); }
 .v33h-trash:hover, .v33h-trash:focus-visible { border-color: var(--error-line); }
+/* The 30px button takes touches across 44px. */
+.v33h-trash::after { content: ""; position: absolute; inset: -7px; }
 .v33h-empty { grid-column: 1 / -1; padding: var(--space-6); border: 1px dashed var(--v33-home-line); border-radius: 10px; color: var(--v33-home-muted); }
 
 /* The three steps. */
@@ -108,6 +118,17 @@
   background: var(--v33-home-field); color: var(--v33-home-ink); font-size: var(--text-v33h-name); font-weight: var(--weight-strong);
 }
 .v33h-name::placeholder { color: var(--v33-home-ink); opacity: 1; }
+/* The pencil sits right after the name: an invisible copy of the name holds its width. */
+.v33h-name-edit { position: relative; display: block; }
+.v33h-name-pencil {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding: 0 11px; overflow: hidden;
+  font-size: var(--text-v33h-name); font-weight: var(--weight-strong); white-space: pre; pointer-events: none;
+}
+.v33h-name-pencil > span { visibility: hidden; }
+.v33h-name-pencil > .icon { flex: none; width: 14px; height: 14px; color: var(--v33-home-ink); }
+.v33h-name:focus { outline: none; }
+.v33h-name:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
+.v33h-title:focus { outline: none; }
 .v33h-kind { display: flex; gap: 5px; max-width: 390px; margin-top: 14px; }
 .v33h-kind > button { flex: 1; padding: 5px; font-size: var(--text-v33h-small); }
 .v33h-kind > button[aria-pressed="true"] { border-color: var(--v33-home-pressed-line); background: var(--v33-home-pressed); color: var(--v33-home-accent); }

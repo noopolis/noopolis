@@ -2,7 +2,7 @@
 // first step of a new simulation (what are you building) and, from the workbench chunk, the setup steps and choosers.
 import * as React from "react";
 import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Icon } from "@noopolis/ui/react";
 import { AppLink, pageUrl, type ViewState } from "../shared/index.ts";
 import { Back, HomeCard, KindArt, setupKinds, setupOf, Steps } from "./home-parts.tsx";
 import { galleryOrder, pickCards, SavedCard, usePickIds } from "./project-cards.tsx";
@@ -10,15 +10,23 @@ import { ProjectGallery } from "./ProjectGallery.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 const ecosystem = {
-  "GitHub repositories": "https://github.com/orgs/noopolis/repositories",
+  GitHub: "https://github.com/noopolis",
   Spawnfile: "https://spawnfile.com/",
   Simfile: "https://simfile.org/",
   Moltnet: "https://moltnet.dev/",
 };
 
+// The open project's page with one of its panels open: the outline's world settings or the clock's run setup.
+function panelUrl(projectId: string, panel: "outline" | "session"): string {
+  const url = new URL(pageUrl("map", location.href, projectId));
+  url.searchParams.set("panel", panel);
+  return url.href;
+}
+
 function HomeStart({ data }: { data: LibraryWorkspace }): React.JSX.Element {
   const saved = galleryOrder(data).slice(0, 3);
   const picks = usePickIds();
+  const open = saved[0];
   return (
     <>
       <section className="v33h-hero" aria-labelledby="v33h-hero-title">
@@ -38,12 +46,17 @@ function HomeStart({ data }: { data: LibraryWorkspace }): React.JSX.Element {
           ))
           : pickCards(4).map((card) => <div role="listitem" key={card.key}>{card}</div>)}
       </div>
-      <div className="v33h-links" role="group" aria-label="Quick links">
-        <Action action="app-settings" id="general" label="Settings" className="v33h-quiet" />
-        <AppLink className="v33h-quiet" href={pageUrl("library")}>Library</AppLink>
-      </div>
+      {open && (
+        <div className="v33h-links" role="group" aria-label={"Settings of " + open.name}>
+          <AppLink className="v33h-quiet" href={panelUrl(open.id, "outline")}>World settings</AppLink>
+          <AppLink className="v33h-quiet" href={panelUrl(open.id, "session")}>Session settings</AppLink>
+        </div>
+      )}
       <footer className="v33h-footer">
         <AppLink href={pageUrl("about")}>About</AppLink>
+        <AppLink href={pageUrl("library")}>Library</AppLink>
+        <button type="button" data-action="starter" data-id="saved">Open saved</button>
+        <button type="button" data-action="app-settings" data-id="general">Settings</button>
         {Object.entries(ecosystem).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
       </footer>
     </>

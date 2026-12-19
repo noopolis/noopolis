@@ -59,6 +59,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   chatOpen?: string | null;
   // The clock's Session activity panel, grown up from the clock in the world pane.
   sessionActivityOpen?: boolean;
+  // The clock's Run setup panel open as the page loads, from the home's Session settings link. Never saved.
+  sessionSettingsOpen?: boolean;
   // The right-hand World Builder drawer, and the section a Build category asked it to show. Never saved.
   worldBuilderOpen?: boolean;
   worldBuilderTab?: string;

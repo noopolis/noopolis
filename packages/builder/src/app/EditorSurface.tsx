@@ -137,6 +137,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       target={liveMount}
       persist={tools.persistLive}
       activityOpen={!!ui.sessionActivityOpen}
+      settingsOpen={!!ui.sessionSettingsOpen}
       onActivityChange={tools.setSessionActivity}
     />
   </>;
