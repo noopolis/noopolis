@@ -148,7 +148,7 @@ export function domusCutawayOverrides(map: CityMap, building: MapBuilding | unde
   };
 }
 
-const GENERIC_TITLES = new Set(["Workshop", "Shop", "Ruin", "Office building", "Warehouse", "Canal house"]);
+const GENERIC_TITLES = new Set(["Workshop", "Shop", "Ruin", "Office building", "Warehouse", "Canal house", "Officina"]);
 
 function cleanDomusTitle(raw: string | undefined, plan: PompeiiHouse, building?: MapBuilding): string {
   const spec = pompeiiWorkSpec(plan, building);

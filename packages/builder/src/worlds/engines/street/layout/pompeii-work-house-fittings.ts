@@ -21,7 +21,7 @@ function drawRinsingVats(m: CitySolids, x: number, z: number, s: number, count: 
   for (let i = 0; i < count; i++) {
     const vx = x - total * 0.5 + bw * 0.5 + i * (bw + gap);
     const h = (0.48 + i * 0.12) * Math.max(0.75, s);
-    // [excavated] Stepped waterproof pink cocciopesto rinsing basins (lacus) in series (Mau 1899 ch. XLVI).
+    // [excavated] Stepped waterproof pink cocciopesto rinsing basins (lacus) in series (general technique, Mau 1899 ch. XLVIII, Fig. 225; no Mau entry for this fullery).
     m.box(vx, 0.02, z, bw, h, bd, coccio);
     m.box(vx, 0.02 + h - 0.04, z, bw - 0.22 * s, 0.05, bd - 0.22 * s, water);
     if (i + 1 < count) m.box(vx + bw * 0.5 + gap * 0.5, 0.02 + h * 0.72, z, gap + 0.08 * s, 0.08, 0.22 * s, stone);
@@ -43,7 +43,7 @@ function drawTreadingStalls(m: CitySolids, x: number, z: number, s: number, coun
 }
 
 function drawScrewPress(m: CitySolids, x: number, z: number, s: number): void {
-  // [reconstructed] Vertical wooden screw cloth press (pressorium) and folded woollen togas (Mau 1899 ch. XLVI).
+  // [reconstructed] Vertical wooden screw cloth press (pressorium) and folded woollen togas (a press with two upright screws is painted in Mau 1899 ch. XLVIII, Fig. 227; its placement here is reconstructed).
   const h = 1.65 * Math.max(0.75, s);
   for (const dx of [-0.46 * s, 0.46 * s]) m.box(x + dx, 0.02, z, 0.12 * s, h, 0.14 * s, timber);
   m.box(x, 0.02 + h - 0.14, z, 1.12 * s, 0.16, 0.22 * s, wood);
@@ -189,7 +189,7 @@ function drawTradeFixtures(m: CitySolids, plan: PompeiiHouse, spec: PompeiiWorkS
   }
 
   if (k === "oil-press") {
-    // [excavated] Officina olearia (VII.4.24, Mau 1899 ch. XLIII): basalt trapetum, torcularium beam press & oil dolia.
+    // [excavated] Officina olearia (VII.4.24; olive press and crusher after Mau 1899 Figs. 166 and 186): basalt trapetum, torcularium beam press & oil dolia.
     paveRoom(m, primary, 0.018, coccio);
     const sp = findRoomSpot(primary, 1.95, 1.35);
     if (sp) {
@@ -324,5 +324,6 @@ export function pompeiiWorkLabels(plan: PompeiiHouse, b?: MapBuilding): CutawayL
   }
   const explicit = spec.workRooms?.[0] ? plan.rooms.find((r) => r.id === spec.workRooms![0]) : undefined;
   const primary = explicit ?? roomsByArea.find((r) => r.use === "taberna" || r.use === "store") ?? roomsByArea[0];
-  return primary ? [{ name: TRADE_LABEL[spec.kind], local: at(primary) }] : undefined;
+  const label = spec.reconstructed && !TRADE_LABEL[spec.kind].includes("Reconstructed") ? `${TRADE_LABEL[spec.kind]} (Reconstructed)` : TRADE_LABEL[spec.kind];
+  return primary ? [{ name: label, local: at(primary) }] : undefined;
 }

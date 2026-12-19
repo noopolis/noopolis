@@ -3,6 +3,7 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { POMPEII_BAKERIES, POMPEII_BARS, type PompeiiHouse } from "./pompeii-house-plan.ts";
+import { GENERIC_WORK_SOURCE, WORK_SOURCES } from "./pompeii-work-sources.ts";
 
 export interface CutawayLabelSpec {
   readonly name: string;
@@ -36,12 +37,16 @@ export interface PompeiiWorkSpec {
   readonly workRooms?: readonly string[];
   /** Optional explicit room ids for secondary trade zone (e.g. front press/counter or drying court). */
   readonly frontRooms?: readonly string[];
-  /** True when the interior layout is reconstructed because P-LOD has 0 or 1 surveyed spaces. */
+  /** The record behind this parcel (see pompeii-work-sources.ts). Every parcel has its own. */
+  readonly source: string;
+  /** True when the trade or its fittings are reconstructed, so the visible label says "(Reconstructed)". */
   readonly reconstructed?: boolean;
 }
 
-// All 9 excavated Pompeii fullonicae (P-LOD property.ttl CC BY; Mau 1899 PD ch. XLVI).
-const FULLONICAE: Readonly<Record<string, PompeiiWorkSpec>> = {
+type WorkBase = Omit<PompeiiWorkSpec, "source" | "reconstructed">;
+
+// All 9 excavated Pompeii fullonicae (P-LOD property.ttl CC BY). Fulling technique: Mau 1899 PD ch. XLVIII; Mau has no entry for any single Pompeian fullery.
+const FULLONICAE: Readonly<Record<string, WorkBase>> = {
   "r1-i6-p7": {
     kind: "fullonica",
     title: "Fullonica of Stephanus",
@@ -107,8 +112,8 @@ const FULLONICAE: Readonly<Record<string, PompeiiWorkSpec>> = {
   },
 };
 
-// Recorded-trade Pompeii workshops (P-LOD property.ttl CC BY; Mau 1899 PD ch. XLVI-XLVIII; Flohr/Monteix facts).
-const TRADE_WORKSHOPS: Readonly<Record<string, PompeiiWorkSpec>> = {
+// Recorded-trade Pompeii workshops (P-LOD property.ttl CC BY). Each parcel has its own source in pompeii-work-sources.ts; Mau 1899 ch. XLVIII covers only fullers and tanners.
+const TRADE_WORKSHOPS: Readonly<Record<string, WorkBase>> = {
   // Tannery
   "r1-i5-p2": {
     kind: "tannery",
@@ -266,12 +271,11 @@ const TRADE_WORKSHOPS: Readonly<Record<string, PompeiiWorkSpec>> = {
 };
 
 // Suburban Baths, Sarno Baths, Republican Baths, and attested private domus balnea.
-const HOUSE_PLOT_BATHS: Readonly<Record<string, PompeiiWorkSpec>> = {
+const HOUSE_PLOT_BATHS: Readonly<Record<string, WorkBase>> = {
   "r7-i16-pa": {
     kind: "suburban-baths",
     title: "Suburban Baths (Terme Suburbane)",
     visit: "Suburban Baths outside Porta Marina (VII.16.a, reconstructed AD 79 bath suite; neutral plaster)",
-    reconstructed: true,
   },
   "r8-i2-p21": {
     kind: "sarno-baths",
@@ -317,28 +321,32 @@ const HOUSE_PLOT_BATHS: Readonly<Record<string, PompeiiWorkSpec>> = {
   },
 };
 
-// Bakeries & food-trade plots owned by wave 2 (never claimed as workshops here).
-const WAVE2_FOOD_PIDS = new Set([
-  ...POMPEII_BAKERIES, ...POMPEII_BARS,
-  "r1-i12-p1", "r7-i2-p20", "r6-i6-p21", "r7-i1-p36", "r7-i2-p3", "r7-i12-p13", "r6-i3-p3",
-  "r1-i12-p5", "r1-i20-p1", "r7-i7-p30", "r7-i12-p18", "r7-i12-p20", "r7-i5-p17", "r7-i2-p33",
-]);
+// Food trade (bakeries, bars, inns, brothels) is owned by wave 2. Decided by type, never by a list of parcel ids.
+const FOOD_TRADE_NAME = /pistrin|panific|bak(e|ing)|boulang|forn[oi]\b|\bmill\b|caupon|popin|thermopol|osteria|hospit|inn\b|lupanar|brothel/i;
+
+function ownedByFoodTrade(plan: PompeiiHouse, b?: MapBuilding): boolean {
+  return POMPEII_BAKERIES.has(plan.id) || POMPEII_BARS.has(plan.id) || !!plan.special
+    || plan.rooms.some((r) => r.use === "bakery") || FOOD_TRADE_NAME.test(b?.name ?? "");
+}
 
 /** Returns the wave-3 work/fullonica/bath spec for a house-plot id, or undefined for regular domus / wave-2 venues. */
 export function pompeiiWorkSpecById(id: string): PompeiiWorkSpec | undefined {
-  return FULLONICAE[id] ?? TRADE_WORKSHOPS[id] ?? HOUSE_PLOT_BATHS[id];
+  const base = FULLONICAE[id] ?? TRADE_WORKSHOPS[id] ?? HOUSE_PLOT_BATHS[id];
+  const src = WORK_SOURCES[id];
+  return base && src ? { ...base, ...src } : undefined;
 }
 
 /** Resolves a house-plot building to its AD 79 work/fullonica/bath spec (including generic `works` officinae). */
 export function pompeiiWorkSpec(plan: PompeiiHouse, b?: MapBuilding): PompeiiWorkSpec | undefined {
   const known = pompeiiWorkSpecById(plan.id);
   if (known) return known;
-  if (WAVE2_FOOD_PIDS.has(plan.id)) return undefined;
+  if (ownedByFoodTrade(plan, b)) return undefined;
   if (b?.use === "works") {
     return {
       kind: "craft",
-      title: b.name && !b.name.endsWith("\\") ? b.name : "Officina",
-      visit: plan.domus ? "Roman domus and craft officina" : "Roman craft workshop (officina)",
+      title: b.name && !b.name.endsWith("\\") ? b.name : "Officina (Reconstructed)",
+      visit: plan.domus ? "Roman domus and craft officina (reconstructed)" : "Roman craft workshop (officina, reconstructed)",
+      ...GENERIC_WORK_SOURCE,
     };
   }
   return undefined;
