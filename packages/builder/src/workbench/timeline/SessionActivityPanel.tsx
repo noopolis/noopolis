@@ -176,7 +176,7 @@ function ActivityView({
         {activeTab === "weather" && <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />}
         {activeTab === "systems" && (
           <SessionSystemsTab project={project} input={input} output={output} running={running} speed={speed} runningSpeed={runningSpeed}
-            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} onOpenFeed={() => setActiveTab("feed")} saved={savedState} />
+            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} saved={savedState} />
         )}
       </>}
     </div>

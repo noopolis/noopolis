@@ -1,0 +1,67 @@
+/* V33 Systems overview (Design-Board v33 systems, services, intervene): a panel at the top right of the world, role
+   cards with the board's own card imagery, and field rows. On phones it sits above the playback bar. */
+.v33-systems-panel {
+  position: absolute; z-index: 30; top: var(--w33-edge, 16px); right: var(--w33-edge, 16px);
+  width: min(422px, calc(100% - 2 * var(--w33-edge, 16px))); max-height: calc(100% - 200px); display: flex; flex-direction: column;
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet, var(--surface-panel)); color: var(--v33-ink, var(--ink-strong));
+  box-shadow: var(--v33-sheet-shadow); overflow: hidden;
+}
+.v33-systems-panel > header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--v33-line); }
+.v33-systems-panel > header > div { flex: 1; min-width: 0; display: grid; }
+.v33-systems-panel > header strong { font-size: var(--text-lg, 17px); font-weight: var(--weight-strong); }
+.v33-systems-panel small { color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label, 12px); }
+.v33-sys-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; cursor: pointer; }
+.v33-sys-icon:hover { background: var(--soft); }
+.v33-sys-icon .icon { width: 18px; height: 18px; }
+.v33-sys-body { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-4); overflow-y: auto; }
+.v33-sys-card {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 66px; padding: 7px; border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--soft); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.v33-sys-card:hover:not(:disabled) { background: var(--soft-hover); }
+.v33-sys-card:disabled { cursor: default; }
+.v33-sys-card:disabled > span:not(.v33-art) { opacity: .72; }
+.v33-sys-card > span:not(.v33-art) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v33-sys-card small { font-size: var(--text-sm); }
+.v33-sys-card b { font-size: var(--text-md, 14px); font-weight: var(--weight-strong); }
+.v33-sys-card > .icon { width: 16px; height: 16px; margin-right: var(--space-1); color: var(--v33-muted, var(--ink-muted)); flex: none; }
+.v33-sys-field {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit; font: inherit; text-align: left;
+}
+button.v33-sys-field { cursor: pointer; }
+button.v33-sys-field:hover:not(:disabled) { background: var(--soft-hover); }
+button.v33-sys-field:disabled { cursor: default; opacity: .72; }
+.v33-sys-field small { flex: none; white-space: nowrap; }
+.v33-sys-field b { min-width: 0; margin-left: auto; font-size: var(--text-label, 12px); font-weight: var(--weight-strong); text-align: right; }
+.v33-sys-field > .icon { width: 14px; height: 14px; flex: none; color: var(--v33-muted, var(--ink-muted)); }
+
+/* Card imagery: the board's 88 by 60 glance previews. */
+.v33-art { position: relative; flex: none; width: 80px; height: 54px; border-radius: var(--radius-sm); overflow: hidden; background: #141a22; }
+.v33-art svg { display: block; width: 100%; height: 100%; }
+.v33-art-bar { fill: #325976; }
+.v33-art-line { fill: none; stroke: #89d8ba; stroke-width: 3; }
+.v33-art-dot { fill: #89d8ba; }
+.v33-art-sun { fill: #ffd59b; }
+.v33-art-cloud { fill: #dae5f6; }
+.v33-art-wave { fill: none; stroke: #89c7fc; stroke-width: 3; }
+.v33-art-bubble-a { fill: #89c7fc; }
+.v33-art-bubble-b { fill: #89d8ba; }
+.v33-art-text { fill: none; stroke: #23506b; stroke-width: 3; }
+.v33-art[data-art="message"], .v33-art[data-art="weather"] { background: #101923; }
+.v33-art i[data-shot] { background-size: cover; background-position: center; }
+.v33-art i[data-shot="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); }
+.v33-art i[data-shot="lobby"] { background-image: url("../src/assets/place-lobby.webp"); }
+.v33-art i[data-shot="hall"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-art i[data-shot="sky"] { background-image: url("../src/assets/build-sky.webp"); }
+.v33-art-wall { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; padding: 2px; }
+.v33-art-wall i { border-radius: 2px; }
+.v33-art-wall svg.v33-art-none { position: absolute; right: 6px; bottom: 5px; width: 22px; height: 22px; fill: none; stroke: #92a4b0; stroke-width: 1.4; }
+.v33-art-tv i { position: absolute; inset: 4px 4px 12px; border-radius: 2px; }
+.v33-art-tv b { position: absolute; left: 4px; right: 4px; bottom: 12px; height: 14px; padding-left: 5px; background: #21446a; color: #fff; font-size: 8px; font-weight: 700; line-height: 14px; letter-spacing: .02em; }
+.v33-art-tv u { position: absolute; left: 24px; right: 24px; bottom: 5px; height: 3px; border-radius: 2px; background: #adc4da; text-decoration: none; }
+.v33-art[data-off] { filter: grayscale(.6) brightness(.8); }
+
+@media (max-width: 700px) {
+  .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 60%; }
+}

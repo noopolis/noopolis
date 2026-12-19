@@ -81,4 +81,14 @@ describe.skipIf(!driver)("V33 Systems overview, Services and Interventions", () 
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  test("Instruments, from a closed Measure dock, opens the real instrument library by a user click", { timeout: 240_000 }, async () => {
+    const { page, errors } = await openScene(browser, site.origin, amsterdam);
+    await openSystems(page);
+    assert.equal(await page.locator(".v33-tool-dock-measure").count(), 0, "the Measure dock starts closed");
+    await page.locator(".v33-system-role").nth(0).click();
+    await page.locator(".v33-tool-dock-measure").getByText("Instrument library").waitFor({ timeout: 20_000 });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });

@@ -22,8 +22,6 @@ export interface SessionSystemsTabProps {
   recording: boolean;
   onSaveSettings(next: Society): Promise<void>;
   onDownload(): void;
-  /** Opens the panel's Feed tab, the observer's instruments. */
-  onOpenFeed(): void;
   /** Where the page is kept between mounts: the panel's saved state. */
   saved?: { current: { systemsPage?: SystemsPage } | null } | undefined;
 }
@@ -40,6 +38,9 @@ const ROLE_ICON = { instruments: "vitals", services: "layers", interventions: "e
 const PAGE_TITLE = { services: "Services", interventions: "Interventions" } as const;
 const MAP = ".map-panel";
 
+/** The Measure tool's instrument library, which the world pane opens on this window event. */
+const openLibrary = (): void => { window.dispatchEvent(new CustomEvent("noopolis:open-measure", { detail: { view: "library" } })); };
+
 /** Presses a control the world pane owns, found from the Session activity panel. True when it was there. */
 function pressInWorld(from: Element | null, selector: string): boolean {
   const target = from?.closest(MAP)?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(MAP + " " + selector);
@@ -48,7 +49,7 @@ function pressInWorld(from: Element | null, selector: string): boolean {
 }
 
 export function SessionSystemsTab({
-  project, input, output, running, speed, runningSpeed, weather, recording, onSaveSettings, onDownload, onOpenFeed, saved,
+  project, input, output, running, speed, runningSpeed, weather, recording, onSaveSettings, onDownload, saved,
 }: SessionSystemsTabProps): React.JSX.Element {
   const [open, setOpen] = React.useState("");
   const [page, setPage] = React.useState<SystemsPage>(saved?.current?.systemsPage ?? "overview");
@@ -120,7 +121,7 @@ export function SessionSystemsTab({
             {roleSummaries(services, interventions).map((role) => (
               <li key={role.id} className="activity-system-item">
                 <button type="button" className="activity-system-row v33-system-role" data-role={role.id}
-                  onClick={() => role.id === "instruments" ? onOpenFeed() : go(role.id)}>
+                  onClick={() => role.id === "instruments" ? openLibrary() : go(role.id)}>
                   <Icon name={ROLE_ICON[role.id]} />
                   <span className="activity-system-meta"><strong>{role.name}</strong><small>{role.audience} · {role.detail}</small></span>
                   <Icon name="right" />
