@@ -43,7 +43,9 @@ export type RomanRoomType =
   | "open-council"
   | "open-assembly"
   | "open-horreum"
-  | "open-measures";
+  | "open-measures"
+  | "open-watch"
+  | "open-civic";
 
 const ROMAN_ROOM_TYPES = new Set<string>([
   "lupanar", "lupanar-cell", "pistrinum", "fullonica", "oil-press", "castellum", "palaestra",
@@ -51,7 +53,7 @@ const ROMAN_ROOM_TYPES = new Set<string>([
   "cella", "postscaenium", "spoliarium", "watch-post", "watch-tower", "open-lot", "guild-hall",
   "mensa-ponderaria", "argentaria",
   "open-sanctuary", "open-tribunal", "open-guild", "open-market", "open-council", "open-assembly",
-  "open-horreum", "open-measures",
+  "open-horreum", "open-measures", "open-watch", "open-civic",
 ]);
 
 const CIVIC_DESK_VENUES = new Set<RomanVenueType>(["council", "tribunal", "archive", "classroom"]);
@@ -194,6 +196,8 @@ const ROMAN_FLOOR_COLORS: Readonly<Record<string, string>> = {
   "open-assembly": "#d6cbb6",
   "open-horreum": "#b88d76",
   "open-measures": "#d6cbb6",
+  "open-watch": "#b88d76",
+  "open-civic": "#ddd5c4",
   // Domestic cocciopesto / terracotta screed fallback
   living: "#b87a58",
   bedroom: "#c29874",

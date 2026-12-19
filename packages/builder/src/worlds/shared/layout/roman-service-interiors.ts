@@ -164,22 +164,19 @@ export function romanHearthKitchen(area: Area, people: readonly Person[]): Inter
   return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, back + 1.15)]], FACE_BACK, "Hearth");
 }
 
-/** City gate bastion / custodes watch post / wall tower: [excavated] basalt/cocciopesto paving, [reconstructed] guard bench. */
+/** City gate bastion / custodes watch post / wall tower: [excavated] basalt/tuff paving, [reconstructed] guard bench. */
 export function romanGateOrWatch(area: Area, people: readonly Person[], isTower: boolean): InteriorSeat[] {
   const { m, w, back, front } = area, deep = Math.max(1.2, front - back);
-  m.ground(0, 0, Math.max(0.6, w - 0.18), Math.max(0.6, area.d - 0.18), FLOOR + 0.008, isTower ? C.tuff : C.cocciopesto);
-  // [reconstructed] Wooden guard bench, oil-lamp rack, water buckets and bronze brazier (no kiosks, bins or desks).
+  m.ground(0, 0, Math.max(0.6, w - 0.18), Math.max(0.6, area.d - 0.18), FLOOR + 0.008, isTower ? C.tuff : C.basaltLight);
+  // [reconstructed] Simple wooden guard bench and bronze brazier (no kiosks, bins or modern counters).
   m.box(0, FLOOR, back + 0.42, Math.min(1.8, w - 0.9), 0.44, 0.44, C.wood);
   romanBrazier(m, -Math.min(w / 2 - 0.42, 1.1), back + 0.52);
   if (isTower) {
     // [excavated] Masonry rampart stair stub.
     m.box(w / 2 - 0.5, FLOOR, back + Math.min(0.85, deep * 0.42), 0.66, 0.76, Math.min(1.2, deep * 0.5), C.tuff);
   } else {
-    // [reconstructed] Timber oil-lamp & bucket rack and bronze water buckets (situlae) for night fire patrol.
+    // [reconstructed] Timber oil-lamp & weapon rack.
     m.box(w / 2 - 0.44, FLOOR, back + 0.46, 0.56, 1.18, 0.36, C.timber);
-    for (const bx of [-0.35, 0.35]) {
-      m.oval(bx, FLOOR + 0.24, Math.min(front - 0.38, back + 1.15), 0.14, 0.14, C.bronze, 8);
-    }
   }
   return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, back + 0.95)]], FACE_DOOR, "Watch post");
 }
@@ -329,13 +326,17 @@ export function romanOpenStation(area: Area, type: string, people: readonly Pers
     if (w >= 2.4) romanAmphora(m, w / 2 - 0.42, back + 0.46, 0.85);
     return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz)]], FACE_DOOR, "Sanctuary rite");
   }
-  if (type === "open-tribunal" || type === "open-council") {
-    // [reconstructed] Portable wooden scribes' table and wooden bench inside open hall.
+  if (type === "open-council") {
+    // Architectural benches and magistrate dais are built by the landmark fixture; seat members clear in the central aisle edge.
+    return seatRomanWorkers(area, people, [[0, front - 0.14]], FACE_DOOR, "Council bench");
+  }
+  if (type === "open-tribunal") {
+    // [reconstructed] Portable wooden scribes' bench inside open hall.
     if (span >= 0.9) m.box(0, FLOOR, tz, span, 0.42, 0.42, C.wood);
-    return seatRomanWorkers(
-      area, people, [[0, Math.min(front - 0.35, tz + 0.55)]], FACE_DOOR,
-      type === "open-tribunal" ? "Tribunal bench" : "Council bench",
-    );
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.35, tz + 0.55)]], FACE_DOOR, "Tribunal bench");
+  }
+  if (type === "open-watch" || type === "open-civic") {
+    return seatRomanWorkers(area, people, [[0, Math.min(front - 0.32, tz)]], FACE_DOOR, type === "open-watch" ? "Watch post" : "Civic hall");
   }
   if (type === "open-assembly") {
     if (span >= 0.9) m.box(0, FLOOR, tz, span, 0.42, 0.42, C.wood);
