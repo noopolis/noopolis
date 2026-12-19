@@ -20,6 +20,8 @@ export interface HouseFinish {
   lintel?: number;
   // Optional cutaway ceiling cap (metres): caps interior walls/columns cleanly and omits overhead roof beams.
   wallCap?: number;
+  pavedCourts?: ReadonlySet<string>;
+  customRoom?: (m: CitySolids, room: HouseRoom, detail: boolean) => boolean;
 }
 
 const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
@@ -33,7 +35,7 @@ function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material): v
 function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: number, openings: HouseDoor[],
   finish: HouseFinish, exterior: boolean, trimOnly = false): void {
   const ornate = !exterior && finish.rich;
-  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, base + finish.wallCap) : top;
+  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, finish.wallCap) : top;
   ring.forEach(([x, z], i) => {
     const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
     if (len < .005) return;
@@ -365,10 +367,11 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       m.tag(plan.id + "/" + r.id + "/court");
       if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.wallCap);
       else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap);
-      else walledGarden(m, opening);
+      else if (!finish.pavedCourts?.has(r.id)) walledGarden(m, opening);
     }
   }
   for (const room of plan.rooms) {
+    if (detail && room.upper && finish.wallCap !== undefined && (finish.storey ?? 0) >= finish.wallCap) continue;
     const key = plan.id + "/" + room.id;
     if (detail) {
       const y = room.upper ? (finish.storey ?? 0) : 0;
@@ -388,7 +391,9 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       }
       m.tag(key + "/fittings");
     }
-    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) furnishings(m, room, detail);
+    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) {
+      if (!finish.customRoom?.(m, room, detail)) furnishings(m, room, detail);
+    }
   }
   return m;
 }

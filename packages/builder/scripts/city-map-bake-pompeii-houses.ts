@@ -4,6 +4,7 @@
 import { writeFile } from "node:fs/promises";
 import { cityProjection, CITY_UNIT, MAP_QUANTUM } from "@noopolis/model";
 import { ensureCCW, parsePbmpTtl, projectLonLatRing, simplifyRing, ringArea2, centroid, type P } from "./city-map-bake-pompeii-data.ts";
+import { relocateBlockedStreetDoors } from "./city-map-bake-pompeii-access.ts";
 import { footprintOverlap, inFootprint, pointInRing, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import { courtOpening, romanHousePlan, type HousePlan, type HouseRoom } from "../src/worlds/engines/street/layout/ancient-house-plan.ts";
 import { inferRomanHouseRoles } from "../src/worlds/engines/street/layout/ancient-house-roles.ts";
@@ -318,48 +319,7 @@ for (const p of await parsePbmpTtl(properties)) {
             .sort((a, c) => Math.abs(ringArea(c.ring)) - Math.abs(ringArea(a.ring)))[0];
         if (work) work.use = "bakery";
       }
-      // Relocate any inferred street door that probes into an adjacent building onto an open street edge of the plot.
-      if (!POMPEII_EXPLICIT_DOORS[p.id]) {
-        const toWorld = (lx: number, lz: number): P => [cx + (lx * cos + lz * sin) / CITY_UNIT, cz + (lx * sin - lz * cos) / CITY_UNIT];
-        const toLocal = (wx: number, wz: number): Point2 => [((wx - cx) * cos + (wz - cz) * sin) * CITY_UNIT, ((wx - cx) * sin - (wz - cz) * cos) * CITY_UNIT];
-        const doorBlocked = (lx: number, lz: number): boolean => {
-          const hit = nearestOnRing(toWorld(lx, lz), b.rings[0]!);
-          let [nx, nz] = hit.normal;
-          if (pointInRing([hit.at[0] + nx * 0.05, hit.at[1] + nz * 0.05], b.rings[0]!)) { nx = -nx; nz = -nz; }
-          const probe: P = [hit.at[0] + nx * 0.45, hit.at[1] + nz * 0.45];
-          return visibleBuildings.some((o) => o !== b && probe[0] >= o.box[0] && probe[0] <= o.box[1] && probe[1] >= o.box[2] && probe[1] <= o.box[3] && inFootprint(probe, o.rings));
-        };
-        const openPts: P[] = [];
-        const outerRing = b.rings[0]!;
-        for (let ei = 0; ei < outerRing.length; ei++) {
-          const ea = outerRing[ei]!, eb = outerRing[(ei + 1) % outerRing.length]!, elen = Math.hypot(eb[0] - ea[0], eb[1] - ea[1]);
-          if (elen < 0.35) continue;
-          const mid: P = [(ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2];
-          let nx = (eb[1] - ea[1]) / elen, nz = -(eb[0] - ea[0]) / elen;
-          if (pointInRing([mid[0] + nx * 0.05, mid[1] + nz * 0.05], outerRing)) { nx = -nx; nz = -nz; }
-          const probe: P = [mid[0] + nx * 0.45, mid[1] + nz * 0.45];
-          if (!visibleBuildings.some((o) => o !== b && probe[0] >= o.box[0] && probe[0] <= o.box[1] && probe[1] >= o.box[2] && probe[1] <= o.box[3] && inFootprint(probe, o.rings))) {
-            openPts.push(mid);
-          }
-        }
-        for (const d of plan.doors) {
-          if (d[0] !== "street" || !openPts.length || !doorBlocked(d[2], d[3])) continue;
-          const rm = plan.rooms.find((r) => r.id === d[1]);
-          if (!rm) continue;
-          const findBest = (target: HouseRoom) => openPts
-            .map((wp) => ({ loc: toLocal(wp[0], wp[1]) }))
-            .map(({ loc }) => ({ loc, near: nearestOnRing(loc, target.ring) }))
-            .sort((a, c) => a.near.distance - c.near.distance)[0];
-          const best = findBest(rm);
-          if (best && best.near.distance < 3.5) {
-            d[2] = (best.loc[0] + best.near.at[0]) * 0.5;
-            d[3] = (best.loc[1] + best.near.at[1]) * 0.5;
-          } else {
-            const alt = plan.rooms.map((r) => ({ r, hit: findBest(r) })).filter((x) => x.hit).sort((a, c) => a.hit!.near.distance - c.hit!.near.distance)[0];
-            if (alt?.hit) { d[1] = alt.r.id; d[2] = (alt.hit.loc[0] + alt.hit.near.at[0]) * 0.5; d[3] = (alt.hit.loc[1] + alt.hit.near.at[1]) * 0.5; }
-          }
-        }
-      }
+      if (!POMPEII_EXPLICIT_DOORS[p.id]) relocateBlockedStreetDoors(plan, b, cx, cz, cos, sin, visibleBuildings);
       baked = encodeBakedPlan(p.id, plan, spacesOut);
       effectiveDomus = isDomus || plan.planKind === "atrium" || plan.planKind === "atrium-peristyle";
     }
