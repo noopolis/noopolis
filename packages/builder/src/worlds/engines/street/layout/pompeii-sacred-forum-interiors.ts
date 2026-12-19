@@ -8,7 +8,7 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
 import {
-  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal,
+  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawCurvedApse,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -36,46 +36,66 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   const outer = b.rings[0] ?? [], lf = landmarkFrame(outer);
   const lenM = lf.halfU * 1.96 * M, widM = lf.halfV * 1.96 * M;
   const south = lf.u[1] >= 0 ? 1 : -1;
-  const baseY = br.yOfWorld(landmarkBaseY(map, b));
-  const f = br.metreFrame([lf.cx, lf.cz], baseY, lf.yaw);
-  const podM = 1.28 * M;
+  const f = br.metreFrame([lf.cx, lf.cz], br.yGround, lf.yaw);
+  const podiumTopLocal = br.yOfWorld(landmarkBaseY(map, b) + 1.28);
+  const podM = Math.max(2.6, (podiumTopLocal - br.yGround) * M);
 
   // [excavated] High 3 m Capitolium podium (top flush beneath Second Style cella walls and pronaos opus sectile).
-  f.box(-south * lenM * 0.08, 0, 0.08, lenM * 0.82, widM * 0.94, podM - 0.14, MAT.travertine);
-  f.box(-south * lenM * 0.08, 0, podM - 0.18, lenM * 0.85, widM * 0.97, 0.12, MAT.marble);
-  // [excavated] Southern altar terrace and twin flanking stairs descending onto the Forum plaza.
-  f.box(south * lenM * 0.36, 0, 0.08, lenM * 0.16, widM * 0.44, podM * 0.6, MAT.travertine);
-  drawSacrificialAltar(f, south * lenM * 0.36, 0, podM * 0.68, 1.05);
-  for (const side of [-1, 1] as const) {
-    drawStairRun(f, south * lenM * 0.49, south * lenM * 0.33, side * widM * 0.33, widM * 0.24, 0.08, podM, 7, MAT.marbleShade);
+  // Main solid podium body stops short of rear aerarium bays so the 3 vaulted treasury chambers sit UNDER the podium.
+  const mainLen = lenM * 0.68, mainCenter = -south * lenM * 0.02;
+  f.box(mainCenter, 0, 0, mainLen, widM * 0.92, podM - 0.14, MAT.travertine);
+  // [excavated] Sub-podium vaulted treasury chambers (aerarium / favissae: spaces f, g, h) recessed UNDERNEATH the rear podium deck.
+  const vaultDepth = lenM * 0.13, vaultU = -south * lenM * 0.425;
+  const deckCenter = -south * lenM * 0.085, deckLen = lenM * 0.81;
+  const cellaW = widM * 0.76;
+  for (const pierV of [-0.44, -0.15, 0.15, 0.44]) {
+    f.box(vaultU, pierV * widM, 0, vaultDepth, 0.75, podM - 0.14, MAT.tuff);
   }
+  for (const frac of [-0.295, 0, 0.295]) {
+    // [reconstructed] Bronze treasury strongboxes (arcae) housed inside the sub-podium aerarium vaults (Pompeian arcae analogy).
+    f.box(vaultU, frac * widM, 0.04, 1.35, 0.95, 0.82, MAT.tuffDark);
+    f.box(vaultU, frac * widM, 0.86, 0.95, 0.72, 0.64, MAT.bronze);
+  }
+  // Continuous marble-trimmed podium deck slab roofing both the main podium and sub-podium aerarium vaults.
+  f.box(deckCenter, 0, podM - 0.16, deckLen, widM * 0.94, 0.16, MAT.marble);
+
+  // [excavated] Southern intermediate altar landing, twin lower flanking stairs and unified full-width upper stair (Mau ch. VIII).
+  const midH = podM * 0.54;
+  const altarU = south * lenM * 0.39, stairFootU = south * lenM * 0.48, upperTopU = south * lenM * 0.30;
+  f.box(altarU, 0, 0, lenM * 0.12, widM * 0.42, midH, MAT.travertine);
+  drawSacrificialAltar(f, altarU, 0, midH, 1.0);
+  for (const side of [-1, 1] as const) {
+    drawStairRun(f, stairFootU, altarU - south * lenM * 0.02, side * widM * 0.33, widM * 0.24, 0, midH, 5, MAT.marbleShade);
+  }
+  f.box((altarU + upperTopU) / 2, 0, 0, Math.abs(altarU - upperTopU), widM * 0.86, midH, MAT.travertine);
+  drawStairRun(f, altarU - south * lenM * 0.02, upperTopU, 0, widM * 0.86, midH, podM, 5, MAT.marble);
+
   // [excavated] Hexastyle Corinthian front pronaos (r7-i8-p1-space-a: 6 across front + 3 deep flanks).
-  const frontU = south * lenM * 0.28, backFlankU = south * lenM * 0.08;
-  f.colRow(frontU, -widM * 0.4, frontU, widM * 0.4, 6, podM, 0.44, 3.6, "corinthian");
+  const frontU = south * lenM * 0.26, backFlankU = south * lenM * 0.07;
+  f.colRow(frontU, -widM * 0.39, frontU, widM * 0.39, 6, podM, 0.44, 3.6, "corinthian");
   for (const side of [-1, 1] as const) {
-    f.colRow(backFlankU, side * widM * 0.4, frontU, side * widM * 0.4, 3, podM, 0.44, 3.6, "corinthian");
+    f.colRow(backFlankU, side * widM * 0.39, frontU, side * widM * 0.39, 3, podM, 0.44, 3.6, "corinthian");
   }
-  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor, low cutaway dado, interior colonnade and Triad base (c-e).
-  const cellaU = lenM * 0.5, cellaC = -south * lenM * 0.19, cellaW = widM * 0.76;
-  f.box(cellaC, 0, podM - 0.06, cellaU - 0.4, cellaW - 0.5, 0.08, MAT.sectile);
+  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor, enclosed rear & side walls, interior colonnade and Triad base (c-e).
+  const cellaU = lenM * 0.49, cellaC = -south * lenM * 0.19;
+  f.box(cellaC, 0, podM - 0.02, cellaU - 0.35, cellaW - 0.45, 0.08, MAT.sectile);
   for (const side of [-1, 1] as const) {
-    f.box(cellaC, side * cellaW * 0.48, podM, cellaU, 0.45, 1.15, MAT.pompeianRed);
-    f.colRow(cellaC + south * cellaU * 0.32, side * cellaW * 0.32, cellaC - south * cellaU * 0.24, side * cellaW * 0.32, 4, podM, 0.32, 3.2, "ionic");
+    f.box(cellaC, side * cellaW * 0.48, podM, cellaU, 0.45, 1.25, MAT.pompeianRed);
+    f.colRow(cellaC + south * cellaU * 0.32, side * cellaW * 0.31, cellaC - south * cellaU * 0.24, side * cellaW * 0.31, 4, podM, 0.32, 3.2, "ionic");
   }
+  // [excavated] Solid rear cella wall enclosing the north back of the cella behind the Capitoline Triad pedestal.
+  const rearWallU = cellaC - south * (cellaU * 0.49);
+  f.box(rearWallU, 0, podM, 0.52, cellaW, 1.25, MAT.pompeianRed);
+  f.box(rearWallU, 0, podM + 1.25, 0.48, cellaW, 2.15, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
-  const triadU = cellaC - south * cellaU * 0.34;
-  drawCultPedestal(f, triadU, 0, podM, 2.3, cellaW * 0.66, 1.35, 3);
-  drawBronzeBrazier(f, triadU + south * 2.5, 0, podM);
-  // [excavated] Rear vaulted sub-podium treasury bays (aerarium / favissae: spaces f, g, h).
-  const vaultU = -south * lenM * 0.45;
-  for (const frac of [-0.28, 0, 0.28]) {
-    f.box(vaultU, frac * cellaW, podM, 1.4, cellaW * 0.22, 0.82, MAT.tuff);
-    f.box(vaultU, frac * cellaW, podM + 0.82, 0.85, 0.65, 0.58, MAT.bronze);
-  }
-  f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.6);
-  f.label("Hexastyle Pronaos", south * lenM * 0.18, 0, podM + 1.4);
-  f.label("Forum Sacrificial Altar", south * lenM * 0.36, 0, podM + 1.2);
-  f.label("Aerarium Vaults", vaultU, 0, podM + 1.5);
+  const triadU = cellaC - south * cellaU * 0.31;
+  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, 3);
+  drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
+
+  f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.8);
+  f.label("Hexastyle Pronaos", south * lenM * 0.17, 0, podM + 1.4);
+  f.label("Forum Sacrificial Altar", altarU, 0, midH + 1.4);
+  f.label("Sub-Podium Aerarium Vaults", vaultU, 0, podM * 0.55);
   return br.finish();
 }
 
@@ -114,31 +134,43 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
     const colU = end * (lenM / 2 - portD + 0.5);
     f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "corinthian");
   }
-  // [excavated] Central peripteral Temple of Apollo on high podium with south stairs, Ionic peristyle and opus sectile cella.
-  const tLen = Math.min(lenM * 0.44, 23.0), tWid = Math.min(widM * 0.44, 15.3);
-  const tCenterU = -south * lenM * 0.05, podH = 2.4;
+  // [excavated] Central peripteral Temple of Apollo on high podium: hexastyle (6-column) Ionic front & rear, opus sectile cella.
+  const tLen = Math.min(lenM * 0.42, 22.0), tWid = Math.min(widM * 0.44, 15.2);
+  const tCenterU = -south * lenM * 0.08, podH = 2.4, stairRun = 3.4;
   f.box(tCenterU, 0, 0, tLen, tWid, podH - 0.12, MAT.travertine);
   f.box(tCenterU, 0, podH - 0.12, tLen + 0.3, tWid + 0.3, 0.12, MAT.marble);
-  drawStairRun(f, tCenterU + south * (tLen * 0.5 + 3.4), tCenterU + south * (tLen * 0.5), 0, tWid * 0.72, 0, podH, 8, MAT.marbleShade);
+  const stairFootU = tCenterU + south * (tLen * 0.5 + stairRun);
+  drawStairRun(f, stairFootU, tCenterU + south * (tLen * 0.5), 0, tWid * 0.72, 0, podH, 8, MAT.marbleShade);
   for (const side of [-1, 1] as const) {
-    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 6, podH, 0.34, 3.3, "ionic");
+    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 8, podH, 0.33, 3.3, "ionic");
   }
   for (const end of [-1, 1] as const) {
-    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 5, podH, 0.34, 3.3, "ionic");
+    // Hexastyle (6 columns across front and rear) leaving a clear axial opening onto the cella doorway (Mau ch. X).
+    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 6, podH, 0.33, 3.3, "ionic");
   }
-  const cellaC = -south * lenM * 0.09, cellaL = tLen * 0.52, cellaW = tWid * 0.6;
+  const cellaC = tCenterU - south * tLen * 0.09, cellaL = tLen * 0.52, cellaW = tWid * 0.58;
+  // [excavated] Polychrome opus sectile lozenge floor strictly inside the cella (temenos court around it is travertine).
   f.box(cellaC, 0, podH, cellaL, cellaW, 0.08, MAT.sectile);
-  for (const side of [-1, 1] as const) f.box(cellaC, side * cellaW * 0.48, podH, cellaL, 0.38, 1.1, MAT.ochre);
-  f.box(cellaC - south * cellaL * 0.48, 0, podH, 0.38, cellaW, 1.1, MAT.ochre);
-  drawCultPedestal(f, cellaC - south * cellaL * 0.25, 0, podH + 0.08, 1.6, 2.2, 1.15, 1);
-  // [excavated] Inscribed Luna marble sacrificial altar and marble sundial column (solarium) before the south steps.
-  const altarU = south * lenM * 0.24;
+  for (const side of [-1, 1] as const) f.box(cellaC, side * cellaW * 0.48, podH, cellaL, 0.38, 1.85, MAT.ochre);
+  f.box(cellaC - south * cellaL * 0.48, 0, podH, 0.38, cellaW, 1.85, MAT.ochre);
+  // [excavated] Cella front wall piers framing a wide central doorway and marble threshold.
+  const frontWallU = cellaC + south * cellaL * 0.48;
+  const doorW = 2.8, pierW = Math.max(1.0, (cellaW - doorW) / 2);
+  for (const side of [-1, 1] as const) {
+    f.box(frontWallU, side * (doorW / 2 + pierW / 2), podH, 0.42, pierW, 1.85, MAT.ochre);
+    f.box(frontWallU, side * (doorW / 2 + 0.18), podH, 0.5, 0.34, 2.0, MAT.marble);
+  }
+  f.box(frontWallU, 0, podH, 0.65, doorW + 0.2, 0.12, MAT.marbleShade);
+  drawCultPedestal(f, cellaC - south * cellaL * 0.24, 0, podH + 0.08, 1.6, 2.2, 1.15, 1);
+  // [excavated] Inscribed Luna marble sacrificial altar (CIL X 800) clear south of the stair foot + marble sundial column.
+  const altarU = stairFootU + south * 4.2;
   drawSacrificialAltar(f, altarU, 0, 0, 1.15);
-  f.col(altarU - south * 2.2, -widM * 0.14, 0, 0.28, 3.2, "ionic");
-  f.box(altarU - south * 2.2, -widM * 0.14, 3.2, 0.65, 0.65, 0.38, MAT.marble);
+  const sundialU = stairFootU + south * 1.6;
+  f.col(sundialU, -widM * 0.18, 0, 0.28, 3.2, "ionic");
+  f.box(sundialU, -widM * 0.18, 3.2, 0.65, 0.65, 0.38, MAT.marble);
   f.label("Cella & Cult Base of Apollo", cellaC, 0, podH + 2.4);
   f.label("Luna Marble Altar", altarU, 0, 1.8);
-  f.label("Marble Sundial Column", altarU - south * 2.2, -widM * 0.14, 3.8);
+  f.label("Marble Sundial Column", sundialU, -widM * 0.18, 3.8);
   f.label("Peribolos Portico", 0, widM / 2 - portD * 0.5, 2.2);
   return br.finish();
 }
@@ -160,43 +192,62 @@ export function fortunaPlan(map: CityMap, b: MapBuilding, own: readonly (readonl
 function fortunaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorFixtures[] {
   const br = createPlanBridge(frame, map, b);
   br.paveFootprint(MAT.travertine);
-  const f = br.metreFrame(forumPoint(12.05, -141.46), br.yGround, forumYaw - 0.151);
-  const stair = 6.8, length = 22.8, width = 8.72, pod = 2.45, porch = 5.4;
+  // Derive frame directly from the map.json footprint so both northern and southern lower stair flights fit with zero clipping.
+  const lf = landmarkFrame(b.rings[0] ?? []);
+  const east = lf.u[0] >= 0 ? 1 : -1;
+  const yaw = east > 0 ? lf.yaw : lf.yaw + Math.PI;
+  const f = br.metreFrame([lf.cx, lf.cz], br.yGround, yaw);
+  const uSpan = f.spanU(0, 0.5) ?? [-11.4, 11.4];
+  const u0 = uSpan[0], u1 = uSpan[1], length = Math.min(22.4, u1 - u0);
+  const vFront = f.spanV(u0 + 2.0, 0.35) ?? [-4.0, 4.0];
+  const vMid = f.spanV((u0 + u1) / 2, 0.35) ?? [-4.1, 4.1];
+  const vCenter = (vFront[0] + vFront[1]) / 2;
+  const width = Math.min(8.1, vFront[1] - vFront[0], vMid[1] - vMid[0]);
+  const stair = 6.6, pod = 2.45, porch = 5.2;
 
-  // [excavated] Split frontal stairs flanking intermediate altar landing (travertine altar centered at u = 1.7 m).
-  const splitU = stair * 0.48, splitH = pod * 0.48;
-  f.box(splitU / 2, 0, 0, splitU, width * 0.34, splitH, MAT.travertine);
-  drawSacrificialAltar(f, splitU / 2, 0, splitH, 0.92);
+  // [excavated] Split frontal stairs flanking intermediate altar landing (both northern & southern flights inside footprint).
+  const splitU = stair * 0.5, splitH = pod * 0.48;
+  f.box(u0 + splitU / 2, vCenter, 0, splitU, width * 0.34, splitH, MAT.travertine);
+  drawSacrificialAltar(f, u0 + splitU / 2, vCenter, splitH, 0.86);
   for (const side of [-1, 1] as const) {
-    drawStairRun(f, 0, splitU, side * width * 0.32, width * 0.28, 0, splitH, 5, MAT.marble);
+    const flightV = vCenter + side * width * 0.31;
+    drawStairRun(f, u0, u0 + splitU, flightV, width * 0.27, 0, splitH, 5, MAT.marble);
+    // Low marble stair parapet cheek framing each flight cleanly.
+    f.box(u0 + splitU / 2, vCenter + side * (width * 0.46), 0, splitU, 0.26, splitH + 0.32, MAT.travertine);
   }
-  f.box((splitU + stair) / 2, 0, 0, stair - splitU, width * 0.9, splitH, MAT.travertine);
-  drawStairRun(f, splitU, stair, 0, width * 0.9, splitH, pod, 5, MAT.marble);
+  f.box(u0 + (splitU + stair) / 2, vCenter, 0, stair - splitU, width * 0.92, splitH, MAT.travertine);
+  drawStairRun(f, u0 + splitU, u0 + stair, vCenter, width * 0.92, splitH, pod, 5, MAT.marble);
 
   // [excavated] High marble-clad podium & tetrastyle Corinthian pronaos (space C: 4 front + 2 return pairs).
-  f.box(stair + (length - stair) / 2, 0, 0, length - stair, width, pod - 0.14, MAT.limestone);
-  f.box(stair + (length - stair) / 2, 0, pod - 0.14, length - stair + 0.2, width + 0.2, 0.14, MAT.marble);
-  f.colRow(stair + 0.6, -width / 2 + 0.65, stair + 0.6, width / 2 - 0.65, 4, pod, 0.36, 3.4, "corinthian");
+  const podLen = length - stair;
+  f.box(u0 + stair + podLen / 2, vCenter, 0, podLen, width, pod - 0.14, MAT.limestone);
+  f.box(u0 + stair + podLen / 2, vCenter, pod - 0.14, podLen + 0.16, width + 0.14, 0.14, MAT.marble);
+  f.colRow(u0 + stair + 0.65, vCenter - width / 2 + 0.65, u0 + stair + 0.65, vCenter + width / 2 - 0.65, 4, pod, 0.34, 3.4, "corinthian");
   for (const side of [-1, 1] as const) {
-    f.colRow(stair + 0.6, side * (width / 2 - 0.65), stair + porch - 0.5, side * (width / 2 - 0.65), 3, pod, 0.36, 3.4, "corinthian");
+    f.colRow(u0 + stair + 0.65, vCenter + side * (width / 2 - 0.65), u0 + stair + porch - 0.45, vCenter + side * (width / 2 - 0.65), 3, pod, 0.34, 3.4, "corinthian");
   }
-  // [excavated] Marble-paved cella (space D) with flanking imperial statue niches and rear apse (space E).
-  const cella0 = stair + porch, cellaL = length - cella0 - 2.4, cellaW = width - 1.2;
-  f.box(cella0 + cellaL / 2, 0, pod, cellaL + 2.0, cellaW, 0.08, MAT.marble);
+  // [excavated] Marble-paved cella (space D) with front doorway piers, flanking statue niches and curved rear apse (space E).
+  const cella0 = u0 + stair + porch, apseR = width * 0.34;
+  const apseC = u0 + length - apseR - 0.45;
+  const cellaL = Math.max(4.5, apseC - cella0), cellaW = width - 1.1;
+  f.box(cella0 + cellaL / 2, vCenter, pod, cellaL, cellaW, 0.08, MAT.marble);
+  const doorW = 2.3, pierW = Math.max(0.8, (cellaW - doorW) / 2);
   for (const side of [-1, 1] as const) {
-    f.box(cella0 + cellaL / 2, side * cellaW * 0.47, pod, cellaL, 0.42, 1.15, MAT.marbleShade);
-    for (const nu of [cella0 + 2.2, cella0 + 5.2]) {
-      f.box(nu, side * (cellaW * 0.36), pod + 0.08, 1.15, 0.72, 0.95, MAT.marble);
-      f.box(nu, side * (cellaW * 0.36), pod + 1.03, 0.38, 0.38, 1.15, MAT.bronze);
+    f.box(cella0, vCenter + side * (doorW / 2 + pierW / 2), pod, 0.42, pierW, 1.55, MAT.marbleShade);
+    f.box(cella0 + cellaL / 2, vCenter + side * cellaW * 0.47, pod, cellaL, 0.42, 1.45, MAT.marbleShade);
+    for (const nu of [cella0 + cellaL * 0.32, cella0 + cellaL * 0.72]) {
+      f.box(nu, vCenter + side * (cellaW * 0.35), pod + 0.08, 1.05, 0.68, 0.92, MAT.marble);
+      f.box(nu, vCenter + side * (cellaW * 0.35), pod + 1.0, 0.36, 0.36, 1.12, MAT.bronze);
     }
   }
-  f.box(length - 0.55, 0, pod, 0.48, cellaW * 0.72, 1.35, MAT.pompeianRed);
-  for (const side of [-1, 1] as const) f.col(length - 2.3, side * 1.85, pod + 0.08, 0.28, 3.1, "corinthian");
-  drawCultPedestal(f, length - 1.45, 0, pod + 0.08, 1.45, 2.2, 1.15, 1);
-  drawBronzeBrazier(f, cella0 + 1.8, 0, pod + 0.08);
-  f.label("Apsidal Cult Base of Fortuna", length - 1.5, 0, pod + 2.5);
-  f.label("Tetrastyle Pronaos", stair + porch * 0.5, 0, pod + 1.4);
-  f.label("Split Stair & Altar", splitU * 0.5, 0, splitH + 1.6);
+  // [excavated] Curved semicircular rear apse (space E) framed by twin Corinthian columns.
+  drawCurvedApse(f, apseC, vCenter, pod, apseR, 1.75, -Math.PI / 2, Math.PI / 2, 8, 0.42, MAT.pompeianRed, MAT.marble, 0.14);
+  for (const side of [-1, 1] as const) f.col(apseC - 0.15, vCenter + side * (apseR - 0.25), pod + 0.08, 0.26, 3.1, "corinthian");
+  drawCultPedestal(f, apseC + apseR * 0.36, vCenter, pod + 0.14, 1.3, 2.0, 1.05, 1);
+  drawBronzeBrazier(f, cella0 + 1.8, vCenter, pod + 0.08);
+  f.label("Apsidal Cult Base of Fortuna", apseC + apseR * 0.3, vCenter, pod + 2.6);
+  f.label("Tetrastyle Pronaos", u0 + stair + porch * 0.5, vCenter, pod + 1.4);
+  f.label("Split Stair & Altar", u0 + splitU * 0.5, vCenter, splitH + 1.6);
   return br.finish();
 }
 

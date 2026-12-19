@@ -117,7 +117,7 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
   br.paveFootprint(MAT.travertine);
   const y = br.yGround;
 
-  // [excavated] Long east and west Doric portico colonnades matching drawTriangularForum (r8-i7-p30 space 2).
+  // [excavated] Long east and west Doric portico colonnades (r8-i7-p30 space 2), west run reaching the southern cliff corner.
   const porticoRun = (aW: Point2, bW: Point2, insetW: Point2, cols: number): void => {
     const a = br.toLocal(aW), c = br.toLocal(bW);
     const iEnd = br.toLocal([aW[0] + insetW[0], aW[1] + insetW[1]]);
@@ -126,11 +126,14 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
     const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz), yaw = Math.atan2(dz, dx);
     if (len < 1) return;
     const depth = 1.65;
+    // Continuous contrasting grey-tuff stylobate kerb along the portico colonnade line so shafts read clearly in daylight.
+    const kerbX = (a[0] + c[0]) / 2 + ux * (depth - 0.2), kerbZ = (a[1] + c[1]) / 2 + uz * (depth - 0.2);
+    br.m.box(kerbX, y, kerbZ, len * 0.96, 0.08, 0.34, MAT.tuff, yaw);
     for (let i = 0; i < cols; i++) {
-      const t = 0.04 + (0.92 * i) / Math.max(1, cols - 1);
+      const t = 0.02 + (0.96 * i) / Math.max(1, cols - 1);
       const px = a[0] + dx * t + ux * (depth - 0.2), pz = a[1] + dz * t + uz * (depth - 0.2);
       if (br.insideLocal([px, pz])) {
-        ancientColumn(br.m, px, y, pz, 0.13, 1.55, "doric", MAT.limestone, MAT.marbleShade, yaw);
+        ancientColumn(br.m, px, y + 0.08, pz, 0.15, 1.62, "doric", MAT.tuff, MAT.marbleShade, yaw);
       }
       if (i % 4 === 1) {
         const bx = a[0] + dx * t + ux * 0.42, bz = a[1] + dz * t + uz * 0.42;
@@ -138,8 +141,8 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
       }
     }
   };
-  porticoRun([-30.6, 91.2], [-1.0, 132.0], [-0.8, 0.6], 20);
-  porticoRun([-35.6, 96.4], [-35.1, 125.2], [1, 0], 12);
+  porticoRun([-30.6, 91.2], [-0.8, 132.4], [-0.8, 0.6], 20);
+  porticoRun([-35.6, 96.0], [-35.2, 126.8], [1, 0], 15);
 
   // [excavated] North 6-column Ionic Propylon (space 1, facing Via dei Teatri).
   const propYaw = Math.atan2(90.6 - 94.0, -30.8 - (-36.6));
@@ -148,21 +151,34 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
   prop.colRow(-6.2, -1.4, 6.2, -1.4, 6, 0.32, 0.36, 3.4, "ionic");
   prop.label("Ionic Propylon", 0, 0, 2.2);
 
-  // [excavated] Archaic Doric Temple of Athena / Hercules (space 3): stepped stylobate, Doric columns, cella & forecourt altar.
+  // [excavated] Archaic Doric Temple of Athena / Hercules (space 3): stepped stylobate, peripteral Doric columns, enclosed cella & altar.
   const templeYaw = Math.atan2(-1, -0.78);
   const tf = br.metreFrame([-17.4, 123.5], y, templeYaw);
   const stair = 3.2, tLen = 22.8, tWid = 13.8, pod = 1.45, porch = 4.4;
   tf.box(stair + (tLen - stair) / 2, 0, 0, tLen - stair, tWid, pod, MAT.limestone);
   drawStairRun(tf, 0, stair, 0, tWid * 0.84, 0, pod, 5, MAT.travertine);
   tf.colRow(stair + 0.7, -tWid / 2 + 0.7, stair + 0.7, tWid / 2 - 0.7, 6, pod, 0.42, 3.2, "doric", MAT.limestone);
+  tf.colRow(tLen - 0.7, -tWid / 2 + 0.7, tLen - 0.7, tWid / 2 - 0.7, 6, pod, 0.42, 3.2, "doric", MAT.limestone);
   for (const side of [-1, 1] as const) {
     tf.colRow(stair + 0.7, side * (tWid / 2 - 0.7), tLen - 0.7, side * (tWid / 2 - 0.7), 9, pod, 0.42, 3.2, "doric", MAT.limestone);
   }
-  tf.box(stair + porch + 7.2, 0, pod, 12.6, tWid * 0.56, 0.08, MAT.travertine);
-  drawCultPedestal(tf, tLen - 3.6, 0, pod + 0.08, 1.8, 2.6, 1.15, 1);
+  // [excavated] Enclosed tuff/stucco Doric temple cella walls, front doorway piers and pronaos columns in antis.
+  const cellaC = stair + porch + 6.4, cellaL = 12.2, cellaW = tWid * 0.56;
+  tf.box(cellaC, 0, pod, cellaL, cellaW, 0.08, MAT.travertine);
+  for (const side of [-1, 1] as const) {
+    tf.box(cellaC, side * cellaW * 0.48, pod, cellaL, 0.45, 2.05, MAT.tuff);
+    tf.col(cellaC - cellaL * 0.48 - 1.4, side * cellaW * 0.24, pod, 0.34, 3.0, "doric", MAT.limestone);
+  }
+  tf.box(cellaC + cellaL * 0.48, 0, pod, 0.45, cellaW, 2.05, MAT.tuff);
+  const doorW = 2.6, pierW = Math.max(0.8, (cellaW - doorW) / 2);
+  for (const side of [-1, 1] as const) {
+    tf.box(cellaC - cellaL * 0.48, side * (doorW / 2 + pierW / 2), pod, 0.45, pierW, 2.05, MAT.tuff);
+  }
+  tf.box(cellaC - cellaL * 0.48, 0, pod, 0.65, doorW + 0.2, 0.12, MAT.travertine);
+  drawCultPedestal(tf, cellaC + cellaL * 0.24, 0, pod + 0.08, 1.8, 2.6, 1.15, 1);
   drawSacrificialAltar(tf, -3.8, 0, 0, 1.15);
   tf.box(-4.2, -5.2, 0, 4.2, 3.2, 0.72, MAT.tuff);
-  tf.label("Archaic Doric Temple", stair + porch + 6.0, 0, pod + 2.4);
+  tf.label("Archaic Doric Temple", cellaC, 0, pod + 2.4);
   tf.label("Forecourt Altar", -3.8, 0, 1.7);
 
   // [excavated] Circular 8-column Doric Tholos / Puteal well-house (space 9) & semicircular marble schola (spaces 7-8).
