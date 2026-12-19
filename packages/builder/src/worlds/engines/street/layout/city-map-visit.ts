@@ -25,6 +25,7 @@ import { cityById } from "./city-registry.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
+import { pompeiiSacredTitle } from "./pompeii-sacred-titles.ts";
 
 const PREFIX = "map/", BASE = .34;
 
@@ -89,6 +90,8 @@ const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
 
 /** What a map building is called: its mapped name, else what it is ("Canal house", "Shop"). */
 export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
+  const disputed = pompeiiSacredTitle(map, b);
+  if (disputed) return disputed;
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
   if (isRomanCity(map.city)) return romanBuildingTitle(map.city, b, area);

@@ -7,10 +7,11 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 import {
-  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawCurvedApse,
+  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCurvedApse,
   drawMarketStall, drawRoundLathe, drawSacrificialAltar, drawStairRun, openStaffRooms,
   pompeiiBasilicaFinish, pompeiiForumHallFinish, pompeiiMacellumFinish,
 } from "./pompeii-sacred-civic-kit.ts";
+import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -160,7 +161,7 @@ function eumachiaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floo
     drawCurvedApse(f, apseU, exV, 0.04, 2.6, 1.85, -Math.PI / 2, Math.PI / 2, 6, 0.38, MAT.marbleShade, MAT.marble, 0.14);
     f.box(apseU + 1.1, exV, 0.18, 0.9, 2.8, 0.56, MAT.marble);
   }
-  drawCultPedestal(f, apseU + apseR * 0.44, vMid, 0.28, 1.65, 2.8, 1.1, 1);
+  drawCultPedestal(f, apseU + apseR * 0.44, vMid, 0.28, 1.65, 2.8, 1.1, ["basilica-tribunal-statue"], "-u");
 
   // [excavated] East cryptoporticus dividing wall separating the apse/exedrae from the rear covered crypta & Eumachia niche.
   const divU = apseU + apseR + 0.85;
@@ -263,7 +264,7 @@ function macellumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floo
   const eastU = uMax - 4.0;
   f.box(eastU, courtV, 0.04, 6.4, 8.2, 0.82, MAT.marble);
   drawStairRun(f, eastU - 4.7, eastU - 3.2, courtV, 5.2, 0.04, 0.86, 4, MAT.marbleShade);
-  drawCultPedestal(f, eastU + 1.4, courtV, 0.86, 1.4, 4.4, 0.92, 3);
+  drawCultPedestal(f, eastU + 1.4, courtV, 0.86, 1.4, 4.4, 0.92, ["macellum-shrine-statues", "macellum-shrine-statues", "macellum-shrine-statues"], "-u");
   drawSacrificialAltar(f, eastU - 6.2, courtV, 0.04, 0.75);
 
   const fishV = Math.min(vSouth - 3.4, courtV + 8.6);

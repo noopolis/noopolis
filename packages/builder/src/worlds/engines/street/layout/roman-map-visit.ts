@@ -13,6 +13,7 @@ import { sanctuaryVisitFixtures } from "./pompeii-sacred-district-interiors.ts";
 import {
   pompeiiOpenLotFixtures, pompeiiReconstructedWorkshopFixtures, pompeiiWallTowerFixtures,
 } from "./pompeii-towers-lots-interiors.ts";
+import { VIII725_RECORD_IDS, VIII725_WHAT, VIII725_BAKED_NAME } from "./pompeii-sacred-titles.ts";
 import { pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from "./skin-pompeii-landmarks.ts";
@@ -305,13 +306,14 @@ export function romanPlanOf(b: MapBuilding, storeys: number, area: number, map?:
       };
     case "church":
       if (pompeii && area >= 14) {
+        const viii725 = b.name === VIII725_BAKED_NAME;
         return {
           floors: [[]],
           storeys: 1, fill: false, openFloors: [0],
-          what: "A Roman podium sanctuary with forecourt altar and cella",
+          what: viii725 ? VIII725_WHAT : "A Roman podium sanctuary with forecourt altar and cella",
           spare: sanctuarySpare,
           finish: pompeiiSacredFinish,
-          fixtures: sanctuaryVisitFixtures,
+          fixtures: viii725 ? (frame) => sanctuaryVisitFixtures(frame, VIII725_RECORD_IDS) : sanctuaryVisitFixtures,
         };
       }
       if (pompeii) {

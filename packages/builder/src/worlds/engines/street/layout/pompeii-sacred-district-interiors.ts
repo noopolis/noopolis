@@ -8,9 +8,10 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import {
-  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawRoundLathe,
+  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawRoundLathe,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
+import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -88,7 +89,7 @@ function venusFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorFi
   tf.box(cella0 + cellaL / 2, 0, pod, cellaL, cellaW, 0.08, MAT.marble);
   for (const side of [-1, 1] as const) tf.box(cella0 + cellaL / 2, side * cellaW * 0.48, pod, cellaL, 0.45, 1.2, MAT.marbleShade);
   tf.box(length - 0.5, 0, pod, 0.45, cellaW, 1.2, MAT.marbleShade);
-  drawCultPedestal(tf, length - 2.6, 0, pod + 0.08, 1.9, 2.8, 1.25, 1);
+  drawCultPedestal(tf, length - 2.6, 0, pod + 0.08, 1.9, 2.8, 1.25, ["venus-pompeiana-image"], "-u");
   drawBronzeBrazier(tf, cella0 + 2.2, 0, pod + 0.08);
   drawSacrificialAltar(tf, -4.6, 0, 0, 1.2);
   tf.label("Cella of Venus Pompeiana", cella0 + cellaL * 0.55, 0, pod + 2.5);
@@ -175,7 +176,7 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
     tf.box(cellaC - cellaL * 0.48, side * (doorW / 2 + pierW / 2), pod, 0.45, pierW, 2.05, MAT.tuff);
   }
   tf.box(cellaC - cellaL * 0.48, 0, pod, 0.65, doorW + 0.2, 0.12, MAT.travertine);
-  drawCultPedestal(tf, cellaC + cellaL * 0.24, 0, pod + 0.08, 1.8, 2.6, 1.15, 1);
+  drawCultPedestal(tf, cellaC + cellaL * 0.24, 0, pod + 0.08, 1.8, 2.6, 1.15, ["generic-sanctuary-image"], "-u");
   drawSacrificialAltar(tf, -3.8, 0, 0, 1.15);
   tf.box(-4.2, -5.2, 0, 4.2, 3.2, 0.72, MAT.tuff);
   tf.label("Archaic Doric Temple", cellaC, 0, pod + 2.4);
@@ -206,7 +207,7 @@ function triangularForumFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding
 }
 
 /** Prostyle sanctuary cutaway for larger non-society map temples (e.g. Aedes Iovis / Jupiter Meilichios VIII.7.25). */
-export function sanctuaryVisitFixtures(frame: PlaceFrame): FloorFixtures[] {
+export function sanctuaryVisitFixtures(frame: PlaceFrame, ids: readonly string[] = ["generic-sanctuary-image"]): FloorFixtures[] {
   const outer = frame.rings[0] ?? [];
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const [u, v] of outer) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
@@ -231,7 +232,7 @@ export function sanctuaryVisitFixtures(frame: PlaceFrame): FloorFixtures[] {
   f.box(podU, podV, podH, podL, podW, 0.08, MAT.marble);
   drawStairRun(f, podU - podL / 2 - 1.6, podU - podL / 2, podV, podW * 0.72, 0, podH, 5, MAT.marbleShade);
   f.colRow(podU - podL * 0.4, podV - podW * 0.38, podU - podL * 0.4, podV + podW * 0.38, 4, podH + 0.08, 0.24, 2.6, "corinthian");
-  drawCultPedestal(f, podU + podL * 0.22, podV, podH + 0.08, Math.min(1.3, podL * 0.26), Math.min(2.0, podW * 0.48), 0.95, 1);
+  drawCultPedestal(f, podU + podL * 0.22, podV, podH + 0.08, Math.min(1.3, podL * 0.26), Math.min(2.0, podW * 0.48), 0.95, ids, "-u");
   f.label("Sacrificial Altar", altarU, altarV, 1.5);
   f.label("Cella & Cult Base", podU + podL * 0.12, podV, podH + 2.0);
   return br.finish();

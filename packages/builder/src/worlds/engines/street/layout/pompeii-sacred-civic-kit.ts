@@ -240,27 +240,6 @@ export function drawSacrificialAltar(f: MetreFrame, uM: number, vM: number, zM: 
   f.oval(uM, vM, zM + 1.33 * s, 0.26 * s, 0.26 * s, MAT.bronze, 8);
 }
 
-/** [excavated] Cella cult-statue pedestal (single deity or triple-bay Capitoline Triad) with [reconstructed] cult figures. */
-export function drawCultPedestal(f: MetreFrame, uM: number, vM: number, zM: number, depthM: number, widthM: number, heightM: number, bays = 1): void {
-  f.box(uM, vM, zM, depthM + 0.35, widthM + 0.4, 0.22, MAT.marbleShade);
-  f.box(uM, vM, zM + 0.22, depthM, widthM, heightM, MAT.marble);
-  f.box(uM, vM, zM + 0.22 + heightM, depthM + 0.18, widthM + 0.18, 0.16, MAT.marbleShade);
-  const topZ = zM + 0.38 + heightM;
-  for (let i = 0; i < bays; i++) {
-    const frac = bays === 1 ? 0 : (i / (bays - 1) - 0.5) * 0.68;
-    const sv = vM + frac * widthM;
-    const s = bays === 3 && i === 1 ? 1.15 : 0.96;
-    // Articulated classical cult statue silhouette (plinth, draped lower figure/throne, torso, shoulders, head, sceptre).
-    f.box(uM, sv, topZ, 0.62 * s, 0.68 * s, 0.22, MAT.colouredMarble);
-    const base = topZ + 0.22;
-    f.box(uM, sv, base, 0.52 * s, 0.56 * s, 0.72 * s, MAT.marble);
-    f.box(uM, sv, base + 0.72 * s, 0.34 * s, 0.42 * s, 0.48 * s, MAT.gold);
-    f.box(uM, sv, base + 1.18 * s, 0.28 * s, 0.58 * s, 0.16 * s, MAT.gold);
-    f.box(uM, sv, base + 1.34 * s, 0.22 * s, 0.22 * s, 0.26 * s, MAT.marbleShade);
-    f.box(uM + 0.12 * s, sv + 0.34 * s, base + 0.15 * s, 0.06, 0.06, 1.48 * s, MAT.bronze);
-  }
-}
-
 /** [excavated] Semicircular curved masonry apse wall (and optional curved floor dais) centered at (uC, vC). */
 export function drawCurvedApse(
   f: MetreFrame, uC: number, vC: number, zM: number, rM: number, hM: number,

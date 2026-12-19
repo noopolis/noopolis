@@ -5,9 +5,13 @@ import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT as M } from "./city-map-format.ts";
 import { capitolArches } from "./pompeii-landmark-square.ts";
 import { HALL_WALL_DEPTH, hallShell, type HallWall } from "./pompeii-hall-walls.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
+import { landmarkPen } from "./pompeii-sacred-pens.ts";
+import { drawPlacements } from "./pompeii-sacred-placement.ts";
+import { apolloCourtPlacements } from "./pompeii-sacred-sites.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 export const JUPITER_TOP = 7.2;
@@ -117,6 +121,9 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
   }
   const top = pedRoof(m, f, cu - southSign * len * 0.05, base + 0.14 + podH + colH, cv, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
   boxAt(m, f, cu + southSign * (len * 0.22), base + 0.14, cv, 1.25, 0.62, 0.85, C.marble);
+  // Statues on the colonnade step, from the sacred records (positions inferred, see pompeii-sacred-sites.ts).
+  const colAbsV = (wid / 2 - portD + 0.2) * M;
+  drawPlacements(landmarkPen(m, f, cu, cv, base + 0.14), apolloCourtPlacements({ lenM: len * M, colAbsV, south: southSign, east: f.v[0] >= 0 ? 1 : -1 }));
   return top;
 }
 

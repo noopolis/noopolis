@@ -8,9 +8,13 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
 import {
-  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawCurvedApse,
+  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCurvedApse,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
+import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
+import { framePen } from "./pompeii-sacred-pens.ts";
+import { drawPlacements } from "./pompeii-sacred-placement.ts";
+import { CAPITOLIUM_TRIAD, apolloCourtPlacements, capitoliumEquestrians, fortunaNichePlacement } from "./pompeii-sacred-sites.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
@@ -89,8 +93,9 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   f.box(rearWallU, 0, podM + 1.25, 0.48, cellaW, 2.15, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
-  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, 3);
+  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u");
   drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
+  drawPlacements(framePen(f), capitoliumEquestrians(lenM, widM, south, podM), (t, u, v, z) => f.label(t, u, v, z));
 
   f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.8);
   f.label("Hexastyle Pronaos", south * lenM * 0.17, 0, podM + 1.4);
@@ -126,10 +131,10 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   for (const side of [-1, 1] as const) {
     const colV = side * (widM / 2 - portD + 0.5);
     f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "corinthian");
-    f.box(south * lenM * 0.14, side * (widM / 2 - portD - 0.8), 0, 1.1, 1.1, 1.15, MAT.marble);
-    f.box(south * lenM * 0.14, side * (widM / 2 - portD - 0.8), 1.15, 0.45, 0.45, 1.35, MAT.bronze);
     f.box(-south * lenM * 0.22, side * (widM / 2 - 1.1), 0, 4.2, 0.55, 0.48, MAT.travertine);
   }
+  // [record-keyed] Six statues on the colonnade step, in pairs across the court (Mau 1899). Column numbers are inferred.
+  drawPlacements(framePen(f), apolloCourtPlacements({ lenM, colAbsV: widM / 2 - portD + 0.5, south, east: lf.v[0] >= 0 ? 1 : -1 }), (t, u, v, z) => f.label(t, u, v, z));
   for (const end of [-1, 1] as const) {
     const colU = end * (lenM / 2 - portD + 0.5);
     f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "corinthian");
@@ -161,7 +166,7 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
     f.box(frontWallU, side * (doorW / 2 + 0.18), podH, 0.5, 0.34, 2.0, MAT.marble);
   }
   f.box(frontWallU, 0, podH, 0.65, doorW + 0.2, 0.12, MAT.marbleShade);
-  drawCultPedestal(f, cellaC - south * cellaL * 0.24, 0, podH + 0.08, 1.6, 2.2, 1.15, 1);
+  drawCultPedestal(f, cellaC - south * cellaL * 0.24, 0, podH + 0.08, 1.6, 2.2, 1.15, ["apollo-cella-image"], south > 0 ? "+u" : "-u");
   // [excavated] Inscribed Luna marble sacrificial altar (CIL X 800) clear south of the stair foot + marble sundial column.
   const altarU = stairFootU + south * 4.2;
   drawSacrificialAltar(f, altarU, 0, 0, 1.15);
@@ -235,15 +240,15 @@ function fortunaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   for (const side of [-1, 1] as const) {
     f.box(cella0, vCenter + side * (doorW / 2 + pierW / 2), pod, 0.42, pierW, 1.55, MAT.marbleShade);
     f.box(cella0 + cellaL / 2, vCenter + side * cellaW * 0.47, pod, cellaL, 0.42, 1.45, MAT.marbleShade);
-    for (const nu of [cella0 + cellaL * 0.32, cella0 + cellaL * 0.72]) {
+    [cella0 + cellaL * 0.32, cella0 + cellaL * 0.72].forEach((nu, row) => {
       f.box(nu, vCenter + side * (cellaW * 0.35), pod + 0.08, 1.05, 0.68, 0.92, MAT.marble);
-      f.box(nu, vCenter + side * (cellaW * 0.35), pod + 1.0, 0.36, 0.36, 1.12, MAT.bronze);
-    }
+      drawPlacements(framePen(f), [fortunaNichePlacement(row === 0 ? 0 : 1, side, nu, vCenter + side * (cellaW * 0.35), pod + 1.0)], (t, u, v, z) => f.label(t, u, v, z));
+    });
   }
   // [excavated] Curved semicircular rear apse (space E) framed by twin Corinthian columns.
   drawCurvedApse(f, apseC, vCenter, pod, apseR, 1.75, -Math.PI / 2, Math.PI / 2, 8, 0.42, MAT.pompeianRed, MAT.marble, 0.14);
   for (const side of [-1, 1] as const) f.col(apseC - 0.15, vCenter + side * (apseR - 0.25), pod + 0.08, 0.26, 3.1, "corinthian");
-  drawCultPedestal(f, apseC + apseR * 0.36, vCenter, pod + 0.14, 1.3, 2.0, 1.05, 1);
+  drawCultPedestal(f, apseC + apseR * 0.36, vCenter, pod + 0.14, 1.3, 2.0, 1.05, ["fortuna-shrine-image"], "-u");
   drawBronzeBrazier(f, cella0 + 1.8, vCenter, pod + 0.08);
   f.label("Apsidal Cult Base of Fortuna", apseC + apseR * 0.3, vCenter, pod + 2.6);
   f.label("Tetrastyle Pronaos", u0 + stair + porch * 0.5, vCenter, pod + 1.4);
@@ -288,7 +293,7 @@ function vespasianFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Flo
   shrine.box(5.4, 0, pod, 5.2, tWid - 1.1, 0.08, MAT.marble);
   for (const side of [-1, 1] as const) shrine.box(5.4, side * (tWid / 2 - 0.7), pod, 5.2, 0.38, 1.1, MAT.plaster);
   shrine.box(8.0, 0, pod, 0.38, tWid - 1.0, 1.1, MAT.plaster);
-  drawCultPedestal(shrine, 6.8, 0, pod + 0.08, 1.35, 2.0, 1.05, 1);
+  drawCultPedestal(shrine, 6.8, 0, pod + 0.08, 1.35, 2.0, 1.05, ["genius-augusti-image"], "-u");
   // [excavated] Three rear priests' service rooms behind the temple (r7-i9-p2 spaces 3, 4, 5).
   f.box(24.6, 0, 0, 4.4, 14.2, 0.06, MAT.cocciopesto);
   for (const dv of [-2.4, 2.4]) f.box(24.6, dv, 0, 4.2, 0.32, 0.95, MAT.brick);
@@ -336,7 +341,7 @@ function publicLaresFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): F
   // [excavated] Deep eastern semicircular cult apse (space-d, matches forumCourt) with twin framing Corinthian columns.
   for (const side of [-1, 1] as const) f.col(19.6, side * 2.72, 0, 0.38, 3.5, "corinthian");
   f.box(22.8, 0, 0, 3.8, 5.4, 0.42, MAT.marble);
-  drawCultPedestal(f, 23.0, 0, 0.42, 1.8, 3.6, 1.05, 3);
+  drawCultPedestal(f, 23.0, 0, 0.42, 1.8, 3.6, 1.05, ["lares-public-images", "lares-public-images", "lares-public-images"], "-u");
   drawBronzeBrazier(f, 19.6, 0, 0);
   f.label("Apse of the Public Lares", 22.8, 0, 2.6);
   f.label("Central Sanctuary Altar", 11.4, 0, 1.7);
