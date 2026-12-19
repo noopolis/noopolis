@@ -2,6 +2,8 @@
 // Shared across ancient Mediterranean cities; callers pass all material colours through AncientLook.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, landmarkFrame, lathe, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { drawStyledColumn } from "./ancient-column-draw.ts";
+import { columnLook, noteColumn } from "./ancient-column-style.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -56,6 +58,9 @@ export function ancientColumn(
   capColor: Material = shaft,
   yaw = 0,
 ): void {
+  noteColumn(order);
+  const look = columnLook(order);
+  if (look) return drawStyledColumn(m, x, y, z, r, h, order, look, shaft, capColor, yaw, CITY_UNIT);
   const capH = order === "corinthian" ? Math.min(r * 1.55, h * 0.14) : Math.min(r * 1.1, h * 0.11);
   const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
   const topY = y + h;

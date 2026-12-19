@@ -122,17 +122,17 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   const f = br.metreFrame([lf.cx, lf.cz], br.yGround, lf.yaw);
   const portD = Math.min(2.2, lf.halfV * 1.94 * 0.16) * M;
 
-  // [excavated] Perimeter peribolos colonnade (matching drawTempleOfApollo inside Fourth Style fresco walls).
+  // [excavated] Perimeter peribolos colonnade, Roman Ionic under a Doric entablature (Mau ch. X), inside Fourth Style fresco walls.
   for (const side of [-1, 1] as const) {
     const colV = side * (widM / 2 - portD + 0.5);
-    f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "corinthian");
+    f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "ionic");
     f.box(south * lenM * 0.14, side * (widM / 2 - portD - 0.8), 0, 1.1, 1.1, 1.15, MAT.marble);
     f.box(south * lenM * 0.14, side * (widM / 2 - portD - 0.8), 1.15, 0.45, 0.45, 1.35, MAT.bronze);
     f.box(-south * lenM * 0.22, side * (widM / 2 - 1.1), 0, 4.2, 0.55, 0.48, MAT.travertine);
   }
   for (const end of [-1, 1] as const) {
     const colU = end * (lenM / 2 - portD + 0.5);
-    f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "corinthian");
+    f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "ionic");
   }
   // [excavated] Central peripteral Temple of Apollo on high podium: hexastyle (6-column) Ionic front & rear, opus sectile cella.
   const tLen = Math.min(lenM * 0.42, 22.0), tWid = Math.min(widM * 0.44, 15.2);
@@ -142,11 +142,11 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   const stairFootU = tCenterU + south * (tLen * 0.5 + stairRun);
   drawStairRun(f, stairFootU, tCenterU + south * (tLen * 0.5), 0, tWid * 0.72, 0, podH, 8, MAT.marbleShade);
   for (const side of [-1, 1] as const) {
-    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 8, podH, 0.33, 3.3, "ionic");
+    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 8, podH, 0.33, 3.3, "corinthian");
   }
   for (const end of [-1, 1] as const) {
     // Hexastyle (6 columns across front and rear) leaving a clear axial opening onto the cella doorway (Mau ch. X).
-    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 6, podH, 0.33, 3.3, "ionic");
+    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 6, podH, 0.33, 3.3, "corinthian");
   }
   const cellaC = tCenterU - south * tLen * 0.09, cellaL = tLen * 0.52, cellaW = tWid * 0.58;
   // [excavated] Polychrome opus sectile lozenge floor strictly inside the cella (temenos court around it is travertine).

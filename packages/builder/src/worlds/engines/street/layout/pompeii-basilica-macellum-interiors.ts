@@ -128,12 +128,12 @@ function eumachiaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floo
   const uMin = uSpan[0], uMax = uSpan[1], vMid = (vSpan[0] + vSpan[1]) / 2;
   const widM = vSpan[1] - vSpan[0], wingM = Math.min(6.4, widM * 0.175);
 
-  // [excavated] Space-1: western marble-paved Chalcidicum porch facing the Forum with 7 Corinthian columns & facade niches (spaces 2-8).
+  // [excavated] Space-1: western marble-paved Chalcidicum porch facing the Forum with 7 Doric columns (the lower order, Mau ch. XV) & facade niches (spaces 2-8).
   const chalU = uMin + wingM * 0.55;
   const chalV = f.spanV(chalU, 0.8) ?? [vSpan[0] + 0.4, vSpan[1] - 0.4];
   const chalW = chalV[1] - chalV[0], chalVC = (chalV[0] + chalV[1]) / 2;
   f.box(chalU, chalVC, 0.02, wingM * 1.05, chalW, 0.08, MAT.marble);
-  f.colRow(uMin + 0.7, chalVC - chalW * 0.42, uMin + 0.7, chalVC + chalW * 0.42, 7, 0.1, 0.36, 3.4, "corinthian");
+  f.colRow(uMin + 0.7, chalVC - chalW * 0.42, uMin + 0.7, chalVC + chalW * 0.42, 7, 0.1, 0.36, 3.4, "doric");
   for (const nv of [-chalW * 0.34, -chalW * 0.17, chalW * 0.17, chalW * 0.34]) {
     f.box(uMin + wingM - 0.4, chalVC + nv, 0.1, 1.1, 1.4, 1.05, MAT.marbleShade);
   }

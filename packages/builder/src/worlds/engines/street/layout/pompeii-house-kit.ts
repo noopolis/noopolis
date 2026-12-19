@@ -2,6 +2,7 @@ import { illuminated, ringArea, type CitySolids, type Material } from "../../../
 import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
 import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
+import { houseColumnOrder } from "./pompeii-house-column.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -249,6 +250,7 @@ export function pompeiiHouseMesh(
     ...(plan.special === "lupanar" && { lintel: 2.12 }),
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
     ...(pavedCourts && { pavedCourts }),
+    columnOrder: (room) => houseColumnOrder(plan.special, room.id.split("/").pop() ?? "", room.use, !!room.tetrastyle),
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
     materials: { ...foodTradeMaterials(plan), ...(plan.special === "poet" && poetFloors), ...materials },
   }, detail);
