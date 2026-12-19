@@ -65,6 +65,9 @@ const offlineShells = (html: string): string => {
 const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
 const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
 const jsonAssetUrl = /new URL\("[^"]+\.json",import\.meta\.url\)\.href/g;
+// Any other asset a chunk names by URL (a character model) stays a file beside the page. A blob module's
+// import.meta.url is no base for a relative URL, so the URL resolves against the page, which sits above assets/.
+const fileAssetUrl = /new URL\("((?![a-z][a-z0-9+.-]*:)[^"]+)",import\.meta\.url\)/g;
 const blobUrl = (code: string): string => "URL.createObjectURL(new Blob([" + JSON.stringify(code) + "],{type:\"text/javascript\"}))";
 // The browser model engines (named by ENGINE_CHUNKS in vite.config.ts) are not inlined: a browser model needs the
 // network to download anyway, so the offline file imports the same pinned versions from jsDelivr when one is used.
@@ -100,7 +103,8 @@ async function offlineScripts(bundle: Bundle): Promise<string> {
       }
       workers.set(name, source.replace(chunkImport, (_, dependency: string) => dependencies.get(dependency)!));
     }
-    code = code.replace(workerUrl, (_, name: string) => "globalThis.__noopolisWorker(" + JSON.stringify(name) + ")");
+    code = code.replace(workerUrl, (_, name: string) => "globalThis.__noopolisWorker(" + JSON.stringify(name) + ")")
+      .replace(fileAssetUrl, (_, name: string) => "new URL(" + JSON.stringify("./" + path.posix.join(dir, name)) + ",location.href)");
     for (const dep of new Set([...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])])) {
       const relative = path.posix.relative(dir, dep);
       const specifier = relative.startsWith(".") ? relative : "./" + relative;
