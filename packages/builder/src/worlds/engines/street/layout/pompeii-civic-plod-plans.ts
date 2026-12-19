@@ -11,7 +11,7 @@ import {
 import type { Point2 } from "./street-path-types.ts";
 
 type SpaceRole = "court" | "gladiator-court" | "garden" | "hall" | "armory" | "corridor" | "cell" | "taberna";
-type PlodSpace = readonly [id: string, role: SpaceRole, u0: number, v0: number, u1: number, v1: number];
+export type PlodSpace = readonly [id: string, role: SpaceRole, u0: number, v0: number, u1: number, v1: number];
 
 export interface PlodCivicSpec {
   readonly urn: string;
@@ -175,14 +175,23 @@ function drawSpaceWalls(f: MetreFrame, u0: number, v0: number, u1: number, v1: n
   }
 }
 
+// Slides a span of `size` into [lo, hi]; when the footprint is narrower than the room, centres it so the room keeps its size.
+const clampInto = (lo: number, hi: number, size: number, raw: number): number =>
+  hi - lo >= size ? Math.min(Math.max(raw, lo), hi - size) : (lo + hi - size) / 2;
+
+/** Fits an excavated space into the footprint by sliding it, never by shrinking it: the real P-LOD size is kept. */
+export function fitPlodSpace(f: MetreFrame, space: PlodSpace): readonly [u0: number, v0: number, u1: number, v1: number] {
+  const [, , rawU0, rawV0, rawU1, rawV1] = space;
+  const w = rawU1 - rawU0, d = rawV1 - rawV0;
+  const su = f.spanU((rawV0 + rawV1) / 2, 0.25), sv = f.spanV((rawU0 + rawU1) / 2, 0.25);
+  const u0 = su ? clampInto(su[0], su[1], w, rawU0) : rawU0, v0 = sv ? clampInto(sv[0], sv[1], d, rawV0) : rawV0;
+  return [u0, v0, u0 + w, v0 + d];
+}
+
 function furnishPlodSpace(f: MetreFrame, space: PlodSpace): void {
-  const [id, role, rawU0, rawV0, rawU1, rawV1] = space;
-  const rawUC = (rawU0 + rawU1) / 2, rawVC = (rawV0 + rawV1) / 2;
-  const su = f.spanU(rawVC, 0.25), sv = f.spanV(rawUC, 0.25);
-  const u0 = su ? Math.max(rawU0, su[0]) : rawU0, u1 = su ? Math.min(rawU1, su[1]) : rawU1;
-  const v0 = sv ? Math.max(rawV0, sv[0]) : rawV0, v1 = sv ? Math.min(rawV1, sv[1]) : rawV1;
+  const [id, role] = space;
+  const [u0, v0, u1, v1] = fitPlodSpace(f, space);
   const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, w = u1 - u0, d = v1 - v0;
-  if (!f.inside(uc, vc) || w < 1.2 || d < 1.2) return;
   const floorMat = role === "gladiator-court"
     ? MAT.ochre
     : role === "garden"

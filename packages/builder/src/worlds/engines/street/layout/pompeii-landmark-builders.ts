@@ -23,7 +23,7 @@ import {
 } from "./pompeii-landmark-urban.ts";
 import {
   arenaFixtures, bakeryFixtures, castellumFixtures, fullonicaFixtures,
-  houseOfTheFaunFixtures, templeFixtures, thermaeFixtures, thermopoliumFixtures,
+  houseOfTheFaunFixtures, thermaeFixtures, thermopoliumFixtures,
 } from "./pompeii-landmark-interiors.ts";
 import {
   basilicaEntry, basilicaPlan, eumachiaEntry, eumachiaPlan, macellumEntry, macellumPlan,
@@ -49,7 +49,7 @@ import {
 } from "./pompeii-landmark-baths.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
-import { drawMarina, mensa } from "./pompeii-landmark-square.ts";
+import { mensa } from "./pompeii-landmark-square.ts";
 import { pompeiiGateLandmark } from "./pompeii-gates-builders.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 
