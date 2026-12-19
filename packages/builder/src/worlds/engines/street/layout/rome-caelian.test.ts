@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { CITY_UNIT } from "@noopolis/model";
+import { CITY_UNIT, cityProjection } from "@noopolis/model";
 import { citySolids, footprintFloor } from "../../../shared/layout/index.ts";
 import { romeSociety } from "../../../../simulation/cities/index.ts";
 import { buildingFinishes } from "./ancient-finishes.ts";
@@ -14,7 +14,6 @@ import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
-import { ARCUS_NERONIANI_LINE, CAELIAN_SITES } from "../../../../../scripts/city-map-bake-rome-caelian-data.ts";
 import { drawArcusNeroniani } from "./rome-landmark-imperial.ts";
 
 interface SourcePlace { id: string; name: string; lat: number; lon: number; status?: string }
@@ -123,10 +122,14 @@ test("AD 320 sources: no Marcus Aurelius at the Lateran, no lamb and stags drawn
   assert.equal(caelian.some((s) => s.id === "st-ca-marcus-aurelius"), false);
   assert.equal(caelian.find((s) => s.id === "st-ca-baptistery-lamb-stags")?.built, false);
   assert.equal(read("statues-outer-districts.json").items.find((s) => s.id === "st-out-lateran-fastigium")?.built, false);
-  const metres = (a: readonly [number, number], b: readonly [number, number]): number => Math.hypot((a[0] - b[0]) * 111200, (a[1] - b[1]) * 83000);
-  const macellum = CAELIAN_SITES.find((s) => s.id === "macellum-magnum")!;
-  assert.ok(metres([macellum.lat, macellum.lon], [41.88467, 12.49672]) < 15, "the Macellum box is centred on the OSM S. Stefano Rotondo");
-  assert.ok(metres(ARCUS_NERONIANI_LINE[0]!, [41.88645, 12.49392]) < 15, "the arcade starts at the Lanciani pier toward the Claudium");
+  const origin = (JSON.parse(readFileSync(new URL("../../../../../../registry/cities/rome/map.json", import.meta.url), "utf8")) as { origin: [number, number] }).origin;
+  const proj = cityProjection(origin);
+  const metres = (lat: number, lon: number, p: readonly number[]): number => { const [x, z] = proj.project(lat, lon); return Math.hypot(x - p[0]!, z - p[1]!) * CITY_UNIT; };
+  const map = cityMap("rome");
+  const macellum = map.buildings.find((b) => b.name === "Macellum Magnum" && !b.hidden)!;
+  assert.ok(metres(41.88467, 12.49672, macellum.centre as number[]) < 15, "the Macellum box is centred on the OSM S. Stefano Rotondo");
+  const pier = map.buildings.filter((b) => b.name === "Arcus Neroniani" && b.index >= BASE_BUILDINGS).flatMap((b) => b.rings[0] ?? []);
+  assert.ok(Math.min(...pier.map((p) => metres(41.88645, 12.49392, p))) < 15, "the arcade reaches the Lanciani pier toward the Claudium");
 });
 
 test("the Caelian landmarks draw within the per-district inline vertex budget", () => {
