@@ -196,11 +196,11 @@ export function sanctuaryVisitFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (const [u, v] of outer) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   if (!Number.isFinite(u0)) return [];
   const br = createPlanBridge(frame);
-  br.paveFootprint(MAT.travertine, 0.065);
+  br.paveFootprint(MAT.travertine);
   const du = (u1 - u0) * M, dv = (v1 - v0) * M, mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
   const cx = frame.x + Math.cos(frame.yaw) * mu - Math.sin(frame.yaw) * mv;
   const cz = frame.z + Math.sin(frame.yaw) * mu + Math.cos(frame.yaw) * mv;
-  const f = br.metreFrame([cx, cz], 0.072, frame.yaw);
+  const f = br.metreFrame([cx, cz], br.yGround, frame.yaw);
   drawSacrificialAltar(f, -du * 0.2, 0, 0, Math.min(1.0, dv / 8));
   const podU = du * 0.22, podL = Math.max(2.6, du * 0.38), podW = Math.max(2.4, dv * 0.56), podH = 1.25;
   f.box(podU, 0, 0, podL, podW, podH, MAT.travertine);

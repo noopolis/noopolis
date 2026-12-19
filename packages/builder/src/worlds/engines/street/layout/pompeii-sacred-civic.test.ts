@@ -5,7 +5,7 @@ import { test } from "vitest";
 import {
   amsterdamSociety, athensSociety, pompeiiSociety, romeSociety,
 } from "../../../../simulation/cities/index.ts";
-import { floorInWorld, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
+import { bodyScale, floorInWorld, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -44,6 +44,9 @@ function assertCleanOpenMonument(
   assert.ok(b.frame, `${b.id} (${b.name}) has frame`);
   assert.ok(b.frame.openFloors?.includes(0), `${b.id} (${b.name}) uses open floor 0`);
   assert.equal(b.finish?.hall, undefined, `${b.id} (${b.name}) has no checkerboard hall finish`);
+  const paveY = b.frame.fixtures?.[0]?.faces[0]?.points[0]?.[1] ?? -Infinity;
+  const slabTop = 0.13 * bodyScale(b.frame.layout);
+  assert.ok(paveY > slabTop, `${b.id} (${b.name}) paving (${paveY.toFixed(4)}) clears generic room slab (${slabTop.toFixed(4)})`);
   const fl = floorInWorld(b, 0);
   assert.equal(fl.partitions.length, 0, `${b.id} (${b.name}) has zero interior office partitions`);
   assert.equal(fl.fixtures?.length ?? 0, 0, `${b.id} (${b.name}) has zero modern kit fixtures`);

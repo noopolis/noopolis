@@ -2,7 +2,7 @@
 // Pure layout geometry (zero three.js, zero interior-kit fixtures). Excavated stonework is marked [excavated];
 // perished timber fittings and upper restorations are marked [reconstructed].
 import {
-  ancientPaint, citySolids, earClip, inFootprint, orientedBox, toPlan,
+  ancientPaint, bodyScale, citySolids, earClip, inFootprint, orientedBox, toPlan,
   type CitySolids, type FloorFixtures, type InteriorFinish, type Material, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { ancientColumn, type AncientOrder } from "./ancient-orders.ts";
@@ -116,9 +116,10 @@ export interface PlanBridge {
 export function createPlanBridge(frame: PlaceFrame, map?: CityMap, b?: MapBuilding): PlanBridge {
   const m = citySolids();
   const labels: FloorFixtures["labels"] = [];
+  const k = bodyScale(frame.layout);
   const floorBase = (frame.levels[0] ?? 0.34) + 0.014;
   const lmBase = map && b ? landmarkBaseY(map, b) : floorBase - 0.05;
-  const yGround = Math.max(0.065, lmBase + 0.12 - floorBase);
+  const yGround = Math.max(0.145 * k, lmBase + 0.12 - floorBase);
 
   const toLocal = (worldPt: Point2): Point2 => {
     const [px, , pz] = toPlan(frame, [worldPt[0], 0, worldPt[1]]);
@@ -128,7 +129,7 @@ export function createPlanBridge(frame: PlaceFrame, map?: CityMap, b?: MapBuildi
   const insideWorld = (pt: Point2): boolean => insideLocal(toLocal(pt));
   const yOfWorld = (worldY: number): number => worldY - floorBase;
 
-  function paveFootprint(mat: Material, yLocal = yGround - 0.008): void {
+  function paveFootprint(mat: Material, yLocal = yGround - 0.004): void {
     const outer = frame.rings[0] ?? [];
     if (outer.length < 3) return;
     for (const [a, c, d] of earClip(outer)) {
