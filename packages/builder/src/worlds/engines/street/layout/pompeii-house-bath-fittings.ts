@@ -10,9 +10,8 @@ import type { MapBox as Rect } from "./city-map-buildings.ts";
 import { boxOf, insidePoint } from "./city-map-plane.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course } from "./ancient-shop-kit.ts";
-import type { CutawayLabelSpec } from "./pompeii-house-cutaway.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
-import type { PompeiiWorkSpec } from "./pompeii-work-registry.ts";
+import type { CutawayLabelSpec, PompeiiWorkSpec } from "./pompeii-work-registry.ts";
 
 const coccio = "#b58670", brick = "#ba6947", brickDark = "#995641";
 const stone = "#c9b191", marble = "#f4e3bf", bronze = "#ae722f";

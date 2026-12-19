@@ -121,8 +121,8 @@ function workplace(m: CitySolids, stair: boolean, detail: boolean): void {
 }
 
 export interface PompeiiHouseMeshOptions {
-  wallCap?: number;
-  building?: MapBuilding;
+  wallCap?: number | undefined;
+  building?: MapBuilding | undefined;
 }
 
 export function pompeiiHouseMesh(

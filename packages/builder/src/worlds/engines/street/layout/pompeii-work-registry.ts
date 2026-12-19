@@ -1,7 +1,13 @@
 // Data-driven P-LOD registry for Pompeii AD 79 fullonicae, recorded-trade workshops, Suburban/Sarno/Republican
 // baths, and attested private domus balnea. Keyed strictly by P-LOD parcel id (never hard-coded map indices).
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { POMPEII_BAKERIES, POMPEII_BARS, type PompeiiHouse } from "./pompeii-house-plan.ts";
+
+export interface CutawayLabelSpec {
+  readonly name: string;
+  readonly local: Point2;
+}
 
 export type PompeiiTradeKind =
   | "fullonica"

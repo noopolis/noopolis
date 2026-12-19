@@ -13,9 +13,11 @@ import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse, type PompeiiHouse } from "./pompeii-house-plan.ts";
 import { pompeiiWorkLabels } from "./pompeii-work-house-fittings.ts";
 import { pompeiiBathsOpenFinish, pompeiiWorkOpenFinish } from "./pompeii-work-leisure-kit.ts";
-import { pompeiiWorkSpec } from "./pompeii-work-registry.ts";
+import { pompeiiWorkSpec, type CutawayLabelSpec } from "./pompeii-work-registry.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import type { StreetBuilding } from "./street-scene.ts";
+
+export type { CutawayLabelSpec } from "./pompeii-work-registry.ts";
 
 interface VisitEntry { building: StreetBuilding; shell: CitySolids }
 interface VisitSource<V extends VisitEntry = VisitEntry> {
@@ -36,11 +38,6 @@ function mapIndex(id: string): number | undefined {
 export const CUTAWAY_WALL_CAP = 3.05;
 /** Interior wall cap height in scene units (2.4 m per unit). */
 export const CUTAWAY_LEVEL_H = CUTAWAY_WALL_CAP / CITY_UNIT;
-
-export interface CutawayLabelSpec {
-  readonly name: string;
-  readonly local: Point2;
-}
 
 const USE_LABEL: Partial<Record<RoomUse, string>> = {
   fauces: "Fauces",

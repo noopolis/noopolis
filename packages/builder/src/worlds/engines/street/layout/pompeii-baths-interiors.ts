@@ -9,12 +9,10 @@ import { bathRoom, type BathRoom } from "./ancient-baths.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { CITY_UNIT as M } from "./city-map-format.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
-import { inscribedRect } from "./pompeii-landmark-district.ts";
 import {
   createWorkBridge, drawApodyteriumNiches, drawConstructionSupplies, drawHypocaustPilaeGrid,
-  drawNatatioPool, drawPraefurniumCore, localAt, newSolids, type WorkBridge,
+  drawNatatioPool, drawPraefurniumCore, inscribedRect, localAt, newSolids, type WorkBridge,
 } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as LOOK } from "./skin-pompeii-landmarks.ts";
 

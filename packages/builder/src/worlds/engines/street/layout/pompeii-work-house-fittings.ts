@@ -5,10 +5,9 @@ import type { MapBuilding } from "./city-map-data.ts";
 import { insidePoint } from "./city-map-plane.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
-import type { CutawayLabelSpec } from "./pompeii-house-cutaway.ts";
 import { drawHousePlotBath, findRoomSpot, housePlotBathLabels, paveRoom } from "./pompeii-house-bath-fittings.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
-import { pompeiiWorkSpec, type PompeiiTradeKind, type PompeiiWorkSpec } from "./pompeii-work-registry.ts";
+import { pompeiiWorkSpec, type CutawayLabelSpec, type PompeiiTradeKind, type PompeiiWorkSpec } from "./pompeii-work-registry.ts";
 
 const coccio = "#b58670", brick = "#ba6947", brickDark = "#995641", basalt = "#716862";
 const stone = "#c9b191", marble = "#f4e3bf", ivory = "#eee1c6", tuff = "#928374";

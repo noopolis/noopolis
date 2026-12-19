@@ -7,8 +7,7 @@ import {
 import { landmarkBaseY, landmarkFrame, lathe } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import { inscribedRect } from "./pompeii-landmark-district.ts";
-import { createWorkBridge } from "./pompeii-work-leisure-kit.ts";
+import { createWorkBridge, inscribedRect } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const bark = "#6e4e35", canopy = "#547642", canopyHi = "#668b4e";

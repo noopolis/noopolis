@@ -1,6 +1,6 @@
 // Five additional district monumental landmarks of Pompeii AD 79 built on the shared ancient kits
 // (ancient-temple, ancient-baths, ancient-orders, ancient-frame) and seated on DEM terrain.
-import { citySolids, inFootprint, orientedBox, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import { orientedBox, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { ancientAltar, ancientTemple } from "./ancient-temple.ts";
@@ -13,12 +13,13 @@ import { romanStaffRooms, room } from "./city-map-rooms.ts";
 import { centralBathsCutaway, drawCentralBathsUnfinished, palaestraBathsCutaway } from "./pompeii-baths-interiors.ts";
 import { templeFixtures } from "./pompeii-landmark-interiors.ts";
 import { samnitePalaestraCutaway } from "./pompeii-palaestra-interiors.ts";
-import { openStaffRooms, pompeiiBathsOpenFinish, pompeiiLeisureOpenFinish } from "./pompeii-work-leisure-kit.ts";
+import { inscribedRect, openStaffRooms, pompeiiBathsOpenFinish, pompeiiLeisureOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 export { drawCentralBathsUnfinished as drawCentralBaths } from "./pompeii-baths-interiors.ts";
+export { inscribedRect } from "./pompeii-work-leisure-kit.ts";
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
@@ -43,53 +44,6 @@ function basePlinth(m: CitySolids, map: CityMap, b: MapBuilding, pad = 0.12): nu
   retainingPlinth(m, map, outer, base, C.tuff);
   prism(m, outer, base, base + pad, C.tuff, C.travertine);
   return base + pad;
-}
-
-/** Finds a maximal axis-aligned rectangle [cu, cv, len, wid] strictly inside `ring` in frame `f` (with margin). */
-export function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.25): { cu: number; cv: number; len: number; wid: number } {
-  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-  for (const p of ring) {
-    const dx = p[0] - f.cx, dz = p[1] - f.cz;
-    const u = dx * f.u[0] + dz * f.u[1], v = dx * f.v[0] + dz * f.v[1];
-    if (u < minU) minU = u;
-    if (u > maxU) maxU = u;
-    if (v < minV) minV = v;
-    if (v > maxV) maxV = v;
-  }
-  if (!Number.isFinite(minU)) { minU = -f.halfU; maxU = f.halfU; minV = -f.halfV; maxV = f.halfV; }
-  const nu = 28, nv = 28;
-  const us = Array.from({ length: nu }, (_, i) => minU + ((i + 0.5) / nu) * (maxU - minU));
-  const vs = Array.from({ length: nv }, (_, i) => minV + ((i + 0.5) / nv) * (maxV - minV));
-  const ok = Array.from({ length: nv }, (_, iv) => us.map((u) => inFootprint(f.at(u, vs[iv]!), [ring])));
-  let bestArea = 0, best: [number, number, number, number] = [0, nu - 1, 0, nv - 1];
-  for (let r0 = 0; r0 < nv; r0++) {
-    const colOk = new Array<boolean>(nu).fill(true);
-    for (let r1 = r0; r1 < nv; r1++) {
-      let run = 0;
-      for (let c = 0; c < nu; c++) {
-        colOk[c] = colOk[c]! && ok[r1]![c]!;
-        run = colOk[c] ? run + 1 : 0;
-        const area = run * (r1 - r0 + 1);
-        if (area > bestArea) { bestArea = area; best = [c - run + 1, c, r0, r1]; }
-      }
-    }
-  }
-  let [u0, u1, v0, v1] = [us[best[0]]!, us[best[1]]!, vs[best[2]]!, vs[best[3]]!];
-  const expand = (inside: number, limit: number, check: (val: number) => boolean): number => {
-    let lo = inside, hi = limit;
-    for (let i = 0; i < 10; i++) {
-      const mid = (lo + hi) * 0.5;
-      if (check(mid)) lo = mid; else hi = mid;
-    }
-    return lo;
-  };
-  const okU = (u: number): boolean => Array.from({ length: 17 }, (_, k) => v0 + ((v1 - v0) * k) / 16).every((v) => inFootprint(f.at(u, v), [ring]));
-  const okV = (v: number): boolean => Array.from({ length: 17 }, (_, k) => u0 + ((u1 - u0) * k) / 16).every((u) => inFootprint(f.at(u, v), [ring]));
-  u0 = expand(u0, minU, okU) + margin;
-  u1 = expand(u1, maxU, okU) - margin;
-  v0 = expand(v0, minV, okV) + margin;
-  v1 = expand(v1, maxV, okV) - margin;
-  return { cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, len: Math.max(2, u1 - u0), wid: Math.max(2, v1 - v0) };
 }
 
 /** Temple of Venus (VIII.1.3, P-LOD r8-i1-p3): terraced sanctuary above Porta Marina; superstructure restored for AD 79. */

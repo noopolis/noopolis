@@ -8,8 +8,7 @@ import {
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import { inscribedRect } from "./pompeii-landmark-district.ts";
-import { createWorkBridge } from "./pompeii-work-leisure-kit.ts";
+import { createWorkBridge, inscribedRect } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const earth = "#a8987e", gravel = "#b5a58a", basalt = "#6f6760", coccio = "#b68570";
