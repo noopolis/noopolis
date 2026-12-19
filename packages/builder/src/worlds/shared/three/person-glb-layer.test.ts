@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { afterEach, test, vi } from "vitest";
+import type { Object3D } from "three";
+import { restSkeleton } from "../layout/index.ts";
+import { PersonLayer, type CharacterSource } from "./person-glb-layer.ts";
+import type { BodyInstance } from "./scene-frame.ts";
+
+const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };
+const body = (id: string, character?: string): BodyInstance => ({
+  shape: new Float32Array(0),
+  at: [0, 0, 0], scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1], deformation: null,
+  ...(character && { character: { character, id, rest: restSkeleton("standing", measures), measures, legs: .385, time: 0, blink: false, talk: 0 } }),
+});
+const lighting = { gain: [1, 1, 1] as const, glow: 0 };
+const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+// Until a character is in, and wherever it never comes, its people stay with the instanced bodies and nothing else
+// is drawn: the first frames never wait on a download.
+async function stillTheLook(source: CharacterSource, logged: boolean): Promise<void> {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const layer = new PersonLayer(source), items = [body("rosa"), body("mara", "almagro/mara"), body("julian", "almagro/julian")];
+  for (let frame = 0; frame < 3; frame++) {
+    layer.begin();
+    assert.equal(layer.others(items), items);
+    const drawn: Object3D[] = [];
+    layer.emit(drawn, lighting);
+    assert.deepEqual(drawn, []);
+    await settle();
+  }
+  assert.equal(errors.mock.calls.length > 0, logged);
+  layer.dispose();
+}
+
+test("people keep their look while their character loads", async () => {
+  const asked: string[] = [];
+  await stillTheLook({ load: (id) => { asked.push(id); return new Promise(() => undefined); }, prepare: () => Promise.resolve() }, false);
+  assert.deepEqual(asked, ["almagro/mara", "almagro/julian"], "each character is asked for once");
+});
+
+test("people keep their look, quietly, where the page carries no characters (the offline file)", async () => {
+  await stillTheLook({ load: () => Promise.resolve(undefined), prepare: () => Promise.resolve() }, false);
+});
+
+test("people keep their look when a character fails to load or breaks the contract, and the page hears why", async () => {
+  await stillTheLook({ load: () => Promise.reject(new Error("offline")), prepare: () => Promise.resolve() }, true);
+  await stillTheLook({ load: () => Promise.resolve(new TextEncoder().encode("not a character")), prepare: () => Promise.resolve() }, true);
+});
