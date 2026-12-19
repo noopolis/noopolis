@@ -14,13 +14,27 @@ import { drawnScene } from "./street-drawing.ts";
 
 const BANNED_MODERN = /\b(sofa|tv|television|fridge|refrigerator|toilet|bathtub|shower|desk|till|kiosk|pew|living room|bathroom|bedroom|kitchen)\b/i;
 
-function nearestDist(p: readonly number[], pts: readonly (readonly number[])[]): number {
+function nearestXZ(p: readonly number[], pts: readonly (readonly number[])[]): number {
   let best = Infinity;
   for (const q of pts) {
-    const d = Math.hypot((p[0] ?? 0) - (q[0] ?? 0), (p[1] ?? 0) - (q[1] ?? 0), (p[2] ?? 0) - (q[2] ?? 0));
+    const d = Math.hypot((p[0] ?? 0) - (q[0] ?? 0), (p[2] ?? 0) - (q[2] ?? 0));
     if (d < best) best = d;
   }
   return best;
+}
+
+function exteriorWallBasePts(plan: ReturnType<typeof pompeiiHouse> & object, base: number): [number, number, number][] {
+  const ext = pompeiiHouseMesh(plan, false);
+  const out: [number, number, number][] = [];
+  for (const [k, o] of ext.owners) {
+    if (!k.includes("/wall/")) continue;
+    for (const f of o.faces) {
+      for (const p of f.points) {
+        if (Math.abs((p[1] ?? 0) - 0.05) < 0.06) out.push(housePoint(plan, base, p));
+      }
+    }
+  }
+  return out;
 }
 
 test("cutaways for Tragic Poet, House of the Faun, and House of the Ceii match their real walls with zero modern props", () => {
@@ -41,20 +55,33 @@ test("cutaways for Tragic Poet, House of the Faun, and House of the Ceii match t
       assert.equal(BANNED_MODERN.test(label.name), false, `${placeId} label "${label.name}" is Roman, not modern`);
     }
 
-    // Measure wall residual between cutaway interior faces and canonical pompeiiHouseMesh world coordinates.
+    // Compare cutaway walls directly against both the canonical exterior shell (detail=false) and full interior (detail=true).
     const mapB = map.buildings.find((b) => pompeiiHouse(b)?.id === plotId)!;
     const plan = pompeiiHouse(mapB)!;
-    const refMesh = pompeiiHouseMesh(plan, true, undefined, { wallCap: CUTAWAY_WALL_CAP });
-    const refFloorPts = [...refMesh.owners.entries()]
+    const extPts = exteriorWallBasePts(plan, mapB.base);
+    assert.ok(extPts.length > 0, `${placeId} exterior wall points found`);
+    const liveMesh = pompeiiHouseMesh(plan, true);
+    const liveFloorPts = [...liveMesh.owners.entries()]
       .filter(([k]) => k.includes("/wall/"))
       .flatMap(([, o]) => o.faces.slice(0, 2).map((f) => housePoint(plan, mapB.base, f.points[0]!)));
     const cutPts = section.mesh.faces.flatMap((f) => f.points);
-    let maxResidualM = 0;
-    for (const rp of refFloorPts.slice(0, 60)) {
-      const residual = nearestDist(rp, cutPts) * CITY_UNIT;
-      if (residual > maxResidualM) maxResidualM = residual;
+    let maxExtResidualM = 0;
+    for (const ep of extPts) {
+      const residual = nearestXZ(ep, cutPts) * CITY_UNIT;
+      if (residual > maxExtResidualM) maxExtResidualM = residual;
     }
-    assert.ok(maxResidualM <= 0.01, `${placeId} cutaway wall residual ${maxResidualM.toFixed(4)} m <= 0.01 m`);
+    let maxLiveResidualM = 0;
+    for (const rp of liveFloorPts.slice(0, 60)) {
+      const residual = nearestXZ(rp, cutPts) * CITY_UNIT;
+      if (residual > maxLiveResidualM) maxLiveResidualM = residual;
+    }
+    assert.ok(maxExtResidualM <= 0.01, `${placeId} exterior-vs-cutaway wall residual ${maxExtResidualM.toFixed(4)} m <= 0.01 m`);
+    assert.ok(maxLiveResidualM <= 0.01, `${placeId} live-vs-cutaway wall residual ${maxLiveResidualM.toFixed(4)} m <= 0.01 m`);
+    const cappedMesh = pompeiiHouseMesh(plan, true, undefined, { wallCap: CUTAWAY_WALL_CAP });
+    const maxCapY = Math.max(...cappedMesh.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
+    assert.ok(maxCapY <= CUTAWAY_WALL_CAP + 0.05, `${placeId} cutaway wallCap capped at ${CUTAWAY_WALL_CAP} m`);
+    assert.equal(cappedMesh.owners.get(`${plotId}/roof-trim`)?.faces.length ?? 0, 0, `${placeId} cutaway omits rafters`);
+    assert.ok((liveMesh.owners.get(`${plotId}/roof-trim`)?.faces.length ?? 0) > 0, `${placeId} live interior keeps rafters`);
   }
 
   // Verify House of the Faun landmark plan is wired with its curated Roman labels.
@@ -75,15 +102,22 @@ test("cutaways for Tragic Poet, House of the Faun, and House of the Ceii match t
     assert.equal(BANNED_MODERN.test(label.name), false, `Ceii label "${label.name}" is Roman, not modern`);
   }
   const ceiiPlan = pompeiiHouse(ceiiMapB)!;
-  const ceiiRef = pompeiiHouseMesh(ceiiPlan, true, undefined, { wallCap: CUTAWAY_WALL_CAP });
-  const ceiiRefPts = [...ceiiRef.owners.entries()]
+  const ceiiExtPts = exteriorWallBasePts(ceiiPlan, ceiiMapB.base);
+  const ceiiLive = pompeiiHouseMesh(ceiiPlan, true);
+  const ceiiLivePts = [...ceiiLive.owners.entries()]
     .filter(([k]) => k.includes("/wall/"))
     .flatMap(([, o]) => o.faces.slice(0, 2).map((f) => housePoint(ceiiPlan, ceiiMapB.base, f.points[0]!)));
   const ceiiCutPts = visitCut.mesh.faces.flatMap((f) => f.points);
-  let ceiiResidualM = 0;
-  for (const rp of ceiiRefPts) {
-    const d = nearestDist(rp, ceiiCutPts) * CITY_UNIT;
-    if (d > ceiiResidualM) ceiiResidualM = d;
+  let ceiiExtResidualM = 0;
+  for (const ep of ceiiExtPts) {
+    const d = nearestXZ(ep, ceiiCutPts) * CITY_UNIT;
+    if (d > ceiiExtResidualM) ceiiExtResidualM = d;
   }
-  assert.ok(ceiiResidualM <= 0.01, `House of the Ceii cutaway wall residual ${ceiiResidualM.toFixed(4)} m <= 0.01 m`);
+  let ceiiLiveResidualM = 0;
+  for (const rp of ceiiLivePts) {
+    const d = nearestXZ(rp, ceiiCutPts) * CITY_UNIT;
+    if (d > ceiiLiveResidualM) ceiiLiveResidualM = d;
+  }
+  assert.ok(ceiiExtResidualM <= 0.01, `House of the Ceii exterior-vs-cutaway residual ${ceiiExtResidualM.toFixed(4)} m <= 0.01 m`);
+  assert.ok(ceiiLiveResidualM <= 0.01, `House of the Ceii live-vs-cutaway residual ${ceiiLiveResidualM.toFixed(4)} m <= 0.01 m`);
 });
