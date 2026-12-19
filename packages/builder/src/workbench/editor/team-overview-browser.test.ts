@@ -1,7 +1,9 @@
 // The V33 Team graph overview at the society root: Amsterdam's hub, featured places and first household are drawn
-// from the design with their ties, every node inspects through the app's select action, the zoom row zooms, the hub
-// opens the full group editor (tools, Add palette, agents strip) and comes back, the playback bar stays in reach with
-// the world hidden, Split shows the overview beside the world, and the page passes axe at desktop, tablet and phone.
+// from the design with their ties, a node opens its side sheet (rows open the tied node, Close and Escape shut it,
+// Show in world selects it and opens the World view), View members opens the household's editor, the hub opens the
+// full group editor (tools, Add palette, agents strip) and comes back, the world tools and the playback bar stay in
+// reach with the world hidden, Split selects in the world (the phone Split shows the household alone over the world),
+// and the page passes axe at desktop, tablet and phone.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -76,10 +78,34 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
         await page.waitForFunction((was) => document.querySelector(".v33g-zoom output")?.textContent !== was, before);
         await graph.getByRole("button", { name: "Fit view" }).click();
 
-        // A member inspects through the app's select action and is shown chosen.
+        // The world tools stay in reach with the world hidden.
+        await page.getByRole("navigation", { name: "World tools" }).waitFor({ state: "visible" });
+
+        // A member opens its sheet, chosen; a row opens the household's sheet; Close and Escape shut it.
         await graph.getByRole("button", { name: /^Inspect Anneke de Vries/ }).click();
-        await page.locator(".shell.inspect-open").waitFor();
+        const sheet = graph.locator(".v33g-sheet");
+        await sheet.getByRole("heading", { name: "Anneke de Vries" }).waitFor();
+        assert.equal(await page.locator(".shell.inspect-open").count(), 0, `${size}: the graph keeps its own sheet`);
         await graph.locator('.v33g-member.chosen[data-id="anneke-de-vries"]').waitFor();
+        const onScreen = await sheet.evaluate((el) => { const b = el.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0; });
+        assert.ok(onScreen, `${size}: the sheet is on screen`);
+        await sheet.getByRole("button", { name: /^Open De Vries household/ }).click();
+        await sheet.getByRole("heading", { name: "De Vries household" }).waitFor();
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "detached" });
+        await graph.getByRole("button", { name: /^Inspect Amsterdam,/ }).click();
+        await sheet.getByRole("heading", { name: "Amsterdam" }).waitFor();
+        assert.equal(await sheet.locator("button.v33g-sheet-row").count(), 3, `${size}: the city lists its places`);
+        await sheet.getByRole("button", { name: "Close Amsterdam" }).click();
+        await sheet.waitFor({ state: "detached" });
+
+        // Show in world selects the node and opens the World view.
+        await graph.getByRole("button", { name: /^Inspect Herengracht Guild Bank/ }).click();
+        await sheet.getByRole("button", { name: "Show Herengracht Guild Bank in world" }).click();
+        await page.locator('.editor-deck[data-view="3d"]').waitFor();
+        await page.locator('#inspector[data-entity="herengracht-bank"]').waitFor({ state: "visible" });
+        await page.getByRole("button", { name: "Close inspector" }).click();
+        await page.locator(".shell.inspect-open").waitFor({ state: "detached" });
 
         // The hub opens the full group editor with its tools, Add and agents strip, and comes back.
         await page.goto(site.origin + "canvas/?project=" + amsterdam.id + "#canvas");
@@ -91,6 +117,10 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
         assert.ok(await canvas.locator("[data-frame]").count() > 0, `${size}: the groups are drawn`);
         await canvas.getByRole("button", { name: "Back to overview" }).click();
         await graph.waitFor({ state: "visible" });
+
+        // View members opens the household's editor.
+        await graph.getByRole("button", { name: "View members of De Vries household" }).click();
+        await canvas.locator("[data-frame]").first().waitFor({ state: "visible" });
         assert.deepEqual(errors, [], `${size}: console and page errors`);
       } finally {
         await page.close();
@@ -98,20 +128,33 @@ describe.skipIf(!driver)("V33 Team graph overview", () => {
     }
   });
 
-  test("Split shows the overview beside the world", { timeout: 180_000 }, async () => {
-    const { page, errors } = await open("#split", 1440, 900);
-    try {
-      await page.locator('.editor-deck[data-view="split"]').waitFor();
-      const graph = page.locator('[data-pane="canvas"] [data-graph-overview]');
-      await graph.waitFor({ state: "visible" });
-      const box = (sel: string): Promise<{ left: number; right: number }> =>
-        page.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right }; });
-      const pane = await box('[data-pane="canvas"]'), stage = await box(".v33g-stage");
-      assert.ok(stage.left >= pane.left && stage.right <= pane.right + 1, "the overview stays inside the canvas pane");
-      await page.locator('[data-pane="world"] .live-dock').waitFor({ state: "visible" });
-      assert.deepEqual(errors, [], "console and page errors");
-    } finally {
-      await page.close();
+  test("Split shows the overview beside the world and selects there", { timeout: 300_000 }, async () => {
+    for (const [size, width, height] of SIZES) {
+      const { page, errors } = await open("#split", width, height);
+      try {
+        await page.locator('.editor-deck[data-view="split"]').waitFor();
+        const graph = page.locator('[data-pane="canvas"] [data-graph-overview]');
+        await graph.waitFor({ state: "visible" });
+        const box = (sel: string): Promise<{ left: number; right: number; top: number; bottom: number }> =>
+          page.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; });
+        const pane = await box('[data-pane="canvas"]'), stage = await box(".v33g-stage");
+        assert.ok(stage.left >= pane.left && stage.right <= pane.right + 1 && stage.bottom <= pane.bottom + 1, `${size}: the overview stays inside the canvas pane`);
+        await page.locator('[data-pane="world"] .live-dock').waitFor({ state: "visible" });
+        if (size === "phone") {
+          // The board's phone Split: the household alone, full size, over the world, with the playback bar below it.
+          assert.equal(await graph.locator(".v33g-place:visible, .v33g-hub:visible").count(), 0, "phone: places and hub give way");
+          assert.equal(await page.locator(".v33g-stage").evaluate((el) => getComputedStyle(el).getPropertyValue("--v33g-scale").trim()), "1", "phone: full size");
+          const dock = await box('[data-pane="world"] .live-dock');
+          assert.ok(dock.top >= stage.bottom, "phone: the playback bar sits under the household");
+        }
+        // In Split a node selects through the app's select action, so the world follows it; no sheet opens.
+        await graph.getByRole("button", { name: /^Inspect Anneke de Vries/ }).click();
+        await graph.locator('.v33g-member.chosen[data-id="anneke-de-vries"]').waitFor();
+        assert.equal(await graph.locator(".v33g-sheet").count(), 0, `${size}: Split keeps the world beside the graph`);
+        assert.deepEqual(errors, [], `${size}: console and page errors`);
+      } finally {
+        await page.close();
+      }
     }
   });
 });

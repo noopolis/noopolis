@@ -1,5 +1,5 @@
 // The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world, or over
-// the Team graph when the world is hidden, so the clock stays in reach in every view.
+// the Team graph when the world is hidden, so the clock and the Find, Build and Measure tools stay in reach in every view.
 // Each pane owns its camera, listeners and resize observer; opening the inspector or adding the second
 // view keeps the first pane mounted.
 import * as React from "react";
@@ -7,7 +7,7 @@ import type { Society } from "@noopolis/model";
 import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
 import type { WorldDebug } from "../worlds/contract/index.ts";
 import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
-import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
+import { WorldPane, WorldToolsDock, type WorldMount } from "../workbench/world-pane/index.ts";
 import { RumorOverlay, rumorOptions } from "../workbench/rumor/index.ts";
 import { LivePlayback } from "../workbench/timeline/index.ts";
 
@@ -125,6 +125,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       </section>
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
         {!canvasHidden && worldHidden && <div className="graph-dock" data-pane="world"><div className="live-mount" ref={attachDock} /></div>}
+        {!canvasHidden && worldHidden && <WorldToolsDock project={project} ui={ui} />}
         {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
         {!canvasHidden && worldHidden && overlay}
       </section>

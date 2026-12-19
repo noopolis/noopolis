@@ -206,8 +206,10 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
       try {
         await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 60_000 });
         const panel = await tokenColor(page, "--v33-panel");
-        assert.equal(await background(page, ".v33-tools-bar"), panel, "the world tools bar is the reference");
-        await page.getByRole("button", { name: "Canvas", exact: true }).click();
+        // The phone World frame seats the tools bar in its raised top band, as the board's phone World does.
+        const toolsFill = size === "phone" ? await tokenColor(page, "--v33-raised") : panel;
+        assert.equal(await background(page, ".v33-tools-bar"), toolsFill, `${theme} ${size}: the world tools bar is the reference`);
+        await page.getByRole("button", { name: "Team graph", exact: true }).click();
         const canvas = page.locator('[data-pane="canvas"]');
         await canvas.locator(".stage-tools").waitFor({ state: "visible" });
         assert.equal(await background(page, '[data-pane="canvas"] .stage-tools'), panel, `${theme} ${size}: canvas tools match`);

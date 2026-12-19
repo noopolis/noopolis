@@ -31,7 +31,7 @@ export function CanvasPane(props: CanvasPaneProps): React.JSX.Element {
   const model = React.useMemo(() => (root ? teamOverview(project) : null), [project, root, revision]);
   const toggle = (on: boolean): void => { if (on) allGroups.add(project.id); else allGroups.delete(project.id); redraw((n) => n + 1); };
   if (model && !allGroups.has(project.id))
-    return <TeamOverview key={revision} project={project} model={model} selected={ui.selected} onGraph={props.onGraph} onAllGroups={() => toggle(true)} />;
+    return <TeamOverview key={revision} project={project} model={model} selected={ui.selected} split={ui.view === "split"} onGraph={props.onGraph} onAllGroups={() => toggle(true)} />;
   return <CanvasMount key={revision + "/" + ui.focus} {...props} onOverview={model ? () => toggle(false) : undefined} />;
 }
 

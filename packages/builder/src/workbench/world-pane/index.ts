@@ -3,4 +3,5 @@
 export { WorldPane, type WorldMount, type WorldPaneProps } from "./WorldPane.tsx";
 export { renderWorldPane, WorldMarkup, type WorldMarkupProps } from "./WorldMarkup.tsx";
 export type { WorldGraph } from "./world-graph.ts";
+export { WorldToolsDock, type WorldToolsDockProps } from "./WorldToolsDock.tsx";
 export { WorldBuilderDrawer, WorldBuilderToggle, type PersistDraft } from "./WorldBuilder.tsx";
