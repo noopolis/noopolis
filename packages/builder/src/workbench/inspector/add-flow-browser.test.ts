@@ -24,7 +24,8 @@ test("an empty society gets its first household and people from the add steps", 
   url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
 
-  await page.getByRole("button", { name: "Place your first group" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.locator('.component-palette .palette-entry[data-action="new-team"]').first().click();
   const form = draftPanel(page);
   // Nothing covers the world while the group is set up.
   assert.equal(await page.locator("#dialog[open]").count(), 0);
