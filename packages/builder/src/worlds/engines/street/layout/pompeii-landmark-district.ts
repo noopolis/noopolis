@@ -1,7 +1,6 @@
 // Five additional district monumental landmarks of Pompeii AD 79 built on the shared ancient kits
 // (ancient-temple, ancient-baths, ancient-orders, ancient-frame) and seated on DEM terrain.
-import { citySolids, inFootprint, orientedBox, toPlan, type CitySolids, type FloorFixtures, type Material, type PlaceFrame } from "../../../shared/layout/index.ts";
-import { bathRoom, type BathRoom } from "./ancient-baths.ts";
+import { citySolids, inFootprint, orientedBox, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { ancientAltar, ancientTemple } from "./ancient-temple.ts";
@@ -11,10 +10,14 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { romanStaffRooms, room } from "./city-map-rooms.ts";
-import { arenaFixtures, templeFixtures, thermaeFixtures } from "./pompeii-landmark-interiors.ts";
-import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiBathsFinish, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
+import { centralBathsCutaway, drawCentralBathsUnfinished, palaestraBathsCutaway } from "./pompeii-baths-interiors.ts";
+import { arenaFixtures, templeFixtures } from "./pompeii-landmark-interiors.ts";
+import { openStaffRooms, pompeiiBathsOpenFinish } from "./pompeii-work-leisure-kit.ts";
+import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
+
+export { drawCentralBathsUnfinished as drawCentralBaths } from "./pompeii-baths-interiors.ts";
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
@@ -120,46 +123,6 @@ export function drawTempleOfVenus(m: CitySolids, map: CityMap, b: MapBuilding): 
   }, look);
   ancientAltar(tf, -4.6, 0, 0, look);
   return top;
-}
-
-/** Central Baths (IX.4.5, P-LOD r9-i4-p5): Flavian palaestra, natatio and vaulted east bath suite (reconstructed roofs). */
-export function drawCentralBaths(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y = basePlinth(m, map, b);
-  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.35);
-  // +eastSign points toward the NE/E vaulted bath wing (spaces 8-13, 20); -eastSign is the SW palaestra (space 2).
-  const eastSign = f.u[0] >= 0 ? 1 : -1;
-  const palU = cu - eastSign * len * 0.2, palLen = len * 0.54, palW = wid * 0.72;
-  boxAt(m, f, palU, y, cv, palLen, 0.04, palW, C.arenaSand);
-  // Rectangular natatio swimming pool in the western palaestra court.
-  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.04, cv, palLen * 0.34, 0.14, palW * 0.38, C.marble);
-  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.16, cv, palLen * 0.29, 0.04, palW * 0.32, C.water);
-  // Street-front taberna ranges on SW (Via Stabiana) and NW/SE flanks framing the palaestra portico.
-  const tabD = Math.min(2.2, wid * 0.13), tabH = 2.25;
-  boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y, cv, tabD, tabH, wid * 0.94, C.brick);
-  boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y + tabH, cv, tabD + 0.1, 0.22, wid * 0.96, C.terracotta);
-  const sideU0 = cu - eastSign * (len / 2);
-  const sideLen = Math.min(palLen + tabD, len * 0.62);
-  const sideU = sideU0 + eastSign * (sideLen / 2);
-  for (const side of [-1, 1] as const) {
-    boxAt(m, f, sideU, y, cv + side * (wid / 2 - tabD / 2), sideLen, tabH, tabD, C.ochre);
-    boxAt(m, f, sideU, y + tabH, cv + side * (wid / 2 - tabD / 2), sideLen + 0.08, 0.22, tabD + 0.1, C.terracotta);
-    ancientColumnRow(m, f.at(palU - palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)),
-      f.at(palU + palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)), 9, y, tabH * 0.92, 0.14, "doric", C.travertine, C.marble, f.yaw);
-  }
-  // East axial vaulted bath halls (spaces 8, 9, 10, 12/13 caldarium) and detached domed laconicum rotunda (space 11).
-  const bathU = cu + eastSign * len * 0.17, bathLen = len * 0.30, suiteH = 3.55;
-  boxAt(m, f, bathU, y, cv, bathLen, 0.65, wid * 0.86, C.brick);
-  boxAt(m, f, bathU, y + 0.65, cv, bathLen, suiteH - 0.65, wid * 0.86, C.plaster);
-  const top = pedRoof(m, f, bathU, y + suiteH, cv, bathLen + 0.08, 0.95, wid * 0.88, C.plaster);
-  // Domed circular laconicum (space 11) set in its own east bay strictly clear of the gabled bath roof.
-  const lr = Math.min(1.4, wid * 0.09);
-  const [lx, lz] = f.at(bathU + eastSign * (bathLen / 2 + lr + 0.32), cv - wid * 0.04);
-  lathe(m, lx, lz, [[lr, y], [lr, y + 0.65]], 14, C.brick);
-  lathe(m, lx, lz, [[lr, y + 0.65], [lr, y + 2.85]], 14, C.plaster);
-  lathe(m, lx, lz, [[lr * 1.04, y + 2.85], [lr * 0.9, y + 3.25], [lr * 0.52, y + 3.68], [0, y + 3.98]], 14, C.terracottaDark);
-  // East perimeter wall enclosing service court (space 20).
-  boxAt(m, f, cu + eastSign * (len / 2 - 0.22), y, cv, 0.42, 2.2, wid * 0.9, C.brick);
-  return Math.max(top, y + 4.1);
 }
 
 /** Balneae et palaestra (VIII.2.23, P-LOD r8-i2-p23): southern cliff-terrace baths with colonnaded court and vaulted halls. */
@@ -308,26 +271,6 @@ export function drawTriangularForum(m: CitySolids, map: CityMap): number {
   return Math.max(top, propY + 3.8);
 }
 
-function bathFixturesFor(b: MapBuilding, scale: number): (frame: PlaceFrame) => FloorFixtures[] {
-  const f = landmarkFrame(b.rings[0] ?? []);
-  const rooms: BathRoom[] = [
-    { kind: "apodyterium", centre: f.at(f.halfU * 0.25, -f.halfV * 0.35), width: 5.5 * scale, length: 9.0 * scale, yaw: f.yaw },
-    { kind: "frigidarium", centre: f.at(f.halfU * 0.25, 0), width: 4.8 * scale, length: 4.8 * scale, yaw: f.yaw },
-    { kind: "tepidarium", centre: f.at(f.halfU * 0.25, f.halfV * 0.28), width: 4.8 * scale, length: 8.2 * scale, yaw: f.yaw },
-    { kind: "caldarium", centre: f.at(f.halfU * 0.42, f.halfV * 0.15), width: 5.2 * scale, length: 11.0 * scale, yaw: f.yaw },
-  ];
-  return (frame) => {
-    const m = citySolids(), labels: FloorFixtures["labels"] = [];
-    for (const r of rooms) {
-      const [px, , pz] = toPlan(frame, [r.centre[0], 0, r.centre[1]]);
-      const centre: Point2 = [px - frame.x, pz - frame.z];
-      bathRoom(m, { ...r, centre, yaw: r.yaw - frame.yaw }, 0.08, look);
-      labels.push({ name: r.kind[0]!.toUpperCase() + r.kind.slice(1), at: [centre[0], 1.22, centre[1]] });
-    }
-    return [{ faces: m.faces, labels }];
-  };
-}
-
 export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/temple-of-venus": {
     draw: drawTempleOfVenus, top: 6.2, noRoofName: true,
@@ -343,28 +286,28 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     },
   },
   "pompeii/central-baths": {
-    draw: drawCentralBaths, top: 5.4, noRoofName: true,
-    plan(_map, b, own) {
+    draw: drawCentralBathsUnfinished, top: 5.4, noRoofName: true,
+    plan(map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Palaestra"), room("bath", "Frigidarium"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...romanStaffRooms(own, "Bath Attendants")]],
-        spare: cycle([["bath", "Laconicum"], ["shop-floor", "Via Stabiana Taberna"], ["storage", "Praefurnium"]]),
-        storeys: 1, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.4), through: b.centre },
-        finish: pompeiiBathsFinish, what: "Central Baths (IX.4.5): Flavian public thermae with palaestra, natatio and vaulted bath wing",
-        fixtures: bathFixturesFor(b, 1.0),
+        floors: [openStaffRooms(own)],
+        spare: cycle([["custom", ""]]),
+        storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.4), through: b.centre },
+        finish: pompeiiBathsOpenFinish, what: "Central Baths (IX.4.5): Flavian public thermae under construction and unfinished in AD 79",
+        fixtures: centralBathsCutaway(map, b),
       };
     },
   },
   "pompeii/palaestra-baths": {
     draw: drawPalaestraBaths, top: 4.6, noRoofName: true,
-    plan(_map, b, own) {
+    plan(map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Exercise Court"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...romanStaffRooms(own, "Bath Attendants")]],
-        spare: cycle([["reception", "Apodyterium"], ["bath", "Frigidarium"], ["storage", "Hypocaust Service"]]),
-        storeys: 1, eave: 3.6, axis, hall: { width: Math.min(7, width * 0.42), through: b.centre },
-        finish: pompeiiBathsFinish, what: "Balneae et palaestra (VIII.2.23): terraced southern-ridge baths and palaestra",
-        fixtures: thermaeFixtures,
+        floors: [openStaffRooms(own)],
+        spare: cycle([["custom", ""]]),
+        storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 3.6, axis, hall: { width: Math.min(7, width * 0.42), through: b.centre },
+        finish: pompeiiBathsOpenFinish, what: "Balneae et palaestra (VIII.2.23): terraced southern-ridge baths and palaestra",
+        fixtures: palaestraBathsCutaway(map, b),
       };
     },
   },

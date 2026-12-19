@@ -88,13 +88,16 @@ test("the bath cutaway places the four rooms on B to E and leaves the east entra
   assert.ok(frame);
   const floor = frame.fixtures?.[0];
   assert.ok(floor);
-  assert.equal(floor.labels.length, 4);
+  assert.ok(floor.labels.length >= 4);
   for (const [name, u, v] of [["Apodyterium", -9.9, -126.9], ["Frigidarium", -11.7, -117.7],
     ["Tepidarium", -17.3, -126], ["Caldarium", -23.6, -123.7]] as const) {
     const at = floor.labels.find((l) => l.name === name)!.at;
     const [x, , z] = toWorld(frame, [frame.x + at[0], 0, frame.z + at[2]]);
     const [a, d] = forumMetres(x, z);
     assert.ok(Math.hypot(a - u, d - v) < .5, name);
+  }
+  for (const extra of ["Palaestra", "Praefurnium & Hypocaust", "Women's Caldarium"]) {
+    assert.ok(floor.labels.some((l) => l.name === extra), `Forum Baths includes ${extra}`);
   }
   assert.ok(points.filter((p) => p.h > 6).every((p) => p.u < -5.8));
   assert.ok(floor.faces.length > 700, "telamones, basins and benches");

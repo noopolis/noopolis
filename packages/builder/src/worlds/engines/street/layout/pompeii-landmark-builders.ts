@@ -32,9 +32,9 @@ import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from ".
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
-import {
-  STABIAN_BATH_YAW, drawForumBaths, drawStabianBaths, forumBathFixtures, stabianBathFixtures,
-} from "./pompeii-landmark-baths.ts";
+import { STABIAN_BATH_YAW, drawForumBaths, drawStabianBaths } from "./pompeii-landmark-baths.ts";
+import { forumBathCutaway, stabianBathCutaway } from "./pompeii-baths-interiors.ts";
+import { pompeiiBathsOpenFinish } from "./pompeii-work-leisure-kit.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
 import { pompeiiGateLandmark } from "./pompeii-gates-builders.ts";
@@ -353,16 +353,28 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/stabian-baths": {
     ...THERMAE, draw: drawStabianBaths,
     plan(map, b, own) {
-      const staff = own.flat().map((r) => /^Office [0-9]+$/.test(r.name) ? { ...r, name: "Bath attendants" } : r);
+      const staff = own.flat().map((r) =>
+        /^Office [0-9]+$/.test(r.name) ? { ...r, type: "custom", name: "Bath attendants" }
+          : r.type === "bath-service" ? { ...r, type: "custom", name: "" }
+          : r);
       const axis: Point2 = [Math.cos(STABIAN_BATH_YAW), Math.sin(STABIAN_BATH_YAW)];
-      return { ...THERMAE.plan(map, b, own), axis, openFloors: [0], floors: [staff], fill: false, fixtures: stabianBathFixtures };
+      return {
+        ...THERMAE.plan(map, b, own), axis, openFloors: [0], noStubs: true, floors: [staff], fill: false,
+        finish: pompeiiBathsOpenFinish, fixtures: stabianBathCutaway(map, b),
+      };
     },
   },
   "pompeii/forum-baths": {
     ...THERMAE, draw: drawForumBaths,
     plan(map, b, own) {
-      const staff = own.flat().map((r) => /^Office [0-9]+$/.test(r.name) ? { ...r, name: "Bath attendants" } : r);
-      return { ...THERMAE.plan(map, b, own), openFloors: [0], floors: [staff], fill: false, fixtures: forumBathFixtures };
+      const staff = own.flat().map((r) =>
+        /^Office [0-9]+$/.test(r.name) ? { ...r, type: "custom", name: "Bath attendants" }
+          : r.type === "bath-service" ? { ...r, type: "custom", name: "" }
+          : r);
+      return {
+        ...THERMAE.plan(map, b, own), openFloors: [0], noStubs: true, floors: [staff], fill: false,
+        finish: pompeiiBathsOpenFinish, fixtures: forumBathCutaway(map, b),
+      };
     },
   },
   "pompeii/holitorium": civic(holitorium, "Vegetable market"),
