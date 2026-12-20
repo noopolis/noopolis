@@ -67,7 +67,7 @@ export function BranchVariants({ projectId, place, draft, disabled, onOpen }: {
   const full = list.length >= MAX_VARIANTS && !list.some((v) => v.name === cleanName(name));
   const busy = disabled || writing;
   return (
-    <section className="v33-branch-saved" aria-label="Named drafts" data-v33-branch="variants">
+    <section className="v33-branch-saved" aria-label="Named drafts" aria-busy={writing} data-v33-branch="variants">
       <small className="v33-visits-label">{"Drafts at this place · " + list.length + " of " + MAX_VARIANTS}</small>
       <div className="v33-branch-saved-row">
         <label className="v33-branch-field">
