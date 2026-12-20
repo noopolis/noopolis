@@ -5,11 +5,11 @@
 // as unavailable, with the reason.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import type { CameraRoleId, Society } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
 import { CameraPages } from "./CameraPages.tsx";
-import { CAMERA_PARENT, CAMERA_TITLES, isCameraPage, type CameraPage } from "./camera-model.ts";
+import { CAMERA_PARENT, CAMERA_TITLES, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
 import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { ForecastPanel, type ForecastPage } from "./ForecastPanel.tsx";
@@ -52,7 +52,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const [page, setPage] = React.useState<SystemsPanelPage>("overview");
   const [forecast, setForecast] = React.useState<ForecastPage | null>(null);
   const [cameraId, setCameraId] = React.useState<string | null>(null);
-  const [viewer, setViewer] = React.useState<CameraRoleId>("operator");
+  const [watching, setWatching] = React.useState<Watching>(DESIGNER);
   const [, redraw] = React.useReducer((n: number) => n + 1, 0);
   const edit = (change: ProjectChange): void => { editProject(change); redraw(); };
   const goCamera = (next: CameraPage, id?: string): void => { setCameraId(id ?? null); setPage(next); };
@@ -97,7 +97,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   );
   const [title, subtitle] = isCameraPage(page) ? CAMERA_TITLES[page] : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
-  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} viewer={viewer} setViewer={setViewer} go={goCamera} edit={edit} />
+  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} go={goCamera} edit={edit} />
     : page === "overview" ? roleCards().map(card)
     : page === "services" ? <>{services.cards.map(card)}{services.facts.map(fact)}</>
     : <>{interventions.cards.map(card)}{interventions.actions.map((action) => (

@@ -7,7 +7,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { addCamera, installCameraService, validateSociety, type CameraRoleId } from "@noopolis/model";
+import { addCamera, installCameraService, setDuty, validateSociety, type CameraRoleId } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
@@ -22,11 +22,17 @@ const shot = async (page: Page, name: string): Promise<void> => {
 };
 const panel = (page: Page) => page.locator(".v33-systems-panel");
 
+const people = validateSociety(registryDocument("society/amsterdam")).people;
+const RESIDENTS = { reporter: people[0]?.id ?? "", operator: people[1]?.id ?? "", dispatcher: people[2]?.id ?? "", nobody: people[3]?.id ?? "" };
+
 function station() {
   const society = validateSociety(registryDocument("society/amsterdam"));
   installCameraService(society, "stadhuis");
   addCamera(society, "herengracht-bank");
   addCamera(society, "stadhuis");
+  setDuty(society, RESIDENTS.reporter, "reporter");
+  setDuty(society, RESIDENTS.operator, "operator");
+  setDuty(society, RESIDENTS.dispatcher, "dispatcher");
   return validateSociety(society);
 }
 
@@ -134,6 +140,59 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await panel(page).locator('[data-viewer="reporter"]').click();
     await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
     assert.equal(await panel(page).locator('[data-action="deactivate"]').count(), 0, "a reporter granted view still cannot switch");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("nobody is an operator by default: the designer watches no feed", { timeout: 240_000 }, async () => {
+    const { page, errors } = await session("operator");
+    await panel(page).locator('[data-viewer="designer"]').click();
+    assert.equal(await panel(page).locator(".v33-cam").count(), 0, "the designer holds no role, so no tile and no frame");
+    assert.equal(await panel(page).locator('[data-action="deactivate"]').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("residents hold only their duty: reporter and unassigned are denied, operator switches, none can grant themselves", { timeout: 360_000 }, async () => {
+    const { page, errors } = await session("operator");
+    const resident = (id: string) => panel(page).getByLabel("Resident").selectOption(id);
+    await resident(RESIDENTS.reporter);
+    await panel(page).locator('[data-feed-state="denied"]').first().waitFor();
+    assert.equal(await panel(page).locator("[data-feed-tick]").count(), 0, "a reporter resident gets no frame");
+    await resident(RESIDENTS.nobody);
+    await panel(page).locator('[data-feed-state="denied"]').first().waitFor();
+    assert.equal(await panel(page).locator("[data-feed-tick]").count(), 0, "an unassigned resident gets no frame");
+    await resident(RESIDENTS.operator);
+    await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
+    await panel(page).locator('[data-action="deactivate"]').first().click();
+    await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="offline"]').waitFor();
+    await panel(page).locator('[data-action="activate"]').first().click();
+    await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor();
+    // No self-grant: the resident's access page is read-only and the station cannot be edited from it.
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="access"]').click();
+    assert.equal(await panel(page).getByLabel("Public view").isDisabled(), true);
+    assert.equal(await panel(page).locator('[data-action="assign-duty"]').isDisabled(), true);
+    assert.equal(await panel(page).locator('[data-action="preview-operator"]').isDisabled(), true);
+    assert.ok(await panel(page).locator('[data-hint="read-only"]').count());
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  test("revoking a duty takes the feed from a resident at once", { timeout: 360_000 }, async () => {
+    const { page, errors } = await session("operator");
+    await panel(page).getByLabel("Resident").selectOption(RESIDENTS.dispatcher);
+    await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
+    await panel(page).locator('[data-viewer="operator"]').click();
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="access"]').click();
+    await panel(page).locator(`[data-duty="${RESIDENTS.dispatcher}"] button`).click();
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="wall"]').click();
+    await panel(page).getByLabel("Resident").selectOption(RESIDENTS.dispatcher);
+    await panel(page).locator('[data-feed-state="denied"]').first().waitFor();
+    assert.equal(await panel(page).locator("[data-feed-tick]").count(), 0, "a revoked resident gets no frame");
+    assert.equal(await listeners(page), 0, "and no frame listener");
     assert.deepEqual(errors, []);
     await page.close();
   });

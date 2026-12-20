@@ -1,7 +1,7 @@
 // The police station's camera pages as data: which page opens from which, and what one feed shows a viewer.
 // A feed shows only what the run really holds: the people the live frame puts at the camera's place. Nothing is
 // invented; with no frame yet the feed says it is waiting for the run.
-import { cameraCanView, type Camera, type CameraRoleId, type CameraService } from "@noopolis/model";
+import { cameraCanView, cameraRoleOf, type Camera, type CameraRoleId, type CameraService } from "@noopolis/model";
 import type { ReadingFrame } from "./instrument-readings.ts";
 
 export type CameraPage = "station" | "feeds" | "placement" | "access" | "feed";
@@ -44,3 +44,22 @@ export function feedSpot(id: string, index: number): { x: number; y: number } {
   const col = index % columns, row = Math.floor(index / columns);
   return { x: 10 + col * 15 + (h % 5), y: 14 + row * 14 + ((h >> 3) % 4) };
 }
+
+/** Who is watching the wall. The designer edits the station and watches nothing; a role preview is the designer
+ *  trying a role out; a resident is a person of the simulated world, whose duty alone decides what they may do. */
+export type Watching =
+  | { kind: "designer" }
+  | { kind: "preview"; role: CameraRoleId }
+  | { kind: "resident"; personId: string | null };
+
+export const DESIGNER: Watching = { kind: "designer" };
+
+/** The role a watcher holds: residents hold their duty role, unassigned ones and the designer hold none (public). */
+export function watchRole(service: CameraService, watching: Watching): CameraRoleId {
+  if (watching.kind === "preview") return watching.role;
+  if (watching.kind === "resident" && watching.personId) return cameraRoleOf(service, watching.personId);
+  return "public";
+}
+
+/** Only the designer, alone or previewing a role, edits the station: a resident cannot grant themselves anything. */
+export const mayEditStation = (watching: Watching): boolean => watching.kind !== "resident";
