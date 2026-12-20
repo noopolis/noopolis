@@ -241,7 +241,8 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       type: "frame", frame: outFrame,
       simTime: sample.sim_time,
       localMinute: frame.daylight?.minute ?? sample.variables.local_minute,
-      events: events.filter((event) => event.kind !== "clock.sync"),
+      // A sought frame is one tick: a coarse seek's last chunk fired rules on earlier ticks, which are not this frame's.
+      events: events.filter((event) => event.kind !== "clock.sync" && (!extra?.sought || event.kind !== "rule.fired" || event.sim_time === sample.sim_time)),
       messages, actResults, done,
       warnings: live.warnings,
       supportsCoarseSeek: live.supportsCoarseSeek,

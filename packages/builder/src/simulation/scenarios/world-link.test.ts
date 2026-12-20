@@ -213,9 +213,16 @@ test("pausing and resuming hand the weather back and forth once each, as events 
     { tick: 401, rule: "link_wl1_local_paused_r400" }, { tick: 841, rule: "link_wl1_t841" },
   ]);
   assert.deepEqual([first.on[400], first.on[401], first.on[840], first.on[841]], [1, 0, 0, 1]);
-  // Its own generators go on from the last update: the weather moves while local and holds while linked.
-  assert.notEqual(first.temperature[840], first.temperature[401]);
+  // While linked the weather holds the last update; from the hand-back it is Berlin's own weather, tick for tick.
   assert.equal(first.temperature[399], first.temperature[362]);
+  const plain = engine.createSession(oneWorld(weatherOnly(berlin), 900)), own: number[] = [];
+  for (let tick = 0; tick < 900; tick++) own.push(plain.step().sample.variables["temperature"] ?? NaN);
+  // The hand-back sets the receiver's own state on tick 401; values its world derives read the tick before, so they
+  // catch up one tick later and from tick 403 every reading is its own.
+  assert.notEqual(first.temperature[400], own[400]);
+  assert.equal(first.temperature[401], own[401]);
+  assert.ok(Math.abs((first.temperature[402] ?? NaN) - (own[402] ?? NaN)) < 0.01);
+  assert.deepEqual(first.temperature.slice(403, 841), own.slice(403, 841));
   assert.deepEqual(play(), first, "a replay of the same run is the same run");
   // A span that ended before any update crossed never held the weather: nothing to hand back.
   assert.equal(spannedInput(engine, berlin, [{ link: "wl1", source: "amsterdam", every: 60, from: 40, until: 80, cause: "stopped" }], { amsterdam }).world, berlin.world);

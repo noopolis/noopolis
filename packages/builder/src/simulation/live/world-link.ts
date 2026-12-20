@@ -182,32 +182,37 @@ export const linkDeliveries = (engine: WeatherEngine, link: WorldLink, source: S
 
 /** The same, yielding every few hundred ticks, so a page can run it in slices. */
 export function* deliverySteps(engine: WeatherEngine, link: WorldLink, source: SessionInput): Generator<void, LinkDelivery[], void> {
-  const world = weatherWorld(source.world), seed = seedOf(source, doc(source.world)), perTick = minutesPerTick(source);
   const pass = passMinutes(source), open = !!source.settings.passTicks, total = linkDays(link.every) * 1440;
   // The first update at the start, then on the sender's clock: on the hour for an hourly link.
   const start = source.settings.startMinute ?? 0, first = ((link.every - start % link.every) % link.every) || link.every;
   const slots: number[] = [0];
   for (let minute = first; slots.length < LINK_DELIVERIES && minute < total && (open || minute < pass); minute += link.every) slots.push(minute);
-  // Only what the sender's generators write crosses; the receiver derives the rest by its own formulas.
+  const readings = yield* weatherAt(engine, source, slots);
+  return readings.map(({ minute, tick, values }) => ({ rule: `link_${link.id}_t${tick}`, sourceTick: tick, minute, values }));
+}
+
+/** `input`'s own weather at each of the elapsed `minutes` (in order), played on its clock and seed: only what its
+ *  generators write, as a link sends it; the rest each world derives by its own formulas. */
+function* weatherAt(engine: WeatherEngine, input: SessionInput, minutes: readonly number[]): Generator<void, { minute: number; tick: number; values: Record<string, number> }[], void> {
+  const world = weatherWorld(input.world), seed = seedOf(input, doc(input.world)), perTick = minutesPerTick(input), pass = passMinutes(input);
   const written = new Set(Object.values(record(world["generators"]) as Record<string, SimGenerator>).map((generator) => generator.variable ?? ""));
-  const deliveries: LinkDelivery[] = [];
-  for (let index = 0; index < slots.length;) {
-    const which = Math.floor((slots[index] ?? 0) / pass), passTicks = Math.round(pass / perTick);
-    const session = engine.createSession(weatherInput(source, world, passSeed(seed, which), passTicks));
+  const readings: { minute: number; tick: number; values: Record<string, number> }[] = [];
+  for (let index = 0; index < minutes.length;) {
+    const which = Math.floor((minutes[index] ?? 0) / pass), passTicks = Math.round(pass / perTick);
+    const session = engine.createSession(weatherInput(input, world, passSeed(seed, which), passTicks));
     let tick = 0;
-    for (; index < slots.length && Math.floor((slots[index] ?? 0) / pass) === which; index++) {
-      const minute = slots[index] ?? 0, local = Math.round((minute - which * pass) / perTick);
+    for (; index < minutes.length && Math.floor((minutes[index] ?? 0) / pass) === which; index++) {
+      const minute = minutes[index] ?? 0, local = Math.round((minute - which * pass) / perTick);
       let variables: Record<string, number> = {};
       while (tick <= local && !session.done) {
         variables = session.step().sample.variables;
         if (++tick % SLICE_TICKS === 0) yield;
       }
-      const sourceTick = Math.round(minute / perTick);
       const values = Object.fromEntries(Object.entries(variables).filter(([id, value]) => SENT.test(id) && written.has(id) && Number.isFinite(value)));
-      deliveries.push({ rule: `link_${link.id}_t${sourceTick}`, sourceTick, minute, values });
+      readings.push({ minute, tick: Math.round(minute / perTick), values });
     }
   }
-  return deliveries;
+  return readings;
 }
 
 // The probe: one seeded draw on a world's first tick. Draws are keyed by the run seed and the generator, so the
@@ -249,7 +254,7 @@ const inside = (span: LinkSpan) => (delivery: LinkDelivery): boolean =>
  *  update and after it ends, the receiver's own generators run, and its own weather comes back on days no link covers.
  *  Every delivery is one rule that fires once, on the receiver's tick at the sender's minute, and every span that
  *  delivered and ended is one rule that fires once on the receiver's tick after it ended. */
-export function linkedWorld(target: SessionInput, parts: readonly LinkPart[], probes: readonly number[]): string {
+export function linkedWorld(target: SessionInput, parts: readonly LinkPart[], probes: readonly number[], own: ReadonlyMap<number, Record<string, number>> = new Map()): string {
   const world = doc(target.world), pass = passMinutes(target), perTick = minutesPerTick(target);
   const kept = parts.map((part) => ({ ...part, deliveries: part.deliveries.filter(inside(part.span)) })).filter((part) => part.deliveries.length);
   const sent = new Set(kept.flatMap((part) => part.deliveries.flatMap((delivery) => Object.keys(delivery.values))));
@@ -286,9 +291,11 @@ export function linkedWorld(target: SessionInput, parts: readonly LinkPart[], pr
     }
     const probe = span.until === undefined ? undefined : probes[lastPass];
     if (span.until === undefined || probe === undefined) return;
-    // Back to the receiver's own weather on the tick after the span ended: its generators go on from the last update.
+    // Back to the receiver's own weather on the tick after the span ended: the rule sets every value its own weather
+    // generators hold then, so the event holds the state it hands back; values its world derives catch up a tick later.
+    const back = Object.entries(own.get(span.until) ?? {}).map(([id, value]) => set(id, value));
     rules[`link_${span.link}_local_${span.cause ?? "disconnected"}_r${Math.round(span.until / perTick)}`] = { fire: "once",
-      when: { all: [...band(probe), after(span.until, lastPass, perTick / 2)] }, do: [set("link_on", 0)] };
+      when: { all: [...band(probe), after(span.until, lastPass, perTick / 2)] }, do: [...back, set("link_on", 0)] };
   });
   return JSON.stringify({ ...world, variables, generators: { ...gated, ...PROBE_GENERATORS }, rules });
 }
@@ -317,11 +324,14 @@ export function* spannedInputSteps(engine: WeatherEngine, target: SessionInput, 
     read.set(span.link, yield* deliverySteps(engine, { id: span.link, source: span.source, target: "", carries: "weather", every: span.every, state: "active" }, source));
   }
   const spans = plan(minute()), probes = passProbes(engine, target, Math.max(1, ...spans.map((span) => linkDays(span.every))));
+  // The receiver's own weather on the tick after each span ended, to hand back.
+  const ends = [...new Set(spans.flatMap((span) => span.until === undefined ? [] : [span.until]))].sort((a, b) => a - b), perTick = minutesPerTick(target);
+  const own = new Map((yield* weatherAt(engine, target, ends.map((end) => end + perTick))).map((reading, index) => [ends[index] ?? 0, reading.values]));
   yield;
   const parts = spans.flatMap((span) => {
     const source = sources[span.source], deliveries = read.get(span.link);
     return source && deliveries ? [{ span, source, deliveries }] : [];
   });
   if (!parts.some(({ span, deliveries }) => deliveries.some(inside(span)))) return target;
-  return { ...target, world: linkedWorld(target, parts, probes) };
+  return { ...target, world: linkedWorld(target, parts, probes, own) };
 }
