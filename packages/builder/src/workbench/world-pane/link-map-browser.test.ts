@@ -1,7 +1,7 @@
 // A link to another world drawn over the map while the Linked simulations sheet is open (Design-Board v33
 // buildbridgedone): the pin stands on the city's own map origin as the camera projects it, the dashed line keeps the
 // real bearing to the linked city, every mark is named for assistive technology, and no mark lies under a control or
-// another mark, on four layouts. A link its receiver has not allowed never reads as delivering.
+// another mark, on five layouts; on touch screens a finger still pans the map through the marks and reaches the sheet. A link its receiver has not allowed never reads as delivering.
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
@@ -11,7 +11,7 @@ import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
-const LAYOUTS = { desktop: [1440, 900], landscape: [1194, 834], portrait: [834, 1194], phone: [390, 844] } as const;
+const LAYOUTS = { desktop: [1440, 900], landscape: [1194, 834], portrait: [834, 1194], phone: [390, 844], "small phone": [320, 568] } as const;
 // The cities' map origins (cities/<id>/city.json) and the starting bearing between them, worked out here on its own.
 const DAM = [52.3731, 4.8929], MITTE = [52.5186, 13.3982];
 function bearing([a, b]: readonly number[], [c, d]: readonly number[]): number {
@@ -54,13 +54,45 @@ describe.skipIf(!driver)("Linked world on the map", () => {
     return page;
   }
 
+  // A finger on a touch screen: a tap on the linked world's card lands on the map under it, the sheet's buttons take
+  // taps, and a drag pans the map with the pin staying on the city's origin.
+  async function touchThrough(page: Page, layout: string): Promise<void> {
+    const hits = await page.evaluate(() => {
+      const centre = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] as const; };
+      const [cx, cy] = centre(document.querySelector(".street-link-away")!);
+      const button = [...document.querySelectorAll<HTMLElement>(".v33-link-sheet footer button")].find((el) => el.offsetWidth > 0)!;
+      const [bx, by] = centre(button);
+      return { card: !document.elementFromPoint(cx, cy)?.closest(".street-link-marks"), button: document.elementFromPoint(bx, by)?.closest("button") === button, at: [cx, cy] };
+    });
+    assert.ok(hits.card, `${layout}: the linked world's card lets a tap through to the map`);
+    assert.ok(hits.button, `${layout}: no mark covers the sheet's buttons`);
+    const before = await page.locator(".orbit-pane").getAttribute("data-camera");
+    const cdp = await page.context().newCDPSession(page);
+    const [x, y] = hits.at as [number, number];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - step * 6, y: y + step * 2 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+    await page.waitForFunction((was) => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["camera"] !== was, before, { timeout: 15_000 });
+    // The pin follows the drag: it stays on the origin as the camera now projects it, or hides once the drag takes it
+    // out of the clear part.
+    await page.waitForFunction(() => {
+      const space = document.querySelector<HTMLElement>(".orbit-space")!.getBoundingClientRect(), layer = document.querySelector<HTMLElement>(".street-link-marks")!;
+      if (layer.hidden) return true;
+      const [, , scale, ox, oy, , ry, , , dy] = document.querySelector<HTMLElement>(".orbit-pane")!.dataset["camera"]!.split(" ").map(Number) as number[];
+      const pin = document.querySelector(".street-link-pin")!.getBoundingClientRect();
+      return Math.hypot(pin.left + pin.width / 2 - space.left - ox! - 0.4 * ry! * scale!, pin.top + pin.height / 2 - space.top - oy! - 0.4 * dy! * scale!) < 2;
+    }, null, { timeout: 15_000 });
+  }
+
   for (const [layout, [width, height]] of Object.entries(LAYOUTS)) {
     test(`${layout}: the pin, line and cards follow the real cities and stay clear of every control`, { timeout: 180_000 }, async () => {
       const page = await open(width, height, true);
       try {
         const marks = page.getByRole("group", { name: "Linked world on the map" });
-        await marks.getByText("Link active · Hourly").waitFor();
         await marks.getByText("Berlin · 576 km E (Linked)").waitFor();
+        // A 320 pixel phone has room beside its sheet for the linked world's card only; the sheet says the link is active.
+        if (width >= 390) await marks.getByText("Link active · Hourly").waitFor();
         const read = await page.evaluate(() => {
           const space = document.querySelector<HTMLElement>(".orbit-space")!.getBoundingClientRect();
           const [w, h, scale, ox, oy, rx, ry, rz, dx, dy, dz] = document.querySelector<HTMLElement>(".orbit-pane")!.dataset["camera"]!.split(" ").map(Number) as number[];
@@ -96,6 +128,7 @@ describe.skipIf(!driver)("Linked world on the map", () => {
           for (const control of read.controls) assert.ok(!meets(part, control), `${layout}: ${part.name} under ${control.name}`);
           for (const other of read.parts) if (other !== part) assert.ok(!meets(part, other), `${layout}: ${part.name} over ${other.name}`);
         }
+        if (width < 1000) await touchThrough(page, layout);
       } finally {
         await page.close();
       }
