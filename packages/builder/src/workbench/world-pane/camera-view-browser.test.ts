@@ -150,4 +150,38 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  test("on a phone the timeline stays tappable through every camera page and after leaving a camera", { timeout: 300_000 }, async () => {
+    const society = validateSociety(registryDocument("society/amsterdam"));
+    installCameraService(society, "stadhuis");
+    addCamera(society, "herengracht-bank", "Bank");
+    addCamera(society, "gvb-dispatch", "Lobby");
+    const { page, errors } = await openScene(browser, site.origin, validateSociety(society), 390, 844);
+    const tappable = async (where: string): Promise<void> => {
+      await page.locator(".live-dock .live-timeline-toggle").click({ trial: true, timeout: 5_000 }).catch(() => assert.fail(`the timeline is covered on ${where}`));
+    };
+    await page.locator('[data-v33-tool="measure"]').click();
+    await page.locator('[data-measure="systems"]').click();
+    await panel(page).locator('[data-sys-card="services"]').click();
+    await tappable("services");
+    await panel(page).locator('[data-sys-card="feeds"]').click();
+    await watch(page, "operator");
+    await tappable("the wall");
+    for (const name of ["Bank", "Lobby"]) {
+      await panel(page).getByRole("button", { name: `Open ${name}` }).click();
+      await panel(page).locator('[data-feed="live"], [data-feed="offline"]').first().waitFor();
+      await tappable(name);
+      await panel(page).getByRole("button", { name: "Back" }).click();
+      await tappable(`the wall after ${name}`);
+    }
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="locations"]').click();
+    await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 60_000 });
+    await tappable("placement");
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="access"]').click();
+    await tappable("access");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });

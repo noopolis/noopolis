@@ -63,8 +63,10 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 .v33-art[data-off] { filter: grayscale(.6) brightness(.8); }
 
 @media (max-width: 700px) {
+  html[data-camera-away] #inspector { display: none; }
   .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 66%; }
   .v33-systems-panel .v33-cam-picture { aspect-ratio: 100 / 46; }
+  .v33-cam-map { max-height: 104px; }
 }
 
 /* Police station pages: the camera wall, one feed, who may watch. */

@@ -31,16 +31,35 @@ const RENDER_LIMIT = 4;
 
 /** Opening a camera takes the world's own view to the camera's place; leaving it puts the view back (the pane's own
  *  close control). Only a viewer who may watch reaches this page's feed, but the designer may open any camera. */
+/** Visiting a camera's place opens that place's inspector, and closing it through the app redraws the pane and freezes
+ *  the flight back half way. So a sheet the camera opened is only kept off the screen on a phone (where it covers the
+ *  timeline) until the next touch of the world, which brings the ordinary inspector back. */
+function hideCameraSheet(): void {
+  const root = document.documentElement;
+  root.dataset["cameraAway"] = "";
+  const back = (event: Event): void => {
+    if (event.target instanceof Element && event.target.closest(".v33-systems-panel, .live-dock, #inspector")) return;
+    delete root.dataset["cameraAway"];
+    document.removeEventListener("pointerdown", back, true);
+  };
+  document.addEventListener("pointerdown", back, true);
+}
+
 function CameraFocus({ placeId }: { placeId: string }): React.JSX.Element {
   const visit = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
+    // Visiting the place opens its inspector; one that was not open before goes away with the camera, so it never
+    // lies over the timeline once the viewer is back on the station pages.
+    const inspectorWasOpen = !!document.getElementById("inspector") && !("cameraAway" in document.documentElement.dataset);
     visit.current?.click();
+    delete document.documentElement.dataset["cameraAway"];
     // The camera's own panel says where the world is looking, so the place card would only repeat it.
     document.documentElement.dataset.cameraFocus = placeId;
     return () => {
       delete document.documentElement.dataset.cameraFocus;
       const close = [...document.querySelectorAll<HTMLElement>("[data-close-interior]")].find((el) => !el.closest(".v33-cam-render"));
       close?.click();
+      if (!inspectorWasOpen) hideCameraSheet();
     };
   }, [placeId]);
   return <button ref={visit} type="button" hidden data-action="visit-place" data-id={placeId} data-camera-focus={placeId} />;

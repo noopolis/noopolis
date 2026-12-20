@@ -16,9 +16,10 @@ import { axeViolations, openScene, settle } from "./v33-browser-test-support.ts"
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const shot = async (page: Page, name: string): Promise<void> => {
   if (!shots) return;
-  await mkdir(shots, { recursive: true });
+  // The two-camera operator test has its own folder: the board fixture's captures are never overwritten by it.
+  await mkdir(path.join(shots, "operator-test"), { recursive: true });
   await settle(page);
-  await page.screenshot({ path: path.join(shots, name + ".png") });
+  await page.screenshot({ path: path.join(shots, "operator-test", name + ".png") });
 };
 const panel = (page: Page) => page.locator(".v33-systems-panel");
 const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);

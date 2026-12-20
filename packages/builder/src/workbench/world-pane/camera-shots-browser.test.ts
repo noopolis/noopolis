@@ -46,6 +46,10 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
       const shot = async (state: string): Promise<void> => {
         await page.waitForFunction(() => [...document.querySelectorAll(".v33-cam-render")].every((el) => el.getAttribute("data-render") !== "loading"), undefined, { timeout: 60_000 });
         await settle(page);
+        // The capture is only valid on the board's fixture, with the world drawn: 11:10, three cameras, no loading line.
+        await page.waitForFunction(() => !document.querySelector(".load-progress"), undefined, { timeout: 90_000 });
+        assert.match(await page.locator(".live-dock").innerText(), /11:10/, `${device} ${state} is taken at 11:10`);
+        if (state === "feeds") assert.equal(await panel(page).locator(".v33-cam-slot").count(), 3, "the wall shows the fixture's three cameras");
         await page.waitForFunction(() => !document.querySelector("#toast.show") && Number(getComputedStyle(document.querySelector("#toast") ?? document.body).opacity) === 0, undefined, { timeout: 15_000 });
         await page.screenshot({ path: path.join(shots ?? "", `${device}-${state}.png`) });
       };
