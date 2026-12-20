@@ -72,7 +72,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const frameOnce = React.useCallback((mount: Mounted | null, view: ProjectView) => {
     const { ids, done } = framing.current, camera = view as ProjectView & { zoom?: number; cityAnchor?: unknown };
     if (!mount || !ids?.length || done === mount.generation) return;
-    if ((camera.zoom ?? 1) !== 1 || camera.cityAnchor || mount.graph.frame(ids, coveredBelow(mount.liveMount))) framing.current.done = mount.generation;
+    if ((camera.zoom ?? 1) !== 1 || camera.cityAnchor || mount.graph.frame(ids, coverOf(mount.liveMount))) framing.current.done = mount.generation;
   }, []);
   const view = React.useRef(ui);
   view.current = ui;
@@ -278,10 +278,14 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
   return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} worldBuilderOpen={ui.worldBuilderOpen} stage={stage} />, []);
 }
 
-// How much of the world pane's bottom the graph pane covers (a phone's Split stacks the graph over the world).
-function coveredBelow(inside: HTMLElement | null): number {
-  const pane = inside?.closest("[data-pane]"), graph = pane?.parentElement?.querySelector('[data-pane="canvas"]');
-  if (!pane || !graph) return 0;
-  const world = pane.getBoundingClientRect(), over = graph.getBoundingClientRect();
-  return over.left < world.right - 1 && over.top > world.top ? Math.max(0, world.bottom - over.top) : 0;
+// What covers the world pane, in pixels from its top and bottom: the World tools over it, then the playback bar, the
+// map credit or the graph pane (a phone's Split stacks the graph over the world).
+function coverOf(inside: HTMLElement | null): { top: number; bottom: number } {
+  const pane = inside?.closest("[data-pane]");
+  if (!pane) return { top: 0, bottom: 0 };
+  const world = pane.getBoundingClientRect(), box = (selector: string) => pane.parentElement?.querySelector(selector)?.getBoundingClientRect();
+  const tools = box(".v33-tools-host"), strip = box('[data-pane="world"] .live-strip'), graph = box('[data-pane="canvas"]');
+  const below = [strip, box('[data-pane="world"] .map-dock'), graph && graph.left < world.right - 1 && graph.top > world.top ? graph : undefined]
+    .map((r) => (r && r.height ? Math.max(0, world.bottom - r.top) : 0));
+  return { top: tools && tools.height ? Math.max(0, tools.bottom - world.top) : 0, bottom: Math.max(0, ...below) };
 }

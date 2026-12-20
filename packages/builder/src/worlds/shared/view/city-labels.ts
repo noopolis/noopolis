@@ -221,7 +221,11 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       n.el.classList.toggle("chosen", n.id === u.selected);
       n.el.classList.toggle("pinned", !!n.id && !!u.cityPinned?.includes(n.id));
     }
-    const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
+    // Pinned and chosen places are placed before the district titles take their room: a pin may cover map lettering,
+    // never go missing. Every other label keeps clear of the titles.
+    const accepted: Occupied[] = [], focusOnly: Occupied[] = [];
+    let titles = false;
+    const reserveTitles = (): void => { if (!titles) accepted.push(...(reserved || [])); titles = true; };
     const names = namesShown();
     const at = labels.map(n => {
       const crown = n.type === "person" && n.id ? crownOf?.(n.id) : undefined;
@@ -239,7 +243,10 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       return { ...n, relocated: !!tag?.onBody, elsewhere: tag === null, occluded, head: !!crown || !!tag?.onBody, ...camera.project(anchor) };
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
-    at.sort((a, b) => a.type === "person" && b.type === "person" ? tagOrder(a, b) : b.priority - a.priority || distance(a) - distance(b));
+    // A pinned or chosen place shows its card even where the map letters it, so it is placed first and keeps its room.
+    const held = (n: Label): boolean => !!n.place && !!n.id && (n.id === u.selected || !!u.cityPinned?.includes(n.id));
+    at.sort((a, b) => a.type === "person" && b.type === "person" ? tagOrder(a, b)
+      : Number(held(b)) - Number(held(a)) || b.priority - a.priority || distance(a) - distance(b));
     const shown = at.filter((n) => {
       const sign = useSigns && n.sign;
       // A landmark name waits until the city is close enough to read it among the places.
@@ -257,6 +264,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     // Near enough to read people, the room names give way to them, all but the chosen room's.
     const hush = 1.2 * camera.scale >= ROOMS_HUSH_PX, hushed: HushedRoom[] = [];
     for (const n of shown) {
+      if (!held(n)) reserveTitles();
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
       focusOnly.length = 0;
@@ -267,11 +275,12 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const quiet = n.type === "room" && hush && n.id !== u.selected;
       if (n.type === "room") n.el.classList.toggle("is-hushed", quiet);
       // A hushed room name keeps clear of the others but takes no room from them.
-      placeLabel(n.el, n, camera, quiet ? [...accepted] : useSigns && n.sign ? focusOnly : accepted, options);
+      placeLabel(n.el, n, camera, quiet ? [...accepted] : useSigns && n.sign && !held(n) ? focusOnly : accepted, options);
       if (quiet && !n.el.hidden) hushed.push({ el: n.el, x: n.x, y: n.y });
       if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }
     hushRooms(layer, hushed);
+    reserveTitles();
     return accepted;
   }
   return positionLabels;

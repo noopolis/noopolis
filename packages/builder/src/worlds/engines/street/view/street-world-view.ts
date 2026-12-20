@@ -361,9 +361,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     pick: ({ x, y }: WorldPoint): string | null => { const actor = live.actorAt(x, y); return live.districtAt(x, y) || actorId(actor) || (camera && placeAt(mesh, camera, x, y, overlay ?? (fadedIds ? { layers: [], ghostIds: fadedIds } : null))) || null; },
     focus: (id: string) => { go(id, null, null, false); },
     // Frames places on the whole world without opening one, unless a place, district or follow already holds the view.
-    frame(ids: readonly string[], bottom = 0): boolean {
+    frame(ids: readonly string[], cover = { top: 0, bottom: 0 }): boolean {
       if (target || district || landmark || follow.active || !frameStreetPlaces(ids, { ui, homeBounds, homeHeight: city.height,
-        w: space.clientWidth, h: space.clientHeight, bottom, building: id => places.get(id)?.building ?? buildings.get(id) })) return false;
+        w: space.clientWidth, h: space.clientHeight, cover, building: id => places.get(id)?.building ?? buildings.get(id) })) return false;
       halt(); flight.cancel(); draw(); return true;
     },
     follow(id: string): boolean { return !follow.active && destinations.some(p => p.id === id) && go(id, ui.selected); },

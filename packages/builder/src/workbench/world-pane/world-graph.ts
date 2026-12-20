@@ -21,7 +21,7 @@ export interface WorldGraph {
   // Flies the camera to a place or group and opens it.
   visitPlace(id: string): boolean;
   // Frames places together on the whole world (the Team graph overview's, beside it in Split); false when it cannot.
-  frame(ids: readonly string[], bottom?: number): boolean;
+  frame(ids: readonly string[], cover?: { top: number; bottom: number }): boolean;
   // Starts or stops choosing a new group's building on a real city's map.
   choosePlace(choice: PlaceChoice | null): void;
   // The debug pointer's view of the world (`?debug`), or null when the engine offers none.
@@ -49,7 +49,7 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     follow: (id) => !!call("follow", id),
     followAgent: (id, name) => !!call("followAgent", id, name),
     visitPlace: (id) => !!call("visitPlace", id),
-    frame: (ids, bottom) => !!call("frame", ids, bottom),
+    frame: (ids, cover) => !!call("frame", ids, cover),
     choosePlace: (choice) => void call("choosePlace", choice),
     debug: () => scene.debug?.() ?? null,
     dispose: () => void call("dispose"),

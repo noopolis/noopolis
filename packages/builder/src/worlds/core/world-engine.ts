@@ -72,9 +72,9 @@ export interface WorldView {
   followAgent?(id: string, name?: string): boolean;
   // Flies the camera to a place or group and opens it, as the place finder does.
   visitPlace?(id: string): boolean;
-  // Frames these places together on the whole world, opening none, in the part of the view above `bottom` pixels
-  // that something else covers; false when the view cannot (a place is open).
-  frame?(ids: readonly string[], bottom?: number): boolean;
+  // Frames these places together on the whole world, opening none, in the part of the view between the pixels other
+  // controls cover at its top and bottom; false when the view cannot (a place is open).
+  frame?(ids: readonly string[], cover?: { top: number; bottom: number }): boolean;
   // Starts choosing a building on the map, or stops with null.
   choosePlace?(choice: PlaceChoice | null): void;
   // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.
