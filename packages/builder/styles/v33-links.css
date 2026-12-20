@@ -79,3 +79,15 @@
 @media (max-width: 360px) {
   .v33-link-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A world pane too narrow for the tools and the sheet side by side (Split on tablets) opens the sheet under the tools
+   row (Find, Build and Measure, or the Building bar, however many rows it wraps to), so each stays in reach. Phones keep it above the bar. The
+   space under the row holds one panel: a tool opened from the row takes it while the sheet waits, and in build mode the
+   sheet, a step of Build, takes it over the Build tiles. */
+@media (min-width: 701px) {
+  @container (max-width: 819px) {
+    .v33-link-sheet { --link-under-tools: calc(var(--link-tools-bottom, calc(var(--w33-edge, 16px) + 54px)) + var(--space-2)); top: var(--link-under-tools); max-height: calc(100% - 104px - var(--link-under-tools) + var(--w33-edge, 16px)); }
+    .map-panel:has(.v33-tool-dock):not(:has(.v33-building-bar)) .v33-link-sheet { visibility: hidden; }
+    .map-panel:has(.v33-building-bar):has(.v33-link-sheet) .v33-tool-dock { visibility: hidden; }
+  }
+}

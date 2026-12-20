@@ -177,6 +177,7 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
+  const under = useToolsBottom(host);
   // A sheet of build mode when Add a system opened it: Done closes it, and closing it ends the mode.
   useBuildSurface(true, close);
   React.useEffect(() => {
@@ -194,7 +195,7 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   // How far and which way the other world's city lies from this one (the board's distance chip).
   const where = linkWhere(project, sending?.target ?? receiving?.source);
   const panel = (
-    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()}>
+    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()} style={under}>
       <header>
         <button type="button" className="v33-sys-icon" aria-label="Back to Add a system"
           onClick={() => { close(); window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); }}><Icon name="left" /></button>
@@ -210,6 +211,23 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
     </section>
   );
   return <><span ref={sentinel} hidden />{host && createPortal(panel, host)}</>;
+}
+
+/** How far down `host` the tools row (Find, Build and Measure, or the Building bar, which may wrap) ends, for a pane too
+ *  narrow to hold the sheet beside it (v33-links.css). */
+function useToolsBottom(host: Element | null): React.CSSProperties | undefined {
+  const [bottom, setBottom] = React.useState<number>();
+  React.useLayoutEffect(() => {
+    const tools = host?.querySelector(".v33-tools-host");
+    if (!host || !tools) return;
+    const measure = (): void => setBottom(Math.round(tools.getBoundingClientRect().bottom - host.getBoundingClientRect().top));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(tools);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [host]);
+  return bottom === undefined ? undefined : { "--link-tools-bottom": bottom + "px" } as React.CSSProperties;
 }
 
 /** Mounts the sheet while it is open: Add a system's Shared weather opens it through one window event. */

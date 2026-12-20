@@ -1,6 +1,7 @@
 // The Linked simulations sheet fits each phone and tablet with the Building bar up (Design-Board v33 buildbridge): no
 // part of it runs past the screen or past the sheet, the bar and the "Paused while building" lock stay, and Back,
 // tapped on touch screens, returns to Add a system with build mode kept. Every button of every view takes a real tap.
+// In Split on tablets the sheet opens under Find, Build and Measure, which stay in reach with the header and the pins.
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
@@ -37,6 +38,14 @@ async function overflow(page: Page): Promise<{ sheet: string[]; inside: string[]
 const building = (page: Page): Promise<{ bar: boolean; lock: boolean }> => page.evaluate(() => ({
   bar: !!document.querySelector(".v33-building-bar"), lock: !!document.querySelector(".live-dock[data-building] .v33-build-lock"),
 }));
+
+/** Whether a tap at the middle of each element named reaches it, by name. */
+const reached = (page: Page, selector: string): Promise<Record<string, boolean>> => page.evaluate((query) => Object.fromEntries(
+  [...document.querySelectorAll<HTMLElement>(query)].filter((el) => el.offsetWidth > 0).map((el) => {
+    const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", !!top && el.contains(top)];
+  })), selector);
+const all = (names: readonly string[]): Record<string, boolean> => Object.fromEntries(names.map((name) => [name, true]));
 
 describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () => {
   let browser: Browser;
@@ -97,6 +106,71 @@ describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () =>
         await fits("request", ["Accept weather", "Decline"]);
         await sheet.getByRole("button", { name: "Decline" }).tap();
         await page.locator('[data-link-sheet="setup"]').waitFor();
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+
+  for (const layout of LAYOUTS.filter(({ width }) => width > 700)) {
+    test(`${layout.name} Split: the sheet leaves Find, Build, Measure, the header and the pins in reach, and build mode`, { timeout: 300_000 }, async () => {
+      const page = await browser.newPage({ viewport: { width: layout.width, height: layout.height }, deviceScaleFactor: 1, reducedMotion: "reduce", hasTouch: true, isMobile: true });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      try {
+        await openWithWorkspace(page, `${site.origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam, berlin] });
+        await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
+        await page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name: "Split", exact: true }).tap();
+        await page.locator('.editor-deck[data-view="split"]').waitFor();
+        await page.locator(".city-building.pinned").first().waitFor();
+        const pins = await page.locator(".city-building.pinned").count();
+        const sheet = page.getByRole("region", { name: "Linked simulations" });
+        const open = async (): Promise<void> => {
+          await page.evaluate(() => window.dispatchEvent(new Event("noopolis:open-links")));
+          await sheet.locator('[data-link-update="sample"]').waitFor({ timeout: 120_000 });
+          await settle(page);
+        };
+        await open();
+        assert.deepEqual(await overflow(page), { sheet: [], inside: [], scroll: false }, "the sheet fits its pane");
+        assert.deepEqual(await reached(page, ".v33-tool-btn"), all(["Find", "Build", "Measure"]), "the tools are not under the sheet");
+        assert.deepEqual(await reached(page, ".v33-topbar .header-picker button"), all(["World", "Team graph", "Split"]), "the header is not under it");
+        const controls = await reached(page, ".v33-link-sheet button");
+        assert.ok("Activate link" in controls && "Back to Add a system" in controls, Object.keys(controls).join());
+        assert.deepEqual(Object.keys(controls).filter((name) => !controls[name]), [], "its own controls");
+        assert.equal(await page.locator(".city-building.pinned").count(), pins, "the pins stay");
+        // A real tap on each tool opens it in the sheet's place, and the sheet comes back when it closes: Find and
+        // Measure close on a second tap, and Build goes on to build mode.
+        for (const [tool, region] of [["find", "Find people and places"], ["measure", "Measure and activity"]] as const) {
+          await page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`).tap();
+          await page.getByRole("region", { name: region }).waitFor();
+          await sheet.waitFor({ state: "hidden" });
+          await page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`).tap();
+          await page.getByRole("region", { name: region }).waitFor({ state: "detached" });
+          await sheet.waitFor({ state: "visible" });
+        }
+        // From Build, the sheet keeps the Building bar and its lock in reach; its buttons take real taps and Back keeps build mode.
+        await page.locator('.v33-tool-btn[data-v33-tool="build"]').tap();
+        await page.getByRole("region", { name: "Build tools" }).waitFor();
+        await sheet.waitFor({ state: "hidden" });
+        await page.locator('.v33-tool-dock-build [data-build-category="systems"]').tap();
+        await page.getByRole("region", { name: "Add a system" }).locator('[data-sys-card="linked"]:enabled').tap();
+        await sheet.locator('[data-link-update="sample"]').waitFor({ timeout: 120_000 });
+        await settle(page);
+        assert.deepEqual(await building(page), { bar: true, lock: true }, "the Building bar and its lock stay");
+        // The bar may wrap in a narrow pane; none of its buttons is under the sheet, and Done takes taps.
+        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".v33-building-bar button")].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".v33-link-sheet");
+        }).map((el) => el.textContent?.trim())), [], "the Building bar is not under the sheet");
+        assert.deepEqual(await reached(page, ".v33-build-done"), { Done: true });
+        await sheet.getByRole("button", { name: "Activate link" }).tap();
+        await page.locator('[data-link-sheet="waiting"]').waitFor();
+        await sheet.getByRole("button", { name: "Disconnect" }).tap();
+        await page.locator('[data-link-sheet="setup"]').waitFor();
+        await sheet.getByRole("button", { name: "Back to Add a system" }).tap();
+        await page.getByRole("region", { name: "Add a system" }).waitFor();
+        assert.deepEqual(await building(page), { bar: true, lock: true }, "Back keeps build mode");
         assert.deepEqual(errors, []);
       } finally {
         await page.close();
