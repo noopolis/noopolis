@@ -1,6 +1,7 @@
 /* V33 Split (Design Board V33 split moves): the world on the left frames the Team graph overview's places with their
    pins; no gesture hint and no minimap; the map credit is a small box over the bar's left end; the playback bar runs
-   under both panes. Phones stack the graph over the world and keep the World frame's bottom strip. */
+   under both panes. Phones stack the graph over the world and keep the World frame's bottom strip. The phone
+   header rules at the end hold for every map view. */
 
 .shell[data-page="map"] .editor-deck[data-view="split"] .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
 
@@ -29,4 +30,14 @@
   .shell[data-page="map"] .map-dock:has(.map-dock-shots[hidden]) .v33-osm-credit { width: auto; padding-inline: 0; }
   /* A two-row header lays its rows out itself: the wrap spacer an older header used would push the actions in. */
   .shell[data-page="map"] > header.topbar.v33-topbar::after { display: none; }
+}
+/* Narrow phones (under 360px): the back link keeps its arrow and the project name shortens, so Export and Settings
+   keep their whole 44px targets inside the screen. */
+@media (max-width: 359px) {
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-crumbs { flex: 0 1 auto; min-width: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back { min-width: var(--w33-hit); justify-content: center; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back span { display: none; }
+  .shell[data-page="map"] > header.topbar.v33-topbar :is(.topbar-project, .v33-project-trigger) { flex: 0 1 auto; min-width: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .project-nameplate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .header-actions { flex: none; }
 }
