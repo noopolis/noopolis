@@ -11,6 +11,8 @@ export const MAX_ENTRIES = 17_280;
 interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number> }
 export interface WindowStats { samples: number; ticks: number; value: number; /** Ticks one entry may span: 1 is exact to the tick. */ resolution: number }
 
+/** Minutes are rounded to a microminute so a 5 second tick (a twelfth of a minute) compares equal to itself however it was computed. */
+const snap = (minute: number): number => Math.round(minute * 1e6) / 1e6;
 const zeroLow = (): Record<HealthThreshold, number> => ({ 30: 0, 44: 0, 60: 0 });
 
 /** What a window reads; a place's own window and the combined window of a district or city both answer it. */
@@ -45,11 +47,17 @@ export class PlaceWindow implements WindowView {
   /** The simulated minute each person was last seen in a group, and last seen at or below each threshold. */
   private seen = new Map<string, number>();
   private seenLow: Record<HealthThreshold, Map<string, number>> = { 30: new Map(), 44: new Map(), 60: new Map() };
+  /** What each person in the newest entry was last seen at before it, so replacing that tick can put it back. */
+  private undo: { tick: number; seen: Map<string, number | undefined>; low: Record<HealthThreshold, Map<string, number | undefined>> } | undefined;
 
   /** Adds one tick's group, replacing an entry already held for that tick. `ids` are the people in it, `lowIds` those at or below each threshold. */
   add(tick: number, minute: number, n: number, mood: number, ids: readonly string[], lowIds: Record<HealthThreshold, readonly string[]>): void {
-    const last = this.entries.at(-1);
-    if (last && last.tick === tick) this.drop(this.entries.pop()!);
+    minute = snap(minute);
+    this.clearTick(tick);
+    const seen = new Map<string, number | undefined>(), seenLow: Record<HealthThreshold, Map<string, number | undefined>> = { 30: new Map(), 44: new Map(), 60: new Map() };
+    this.undo = { tick, seen, low: seenLow };
+    for (const id of ids) seen.set(id, this.seen.get(id));
+    for (const t of HEALTH_THRESHOLDS) for (const id of lowIds[t]) seenLow[t].set(id, this.seenLow[t].get(id));
     const low = zeroLow();
     for (const t of HEALTH_THRESHOLDS) low[t] = lowIds[t].length;
     const entry: Entry = { tick, minute, n, mood, low };
@@ -63,6 +71,20 @@ export class PlaceWindow implements WindowView {
     if (this.entries.length - this.head > MAX_ENTRIES) this.merge();
   }
 
+  /** Forgets the entry held for `tick` (the newest) and the sightings it made, as when a later frame of that tick has no eligible group. */
+  clearTick(tick: number): void {
+    const last = this.entries.at(-1);
+    if (!last || last.tick !== tick || this.entries.length - this.head === 0) return;
+    this.drop(this.entries.pop()!);
+    const undo = this.undo;
+    if (undo && undo.tick === tick) {
+      const put = (map: Map<string, number>, was: Map<string, number | undefined>): void => { for (const [id, at] of was) { if (at === undefined) map.delete(id); else map.set(id, at); } };
+      put(this.seen, undo.seen);
+      for (const t of HEALTH_THRESHOLDS) put(this.seenLow[t], undo.low[t]);
+    }
+    this.undo = undefined;
+  }
+
   private drop(e: Entry): void {
     this.n -= e.n;
     this.mood -= e.mood;
@@ -71,14 +93,14 @@ export class PlaceWindow implements WindowView {
 
   /** Entries at or before `now - 24 h` leave: the window is (now - 24 h, now]. */
   private trim(now: number): void {
-    const cutoff = now - WINDOW_MINUTES;
+    const cutoff = snap(now - WINDOW_MINUTES);
     while (this.head < this.entries.length && this.entries[this.head]!.minute <= cutoff) this.drop(this.entries[this.head++]!);
     if (this.head > 1024) { this.entries = this.entries.slice(this.head); this.head = 0; }
   }
 
   private expire(now: number): void {
     this.trim(now);
-    const cutoff = now - WINDOW_MINUTES;
+    const cutoff = snap(now - WINDOW_MINUTES);
     for (const map of [this.seen, ...Object.values(this.seenLow)]) for (const [id, at] of map) if (at <= cutoff) map.delete(id);
   }
 
@@ -109,10 +131,10 @@ export class PlaceWindow implements WindowView {
 
   /** People seen in the window ending at `now`. */
   distinct(now: number): Set<string> {
-    return new Set([...this.seen].filter(([, at]) => at > now - WINDOW_MINUTES).map(([id]) => id));
+    return new Set([...this.seen].filter(([, at]) => at > snap(now - WINDOW_MINUTES)).map(([id]) => id));
   }
 
   distinctLow(t: HealthThreshold, now: number): Set<string> {
-    return new Set([...this.seenLow[t]].filter(([, at]) => at > now - WINDOW_MINUTES).map(([id]) => id));
+    return new Set([...this.seenLow[t]].filter(([, at]) => at > snap(now - WINDOW_MINUTES)).map(([id]) => id));
   }
 }

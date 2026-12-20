@@ -160,4 +160,43 @@ test("the frame note carries vitals and the tick length and nothing from other p
   assert.deepEqual(read?.vitals, { a: { mood: 60, energy: 70, hunger: 20 } }, "budgets and names are dropped");
   assert.equal(read?.tickMinutes, 5);
   assert.equal(readingFrame(detail, "other"), null);
+
+});
+
+describe("review 046475ddd regressions", () => {
+  test("five second ticks keep exactly 24 hours of readings at every boundary (float cutoff regression)", () => {
+    const store = new PlaceReadingStore();
+    const m = 5 / 60;
+    const sizes: number[] = [];
+    for (let tick = 0; tick <= 17_283; tick++) {
+      store.ingest(frame(tick, at("a", "p1", "p2"), { p1: v(50, 80), p2: v(50, 80) }, m));
+      if (tick >= 17_280) sizes.push(store.of("a")!.window.stats(store.minute!)!.samples);
+    }
+    assert.deepEqual(sizes, [34_560, 34_560, 34_560, 34_560], "never an expired reading kept, never a merge");
+    assert.equal(store.of("a")!.window.stats(store.minute!)!.resolution, 1);
+  });
+
+  test("a tick replaced by a different group leaves no displaced resident behind, and an emptied group reads nothing", () => {
+    const store = new PlaceReadingStore();
+    store.ingest(frame(0, at("a", "old", "b"), { old: v(90, 80), b: v(90, 80) }, 1));
+    store.ingest(frame(0, at("a", "new", "b"), { new: v(90, 80), b: v(90, 80) }, 1));
+    const w = store.of("a")!.window;
+    assert.deepEqual([w.stats(0)?.samples, w.distinct(0).size, w.distinct(0).has("old")], [2, 2, false]);
+    store.ingest(frame(0, [], {}, 1));
+    assert.equal(w.stats(0), null, "no group, no 24 hour reading");
+    assert.equal(w.distinct(0).size, 0);
+    assert.equal(readout(store.of("a"), "mood", 0), null, "current mood is not kept for an empty place");
+  });
+
+  test("Symptoms is not a zero where no group of two was ever observed", () => {
+    const store = new PlaceReadingStore();
+    store.watch(["a"]);
+    store.ingest(frame(0, at("a", "p1"), { p1: v(70, 80) }, 1));
+    store.ingest(frame(1, at("a", "p1"), { p1: v(70, 80) }, 1));
+    assert.equal(readout(store.of("a"), "symptoms"), null, "one person is no coverage");
+    store.ingest(frame(2, [], {}, 1));
+    assert.equal(readout(store.of("a"), "symptoms"), null, "an empty vitals map is no coverage");
+    store.ingest(frame(3, at("a", "p1", "p2"), { p1: v(70, 80), p2: v(70, 80) }, 1));
+    assert.equal(readout(store.of("a"), "symptoms")?.value, 0, "a covered group with no new case is a measured zero");
+  });
 });

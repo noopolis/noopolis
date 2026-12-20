@@ -50,7 +50,7 @@ describe("simulated symptoms and the case counter", () => {
     assert.equal(cases(store, "a"), 0, "the change happened inside an unmeasured gap");
     store.ingest(frame(10, stand("lone", "q"), { q: tired }));
     store.ingest(frame(11, stand("lone", "q"), { q: unwell }));
-    assert.equal(cases(store, "lone"), 0);
+    assert.equal(cases(store, "lone"), undefined, "a lone person is no coverage, so no figure at all");
   });
 
   test("a district or city adds its places' new cases, and the readout is a count with zero a reading", () => {

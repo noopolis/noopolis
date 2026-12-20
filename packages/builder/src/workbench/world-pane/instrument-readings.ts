@@ -15,7 +15,7 @@ export interface ReadingFrame {
   tickMinutes?: number;
 }
 
-export type InstrumentKind = "queue" | "visits" | "mood" | "energy" | "symptoms" | "spending";
+export type InstrumentKind = "queue" | "visits" | "mood" | "energy" | "symptoms" | "spending" | "spread";
 /** `weight` is the people an average was taken over, so places can be averaged together without bias. */
 export interface Reading { tick: number; time: string; value: number; weight?: number }
 
@@ -44,7 +44,7 @@ export interface PlaceReadings {
 const addSeries = (a: readonly Reading[], b: readonly Reading[]): Reading[] => a.map((r, i) => ({ ...r, value: r.value + (b[i]?.tick === r.tick ? b[i]!.value : 0) }));
 export const seriesOf = (place: PlaceReadings, kind: InstrumentKind, o: InstrumentOptions = DEFAULT_OPTIONS): Reading[] => {
   if (kind === "symptoms") return o.transit ? addSeries(place.cases[o.level], place.transitCases[o.level]) : place.cases[o.level];
-  return ({ queue: place.queue, visits: place.visitSeries, mood: place.mood, energy: place.low[o.threshold], spending: [] })[kind];
+  return ({ queue: place.queue, visits: place.visitSeries, mood: place.mood, energy: place.low[o.threshold], spending: [], spread: [] })[kind];
 };
 
 /** The newest readings kept per place: one session day at one reading a tick would be far more than a chart shows. */
@@ -87,6 +87,11 @@ export class PlaceReadingStore {
   /** Places to read on every frame, so a quiet place reads zero instead of nothing. */
   watch(ids: readonly string[]): void {
     this.watched = new Set(ids);
+  }
+
+  /** The people the frames carry now: the only people a Spread figure counts. */
+  get tracked(): ReadonlySet<string> {
+    return new Set(this.where.keys());
   }
 
   reset(): void {
@@ -132,11 +137,18 @@ export class PlaceReadingStore {
         push(place.mood, { ...at, value: here.mood / here.people });
         for (const t of HEALTH_THRESHOLDS) push(place.low[t], { ...at, value: here.low[t].length });
         if (this.tickMinutes) this.windows.get(id)?.add(frame.tick, frame.tick * this.tickMinutes, here.people, here.mood, here.ids, here.low);
-      } else if (here) place.hidden += 1;
+      } else {
+        if (here) place.hidden += 1;
+        // A later frame of the same tick with no group of two replaces the earlier one: nothing of it is kept.
+        this.windows.get(id)?.clearTick(frame.tick);
+        for (const series of [place.mood, ...HEALTH_THRESHOLDS.map((t) => place.low[t])]) if (series.at(-1)?.tick === frame.tick) series.pop();
+      }
       const fresh = cases.get(id);
+      const covered = (!!here && here.people >= MIN_GROUP) || !!fresh || place.cases[1].length > 0;
       for (const level of CASE_LEVELS) {
         if (fresh) { place.caseRun.place[level] += fresh.place[level]; place.caseRun.transit[level] += fresh.transit[level]; }
-        if (frame.vitals) {
+        // No point where no group of two was observed: that is missing coverage, not a measured zero.
+        if (frame.vitals && covered) {
           push(place.cases[level], { tick: frame.tick, time: frame.time, value: place.caseRun.place[level] });
           push(place.transitCases[level], { tick: frame.tick, time: frame.time, value: place.caseRun.transit[level] });
         }
