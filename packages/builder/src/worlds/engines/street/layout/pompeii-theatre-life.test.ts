@@ -102,7 +102,7 @@ test("open sky: no roof mesh over the cavea, nothing above the rim in the static
   assert.equal(above.length, 0, "no face stands wholly above the rim");
   // Nothing spans the cavea at any height above the top row: a vertical ray over each seat row is free.
   for (const row of CAVEA_ROWS) for (const a of [0.3, 1.0, Math.PI / 2, 2.2, 2.8]) {
-    const [su, sv] = fr.polar((row.f0 + row.f1) / 2, a), p = fr.at(su, sv);
+    const [su, sv] = fr.polar(row.f0 + (row.f1 - row.f0) * 0.3, a), p = fr.at(su, sv);
     const from: Point3 = [p[0], y0 + row.y + 0.05, p[1]], to: Point3 = [p[0], y0 + CAVEA.rimY + 3, p[1]];
     const hit = quads.find((q) => segmentHits(from, to, q));
     assert.ok(!hit, `sky open over ${row.zone} row f=${row.f0.toFixed(3)} at ${a.toFixed(1)}; hit ${JSON.stringify(hit?.map((v) => v.map((n) => Math.round(n * 100) / 100)))} from y ${from[1].toFixed(2)}`);

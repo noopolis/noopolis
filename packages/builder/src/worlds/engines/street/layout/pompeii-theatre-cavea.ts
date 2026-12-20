@@ -84,9 +84,9 @@ export const socketAngles = (): number[] =>
 export function drawMastSockets(c: TheatreCtx): void {
   const rIn = c.fr.rMax * RIM_INNER_F;
   for (const a of socketAngles()) {
-    blockAt(c, rIn - 0.16, a, 0.36, 0.34, SOCKET_Y - 0.2, SOCKET_Y + 0.2, C.basalt);
+    blockAt(c, rIn - 0.04, a, 0.16, 0.34, SOCKET_Y - 0.2, SOCKET_Y + 0.2, C.basalt);
     // The mast hole, a dark square seen from above and on the block's inner face.
-    blockAt(c, rIn - 0.24, a, 0.12, 0.14, SOCKET_Y + 0.2, SOCKET_Y + 0.215, C.shade);
+    blockAt(c, rIn - 0.06, a, 0.1, 0.14, SOCKET_Y + 0.2, SOCKET_Y + 0.215, C.shade);
   }
 }
 
