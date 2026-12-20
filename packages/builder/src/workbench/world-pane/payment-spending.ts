@@ -6,7 +6,7 @@ import type { Payment } from "@noopolis/model";
 import type { Reading } from "./instrument-readings.ts";
 
 /** The reader's page (workbench/shared session-payments.ts), as this ledger needs it. */
-export interface PaymentsPage { run: string; banking: boolean; payments: readonly Payment[]; next: number }
+export interface PaymentsPage { run: string; banking: boolean; payments: readonly Payment[]; next: number; /** The session the world is in now (explicit, so a rewind with no sale since still counts). */ session: number }
 
 /** `no-run`: nothing is playing, so nothing was measured. `no-banking`: the run has no Banking, so no payment can happen. `measured`: sales are recorded, and none is a real zero. */
 export type SpendAvailability = "no-run" | "no-banking" | "measured";
@@ -26,6 +26,7 @@ export interface SpendView {
 export class SpendingLedger {
   private run: string | undefined;
   private banking: boolean | undefined;
+  private current = 0;
   private cursor = 0;
   private byId = new Map<string, Payment>();
 
@@ -38,6 +39,7 @@ export class SpendingLedger {
   clear(): void {
     this.run = undefined;
     this.banking = undefined;
+    this.current = 0;
     this.cursor = 0;
     this.byId.clear();
   }
@@ -55,16 +57,17 @@ export class SpendingLedger {
       if (from !== 0) return;
     }
     this.banking = page.banking;
+    this.current = page.session;
     for (const payment of page.payments) if (!this.byId.has(payment.id)) this.byId.set(payment.id, payment);
     this.cursor = Math.max(this.cursor, page.next);
   }
 
-  /** The figures for the given places (all when none are given), from the latest session's payments only. */
+  /** The figures for the given places (all when none are given), from the world's current session only. */
   view(placeIds?: readonly string[]): SpendView {
     if (this.run === undefined) return { availability: "no-run", session: undefined, amount: 0, count: 0, hours: [], series: [] };
     if (this.banking === false) return { availability: "no-banking", session: undefined, amount: 0, count: 0, hours: [], series: [] };
     const all = [...this.byId.values()];
-    const session = all.reduce((n, p) => Math.max(n, p.session), 0);
+    const session = this.current;
     const mine = all.filter((p) => p.session === session && (!placeIds || placeIds.includes(p.place)));
     const hours = new Map<number, HourTotal>();
     const series: Reading[] = [];
@@ -81,6 +84,6 @@ export class SpendingLedger {
       amount += p.amount;
       series.push({ tick: p.tick, time: p.time, value: amount });
     }
-    return { availability: "measured", session: all.length ? session : undefined, amount, count: mine.length, hours: [...hours.values()].sort((a, b) => a.hour - b.hour), series };
+    return { availability: "measured", session, amount, count: mine.length, hours: [...hours.values()].sort((a, b) => a.hour - b.hour), series };
   }
 }

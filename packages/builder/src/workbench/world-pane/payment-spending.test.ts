@@ -5,7 +5,7 @@ import { SpendingLedger, type PaymentsPage } from "./payment-spending.ts";
 
 // Payments in the documented shape, for tests only.
 const pay = (n: number, over: Partial<Payment> = {}): Payment => ({ id: `pay-${n}`, session: 0, tick: n * 10, minute: 420 + n * 30, time: "07:00", place: "brewed", buyer: "ana", seller: "place:brewed", amount: 4, method: "debit", sellerBalance: 4 * n, buyerBalance: 50 - 4 * n, ...over });
-const page = (payments: Payment[], over: Partial<PaymentsPage> = {}): PaymentsPage => ({ run: "r1", banking: true, payments, next: payments.length, ...over });
+const page = (payments: Payment[], over: Partial<PaymentsPage> = {}): PaymentsPage => ({ run: "r1", banking: true, payments, next: payments.length, session: payments.reduce((n, p) => Math.max(n, p.session), 0), ...over });
 
 describe("spending", () => {
   test("totals by place and hour equal the raw payments, across pages and repeated reads", () => {
@@ -59,6 +59,16 @@ describe("spending", () => {
     assert.deepEqual([ledger.view().session, ledger.view().amount, ledger.view().count], [1, 6, 1], "each id once");
     ledger.clear();
     assert.deepEqual([ledger.view().availability, ledger.view().amount, ledger.from], ["no-run", 0, 0]);
+  });
+
+  test("the session is the world's own, so a rewind with no sale since reads an empty session, not the old total", () => {
+    const ledger = new SpendingLedger();
+    ledger.apply(page([pay(1), pay(2, { amount: 10 })]), 0);
+    assert.deepEqual([ledger.view().session, ledger.view().amount, ledger.view().count], [0, 14, 2]);
+    ledger.apply(page([], { next: 2, session: 1 }), 2);
+    assert.deepEqual([ledger.view().availability, ledger.view().session, ledger.view().amount, ledger.view().count, ledger.view().series.length], ["measured", 1, 0, 0, 0]);
+    ledger.apply(page([pay(3, { session: 1, amount: 3 })], { next: 3, session: 1 }), 2);
+    assert.deepEqual([ledger.view().session, ledger.view().amount], [1, 3]);
   });
 
   test("hours count each pass of midnight, so a second day does not fold into the first", () => {

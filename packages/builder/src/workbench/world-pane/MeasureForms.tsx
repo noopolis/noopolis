@@ -19,7 +19,6 @@ export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "peopl
 ];
 // What the library lists but this build has no real source for yet: shown, never drawn with made-up lines.
 export const UNAVAILABLE: readonly { label: string; blurb: string; icon: "vitals" | "nodes" | "bus" | "people" | "bank" | "chat" | "clock" | "cloud" | "coin" }[] = [
-  { label: "Epidemiology", blurb: "New cases", icon: "vitals" },
   { label: "Information spread", blurb: "People reached", icon: "nodes" },
   { label: "Mobility", blurb: "Trip time", icon: "bus" },
   { label: "Social mixing", blurb: "Group contacts", icon: "people" },
@@ -67,10 +66,12 @@ export function Library({ project, placeLabel, installed, readingsFor, samplingO
             <Chart series={readingsFor("city")} kind={k.kind} sampling={samplingOf(k.kind)} {...(k.kind === "spending" && { payments: spendingFor("city").series })} label={`${k.label} across the city`} />
           </button>
         ))}
+      </div>
+      <div className="v33-meas-tiles v33-meas-tiles-soon">
         {UNAVAILABLE.map((u) => (
-          <div key={u.label} className="v33-meas-tile is-wide is-unavailable" aria-disabled="true">
+          <div key={u.label} className="v33-meas-tile is-unavailable" aria-disabled="true" title={u.blurb}>
             <Icon name={u.icon} />
-            <span className="v33-meas-tile-copy"><b>{u.label}</b><small>{u.blurb}</small></span>
+            <b>{u.label}</b>
           </div>
         ))}
       </div>
@@ -204,7 +205,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
           <p className="v33-meas-note">Simulated symptoms are fictional states read from the session's vitals ({SYMPTOMS.map((s) => s.label.toLowerCase()).join(", ")}). They are not a disease and not a medical measure. A person counts once, at the place they last visited, and only while {MIN_GROUP} or more people are there.</p>
         </>
       ) : null}
-      {kind === "spending" ? <p className="v33-meas-note">Only payments the world settled count: a sale at a counter with the buyer's card or cash. Wages, transfers and balances are not sales. Money keeps across a session reset, so a reset opens a new session and only the latest one is counted.</p> : null}
+      {kind === "spending" ? <p className="v33-meas-note">Only payments the world settled count: a sale at a counter with the buyer's card or cash. Wages, transfers and balances are not sales. A rewind opens a new session and only the current one is counted. Discarding the run to start over clears Spending, like a fresh run.</p> : null}
       {kind === "mood" || kind === "energy" ? <p className="v33-meas-note">Mood and energy are the session's own vitals for each person, not a survey. A place reads only while {MIN_GROUP} or more people are there, so no one person shows.</p> : null}
       <p className="v33-meas-note">Readings, 24 hour figures and counts use every tick; sampling thins only the chart points. Counts start when you press play. Ticks the clock jumps over are not measured and show as a break in the line.</p>
       <div className="v33-dock-foot">
