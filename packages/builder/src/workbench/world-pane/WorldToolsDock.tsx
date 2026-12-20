@@ -8,6 +8,7 @@ import { computeDockAnchor, type DockAnchorStyle, type ProjectView } from "../sh
 import { BuildDock } from "./BuildDock.tsx";
 import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureDock.tsx";
 import { SystemsHost } from "./SystemsPanel.tsx";
+import { useClockLift } from "./clock-lift.ts";
 import { useInstrumentReadings } from "./use-instrument-readings.ts";
 import { BuildingBar } from "./BuildingBar.tsx";
 import { buildWorldDirectory, filterWorldDirectory, type FindFilter, type WorldToolId } from "./world-tools.ts";
@@ -47,6 +48,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const searchRef = React.useRef<HTMLInputElement>(null);
 
   const placeIds = React.useMemo(() => project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => team.id), [project]);
+  useClockLift();
   const [side, setSide] = React.useState(false);
   const [request, setRequest] = React.useState<MeasureRequest | null>(null);
   React.useEffect(() => {

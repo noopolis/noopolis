@@ -302,10 +302,15 @@ button.v33-spec-row:hover { background: var(--soft); }
     position: fixed; left: 10px; right: 10px; top: auto; bottom: 48px; width: auto; height: auto;
     max-height: calc(100dvh - 154px); border-radius: var(--radius-lg); box-shadow: var(--v33-dock-up-shadow); z-index: 26;
   }
-  /* An open Session panel (or any open clock panel) sits above the Place sheet, so its Close and the playback bar stay
-     reachable; the sheet keeps its own Close at the top. */
+  /* An open clock panel (and the playback bar under it) takes the bottom of the window and the Place sheet sits above it
+     (useClockLift sets --v33-clock-lift), so every sheet control stays in view and no focus lands under the panel. The
+     panel keeps the stack above the sheet, on opaque surfaces, so nothing shows through it. */
   .shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { z-index: 27; }
-  .shell[data-page="map"]:has(#inspector[data-v33-sheet="place"]) .live-dock[data-open] > :is(.live-panel, .live-strip) { background: var(--v33-sheet) !important; backdrop-filter: none; }
+  :root[style*="--v33-clock-lift"] .shell .inspector.v33-sheet[data-v33-sheet="place"] {
+    bottom: calc(var(--v33-clock-lift) + var(--space-2)); max-height: calc(100dvh - var(--v33-clock-lift) - var(--space-2) - 106px);
+  }
+  .shell[data-page="map"] .live-dock[data-open] > .live-strip { background: var(--surface-panel) !important; backdrop-filter: none; }
+  .shell[data-page="map"] .live-dock[data-open] > .live-panel { background: linear-gradient(var(--surface-panel) calc(100% - 84px), var(--v33-join)) !important; backdrop-filter: none; }
 }
 
 /* Following someone on a phone puts the camera shots in the bottom strip: the map credit keeps the strip's start, in

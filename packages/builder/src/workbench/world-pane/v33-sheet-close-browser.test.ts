@@ -54,6 +54,37 @@ describe.skipIf(!driver)("Session panel Close and the Place sheet", () => {
         if (shotDir) await page.screenshot({ path: `${shotDir}/sheetclose-${layout.name}.png` });
         assert.equal(await hit(page, "Close session panel"), "ok", "the Session panel's Close is not covered by the Place sheet");
         assert.equal(await hit(page, "Close inspector"), "ok", "the sheet's Close is not covered by the Session panel");
+        // Nothing of the sheet sits under the panel: it ends above it, and every sheet control can be brought into view uncovered.
+        const geometry = await page.evaluate(() => {
+          const sheet = document.querySelector("#inspector")!.getBoundingClientRect();
+          const panel = document.querySelector(".live-dock[data-open]")!.getBoundingClientRect();
+          return { sheetBottom: sheet.bottom, panelTop: panel.top };
+        });
+        if (layout.touch) assert.ok(geometry.sheetBottom <= geometry.panelTop + 1, `the sheet ends above the panel: ${JSON.stringify(geometry)}`);
+        const covered = await page.evaluate(async () => {
+          const out: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>("#inspector button, #inspector [role=button], #inspector a[href]")) {
+            el.scrollIntoView({ block: "nearest" });
+            const r = el.getBoundingClientRect();
+            if (r.width === 0) continue;
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            if (!(el === top || el.contains(top))) out.push(`${el.textContent?.trim().slice(0, 24) || el.getAttribute("aria-label")} covered by ${(top as HTMLElement | null)?.className}`);
+          }
+          return out;
+        });
+        assert.deepEqual(covered, [], "every sheet control is reachable, none under the panel");
+        // Opaque surfaces on the phone, where the panel stacks over the sheet; desktop keeps its glass.
+        for (const scheme of (layout.touch ? ["dark", "light"] : []) as ("dark" | "light")[]) {
+          await page.evaluate((t) => { document.documentElement.dataset["theme"] = t; }, scheme);
+          await settle(page);
+          const alphas = await page.evaluate(() => [".live-dock[data-open] > .live-panel", ".live-dock[data-open] > .live-strip"].map((sel) => {
+            const bg = getComputedStyle(document.querySelector(sel)!).backgroundImage + " " + getComputedStyle(document.querySelector(sel)!).backgroundColor;
+            return /rgba\([^)]*0\.\d+\)|rgb\([^)]*\/ 0?\.\d+/.test(bg) ? bg : "opaque";
+          }));
+          assert.deepEqual(alphas, ["opaque", "opaque"], `${scheme} panel and bar are opaque`);
+          if (shotDir) await page.screenshot({ path: `${shotDir}/sheetclose-${layout.name}-${scheme}.png` });
+        }
+        await page.evaluate(() => { delete document.documentElement.dataset["theme"]; });
         const sessionClose = page.getByRole("button", { name: "Close session panel" });
         const sheetClose = page.getByRole("button", { name: "Close inspector" });
         const opener = page.getByRole("button", { name: "Show session activity" });
