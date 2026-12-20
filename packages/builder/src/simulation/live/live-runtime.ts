@@ -265,8 +265,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       if (data.type === "open") {
         seekId++;
         seekingCoarse = false; lastSeekResult = null;
-        earlier = []; input = data.input;
-        edits = [];
+        earlier = []; input = data.input; edits = [];
         nextPass = null;
         session = playLiveSession(input, engines);
         loop = 0;
@@ -326,7 +325,8 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             frame: { ...step.frame, fidelity: seekFidelity, seeking }, events,
           });
         };
-        const messages: unknown[] = [], passed: SimEvent[] = [];
+        // Bulletin and hearing events ride to the landing frame (the log and recording read it), the rest on the way: each arrives once.
+        const messages: unknown[] = [], passed: SimEvent[] = [], landed = (e: SimEvent): boolean => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e);
         const runChunk = (): void => {
           if (mySeek !== seekId) return;
           try {
@@ -354,7 +354,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             } else {
               result = live.step(loop);
               while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
-                passed.push(...result.events.filter((e) => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e)));
+                passed.push(...result.events.filter(landed));
                 messages.push(...result.messages);
                 result = live.step(loop);
               }
@@ -368,8 +368,8 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
               postSettledFrame(live, lastSeekResult, { sought: true });
               lastSeekResult = null;
             } else {
-              passed.push(...result.events.filter((e) => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e)));
-              const filteredEvents = result.events.filter((event) => event.kind !== "clock.sync" && ownTick(event, result.sample.tick));
+              passed.push(...result.events.filter(landed));
+              const filteredEvents = result.events.filter((event) => !landed(event) && event.kind !== "clock.sync" && ownTick(event, result.sample.tick));
               if (lastPostedTick !== result.frame.tick || filteredEvents.length > 0) {
                 emitProgress(result, filteredEvents);
               }

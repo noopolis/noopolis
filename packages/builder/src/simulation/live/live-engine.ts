@@ -155,8 +155,10 @@ export const RECORD_WORKER_SHIM = `\n;(() => {
   };
 })();\n`;
 
+/** The world worker's whole script: the engine, then its seek and recording shims. */
+export const worldWorkerSource = (): string => engineSource() + SEEK_WORKER_SHIM + RECORD_WORKER_SHIM;
 export function openWorldWorker(): Worker {
-  const url = URL.createObjectURL(new Blob([engineSource(), SEEK_WORKER_SHIM, RECORD_WORKER_SHIM], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([worldWorkerSource()], { type: "text/javascript" }));
   try { return new Worker(url, { name: "Noopolis world" }); }
   finally { URL.revokeObjectURL(url); }
 }
