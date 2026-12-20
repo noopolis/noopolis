@@ -12,24 +12,24 @@ const clock = (minute: number): string => {
 };
 
 export function PhoneBulletins({ society, person }: { society: Society; person: Person }): React.JSX.Element | null {
-  const { events } = useTransmissions(society.id);
+  const { events, provisional } = useTransmissions(society.id);
   const place = (id: string): string => society.teams.find((t) => t.id === id)?.name ?? id;
   const rows = transmissionLedger(events).flatMap((r) => {
     const got = r.delivered.find((d) => d.person === person.id);
     if (!got) return [];
-    const seen = r.received.find((d) => d.person === person.id);
+    const seen = r.received.find((d) => d.person === person.id), gone = r.expired.find((d) => d.person === person.id);
     const state = seen ? (r.channel === "tv" ? "At home " : "At " + place(seen.place) + " ") + clock(seen.minute) + ", " + (r.channel === "tv" ? "viewing" : "reading") + " not recorded"
-      : r.channel === "tv" ? "Away while it aired" : "Not at a place yet";
+      : gone ? "Expired " + clock(gone.minute) + ", not seen at a place for 24 hours" : r.channel === "tv" ? "Away while it aired" : "Not at a place yet";
     return [{ r, got, seen, state }];
   });
   if (!rows.length) return null;
   return (
     <ul className="phone-bulletins" aria-label={person.name + "'s bulletins and messages"}>
       {rows.map(({ r, got, seen, state }) => (
-        <li key={r.id} data-transmission={r.id} data-state={seen ? "received" : "delivered"}>
+        <li key={r.id} data-transmission={r.id} data-state={seen ? "received" : "delivered"} data-provisional={provisional || undefined}>
           <strong>{r.channel === "tv" ? "City TV" : "Building chat"} · {r.sender}</strong>
           <span>{r.text}</span>
-          <small>{r.id} · {r.channel === "tv" ? "Aired " : "Delivered "}{clock(got.minute)} · {state}</small>
+          <small>{r.id} · {r.channel === "tv" ? "Aired " : "Delivered "}{clock(got.minute)} · {provisional ? "provisional, the whole city is still catching up" : state}</small>
         </li>
       ))}
     </ul>

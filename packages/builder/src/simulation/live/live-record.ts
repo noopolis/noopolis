@@ -70,15 +70,18 @@ export async function recordRun(request: RecordRequest, open: OpenPass, post: Po
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   const playback = new DeflateSpool();
   const world: ZipEntry[] = [];
+  // The bulletin ids earlier passes wrote, so one carried over midnight plays on as live (live-passes.ts).
+  const before: string[] = [];
   for (let pass = 0, base = 0; base < total; pass++, base += passTicks) {
     const ticks = Math.min(passTicks, total - base);
-    const passInput = inputForPass(input, pass, ticks);
+    const passInput = inputForPass(input, pass, ticks, before);
     const replay = acts.filter((entry) => entry.tick >= base && entry.tick < base + ticks).map((entry) => ({ ...entry, tick: entry.tick - base }));
     const take = open(passInput, edited ? false : { spool: () => new DeflateSpool() }, replay);
     if (edited) take.scheduleNavigation(passRoads(changes, base, ticks));
     const submitted = jsonArraySpool();
     for (let tick = 0; tick < ticks; tick++) {
       const step = take.step();
+      if (tick === ticks - 1) before.push(...(step.frame.transmissions ?? []).flatMap((e) => e.event_id ?? []));
       for (const act of [...step.actions, ...(step.bodyActs ?? [])]) submitted.push(act);
       playback.write(recordedTick(shiftStep(step, base, tickSeconds)));
     }

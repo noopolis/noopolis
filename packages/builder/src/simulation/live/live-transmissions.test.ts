@@ -49,7 +49,7 @@ test("a chat message reaches its building's member on arrival and no one outside
 
 test("steps stay full inside each window and while a phone message waits to be read", () => {
   const session = openTransmissions(compiled, clock);
-  assert.deepEqual(session.stops, [2, 3, 4, 5]);
+  assert.deepEqual(session.stops, [2, 3, 4, 5, 1444]);
   for (const tick of [0, 1, 2, 3]) session.observe(sample(tick), arrival(tick));
   assert.deepEqual([session.due(1), session.due(2), session.due(8)], [false, true, false]);
   session.observe(sample(4), arrival(4));
@@ -74,7 +74,7 @@ test("a jump that steps fully at the stops matches a tick by tick run", () => {
   const stops = session.stops;
   // A coarse jump lands on tick 9 with the arrival event it passed over.
   const jumped = openTransmissions(compiled, clock), out: SimEvent[] = [];
-  for (const tick of stops) out.push(...jumped.observe(sample(tick), arrival(tick)));
+  for (const tick of stops.filter((t) => t < 9)) out.push(...jumped.observe(sample(tick), arrival(tick)));
   out.push(...jumped.observe(sample(9), [...arrival(6)]));
   assert.deepEqual(transmissionLedger(jumped.events()), transmissionLedger(play(every).session.events()));
 });
@@ -103,7 +103,7 @@ test("a schedule taken in while the world plays writes the ledger a run from the
   const live = openTransmissions([], clock), out: SimEvent[] = [];
   for (const tick of [0, 1]) out.push(...live.observe(sample(tick), arrival(tick)));
   assert.deepEqual(live.schedule(compiled, 1), []);
-  assert.deepEqual([live.active(), live.stops], [true, [2, 3, 4, 5]]);
+  assert.deepEqual([live.active(), live.stops], [true, [2, 3, 4, 5, 1444]]);
   for (const tick of every.slice(2)) out.push(...live.observe(sample(tick), arrival(tick)));
   assert.deepEqual(out, play(every).out);
   assert.ok(out.every((e) => e.kind !== "transmission.received" || (e.payload.value as { basis?: string }).basis === "presence"));
@@ -131,4 +131,9 @@ test("City TV reaches the crowd's homes too, with no receipt, and the chat never
   assert.deepEqual(crowd.map((e) => [e.event_id, e.actor, e.payload.tick]), [["transmission:evening-news:crowd:map-home-1", "map-home-1", 3], ["transmission:evening-news:crowd:map-home-2", "map-home-2", 3]]);
   const [tv, chat] = transmissionLedger(out);
   assert.deepEqual([tv!.crowd.map((c) => c.place), tv!.delivered.length, tv!.received.length, chat!.crowd], [["map-home-1", "map-home-2"], 3, 1, []]);
+});
+
+test("a building chat waits a day to be seen, then expires unread; City TV has no wait", () => {
+  const [tv, chat] = compiled;
+  assert.deepEqual([tv!.expires, chat!.expires], [undefined, chat!.tick + 1440]);
 });

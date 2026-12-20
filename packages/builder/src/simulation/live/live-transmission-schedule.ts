@@ -40,6 +40,9 @@ export function transmissionProblem(row: unknown): string | undefined {
   return Object.keys(t).every((k) => known.has(k)) ? undefined : "Remove unknown transmission fields.";
 }
 
+/** How long a building chat message waits on a phone to be seen before it expires unread (LEDGER.md). */
+export const CHAT_UNREAD_MINUTES = 1440;
+
 const clockMinute = (at: string): number => Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5));
 
 /** One scheduled transmission, placed on the run's ticks with the people it can reach. */
@@ -58,6 +61,8 @@ export interface CompiledTransmission {
   tickMinute: number;
   /** TV: the airing window ends before this tick. Chat: tick + 1. */
   until: number;
+  /** Chat: a message nobody has been seen with expires unread on this tick (CHAT_UNREAD_MINUTES after it is sent). */
+  expires?: number;
   /** Who it can reach, with the home each one lives in. */
   audience: { person: string; home: string }[];
 }
@@ -103,9 +108,10 @@ export function compileTransmissions(queue: readonly Transmission[], homes: Read
     const audience = [...homes].flatMap(([person, home]) => t.channel === "tv" || home === t.building ? [{ person, home }] : [])
       .sort((a, b) => a.person.localeCompare(b.person));
     if (!audience.length) throw Error(t.channel === "chat" ? "Choose a building with residents for " + t.id + "." : "Add residents with homes to watch City TV.");
-    const until = t.channel === "tv" ? tick + Math.max(1, Math.ceil((t.minutes ?? 5) / clock.minutesPerTick - 1e-9)) : tick + 1;
+    const ticks = (minutes: number) => Math.max(1, Math.ceil(minutes / clock.minutesPerTick - 1e-9));
+    const until = t.channel === "tv" ? tick + ticks(t.minutes ?? 5) : tick + 1;
     return { id: t.id, channel: t.channel, text: t.text, sender: t.sender, minute, ...(t.issued !== undefined && { issued: t.issued }), tick,
-      tickMinute: clock.startMinute + tick * clock.minutesPerTick, until, audience };
+      tickMinute: clock.startMinute + tick * clock.minutesPerTick, until, ...(t.channel === "chat" && { expires: tick + ticks(CHAT_UNREAD_MINUTES) }), audience };
   });
 }
 
@@ -120,7 +126,12 @@ export function sessionTransmissions(society: Society, clock: { startMinute: num
     .map((t) => ({ ...t, audience: t.audience.map((a) => ({ ...a, home: placeOf.get(a.home) ?? a.home })) }));
 }
 
-/** The items due inside one world of `ticks` ticks starting at session tick `from`, on that world's count. An item
- *  belongs to the world it falls due in; a TV window or an unread message does not carry into the next. */
+/** The last tick an item can still write on: its TV window or its chat's wait to be seen. */
+export const transmissionReach = (t: CompiledTransmission): number => Math.max(t.until, t.expires ?? t.until);
+
+/** The items one world of `ticks` ticks starting at session tick `from` plays, on that world's count: those due in
+ *  it, and those due earlier that still air or wait to be seen (a negative tick), which it plays on from what the
+ *  earlier worlds wrote (`openTransmissions`'s `before`). */
 export const passTransmissions = (list: readonly CompiledTransmission[], from: number, ticks: number): CompiledTransmission[] =>
-  list.filter((t) => t.tick >= from && t.tick < from + ticks).map((t) => ({ ...t, tick: t.tick - from, until: t.until - from }));
+  list.filter((t) => t.tick < from + ticks && transmissionReach(t) > from)
+    .map((t) => ({ ...t, tick: t.tick - from, until: t.until - from, ...(t.expires !== undefined && { expires: t.expires - from }) }));

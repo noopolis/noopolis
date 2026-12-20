@@ -132,14 +132,15 @@ function When({ project, draft, setDraft, now, go, edit }: { project: Society; d
   );
 }
 
-function Queue({ project, page, events, now, go, edit }: { project: Society; page: InterventionPage; events: Parameters<typeof queueRows>[2]; now: number | undefined; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
+function Queue({ project, page, events, now, provisional, go, edit }: { project: Society; page: InterventionPage; events: Parameters<typeof queueRows>[2]; now: number | undefined;
+  provisional: boolean; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
   const channel = pageChannel(page), rows = queueRows(project, channel, events);
   return (
     <>
       {rows.map((row) => { const source = sourceIssueOf(row.item); return (
-        <article key={row.item.id} className="v33-iv-slot" data-transmission={row.item.id} data-state={row.state} {...(source && { "data-source-issue": source.id })}>
+        <article key={row.item.id} className="v33-iv-slot" data-transmission={row.item.id} data-state={row.state} data-provisional={provisional || undefined} {...(source && { "data-source-issue": source.id })}>
           <b>{row.item.at}</b><strong>{CHANNEL_NAME[channel]}</strong><p>{row.item.text}</p>
-          <small>{row.item.id}{source ? " · " + source.issuer + " " + source.id : ""} · {rowSummary(row)}</small>
+          <small>{row.item.id}{source ? " · " + source.issuer + " " + source.id : ""} · {rowSummary(row, provisional)}</small>
           <Line line={deliveryLine(row.item, row.record, now)} />
           {row.state === "waiting" && (
             <button type="button" className="v33-sys-primary" aria-label={"Cancel " + row.item.id}
@@ -157,14 +158,14 @@ function Queue({ project, page, events, now, go, edit }: { project: Society; pag
 }
 
 export function InterventionPages({ project, page, go, edit, seed }: InterventionPagesProps): React.JSX.Element {
-  const { events, minute } = useTransmissions(project.id);
+  const { events, minute, provisional = false } = useTransmissions(project.id);
   const channel = pageChannel(page);
   const [drafts, setDrafts] = React.useState<Record<string, Draft>>({});
   const draft = drafts[channel] ?? newDraft(project, channel, minute, seed);
   const setDraft = (next: Draft): void => setDrafts((all) => ({ ...all, [channel]: next }));
   if (page === "broadcast" || page === "message") return <Compose project={project} draft={draft} setDraft={setDraft} go={go} />;
   if (page === "schedule" || page === "chattime") return <When project={project} draft={draft} setDraft={setDraft} now={minute} go={go} edit={edit} />;
-  return <Queue project={project} page={page} events={events} now={minute} go={go} edit={edit} />;
+  return <Queue project={project} page={page} events={events} now={minute} provisional={provisional} go={go} edit={edit} />;
 }
 
 /** The run minute now, for the panel header. */

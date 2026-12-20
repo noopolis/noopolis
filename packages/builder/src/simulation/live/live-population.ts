@@ -352,6 +352,13 @@ export function installPopulationCohorts(
   if (Object.keys(compiled.policies).length) world.policies = { ...world.policies, ...compiled.policies };
   world.cohorts = { ...world.cohorts, ...compiled.cohorts };
   if (compiled.crowdGroups?.length) session.crowdGroups = compiled.crowdGroups;
+  // Where City TV reaches the crowd: the homes its cohorts start from, never a transit gateway or parking they enter by.
+  const homes = new Set([...places, ...assignedPlaces].filter((p) => p.isHome).map((p) => p.id));
+  const crowdHomes = [...new Set(Object.values(compiled.cohorts).flatMap((c) => {
+    const home = c.anchors?.["home"] ?? [];
+    return Array.isArray(home) ? home : Object.keys(home);
+  }))].filter((id) => homes.has(id)).sort();
+  if (crowdHomes.length) session.crowdHomes = crowdHomes;
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;

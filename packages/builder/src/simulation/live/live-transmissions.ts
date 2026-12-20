@@ -1,5 +1,6 @@
 // Delivers scheduled transmissions inside one live session, from what the world samples show (LEDGER.md). Each
-// session starts empty, so a reset replays the same events; each event_id is written once, so seeks never repeat one.
+// session starts from the event ids earlier days' worlds wrote (`before`), so a reset replays the same events and an
+// item carried over midnight is never issued or delivered twice; each event_id is written once, so seeks never repeat one.
 // A schedule changes while the world plays: items not yet due are replaced, items already due stay as they ran, and an
 // item added at or before the clock is refused, so the ledger is always the one a run from the start would write.
 import type { SimEvent, SimSample } from "./live-types.ts";
@@ -24,6 +25,8 @@ export interface TransmissionRecord {
   delivered: { person: string; minute: number; place: string }[];
   /** Where each was while it was there to see: presence only, never proof of watching or reading. */
   received: { person: string; minute: number; place: string }[];
+  /** Each phone a chat waited on to be seen until it expired unread (CHAT_UNREAD_MINUTES). */
+  expired: { person: string; minute: number }[];
   /** Each accepted message that passed it on, by the network message id it came from. */
   shared: { person: string; minute: number; messageId: string }[];
   /** The crowd's homes City TV reached: no one there is tracked, so none of them is a receipt. */
@@ -35,16 +38,23 @@ type Said = { id?: unknown; status?: unknown; network?: unknown; room?: unknown;
   content?: unknown; text?: unknown; body?: unknown };
 const said = (m: Said, keys: (keyof Said)[]) => keys.map((k) => m[k]).find((v): v is string => typeof v === "string");
 
-// A full step either side of every window, whichever tick the sample reports.
-const windowTicks = (list: readonly CompiledTransmission[]) =>
-  [...new Set(list.flatMap((t) => Array.from({ length: t.until - t.tick + 2 }, (_, i) => Math.max(0, t.tick - 1 + i))))].sort((a, b) => a - b);
+// A full step either side of every window and on each chat's expiry, whichever tick the sample reports.
+const windowTicks = (list: readonly CompiledTransmission[]) => [...new Set(list.flatMap((t) => [
+  ...Array.from({ length: Math.max(0, t.until - Math.max(0, t.tick - 1)) + 1 }, (_, i) => Math.max(0, t.tick - 1) + i),
+  ...(t.expires !== undefined && t.expires >= 0 ? [t.expires] : [])]))].sort((a, b) => a - b);
 
 // The run minute of a tick, rounded to the microminute so a 5 s tick reads 17:38 and 5 s, not a float's tail.
 const minuteOf = (t: CompiledTransmission, tick: number, perTick: number): number => Math.round((t.tickMinute + (tick - t.tick) * perTick) * 1e6) / 1e6;
 
-export function openTransmissions(initial: readonly CompiledTransmission[], clock: Clock, crowdHomes: readonly string[] = []) {
-  const written = new Set<string>(), log: SimEvent[] = [], waiting = new Set<string>();
+export function openTransmissions(initial: readonly CompiledTransmission[], clock: Clock, crowdHomes: readonly string[] = [],
+  before: readonly string[] = []) {
+  const written = new Set<string>(before), log: SimEvent[] = [], waiting = new Set<string>();
   let list = initial, stops = windowTicks(list), watch = new Set(stops), active = list.length > 0;
+  // A chat an earlier day delivered and nobody has seen or expired waits on in this one.
+  for (const t of list) for (const { person } of t.channel === "chat" ? t.audience : []) {
+    const id = (kind: string) => "transmission:" + t.id + ":" + kind + ":" + person;
+    if (written.has(id("delivered")) && !written.has(id("received")) && !written.has(id("expired"))) waiting.add(id("received"));
+  }
 
   function observe(sample: SimSample, events: readonly SimEvent[], messages: readonly unknown[] = []): SimEvent[] {
     const out: SimEvent[] = [];
@@ -82,9 +92,14 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
           continue;
         }
         if (write("delivered", set, person, sample.tick, t, [origin], { place: "phone" })) waiting.add(got);
-        const at = arrived.get(person), here = place.get(person);
+        if (!waiting.has(got)) continue;
+        const at = arrived.get(person), here = place.get(person), expires = t.expires ?? Infinity;
         const seen = at && at.tick >= t.tick ? at : here ? { tick: sample.tick, place: here } : undefined;
-        if (seen && write("received", got, person, seen.tick, t, [set], { place: seen.place, basis: "presence" })) waiting.delete(got);
+        // Seen at a place before it expires, else unread at its expiry: either ends the wait, once.
+        if (seen && seen.tick < expires) write("received", got, person, seen.tick, t, [set], { place: seen.place, basis: "presence" });
+        else if (sample.tick >= expires) write("expired", "transmission:" + t.id + ":expired:" + person, person, expires, t, [set]);
+        else continue;
+        waiting.delete(got);
       }
       // A post that quotes the text, by someone it had reached, once per source message, with the network's outcome:
       // "delivered" spreads it, "denied" reached no one and is kept only so the attempt is visible. No other status counts.
@@ -130,13 +145,14 @@ export function transmissionLedger(events: readonly SimEvent[]): TransmissionRec
     const v = e.payload.value as { id: string; channel: TransmissionRecord["channel"]; scheduledMinute: number; minute: number; sender?: string;
       audience?: string[]; place?: string; issuedMinute?: number; messageId?: string; status?: string };
     const r = records.get(v.id) ?? { id: v.id, channel: v.channel, sender: v.sender ?? "", text: e.payload.content ?? "", minute: v.scheduledMinute,
-      sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [] };
+      sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [] };
     records.set(v.id, r);
     const person = e.actor ?? "";
     if (e.kind === "transmission.origin") Object.assign(r, { sent: v.minute, sender: v.sender ?? r.sender, audience: v.audience ?? [],
       ...(v.issuedMinute !== undefined && { issued: v.issuedMinute }) });
     else if (e.kind === "transmission.delivered") r.delivered.push({ person, minute: v.minute, place: v.place ?? "" });
     else if (e.kind === "transmission.received") r.received.push({ person, minute: v.minute, place: v.place ?? "" });
+    else if (e.kind === "transmission.expired") r.expired.push({ person, minute: v.minute });
     else if (e.kind === "transmission.crowd") r.crowd.push({ place: v.place ?? "", minute: v.minute });
     else if (e.kind === "transmission.shared" && v.status === "delivered") r.shared.push({ person, minute: v.minute, messageId: v.messageId ?? "" });
   }

@@ -9,7 +9,7 @@ import { populationSteps } from "./live-population-seek.ts";
 import { populationDay, shiftBoundary } from "./live-population-day.ts";
 import { sceneCapture, sendScene } from "./live-scene.ts";
 import { recordRun } from "./live-record.ts";
-import { openPasses, passStart } from "./live-passes.ts";
+import { openPasses, passOpening, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
@@ -39,7 +39,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const hearing = settings.hearing && openHearing(settings.hearing, acts.add);
-  const tx = openTransmissions(settings.transmissions ?? [], { minutesPerTick: input.minutesPerTick ?? 1 }, input.crowdHomes);
+  const tx = openTransmissions(settings.transmissions ?? [], { minutesPerTick: input.minutesPerTick ?? 1 }, settings.crowdHomes, input.transmissionsBefore);
   const actors = new Set(organization?.agentIds), cohortIds = new Set(input.cohortIds ?? []), tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
   const crowdGroupRate = input.groupMeta?.crowdGroupRate ?? 0, hasDeclaredGroups = Boolean(input.groupMeta);
   const isCohortMember = (id: string): boolean => {
@@ -282,7 +282,6 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== live });
         return;
       } else if (data.type === "transmissions") {
-        // A schedule edit plays on in place (live-transmissions.ts); a later reset or pass opens with it.
         if (!input) return; input = { ...input, settings: { ...input.settings, transmissions: data.list } };
         current().transmit?.(data.list); nextPass?.transmit?.(data.list);
         return;
@@ -298,8 +297,8 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       } else if (data.type === "seek") {
         const mySeek = ++seekId;
         const target = Math.max(0, Math.floor(data.tick));
-        // A later pass needs only the roads to play. Its download also needs the earlier acts.
-        const later = !!session && !!input && passStart(session.tick, input.settings) < passStart(target, input.settings);
+        // A later pass (or the one a bulletin carries into it from, passOpening) needs only the roads. Its download also needs the earlier acts.
+        const later = !!session && !!input && passStart(session.tick, input.settings) < passOpening(input, target);
         if (data.restart || !session || session.done || session.tick > target || later) {
           earlier = later && !data.restart ? [...earlier, ...current().appliedActs()] : [];
           session = nextPass ?? fresh(input, edits, target);

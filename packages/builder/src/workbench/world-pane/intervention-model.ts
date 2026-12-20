@@ -110,9 +110,11 @@ export function queueRows(society: Society, channel: TransmissionChannel, events
 const count = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 /** One line of what happened: the homes or phones it reached and who was there. Presence only: the run records no
  *  watching or reading, so the line never claims either. */
-export function rowSummary(row: QueueRow): string {
+/** A row's line; while a fuller session catches up (`provisional`) it gives no counts, which may still change. */
+export function rowSummary(row: QueueRow, provisional = false): string {
   const r = row.record;
   if (!r) return "Waiting · due " + clockText(row.due);
+  if (provisional) return "Sent " + clockText(r.sent) + " · counting, the whole city is still catching up";
   const there = new Set(r.received.map((x) => x.person)).size, people = new Set(r.delivered.map((x) => x.person)).size;
   const reach = r.channel === "tv" ? count(new Set(r.delivered.map((x) => x.place)).size, "home") + " · " + count(people, "resident") : count(people, "phone");
   return "Sent " + clockText(r.sent) + " · " + reach + " · " + there + (r.channel === "tv" ? " at home" : " present") + (r.crowd.length ? " · " + count(r.crowd.length, "crowd home") : "");

@@ -31,3 +31,10 @@ test("each post of a bulletin names its message and outcome, only the accepted o
   assert.equal(new Set(live.events.map((e) => e.event_id)).size, live.events.length, "each event once");
   assert.deepEqual(run().events, live.events, "a replay of the same input writes the same events");
 }, 300_000);
+
+test("City TV reaches only the crowd's homes, never the transit gateways visitors and commuters enter by", () => {
+  const settings = prepareSession(repostNewsroom()).input?.settings;
+  assert.ok(settings?.crowdHomes?.length);
+  assert.ok(settings.crowdHomes.every((id) => !id.startsWith("map-gate-") && !id.startsWith("park-")), settings.crowdHomes.join(", "));
+  assert.deepEqual(settings.crowdHomes.filter((id) => id.startsWith("map-home-")), ["map-home-friedrichstadt-1", "map-home-friedrichstadt-2"]);
+});

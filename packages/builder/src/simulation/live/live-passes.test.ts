@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RoadChange } from "@noopolis/model";
-import { MAX_WORLD_TICKS, openPasses, passStart, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
+import { MAX_WORLD_TICKS, openPasses, passOpening, passStart, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
 import type { CompiledTransmission } from "./live-transmission-schedule.ts";
 import { openTransmissions } from "./live-transmissions.ts";
@@ -113,4 +113,62 @@ test("each day's world plays only the bulletins due that day, and the ledger kee
   assert.deepEqual(origins.map((e) => [(e.payload.value as { id: string }).id, e.payload.tick, (e.payload.value as { minute: number }).minute]),
     [["first", 1, 1], ["second", 5, 5], ["third", 7, 7]]);
   assert.equal(new Set(last?.frame.transmissions?.map((e) => e.event_id)).size, last?.frame.transmissions?.length);
+});
+
+// Days of 4 one-minute ticks. Ada is home from the start; Bob gets home on tick 5, the next day; Cleo's phone is never
+// at a place; Dan reaches a place on tick 6. Each day's world opens its bulletins with what earlier days wrote.
+const homesAt = (tick: number): Record<string, string[]> => ({ "home-a": ["ada", ...(tick >= 5 ? ["bob"] : [])], ...(tick >= 6 ? { cafe: ["dan"] } : {}) });
+const night: CompiledTransmission[] = [
+  { id: "late-news", channel: "tv", text: "late", sender: "City TV", minute: 3, tick: 3, tickMinute: 3, until: 6,
+    audience: [{ person: "ada", home: "home-a" }, { person: "bob", home: "home-a" }] },
+  { id: "late-chat", channel: "chat", text: "chat", sender: "Board", minute: 3, tick: 3, tickMinute: 3, until: 4, expires: 7,
+    audience: [{ person: "cleo", home: "home-c" }, { person: "dan", home: "home-c" }] },
+];
+const nightly = (bases: number[]) => (pass: SessionInput): LiveSession => {
+  const base = Number(pass.seed?.split("#")[1] ?? 0) * 4;
+  bases.push(base);
+  const tx = openTransmissions(pass.settings.transmissions ?? [], { minutesPerTick: 1 }, ["home-crowd"], pass.transmissionsBefore);
+  let tick = 0;
+  const at = (to: number): LiveStep => {
+    const sample = { tick: to, sim_time: to * 60, variables: {}, occupancy: homesAt(base + to), transit: [] };
+    const events = tx.observe(sample, []);
+    return { frame: { tick: to, loop: 0, agents: [], ...(tx.active() && { transmissions: tx.events() }) }, sample, events, actions: [], messages: [], actResults: [],
+      done: to + 1 >= pass.settings.ticks };
+  };
+  return { step: () => at(tick++), supportsCoarseSeek: false, wasmCoreActive: false, warnings: [], organization: null,
+    get tick() { return tick; }, get done() { return tick >= pass.settings.ticks; },
+    scheduleNavigation: () => [], act: () => {}, appliedActs: () => [], runRecord: () => [], transmit: (list) => tx.schedule(list, tick - 1) };
+};
+const nightInput = { ...input, settings: { ...input.settings, transmissions: night } };
+function playNight(from = 0, until = 12): { ledger: [string, number][]; emitted: string[]; opened: number[] } {
+  const opened: number[] = [], session = openPasses(nightInput, 4, nightly(opened), from), emitted: string[] = [];
+  let last: LiveStep | undefined;
+  while (session.tick < until) { last = session.step(0); emitted.push(...last.events.map((e) => e.event_id ?? "")); }
+  return { ledger: (last?.frame.transmissions ?? []).map((e) => [e.event_id ?? "", e.payload.tick ?? -1]), emitted, opened };
+}
+
+test("a bulletin airing over midnight keeps its window, and an unread chat waits into the next day until seen or expired", () => {
+  const { ledger, emitted } = playNight();
+  assert.deepEqual(ledger, [
+    ["transmission:late-news:origin", 3], ["transmission:late-news:crowd:home-crowd", 3], ["transmission:late-news:delivered:ada", 3],
+    ["transmission:late-news:received:ada", 3], ["transmission:late-news:delivered:bob", 3], ["transmission:late-chat:origin", 3],
+    ["transmission:late-chat:delivered:cleo", 3], ["transmission:late-chat:delivered:dan", 3],
+    // The next day's world: Bob gets home while it still airs, Dan is seen at the cafe, Cleo's message expires unread.
+    ["transmission:late-news:received:bob", 5], ["transmission:late-chat:received:dan", 6], ["transmission:late-chat:expired:cleo", 7],
+  ]);
+  // Nothing is issued, delivered or seen twice, in the ledger or in the frames' events.
+  assert.equal(new Set(emitted).size, emitted.length);
+  assert.equal(emitted.length, ledger.length);
+});
+
+test("a jump, a reset and a session opened on the next day all play the midnight carry as one run from the start", () => {
+  const through = playNight();
+  assert.deepEqual(playNight().ledger, through.ledger);
+  // The next day's world needs the night before, so a session asked for tick 5 opens on the day that holds it.
+  assert.equal(passOpening(nightInput, 5), 0);
+  assert.equal(passOpening(nightInput, 9), 8);
+  assert.equal(passOpening(input, 5), 4);
+  const jumped = playNight(5);
+  assert.deepEqual(jumped.opened, [0, 4, 8]);
+  assert.deepEqual(jumped.ledger, through.ledger);
 });

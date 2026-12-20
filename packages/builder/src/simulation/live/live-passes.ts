@@ -5,7 +5,7 @@
 import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
 import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings, SimEvent } from "./live-types.ts";
-import { passTransmissions } from "./live-transmission-schedule.ts";
+import { passTransmissions, transmissionReach } from "./live-transmission-schedule.ts";
 
 /** The most ticks one Simfile browser world runs. */
 export const MAX_WORLD_TICKS = 100_000;
@@ -66,11 +66,11 @@ function passSeed(input: SessionInput, pass: number): string {
   return seed + "#" + pass;
 }
 
-export function inputForPass(input: SessionInput, pass: number, ticks: number): SessionInput {
+export function inputForPass(input: SessionInput, pass: number, ticks: number, before: readonly string[] = []): SessionInput {
   const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);
   const day = input.settings.populationDay;
   const transmissions = input.settings.transmissions && passTransmissions(input.settings.transmissions, pass * (input.settings.passTicks ?? ticks), ticks);
-  return { ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks,
+  return { ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), ...(before.length && { transmissionsBefore: [...before] }), settings: { ...input.settings, ticks,
     ...(day && input.settings.passTicks && { populationDay: { ...day, offset } }), ...(transmissions && { transmissions }),
   } };
 }
@@ -79,14 +79,27 @@ export function inputForPass(input: SessionInput, pass: number, ticks: number): 
 export const passStart = (tick: number, settings: Pick<SessionSettings, "passTicks">): number =>
   settings.passTicks ? Math.floor(Math.max(0, tick) / settings.passTicks) * settings.passTicks : 0;
 
-/** Plays `input` open-ended from the pass holding tick `from`, opening each pass's world with `open`. No pass carries
- * anything from the one before but the roads, so a session that starts at a later pass plays it as one played through. */
+/** The tick a session asked for `tick` opens on: the start of its pass, or of an earlier one whose bulletin still airs
+ *  or waits to be seen there, since that pass's world must play it first. */
+export function passOpening(input: SessionInput, tick: number): number {
+  const { passTicks, transmissions = [] } = input.settings;
+  let start = passStart(tick, input.settings);
+  for (let earlier = start; passTicks; start = earlier) {
+    for (const t of transmissions) if (t.tick < start && transmissionReach(t) > start) earlier = Math.min(earlier, passStart(t.tick, input.settings));
+    if (earlier === start) break;
+  }
+  return start;
+}
+
+/** Plays `input` open-ended from the pass `passOpening` gives for tick `from`, opening each pass's world with `open`. A pass
+ * carries only the roads and the bulletin ids written before it, so a session that starts at a later pass plays it as
+ * one played through. */
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   // The bulletins earlier passes delivered, on the session's count: each world starts its own ledger empty.
   let delivered: SimEvent[] = [], passLedger: SimEvent[] = [];
-  const passInput = (pass: number): SessionInput => inputForPass(input, pass, passTicks);
-  let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
+  const passInput = (pass: number): SessionInput => inputForPass(input, pass, passTicks, delivered.flatMap((e) => e.event_id ?? []));
+  let pass = Math.floor(passOpening(input, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
   // The body acts earlier passes applied, on the session's count.
   const applied: AppliedActs[] = [];

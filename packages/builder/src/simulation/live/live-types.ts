@@ -320,6 +320,8 @@ export interface SessionSettings {
   flowDetail?: "v1";
   populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
+  /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
+  crowdHomes?: string[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
   trafficRoad?: SessionTrafficRoadMeta;
@@ -356,8 +358,8 @@ export interface SessionInput {
   minutesPerTick?: number;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
   cohortIds?: string[];
-  /** The home places the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
-  crowdHomes?: string[];
+  /** The bulletin event ids earlier days' worlds wrote, so a day's world plays on what carried over midnight. */
+  transmissionsBefore?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
 }
