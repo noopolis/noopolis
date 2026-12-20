@@ -80,6 +80,7 @@ export {
   startProfileRun,
   mindRunFiles,
   agentModels,
+  resetProfileRun,
   stopProfileRun,
   mindRunning,
   hasMindWorker,

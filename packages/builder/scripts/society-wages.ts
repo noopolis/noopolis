@@ -32,13 +32,15 @@ export function payWages(world: World, place: WorldPlace, line: WageLine = () =>
 }
 
 /** Follows the world clock (minutes of the day): each call pays every place whose payday hour passed since the last
- * call, across midnight too. The first call only sets the clock, so a run never pays for a day it did not see. */
-export function payroll(world: World, line?: WageLine): (minute: number) => void {
-  let last: number | undefined;
-  return (now) => {
-    const before = last;
+ * call, across midnight too. The first call only sets the clock, so a run never pays for a day it did not see, and so
+ * does a call whose tick went back: a jump into the past crosses no payday. */
+export function payroll(world: World, line?: WageLine): (minute: number, tick?: number) => void {
+  let last: number | undefined, lastTick: number | undefined;
+  return (now, tick) => {
+    const before = last, rewound = tick !== undefined && lastTick !== undefined && tick < lastTick;
     last = now;
-    if (before === undefined || before === now) return;
+    lastTick = tick ?? lastTick;
+    if (before === undefined || before === now || rewound) return;
     for (const place of world.places.values()) {
       const at = place.setup.wages && place.setup.wages.hour * 60;
       if (at === undefined) continue;

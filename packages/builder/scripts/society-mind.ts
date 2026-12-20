@@ -342,9 +342,11 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         || was?.meet?.[spec.id]?.text !== next.civic?.meet?.[spec.id]?.text
         || Object.keys(was?.closed ?? {}).join() !== Object.keys(next.civic?.closed ?? {}).join())) wakeNext.add(spec.id);
       transit = next.transit ?? transit;
+      const tickNow = next.tick ?? 0;
+      world.clock(tickNow);
       world.settle(before);
       const beforePay = world.record.length;
-      if (!stopped) payday(next.minute);
+      if (!stopped) payday(next.minute, tickNow);
       if (world.record.length !== beforePay) { holdings.note(); saveWallets(holdings, view.tick ?? 0); }
       for (const spec of agents) {
         const now = world.placeOf(spec.id);

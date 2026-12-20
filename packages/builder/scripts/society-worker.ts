@@ -8,10 +8,12 @@ import { startSociety, type WorldObservation } from "./society-mind.ts";
 import { portAsk, type LocalAsk } from "./society-models.ts";
 import type { RecordsCursor } from "./society-records.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
+import { saveHoldings } from "../src/simulation/live/index.ts";
 
 export type SocietyRequest =
   | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
   | { type: "society-stop" }
+  | { type: "society-reset" }
   | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }
   | { type: "ask"; id: number; op: "history" | "memories" | "councils"; agent: string }
@@ -39,9 +41,11 @@ let observation: WorldObservation | undefined, paused = false;
 /** The last society stopped, kept until the next starts so its run can still be exported. */
 let stopped: Awaited<ReturnType<typeof startSociety>> | null = null;
 let local: LocalAsk | null = null;
+/** The last society started, so a reset starts it again; and whether frames wait for the clock to come back to its start. */
+let started: Extract<SocietyRequest, { type: "society" }> | null = null, restarting = false;
 
 const isRequest = (data: unknown): data is SocietyRequest =>
-  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-pause" || data.type === "society-world" || data.type === "ask");
+  !!data && typeof data === "object" && "type" in data && (data.type === "society" || data.type === "society-stop" || data.type === "society-reset" || data.type === "society-pause" || data.type === "society-world" || data.type === "ask");
 
 async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promise<unknown> {
   const loaded = await loadSociety();
@@ -69,6 +73,9 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
 export function handleSociety(data: unknown, post: (message: object) => void, ports: readonly MessagePort[] = []): boolean {
   if (!isRequest(data)) return false;
   if (data.type === "society-world") {
+    // After a confirmed reset, frames the old session still had in flight are dropped until the clock is back at its start.
+    if (restarting && (data.observation.tick ?? 0) > 1) return true;
+    restarting = false;
     observation = data.observation;
     society?.observe(data.observation);
     return true;
@@ -85,7 +92,22 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
     society = null;
     return true;
   }
+  if (data.type === "society-reset") {
+    // A confirmed reset discards the run: its saved money goes, and the same society starts as a fresh run would.
+    const last = started;
+    if (!last) return true;
+    generation += 1;
+    society?.stop();
+    society = stopped = null;
+    observation = undefined;
+    restarting = true;
+    const mine = generation;
+    void saveHoldings(last.seed, { agents: new Map(), tills: new Map() }).catch(() => {})
+      .then(() => { if (mine === generation) handleSociety(last, post); });
+    return true;
+  }
   if (data.type === "society") {
+    started = data;
     generation += 1;
     const mine = generation;
     paused = data.paused ?? false;

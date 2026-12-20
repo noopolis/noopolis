@@ -62,18 +62,35 @@ export function paymentOf(entry: RecordEntry): Payment | undefined {
   return parsePayment({ ...entry, id: entry["payment"], buyer: entry["agent"], seller: entry["party"], amount: entry["sum"], method: entry["from"] });
 }
 
-/** Every payment in a record, in the order the world settled them, each with its session: the record's ticks only rise
- * within a session, so an entry whose tick is below the one before it opens the next. */
+/** Every payment in a record, in the order the world settled them, each with its session: the record's explicit
+ * `session` entries mark each time the clock went back (a silent rewind), so no tick arithmetic decides it. */
 export function paymentsOf(record: readonly RecordEntry[], from = 0): Payment[] {
   const out: Payment[] = [];
-  let session = 0, last = -Infinity;
+  let session = 0;
   for (const [at, entry] of record.entries()) {
-    const tick = num(entry["tick"]);
-    if (tick !== undefined) { if (tick < last) session += 1; last = tick; }
+    if (entry.kind === "session") session = num(entry["session"]) ?? session + 1;
     const payment = at >= from ? paymentOf(entry) : undefined;
     if (payment) out.push({ ...payment, session });
   }
   return out;
+}
+
+/** Where a run's money started: `design` (the design's values when the run began) or `legacy` (balances a save from
+ * before receipts were kept restored, attributed as the opening because no receipts explain them). */
+export type OpeningSource = "design" | "legacy";
+
+/** The fields of a run's `opening` entry, written once when its money starts: every account then, and where it came from.
+ * A replay starts here, never from the design as it is now, so editing the design later changes no past run. */
+export interface OpeningFields { accounts: Record<string, Account>; source: OpeningSource }
+
+const isAccount = (value: unknown): value is Account => typeof value === "object" && value !== null && "balance" in value && "owed" in value
+  && "limit" in value && typeof value.balance === "number" && typeof value.owed === "number" && typeof value.limit === "number";
+
+/** The run's opening accounts from its record, or undefined for a record without an `opening` entry. */
+export function openingOf(record: readonly RecordEntry[]): { accounts: Map<string, Account>; source: OpeningSource } | undefined {
+  const entry = record.find((each) => each.kind === "opening"), accounts = entry?.["accounts"], source = entry?.["source"];
+  if (!entry || !accounts || typeof accounts !== "object" || (source !== "design" && source !== "legacy")) return undefined;
+  return { accounts: new Map(Object.entries(accounts).flatMap(([id, account]) => (isAccount(account) ? [[id, { ...account }] as const] : []))), source };
 }
 
 /** How many payments a record holds: the count the next payment's id follows. */
@@ -99,6 +116,12 @@ export function paymentProblems(opening: ReadonlyMap<string, Account>, record: r
     if (accountChange({ from: payment.method, to: "place", sum: payment.amount }).other !== payment.amount) problems.push(payment.id + ": the till did not take the amount");
   }
   return problems;
+}
+
+/** `paymentProblems` from the run's own recorded opening; a record without one is a problem in itself. */
+export function runProblems(record: readonly RecordEntry[]): string[] {
+  const opening = openingOf(record);
+  return opening ? paymentProblems(opening.accounts, record) : ["the record has no opening entry"];
 }
 
 /** A page of payments for a reader that polls: those settled at record entries `from` on, and where the next read starts.

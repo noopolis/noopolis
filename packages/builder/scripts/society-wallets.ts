@@ -1,5 +1,7 @@
 // Restore the actual holdings, including both sides of transfers, before the next payroll or shopping errand, and the
-// run's bank entries with them: a restored till and its receipts always agree, and the next payment's id follows on.
+// run's money record with them (opening, session boundaries, bank entries): a restored till and its receipts always
+// agree, the next payment's id follows on and a replay starts from the run's own opening. A save from before the money
+// record restores its balances as a legacy opening, with no receipts made up for them.
 import { readHoldings, saveHoldings, noteHolding, type SavedHoldings } from "../src/simulation/live/index.ts";
 import { tillOf } from "@noopolis/model";
 import type { World, WorldEntry } from "./society-world.ts";
@@ -21,16 +23,23 @@ export async function restoreWallets(project: string | undefined, world: World) 
     const id = tillOf(place), account = state.tills.get(id);
     if (account) world.accounts.set(id, account);
   }
-  const bank = (state.bank ?? []).filter(isEntry);
-  state.bank = bank;
-  world.record.unshift(...bank);
-  let banked = world.record.length;
+  const ledger = (state.ledger ?? []).filter(isEntry);
+  const kept = ledger.some((entry) => entry.kind === "opening");
+  if (kept) world.record.unshift(...ledger);
+  else {
+    ledger.length = 0;
+    const accounts = Object.fromEntries([...world.accounts].map(([id, account]) => [id, { ...account }]));
+    world.log("opening", { accounts, source: state.agents.size || state.tills.size || state.bank?.length ? "legacy" : "design" });
+  }
+  delete state.bank;
+  state.ledger = ledger;
+  let banked = kept ? ledger.length : 0;
   return (holdings: Holdings, tick: number): void => {
     if (!project) return;
     let changed = false;
-    const moves = world.record.slice(banked).filter((entry) => entry.kind === "bank");
+    const moves = world.record.slice(banked).filter((entry) => MONEY.has(entry.kind));
     banked = world.record.length;
-    if (moves.length) { bank.push(...moves); changed = true; }
+    if (moves.length) { ledger.push(...moves); changed = true; }
     for (const id of world.state.keys()) {
       const holding = holdings.now(id), key = JSON.stringify(holding);
       if (last.get(id) === key) continue;
@@ -47,5 +56,6 @@ export async function restoreWallets(project: string | undefined, world: World) 
   };
 }
 
+const MONEY = new Set(["opening", "session", "bank"]);
 const isEntry = (entry: Record<string, unknown>): entry is WorldEntry =>
-  entry["kind"] === "bank" && typeof entry["tick"] === "number" && typeof entry["minute"] === "number" && typeof entry["time"] === "string";
+  typeof entry["kind"] === "string" && MONEY.has(entry["kind"]) && typeof entry["tick"] === "number" && typeof entry["minute"] === "number" && typeof entry["time"] === "string";

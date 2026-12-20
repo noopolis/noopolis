@@ -59,6 +59,7 @@ export function createWorld(options: WorldOptions) {
   const handles = atNames(options.agents);
   const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
+  let clockAt: number | undefined, sessions = 0;
   const packages = options.packages ?? [];
   // Every agent's bank account while Banking is installed, and each place's till ("place:<id>"): a payroll's opens with
   // the owner's money, one paid only by card opens at 0 on its first sale.
@@ -331,6 +332,16 @@ export function createWorld(options: WorldOptions) {
     onLine: (id: string): boolean => {
       const boarding = of(id).boarding;
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
+    },
+    /** Follows the run's clock: a tick below the last one (a jump into the past) opens the run's next session, written
+     * down at once as a `session` entry. The first call picks up a restored record's sessions and last tick. */
+    clock: (tick: number): void => {
+      if (clockAt === undefined) {
+        sessions = record.filter((entry) => entry.kind === "session").length;
+        clockAt = record.findLast((entry) => entry.kind !== "opening")?.tick;
+      }
+      if (clockAt !== undefined && tick < clockAt) log("session", { session: sessions += 1, from: clockAt });
+      clockAt = tick;
     },
     isStaff, fixed, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */

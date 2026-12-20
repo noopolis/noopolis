@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { parsePayment, paymentCount, paymentId, paymentOf, paymentsOf } from "./payments.ts";
+import { openingOf, parsePayment, paymentCount, paymentId, paymentOf, paymentsOf, runProblems } from "./payments.ts";
 
 const sale = { kind: "bank", tick: 42, minute: 495, time: "08:15", agent: "ana", from: "debit", to: "place", sum: 4, party: "place:cafe",
   payment: "pay-1", place: "cafe", item: "flat white", sellerBalance: 4, buyerBalance: 46 };
@@ -18,10 +18,19 @@ describe("payments", () => {
   });
 
   test("numbers sessions by the clock going back, and pages from an index keep them", () => {
-    const record = [sale, { kind: "arrive", tick: 43 }, { ...sale, tick: 2, payment: "pay-2" }, { ...sale, tick: 9, payment: "pay-3" }];
+    // Sessions come from the record's `session` entries only: a later tick after a jump back is still the new session.
+    const record = [sale, { kind: "arrive", tick: 43 }, { kind: "session", tick: 0, session: 1, from: 43 }, { ...sale, tick: 60, payment: "pay-2" }, { ...sale, tick: 9, payment: "pay-3" }];
     assert.deepEqual(paymentsOf(record).map((payment) => [payment.id, payment.session]), [["pay-1", 0], ["pay-2", 1], ["pay-3", 1]]);
-    assert.deepEqual(paymentsOf(record, 3).map((payment) => [payment.id, payment.session]), [["pay-3", 1]]);
+    assert.deepEqual(paymentsOf(record, 4).map((payment) => [payment.id, payment.session]), [["pay-3", 1]]);
     assert.equal(paymentCount(record), 3);
+  });
+
+  test("reads a run's opening from its record, never from the design", () => {
+    const record = [{ kind: "opening", tick: 0, source: "legacy", accounts: { ana: { balance: 50, owed: 0, limit: 0 }, bad: { balance: "x" } } }, sale];
+    assert.deepEqual([...openingOf(record)?.accounts ?? []], [["ana", { balance: 50, owed: 0, limit: 0 }]]);
+    assert.equal(openingOf(record)?.source, "legacy");
+    assert.equal(openingOf([sale]), undefined);
+    assert.deepEqual(runProblems([sale]), ["the record has no opening entry"]);
   });
 
   test("parses a payment from untrusted JSON only when every field is whole", () => {

@@ -3,12 +3,13 @@
 // both sides' standing after it. No sale leaves no payment; a repeated tick pays once; a reset starts over; a replay
 // of the record names the same payments and catches a tampered one.
 import { describe, expect, it, vi } from "vitest";
-import { openAccount, paymentProblems, paymentsOf, paymentsSince, replayAccounts, tillOf, type Item } from "@noopolis/model";
+import { openAccount, openingOf, paymentProblems, paymentsOf, paymentsSince, replayAccounts, runProblems, tillOf, type Item } from "@noopolis/model";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { bankErrand, shopErrand, useThing } from "./society-use.ts";
 import { createWorld, worldPlace, type WorldEntry } from "./society-world.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import { restoreWallets } from "./society-wallets.ts";
+import { payroll } from "./society-wages.ts";
 
 // The saved-run store, in memory: what a reload or a worker restart reads back.
 const disk = vi.hoisted(() => new Map<string, unknown>());
@@ -21,11 +22,11 @@ vi.mock("../src/simulation/live/index.ts", async (actual) => ({
 const card = (label: string): Item => ({ id: label, kind: "token", label, count: 1 });
 
 /** Brewed, a café whose counter takes cards, with Max behind it; Ana walks in with a debit card, Bo with nothing. */
-function cafe(seed = "pilot") {
+function cafe(seed = "pilot", anaBalance = 50, arrive = true) {
   const where: Record<string, Whereabouts> = { ana: { place: "cafe", moving: false }, bo: { place: "cafe", moving: false }, max: { place: "cafe", moving: false } };
   const view: WorldView = { time: "08:15", minute: 495, tick: 42, places: [], where: (id) => where[id] ?? { moving: false } };
   const agents: AgentMindSpec[] = [
-    { id: "ana", name: "Ana Lima", body: "mechanical", rules: "deterministic", voice: false, home: "home", bank: { balance: 50, creditLimit: 100 }, items: [card("debit card"), card("credit card")] },
+    { id: "ana", name: "Ana Lima", body: "mechanical", rules: "deterministic", voice: false, home: "home", bank: { balance: anaBalance, creditLimit: 100 }, items: [card("debit card"), card("credit card")] },
     { id: "bo", name: "Bo Smit", body: "mechanical", rules: "deterministic", voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } },
     { id: "max", name: "Max Weber", body: "mechanical", rules: "deterministic", voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } },
   ];
@@ -34,7 +35,8 @@ function cafe(seed = "pilot") {
       { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 6 }] } }] }, ["banking"]),
   ];
   const world = createWorld({ seed, agents, places, view, packages: ["banking"], wake: () => undefined });
-  world.settle(new Map([["ana", "street"], ["bo", "street"]]));
+  // A restored run settles after its money comes back, as the app does; `arrive` false leaves that to the test.
+  if (arrive) world.settle(new Map([["ana", "street"], ["bo", "street"]]));
   const opening = new Map(world.accounts);
   const errand = (id: string, beat: number): void => { if (!bankErrand(world, spec(id), beat, seed, () => undefined)) shopErrand(world, spec(id), beat, seed, () => undefined); };
   const spec = (id: string): AgentMindSpec => {
@@ -86,20 +88,40 @@ describe("payments in the world record", () => {
     expect(paymentProblems(opening, world.record)).toEqual([]);
   });
 
-  it("keeps ids apart when the session is reset and the clock comes back to the same tick", () => {
+  it("writes a session boundary the moment the clock goes back, so a later tick still counts as the new session", () => {
     const { world, view, opening, errand } = cafe();
+    world.clock(42);
     errand("ana", 1);
-    // A session reset sends the clock back; Ana arrives again at tick 42 and, holding her coffee, buys the cake.
+    // A jump into the past: the boundary is written before anything else happens, even if no entry follows for a while.
     Object.assign(view, { tick: 0, minute: 480, time: "08:00" });
-    world.settle(new Map([["ana", "cafe"]]));
-    Object.assign(view, { tick: 42, minute: 495, time: "08:15" });
+    world.clock(0);
+    expect(world.record.at(-1)).toMatchObject({ kind: "session", session: 1, from: 42, tick: 0 });
+    Object.assign(view, { tick: 60, minute: 500, time: "08:20" });
+    world.clock(60);
     world.settle(new Map([["ana", "street"]]));
     errand("ana", 3);
     const payments = paymentsOf(world.record);
-    expect(payments.map((payment) => [payment.id, payment.session, payment.tick, payment.item])).toEqual([["pay-1", 0, 42, "flat white"], ["pay-2", 1, 42, "cake"]]);
+    expect(payments.map((payment) => [payment.id, payment.session, payment.tick, payment.item])).toEqual([["pay-1", 0, 42, "flat white"], ["pay-2", 1, 60, "cake"]]);
     expect(paymentProblems(opening, world.record)).toEqual([]);
     expect(replayAccounts(opening, world.record)).toEqual(world.accounts);
     expect(paymentsSince(world.record, 0).payments).toEqual(payments);
+  });
+
+  it("pays no wage when the clock jumps back over payday, only when it moves forward over it", () => {
+    const { world } = cafe();
+    const place = world.places.get("cafe");
+    if (!place) throw Error("no cafe");
+    place.setup.wages = { sum: 60, hour: 7 };
+    world.accounts.set(tillOf("cafe"), { ...openAccount(), balance: 500 });
+    const crossed: string[] = [];
+    const pay = payroll(world, (staff) => crossed.push(staff));
+    pay(432, 50);
+    pay(420, 0);
+    expect(crossed).toEqual([]);
+    pay(419, 1);
+    pay(421, 2);
+    expect(crossed).toEqual(place.setup.staff);
+    expect(crossed.length).toBeGreaterThan(0);
   });
 
   it("starts a new run over and names the same payments when it is played again", () => {
@@ -125,20 +147,65 @@ describe("payments in the world record", () => {
     expect(paymentProblems(opening, twice)).toContain("payment pay-1 recorded twice");
   });
 
-  it("brings a saved run's receipts back with its balances, so a restart stays coherent and ids follow on", async () => {
+  it("brings a saved run's opening, sessions and receipts back with its balances, and replays after a design edit", async () => {
+    disk.clear();
+    const first = cafe();
+    const save = await restoreWallets("pilot", first.world);
+    first.world.clock(42);
+    first.errand("ana", 1);
+    Object.assign(first.view, { tick: 0, minute: 480, time: "08:00" });
+    first.world.clock(0);
+    save(trackHoldings(first.world, false), 42);
+    // Reopened after Ana's opening balance was edited from 50 to 80 in the design.
+    const again = cafe("pilot", 80, false);
+    await restoreWallets("pilot", again.world);
+    expect(again.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
+    expect(again.world.accounts.get("ana")?.balance).toBe(46);
+    expect(openingOf(again.world.record)?.source).toBe("design");
+    expect(openingOf(again.world.record)?.accounts.get("ana")?.balance).toBe(50);
+    Object.assign(again.view, { tick: 5, minute: 481, time: "08:01" });
+    again.world.clock(5);
+    again.world.settle(new Map([["ana", "street"], ["bo", "street"]]));
+    expect(again.world.record.filter((entry) => entry.kind === "session")).toHaveLength(1);
+    again.world.of("ana").items = again.world.of("ana").items.filter((item) => item.label !== "flat white");
+    again.world.settle(new Map([["ana", "street"]]));
+    again.errand("ana", 2);
+    expect(paymentsOf(again.world.record).map((payment) => [payment.id, payment.session, payment.sellerBalance])).toEqual([["pay-1", 0, 4], ["pay-2", 1, 8]]);
+    expect(runProblems(again.world.record)).toEqual([]);
+    expect(replayAccounts(openingOf(again.world.record)?.accounts ?? new Map(), again.world.record)).toEqual(again.world.accounts);
+  });
+
+  it("restores a save from before receipts were kept as a legacy opening, with no receipts made up", async () => {
+    disk.clear();
     const first = cafe();
     const save = await restoreWallets("pilot", first.world);
     first.errand("ana", 1);
     save(trackHoldings(first.world, false), 42);
+    const old = disk.get("pilot");
+    if (!old || typeof old !== "object") throw Error("nothing saved");
+    disk.set("pilot", { ...old, ledger: undefined, bank: [{ kind: "bank", tick: 42, minute: 495, time: "08:15", agent: "ana", from: "debit", to: "place", sum: 4, party: "place:cafe" }] });
     const again = cafe();
-    const designOpening = new Map(again.world.accounts);
     await restoreWallets("pilot", again.world);
     expect(again.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
-    expect(paymentsOf(again.world.record)).toEqual(paymentsOf(first.world.record));
-    again.world.accounts.set("bo", { ...openAccount(), balance: 50 });
-    again.world.of("bo").items = [card("debit card")];
-    again.errand("bo", 2);
-    expect(paymentsOf(again.world.record).map((payment) => [payment.id, payment.buyer, payment.sellerBalance])).toEqual([["pay-1", "ana", 4], ["pay-2", "bo", 8]]);
-    expect(paymentProblems(new Map([...designOpening, ["bo", { ...openAccount(), balance: 50 }]]), again.world.record)).toEqual([]);
+    expect(paymentsOf(again.world.record)).toEqual([]);
+    const opening = openingOf(again.world.record);
+    expect(opening?.source).toBe("legacy");
+    expect(opening?.accounts.get(tillOf("cafe"))?.balance).toBe(4);
+    expect(runProblems(again.world.record)).toEqual([]);
+  });
+
+  it("starts from the design when the saved run was discarded by a reset", async () => {
+    disk.clear();
+    const first = cafe();
+    const save = await restoreWallets("pilot", first.world);
+    first.errand("ana", 1);
+    save(trackHoldings(first.world, false), 42);
+    disk.set("pilot", { agents: new Map(), tills: new Map() });
+    const fresh = cafe(), again = cafe();
+    await restoreWallets(undefined, fresh.world);
+    await restoreWallets("pilot", again.world);
+    expect(again.world.accounts).toEqual(fresh.world.accounts);
+    expect(again.world.record).toEqual(fresh.world.record);
+    expect(openingOf(again.world.record)?.source).toBe("design");
   });
 });

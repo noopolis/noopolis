@@ -3,9 +3,10 @@ import { savedRunValue, putRunValue } from "./session-disk.ts";
 
 export interface HeldAt { tick: number; holding: Holding }
 export type HoldingHistory = Map<string, HeldAt[]>;
-/** A saved run's money: each agent's holding history, each till, and the run's `bank` record entries (payments, wages,
- * transfers) so the receipts come back with the balances they explain. */
-export interface SavedHoldings { agents: HoldingHistory; tills: Map<string, Account>; bank?: Record<string, unknown>[] }
+/** A saved run's money: each agent's holding history, each till, and the run's money record (its `opening` entry, each
+ * `session` boundary and every `bank` entry) so receipts come back with the balances they explain. `bank` is an older
+ * form without an opening; a save holding it or nothing restores as a legacy opening. */
+export interface SavedHoldings { agents: HoldingHistory; tills: Map<string, Account>; ledger?: Record<string, unknown>[]; bank?: Record<string, unknown>[] }
 
 export function noteHolding(history: HoldingHistory, id: string, tick: number, holding: Holding): void {
   const changes = history.get(id) ?? [];

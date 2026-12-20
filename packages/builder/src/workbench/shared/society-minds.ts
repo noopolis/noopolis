@@ -386,6 +386,8 @@ export function startProfileRun(project: Society, paused = false): { started: nu
   return { started: agents.length, missing, quiet };
 }
 
+/** A confirmed session reset: the run's minds and money start again as a fresh run of the same design would. */
+export const resetProfileRun = (projectId: string): void => { if (running.has(projectId)) { frames.delete(projectId); workers.get(projectId)?.postMessage({ type: "society-reset" }); } };
 /** Holds a society's minds still while the session is paused, and lets them go on when it plays. */
 export function pauseProfileRun(projectId: string, paused: boolean): void {
   if (running.has(projectId)) workers.get(projectId)?.postMessage({ type: "society-pause", paused });
