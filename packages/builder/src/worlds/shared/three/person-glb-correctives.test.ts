@@ -54,7 +54,7 @@ describe("pose correctives", () => {
       expect(() => poseCorrectives(scene, bones, [broken]), String(why)).toThrow(why);
       expect(mesh.morphTargetInfluences![0]).toBe(0);
     }
-    for (const spec of knownCorrectives) checkCorrectives(spec, 6);
+    for (const spec of knownCorrectives) checkCorrectives(spec, spec.drivers.reduce((n, d) => n + d.keys.length, 0));
   });
 });
 
