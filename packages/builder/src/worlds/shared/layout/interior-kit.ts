@@ -54,7 +54,7 @@ export function adoptStreetKit(detail: KitDetail, meshes: ReadonlyMap<string, Ki
   streetModels[detail] = meshes;
 }
 export const hasStreetKit = (detail: KitDetail): boolean => !!streetModels[detail];
-let version = 0;
+let version = 0, standIns = 0;
 
 /** Hands layout the kit's models at one level of detail; floors laid out from now on draw them. */
 export function adoptInteriorKit(detail: KitDetail, meshes: ReadonlyMap<string, KitMesh>): void {
@@ -62,7 +62,7 @@ export function adoptInteriorKit(detail: KitDetail, meshes: ReadonlyMap<string, 
   version++;
 }
 /** How many kit files layout holds: a floor laid out at an earlier count may show stand-ins or far models. */
-export const interiorKitVersion = (): number => version;
+export const interiorKitVersion = (): number => standIns ? 0 : version;
 /** Whether a level of detail is in. */
 export const hasInteriorKit = (detail: KitDetail = "near"): boolean => !!models[detail];
 
@@ -75,7 +75,23 @@ export function useKitDetail(detail: KitDetail): KitDetail {
   return before;
 }
 
+/** Lays out with every kit fixture as its stand-in, whatever a view has loaded. Where people stand and walk is read
+ * this way, so a session compiled on a page that has drawn a cutaway is the one compiled before it or in a worker. */
+export function withStandIns<T>(build: () => T): T {
+  standIns++;
+  try { return build(); } finally { standIns--; }
+}
+/** The same for work in steps: each step runs with stand-ins only. */
+export function* standInSteps<T, Y>(steps: Generator<Y, T, void>): Generator<Y, T, void> {
+  for (;;) {
+    const step = withStandIns(() => steps.next());
+    if (step.done) return step.value;
+    yield step.value;
+  }
+}
+
 function meshOf(name: string, detail: KitDetail): KitMesh | undefined {
+  if (standIns) return undefined;
   const source = name in street.fixtures ? streetModels : models;
   const own = source[detail]?.get(`${name}/${detail}`);
   if (own) return own;

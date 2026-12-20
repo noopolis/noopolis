@@ -6,6 +6,7 @@ import { indoorWalk, passageOf, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
 import type { BuildingLayout, BuildingRoom } from "./building-layout.ts";
 import { anchorsOnly } from "./city-solids.ts";
+import { standInSteps, withStandIns } from "./interior-kit.ts";
 import { walkable } from "./floor-architecture.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import { commonAreaGroup, householdMeals, type HomeMoment } from "@noopolis/model";
@@ -69,11 +70,12 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const key = building.id + "/" + floor;
     let scene = interiors.get(key);
     if (!scene) {
-      // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
-      const drawn = yield* floorInPlanInSteps(building, floor, anchorsOnly);
+      // Floors, seats and guest places are worked out in the building's plan, with the kit's stand-ins; anchors leave it
+      // turned into the world.
+      const drawn = yield* standInSteps(floorInPlanInSteps(building, floor, anchorsOnly));
       // A floor asked for at once meanwhile keeps the one it got. Guest places read only where the floor is, not its light.
       scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, function* () {
-        return (yield* floorInPlanInSteps(building, floor, undefined, false)).faces;
+        return (yield* standInSteps(floorInPlanInSteps(building, floor, undefined, false))).faces;
       }) };
       interiors.set(key, scene);
     }
@@ -266,11 +268,11 @@ export function buildingLocator(b: BuildingLayout, project: Society,
   const readFloor = (index: number): GuestFloor<BuildingScene> => {
     let scene = floors.get(index);
     if (!scene) {
-      const floor = buildingFloor(b, index, { embedded: true, mesh: anchorsOnly }), deck = .57 + index * b.story;
+      const floor = withStandIns(() => buildingFloor(b, index, { embedded: true, mesh: anchorsOnly })), deck = .57 + index * b.story;
       const walk: BuildingScene = {
         ...projectWalkFloor(walkable(floor), index, deck + .16, 1, ([x, y, z]) => [x, deck + y, z]), seats: floor.seats,
       };
-      scene = { ...walk, guestArea: floorVisitorSpaces(walk, () => inOneStep(() => buildingFloor(b, index, { embedded: true }).mesh.faces
+      scene = { ...walk, guestArea: floorVisitorSpaces(walk, () => inOneStep(() => withStandIns(() => buildingFloor(b, index, { embedded: true })).mesh.faces
         .map(face => ({ ...face, points: face.points.map(([x = 0, y = 0, z = 0]): Point3 => [x, y + deck, z]) })))) };
       floors.set(index, scene);
     }
