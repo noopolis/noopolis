@@ -157,4 +157,55 @@ describe("the 24 hour window in a replay and across a reload", () => {
       assert.equal(stats(run(52))?.partial, false, "a page that read the run from tick 0 has the whole window");
     });
   });
+
+  describe("which ticks of the rolling window were never read", () => {
+    const at = (tick: number, place = "home") => ({ tick, time: "", agents: ["a", "b"].map((id): ReadingAgent => ({ id, place, moving: false })), vitals: { a: vit.a!, b: vit.b! }, tickMinutes: 10 });
+    const keep = (store: PlaceReadingStore) => JSON.parse(JSON.stringify(store.exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+    const reopen = (saved: ReturnType<typeof keep> | undefined, tick: number, place = "home") => {
+      const store = new PlaceReadingStore();
+      if (saved) store.importWindows(saved, tick);
+      store.ingest(at(tick, place));
+      return store;
+    };
+    const partial = (store: PlaceReadingStore, place = "home", tick?: number) => (tick === undefined ? store.of(place)?.window.stats(store.minute!) : placeAsOf(store.of(place), tick)?.window.stats(0))?.partial;
+    const gap = (to: number) => { const first = new PlaceReadingStore(); for (let t = 0; t <= 5; t++) first.ingest(at(t)); return reopen(keep(first), to); };
+
+    test("a replay before the gap is whole, a reload with no gap is whole, and the warning ends the tick the gap leaves the window", () => {
+      const second = gap(16);
+      assert.equal(partial(second), true, "ticks 6 to 15 were never read");
+      assert.equal(partial(second, "home", 4), false, "a replay ending at tick 4 has nothing missing");
+      assert.equal(partial(second, "home", 6), true, "a window ending at tick 6 holds the first missing tick");
+      const adjacent = new PlaceReadingStore();
+      for (let t = 0; t <= 5; t++) adjacent.ingest(at(t));
+      assert.equal(partial(reopen(keep(adjacent), 6)), false, "reloaded at the very next tick: nothing was missed");
+      assert.equal(partial(reopen(keep(adjacent), 5)), false, "reloaded at the saved tick");
+      const third = reopen(keep(second), 16);
+      for (let t = 17; t <= 158; t++) third.ingest(at(t));
+      assert.equal(partial(third), true, "tick 15 is still inside the 24 hours ending at tick 158");
+      third.ingest(at(159));
+      assert.equal(partial(third), false, "and at tick 159 it is not");
+    });
+    test("a place that was not in the stale save is flagged too, because the missing ticks belong to the run", () => {
+      const first = new PlaceReadingStore();
+      for (let t = 0; t <= 5; t++) first.ingest(at(t));
+      assert.equal(partial(reopen(keep(first), 16, "shop"), "shop"), true);
+    });
+    test("two separate gaps are both kept through repeated reloads, missing storage adds its own, and a reset forgets them all", () => {
+      const first = new PlaceReadingStore();
+      for (let t = 0; t <= 5; t++) first.ingest(at(t));
+      const second = reopen(keep(first), 16);
+      for (let t = 17; t <= 20; t++) second.ingest(at(t));
+      const third = reopen(keep(second), 40);
+      assert.deepEqual(third.unread.intervals, [[6, 15], [21, 39]], "the first gap and a second, apart");
+      const fourth = reopen(keep(third), 40);
+      assert.deepEqual(fourth.unread.intervals, [[6, 15], [21, 39]], "a reload with no new gap changes nothing");
+      const lost = reopen(undefined, 60);
+      assert.deepEqual(lost.unread.intervals, [[0, 59]], "no saved readings at all: every earlier tick is unread");
+      assert.equal(partial(lost), true);
+      fourth.ingest(at(0));
+      assert.equal(fourth.resets, 1);
+      assert.deepEqual(fourth.unread.intervals, [], "a reset starts a run with nothing missing");
+      assert.equal(partial(fourth), false);
+    });
+  });
 });

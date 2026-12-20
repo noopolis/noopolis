@@ -11,15 +11,13 @@ export const MAX_ENTRIES = 17_280;
 interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number>; /** Who was in the group, and who of them at or below each threshold, so a replay can count the people up to its tick. */ ids: readonly string[]; lowIds: Record<HealthThreshold, readonly string[]> }
 /** An entry as saved with a page that may reopen: people are named by their place in `people`. */
 export interface SavedEntry { tick: number; minute: number; n: number; mood: number; ids: number[]; low: [number[], number[], number[]] }
-export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null; /** The newest minute of a stretch no page read before this save (null: none), carried across every reopen until it leaves the 24 hours. */ unreadEnd?: number | null }
+export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null }
 export interface WindowStats {
   samples: number; ticks: number; value: number;
   /** Ticks one entry may span: 1 is exact to the tick. */
   resolution: number;
-  /** True when the window asked for 24 hours but the page only observed part of them (a reopened page whose saved readings were not kept): the figure covers less than it says. */
+  /** True when a tick inside this window was never read by any page (a reopened page whose saved readings were not kept): the figure covers less than it says. */
   partial: boolean;
-  /** The simulated minute the page's own observation of this run began, for saying what a partial window covers. */
-  sinceMinute: number;
 }
 
 /** Minutes are rounded to a microminute so a 5 second tick (a twelfth of a minute) compares equal to itself however it was computed. */
@@ -42,13 +40,34 @@ export function combineWindows(parts: readonly WindowView[]): WindowView {
     stats(now) {
       const all = parts.flatMap((p) => p.stats(now) ?? []);
       const samples = all.reduce((n, x) => n + x.samples, 0);
-      return samples > 0 ? { samples, ticks: all.reduce((n, x) => n + x.ticks, 0), value: all.reduce((n, x) => n + x.value * x.samples, 0) / samples, resolution: Math.max(...all.map((x) => x.resolution)), partial: all.some((x) => x.partial), sinceMinute: Math.min(...all.map((x) => x.sinceMinute)) } : null;
+      return samples > 0 ? { samples, ticks: all.reduce((n, x) => n + x.ticks, 0), value: all.reduce((n, x) => n + x.value * x.samples, 0) / samples, resolution: Math.max(...all.map((x) => x.resolution)), partial: all.some((x) => x.partial) } : null;
     },
     lowShare: (t, now) => parts.reduce((sum, p) => { const s = p.lowShare(t, now); return { low: sum.low + s.low, of: sum.of + s.of }; }, { low: 0, of: 0 }),
     distinct: (now) => new Set(parts.flatMap((p) => [...p.distinct(now)])),
     distinctLow: (t, now) => new Set(parts.flatMap((p) => [...p.distinctLow(t, now)])),
     at: (tick) => combineWindows(parts.map((p) => p.at(tick))),
   };
+}
+
+/** Ticks no page ever read, as [first, last] runs: the run's own record of where its observation has holes (store-wide, so every place shares it). */
+export class UnreadTicks {
+  intervals: [number, number][] = [];
+  add(first: number, last: number): void {
+    if (last < first) return;
+    this.intervals.push([first, last]);
+    this.intervals.sort((a, b) => a[0] - b[0]);
+    const merged: [number, number][] = [];
+    for (const [a, b] of this.intervals) {
+      const top = merged.at(-1);
+      if (top && a <= top[1] + 1) top[1] = Math.max(top[1], b); else merged.push([a, b]);
+    }
+    this.intervals = merged;
+  }
+  /** Whether any unread tick falls in first..last. */
+  overlaps(first: number, last: number): boolean {
+    return this.intervals.some(([a, b]) => a <= last && b >= first);
+  }
+  clear(): void { this.intervals = []; }
 }
 
 export class PlaceWindow implements WindowView {
@@ -58,11 +77,9 @@ export class PlaceWindow implements WindowView {
   private mood = 0;
   private low = zeroLow();
   private resolution = 1;
-  /** The first tick this page observed of the run (0 from the start, later when a reopened page kept nothing), and the minutes a tick stands for. */
-  observedFrom = 0;
+  /** The run's unread ticks, shared by every place of the store. */
+  unread = new UnreadTicks();
   private perTick = 0;
-  /** The newest minute of a stretch this page never read (readings between a save and a reopen), or -Infinity when none. */
-  private unreadEnd = -Infinity;
   /** The newest minute whose entry left the window as too old: a replay needing anything at or before it has lost part of its 24 hours. */
   private dropped = -Infinity;
   /** The simulated minute each person was last seen in a group, and last seen at or below each threshold. */
@@ -142,14 +159,14 @@ export class PlaceWindow implements WindowView {
   /** The mood average over the window ending at `now` (a simulated minute), or null with nothing in it. */
   stats(now: number): WindowStats | null {
     this.trim(now);
-    return this.n > 0 ? { samples: this.n, ticks: this.entries.length - this.head, value: this.mood / this.n, resolution: this.resolution, ...this.coverage(now) } : null;
+    return this.n > 0 ? { samples: this.n, ticks: this.entries.length - this.head, value: this.mood / this.n, resolution: this.resolution, partial: this.partialAt(this.perTick > 0 ? Math.round(now / this.perTick) : 0) } : null;
   }
 
-  /** Whether the 24 hours ending at `now` reach back before this page began observing the run. */
-  private coverage(now: number): { partial: boolean; sinceMinute: number } {
-    const sinceMinute = snap(this.observedFrom * this.perTick);
-    const cutoff = snap(now - WINDOW_MINUTES);
-    return { partial: (this.observedFrom > 0 && this.perTick > 0 && sinceMinute > cutoff) || this.unreadEnd > cutoff, sinceMinute };
+  /** Whether any tick of the 24 hours ending at tick `end` was never read by any page. */
+  private partialAt(end: number): boolean {
+    if (this.perTick <= 0) return false;
+    const first = Math.max(0, Math.floor((snap(end * this.perTick) - WINDOW_MINUTES) / this.perTick + 1e-9) + 1);
+    return this.unread.overlaps(first, end);
   }
 
   /** Person readings at or below the threshold in the window, over person readings. */
@@ -176,12 +193,12 @@ export class PlaceWindow implements WindowView {
     const lost = this.dropped > cutoff;
     const inside = lost ? [] : upTo.filter((e) => e.minute > cutoff);
     const resolution = this.resolution;
-    const coverage = (now: number): { partial: boolean; sinceMinute: number } => this.coverage(now);
+    const partial = this.partialAt(tick);
     const people = (pick: (e: Entry) => readonly string[]): Set<string> => new Set(inside.flatMap(pick));
     const view: WindowView = {
       stats: () => {
         const n = inside.reduce((sum, e) => sum + e.n, 0);
-        return n > 0 ? { samples: n, ticks: inside.length, value: inside.reduce((sum, e) => sum + e.mood, 0) / n, resolution, ...coverage(end ?? 0) } : null;
+        return n > 0 ? { samples: n, ticks: inside.length, value: inside.reduce((sum, e) => sum + e.mood, 0) / n, resolution, partial } : null;
       },
       lowShare: (t) => ({ low: inside.reduce((sum, e) => sum + e.low[t], 0), of: inside.reduce((sum, e) => sum + e.n, 0) }),
       distinct: () => people((e) => e.ids),
@@ -196,19 +213,15 @@ export class PlaceWindow implements WindowView {
     const people: string[] = [], index = new Map<string, number>();
     const ref = (id: string): number => { let at = index.get(id); if (at === undefined) { at = people.length; people.push(id); index.set(id, at); } return at; };
     const entries = this.entries.slice(this.head).map((e): SavedEntry => ({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids.map(ref), low: [e.lowIds[30].map(ref), e.lowIds[44].map(ref), e.lowIds[60].map(ref)] }));
-    return { people, resolution: this.resolution, entries, dropped: Number.isFinite(this.dropped) ? this.dropped : null, unreadEnd: Number.isFinite(this.unreadEnd) ? this.unreadEnd : null };
+    return { people, resolution: this.resolution, entries, dropped: Number.isFinite(this.dropped) ? this.dropped : null };
   }
 
   /** Puts a saved window back into an empty one, keeping only the entries read by `tick`. Anything else is dropped, never repaired. */
-  restore(saved: SavedWindow, tick: number, tickMinutes: number, observedFrom: number, savedUntil: number): void {
+  restore(saved: SavedWindow, tick: number, tickMinutes: number): void {
     if (this.entries.length - this.head > 0) return;
     const nowMinute = snap(tick * tickMinutes);
-    this.observedFrom = observedFrom;
     if (typeof saved.dropped === "number") this.dropped = Math.max(this.dropped, saved.dropped);
     this.perTick = tickMinutes;
-    // Ticks between the save and the reopened moment were never read by any page: part of the window is unread.
-    if (typeof saved.unreadEnd === "number") this.unreadEnd = Math.max(this.unreadEnd, saved.unreadEnd);
-    if (savedUntil < tick) this.unreadEnd = snap(tick * tickMinutes);
     const cutoff = snap(nowMinute - WINDOW_MINUTES);
     const name = (i: number): string | undefined => saved.people[i];
     const names = (list: readonly number[]): string[] => list.flatMap((i) => name(i) ?? []);

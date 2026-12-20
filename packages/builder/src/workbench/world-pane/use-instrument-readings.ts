@@ -71,7 +71,7 @@ export function loadWindows(projectId: string): SavedWindows | undefined {
         if (!index(l30) || !index(l44) || !index(l60)) return undefined;
         entries.push({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids, low: [l30, l44, l60] });
       }
-      places[id] = { people, resolution: w.resolution, entries, dropped: num(w.dropped) ? w.dropped : null, unreadEnd: num(w.unreadEnd) ? w.unreadEnd : null };
+      places[id] = { people, resolution: w.resolution, entries, dropped: num(w.dropped) ? w.dropped : null };
     }
     const visits: NonNullable<SavedWindows["visits"]> = {};
     if (isRecord(raw.visits)) {
@@ -99,7 +99,9 @@ export function loadWindows(projectId: string): SavedWindows | undefined {
         series[id] = { mood, low: { 30: a, 44: b, 60: c } };
       }
     }
-    return { tickMinutes: raw.tickMinutes, lastTick: raw.lastTick, ...(num(raw.firstTick) && { firstTick: raw.firstTick }), places, visits, series };
+    const unread: [number, number][] = [];
+    if (Array.isArray(raw.unread)) for (const x of raw.unread) { if (!Array.isArray(x) || x.length !== 2 || !num(x[0]) || !num(x[1])) return undefined; unread.push([x[0], x[1]]); }
+    return { tickMinutes: raw.tickMinutes, lastTick: raw.lastTick, unread, ...(num(raw.firstTick) && { firstTick: raw.firstTick }), places, visits, series };
   } catch { return undefined; }
 }
 
