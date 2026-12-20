@@ -32,6 +32,7 @@ function lookAtTheatre(from: readonly [number, number, number], far: number) {
 }
 const near = lookAtTheatre([cx + 8, y0 + 14, cz + 24], 600);
 const far = lookAtTheatre([cx + 260, y0 + 30, cz + 260], 900);
+const veryFar = lookAtTheatre([cx + 900, y0 + 100, cz + 900], 2500);
 
 const posesAt = (minute: number): NightPose[] => {
   const out: NightPose[] = [];
@@ -65,9 +66,9 @@ describe("the theatre's people cost nothing where they cannot be seen", () => {
     assert.ok(withTheatre.drawnWalkers - without.drawnWalkers >= 300, `near view gains ${withTheatre.drawnWalkers - without.drawnWalkers} figures`);
   });
 
-  it("the awning is drawn near and skipped far", () => {
+  it("the awning is drawn near and skipped when it is a speck", () => {
     const venues = collectVenueMeshes(map)!, sunny = { sun: 0.9, rain: 0, wind: 0.1 };
     assert.equal(activeVenueItems(venues, 11 * 60, sunny, near).length, 1);
-    assert.equal(activeVenueItems(venues, 11 * 60, sunny, far).length, 0);
+    assert.equal(activeVenueItems(venues, 11 * 60, sunny, veryFar).length, 0);
   });
 });

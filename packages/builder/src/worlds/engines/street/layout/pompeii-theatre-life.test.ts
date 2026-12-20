@@ -175,7 +175,7 @@ test("poses come out only for Pompeii and only at the scheduled hours", () => {
 });
 
 test("the Odeon stays roofed at every hour", () => {
-  assert.equal(VENUES.odeon.roofed, true);
+  assert.equal(VENUES["odeon"]?.roofed, true);
   for (let minute = 0; minute < 1440; minute += 5) {
     const s = venueState("odeon", { minute, warm: true });
     assert.equal(s.roofed, true);
