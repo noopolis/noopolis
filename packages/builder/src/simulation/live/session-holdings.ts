@@ -3,7 +3,9 @@ import { savedRunValue, putRunValue } from "./session-disk.ts";
 
 export interface HeldAt { tick: number; holding: Holding }
 export type HoldingHistory = Map<string, HeldAt[]>;
-export interface SavedHoldings { agents: HoldingHistory; tills: Map<string, Account> }
+/** A saved run's money: each agent's holding history, each till, and the run's `bank` record entries (payments, wages,
+ * transfers) so the receipts come back with the balances they explain. */
+export interface SavedHoldings { agents: HoldingHistory; tills: Map<string, Account>; bank?: Record<string, unknown>[] }
 
 export function noteHolding(history: HoldingHistory, id: string, tick: number, holding: Holding): void {
   const changes = history.get(id) ?? [];

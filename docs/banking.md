@@ -63,10 +63,13 @@ while installed (*entity component system*, *progressive disclosure*).
    `replayAccounts(opening, record)` rebuilds every account from the record alone with the same `accountChange`,
    and refuses a record that breaks the rules.
    A sale into a place's till is also a payment (`noopolis.payment.v1`, `bundles/payments.ts`): its `bank` entry carries
-   a `payment` id (`pay-<tick>-<buyer>-<n>`, stable under replay), the `place`, the `item` and both sides after it
-   (`sellerBalance`, `buyerBalance`, `buyerOwed` on credit). `paymentsOf` reads only those entries, never presence or
-   needs; `paymentProblems` replays them against the accounts. The page reads them with `readPayments` (worker op
-   `payments`, paged by record index, restarting when the run id changes).
+   a `payment` id (`pay-<n>`, the run's n-th payment, stable under replay), the `place`, the `item` and both sides after
+   it (`sellerBalance`, `buyerBalance`, `buyerOwed` on credit). `paymentsOf` reads only those entries, never presence or
+   needs, and numbers each payment's `session` (one more each time the record's clock goes back). `paymentProblems`
+   replays them against the accounts. Money belongs to the run, not the clock: a session reset keeps balances and
+   receipts, and a saved run restores its `bank` entries with its tills and holdings (`society-wallets.ts`), so the
+   receipts always explain the balances. The page reads them with `readPayments` (worker op `payments`, paged by record
+   index, restarting when the run id changes); its `banking` flag tells a run without Banking from one with no sale.
 11. **Editor.** Cards show in the inventory with their own icons (`card`, `credit`). The agent's Tools tab shows a Bank
    section only while Banking is installed: opening balance, debit and credit card switches (which add and remove the
    card items) and the credit limit. Every place but a home shows a Money section in its own Tools tab

@@ -1,7 +1,8 @@
-// Restore the actual holdings, including both sides of transfers, before the next payroll or shopping errand.
+// Restore the actual holdings, including both sides of transfers, before the next payroll or shopping errand, and the
+// run's bank entries with them: a restored till and its receipts always agree, and the next payment's id follows on.
 import { readHoldings, saveHoldings, noteHolding, type SavedHoldings } from "../src/simulation/live/index.ts";
 import { tillOf } from "@noopolis/model";
-import type { World } from "./society-world.ts";
+import type { World, WorldEntry } from "./society-world.ts";
 import type { Holdings } from "./society-loadout.ts";
 
 export async function restoreWallets(project: string | undefined, world: World) {
@@ -20,9 +21,16 @@ export async function restoreWallets(project: string | undefined, world: World) 
     const id = tillOf(place), account = state.tills.get(id);
     if (account) world.accounts.set(id, account);
   }
+  const bank = (state.bank ?? []).filter(isEntry);
+  state.bank = bank;
+  world.record.unshift(...bank);
+  let banked = world.record.length;
   return (holdings: Holdings, tick: number): void => {
     if (!project) return;
     let changed = false;
+    const moves = world.record.slice(banked).filter((entry) => entry.kind === "bank");
+    banked = world.record.length;
+    if (moves.length) { bank.push(...moves); changed = true; }
     for (const id of world.state.keys()) {
       const holding = holdings.now(id), key = JSON.stringify(holding);
       if (last.get(id) === key) continue;
@@ -38,3 +46,6 @@ export async function restoreWallets(project: string | undefined, world: World) 
     if (changed) void saveHoldings(project, state).catch(() => {});
   };
 }
+
+const isEntry = (entry: Record<string, unknown>): entry is WorldEntry =>
+  entry["kind"] === "bank" && typeof entry["tick"] === "number" && typeof entry["minute"] === "number" && typeof entry["time"] === "string";

@@ -382,8 +382,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),
       ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
-    /** Settled payments (`noopolis.payment.v1`) from world entry `from` on, for Spending and What if readers. */
-    payments: (from: number) => ({ run: capture.runId, ...paymentsSince(world.record, from) }),
+    /** Settled payments (`noopolis.payment.v1`) from world entry `from` on, for Spending and What if readers; `banking`
+     * says whether this run moves money at all, so no sales and no Banking read apart. */
+    payments: (from: number) => ({ run: capture.runId, banking: packages.includes("banking"), ...paymentsSince(world.record, from) }),
     /** One world entry whole, such as a model call with its prompt. */
     record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };

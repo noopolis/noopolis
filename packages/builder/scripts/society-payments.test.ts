@@ -2,11 +2,21 @@
 // Brewed's counter, and the world record carries the settled payment with a stable id, its time, place and amount and
 // both sides' standing after it. No sale leaves no payment; a repeated tick pays once; a reset starts over; a replay
 // of the record names the same payments and catches a tampered one.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openAccount, paymentProblems, paymentsOf, paymentsSince, replayAccounts, tillOf, type Item } from "@noopolis/model";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { bankErrand, shopErrand, useThing } from "./society-use.ts";
 import { createWorld, worldPlace, type WorldEntry } from "./society-world.ts";
+import { trackHoldings } from "./society-loadout.ts";
+import { restoreWallets } from "./society-wallets.ts";
+
+// The saved-run store, in memory: what a reload or a worker restart reads back.
+const disk = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../src/simulation/live/index.ts", async (actual) => ({
+  ...await actual<typeof import("../src/simulation/live/index.ts")>(),
+  readHoldings: async (id: string) => structuredClone(disk.get(id)),
+  saveHoldings: async (id: string, state: unknown) => { disk.set(id, structuredClone(state)); },
+}));
 
 const card = (label: string): Item => ({ id: label, kind: "token", label, count: 1 });
 
@@ -41,7 +51,7 @@ describe("payments in the world record", () => {
     errand("ana", 1);
     const payments = paymentsOf(world.record);
     expect(payments).toEqual([{
-      id: "pay-42-ana-1", tick: 42, minute: 495, time: "08:15", place: "cafe", buyer: "ana", seller: tillOf("cafe"),
+      id: "pay-1", session: 0, tick: 42, minute: 495, time: "08:15", place: "cafe", buyer: "ana", seller: tillOf("cafe"),
       amount: 4, method: "debit", item: "flat white", sellerBalance: 4, buyerBalance: 46, buyerOwed: undefined,
     }]);
     expect(world.accounts.get("ana")?.balance).toBe(46);
@@ -67,20 +77,36 @@ describe("payments in the world record", () => {
     errand("ana", 1);
     errand("ana", 1);
     errand("ana", 2);
-    expect(paymentsOf(world.record).map((payment) => payment.id)).toEqual(["pay-42-ana-1"]);
+    expect(paymentsOf(world.record).map((payment) => payment.id)).toEqual(["pay-1"]);
     world.of("ana").spot = "counter";
     expect(useThing(world, "ana", "card reader", "pay for cake by credit card", () => undefined)).toBe("Done: pay for cake by credit card.");
     const [first, second] = paymentsOf(world.record);
-    expect([first?.id, second?.id]).toEqual(["pay-42-ana-1", "pay-42-ana-2"]);
+    expect([first?.id, second?.id]).toEqual(["pay-1", "pay-2"]);
     expect(second).toMatchObject({ method: "credit", amount: 6, sellerBalance: 10, buyerBalance: 46, buyerOwed: 6 });
     expect(paymentProblems(opening, world.record)).toEqual([]);
   });
 
-  it("starts over after a reset and names the same payments when the run is played again", () => {
+  it("keeps ids apart when the session is reset and the clock comes back to the same tick", () => {
+    const { world, view, opening, errand } = cafe();
+    errand("ana", 1);
+    // A session reset sends the clock back; Ana arrives again at tick 42 and, holding her coffee, buys the cake.
+    Object.assign(view, { tick: 0, minute: 480, time: "08:00" });
+    world.settle(new Map([["ana", "cafe"]]));
+    Object.assign(view, { tick: 42, minute: 495, time: "08:15" });
+    world.settle(new Map([["ana", "street"]]));
+    errand("ana", 3);
+    const payments = paymentsOf(world.record);
+    expect(payments.map((payment) => [payment.id, payment.session, payment.tick, payment.item])).toEqual([["pay-1", 0, 42, "flat white"], ["pay-2", 1, 42, "cake"]]);
+    expect(paymentProblems(opening, world.record)).toEqual([]);
+    expect(replayAccounts(opening, world.record)).toEqual(world.accounts);
+    expect(paymentsSince(world.record, 0).payments).toEqual(payments);
+  });
+
+  it("starts a new run over and names the same payments when it is played again", () => {
     const first = cafe();
     first.errand("ana", 1);
     const page = paymentsSince(first.world.record, 0);
-    expect(page.payments.map((payment) => payment.id)).toEqual(["pay-42-ana-1"]);
+    expect(page.payments.map((payment) => payment.id)).toEqual(["pay-1"]);
     expect(paymentsSince(first.world.record, page.next).payments).toEqual([]);
     const again = cafe();
     expect(paymentsSince(again.world.record, page.next)).toMatchObject({ from: 0, payments: [] });
@@ -94,8 +120,25 @@ describe("payments in the world record", () => {
     const sale = world.record.find((entry) => entry.kind === "bank");
     expect(sale).toBeDefined();
     const tampered: WorldEntry[] = world.record.map((entry) => (entry === sale ? { ...entry, sellerBalance: 40 } : entry));
-    expect(paymentProblems(opening, tampered)).toEqual(["pay-42-ana-1: till holds 4, payment says 40"]);
+    expect(paymentProblems(opening, tampered)).toEqual(["pay-1: till holds 4, payment says 40"]);
     const twice: WorldEntry[] = [...world.record, ...(sale ? [sale] : [])];
-    expect(paymentProblems(opening, twice)).toContain("payment pay-42-ana-1 recorded twice");
+    expect(paymentProblems(opening, twice)).toContain("payment pay-1 recorded twice");
+  });
+
+  it("brings a saved run's receipts back with its balances, so a restart stays coherent and ids follow on", async () => {
+    const first = cafe();
+    const save = await restoreWallets("pilot", first.world);
+    first.errand("ana", 1);
+    save(trackHoldings(first.world, false), 42);
+    const again = cafe();
+    const designOpening = new Map(again.world.accounts);
+    await restoreWallets("pilot", again.world);
+    expect(again.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
+    expect(paymentsOf(again.world.record)).toEqual(paymentsOf(first.world.record));
+    again.world.accounts.set("bo", { ...openAccount(), balance: 50 });
+    again.world.of("bo").items = [card("debit card")];
+    again.errand("bo", 2);
+    expect(paymentsOf(again.world.record).map((payment) => [payment.id, payment.buyer, payment.sellerBalance])).toEqual([["pay-1", "ana", 4], ["pay-2", "bo", 8]]);
+    expect(paymentProblems(new Map([...designOpening, ["bo", { ...openAccount(), balance: 50 }]]), again.world.record)).toEqual([]);
   });
 });

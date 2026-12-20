@@ -11,8 +11,12 @@ export type PaidBy = "cash" | "debit" | "credit";
 
 /** One settled purchase: who paid which place's till how much, when, and what each side holds after it. */
 export interface Payment {
-  /** Stable within a run: `pay-<tick>-<buyer>-<n>`, the buyer's n-th payment of that tick, so a replay names it again. */
+  /** `pay-<n>`: the run's n-th payment, in record order. Unique for the whole run, through session resets and a restored
+   * run, and the same when the run is played again. */
   id: string;
+  /** Which session of the run it settled in: 0, then one more each time the clock went back (a session reset). Ticks
+   * repeat across sessions; ids never do. */
+  session: number;
   tick: number;
   /** Minutes since midnight and the clock text of the tick it settled on. */
   minute: number;
@@ -34,8 +38,8 @@ export interface Payment {
 /** The fields a sale adds to its `bank` entry. */
 export type PaymentFields = Pick<Payment, "item" | "sellerBalance" | "buyerBalance" | "buyerOwed"> & { payment: string; place: string };
 
-/** The id of a buyer's next payment this tick, given how many it already made this tick. */
-export const paymentId = (tick: number, buyer: string, madeThisTick: number): string => "pay-" + tick + "-" + buyer + "-" + (madeThisTick + 1);
+/** The id of a run's next payment, given how many it settled before. */
+export const paymentId = (settledBefore: number): string => "pay-" + (settledBefore + 1);
 
 type RecordEntry = { kind: string } & Readonly<Record<string, unknown>>;
 const isMethod = (value: unknown): value is PaidBy => value === "cash" || value === "debit" || value === "credit";
@@ -46,10 +50,10 @@ const str = (value: unknown): string | undefined => (typeof value === "string" &
 export function parsePayment(row: Readonly<Record<string, unknown>>): Payment | undefined {
   const id = str(row["id"]), place = str(row["place"]), buyer = str(row["buyer"]), seller = str(row["seller"]);
   const amount = num(row["amount"]), tick = num(row["tick"]), minute = num(row["minute"]), time = str(row["time"]);
-  const sellerBalance = num(row["sellerBalance"]), buyerBalance = num(row["buyerBalance"]), method = row["method"];
+  const sellerBalance = num(row["sellerBalance"]), buyerBalance = num(row["buyerBalance"]), method = row["method"], session = num(row["session"]) ?? 0;
   if (!id || !place || !buyer || !seller || seller !== tillOf(place) || amount === undefined || amount <= 0 || tick === undefined
     || minute === undefined || time === undefined || sellerBalance === undefined || buyerBalance === undefined || !isMethod(method)) return undefined;
-  return { id, tick, minute, time, place, buyer, seller, amount, method, item: str(row["item"]), sellerBalance, buyerBalance, buyerOwed: num(row["buyerOwed"]) };
+  return { id, session, tick, minute, time, place, buyer, seller, amount, method, item: str(row["item"]), sellerBalance, buyerBalance, buyerOwed: num(row["buyerOwed"]) };
 }
 
 /** The payment a record entry settled, or undefined for any other entry (wages, transfers, withdrawals, arrivals). */
@@ -58,8 +62,22 @@ export function paymentOf(entry: RecordEntry): Payment | undefined {
   return parsePayment({ ...entry, id: entry["payment"], buyer: entry["agent"], seller: entry["party"], amount: entry["sum"], method: entry["from"] });
 }
 
-/** Every payment in a record, in the order the world settled them. */
-export const paymentsOf = (record: readonly RecordEntry[]): Payment[] => record.flatMap((entry) => paymentOf(entry) ?? []);
+/** Every payment in a record, in the order the world settled them, each with its session: the record's ticks only rise
+ * within a session, so an entry whose tick is below the one before it opens the next. */
+export function paymentsOf(record: readonly RecordEntry[], from = 0): Payment[] {
+  const out: Payment[] = [];
+  let session = 0, last = -Infinity;
+  for (const [at, entry] of record.entries()) {
+    const tick = num(entry["tick"]);
+    if (tick !== undefined) { if (tick < last) session += 1; last = tick; }
+    const payment = at >= from ? paymentOf(entry) : undefined;
+    if (payment) out.push({ ...payment, session });
+  }
+  return out;
+}
+
+/** How many payments a record holds: the count the next payment's id follows. */
+export const paymentCount = (record: readonly RecordEntry[]): number => record.reduce((count, entry) => count + (paymentOf(entry) ? 1 : 0), 0);
 
 /** What is wrong with a record's payments, or [] when every one is settled: ids unique, each till's balance after a
  * payment equal to the replayed accounts', each card buyer's too, and every till's takings equal to its payments. */
@@ -88,5 +106,5 @@ export function paymentProblems(opening: ReadonlyMap<string, Account>, record: r
 export interface PaymentsPage { payments: Payment[]; from: number; next: number }
 export function paymentsSince(record: readonly RecordEntry[], from: number): PaymentsPage {
   const start = from > record.length ? 0 : Math.max(0, from);
-  return { payments: paymentsOf(record.slice(start)), from: start, next: record.length };
+  return { payments: paymentsOf(record, start), from: start, next: record.length };
 }

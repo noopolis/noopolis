@@ -2,7 +2,7 @@
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
-  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, paymentId, removeItem, tillOf,
+  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, paymentCount, paymentId, removeItem, tillOf,
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
@@ -118,17 +118,11 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   return { ok: true, text: "Done: " + text + "." + (move.to === "cash" || move.from === "cash" ? " You hold cash " + (findItem(me.items, "cash")?.count ?? 0) + "." : "") };
 }
 
-/** A sale's payment fields (`noopolis.payment.v1`): its stable id, the place, what it bought and both sides after it. */
+/** A sale's payment fields (`noopolis.payment.v1`): its run-wide id, the place, what it bought and both sides after it. */
 function settled(world: World, buyer: string, place: string, till: string, from: string, item: string | undefined): PaymentFields {
-  const tick = world.tick();
-  let made = 0;
-  for (let i = world.record.length - 1; i >= 0 && world.record[i]?.tick === tick; i -= 1) {
-    const entry = world.record[i];
-    if (entry?.kind === "bank" && entry["agent"] === buyer && entry["payment"] !== undefined) made += 1;
-  }
   const account = world.accounts.get(buyer), cash = findItem(world.of(buyer).items, CASH)?.count ?? 0;
   return {
-    payment: paymentId(tick, buyer, made), place, ...(item && { item }), sellerBalance: world.accounts.get(till)?.balance ?? 0,
+    payment: paymentId(paymentCount(world.record)), place, ...(item && { item }), sellerBalance: world.accounts.get(till)?.balance ?? 0,
     buyerBalance: from === "cash" ? cash : account?.balance ?? 0, ...(from === "credit" && { buyerOwed: account?.owed ?? 0 }),
   };
 }
