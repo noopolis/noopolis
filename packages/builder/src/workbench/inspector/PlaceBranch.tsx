@@ -98,7 +98,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
         <p className="v33-branch-note" data-v33-branch="summary">{when + ". B: " + active + (shared === null ? "" : ". Both: credit limit " + shared) + "."}</p>
         <p className="v33-branch-note" data-v33-branch="cost-plan">
           {"Runs " + runs + " replays of this run, each from its first tick to the end of the window: A and B for each pair, and A once more as a control."
-            + (window === 1440 ? " A day ends with the run's day, so a later moment compares less than a day, and the result says so." : "")
+            + (window === 1440 ? " A window ends with the run's session, so a moment near its end compares less than a day, and the result says so." : "")
             + (runs > 7 || window === 1440 ? " This can take minutes; Cancel stops it and shows nothing." : "")}
         </p>
         {failure && <p className="v33-flow-note" role="alert" data-v33-branch="refused"><Icon name="alert" />{failure}</p>}

@@ -60,7 +60,7 @@ describe.skipIf(!driver)("V33 place What if setup", () => {
       await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "1 day" }).click();
       await sheet.getByRole("group", { name: "Pairs of runs" }).getByRole("button", { name: "20 pairs" }).click();
       const plan = await sheet.locator('[data-v33-branch="cost-plan"]').innerText();
-      assert.match(plan, /^Runs 41 replays of this run.*A day ends with the run's day.*Cancel stops it and shows nothing\.$/, "the day and 20 pairs say what they cost");
+      assert.match(plan, /^Runs 41 replays of this run.*A window ends with the run's session.*Cancel stops it and shows nothing\.$/, "the day and 20 pairs say what they cost");
       Object.assign(facts, { saved, change, plan, draft: await whatIfKeys(page) });
       await shoot(page, "draft-before-reload", facts);
 

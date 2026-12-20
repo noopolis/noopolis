@@ -3,6 +3,7 @@
 // same history up to the moment unless the change reaches back before it, which the comparison then reports.
 import { bankingPackage, installedPackages, type CivicRule, type RoadChange, type RuleText, type Society, type Trip } from "@noopolis/model";
 import { afterCivicEdit } from "./live-civic.ts";
+import { MAX_WORLD_TICKS } from "./live-passes.ts";
 import { scheduleTransmission, transmissionQueue, type Transmission } from "./live-transmission-schedule.ts";
 
 /** A person who works an extra shift at a place, from `start` to `end` (clock times, "HH:MM"). */
@@ -47,6 +48,21 @@ export interface BranchPlan {
   trials: number;
   /** Set when the window asked for ran past the run's day and was cut to end with it: the ticks asked for. */
   asked?: number;
+}
+
+/** The most arm pairs one comparison runs: each pair replays the run twice, so the cost stays bounded. */
+export const MAX_TRIALS = 20;
+
+/** The plan with its window of `wanted` ticks fitted: cut to end with the run's session (`sessionTicks`, one world) and
+ *  marked `asked` when it ran past it. A world steps ticks 0 to at + window - 1, and Simfile holds MAX_WORLD_TICKS of
+ *  them, so tick 99,999 is the last a window may read. Throws when the plan cannot run. */
+export function planWindow(asked: BranchPlan, wanted: number, sessionTicks: number): BranchPlan {
+  if (asked.trials > MAX_TRIALS) throw Error("At most " + MAX_TRIALS + " pairs of runs can be compared at once.");
+  const room = sessionTicks - asked.at;
+  if (room < 1) throw Error("The moment is past the end of this run's session.");
+  const plan: BranchPlan = wanted <= room ? { ...asked, window: wanted } : { ...asked, window: room, asked: wanted };
+  if (plan.at + plan.window > MAX_WORLD_TICKS) throw Error("The window runs past tick " + (MAX_WORLD_TICKS - 1).toLocaleString("en") + ", the last one world holds. Pick a shorter window or an earlier moment.");
+  return plan;
 }
 
 /** The seed of trial `index`: the design's own first, then seeds derived from it, the same for both arms. */

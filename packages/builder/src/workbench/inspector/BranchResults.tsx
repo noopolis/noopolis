@@ -9,7 +9,7 @@ import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
 import { firstChange, firstChangeTime } from "./branch-first-change.ts";
-import { branchHeadline, coverageText, lateStart } from "./branch-headline.ts";
+import { branchHeadline, coverageText, cutText, lateStart } from "./branch-headline.ts";
 import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
 type Tab = "both" | "a" | "b";
@@ -97,7 +97,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
         {coverageText(result.plan, c)}
       </p>
       {result.plan.asked !== undefined && <p className="v33-branch-note is-warning" data-v33-branch="cut">
-        {"The window asked for ran past the end of this run's day, so both arms compare only to tick " + (result.plan.at + result.plan.window - 1) + ", where the day ends."}
+        {cutText(result.plan, c.a.fromMinute, perTick)}
       </p>}
       <Chart c={c} tab={tab} />
       <p className="v33-branch-note">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>

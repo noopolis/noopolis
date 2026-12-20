@@ -5,7 +5,7 @@
 import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
 import { rainFrom } from "./branch-input.ts";
-import { armCredits, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
+import { armCredits, MAX_TRIALS, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput, SimEvent } from "./live-types.ts";
@@ -80,7 +80,7 @@ export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: Sess
 export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
   const jobs: ArmJob[] = [];
   const b = withWeather(arms, plan);
-  for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
+  for (let trial = 0; trial < Math.min(MAX_TRIALS, Math.max(1, plan.trials)); trial++) {
     const seed = trialSeed(arms.a.seed, trial);
     const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
     const money = arms.money && { money: arms.money };
@@ -110,7 +110,7 @@ function withWeather(arms: BranchArms, plan: BranchPlan): SessionInput {
 export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: readonly ArmTrace[], ms: number, live?: LiveMoment): BranchResult {
   const find = (trial: number, arm: ArmJob["arm"]): ArmTrace | undefined => traces[jobs.findIndex((job) => job.trial === trial && job.arm === arm)];
   const trials: BranchTrial[] = [];
-  for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
+  for (let trial = 0; trial < Math.min(MAX_TRIALS, Math.max(1, plan.trials)); trial++) {
     const a = find(trial, "A"), b = find(trial, "B");
     if (!a || !b) continue;
     const comparison = compareArms(a, b, plan.at, plan.window), end = plan.at + comparison.coverage.shared;

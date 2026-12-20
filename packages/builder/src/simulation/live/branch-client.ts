@@ -6,10 +6,9 @@
 import type { Society } from "@noopolis/model";
 import { armJobs, branchResult, type ArmJob, type BranchProgress, type BranchResult, type LiveMoment } from "./branch-arms.ts";
 import { forkInput } from "./branch-input.ts";
-import { branchDesign, branchRoads, placeStaff, momentMinute, type BranchPlan } from "./branch-plan.ts";
+import { branchDesign, branchRoads, placeStaff, planWindow, momentMinute, type BranchPlan } from "./branch-plan.ts";
 import type { LiveMoney } from "./branch-sales.ts";
 import type { ArmTrace } from "./branch-trace.ts";
-import { MAX_WORLD_TICKS } from "./live-passes.ts";
 import { compileSession } from "./session-compiler.ts";
 
 type ArmReply = { type: "progress"; tick: number } | { type: "trace"; trace: ArmTrace } | { type: "error"; message: string };
@@ -63,11 +62,7 @@ export function startBranch(society: Society, asked: BranchPlan, onProgress: (pr
     const a = await compileSession(society);
     if (!a.input) throw Error(a.error || "This design has no session to run.");
     const perTick = a.input.minutesPerTick ?? 1 / 60;
-    // A window that would run past the run's day (one world, `settings.ticks` long) ends with the day, and says so.
-    const wanted = windowMinutes === undefined ? asked.window : Math.max(1, Math.round(windowMinutes / perTick)), room = a.input.settings.ticks - asked.at;
-    const plan: BranchPlan = wanted <= room ? { ...asked, window: wanted } : { ...asked, window: Math.max(1, room), asked: wanted };
-    // Each arm replays one world from its first tick; Simfile holds one world to MAX_WORLD_TICKS.
-    if (plan.at + plan.window >= MAX_WORLD_TICKS) throw Error("The window runs past tick " + MAX_WORLD_TICKS.toLocaleString("en") + ", the most one world holds. Pick a shorter window or an earlier moment.");
+    const plan = planWindow(asked, windowMinutes === undefined ? asked.window : Math.max(1, Math.round(windowMinutes / perTick)), a.input.settings.ticks);
     const until = momentMinute(a.input.settings.startMinute ?? 0, perTick, plan.at);
     const design = branchDesign(society, plan.change, until);
     const b = await compileSession(design);
