@@ -168,9 +168,20 @@ describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () =>
           await page.getByRole("region", { name: region }).waitFor({ state: "detached" });
           await back(`${tool} by keyboard`);
         }
-        // Focus moved to another control while Find was open stays there.
-        await page.locator('.v33-tool-btn[data-v33-tool="find"]').tap();
+        // Focus moved to another control while a tool was open stays there, whether Escape or its close button shuts it.
         const split = page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name: "Split", exact: true });
+        for (const [tool, region] of [["find", "Find people and places"], ["measure", "Measure and activity"]] as const) {
+          await speed.tap();
+          await page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`).tap();
+          await page.getByRole("region", { name: region }).waitFor();
+          for (let i = 0; i < 120 && (await focused()) !== "Split"; i++) await page.keyboard.press("Shift+Tab");
+          assert.equal(await focused(), "Split", "the keyboard reaches Split");
+          await page.keyboard.press("Escape");
+          await page.getByRole("region", { name: region }).waitFor({ state: "detached" });
+          await sheet.waitFor({ state: "visible" });
+          assert.equal(await focused(), "Split", `${tool}: Escape keeps focus moved to another control`);
+        }
+        await page.locator('.v33-tool-btn[data-v33-tool="find"]').tap();
         await split.focus();
         await page.getByRole("button", { name: "Close Find" }).dispatchEvent("click");
         await sheet.waitFor({ state: "visible" });

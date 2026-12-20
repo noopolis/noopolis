@@ -113,9 +113,11 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
       if (document.querySelector("#dialog[open], .street-place-finder[open]")) return;
       event.preventDefault();
       event.stopPropagation();
-      const prev = active;
+      const prev = active, at = document.activeElement;
+      // Focus goes back to the tool only from the tools themselves; a control the user moved to keeps it.
+      const ours = !at || at === document.body || !!barRef.current?.contains(at) || !!panelRef.current?.contains(at);
       setActive(null);
-      barRef.current?.querySelector<HTMLButtonElement>(`[data-v33-tool="${prev}"]`)?.focus({ preventScroll: true });
+      if (ours) barRef.current?.querySelector<HTMLButtonElement>(`[data-v33-tool="${prev}"]`)?.focus({ preventScroll: true });
     };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target instanceof Node ? event.target : null;
