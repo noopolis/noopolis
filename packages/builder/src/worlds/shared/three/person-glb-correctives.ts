@@ -20,14 +20,22 @@ export interface CorrectiveSpec {
 // Written by the pilot's corrective-table tool from the fit's spec and the packed model; the test beside this file
 // fails when characters/custom-man.glb no longer matches it (a stale table).
 // <custom-man>
-// characters/custom-man.glb as packed on 20 December 2026: its jacket fitted 15 mm clear of the shirt (width 0.15).
+// characters/custom-man.glb as packed on 2026-12-20: its jacket fitted 20 mm clear of the shirt, 7 keys an arm (width 0.2).
 export const knownCorrectives: readonly CorrectiveSpec[] = [{
-  mesh: "jacket", version: "6:9a3535f5", width: .15,
+  mesh: "jacket", version: "14:76df2c35", width: .2,
   drivers: [
-    { joint: "upperarm.L", keys: [{ way: [.324306, -.945903, -.009676], target: 0 }, { way: [.171844, -.738791, .651657], target: 1 },
-      { way: [.168772, -.983789, -.060628], target: 2 }] },
-    { joint: "upperarm.R", keys: [{ way: [-.189352, -.909114, .371023], target: 3 }, { way: [-.168772, -.983789, -.060628], target: 4 },
-      { way: [-.171844, -.738791, .651657], target: 5 }] },
+    { joint: "upperarm.L", keys: [
+      { way: [.324306, -.945903, -.009676], target: 0 }, { way: [.171844, -.738791, .651657], target: 1 },
+      { way: [.168772, -.983789, -.060628], target: 2 }, { way: [.143259, -.864082, .482534], target: 3 },
+      { way: [.310186, -.948757, .060368], target: 4 }, { way: [.163007, -.874294, .457208], target: 5 },
+      { way: [.324801, -.945733, -.009645], target: 6 }
+    ] },
+    { joint: "upperarm.R", keys: [
+      { way: [-.189352, -.909114, .371023], target: 7 }, { way: [-.168772, -.983789, -.060628], target: 8 },
+      { way: [-.171844, -.738791, .651657], target: 9 }, { way: [-.180097, -.976206, .120774], target: 10 },
+      { way: [-.119458, -.879807, .460075], target: 11 }, { way: [-.259257, -.957615, .125532], target: 12 },
+      { way: [-.139498, -.853322, .502376], target: 13 }
+    ] },
   ],
 }];
 // </custom-man>
