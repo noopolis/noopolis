@@ -2,7 +2,7 @@
 import { civicMoment, civicRoles, civicView, groupMeetings, ruleSentence, type Society } from "@noopolis/model";
 import { householdSleep } from "../../worlds/contract/index.ts";
 import * as React from "react";
-import { withSteeredAgents } from "../shared/index.ts";
+import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
 import { frameTime, type FrameReply } from "./live-log.ts";
 
@@ -50,7 +50,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     // The whole sky for the weather office's forecast pages (world pane), apart from what minds see: every reading, the
     // daylight level and the clock's day and minute.
     const light = output.frame.daylight?.light;
-    if (sky) window.dispatchEvent(new CustomEvent("noopolis-live-sky", { detail: { projectId, tick: output.frame.tick, moment, weather: sky, ...(light !== undefined && { light }) } }));
+    if (sky) window.dispatchEvent(new CustomEvent(LIVE_SKY_EVENT, { detail: liveSky(projectId, output.frame.tick, input.settings.startMinute, input.minutesPerTick, sky, light) }));
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
     const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, agents, transit, moment,
       ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };

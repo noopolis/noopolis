@@ -3,7 +3,7 @@
 // why instead of showing a number. The calendar day is the one the run's weather simulates.
 import { parseDocument } from "yaml";
 import {
-  ancientForecast, firstRainAfter, forecastState, ISSUE_MINUTE, judgeDay, lastAt, modernForecast, normalizeForecast, READINGS_MINUTE,
+  ancientForecast, climatePreset, firstRainAfter, forecastState, ISSUE_MINUTE, judgeDay, lastAt, modernForecast, normalizeForecast, READINGS_MINUTE,
   simulationSource, sunriseReading, type AncientForecast, type DayVerdict, type ModernForecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import type { ForecastLog } from "./forecast-log.ts";
@@ -36,21 +36,51 @@ export const clockText = (minute: number): string => {
   return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 };
 
-/** The day of the year (0 = 1 January) the run's weather starts on, or null when it has none (off or authored). */
-export function weatherDayOfYear(project: Society): number | null {
+// The run's forecast settings, normalized, or null when it has none it can read.
+function runForecast(project: Society): ReturnType<typeof normalizeForecast> | null {
   try {
     const state = forecastState(project, parseDocument(simulationSource(project)).toJS() as SimWorld);
-    if (!state.forecast || (state.mode !== "climate" && state.mode !== "today")) return null;
-    const full = normalizeForecast(state.forecast);
-    if (full.mode === "today") {
-      const at = typeof full.observed === "object" && full.observed && "at" in full.observed ? String(full.observed.at) : "";
-      const date = new Date(at.slice(0, 10) + "T00:00:00Z");
-      return Number.isNaN(date.getTime()) ? null : Math.floor((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000);
-    }
-    return typeof full.day === "number" ? full.day : null;
+    return state.forecast ? normalizeForecast(state.forecast) : null;
   } catch {
     return null;
   }
+}
+
+/** The day of the year (0 = 1 January) the run's weather starts on, or null when it has none (off or authored). */
+export function weatherDayOfYear(project: Society): number | null {
+  const full = runForecast(project);
+  if (!full || (full.mode !== "climate" && full.mode !== "today")) return null;
+  if (full.mode === "today") {
+    const at = typeof full.observed === "object" && full.observed && "at" in full.observed ? String(full.observed.at) : "";
+    const date = new Date(at.slice(0, 10) + "T00:00:00Z");
+    return Number.isNaN(date.getTime()) ? null : Math.floor((date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000);
+  }
+  return typeof full.day === "number" ? full.day : null;
+}
+
+export interface Calibration {
+  /** Where the modern method was fitted and its accuracy measured: always Schiphol. */
+  source: string;
+  /** Whether the run's weather is Amsterdam's, the climate Schiphol records. */
+  local: boolean;
+  /** The row value: short. */
+  short: string;
+  /** The full limit, where a forecast is read. */
+  limit: string;
+}
+
+/** Where the bulletin's numbers come from, and what they do not claim for this run's weather. */
+export function calibration(project: Society): Calibration {
+  const full = runForecast(project);
+  const id = full?.mode === "climate" ? full.preset : undefined;
+  const place = id ? climatePreset(id)?.name : undefined;
+  const local = id === "amsterdam";
+  const source = "KNMI Schiphol hourly records, 2011 to 2022";
+  const short = local ? "Schiphol records · Amsterdam" : `Schiphol records · Not checked for ${place ?? "this weather"}`;
+  const limit = local
+    ? `Fitted on ${source}. Accuracy was measured at Schiphol, on 2023 to 2026.`
+    : `Fitted on ${source}. No accuracy is claimed for ${place ?? "this run's weather"}: it was measured at Schiphol only.`;
+  return { source, local, short, limit };
 }
 
 const dateText = (dayOfYear: number): string => {

@@ -8,7 +8,7 @@ import { Icon } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { RainChart, Stations, Vane } from "./ForecastArt.tsx";
 import type { ForecastLog } from "./forecast-log.ts";
-import { clockText, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
+import { calibration, clockText, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
 import { newsroomOf } from "./newsroom-model.ts";
 
 export type ForecastPage = "weather" | "ancient" | "forecast" | "news" | "announcer" | "comparison" | "evidence";
@@ -55,6 +55,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
 
   const state = forecastDay(project, log);
   const room = newsroomOf(project);
+  const cal = calibration(project);
   const day = isWait(state) ? null : state;
   const dated = (d: ForecastDay): string => [d.when, d.date].filter(Boolean).join(" · ");
   const go = (to: ForecastPage) => () => setPage(to);
@@ -97,6 +98,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
             <div className="v33-fc-clock">
               {([[clockText(m.readAt), "Ground readings"], ["11:00", "Forecast issued"], [`${m.peak.hour}:00`, `${percent(m.peak.chance)} rain`]] as const).map(([t, l]) => <div key={l}><b>{t}</b><span>{l}</span></div>)}
             </div>
+            <Row id="calibration" name="Calibration" value={cal.short} />
             <Row id="compare" name="Compare methods" value="Same day · Both reports" go={go("comparison")} />
             <Row id="review" name="Admin review" value="Compare forecast with reality" go={go("evidence")} />
           </> : <Wait text={day?.why.modern ?? ""} />) };
@@ -132,6 +134,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
           </div>
           <Quote text={`Observed · ${day.rainAt !== null ? `Rain started at ${clockText(day.rainAt)}` : day.closed ? "No rain before dusk" : "No rain yet"}`}
             note={day.verdict ? day.verdict.sentence : day.why.verdict ?? ""} />
+          <small className="v33-fc-note" data-fc-note="calibration">{cal.limit}</small>
           <Row id="evidence" name="Admin view" value="Hourly evidence" go={go("evidence")} />
         </> : null) };
       }
@@ -143,9 +146,9 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
           {day && <Row id="first-rain" name={day.rainAt !== null ? clockText(day.rainAt) : "Rain"} value={day.rainAt !== null ? "First rain observed" : day.closed ? "None before dusk" : "None yet"} />}
           {m && day?.closed && <Row id="peak" name={`${m.peak.hour}:00`} value={`${percent(m.peak.chance)} predicted · ${hourWet(log, day, m.peak.hour) ? "Raining" : "Dry"}`} />}
           <Row id="methods" name="Methods" value="Compare both reports" go={go("comparison")} />
-          <Row id="real-modern" name="Real records" value={`Modern ${percent(e.skill)} better than climatology`} />
-          <Row id="real-ancient" name="Ancient, rain came" value={`Likely ${rate("likely")} · Dry ${rate("dry")}`} />
-          <small className="v33-fc-note">KNMI Schiphol hourly records, held out {e.period}. Another day's readings score {percent(e.controlSkill)}.</small>
+          <Row id="real-modern" name="Schiphol records" value={`Modern ${percent(e.skill)} better than climatology`} />
+          <Row id="real-ancient" name="Ancient at Schiphol" value={`Likely ${rate("likely")} · Dry ${rate("dry")}`} />
+          <small className="v33-fc-note" data-fc-note="calibration">{cal.limit} Held out {e.period}; another day's readings score {percent(e.controlSkill)}.</small>
         </> };
       }
     }

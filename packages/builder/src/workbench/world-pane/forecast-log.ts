@@ -4,6 +4,7 @@
 // them says so. A quarter seen again (a replay) keeps its newest reading.
 import * as React from "react";
 import { fromRunWeather, type RunWeather, type WeatherObservation } from "@noopolis/model";
+import { LIVE_SKY_EVENT } from "../shared/index.ts";
 
 export interface LoggedDay { day: number; readings: WeatherObservation[]; sunrise?: number; dusk?: number }
 export interface SkyNote { projectId: string; tick: number; day: number; minute: number; weather: RunWeather; light?: number }
@@ -71,8 +72,8 @@ export function useForecastLog(projectId: string): { log: ForecastLog; version: 
       log.ingest(note);
       if (log.size !== before) setVersion((v) => v + 1);
     };
-    window.addEventListener("noopolis-live-sky", onSky);
-    return () => window.removeEventListener("noopolis-live-sky", onSky);
+    window.addEventListener(LIVE_SKY_EVENT, onSky);
+    return () => window.removeEventListener(LIVE_SKY_EVENT, onSky);
   }, [log, projectId]);
   return { log, version };
 }
