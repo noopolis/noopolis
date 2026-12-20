@@ -15,8 +15,8 @@ interface FineColumn { x: number; z: number; triangles: Float32Array }
 
 // How far past a landmark's box a column may stand (a portico's step, a capital's overhang), in units.
 const REACH = 2;
-// Canvas pixels per unit from which the level draws: with a street-level eye, columns within about 50 m (focal / from).
-const FROM = 60;
+// Canvas pixels per unit from which the level draws: with a street-level eye, columns within about 60 m (focal / from).
+const FROM = 36;
 const fine = new WeakMap<MapBuilding, FineColumn[]>();
 
 function fineColumns(map: CityMap, whole: MapBuilding): FineColumn[] {
