@@ -122,6 +122,9 @@ export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";
 export { noteInWorld } from "./world-notes.ts";
 export { computeDockAnchor, type DockAlign, type DockAnchorInput, type DockAnchorStyle, type DockDirection, type RectLike } from "./dock-anchor.ts";
 export { linkWorlds, provideLinkWorlds } from "./link-worlds.ts";
-export { connectWeather, disconnectLink, linkSchedule, OPEN_LINKS_EVENT, readLinks, type LinkSchedule, setLinkState, useIncomingLink, useWorldLinks, withIncomingLink } from "./world-links.ts";
+export {
+  acceptLink, connectWeather, disconnectLink, lastReceipt, linkSchedule, OPEN_LINKS_EVENT, readLinks, type LinkSchedule, setLinkState, stopReceiving,
+  useIncomingLink, usePublishReceipts, useWorldLinks, withIncomingLink,
+} from "./world-links.ts";
 export { LIVE_SKY_EVENT, liveSky, type LiveSky } from "./live-sky.ts";
 export * from "./transmissions.ts";

@@ -4,7 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { linkDeliveries, linkedInput, passProbes, weatherWorld, linkProblem, incomingLink, type WorldLink } from "../live/world-link.ts";
+import {
+  allowLink, declineLink, incomingLink, linkDeliveries, linkedInput, linkProblem, parseLinks, passProbes, revokeLink, weatherWorld, withLink, withLinkState,
+  type WorldLink,
+} from "../live/world-link.ts";
 import { prepareSession, type SessionInput, type SimEvent } from "../live/index.ts";
 import { amsterdamSociety, berlinSociety, parisSociety } from "../cities/index.ts";
 import { loadEngine, must } from "../world/world-test-support.ts";
@@ -35,11 +38,11 @@ test("links refuse a self link, a duplicate, a loop, a chain and a second sender
   assert.match(linkProblem(links, { ...link, id: "x", source: "berlin", target: "paris" }) ?? "", /cannot pass weather on/);
   assert.match(linkProblem(links, { ...link, id: "x", source: "paris", target: "amsterdam" }) ?? "", /cannot receive/);
   // Only an allowed, active link applies, and only to its receiver.
-  assert.equal(incomingLink({ links, accepts: {} }, "berlin"), undefined);
-  assert.equal(incomingLink({ links: [{ ...link, state: "paused" }], accepts: { berlin: ["amsterdam"] } }, "berlin"), undefined);
-  assert.equal(incomingLink({ links, accepts: { berlin: ["amsterdam"] } }, "berlin"), link);
-  assert.equal(incomingLink({ links, accepts: { berlin: ["amsterdam"] } }, "amsterdam"), undefined);
-  assert.equal(incomingLink({ links, accepts: { berlin: ["amsterdam"] } }, "paris"), undefined);
+  assert.equal(incomingLink({ links, allows: {}, received: {} }, "berlin"), undefined);
+  assert.equal(incomingLink({ links: [{ ...link, state: "paused" }], allows: { berlin: ["amsterdam"] }, received: {} }, "berlin"), undefined);
+  assert.equal(incomingLink({ links, allows: { berlin: ["amsterdam"] }, received: {} }, "berlin"), link);
+  assert.equal(incomingLink({ links, allows: { berlin: ["amsterdam"] }, received: {} }, "amsterdam"), undefined);
+  assert.equal(incomingLink({ links, allows: { berlin: ["amsterdam"] }, received: {} }, "paris"), undefined);
 });
 
 test("each hourly delivery is the sender's own weather at that minute, and differs from the receiver's", { timeout: 120_000 }, () => {
@@ -121,11 +124,49 @@ test("open-ended: day two takes day two's deliveries, and past the covered days 
 
 test("the sender and an unrelated world are untouched, and pausing or disconnecting restores the receiver", () => {
   const paris = must(prepareSession(parisSociety()).input);
-  const state = { links: [link], accepts: { berlin: ["amsterdam"] } };
+  const state = { links: [link], allows: { berlin: ["amsterdam"] }, received: {} };
   assert.equal(incomingLink(state, "amsterdam"), undefined);
   assert.equal(incomingLink(state, "paris"), undefined);
   assert.equal(must(prepareSession(amsterdamSociety()).input).world, amsterdam.world);
   assert.equal(must(prepareSession(parisSociety()).input).world, paris.world);
   assert.equal(incomingLink({ ...state, links: [{ ...link, state: "paused" }] }, "berlin"), undefined);
   assert.equal(incomingLink({ ...state, links: [] }, "berlin"), undefined);
+});
+
+test("only the receiver's own grant lets weather cross: the sender's request and an older build's permission do not", () => {
+  // Builds before receiver consent saved the sender's own grant as `accepts`: it reads as no grant at all.
+  const legacy = parseLinks(JSON.stringify({ links: [link], accepts: { berlin: ["amsterdam"] } }));
+  assert.deepEqual(legacy, { links: [link], allows: {}, received: {} });
+  assert.equal(incomingLink(legacy, "berlin"), undefined);
+  const asked = withLink(parseLinks(null), link);
+  assert.ok(typeof asked !== "string");
+  assert.deepEqual(asked.allows, {});
+  assert.equal(incomingLink(asked, "berlin"), undefined);
+  const allowed = allowLink(asked, link.id);
+  assert.equal(incomingLink(allowed, "berlin")?.id, link.id);
+  // Revoking stops it and forgets where it started; the request stays for the receiver to accept again.
+  const started = { ...allowed, links: allowed.links.map((each) => ({ ...each, from: 50 })) };
+  const revoked = revokeLink(started, link.id);
+  assert.equal(incomingLink(revoked, "berlin"), undefined);
+  assert.deepEqual(revoked.links, [link]);
+  assert.deepEqual(declineLink(revoked, link.id), { links: [], allows: {}, received: {} });
+  // A pause and a resume start the link again at the receiver's next update.
+  assert.deepEqual(withLinkState(started, link.id, "paused").links, [{ ...link, state: "paused" }]);
+  assert.equal(parseLinks("{").links.length, 0);
+});
+
+test("a link that starts mid-run leaves the weather played as it was and changes it only with its next receipt", { timeout: 120_000 }, () => {
+  // Berlin had played 200 ticks (50 minutes) when the link started: its next update is 04:00, tick 361.
+  const linked = weatherOnly(linkedInput(engine, { ...link, from: 50 }, berlin, amsterdam)), plain = weatherOnly(berlin);
+  const third = must(linkDeliveries(engine, link, amsterdam)[2]);
+  const play = engine.createSession(oneWorld(linked, 400)), base = engine.createSession(oneWorld(plain, 400));
+  const seen: { tick: number; rule: string }[] = [];
+  for (let tick = 0; tick < 400; tick++) {
+    const step = play.step(), other = base.step(), mine = step.sample.variables, own = other.sample.variables;
+    seen.push(...receipts(step.events).map((rule) => ({ tick, rule })));
+    const weather = Object.keys(own).filter((id) => /^(weather_|temperature)/.test(id));
+    if (tick < 361) for (const id of weather) assert.equal(mine[id], own[id], `${id} at tick ${tick}`);
+    if (tick === 361) for (const [id, value] of Object.entries(third.values)) assert.equal(mine[id], value, id);
+  }
+  assert.deepEqual(seen, [{ tick: 361, rule: "link_wl1_t361" }]);
 });

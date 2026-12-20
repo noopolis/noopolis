@@ -6,10 +6,10 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { cityEnvironment, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import type { LinkEvery, WorldLink } from "../../simulation/live/index.ts";
+import { linkAllowed, type LinkEvery, type LinkReceipt, type WorldLink } from "../../simulation/live/index.ts";
 import {
-  connectWeather, disconnectLink, getSessionStats, linkSchedule, linkWorlds, OPEN_LINKS_EVENT, setLinkState, subscribeSessionStats,
-  useWorldLinks, type LinkSchedule,
+  acceptLink, connectWeather, disconnectLink, formatSimClock, getSessionStats, linkSchedule, linkWorlds, OPEN_LINKS_EVENT, setLinkState, stopReceiving,
+  subscribeSessionStats, usePublishReceipts, useWorldLinks, type LinkSchedule,
 } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { degrees, EVERY_LABEL, EVERY_SHORT, EVERY_WORD, linkMoment, windFrom } from "./link-sheet-model.ts";
@@ -44,17 +44,18 @@ function Route({ from, every, to, choose }: { from: string; every: LinkEvery; to
   </div>;
 }
 
-function Update({ project, every, target, schedule, label }: { project: Society; every: LinkEvery; target: string; schedule: LinkSchedule | null | undefined; label: "sample" | "sent" }): React.JSX.Element {
+// The sender's weather as it reads now on its own clock: a sample of what a link would carry, not a receipt.
+function Sample({ project, target, schedule }: { project: Society; target: string; schedule: LinkSchedule | null | undefined }): React.JSX.Element {
   const tick = useSenderTick(project);
   if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {project.name} weather</em></div>;
   const moment = schedule && linkMoment(schedule.deliveries, schedule.start, tick);
   if (!moment) return <div className="v33-link-update" data-link-update="none"><em>No weather to send</em><small>{project.name} has no weather running.</small></div>;
   const { values } = moment.last, wind = windFrom(values), temperature = degrees(values);
-  return <div className="v33-link-update" data-link-update={label} data-link-rule={moment.last.rule} data-source-tick={moment.last.sourceTick}>
+  return <div className="v33-link-update" data-link-update="sample">
     <div>
-      <em>{label === "sample" ? "Sample update" : `Last sent · ${moment.lastAt}`}</em>
-      <small>{label === "sample" ? `Reads weather · Does not edit ${target}` : `Reads ${project.name} weather · ${moment.nextAt ? `Next update ${moment.nextAt}` : `Link covers the first ${Math.round(schedule.deliveries.length * every / 1440) || 1} days`}`}</small>
-      <b>{label === "sample" ? `${project.name} ${wind?.toLowerCase() ?? "calm"} wind → ${target}` : `${wind ?? "Calm"} wind sent to ${target}`}</b>
+      <em>Sample update</em>
+      <small>Reads weather · Does not edit {target}</small>
+      <b>{project.name} {wind?.toLowerCase() ?? "calm"} wind → {target}</b>
     </div>
     {temperature && <strong data-link-temperature>{temperature}</strong>}
   </div>;
@@ -90,21 +91,44 @@ function Setup({ project, worlds }: { project: Society; worlds: readonly Society
       <input type="checkbox" role="switch" checked disabled readOnly title="Always separate: a link carries weather only" /></label>
     <label className="v33-link-toggle"><span><b>Separate city clocks</b><small>Each city runs on its own schedule</small></span>
       <input type="checkbox" role="switch" checked disabled readOnly title="Always separate: each world keeps its own clock" /></label>
-    <Update project={project} every={every} target={receiver?.name ?? "the other world"} schedule={schedule} label="sample" />
+    <Sample project={project} target={receiver?.name ?? "the other world"} schedule={schedule} />
     {problem && <p className="v33-link-problem" role="alert">{problem}</p>}
     <footer data-end><button type="button" className="v33-link-activate" disabled={!receiver || !schedule?.deliveries.length} onClick={activate}>Activate link <Icon name="check" /></button></footer>
   </>;
 }
 
-function Active({ project, link, target }: { project: Society; link: WorldLink; target: string }): React.JSX.Element {
+// What the receiver got last, as its own clock played it and published it; never the sender's own tick, which runs apart.
+function Sent({ project, link, target, schedule, receipt, where }: { project: Society; link: WorldLink; target: string; schedule: LinkSchedule | null | undefined;
+  receipt: LinkReceipt | undefined; where?: string | undefined }): React.JSX.Element {
+  if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {project.name} weather</em></div>;
+  const index = receipt && schedule ? schedule.deliveries.findIndex((delivery) => delivery.sourceTick === receipt.sourceTick) : -1;
+  const last = schedule?.deliveries[index], next = schedule?.deliveries[index + 1];
+  if (!schedule || !receipt || !last) {
+    return <div className="v33-link-update" data-link-update="waiting"><div><em>No update received yet</em>
+      <small>{target} gets its first update on its own clock once it plays with the link allowed</small></div></div>;
+  }
+  const wind = windFrom(last.values), temperature = degrees(last.values), at = (minute: number): string => formatSimClock(schedule.start + minute);
+  return <div className="v33-link-update" data-link-update="sent" data-link-rule={receipt.rule} data-source-tick={receipt.sourceTick}>
+    <div>
+      <em>Last sent · {at(last.minute)}</em>
+      <small>Reads {project.name} weather · {next ? `Next update ${at(next.minute)}` : `Link covers the first ${Math.round(schedule.deliveries.length * link.every / 1440) || 1} days`}</small>
+      <b>{wind ?? "Calm"} wind sent to {target}{where ? ` (${where})` : ""}</b>
+    </div>
+    {temperature && <strong data-link-temperature>{temperature}</strong>}
+  </div>;
+}
+
+function Active({ project, link, target, where, allowed, receipt }: { project: Society; link: WorldLink; target: string; where?: string | undefined; allowed: boolean;
+  receipt: LinkReceipt | undefined }): React.JSX.Element {
   const schedule = useSchedule(project, link.every), paused = link.state === "paused";
   return <>
-    <div className="v33-link-status" data-link-state={link.state}><Icon name={paused ? "clock" : "check"} />
-      <span>{paused ? `Link paused · ${target} keeps its own weather` : `Link active · Sending ${EVERY_WORD[link.every]} weather to ${target}`}</span></div>
-    <Route from={project.name} every={link.every} to={target} />
-    <Update project={project} every={link.every} target={target} schedule={schedule} label="sent" />
+    <div className="v33-link-status" data-link-state={allowed ? link.state : "waiting"}><Icon name={paused || !allowed ? "clock" : "check"} />
+      <span>{paused ? `Link paused · ${target} keeps its own weather` : allowed ? `Link active · Sending ${EVERY_WORD[link.every]} weather to ${target}`
+        : `Waiting for ${target} to accept · No weather crosses yet`}</span></div>
+    <Route from={project.name} every={link.every} to={where ? `${target} · ${where}` : target} />
+    <Sent project={project} link={link} target={target} schedule={schedule} receipt={allowed ? receipt : undefined} where={where} />
     <div className="v33-link-row"><Icon name="check" /><span><b>One-way weather only</b><small>{target} cannot change anything in {project.name}</small></span></div>
-    <div className="v33-link-row"><Icon name="check" /><span><b>Separate memories & clocks</b><small>Each city runs on its own schedule</small></span></div>
+    <div className="v33-link-row"><Icon name="check" /><span><b>{target} decides</b><small>Only {target} can allow or stop receiving</small></span></div>
     <footer>
       <button type="button" className="v33-sys-primary" onClick={() => setLinkState(link.id, paused ? "active" : "paused")}>{paused ? "Resume link" : "Pause link"}</button>
       <button type="button" className="v33-sys-primary" onClick={() => disconnectLink(link.id)}>Disconnect</button>
@@ -112,16 +136,29 @@ function Active({ project, link, target }: { project: Society; link: WorldLink; 
   </>;
 }
 
-function Receiving({ project, link, source }: { project: Society; link: WorldLink; source: string }): React.JSX.Element {
+function Receiving({ project, link, source, where, allowed }: { project: Society; link: WorldLink; source: string; where?: string | undefined; allowed: boolean }): React.JSX.Element {
   const paused = link.state === "paused";
+  if (!allowed) {
+    return <>
+      <div className="v33-link-status" data-link-state="request"><Icon name="clock" />
+        <span>{source} asks to send {EVERY_WORD[link.every]} weather · Nothing crosses until you accept</span></div>
+      <Route from={where ? `${source} · ${where}` : source} every={link.every} to={project.name} />
+      <div className="v33-link-row"><Icon name="check" /><span><b>Weather only</b><small>Accepting lets {source} weather replace {project.name} weather from its next update</small></span></div>
+      <div className="v33-link-row"><Icon name="check" /><span><b>Separate memories & clocks</b><small>Each city runs on its own schedule</small></span></div>
+      <footer>
+        <button type="button" className="v33-link-activate" onClick={() => acceptLink(link.id)}>Accept weather <Icon name="check" /></button>
+        <button type="button" className="v33-sys-primary" onClick={() => disconnectLink(link.id)}>Decline</button>
+      </footer>
+    </>;
+  }
   return <>
     <div className="v33-link-status" data-link-state={link.state}><Icon name={paused ? "clock" : "check"} />
-      <span>{paused ? `Link paused · ${project.name} keeps its own weather` : `Receiving ${EVERY_WORD[link.every]} weather from ${source}`}</span></div>
-    <Route from={source} every={link.every} to={project.name} />
+      <span>{paused ? `Link paused by ${source} · ${project.name} keeps its own weather` : `Receiving ${EVERY_WORD[link.every]} weather from ${source}`}</span></div>
+    <Route from={where ? `${source} · ${where}` : source} every={link.every} to={project.name} />
     <div className="v33-link-row"><Icon name="check" /><span><b>Weather only</b><small>{project.name} cannot change anything in {source}. Each update shows in Events.</small></span></div>
     <div className="v33-link-row"><Icon name="check" /><span><b>Separate memories & clocks</b><small>Each city runs on its own schedule</small></span></div>
     <footer>
-      <button type="button" className="v33-sys-primary" onClick={() => setLinkState(link.id, paused ? "active" : "paused")}>{paused ? "Resume link" : "Pause link"}</button>
+      <button type="button" className="v33-sys-primary" onClick={() => stopReceiving(link.id)}>Stop receiving</button>
       <button type="button" className="v33-sys-primary" onClick={() => disconnectLink(link.id)}>Disconnect</button>
     </footer>
   </>;
@@ -136,21 +173,24 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [close]);
-  const { links } = useWorldLinks(), worlds = linkWorlds();
+  const state = useWorldLinks(), { links } = state, worlds = linkWorlds();
   const name = (id: string): string => worlds.find((world) => world.id === id)?.name ?? "A removed world";
   const sending = links.find((link) => link.source === project.id), receiving = links.find((link) => link.target === project.id);
-  const state = sending ? (sending.state === "paused" ? "Paused" : "Active") : receiving ? "Receiving" : "Setup";
+  // Only the receiver's own grant lets weather cross: until then the sender waits and the receiver is asked.
+  const allowed = !!(sending ?? receiving) && linkAllowed(state, (sending ?? receiving)!);
+  const view = sending ? (sending.state === "paused" ? "Paused" : allowed ? "Active" : "Waiting")
+    : receiving ? (!allowed ? "Request" : receiving.state === "paused" ? "Paused" : "Receiving") : "Setup";
   const panel = (
-    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={state.toLowerCase()}>
+    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()}>
       <header>
         <button type="button" className="v33-sys-icon" aria-label="Back to Add a system"
           onClick={() => { close(); window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); }}><Icon name="left" /></button>
-        <div><strong>Linked simulations</strong><small>Linked worlds · {state}</small></div>
+        <div><strong>Linked simulations</strong><small>Linked worlds · {view}</small></div>
         <button type="button" className="v33-sys-icon" aria-label="Close Linked simulations" onClick={close}><Icon name="x" /></button>
       </header>
       <div className="v33-sys-body">
-        {sending ? <Active project={project} link={sending} target={name(sending.target)} />
-          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} />
+        {sending ? <Active project={project} link={sending} target={name(sending.target)} allowed={allowed} receipt={state.received[sending.id]} />
+          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} allowed={allowed} />
           : <Setup project={project} worlds={worlds.filter((world) => world.id !== project.id && hasWeather(world))} />}
       </div>
     </section>
@@ -161,6 +201,7 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
 /** Mounts the sheet while it is open: Add a system's Shared weather opens it through one window event. */
 export function LinkSheetHost({ project }: { project: Society }): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false);
+  usePublishReceipts(project);
   React.useEffect(() => {
     const show = (): void => setOpen(true);
     window.addEventListener(OPEN_LINKS_EVENT, show);

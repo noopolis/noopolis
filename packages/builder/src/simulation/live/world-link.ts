@@ -7,8 +7,13 @@ import { parse } from "yaml";
 import type { LiveSession, SessionInput } from "./live-types.ts";
 
 export type LinkEvery = 15 | 60 | 360;
-export interface WorldLink { id: string; source: string; target: string; carries: "weather"; every: LinkEvery; state: "active" | "paused" }
-export interface WorldLinks { links: WorldLink[]; accepts: Record<string, string[]> }
+/** `from`: the receiver's elapsed minute when the link started on a session that had already played; only updates
+ *  after it cross, so what the receiver played stays as it played. */
+export interface WorldLink { id: string; source: string; target: string; carries: "weather"; every: LinkEvery; state: "active" | "paused"; from?: number }
+/** A receipt a receiver played last: its rule, the sender's tick it read and the elapsed minute it fired on. */
+export interface LinkReceipt { rule: string; sourceTick: number; minute: number }
+/** The links, the senders each receiver itself allowed, and each link's last receipt as its receiver played it. */
+export interface WorldLinks { links: WorldLink[]; allows: Record<string, string[]>; received: Record<string, LinkReceipt> }
 export interface WeatherEngine { createSession(input: SessionInput): LiveSession }
 /** One delivery: when the sender read it (its session's tick and minute) and what it sent. */
 export interface LinkDelivery { rule: string; sourceTick: number; minute: number; values: Record<string, number> }
@@ -34,12 +39,74 @@ export function linkProblem(links: readonly WorldLink[], link: Pick<WorldLink, "
   return undefined;
 }
 
+/** Whether `link`'s receiver itself allowed its sender. */
+export const linkAllowed = (state: WorldLinks, link: WorldLink): boolean => !!state.allows[link.target]?.includes(link.source);
+
 /** The link `target` receives and allows, when it is active and valid; else nothing. */
 export function incomingLink(state: WorldLinks, target: string): WorldLink | undefined {
   const link = state.links.find((candidate) => candidate.target === target);
-  if (!link || link.state !== "active" || !state.accepts[target]?.includes(link.source)) return undefined;
+  if (!link || link.state !== "active" || !linkAllowed(state, link)) return undefined;
   return linkProblem(state.links, link) ? undefined : link;
 }
+
+const EVERY: readonly LinkEvery[] = [15, 60, 360];
+const isLink = (value: unknown): value is WorldLink => {
+  const link = value as Partial<WorldLink> | null;
+  return !!link && typeof link.id === "string" && /^[a-z0-9]+$/.test(link.id) && typeof link.source === "string" && typeof link.target === "string"
+    && link.carries === "weather" && EVERY.includes(link.every as LinkEvery) && (link.state === "active" || link.state === "paused")
+    && (link.from === undefined || Number.isFinite(link.from));
+};
+const isReceipt = (value: unknown): value is LinkReceipt => {
+  const receipt = value as Partial<LinkReceipt> | null;
+  return !!receipt && typeof receipt.rule === "string" && Number.isFinite(receipt.sourceTick) && Number.isFinite(receipt.minute);
+};
+const strings = (list: unknown): string[] => Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
+
+/** The saved links. Only `allows` grants: the `accepts` a build before receiver consent wrote, from the sender's own
+ *  activation, grants nothing, so those receivers confirm again. Anything unreadable reads as no links. */
+export function parseLinks(text: string | null): WorldLinks {
+  try {
+    const parsed = record(JSON.parse(text ?? "null"));
+    const allows = Object.fromEntries(Object.entries(record(parsed["allows"])).map(([target, list]) => [target, strings(list)] as const).filter(([, list]) => list.length));
+    const received = Object.fromEntries(Object.entries(record(parsed["received"])).filter(([, receipt]) => isReceipt(receipt)));
+    return { links: (Array.isArray(parsed["links"]) ? parsed["links"] : []).filter(isLink), allows, received } as WorldLinks;
+  } catch { return { links: [], allows: {}, received: {} }; }
+}
+
+const restart = (link: WorldLink): WorldLink => {
+  const next = { ...link };
+  delete next.from;
+  return next;
+};
+const grant = (allows: WorldLinks["allows"], target: string, source: string, on: boolean): WorldLinks["allows"] => {
+  const list = (allows[target] ?? []).filter((each) => each !== source), next = { ...allows, [target]: on ? [...list, source] : list };
+  if (!next[target]?.length) delete next[target];
+  return next;
+};
+/** `state` with `link` asked for: a request its receiver has not allowed; or why it cannot join. */
+export function withLink(state: WorldLinks, link: WorldLink): WorldLinks | string {
+  return linkProblem(state.links, link) ?? { ...state, links: [...state.links, restart(link)] };
+}
+const change = (state: WorldLinks, id: string, edit: (link: WorldLink) => WorldLinks): WorldLinks => {
+  const link = state.links.find((each) => each.id === id);
+  return link ? edit(link) : state;
+};
+const others = (state: WorldLinks, id: string): WorldLink[] => state.links.filter((each) => each.id !== id);
+/** The receiver allows its link's sender: the only way weather starts to cross. */
+export const allowLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) =>
+  ({ ...state, links: [...others(state, id), restart(link)], allows: grant(state.allows, link.target, link.source, true) }));
+/** The receiver takes its permission back: nothing crosses until it allows the link again. */
+export const revokeLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) =>
+  ({ ...state, links: [...others(state, id), restart(link)], allows: grant(state.allows, link.target, link.source, false) }));
+/** The link and its permission gone, as a receiver declining it or either side disconnecting leaves them. */
+export const declineLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) => {
+  const received = { ...state.received };
+  delete received[id];
+  return { links: others(state, id), allows: grant(state.allows, link.target, link.source, false), received };
+});
+/** The sender pauses or resumes its link; a resumed link starts again at the receiver's next update. */
+export const withLinkState = (state: WorldLinks, id: string, next: WorldLink["state"]): WorldLinks => change(state, id, (link) =>
+  ({ ...state, links: state.links.map((each) => each.id === id ? { ...restart(link), state: next } : each) }));
 
 const doc = (world: string): Doc => {
   const parsed: unknown = world.trimStart().startsWith("{") ? JSON.parse(world) : parse(world);
@@ -147,7 +214,10 @@ const band = (probe: number): unknown[] => [{ variable: "link_probe", above: pro
 
 /** `target`'s world receiving `deliveries`: its own weather holds while a delivery holds it, and comes back on days the
  *  link does not cover. Every delivery is one rule that fires once, on the receiver's tick at the sender's minute. */
-export function linkedWorld(target: SessionInput, source: SessionInput, deliveries: readonly LinkDelivery[], probes: readonly number[]): string {
+export function linkedWorld(target: SessionInput, source: SessionInput, all: readonly LinkDelivery[], probes: readonly number[], from?: number): string {
+  // A link that starts mid-run takes only the updates after it started; it turns the receiver's weather over to the
+  // sender at the first of them, so the weather before stays the receiver's own.
+  const deliveries = all.filter((delivery) => from === undefined || delivery.minute > from);
   const world = doc(target.world), sent = new Set(deliveries.flatMap((delivery) => Object.keys(delivery.values)));
   const sourceVariables = record(doc(source.world)["variables"]);
   const variables = { ...record(world["variables"]), ...PROBE };
@@ -163,8 +233,11 @@ export function linkedWorld(target: SessionInput, source: SessionInput, deliveri
     return [id, { ...generator, when: generator.when ? { all: [generator.when, off] } : off }];
   }));
   const pass = passMinutes(target), rules: Record<string, unknown> = { ...record(world["rules"]) };
+  const first = deliveries[0], firstPass = first ? Math.floor(first.minute / pass) : Infinity;
   probes.forEach((probe, index) => {
-    rules[`link_on_${index}`] = { fire: "once", when: { all: band(probe) }, do: [{ action: "variable:set", variable: "link_on", value: 1 }] };
+    if (index < firstPass) return;
+    const at = first && index === firstPass && from !== undefined ? [{ variable: "link_elapsed", above: first.minute - index * pass - 0.001 }] : [];
+    rules[`link_on_${index}`] = { fire: "once", when: { all: [...band(probe), ...at] }, do: [{ action: "variable:set", variable: "link_on", value: 1 }] };
   });
   for (const delivery of deliveries) {
     const which = Math.floor(delivery.minute / pass), probe = probes[which];
@@ -181,10 +254,12 @@ export const linkedInput = (engine: WeatherEngine, link: WorldLink, target: Sess
   drain(linkedInputSteps(engine, link, target, source));
 
 /** The same, in slices. */
-export function* linkedInputSteps(engine: WeatherEngine, link: WorldLink, target: SessionInput, source: SessionInput): Generator<void, SessionInput, void> {
+/** `from` is read once the deliveries are in, so a page can take the receiver's tick as late as it can. */
+export function* linkedInputSteps(engine: WeatherEngine, link: WorldLink, target: SessionInput, source: SessionInput,
+  from: () => number | undefined = () => link.from): Generator<void, SessionInput, void> {
   const deliveries = yield* deliverySteps(engine, link, source);
-  if (!deliveries.length) return target;
-  const probes = passProbes(engine, target, linkDays(link.every));
+  const probes = passProbes(engine, target, linkDays(link.every)), after = from();
   yield;
-  return { ...target, world: linkedWorld(target, source, deliveries, probes) };
+  if (!deliveries.some((delivery) => after === undefined || delivery.minute > after)) return target;
+  return { ...target, world: linkedWorld(target, source, deliveries, probes, after) };
 }

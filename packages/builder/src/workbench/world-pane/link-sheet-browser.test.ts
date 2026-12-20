@@ -1,7 +1,7 @@
-// Linked simulations end to end on two saved worlds: Build > Systems > Shared weather links Amsterdam to Berlin, the
-// sheet shows the update sent last and next from Amsterdam's real weather, Berlin's session records exactly one receipt
-// per hourly update (link, sender tick) and Amsterdam none, and once disconnected Berlin runs two more updates' time,
-// and after a reload, with no receipt and its own clock.
+// Linked simulations end to end on two saved worlds: Build > Systems > Shared weather asks Berlin to take Amsterdam's
+// weather. Nothing crosses until Berlin itself accepts; then Berlin's session records exactly one receipt per hourly
+// update after it accepted (link, sender tick) and Amsterdam none; once Berlin stops receiving and declines, it runs two
+// more updates' time, and after a reload, with no new receipt and its own clock.
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
@@ -74,7 +74,7 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
     return async () => { await browser.close(); await site.close(); };
   });
 
-  test("Amsterdam sends Berlin hourly weather once per update, and nothing after Disconnect", { timeout: 900_000 }, async () => {
+  test("Berlin takes Amsterdam's hourly weather only once it accepts, once per update, and nothing after it stops", { timeout: 900_000 }, async () => {
     // Cities open at 1x, 15 s a tick; at 300x the test clock's half-second steps play several ticks each.
     const fast = (id: string): Society => {
       const world = validateSociety(registryDocument("society/" + id));
@@ -106,21 +106,20 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       assert.equal(await sample.locator("[data-link-temperature]").innerText(), Math.round(must(must(sent[0]).values["temperature"])) + " C");
       assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "setup AA");
       await sheet.getByRole("button", { name: "Activate link" }).click();
-      await page.locator('[data-link-sheet="active"]').waitFor();
-      const saved = JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY))) as { links: { id: string; source: string; target: string; every: number; state: string }[]; accepts: Record<string, string[]> };
-      const link = must(saved.links[0]);
-      assert.deepEqual([link.source, link.target, link.every, link.state, saved.accepts], [amsterdam.id, berlin.id, 60, "active", { [berlin.id]: [amsterdam.id] }]);
-      // Active: the last update sent is the first, at 02:29, and the next is Amsterdam's 03:00.
-      const update = sheet.locator('[data-link-update="sent"]');
-      await update.waitFor({ timeout: 60_000 });
-      assert.equal(await update.getAttribute("data-link-rule"), "link_draft_t0");
-      assert.match(await update.innerText(), /^LAST SENT · 02:29\nReads Amsterdam weather · Next update 03:00\n\w+ wind sent to Berlin\n-?\d+ C$/i);
-      assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "active AA");
-      // Pause and resume keep the link and its permission.
+      // Activating only asks: the sender grants nothing, and its sheet waits for Berlin with no update claimed.
+      await page.locator('[data-link-sheet="waiting"]').waitFor();
+      const stored = async (): Promise<{ links: { id: string; source: string; target: string; every: number; state: string; from?: number }[];
+        allows: Record<string, string[]>; received: Record<string, { rule: string }> }> => JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY)));
+      const saved = await stored(), link = must(saved.links[0]);
+      assert.deepEqual([link.source, link.target, link.every, link.state, saved.allows], [amsterdam.id, berlin.id, 60, "active", {}]);
+      assert.equal(await sheet.locator("[data-link-update]").getAttribute("data-link-update"), "waiting");
+      assert.match(await sheet.innerText(), /Waiting for Berlin to accept · No weather crosses yet/);
+      assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "waiting AA");
+      // Pause and resume keep the request.
       await sheet.getByRole("button", { name: "Pause link" }).click();
       await page.locator('[data-link-sheet="paused"]').waitFor();
       await sheet.getByRole("button", { name: "Resume link" }).click();
-      await page.locator('[data-link-sheet="active"]').waitFor();
+      await page.locator('[data-link-sheet="waiting"]').waitFor();
       await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
       await leaveBuild(page);
 
@@ -128,26 +127,43 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await playToTick(page, 130);
       assert.deepEqual(await receipts(page, 122), []);
 
-      // The receiver: Berlin's session records Amsterdam's start and 03:00 updates, once each.
+      // The receiver, not asked yet: nothing crosses, and its sheet asks instead of saying it receives.
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
       await playToTick(page, 130);
-      assert.deepEqual(await receipts(page, 122), [`link ${link.id} t0`, `link ${link.id} t121`]);
+      assert.deepEqual(await receipts(page, 122), []);
       await openLinks(page);
-      assert.equal(await sheet.getAttribute("data-link-sheet"), "receiving");
+      assert.equal(await sheet.getAttribute("data-link-sheet"), "request");
+      assert.match(await sheet.innerText(), /Amsterdam asks to send hourly weather · Nothing crosses until you accept/);
+      assert.doesNotMatch(await sheet.innerText(), /Receiving/);
+      assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "request AA");
+      // Berlin accepts at tick 130: its weather so far stays as played, and Amsterdam's 04:00 update (tick 361) is the
+      // first to cross, once.
+      await sheet.getByRole("button", { name: "Accept weather" }).click();
+      await page.locator('[data-link-sheet="receiving"]').waitFor();
       assert.match(await sheet.innerText(), /Receiving hourly weather from Amsterdam/);
-      await sheet.getByRole("button", { name: "Disconnect" }).click();
+      await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
+      await leaveBuild(page);
+      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
+      await playToTick(page, 380);
+      assert.deepEqual(await receipts(page, 362), [`link ${link.id} t361`]);
+      assert.equal(must((await stored()).received[link.id]).rule, `link_${link.id}_t361`, "the receipt the sender's sheet shows");
+      // Berlin stops receiving: the sheet asks again, and Amsterdam's 05:00 and 06:00 updates do not cross.
+      await openLinks(page);
+      await sheet.getByRole("button", { name: "Stop receiving" }).click();
+      await page.locator('[data-link-sheet="request"]').waitFor();
+      assert.deepEqual((await stored()).allows, {});
+      await sheet.getByRole("button", { name: "Decline" }).click();
       await page.locator('[data-link-sheet="setup"]').waitFor();
       await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
       await leaveBuild(page);
-      assert.deepEqual(JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY))), { links: [], accepts: {} });
-      // Disconnected, Berlin starts again on its own weather and runs past two more updates with no receipt.
+      assert.deepEqual(await stored(), { links: [], allows: {}, received: {} });
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
       await playToTick(page, 625);
-      assert.deepEqual(await receipts(page, 605), []);
+      assert.deepEqual(await receipts(page, 605), [`link ${link.id} t361`]);
       await page.reload();
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
-      await playToTick(page, 625);
-      assert.deepEqual(await receipts(page, 605), []);
+      await playToTick(page, 865);
+      assert.deepEqual((await receipts(page, 845)).filter((receipt) => receipt !== `link ${link.id} t361`), []);
       assert.deepEqual(errors, []);
     } finally {
       await page.close();
