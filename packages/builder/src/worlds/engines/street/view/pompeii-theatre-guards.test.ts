@@ -23,7 +23,7 @@ const hh = (h: number, m = 0): number => h * 60 + m;
 const inTheatre = (minute: number): NightPose[] => {
   const out: NightPose[] = [];
   nightStreetLife(map, minute, (p) => out.push(p), []);
-  return out.filter((p) => inFootprint([p.at[0], p.at[2]], theatre.rings));
+  return out.filter((p) => inFootprint([p.at[0] ?? 0, p.at[2] ?? 0], theatre.rings));
 };
 
 test("a seated audience during a performance, nobody outside it, actors only on stage during it", () => {
