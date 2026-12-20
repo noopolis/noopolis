@@ -12,73 +12,11 @@ import { startingCivics, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
 import { axeViolations, openScene } from "../world-pane/v33-browser-test-support.ts";
+import { fastest, liveTick, openWhatIf, playPast, savedState, settledTick, shoot as shootAt, step } from "./place-branch-test-support.ts";
 
 const shots = process.env["NOOPOLIS_WHATIF_SHOTS"];
-const SIZES = [[1440, 900], [1024, 768], [768, 1024], [390, 844]] as const;
-/** Everything the page keeps for its runs: local storage and every saved-run store (holdings, money ledger, run id). */
-const savedState = (page: Page): Promise<string> => page.evaluate(async () => {
-  const replacer = (_: string, value: unknown): unknown => (value instanceof Map ? { map: [...value.entries()] } : value);
-  const db = await new Promise<IDBDatabase>((done, fail) => { const r = indexedDB.open("noopolis-saved-runs", 1); r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });
-  const stores: Record<string, unknown> = {};
-  for (const name of [...db.objectStoreNames]) {
-    stores[name] = await new Promise((done) => { const r = db.transaction(name).objectStore(name).getAll(); r.onsuccess = () => done(r.result); r.onerror = () => done("unreadable"); });
-  }
-  db.close();
-  return JSON.stringify({ local: Object.fromEntries(Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)])), stores }, replacer);
-});
-const liveTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
-
-async function shoot(page: Page, name: string, facts: Record<string, unknown>): Promise<void> {
-  if (!shots) return;
-  for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height });
-    await page.locator("#inspector").scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${shots}/${name}-${width}x${height}.png` });
-    facts[`${name}-${width}x${height}-axe`] = (await axeViolations(page, "#inspector")).length;
-  }
-  await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
-}
-
-/** The tick the paused clock settles on: once the clock reads paused and idle, a frame already in flight may still land,
- *  so the tick counts only when a drawn frame leaves it as it was. */
-async function settledTick(page: Page): Promise<number> {
-  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-  for (let tick = await liveTick(page); ;) {
-    await painted(page);
-    const next = await liveTick(page);
-    if (next === tick) return tick;
-    tick = next;
-  }
-}
-/** Plays at the fastest speed until the dock passes `tick`, then pauses and waits for the paused frame. */
-async function playPast(page: Page, tick: number): Promise<number> {
-  await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.waitForFunction((at) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= at, tick, { timeout: 120_000, polling: 100 });
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
-  return settledTick(page);
-}
-async function fastest(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
-  await page.getByRole("button", { name: "Close session panel" }).click();
-}
-/** Goes to one of the setup's three steps. */
-async function step(page: Page, id: "moment" | "arms" | "measure"): Promise<void> {
-  await page.locator(`#inspector [data-v33-branch-step="${id}"]`).click();
-  await page.locator(`#inspector [data-v33-branch-step="${id}"][aria-current="step"]`).waitFor();
-}
-async function openWhatIf(page: Page): Promise<void> {
-  await page.locator('[data-v33-tool="find"]').click();
-  const find = page.locator(".v33-tool-dock-find");
-  await find.getByRole("searchbox").fill("Brewed Awakening");
-  await find.locator(".v33-dock-row:not([data-action='follow-agent'])", { hasText: "Brewed Awakening" }).first().click();
-  await page.locator('#inspector [data-v33-place-nav="what-if"]').click();
-  await page.locator('#inspector[data-v33-view="whatif"]').waitFor();
-}
-
+const shoot = (page: Page, name: string, facts: Record<string, unknown>): Promise<void> => shootAt(shots, axeViolations, page, name, facts);
 describe.skipIf(!driver)("V33 place What if", () => {
   let browser: Browser;
   let site: StaticSite;
@@ -121,7 +59,7 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await step(page, "arms");
       assert.equal(await sheet.locator('[data-v33-branch-kind="staff"]').getAttribute("aria-pressed"), "true");
       assert.equal(await sheet.locator('[data-v33-branch-kind="message"]').isDisabled(), false, "a City TV bulletin is a change an arm can air");
-      assert.equal(await sheet.locator('[data-v33-branch-kind="weather"]').isDisabled(), true, "weather is not a branch input");
+      assert.equal(await sheet.locator('[data-v33-branch-kind="weather"]').isDisabled(), false, "the city's climate weather can rain in B");
       const worker = await sheet.locator(".v33-branch-field select option:checked").innerText();
       facts["moment"] = moment;
       facts["worker"] = worker;
