@@ -102,6 +102,13 @@ export function openingOf(record: readonly RecordEntry[]): Opening | undefined {
 /** How many payments a record holds: the count the next payment's id follows. */
 export const paymentCount = (record: readonly RecordEntry[]): number => record.reduce((count, entry) => count + (paymentOf(entry) ? 1 : 0), 0);
 
+/** The number the next payment's id takes: the record's count, or, after an opening that names the run's `next` (a
+ * What if arm opened on a run's money), that number plus the payments since, so no arm reuses a run's receipt id. */
+export function nextPaymentNumber(record: readonly RecordEntry[]): number {
+  const opened = openingAt(record), next = opened < 0 ? undefined : num(record[opened]?.["next"]);
+  return next === undefined ? paymentCount(record) : next + paymentCount(record.slice(opened + 1));
+}
+
 /** What is wrong with a record's payments, or [] when every one is settled: ids unique, each till's balance after a
  * payment equal to the replayed accounts', each card buyer's too, and every till's takings equal to its payments. */
 export function paymentProblems(opening: ReadonlyMap<string, Account>, record: readonly RecordEntry[]): string[] {

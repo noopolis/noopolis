@@ -144,7 +144,7 @@ export function clipSales(arm: ArmSales, end: number): ArmSales {
       paid: wages.filter((w) => w.place === place).reduce((sum, w) => sum + w.sum, 0) };
   });
   return { ...arm, to: end, payments, wages, tills, tillTrail: arm.tillTrail.filter(([tick]) => tick < end),
-    visits: arm.visits.map((v) => ({ person: v.person, place: v.place, arrived: v.arrived, arrivedMinute: v.arrivedMinute,
+    visits: arm.visits.filter((v) => v.arrived < end).map((v) => ({ person: v.person, place: v.place, arrived: v.arrived, arrivedMinute: v.arrivedMinute,
       ...(v.served !== undefined && v.served < end && { served: v.served, ...(v.servedMinute !== undefined && { servedMinute: v.servedMinute }) }),
       ...(v.left !== undefined && v.left < end && { left: v.left }) })) };
 }

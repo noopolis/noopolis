@@ -37,6 +37,7 @@ test("a window cut short counts only the ticks both arms reached, and its tills 
   assert.deepEqual(cut.payments.map((p) => p.id), ["pay-3"], "the sale at 18 is past the shared window");
   assert.deepEqual(cut.tills, [{ till: "place:cafe", start: 506, end: 509, taken: 3, paid: 0 }]);
   assert.equal(cut.to, 15);
+  assert.deepEqual(cut.visits.map((v) => v.person), ["gus"], "no arrival from past the cut stays in the visit list");
   assert.deepEqual(serviceAt(cut, "cafe"), { visits: 1, served: 1, waits: [1], medianWait: 1, leftUnserved: 0, waiting: 0 }, "Dev came in after the cut");
   const b = clipSales({ ...full, payments: [sale("pay-3", 12, 509)], tillTrail: [[12, "place:cafe", 509]], tills: [{ till: "place:cafe", start: 506, end: 509, taken: 3, paid: 0 }], to: 15 }, 15);
   const c = compareSales(cut, b, "cafe");

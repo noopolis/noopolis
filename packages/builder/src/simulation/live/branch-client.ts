@@ -58,6 +58,7 @@ export function startBranch(society: Society, asked: BranchPlan, onProgress: (pr
   let cancelled = false;
   const result = (async (): Promise<BranchRunResult> => {
     const started = performance.now();
+    if ((asked.change.kind === "credit" || asked.shared?.length) && !money) throw Error("A credit limit lives in Banking: install it and play the run, so the arms can open on its money.");
     const a = await compileSession(society);
     if (!a.input) throw Error(a.error || "This design has no session to run.");
     const perTick = a.input.minutesPerTick ?? 1 / 60;

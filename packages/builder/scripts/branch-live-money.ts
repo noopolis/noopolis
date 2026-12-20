@@ -16,7 +16,8 @@ export function liveMoney(world: World, agents: readonly string[], tick: number,
   };
 }
 
-/** Sets `world`'s accounts and cash to the run's and writes the opening entry replays start from. Returns what does
+/** Sets `world`'s accounts and cash to the run's and writes the opening entry replays start from, with the run's next
+ * payment number, so the arm's own sales take ids the run has not used. Returns what does
  * not fit: an account or a person the arm's world lacks, which leaves the arm unable to stand for the run. */
 export function openOnLive(world: World, agents: readonly string[], money: LiveMoney): string[] {
   const problems = Object.keys(money.accounts).filter((id) => !world.accounts.has(id)).map((id) => "the run has an account " + id + " the arm has not");
@@ -32,6 +33,6 @@ export function openOnLive(world: World, agents: readonly string[], money: LiveM
     state.items = items;
   }
   world.log("opening", { accounts: Object.fromEntries([...world.accounts].map(([id, account]) => [id, { ...account }])), source: "live",
-    run: money.run, session: money.session, at: money.tick });
+    run: money.run, session: money.session, at: money.tick, next: money.next });
   return problems;
 }

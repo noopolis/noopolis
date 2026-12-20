@@ -4,7 +4,7 @@
 // history before the moment is replayed, never assumed. The live run is not touched.
 import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
-import { trialSeed, type BranchPlan } from "./branch-plan.ts";
+import { armCredit, trialSeed, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
@@ -70,7 +70,7 @@ export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPl
 const sameDigests = (a: ArmTrace, b: ArmTrace): boolean => a.digests.length === b.digests.length && a.digests.every((digest, i) => digest === b.digests[i]);
 
 /** One arm to run: which trial, which arm, its seeded input, staff and engine changes. */
-export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown; money?: LiveMoney }
+export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown; money?: LiveMoney; credit?: number }
 
 /** Every arm a branch runs, in order: per trial A then B, and the control after the first trial's A. */
 export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
@@ -79,10 +79,15 @@ export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
     const seed = trialSeed(arms.a.seed, trial);
     const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
     const money = arms.money && { money: arms.money };
-    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money }) };
+    const credit = (arm: ArmJob["arm"]): { credit?: number } => {
+      const limit = armCredit(plan, arm);
+      return limit === undefined ? {} : { credit: limit };
+    };
+    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money, ...credit("A") }) };
     jobs.push({ trial, arm: "A", ...a });
     if (trial === 0) jobs.push({ trial, arm: "control", ...a });
-    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads, ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money }) });
+    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads,
+      ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money, ...credit("B") }) });
   }
   return jobs;
 }

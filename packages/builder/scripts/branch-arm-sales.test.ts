@@ -7,76 +7,11 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
-import { bankingInstalled, CASH, removeBanking, startingCivics, validateSociety, type RuleText, type Society } from "@noopolis/model";
-import { registryDocument } from "../src/simulation/catalog/index.ts";
-import { armJobs, branchDesign, branchResult, compareSales, engineModule, forkInput, momentDigest, momentMinute, placeStaff, prepareSession, runArm,
-  type ArmJob, type BranchChange, type BranchEngine, type BranchPlan, type BranchResult, type LiveMoment, type LiveMoney, type LiveStep, type SessionInput } from "../src/simulation/live/index.ts";
+import { bankingInstalled, removeBanking } from "@noopolis/model";
+import { armJobs, compareSales, placeStaff, prepareSession, runArm, type ArmJob, type BranchChange, type BranchPlan } from "../src/simulation/live/index.ts";
 import { branchSalesSpec } from "../src/workbench/shared/index.ts";
-import { armSales, followRun, type ArmSalesSpec } from "./branch-arm-sales.ts";
-import { liveMoney } from "./branch-live-money.ts";
-
-const evidence = process.env["NOOPOLIS_WHATIF_MONEY"];
-let loaded = 0;
-const freshEngine = (): Promise<BranchEngine> =>
-  import("data:text/javascript;base64," + Buffer.from(engineModule() + "\n// money arm " + loaded++).toString("base64")) as Promise<BranchEngine>;
-const tickAt = (input: SessionInput, clock: number): number => Math.round((clock - (input.settings.startMinute ?? 0)) / (input.minutesPerTick ?? 1 / 60));
-const cafe = (): Society => validateSociety(registryDocument("society/scene-brewed-awakening"));
-const specOf = (society: Society): ArmSalesSpec => branchSalesSpec(society) as ArmSalesSpec;
-
-interface Paused { money: LiveMoney; live: LiveMoment }
-
-/** The live run, paused at `at`: its session and its money world, which beats on every `every`-th tick (a mind run's
- * beats follow the page's clock, not each tick) and, given `rewind`, goes back once from tick `rewind.from` to
- * `rewind.to` as a silent worker rewind does. What the paused page reads: the run's money and its frame's digest. */
-async function pause(society: Society, input: SessionInput, at: number, every = 1, rewind?: { from: number; to: number }): Promise<Paused> {
-  const spec = specOf(society), follow = followRun(spec);
-  const play = async (from: number, to: number): Promise<LiveStep> => {
-    const session = (await freshEngine()).createSession(input);
-    let last: LiveStep | undefined;
-    while (session.tick < to) {
-      const step = session.step();
-      last = step;
-      if (step.frame.tick < from || step.frame.tick % every) continue;
-      follow.settle(follow.look(step));
-      follow.beat();
-    }
-    return last!;
-  };
-  if (rewind) await play(0, rewind.from);
-  const step = await play(rewind?.to ?? 0, at + 1);
-  assert.equal(step.frame.tick, at);
-  return { money: liveMoney(follow.world, spec.agents.map((agent) => agent.id), at, "run-live"), live: { tick: at, digest: momentDigest(step.frame) } };
-}
-
-/** Runs every arm on its own engine and its own money world opened on the paused run's money, as the arm worker does. */
-async function run(jobs: ArmJob[], plan: BranchPlan, paused: Paused): Promise<BranchResult> {
-  const traces = [];
-  for (const job of jobs) {
-    const money = armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, paused.money);
-    const trace = runArm(await freshEngine(), job.input, plan, job.staff, job.roads, () => undefined, (step) => money.observe(step));
-    traces.push({ ...trace, sales: money.result() });
-  }
-  return branchResult(plan, jobs, traces, 0, paused.live);
-}
-
-/** Both arms of one change at `clock` over `minutes`, arm B on arm A's world as the page runs it, from a paused run. */
-async function branch(society: Society, clock: number, minutes: number, change: BranchChange, extra: string[] = [], beats?: { every: number; rewind?: { from: number; to: number } }) {
-  const a = prepareSession(society).input!;
-  const plan: BranchPlan = { place: "brewed-awakening", at: tickAt(a, clock), window: Math.round(minutes / a.minutesPerTick!), trials: 1, change };
-  const changed = branchDesign(society, change, momentMinute(a.settings.startMinute ?? 0, a.minutesPerTick!, plan.at));
-  const forked = forkInput(a, prepareSession(changed).input!);
-  assert.ok("input" in forked, "arm B shares arm A's world: " + JSON.stringify(forked));
-  const staff = [...placeStaff(society, plan.place)];
-  const paused = await pause(society, a, plan.at, beats?.every, beats?.rewind);
-  const jobs = armJobs({ a, b: forked.input, roads: [], staffA: staff, staffB: [...staff, ...extra], salesA: branchSalesSpec(society), salesB: branchSalesSpec(society, changed), money: paused.money }, plan);
-  const result = await run(jobs, plan, paused);
-  return { a, plan, paused, result, trial: result.trials[0]!, sales: result.trials[0]!.sales! };
-}
-
-const shut: RuleText = { id: "what-if-closed", title: "Brewed Awakening closes", attributes: [], deontic: "must-not", aim: "enter Brewed Awakening",
-  conditions: "from 07:20 to 09:30", orElse: "", effect: { kind: "closed", place: "brewed-awakening", days: [], from: "07:20", to: "09:30" } };
-const governed = (society: Society): Society => (society.civics ? society : { ...society, civics: startingCivics(society) });
-const balanceOf = (money: LiveMoney): Record<string, number> => Object.fromEntries(Object.entries(money.accounts).map(([id, account]) => [id, account.balance]));
+import { armSales } from "./branch-arm-sales.ts";
+import { balanceOf, branch, brokeDev, cafe, evidence, freshEngine, governed, pause, run, shut, specOf, tickAt, type Paused } from "./branch-arm-test-support.ts";
 
 test("an extra worker at the café: arms rebuild the paused frame, open on its money and settle by arm", { timeout: 300_000 }, async () => {
   const society = cafe();
@@ -122,9 +57,7 @@ test("the café closes during its busy morning on arm A's world: exact history, 
 });
 
 test("one served visit and one outstanding: a regular who cannot pay stays unserved, counted against every visit", { timeout: 300_000 }, async () => {
-  // Both arms: Dev opens with 1 on his account, no credit and no cash, short of a 3 espresso. Only B's closure differs.
-  const broke = governed({ ...cafe(), people: cafe().people.map((p) => (p.id === "dev-hayes"
-    ? { ...p, bank: { balance: 1, creditLimit: 0 }, items: (p.items ?? []).filter((item) => item.label !== CASH) } : p)) });
+  const broke = brokeDev();
   const { sales } = await branch(broke, 7 * 60 + 5, 150, { kind: "rule", rule: shut });
   const { service } = sales.comparison;
   if (evidence) writeFileSync(evidence + "/cafe-outstanding.json", JSON.stringify({ service, a: sales.a.visits, b: sales.b.visits, payments: { a: sales.a.payments, b: sales.b.payments } }, null, 2));

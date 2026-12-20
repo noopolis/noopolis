@@ -11,7 +11,10 @@ export interface StreetChange { kind: "street"; section: string; closed: boolean
 /** A rule enacted at the branch moment; the rulebook before it holds until then. Only a design with a government has
  *  a rulebook: setting one up adds its house to the city, a second change no branch makes for the user. */
 export interface RuleChange { kind: "rule"; rule: RuleText }
-export type BranchChange = StaffChange | StreetChange | RuleChange;
+/** Every person's credit card limit set at the moment: a Banking setting, applied to the run's own accounts as the arm
+ *  opens on them, so the design and its compiled world stay arm A's. */
+export interface CreditChange { kind: "credit"; limit: number }
+export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange;
 
 export interface BranchPlan {
   /** The place whose entries, staff and trips the arms count. */
@@ -21,6 +24,8 @@ export interface BranchPlan {
   /** Ticks both arms run on after the moment. */
   window: number;
   change: BranchChange;
+  /** Changes both arms make at the moment, before arm B's own: settings the comparison holds equal. */
+  shared?: readonly CreditChange[];
   /** Arm pairs to run, each pair on its own seed; the first keeps the design's seed. */
   trials: number;
 }
@@ -40,7 +45,7 @@ export const momentMinute = (startMinute: number, minutesPerTick: number, at: nu
 /** Arm B's design: arm A's with the change, or the same design when the change happens in the engine (a street).
  *  `until` is the run minute the moment starts, which a rule needs. */
 export function branchDesign(society: Society, change: BranchChange, until = 0): Society {
-  if (change.kind === "street") return society;
+  if (change.kind === "street" || change.kind === "credit") return society;
   if (change.kind === "rule") {
     const civics = society.civics;
     if (!civics) throw Error("This city has no government, so it has no rulebook to change. Set one up under Government first.");
@@ -73,6 +78,12 @@ export function branchDesign(society: Society, change: BranchChange, until = 0):
 }
 
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((each): each is string => typeof each === "string") : []);
+
+/** The credit limit an arm opens with: the last of the shared changes and, in arm B, its own; none leaves the run's. */
+export function armCredit(plan: Pick<BranchPlan, "change" | "shared">, arm: "A" | "control" | "B"): number | undefined {
+  const changes = [...plan.shared ?? [], ...(arm === "B" && plan.change.kind === "credit" ? [plan.change] : [])];
+  return changes.at(-1)?.limit;
+}
 
 /** Arm B's engine changes at the moment: a street's closure; none for a design change. */
 export const branchRoads = (change: BranchChange, at: number): RoadChange[] =>

@@ -81,9 +81,15 @@ export function followRun(spec: ArmSalesSpec) {
   };
 }
 
+/** The run's money with each person's credit limit set to `limit`; places' tills keep theirs. */
+export const withCredit = (money: LiveMoney, limit: number | undefined): LiveMoney => limit === undefined ? money : {
+  ...money, accounts: Object.fromEntries(Object.entries(money.accounts).map(([id, account]) => [id, id in money.cash ? { ...account, limit } : account])),
+};
+
 /** Follows one arm: `observe` each step in order, then `result` for the window from tick `from` to `to`, opened at
- * `from` on the run's `money`. A money snapshot from another tick is a problem: the arm cannot stand for the run. */
-export function armSales(spec: ArmSalesSpec, from: number, to: number, money: LiveMoney): { observe(step: LiveStep): void; result(): ArmSales } {
+ * `from` on the run's `money`, with every person's credit limit set to `credit` when given. A money snapshot from another
+ * tick is a problem: the arm cannot stand for the run. */
+export function armSales(spec: ArmSalesSpec, from: number, to: number, money: LiveMoney, credit?: number): { observe(step: LiveStep): void; result(): ArmSales } {
   const follow = followRun(spec), { world } = follow;
   // The arm's money before the moment is a replay's; at the moment it becomes the run's, with an opening entry.
   let openedWith: Map<string, Account> | undefined;
@@ -93,23 +99,10 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
   const tillTrail: [number, string, number][] = [];
   // Each visit by someone not on the place's staff, opened on arrival, served by their payment there, closed on leaving.
   const visits: ArmVisit[] = [], open = new Map<string, ArmVisit>();
-  let changed = spec.changed;
   return {
     observe(step: LiveStep): void {
       const before = follow.look(step), tick = follow.now.tick;
-      if (changed && tick >= from) {
-        for (const place of changed) {
-          const there = world.places.get(place.id);
-          if (there) there.setup.staff = worldPlace(place, spec.packages).setup.staff;
-        }
-        changed = undefined;
-      }
-      if (!openedWith && tick >= from) {
-        forkProblems.push(...openOnLive(world, spec.agents.map((agent) => agent.id), money));
-        openedWith = new Map([...world.accounts].map(([id, account]) => [id, { ...account }]));
-        atFrom = balances();
-      }
-      const tills = atFrom && balances();
+      const tills = openedWith && balances();
       follow.settle(before);
       for (const agent of spec.agents) {
         const was = before.get(agent.id), here = world.of(agent.id).place, visit = open.get(agent.id);
@@ -122,7 +115,20 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
           open.set(agent.id, started);
         }
       }
-      for (const payment of follow.beat()) {
+      const settled = follow.beat();
+      // The paused run's money is what it holds after the moment's own tick settled, so the arm takes it at the end of
+      // that tick: the run's receipts up to then are history, and the arm's own guess at that tick is set aside.
+      const opening = !openedWith && tick >= from;
+      if (opening) {
+        for (const place of spec.changed ?? []) {
+          const there = world.places.get(place.id);
+          if (there) there.setup.staff = worldPlace(place, spec.packages).setup.staff;
+        }
+        forkProblems.push(...openOnLive(world, spec.agents.map((agent) => agent.id), withCredit(money, credit)));
+        openedWith = new Map([...world.accounts].map(([id, account]) => [id, { ...account }]));
+        atFrom = balances();
+      }
+      for (const payment of opening ? money.payments.filter((p) => p.tick === tick) : settled) {
         const visit = open.get(payment.buyer);
         if (visit && visit.place === payment.place && visit.served === undefined) { visit.served = tick; visit.servedMinute = minuteOf(step); }
       }
@@ -137,7 +143,7 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
       return {
         banking: world.packages.includes(bankingPackage.id), forked: { run: money.run, session: money.session, tick: money.tick },
         opening: Object.fromEntries([...opened].map(([id, account]) => [id, account.balance])),
-        before: money.payments.filter((p) => p.tick < from), wagesBefore: [],
+        before: money.payments.filter((p) => p.tick <= from), wagesBefore: [],
         payments: payments.filter((p) => inWindow(p.tick)), wages: wages.filter((w) => inWindow(w.tick)),
         sessions: after.filter((entry) => entry.kind === "session").length,
         problems: [...forkProblems, ...(openedWith ? [] : ["the arm never reached the moment"]), ...paymentProblems(opened, after), ...replayMatches(opened, after, world.accounts)], from, to,

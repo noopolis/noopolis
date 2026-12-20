@@ -15,6 +15,7 @@ export function changeLabel(result: BranchResult, s: Society): string {
   const change = result.plan.change;
   if (change.kind === "staff") return "+ " + (s.people.find((p) => p.id === change.person)?.name ?? change.person);
   if (change.kind === "street") return change.label;
+  if (change.kind === "credit") return "Credit limit " + change.limit;
   return change.rule.title;
 }
 

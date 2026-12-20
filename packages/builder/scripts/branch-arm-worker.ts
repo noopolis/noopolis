@@ -13,7 +13,7 @@ globalThis.addEventListener("message", (event: MessageEvent<ArmRequest>) => {
     const url = URL.createObjectURL(new Blob([engineModule()], { type: "text/javascript" }));
     const engine = (await import(/* @vite-ignore */ url)) as BranchEngine;
     URL.revokeObjectURL(url);
-    const money = job.sales === undefined || !job.money ? undefined : armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, job.money);
+    const money = job.sales === undefined || !job.money ? undefined : armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, job.money, job.credit);
     const trace = runArm(engine, job.input, plan, job.staff, job.roads, (tick) => globalThis.postMessage({ type: "progress", tick }), money && ((step) => money.observe(step)));
     globalThis.postMessage({ type: "trace", trace: money ? { ...trace, sales: money.result() } : trace });
   })().catch((error: unknown) => globalThis.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) }));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { openingOf, parsePayment, paymentCount, paymentId, paymentOf, paymentsOf, paymentsSince, runProblems } from "./payments.ts";
+import { nextPaymentNumber, openingOf, parsePayment, paymentCount, paymentId, paymentOf, paymentsOf, paymentsSince, runProblems } from "./payments.ts";
 
 const sale = { kind: "bank", tick: 42, minute: 495, time: "08:15", agent: "ana", from: "debit", to: "place", sum: 4, party: "place:cafe",
   payment: "pay-1", place: "cafe", item: "flat white", sellerBalance: 4, buyerBalance: 46 };
@@ -27,6 +27,14 @@ describe("payments", () => {
     assert.deepEqual(paymentsSince(record, 2).payments.map((payment) => payment.id), ["pay-3"]);
     assert.deepEqual(paymentsSince([sale, { kind: "session", tick: 0, session: 1 }], 1), { payments: [], from: 1, next: 1, session: 1 });
     assert.equal(paymentsSince(record, 9).from, 0, "a cursor past the run's payments starts over");
+  });
+
+  test("an opening that names the run's next payment numbers the sales after it from there", () => {
+    const opening = { kind: "opening", tick: 42, source: "live", accounts: {}, next: 5 };
+    assert.equal(nextPaymentNumber([sale]), 1, "no opening: the record's own count");
+    assert.equal(nextPaymentNumber([sale, { kind: "opening", tick: 42, source: "design", accounts: {} }, sale]), 2);
+    assert.equal(nextPaymentNumber([sale, opening]), 5, "the arm's own guesses before the opening do not count");
+    assert.equal(nextPaymentNumber([sale, opening, { ...sale, payment: "pay-6" }]), 6);
   });
 
   test("replays from the opening on, keeping a legacy save's receipts before it as evidence", () => {

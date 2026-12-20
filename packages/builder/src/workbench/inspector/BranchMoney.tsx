@@ -47,9 +47,9 @@ export function BranchMoney({ s, team, result, tab }: { s: Society; team: Team; 
       <p className="v33-branch-note">{"A visit is served when its visitor pays there; the wait runs from arrival to payment, over visits that began in the window. "
         + "Settled payments only. Both arms opened on your run's money at tick " + sales.a.forked.tick + ", session " + sales.a.forked.session
         + (sales.a.opening["place:" + team.id] !== undefined ? ", with " + sales.a.opening["place:" + team.id] + " in " + team.name + "'s till" : "")
-        + (sales.a.before.length ? " and settled the same " + sales.a.before.length + (sales.a.before.length === 1 ? " sale" : " sales") + " in this session before the moment, which are not counted here."
-          : "; no sale settled in this session before the moment.")
-        + (result.trials[0]!.comparison.coverage.complete ? "" : " Counted only up to tick " + sales.a.to + ", the last both arms reached.")}</p>
+        + (sales.a.before.length ? " and settled the same " + sales.a.before.length + (sales.a.before.length === 1 ? " sale" : " sales") + " in this session up to the moment, which are not counted here."
+          : "; no sale settled in this session up to the moment.")
+        + (result.trials[0]!.comparison.coverage.complete ? "" : " Counted only up to tick " + (sales.a.to - 1) + ", the last both arms reached.")}</p>
     </div>
   );
 }

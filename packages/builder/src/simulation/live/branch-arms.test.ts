@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { branchResult, type ArmJob } from "./branch-arms.ts";
+import { armJobs, branchResult, type ArmJob } from "./branch-arms.ts";
 import type { BranchPlan } from "./branch-plan.ts";
 import { momentDigest, traceArm, type ArmTrace } from "./branch-trace.ts";
 import type { SessionInput } from "./live-types.ts";
@@ -42,4 +42,14 @@ test("each arm's readings for the Instruments cover only the window both arms re
   const { readings } = branchResult(plan, jobs, [ticks(8), ticks(8), ticks(5)], 0).trials[0]!;
   assert.deepEqual([readings.a.map((r) => r.tick), readings.b.map((r) => r.tick)], [[3, 4], [3, 4]], "B stopped after tick 4, so A's ticks 5 to 7 are left out");
   assert.deepEqual(branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0).trials[0]!.readings.a.map((r) => r.tick), [3, 4, 5, 6, 7]);
+});
+
+test("a credit limit reaches arm B alone as its change, both arms when shared, and only arms that open on the run's money", () => {
+  const money = { run: "r", banking: true, tick: 3, session: 0, next: 0, payments: [], accounts: {}, cash: {} };
+  const arms = { a: input, b: input, roads: [], staffA: [], staffB: [], salesA: {}, salesB: {}, money };
+  const credit = (asked: BranchPlan): (number | undefined)[] => armJobs(arms, asked).map((each) => each.credit);
+  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200 } }), [undefined, undefined, 200], "A, its control, then B");
+  assert.deepEqual(credit({ ...plan, shared: [{ kind: "credit", limit: 50 }] }), [50, 50, 50]);
+  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200 }, shared: [{ kind: "credit", limit: 50 }] }), [50, 50, 200], "B's own change comes last");
+  assert.deepEqual(armJobs({ a: input, b: input, roads: [], staffA: [], staffB: [], salesA: {}, salesB: {} }, { ...plan, shared: [{ kind: "credit", limit: 50 }] }).map((each) => each.credit), [undefined, undefined, undefined]);
 });
