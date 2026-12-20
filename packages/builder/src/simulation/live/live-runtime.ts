@@ -39,7 +39,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const hearing = settings.hearing && openHearing(settings.hearing, acts.add);
-  const tx = settings.transmissions?.length ? openTransmissions(settings.transmissions, { startMinute: settings.startMinute, minutesPerTick: input.minutesPerTick ?? 1 }) : undefined;
+  const tx = openTransmissions(settings.transmissions ?? [], { minutesPerTick: input.minutesPerTick ?? 1 }, input.crowdHomes);
   const actors = new Set(organization?.agentIds), cohortIds = new Set(input.cohortIds ?? []), tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
   const crowdGroupRate = input.groupMeta?.crowdGroupRate ?? 0, hasDeclaredGroups = Boolean(input.groupMeta);
   const isCohortMember = (id: string): boolean => {
@@ -79,15 +79,13 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
             else row.set(profileId, next);
             if (row.size === 0) parkedByPlace.delete(place);
           };
-          if (p.parked) adjust(p.from, 1);
-          if (p.reclaimed) adjust(p.to, -1);
+          if (p.parked) adjust(p.from, 1); if (p.reclaimed) adjust(p.to, -1);
         }
       }
     }
     function endOfLeg(id: string): Pick<FrameAgent, "arrivalMotion" | "arrivalFoot"> | undefined {
       const arrival = arrivals.get(id), transfer = transfers.get(id);
-      const leg = arrival || transfer;
-      if (!leg) return;
+      const leg = arrival || transfer; if (!leg) return;
       const foot = footObservation(leg);
       return { ...(arrival?.motion && { arrivalMotion: arrival.motion }), ...(foot && { arrivalFoot: foot }) };
     }
@@ -152,7 +150,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
       ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
       ...(parkedAt && { parkedAt }), ...(sessionTraffic && sample.tick === 0 && { traffic: sessionTraffic }),
-      weather: sampleWeather(sample.variables), ...(tx && { transmissions: tx.events() }),
+      weather: sampleWeather(sample.variables), ...(tx.active() && { transmissions: tx.events() }),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
@@ -165,19 +163,18 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     if (hearing) actions.push(...hearing.before(tick));
     const bodyActs = replayed ? replayed.get(tick) ?? [] : acts.drain(tick, stopped);
     const submitted = [...actions, ...bodyActs];
-    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx?.due(world.tick) ? "summary" : "full");
+    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx.due(world.tick) ? "summary" : "full");
     hearing?.after(sample, events);
-    if (tx) events.push(...tx.observe(sample, events, messages));
+    events.push(...tx.observe(sample, events, messages));
     if (!replayed && bodyActs.length) applied.push({ tick, acts: bodyActs });
     acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
     const next = buildStep(sample, events, scene || hearing ? submitted : actions, messages, actResults, loop);
-    scene?.add(next);
-    stopped = stoppedRiders(next.frame);
+    scene?.add(next); stopped = stoppedRiders(next.frame);
     return !scene && !hearing && bodyActs.length ? { ...next, bodyActs } : next;
   }
-  const supportsCoarseSeek = !hearing && !scene && typeof world.seek === "function", decisionAt = [...new Set([...decisionTicks(manifests), ...tx?.stops ?? []])].sort((a, b) => a - b);
+  const supportsCoarseSeek = !hearing && !scene && typeof world.seek === "function", decisions = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
     ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
@@ -197,19 +194,17 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       };
       // Each scheduled decision inside the jump gets its full step, so a resident due to set off does (live-seek-decisions.ts).
       const passed: SimEvent[] = [], messages: unknown[] = [];
-      for (const stop of decisionStops(decisionAt, world.tick, clamped)) {
+      for (const stop of decisionStops([...new Set([...decisions, ...tx.stops])].sort((a, b) => a - b), world.tick, clamped)) {
         if (stop > world.tick) passed.push(...jump(stop, false).events);
         const turn = step(loop);
-        passed.push(...turn.events);
-        messages.push(...turn.messages);
+        passed.push(...turn.events); messages.push(...turn.messages);
       }
       const res = jump(clamped, true);
       if (world.done) res.events.push(...world.finish());
       const all = [...passed, ...res.events];
-      if (tx) all.push(...tx.observe(res.sample, all));
+      all.push(...tx.observe(res.sample, all));
       const landing = buildStep(res.sample, all, [], messages, [], loop);
-      onEvents?.(landing.events);
-      return landing;
+      onEvents?.(landing.events); return landing;
     }
     : undefined;
   const methods = !hearing && !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
@@ -218,7 +213,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied,
+    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
     ...(scene && { sceneRecord: scene.files }),
     runRecord: () => world.recordParts?.(options) ?? [] };
 }
@@ -284,6 +279,11 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         const closedRoads = target.scheduleNavigation([change]);
         edits = mergeRoadChanges(edits, [change]);
         port.postMessage({ type: "road-changed", change, closedRoads, nextPass: target !== live });
+        return;
+      } else if (data.type === "transmissions") {
+        // A schedule edit plays on in place (live-transmissions.ts); a later reset or pass opens with it.
+        if (!input) return; input = { ...input, settings: { ...input.settings, transmissions: data.list } };
+        current().transmit?.(data.list); nextPass?.transmit?.(data.list);
         return;
       } else if (data.type === "cancel-seek") {
         seekId++;

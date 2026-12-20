@@ -36,7 +36,8 @@ export function sessionKey(input: SessionInput): string {
     if (kept["workspace"] && typeof kept["workspace"] === "object") kept["workspace"] = { ...kept["workspace"], docs: undefined };
     return [path, kept];
   }));
-  return JSON.stringify({ ...input, manifests });
+  // A schedule of bulletins changes no one's moves: the playing session takes it in place (live-transmissions.ts).
+  return JSON.stringify({ ...input, manifests, settings: { ...input.settings, transmissions: undefined } });
 }
 
 /** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). */

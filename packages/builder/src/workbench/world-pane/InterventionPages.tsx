@@ -7,8 +7,8 @@ import { Icon } from "@noopolis/ui/react";
 import { buildingChats, cancelTransmission, scheduleTransmission, transmissionQueue } from "../../simulation/live/index.ts";
 import { useTransmissions, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
-import { CHANNEL_NAME, channelPage, clockText, dayLabel, draftDay, draftTransmission, newDraft, pageChannel, queueRows, rowSummary,
-  type Draft, type InterventionPage } from "./intervention-model.ts";
+import { CHANNEL_NAME, channelPage, clockText, dayLabel, deliveryLine, draftDay, draftTransmission, newDraft, pageChannel, queueRows, rowSummary,
+  type DeliveryLine, type Draft, type InterventionPage, type LinePhase } from "./intervention-model.ts";
 
 export interface InterventionPagesProps { project: Society; page: InterventionPage; go(page: InterventionPage): void; edit(change: ProjectChange): void }
 
@@ -68,14 +68,24 @@ function Compose({ project, draft, setDraft, go }: { project: Society; draft: Dr
   );
 }
 
-function Plan({ project, draft, when, children }: { project: Society; draft: Draft; when: number; children?: React.ReactNode }): React.JSX.Element {
+/** Issued, due and observed on the run's clock; the step the run stands at is marked. */
+function Line({ line }: { line: DeliveryLine }): React.JSX.Element {
+  const step = (phase: LinePhase, minute: number | undefined, label: string, empty: string): React.JSX.Element => (
+    <li data-step={phase} {...(line.phase === phase && { "aria-current": "step" as const })}><b>{minute === undefined ? empty : clockText(minute)}</b>{label}</li>
+  );
+  return (
+    <ol className="v33-iv-line" aria-label="Delivery timeline" data-phase={line.phase}>
+      {step("before", line.before, "Issued", "Saved")}{step("deliver", line.deliver, "Deliver", "")}{step("observe", line.observe, "Observe", "Pending")}
+    </ol>
+  );
+}
+
+function Plan({ project, draft, line, children }: { project: Society; draft: Draft; line: DeliveryLine; children?: React.ReactNode }): React.JSX.Element {
   const chat = draft.channel === "chat" ? buildingChats(project).find((c) => c.building === draft.building) : undefined;
   return (
     <>
       <div className="v33-iv-slot"><b>{draft.at}</b><strong>{CHANNEL_NAME[draft.channel]}</strong><p>{draft.text}</p></div>
-      <ol className="v33-iv-line" aria-label="Delivery timeline">
-        <li><b>{clockText(when - 60)}</b>Before</li><li><b>{clockText(when)}</b>Deliver</li><li><b>{clockText(when + 60)}</b>Observe</li>
-      </ol>
+      <Line line={line} />
       <div className="v33-sys-field" data-sys-field="repeat"><small>Repeat</small><b>Once</b></div>
       <div className="v33-sys-field" data-sys-field="channel"><small>Channel</small><b>{chat ? chat.name : "Evening news"}</b></div>
       <div className="v33-sys-field" data-sys-field="instrument"><small>Instrument</small><b>Exposure and sharing</b></div>
@@ -85,8 +95,8 @@ function Plan({ project, draft, when, children }: { project: Society; draft: Dra
 }
 
 function When({ project, draft, setDraft, now, go, edit }: { project: Society; draft: Draft; setDraft(d: Draft): void; now: number | undefined; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
-  const day = draftDay(draft.at, now), when = day * 1440 + Number(draft.at.slice(0, 2)) * 60 + Number(draft.at.slice(3, 5));
-  const planned = draftTransmission(project, draft, now), problem = typeof planned === "string" ? planned : undefined;
+  const day = draftDay(draft.at, now), planned = draftTransmission(project, draft, now), problem = typeof planned === "string" ? planned : undefined;
+  const line = deliveryLine({ ...draft, ...(day && { day }), ...(now !== undefined && { issued: Math.floor(now) }) }, undefined, now);
   const schedule = (): void => {
     if (typeof planned === "string") return;
     edit((s) => {
@@ -96,7 +106,7 @@ function When({ project, draft, setDraft, now, go, edit }: { project: Society; d
     go(channelPage(draft.channel, "queue"));
   };
   return (
-    <Plan project={project} draft={draft} when={when}>
+    <Plan project={project} draft={draft} line={line}>
       <Row label={"Delivery time · " + dayLabel(project, day)} id="time">
         <input type="time" required value={draft.at} onChange={(e) => e.target.value && setDraft({ ...draft, at: e.target.value })} />
       </Row>
@@ -109,7 +119,7 @@ function When({ project, draft, setDraft, now, go, edit }: { project: Society; d
   );
 }
 
-function Queue({ project, page, events, go, edit }: { project: Society; page: InterventionPage; events: Parameters<typeof queueRows>[2]; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
+function Queue({ project, page, events, now, go, edit }: { project: Society; page: InterventionPage; events: Parameters<typeof queueRows>[2]; now: number | undefined; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
   const channel = pageChannel(page), rows = queueRows(project, channel, events);
   return (
     <>
@@ -117,6 +127,7 @@ function Queue({ project, page, events, go, edit }: { project: Society; page: In
         <article key={row.item.id} className="v33-iv-slot" data-transmission={row.item.id} data-state={row.state}>
           <b>{row.item.at}</b><strong>{CHANNEL_NAME[channel]}</strong><p>{row.item.text}</p>
           <small>{row.item.id} · {rowSummary(row)}</small>
+          <Line line={deliveryLine(row.item, row.record, now)} />
           {row.state === "waiting" && (
             <button type="button" className="v33-sys-primary" aria-label={"Cancel " + row.item.id}
               onClick={() => edit((s) => { s.liveSession = { ...s.liveSession, transmissions: cancelTransmission(transmissionQueue(s), row.item.id) } as Society["liveSession"]; return "Cancelled " + row.item.id + "."; })}>
@@ -140,7 +151,7 @@ export function InterventionPages({ project, page, go, edit }: InterventionPages
   const setDraft = (next: Draft): void => setDrafts((all) => ({ ...all, [channel]: next }));
   if (page === "broadcast" || page === "message") return <Compose project={project} draft={draft} setDraft={setDraft} go={go} />;
   if (page === "schedule" || page === "chattime") return <When project={project} draft={draft} setDraft={setDraft} now={minute} go={go} edit={edit} />;
-  return <Queue project={project} page={page} events={events} go={go} edit={edit} />;
+  return <Queue project={project} page={page} events={events} now={minute} go={go} edit={edit} />;
 }
 
 /** The run minute now, for the panel header. */

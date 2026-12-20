@@ -89,7 +89,7 @@ test("Berlin delivers a scheduled TV bulletin and chat message inside the run, a
   assert.deepEqual([chat?.id, tv?.id], ["stairwell-note", "evening-news"]);
   // Issue, due, delivery and receipt are separate records: Foreman, still at his desk at 17:36, reads it where he is.
   const due = 17 * 60 + 36;
-  assert.deepEqual([chat?.issued, chat?.minute, chat?.sent, chat?.delivered], [555, due, due, [{ person: "foreman", minute: due }]]);
+  assert.deepEqual([chat?.issued, chat?.minute, chat?.sent, chat?.delivered], [555, due, due, [{ person: "foreman", minute: due, place: "phone" }]]);
   assert.equal(chat?.received.length, 1);
   assert.deepEqual(chat?.received, [{ person: "foreman", minute: due, place: "cs-reporters" }]);
   // The viewers were at home while it aired, never before; Brass, at work and outside the building, gets neither.

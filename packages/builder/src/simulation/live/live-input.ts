@@ -102,6 +102,10 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
     ? { ...settings, speed: clockSpeed }
     : settings;
   const cohortIds = Object.keys(parsed.cohorts ?? {}).sort();
+  const crowdHomes = [...new Set(Object.values(parsed.cohorts ?? {}).flatMap((c) => {
+    const home = (c as { anchors?: Record<string, unknown> }).anchors?.["home"];
+    return Array.isArray(home) ? home.filter((h): h is string => typeof h === "string") : [];
+  }))].sort();
   const namedLeaders: Record<string, string> = {};
   for (const [id, group] of Object.entries(parsed.groups ?? {})) {
     const leader = group.leader ?? group.members?.[0];
@@ -139,7 +143,7 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
     ...(bodySizes && { bodySizes }),
     ...(Object.keys(transitStops).length > 0 && { transitStops }),
     ...(Object.keys(terminals).length > 0 && { terminals }),
-    ...(cohortIds.length > 0 && { cohortIds }),
+    ...(cohortIds.length > 0 && { cohortIds }), ...(crowdHomes.length > 0 && { crowdHomes }),
     ...(groupMeta && { groupMeta }),
     privateVehicles: vehicleDeclarations(parsed) };
 }

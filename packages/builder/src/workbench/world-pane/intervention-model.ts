@@ -1,7 +1,7 @@
 // The V33 Interventions pages (Design-Board v33 broadcast, message, schedule, chattime, queued, sentchat) as plain
 // data: what the designer drafts, when it falls on the run's clock and what the run's ledger says happened to it.
 import type { Society } from "@noopolis/model";
-import { buildingChats, runMinute, transmissionLedger, transmissionQueue, type SimEvent, type Transmission,
+import { buildingChats, CROWD, runMinute, transmissionLedger, transmissionQueue, type SimEvent, type Transmission,
   type TransmissionChannel, type TransmissionRecord } from "../../simulation/live/index.ts";
 
 export const INTERVENTION_PAGES = ["broadcast", "message", "schedule", "chattime", "queued", "sentchat"] as const;
@@ -74,10 +74,26 @@ export function queueRows(society: Society, channel: TransmissionChannel, events
   });
 }
 
-/** One line of what happened: how many got it, how many saw or read it. */
+const count = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
+/** One line of what happened: the homes or phones it reached and who was there. Presence only: the run records no
+ *  watching or reading, so the line never claims either. */
 export function rowSummary(row: QueueRow): string {
   const r = row.record;
   if (!r) return "Waiting · due " + clockText(row.due);
-  const read = new Set(r.received.map((x) => x.person)).size, reach = r.channel === "tv" ? "homes" : "phones";
-  return "Sent " + clockText(r.sent) + " · " + r.delivered.length + " " + reach + " · " + read + (r.channel === "tv" ? " watched" : " read");
+  const residents = r.delivered.filter((x) => x.person !== CROWD), crowd = r.delivered.length - residents.length;
+  const there = new Set(r.received.map((x) => x.person)).size, people = new Set(residents.map((x) => x.person)).size;
+  const reach = r.channel === "tv" ? count(new Set(residents.map((x) => x.place)).size, "home") + " · " + count(people, "resident") : count(people, "phone");
+  return "Sent " + clockText(r.sent) + " · " + reach + " · " + there + (r.channel === "tv" ? " at home" : " present") + (crowd ? " · " + count(crowd, "crowd home") : "");
+}
+
+export type LinePhase = "before" | "deliver" | "observe" | "done";
+export interface DeliveryLine { before: number | undefined; deliver: number; observe: number | undefined; phase: LinePhase }
+
+/** The item's own timeline on the run's clock: issued, due, and when its observation ends (the TV airing's end, or the
+ *  first time a chat member was present after it arrived, unknown until the run records it), and where `now` stands. */
+export function deliveryLine(item: Pick<Transmission, "channel" | "day" | "at" | "minutes" | "issued">, record: TransmissionRecord | undefined, now: number | undefined): DeliveryLine {
+  const deliver = runMinute(item);
+  const observe = item.channel === "tv" ? deliver + (item.minutes ?? 5) : record?.received.length ? Math.min(...record.received.map((r) => r.minute)) : undefined;
+  const phase: LinePhase = now === undefined || now < deliver ? "before" : !record ? "deliver" : observe === undefined || now < observe ? "observe" : "done";
+  return { before: item.issued, deliver, observe, phase };
 }

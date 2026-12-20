@@ -1,5 +1,6 @@
 // What the run's scheduled bulletins and chat messages did for one resident (LEDGER.md): each one that reached
-// their home TV or their phone, when, and whether they watched or read it. Read from the run's ledger only.
+// their home TV or their phone, when, and where they were. The run records presence, not watching or reading, so
+// the line says only that. Read from the run's ledger only.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { transmissionLedger } from "../../simulation/live/index.ts";
@@ -17,8 +18,8 @@ export function PhoneBulletins({ society, person }: { society: Society; person: 
     const got = r.delivered.find((d) => d.person === person.id);
     if (!got) return [];
     const seen = r.received.find((d) => d.person === person.id);
-    const state = seen ? (r.channel === "tv" ? "Watched at " : "Read at ") + place(seen.place) + " " + clock(seen.minute)
-      : r.channel === "tv" ? "Not at home while it aired" : "Unread";
+    const state = seen ? (r.channel === "tv" ? "At home " : "At " + place(seen.place) + " ") + clock(seen.minute) + ", " + (r.channel === "tv" ? "viewing" : "reading") + " not recorded"
+      : r.channel === "tv" ? "Away while it aired" : "Not at a place yet";
     return [{ r, got, seen, state }];
   });
   if (!rows.length) return null;

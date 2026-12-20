@@ -52,8 +52,10 @@ export interface CompiledTransmission {
   minute: number;
   /** Run minute it was issued, when the schedule recorded one. */
   issued?: number;
-  /** The first tick at or after the scheduled minute. */
+  /** The first tick at or after the scheduled minute, on the count of the world that plays it. */
   tick: number;
+  /** Run minute of that tick, so a later day's world (live-passes.ts) dates it on the session's clock. */
+  tickMinute: number;
   /** TV: the airing window ends before this tick. Chat: tick + 1. */
   until: number;
   /** Who it can reach, with the home each one lives in. */
@@ -102,6 +104,23 @@ export function compileTransmissions(queue: readonly Transmission[], homes: Read
       .sort((a, b) => a.person.localeCompare(b.person));
     if (!audience.length) throw Error(t.channel === "chat" ? "Choose a building with residents for " + t.id + "." : "Add residents with homes to watch City TV.");
     const until = t.channel === "tv" ? tick + Math.max(1, Math.ceil((t.minutes ?? 5) / clock.minutesPerTick - 1e-9)) : tick + 1;
-    return { id: t.id, channel: t.channel, text: t.text, sender: t.sender, minute, ...(t.issued !== undefined && { issued: t.issued }), tick, until, audience };
+    return { id: t.id, channel: t.channel, text: t.text, sender: t.sender, minute, ...(t.issued !== undefined && { issued: t.issued }), tick,
+      tickMinute: clock.startMinute + tick * clock.minutesPerTick, until, audience };
   });
 }
+
+/** The saved queue on a session's clock, each resident's home as the world names it (the session's `anchors`, place
+ *  to team); nothing when the queue is empty. The compile and the page playing both place it this way. */
+export function sessionTransmissions(society: Society, clock: { startMinute: number; minutesPerTick: number },
+  anchors: Readonly<Record<string, string>> = {}): CompiledTransmission[] | undefined {
+  const queue = transmissionQueue(society);
+  if (!queue.length) return undefined;
+  const placeOf = new Map(Object.entries(anchors).map(([place, team]) => [team, place]));
+  return compileTransmissions(queue, residentHomes(society), clock)
+    .map((t) => ({ ...t, audience: t.audience.map((a) => ({ ...a, home: placeOf.get(a.home) ?? a.home })) }));
+}
+
+/** The items due inside one world of `ticks` ticks starting at session tick `from`, on that world's count. An item
+ *  belongs to the world it falls due in; a TV window or an unread message does not carry into the next. */
+export const passTransmissions = (list: readonly CompiledTransmission[], from: number, ticks: number): CompiledTransmission[] =>
+  list.filter((t) => t.tick >= from && t.tick < from + ticks).map((t) => ({ ...t, tick: t.tick - from, until: t.until - from }));

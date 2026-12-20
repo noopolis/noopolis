@@ -4,7 +4,8 @@
 // count. Every pass holds about what a one-day session holds, so a long run keeps its memory bounded.
 import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
-import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings } from "./live-types.ts";
+import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings, SimEvent } from "./live-types.ts";
+import { passTransmissions } from "./live-transmission-schedule.ts";
 
 /** The most ticks one Simfile browser world runs. */
 export const MAX_WORLD_TICKS = 100_000;
@@ -68,8 +69,9 @@ function passSeed(input: SessionInput, pass: number): string {
 export function inputForPass(input: SessionInput, pass: number, ticks: number): SessionInput {
   const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);
   const day = input.settings.populationDay;
+  const transmissions = input.settings.transmissions && passTransmissions(input.settings.transmissions, pass * (input.settings.passTicks ?? ticks), ticks);
   return { ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks,
-    ...(day && input.settings.passTicks && { populationDay: { ...day, offset } }),
+    ...(day && input.settings.passTicks && { populationDay: { ...day, offset } }), ...(transmissions && { transmissions }),
   } };
 }
 
@@ -81,6 +83,8 @@ export const passStart = (tick: number, settings: Pick<SessionSettings, "passTic
  * anything from the one before but the roads, so a session that starts at a later pass plays it as one played through. */
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
+  // The bulletins earlier passes delivered, on the session's count: each world starts its own ledger empty.
+  let delivered: SimEvent[] = [], passLedger: SimEvent[] = [];
   const passInput = (pass: number): SessionInput => inputForPass(input, pass, passTicks);
   let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
@@ -91,12 +95,18 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
   const current = (): LiveSession => {
     if (!live.done) return live;
     applied.push(...shiftActs(live.appliedActs()));
+    delivered = [...delivered, ...passLedger]; passLedger = [];
     live = open(passInput(++pass));
     if (edits.length) live.scheduleNavigation(carriedRoadChanges(edits));
     return live;
   };
   // A pass's last step ends its world, never the session.
-  const shift = (step: LiveStep): LiveStep => ({ ...shiftStep(step, base(), tickSeconds), done: false });
+  const shift = (step: LiveStep): LiveStep => {
+    const moved = shiftStep(step, base(), tickSeconds), ledger = step.frame.transmissions;
+    if (ledger) passLedger = ledger.map((e) => ({ ...e, payload: { ...e.payload, tick: (e.payload.tick ?? 0) + base() } }));
+    const all = [...delivered, ...passLedger];
+    return { ...moved, frame: { ...moved.frame, ...((ledger || all.length) && { transmissions: all }) }, done: false };
+  };
   const seekCoarse: NonNullable<LiveSession["seekCoarse"]> = (target, loop, onSample, sampleEvery, handoff, onEvents) => {
     const pass = current(), from = base();
     // A seek stops at the end of this pass; the caller's next chunk carries on in the next.
@@ -118,6 +128,10 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
       return pass.scheduleNavigation(changes.map((change) => ({ ...change, tick: Math.max(0, change.tick - from) })));
     },
     act: (acts) => current().act(acts),
+    transmit(list) {
+      input = { ...input, settings: { ...input.settings, transmissions: [...list] } };
+      return current().transmit?.(passTransmissions(list, base(), passTicks)) ?? [];
+    },
     appliedActs: () => [...applied, ...shiftActs(live.appliedActs())],
     runRecord: () => live.runRecord(),
   };

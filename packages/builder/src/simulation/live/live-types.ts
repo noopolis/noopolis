@@ -200,6 +200,7 @@ export type WorkerCommand =
   | { type: "act"; acts: BodyAct[] }
   | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
   | { type: "cancel-seek" }
+  | { type: "transmissions"; list: import("./live-transmission-schedule.ts").CompiledTransmission[] }
   | { type: "restart" | "loop" | "step" };
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
@@ -355,6 +356,8 @@ export interface SessionInput {
   minutesPerTick?: number;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
   cohortIds?: string[];
+  /** The home places the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
+  crowdHomes?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
 }
@@ -386,6 +389,8 @@ export interface LiveSession {
   act(acts: readonly BodyAct[]): void;
   /** Every body act a mind run had applied so far, at the tick it was stepped with: what a replay submits again. */
   appliedActs(): readonly AppliedActs[];
+  /** Replaces the schedule items not yet due; returns the ids refused for being due already. */
+  transmit?(list: readonly import("./live-transmission-schedule.ts").CompiledTransmission[]): string[];
   /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
   runRecord(): RecordFileParts[];
   sceneRecord?(): RecordFile[];

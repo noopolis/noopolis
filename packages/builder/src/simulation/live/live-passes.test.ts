@@ -3,6 +3,8 @@ import { test } from "vitest";
 import type { RoadChange } from "@noopolis/model";
 import { MAX_WORLD_TICKS, openPasses, passStart, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
+import type { CompiledTransmission } from "./live-transmission-schedule.ts";
+import { openTransmissions } from "./live-transmissions.ts";
 
 const input: SessionInput = {
   settings: { version: 1, world: "Simfile", ticks: 3, passTicks: 4, startMinute: 0, warnings: [] },
@@ -83,4 +85,32 @@ test("a session opened at a later tick starts that pass on the session's count, 
   assert.deepEqual(roads, [[{ tick: 0, section: "s1", closed: true }]]);
   assert.equal(passStart(9, input.settings), 8);
   assert.equal(passStart(9, {}), 0);
+});
+
+test("each day's world plays only the bulletins due that day, and the ledger keeps every earlier day's on the session's count", () => {
+  const item = (id: string, tick: number): CompiledTransmission => ({ id, channel: "tv", text: id, sender: "City TV", minute: tick, tick, tickMinute: tick,
+    until: tick + 1, audience: [{ person: "ada", home: "home-a" }] });
+  const daily = (pass: SessionInput): LiveSession => {
+    const tx = openTransmissions(pass.settings.transmissions ?? [], { minutesPerTick: 1 });
+    let tick = 0;
+    const at = (to: number): LiveStep => {
+      const sample = { tick: to, sim_time: to * 60, variables: {}, occupancy: { "home-a": ["ada"] }, transit: [] };
+      const events = tx.observe(sample, []);
+      return { frame: { tick: to, loop: 0, agents: [], ...(tx.active() && { transmissions: tx.events() }) }, sample, events, actions: [], messages: [], actResults: [],
+        done: to + 1 >= pass.settings.ticks };
+    };
+    return { step: () => at(tick++), supportsCoarseSeek: false, wasmCoreActive: false, warnings: [], organization: null,
+      get tick() { return tick; }, get done() { return tick >= pass.settings.ticks; },
+      scheduleNavigation: () => [], act: () => {}, appliedActs: () => [], runRecord: () => [], transmit: (list) => tx.schedule(list, tick - 1) };
+  };
+  const session = openPasses({ ...input, settings: { ...input.settings, transmissions: [item("first", 1), item("second", 5)] } }, 4, daily);
+  let last: LiveStep | undefined;
+  for (let i = 0; i < 6; i++) last = session.step(0);
+  // On the second day (tick 5) a third bulletin is scheduled for tick 7; the first never airs again.
+  assert.deepEqual(session.transmit?.([item("first", 1), item("second", 5), item("third", 7)]), []);
+  for (let i = 6; i < 8; i++) last = session.step(0);
+  const origins = (last?.frame.transmissions ?? []).filter((e) => e.kind === "transmission.origin");
+  assert.deepEqual(origins.map((e) => [(e.payload.value as { id: string }).id, e.payload.tick, (e.payload.value as { minute: number }).minute]),
+    [["first", 1, 1], ["second", 5, 5], ["third", 7, 7]]);
+  assert.equal(new Set(last?.frame.transmissions?.map((e) => e.event_id)).size, last?.frame.transmissions?.length);
 });

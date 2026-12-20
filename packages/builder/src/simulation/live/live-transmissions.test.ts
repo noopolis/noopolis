@@ -66,7 +66,7 @@ test("observing a tick again, a reset and a recording replay give the same ledge
   assert.deepEqual(first.session.events(), first.out);
   const [tv, chat] = transmissionLedger([...first.out, ...first.out]);
   assert.deepEqual([tv?.issued, tv?.minute, tv?.sent, tv?.audience], [1080, 1083, 1083, ["brass", "spike", "vesta"]]);
-  assert.deepEqual([chat?.issued, chat?.delivered, chat?.received], [undefined, [{ person: "spike", minute: 1084 }], [{ person: "spike", minute: 1086, place: "home-spike" }]]);
+  assert.deepEqual([chat?.issued, chat?.delivered, chat?.received], [undefined, [{ person: "spike", minute: 1084, place: "phone" }], [{ person: "spike", minute: 1086, place: "home-spike" }]]);
 });
 
 test("a jump that steps fully at the stops matches a tick by tick run", () => {
@@ -79,14 +79,56 @@ test("a jump that steps fully at the stops matches a tick by tick run", () => {
   assert.deepEqual(transmissionLedger(jumped.events()), transmissionLedger(play(every).session.events()));
 });
 
-test("onward spread needs a recorded message that quotes the text from someone who received it", () => {
-  const said = (tick: number) => tick === 7 ? [{ from: "brass", content: "Heard: At 20:00, clap for the medics." }, { from: "vesta", content: "At 20:00, clap for the medics." }] : [];
+test("a post that quotes the text from someone it reached is recorded once per source message, and only an accepted one spreads it", () => {
+  const post = (id: string, from: string, status = "delivered") => ({ id, from, status, network: "daily", room: "newsroom", text: "Heard: At 20:00, clap for the medics." });
+  // Brass posts once (seen again on the next step), then a post the network denies; Vesta was never reached.
+  const said = (tick: number) => tick === 7 ? [post("m1", "brass"), post("m2", "brass", "denied"), post("m3", "vesta")] : tick === 8 ? [post("m1", "brass")] : [];
   const shared = play(every, said).out.filter((e) => e.kind === "transmission.shared");
-  assert.deepEqual(shared.map((e) => [e.actor, e.payload.tick, e.cause_event_ids]), [["brass", 7, ["transmission:evening-news:received:brass"]]]);
+  assert.deepEqual(shared.map((e) => [e.event_id, (e.payload.value as { status: string }).status, e.cause_event_ids]), [
+    ["transmission:evening-news:shared:brass:m1", "delivered", ["transmission:evening-news:received:brass"]],
+    ["transmission:evening-news:shared:brass:m2", "denied", ["transmission:evening-news:received:brass"]]]);
+  assert.deepEqual(shared[0]!.payload.value, { id: "evening-news", channel: "tv", scheduledMinute: 1083, minute: 1087, messageId: "m1", status: "delivered", network: "daily", room: "newsroom",
+    chain: ["transmission:evening-news:origin", "transmission:evening-news:delivered:brass", "transmission:evening-news:received:brass"] });
+  assert.deepEqual(transmissionLedger(shared.concat(shared))[0]!.shared, [{ person: "brass", minute: 1087, messageId: "m1" }]);
 });
 
 test("no schedule means no events and no ledger", () => {
   const session = openTransmissions([], clock);
   assert.deepEqual(every.flatMap((tick) => session.observe(sample(tick), arrival(tick))), []);
-  assert.deepEqual([session.stops, session.events(), session.due(3)], [[], [], false]);
+  assert.deepEqual([session.stops, session.events(), session.due(3), session.active()], [[], [], false, false]);
+});
+
+test("a schedule taken in while the world plays writes the ledger a run from the start writes", () => {
+  // The run plays two ticks with nothing scheduled, then takes in the whole queue: both items are still to come.
+  const live = openTransmissions([], clock), out: SimEvent[] = [];
+  for (const tick of [0, 1]) out.push(...live.observe(sample(tick), arrival(tick)));
+  assert.deepEqual(live.schedule(compiled, 1), []);
+  assert.deepEqual([live.active(), live.stops], [true, [2, 3, 4, 5]]);
+  for (const tick of every.slice(2)) out.push(...live.observe(sample(tick), arrival(tick)));
+  assert.deepEqual(out, play(every).out);
+  assert.ok(out.every((e) => e.kind !== "transmission.received" || (e.payload.value as { basis?: string }).basis === "presence"));
+});
+
+test("a schedule change keeps what already ran, cancels what is still to come and refuses an item already due", () => {
+  const [tv, chat] = compiled;
+  const live = openTransmissions(compiled, clock), out: SimEvent[] = [];
+  for (const tick of [0, 1, 2, 3]) out.push(...live.observe(sample(tick), arrival(tick)));
+  // At tick 3 the news has started and the chat (tick 4) has not: dropping both cancels only the chat.
+  assert.deepEqual(live.schedule([], 3), []);
+  // Adding back the chat with a new id at a tick already passed is refused; the news keeps airing.
+  assert.deepEqual(live.schedule([{ ...chat!, id: "late", tick: 2, until: 3 }], 3), ["late"]);
+  for (const tick of every.slice(4)) out.push(...live.observe(sample(tick), arrival(tick)));
+  const ledger = transmissionLedger(out);
+  assert.deepEqual(ledger.map((r) => r.id), [tv!.id]);
+  assert.deepEqual(ledger[0]!.received.map((r) => r.person), ["brass"]);
+  assert.equal(new Set(out.map((e) => e.event_id)).size, out.length, "no event twice");
+});
+
+test("City TV reaches the crowd's homes too, with no receipt, and the chat never reaches the crowd", () => {
+  const session = openTransmissions(compiled, clock, ["home-brass", "map-home-1", "map-home-2"]), out: SimEvent[] = [];
+  for (const tick of every) out.push(...session.observe(sample(tick), arrival(tick)));
+  const crowd = out.filter((e) => e.actor === "crowd");
+  assert.deepEqual(crowd.map((e) => [e.event_id, e.payload.tick]), [["transmission:evening-news:delivered:crowd:map-home-1", 3], ["transmission:evening-news:delivered:crowd:map-home-2", 3]]);
+  const [tv, chat] = transmissionLedger(out);
+  assert.deepEqual([tv!.received.some((r) => r.person === "crowd"), chat!.delivered.some((r) => r.person === "crowd")], [false, false]);
 });

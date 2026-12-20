@@ -21,8 +21,12 @@
 .v33-iv-slot > button { grid-column: 3; grid-row: 1; min-height: 36px; padding: 0 var(--space-3); }
 .v33-iv-line { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: var(--space-2) 0; list-style: none; text-align: center; font-size: var(--text-label); font-weight: var(--weight-strong); background: linear-gradient(var(--v33-tile-blue-ink), var(--v33-tile-blue-ink)) center 50% / 66% 1px no-repeat; }
 .v33-iv-line li { display: grid; justify-items: center; gap: var(--space-4); }
+.v33-iv-slot > .v33-iv-line { grid-column: 1 / -1; }
 .v33-iv-line b { color: var(--v33-tile-amber-ink); }
 .v33-iv-line li:nth-child(2) b { color: var(--v33-tile-blue-ink); }
+.v33-iv-line li[aria-current="step"] { color: var(--v33-tile-blue-ink); }
+.v33-iv-line li[aria-current="step"] b { text-decoration: underline 2px; text-underline-offset: 3px; }
+.v33-iv-line[data-phase="done"] b { color: var(--v33-muted, var(--ink-muted)); }
 .v33-iv-note { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }
 .v33-iv-note[data-problem] { color: var(--v33-tile-amber-ink); }
 
