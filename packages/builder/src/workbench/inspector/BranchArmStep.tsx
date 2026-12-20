@@ -27,7 +27,12 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
     <ChangeTile id={id} icon={icon} title={title} hint={hint} picked={kind === id} disabled={disabled || busy} onPick={() => pick(id)} />
   );
   return <>
-    <ArmCards shared={shared === null ? 0 : 1} active={active} />
+    <ArmCards shared={shared === null ? 0 : 1} active={active} changed={setup.changed} />
+    <fieldset className="v33-branch-options" data-v33-branch="changed-arm"><legend>The change goes to</legend>
+      {(["B", "A"] as const).map((arm) => (
+        <button key={arm} type="button" aria-pressed={setup.changed === arm} disabled={busy} onClick={() => set("changed", arm)}>{"Arm " + arm}</button>
+      ))}
+    </fieldset>
     <section className="v33-branch-shared" aria-label="In both A and B" data-v33-branch="shared">
       <small className="v33-visits-label">In both A & B</small>
       {shared === null ? (
@@ -39,15 +44,15 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
         <button type="button" className="v33-row" disabled={busy} data-v33-branch-shared="remove" onClick={() => set("shared", null)}><span><b>Remove from both</b></span></button>
       </>}
     </section>
-    <small className="v33-visits-label">Only arm B changes</small>
-    <div className="v33-whatif-picks" role="group" aria-label="Arm B changes">
+    <small className="v33-visits-label">{"Only arm " + setup.changed + " changes"}</small>
+    <div className="v33-whatif-picks" role="group" aria-label={"Arm " + setup.changed + " changes"}>
       {tile("staff", "people", "Extra worker", candidates.length ? "One more person on shift" : "Nobody to add", !candidates.length || isHousehold(team))}
       {tile("close", "clock", "Closes early", ruled ? "A rule shuts " + team.name : "Needs a government", !ruled)}
       {tile("home", "home", "Everyone home", ruled ? "A rule keeps people home" : "Needs a government", !ruled)}
       {tile("credit", "credit", "Credit limit", banking ? "A Banking setting for everyone" : "Needs Banking", !banking)}
       {tile("message", "newspaper", "Message", "City TV or a building chat; reposts are not measured")}
       {tile("weather", "rain", "Rain", rains ? "Rain over the city from a time you pick" : "Needs the climate weather", !rains)}
-      {tile("withhold", "minus", "Withhold a message", pending.length ? "B never sends one already scheduled" : "No message is scheduled after the moment", !pending.length)}
+      {tile("withhold", "minus", "Withhold a message", pending.length ? "The changed arm never sends one already scheduled" : "No message is scheduled after the moment", !pending.length)}
     </div>
     {kind === "staff" && (
       <label className="v33-branch-field">
@@ -57,7 +62,7 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
         </select>
       </label>
     )}
-    {kind === "credit" && <CreditField label="Arm B's credit limit" value={setup.credit} disabled={busy} onChange={(limit) => set("credit", limit)} />}
+    {kind === "credit" && <CreditField label={"Arm " + setup.changed + "'s credit limit"} value={setup.credit} disabled={busy} onChange={(limit) => set("credit", limit)} />}
     {kind === "message" && <>
       <fieldset className="v33-branch-options" data-v33-branch="channel"><legend>Sent on</legend>
         <button type="button" aria-pressed={channel === "tv"} disabled={busy} onClick={() => set("channel", "tv")}>City TV</button>
@@ -78,7 +83,7 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
     </>}
     {kind === "withhold" && pending.length > 0 && (
       <label className="v33-branch-field">
-        <span>Which scheduled message B withholds</span>
+        <span>{"Which scheduled message " + setup.changed + " withholds"}</span>
         <select value={held} disabled={busy} data-v33-branch="withheld" onChange={(event) => set("withheld", event.target.value)}>
           {pending.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>

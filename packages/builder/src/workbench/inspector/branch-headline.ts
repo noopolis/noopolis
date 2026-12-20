@@ -15,21 +15,21 @@ export function cutText(plan: Pick<BranchPlan, "at" | "window">, fromMinute: num
     + (minutesPerTick === undefined ? "" : " (" + clock(fromMinute + (plan.window - 1) * minutesPerTick) + ")") + ", the session's last tick.";
 }
 
-/** The clock minute B's change starts when that is at or past the window's end, so it cannot show inside it. */
+/** The clock minute the change starts when that is at or past the window's end, so it cannot show inside it. */
 export function lateStart(plan: Pick<BranchPlan, "at" | "window" | "change">, fromMinute: number, minutesPerTick: number): number | undefined {
   const after = "after" in plan.change ? plan.change.after ?? 0 : 0;
   return plan.at + Math.round(after / minutesPerTick) >= plan.at + plan.window ? fromMinute + after : undefined;
 }
 
 /** The opening sentence. `change` is the first difference the result lists (the same answer, so they agree); `late`
- *  is when B's change starts if that is past the window. Equality is said only when no difference was recorded. */
+ *  is when the change starts if that is past the window. Equality is said only when no difference was recorded. */
 export function branchHeadline(c: BranchComparison, place: string, money?: SalesComparison, change?: FirstChange, late?: number): string {
   if (!c.coverage.complete) return "Incomplete: the arms did not reach the end of the window, so no conclusion is drawn.";
   const settled = money && !money.faults.length ? money : undefined;
   const moneyDiffers = !!settled && (settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum
     || settled.city.a.count !== settled.city.b.count || settled.city.a.sum !== settled.city.b.sum);
   if (c.identical && !moneyDiffers && !change) return late === undefined ? "Both arms ran the same. The change made no difference here."
-    : "B's change starts at " + clock(late) + ", after the window ends, so nothing in the window could differ. Compare for longer to see it.";
+    : "The change starts at " + clock(late) + ", after the window ends, so nothing in the window could differ. Compare for longer to see it.";
   if (c.identical && !moneyDiffers && change) return "The same movement" + (settled ? " and sales" : "") + " in both arms, but from " + clock(change.minute) + " " + change.said.join(" and ") + " in this run.";
   const parts: string[] = [];
   if (c.identical) parts.push("the same movement in both arms");

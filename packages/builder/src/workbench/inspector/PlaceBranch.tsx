@@ -55,7 +55,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
     name: hhmm(transmissionMinute(t)) + " · " + (t.channel === "chat" ? "Building chat" : "City TV") + " · " + (t.text.length > 40 ? t.text.slice(0, 39) + "…" : t.text) }))), [s, minute]);
   const held = pending.find((m) => m.id === setup.withheld) ?? pending[0];
   const input = minute === undefined ? undefined
-    : { kind, team, person, minute, until: later(minute, window + 60), credit, after: delay, text, channel, building, buildingName, withheld: held?.id, withheldName: held?.name };
+    : { kind, team, person, minute, until: later(minute, window + 60), credit, after: delay, text, channel, building, buildingName, withheld: held?.id, withheldName: held?.name, changed: setup.changed };
   const start = (): void => {
     if (!input) return;
     setFailure(""); setResult(null);
@@ -66,7 +66,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       const from = await startingPoint(s.id, banking, chosen, moment);
       if (token.cancelled) throw Error("Cancelled before any arm started.");
       const plan: BranchPlan = { place: team.id, at: from.tick, window: 0, trials, change: changeFor({ ...input, minute: from.minute, until: later(from.minute, window + 60) }),
-        ...(shared !== null && { shared: [{ kind: "credit", limit: shared }] }) };
+        ...(shared !== null && { shared: [{ kind: "credit", limit: shared }] }), ...(setup.changed === "A" && { changed: "A" as const }) };
       const started = startBranch(s, plan, setProgress, { worker: branchArmWorker, extraStaff: kind === "staff" ? [person] : [], windowMinutes: window, live: from.live,
         ...(from.money && { salesOf: branchSalesSpec, money: from.money }) });
       run.current = started;
@@ -102,7 +102,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
             {TRIALS.map((t) => <button key={t} type="button" aria-pressed={trials === t} disabled={busy} onClick={() => set("trials", t)}>{t === 1 ? "1 pair" : t + " pairs"}</button>)}
           </fieldset>
         </div>
-        <p className="v33-branch-note" data-v33-branch="summary">{when + ". B: " + active + (shared === null ? "" : ". Both: credit limit " + shared) + "."}</p>
+        <p className="v33-branch-note" data-v33-branch="summary">{when + ". " + setup.changed + ": " + active + (shared === null ? "" : ". Both: credit limit " + shared) + "."}</p>
         <p className="v33-branch-note" data-v33-branch="cost-plan">
           {"Runs " + runs + " replays of this run, each from its first tick to the end of the window: A and B for each pair, and A once more as a control."
             + (window === 1440 ? " A window ends with the run's session, so a moment near its end compares less than a day, and the result says so." : "")

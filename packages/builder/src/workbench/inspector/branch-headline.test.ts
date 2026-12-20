@@ -65,7 +65,7 @@ test("equality is said only with no recorded change, an incomplete run draws not
   const late = lateStart({ at: 60, window: 120, change: { kind: "credit", limit: 200, after: 15 } }, 425, 1 / 12);
   assert.equal(late, 440, "15 min is 180 ticks, past a 120 tick window");
   assert.equal(lateStart({ at: 60, window: 360, change: { kind: "credit", limit: 200, after: 15 } }, 425, 1 / 12), undefined);
-  assert.equal(branchHeadline(same(61), "Cafe", money([1, 3], [1, 3]), undefined, late), "B's change starts at 07:20, after the window ends, so nothing in the window could differ. Compare for longer to see it.");
+  assert.equal(branchHeadline(same(61), "Cafe", money([1, 3], [1, 3]), undefined, late), "The change starts at 07:20, after the window ends, so nothing in the window could differ. Compare for longer to see it.");
 });
 
 test("a wage only B paid is named even when sales match", () => {

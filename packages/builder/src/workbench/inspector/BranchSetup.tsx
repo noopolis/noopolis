@@ -53,17 +53,12 @@ export function CreditField({ label, value, disabled, onChange }: { label: strin
 }
 
 /** The two arm cards: what each holds, shared changes counted once for both. */
-export function ArmCards({ shared, active }: { shared: number; active: string }): React.JSX.Element {
-  return (
-    <div className="v33-branch-arms" data-v33-branch="arms">
-      <section aria-label="Arm A">
-        <b>A · As it is</b>
-        <small>{shared ? shared + " shared" : "Your run"}</small>
-      </section>
-      <section aria-label="Arm B" data-arm="b">
-        <b>B · Changed</b>
-        <small>{(shared ? shared + " shared · " : "") + "1 active: " + active}</small>
-      </section>
-    </div>
+export function ArmCards({ shared, active, changed = "B" }: { shared: number; active: string; changed?: "A" | "B" }): React.JSX.Element {
+  const card = (arm: "A" | "B"): React.JSX.Element => (
+    <section aria-label={"Arm " + arm} data-arm={arm.toLowerCase()} data-changed={arm === changed}>
+      <b>{arm + (arm === changed ? " · Changed" : " · As it is")}</b>
+      <small>{arm === changed ? (shared ? shared + " shared · " : "") + "1 active: " + active : shared ? shared + " shared" : "Your run"}</small>
+    </section>
   );
+  return <div className="v33-branch-arms" data-v33-branch="arms">{card("A")}{card("B")}</div>;
 }

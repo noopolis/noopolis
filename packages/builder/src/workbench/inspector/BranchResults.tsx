@@ -34,7 +34,8 @@ export function changeLabel(result: BranchRunResult, s: Society): string {
 /** Who someone is in the results: a resident by name, a crowd member by their group. */
 const nameOf = (s: Society, id: string): string => s.people.find((p) => p.id === id)?.name ?? (id.includes(".") ? "Visitor from " + id.split(".")[0]!.replace(/-/g, " ") : id);
 
-function Chart({ c, tab }: { c: BranchComparison; tab: Tab }): React.JSX.Element {
+function Chart({ c, tab, changed }: { c: BranchComparison; tab: Tab; changed: "A" | "B" }): React.JSX.Element {
+  const name = (arm: "A" | "B"): string => arm + (arm === changed ? " · Changed" : " · As it is");
   const width = 360, height = 120, top = Math.max(1, c.a.series.at(-1) ?? 0, c.b.series.at(-1) ?? 0);
   const line = (series: readonly number[]): string => series.map((value, i) =>
     (i ? "L" : "M") + ((i / Math.max(1, series.length - 1)) * width).toFixed(1) + "," + (height - (value / top) * (height - 8) - 4).toFixed(1)).join("");
@@ -45,8 +46,8 @@ function Chart({ c, tab }: { c: BranchComparison; tab: Tab }): React.JSX.Element
         {tab !== "a" && <path d={line(c.b.series)} data-arm="b" />}
       </svg>
       <figcaption>
-        {tab !== "b" && <span data-arm="a"><i aria-hidden="true" />A · As it is <b>{c.a.entries}</b></span>}
-        {tab !== "a" && <span data-arm="b"><i aria-hidden="true" />B · Changed <b>{c.b.entries}</b></span>}
+        {tab !== "b" && <span data-arm="a"><i aria-hidden="true" />{name("A")} <b>{c.a.entries}</b></span>}
+        {tab !== "a" && <span data-arm="b"><i aria-hidden="true" />{name("B")} <b>{c.b.entries}</b></span>}
       </figcaption>
     </figure>
   );
@@ -104,7 +105,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
   if (!first) return <PanelBody label="What if results"><p className="v33-flow-note" role="alert">No pair of runs finished.</p></PanelBody>;
   const perTick = first.readings.a[0]?.tickMinutes;
   const change = firstChange(first, result.plan.at, (id) => nameOf(s, id), (id) => s.teams.find((t) => t.id === id)?.name ?? id);
-  const c = first.comparison, label = changeLabel(result, s), live = liveNote(liveTick, liveAtStart, result.plan.at, saved);
+  const changed = result.plan.changed ?? "B", c = first.comparison, label = changeLabel(result, s), live = liveNote(liveTick, liveAtStart, result.plan.at, saved);
   const staffAt = (arm: ArmSummary): string => {
     const last = arm.staffing.at(-1);
     return last ? plural(last.staff.length, "person", "people") + " at " + hhmm(last.minute) + " (" + last.staff.map((id) => nameOf(s, id)).join(", ") + ") · " + arm.staffMinutes + " staff-minutes" : "No staff recorded";
@@ -112,7 +113,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
   return (
     <PanelBody label="What if results">
       <div className="v33-export-tabs" role="tablist" aria-label="Arms">
-        {([["both", "Both"], ["a", "A · As it is"], ["b", "B · " + label]] as const).map(([id, text]) => (
+        {([["both", "Both"], ["a", "A · " + (changed === "A" ? label : "As it is")], ["b", "B · " + (changed === "A" ? "As it is" : label)]] as const).map(([id, text]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
         ))}
       </div>
@@ -125,7 +126,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
         {cutText(result.plan, c.a.fromMinute, perTick)}
       </p>}
       {counted.measures.includes("entries") && <>
-        <Chart c={c} tab={tab} />
+        <Chart c={c} tab={tab} changed={changed} />
         <p className="v33-branch-note" data-v33-branch="entries">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
       </>}
       <Row icon="people" title="Staff on shift" a={staffAt(c.a)} b={staffAt(c.b)} tab={tab} />

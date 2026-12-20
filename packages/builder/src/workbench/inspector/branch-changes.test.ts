@@ -18,3 +18,11 @@ test("a delayed credit limit is described at the very minute it starts", () => {
   assert.equal(starts, "07:20");
   assert.match(describe(input, "", null), new RegExp("from " + starts + ", once, 15 minutes after the moment"));
 });
+
+test("a change applied to arm A is said of arm A, with B running the run as it is", () => {
+  const base = { team, person: "", minute: 420, until: "", credit: 200, after: 0, text: "", channel: "tv" as const, building: "", buildingName: "" };
+  assert.equal(describe({ ...base, kind: "credit", changed: "A" }, "", null), "Arm A: every person's credit card limit is 200 from now on.");
+  assert.match(describe({ ...base, kind: "withhold", withheldName: "07:20 · City TV · Hi", changed: "A" }, "", null), /^Arm A never sends the scheduled message \(07:20 · City TV · Hi\)\. Arm B sends it as scheduled\./);
+  assert.match(describe({ ...base, kind: "weather", changed: "A" }, "", null), /^Arm A: it rains .* Arm B keeps the weather it had\./);
+  assert.match(describe({ ...base, kind: "weather" }, "", null), /^Arm B: it rains .* Arm A keeps the weather it had\./);
+});

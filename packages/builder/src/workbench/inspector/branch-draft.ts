@@ -13,8 +13,10 @@ export interface BranchDraft {
   text: string;
   channel: string;
   building: string;
-  /** The scheduled message arm B withholds, by id. */
+  /** The scheduled message the changed arm withholds, by id. */
   withheld: string;
+  /** The arm the change applies to: "B" (the default) or "A". */
+  changed: string;
   shared: number | null;
   window: number;
   trials: number;
@@ -42,6 +44,7 @@ export interface DraftChoices {
   maxText: number;
 }
 
+const ARMS = ["A", "B"] as const;
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const amount = (value: unknown): number | undefined => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000 ? value : undefined);
 
@@ -61,7 +64,7 @@ export function draftOf(raw: unknown, choices: DraftChoices): Partial<BranchDraf
       ? { run: raw["moment"]["run"], tick: raw["moment"]["tick"] as number } : undefined;
   const fields: { [K in keyof BranchDraft]: BranchDraft[K] | undefined } = {
     step: one(raw["step"], choices.steps), kind: one(raw["kind"], choices.kinds), person: one(raw["person"], choices.people),
-    channel: one(raw["channel"], choices.channels), building: one(raw["building"], choices.buildings), withheld: one(raw["withheld"], choices.messages),
+    channel: one(raw["channel"], choices.channels), building: one(raw["building"], choices.buildings), withheld: one(raw["withheld"], choices.messages), changed: one(raw["changed"], ARMS),
     window: one(raw["window"], choices.windows), trials: one(raw["trials"], choices.trials),
     measures: Array.isArray(raw["measures"]) && raw["measures"].length > 0 && raw["measures"].every((m) => choices.measures.includes(m as string))
       ? [...new Set(raw["measures"] as string[])] : undefined,

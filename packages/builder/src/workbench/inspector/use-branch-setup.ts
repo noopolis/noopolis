@@ -18,6 +18,8 @@ const CHANNELS: readonly Channel[] = ["tv", "chat"];
 
 export interface Setup {
   step: Step; kind: Kind; person: string; credit: number; after: number; text: string; channel: Channel; building: string; withheld: string;
+  /** The arm the change applies to; the other runs the run as it is. */
+  changed: "A" | "B";
   shared: number | null; window: (typeof WINDOWS)[number]; trials: (typeof TRIALS)[number]; chosen: BranchMoment | null;
   measures: Measure[]; primary: Primary; span: Span;
 }
@@ -28,7 +30,7 @@ function fromKept(s: Society, team: Team, kept: Partial<BranchDraft>, people: re
   return {
     step: (kept.step as Step | undefined) ?? "moment", kind: (kept.kind as Kind | undefined) ?? "staff", person: kept.person ?? people[0] ?? "",
     credit: kept.credit ?? creditLimit, after: kept.after ?? 0, text: kept.text ?? team.name + " is open. Come by today.",
-    channel: (kept.channel as Channel | undefined) ?? "tv", building: kept.building ?? buildings[0] ?? "", withheld: kept.withheld ?? "", shared: kept.shared ?? null,
+    channel: (kept.channel as Channel | undefined) ?? "tv", building: kept.building ?? buildings[0] ?? "", withheld: kept.withheld ?? "", changed: (kept.changed as Setup["changed"] | undefined) ?? "B", shared: kept.shared ?? null,
     window: (kept.window as Setup["window"] | undefined) ?? 60, trials: (kept.trials as Setup["trials"] | undefined) ?? 1, chosen,
     measures: (kept.measures as Measure[] | undefined) ?? ["entries", "visits", "spending"], primary: (kept.primary as Primary | undefined) ?? "entries",
     span: (kept.span as Span | undefined) ?? "all",
