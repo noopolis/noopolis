@@ -1,8 +1,9 @@
 // Real place readings for the V33 Measure instruments, taken from the live frames the clock already publishes.
 // Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Mood, energy and symptoms come from the
 // vitals the frames carry (instrument-vitals.ts). Nothing is estimated.
+import { foldReports, newReportState, type Filed, type PlaceStress } from "./instrument-reports.ts";
 import { PlaceWindow, type WindowView } from "./instrument-window.ts";
-import { foldCases, newCaseState, type PlaceCases } from "./instrument-cases.ts";
+import { foldCases, newCaseState, undoCases, type PlaceCases } from "./instrument-cases.ts";
 import { CASE_LEVELS, DEFAULT_OPTIONS, foldVitals, HEALTH_THRESHOLDS, MIN_GROUP, type CaseLevel, type HealthThreshold, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
 
 /** The part of a live frame note a reading needs: where each person is, and who waits at a door. */
@@ -38,6 +39,8 @@ export interface PlaceReadings {
   /** Frames where people were there but too few to read an average without showing one person. */
   hidden: number;
   people: Set<string>;
+  /** Simulated daily self-reports filed at this place, by day (instrument-reports.ts). */
+  stress: PlaceStress;
 }
 
 /** The series an instrument draws. */
@@ -54,7 +57,7 @@ export const SAMPLE_WINDOW = 60;
 export type Sampling = 1 | 5;
 
 function emptyReadings(): PlaceReadings {
-  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set() };
+  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set(), stress: new Map() };
 }
 
 function push(list: Reading[], reading: Reading): void {
@@ -71,6 +74,10 @@ function push(list: Reading[], reading: Reading): void {
 export class PlaceReadingStore {
   private places = new Map<string, PlaceReadings>();
   private windows = new Map<string, PlaceWindow>();
+  private reportState = newReportState();
+  private lastFiled: Filed[] = [];
+  /** The tick read before the newest one, for judging a repeat of the newest tick the way its first frame was judged. */
+  private beforeTick = -1;
   private where = new Map<string, string | undefined>();
   private caseState = newCaseState();
   private lastTick = -1;
@@ -101,7 +108,9 @@ export class PlaceReadingStore {
     this.where.clear();
     this.tickMinutes = undefined;
     this.caseState = newCaseState();
+    this.reportState = newReportState();
     this.lastTick = -1;
+    this.beforeTick = -1;
     this.skipped = 0;
     this.since = "";
   }
@@ -110,22 +119,31 @@ export class PlaceReadingStore {
     if (frame.tick < this.lastTick) this.reset();
     const waiting = new Map<string, number>();
     const arrivals = new Map<string, number>();
-    const gap = frame.tick - this.lastTick;
+    const repeat = frame.tick === this.lastTick;
+    const base = repeat ? this.beforeTick : this.lastTick;
+    const gap = frame.tick - base;
     // A repeated tick refreshes the queue only. A jump ahead is not measured: people are placed again without being counted.
-    const seeded = this.lastTick >= 0 && gap === 1;
-    if (this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
+    const seeded = base >= 0 && gap === 1;
+    if (!repeat && this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
     if (this.lastTick < 0) this.since = frame.time;
     for (const agent of frame.agents) {
       if (agent.waiting && agent.to) waiting.set(agent.to, (waiting.get(agent.to) ?? 0) + 1);
       // The first frame only says who is already inside; an arrival is a change seen between frames.
-      if (seeded && agent.place && this.where.get(agent.id) !== agent.place) {
+      if (seeded && !repeat && agent.place && this.where.get(agent.id) !== agent.place) {
         arrivals.set(agent.place, (arrivals.get(agent.place) ?? 0) + 1);
         this.read(agent.place).people.add(agent.id);
       }
       this.where.set(agent.id, agent.place);
     }
+    // A later frame of the same tick replaces the earlier one whole: take back its cases and reports, then count the final frame alone.
+    if (frame.tick === this.lastTick) this.retract(frame.tick);
     const vitals = foldVitals(frame.agents, frame.vitals);
     const cases = foldCases(frame.agents, frame.vitals, this.caseState, seeded);
+    this.lastFiled = foldReports(frame.agents, frame.vitals, this.reportState, frame.tick, frame.tickMinutes ?? this.tickMinutes, frame.time);
+    for (const f of this.lastFiled) {
+      const day = this.read(f.place).stress, d = day.get(f.day) ?? { n: 0, sum: 0 };
+      day.set(f.day, { n: d.n + 1, sum: d.sum + f.stress });
+    }
     if (frame.tickMinutes) this.tickMinutes = frame.tickMinutes;
     for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys(), ...cases.keys()])) {
       const place = this.read(id);
@@ -156,7 +174,22 @@ export class PlaceReadingStore {
       push(place.queue, { tick: frame.tick, time: frame.time, value: waiting.get(id) ?? 0 });
       push(place.visitSeries, { tick: frame.tick, time: frame.time, value: place.visits });
     }
+    if (!repeat) this.beforeTick = this.lastTick;
     this.lastTick = Math.max(this.lastTick, frame.tick);
+  }
+
+  private retract(tick: number): void {
+    for (const [id, fresh] of undoCases(this.caseState)) {
+      const place = this.places.get(id);
+      if (place) for (const level of CASE_LEVELS) { place.caseRun.place[level] -= fresh.place[level]; place.caseRun.transit[level] -= fresh.transit[level]; }
+    }
+    for (const place of this.places.values()) for (const level of CASE_LEVELS) for (const series of [place.cases[level], place.transitCases[level]]) if (series.at(-1)?.tick === tick) series.pop();
+    for (const f of this.lastFiled) {
+      const days = this.places.get(f.place)?.stress, d = days?.get(f.day);
+      if (days && d) { if (d.n <= 1) days.delete(f.day); else days.set(f.day, { n: d.n - 1, sum: d.sum - f.stress }); }
+      if (f.prev === undefined) this.reportState.filed.delete(f.id); else this.reportState.filed.set(f.id, f.prev);
+    }
+    this.lastFiled = [];
   }
 
   private read(id: string): PlaceReadings {

@@ -61,4 +61,29 @@ describe("simulated symptoms and the case counter", () => {
     assert.equal(readout(city, "symptoms")?.value, 2);
     assert.equal(readout(store.of("a"), "symptoms", undefined, { ...DEFAULT_OPTIONS, level: 2 })?.value, 0, "zero is a reading");
   });
+
+  test("a same-tick correction is final: the only group removed leaves no reading, the only onset removed is retracted", () => {
+    const covered = new PlaceReadingStore();
+    covered.ingest(frame(0, stand("a", "p1", "p2"), { p1: well, p2: well }));
+    covered.ingest(frame(0, [], {}));
+    assert.equal(cases(covered, "a"), undefined, "no qualifying observation is left, so no zero");
+    const onset = new PlaceReadingStore();
+    onset.ingest(frame(0, stand("a", "p1", "p2"), { p1: well, p2: well }));
+    onset.ingest(frame(1, stand("a", "p1", "p2"), { p1: unwell, p2: well }));
+    assert.equal(cases(onset, "a"), 1);
+    onset.ingest(frame(1, stand("a", "p1", "p2"), { p1: well, p2: well }));
+    assert.equal(cases(onset, "a"), 0, "the final frames alone show no onset");
+    onset.ingest(frame(2, stand("a", "p1", "p2"), { p1: unwell, p2: well }));
+    assert.equal(cases(onset, "a"), 1, "and a real onset later still counts once");
+  });
+
+  test("a visit is known from the frame even when its vitals are missing, so the next onset is not attributed to an older place", () => {
+    const store = new PlaceReadingStore();
+    store.ingest(frame(0, stand("home", "p1", "p2"), { p1: well, p2: well }));
+    store.ingest(frame(1, stand("shop", "p1", "p2"), {}));
+    store.ingest(frame(2, walk("p1", "p2"), { p1: unwell, p2: unwell }));
+    const o = { ...DEFAULT_OPTIONS, transit: true };
+    assert.equal(cases(store, "home", o), 0, "nothing is attributed to home");
+    assert.equal(store.of("shop")?.caseRun.transit[1], 2, "the observed shop visit is where they left");
+  });
 });

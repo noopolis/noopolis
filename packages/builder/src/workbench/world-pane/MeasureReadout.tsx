@@ -2,6 +2,7 @@
 import * as React from "react";
 import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "./instrument-vitals.ts";
 import type { SpendView } from "./payment-spending.ts";
+import { STRESS_MODEL, stressOf } from "./instrument-reports.ts";
 import type { SpreadView } from "./spread-view.ts";
 import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "./instrument-readings.ts";
 
@@ -33,7 +34,7 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }:
   if (kind === "mood") {
     const day = minute === undefined ? null : place.window.stats(minute);
     const who = minute === undefined ? 0 : place.window.distinct(minute).size;
-    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}</>;
+    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}<StressNote place={place} /></>;
   }
   if (kind === "symptoms") return <><b>{read.value}</b> new simulated {read.value === 1 ? "case" : "cases"}<small className="v33-meas-window"> · since counting began · {options.level === 1 ? "1 or more" : "2 or more"} symptoms · {options.transit ? "places and transit" : "places"}</small></>;
   if (kind === "energy") {
@@ -45,6 +46,13 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }:
 }
 
 const creditsOf = (n: number): string => (Math.round(n * 100) / 100).toLocaleString("en", { maximumFractionDigits: 2 });
+
+/** The simulated daily stress report beside Mood: labelled as a model, hidden below two reports, absent when none was filed. */
+export function StressNote({ place }: { place: PlaceReadings }): React.JSX.Element | null {
+  const { read, hidden } = stressOf(place.stress);
+  if (read) return <small className="v33-meas-window" data-stress={read.value.toFixed(1)}> · simulated stress {read.value.toFixed(1)} of 10 from {read.reports} evening reports, day {read.day + 1} ({STRESS_MODEL})</small>;
+  return hidden ? <small className="v33-meas-window"> · simulated stress hidden: fewer than {MIN_GROUP} reports</small> : null;
+}
 
 /** Spread now: tracked residents with a receipt event (a TV on at home, a chat read), never attention. */
 export function SpreadReadout({ view }: { view: SpreadView }): React.JSX.Element {

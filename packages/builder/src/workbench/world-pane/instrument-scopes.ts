@@ -1,6 +1,7 @@
 // Where an instrument reads: one place, one district of the city, or the whole city. All three sum readings the live
 // frames already give per place, so no new data or contract is involved.
 import type { Society } from "@noopolis/model";
+import type { PlaceStress } from "./instrument-reports.ts";
 import { combineWindows } from "./instrument-window.ts";
 import type { PlaceReadings, PlaceReadingStore, Reading } from "./instrument-readings.ts";
 
@@ -33,6 +34,11 @@ export function resolveScopes(project: Society, values: readonly string[]): Scop
   return values.flatMap((value) => all.find((scope) => scope.value === value) ?? []);
 }
 
+const mergeStress = (lists: readonly PlaceStress[]): PlaceStress => {
+  const out: PlaceStress = new Map();
+  for (const list of lists) for (const [day, d] of list) { const have = out.get(day) ?? { n: 0, sum: 0 }; out.set(day, { n: have.n + d.n, sum: have.sum + d.sum }); }
+  return out;
+};
 const sum = (xs: readonly number[]): number => xs.reduce((n, x) => n + x, 0);
 const sumSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   const byTick = new Map<number, Reading>();
@@ -77,6 +83,7 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
     window: combineWindows(parts.map((p) => p.window)),
     present: { tick: Math.max(...parts.map((p) => p.present.tick)), people: sum(parts.filter((p) => p.present.tick === Math.max(...parts.map((q) => q.present.tick))).map((p) => p.present.people)) },
     hidden: parts.reduce((n, p) => n + p.hidden, 0),
+    stress: mergeStress(parts.map((p) => p.stress)),
     people,
   };
 }
