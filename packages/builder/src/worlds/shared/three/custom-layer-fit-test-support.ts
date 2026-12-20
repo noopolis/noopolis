@@ -128,8 +128,10 @@ export function fitCameras(scene: Object3D, yaws: readonly number[]): Perspectiv
 }
 
 /** How many pixels of each face of `part` a camera sees, drawing the named meshes as posed into a `size` square depth
- * buffer (a software rasterizer, so it runs in plain Node). */
-export function seenFaces(scene: Object3D, meshes: readonly string[], part: string, camera: PerspectiveCamera, size = 600): Map<number, number> {
+ * buffer (a software rasterizer, so it runs in plain Node). With `side` "back", only the pixels where the camera sees
+ * the face's inner side: a garment fold turned over. */
+export function seenFaces(scene: Object3D, meshes: readonly string[], part: string, camera: PerspectiveCamera, size = 600,
+  side: "any" | "back" = "any"): Map<number, number> {
   const depth = new Float32Array(size * size).fill(Infinity), owner = new Int32Array(size * size).fill(-1);
   const view = camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse), v = new Vector3();
   meshes.forEach((name, m) => {
@@ -153,11 +155,81 @@ export function seenFaces(scene: Object3D, meshes: readonly string[], part: stri
         const wc = 1 - wa - wb;
         if (wa < 0 || wb < 0 || wc < 0) continue;
         const z = wa * sz[a]! + wb * sz[b]! + wc * sz[c]!, at = y * size + x;
-        if (z < depth[at]!) { depth[at] = z; owner[at] = name === part ? t : -2 - m; }
+        if (z < depth[at]!) { depth[at] = z; owner[at] = name === part && (side === "any" || area > 0) ? t : -2 - m; }
       }
     }
   });
   const seen = new Map<number, number>();
   for (const t of owner) if (t >= 0) seen.set(t, (seen.get(t) ?? 0) + 1);
   return seen;
+}
+
+const welded = (mesh: SkinnedMesh): { at: (v: number) => number; faces: number[][]; pos: (v: number) => Vector3 } => {
+  const p = mesh.geometry.getAttribute("position"), index = mesh.geometry.getIndex(), ids = new Map<string, number>(), rep: number[] = [];
+  if (!index) throw new Error("indexed garments expected");
+  for (let v = 0; v < p.count; v++) {
+    const key = [p.getX(v), p.getY(v), p.getZ(v)].map((x) => Math.round(x * 1e5)).join(",");
+    if (!ids.has(key)) ids.set(key, v);
+    rep.push(ids.get(key)!);
+  }
+  const faces = Array.from({ length: index.count / 3 }, (_, t) => [0, 1, 2].map((k) => rep[index.getX(t * 3 + k)]!));
+  return { at: (v) => rep[v]!, faces, pos: (v) => new Vector3().fromBufferAttribute(p, v) };
+};
+
+/** Open edges of a garment (on one face only, coincident vertices taken as one) that lie at the armholes: between
+ * 0.15 and 0.3 m to either side of the middle and 1.2 to 1.5 m up, where the neck, hem and cuff openings are not. */
+export function armholeOpenEdges(base: Object3D, name: string): number {
+  const { faces, pos } = welded(skinned(base, name)), count = new Map<string, number>();
+  for (const f of faces) for (const [a, b] of [[f[0]!, f[1]!], [f[1]!, f[2]!], [f[2]!, f[0]!]] as const) {
+    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  let open = 0;
+  for (const [key, n] of count) {
+    if (n !== 1) continue;
+    const mid = key.split(" ").map(Number).map(pos).reduce((s, v) => s.add(v), new Vector3()).multiplyScalar(.5);
+    if (Math.abs(mid.x) > .15 && Math.abs(mid.x) < .3 && mid.y > 1.2 && mid.y < 1.5) open++;
+  }
+  return open;
+}
+
+/** Edges of a garment's arm (upper arm weight 0.05 or more) that fold more than `degrees` further posed than at rest:
+ * a kink in its outline. `rest` and `posed` are the same garment in two scenes. */
+export function foldedArmEdges(rest: Object3D, posed: Object3D, name: string, degrees = 45): number {
+  const r = skinned(rest, name), p = skinned(posed, name), { faces } = welded(r), names = r.skeleton.bones.map((b) => b.name);
+  const arm = new Set(["upperarmL", "upperarmR"].map((n) => names.indexOf(n)));
+  const si = r.geometry.getAttribute("skinIndex"), sw = r.geometry.getAttribute("skinWeight"), index = r.geometry.getIndex()!;
+  const armWeight = (v: number) => { let w = 0; for (let k = 0; k < 4; k++) if (arm.has(si.getComponent(v, k))) w += sw.getComponent(v, k); return w; };
+  const normals = (x: Float32Array) => faces.map((_, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(x, index.getX(t * 3 + k) * 3));
+    return b!.sub(a!).cross(c!.sub(a!)).normalize();
+  });
+  const n0 = normals(drawnPositions(r)), n1 = normals(drawnPositions(p)), byEdge = new Map<string, number[]>();
+  faces.forEach((f, t) => {
+    if ([0, 1, 2].reduce((s, k) => s + armWeight(index.getX(t * 3 + k)), 0) / 3 < .05) return;
+    for (const [a, b] of [[f[0]!, f[1]!], [f[1]!, f[2]!], [f[2]!, f[0]!]] as const) {
+      const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+      byEdge.set(key, [...(byEdge.get(key) ?? []), t]);
+    }
+  });
+  let folded = 0;
+  for (const ts of byEdge.values()) {
+    if (ts.length !== 2) continue;
+    const [s, t] = ts as [number, number], angle = (n: Vector3[]) => n[s]!.angleTo(n[t]!) * 180 / Math.PI;
+    if (angle(n1) - angle(n0) > degrees) folded++;
+  }
+  return folded;
+}
+
+/** Faces of a garment on the arm: mean upper arm weight `share` or more over their corners. */
+export function armFaces(base: Object3D, name: string, share = .05): Set<number> {
+  const m = skinned(base, name), names = m.skeleton.bones.map((b) => b.name), index = m.geometry.getIndex()!;
+  const arm = new Set(["upperarmL", "upperarmR"].map((n) => names.indexOf(n)));
+  const si = m.geometry.getAttribute("skinIndex"), sw = m.geometry.getAttribute("skinWeight"), out = new Set<number>();
+  for (let t = 0; t < index.count / 3; t++) {
+    let w = 0;
+    for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) if (arm.has(si.getComponent(index.getX(t * 3 + c), k))) w += sw.getComponent(index.getX(t * 3 + c), k);
+    if (w / 3 >= share) out.add(t);
+  }
+  return out;
 }
