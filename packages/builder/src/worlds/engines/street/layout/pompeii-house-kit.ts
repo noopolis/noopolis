@@ -1,6 +1,6 @@
 import { illuminated, ringArea, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
-import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
+import { houseFinishes } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
 import { houseColumnOrder } from "./pompeii-house-column.ts";
 import { floorMaterial, houseFloors } from "./pompeii-floors.ts";
@@ -248,7 +248,7 @@ export function pompeiiHouseMesh(
     ...(pavedCourts && { pavedCourts }),
     columnOrder: (room) => houseColumnOrder(plan.special, room.id.split("/").pop() ?? "", room.use, !!room.tetrastyle),
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
-    materials: { ...houseFloors(plan), ...foodTradeMaterials(plan), ...(plan.special === "poet" && poetFloors), ...materials },
+    materials: { ...houseFloors(plan), ...foodTradeMaterials(plan), ...materials },
   }, detail);
   const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus";
   if (detail && (plan.special === "poet" || plan.special === "faun" || plan.special === "ceii" || serviceSpecial)) {

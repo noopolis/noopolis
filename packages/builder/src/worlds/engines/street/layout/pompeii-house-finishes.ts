@@ -20,9 +20,3 @@ export const houseFinishes = {
   "#e4b45c":"plaster", "#773326":"plaster", "#362829":"tesserae", "#ad753a":"bronze",
   "#c6784b":"latericium", "#96634e":"latericium", "#746756":"greyTuff", "#958376":"basalt", "#a3988a":"basalt",
 } as const satisfies AncientPalette;
-
-// Floors of the Tragic Poet. The black and white mosaics of the fauces (cave canem), atrium, tablinum and the dining room
-// on the peristyle are attested (Mau 1899, ch. XL, see pompeii-floors.ts); every other room is reconstructed signinum.
-const mosaic = new Set(["1","3","8","15"]);
-export const poetFloors = Object.fromEntries(["1","2a","2b","3","4","5","6a","6b","6c","6d","7","8","9","12","13","15","16","17"]
-  .map(room => ["r6-i8-p5/"+room+"/floor",mosaic.has(room) ? "#ede0c9" : "#b58670"]));

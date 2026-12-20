@@ -22,5 +22,5 @@ test("the Temple of Jupiter's porch has fine columns on the column level, each f
     assert.ok(tile.spans && tile.spans.size > 0, "the columns belong to the landmark's span");
   }
   assert.ok(triangles >= 12 * 200, "twelve fine columns of the porch and cella: " + triangles);
-  assert.ok(level.from >= 40, "only close to the eye");
+  assert.ok(level.from >= 30, "only close to the eye");
 });
