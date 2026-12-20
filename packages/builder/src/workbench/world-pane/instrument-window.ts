@@ -1,0 +1,118 @@
+// The 24 hour window behind Mood and Energy: every eligible reading by simulated time, kept apart from the chart's capped
+// history. One entry a tick holds a group's person count, mood total and people at or below each energy threshold; running
+// totals make a read O(1), and a person's last sighting makes "distinct people in the period" exact. The entries are bounded:
+// past MAX_ENTRIES the oldest neighbours merge, which widens `resolution` (ticks an entry may span) and nothing else.
+import { HEALTH_THRESHOLDS, type HealthThreshold } from "./instrument-vitals.ts";
+
+export const WINDOW_MINUTES = 24 * 60;
+/** One day of five second ticks. Slower ticks stay exact; faster ones merge. */
+export const MAX_ENTRIES = 17_280;
+
+interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number> }
+export interface WindowStats { samples: number; ticks: number; value: number; /** Ticks one entry may span: 1 is exact to the tick. */ resolution: number }
+
+const zeroLow = (): Record<HealthThreshold, number> => ({ 30: 0, 44: 0, 60: 0 });
+
+/** What a window reads; a place's own window and the combined window of a district or city both answer it. */
+export interface WindowView {
+  stats(now: number): WindowStats | null;
+  lowShare(t: HealthThreshold, now: number): { low: number; of: number };
+  distinct(now: number): Set<string>;
+  distinctLow(t: HealthThreshold, now: number): Set<string>;
+}
+
+/** Several places' windows read as one: person readings add, and a person seen in two places counts once. */
+export function combineWindows(parts: readonly WindowView[]): WindowView {
+  return {
+    stats(now) {
+      const all = parts.flatMap((p) => p.stats(now) ?? []);
+      const samples = all.reduce((n, x) => n + x.samples, 0);
+      return samples > 0 ? { samples, ticks: all.reduce((n, x) => n + x.ticks, 0), value: all.reduce((n, x) => n + x.value * x.samples, 0) / samples, resolution: Math.max(...all.map((x) => x.resolution)) } : null;
+    },
+    lowShare: (t, now) => parts.reduce((sum, p) => { const s = p.lowShare(t, now); return { low: sum.low + s.low, of: sum.of + s.of }; }, { low: 0, of: 0 }),
+    distinct: (now) => new Set(parts.flatMap((p) => [...p.distinct(now)])),
+    distinctLow: (t, now) => new Set(parts.flatMap((p) => [...p.distinctLow(t, now)])),
+  };
+}
+
+export class PlaceWindow implements WindowView {
+  private entries: Entry[] = [];
+  private head = 0;
+  private n = 0;
+  private mood = 0;
+  private low = zeroLow();
+  private resolution = 1;
+  /** The simulated minute each person was last seen in a group, and last seen at or below each threshold. */
+  private seen = new Map<string, number>();
+  private seenLow: Record<HealthThreshold, Map<string, number>> = { 30: new Map(), 44: new Map(), 60: new Map() };
+
+  /** Adds one tick's group, replacing an entry already held for that tick. `ids` are the people in it, `lowIds` those at or below each threshold. */
+  add(tick: number, minute: number, n: number, mood: number, ids: readonly string[], lowIds: Record<HealthThreshold, readonly string[]>): void {
+    const last = this.entries.at(-1);
+    if (last && last.tick === tick) this.drop(this.entries.pop()!);
+    const low = zeroLow();
+    for (const t of HEALTH_THRESHOLDS) low[t] = lowIds[t].length;
+    const entry: Entry = { tick, minute, n, mood, low };
+    this.entries.push(entry);
+    this.n += n;
+    this.mood += mood;
+    for (const t of HEALTH_THRESHOLDS) this.low[t] += low[t];
+    for (const id of ids) this.seen.set(id, minute);
+    for (const t of HEALTH_THRESHOLDS) for (const id of lowIds[t]) this.seenLow[t].set(id, minute);
+    this.expire(minute);
+    if (this.entries.length - this.head > MAX_ENTRIES) this.merge();
+  }
+
+  private drop(e: Entry): void {
+    this.n -= e.n;
+    this.mood -= e.mood;
+    for (const t of HEALTH_THRESHOLDS) this.low[t] -= e.low[t];
+  }
+
+  /** Entries at or before `now - 24 h` leave: the window is (now - 24 h, now]. */
+  private trim(now: number): void {
+    const cutoff = now - WINDOW_MINUTES;
+    while (this.head < this.entries.length && this.entries[this.head]!.minute <= cutoff) this.drop(this.entries[this.head++]!);
+    if (this.head > 1024) { this.entries = this.entries.slice(this.head); this.head = 0; }
+  }
+
+  private expire(now: number): void {
+    this.trim(now);
+    const cutoff = now - WINDOW_MINUTES;
+    for (const map of [this.seen, ...Object.values(this.seenLow)]) for (const [id, at] of map) if (at <= cutoff) map.delete(id);
+  }
+
+  private merge(): void {
+    const live = this.entries.slice(this.head);
+    const merged: Entry[] = [];
+    for (let i = 0; i < live.length; i += 2) {
+      const a = live[i]!;
+      const b = live[i + 1];
+      merged.push(b ? { tick: b.tick, minute: b.minute, n: a.n + b.n, mood: a.mood + b.mood, low: { 30: a.low[30] + b.low[30], 44: a.low[44] + b.low[44], 60: a.low[60] + b.low[60] } } : a);
+    }
+    this.entries = merged;
+    this.head = 0;
+    this.resolution *= 2;
+  }
+
+  /** The mood average over the window ending at `now` (a simulated minute), or null with nothing in it. */
+  stats(now: number): WindowStats | null {
+    this.trim(now);
+    return this.n > 0 ? { samples: this.n, ticks: this.entries.length - this.head, value: this.mood / this.n, resolution: this.resolution } : null;
+  }
+
+  /** Person readings at or below the threshold in the window, over person readings. */
+  lowShare(t: HealthThreshold, now: number): { low: number; of: number } {
+    this.trim(now);
+    return { low: this.low[t], of: this.n };
+  }
+
+  /** People seen in the window ending at `now`. */
+  distinct(now: number): Set<string> {
+    return new Set([...this.seen].filter(([, at]) => at > now - WINDOW_MINUTES).map(([id]) => id));
+  }
+
+  distinctLow(t: HealthThreshold, now: number): Set<string> {
+    return new Set([...this.seenLow[t]].filter(([, at]) => at > now - WINDOW_MINUTES).map(([id]) => id));
+  }
+}

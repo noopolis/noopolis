@@ -5,7 +5,9 @@ import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "./instrument-readings.ts";
 import { Chart } from "./MeasureCharts.tsx";
-import { Readout } from "./MeasureReadout.tsx";
+import { Readout, SpendReadout } from "./MeasureReadout.tsx";
+import type { SpendView } from "./payment-spending.ts";
+import { useSpending } from "./use-spending.ts";
 import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
 import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "./instrument-scopes.ts";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
@@ -50,7 +52,9 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     return () => onSide?.(false);
   }, [view.id, onSide]);
   const [prefs, setPrefs] = React.useState<InstrumentPrefs>(() => loadPrefs(project.id));
-  const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5, threshold: prefs.threshold });
+  const spend = useSpending(project.id, true, store);
+  const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
+  const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5, options: prefs.options });
   const auto = measuredPlace(project, selected, store);
   const scopes = scopesOf(project);
   const validValues = new Set(scopes.map((s) => s.value));
@@ -65,7 +69,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     savePrefs(project.id, next);
   };
   const open = (kind: InstrumentKind, places: readonly string[] = prefs.places[kind] ?? []): void => {
-    setDraft({ places: [...places], sampling: samplingOf(kind), threshold: prefs.threshold });
+    setDraft({ places: [...places], sampling: samplingOf(kind), options: prefs.options });
     setView({ id: "form", kind });
   };
   const sampleLabel = (kind: InstrumentKind): string => (kind === "visits" ? "Each arrival" : samplingOf(kind) === 1 ? "Every tick" : "Every 5 ticks");
@@ -90,7 +94,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
         {header("Instrument library", "Select a preview to configure", () => setView({ id: "readings" }))}
         <Library project={project} placeLabel={placeName(project, here) || project.name} installed={prefs.installed}
           readingsFor={(scope) => (scope === "city" ? scopeReadings(store, cityScope) : here ? store.of(here) : undefined)}
-          samplingOf={samplingOf} onPick={(kind, scope) => open(kind, scope === "city" ? [CITY_SCOPE] : [])} />
+          samplingOf={samplingOf} spendingFor={(scope) => spendOf(scope === "city" ? cityScope : { kind: "place", ids: here ? [here] : [] })} onPick={(kind, scope) => open(kind, scope === "city" ? [CITY_SCOPE] : [])} />
       </>
     );
   }
@@ -104,7 +108,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
         installed: on ? prefs.installed : [...prefs.installed, kind],
         sampling: { ...prefs.sampling, [kind]: draft.sampling },
         places: { ...prefs.places, [kind]: draft.places },
-        threshold: draft.threshold,
+        options: draft.options,
       });
       setView({ id: "readings" });
     };
@@ -113,7 +117,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       <>
         {header(on ? "Instrument settings" : "Add an instrument", on ? "Installed · Measured readings" : label, () => setView({ id: "readings" }))}
         <div className="v33-dock-body v33-meas-settings">
-          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} tickMinutes={store.tickMinutes} now={store.tick} onKind={(next) => open(next)}
+          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} spendOf={spendOf} minute={store.minute} now={store.tick} onKind={(next) => open(next)}
             onChange={setDraft} onSubmit={submit}
             onRemove={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== kind) }); setView({ id: "readings" }); }} />
         </div>
@@ -132,8 +136,8 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
           return (
             <button key={k.kind + scope.value} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={scope.value} onClick={() => open(k.kind)}>
               <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {scope.label}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
-              <span className="v33-meas-card-body"><span className="v33-meas-value"><Readout kind={k.kind} place={place} now={store.tick} tickMinutes={store.tickMinutes} threshold={prefs.threshold} /></span>
-                <Chart series={place} kind={k.kind} sampling={samplingOf(k.kind)} threshold={prefs.threshold} label={`${k.label} readings at ${scope.label}`} /></span>
+              <span className="v33-meas-card-body"><span className="v33-meas-value">{k.kind === "spending" ? <SpendReadout view={spendOf(scope)} /> : <Readout kind={k.kind} place={place} now={store.tick} minute={store.minute} options={prefs.options} />}</span>
+                <Chart series={place} kind={k.kind} sampling={samplingOf(k.kind)} options={prefs.options} {...(k.kind === "spending" && { payments: spendOf(scope).series })} label={`${k.label} readings at ${scope.label}`} /></span>
             </button>
           );
         }))}

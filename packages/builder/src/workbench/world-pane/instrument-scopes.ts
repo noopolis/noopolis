@@ -1,6 +1,7 @@
 // Where an instrument reads: one place, one district of the city, or the whole city. All three sum readings the live
 // frames already give per place, so no new data or contract is involved.
 import type { Society } from "@noopolis/model";
+import { combineWindows } from "./instrument-window.ts";
 import type { PlaceReadings, PlaceReadingStore, Reading } from "./instrument-readings.ts";
 
 export interface Scope { value: string; label: string; ids: string[]; kind: "city" | "district" | "place" }
@@ -32,8 +33,7 @@ export function resolveScopes(project: Society, values: readonly string[]): Scop
   return values.flatMap((value) => all.find((scope) => scope.value === value) ?? []);
 }
 
-const union = (sets: readonly ReadonlySet<string>[]): Set<string> => new Set(sets.flatMap((set) => [...set]));
-
+const sum = (xs: readonly number[]): number => xs.reduce((n, x) => n + x, 0);
 const sumSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   const byTick = new Map<number, Reading>();
   for (const list of lists) {
@@ -45,7 +45,7 @@ const sumSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   return [...byTick.values()].sort((a, b) => a.tick - b.tick);
 };
 
-// Averages (mood, health) combine by the people each place averaged over, so a crowded place counts for more than an empty one.
+// Averages (mood, energy) combine by the people each place averaged over, so a crowded place counts for more than an empty one.
 const averageSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   const byTick = new Map<number, { time: string; total: number; weight: number }>();
   for (const list of lists) {
@@ -69,11 +69,13 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
     queue: sumSeries(parts.map((p) => p.queue)),
     visitSeries: sumSeries(parts.map((p) => p.visitSeries)),
     mood: averageSeries(parts.map((p) => p.mood)),
-    health: averageSeries(parts.map((p) => p.health)),
+    cases: { 1: sumSeries(parts.map((p) => p.cases[1])), 2: sumSeries(parts.map((p) => p.cases[2])) },
+    transitCases: { 1: sumSeries(parts.map((p) => p.transitCases[1])), 2: sumSeries(parts.map((p) => p.transitCases[2])) },
+    caseRun: { place: { 1: sum(parts.map((p) => p.caseRun.place[1])), 2: sum(parts.map((p) => p.caseRun.place[2])) }, transit: { 1: sum(parts.map((p) => p.caseRun.transit[1])), 2: sum(parts.map((p) => p.caseRun.transit[2])) } },
     visits: parts.reduce((n, p) => n + p.visits, 0),
     low: { 30: sumSeries(parts.map((p) => p.low[30])), 44: sumSeries(parts.map((p) => p.low[44])), 60: sumSeries(parts.map((p) => p.low[60])) },
-    lowPeople: { 30: union(parts.map((p) => p.lowPeople[30])), 44: union(parts.map((p) => p.lowPeople[44])), 60: union(parts.map((p) => p.lowPeople[60])) },
-    sampled: union(parts.map((p) => p.sampled)),
+    window: combineWindows(parts.map((p) => p.window)),
+    present: { tick: Math.max(...parts.map((p) => p.present.tick)), people: sum(parts.filter((p) => p.present.tick === Math.max(...parts.map((q) => q.present.tick))).map((p) => p.present.people)) },
     hidden: parts.reduce((n, p) => n + p.hidden, 0),
     people,
   };

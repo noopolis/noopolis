@@ -38,7 +38,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
       } }),
     }));
     // How each person is doing, for the Measure instruments (mood and health): only these two numbers.
-    const vitals = output.frame.vitals && Object.fromEntries(Object.entries(output.frame.vitals).map(([id, v]) => [id, { mood: v.mood, energy: v.energy }]));
+    const vitals = output.frame.vitals && Object.fromEntries(Object.entries(output.frame.vitals).map(([id, v]) => [id, { mood: v.mood, energy: v.energy, hunger: v.hunger }]));
     const tickMinutes = input.minutesPerTick;
     // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.
     const sky = output.frame.weather;

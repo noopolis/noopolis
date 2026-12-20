@@ -1,12 +1,16 @@
 // The one line an instrument reads now, for cards and settings: a real value in its unit, or why there is none.
 import * as React from "react";
-import { MIN_GROUP, type HealthThreshold } from "./instrument-vitals.ts";
-import { readout, seriesOf, windowAverage, type InstrumentKind, type PlaceReadings } from "./instrument-readings.ts";
+import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "./instrument-vitals.ts";
+import type { SpendView } from "./payment-spending.ts";
+import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "./instrument-readings.ts";
 
 /** Why an instrument has no reading: zero is a reading, so this is only for nothing measured. */
-export function emptyReason(kind: InstrumentKind, place: PlaceReadings | undefined, threshold: HealthThreshold = 44): string {
-  if ((kind === "mood" || kind === "health") && place && place.hidden > 0 && seriesOf(place, kind, threshold).length === 0) return `Shown for ${MIN_GROUP} or more people`;
-  if ((kind === "mood" || kind === "health") && place && seriesOf(place, kind, threshold).length > 0) return "Nobody there now";
+export function emptyReason(kind: InstrumentKind, place: PlaceReadings | undefined, o: InstrumentOptions = DEFAULT_OPTIONS): string {
+  if (kind !== "mood" && kind !== "energy" && kind !== "symptoms") return "No readings yet";
+  if (!place || place.present.tick < 0) return "No readings yet";
+  if (place.present.people === 0 && seriesOf(place, kind, o).length > 0) return "Nobody there now";
+  if (place.present.people > 0 && place.present.people < MIN_GROUP) return `Fewer than ${MIN_GROUP} people with readings`;
+  if (place.hidden > 0 && seriesOf(place, kind, o).length === 0) return `Shown for ${MIN_GROUP} or more people`;
   return "No readings yet";
 }
 
@@ -15,18 +19,36 @@ export interface ReadoutProps {
   place: PlaceReadings | undefined;
   /** The tick last read: an average of people no longer there is not shown as now. */
   now?: number | undefined;
-  tickMinutes?: number | undefined;
-  threshold?: HealthThreshold | undefined;
+  /** The simulated minute of that tick, which ends the 24 hour window. */
+  minute?: number | undefined;
+  options?: InstrumentOptions | undefined;
 }
 
-export function Readout({ kind, place, now, tickMinutes, threshold = 44 }: ReadoutProps): React.JSX.Element {
-  const read = readout(place, kind, now, threshold);
-  if (!read || !place) return <span className="v33-meas-empty">{emptyReason(kind, place, threshold)}</span>;
+export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }: ReadoutProps): React.JSX.Element {
+  const read = readout(place, kind, now, options);
+  if (!read || !place) return <span className="v33-meas-empty">{emptyReason(kind, place, options)}</span>;
   if (kind === "queue") return <><b>{read.value}</b> waiting <small className="v33-meas-peak" data-peak={read.peak}>peak {read.peak}</small></>;
+  const people = (n: number): string => `${n} ${n === 1 ? "person" : "people"}`;
   if (kind === "mood") {
-    const day = windowAverage(place.mood, tickMinutes);
-    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {read.people} {read.people === 1 ? "person" : "people"}</small> : null}</>;
+    const day = minute === undefined ? null : place.window.stats(minute);
+    const who = minute === undefined ? 0 : place.window.distinct(minute).size;
+    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}</>;
   }
-  if (kind === "health") return <><b>{read.value}</b> of {read.of} at or below {threshold} energy<small className="v33-meas-window"> · {read.people} {read.people === 1 ? "person" : "people"} so far</small></>;
+  if (kind === "symptoms") return <><b>{read.value}</b> new simulated {read.value === 1 ? "case" : "cases"}<small className="v33-meas-window"> · since counting began · {options.level === 1 ? "1 or more" : "2 or more"} symptoms · {options.transit ? "places and transit" : "places"}</small></>;
+  if (kind === "energy") {
+    const low = minute === undefined ? null : place.window.distinctLow(options.threshold, minute).size;
+    const who = minute === undefined ? 0 : place.window.distinct(minute).size;
+    return <><b>{read.value}</b> of {read.of} at or below {options.threshold} energy<small className="v33-meas-window">{low === null ? "" : ` · ${low} of ${people(who)} in 24 h`}</small></>;
+  }
   return <><b>{read.value}</b> visits · {read.people} {read.people === 1 ? "person" : "people"}</>;
+}
+
+const creditsOf = (n: number): string => (Math.round(n * 100) / 100).toLocaleString("en", { maximumFractionDigits: 2 });
+
+/** Spending now: settled sales this session, or why there is no figure (no run, or no Banking), never a zero for those. */
+export function SpendReadout({ view }: { view: SpendView }): React.JSX.Element {
+  if (view.availability === "no-run") return <span className="v33-meas-empty">Play a run to see sales</span>;
+  if (view.availability === "no-banking") return <span className="v33-meas-empty">Banking is not installed</span>;
+  const lastHour = view.hours.at(-1);
+  return <><b>{creditsOf(view.amount)}</b> credits · {view.count} {view.count === 1 ? "sale" : "sales"}<small className="v33-meas-window"> · session {view.session ?? 0}{view.count === 0 ? " · no sale settled yet" : lastHour ? ` · latest hour ${creditsOf(lastHour.amount)}` : ""}</small></>;
 }

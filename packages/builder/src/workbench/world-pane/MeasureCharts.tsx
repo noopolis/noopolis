@@ -1,7 +1,7 @@
 // The Measure panel's charts: a small preview for tiles and cards and the large one for settings, drawn from real readings only.
 import * as React from "react";
-import type { HealthThreshold } from "./instrument-vitals.ts";
-import { sampledWindow, seriesOf, sparkPoints, type PlaceReadings, type InstrumentKind, type Sampling } from "./instrument-readings.ts";
+import type { InstrumentOptions } from "./instrument-vitals.ts";
+import { sampledWindow, seriesOf, sparkPoints, type Reading, type PlaceReadings, type InstrumentKind, type Sampling } from "./instrument-readings.ts";
 
 const runs = (points: readonly { x: number; y: number; joined: boolean }[]): { x: number; y: number }[][] => {
   const out: { x: number; y: number }[][] = [];
@@ -12,6 +12,14 @@ const runs = (points: readonly { x: number; y: number; joined: boolean }[]): { x
   return out;
 };
 
+/** A running total as chart points: x over the span of its ticks, y from zero to the total, so the line never looks flat when it is not. */
+function totalPoints(series: readonly Reading[], width: number, height: number, pad: number): { x: number; y: number; joined: boolean }[] {
+  const first = series[0]?.tick ?? 0;
+  const span = Math.max(1, (series.at(-1)?.tick ?? 0) - first);
+  const top = Math.max(1, ...series.map((r) => r.value));
+  return series.map((r, i) => ({ x: pad + ((r.tick - first) / span) * (width - pad * 2), y: height - pad - (r.value / top) * (height - pad * 2), joined: i > 0 }));
+}
+
 export interface ChartProps {
   series: PlaceReadings | undefined;
   kind: InstrumentKind | null;
@@ -20,14 +28,17 @@ export interface ChartProps {
   /** The large chart of the settings view: guides, a drawn end point. */
   large?: boolean;
   tint?: InstrumentKind;
-  threshold?: HealthThreshold;
+  options?: InstrumentOptions;
+  /** Spending only: the running total at each payment, drawn from zero over the payments' own span. */
+  payments?: readonly Reading[];
 }
 
 /** A line over the last 60 ticks, filled below, broken where ticks were not measured. No readings, no line. */
-export function Chart({ series, kind, sampling, label, large, tint, threshold }: ChartProps): React.JSX.Element {
+export function Chart({ series, kind, sampling, label, large, tint, options, payments }: ChartProps): React.JSX.Element {
   const [w, h] = large ? [340, 110] : [120, 36];
-  const list = series && kind ? sampledWindow(seriesOf(series, kind, threshold), sampling) : [];
-  const points = sparkPoints(list, sampling, w, h, large ? 8 : 2);
+  const list = series && kind ? sampledWindow(seriesOf(series, kind, options), sampling) : [];
+  const pad = large ? 8 : 2;
+  const points = payments ? totalPoints(payments, w, h, pad) : sparkPoints(list, sampling, w, h, pad);
   const end = points[points.length - 1];
   return (
     <svg className={"v33-spark" + (large ? " is-large" : "")} data-tint={tint ?? kind ?? undefined} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} preserveAspectRatio="none">

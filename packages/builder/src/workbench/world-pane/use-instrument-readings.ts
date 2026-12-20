@@ -1,6 +1,6 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
-import { HEALTH_THRESHOLDS, type HealthThreshold, type ReadingVitals } from "./instrument-vitals.ts";
+import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "./instrument-readings.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -22,7 +22,7 @@ function readingVitals(raw: unknown): Record<string, ReadingVitals> | undefined 
   if (!isRecord(raw)) return undefined;
   const out: Record<string, ReadingVitals> = {};
   for (const [id, v] of Object.entries(raw)) {
-    if (isRecord(v) && num(v.mood) && num(v.energy)) out[id] = { mood: v.mood, energy: v.energy };
+    if (isRecord(v) && num(v.mood) && num(v.energy) && num(v.hunger)) out[id] = { mood: v.mood, energy: v.energy, hunger: v.hunger };
   }
   return out;
 }
@@ -36,8 +36,8 @@ export function readingFrame(detail: unknown, projectId: string): ReadingFrame |
 }
 
 /** What this browser keeps per project: installed kinds, how often each reads and the one or two places each watches (none: the busiest). */
-export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling>; places: Record<string, string[]>; threshold: HealthThreshold }
-const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 }, places: {}, threshold: 44 };
+export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling>; places: Record<string, string[]>; options: InstrumentOptions }
+const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 }, places: {}, options: DEFAULT_OPTIONS };
 const prefsKey = (projectId: string): string => `noopolis:instruments:${projectId}`;
 
 export function loadPrefs(projectId: string): InstrumentPrefs {
@@ -53,13 +53,18 @@ export function loadPrefs(projectId: string): InstrumentPrefs {
           if (Array.isArray(list)) places[id] = list.filter((v: unknown): v is string => typeof v === "string").slice(0, 2);
         }
       }
-      const threshold = HEALTH_THRESHOLDS.find((t) => t === raw.threshold) ?? 44;
-      return { installed, sampling, places, threshold };
+      const saved = isRecord(raw.options) ? raw.options : {};
+      const options: InstrumentOptions = {
+        threshold: HEALTH_THRESHOLDS.find((t) => t === saved.threshold) ?? DEFAULT_OPTIONS.threshold,
+        level: CASE_LEVELS.find((l) => l === saved.level) ?? DEFAULT_OPTIONS.level,
+        transit: saved.transit === true,
+      };
+      return { installed, sampling, places, options };
     }
   } catch {
     // Storage can be blocked; the defaults still work.
   }
-  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling }, places: {}, threshold: 44 };
+  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling }, places: {}, options: DEFAULT_OPTIONS };
 }
 
 export function savePrefs(projectId: string, prefs: InstrumentPrefs): void {

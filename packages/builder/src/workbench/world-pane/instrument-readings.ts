@@ -1,7 +1,9 @@
 // Real place readings for the V33 Measure instruments, taken from the live frames the clock already publishes.
-// Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Mood and health come from the
+// Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Mood, energy and symptoms come from the
 // vitals the frames carry (instrument-vitals.ts). Nothing is estimated.
-import { foldVitals, HEALTH_THRESHOLDS, MIN_GROUP, type HealthThreshold, type ReadingVitals } from "./instrument-vitals.ts";
+import { PlaceWindow, type WindowView } from "./instrument-window.ts";
+import { foldCases, newCaseState, type PlaceCases } from "./instrument-cases.ts";
+import { CASE_LEVELS, DEFAULT_OPTIONS, foldVitals, HEALTH_THRESHOLDS, MIN_GROUP, type CaseLevel, type HealthThreshold, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
 
 /** The part of a live frame note a reading needs: where each person is, and who waits at a door. */
 export interface ReadingAgent { id: string; place?: string; to?: string; moving: boolean; waiting?: boolean }
@@ -13,7 +15,7 @@ export interface ReadingFrame {
   tickMinutes?: number;
 }
 
-export type InstrumentKind = "queue" | "visits" | "mood" | "health";
+export type InstrumentKind = "queue" | "visits" | "mood" | "energy" | "symptoms" | "spending";
 /** `weight` is the people an average was taken over, so places can be averaged together without bias. */
 export interface Reading { tick: number; time: string; value: number; weight?: number }
 
@@ -22,13 +24,16 @@ export interface PlaceReadings {
   visitSeries: Reading[];
   /** Average mood and energy (0 to 100) of the people there, only while a group of at least MIN_GROUP is. */
   mood: Reading[];
-  health: Reading[];
   /** People at or below each energy threshold in the place, with `weight` the people there, read only for groups of MIN_GROUP or more. */
   low: Record<HealthThreshold, Reading[]>;
-  /** Everyone ever seen at or below each threshold here: a person counts once however often. */
-  lowPeople: Record<HealthThreshold, Set<string>>;
-  /** Everyone whose mood was part of an average here. */
-  sampled: Set<string>;
+  /** Every eligible mood and energy reading of the last 24 simulated hours, kept apart from the capped chart series above. */
+  window: WindowView;
+  /** The people with vitals standing here at the last frame, for telling an empty place from a group too small to read. */
+  present: { tick: number; people: number };
+  /** New simulated cases, a running count by how many symptoms (1 or 2 and more), those first seen standing here and those first seen on the road after leaving here. */
+  cases: Record<CaseLevel, Reading[]>;
+  transitCases: Record<CaseLevel, Reading[]>;
+  caseRun: PlaceCases;
   visits: number;
   /** Frames where people were there but too few to read an average without showing one person. */
   hidden: number;
@@ -36,8 +41,11 @@ export interface PlaceReadings {
 }
 
 /** The series an instrument draws. */
-export const seriesOf = (place: PlaceReadings, kind: InstrumentKind, threshold: HealthThreshold = 44): Reading[] =>
-  ({ queue: place.queue, visits: place.visitSeries, mood: place.mood, health: place.low[threshold] })[kind];
+const addSeries = (a: readonly Reading[], b: readonly Reading[]): Reading[] => a.map((r, i) => ({ ...r, value: r.value + (b[i]?.tick === r.tick ? b[i]!.value : 0) }));
+export const seriesOf = (place: PlaceReadings, kind: InstrumentKind, o: InstrumentOptions = DEFAULT_OPTIONS): Reading[] => {
+  if (kind === "symptoms") return o.transit ? addSeries(place.cases[o.level], place.transitCases[o.level]) : place.cases[o.level];
+  return ({ queue: place.queue, visits: place.visitSeries, mood: place.mood, energy: place.low[o.threshold], spending: [] })[kind];
+};
 
 /** The newest readings kept per place: one session day at one reading a tick would be far more than a chart shows. */
 export const READING_LIMIT = 720;
@@ -46,7 +54,7 @@ export const SAMPLE_WINDOW = 60;
 export type Sampling = 1 | 5;
 
 function emptyReadings(): PlaceReadings {
-  return { queue: [], visitSeries: [], mood: [], health: [], low: { 30: [], 44: [], 60: [] }, lowPeople: { 30: new Set(), 44: new Set(), 60: new Set() }, sampled: new Set(), visits: 0, hidden: 0, people: new Set() };
+  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set() };
 }
 
 function push(list: Reading[], reading: Reading): void {
@@ -62,11 +70,15 @@ function push(list: Reading[], reading: Reading): void {
 /** Folds one frame at a time into per-place series; replays and restarts clear it. */
 export class PlaceReadingStore {
   private places = new Map<string, PlaceReadings>();
+  private windows = new Map<string, PlaceWindow>();
   private where = new Map<string, string | undefined>();
+  private caseState = newCaseState();
   private lastTick = -1;
   private watched = new Set<string>();
   /** Ticks the clock jumped over, where nothing was measured. */
   skipped = 0;
+  /** How many times the readings restarted (the clock went back), so a reader of other records can start over too. */
+  resets = 0;
   /** The clock time of the first frame counted, which every count starts from. */
   since = "";
   /** Simulated minutes a tick stands for, once a frame says. */
@@ -78,9 +90,12 @@ export class PlaceReadingStore {
   }
 
   reset(): void {
+    this.resets += 1;
     this.places.clear();
+    this.windows.clear();
     this.where.clear();
     this.tickMinutes = undefined;
+    this.caseState = newCaseState();
     this.lastTick = -1;
     this.skipped = 0;
     this.since = "";
@@ -105,21 +120,27 @@ export class PlaceReadingStore {
       this.where.set(agent.id, agent.place);
     }
     const vitals = foldVitals(frame.agents, frame.vitals);
+    const cases = foldCases(frame.agents, frame.vitals, this.caseState, seeded);
     if (frame.tickMinutes) this.tickMinutes = frame.tickMinutes;
-    for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys()])) {
+    for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys(), ...cases.keys()])) {
       const place = this.read(id);
       place.visits += arrivals.get(id) ?? 0;
       const here = vitals.get(id);
+      place.present = { tick: frame.tick, people: here?.people ?? 0 };
       if (here && here.people >= MIN_GROUP) {
         const at = { tick: frame.tick, time: frame.time, weight: here.people };
         push(place.mood, { ...at, value: here.mood / here.people });
-        push(place.health, { ...at, value: here.energy / here.people });
-        for (const t of HEALTH_THRESHOLDS) {
-          push(place.low[t], { ...at, value: here.low[t].length });
-          for (const person of here.low[t]) place.lowPeople[t].add(person);
-        }
-        for (const agent of frame.agents) if (agent.place === id && frame.vitals?.[agent.id]) place.sampled.add(agent.id);
+        for (const t of HEALTH_THRESHOLDS) push(place.low[t], { ...at, value: here.low[t].length });
+        if (this.tickMinutes) this.windows.get(id)?.add(frame.tick, frame.tick * this.tickMinutes, here.people, here.mood, here.ids, here.low);
       } else if (here) place.hidden += 1;
+      const fresh = cases.get(id);
+      for (const level of CASE_LEVELS) {
+        if (fresh) { place.caseRun.place[level] += fresh.place[level]; place.caseRun.transit[level] += fresh.transit[level]; }
+        if (frame.vitals) {
+          push(place.cases[level], { tick: frame.tick, time: frame.time, value: place.caseRun.place[level] });
+          push(place.transitCases[level], { tick: frame.tick, time: frame.time, value: place.caseRun.transit[level] });
+        }
+      }
       push(place.queue, { tick: frame.tick, time: frame.time, value: waiting.get(id) ?? 0 });
       push(place.visitSeries, { tick: frame.tick, time: frame.time, value: place.visits });
     }
@@ -130,6 +151,9 @@ export class PlaceReadingStore {
     let place = this.places.get(id);
     if (!place) {
       place = emptyReadings();
+      const window = new PlaceWindow();
+      place.window = window;
+      this.windows.set(id, window);
       this.places.set(id, place);
     }
     return place;
@@ -152,6 +176,11 @@ export class PlaceReadingStore {
       }
     }
     return best;
+  }
+
+  /** The simulated minute of the last tick read (from the session start), once the tick length is known. */
+  get minute(): number | undefined {
+    return this.tickMinutes ? this.lastTick * this.tickMinutes : undefined;
   }
 
   get tick(): number {
@@ -191,15 +220,15 @@ export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, wi
 
 /**
  * What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. An average
- * (mood, health) is read only while the group is there: when `now` is given and the last average is older, it reads nothing.
+ * (mood, energy) is read only while the group is there: when `now` is given and the last average is older, it reads nothing.
  */
-export function readout(place: PlaceReadings | undefined, kind: InstrumentKind, now?: number, threshold: HealthThreshold = 44): { value: number; people: number; peak: number; of: number } | null {
+export function readout(place: PlaceReadings | undefined, kind: InstrumentKind, now?: number, o: InstrumentOptions = DEFAULT_OPTIONS): { value: number; people: number; peak: number; of: number } | null {
   if (!place) return null;
-  const series = seriesOf(place, kind, threshold);
+  const series = seriesOf(place, kind, o);
   const last = series.at(-1);
   if (!last) return null;
-  if (now !== undefined && (kind === "mood" || kind === "health") && last.tick < now) return null;
-  return { value: last.value, people: kind === "health" ? place.lowPeople[threshold].size : kind === "mood" ? place.sampled.size : place.people.size, peak: Math.max(...series.map((r) => r.value)), of: last.weight ?? 0 };
+  if (now !== undefined && (kind === "mood" || kind === "energy") && last.tick < now) return null;
+  return { value: last.value, people: place.people.size, peak: Math.max(...series.map((r) => r.value)), of: last.weight ?? 0 };
 }
 
 /** The chart path for a series in a box, y up; a flat series sits on the middle line. */
@@ -216,18 +245,4 @@ export function sparkPath(values: readonly number[], width: number, height: numb
       return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
     })
     .join(" ");
-}
-
-/**
- * The average over the last `hours` of simulated time that the readings still cover, weighted by the people each reading
- * averaged over: `samples` is the person-readings it divides by and `ticks` the readings it spans. Null with no readings or
- * no known tick length, which is not an average of zero.
- */
-export function windowAverage(series: readonly Reading[], tickMinutes: number | undefined, hours = 24): { value: number; samples: number; ticks: number } | null {
-  const last = series.at(-1);
-  if (!last || !tickMinutes) return null;
-  const from = last.tick - (hours * 60) / tickMinutes;
-  const inside = series.filter((r) => r.tick > from);
-  const samples = inside.reduce((n, r) => n + (r.weight ?? 1), 0);
-  return { value: inside.reduce((n, r) => n + r.value * (r.weight ?? 1), 0) / samples, samples, ticks: inside.length };
 }
