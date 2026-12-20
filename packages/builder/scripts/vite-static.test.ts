@@ -60,3 +60,31 @@ test("an offline chunk names its file assets from the page, since a blob module'
   assert.ok(scene.includes(data), "a data URL needs no base and stays as it was");
   assert.equal(new URL("./assets/hero-abc.glb", "file:///app/offline.html?page=canvas").href, "file:///app/assets/hero-abc.glb");
 });
+
+test("an offline worker that imports no chunk starts as a classic script, since a file's page starts no module worker", async () => {
+  const plugin = staticPages();
+  hook(plugin, "configResolved").call(undefined, { base: "./" });
+  const outputs = new Map<string, string>();
+  const context = { emitFile: ({ fileName, source }: { fileName: string; source: string }) => outputs.set(fileName, source) };
+  const start = (name: string, options: string) => `new Worker(new URL(""+new URL("${name}",import.meta.url).href,import.meta.url),${options})`;
+  await hook(plugin, "generateBundle").call(context, {}, {
+    "index.html": { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' },
+    "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true,
+      code: [start("compile-worker-a1.js", '{type:"module",name:e.name}'), start("record-worker-b2.js", '{type:"module"}'), start("arm-worker-c3.js", '{type:"module",name:"arm"}')].join(";") },
+    "assets/compile-worker-a1.js": { fileName: "assets/compile-worker-a1.js", type: "chunk", code: 'const base=import.meta.url.startsWith("blob:")?null:import.meta.url;postMessage(base)' },
+    "assets/record-worker-b2.js": { fileName: "assets/record-worker-b2.js", type: "chunk", code: "postMessage(1)" },
+    "assets/arm-worker-c3.js": { fileName: "assets/arm-worker-c3.js", type: "chunk", code: 'import("./payload.js").then(()=>postMessage(1))' },
+    "assets/payload.js": { fileName: "assets/payload.js", type: "chunk", code: "export const p=1" },
+    "assets/app.css": { fileName: "assets/app.css", source: "" },
+  });
+  const html = outputs.get("offline.html") ?? "", app = html.match(/id="noopolis-app">([^<]*)<\/script>/)?.[1] ?? "";
+  const worker = (name: string) => html.match(new RegExp(`id="noopolis-worker-${name}">([^<]*)</script>`))?.[1] ?? "";
+  assert.ok(app.includes('globalThis.__noopolisWorker("compile-worker-a1.js"),{name:e.name}'), app);
+  assert.ok(app.includes('globalThis.__noopolisWorker("record-worker-b2.js"),{}'), app);
+  // A worker that imports a chunk stays a module: a classic worker cannot import its blob either.
+  assert.ok(app.includes('globalThis.__noopolisWorker("arm-worker-c3.js"),{type:"module",name:"arm"}'), app);
+  // Each classic worker parses as a script: import.meta would be a syntax error outside a module.
+  for (const name of ["compile-worker-a1.js", "record-worker-b2.js"]) assert.doesNotThrow(() => new Function(worker(name)), name);
+  assert.throws(() => new Function("const u=import.meta.url"), SyntaxError);
+  assert.ok(worker("compile-worker-a1.js").includes("self.location.href.startsWith"));
+});
