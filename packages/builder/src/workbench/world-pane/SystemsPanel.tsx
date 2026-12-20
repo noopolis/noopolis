@@ -52,7 +52,10 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const [page, setPage] = React.useState<SystemsPanelPage>("overview");
   const [forecast, setForecast] = React.useState<ForecastPage | null>(null);
   const [cameraId, setCameraId] = React.useState<string | null>(null);
-  const [watching, setWatching] = React.useState<Watching>(DESIGNER);
+  const [watching, setWatchingNow] = React.useState<Watching>(DESIGNER);
+  // The last resident watched, so the designer can edit duty and return to them in one press.
+  const [lastResident, setLastResident] = React.useState<string | null>(null);
+  const setWatching = (next: Watching): void => { if (next.kind === "resident" && next.personId) setLastResident(next.personId); setWatchingNow(next); };
   const [, redraw] = React.useReducer((n: number) => n + 1, 0);
   const edit = (change: ProjectChange): void => { editProject(change); redraw(); };
   const goCamera = (next: CameraPage, id?: string): void => { setCameraId(id ?? null); setPage(next); };
@@ -97,7 +100,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   );
   const [title, subtitle] = isCameraPage(page) ? CAMERA_TITLES[page] : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
-  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} go={goCamera} edit={edit} />
+  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
     : page === "overview" ? roleCards().map(card)
     : page === "services" ? <>{services.cards.map(card)}{services.facts.map(fact)}</>
     : <>{interventions.cards.map(card)}{interventions.actions.map((action) => (

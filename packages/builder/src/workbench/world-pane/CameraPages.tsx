@@ -18,6 +18,8 @@ export interface CameraPagesProps {
   cameraId: string | null;
   watching: Watching;
   setWatching(next: Watching): void;
+  /** The resident last watched; the viewer offers to go back to them after the designer edits duty. */
+  lastResident: string | null;
   go(page: CameraPage, cameraId?: string): void;
   /** Applies a change to the open project and draws this panel again (the project is edited in place). */
   edit(change: ProjectChange): void;
@@ -32,7 +34,7 @@ const row = (key: string, label: string, value: string, onClick?: () => void, di
   </button>
 );
 
-function Viewer({ project, watching, setWatching }: Pick<CameraPagesProps, "project" | "watching" | "setWatching">): React.JSX.Element {
+function Viewer({ project, watching, setWatching, lastResident }: Pick<CameraPagesProps, "project" | "watching" | "setWatching" | "lastResident">): React.JSX.Element {
   const service = project.cameras;
   const person = watching.kind === "resident" ? watching.personId ?? "" : "";
   return (
@@ -40,7 +42,7 @@ function Viewer({ project, watching, setWatching }: Pick<CameraPagesProps, "proj
       <label className="v33-sys-field"><small>Watch as resident</small>
         <select aria-label="Resident" value={person} onChange={(event) => setWatching({ kind: "resident", personId: event.target.value || null })}>
           <option value="">No one signed in</option>
-          {project.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{service && service.duty[entry.id] ? ` · ${cameraRoleNames[service.duty[entry.id] ?? "public"]}` : ""}</option>)}
+          {project.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{service ? ` · ${cameraRoleNames[service.duty[entry.id] ?? "public"]}` : ""}</option>)}
         </select>
       </label>
       <div className="v33-cam-roles" role="group" aria-label="Designer preview">
@@ -50,6 +52,16 @@ function Viewer({ project, watching, setWatching }: Pick<CameraPagesProps, "proj
           <button key={id} type="button" data-viewer={id} aria-pressed={watching.kind === "preview" && watching.role === id} onClick={() => setWatching({ kind: "preview", role: id })}>{cameraRoleNames[id]}</button>
         ))}
       </div>
+      {watching.kind !== "resident" && lastResident && project.people.some((entry) => entry.id === lastResident) && (
+        <button type="button" className="v33-sys-primary" data-viewer="resident-again" onClick={() => setWatching({ kind: "resident", personId: lastResident })}>
+          Watch as {project.people.find((entry) => entry.id === lastResident)?.name} again
+        </button>
+      )}
+      {watching.kind === "resident" && watching.personId && service && (
+        <small className="v33-cam-hint" data-hint="resident">
+          {project.people.find((entry) => entry.id === watching.personId)?.name} {service.duty[watching.personId] ? `is on duty as ${cameraRoleNames[service.duty[watching.personId] ?? "public"]}.` : "is not on duty and watches as Public."}
+        </small>
+      )}
       {watching.kind === "preview" && <small className="v33-cam-hint" data-hint="preview">Designer preview as {cameraRoleNames[watching.role]}. Residents get only what their duty allows.</small>}
       {watching.kind === "designer" && <small className="v33-cam-hint" data-hint="designer">The designer watches no feed. Pick a resident or preview a role.</small>}
     </div>
@@ -84,7 +96,7 @@ function Switch({ project, camera, viewer, edit }: Pick<CameraPagesProps, "proje
 }
 
 export function CameraPages(props: CameraPagesProps): React.JSX.Element {
-  const { project, page, cameraId, watching, setWatching, go } = props;
+  const { project, page, cameraId, watching, setWatching, go, lastResident } = props;
   const mayEdit = mayEditStation(watching);
   const edit = (change: ProjectChange): void => { if (!mayEdit) throw Error("Only the designer edits the police station."); props.edit(change); };
   const service = project.cameras;
@@ -107,7 +119,7 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
   if (page === "feeds") {
     return (
       <>
-        <Viewer project={project} watching={watching} setWatching={setWatching} />
+        <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         {watching.kind !== "designer" && !cameraCanView(service, viewer) && <p className="v33-cam-note" data-feed-state="denied">{cameraRoleNames[viewer]} cannot watch cameras. No frames are sent.</p>}
         <div className="v33-cam-wall">
           {watching.kind !== "designer" && seen.map((camera, index) => (
@@ -131,7 +143,7 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
     if (!camera) return <p className="v33-cam-note">That camera is gone.</p>;
     return (
       <>
-        <Viewer project={project} watching={watching} setWatching={setWatching} />
+        <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
         <Switch project={project} camera={camera} viewer={viewer} edit={props.edit} />
       </>
@@ -141,7 +153,7 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
     const free = project.teams.filter((team) => !service.cameras.some((camera) => camera.placeId === team.id));
     return <Placement project={project} free={free} placeName={placeName} go={go} edit={edit} mayEdit={mayEdit} />;
   }
-  return <Access project={project} setWatching={setWatching} go={go} edit={edit} mayEdit={mayEdit} />;
+  return <Access project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} go={go} edit={edit} mayEdit={mayEdit} />;
 }
 
 function Placement({ project, free, placeName, go, edit, mayEdit }: Pick<CameraPagesProps, "project" | "go" | "edit"> & { mayEdit: boolean; free: Society["teams"]; placeName(id: string): string }): React.JSX.Element {
@@ -176,7 +188,7 @@ function Placement({ project, free, placeName, go, edit, mayEdit }: Pick<CameraP
   );
 }
 
-function Access({ project, setWatching, go, edit, mayEdit }: Pick<CameraPagesProps, "project" | "setWatching" | "go" | "edit"> & { mayEdit: boolean }): React.JSX.Element {
+function Access({ project, watching, setWatching, lastResident, go, edit, mayEdit }: Pick<CameraPagesProps, "project" | "watching" | "setWatching" | "lastResident" | "go" | "edit"> & { mayEdit: boolean }): React.JSX.Element {
   const service = project.cameras;
   const [person, setPerson] = React.useState(project.people[0]?.id ?? "");
   const [role, setRole] = React.useState<CameraRoleId>("dispatcher");
@@ -184,11 +196,12 @@ function Access({ project, setWatching, go, edit, mayEdit }: Pick<CameraPagesPro
   const on = (id: CameraRoleId, key: "view" | "control"): boolean => (key === "view" ? cameraCanView(service, id) : cameraCanControl(service, id));
   return (
     <>
+      <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
       {!mayEdit && <small className="v33-cam-hint" data-hint="read-only">Only the designer edits access. A resident cannot grant themselves anything.</small>}
       <div className="v33-cam-matrix" role="table" aria-label="Role access">
         {cameraRoleIds.map((id) => (
           <div key={id} role="row" className="v33-sys-field" data-role-row={id}>
-            <small>{cameraRoleNames[id]}</small>
+            <small>{cameraRoleNames[id]}{id === "public" ? " · everyone not on duty" : ""}</small>
             {(["view", "control"] as const).map((key) => (
               <label key={key}><input type="checkbox" aria-label={`${cameraRoleNames[id]} ${key}`} checked={on(id, key)} disabled={!mayEdit || (key === "control" && !cameraCanView(service, id))}
                 onChange={(event) => edit((s) => { setRolePermission(s, id, key, event.target.checked); })} />{key === "view" ? "View" : "Control"}</label>

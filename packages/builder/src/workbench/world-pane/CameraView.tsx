@@ -43,6 +43,8 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
     // and never touches the one the main world draws in.
     const panel = document.createElement("section"), canvas = document.createElement("canvas");
     panel.className = "map-panel v33-cam-panel";
+    // The wrapper carries the label; the engine's own markup is picture only.
+    panel.setAttribute("aria-hidden", "true");
     panel.append(...cameraPaneParts(canvas));
     target.append(panel);
     const began = performance.now();

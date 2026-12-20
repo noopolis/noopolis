@@ -179,21 +179,68 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     assert.deepEqual(errors, []);
   });
 
-  test("revoking a duty takes the feed from a resident at once", { timeout: 360_000 }, async () => {
+  test("revoking and reassigning duty reach the same resident without picking them again", { timeout: 360_000 }, async () => {
     const { page, errors } = await session("operator");
+    const bank = '[data-camera="herengracht-guild-bank"]';
     await panel(page).getByLabel("Resident").selectOption(RESIDENTS.dispatcher);
-    await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
+    await panel(page).locator(`${bank} [data-feed-state="live"]`).waitFor({ timeout: 60_000 });
+    // Revoke: the designer clears the duty, then one press returns to the same resident.
     await panel(page).locator('[data-viewer="operator"]').click();
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-sys-field="access"]').click();
     await panel(page).locator(`[data-duty="${RESIDENTS.dispatcher}"] button`).click();
+    await panel(page).locator('[data-viewer="resident-again"]').click();
+    await panel(page).locator('[data-hint="resident"]').filter({ hasText: "not on duty and watches as Public" }).waitFor();
+    await panel(page).locator('[data-sys-field="wall"], [data-action="preview-operator"]').first().waitFor().catch(() => {});
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-sys-field="wall"]').click();
-    await panel(page).getByLabel("Resident").selectOption(RESIDENTS.dispatcher);
     await panel(page).locator('[data-feed-state="denied"]').first().waitFor();
     assert.equal(await panel(page).locator("[data-feed-tick]").count(), 0, "a revoked resident gets no frame");
+    assert.equal(await panel(page).locator('[data-action="deactivate"], [data-action="activate"]').count(), 0, "and no controls");
     assert.equal(await listeners(page), 0, "and no frame listener");
+    // Reassign the same resident as operator: they watch and switch, with no new selection.
+    await panel(page).locator('[data-viewer="operator"]').click();
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="access"]').click();
+    await panel(page).getByLabel("Person").selectOption(RESIDENTS.dispatcher);
+    await panel(page).getByLabel("Duty role").selectOption("operator");
+    await panel(page).locator('[data-action="assign-duty"]').click();
+    await panel(page).locator('[data-viewer="resident-again"]').click();
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="wall"]').click();
+    await panel(page).locator(`${bank} [data-feed-state="live"]`).waitFor({ timeout: 60_000 });
+    assert.ok(await panel(page).locator('[data-action="deactivate"]').count(), "the reassigned operator can switch");
     assert.deepEqual(errors, []);
     await page.close();
+  });
+
+  test("an unassigned resident watches as Public, and the UI says so", { timeout: 240_000 }, async () => {
+    const { page, errors } = await session("operator");
+    await panel(page).getByLabel("Resident").selectOption(RESIDENTS.nobody);
+    await panel(page).locator('[data-hint="resident"]').filter({ hasText: "not on duty and watches as Public" }).waitFor();
+    assert.match(await panel(page).getByLabel("Resident").locator(`option[value="${RESIDENTS.nobody}"]`).innerText(), /Public$/);
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await panel(page).locator('[data-sys-field="access"]').click();
+    assert.match(await panel(page).locator('[data-role-row="public"] small').first().innerText(), /everyone not on duty/);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("two sessions of one design keep their own run: a duty change in one is not live in the other", { timeout: 360_000 }, async () => {
+    // Separate pages each run their own in-browser simulation on their own copy of the design, so they share no live
+    // frame and no live access. This pins that limit: a revocation made in one page does not reach the other until it
+    // reloads the saved design. Revocation inside one page is immediate (the test above).
+    const bank = '[data-camera="herengracht-guild-bank"] [data-feed-state="live"]';
+    const one = await session("operator"), two = await session("operator");
+    await panel(one.page).getByLabel("Resident").selectOption(RESIDENTS.operator);
+    await panel(one.page).locator(bank).waitFor({ timeout: 60_000 });
+    await panel(two.page).getByRole("button", { name: "Back" }).click();
+    await panel(two.page).locator('[data-sys-field="access"]').click();
+    await panel(two.page).locator(`[data-duty="${RESIDENTS.operator}"] button`).click();
+    await panel(two.page).locator(`[data-duty="${RESIDENTS.operator}"]`).waitFor({ state: "detached" });
+    assert.ok(await panel(one.page).locator(bank).count(), "the first session keeps its own copy and its live feed");
+    assert.deepEqual([...one.errors, ...two.errors], []);
+    await one.page.close();
+    await two.page.close();
   });
 });
