@@ -1,19 +1,43 @@
 // Real place readings for the V33 Measure instruments, taken from the live frames the clock already publishes.
-// Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Nothing is estimated.
+// Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Mood and health come from the
+// vitals the frames carry (instrument-vitals.ts). Nothing is estimated.
+import { foldVitals, HEALTH_THRESHOLDS, MIN_GROUP, type HealthThreshold, type ReadingVitals } from "./instrument-vitals.ts";
 
 /** The part of a live frame note a reading needs: where each person is, and who waits at a door. */
 export interface ReadingAgent { id: string; place?: string; to?: string; moving: boolean; waiting?: boolean }
-export interface ReadingFrame { tick: number; time: string; agents: readonly ReadingAgent[] }
+export interface ReadingFrame {
+  tick: number; time: string; agents: readonly ReadingAgent[];
+  /** What each person's vitals say, and whether this world moves money at all. Absent in worlds that publish none. */
+  vitals?: Readonly<Record<string, ReadingVitals>>;
+  /** Simulated minutes one tick stands for, so a window of hours is counted in ticks. */
+  tickMinutes?: number;
+}
 
-export type InstrumentKind = "queue" | "visits";
-export interface Reading { tick: number; time: string; value: number }
+export type InstrumentKind = "queue" | "visits" | "mood" | "health";
+/** `weight` is the people an average was taken over, so places can be averaged together without bias. */
+export interface Reading { tick: number; time: string; value: number; weight?: number }
 
 export interface PlaceReadings {
   queue: Reading[];
   visitSeries: Reading[];
+  /** Average mood and energy (0 to 100) of the people there, only while a group of at least MIN_GROUP is. */
+  mood: Reading[];
+  health: Reading[];
+  /** People at or below each energy threshold in the place, with `weight` the people there, read only for groups of MIN_GROUP or more. */
+  low: Record<HealthThreshold, Reading[]>;
+  /** Everyone ever seen at or below each threshold here: a person counts once however often. */
+  lowPeople: Record<HealthThreshold, Set<string>>;
+  /** Everyone whose mood was part of an average here. */
+  sampled: Set<string>;
   visits: number;
+  /** Frames where people were there but too few to read an average without showing one person. */
+  hidden: number;
   people: Set<string>;
 }
+
+/** The series an instrument draws. */
+export const seriesOf = (place: PlaceReadings, kind: InstrumentKind, threshold: HealthThreshold = 44): Reading[] =>
+  ({ queue: place.queue, visits: place.visitSeries, mood: place.mood, health: place.low[threshold] })[kind];
 
 /** The newest readings kept per place: one session day at one reading a tick would be far more than a chart shows. */
 export const READING_LIMIT = 720;
@@ -22,7 +46,7 @@ export const SAMPLE_WINDOW = 60;
 export type Sampling = 1 | 5;
 
 function emptyReadings(): PlaceReadings {
-  return { queue: [], visitSeries: [], visits: 0, people: new Set() };
+  return { queue: [], visitSeries: [], mood: [], health: [], low: { 30: [], 44: [], 60: [] }, lowPeople: { 30: new Set(), 44: new Set(), 60: new Set() }, sampled: new Set(), visits: 0, hidden: 0, people: new Set() };
 }
 
 function push(list: Reading[], reading: Reading): void {
@@ -45,6 +69,8 @@ export class PlaceReadingStore {
   skipped = 0;
   /** The clock time of the first frame counted, which every count starts from. */
   since = "";
+  /** Simulated minutes a tick stands for, once a frame says. */
+  tickMinutes: number | undefined;
 
   /** Places to read on every frame, so a quiet place reads zero instead of nothing. */
   watch(ids: readonly string[]): void {
@@ -54,6 +80,7 @@ export class PlaceReadingStore {
   reset(): void {
     this.places.clear();
     this.where.clear();
+    this.tickMinutes = undefined;
     this.lastTick = -1;
     this.skipped = 0;
     this.since = "";
@@ -77,9 +104,22 @@ export class PlaceReadingStore {
       }
       this.where.set(agent.id, agent.place);
     }
-    for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys()])) {
+    const vitals = foldVitals(frame.agents, frame.vitals);
+    if (frame.tickMinutes) this.tickMinutes = frame.tickMinutes;
+    for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys()])) {
       const place = this.read(id);
       place.visits += arrivals.get(id) ?? 0;
+      const here = vitals.get(id);
+      if (here && here.people >= MIN_GROUP) {
+        const at = { tick: frame.tick, time: frame.time, weight: here.people };
+        push(place.mood, { ...at, value: here.mood / here.people });
+        push(place.health, { ...at, value: here.energy / here.people });
+        for (const t of HEALTH_THRESHOLDS) {
+          push(place.low[t], { ...at, value: here.low[t].length });
+          for (const person of here.low[t]) place.lowPeople[t].add(person);
+        }
+        for (const agent of frame.agents) if (agent.place === id && frame.vitals?.[agent.id]) place.sampled.add(agent.id);
+      } else if (here) place.hidden += 1;
       push(place.queue, { tick: frame.tick, time: frame.time, value: waiting.get(id) ?? 0 });
       push(place.visitSeries, { tick: frame.tick, time: frame.time, value: place.visits });
     }
@@ -149,12 +189,17 @@ export function sparkPathOf(readings: readonly Reading[], sampling: Sampling, wi
   return sparkPoints(readings, sampling, width, height, pad).map((p) => `${p.joined ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
 }
 
-/** What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. */
-export function readout(place: PlaceReadings | undefined, kind: InstrumentKind): { value: number; people: number; peak: number } | null {
+/**
+ * What a place's instrument reads now: null while nothing has been measured, else a real count, zero included. An average
+ * (mood, health) is read only while the group is there: when `now` is given and the last average is older, it reads nothing.
+ */
+export function readout(place: PlaceReadings | undefined, kind: InstrumentKind, now?: number, threshold: HealthThreshold = 44): { value: number; people: number; peak: number; of: number } | null {
   if (!place) return null;
-  const series = kind === "queue" ? place.queue : place.visitSeries;
+  const series = seriesOf(place, kind, threshold);
   const last = series.at(-1);
-  return last ? { value: last.value, people: place.people.size, peak: Math.max(...series.map((r) => r.value)) } : null;
+  if (!last) return null;
+  if (now !== undefined && (kind === "mood" || kind === "health") && last.tick < now) return null;
+  return { value: last.value, people: kind === "health" ? place.lowPeople[threshold].size : kind === "mood" ? place.sampled.size : place.people.size, peak: Math.max(...series.map((r) => r.value)), of: last.weight ?? 0 };
 }
 
 /** The chart path for a series in a box, y up; a flat series sits on the middle line. */
@@ -171,4 +216,18 @@ export function sparkPath(values: readonly number[], width: number, height: numb
       return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
     })
     .join(" ");
+}
+
+/**
+ * The average over the last `hours` of simulated time that the readings still cover, weighted by the people each reading
+ * averaged over: `samples` is the person-readings it divides by and `ticks` the readings it spans. Null with no readings or
+ * no known tick length, which is not an average of zero.
+ */
+export function windowAverage(series: readonly Reading[], tickMinutes: number | undefined, hours = 24): { value: number; samples: number; ticks: number } | null {
+  const last = series.at(-1);
+  if (!last || !tickMinutes) return null;
+  const from = last.tick - (hours * 60) / tickMinutes;
+  const inside = series.filter((r) => r.tick > from);
+  const samples = inside.reduce((n, r) => n + (r.weight ?? 1), 0);
+  return { value: inside.reduce((n, r) => n + r.value * (r.weight ?? 1), 0) / samples, samples, ticks: inside.length };
 }

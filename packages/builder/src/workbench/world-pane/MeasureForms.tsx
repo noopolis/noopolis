@@ -2,13 +2,17 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { SAMPLE_WINDOW, sampledWindow, type InstrumentKind, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
+import { SAMPLE_WINDOW, sampledWindow, seriesOf, type InstrumentKind, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
+import { HEALTH_THRESHOLDS, MIN_GROUP, type HealthThreshold } from "./instrument-vitals.ts";
 import { Chart } from "./MeasureCharts.tsx";
+import { Readout } from "./MeasureReadout.tsx";
 import { scopeArt, scopesOf, type Scope } from "./instrument-scopes.ts";
 
-export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps"; blurb: string; cityBlurb: string }[] = [
+export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps" | "chat" | "vitals"; blurb: string; cityBlurb: string }[] = [
   { kind: "queue", label: "Queue", icon: "people", blurb: "People waiting for service", cityBlurb: "People waiting" },
   { kind: "visits", label: "Visits", icon: "footsteps", blurb: "Arrivals seen while the world plays", cityBlurb: "Arrivals" },
+  { kind: "mood", label: "Mood", icon: "chat", blurb: "Average mood of the people there", cityBlurb: "Average mood" },
+  { kind: "health", label: "Health", icon: "vitals", blurb: "People worn down, by low energy", cityBlurb: "People worn down" },
 ];
 // What the library lists but this build has no real source for yet: shown, never drawn with made-up lines.
 export const UNAVAILABLE: readonly { label: string; blurb: string; icon: "vitals" | "nodes" | "bus" | "people" | "bank" | "chat" | "clock" | "cloud" | "coin" }[] = [
@@ -17,7 +21,6 @@ export const UNAVAILABLE: readonly { label: string; blurb: string; icon: "vitals
   { label: "Mobility", blurb: "Trip time", icon: "bus" },
   { label: "Social mixing", blurb: "Group contacts", icon: "people" },
   { label: "Wealth", blurb: "Bank balances", icon: "bank" },
-  { label: "Mood", blurb: "Stress level", icon: "chat" },
   { label: "Policy outcomes", blurb: "Time saved", icon: "clock" },
   { label: "Forecast accuracy", blurb: "Mean error", icon: "cloud" },
 ];
@@ -26,7 +29,7 @@ export const SAMPLINGS: readonly Sampling[] = [5, 1];
 export const placesOf = (project: Society): { id: string; name: string }[] =>
   project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => ({ id: team.id, name: team.name }));
 
-export interface FormValue { places: string[]; sampling: Sampling }
+export interface FormValue { places: string[]; sampling: Sampling; threshold: HealthThreshold }
 
 export interface LibraryProps {
   project: Society;
@@ -50,7 +53,6 @@ export function Library({ project, placeLabel, installed, readingsFor, samplingO
             <small>{installed.includes(k.kind) ? "Installed" : "Add"}</small>
           </button>
         ))}
-        <div className="v33-meas-tile is-unavailable" aria-disabled="true"><b>Spending</b><small>No source yet</small></div>
       </div>
       <p className="v33-meas-section"><Icon name="globe" /> Across {project.name}</p>
       <div className="v33-meas-tiles v33-meas-tiles-wide">
@@ -78,6 +80,10 @@ export interface InstrumentFormProps {
   installed: boolean;
   value: FormValue;
   readings: { scope: Scope; data: PlaceReadings | undefined }[];
+  /** Simulated minutes a tick stands for, once a frame has said so. */
+  tickMinutes?: number | undefined;
+  /** The tick last read: an average of people no longer there is not shown as now. */
+  now?: number | undefined;
   /** The tabs: the other instruments, to switch without leaving the form. */
   onKind: (kind: InstrumentKind) => void;
   onChange: (next: FormValue) => void;
@@ -95,7 +101,7 @@ const scopeGroups = (scopes: Scope[], taken: Set<string>, current: string): Reac
 };
 
 /** Settings (and install, the same form): instrument tabs, where it reads, the chart, sampling and one button. */
-export function InstrumentForm({ project, kind, installed, value, readings, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
+export function InstrumentForm({ project, kind, installed, value, readings, tickMinutes, now, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
   const k = KINDS.find((entry) => entry.kind === kind) ?? KINDS[0]!;
   const scopes = scopesOf(project);
   const [first = "", second = ""] = value.places;
@@ -111,7 +117,6 @@ export function InstrumentForm({ project, kind, installed, value, readings, onKi
             <b>{entry.label}</b>
           </button>
         ))}
-        <div className="v33-meas-tab is-unavailable" aria-disabled="true"><b>Spending</b></div>
       </div>
       <label className="v33-meas-where">
         {art ? <span className="v33-meas-art" data-art={art} aria-hidden="true" /> : <Icon name={scopes.find((s) => s.value === first)?.kind === "place" ? "home" : "globe"} />}
@@ -132,25 +137,25 @@ export function InstrumentForm({ project, kind, installed, value, readings, onKi
         </label>
       ) : null}
       {readings.map(({ scope, data }) => {
-        const list = sampledWindow(kind === "queue" ? (data?.queue ?? []) : (data?.visitSeries ?? []), value.sampling);
+        const list = sampledWindow(data ? seriesOf(data, kind, value.threshold) : [], value.sampling);
         const last = list.at(-1);
         return (
           <div key={scope.value} className="v33-meas-chart" data-place={scope.value}>
             <p className="v33-meas-chart-head">
               <span className="v33-meas-value">
-                {last ? <><b>{last.value}</b> {kind === "queue" ? "waiting" : "visits"}{data && kind === "visits" ? <small> · {data.people.size} {data.people.size === 1 ? "person" : "people"}</small> : null}{data && kind === "queue" ? <small className="v33-meas-peak" data-peak={Math.max(...data.queue.map((r) => r.value))}> peak {Math.max(...data.queue.map((r) => r.value))}</small> : null}</> : <span className="v33-meas-empty">No readings yet</span>}
+                <Readout kind={kind} place={data} now={now} tickMinutes={tickMinutes} threshold={value.threshold} />
               </span>
               <Icon name={k.icon} />
             </p>
             {readings.length > 1 ? <p className="v33-meas-chart-place">{scope.label}</p> : null}
-            <Chart series={data} kind={kind} sampling={value.sampling} label={`${k.label} readings at ${scope.label}`} large />
+            <Chart series={data} kind={kind} sampling={value.sampling} threshold={value.threshold} label={`${k.label} readings at ${scope.label}`} large />
             <div className="v33-meas-axis"><span>{list[0]?.time ?? ""}</span><span>{last?.time ?? ""}</span></div>
           </div>
         );
       })}
-      {kind === "queue" ? (
+      {kind === "queue" || kind === "mood" || kind === "health" ? (
         <>
-          <p className="v33-meas-sample"><span><Icon name="clock" /> Sample queue</span><b>Readings per {SAMPLE_WINDOW} ticks</b></p>
+          <p className="v33-meas-sample"><span><Icon name="clock" /> Sample {k.label.toLowerCase()}</span><b>Readings per {SAMPLE_WINDOW} ticks</b></p>
           <div className="v33-meas-switch" role="group" aria-label="Sampling">
             {SAMPLINGS.map((s) => (
               <button key={s} type="button" aria-pressed={value.sampling === s} onClick={() => onChange({ ...value, sampling: s })}>
@@ -160,6 +165,17 @@ export function InstrumentForm({ project, kind, installed, value, readings, onKi
           </div>
         </>
       ) : <p className="v33-meas-sample"><span><Icon name="clock" /> Counts each arrival seen between frames</span></p>}
+      {kind === "health" ? (
+        <>
+          <p className="v33-meas-sample"><span><Icon name="vitals" /> Count people at or below energy</span><b>Each person once</b></p>
+          <div className="v33-meas-switch" role="group" aria-label="Energy threshold">
+            {HEALTH_THRESHOLDS.map((t) => (
+              <button key={t} type="button" aria-pressed={value.threshold === t} onClick={() => onChange({ ...value, threshold: t })}>{t}</button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {kind === "mood" || kind === "health" ? <p className="v33-meas-note">Mood and energy are the session's own vitals for each person, not a survey. A place reads only while {MIN_GROUP} or more people are there, so no one person shows.</p> : null}
       <p className="v33-meas-note">Counts start when you press play. Ticks the clock jumps over are not measured and show as a break in the line.</p>
       <div className="v33-dock-foot">
         {installed && onRemove ? <button type="button" className="v33-dock-pill" onClick={onRemove}><span>Remove</span></button> : null}

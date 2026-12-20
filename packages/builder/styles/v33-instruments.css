@@ -35,6 +35,9 @@
 /* Charts: a tint per instrument, line over a faint fill, guides and an end point on the large chart. */
 .v33-spark { width: 96px; height: 36px; flex: none; --spark: var(--v33-accent); }
 .v33-spark[data-tint="visits"] { --spark: var(--series-3); }
+.v33-spark[data-tint="spending"] { --spark: var(--series-4); }
+.v33-spark[data-tint="mood"] { --spark: var(--series-5); }
+.v33-spark[data-tint="health"] { --spark: var(--series-6); }
 .v33-spark-line { fill: none; stroke: var(--spark); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .v33-spark-area { fill: var(--spark); opacity: .16; stroke: none; }
 .v33-spark-guide { stroke: var(--v33-line); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
@@ -47,6 +50,9 @@
 .v33-meas-section { margin: 0; display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); font-size: var(--text-sm); font-weight: var(--weight-semi); }
 .v33-meas-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
 .v33-meas-tiles-wide { grid-template-columns: repeat(2, 1fr); }
+/* Four instruments in a row on the wide sheet; two a row on a phone. */
+@media (min-width: 601px) { .v33-meas-tiles:not(.v33-meas-tiles-wide) { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 600px) { .v33-meas-tiles:not(.v33-meas-tiles-wide) { grid-template-columns: repeat(2, 1fr); } }
 .v33-meas-tile { display: grid; gap: var(--space-1); justify-items: center; align-content: center; min-height: 76px; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: var(--ink-strong); font: inherit; text-align: center; cursor: pointer; }
 .v33-meas-tile .v33-spark { width: 100%; }
 .v33-meas-tile small { color: var(--ink-muted); }
@@ -56,7 +62,7 @@
 .v33-meas-tile.is-wide > .icon { color: var(--v33-accent); }
 .v33-meas-tile-copy { display: grid; min-width: 0; }
 .v33-meas-tile.is-wide .v33-spark { width: 48px; height: 24px; }
-.v33-meas-tile.is-unavailable { cursor: default; opacity: .72; }
+.v33-meas-tile.is-unavailable { cursor: default; opacity: .72; min-height: 44px; }
 .v33-meas-tile.is-unavailable > .icon { color: var(--ink-muted); }
 
 /* Settings. */

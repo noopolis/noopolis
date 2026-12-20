@@ -1,0 +1,74 @@
+// How far a scheduled TV bulletin or building chat message spread, read only from the run's `transmission.*` events
+// (the ledger in .local-evidence/v33-fidelity/instruments/LEDGER.md). Nothing is estimated: a person is exposed once,
+// when a receipt event names them and the bulletin's own audience; a message waiting on a phone is queued, not exposed.
+
+export interface LedgerValue { id: string; channel: "tv" | "chat"; scheduledMinute: number; minute: number; audience?: readonly string[]; sender?: string; place?: string }
+export interface LedgerEvent { event_id: string; kind: string; actor?: string; cause_event_ids?: readonly string[]; payload: { tick: number; content?: string; value: LedgerValue } }
+
+export interface Timed { person: string; tick: number; minute: number }
+export interface Repost extends Timed { eventId: string; /** The bulletin its cause chain ends at, or undefined when no receipt event backs it. */ originId: string | undefined }
+export interface BulletinSpread {
+  id: string; channel: "tv" | "chat"; sender: string; scheduledMinute: number; issuedMinute: number | undefined;
+  /** The people the origin says it can reach. */
+  audience: string[];
+  /** Delivered to a phone and not yet received: waiting, not exposed. */
+  queued: Timed[];
+  /** Received by someone in the audience at or after the due minute: each person once, at their first receipt. */
+  exposed: Timed[];
+  /** Receipts the audience does not include, or dated before the bulletin was due: shown, never counted. */
+  excluded: (Timed & { reason: "not in audience" | "before due" })[];
+  /** Reposts whose cause chain ends at this bulletin's receipt by that same person. */
+  reposts: Repost[];
+}
+export interface SpreadReport {
+  bulletins: BulletinSpread[];
+  /** Residents exposed to at least one bulletin, each once however many bulletins or posts. */
+  exposedResidents: string[];
+  /** Reposts no receipt event backs, so they cannot be matched to an origin. */
+  unmatchedReposts: Repost[];
+}
+
+const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute });
+
+/** Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored. */
+export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
+  const byId = new Map<string, LedgerEvent>();
+  for (const e of events) if (e.kind.startsWith("transmission.") && !byId.has(e.event_id)) byId.set(e.event_id, e);
+  const all = [...byId.values()];
+  const bulletins = new Map<string, BulletinSpread>();
+  for (const e of all) {
+    if (e.kind !== "transmission.origin") continue;
+    const v = e.payload.value;
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.minute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [] });
+  }
+  const received = new Map<string, { id: string; person: string }>();
+  const exposedBy = new Map<string, Set<string>>();
+  for (const e of all.filter((x) => x.kind === "transmission.received").sort((a, b) => a.payload.value.minute - b.payload.value.minute)) {
+    const b = bulletins.get(e.payload.value.id);
+    if (!b) continue;
+    const t = timed(e);
+    received.set(e.event_id, { id: b.id, person: t.person });
+    if (!b.audience.includes(t.person)) b.excluded.push({ ...t, reason: "not in audience" });
+    else if (b.issuedMinute !== undefined && t.minute < b.issuedMinute) b.excluded.push({ ...t, reason: "before due" });
+    else if (!exposedBy.get(b.id)?.has(t.person)) {
+      exposedBy.set(b.id, (exposedBy.get(b.id) ?? new Set()).add(t.person));
+      b.exposed.push(t);
+    }
+  }
+  for (const e of all.filter((x) => x.kind === "transmission.delivered")) {
+    const b = bulletins.get(e.payload.value.id);
+    if (b && !exposedBy.get(b.id)?.has(e.actor ?? "")) b.queued.push(timed(e));
+  }
+  const unmatchedReposts: Repost[] = [];
+  for (const e of all.filter((x) => x.kind === "transmission.shared")) {
+    const cause = (e.cause_event_ids ?? []).map((id) => received.get(id)).find((r) => r !== undefined);
+    const b = cause && cause.person === e.actor ? bulletins.get(cause.id) : undefined;
+    const repost: Repost = { ...timed(e), eventId: e.event_id, originId: b?.id };
+    if (b && b.id === e.payload.value.id) b.reposts.push(repost);
+    else unmatchedReposts.push(repost);
+  }
+  const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
+  const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));
+  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); }
+  return { bulletins: list, exposedResidents: [...new Set(list.flatMap((b) => b.exposed.map((x) => x.person)))].sort(), unmatchedReposts };
+}

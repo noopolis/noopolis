@@ -27,11 +27,12 @@ export async function axeViolations(page: Page, include: string): Promise<string
   }, include);
 }
 
-export async function openScene(browser: Browser, origin: string, society: Society, width = 1440, height = 900): Promise<{ page: Page; errors: string[] }> {
+export async function openScene(browser: Browser, origin: string, society: Society, width = 1440, height = 900, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
+  await before?.(page);
   await openWithWorkspace(page, `${origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
   await settle(page);

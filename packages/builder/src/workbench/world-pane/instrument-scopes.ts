@@ -32,15 +32,30 @@ export function resolveScopes(project: Society, values: readonly string[]): Scop
   return values.flatMap((value) => all.find((scope) => scope.value === value) ?? []);
 }
 
+const union = (sets: readonly ReadonlySet<string>[]): Set<string> => new Set(sets.flatMap((set) => [...set]));
+
 const sumSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   const byTick = new Map<number, Reading>();
   for (const list of lists) {
     for (const r of list) {
       const have = byTick.get(r.tick);
-      byTick.set(r.tick, have ? { ...have, value: have.value + r.value } : { ...r });
+      byTick.set(r.tick, have ? { ...have, value: have.value + r.value, ...(r.weight !== undefined && { weight: (have.weight ?? 0) + r.weight }) } : { ...r });
     }
   }
   return [...byTick.values()].sort((a, b) => a.tick - b.tick);
+};
+
+// Averages (mood, health) combine by the people each place averaged over, so a crowded place counts for more than an empty one.
+const averageSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
+  const byTick = new Map<number, { time: string; total: number; weight: number }>();
+  for (const list of lists) {
+    for (const r of list) {
+      const w = r.weight ?? 1;
+      const have = byTick.get(r.tick) ?? { time: r.time, total: 0, weight: 0 };
+      byTick.set(r.tick, { time: have.time, total: have.total + r.value * w, weight: have.weight + w });
+    }
+  }
+  return [...byTick.entries()].sort(([a], [b]) => a - b).map(([tick, v]) => ({ tick, time: v.time, value: v.total / v.weight, weight: v.weight }));
 };
 
 /** The readings of a scope: one place's own, or the places' series added tick by tick. Undefined until a frame has been seen. */
@@ -53,7 +68,13 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
   return {
     queue: sumSeries(parts.map((p) => p.queue)),
     visitSeries: sumSeries(parts.map((p) => p.visitSeries)),
+    mood: averageSeries(parts.map((p) => p.mood)),
+    health: averageSeries(parts.map((p) => p.health)),
     visits: parts.reduce((n, p) => n + p.visits, 0),
+    low: { 30: sumSeries(parts.map((p) => p.low[30])), 44: sumSeries(parts.map((p) => p.low[44])), 60: sumSeries(parts.map((p) => p.low[60])) },
+    lowPeople: { 30: union(parts.map((p) => p.lowPeople[30])), 44: union(parts.map((p) => p.lowPeople[44])), 60: union(parts.map((p) => p.lowPeople[60])) },
+    sampled: union(parts.map((p) => p.sampled)),
+    hidden: parts.reduce((n, p) => n + p.hidden, 0),
     people,
   };
 }

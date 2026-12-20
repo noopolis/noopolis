@@ -1,6 +1,7 @@
 // The Measure panel's charts: a small preview for tiles and cards and the large one for settings, drawn from real readings only.
 import * as React from "react";
-import { sampledWindow, sparkPoints, type PlaceReadings, type InstrumentKind, type Sampling } from "./instrument-readings.ts";
+import type { HealthThreshold } from "./instrument-vitals.ts";
+import { sampledWindow, seriesOf, sparkPoints, type PlaceReadings, type InstrumentKind, type Sampling } from "./instrument-readings.ts";
 
 const runs = (points: readonly { x: number; y: number; joined: boolean }[]): { x: number; y: number }[][] => {
   const out: { x: number; y: number }[][] = [];
@@ -18,13 +19,14 @@ export interface ChartProps {
   label: string;
   /** The large chart of the settings view: guides, a drawn end point. */
   large?: boolean;
-  tint?: "queue" | "visits";
+  tint?: InstrumentKind;
+  threshold?: HealthThreshold;
 }
 
 /** A line over the last 60 ticks, filled below, broken where ticks were not measured. No readings, no line. */
-export function Chart({ series, kind, sampling, label, large, tint }: ChartProps): React.JSX.Element {
+export function Chart({ series, kind, sampling, label, large, tint, threshold }: ChartProps): React.JSX.Element {
   const [w, h] = large ? [340, 110] : [120, 36];
-  const list = series && kind ? sampledWindow(kind === "queue" ? series.queue : series.visitSeries, sampling) : [];
+  const list = series && kind ? sampledWindow(seriesOf(series, kind, threshold), sampling) : [];
   const points = sparkPoints(list, sampling, w, h, large ? 8 : 2);
   const end = points[points.length - 1];
   return (

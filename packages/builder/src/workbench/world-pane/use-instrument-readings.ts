@@ -1,5 +1,6 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
+import { HEALTH_THRESHOLDS, type HealthThreshold, type ReadingVitals } from "./instrument-vitals.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "./instrument-readings.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -15,16 +16,28 @@ function readingAgent(raw: unknown): ReadingAgent | null {
   };
 }
 
+const num = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function readingVitals(raw: unknown): Record<string, ReadingVitals> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Record<string, ReadingVitals> = {};
+  for (const [id, v] of Object.entries(raw)) {
+    if (isRecord(v) && num(v.mood) && num(v.energy)) out[id] = { mood: v.mood, energy: v.energy };
+  }
+  return out;
+}
+
 /** A live frame note read as readings input, or null when the note is not for this project. */
 export function readingFrame(detail: unknown, projectId: string): ReadingFrame | null {
   if (!isRecord(detail) || detail.projectId !== projectId || typeof detail.tick !== "number" || !Array.isArray(detail.agents)) return null;
   const agents = detail.agents.flatMap((raw: unknown) => readingAgent(raw) ?? []);
-  return { tick: detail.tick, time: typeof detail.time === "string" ? detail.time : "", agents };
+  const vitals = readingVitals(detail.vitals);
+  return { tick: detail.tick, time: typeof detail.time === "string" ? detail.time : "", agents, ...(vitals && { vitals }), ...(num(detail.tickMinutes) && detail.tickMinutes > 0 && { tickMinutes: detail.tickMinutes }) };
 }
 
 /** What this browser keeps per project: installed kinds, how often each reads and the one or two places each watches (none: the busiest). */
-export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling>; places: Record<string, string[]> }
-const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 }, places: {} };
+export interface InstrumentPrefs { installed: string[]; sampling: Record<string, Sampling>; places: Record<string, string[]>; threshold: HealthThreshold }
+const DEFAULT_PREFS: InstrumentPrefs = { installed: ["queue", "visits"], sampling: { queue: 5, visits: 1 }, places: {}, threshold: 44 };
 const prefsKey = (projectId: string): string => `noopolis:instruments:${projectId}`;
 
 export function loadPrefs(projectId: string): InstrumentPrefs {
@@ -40,12 +53,13 @@ export function loadPrefs(projectId: string): InstrumentPrefs {
           if (Array.isArray(list)) places[id] = list.filter((v: unknown): v is string => typeof v === "string").slice(0, 2);
         }
       }
-      return { installed, sampling, places };
+      const threshold = HEALTH_THRESHOLDS.find((t) => t === raw.threshold) ?? 44;
+      return { installed, sampling, places, threshold };
     }
   } catch {
     // Storage can be blocked; the defaults still work.
   }
-  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling }, places: {} };
+  return { installed: [...DEFAULT_PREFS.installed], sampling: { ...DEFAULT_PREFS.sampling }, places: {}, threshold: 44 };
 }
 
 export function savePrefs(projectId: string, prefs: InstrumentPrefs): void {
