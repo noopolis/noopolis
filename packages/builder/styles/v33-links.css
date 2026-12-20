@@ -59,3 +59,17 @@
 }
 .v33-link-activate:disabled { cursor: default; opacity: .6; }
 .v33-link-activate .icon { width: 16px; height: 16px; }
+
+/* V33 Linked worlds panel (Design-Board v33 bridge): the three steps between sender and receiver, and the note. */
+.v33-bridge-steps { display: flex; align-items: center; gap: var(--space-2); }
+.v33-bridge-steps > .icon { width: 14px; height: 14px; flex: none; color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-step {
+  flex: 1; min-width: 0; min-height: 59px; display: grid; place-items: center; gap: 2px; padding: var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit;
+  font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-bridge-step:hover:not(:disabled) { background: var(--soft-hover); }
+.v33-bridge-step:disabled { cursor: default; color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-step .icon { width: 18px; height: 18px; color: var(--v33-accent); }
+.v33-bridge-step:disabled .icon { color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-note { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }

@@ -13,6 +13,7 @@ import { InterventionPages, interventionTitles, useRunMinute } from "./Intervent
 import { INTERVENTION_PARENT, isInterventionPage } from "./intervention-model.ts";
 import { CAMERA_PARENT, cameraTitles, watcherLabel, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
 import { editProject, type ProjectChange } from "../shared/index.ts";
+import { OPEN_BRIDGE_EVENT } from "./linked-worlds-model.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { ForecastPanel, type ForecastPage } from "./ForecastPanel.tsx";
 import { useForecastLog, type ForecastLog } from "./forecast-log.ts";
@@ -87,6 +88,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
     if ((id === "weather" || id === "news") && log) return setForecast(id);
     close();
     if (id === "instruments") window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "library" } }));
+    else if (id === "bridge") window.dispatchEvent(new Event(OPEN_BRIDGE_EVENT));
     else if (id === "weather") void openWeather();
     else if (id === "edit-street") void press(".city-intervene-toggle");
     else if (id === "edit-world") void press('[data-action="world-mode"][data-id="edit"]');
@@ -106,7 +108,8 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const services = serviceCards(project), interventions = interventionCards(street);
   const body = isInterventionPage(page) ? <InterventionPages project={project} page={page} go={setPage} edit={edit} />
     : isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
-    : page === "overview" ? roleCards().map(card)
+    : page === "overview" ? <>{roleCards().map(card)}
+      <button type="button" className="v33-sys-field" data-sys-field="bridge" onClick={() => act("bridge")}><small>Linked worlds</small><b>Linked simulations</b><Icon name="right" /></button></>
     : page === "services" ? <>{services.cards.map(card)}{services.facts.map(fact)}</>
     : <>{interventions.cards.map(card)}{interventions.actions.map((action) => (
       <button key={action.id} type="button" className="v33-sys-field" data-sys-field={action.id} disabled={!!action.unavailable} onClick={() => act(action.id)}>

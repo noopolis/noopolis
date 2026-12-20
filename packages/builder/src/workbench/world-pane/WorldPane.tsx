@@ -13,6 +13,7 @@ import { previewPose, showWorldPreview, type WorldPreview } from "./world-previe
 import { WorldMarkup } from "./WorldMarkup.tsx";
 import { WorldToolsDock } from "./WorldToolsDock.tsx";
 import { AddSystemHost } from "./AddSystemSheet.tsx";
+import { BridgeHost } from "./BridgePanel.tsx";
 import { LinkSheetHost } from "./LinkSheet.tsx";
 import { StartOfferCard } from "./StartOfferCard.tsx";
 import { useDockClearance } from "./dock-clearance.ts";
@@ -103,6 +104,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
     {!props.previewTitle && <WorldToolsDock project={project} ui={ui} />}
     {!props.previewTitle && <AddSystemHost project={project} />}
     {!props.previewTitle && <LinkSheetHost project={project} />}
+    {!props.previewTitle && <BridgeHost project={project} />}
     {!props.previewTitle && <StartOfferCard key={project.id} project={project} ui={ui} />}
   </>;
 }
