@@ -66,12 +66,17 @@ function between(from: Vec3, fromPole: Vec3, to: Vec3, toPole: Vec3): Mat3 {
   return o;
 }
 
+/** How far a two-bone limb reaches before twoBone starts easing it toward its length (97% of it, or its rest reach). */
+export function softReach(l1: number, l2: number, rest = 0): number {
+  return Math.max(Math.max((l1 + l2) * .999, rest + 1e-5) * .97, rest);
+}
+
 /** Two-bone inverse kinematics: from a root, bones `l1` and `l2` toward `target`, the middle joint toward `pole`.
  * Reach past 97% of the limb eases toward its length, so a straightening knee never snaps. Returns the middle joint
  * and the end. */
 export function twoBone(root: Vec3, target: Vec3, l1: number, l2: number, pole: Vec3, rest = 0, fallback: Vec3 = [0, -1, 0]): [Vec3, Vec3] {
   // The soft zone starts past the limb's own rest reach, so a limb asked to stay as drawn stays as drawn.
-  const toward = sub(target, root), max = Math.max((l1 + l2) * .999, rest + 1e-5), min = Math.abs(l1 - l2) + 1e-4, soft = Math.max(max * .97, rest);
+  const toward = sub(target, root), max = Math.max((l1 + l2) * .999, rest + 1e-5), min = Math.abs(l1 - l2) + 1e-4, soft = softReach(l1, l2, rest);
   let d = length(toward);
   if (d > soft) d = soft + (max - soft) * (1 - Math.exp(-(d - soft) / (max - soft)));
   d = Math.max(min, d);
