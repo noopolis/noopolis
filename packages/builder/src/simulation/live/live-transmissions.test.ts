@@ -171,3 +171,27 @@ test("one post credits one bulletin: its source, else the only one its poster wa
   assert.deepEqual(session.messages().map((m) => [m.id, m.tick, m.origin, m.candidates]), [
     ["both", 8, undefined, ["early", "late"]], ["named", 8, "late", undefined], ["early-post", 4, "early", undefined], ["before-seen", 4, undefined, undefined]]);
 });
+
+test("one issue on both channels names its source in every receipt, reaches only its audience and a post seen with both credits neither", () => {
+  const issue = { id: "bulletin-d0-t2400", tick: 2400, issuer: "Weather office" }, said = "Storm at 20:00, stay indoors.";
+  const both = compileTransmissions([{ id: "tv-1803", channel: "tv", at: "18:03", minutes: 2, text: said, sender: "Weather office", issued: 1080, sourceIssue: issue },
+    { id: "chat-1804", channel: "chat", at: "18:04", building: "home-brass", text: said, sender: "Weather office", issued: 1080, sourceIssue: issue }], homes, clock);
+  const run = () => {
+    const session = openTransmissions(both, clock), out: SimEvent[] = [];
+    for (const tick of every) out.push(...session.observe(sample(tick), arrival(tick), tick === 8 ? [{ id: "m-1", from: "brass", status: "delivered", at_tick: 8, text: "Heard: " + said }] : []));
+    return { session, out };
+  };
+  const { session, out } = run();
+  // Raw join: each receipt's cause is its origin, and the origin names the issue.
+  const origins = new Map(out.filter((e) => e.kind === "transmission.origin").map((e) => [e.event_id, (e.payload.value as { sourceIssue?: unknown }).sourceIssue]));
+  const joined = out.filter((e) => e.kind === "transmission.delivered" || e.kind === "transmission.received").map((e) => {
+    const origin = e.kind === "transmission.delivered" ? e.cause_event_ids?.[0] : out.find((d) => d.event_id === e.cause_event_ids?.[0])?.cause_event_ids?.[0];
+    return [e.kind.slice(13), (e.payload.value as { id: string }).id, e.actor, (origins.get(origin) as { id?: string } | undefined)?.id];
+  });
+  assert.deepEqual(joined, [["delivered", "tv-1803", "brass", issue.id], ["received", "tv-1803", "brass", issue.id], ["delivered", "tv-1803", "spike", issue.id],
+    ["delivered", "tv-1803", "vesta", issue.id], ["delivered", "chat-1804", "brass", issue.id], ["received", "chat-1804", "brass", issue.id]]);
+  const ledger = transmissionLedger(out);
+  assert.deepEqual(ledger.map((r) => [r.id, r.sourceIssue, r.issued, r.audience]), [["tv-1803", issue, 1080, ["brass", "spike", "vesta"]], ["chat-1804", issue, 1080, ["brass"]]]);
+  assert.deepEqual([out.filter((e) => e.kind === "transmission.shared"), session.messages().map((m) => [m.id, m.origin, m.candidates])], [[], [["m-1", undefined, ["tv-1803", "chat-1804"]]]]);
+  assert.deepEqual(transmissionLedger([...out, ...run().out]), ledger);
+});

@@ -26,9 +26,11 @@ export function PhoneBulletins({ society, person }: { society: Society; person: 
   return (
     <ul className="phone-bulletins" aria-label={person.name + "'s bulletins and messages"}>
       {rows.map(({ r, got, seen, state }) => (
-        <li key={r.id} data-transmission={r.id} data-state={seen ? "received" : "delivered"} data-provisional={provisional || undefined}>
+        <li key={r.id} data-transmission={r.id} data-state={seen ? "received" : "delivered"} data-provisional={provisional || undefined}
+          data-source-issue={r.sourceIssue?.id}>
           <strong>{r.channel === "tv" ? "City TV" : "Building chat"} · {r.sender}</strong>
           <span>{r.text}</span>
+          {r.sourceIssue && <small data-issue>{r.sourceIssue.issuer} report {r.sourceIssue.id}{r.issued !== undefined && ", issued " + clock(r.issued)}</small>}
           <small>{r.id} · {r.channel === "tv" ? "Aired " : "Delivered "}{clock(got.minute)} · {provisional ? "provisional, the whole city is still catching up" : state}</small>
         </li>
       ))}

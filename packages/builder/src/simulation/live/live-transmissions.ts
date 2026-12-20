@@ -4,7 +4,7 @@
 // A schedule changes while the world plays: items not yet due are replaced, items already due stay as they ran, and an
 // item added at or before the clock is refused, so the ledger is always the one a run from the start would write.
 import type { NetworkPost, SimEvent, SimSample } from "./live-types.ts";
-import type { CompiledTransmission } from "./live-transmission-schedule.ts";
+import type { CompiledTransmission, SourceIssue } from "./live-transmission-schedule.ts";
 
 export const isTransmissionEvent = (e: Pick<SimEvent, "kind">): boolean => e.kind.startsWith("transmission.");
 
@@ -16,6 +16,8 @@ export interface TransmissionRecord {
   text: string;
   /** Run minute the designer issued it, when recorded. */
   issued?: number;
+  /** The issued report it carried (SOURCE-ISSUE.md), when it came from one. */
+  sourceIssue?: SourceIssue;
   /** Run minute it is due. */
   minute: number;
   /** Run minute it went out. */
@@ -81,7 +83,7 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
       if (sample.tick < t.tick) continue;
       const origin = "transmission:" + t.id + ":origin";
       write("origin", origin, t.sender, sample.tick, t, [], { sender: t.sender, audience: t.audience.map((a) => a.person),
-        ...(t.issued !== undefined && { issuedMinute: t.issued }) });
+        ...(t.issued !== undefined && { issuedMinute: t.issued }), ...(t.sourceIssue && { sourceIssue: t.sourceIssue }) });
       // City TV also reaches the homes the crowd lives in. Nothing records a member there, so no receipt follows.
       if (t.channel === "tv" && sample.tick < t.until) {
         const homes = new Set(t.audience.map((a) => a.home));
@@ -163,13 +165,14 @@ export function transmissionLedger(events: readonly SimEvent[]): TransmissionRec
     if (!isTransmissionEvent(e) || !e.event_id || seen.has(e.event_id)) continue;
     seen.add(e.event_id);
     const v = e.payload.value as { id: string; channel: TransmissionRecord["channel"]; scheduledMinute: number; minute: number; sender?: string;
-      audience?: string[]; place?: string; issuedMinute?: number; messageId?: string; status?: string };
+      audience?: string[]; place?: string; issuedMinute?: number; messageId?: string; status?: string;
+      sourceIssue?: SourceIssue };
     const r = records.get(v.id) ?? { id: v.id, channel: v.channel, sender: v.sender ?? "", text: e.payload.content ?? "", minute: v.scheduledMinute,
       sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [], waiting: [] };
     records.set(v.id, r);
     const person = e.actor ?? "";
     if (e.kind === "transmission.origin") Object.assign(r, { sent: v.minute, sender: v.sender ?? r.sender, audience: v.audience ?? [],
-      ...(v.issuedMinute !== undefined && { issued: v.issuedMinute }) });
+      ...(v.issuedMinute !== undefined && { issued: v.issuedMinute }), ...(v.sourceIssue && { sourceIssue: v.sourceIssue }) });
     else if (e.kind === "transmission.delivered") r.delivered.push({ person, minute: v.minute, place: v.place ?? "" });
     else if (e.kind === "transmission.received") r.received.push({ person, minute: v.minute, place: v.place ?? "" });
     else if (e.kind === "transmission.expired") r.expired.push({ person, minute: v.minute });

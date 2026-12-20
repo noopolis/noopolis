@@ -20,11 +20,22 @@ export interface Transmission {
   minutes?: number;
   /** Run minute the designer issued it, read from the run clock when it was scheduled. */
   issued?: number;
+  /** The issued report it carries (SOURCE-ISSUE.md): the issue's id for the run, the tick that issued it, its issuer.
+   *  One issue on two channels is two transmissions with one sourceIssue. Hand-typed ones have none. */
+  sourceIssue?: SourceIssue;
 }
+
+export interface SourceIssue { id: string; tick: number; issuer: string }
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u, CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/u;
 const whole = (v: unknown, min: number, max: number) => v === undefined || (Number.isInteger(v) && (v as number) >= min && (v as number) <= max);
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
+
+const sourceIssue = (v: unknown): v is SourceIssue => {
+  const s = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
+  return typeof v === "object" && v !== null && typeof s.id === "string" && ID.test(s.id) && Number.isInteger(s.tick) && (s.tick as number) >= 0
+    && text(s.issuer, 60) && Object.keys(s).every((k) => k === "id" || k === "tick" || k === "issuer");
+};
 
 /** Why `row` is not a valid transmission, or undefined when it is. */
 export function transmissionProblem(row: unknown): string | undefined {
@@ -36,7 +47,8 @@ export function transmissionProblem(row: unknown): string | undefined {
   if (!text(t.sender, 60)) return "Name the sender.";
   if (!whole(t.day, 0, 365) || !whole(t.minutes, 1, 60) || !whole(t.issued, 0, 527040)) return "Use a whole day and 1 to 60 minutes.";
   if (t.channel === "chat" && !text(t.building, 200)) return "Choose the building chat.";
-  const known = new Set(["id", "channel", "day", "at", "text", "sender", "building", "minutes", "issued"]);
+  if (t.sourceIssue !== undefined && !sourceIssue(t.sourceIssue)) return "Name the source issue by id, tick and issuer.";
+  const known = new Set(["id", "channel", "day", "at", "text", "sender", "building", "minutes", "issued", "sourceIssue"]);
   return Object.keys(t).every((k) => known.has(k)) ? undefined : "Remove unknown transmission fields.";
 }
 
@@ -55,6 +67,8 @@ export interface CompiledTransmission {
   minute: number;
   /** Run minute it was issued, when the schedule recorded one. */
   issued?: number;
+  /** The issued report it carries, when it came from one. */
+  sourceIssue?: SourceIssue;
   /** The first tick at or after the scheduled minute, on the count of the world that plays it. */
   tick: number;
   /** Run minute of that tick, so a later day's world (live-passes.ts) dates it on the session's clock. */
@@ -110,7 +124,8 @@ export function compileTransmissions(queue: readonly Transmission[], homes: Read
     if (!audience.length) throw Error(t.channel === "chat" ? "Choose a building with residents for " + t.id + "." : "Add residents with homes to watch City TV.");
     const ticks = (minutes: number) => Math.max(1, Math.ceil(minutes / clock.minutesPerTick - 1e-9));
     const until = t.channel === "tv" ? tick + ticks(t.minutes ?? 5) : tick + 1;
-    return { id: t.id, channel: t.channel, text: t.text, sender: t.sender, minute, ...(t.issued !== undefined && { issued: t.issued }), tick,
+    return { id: t.id, channel: t.channel, text: t.text, sender: t.sender, minute, ...(t.issued !== undefined && { issued: t.issued }),
+      ...(t.sourceIssue && { sourceIssue: { id: t.sourceIssue.id, tick: t.sourceIssue.tick, issuer: t.sourceIssue.issuer } }), tick,
       tickMinute: clock.startMinute + tick * clock.minutesPerTick, until, ...(t.channel === "chat" && { expires: tick + ticks(CHAT_UNREAD_MINUTES) }), audience };
   });
 }
