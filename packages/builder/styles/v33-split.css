@@ -40,3 +40,25 @@
   .shell[data-page="map"] > header.topbar.v33-topbar :is(.topbar-project, .v33-project-trigger) { flex: 0 1 auto; min-width: 0; }
   .shell[data-page="map"] > header.topbar.v33-topbar .header-actions { flex: none; }
 }
+
+/* A world pane too narrow for the Building bar in one row (Split on tablets): the bar spans the pane in two rows,
+   Building and Done above and the categories below, and the sheet build mode opens sits under it (BuildingBar.tsx
+   publishes the bar's bottom), so no sheet covers a category or Done. */
+@media (min-width: 601px) {
+  @container (max-width: 819px) {
+    .shell[data-page="map"] .map-panel .v33-tools-host:has(.v33-building-bar) { width: calc(100% - 2 * var(--w33-edge)); max-width: none; }
+    .shell[data-page="map"] .map-panel .v33-building-bar[data-building-open] { flex-wrap: wrap; justify-content: space-between; width: 100%; }
+    .shell[data-page="map"] .map-panel .v33-building-bar .v33-building-tabs { order: 1; flex-basis: 100%; justify-content: space-between; }
+    .shell[data-page="map"] .map-panel .v33-building-bar .v33-building-tab { flex-direction: column; gap: 0; padding-inline: var(--space-1); }
+    .shell[data-page="map"] .map-panel:has(.v33-building-bar) .v33-systems-panel {
+      top: calc(var(--w33-bar-bottom, 0px) + var(--space-2)); left: var(--w33-edge); right: var(--w33-edge); width: auto;
+      max-height: calc(100% - var(--w33-bar-bottom, 0px) - 104px);
+    }
+  }
+}
+/* Government's sheet docks outside the world pane: in Split on tablets, where the bar wraps, it opens under the bar too. */
+@media (min-width: 601px) and (max-width: 1639px) {
+  .shell[data-page="map"]:has(.editor-deck[data-view="split"] .v33-building-bar) .government-panel.v33-sheet {
+    top: calc(var(--w33-bar-screen-bottom, 0px) + var(--space-2)); left: var(--w33-edge); width: calc(50vw - 2 * var(--w33-edge));
+  }
+}
