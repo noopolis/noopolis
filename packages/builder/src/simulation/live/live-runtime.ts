@@ -11,6 +11,7 @@ import { sceneCapture, sendScene } from "./live-scene.ts";
 import { recordRun } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
+import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
 import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep,
   RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
@@ -34,16 +35,13 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), record: record || !!settings.sceneDesign, ...(input.inputTape && { inputTape: input.inputTape }) });
   const options = { sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) };
   const scene = sceneCapture(input, engines.simfileEngine, () => world.record?.(options) ?? []);
-  const replayed = replay && new Map(replay.map((entry) => [entry.tick, entry.acts]));
-  const applied: AppliedActs[] = [];
+  const replayed = replay && new Map(replay.map((entry) => [entry.tick, entry.acts])), applied: AppliedActs[] = [];
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const hearing = settings.hearing && openHearing(settings.hearing, acts.add);
-  const actors = new Set(organization?.agentIds);
-  const cohortIds = new Set(input.cohortIds ?? []);
-  const tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
-  const crowdGroupRate = input.groupMeta?.crowdGroupRate ?? 0;
-  const hasDeclaredGroups = Boolean(input.groupMeta);
+  const tx = settings.transmissions?.length ? openTransmissions(settings.transmissions, { startMinute: settings.startMinute, minutesPerTick: input.minutesPerTick ?? 1 }) : undefined;
+  const actors = new Set(organization?.agentIds), cohortIds = new Set(input.cohortIds ?? []), tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
+  const crowdGroupRate = input.groupMeta?.crowdGroupRate ?? 0, hasDeclaredGroups = Boolean(input.groupMeta);
   const isCohortMember = (id: string): boolean => {
     const dot = id.indexOf(".");
     return dot > 0 && cohortIds.has(id.slice(0, dot));
@@ -154,7 +152,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
       ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
       ...(parkedAt && { parkedAt }), ...(sessionTraffic && sample.tick === 0 && { traffic: sessionTraffic }),
-      weather: sampleWeather(sample.variables),
+      weather: sampleWeather(sample.variables), ...(tx && { transmissions: tx.events() }),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),
@@ -167,8 +165,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     if (hearing) actions.push(...hearing.before(tick));
     const bodyActs = replayed ? replayed.get(tick) ?? [] : acts.drain(tick, stopped);
     const submitted = [...actions, ...bodyActs];
-    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
+    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx?.due(world.tick) ? "summary" : "full");
     hearing?.after(sample, events);
+    if (tx) events.push(...tx.observe(sample, events, messages));
     if (!replayed && bodyActs.length) applied.push({ tick, acts: bodyActs });
     acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
@@ -178,7 +177,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     stopped = stoppedRiders(next.frame);
     return !scene && !hearing && bodyActs.length ? { ...next, bodyActs } : next;
   }
-  const supportsCoarseSeek = !hearing && !scene && typeof world.seek === "function", decisionAt = decisionTicks(manifests);
+  const supportsCoarseSeek = !hearing && !scene && typeof world.seek === "function", decisionAt = [...new Set([...decisionTicks(manifests), ...tx?.stops ?? []])].sort((a, b) => a - b);
   const seekCoarse = supportsCoarseSeek
     ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
@@ -206,7 +205,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       }
       const res = jump(clamped, true);
       if (world.done) res.events.push(...world.finish());
-      const landing = buildStep(res.sample, [...passed, ...res.events], [], messages, [], loop);
+      const all = [...passed, ...res.events];
+      if (tx) all.push(...tx.observe(res.sample, all));
+      const landing = buildStep(res.sample, all, [], messages, [], loop);
       onEvents?.(landing.events);
       return landing;
     }
@@ -353,7 +354,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             } else {
               result = live.step(loop);
               while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
-                if (input?.settings.hearing) passed.push(...result.events.filter(isHearingEvent));
+                passed.push(...result.events.filter((e) => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e)));
                 messages.push(...result.messages);
                 result = live.step(loop);
               }

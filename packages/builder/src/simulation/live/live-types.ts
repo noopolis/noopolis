@@ -98,6 +98,8 @@ export interface SessionTrafficMeta {
 
 export interface LiveFrame {
   scene?: import("@noopolis/model").SceneObservation;
+  /** Every transmission event the session has written so far (LEDGER.md). */
+  transmissions?: SimEvent[];
   tick: number;
   loop: number;
   agents: FrameAgent[];
@@ -282,6 +284,7 @@ export interface HearingInput extends Pick<Society, "people" | "teams"> {
 // live-session.json as the builder writes it.
 export interface SessionSettings {
   hearing?: HearingInput;
+  transmissions?: import("./live-transmission-schedule.ts").CompiledTransmission[];
   sceneDesign?: string;
   version: number;
   world: string;

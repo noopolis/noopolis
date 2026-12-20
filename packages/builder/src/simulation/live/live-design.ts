@@ -19,6 +19,7 @@ import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
 import { MAX_WORLD_TICKS, sessionPassTicks } from "./live-passes.ts";
 import type { SessionSettings, SessionTransport } from "./live-types.ts";
+import { compileTransmissions, residentHomes, transmissionQueue } from "./live-transmission-schedule.ts";
 
 const pretty = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -173,6 +174,13 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   if (Object.keys(anchors).length) session.anchors = anchors;
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
+  // Scheduled TV bulletins and chat messages, placed on the run's ticks with each resident's home as the world names it.
+  const queue = transmissionQueue(project);
+  if (queue.length) {
+    const placeOf = new Map(Object.entries(anchors).map(([place, team]) => [team, place]));
+    session.transmissions = compileTransmissions(queue, residentHomes(project), clock)
+      .map((t) => ({ ...t, audience: t.audience.map((a) => ({ ...a, home: placeOf.get(a.home) ?? a.home })) }));
+  }
   if (authored && settings.parking) session.parking = structuredClone(settings.parking) as Record<string, Record<string, string>>;
   if (authored && !worldOnly) restoreParking(world, session, getStreets);
   const hasClearance = !worldOnly && !realTransit && installStreetClearance(project, world, session, getStreets);
