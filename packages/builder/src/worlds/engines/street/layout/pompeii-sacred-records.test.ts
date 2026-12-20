@@ -127,3 +127,15 @@ test("the sacred cutaways carry record labels with a status tag, VIII.7.25 shows
   const labels = floorInWorld(opened.building, 0).labels.map((l) => l.name);
   for (const id of VIII725_RECORD_IDS) assert.ok(labels.includes(sacredLabel(id)), id);
 });
+
+test("every record keeps the findspot apart from the display place, and the Isis portico find is NW", () => {
+  for (const r of SACRED_RECORDS) {
+    assert.ok(r.findspot.length > 0 && r.display.length > 0, r.id);
+    assert.ok(/^(none|unknown):/.test(r.findspot) || r.findspot !== r.display, `${r.id}: findspot must not repeat the display text`);
+  }
+  const isis = sacredRecord("isis-portico-isis-mann976");
+  assert.match(isis.findspot, /North-west corner of the west portico/);
+  assert.match(isis.findspot, /p\. 176/);
+  assert.match(isis.display, /north end/);
+  assert.match(sacredRecord("isis-portico-venus-mann6298").findspot, /South-west corner/);
+});
