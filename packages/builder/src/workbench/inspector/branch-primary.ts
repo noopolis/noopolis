@@ -1,16 +1,17 @@
 // What a What if compares first (Design-Board v33 whatifmeasure, draftaaa): the instruments picked, one primary
 // outcome and the clock span it is counted over, inside the ticks both arms reached. Every count reads the arm's own
-// record: entries from its door count, stops from the visits that began, spending from the sales it settled.
-import type { BranchTrial } from "../../simulation/live/index.ts";
+// record: entries from its door count, stops from the visits that began, spending from the sales it settled, passers-by
+// from who walked by its door on foot without going in.
+import { passersBy, type BranchTrial } from "../../simulation/live/index.ts";
 
-export const MEASURES = ["entries", "visits", "spending", "mood"] as const;
+export const MEASURES = ["entries", "visits", "spending", "passers", "mood"] as const;
 export type Measure = (typeof MEASURES)[number];
-export const PRIMARIES = ["entries", "visits", "spending"] as const;
+export const PRIMARIES = ["entries", "visits", "spending", "passers"] as const;
 export type Primary = (typeof PRIMARIES)[number];
 export const SPANS = ["all", "first30", "first60", "last60"] as const;
 export type Span = (typeof SPANS)[number];
 
-export const MEASURE_NAMES: Record<Measure, string> = { entries: "Entries", visits: "Stops", spending: "Spending", mood: "Mood" };
+export const MEASURE_NAMES: Record<Measure, string> = { entries: "Entries", visits: "Stops", spending: "Spending", passers: "Passers-by", mood: "Mood" };
 
 /** The outcome counted first: the one asked for while its instrument is picked, else the first picked one that can be;
  *  none when only Mood is picked. A saved choice whose instrument was turned off never counts. */
@@ -33,10 +34,11 @@ export function spanTicks(span: Span, at: number, shared: number, minutesPerTick
 
 export interface Outcome { a: number; b: number; from: number; to: number; unit: string }
 
-/** The primary outcome in each arm over the span; undefined when it was not measured (spending without Banking). */
-export function primaryOutcome(trial: BranchTrial, primary: Primary, span: Span, at: number, place: string): Outcome | undefined {
+/** The primary outcome in each arm over the span, or why it was not measured: spending without Banking, passers-by where
+ *  an arm cannot say where the door stands over the whole span. */
+export function primaryOutcome(trial: BranchTrial, primary: Primary, span: Span, at: number, place: string): Outcome | string {
   const c = trial.comparison, perTick = trial.readings.a[0]?.tickMinutes;
-  if (perTick === undefined) return undefined;
+  if (perTick === undefined) return "no arm reached the first tick";
   const [from, to] = spanTicks(span, at, c.coverage.shared, perTick);
   const minute = (tick: number): number => c.a.fromMinute + (tick - at) * perTick;
   const fromMinute = minute(from), toMinute = minute(to);
@@ -50,8 +52,15 @@ export function primaryOutcome(trial: BranchTrial, primary: Primary, span: Span,
     const count = (arm: typeof c.a): number => arm.arrivals.filter((x) => x.tick >= from && x.tick < to).length;
     return result(count(c.a), count(c.b), "stops");
   }
+  if (primary === "passers") {
+    if (!trial.passing) return "this run kept no walking record";
+    const a = passersBy(trial.passing.a, c.a.arrivals, from, to), b = passersBy(trial.passing.b, c.b.arrivals, from, to);
+    if (!a.measured) return "in arm A " + a.reason;
+    if (!b.measured) return "in arm B " + b.reason;
+    return result(a.passers.length, b.passers.length, "passers-by");
+  }
   const sales = trial.sales;
-  if (!sales?.a.banking || !sales.b.banking) return undefined;
+  if (!sales?.a.banking || !sales.b.banking) return "no money moves in this run";
   const sum = (arm: typeof sales.a): number => arm.payments.filter((p) => p.place === place && p.tick >= from && p.tick < to).reduce((total, p) => total + p.amount, 0);
   return result(sum(sales.a), sum(sales.b), "spent");
 }

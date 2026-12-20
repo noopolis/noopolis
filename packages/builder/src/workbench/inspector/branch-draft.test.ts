@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { forgetWhatIf } from "../shared/index.ts";
 import { readDraft, saveDraft, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
+import { MEASURES, PRIMARIES, SPANS } from "./branch-primary.ts";
 import { readVariants, saveVariant } from "./branch-variants.ts";
 import { readMoments, saveMoment } from "./branch-moments.ts";
 
@@ -12,9 +13,9 @@ const memory = (): Storage => {
 };
 const choices: DraftChoices = { steps: ["moment", "arms", "measure"], kinds: ["staff", "credit", "message"], people: ["max", "dev"], channels: ["tv", "chat"],
   buildings: ["home-hayes"], messages: ["pieter-key"], windows: [30, 60, 1440], trials: [1, 20],
-  measures: ["entries", "visits", "spending", "mood"], primaries: ["entries", "visits", "spending"], spans: ["all", "first30", "first60", "last60"], maxText: 280 };
+  measures: MEASURES, primaries: PRIMARIES, spans: SPANS, maxText: 280 };
 const draft: BranchDraft = { step: "measure", kind: "message", person: "dev", credit: 150, after: 15, text: "Open now", channel: "chat", building: "home-hayes", withheld: "pieter-key", changed: "A",
-  shared: 200, window: 1440, trials: 20, measures: ["visits", "mood"], primary: "visits", span: "last60", moment: { run: "run-1", tick: 67 } };
+  shared: 200, window: 1440, trials: 20, measures: ["visits", "passers", "mood"], primary: "passers", span: "last60", moment: { run: "run-1", tick: 67 } };
 
 test("a setup is read back as kept, per project and place", () => {
   const store = memory();

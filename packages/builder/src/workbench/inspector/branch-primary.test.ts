@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Payment } from "@noopolis/model";
-import type { ArmSales, ArmSummary, BranchComparison, BranchTrial } from "../../simulation/live/index.ts";
+import type { ArmPassingRecord, ArmSales, ArmSummary, BranchComparison, BranchTrial } from "../../simulation/live/index.ts";
 import { primaryOf, primaryOutcome, spansFor, spanTicks } from "./branch-primary.ts";
 
 // One minute a tick from 07:00 (tick 60), 120 ticks both arms reached.
@@ -28,7 +28,7 @@ test("entries, stops and spending count each arm's own record over the span", ()
   assert.deepEqual(primaryOutcome(t, "entries", "last60", 60, "cafe"), { a: 2, b: 3, from: 480, to: 540, unit: "entries" });
   assert.deepEqual(primaryOutcome(t, "visits", "first60", 60, "cafe"), { a: 1, b: 2, from: 420, to: 480, unit: "stops" });
   assert.deepEqual(primaryOutcome(t, "spending", "last60", 60, "cafe"), { a: 4, b: 7, from: 480, to: 540, unit: "spent" });
-  assert.equal(primaryOutcome(trial(), "spending", "all", 60, "cafe"), undefined, "no Banking, no spending measured");
+  assert.equal(primaryOutcome(trial(), "spending", "all", 60, "cafe"), "no money moves in this run", "no Banking, no spending measured");
 });
 
 test("a span across midnight counts the stop at 00:01 by its tick, as by day", () => {
@@ -38,8 +38,22 @@ test("a span across midnight counts the stop at 00:01 by its tick, as by day", (
     return { readings: { a: [{ tick: 1, time: "", agents: [], tickMinutes: 1, needs: { localMinute: start, agents: [] } }], b: [] },
       comparison: { a: one, b: one, coverage: { requested: 5, a: 5, b: 5, shared: 4, complete: true } } as Partial<BranchComparison> as BranchComparison } as Partial<BranchTrial> as BranchTrial;
   };
-  assert.deepEqual([primaryOutcome(at(600), "visits", "all", 1, "cafe")?.a, primaryOutcome(at(600), "entries", "all", 1, "cafe")?.a], [1, 1], "by day");
-  assert.deepEqual([primaryOutcome(at(1439), "visits", "all", 1, "cafe")?.a, primaryOutcome(at(1439), "entries", "all", 1, "cafe")?.a], [1, 1], "23:59 to 00:03");
+  const a = (t: BranchTrial, p: "visits" | "entries"): number | undefined => { const o = primaryOutcome(t, p, "all", 1, "cafe"); return typeof o === "string" ? undefined : o.a; };
+  assert.deepEqual([a(at(600), "visits"), a(at(600), "entries")], [1, 1], "by day");
+  assert.deepEqual([a(at(1439), "visits"), a(at(1439), "entries")], [1, 1], "23:59 to 00:03");
+});
+
+test("passers-by count walkers near the door who never go in, over the span, and say why when an arm cannot", () => {
+  const door = { tick: 0, points: [[0, 0]], source: "layout" as const };
+  const near = (...at: [number, string][]): ArmPassingRecord => ({ door, nearDoor: at.map(([tick, person]) => ({ tick, person })) });
+  const both = (a: ArmPassingRecord, b: ArmPassingRecord): BranchTrial => ({ ...trial(), passing: { a, b } });
+  const t = both(near([64, "p425"], [70, "ida"], [71, "ida"], [150, "max"]), near([70, "ida"]));
+  assert.deepEqual(primaryOutcome(t, "passers", "all", 60, "cafe"), { a: 2, b: 1, from: 420, to: 540, unit: "passers-by" }, "the entrant p425 is an entry; ida counts once");
+  assert.deepEqual(primaryOutcome(t, "passers", "first30", 60, "cafe"), { a: 1, b: 1, from: 420, to: 450, unit: "passers-by" });
+  assert.equal(primaryOutcome(both(near(), { nearDoor: [] }), "passers", "all", 60, "cafe"), "in arm B the layout gives this place no door and nobody has entered it yet, so where its door stands is not known");
+  assert.equal(primaryOutcome(trial(), "passers", "all", 60, "cafe"), "this run kept no walking record");
+  assert.equal(primaryOf(["entries", "passers"], "passers", true), "passers", "a saved Passers-by choice counts while picked");
+  assert.equal(primaryOf(["entries"], "passers", true), "entries", "and falls back when turned off");
 });
 
 test("the outcome counted first follows the instruments picked, saved choices included", () => {

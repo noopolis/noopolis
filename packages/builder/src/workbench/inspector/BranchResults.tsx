@@ -79,7 +79,7 @@ function liveNote(liveTick: number | undefined, liveAtStart: number | undefined,
 
 /** What the setup asked to measure: the instruments shown, the outcome counted first and its span. */
 export interface Counted { measures: readonly Measure[]; primary: Primary; span: Span }
-const ALL: Counted = { measures: ["entries", "visits", "spending", "mood"], primary: "entries", span: "all" };
+const ALL: Counted = { measures: ["entries", "visits", "spending", "passers", "mood"], primary: "entries", span: "all" };
 
 function CountedFirst({ trial, counted, at, place }: { trial: BranchTrial; counted: Counted; at: number; place: string }): React.JSX.Element | null {
   const primary = primaryOf(counted.measures, counted.primary, !!trial.sales?.a.banking);
@@ -88,9 +88,9 @@ function CountedFirst({ trial, counted, at, place }: { trial: BranchTrial; count
   return (
     <div className="v33-branch-readings" data-v33-branch="primary">
       <div role="group" aria-label={"Counted first: " + name}>
-        <b>{name + (outcome ? " · " + hhmm(outcome.from) + " to " + hhmm(outcome.to) : "")}</b>
-        {outcome ? <><span data-arm="a">{"A: " + outcome.a + " " + outcome.unit}</span><span data-arm="b">{"B: " + outcome.b + " " + outcome.unit}</span></>
-          : <span>Not measured: no money moves in this run</span>}
+        <b>{name + (typeof outcome === "string" ? "" : " · " + hhmm(outcome.from) + " to " + hhmm(outcome.to))}</b>
+        {typeof outcome === "string" ? <span data-v33-branch="unmeasured">{"Not measured: " + outcome}</span>
+          : <><span data-arm="a">{"A: " + outcome.a + " " + outcome.unit}</span><span data-arm="b">{"B: " + outcome.b + " " + outcome.unit}</span></>}
       </div>
     </div>
   );
