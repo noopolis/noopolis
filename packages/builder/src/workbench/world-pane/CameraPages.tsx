@@ -35,7 +35,10 @@ function CameraFocus({ placeId }: { placeId: string }): React.JSX.Element {
   const visit = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     visit.current?.click();
+    // The camera's own panel says where the world is looking, so the place card would only repeat it.
+    document.documentElement.dataset.cameraFocus = placeId;
     return () => {
+      delete document.documentElement.dataset.cameraFocus;
       const close = [...document.querySelectorAll<HTMLElement>("[data-close-interior]")].find((el) => !el.closest(".v33-cam-render"));
       close?.click();
     };

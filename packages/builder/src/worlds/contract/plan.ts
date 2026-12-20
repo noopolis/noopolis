@@ -2,7 +2,7 @@
 // and the chosen places at their real position in that layout. The same scene the layout preview projects, so the
 // pins stand where the street view draws the places. Null until a real-map world's layout has arrived.
 import { sceneLayout, type Society } from "@noopolis/model";
-import { cityOfProject, loadStreetData, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
+import { cityOfProject, loadStreetData, projectMap, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
 
 export interface PlanBox { x0: number; z0: number; x1: number; z1: number }
 export interface WorldPlan {
@@ -13,9 +13,34 @@ export interface WorldPlan {
   marks: { id: string; x: number; z: number }[];
   /** The real city's named districts as outlines in the same plane; empty off a real map. */
   districts: { id: string; name: string; ring: readonly (readonly [number, number])[]; at: readonly [number, number] }[];
+  /** The window a map of the places should show: the places with room around them, inside the bounds. */
+  view: readonly [number, number, number, number];
+  /** The real buildings' outlines inside `view`, in the same plane; empty off a real map. */
+  footprints: (readonly (readonly [number, number])[])[];
 }
 
 const MAX_BOXES = 2500;
+const MAX_FOOTPRINTS = 1500;
+// An outline with fewer than 4 points, or smaller than this many metres on a side, is not worth a stroke.
+const MIN_SIDE = 2;
+
+function footprintsIn(project: Society, [l, r, b, t]: readonly [number, number, number, number]): WorldPlan["footprints"] {
+  try {
+    const { map } = projectMap(project);
+    const found = map.buildingsNear((l + r) / 2, (b + t) / 2, Math.max(r - l, t - b) / 2);
+    const rings: WorldPlan["footprints"] = [];
+    for (const building of found) {
+      const [left, right, near, far] = building.box;
+      if (building.hidden || building.outline || right < l || left > r || far < b || near > t) continue;
+      if (right - left < MIN_SIDE && far - near < MIN_SIDE) continue;
+      const ring = building.rings[0];
+      if (!ring || ring.length < 3) continue;
+      rings.push(ring.map(([x = 0, z = 0]) => [x, z] as const));
+      if (rings.length >= MAX_FOOTPRINTS) break;
+    }
+    return rings;
+  } catch { return []; }
+}
 
 export function worldPlan(project: Society, ids: readonly string[]): WorldPlan | null {
   const build = streetSceneModel(sceneLayout(project));
@@ -38,5 +63,12 @@ export function worldPlan(project: Society, ids: readonly string[]): WorldPlan |
   }
   const districts = (cityOfProject(project)?.areas ?? []).filter((area) => area.role === "district" && area.ring.length >= 3)
     .map((area) => ({ id: area.id, name: area.name, ring: area.ring, at: area.at }));
-  return { bounds: [l, r, b, t], boxes, marks, districts };
+  // Frame the places with room around them, not the whole city.
+  const xs = marks.map((mark) => mark.x), zs = marks.map((mark) => mark.z);
+  const pad = Math.max(60, Math.max(Math.max(...xs, 0) - Math.min(...xs, 0), Math.max(...zs, 0) - Math.min(...zs, 0)) * 0.3);
+  const view: WorldPlan["view"] = [
+    Math.max(l, (xs.length ? Math.min(...xs) : l) - pad), Math.min(r, (xs.length ? Math.max(...xs) : r) + pad),
+    Math.max(b, (zs.length ? Math.min(...zs) : b) - pad), Math.min(t, (zs.length ? Math.max(...zs) : t) + pad),
+  ];
+  return { bounds: [l, r, b, t], boxes, marks, districts, view, footprints: footprintsIn(project, view) };
 }

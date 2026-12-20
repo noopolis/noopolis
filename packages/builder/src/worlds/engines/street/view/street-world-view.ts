@@ -255,7 +255,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       if (local) actions.visitScene?.(id === project.id ? null : id, skin);
       if (notify) inspect(personId || id, false, !!next && !building, local);
     }
-    if (next && !target && !district) returnView.remember(ui);
+    if (next && !target && !district) returnView.remember(ui, camera, { bounds: scopeBounds, height: scopeHeight });
     // Inspector and breadcrumb layout can resize the canvas before the first flight frame.
     reframing = true;
     try {
@@ -313,6 +313,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       ui.cityTarget = null;
       follow.dismissInterior();
     }
+    const kept = returnView.scope();
+    if (kept) ({ bounds: scopeBounds, height: scopeHeight } = kept);
     const after = space.getBoundingClientRect();
     if (from && !follow.active) returnView.flyBack(ui, from, zoom => makeCamera({ ...ui, zoom, orbitPan: { ...still } }, scopeBounds, scopeHeight),
       flight, draw, { minScale: worldFit, offsetX: before.left - after.left, offsetY: before.top - after.top });

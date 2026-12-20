@@ -83,13 +83,15 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.equal(await panel(page).locator("[data-pin]").count(), 2, "each camera has a pin at its place");
     const boxes = await panel(page).locator('[data-pin]').evaluateAll((els) => els.map((el) => [el.getAttribute("style")]));
     assert.notDeepEqual(boxes[0], boxes[1], "the two places stand apart on the map");
+    const shapes = Number(await panel(page).locator("[data-footprints]").getAttribute("data-footprints"));
+    assert.ok(shapes > 0 && shapes <= 1500, `real building outlines are drawn within the cap (${shapes})`);
     if (shots) { await settle(page); await page.screenshot({ path: path.join(shots, "placement.png") }); }
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     assert.deepEqual(errors, []);
     await page.close();
   });
 
-  test("opening a camera takes the world to its place and leaving puts the view back", { timeout: 300_000 }, async () => {
+  for (const moved of [false, true]) test(`opening a camera takes the world to its place and leaving puts the view back${moved ? " exactly after a pan and zoom" : ""}`, { timeout: 300_000 }, async () => {
     const society = validateSociety(registryDocument("society/amsterdam"));
     installCameraService(society, "stadhuis");
     addCamera(society, "herengracht-bank", "Bank");
@@ -98,19 +100,54 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
       const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
       return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "" };
     });
-    const before = await main();
-    assert.equal(before.cutaway, "", "the world starts on the whole city");
+    const settled = async (): Promise<string> => {
+      let last = "";
+      for (let i = 0; i < 40; i++) {
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        const now = (await main()).camera;
+        if (now === last) return now;
+        last = now;
+      }
+      return last;
+    };
+    const start = await settled();
+    if (moved) {
+      const box = await page.locator(".orbit-space").first().boundingBox();
+      assert.ok(box);
+      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6);
+      await page.mouse.wheel(0, -240);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.45, { steps: 6 });
+      await page.mouse.up();
+    }
+    const home = await settled();
+    if (moved) assert.notEqual(home, start, "the view was moved off the city's own framing");
     await page.locator('[data-v33-tool="measure"]').click();
     await page.locator('[data-measure="systems"]').click();
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="feeds"]').click();
     await watch(page, "operator");
+    const before = { ...(await main()), camera: await settled() };
+    assert.equal(before.cutaway, "", "the world starts on the whole city");
     await panel(page).getByRole("button", { name: "Open Bank" }).click();
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
     assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
+    const card = (): Promise<{ focus: string; shown: boolean }> => page.evaluate(() => {
+      const el = document.getElementById("inspector");
+      return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!el && getComputedStyle(el).display !== "none" };
+    });
+    const during = await card();
+    assert.ok(during.focus, "the page marks the camera focus");
+    assert.equal(during.shown, false, "the engine's place card is hidden while a camera is open");
     await panel(page).getByRole("button", { name: "Back" }).click();
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !el.dataset["cutaway"]), undefined, { timeout: 60_000 });
-    assert.equal((await main()).cutaway, "", "leaving the camera restores the whole-city view");
+    const after = { ...(await main()), camera: await settled() };
+    assert.equal(after.cutaway, "", "leaving the camera restores the whole-city view");
+    assert.equal(after.camera, before.camera, "leaving the camera restores the previous framing exactly");
+    assert.equal((await card()).focus, "", "the camera focus mark is gone after Back");
+    assert.equal(await page.locator("html[data-camera-focus]").count(), 0);
+    const inspected = await page.evaluate(() => { const el = document.getElementById("inspector"); return !el || getComputedStyle(el).display !== "none"; });
+    assert.ok(inspected, "normal place inspection is not suppressed after the camera closes");
     assert.deepEqual(errors, []);
     await page.close();
   });
