@@ -15,6 +15,7 @@ import { openScene, settle } from "./v33-browser-test-support.ts";
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const DEVICES = { desktop: [1440, 900], portrait: [834, 1194], landscape: [1194, 834], mobile: [390, 844] } as const;
 const panel = (page: Page) => page.locator(".v33-systems-panel");
+const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);
 
 function station() {
   const society = validateSociety(registryDocument("society/amsterdam"));
@@ -24,6 +25,8 @@ function station() {
   const lobby = addCamera(society, "gvb-dispatch", "Lobby");
   setCameraActive(society, lobby.id, false, "operator");
   setDuty(society, society.people[0]?.id ?? "", "operator");
+  // The board shows 11:10: the design starts its day there, so the run, the clock and the sky all agree.
+  if (society.liveSession) society.liveSession = { ...society.liveSession, startMinute: 670 };
   return validateSociety(society);
 }
 
@@ -52,7 +55,7 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
       await open('[data-sys-card="station"]');
       await shot("station");
       await open('[data-action="open-wall"]');
-      await open('[data-viewer="operator"]');
+      await watch(page, "operator");
       await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 90_000 });
       await shot("feeds");
       await open('[aria-label="Open Bank"]');

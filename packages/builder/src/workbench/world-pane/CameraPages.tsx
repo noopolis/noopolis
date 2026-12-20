@@ -29,35 +29,56 @@ export interface CameraPagesProps {
 /** Rendered world views on one wall: each is an engine of its own, so the rest show a schematic. */
 const RENDER_LIMIT = 4;
 
+/** Opening a camera takes the world's own view to the camera's place; leaving it puts the view back (the pane's own
+ *  close control). Only a viewer who may watch reaches this page's feed, but the designer may open any camera. */
+function CameraFocus({ placeId }: { placeId: string }): React.JSX.Element {
+  const visit = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    visit.current?.click();
+    return () => {
+      const close = [...document.querySelectorAll<HTMLElement>("[data-close-interior]")].find((el) => !el.closest(".v33-cam-render"));
+      close?.click();
+    };
+  }, [placeId]);
+  return <button ref={visit} type="button" hidden data-action="visit-place" data-id={placeId} data-camera-focus={placeId} />;
+}
+
 const row = (key: string, label: string, value: string, onClick?: () => void, disabled = false): React.JSX.Element => (
   <button key={key} type="button" className="v33-sys-field" data-sys-field={key} disabled={disabled || !onClick} onClick={onClick}>
     <small>{label}</small><b>{value}</b>{onClick && !disabled && <Icon name="right" />}
   </button>
 );
 
+const watchValue = (watching: Watching): string =>
+  watching.kind === "designer" ? "designer" : watching.kind === "preview" ? `role:${watching.role}` : `resident:${watching.personId ?? ""}`;
+
 function Viewer({ project, watching, setWatching, lastResident }: Pick<CameraPagesProps, "project" | "watching" | "setWatching" | "lastResident">): React.JSX.Element {
   const service = project.cameras;
-  const person = watching.kind === "resident" ? watching.personId ?? "" : "";
+  const choose = (value: string): void => {
+    if (value === "designer") return setWatching({ kind: "designer" });
+    if (value.startsWith("role:")) {
+      const role = cameraRoleIds.find((id) => id === value.slice(5));
+      if (role) setWatching({ kind: "preview", role });
+      return;
+    }
+    setWatching({ kind: "resident", personId: value.slice(9) || null });
+  };
+  const again = watching.kind !== "resident" && lastResident ? project.people.find((entry) => entry.id === lastResident) : undefined;
   return (
     <div className="v33-cam-viewer" data-watching={watching.kind}>
-      <label className="v33-sys-field"><small>Watch as resident</small>
-        <select aria-label="Resident" value={person} onChange={(event) => setWatching({ kind: "resident", personId: event.target.value || null })}>
-          <option value="">No one signed in</option>
-          {project.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{service ? ` · ${cameraRoleNames[service.duty[entry.id] ?? "public"]}` : ""}</option>)}
+      <label className="v33-sys-field"><small>Watching as</small>
+        <select aria-label="Watching as" value={watchValue(watching)} onChange={(event) => choose(event.target.value)}>
+          <option value="designer">Designer (no feed)</option>
+          <optgroup label="Designer preview as a role">
+            {cameraRoleIds.map((id) => <option key={id} value={`role:${id}`}>{cameraRoleNames[id]}</option>)}
+          </optgroup>
+          <optgroup label="Resident, by duty">
+            <option value="resident:">No one signed in</option>
+            {project.people.map((entry) => <option key={entry.id} value={`resident:${entry.id}`}>{entry.name}{service ? ` · ${cameraRoleNames[service.duty[entry.id] ?? "public"]}` : ""}</option>)}
+          </optgroup>
         </select>
       </label>
-      <div className="v33-cam-roles" role="group" aria-label="Designer preview">
-        <small>Designer preview</small>
-        <button type="button" data-viewer="designer" aria-pressed={watching.kind === "designer"} onClick={() => setWatching({ kind: "designer" })}>Designer</button>
-        {cameraRoleIds.map((id) => (
-          <button key={id} type="button" data-viewer={id} aria-pressed={watching.kind === "preview" && watching.role === id} onClick={() => setWatching({ kind: "preview", role: id })}>{cameraRoleNames[id]}</button>
-        ))}
-      </div>
-      {watching.kind !== "resident" && lastResident && project.people.some((entry) => entry.id === lastResident) && (
-        <button type="button" className="v33-sys-primary" data-viewer="resident-again" onClick={() => setWatching({ kind: "resident", personId: lastResident })}>
-          Watch as {project.people.find((entry) => entry.id === lastResident)?.name} again
-        </button>
-      )}
+      {again && <button type="button" className="v33-sys-primary" data-viewer="resident-again" onClick={() => setWatching({ kind: "resident", personId: again.id })}>Watch as {again.name} again</button>}
       {watching.kind === "resident" && watching.personId && service && (
         <small className="v33-cam-hint" data-hint="resident">
           {project.people.find((entry) => entry.id === watching.personId)?.name} {service.duty[watching.personId] ? `is on duty as ${cameraRoleNames[service.duty[watching.personId] ?? "public"]}.` : "is not on duty and watches as Public."}
@@ -119,7 +140,7 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
         {row("duty", "Duty role", `${Object.keys(service.duty).length} on duty`, () => go("access"))}
         {row("locations", "Locations", "Map of cameras", () => go("placement"))}
         {row("access", "Access", watchers, () => go("access"))}
-        <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}>Open camera wall</button>
+        <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}><Icon name="eye" />Open camera wall</button>
       </>
     );
   }
@@ -150,6 +171,7 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
     if (!camera) return <p className="v33-cam-note">That camera is gone.</p>;
     return (
       <>
+        <CameraFocus placeId={camera.placeId} />
         <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
         {row("view", "View", project.teams.find((team) => team.id === camera.placeId)?.name ?? camera.placeId)}
@@ -193,7 +215,7 @@ function Placement({ project, free, placeName, go, edit, mayEdit }: Pick<CameraP
           <button type="button" className="v33-sys-primary" data-action="add-camera" disabled={!mayEdit} onClick={() => edit((s) => { addCamera(s, chosen); return "Camera added."; })}>Add camera</button>
         </>
       )}
-      <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}>Camera wall</button>
+      <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}><Icon name="grid" />Camera wall</button>
     </>
   );
 }
@@ -234,7 +256,7 @@ function Access({ project, watching, setWatching, lastResident, go, edit, mayEdi
         <div key={id} className="v33-sys-field" data-duty={id}><small>{project.people.find((entry) => entry.id === id)?.name ?? id}</small><b>{cameraRoleNames[duty]}</b>
           <button type="button" className="v33-sys-icon" aria-label="Clear duty" disabled={!mayEdit} onClick={() => edit((s) => { setDuty(s, id, null); })}><Icon name="x" /></button></div>
       ))}
-      <button type="button" className="v33-sys-primary" data-action="preview-operator" disabled={!mayEdit} onClick={() => { setWatching({ kind: "preview", role: "operator" }); go("feeds"); }}>Preview as operator</button>
+      <button type="button" className="v33-sys-primary" data-action="preview-operator" disabled={!mayEdit} onClick={() => { setWatching({ kind: "preview", role: "operator" }); go("feeds"); }}><Icon name="eye" />Preview as operator</button>
     </>
   );
 }

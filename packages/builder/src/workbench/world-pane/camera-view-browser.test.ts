@@ -13,6 +13,7 @@ import { openScene, settle } from "./v33-browser-test-support.ts";
 
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const panel = (page: Page) => page.locator(".v33-systems-panel");
+const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);
 
 describe.skipIf(!driver)("V33 rendered camera view", () => {
   let browser: Browser;
@@ -34,7 +35,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     await page.locator('[data-measure="systems"]').click();
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="feeds"]').click();
-    await panel(page).locator('[data-viewer="operator"]').click();
+    await watch(page, "operator");
     const view = panel(page).locator(".v33-cam-render");
     await view.waitFor({ timeout: 60_000 });
     await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-render") !== "loading", undefined, { timeout: 60_000 });
@@ -64,14 +65,14 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="feeds"]').click();
     for (const role of ["reporter", "public", "designer"]) {
-      await panel(page).locator(`[data-viewer="${role}"]`).click();
+      await watch(page, role);
       assert.equal(await page.locator(".v33-cam-render").count(), 0, `${role} draws no world view`);
       assert.equal(await canvases(), before, `${role} mounts no engine canvas`);
     }
-    await panel(page).locator('[data-viewer="dispatcher"]').click();
+    await watch(page, "dispatcher");
     await page.waitForFunction(() => document.querySelectorAll(".v33-cam-render[data-render='world']").length === 2, undefined, { timeout: 60_000 });
     assert.ok(await canvases() > before);
-    await panel(page).locator('[data-viewer="operator"]').click();
+    await watch(page, "operator");
     await panel(page).locator('[data-action="deactivate"]').first().click();
     await page.waitForFunction(() => document.querySelectorAll(".v33-cam-render").length === 1);
     await panel(page).locator('[data-action="activate"]').first().click();
@@ -84,6 +85,32 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.notDeepEqual(boxes[0], boxes[1], "the two places stand apart on the map");
     if (shots) { await settle(page); await page.screenshot({ path: path.join(shots, "placement.png") }); }
     await page.locator('body').click({ position: { x: 5, y: 5 } });
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("opening a camera takes the world to its place and leaving puts the view back", { timeout: 300_000 }, async () => {
+    const society = validateSociety(registryDocument("society/amsterdam"));
+    installCameraService(society, "stadhuis");
+    addCamera(society, "herengracht-bank", "Bank");
+    const { page, errors } = await openScene(browser, site.origin, validateSociety(society));
+    const main = (): Promise<{ cutaway: string; camera: string }> => page.evaluate(() => {
+      const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+      return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "" };
+    });
+    const before = await main();
+    assert.equal(before.cutaway, "", "the world starts on the whole city");
+    await page.locator('[data-v33-tool="measure"]').click();
+    await page.locator('[data-measure="systems"]').click();
+    await panel(page).locator('[data-sys-card="services"]').click();
+    await panel(page).locator('[data-sys-card="feeds"]').click();
+    await watch(page, "operator");
+    await panel(page).getByRole("button", { name: "Open Bank" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
+    assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
+    await panel(page).getByRole("button", { name: "Back" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !el.dataset["cutaway"]), undefined, { timeout: 60_000 });
+    assert.equal((await main()).cutaway, "", "leaving the camera restores the whole-city view");
     assert.deepEqual(errors, []);
     await page.close();
   });

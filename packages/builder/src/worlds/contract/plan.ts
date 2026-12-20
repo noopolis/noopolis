@@ -2,7 +2,7 @@
 // and the chosen places at their real position in that layout. The same scene the layout preview projects, so the
 // pins stand where the street view draws the places. Null until a real-map world's layout has arrived.
 import { sceneLayout, type Society } from "@noopolis/model";
-import { loadStreetData, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
+import { cityOfProject, loadStreetData, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
 
 export interface PlanBox { x0: number; z0: number; x1: number; z1: number }
 export interface WorldPlan {
@@ -11,6 +11,8 @@ export interface WorldPlan {
   boxes: PlanBox[];
   /** Where each requested place stands in the layout; places the layout does not hold are left out. */
   marks: { id: string; x: number; z: number }[];
+  /** The real city's named districts as outlines in the same plane; empty off a real map. */
+  districts: { id: string; name: string; ring: readonly (readonly [number, number])[]; at: readonly [number, number] }[];
 }
 
 const MAX_BOXES = 2500;
@@ -34,5 +36,7 @@ export function worldPlan(project: Society, ids: readonly string[]): WorldPlan |
     if (wanted.has(id)) marks.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
     else if ((x1 - x0) * (z1 - z0) <= area * 0.01 && boxes.length < MAX_BOXES) boxes.push({ x0, z0, x1, z1 });
   }
-  return { bounds: [l, r, b, t], boxes, marks };
+  const districts = (cityOfProject(project)?.areas ?? []).filter((area) => area.role === "district" && area.ring.length >= 3)
+    .map((area) => ({ id: area.id, name: area.name, ring: area.ring, at: area.at }));
+  return { bounds: [l, r, b, t], boxes, marks, districts };
 }

@@ -19,9 +19,12 @@ export function CameraMap({ project, cameras, selected, onSelect }: { project: S
   const at = (x: number, z: number): { left: string; top: string } => ({ left: `${((x - l) / w) * 100}%`, top: `${(1 - (z - b) / h) * 100}%` });
   const d = plan.boxes.filter((box) => box.x1 >= l && box.x0 <= r && box.z1 >= b && box.z0 <= t)
     .map(({ x0, z0, x1, z1 }) => `M${x0 - l} ${t - z1}h${x1 - x0}v${z1 - z0}h${x0 - x1}z`).join("");
+  const outlines = plan.districts.map((area) => "M" + area.ring.map(([x, z]) => `${x - l} ${t - z}`).join("L") + "Z").join("");
+  const named = plan.districts.filter((area) => area.at[0] >= l && area.at[0] <= r && area.at[1] >= b && area.at[1] <= t);
   return (
     <div className="v33-cam-map" data-map="plan" style={{ aspectRatio: `${w} / ${h}` }}>
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true"><path d={d} className="v33-cam-map-block" /></svg>
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true"><path d={outlines} className="v33-cam-map-district" /><path d={d} className="v33-cam-map-block" /></svg>
+      {named.map((area) => <span key={area.id} className="v33-cam-map-name" data-district={area.id} style={at(area.at[0], area.at[1])}>{area.name}</span>)}
       {cameras.map((camera, index) => {
         const mark = plan.marks.find((entry) => entry.id === camera.placeId);
         if (!mark) return null;

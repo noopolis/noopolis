@@ -122,3 +122,10 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 .v33-cam-roles small { flex-basis: auto; margin-right: var(--space-1); }
 .v33-cam-roles button { min-height: 28px; padding: 0 var(--space-2); }
 .v33-cam-viewer .v33-cam-hint { font-size: var(--text-tag); }
+.v33-cam-map-district { fill: none; stroke: var(--v33-art-stand); stroke-width: 1.2; vector-effect: non-scaling-stroke; opacity: .75; }
+.v33-cam-map-name { position: absolute; transform: translate(-50%, -50%); color: var(--v33-art-stand); font-size: var(--text-tag); pointer-events: none; white-space: nowrap; }
+.v33-sys-primary { background: var(--ink-strong); color: var(--surface-panel); border-color: transparent; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.v33-sys-primary:hover:not(:disabled) { background: var(--ink-strong); opacity: .9; }
+.v33-sys-primary .icon { width: 16px; height: 16px; }
+.v33-sys-primary:disabled { opacity: .5; }
+.v33-sys-primary { align-self: start; padding: 0 var(--space-4); }
