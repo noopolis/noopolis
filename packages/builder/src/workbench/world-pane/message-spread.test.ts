@@ -10,7 +10,8 @@ const ev = (kind: string, id: string, minute: number, actor: string | undefined,
 });
 const origin = (id: string, minute: number, audience: string[], channel: "tv" | "chat" = "tv") => ev("transmission.origin", id, minute, "newsroom", { audience, channel, sender: "City newsroom" });
 const received = (id: string, minute: number, who: string, channel: "tv" | "chat" = "tv") => ev("transmission.received", id, minute, who, { channel, cause_event_ids: [`transmission:${id}:origin`] });
-const shared = (id: string, minute: number, who: string) => ev("transmission.shared", id, minute, who, { event_id: `transmission:${id}:shared:${who}:${minute}`, cause_event_ids: [`transmission:${id}:received:${who}`] });
+const withMessage = (e: LedgerEvent, messageId: string): LedgerEvent => ({ ...e, payload: { ...e.payload, value: { ...e.payload.value, messageId } } });
+const shared = (id: string, minute: number, who: string): LedgerEvent => withMessage(ev("transmission.shared", id, minute, who, { event_id: `transmission:${id}:shared:${who}:${minute}`, cause_event_ids: [`transmission:${id}:received:${who}`] }), `msg-${who}-${minute}`);
 
 describe("message spread", () => {
   const tv = origin("b1", 1140, ["ana", "ben", "cy"]);

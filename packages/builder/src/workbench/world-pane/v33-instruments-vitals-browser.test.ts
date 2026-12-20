@@ -138,6 +138,11 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       assert.equal(num(mood, /24 h average (\d+)/), expected.windowMood, "the 24 h average equals the raw window average");
       assert.equal(num(mood, /over (\d+) person readings/), expected.windowSamples, "its denominator is the raw person readings");
       assert.equal(num(mood, /(\d+) (?:people|person) in 24 h/), expected.distinct, "distinct people in the period");
+      if (scenario.tickSeconds) {
+        const stress = /simulated stress (\d+\.\d) of 10 from (\d+) evening reports/.exec(mood);
+        assert.ok(stress, `a 28 hour run passed 20:00, so the labelled simulated stress shows: ${mood}`);
+        assert.ok(Number(stress[1]) >= 0 && Number(stress[1]) <= 10 && Number(stress[2]) >= 2, "a 0 to 10 average of at least two reports");
+      }
       const health = await dock.locator('.v33-meas-card[data-instrument="energy"][data-place="scope:city"]').innerText();
       assert.equal(num(health, /(\d+) of \d+ at or below/), expected.lowNow, "people at or below the threshold now");
       assert.equal(num(health, /\d+ of (\d+) at or below/), expected.of, "the denominator is the people there");

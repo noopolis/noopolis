@@ -80,6 +80,7 @@ describe.skipIf(!driver)("V33 spread instrument", () => {
         assert.equal(n(/(\d+) address/), addresses.size, `${id} addresses apart from residents`);
         assert.equal(n(/(\d+) (?:aired, not home|queued)/), queued.size, `${id} queued are not counted as exposed`);
       }
+      assert.doesNotMatch(await page.locator(".v33-spread-list").innerText(), /\d\.\d{3,}|\d:\d{2}\.\d/, "times read as clock times, never raw minutes");
       assert.equal(await page.locator(".v33-spread-row").count(), 2, "only what was sent appears");
       for (const [name, width, height] of [["desktop", 1440, 900], ["portrait", 834, 1194], ["landscape", 1194, 834], ["mobile", 390, 844]] as const) {
         await page.setViewportSize({ width, height });

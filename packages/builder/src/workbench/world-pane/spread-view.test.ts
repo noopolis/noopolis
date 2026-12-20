@@ -14,7 +14,7 @@ const sets = (who: string): LedgerEvent => ({ ...e("delivered", "b1", who, 1140,
 
 describe("spread view", () => {
   const events = [origin, sets("a"), sets("b"), sets("c"), sets("d"), got("a", 1141, "house-1"), got("b", 1142, "house-1"), got("c", 1143, "house-2"),
-    { ...e("shared", "b1", "a", 1150, {}, ["transmission:b1:received:a"]), event_id: "transmission:b1:shared:a:1150" }];
+    { ...e("shared", "b1", "a", 1150, { messageId: "m1" }, ["transmission:b1:received:a"]), event_id: "transmission:b1:shared:a:1150" }];
 
   test("counts tracked residents once, addresses apart from residents, and leaves the untracked out of the denominator", () => {
     const v = spreadView(events, new Set(["a", "b", "c"]));
@@ -38,5 +38,18 @@ describe("spread view", () => {
   test("a repost with no receipt behind it is unmatched, never counted", () => {
     const v = spreadView([origin, { ...e("shared", "b1", "a", 1150, {}, []), event_id: "transmission:b1:shared:a:1150" }], new Set(["a"]));
     assert.deepEqual([v.rows[0]!.reposts.length, v.unmatched.length], [0, 1]);
+  });
+});
+
+describe("repost provenance", () => {
+  const share = (id: string, extra: Record<string, unknown>): LedgerEvent => ({ ...e("shared", "b1", "a", 1150, extra, ["transmission:b1:received:a"]), event_id: id });
+  test("only a share that names a source message counts; a denied post and a share with no source never do", () => {
+    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "msg-1" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
+    const r = v.rows[0]!;
+    assert.deepEqual([r.reposts.map((x) => x.messageId), r.unproven, r.denied], [["msg-1"], 1, 1]);
+  });
+  test("a receipt id is not a source message id", () => {
+    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "transmission:b1:received:a" })], new Set(["a"]));
+    assert.deepEqual([v.rows[0]!.reposts.length, v.rows[0]!.unproven], [0, 1]);
   });
 });

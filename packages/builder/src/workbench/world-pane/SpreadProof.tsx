@@ -5,7 +5,7 @@ import * as React from "react";
 import type { SpreadRow, SpreadView } from "./spread-view.ts";
 
 const clock = (minute: number): string => {
-  const day = Math.floor(minute / 1440), m = minute % 1440;
+  const whole = Math.floor(minute + 1e-6), day = Math.floor(whole / 1440), m = whole % 1440;
   return `${day > 0 ? `day ${day + 1} ` : ""}${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 
@@ -19,13 +19,15 @@ function Row({ row }: { row: SpreadRow }): React.JSX.Element {
         <span><b>{row.exposed.length}</b> of {row.tracked} tracked with a receipt</span>
         <span><b>{row.addresses}</b> {row.addresses === 1 ? "address" : "addresses"}</span>
         <span><b>{row.queued.length}</b> {row.channel === "tv" ? "aired, not home" : "queued, not read"}</span>
-        <span><b>{row.reposts.length}</b> {row.reposts.length === 1 ? "repost" : "reposts"}</span>
+        <span><b>{row.reposts.length}</b> {row.reposts.length === 1 ? "repost" : "reposts"} with a source message</span>
       </p>
+      {row.unproven > 0 ? <p className="v33-meas-note">{row.unproven} {row.unproven === 1 ? "share names" : "shares name"} no source message, so provenance is missing and {row.unproven === 1 ? "it is" : "they are"} not counted.</p> : null}
+      {row.denied > 0 ? <p className="v33-meas-note">{row.denied} denied {row.denied === 1 ? "post was" : "posts were"} never sent and not counted.</p> : null}
       {row.untracked > 0 ? <p className="v33-meas-note">{row.untracked} in its audience {row.untracked === 1 ? "is" : "are"} not tracked here and not counted.</p> : null}
       <ul aria-label={`Receipts for ${row.id}`}>
         {row.exposed.map((t) => <li key={"r" + t.person}>{clock(t.minute)} · {t.person} received at {t.place || "unknown place"}</li>)}
         {row.queued.map((t) => <li key={"q" + t.person}>{clock(t.minute)} · {t.person} {row.channel === "tv" ? "was not home while it aired" : "has it queued on the phone, not read yet"}</li>)}
-        {row.reposts.map((r) => <li key={r.eventId}>{clock(r.minute)} · {r.person} reposted, from {r.originId}</li>)}
+        {row.reposts.map((r) => <li key={r.eventId}>{clock(r.minute)} · {r.person} reposted message {r.messageId}, from {r.originId}</li>)}
       </ul>
     </li>
   );

@@ -16,7 +16,12 @@ export interface SpreadRow {
   queued: Timed[];
   /** Receipts outside the audience or before it was due: shown, never counted. */
   excluded: number;
+  /** Shares that name their source message. */
   reposts: Repost[];
+  /** Shares with no source message id: provenance is missing, so they are not counted. */
+  unproven: number;
+  /** Shares the world denied, never counted. */
+  denied: number;
 }
 export interface SpreadView {
   availability: SpreadAvailability;
@@ -43,7 +48,7 @@ export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<
       tracked: b.audience.filter((p) => tracked.has(p)).length, untracked: b.audience.filter((p) => !tracked.has(p)).length,
       exposed, addresses: new Set(exposed.map((t) => t.place)).size,
       queued: b.queued.filter(mine), excluded: b.excluded.filter(mine).length,
-      reposts: b.reposts.filter((r) => mine(r)),
+      reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, denied: b.denied,
     };
   });
   const residents = new Set(rows.flatMap((r) => r.exposed.map((t) => t.person))).size;

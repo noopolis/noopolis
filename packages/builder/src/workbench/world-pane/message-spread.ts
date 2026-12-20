@@ -2,11 +2,11 @@
 // (the ledger in .local-evidence/v33-fidelity/instruments/LEDGER.md). Nothing is estimated: a person is exposed once,
 // when a receipt event names them and the bulletin's own audience; a message waiting on a phone is queued, not exposed.
 
-export interface LedgerValue { id: string; channel: "tv" | "chat"; scheduledMinute: number; minute: number; audience?: readonly string[]; sender?: string; place?: string; issuedMinute?: number }
+export interface LedgerValue { id: string; channel: "tv" | "chat"; scheduledMinute: number; minute: number; audience?: readonly string[]; sender?: string; place?: string; issuedMinute?: number; /** The recorded message a share quotes, when the producer names it (a receipt id is not one). */ messageId?: string; status?: string }
 export interface LedgerEvent { event_id: string; kind: string; actor?: string; cause_event_ids?: readonly string[]; payload: { tick: number; content?: string; value: LedgerValue } }
 
 export interface Timed { person: string; tick: number; minute: number; /** Where it happened: the home a TV set is in, the place a chat was read, `phone` while queued. */ place: string }
-export interface Repost extends Timed { eventId: string; /** The bulletin its cause chain ends at, or undefined when no receipt event backs it. */ originId: string | undefined }
+export interface Repost extends Timed { eventId: string; /** The source message the share names, or undefined when the event records none: provenance is missing. */ messageId: string | undefined; /** The bulletin its cause chain ends at, or undefined when no receipt event backs it. */ originId: string | undefined }
 export interface BulletinSpread {
   id: string; channel: "tv" | "chat"; sender: string; scheduledMinute: number; issuedMinute: number | undefined;
   /** The people the origin says it can reach. */
@@ -19,6 +19,10 @@ export interface BulletinSpread {
   excluded: (Timed & { reason: "not in audience" | "before due" })[];
   /** Reposts whose cause chain ends at this bulletin's receipt by that same person. */
   reposts: Repost[];
+  /** Shares that quote this bulletin but name no source message: shown, never counted as reposts. */
+  unproven: Repost[];
+  /** Shares the world denied (never posted): never counted. */
+  denied: number;
 }
 export interface SpreadReport {
   bulletins: BulletinSpread[];
@@ -39,15 +43,15 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   for (const e of all) {
     if (e.kind !== "transmission.origin") continue;
     const v = e.payload.value;
-    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [] });
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], denied: 0 });
   }
-  const received = new Map<string, { id: string; person: string }>();
+  const received = new Map<string, { id: string; person: string; receipt: string }>();
   const exposedBy = new Map<string, Set<string>>();
   for (const e of all.filter((x) => x.kind === "transmission.received").sort((a, b) => a.payload.value.minute - b.payload.value.minute)) {
     const b = bulletins.get(e.payload.value.id);
     if (!b) continue;
     const t = timed(e);
-    received.set(e.event_id, { id: b.id, person: t.person });
+    received.set(e.event_id, { id: b.id, person: t.person, receipt: e.event_id });
     if (!b.audience.includes(t.person)) b.excluded.push({ ...t, reason: "not in audience" });
     else if (t.minute < b.scheduledMinute) b.excluded.push({ ...t, reason: "before due" });
     else if (!exposedBy.get(b.id)?.has(t.person)) {
@@ -63,12 +67,13 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   for (const e of all.filter((x) => x.kind === "transmission.shared")) {
     const cause = (e.cause_event_ids ?? []).map((id) => received.get(id)).find((r) => r !== undefined);
     const b = cause && cause.person === e.actor ? bulletins.get(cause.id) : undefined;
-    const repost: Repost = { ...timed(e), eventId: e.event_id, originId: b?.id };
-    if (b && b.id === e.payload.value.id) b.reposts.push(repost);
+    const repost: Repost = { ...timed(e), eventId: e.event_id, messageId: e.payload.value.messageId, originId: b?.id };
+    if (b && b.id === e.payload.value.id && e.payload.value.status === "denied") b.denied += 1;
+    else if (b && b.id === e.payload.value.id) (repost.messageId === undefined || repost.messageId === cause?.receipt ? b.unproven : b.reposts).push(repost);
     else unmatchedReposts.push(repost);
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
   const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));
-  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); }
+  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); sortTimed(b.unproven); }
   return { bulletins: list, exposedResidents: [...new Set(list.flatMap((b) => b.exposed.map((x) => x.person)))].sort(), unmatchedReposts };
 }
