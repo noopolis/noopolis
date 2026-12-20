@@ -1,6 +1,6 @@
 // The V33 Systems overview panel on Amsterdam (Design-Board v33 systems, services, intervene): Measure, then its
 // Systems pill, opens the panel; Instruments opens the real library, Services and Interventions open pages whose
-// unavailable board entries say why, the weather office reaches the run's Weather settings, Edit world reaches
+// unavailable board entries say why, the weather office opens its forecast page and from there the run's Weather settings, Edit world reaches
 // the builder. Phones and tablets keep it on screen, WCAG 2.2 AA and zero errors.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -66,11 +66,17 @@ describe.skipIf(!driver)("V33 Systems overview panel", () => {
     await page.close();
   });
 
-  test("the weather office opens the run's Weather settings", { timeout: 240_000 }, async () => {
+  test("the weather office opens its forecast page, steps back, and still reaches the run's Weather settings", { timeout: 240_000 }, async () => {
     const { page, errors } = await openScene(browser, site.origin, amsterdam);
     await openSystems(page);
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="weather"]').click();
+    assert.equal(await panel(page).locator("header strong").innerText(), "Weather service");
+    await panel(page).locator('[data-fc-row="compare"]').waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await panel(page).locator("header strong").innerText(), "Organization services", "Escape steps back one page");
+    await panel(page).locator('[data-sys-card="weather"]').click();
+    await panel(page).locator('[data-fc-row="settings"]').click();
     await page.locator('[data-systems-page="services"]').waitFor({ timeout: 20_000 });
     await page.getByRole("button", { name: /^Weather/ }).first().waitFor();
     assert.deepEqual(errors, []);
