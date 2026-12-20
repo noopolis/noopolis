@@ -103,6 +103,7 @@ export {
 export { paymentsReply, readPayments, type SessionPayments } from "./session-payments.ts";
 export { buildingMode, closeSurfaces, endBuilding, holdBuilding, startBuilding, useBuilding, useBuildSurface, type BuildingMode } from "./build-mode.ts";
 export { branchArmWorker, branchSalesSpec, readLiveMoney } from "./branch-workers.ts";
+export { forgetWhatIf, whatifDraftKey, WHATIF_DRAFTS, WHATIF_MOMENTS } from "./whatif-store.ts";
 export * from "./model-providers.ts";
 export { isTiny, modelWeights, preferChatModel, quietTalkers, talkOn, tinyTalk } from "./talk-models.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";

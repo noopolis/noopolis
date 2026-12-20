@@ -3,6 +3,7 @@
 // minute, the digest of the frame drawn then, who stood at each place and the run's money at that tick. A moment is kept
 // per project and used only while the project runs the same run; arm A must still rebuild its frame to the coordinate.
 import { liveMoneyOf, type LiveMoney } from "../../simulation/live/index.ts";
+import { WHATIF_MOMENTS } from "../shared/index.ts";
 
 export interface BranchMoment {
   run: string;
@@ -16,7 +17,7 @@ export interface BranchMoment {
   money?: LiveMoney;
 }
 
-const KEY = "noopolis.whatif.moments.v1.";
+const KEY = WHATIF_MOMENTS;
 const KEEP = 6;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -64,5 +65,3 @@ export function momentBlock(moment: BranchMoment, run: string | undefined, banki
   if (banking && !moment.money) return "Saved without the run's money, so the arms could not open on it.";
   return undefined;
 }
-
-export const momentsKey = (projectId: string): string => KEY + projectId;

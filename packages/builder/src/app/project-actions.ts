@@ -5,6 +5,7 @@ import {
 } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import { morningStart, type LibraryWorkspace } from "../simulation/catalog/index.ts";
+import { forgetWhatIf } from "../workbench/shared/index.ts";
 import { markNewOffer } from "./page-state.ts";
 import type { Shell } from "./shell.ts";
 
@@ -100,6 +101,8 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     if (session.readError) throw Error(session.readError);
     session.data = session.store.write(withoutProject(session.data, id, session.folderState));
     void forgetRun(id).catch(() => {});
+    // Its saved What if moments and setups go with it; storage this page cannot reach keeps them, as it keeps the run.
+    try { forgetWhatIf(id); } catch { /* storage blocked */ }
     ui.navOpen = false;
     if (session.page !== "home") return navigate("home");
     render();
