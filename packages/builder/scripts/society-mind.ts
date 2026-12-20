@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { networkName, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -382,6 +382,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),
       ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
+    /** Settled payments (`noopolis.payment.v1`) from world entry `from` on, for Spending and What if readers. */
+    payments: (from: number) => ({ run: capture.runId, ...paymentsSince(world.record, from) }),
     /** One world entry whole, such as a model call with its prompt. */
     record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };

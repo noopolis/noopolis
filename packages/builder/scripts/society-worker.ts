@@ -22,6 +22,7 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "record"; at: number; list?: "world" | "calls" }
   | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
   | { type: "ask"; id: number; op: "till"; place: string }
+  | { type: "ask"; id: number; op: "payments"; from: number }
   | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit }
   | { type: "ask"; id: number; op: "line"; agent: string; beat: number; text?: string };
 
@@ -57,6 +58,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "record": return (society ?? stopped)?.record(request.at, request.list) ?? null;
     case "holding": return (society ?? stopped)?.holding(request.agent, request.tick) ?? null;
     case "till": return (society ?? stopped)?.till(request.place) ?? null;
+    case "payments": return (society ?? stopped)?.payments(request.from) ?? null;
     case "edit":
       if (!society) throw Error("The run is not live.");
       return society.edit(request.agent, request.edit);

@@ -332,6 +332,8 @@ export function createWorld(options: WorldOptions) {
       const boarding = of(id).boarding;
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
     },
+    /** The tick the world stands at: the one its next record entry carries. */
+    tick: (): number => view.tick ?? 0,
     isStaff, fixed, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,

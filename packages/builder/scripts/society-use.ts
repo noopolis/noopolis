@@ -2,8 +2,8 @@
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
-  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, removeItem, tillOf,
-  type Account, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
+  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, paymentId, removeItem, tillOf,
+  type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import type { World, WorldPlace } from "./society-world.ts";
@@ -103,9 +103,10 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   if (done.account) world.accounts.set(agentId, done.account);
   if (party && done.other) world.accounts.set(party, done.other);
   const text = action.name.replace("{amount}", String(sum)).replace("{person}", party && move.to === "person" ? world.nameOf(party) : "");
-  world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text });
   const sold = move.to === "place" && placeId ? world.places.get(placeId) : undefined;
   const item = sold && soldItem(sold, action);
+  const paid = sold && party ? settled(world, agentId, sold.id, party, move.from, item?.label) : undefined;
+  world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text, ...paid });
   const how = move.from === "cash" ? " in cash" : " by " + move.from + " card";
   // A sale names how it was paid and what the till holds after it, so the Feed shows the till at work.
   acted(agentId, sold && party
@@ -115,6 +116,21 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   const place = placeId && move.to === "place" ? world.placeOf(agentId) : undefined;
   for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + (move.from === "cash" ? " in cash" : " by card"));
   return { ok: true, text: "Done: " + text + "." + (move.to === "cash" || move.from === "cash" ? " You hold cash " + (findItem(me.items, "cash")?.count ?? 0) + "." : "") };
+}
+
+/** A sale's payment fields (`noopolis.payment.v1`): its stable id, the place, what it bought and both sides after it. */
+function settled(world: World, buyer: string, place: string, till: string, from: string, item: string | undefined): PaymentFields {
+  const tick = world.tick();
+  let made = 0;
+  for (let i = world.record.length - 1; i >= 0 && world.record[i]?.tick === tick; i -= 1) {
+    const entry = world.record[i];
+    if (entry?.kind === "bank" && entry["agent"] === buyer && entry["payment"] !== undefined) made += 1;
+  }
+  const account = world.accounts.get(buyer), cash = findItem(world.of(buyer).items, CASH)?.count ?? 0;
+  return {
+    payment: paymentId(tick, buyer, made), place, ...(item && { item }), sellerBalance: world.accounts.get(till)?.balance ?? 0,
+    buyerBalance: from === "cash" ? cash : account?.balance ?? 0, ...(from === "credit" && { buyerOwed: account?.owed ?? 0 }),
+  };
 }
 
 /** Below this much cash, a mechanical body takes cash out at a machine it stands at. */

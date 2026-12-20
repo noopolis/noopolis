@@ -99,6 +99,7 @@ export {
   type Whereabouts,
   withSteeredAgents,
 } from "./society-minds.ts";
+export { paymentsReply, readPayments, type SessionPayments } from "./session-payments.ts";
 export * from "./model-providers.ts";
 export { isTiny, modelWeights, preferChatModel, quietTalkers, talkOn, tinyTalk } from "./talk-models.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
