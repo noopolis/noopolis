@@ -20,7 +20,7 @@ describe("message spread", () => {
 
   test("a person is exposed once however often they post, and each repost matches its origin bulletin", () => {
     const events = [tv, deliveredTo("b1", "ana"), deliveredTo("b1", "ben"), received("b1", 1141, "ana"), received("b1", 1142, "ben"), shared("b1", 1150, "ana"), shared("b1", 1160, "ana"), shared("b1", 1170, "ben")];
-    const report = messageSpread(events, new Map(events.flatMap((x) => (x.payload.value.messageId ? [[x.payload.value.messageId, { from: x.actor ?? "", text: x.payload.content ?? "" }] as const] : []))));
+    const report = messageSpread(events, new Map(events.flatMap((x) => (x.payload.value.messageId ? [[x.payload.value.messageId, { from: x.actor ?? "", text: x.payload.content ?? "", tick: x.payload.tick }] as const] : []))));
     const b = report.bulletins[0]!;
     assert.deepEqual(b.exposed.map((x) => x.person), ["ana", "ben"]);
     assert.equal(b.reposts.length, 3, "three separate posts, three timestamps");
@@ -65,5 +65,29 @@ describe("message spread", () => {
     const report = messageSpread([tv, received("b1", 1141, "ana"), received("b1", 1141, "ana"), { event_id: "w", kind: "weather.changed", payload: { tick: 1, value: { id: "b1", channel: "tv", scheduledMinute: 0, minute: 0 } } }]);
     assert.equal(report.bulletins[0]!.exposed.length, 1);
     assert.deepEqual(messageSpread([]), { bulletins: [], exposedResidents: [], unmatchedReposts: [] });
+  });
+});
+
+describe("which bulletin a post belongs to", () => {
+  const base = (): LedgerEvent[] => [origin("b1", 1140, ["ana"]), origin("b2", 1140, ["ana"]), deliveredTo("b1", "ana"), deliveredTo("b2", "ana"), received("b1", 1141, "ana")];
+  const post = (bulletin: string, minute: number, messageId = "m-1"): LedgerEvent => ({ ...withMessage(ev("transmission.shared", bulletin, minute, "ana", { event_id: `transmission:${bulletin}:shared:ana:${messageId}`, cause_event_ids: [`transmission:${bulletin}:received:ana`] }), messageId) });
+  const record = (tick: number, origin?: string) => new Map([["m-1", { from: "ana", text: "Come to the square", tick, ...(origin && { origin }) }]]);
+  const counts = (events: LedgerEvent[], records: ReadonlyMap<string, { from: string; text: string; tick: number; origin?: string }> | undefined) => messageSpread(events, records).bulletins.map((b) => [b.id, b.reposts.length, b.unverified.length]);
+
+  test("a post made before a bulletin's receipt is never credited to that bulletin", () => {
+    // The post was accepted at tick 1150 and shared from b1's receipt at 1141; b2 was received only at 1200, after the post.
+    const events = [...base(), received("b2", 1200, "ana"), post("b1", 1150), post("b2", 1210)];
+    assert.deepEqual(counts(events, record(1150)), [["b1", 1, 0], ["b2", 0, 1]], "the receipt at 1200 comes after the post at 1150");
+  });
+  test("a post two bulletins could both claim credits neither unless its record names one", () => {
+    const events = [...base(), received("b2", 1145, "ana"), post("b1", 1150), post("b2", 1150)];
+    assert.deepEqual(counts(events, record(1150)), [["b1", 0, 1], ["b2", 0, 1]], "ambiguous: both stay unverified");
+    assert.deepEqual(counts(events, record(1150, "b2")), [["b1", 0, 1], ["b2", 1, 0]], "the record names b2: only b2 is credited, once");
+    assert.deepEqual(counts(events, record(1150, "b9")), [["b1", 0, 1], ["b2", 0, 1]], "a record naming another bulletin credits neither");
+  });
+  test("a post that was accepted after the share was written, or with no tick, is not verified", () => {
+    const events = [...base(), post("b1", 1150)];
+    assert.deepEqual(counts(events, record(1160)), [["b1", 0, 1], ["b2", 0, 0]], "the share was written at 1150, before the post");
+    assert.deepEqual(counts(events, record(1141)), [["b1", 1, 0], ["b2", 0, 0]], "a post at the receipt's own tick counts");
   });
 });

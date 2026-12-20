@@ -107,7 +107,7 @@ export class PlaceReadingStore {
   firstTick = -1;
   frames = 0;
   /** Which ticks were read, so two arms with as many frames but different gaps are not taken for the same observation. */
-  private readTicks = new Set<number>();
+  private readRanges: [number, number][] = [];
   /** Set when a reopened page took back saved readings: the run was observed from this tick, not from the reopened one. */
   private restoredFrom: number | undefined;
   /** The clock time of the first frame counted, which every count starts from. */
@@ -139,7 +139,7 @@ export class PlaceReadingStore {
     this.since = "";
     this.firstTick = -1;
     this.frames = 0;
-    this.readTicks.clear();
+    this.readRanges = [];
     this.restoredFrom = undefined;
   }
 
@@ -153,9 +153,15 @@ export class PlaceReadingStore {
     // A repeated tick refreshes the queue only. A jump ahead is not measured: people are placed again without being counted.
     const seeded = base >= 0 && gap === 1;
     if (!repeat && this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
-    if (this.lastTick < 0) { this.since = frame.time; this.firstTick = this.restoredFrom ?? frame.tick; }
+    if (this.lastTick < 0) {
+      this.since = frame.time;
+      this.firstTick = this.restoredFrom ?? frame.tick;
+      // Places made before the first frame (by restored reports) did not know where this page's observation began.
+      if (this.restoredFrom === undefined) for (const w of this.windows.values()) w.observedFrom = this.firstTick;
+    }
     if (!repeat) this.frames += 1;
-    this.readTicks.add(frame.tick);
+    const last = this.readRanges.at(-1);
+    if (!repeat) { if (last && last[1] + 1 === frame.tick) last[1] = frame.tick; else this.readRanges.push([frame.tick, frame.tick]); }
     for (const agent of frame.agents) {
       if (agent.waiting && agent.to) waiting.set(agent.to, (waiting.get(agent.to) ?? 0) + 1);
       // The first frame only says who is already inside; an arrival is a change seen between frames.
@@ -308,11 +314,9 @@ export class PlaceReadingStore {
     return this.tickMinutes ? this.lastTick * this.tickMinutes : undefined;
   }
 
-  /** A digest of the ticks read (32 bit FNV-1a over them in order): equal digests, equal observation. */
-  get observed(): string {
-    let hash = 0x811c9dc5;
-    for (const tick of [...this.readTicks].sort((a, b) => a - b)) hash = Math.imul(hash ^ tick, 0x01000193);
-    return (hash >>> 0).toString(16);
+  /** Exactly which ticks were read, as runs of consecutive ticks [first, last]: lossless, and one run for a read with no gaps. */
+  get observed(): readonly (readonly [number, number])[] {
+    return this.readRanges.map(([a, b]): [number, number] => [a, b]);
   }
 
   get tick(): number {

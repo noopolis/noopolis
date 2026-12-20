@@ -4,7 +4,7 @@ import type { LedgerEvent, MessageRecord } from "./message-spread.ts";
 import { eventsUpTo, spreadView as fold } from "./spread-view.ts";
 
 // The network's accepted message records the fixtures name: a share counts only when its message id is among them.
-const said = { from: "a", text: "Come to the square" };
+const said = { from: "a", text: "Come to the square", tick: 1150 };
 const RECORDS: ReadonlyMap<string, MessageRecord> = new Map([["msg-1", said], ["msg-2", said], ["m1", said]]);
 const spreadView = (events: readonly LedgerEvent[], tracked: ReadonlySet<string>, places?: readonly string[], accepted: ReadonlyMap<string, MessageRecord> | undefined = RECORDS) => fold(events, tracked, places, accepted);
 
@@ -63,8 +63,8 @@ describe("repost provenance", () => {
     assert.deepEqual([none.reposts.length, none.unverified], [0, 1], "no records given: nothing is verified");
     const record = (r: MessageRecord) => fold([...chain, ok], new Set(["a"]), undefined, new Map([["msg-1", r]])).rows[0]!;
     assert.equal(record(said).reposts.length, 1, "the record is this sharer's and says what the share says");
-    assert.deepEqual([record({ from: "a", text: "The meeting starts tomorrow." }).reposts.length, record({ from: "a", text: "The meeting starts tomorrow." }).unverified], [0, 1], "a real accepted message with other words is not this share's");
-    assert.equal(record({ from: "b", text: said.text }).reposts.length, 0, "a real message by someone else is not this sharer's");
+    assert.deepEqual([record({ from: "a", text: "The meeting starts tomorrow.", tick: 1150 }).reposts.length, record({ from: "a", text: "The meeting starts tomorrow.", tick: 1150 }).unverified], [0, 1], "a real accepted message with other words is not this share's");
+    assert.equal(record({ ...said, from: "b" }).reposts.length, 0, "a real message by someone else is not this sharer's");
     const deniedRecord = fold([...chain, ok], new Set(["a"]), undefined, new Map()).rows[0]!;
     assert.equal(deniedRecord.reposts.length, 0, "an id the records do not list as accepted");
   });

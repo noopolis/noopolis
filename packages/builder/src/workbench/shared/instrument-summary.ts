@@ -11,8 +11,8 @@ export interface RunMeasures {
   /** The first tick it read and how many ticks it read from there: the observation its figures rest on. */
   first: number;
   frames: number;
-  /** A digest of exactly which ticks it read: two arms are compared only when these are equal. */
-  observed: string;
+  /** Exactly which ticks it read, as runs of consecutive ticks: two arms are compared only when these are equal. */
+  observed: readonly (readonly [number, number])[];
   visits: number;
   queuePeak: number;
   /** Mood now and its 24 h average over person readings; null while no group of the smallest size was there. */
@@ -65,9 +65,11 @@ export function summarizeArms(arms: readonly ArmInput[], scope: Scope, o: Instru
  * the same number of ticks read between them (a run with gaps or a later start has fewer samples behind its figures). One
  * arm alone, or none, has nothing to be matched with.
  */
+const same = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): boolean => a.length === b.length && a.every((r, i) => r[0] === b[i]![0] && r[1] === b[i]![1]);
+
 export function armsMatched(arms: readonly ArmMeasures[]): boolean {
   const read = arms.flatMap((a) => (a.coverage === "none" ? [] : [a.measures]));
   if (read.length < 2) return false;
   const [head, ...rest] = read;
-  return rest.every((m) => m.first === head!.first && m.tick === head!.tick && m.frames === head!.frames && m.observed === head!.observed);
+  return rest.every((m) => m.first === head!.first && m.tick === head!.tick && m.frames === head!.frames && same(m.observed, head!.observed));
 }

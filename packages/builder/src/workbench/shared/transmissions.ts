@@ -9,7 +9,7 @@ export const TRANSMISSIONS_REQUEST = "noopolis-live-transmissions-request";
 /** Every transmission event of the project's run so far, in order, each event_id once, and the run's minute now. */
 export interface TransmissionsDetail { projectId: string; tick: number; minute?: number; events: SimEvent[];
   /** The network's message records the run holds (id, outcome, who posted it and its text), so a share's message id can be checked. Absent: none were given, and no share is verified. */
-  messages?: { id: string; status: string; from?: string; text?: string }[] }
+  messages?: { id: string; status: string; from?: string; text?: string; /** The tick the network accepted the post, on the simulation clock. */ tick?: number; /** The bulletin it answers, when known. */ origin?: string }[] }
 
 const EMPTY: Omit<TransmissionsDetail, "projectId"> = { tick: 0, events: [] };
 

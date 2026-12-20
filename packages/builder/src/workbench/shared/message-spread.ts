@@ -36,19 +36,27 @@ export interface SpreadReport {
   unmatchedReposts: Repost[];
 }
 
-const belongs = (record: MessageRecord | undefined, actor: string, content: string | undefined): boolean =>
-  !!record && record.from === actor && content !== undefined && record.text.trim() === content.trim();
+/** The record is this sharer's post with the share's own words, made at or after the receipt it follows and no later than the share was written. */
+const belongs = (record: MessageRecord | undefined, actor: string, content: string | undefined, receiptTick: number, shareTick: number): boolean =>
+  !!record && record.from === actor && content !== undefined && record.text.trim() === content.trim() && receiptTick <= record.tick && record.tick <= shareTick;
 
 const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute, place: e.payload.value.place ?? "" });
 
 /** What the network recorded for one accepted message: who posted it and what it said. A share is tied to it by all three. */
-export interface MessageRecord { from: string; text: string }
+export interface MessageRecord {
+  from: string; text: string;
+  /** The tick the network accepted the post, on the simulation clock. A repost cannot come from a receipt after it. */
+  tick: number;
+  /** The bulletin the post answers, when the network says so. Without it a post two bulletins could claim credits neither. */
+  origin?: string;
+}
 
 /**
  * Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored.
  * `accepted` is the network's accepted message records by id: a share counts as a repost only when a record with its message id
- * was posted by the sharer and says what the share says. Without records, or with a record that is someone else's or another
- * text, nothing is verified, so no share counts and each is listed as unverified.
+ * was posted by the sharer, says what the share says, was made at or after the receipt it follows and names no other bulletin.
+ * A post that two bulletins could both claim, with no origin on its record, credits neither. Without records, or with a record
+ * that fails any of these, the share is listed as unverified and never counted.
  */
 export function messageSpread(events: readonly LedgerEvent[], accepted?: ReadonlyMap<string, MessageRecord>): SpreadReport {
   const byId = new Map<string, LedgerEvent>();
@@ -84,6 +92,7 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
   const unmatchedReposts: Repost[] = [];
   const everyId = new Set(all.map((x) => x.event_id));
   const counted = new Set<string>();
+  const claims = new Map<string, { b: BulletinSpread; repost: Repost; explicit: boolean }[]>();
   const byEvent = new Map(all.map((x) => [x.event_id, x]));
   /** The receipt must be caused by this person's own delivery of this bulletin, which the bulletin's origin caused. */
   const chained = (receiptId: string, person: string, bulletin: string): boolean => {
@@ -103,8 +112,21 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
     const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt) && chained(receipt, e.actor ?? "", b.id)
       && (b.text === "" || (e.payload.content ?? "").includes(b.text));
     if (!proven) b.unproven.push(repost);
-    else if (!belongs(accepted?.get(messageId), e.actor ?? "", e.payload.content)) b.unverified.push(repost);
-    else if (!counted.has(messageId)) { counted.add(messageId); b.reposts.push(repost); }
+    else {
+      const record = accepted?.get(messageId), at = byEvent.get(receipt!)!.payload.tick;
+      if (!belongs(record, e.actor ?? "", e.payload.content, at, e.payload.tick) || (record!.origin !== undefined && record!.origin !== b.id)) b.unverified.push(repost);
+      else claims.set(messageId, [...(claims.get(messageId) ?? []), { b, repost, explicit: record!.origin === b.id }]);
+    }
+  }
+  // One post credits one bulletin. A record that names its origin is credited there; one that does not is credited only when
+  // exactly one bulletin could claim it, else every claimant keeps it unverified.
+  for (const [messageId, list] of claims) {
+    const bulletinsClaiming = new Set(list.map((c) => c.b.id));
+    const winners = list.some((c) => c.explicit) ? list.filter((c) => c.explicit) : bulletinsClaiming.size === 1 ? list : [];
+    for (const c of list) if (!winners.includes(c)) c.b.unverified.push(c.repost);
+    const first = winners[0];
+    for (const c of winners) if (c !== first) c.b.unverified.push(c.repost);
+    if (first && !counted.has(messageId)) { counted.add(messageId); first.b.reposts.push(first.repost); }
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
   const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));

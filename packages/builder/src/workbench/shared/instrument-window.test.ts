@@ -113,6 +113,41 @@ describe("the 24 hour window in a replay and across a reload", () => {
       assert.equal(placeAsOf(reopened.of("home"), 20)!.window.stats(0), null, "ticks 0 to 16 had left the window before the save");
       assert.equal(placeAsOf(reopened.of("home"), 160)!.window.stats(0)?.samples, 144 * 4);
     });
+    test("a gap in the readings stays flagged through every later reload, until the day passes it, and a reset clears it", () => {
+      const first = new PlaceReadingStore();
+      first.ingest(frame(0));
+      const stale = JSON.parse(JSON.stringify(first.exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+      // The page ran on to tick 16 but its saves failed. The next page reopens at 16 from the stale save.
+      const second = new PlaceReadingStore();
+      second.importWindows(stale, 16);
+      second.ingest(frame(16));
+      assert.equal(stats(second)?.partial, true, "first reload: ticks 1 to 15 were never read");
+      const saved = JSON.parse(JSON.stringify(second.exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+      assert.equal(saved.lastTick, 16, "this time the save worked, and now looks complete");
+      const third = new PlaceReadingStore();
+      third.importWindows(saved, 16);
+      third.ingest(frame(16));
+      assert.equal(stats(third)?.partial, true, "second reload: still flagged, the save remembers the gap");
+      const later = new PlaceReadingStore();
+      later.importWindows(saved, 16);
+      for (let t = 16; t <= 16 + 150; t++) later.ingest(frame(t));
+      assert.equal(stats(later)?.partial, false, "a day later the gap has left the window");
+      later.ingest(frame(0));
+      assert.equal(later.resets, 1);
+      assert.equal(stats(later)?.partial, false, "a reset starts a new run with nothing missing");
+    });
+    test("a place made by restored reports before the first frame still knows where this page began", () => {
+      // 10 minute ticks from 18:00: tick 12 is 20:00, when each resident files a report.
+      const clock = (t: number): string => { const m = (18 * 60 + t * 10) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+      const timed = (t: number) => ({ ...frame(t), time: clock(t) });
+      const first = new PlaceReadingStore();
+      for (let t = 10; t <= 14; t++) first.ingest(timed(t));
+      const reports = first.exportReports()!;
+      const reopened = new PlaceReadingStore();
+      reopened.importReports(reports);
+      reopened.ingest(timed(14));
+      assert.equal(stats(reopened)?.partial, true, "no windows were saved, so the day is partial");
+    });
     test("when nothing was saved the window says it is partial instead of passing eight readings off as a day", () => {
       const lost = new PlaceReadingStore();
       lost.ingest(frame(51));

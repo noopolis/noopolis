@@ -36,5 +36,21 @@ describe("per-arm summaries", () => {
     const sameSize = summarizeArms([arm("a", [10, 11, 13]), arm("b", [10, 12, 13])], HOME);
     assert.equal(armsMatched(sameSize), false, "same first, last and count, but a different tick missing inside");
     assert.equal(armsMatched(summarizeArms([arm("a", [10, 12, 13]), arm("b", [10, 12, 13])], HOME)), true, "the same ticks read");
+    const seven = summarizeArms([arm("a", [0, 2, 44, 71, 87, 100, 240]), arm("b", [0, 69, 88, 104, 140, 157, 240])], HOME);
+    assert.equal(armsMatched(seven), false, "seven ticks each with the same ends and count, read at different ticks");
+    assert.deepEqual(seven[0]?.coverage !== "none" && seven[0]?.measures.observed, [[0, 0], [2, 2], [44, 44], [71, 71], [87, 87], [100, 100], [240, 240]], "the ticks themselves, not a summary of them");
+  });
+
+  test("comparing long runs stays cheap: a gapless run is one range, and even alternating gaps compare in well under a second", () => {
+    const ticks = (n: number, step: number): number[] => Array.from({ length: n }, (_, i) => i * step);
+    const gapless = arm("a", ticks(20_000, 1)), same = arm("b", ticks(20_000, 1));
+    const spaced = arm("c", ticks(10_000, 2)), spacedToo = arm("d", ticks(10_000, 2));
+    const started = performance.now();
+    const whole = summarizeArms([gapless, same], HOME), gaps = summarizeArms([spaced, spacedToo], HOME);
+    const took = performance.now() - started;
+    assert.ok(whole[0]?.coverage !== "none" && whole[0]?.measures.observed.length === 1, "20,000 consecutive ticks are one run");
+    assert.ok(gaps[0]?.coverage !== "none" && gaps[0]?.measures.observed.length === 10_000, "every second tick is its own run");
+    assert.deepEqual([armsMatched(whole), armsMatched(gaps)], [true, true]);
+    assert.ok(took < 3000, `summaries and comparison took ${Math.round(took)} ms`);
   });
 });

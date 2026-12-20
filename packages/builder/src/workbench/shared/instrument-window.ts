@@ -11,7 +11,7 @@ export const MAX_ENTRIES = 17_280;
 interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number>; /** Who was in the group, and who of them at or below each threshold, so a replay can count the people up to its tick. */ ids: readonly string[]; lowIds: Record<HealthThreshold, readonly string[]> }
 /** An entry as saved with a page that may reopen: people are named by their place in `people`. */
 export interface SavedEntry { tick: number; minute: number; n: number; mood: number; ids: number[]; low: [number[], number[], number[]] }
-export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null }
+export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null; /** The newest minute of a stretch no page read before this save (null: none), carried across every reopen until it leaves the 24 hours. */ unreadEnd?: number | null }
 export interface WindowStats {
   samples: number; ticks: number; value: number;
   /** Ticks one entry may span: 1 is exact to the tick. */
@@ -196,7 +196,7 @@ export class PlaceWindow implements WindowView {
     const people: string[] = [], index = new Map<string, number>();
     const ref = (id: string): number => { let at = index.get(id); if (at === undefined) { at = people.length; people.push(id); index.set(id, at); } return at; };
     const entries = this.entries.slice(this.head).map((e): SavedEntry => ({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids.map(ref), low: [e.lowIds[30].map(ref), e.lowIds[44].map(ref), e.lowIds[60].map(ref)] }));
-    return { people, resolution: this.resolution, entries, dropped: Number.isFinite(this.dropped) ? this.dropped : null };
+    return { people, resolution: this.resolution, entries, dropped: Number.isFinite(this.dropped) ? this.dropped : null, unreadEnd: Number.isFinite(this.unreadEnd) ? this.unreadEnd : null };
   }
 
   /** Puts a saved window back into an empty one, keeping only the entries read by `tick`. Anything else is dropped, never repaired. */
@@ -207,6 +207,7 @@ export class PlaceWindow implements WindowView {
     if (typeof saved.dropped === "number") this.dropped = Math.max(this.dropped, saved.dropped);
     this.perTick = tickMinutes;
     // Ticks between the save and the reopened moment were never read by any page: part of the window is unread.
+    if (typeof saved.unreadEnd === "number") this.unreadEnd = Math.max(this.unreadEnd, saved.unreadEnd);
     if (savedUntil < tick) this.unreadEnd = snap(tick * tickMinutes);
     const cutoff = snap(nowMinute - WINDOW_MINUTES);
     const name = (i: number): string | undefined => saved.people[i];

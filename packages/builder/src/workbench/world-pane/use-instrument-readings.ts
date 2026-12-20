@@ -71,7 +71,7 @@ export function loadWindows(projectId: string): SavedWindows | undefined {
         if (!index(l30) || !index(l44) || !index(l60)) return undefined;
         entries.push({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids, low: [l30, l44, l60] });
       }
-      places[id] = { people, resolution: w.resolution, entries, dropped: num(w.dropped) ? w.dropped : null };
+      places[id] = { people, resolution: w.resolution, entries, dropped: num(w.dropped) ? w.dropped : null, unreadEnd: num(w.unreadEnd) ? w.unreadEnd : null };
     }
     const visits: NonNullable<SavedWindows["visits"]> = {};
     if (isRecord(raw.visits)) {
