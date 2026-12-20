@@ -22,9 +22,9 @@ export function stressProxy(v: Partial<ReadingVitals> | undefined): number | und
   return Math.round(((v.hunger + (100 - v.energy)) / 20) * 10) / 10;
 }
 
-/** Reports of one day at one place: how many residents filed and the sum of their stress. */
-export interface DayReports { n: number; sum: number }
-export type PlaceStress = Map<number, DayReports>;
+/** One filed report, kept with the tick it was filed on so a replay can show only what the cursor has reached. */
+export interface StressReport { tick: number; day: number; stress: number; id: string }
+export type PlaceStress = StressReport[];
 
 export interface ReportState {
   /** The local clock's offset from the run's tick count, set by the first frame: clock minute = tick * tickMinutes + offset. */
@@ -41,7 +41,7 @@ export function clockMinutes(time: string): number | undefined {
 }
 
 export interface ReportAgent { id: string; place?: string }
-export interface Filed { day: number; place: string; stress: number; id: string; /** The day this resident filed before, so a repeated tick can take the report back. */ prev: number | undefined }
+export interface Filed { tick: number; day: number; place: string; stress: number; id: string; /** The day this resident filed before, so a repeated tick can take the report back. */ prev: number | undefined }
 
 /**
  * The reports filed on this frame, by place. A day is counted from the clock the first frame set, so a jump ahead lands
@@ -58,17 +58,22 @@ export function foldReports(agents: readonly ReportAgent[], vitals: Readonly<Rec
   for (const a of agents) {
     const stress = stressProxy(vitals[a.id]);
     if (stress === undefined || !a.place || state.filed.get(a.id) === day) continue;
-    out.push({ day, place: a.place, stress, id: a.id, prev: state.filed.get(a.id) });
+    out.push({ tick, day, place: a.place, stress, id: a.id, prev: state.filed.get(a.id) });
     state.filed.set(a.id, day);
   }
   return out;
 }
 
 export interface StressReadout { day: number; value: number; reports: number }
-/** The newest day with reports at this place: its average once at least MIN_GROUP residents filed, else hidden for privacy. */
-export function stressOf(stress: PlaceStress | undefined): { read: StressReadout | null; hidden: boolean } {
-  if (!stress || stress.size === 0) return { read: null, hidden: false };
-  const day = Math.max(...stress.keys());
-  const d = stress.get(day)!;
-  return d.n >= MIN_GROUP ? { read: { day, value: d.sum / d.n, reports: d.n }, hidden: false } : { read: null, hidden: true };
+/** The newest day with reports at this place up to `asOf` (a replay cursor): its average once at least MIN_GROUP residents filed, else hidden for privacy. */
+export function stressOf(stress: PlaceStress | undefined, asOf = Infinity): { read: StressReadout | null; hidden: boolean } {
+  const seen = (stress ?? []).filter((r) => r.tick <= asOf);
+  if (seen.length === 0) return { read: null, hidden: false };
+  const day = Math.max(...seen.map((r) => r.day));
+  const today = seen.filter((r) => r.day === day);
+  const n = new Set(today.map((r) => r.id)).size;
+  return n >= MIN_GROUP ? { read: { day, value: today.reduce((s, r) => s + r.stress, 0) / today.length, reports: today.length }, hidden: false } : { read: null, hidden: true };
 }
+
+/** What a run keeps so a reopened page still has the reports filed before it: the clock offset, who filed on which day, every report. */
+export interface SavedReports { offset: number; lastTick: number; filed: [string, number][]; reports: (StressReport & { place: string })[] }

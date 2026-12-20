@@ -1,6 +1,7 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
 import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
+import type { SavedReports } from "./instrument-reports.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "./instrument-readings.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -25,6 +26,28 @@ function readingVitals(raw: unknown): Record<string, ReadingVitals> | undefined 
     if (isRecord(v) && num(v.mood) && num(v.energy) && num(v.hunger)) out[id] = { mood: v.mood, energy: v.energy, hunger: v.hunger };
   }
   return out;
+}
+
+const reportsKey = (projectId: string): string => `noopolis:stress-reports:${projectId}`;
+
+/** Reports saved for this project's run, or undefined when none or malformed. Strict: anything off is dropped, never repaired. */
+export function loadReports(projectId: string): SavedReports | undefined {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(reportsKey(projectId)) ?? "null");
+    if (!isRecord(raw) || !num(raw.offset) || !num(raw.lastTick) || !Array.isArray(raw.filed) || !Array.isArray(raw.reports)) return undefined;
+    const filed = raw.filed.flatMap((x: unknown): [string, number][] => (Array.isArray(x) && typeof x[0] === "string" && num(x[1]) ? [[x[0], x[1]]] : []));
+    const reports = raw.reports.flatMap((r: unknown) => (isRecord(r) && typeof r.id === "string" && typeof r.place === "string" && num(r.tick) && num(r.day) && num(r.stress) && r.stress >= 0 && r.stress <= 10 ? [{ id: r.id, place: r.place, tick: r.tick, day: r.day, stress: r.stress }] : []));
+    return { offset: raw.offset, lastTick: raw.lastTick, filed, reports };
+  } catch { return undefined; }
+}
+
+/** The saved reports a page that reopens at `tick` may use: only those filed by then, with who filed when rebuilt from them. */
+export function reportsAt(saved: SavedReports, tick: number): SavedReports | undefined {
+  const reports = saved.reports.filter((r) => r.tick <= tick);
+  if (reports.length === 0) return undefined;
+  const filed = new Map<string, number>();
+  for (const r of reports) filed.set(r.id, Math.max(filed.get(r.id) ?? -1, r.day));
+  return { offset: saved.offset, lastTick: tick, filed: [...filed], reports };
 }
 
 /** A live frame note read as readings input, or null when the note is not for this project. */
@@ -87,7 +110,14 @@ export function useInstrumentReadings(projectId: string, enabled: boolean, place
       if (!(event instanceof CustomEvent)) return;
       const frame = readingFrame(event.detail, projectId);
       if (!frame) return;
+      // A reopened page gets one frame (the saved moment), not the run so far: take back the reports filed up to it.
+      if (store.tick < 0) { const saved = loadReports(projectId); const usable = saved && reportsAt(saved, frame.tick); if (usable) store.importReports(usable); }
+      const resets = store.resets, filed = store.reportVersion;
       store.ingest(frame);
+      try {
+        if (store.resets !== resets) localStorage.removeItem(reportsKey(projectId));
+        if (store.reportVersion !== filed) { const out = store.exportReports(); if (out) localStorage.setItem(reportsKey(projectId), JSON.stringify(out)); }
+      } catch { /* storage is full or off: the reports stay in this page only */ }
       if (enabledRef.current) setVersion((v) => v + 1);
     };
     window.addEventListener("noopolis-live-frame", onFrame);

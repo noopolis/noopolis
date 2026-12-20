@@ -7,6 +7,7 @@ import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "./in
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
 import type { SpendView } from "./payment-spending.ts";
+import { useReplayCursor } from "./use-replay-cursor.ts";
 import { useSpending } from "./use-spending.ts";
 import { useTransmissions } from "../shared/index.ts";
 import { spreadView, type SpreadView } from "./spread-view.ts";
@@ -54,6 +55,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
     return () => onSide?.(false);
   }, [view.id, onSide]);
   const [prefs, setPrefs] = React.useState<InstrumentPrefs>(() => loadPrefs(project.id));
+  const cursor = useReplayCursor(project.id);
   const spend = useSpending(project.id, true, store);
   const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
   const { events } = useTransmissions(project.id);
@@ -121,7 +123,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       <>
         {header(on ? "Instrument settings" : "Add an instrument", on ? "Installed · Measured readings" : label, () => setView({ id: "readings" }))}
         <div className="v33-dock-body v33-meas-settings">
-          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} spendOf={spendOf} spreadOf={spreadOf} minute={store.minute} now={store.tick} onKind={(next) => open(next)}
+          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} spendOf={spendOf} spreadOf={spreadOf} asOf={cursor} minute={store.minute} now={store.tick} onKind={(next) => open(next)}
             onChange={setDraft} onSubmit={submit}
             onRemove={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== kind) }); setView({ id: "readings" }); }} />
         </div>
@@ -140,7 +142,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
           return (
             <button key={k.kind + scope.value} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={scope.value} onClick={() => open(k.kind)}>
               <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {scope.label}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
-              <span className="v33-meas-card-body"><span className="v33-meas-value">{k.kind === "spread" ? <SpreadReadout view={spreadOf(scope)} /> : k.kind === "spending" ? <SpendReadout view={spendOf(scope)} /> : <Readout kind={k.kind} place={place} now={store.tick} minute={store.minute} options={prefs.options} />}</span>
+              <span className="v33-meas-card-body"><span className="v33-meas-value">{k.kind === "spread" ? <SpreadReadout view={spreadOf(scope)} /> : k.kind === "spending" ? <SpendReadout view={spendOf(scope)} /> : <Readout kind={k.kind} place={place} now={store.tick} minute={store.minute} options={prefs.options} asOf={cursor} />}</span>
                 <Chart series={place} kind={k.kind} sampling={samplingOf(k.kind)} options={prefs.options} {...(k.kind === "spending" && { payments: spendOf(scope).series })} label={`${k.label} readings at ${scope.label}`} /></span>
             </button>
           );

@@ -17,6 +17,8 @@ export interface BulletinSpread {
   exposed: Timed[];
   /** Receipts the audience does not include, or dated before the bulletin was due: shown, never counted. */
   excluded: (Timed & { reason: "not in audience" | "before due" })[];
+  /** The bulletin's own words, to check a share quotes them. */
+  text: string;
   /** Reposts whose cause chain ends at this bulletin's receipt by that same person. */
   reposts: Repost[];
   /** Shares that quote this bulletin but name no source message: shown, never counted as reposts. */
@@ -43,10 +45,12 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   for (const e of all) {
     if (e.kind !== "transmission.origin") continue;
     const v = e.payload.value;
-    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], denied: 0 });
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, text: e.payload.content ?? "", audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], denied: 0 });
   }
   const received = new Map<string, { id: string; person: string; receipt: string }>();
   const exposedBy = new Map<string, Set<string>>();
+  /** Receipts that exposed someone: the only ones a repost may be linked to. */
+  const eligible = new Set<string>();
   for (const e of all.filter((x) => x.kind === "transmission.received").sort((a, b) => a.payload.value.minute - b.payload.value.minute)) {
     const b = bulletins.get(e.payload.value.id);
     if (!b) continue;
@@ -57,6 +61,7 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
     else if (!exposedBy.get(b.id)?.has(t.person)) {
       exposedBy.set(b.id, (exposedBy.get(b.id) ?? new Set()).add(t.person));
       b.exposed.push(t);
+      eligible.add(e.event_id);
     }
   }
   for (const e of all.filter((x) => x.kind === "transmission.delivered")) {
@@ -64,13 +69,22 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
     if (b && !exposedBy.get(b.id)?.has(e.actor ?? "")) b.queued.push(timed(e));
   }
   const unmatchedReposts: Repost[] = [];
+  const everyId = new Set(all.map((x) => x.event_id));
+  const counted = new Set<string>();
   for (const e of all.filter((x) => x.kind === "transmission.shared")) {
-    const cause = (e.cause_event_ids ?? []).map((id) => received.get(id)).find((r) => r !== undefined);
+    const receipt = (e.cause_event_ids ?? []).find((id) => received.has(id));
+    const cause = receipt ? received.get(receipt) : undefined;
     const b = cause && cause.person === e.actor ? bulletins.get(cause.id) : undefined;
-    const repost: Repost = { ...timed(e), eventId: e.event_id, messageId: e.payload.value.messageId, originId: b?.id };
-    if (b && b.id === e.payload.value.id && e.payload.value.status === "denied") b.denied += 1;
-    else if (b && b.id === e.payload.value.id) (repost.messageId === undefined || repost.messageId === cause?.receipt ? b.unproven : b.reposts).push(repost);
-    else unmatchedReposts.push(repost);
+    const value = e.payload.value, messageId = value.messageId?.trim() || undefined;
+    const repost: Repost = { ...timed(e), eventId: e.event_id, messageId, originId: b?.id };
+    if (!b || b.id !== value.id) { unmatchedReposts.push(repost); continue; }
+    if (value.status === "denied") { b.denied += 1; continue; }
+    // A repost is proven by a real source message: a non blank id that is not any ledger event's id (a receipt id is not a message),
+    // a delivered status, a receipt that exposed this person, and the bulletin's own words. Each message counts once.
+    const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt)
+      && (b.text === "" || (e.payload.content ?? "").includes(b.text));
+    if (!proven) b.unproven.push(repost);
+    else if (!counted.has(messageId)) { counted.add(messageId); b.reposts.push(repost); }
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
   const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));

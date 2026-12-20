@@ -24,9 +24,11 @@ export interface ReadoutProps {
   /** The simulated minute of that tick, which ends the 24 hour window. */
   minute?: number | undefined;
   options?: InstrumentOptions | undefined;
+  /** A timeline replay's tick: reports filed after it are not shown. */
+  asOf?: number | undefined;
 }
 
-export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }: ReadoutProps): React.JSX.Element {
+export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS, asOf }: ReadoutProps): React.JSX.Element {
   const read = readout(place, kind, now, options);
   if (!read || !place) return <span className="v33-meas-empty">{emptyReason(kind, place, options)}</span>;
   if (kind === "queue") return <><b>{read.value}</b> waiting <small className="v33-meas-peak" data-peak={read.peak}>peak {read.peak}</small></>;
@@ -34,7 +36,7 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }:
   if (kind === "mood") {
     const day = minute === undefined ? null : place.window.stats(minute);
     const who = minute === undefined ? 0 : place.window.distinct(minute).size;
-    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}<StressNote place={place} /></>;
+    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}<StressNote place={place} asOf={asOf} /></>;
   }
   if (kind === "symptoms") return <><b>{read.value}</b> new simulated {read.value === 1 ? "case" : "cases"}<small className="v33-meas-window"> · since counting began · {options.level === 1 ? "1 or more" : "2 or more"} symptoms · {options.transit ? "places and transit" : "places"}</small></>;
   if (kind === "energy") {
@@ -48,8 +50,8 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }:
 const creditsOf = (n: number): string => (Math.round(n * 100) / 100).toLocaleString("en", { maximumFractionDigits: 2 });
 
 /** The simulated daily stress report beside Mood: labelled as a model, hidden below two reports, absent when none was filed. */
-export function StressNote({ place }: { place: PlaceReadings }): React.JSX.Element | null {
-  const { read, hidden } = stressOf(place.stress);
+export function StressNote({ place, asOf }: { place: PlaceReadings; asOf?: number | undefined }): React.JSX.Element | null {
+  const { read, hidden } = stressOf(place.stress, asOf);
   if (read) return <small className="v33-meas-window" data-stress={read.value.toFixed(1)}> · simulated stress {read.value.toFixed(1)} of 10 from {read.reports} evening reports, day {read.day + 1} ({STRESS_MODEL})</small>;
   return hidden ? <small className="v33-meas-window"> · simulated stress hidden: fewer than {MIN_GROUP} reports</small> : null;
 }

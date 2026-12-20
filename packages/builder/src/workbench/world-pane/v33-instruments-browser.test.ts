@@ -78,7 +78,7 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       await dock.getByText("Instrument library").waitFor();
       await shot(page, "library");
       assert.equal(await dock.locator('.v33-meas-tile[data-installed="true"]').count(), 2);
-      assert.ok(await dock.locator('.v33-meas-tile.is-unavailable[aria-disabled="true"]').count() >= 6);
+      assert.ok(await dock.locator('.v33-meas-tile.is-unavailable[aria-disabled="true"]').count() >= 5);
       assert.deepEqual(await axeViolations(page, ".v33-tool-dock-measure"), []);
 
       // Settings: sampling is chosen, saved and kept for the project.

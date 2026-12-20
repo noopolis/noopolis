@@ -47,7 +47,7 @@ describe("simulated daily stress report", () => {
     s.ingest(frame(12 + 144 * 3, at("home", "a", "b"), { a: v(0, 100), b: v(0, 100) }));
     assert.equal(stress(s, "home").read?.value, 10, "the corrected tick replaces the report, not adds");
     s.ingest(frame(0, at("home", "a", "b"), { a: v(50, 30), b: v(50, 30) }));
-    assert.equal(s.of("home")?.stress.size, 0, "a reset forgets every report");
+    assert.equal(s.of("home")?.stress.length, 0, "a reset forgets every report");
   });
 
   test("a district adds its places' reports", () => {
@@ -71,5 +71,41 @@ describe("per-arm summaries", () => {
     assert.equal(a?.coverage, "full", "a covered pair gives every measure");
     assert.equal(b?.coverage === "none" ? "" : b?.missing.includes("mood"), true, "one person gives no mood");
     assert.deepEqual(c, { id: "C", coverage: "none", reason: "no readings for this arm" });
+  });
+});
+
+describe("reports across replay and reopening", () => {
+  const vit = { a: v(50, 30), b: v(50, 30) };
+  const run = (ticks: number[]) => { const s = new PlaceReadingStore(); for (const t of ticks) s.ingest(frame(t, at("home", "a", "b"), vit)); return s; };
+
+  test("a replay cursor shows only the reports filed up to it", () => {
+    const s = run([10, 11, 12, 13]);
+    const list = s.of("home")!.stress;
+    assert.equal(stressOf(list, 11).read, null, "tick 11 is 19:50 plus 10 minutes, before 20:00");
+    assert.equal(stressOf(list, 11).hidden, false, "and nothing is hidden, there simply are none yet");
+    assert.equal(stressOf(list, 12).read?.reports, 2);
+    assert.equal(stressOf(list).read?.reports, 2, "no cursor shows the whole run");
+  });
+
+  test("reopening mid-run keeps the reports filed before the saved moment, drops later ones and files nobody twice", async () => {
+    const { reportsAt } = await import("./use-instrument-readings.ts");
+    const first = run([12, 13, 14]);
+    const saved = first.exportReports()!;
+    const back = reportsAt(saved, 13)!;
+    const reopened = new PlaceReadingStore();
+    reopened.importReports(back);
+    reopened.ingest(frame(13, at("home", "a", "b"), vit));
+    reopened.ingest(frame(14, at("home", "a", "b"), vit));
+    assert.deepEqual(stressOf(reopened.of("home")!.stress).read, { day: 0, value: 4, reports: 2 }, "two reports, not four");
+    assert.equal(reportsAt(saved, 5), undefined, "a moment before any report has none to restore");
+  });
+
+  test("reports of another run are never restored: a reset forgets them and a store that has read a frame refuses them", () => {
+    const s = run([12, 13]);
+    const saved = s.exportReports()!;
+    const other = new PlaceReadingStore();
+    other.ingest(frame(12, at("home", "a", "b"), {}));
+    other.importReports(saved);
+    assert.equal(other.of("home")?.stress.length ?? 0, 0);
   });
 });

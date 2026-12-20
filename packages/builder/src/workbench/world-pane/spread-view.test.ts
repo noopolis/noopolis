@@ -14,7 +14,7 @@ const sets = (who: string): LedgerEvent => ({ ...e("delivered", "b1", who, 1140,
 
 describe("spread view", () => {
   const events = [origin, sets("a"), sets("b"), sets("c"), sets("d"), got("a", 1141, "house-1"), got("b", 1142, "house-1"), got("c", 1143, "house-2"),
-    { ...e("shared", "b1", "a", 1150, { messageId: "m1" }, ["transmission:b1:received:a"]), event_id: "transmission:b1:shared:a:1150" }];
+    { ...e("shared", "b1", "a", 1150, { messageId: "m1", status: "delivered" }, ["transmission:b1:received:a"]), event_id: "transmission:b1:shared:a:1150" }];
 
   test("counts tracked residents once, addresses apart from residents, and leaves the untracked out of the denominator", () => {
     const v = spreadView(events, new Set(["a", "b", "c"]));
@@ -44,12 +44,38 @@ describe("spread view", () => {
 describe("repost provenance", () => {
   const share = (id: string, extra: Record<string, unknown>): LedgerEvent => ({ ...e("shared", "b1", "a", 1150, extra, ["transmission:b1:received:a"]), event_id: id });
   test("only a share that names a source message counts; a denied post and a share with no source never do", () => {
-    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "msg-1" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
+    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "msg-1", status: "delivered" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
     const r = v.rows[0]!;
     assert.deepEqual([r.reposts.map((x) => x.messageId), r.unproven, r.denied], [["msg-1"], 1, 1]);
   });
   test("a receipt id is not a source message id", () => {
     const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "transmission:b1:received:a" })], new Set(["a"]));
     assert.deepEqual([v.rows[0]!.reposts.length, v.rows[0]!.unproven], [0, 1]);
+  });
+  test("blank, missing-status, receipt-id, ineligible and duplicate sources never count; a real delivered message does", () => {
+    const ok = { messageId: "msg-1", status: "delivered" };
+    const base = [origin, sets("a"), sets("b"), got("a", 1141, "house-1"), got("b", 1142, "house-1")];
+    const view = (...shares: LedgerEvent[]) => spreadView([...base, ...shares], new Set(["a", "b"])).rows[0]!;
+    assert.equal(view(share("s1", ok)).reposts.length, 1, "a legitimate repost counts");
+    assert.equal(view(share("s1", { ...ok, messageId: "" })).unproven, 1, "blank");
+    assert.equal(view(share("s1", { ...ok, messageId: "   " })).unproven, 1, "blank spaces");
+    assert.equal(view(share("s1", { messageId: "msg-1" })).unproven, 1, "no success status");
+    assert.equal(view(share("s1", { messageId: "msg-1", status: "queued" })).unproven, 1, "a status that is not delivered");
+    assert.equal(view(share("s1", { ...ok, messageId: "transmission:b1:received:b" })).unproven, 1, "another resident's receipt id");
+    assert.equal(view(share("s1", { ...ok, messageId: "transmission:b1:received:a" })).unproven, 1, "its own receipt id");
+    const twice = view(share("s1", ok), share("s2", ok));
+    assert.deepEqual([twice.reposts.length, twice.unproven], [1, 0], "the same message counts once");
+    const two = view(share("s1", ok), share("s2", { ...ok, messageId: "msg-2" }));
+    assert.equal(two.reposts.length, 2, "two different messages are two reposts");
+  });
+
+  test("a share whose receipt did not expose the resident, or that does not quote the bulletin, is not a repost", () => {
+    const ok = { messageId: "msg-1", status: "delivered" };
+    const late = { ...got("a", 1100, "house-1") };
+    const early = spreadView([origin, sets("a"), late, share("s1", ok)], new Set(["a"])).rows[0]!;
+    assert.deepEqual([early.exposed.length, early.reposts.length, early.unproven], [0, 0, 1], "a receipt before it was due is excluded, so nothing links to it");
+    const other = { ...share("s1", ok), payload: { ...share("s1", ok).payload, content: "Something else entirely" } };
+    const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), other], new Set(["a"])).rows[0]!;
+    assert.deepEqual([v.reposts.length, v.unproven], [0, 1]);
   });
 });

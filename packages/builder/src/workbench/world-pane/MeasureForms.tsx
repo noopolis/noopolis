@@ -91,6 +91,8 @@ export interface InstrumentFormProps {
   spendOf: (scope: Scope) => SpendView;
   /** What the run sent by TV and chat to the people the scope covers, for the Spread instrument. */
   spreadOf: (scope: Scope) => SpreadView;
+  /** The replay cursor, when the timeline shows the past. */
+  asOf?: number | undefined;
   /** The simulated minute of the last tick, which ends the 24 hour window. */
   minute?: number | undefined;
   /** The tick last read: an average of people no longer there is not shown as now. */
@@ -112,7 +114,7 @@ const scopeGroups = (scopes: Scope[], taken: Set<string>, current: string): Reac
 };
 
 /** Settings (and install, the same form): instrument tabs, where it reads, the chart, sampling and one button. */
-export function InstrumentForm({ project, kind, installed, value, readings, spendOf, spreadOf, minute, now, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
+export function InstrumentForm({ project, kind, installed, value, readings, spendOf, spreadOf, asOf, minute, now, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
   const k = KINDS.find((entry) => entry.kind === kind) ?? KINDS[0]!;
   const scopes = scopesOf(project);
   const [first = "", second = ""] = value.places;
@@ -156,7 +158,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
           <div key={scope.value} className="v33-meas-chart" data-place={scope.value}>
             <p className="v33-meas-chart-head">
               <span className="v33-meas-value">
-                {spread ? <SpreadReadout view={spread} /> : spend ? <SpendReadout view={spend} /> : <Readout kind={kind} place={data} now={now} minute={minute} options={value.options} />}
+                {spread ? <SpreadReadout view={spread} /> : spend ? <SpendReadout view={spend} /> : <Readout kind={kind} place={data} now={now} minute={minute} options={value.options} asOf={asOf} />}
               </span>
               <Icon name={k.icon} />
             </p>

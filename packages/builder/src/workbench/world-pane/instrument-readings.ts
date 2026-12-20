@@ -1,7 +1,7 @@
 // Real place readings for the V33 Measure instruments, taken from the live frames the clock already publishes.
 // Queue: people at the door waiting to enter. Visits: arrivals seen while the session plays. Mood, energy and symptoms come from the
 // vitals the frames carry (instrument-vitals.ts). Nothing is estimated.
-import { foldReports, newReportState, type Filed, type PlaceStress } from "./instrument-reports.ts";
+import { foldReports, newReportState, type Filed, type PlaceStress, type SavedReports } from "./instrument-reports.ts";
 import { PlaceWindow, type WindowView } from "./instrument-window.ts";
 import { foldCases, newCaseState, undoCases, type PlaceCases } from "./instrument-cases.ts";
 import { CASE_LEVELS, DEFAULT_OPTIONS, foldVitals, HEALTH_THRESHOLDS, MIN_GROUP, type CaseLevel, type HealthThreshold, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
@@ -57,7 +57,7 @@ export const SAMPLE_WINDOW = 60;
 export type Sampling = 1 | 5;
 
 function emptyReadings(): PlaceReadings {
-  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set(), stress: new Map() };
+  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set(), stress: [] };
 }
 
 function push(list: Reading[], reading: Reading): void {
@@ -76,6 +76,8 @@ export class PlaceReadingStore {
   private windows = new Map<string, PlaceWindow>();
   private reportState = newReportState();
   private lastFiled: Filed[] = [];
+  /** Changes whenever a report is filed or taken back, so a caller saves only then. */
+  reportVersion = 0;
   /** The tick read before the newest one, for judging a repeat of the newest tick the way its first frame was judged. */
   private beforeTick = -1;
   private where = new Map<string, string | undefined>();
@@ -141,8 +143,8 @@ export class PlaceReadingStore {
     const cases = foldCases(frame.agents, frame.vitals, this.caseState, seeded);
     this.lastFiled = foldReports(frame.agents, frame.vitals, this.reportState, frame.tick, frame.tickMinutes ?? this.tickMinutes, frame.time);
     for (const f of this.lastFiled) {
-      const day = this.read(f.place).stress, d = day.get(f.day) ?? { n: 0, sum: 0 };
-      day.set(f.day, { n: d.n + 1, sum: d.sum + f.stress });
+      this.reportVersion += 1;
+      this.read(f.place).stress.push({ tick: f.tick, day: f.day, stress: f.stress, id: f.id });
     }
     if (frame.tickMinutes) this.tickMinutes = frame.tickMinutes;
     for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys(), ...cases.keys()])) {
@@ -185,11 +187,25 @@ export class PlaceReadingStore {
     }
     for (const place of this.places.values()) for (const level of CASE_LEVELS) for (const series of [place.cases[level], place.transitCases[level]]) if (series.at(-1)?.tick === tick) series.pop();
     for (const f of this.lastFiled) {
-      const days = this.places.get(f.place)?.stress, d = days?.get(f.day);
-      if (days && d) { if (d.n <= 1) days.delete(f.day); else days.set(f.day, { n: d.n - 1, sum: d.sum - f.stress }); }
+      const list = this.places.get(f.place)?.stress, at = list ? list.findIndex((r) => r.tick === f.tick && r.id === f.id) : -1;
+      if (list && at >= 0) { list.splice(at, 1); this.reportVersion += 1; }
       if (f.prev === undefined) this.reportState.filed.delete(f.id); else this.reportState.filed.set(f.id, f.prev);
     }
     this.lastFiled = [];
+  }
+
+  /** The reports so far, for a page that reopens mid-run (the frames alone carry only the newest tick). */
+  exportReports(): SavedReports | undefined {
+    const reports = [...this.places].flatMap(([place, p]) => p.stress.map((r) => ({ ...r, place })));
+    return this.reportState.offset === undefined || reports.length === 0 ? undefined : { offset: this.reportState.offset, lastTick: this.lastTick, filed: [...this.reportState.filed], reports };
+  }
+
+  /** Puts saved reports back, only into a store that has read nothing yet. The caller has checked they belong to this run. */
+  importReports(saved: SavedReports): void {
+    if (this.lastTick >= 0) return;
+    this.reportState.offset = saved.offset;
+    this.reportState.filed = new Map(saved.filed);
+    for (const r of saved.reports) this.read(r.place).stress.push({ tick: r.tick, day: r.day, stress: r.stress, id: r.id });
   }
 
   private read(id: string): PlaceReadings {

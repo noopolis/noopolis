@@ -34,11 +34,7 @@ export function resolveScopes(project: Society, values: readonly string[]): Scop
   return values.flatMap((value) => all.find((scope) => scope.value === value) ?? []);
 }
 
-const mergeStress = (lists: readonly PlaceStress[]): PlaceStress => {
-  const out: PlaceStress = new Map();
-  for (const list of lists) for (const [day, d] of list) { const have = out.get(day) ?? { n: 0, sum: 0 }; out.set(day, { n: have.n + d.n, sum: have.sum + d.sum }); }
-  return out;
-};
+const mergeStress = (lists: readonly PlaceStress[]): PlaceStress => lists.flat();
 const sum = (xs: readonly number[]): number => xs.reduce((n, x) => n + x, 0);
 const sumSeries = (lists: readonly (readonly Reading[])[]): Reading[] => {
   const byTick = new Map<number, Reading>();
