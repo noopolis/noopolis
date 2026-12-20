@@ -1,0 +1,39 @@
+/* A link to another world over the street map (Design-Board v33 buildbridgedone): the pin on this city's map origin,
+   its two cards, the dashed line toward the linked world, that world's off-map card and the chips. The engine places
+   each part (street-link-marks.ts) in the part of the view no control covers. */
+.street-link-marks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.street-link-marks[hidden], .street-link-marks [hidden] { display: none; }
+.street-link-marks > * { position: absolute; top: 0; left: 0; }
+.street-link-line { width: 100%; height: 100%; overflow: visible; }
+.street-link-line line { stroke: var(--v33-status-live); stroke-width: 2.5; stroke-dasharray: 9 7; stroke-linecap: round; }
+.street-link-line path { fill: var(--v33-status-live); }
+.street-link-pin {
+  width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--v33-ink); border-radius: 50%;
+  background: var(--v33-raised); box-shadow: 0 0 0 10px var(--v33-selected), 0 0 0 11px var(--v33-selected-ring);
+}
+.street-link-card {
+  display: flex; align-items: center; gap: var(--space-2); max-width: 300px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-sheet-border); border-radius: var(--radius-sm); background: var(--v33-sheet); color: var(--v33-ink);
+  box-shadow: var(--v33-shadow); white-space: nowrap;
+}
+.street-link-card > span { display: grid; min-width: 0; }
+.street-link-card b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.street-link-card small { color: var(--v33-muted); font-size: var(--text-sm); }
+.street-link-card .icon { flex: none; width: 18px; height: 18px; color: var(--v33-muted); }
+.street-link-here { text-align: center; justify-content: center; }
+.street-link-here small { color: var(--v33-accent); }
+.street-link-away .icon { color: var(--v33-status-live); }
+.street-link-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.street-link-chips span {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
+  background: var(--v33-sheet); color: var(--v33-ink); font-size: var(--text-sm); font-weight: var(--weight-strong);
+}
+.street-link-chips span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--v33-accent); }
+.street-link-chips span + span::before { background: var(--v33-status-live); }
+/* Phones (the board's mobile frame): the pin keeps the link's card and the linked world's; the chips span the view. */
+@media (max-width: 600px) {
+  .street-link-card { max-width: calc(100vw - 2 * var(--space-4)); padding: var(--space-1) var(--space-2); }
+  .street-link-card b { font-size: var(--text-sm); }
+  .street-link-here, .street-link-card small { display: none; }
+  .street-link-chips { width: calc(100% - 2 * var(--space-3)); justify-content: space-between; }
+}

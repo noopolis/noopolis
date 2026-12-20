@@ -9,9 +9,11 @@ import { Icon } from "@noopolis/ui/react";
 import { linkAllowed, type LinkEvery, type LinkReceipt, type WorldLink } from "../../simulation/live/index.ts";
 import {
   acceptLink, connectWeather, disconnectLink, formatSimClock, getSessionStats, linkSchedule, linkWorlds, OPEN_LINKS_EVENT, setLinkState, stopReceiving,
-  subscribeSessionStats, usePublishReceipts, useBuildSurface, useWorldLinks, type LinkSchedule,
+  subscribeSessionStats, usePublishReceipts, useWorldLinks, type LinkSchedule,
 } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
+import type { WorldLinkMarks } from "../../worlds/contract/index.ts";
+import { linkWhere, useLinkMarks } from "./link-map.ts";
 import { degrees, EVERY_LABEL, EVERY_SHORT, EVERY_WORD, linkMoment, windFrom } from "./link-sheet-model.ts";
 
 const SPEEDS: readonly LinkEvery[] = [15, 60, 360];
@@ -98,8 +100,8 @@ function Setup({ project, worlds }: { project: Society; worlds: readonly Society
 }
 
 // What the receiver got last, as its own clock played it and published it; never the sender's own tick, which runs apart.
-function Sent({ project, link, target, schedule, receipt, where }: { project: Society; link: WorldLink; target: string; schedule: LinkSchedule | null | undefined;
-  receipt: LinkReceipt | undefined; where?: string | undefined }): React.JSX.Element {
+function Sent({ project, link, target, schedule, receipt }: { project: Society; link: WorldLink; target: string; schedule: LinkSchedule | null | undefined;
+  receipt: LinkReceipt | undefined }): React.JSX.Element {
   if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {project.name} weather</em></div>;
   const index = receipt && schedule ? schedule.deliveries.findIndex((delivery) => delivery.sourceTick === receipt.sourceTick) : -1;
   const last = schedule?.deliveries[index], next = schedule?.deliveries[index + 1];
@@ -112,7 +114,7 @@ function Sent({ project, link, target, schedule, receipt, where }: { project: So
     <div>
       <em>Last sent · {at(last.minute)}</em>
       <small>Reads {project.name} weather · {next ? `Next update ${at(next.minute)}` : `Link covers the first ${Math.round(schedule.deliveries.length * link.every / 1440) || 1} days`}</small>
-      <b>{wind ?? "Calm"} wind sent to {target}{where ? ` (${where})` : ""}</b>
+      <b>{wind ?? "Calm"} wind sent to {target}</b>
     </div>
     {temperature && <strong data-link-temperature>{temperature}</strong>}
   </div>;
@@ -126,7 +128,7 @@ function Active({ project, link, target, where, allowed, receipt }: { project: S
       <span>{paused ? `Link paused · ${target} keeps its own weather` : allowed ? `Link active · Sending ${EVERY_WORD[link.every]} weather to ${target}`
         : `Waiting for ${target} to accept · No weather crosses yet`}</span></div>
     <Route from={project.name} every={link.every} to={where ? `${target} · ${where}` : target} />
-    <Sent project={project} link={link} target={target} schedule={schedule} receipt={allowed ? receipt : undefined} where={where} />
+    <Sent project={project} link={link} target={target} schedule={schedule} receipt={allowed ? receipt : undefined} />
     <div className="v33-link-row"><Icon name="check" /><span><b>One-way weather only</b><small>{target} cannot change anything in {project.name}</small></span></div>
     <div className="v33-link-row"><Icon name="check" /><span><b>{target} decides</b><small>Only {target} can allow or stop receiving</small></span></div>
     <footer>
@@ -168,8 +170,6 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
-  // A sheet of build mode when Add a system opened it: Done closes it, and closing it ends the mode.
-  useBuildSurface(true, close);
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent): void => { if (event.key === "Escape") { event.preventDefault(); close(); } };
     document.addEventListener("keydown", onKey);
@@ -182,6 +182,8 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   const allowed = !!(sending ?? receiving) && linkAllowed(state, (sending ?? receiving)!);
   const view = sending ? (sending.state === "paused" ? "Paused" : allowed ? "Active" : "Waiting")
     : receiving ? (!allowed ? "Request" : receiving.state === "paused" ? "Paused" : "Receiving") : "Setup";
+  // How far and which way the other world's city lies from this one (the board's distance chip).
+  const where = linkWhere(project, sending?.target ?? receiving?.source);
   const panel = (
     <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()}>
       <header>
@@ -191,8 +193,8 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
         <button type="button" className="v33-sys-icon" aria-label="Close Linked simulations" onClick={close}><Icon name="x" /></button>
       </header>
       <div className="v33-sys-body">
-        {sending ? <Active project={project} link={sending} target={name(sending.target)} allowed={allowed} receipt={state.received[sending.id]} />
-          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} allowed={allowed} />
+        {sending ? <Active project={project} link={sending} target={name(sending.target)} where={where} allowed={allowed} receipt={state.received[sending.id]} />
+          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} where={where} allowed={allowed} />
           : <Setup project={project} worlds={worlds.filter((world) => world.id !== project.id && hasWeather(world))} />}
       </div>
     </section>
@@ -201,8 +203,9 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
 }
 
 /** Mounts the sheet while it is open: Add a system's Shared weather opens it through one window event. */
-export function LinkSheetHost({ project }: { project: Society }): React.JSX.Element | null {
+export function LinkSheetHost({ project, onMarks }: { project: Society; onMarks(marks: WorldLinkMarks | null): void }): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false);
+  useLinkMarks(project, open, onMarks);
   usePublishReceipts(project);
   React.useEffect(() => {
     const show = (): void => setOpen(true);

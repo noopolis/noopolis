@@ -5,7 +5,7 @@ import * as React from "react";
 import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
-import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
+import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy, type WorldLinkMarks } from "../../worlds/contract/index.ts";
 import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, familyWriter, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
@@ -78,9 +78,16 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   }, []);
   const view = React.useRef(ui);
   view.current = ui;
+  // The open link's marks over the map, kept for every mount until the Linked simulations sheet takes them away.
+  const marks = React.useRef<WorldLinkMarks | null>(null);
+  const showMarks = React.useCallback((next: WorldLinkMarks | null) => {
+    marks.current = next;
+    current.current?.graph.linkMarks(next);
+  }, []);
   const register = React.useCallback((mount: Mounted | null) => {
     current.current = mount;
     mount?.graph.choosePlace(choice.current);
+    mount?.graph.linkMarks(marks.current);
     frameOnce(mount, view.current);
     onMount.current(mount);
   }, [frameOnce]);
@@ -103,7 +110,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
       current={() => current.current} />
     {!props.previewTitle && <WorldToolsDock project={project} ui={ui} />}
     {!props.previewTitle && <AddSystemHost project={project} />}
-    {!props.previewTitle && <LinkSheetHost project={project} />}
+    {!props.previewTitle && <LinkSheetHost project={project} onMarks={showMarks} />}
     {!props.previewTitle && <BridgeHost project={project} />}
     {!props.previewTitle && <StartOfferCard key={project.id} project={project} ui={ui} />}
   </>;

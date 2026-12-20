@@ -56,6 +56,16 @@ export interface PlaceChoice {
   pick(building: number): void;
 }
 
+// A link to another world, drawn on this world's map: a pin on this city's own map origin with its two cards, and a
+// dashed line from it toward the linked world, which lies off the map at its real bearing (degrees from north).
+export interface WorldLinkMarks {
+  here: { title: string; detail: string };
+  link: { title: string; detail: string };
+  away: { title: string; detail: string; bearing: number };
+  // What the link keeps apart, as chips along the bottom of the map.
+  chips: readonly string[];
+}
+
 export interface WorldView {
   draw(): void;
   resize(): void;
@@ -75,6 +85,8 @@ export interface WorldView {
   // Frames these places together on the whole world, opening none, in the part of the view between the pixels other
   // controls cover at its top and bottom; false when the view cannot (a place is open).
   frame?(ids: readonly string[], cover?: { top: number; bottom: number }): boolean;
+  // Draws a link to another world over the map, or removes it with null.
+  linkMarks?(marks: WorldLinkMarks | null): void;
   // Starts choosing a building on the map, or stops with null.
   choosePlace?(choice: PlaceChoice | null): void;
   // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.

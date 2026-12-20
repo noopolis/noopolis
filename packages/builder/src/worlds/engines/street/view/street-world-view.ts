@@ -30,6 +30,7 @@ import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
 import { streetFocusLock } from "./street-focus-lock.ts";
 import { streetDebug } from "./street-debug.ts";
+import { streetLinkMarks } from "./street-link-marks.ts";
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount, layoutReady?: Promise<void>): MountSteps {
@@ -72,6 +73,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const story = city.mapCity || skin === "metropolis" ? mountCityDirector({ pane, space, ui, project, city, follow, flight, shots, trackingPose, vehicles: () => live.vehicles(),
     camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf, tell: actions.tell, writer: actions.writer }) : undefined, director = story?.director;
   const halt = (): void => { if (shots.firstPerson) shots.escape(); tour?.stop(); director?.stop(); }; // anything else that moves the camera ends a tour
+  const linkMarks = streetLinkMarks(space, signal, ui, () => draw()); // a link to another world, drawn over the map
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     halt(); follow.stop(); tip.hide();
     const from = camera;
@@ -222,7 +224,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (moving) live.moveCamera();
     const zoom = zoomReadout(view.w * CITY_UNIT / view.scale, view.scale / worldFit);
     if (!view.perspective?.walkingTo && badge.dataset["zoomLevel"] !== zoom.level) Object.assign(badge, { textContent: zoom.text, title: zoom.title }).dataset["zoomLevel"] = zoom.level;
-    minimap?.update(view, follow.position());
+    minimap?.update(view, follow.position()); linkMarks.paint(view);
     tour?.ready();
   }
   function showLandmark(mark: Landmark): boolean {
@@ -381,7 +383,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       const { placeId, roomKey } = splitPlaceAnchor(id, k => places.has(k) || buildings.has(k) || districtViews.has(k) || k.startsWith("map/") || k.startsWith("underground/"));
       return openPlace(placeId, roomKey);
     },
-    memory: painter.memory, choosePlace: (choice) => chooser?.set(choice),
+    memory: painter.memory, choosePlace: (choice) => chooser?.set(choice), linkMarks: (marks) => { linkMarks.set(marks); draw(); },
     debug: () => (debugView ??= streetDebug({ project, ui, city, mesh, buildings, visits, live, pane, camera: () => camera, overlay: () => overlay, faded: () => fadedIds,
       surfaceAt: painter.surfaceAt, setScope, stop: () => { halt(); follow.stop(); flight.cancel(); tip.hide(); }, draw })),
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); director?.frame(frame); },
