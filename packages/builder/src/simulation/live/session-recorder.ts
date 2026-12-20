@@ -85,12 +85,9 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
         return;
       }
       const tail = runs[runs.length - 1]!;
+      // A jump keeps the tick it left: its frame is saved, so it stays selectable.
       if (tick === last + 1) tail[1] = tick;
-      else if (runs.length === 1 && tail[0] === tail[1]) {
-        // Jumping away from an unstepped opening frame discards that lone pre-seek tick.
-        runs = [[tick, tick]];
-        first = tick;
-      } else runs.push([tick, tick]);
+      else runs.push([tick, tick]);
       last = tick;
     },
     restore(tick) {

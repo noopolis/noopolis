@@ -131,6 +131,29 @@ test("the store's spans are runs of consecutive ticks, split by any tick missing
   assert.deepEqual(new RecordingStore().runs(), []);
 });
 
+test("each saved landing stays selectable through repeated jumps, before and after a restore", async () => {
+  const recorder = openSessionRecorder();
+  let world: MessagePort | undefined;
+  recorder.connect({ postMessage: (message: { port: MessagePort }) => { world = message.port; } });
+  try {
+    // Opened at 0, jumped to 13, to 35, stepped to 36, then jumped to 90.
+    for (const tick of [0, 13, 35, 36, 90]) {
+      world?.postMessage({ type: "add", tick: recorded(tick, 0) });
+      recorder.saw(tick);
+    }
+    const selectable = (): boolean[] => [0, 1, 12, 13, 14, 35, 36, 37, 89, 90].map((tick) => recorder.has(tick));
+    const expected = [true, false, false, true, false, true, true, false, false, true];
+    assert.deepEqual(selectable(), expected, "before the reload");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal((await recorder.read(13))?.frame.tick, 13);
+    await recorder.restore(90);
+    assert.deepEqual(selectable(), expected, "after the restore, the saved frame keys");
+  } finally {
+    world?.close();
+    recorder.dispose();
+  }
+});
+
 test("a reset before the restore's reply keeps the old spans out", async () => {
   const recorder = openSessionRecorder();
   let world: MessagePort | undefined;
