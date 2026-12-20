@@ -1,9 +1,9 @@
 // The one line an instrument reads now, for cards and settings: a real value in its unit, or why there is none.
 import * as React from "react";
 import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "../shared/index.ts";
-import type { SpendView } from "./payment-spending.ts";
+import type { SpendView } from "../shared/index.ts";
 import { STRESS_MODEL, stressOf } from "../shared/index.ts";
-import type { SpreadView } from "./spread-view.ts";
+import type { SpreadView } from "../shared/index.ts";
 import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "../shared/index.ts";
 
 /** Why an instrument has no reading: zero is a reading, so this is only for nothing measured. */

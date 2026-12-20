@@ -3,7 +3,7 @@
 import * as React from "react";
 import { readPayments } from "../shared/index.ts";
 import type { PlaceReadingStore } from "../shared/index.ts";
-import { SpendingLedger } from "./payment-spending.ts";
+import { SpendingLedger } from "../shared/index.ts";
 
 export const POLL_MS = 1000;
 

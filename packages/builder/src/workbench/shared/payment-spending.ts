@@ -3,7 +3,7 @@
 // order, forgets everything when the run changes or the page says to start over, shows only the latest session, and counts
 // a payment id once however often it is read again.
 import type { Payment } from "@noopolis/model";
-import type { Reading } from "../shared/index.ts";
+import type { Reading } from "./instrument-readings.ts";
 
 /** The reader's page (workbench/shared session-payments.ts), as this ledger needs it. */
 export interface PaymentsPage { run: string; banking: boolean; payments: readonly Payment[]; next: number; /** The session the world is in now (explicit, so a rewind with no sale since still counts). */ session: number }

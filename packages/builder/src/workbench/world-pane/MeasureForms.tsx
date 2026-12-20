@@ -6,8 +6,8 @@ import { SAMPLE_WINDOW, sampledWindow, seriesOf, type InstrumentKind, type Place
 import { CASE_LEVELS, HEALTH_THRESHOLDS, MIN_GROUP, SYMPTOMS, type InstrumentOptions } from "../shared/index.ts";
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
-import type { SpendView } from "./payment-spending.ts";
-import type { SpreadView } from "./spread-view.ts";
+import type { SpendView } from "../shared/index.ts";
+import type { SpreadView } from "../shared/index.ts";
 import { SpreadProof } from "./SpreadProof.tsx";
 import { scopeArt, scopesOf, type Scope } from "../shared/index.ts";
 

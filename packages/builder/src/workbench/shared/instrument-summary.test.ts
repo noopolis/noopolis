@@ -22,10 +22,10 @@ describe("per-arm summaries", () => {
     const short = summarizeArms([arm("a", [10, 11, 12, 13]), arm("b", [10, 11, 12])], HOME);
     assert.equal(armsMatched(short), false);
     const bare = summarizeArms([arm("a", [10, 11, 12, 13]), arm("b", [10, 11, 12, 13], false), { id: "c", store: undefined }], HOME);
-    assert.equal(bare[0].coverage, "full");
-    assert.equal(bare[1].coverage, "partial");
-    assert.ok(bare[1].coverage !== "none" && bare[1].missing.includes("mood") && bare[1].missing.includes("stress"));
-    assert.equal(bare[2].coverage, "none");
+    const [first, second, third] = bare;
+    assert.equal(first?.coverage, "full");
+    assert.ok(second?.coverage === "partial" && second.missing.includes("mood") && second.missing.includes("stress"));
+    assert.equal(third?.coverage, "none");
     assert.equal(armsMatched(bare), true, "an arm with no readings does not decide the window, it is flagged on its own");
   });
 });

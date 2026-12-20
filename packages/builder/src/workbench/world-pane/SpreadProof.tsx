@@ -2,7 +2,7 @@
 // recorded, each with its time and place. A receipt says the world put the message in front of a resident (a TV on at home,
 // a chat read at a place). It does not say they paid attention, and the card never claims it.
 import * as React from "react";
-import type { SpreadRow, SpreadView } from "./spread-view.ts";
+import type { SpreadRow, SpreadView } from "../shared/index.ts";
 
 const clock = (minute: number): string => {
   const whole = Math.floor(minute + 1e-6), day = Math.floor(whole / 1440), m = whole % 1440;

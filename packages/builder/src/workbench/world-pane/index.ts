@@ -7,4 +7,4 @@ export { WorldToolsDock, type WorldToolsDockProps } from "./WorldToolsDock.tsx";
 export { WorldBuilderDrawer, WorldBuilderToggle, type PersistDraft } from "./WorldBuilder.tsx";
 // What a run measured, as plain numbers: per branch of a what-if, and how far a scheduled bulletin spread.
 export { summarizeRun, type RunMeasures } from "../shared/index.ts";
-export { messageSpread, type BulletinSpread, type LedgerEvent, type SpreadReport } from "./message-spread.ts";
+export { messageSpread, type BulletinSpread, type LedgerEvent, type SpreadReport } from "../shared/index.ts";

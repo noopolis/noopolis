@@ -134,3 +134,7 @@ export * from "./instrument-vitals.ts";
 export * from "./instrument-reports.ts";
 export * from "./instrument-scopes.ts";
 export * from "./instrument-summary.ts";
+export * from "./payment-spending.ts";
+export * from "./message-spread.ts";
+export * from "./spread-view.ts";
+export * from "./instrument-arms.ts";
