@@ -7,8 +7,8 @@ import { areasOn } from "./city-map-area.ts";
 import type { City } from "./city-registry.ts";
 import { findCityById } from "./city-registry.ts";
 
-const area = (id: string, late?: boolean, outer?: boolean): CityArea =>
-  ({ id, role: "landmark", name: id, ring: [], at: [0, 0], ...(late && { late }), ...(outer && { outer }) });
+const area = (id: string, late?: boolean, outer?: boolean, stage?: string): CityArea =>
+  ({ id, role: "landmark", name: id, ring: [], at: [0, 0], ...(late && { late }), ...(outer && { outer }), ...(stage && { stage }) });
 const city = { areas: [area("base"), area("added", true)] } as unknown as City;
 const outerCity = { areas: [area("base"), area("added", true), area("far", true, true)] } as unknown as City;
 const ids = (list: readonly CityArea[]): string[] => list.map((a) => a.id);
@@ -36,15 +36,22 @@ test("Rome's Caelian district and landmarks are late and outer, its Aventine row
   assert.ok(outer.every((a) => a.late), "an outer row is also late, so a map cut to its core drops it");
   assert.ok(outer.some((a) => a.id === "caelian-district" && a.role === "district"));
   assert.ok(outer.some((a) => a.id === "lateran-basilica") && outer.some((a) => a.id === "porta-capena"));
-  assert.equal(outer.length, 28);
+  assert.equal(outer.length, 29, "the Caelian's 28 outer rows plus esquiline-district");
   assert.ok(!rome.areas.some((a) => a.outer && a.id.startsWith("aventine")), "no Aventine row is outer");
 });
 
-test("Rome's Aventine district and landmarks are all late, and its base areas are not", () => {
+test("a staged area is held only when the map's districts list includes its stage", () => {
+  const staged = { areas: [area("base"), area("eq", true, false, "esquiline")] } as unknown as City;
+  const core: [number, number, number, number] = [0, 10, 0, 10];
+  assert.deepEqual(ids(areasOn(staged, { bounds: [0, 10, 0, 20], core, districts: ["esquiline"] })), ["base", "eq"]);
+  assert.deepEqual(ids(areasOn(staged, { bounds: [0, 10, 0, 20], core })), ["base"]);
+});
+
+test("Rome's Aventine, Caelian and Esquiline rows are late, and its base areas are not", () => {
   const rome = findCityById("rome")!;
   const late = rome.areas.filter((a) => a.late);
   assert.ok(late.some((a) => a.id === "aventine" && a.role === "district"));
   assert.ok(late.some((a) => a.id === "porta-ostiensis"));
-  assert.equal(late.length, 47 + 28, "the Aventine's 47 late rows and the Caelian's 28");
+  assert.equal(late.length, 47 + 28 + 17, "the Aventine's 47, Caelian's 28 and Esquiline's 17 late rows");
   assert.ok(!late.some((a) => a.id === "extent" || a.id === "pantheon"));
 });

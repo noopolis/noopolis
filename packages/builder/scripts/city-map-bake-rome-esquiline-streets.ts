@@ -2,9 +2,12 @@
 // Forma Urbis Romae Tavole 23, 29 and 30 (Public Domain). Every row is tagged `esquiline: true` so ROME_HIDE_ESQUILINE=1
 // leaves them out and the earlier districts stay byte-identical to 3cde772c0.
 import type { CityProjection } from "@noopolis/model";
+import type { CoverKind, WayKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
-import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
+
+interface EsquilineCover { kind: CoverKind; name?: string; rings: P[][]; esquiline: true }
+interface EsquilineWay { kind: WayKind; name?: string; widthM?: number; fabric?: "insula" | "domus"; points: P[]; esquiline: true }
 
 export interface EsquilineAnchors {
   colSouth: P;
@@ -18,8 +21,8 @@ export interface EsquilineAnchors {
 }
 
 /** Open squares and gardens added for Esquiline Part A (Porticus Liviae garden court). */
-export function buildEsquilineCovers(proj: CityProjection): RawCover[] {
-  const sq = (lat: number, lon: number, w: number, d: number, deg: number, kind: RawCover["kind"], name?: string): RawCover => {
+export function buildEsquilineCovers(proj: CityProjection): EsquilineCover[] {
+  const sq = (lat: number, lon: number, w: number, d: number, deg: number, kind: CoverKind, name?: string): EsquilineCover => {
     const [x, z] = proj.project(lat, lon);
     return { kind, ...(name && { name }), rings: [rectRing(x, z, w, d, deg)], esquiline: true };
   };
@@ -29,9 +32,9 @@ export function buildEsquilineCovers(proj: CityProjection): RawCover[] {
 }
 
 /** Lanciani Tavole 23, 29 and 30 streets of the Colosseum valley, Oppian terrace and Subura. */
-export function buildEsquilineWays(proj: CityProjection, a: EsquilineAnchors): RawWay[] {
+export function buildEsquilineWays(proj: CityProjection, a: EsquilineAnchors): EsquilineWay[] {
   const p = (lat: number, lon: number): P => proj.project(lat, lon);
-  const way = (kind: RawWay["kind"], name: string | undefined, widthM: number, points: P[], fabric?: RawWay["fabric"]): RawWay =>
+  const way = (kind: WayKind, name: string | undefined, widthM: number, points: P[], fabric?: "insula" | "domus"): EsquilineWay =>
     ({ kind, ...(name && { name }), widthM, points, ...(fabric && { fabric }), esquiline: true });
 
   const archConstN = p(41.88995, 12.49065);
