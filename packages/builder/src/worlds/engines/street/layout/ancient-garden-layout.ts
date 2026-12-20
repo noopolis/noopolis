@@ -117,10 +117,11 @@ function placeAttestedPlant(input: GardenInput, ap: AttestedPlant, rand: () => n
     for (const ln of lanes) {
       if (!overlaps(ln, around(p, radius))) continue;
       const [ll, lr, la, lb] = ln;
-      const cands: Point2[] = [
+      const raw: Point2[] = [
         [ll - radius - .05, p[1]], [lr + radius + .05, p[1]],
         [p[0], la - radius - .05], [p[0], lb + radius + .05],
-      ].filter(([x, z]) => x >= cl && x <= cr && z >= ca && z <= cb);
+      ];
+      const cands = raw.filter(([x, z]) => x >= cl && x <= cr && z >= ca && z <= cb);
       cands.sort((u, v) => Math.hypot(u[0] - p[0], u[1] - p[1]) - Math.hypot(v[0] - p[0], v[1] - p[1]));
       if (cands[0]) p = cands[0];
     }
