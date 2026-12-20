@@ -43,6 +43,15 @@ export interface AttestedFeature {
   size?: [number, number];
 }
 
+export interface AttestedPlant {
+  id: string;
+  species: Species;
+  anchor: Anchor;
+  provenance: Provenance;
+  record?: GardenRecord;
+  staked?: boolean;
+}
+
 export interface DoorSpot { id: string; at: Point2; width: number }
 export interface GardenInput {
   /** House plot id plus the space id, e.g. r6-i16-p7/f. */
@@ -60,6 +69,8 @@ export interface GardenInput {
   compass: Record<Side, Point2>;
   doors: DoorSpot[];
   features: AttestedFeature[];
+  /** Individual plants placed at recorded root-cavity locations (e.g. Polybius NW fig and edge cavities). */
+  attestedPlants?: readonly AttestedPlant[];
   /** Optional attested planting provenance (e.g. Jashemski root cavities) overriding the default analogy basis. */
   plantingProvenance?: Provenance;
   /** When true, do not synthesize an unattested pool even in a wealthy court. */
@@ -81,7 +92,7 @@ export interface Bed {
 export interface Plant {
   id: string; bed: string; species: Species; cls: PlantClass; at: Point2; radius: number; height: number;
   /** Bare trunk height: the eye-level view passes under the crown. */
-  trunk: number; provenance: Provenance;
+  trunk: number; staked?: boolean; provenance: Provenance;
 }
 export interface Path { id: string; rect: Rect; kind: "walk" | "lane" | "ring" | "gutter" | "cross"; provenance: Provenance }
 export interface Basin { id: string; rect: Rect; rim: number; provenance: Provenance; record?: GardenRecord }

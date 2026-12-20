@@ -1,10 +1,11 @@
 // Attested garden features and Jashemski planting records for documented Pompeii houses beyond the Golden Cupids.
 // Every record carries the 11 archaeology standard fields; restricted sources (PiP, Jashemski, Venner) are read for
 // facts and measurements only, never traced or copied.
-import type { AttestedFeature, GardenRecord, Provenance } from "./ancient-garden-types.ts";
+import type { AttestedFeature, AttestedPlant, GardenRecord, Provenance } from "./ancient-garden-types.ts";
 
 const NONE = "not recorded in the sources read";
 const att = (source: string, note?: string): Provenance => ({ basis: "attested", source, ...(note && { note }) });
+const recon = (source: string, note: string): Provenance => ({ basis: "reconstructed", source, note });
 const rec = (
   context: string,
   r: Partial<GardenRecord> & Pick<GardenRecord, "object" | "location" | "source" | "uncertainty">,
@@ -26,38 +27,40 @@ export const VETTII_FEATURES: readonly AttestedFeature[] = [
       surviving: "Preserved in situ", repairs: "Redesigned in the final decades before AD 79", source: "PiP VI.15.1; Mau 1899 ch. 40",
       uncertainty: "Exact pipe routing under beds is reconstructed" }) }),
   feat({ id: "vettii-basin-main", kind: "pool", anchor: { centre: true }, size: [6.4, 2.2],
-    prov: att("P-LOD space r6-i15-p1-space-l (CC BY); Mau 1899 ch. 40; PiP VI.15.1", "fountain garden with marble basins and water jets; combined central basin size reconstructed"),
-    record: rec(VETTII_CTX, { object: "Marble fountain basins of the peristyle water display", location: "Central axis and perimeter water channels of peristyle l",
+    prov: recon("P-LOD space r6-i15-p1-space-l (CC BY); Mau 1899 ch. 40; PiP VI.15.1", "8 perimeter marble basins attested; simplified here as a central fountain basin (size and placement reconstructed)"),
+    record: rec(VETTII_CTX, { object: "Marble fountain basins of the peristyle water display", location: "8 marble basins attested in perimeter channel; simplified as central basin",
       scale: "Combined basin drawn 6.4 by 2.2 m; 8 perimeter basins attested in sources", pose: "Fed by lead pipes and statuette jets",
       surviving: "Marble basins preserved in situ", repairs: "Post-62 CE Fourth Style redesign", source: "P-LOD r6-i15-p1-space-l; Mau 1899 ch. 40; PiP VI.15.1",
-      uncertainty: "Individual perimeter basin coordinates are simplified to the central fountain footprint" }) }),
+      uncertainty: "Simplified to one central basin; individual perimeter basin coordinates are reconstructed" }) }),
   ...([
-    ["vettii-putto-nw", "N", .25, "boy", "Bronze/marble fountain statuette (putto/cupid with water jet)", "North colonnade edge, west bay"],
-    ["vettii-putto-ne", "N", .75, "boy", "Bronze/marble fountain statuette (putto/cupid with water jet)", "North colonnade edge, east bay"],
-    ["vettii-satyr-sw", "S", .25, "boy", "Marble fountain statuette (satyr/Bacchus figure)", "South colonnade edge, west bay"],
-    ["vettii-satyr-se", "S", .75, "boy", "Marble fountain statuette (satyr/Bacchus figure)", "South colonnade edge, east bay"],
-    ["vettii-table-w", "W", .5, "table", "Marble garden table (mensa) on carved supports", "West side of peristyle garden"],
-    ["vettii-table-e", "E", .5, "table", "Marble garden table (mensa) on carved supports", "East side of peristyle garden"],
-  ] as const).map(([id, side, t, shape, object, location]) => feat({
+    ["vettii-putto-nw", "N", .25, "boy", "Bronze/marble fountain statuette (putto/cupid with water jet)", "North colonnade edge, west bay", true],
+    ["vettii-putto-ne", "N", .75, "boy", "Bronze/marble fountain statuette (putto/cupid with water jet)", "North colonnade edge, east bay", true],
+    ["vettii-satyr-sw", "S", .25, "boy", "Marble fountain statuette (satyr/Bacchus figure)", "South colonnade edge, west bay", true],
+    ["vettii-satyr-se", "S", .75, "boy", "Marble fountain statuette (satyr/Bacchus figure)", "South colonnade edge, east bay", true],
+    ["vettii-table-w", "W", .5, "table", "Marble garden table (mensa)", "West side of peristyle garden", false],
+    ["vettii-table-e", "E", .5, "table", "Marble garden table (mensa)", "East side of peristyle garden", false],
+  ] as const).map(([id, side, t, shape, object, location, isAtt]) => feat({
     id, kind: shape === "table" ? "table" : "statuette", shape, anchor: { side, t, inset: .75 },
-    prov: att("P-LOD r6-i15-p1-space-l (CC BY); Mau 1899 ch. 40; PiP VI.15.1", "existence attested (12 fountain statuettes and marble tables); exact bay reconstructed"),
+    prov: isAtt
+      ? att("P-LOD r6-i15-p1-space-l (CC BY); Mau 1899 ch. 40; PiP VI.15.1", "12 fountain statuettes (2 bronze, 10 marble) attested between columns; exact bay reconstructed")
+      : recon("Secondary garden descriptions (not verified in open primary sources read)", "garden table placement reconstructed"),
     record: rec(VETTII_CTX, { object, location, material: shape === "table" ? "marble" : "marble and bronze",
-      scale: shape === "table" ? "Table about 1.1 by 0.6 m" : "Statuette on low base, about 1.1 m", pose: shape === "table" ? "Rectangular slab on monopodia" : "Standing fountain figure",
-      surviving: "Originals conserved / casts on site", source: "P-LOD r6-i15-p1-space-l; Mau 1899 ch. 40; PiP VI.15.1",
-      uncertainty: "Representative subset of the 12 attested statuettes; exact intercolumnar spots reconstructed" }),
+      scale: shape === "table" ? "Table about 1.1 by 0.6 m" : "Statuette on low base, about 1.1 m", pose: shape === "table" ? "Rectangular slab on supports" : "Standing fountain figure",
+      surviving: isAtt ? "Originals conserved / casts on site" : NONE, source: "P-LOD r6-i15-p1-space-l; Mau 1899 ch. 40; PiP VI.15.1",
+      uncertainty: isAtt ? "Representative subset of 12 attested statuettes; exact bay reconstructed" : "Not verified in open primary sources read; reconstructed" }),
   })),
 ];
 
 // --- House of the Faun (VI.12.2, P-LOD r6-i12-p2, peristyles 36 and 39) ---
-const FAUN36_CTX = "First Ionic peristyle 36, House of the Faun (VI.12.2), Pompeii";
+const FAUN36_CTX = "First peristyle 36, House of the Faun (VI.12.2), Pompeii";
 const FAUN39_CTX = "Great Doric peristyle garden 39 (inside portico 40), House of the Faun (VI.12.2), Pompeii";
 export const FAUN_36_FEATURES: readonly AttestedFeature[] = [
   feat({ id: "faun36-gutter", kind: "gutter", anchor: { centre: true },
-    prov: att("PiP VI.12.2; Jashemski 1993 Vol. II: tufa/stone rainwater gutter around the Ionic peristyle"),
-    record: rec(FAUN36_CTX, { object: "Perimeter rainwater gutter", location: "Inside the 28-column Ionic colonnade of peristyle 36",
+    prov: att("PiP VI.12.2; Jashemski 1993 Vol. II: tufa/stone rainwater gutter around the first peristyle"),
+    record: rec(FAUN36_CTX, { object: "Perimeter rainwater gutter", location: "Inside the 28-column colonnade of peristyle 36",
       material: "Nuceria tufa and stone channel", scale: "Drawn .16 m inside colonnade", pose: "Continuous perimeter channel",
       surviving: "Preserved in situ", repairs: "Peristyle undergoing repairs in AD 79 (PiP VI.12.2)", source: "PiP VI.12.2; Jashemski 1993 Vol. II",
-      uncertainty: "Exact gutter width reconstructed" }) }),
+      uncertainty: "Exact gutter width reconstructed; sources differ on Ionic vs Doric order" }) }),
   feat({ id: "faun36-fountain", kind: "pool", anchor: { centre: true }, size: [3.2, 2.2],
     prov: att("Jashemski 1993 Vol. II; PiP VI.12.2", "central marble fountain basin attested; exact rim size reconstructed"),
     record: rec(FAUN36_CTX, { object: "Central marble fountain basin", location: "Centre of First Peristyle 36, aligned before the Alexander Exedra 37",
@@ -78,11 +81,11 @@ export const FAUN_39_FEATURES: readonly AttestedFeature[] = [
 const CEII_CTX = "Walled viridarium h, House of the Ceii (I.6.15), Pompeii";
 export const CEII_FEATURES: readonly AttestedFeature[] = [
   feat({ id: "ceii-gutter", kind: "gutter", anchor: { centre: true },
-    prov: att("Jashemski 1993 Vol. II; PiP I.6.15", "rainwater gutter along east and south edges draining to cistern; four-sided ring simplified"),
+    prov: recon("Jashemski 1993 Vol. II; PiP I.6.15", "rainwater gutter along east and south edges draining to cistern; four-sided ring simplified"),
     record: rec(CEII_CTX, { object: "Rainwater drainage gutter to cistern", location: "East and south edges of viridarium h",
       material: "plastered masonry channel", scale: "Drawn .16 m along court edge", pose: "Draining into household cistern",
       surviving: "Preserved in situ alongside the paradeisos and Nilotic wall frescoes", source: "Jashemski 1993 Vol. II; PiP I.6.15",
-      uncertainty: "North and west gutter segments are simplified in the kit; wall frescoes not separately modelled" }) }),
+      uncertainty: "North and west gutter segments simplified; wall frescoes not separately modelled" }) }),
   feat({ id: "ceii-dove", kind: "statuette", shape: "dog-bird", anchor: { side: "N", t: .5, inset: .7 },
     prov: { basis: "hypothesis", source: "Jashemski 1993 Vol. II; PiP I.6.15", note: "marble dove (0.29 m) found in adjacent kitchen, proposed as garden fixture; garden spot is a hypothesis" },
     record: rec(CEII_CTX, { object: "Small marble dove statuette (0.29 m)", location: "Found in adjacent kitchen; placed on north side of viridarium h as hypothesis",
@@ -91,19 +94,57 @@ export const CEII_FEATURES: readonly AttestedFeature[] = [
 ];
 
 // --- House of Julius Polybius (IX.13.1-3, P-LOD r9-i13-p1, peristyle cc) ---
-export const POLYBIUS_PLANTING: Provenance = {
-  basis: "attested",
-  source: "Jashemski 1973 excavation, Gardens of Pompeii Vol. I-II; PiP IX.13.1-3",
-  note: "root cavities and stake cavities of fig trees (Ficus carica), an olive tree and fruit trees, with mounded irrigation basins and wall fixings",
-};
-const POLYBIUS_CTX = "Peristyle garden cc, House of Julius Polybius (IX.13.1-3), Pompeii";
+// Open source quoting Jashemski's memoir (PiP IX.13.3 p. 18, digs 1964 and 1966, photos 1972-73):
+// one large root cavity in the NW corner (fig, Ficus carica), five more large root cavities, a row of small
+// cavities on the east and south edges, stake holes and four-holed terracotta planting pots. Only fig is identified.
+const POLY_SRC = "Jashemski digs 1964 and 1966 (photos 1972-73), memoir quoted in PiP IX.13.3 p. 18";
+const POLY_CTX = "Peristyle garden cc, House of Julius Polybius (IX.13.1-3), Pompeii";
 export const POLYBIUS_FEATURES: readonly AttestedFeature[] = [
   feat({ id: "polybius-gutter", kind: "gutter", anchor: { centre: true },
-    prov: att("Jashemski 1973; PiP IX.13.1-3: peristyle drainage gutter framing the undisturbed fruit-tree garden"),
-    record: rec(POLYBIUS_CTX, { object: "Peristyle drainage gutter", location: "Around peristyle cc",
+    prov: att(POLY_SRC, "peristyle drainage gutter framing the excavated garden"),
+    record: rec(POLY_CTX, { object: "Peristyle drainage gutter", location: "Around peristyle cc", date: "AD 79 state; dug 1964 and 1966",
       material: "masonry channel", scale: "Drawn .16 m inside colonnade", pose: "Continuous perimeter channel",
-      surviving: "Excavated cleanly from undisturbed AD 79 lapilli (1973)", source: "Jashemski 1973; PiP IX.13.1-3",
-      uncertainty: "Exact tree coordinates simplified to orchard bed layout; species (fig, olive, fruit trees) attested by root casts" }) }),
+      surviving: "Excavated 1964 and 1966, photographed 1972-73", source: POLY_SRC,
+      uncertainty: "Exact gutter profile reconstructed" }) }),
+];
+export const POLYBIUS_PLANTS: readonly AttestedPlant[] = [
+  {
+    id: "polybius-fig-nw", species: "fig", anchor: { corner: "NW", inset: 1.5 }, staked: true,
+    provenance: att(POLY_SRC, "large root cavity in NW corner identified as fig (Ficus carica); stake holes attested"),
+    record: rec(POLY_CTX, { object: "Fig tree (Ficus carica) root cavity with stake holes", location: "North-west corner of peristyle cc",
+      date: "AD 79 state; dug 1964 and 1966", material: "root cavity cast", scale: "Large tree cavity", pose: "Staked fruit tree",
+      surviving: "Root cavity cast and stake holes recorded 1964/1966", source: POLY_SRC,
+      uncertainty: "Exact corner inset and canopy height reconstructed; NW position and fig species attested" }),
+  },
+  ...([
+    ["polybius-cavity-1", { side: "N", t: .62, inset: 2.2 }, true],
+    ["polybius-cavity-2", { centre: true, dx: -1.4, dz: -.6 }, false],
+    ["polybius-cavity-3", { centre: true, dx: 1.5, dz: 1.0 }, true],
+    ["polybius-cavity-4", { side: "W", t: .38, inset: 2.0 }, false],
+    ["polybius-cavity-5", { side: "S", t: .58, inset: 2.2 }, false],
+  ] as const).map(([id, anchor, staked]) => ({
+    id, species: "pomegranate" as const, anchor, staked,
+    provenance: att(POLY_SRC, "large root cavity position attested (five additional large cavities); species not identified (reconstructed canopy)"),
+    record: rec(POLY_CTX, { object: "Large tree root cavity (unidentified species)", location: "Open court of peristyle cc",
+      date: "AD 79 state; dug 1964 and 1966", material: "root cavity cast", scale: "Large tree cavity", pose: staked ? "Staked tree" : "Free-standing tree",
+      surviving: "Five large cavities recorded beside the NW fig", source: POLY_SRC,
+      uncertainty: "Cavity count attested; species unidentified (drawn as reconstructed fruit-tree canopy) and exact coordinates inferred" }),
+  })),
+  ...([
+    ["polybius-edge-e1", { side: "E", t: .25, inset: 1.0 }],
+    ["polybius-edge-e2", { side: "E", t: .5, inset: 1.0 }],
+    ["polybius-edge-e3", { side: "E", t: .75, inset: 1.0 }],
+    ["polybius-edge-s1", { side: "S", t: .25, inset: 1.0 }],
+    ["polybius-edge-s2", { side: "S", t: .5, inset: 1.0 }],
+    ["polybius-edge-s3", { side: "S", t: .75, inset: 1.0 }],
+  ] as const).map(([id, anchor]) => ({
+    id, species: "myrtle" as const, anchor,
+    provenance: att(POLY_SRC, "row of small root cavities on east and south edges with stake holes and four-holed terracotta pots; species reconstructed"),
+    record: rec(POLY_CTX, { object: "Small root cavity and four-holed terracotta planting pot", location: "East and south edges of peristyle cc",
+      date: "AD 79 state; dug 1964 and 1966", material: "root cavity and terracotta pot with four holes", scale: "Small shrub cavity",
+      pose: "Planted along perimeter edge", surviving: "Row of small cavities and four-holed pots recorded", source: POLY_SRC,
+      uncertainty: "East/south edge row attested; species unidentified (reconstructed as low shrub)" }),
+  })),
 ];
 
 // --- Garden of the Fugitives (I.21.2, P-LOD r1-i21-p2, space 12) ---
@@ -153,28 +194,28 @@ export const QUARTIO_LOWER_FEATURES: readonly AttestedFeature[] = [
       source: "PiP II.2.2; Jashemski 1993 Vol. II", uncertainty: "Exact findspot reconstructed" }) }),
 ];
 
-// --- Praedia of Julia Felix (II.4.3, P-LOD r2-i4-p3, space 8) ---
+// --- Praedia of Julia Felix (II.4.3, P-LOD r2-i4-p3, peristyle park 9) ---
 export const JULIA_FELIX_PLANTING: Provenance = {
   basis: "attested",
   source: "Jashemski 1979, 1993 Vol. II (II.4.3)",
   note: "post-62 CE leisure and orchard garden (pomegranate, fig and ornamental plantings) around the central euripus",
 };
-const JF_CTX = "Peristyle garden 8, Praedia of Julia Felix (II.4.3), Pompeii";
+const JF_CTX = "Great peristyle garden 9, Praedia of Julia Felix (II.4.3), Pompeii";
 export const JULIA_FELIX_FEATURES: readonly AttestedFeature[] = [
-  feat({ id: "jf-euripus", kind: "pool", anchor: { centre: true }, size: [7.5, 1.8],
-    prov: att("PiP II.4.3; Jashemski 1993 Vol. II", "central ornamental euripus canal attested; fitted to P-LOD court 8"),
-    record: rec(JF_CTX, { object: "Central euripus fishpond canal", location: "Central axis of garden 8",
-      material: "marble-lined masonry", scale: "Drawn 7.5 by 1.8 m to fit court 8", pose: "Long axial water canal",
+  feat({ id: "jf-euripus", kind: "pool", anchor: { centre: true }, size: [24, 3.2],
+    prov: att("PiP II.4.3; Jashemski 1993 Vol. II", "central ornamental euripus canal attested; fitted to P-LOD peristyle 9"),
+    record: rec(JF_CTX, { object: "Central euripus fishpond canal", location: "Central axis of great peristyle garden 9",
+      material: "marble-lined masonry", scale: "Drawn 24 by 3.2 m to fit peristyle 9 opening", pose: "Long axial water canal",
       surviving: "Preserved in situ", repairs: "Post-62 CE commercial bath and rental conversion (painted rental notice)", source: "PiP II.4.3; Jashemski 1993 Vol. II",
       uncertainty: "Bridges and small niches simplified" }) }),
   feat({ id: "jf-statue-1", kind: "statuette", shape: "boy", anchor: { poolEnd: -1 },
     prov: att("PiP II.4.3; MANN: marble and terracotta statuettes from the euripus garden", "existence attested; spot past canal end reconstructed"),
-    record: rec(JF_CTX, { object: "Marble/terracotta garden statuette", location: "Euripus garden 8",
+    record: rec(JF_CTX, { object: "Marble/terracotta garden statuette", location: "Great euripus garden 9",
       material: "marble and terracotta", scale: "Drawn 1.2 m on plinth", pose: "Standing figure", surviving: "Naples Archaeological Museum",
       source: "PiP II.4.3; Jashemski 1993 Vol. II", uncertainty: "Exact placement along the canal is reconstructed" }) }),
   feat({ id: "jf-statue-2", kind: "statuette", shape: "dog-bird", anchor: { poolEnd: 1 },
     prov: att("PiP II.4.3; MANN: marble and terracotta statuettes from the euripus garden", "existence attested; spot past canal end reconstructed"),
-    record: rec(JF_CTX, { object: "Garden sculpture near the euripus", location: "Euripus garden 8",
+    record: rec(JF_CTX, { object: "Garden sculpture near the euripus", location: "Great euripus garden 9",
       material: "marble", scale: "Drawn 0.8 m on plinth", pose: "Sculpture group", surviving: "Naples Archaeological Museum",
       source: "PiP II.4.3; Jashemski 1993 Vol. II", uncertainty: "Exact placement along the canal is reconstructed" }) }),
 ];

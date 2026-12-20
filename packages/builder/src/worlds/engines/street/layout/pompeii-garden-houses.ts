@@ -4,8 +4,9 @@
 // kitchen gardens, never rich ornament; SE Region I/II open plots reflect post-62 CE agricultural reuse).
 import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { courtOpening, type HouseRoom } from "./ancient-house-plan.ts";
+import { fallbackCourtOpening } from "./ancient-garden-geometry.ts";
 import type {
-  AttestedFeature, CropKind, DoorSpot, GardenInput, GardenMode, Provenance, Rect, Side, Wealth,
+  AttestedFeature, AttestedPlant, CropKind, DoorSpot, GardenInput, GardenMode, Provenance, Rect, Side, Wealth,
 } from "./ancient-garden-types.ts";
 import { POMPEII_HOSPITIA_SPECS } from "./pompeii-food-trade-data.ts";
 import {
@@ -14,7 +15,7 @@ import {
 import {
   CEII_FEATURES, FAUN_36_FEATURES, FAUN_39_FEATURES, FOUNTAIN_HOUSE_FEATURES, FUGITIVES_PERGOLA, FUGITIVES_PLANTING,
   JULIA_FELIX_FEATURES, JULIA_FELIX_PLANTING, LUCRETIUS_FEATURES, MENANDER_FEATURES, POLYBIUS_FEATURES,
-  POLYBIUS_PLANTING, QUARTIO_LOWER_FEATURES, QUARTIO_PLANTING, QUARTIO_UPPER_FEATURES, VETTII_FEATURES,
+  POLYBIUS_PLANTS, QUARTIO_LOWER_FEATURES, QUARTIO_PLANTING, QUARTIO_UPPER_FEATURES, VETTII_FEATURES,
 } from "./pompeii-garden-records-more.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
 
@@ -22,6 +23,7 @@ export const GOLDEN_CUPIDS = "r6-i16-p7";
 
 export interface GardenSpec {
   wealth: Wealth; mode: GardenMode; cropKind?: CropKind; seed: string; features?: readonly AttestedFeature[];
+  attestedPlants?: readonly AttestedPlant[];
   plantingProvenance?: Provenance; noGeneratedPool?: boolean;
   apron?: { side: Side; depth: number; provenance?: Provenance };
   compass?: GardenInput["compass"];
@@ -68,9 +70,9 @@ export const GARDEN_SPECS: Readonly<Record<string, Readonly<Record<string, Garde
   },
   "r9-i13-p1": {
     cc: {
-      wealth: "comfortable", mode: "reused", cropKind: "orchard", seed: "polybius-cc", features: POLYBIUS_FEATURES,
-      plantingProvenance: POLYBIUS_PLANTING, noGeneratedPool: true,
-      note: "House of Julius Polybius (IX.13.1-3): Jashemski 1973 root cavities of fig, olive and fruit trees with stake props and mounded irrigation rings.",
+      wealth: "comfortable", mode: "reused", seed: "polybius-cc", features: POLYBIUS_FEATURES,
+      attestedPlants: POLYBIUS_PLANTS, noGeneratedPool: true,
+      note: "House of Julius Polybius (IX.13.1-3): Jashemski 1964/1966 digs (photos 1972-73): NW fig cavity, 5 large cavities, east/south small cavities, stake holes and four-holed pots; other species reconstructed.",
     },
   },
   "r1-i21-p2": {
@@ -94,10 +96,14 @@ export const GARDEN_SPECS: Readonly<Record<string, Readonly<Record<string, Garde
     },
   },
   "r2-i4-p3": {
-    "8": {
-      wealth: "rich", mode: "reused", cropKind: "orchard", seed: "julia-felix-8", features: JULIA_FELIX_FEATURES,
+    "9": {
+      wealth: "rich", mode: "reused", cropKind: "orchard", seed: "julia-felix-9", features: JULIA_FELIX_FEATURES,
       plantingProvenance: JULIA_FELIX_PLANTING,
-      note: "Praedia of Julia Felix (II.4.3): post-62 CE leisure and orchard garden around a central euripus canal with marble/terracotta statuettes.",
+      note: "Praedia of Julia Felix (II.4.3): great post-62 CE leisure and orchard peristyle park (3385 m2) around a central euripus canal with marble/terracotta statuettes.",
+    },
+    "8": {
+      wealth: "rich", mode: "ornamental", seed: "julia-felix-8", noGeneratedPool: true,
+      note: "Praedia of Julia Felix (II.4.3): secondary courtyard garden 8; planting reconstructed by analogy.",
     },
   },
   "r9-i3-p5": {
@@ -146,7 +152,7 @@ export function gardenCandidates(plan: PompeiiHouse): GardenSpace[] {
     if (room.use !== "peristyle" && room.use !== "garden") continue;
     if (room.use === "peristyle" && room.holes?.length) continue;
     if (paved.has(room.id)) continue;
-    const opening = plan.courts[room.id] ?? courtOpening(room);
+    const opening = plan.courts[room.id] ?? courtOpening(room) ?? fallbackCourtOpening(room);
     if (opening) all.push({ room, opening, kind: room.use === "peristyle" || nested.has(room.id) ? "peristyle" : "garden" });
   }
   return all;
@@ -221,6 +227,7 @@ export function gardenInput(plan: PompeiiHouse, space: GardenSpace): GardenInput
     id: plan.id + "/" + id, kind: space.kind, court: space.opening, ring: space.room.ring, wealth: spec.wealth, mode: spec.mode,
     ...(spec.cropKind && { cropKind: spec.cropKind }),
     compass: spec.compass ?? LOCAL_AXES, doors, features: [...(spec.features ?? [])], seed: spec.seed,
+    ...(spec.attestedPlants && { attestedPlants: spec.attestedPlants }),
     ...(spec.plantingProvenance && { plantingProvenance: spec.plantingProvenance }),
     ...(spec.noGeneratedPool && { noGeneratedPool: spec.noGeneratedPool }),
     ...(spec.apron && { apron: { side: spec.apron.side, depth: spec.apron.depth, provenance: spec.apron.provenance ?? STAIR_FORECOURT } }),

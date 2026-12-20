@@ -52,7 +52,10 @@ test("citywide footprint: every bed, plant, path, basin and piece across all Pom
       }
     }
   }
-  assert.ok(totalGardens >= 360 && housesWithGardens >= 300, `scaled to ${totalGardens} gardens in ${housesWithGardens} houses`);
+  assert.ok(totalGardens >= 415 && housesWithGardens >= 340, `scaled to ${totalGardens} gardens in ${housesWithGardens} houses`);
+  // Praedia of Julia Felix great peristyle (r2-i4-p3/9, 3385 m2) is rescued by fallbackCourtOpening.
+  const jf = pompeiiGardens(houseById("r2-i4-p3")).find((g) => g.id === "r2-i4-p3/9");
+  assert.ok(jf && jf.beds.length >= 2 && jf.basins.some((b) => b.id === "jf-euripus"), "Julia Felix peristyle 9 planted");
 });
 
 test("drawn gardens lie inside their rooms and drop to cheap far shell when detail is false", () => {
@@ -179,11 +182,15 @@ test("attested features of every documented garden are present, labelled, and ca
       assert.ok(g, `${plotId}/${roomKey} planned`);
     }
   }
-  // Polybius & Fugitives carry Jashemski root-cavity attested planting; Golden Cupids keeps recorded positions.
+  // Polybius: NW fig cavity, 5 more large cavities, east/south small cavities attested; generic beds and other species reconstructed.
   const polybius = pompeiiGardens(houseById("r9-i13-p1"))[0]!;
   assert.equal(polybius.mode, "reused");
-  assert.equal(polybius.beds[0]?.provenance.basis, "attested", "Polybius Jashemski root cavities attested");
-  assert.ok(polybius.plants.some((p) => p.species === "fig" || p.species === "olive"), "Polybius fig/olive trees");
+  const figNw = polybius.plants.find((p) => p.id === "polybius-fig-nw");
+  assert.ok(figNw && figNw.species === "fig" && figNw.staked && figNw.provenance.basis === "attested", "Polybius NW fig attested");
+  assert.equal(polybius.plants.filter((p) => p.id.startsWith("polybius-cavity-") && p.provenance.basis === "attested").length, 5, "5 large cavities");
+  assert.equal(polybius.plants.filter((p) => p.id.startsWith("polybius-edge-") && p.provenance.basis === "attested").length, 6, "east/south small cavities");
+  for (const bed of polybius.beds) assert.equal(bed.provenance.basis, "reconstructed", "Polybius generic beds reconstructed");
+  for (const p of polybius.plants) if (!p.id.startsWith("polybius-")) assert.equal(p.provenance.basis, "reconstructed", `Polybius filler ${p.id} reconstructed`);
   const fugitives = pompeiiGardens(houseById("r1-i21-p2"))[0]!;
   assert.equal(fugitives.mode, "production");
   assert.equal(fugitives.cropKind, "vineyard");
@@ -194,6 +201,31 @@ test("attested features of every documented garden are present, labelled, and ca
   assert.ok(at("boy-statuette")[0] > mx && at("boy-statuette")[1] < mz, "Golden Cupids boy NE corner");
   assert.ok(at("dog-boar")[0] < mx && at("dog-bird")[0] < mx, "Golden Cupids animals south side");
   assert.ok(at("satyr-relief-post")[0] < mx && at("satyr-relief-post")[1] < mz, "Golden Cupids relief post SE corner");
+});
+
+test("cutaway garden labels are unique for House of the Faun and every Pompeii house", () => {
+  const faunLabels = pompeiiGardenLabels(houseById("r6-i12-p2")).map((l) => l.name);
+  assert.ok(faunLabels.length >= 3, "Faun emits labels for both peristyles");
+  assert.equal(new Set(faunLabels).size, faunLabels.length, "Faun garden labels unique: " + faunLabels.join(", "));
+  for (const b of map.buildings) {
+    const plan = pompeiiHouse(b);
+    if (!plan) continue;
+    const names = pompeiiGardenLabels(plan).map((l) => l.name);
+    assert.equal(new Set(names).size, names.length, `${plan.id} garden labels unique`);
+  }
+});
+
+test("same-size generated recon houses get distinct structural layouts", () => {
+  const structSig = (g: GardenPlan): string => JSON.stringify([
+    g.beds.map((b) => [b.shape, Math.round((b.rect[1] - b.rect[0]) * 5), Math.round((b.rect[3] - b.rect[2]) * 5)]),
+    g.basins.length,
+    g.pieces.map((p) => p.kind),
+    g.plants.filter((p) => p.cls === "tree").length,
+    [...new Set(g.plants.map((p) => p.species))].sort(),
+  ]);
+  const reconIds = ["recon-1424", "recon-1353", "recon-1419"];
+  const sigs = reconIds.map((id) => structSig(pompeiiGardens(houseById(id))[0]!));
+  assert.equal(new Set(sigs).size, reconIds.length, "recon-1424, recon-1353, recon-1419 must differ structurally");
 });
 
 test("modest small houses get simple kitchen gardens, not rich ornament", () => {

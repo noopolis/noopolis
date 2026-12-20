@@ -1,6 +1,11 @@
 // Rectangle and ring helpers for the garden kit: pure functions, metres.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { pointInRing, type Point2 } from "../../../shared/layout/index.ts";
+import type { HouseRoom } from "./ancient-house-plan.ts";
 import type { Anchor, GardenInput, Rect, Side } from "./ancient-garden-types.ts";
+import { boxOf, nearestOnRing } from "./city-map-plane.ts";
+
+/** Minimum inscribed open span (metres) after portico/wall margin for a room to be walkable and plantable. */
+export const MIN_PLANTABLE_SPAN = 1.5;
 
 export const width = ([l, r]: Rect): number => r - l;
 export const depth = ([, , a, b]: Rect): number => b - a;
@@ -121,4 +126,46 @@ export function shapedRing([l, r, a, b]: Rect, shape: "plain" | "chamfered" | "a
     ring.push([l, zs]);
   }
   return ring;
+}
+
+/** Largest axis-aligned rectangle inside `room.ring` (excluding holes) inset by portico/wall margin, when
+ *  `courtOpening` finds no centred rectangle (L-shaped, irregular or diagonal polygons). Returns undefined only
+ *  when no rectangle of at least MIN_PLANTABLE_SPAN (1.5 m) fits inside that walkable margin. */
+export function fallbackCourtOpening(room: HouseRoom): Rect | undefined {
+  const [l, r, n, f] = boxOf(room.ring);
+  const rw = r - l, rd = f - n;
+  if (rw < MIN_PLANTABLE_SPAN || rd < MIN_PLANTABLE_SPAN) return undefined;
+  const steps = 32, dx = rw / steps, dz = rd / steps;
+  const margin = room.use === "peristyle" ? Math.min(1.6, Math.min(rw, rd) * 0.14) : 0.35;
+  const ok: boolean[][] = Array.from({ length: steps }, (_, ix) => {
+    const x0 = l + ix * dx, x1 = x0 + dx, xm = (x0 + x1) * 0.5;
+    return Array.from({ length: steps }, (_, iz) => {
+      const z0 = n + iz * dz, z1 = z0 + dz, zm = (z0 + z1) * 0.5;
+      if (!pointInRing([xm, zm], room.ring)) return false;
+      if (room.holes?.some((h) => pointInRing([xm, zm], h))) return false;
+      if (nearestOnRing([xm, zm], room.ring).distance < margin) return false;
+      return pointInRing([x0, z0], room.ring) && pointInRing([x1, z0], room.ring)
+        && pointInRing([x1, z1], room.ring) && pointInRing([x0, z1], room.ring);
+    });
+  });
+  const heights = new Int32Array(steps);
+  let bestArea = 0;
+  let best: Rect | undefined;
+  for (let ix = 0; ix < steps; ix++) {
+    const row = ok[ix]!;
+    for (let iz = 0; iz < steps; iz++) heights[iz] = row[iz] ? heights[iz]! + 1 : 0;
+    for (let iz = 0; iz < steps; iz++) {
+      let minH = heights[iz]!;
+      if (!minH) continue;
+      for (let jz = iz; jz < steps && heights[jz]! > 0; jz++) {
+        if (heights[jz]! < minH) minH = heights[jz]!;
+        const w = minH * dx, d = (jz - iz + 1) * dz, a = w * d;
+        if (w >= MIN_PLANTABLE_SPAN && d >= MIN_PLANTABLE_SPAN && a > bestArea) {
+          bestArea = a;
+          best = [l + (ix - minH + 1) * dx, l + (ix + 1) * dx, n + iz * dz, n + (jz + 1) * dz];
+        }
+      }
+    }
+  }
+  return best;
 }

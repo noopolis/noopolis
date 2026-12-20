@@ -1,5 +1,6 @@
 // Draws planned gardens for every Pompeii house with peristyle or garden spaces, and names them for the cutaway
-// viewer with the basis of each choice (attested, reconstructed, hypothesis, or inferred).
+// viewer with the basis of each choice (attested, reconstructed, hypothesis, or inferred). Labels are always unique
+// per space so multi-garden houses (such as the House of the Faun) never emit duplicate cutaway labels.
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { drawGarden } from "./ancient-garden-draw.ts";
 import { planGarden } from "./ancient-garden-layout.ts";
@@ -27,37 +28,49 @@ export function drawPompeiiGardens(m: CitySolids, plan: PompeiiHouse): void {
 
 const tag = (p: Provenance): string => p.basis;
 
-function plantingLabel(plan: PompeiiHouse, g: GardenPlan): string {
+function plantingLabel(plan: PompeiiHouse, g: GardenPlan, roomTag: string): string {
   const roomId = g.id.split("/")[1] ?? "";
   const space = gardenSpaces(plan).find((s) => s.room.id === roomId);
   const spec = space ? specFor(plan, space) : undefined;
+  const hasAttestedSpots = g.plants.some((p) => p.provenance.basis === "attested");
   const bedBasis = g.beds[0]?.provenance.basis ?? "reconstructed";
   const kindText = g.mode === "production"
     ? (g.cropKind === "vineyard" ? "Vineyard" : g.cropKind === "orchard" ? "Orchard" : "Kitchen garden")
     : g.mode === "reused" ? "Post-62 CE reuse garden" : "Planting";
-  if (bedBasis === "attested") return `${kindText} (attested, Jashemski root cavities)`;
-  return `${kindText} (${spec?.inferredMode ? "inferred, " : ""}reconstructed by analogy)`;
+  if (bedBasis === "attested") return `${kindText}${roomTag} (attested, Jashemski root cavities)`;
+  if (hasAttestedSpots) return `${kindText}${roomTag} (fig and cavity spots attested, other species reconstructed)`;
+  return `${kindText}${roomTag} (${spec?.inferredMode ? "inferred, " : ""}reconstructed by analogy)`;
 }
 
-/** Viewer labels: where each kind of choice sits and whether it is attested, reconstructed, inferred or a hypothesis. */
+/** Viewer labels: where each kind of choice sits and its basis, guaranteed unique per house. */
 export function pompeiiGardenLabels(plan: PompeiiHouse): { name: string; local: [number, number] }[] {
+  const gardens = pompeiiGardens(plan), multi = gardens.length > 1;
   const out: { name: string; local: [number, number] }[] = [];
-  for (const g of pompeiiGardens(plan)) {
+  const seen = new Set<string>();
+  const push = (raw: string, local: [number, number]): void => {
+    let name = raw, k = 2;
+    while (seen.has(name)) name = `${raw} #${k++}`;
+    seen.add(name);
+    out.push({ name, local });
+  };
+  for (const g of gardens) {
+    const roomId = g.id.split("/")[1] ?? "";
+    const roomTag = multi ? ` [${roomId}]` : "";
     const basin = g.basins[0], bed = g.beds[0];
     if (basin) {
       const note = basin.provenance.basis === "attested" ? "attested, size reconstructed" : "reconstructed";
-      out.push({ name: `Pool (${note})`, local: [(basin.rect[0] + basin.rect[1]) / 2, (basin.rect[2] + basin.rect[3]) / 2] });
+      push(`Pool${roomTag} (${note})`, [(basin.rect[0] + basin.rect[1]) / 2, (basin.rect[2] + basin.rect[3]) / 2]);
     }
-    if (bed) out.push({ name: plantingLabel(plan, g), local: [(bed.rect[0] + bed.rect[1]) / 2, (bed.rect[2] + bed.rect[3]) / 2] });
+    if (bed) push(plantingLabel(plan, g, roomTag), [(bed.rect[0] + bed.rect[1]) / 2, (bed.rect[2] + bed.rect[3]) / 2]);
     if (g.apron) {
       const title = g.mode === "production" ? "Pergola dining area" : "Stair forecourt";
-      out.push({ name: `${title} (${tag(g.apron.provenance)})`, local: [(g.apron.rect[0] + g.apron.rect[1]) / 2, (g.apron.rect[2] + g.apron.rect[3]) / 2] });
+      push(`${title}${roomTag} (${tag(g.apron.provenance)})`, [(g.apron.rect[0] + g.apron.rect[1]) / 2, (g.apron.rect[2] + g.apron.rect[3]) / 2]);
     }
     const free = g.pieces.filter((p) => p.mount === "free");
     if (free.length) {
       const n = free.length;
       const basis = free.some((p) => p.provenance.basis === "attested") ? "attested, spots inferred" : tag(free[0]!.provenance);
-      out.push({ name: `Garden sculpture (${basis})`, local: [free.reduce((s, p) => s + p.at[0], 0) / n, free.reduce((s, p) => s + p.at[1], 0) / n] });
+      push(`Garden sculpture${roomTag} (${basis})`, [free.reduce((s, p) => s + p.at[0], 0) / n, free.reduce((s, p) => s + p.at[1], 0) / n]);
     }
   }
   return out;

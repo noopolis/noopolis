@@ -69,6 +69,7 @@ function drawPlant(m: CitySolids, p: Plant): void {
   const s = SPECIES[p.species], [x, z] = p.at, y = SLAB_TOP + .02;
   if (p.cls === "tree") {
     course(m, x, y, z, .1, .06, p.trunk, s.trunkColour ?? "#5b4632", 6);
+    if (p.staked) m.box(x + .22, y, z + .12, .055, Math.max(.9, p.trunk * 1.15), .055, COLOURS.post);
     const rest = p.height - p.trunk;
     m.crown(x, y + p.trunk, z, p.radius, rest, s.crown);
     tuft(m, x + p.radius * .28, y + p.trunk + rest * .25, z - p.radius * .2, p.radius * .66, rest * .75, s.crown, 5);
