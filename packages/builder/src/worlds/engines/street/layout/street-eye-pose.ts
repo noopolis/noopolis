@@ -1,9 +1,13 @@
 // Where an eye-level camera stands to watch named things in an open room (a reception desk and its plant), worked out
 // from the fixtures the floor really holds. The eye stands back from the first fixture, on the side away from the
 // others and a little to one side, so the first is in front and the rest behind or beside it, and looks at the middle of them.
+import { metres, OPS_DESK, RECEPTION_DESK } from "../../../shared/layout/index.ts";
+
 export interface EyeFixture { name: string; id?: string | undefined; at: readonly number[] }
 export interface EyeAim { at: [number, number, number]; yaw: number; tilt: number }
 
+// What the eye-level look watches: a front desk (by the id its room's furnishing gives it).
+const DESKS = [RECEPTION_DESK, OPS_DESK];
 const BACK = 4.2, SIDE = .45, EYE = 1.65, GAZE = 1.0, MIN_APART = .5, MAX_APART = 24;
 const x = (p: readonly number[]): number => p[0] ?? 0;
 const y = (p: readonly number[]): number => p[1] ?? 0;
@@ -28,3 +32,6 @@ export function eyeAim(fixtures: readonly EyeFixture[], desks: readonly string[]
   const gx = (x(anchor.at) + mx) / 2 - eye[0], gz = (z(anchor.at) + mz) / 2 - eye[2];
   return { at: eye, yaw: Math.atan2(-gx, -gz), tilt: Math.atan2((EYE - GAZE) * metre, Math.hypot(gx, gz)) };
 }
+
+/** The stance an eye-level camera takes at a front desk and its plant, from a floor's fixtures: the one pose the feed stands in and the map's cone points along. `scale` is the drawing's body scale. */
+export const deskAim = (fixtures: readonly EyeFixture[], scale: number): EyeAim | undefined => eyeAim(fixtures, DESKS, "plant", metres(1) * scale);

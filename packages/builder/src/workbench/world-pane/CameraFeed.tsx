@@ -14,16 +14,18 @@ export interface CameraFeedProps {
   size?: "wall" | "big";
   /** Draw the world itself (default) or only the schematic. */
   render?: boolean;
+  /** Told once a desk view has looked for its desk and plant: whether the place had them. */
+  onEye?: ((seen: boolean) => void) | undefined;
 }
 
-function Live({ project, service, camera, role, render = true }: CameraFeedProps): React.JSX.Element {
+function Live({ project, service, camera, role, render = true, onEye }: CameraFeedProps): React.JSX.Element {
   const frame = useLiveFrame(project.id);
   const view = feedView(service, camera, role, frame);
   if (view.kind !== "live") return <span className="v33-cam-note" data-feed-state="waiting">Waiting for the run. Press play.</span>;
   const names = new Map(project.people.map((person) => [person.id, person.name]));
   return (
     <>
-      {render && <CameraView project={project} placeId={camera.placeId} look={camera.view} label={`${camera.name} simulated camera`} />}
+      {render && <CameraView project={project} placeId={camera.placeId} look={camera.view} onEye={onEye} label={`${camera.name} simulated camera`} />}
       <svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${camera.name}: ${view.here.length} here`} data-feed-people={view.here.length}>
         <rect x="4" y="6" width="92" height="48" rx="3" className="v33-cam-floor" />
         <path d="M44 54h12" className="v33-cam-door" />

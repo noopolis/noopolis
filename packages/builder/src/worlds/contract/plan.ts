@@ -2,7 +2,7 @@
 // and the chosen places at their real position in that layout. The same scene the layout preview projects, so the
 // pins stand where the street view draws the places. Null until a real-map world's layout has arrived.
 import { sceneLayout, type Society } from "@noopolis/model";
-import { cityOfProject, frontageYaw, lensHeading, loadStreetData, projectMap, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
+import { cityOfProject, drawScale, lensVector, loadStreetData, projectMap, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
 
 export interface PlanBox { x0: number; z0: number; x1: number; z1: number }
 export interface WorldPlan {
@@ -43,7 +43,8 @@ function footprintsIn(project: Society, [l, r, b, t]: readonly [number, number, 
   } catch { return []; }
 }
 
-export function worldPlan(project: Society, ids: readonly string[]): WorldPlan | null {
+/** The map of the world with a mark at each of `ids`; `views` names the lens a place's camera takes (overhead when absent), so a cone points where the feed really looks. */
+export function worldPlan(project: Society, ids: readonly string[], views: Readonly<Record<string, "overhead" | "desk">> = {}): WorldPlan | null {
   const build = streetSceneModel(sceneLayout(project));
   if (!build) return null;
   if (!streetDataReady(project) || streetLayoutHeavy(project)) {
@@ -60,8 +61,8 @@ export function worldPlan(project: Society, ids: readonly string[]): WorldPlan |
     const [x0 = 0, , z0 = 0] = min, [x1 = 0, , z1 = 0] = max;
     if (!Number.isFinite(x0 + x1 + z0 + z1)) continue;
     if (wanted.has(id)) {
-      const building = scene.buildings.get(id), yaw = building && frontageYaw(building);
-      marks.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, ...(yaw !== undefined && { facing: lensHeading(yaw) }) });
+      const building = scene.buildings.get(id), facing = building && lensVector(building, views[id] ?? "overhead", drawScale(scene));
+      marks.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, ...(facing && { facing }) });
     }
     else if ((x1 - x0) * (z1 - z0) <= area * 0.01 && boxes.length < MAX_BOXES) boxes.push({ x0, z0, x1, z1 });
   }

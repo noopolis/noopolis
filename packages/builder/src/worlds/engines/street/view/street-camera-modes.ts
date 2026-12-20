@@ -2,7 +2,7 @@
 // follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
 // middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
 // viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
-import { eyeCamera, floorFacesInWorld, metres, OPS_DESK, RECEPTION_DESK, type WorldFloor, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorFacesInWorld, metres, type WorldFloor, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
@@ -10,7 +10,7 @@ import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
   blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
-import { eyeAim } from "../layout/street-eye-pose.ts";
+import { deskAim } from "../layout/street-eye-pose.ts";
 import { clearSpot, firstPersonPose, matchSky, walkGlide, walkOrigin, walkSpace, walkStep, type WalkFloor } from "../layout/first-person.ts";
 import { firstPersonInput, editable } from "./first-person-input.ts";
 import { drawScale, type StreetBuilding } from "../layout/street-scene.ts";
@@ -32,8 +32,6 @@ const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
 // before it is gathered again round where it stands then.
 const SOLIDS_REACH = 9, SOLIDS_DRIFT = 3;
 // The live layer's heading (from +x toward +z) as a shot's (from +z toward +x).
-// What the eye-level look watches: a front desk (by the id its room's furnishing gives it) and the plant nearest it.
-const DESKS = [RECEPTION_DESK, OPS_DESK];
 const shotHeading = (heading: number): number => Math.PI / 2 - heading;
 const ease = (t: number): number => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
@@ -376,7 +374,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       set("platform");
     },
     watch() {
-      const room = openFloor(), aim = room && eyeAim(room.inside.fixtures ?? [], DESKS, "plant", metres(1) * drawScale(city));
+      const room = openFloor(), aim = room && deskAim(room.inside.fixtures ?? [], drawScale(city));
       if (!aim) return false;
       walk = aim.at;
       set("walk", true);

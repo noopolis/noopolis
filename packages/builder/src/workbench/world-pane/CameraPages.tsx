@@ -8,6 +8,7 @@ import {
 } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import type { ProjectChange } from "../shared/index.ts";
+import { CameraAngle } from "./CameraAngle.tsx";
 import { CameraFeed } from "./CameraFeed.tsx";
 import { CameraMap } from "./CameraMap.tsx";
 import { lookAtDesk } from "./camera-desk-look.ts";
@@ -181,7 +182,7 @@ function CameraPage(props: CameraPagesProps): React.JSX.Element {
       <>
         {camera.active && <CameraFocus placeId={camera.placeId} look={camera.view} />}
         <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
-        <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
+        <CameraAngle project={project} service={service} camera={camera} role={viewer} mayEdit={mayEdit} edit={props.edit} />
         {row("view", "View", project.teams.find((team) => team.id === camera.placeId)?.name ?? camera.placeId)}
         {row("detail", "Designer detail", camera.active ? "Full local detail" : "No detail request")}
         {row("access", "Access", cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(" + ") || "Nobody", () => go("access"))}

@@ -114,6 +114,12 @@ export function projectEye(view: EyeView, x: number, y: number, z: number, out: 
 export const cameraKey = ({ w, h, scale, ox, oy, right, down, perspective }: SceneCamera): string =>
   [w, h, scale, ox, oy, ...right, ...down, ...(perspective ? [...perspective.eye, perspective.focal] : [])].map((n) => (Math.abs(n) < 5e-7 ? 0 : n).toFixed(6)).join(" ");
 
+/** The plan direction the lens points along (its look direction flattened onto the ground), as text; "0 0" for a lens looking straight down. */
+export const lensKey = ({ front }: Pick<SceneCamera, "front">): string => {
+  const hx = -(front[0] ?? 0), hz = -(front[2] ?? 0), n = Math.hypot(hx, hz);
+  return n < 1e-6 ? "0 0" : `${(hx / n).toFixed(5)} ${(hz / n).toFixed(5)}`;
+};
+
 function projected(view: Omit<SceneCamera, "project">): SceneCamera {
   const { ox, oy, scale, right, down, front } = view;
   return { ...view, project: (p) => ({ x: ox + dot(p, right) * scale, y: oy + dot(p, down) * scale, depth: dot(p, front) }) };

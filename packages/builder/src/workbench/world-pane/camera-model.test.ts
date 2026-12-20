@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { addCamera, installCameraService, setDuty, type CameraHost } from "@noopolis/model";
-import { DESIGNER, feedSpot, feedView, mayEditStation, watchRole } from "./camera-model.ts";
+import { DESIGNER, feedSpot, feedView, mayEditStation, turn, watchRole } from "./camera-model.ts";
 
 const host = (): CameraHost => ({ teams: [{ id: "bank", name: "Bank" }, { id: "hall", name: "Hall" }], people: [{ id: "a", name: "A" }] });
 const frame = { tick: 4, time: "09:00", agents: [{ id: "a", place: "bank", moving: false }, { id: "b", place: "hall", moving: false }, { id: "c", moving: true, to: "bank" }] };
@@ -45,5 +45,16 @@ describe("watchRole", () => {
     expect(mayEditStation(DESIGNER)).toBe(true);
     expect(mayEditStation({ kind: "preview", role: "reporter" })).toBe(true);
     expect(mayEditStation({ kind: "resident", personId: "a" })).toBe(false);
+  });
+});
+
+describe("map directions", () => {
+  const east: readonly [number, number] = [1, 0], northEast: readonly [number, number] = [Math.SQRT1_2, Math.SQRT1_2];
+  it("turn by the screen's own scale on each axis, so a short stretched map keeps true bearings", () => {
+    expect(turn(east, null, 100, 50)).toBeCloseTo(Math.PI / 2, 9);
+    expect(turn(northEast, { w: 100, h: 50 }, 100, 50)).toBeCloseTo(Math.PI / 4, 9);
+    // The same plan squeezed into 100 by 25 pixels: north covers half the pixels east does, so the turn leans east.
+    expect(turn(northEast, { w: 100, h: 25 }, 100, 50)).toBeGreaterThan(Math.PI / 4 + 0.3);
+    expect(turn([0, 1], { w: 100, h: 25 }, 100, 50)).toBeCloseTo(0, 9);
   });
 });

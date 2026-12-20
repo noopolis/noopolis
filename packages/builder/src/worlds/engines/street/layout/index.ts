@@ -33,3 +33,5 @@ export * from "./vehicle-inspection.ts";
 // Two files name a TransitHub; other folders get the real-city one.
 export type { TransitHub } from "./city-transit-hubs.ts";
 export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, placedBuilding, type BuildingChoice, type BuildingWant } from "./city-map-choices.ts";
+export { lensVector, lensYaw, type LensView } from "./camera-lens.ts";
+export { deskAim } from "./street-eye-pose.ts";

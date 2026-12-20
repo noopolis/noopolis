@@ -32,11 +32,13 @@ function cameraPaneParts(canvas: HTMLCanvasElement): Node[] {
   return [el("header", "", heading, el("p", "")), stage];
 }
 
-export function CameraView({ project, placeId, label, look = "overhead" }: { project: Society; placeId: string; label: string; look?: "overhead" | "desk" | undefined }): React.JSX.Element {
+export function CameraView({ project, placeId, label, look = "overhead", onEye }: { project: Society; placeId: string; label: string; look?: "overhead" | "desk" | undefined; onEye?: ((seen: boolean) => void) | undefined }): React.JSX.Element {
   const worlds = useWorlds();
   const host = React.useRef<HTMLDivElement>(null);
   const latest = React.useRef(project);
   latest.current = project;
+  const told = React.useRef(onEye);
+  told.current = onEye;
   const [state, setState] = React.useState<CameraViewState>("loading");
   const [reason, setReason] = React.useState("");
   const id = project.id;
@@ -73,7 +75,7 @@ export function CameraView({ project, placeId, label, look = "overhead" }: { pro
     // A desk view stands at eye level looking at the room's front desk and a plant once its place is open. A place
     // without them, or one that never finishes opening, keeps the overhead picture.
     const pane = canvas.closest<HTMLElement>(".orbit-pane");
-    const stopLooking = look === "desk" && pane ? lookAtDesk(pane, placeId, (seen) => { target.dataset["eye"] = seen ? "desk" : "overhead"; }) : () => {};
+    const stopLooking = look === "desk" && pane ? lookAtDesk(pane, placeId, (seen) => { target.dataset["eye"] = seen ? "desk" : "overhead"; told.current?.(seen); }) : () => {};
     const mountMs = performance.now() - began;
     // The counters go straight onto the element: a feed redrawing with every tick never re-renders the panel.
     target.dataset["mountMs"] = String(Math.round(mountMs));
@@ -101,6 +103,7 @@ export function CameraView({ project, placeId, label, look = "overhead" }: { pro
       off();
       cancelAnimationFrame(queued);
       stopLooking();
+      delete target.dataset["eye"];
       mounted.dispose();
       panel.remove();
     };

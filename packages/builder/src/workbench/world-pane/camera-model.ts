@@ -75,3 +75,8 @@ export function watcherLabel(project: Society, watching: Watching, roleNames: Re
   const person = project.people.find((entry) => entry.id === watching.personId);
   return person && project.cameras ? roleNames[watchRole(project.cameras, watching)] : "Resident";
 }
+
+/** The clockwise turn from "up" on screen of a plan direction, on a map w by h metres drawn in a box of `size` pixels. */
+export function turn([fx, fz]: readonly [number, number], size: { w: number; h: number } | null, w: number, h: number): number {
+  return size && size.w > 0 && size.h > 0 ? Math.atan2(fx * size.w / w, fz * size.h / h) : Math.atan2(fx, fz);
+}

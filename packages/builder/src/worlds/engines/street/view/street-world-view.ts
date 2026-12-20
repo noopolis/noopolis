@@ -1,7 +1,7 @@
 import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
 import { onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import {
-  cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout, type Bounds4,
+  cameraKey, lensKey, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout, type Bounds4,
 } from "../../../shared/layout/index.ts";
 import { cameraFlight, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
@@ -194,6 +194,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     // A street eye (a real perspective) passes the follow's framing by; the sky's axis camera is framed round the people.
     const { view, sections, moving } = framePeople(shots.view(w, h, sky) ?? sky(), agentPt, live.walkers(), pointed?.id ?? target?.id);
     camera = view;
+    pane.dataset["lens"] = lensKey(view);
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
     outerFit = Math.min(worldFit, mesh.backdrop?.extent ? cityCamera([...mesh.backdrop.extent], city.height, ui, w, h, ui.cityPlan).fit : worldFit);

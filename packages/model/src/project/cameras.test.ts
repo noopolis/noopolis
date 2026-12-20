@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { addCamera, cameraCanControl, cameraCanView, cameraProblems, cameraRoleOf, installCameraService, pruneCameras, setCameraActive, setDuty, setRolePermission, visibleCameras, type CameraHost } from "./cameras.ts";
+import { addCamera, cameraCanControl, cameraCanView, cameraProblems, cameraRoleOf, installCameraService, pruneCameras, setCameraActive, setDuty, setCameraView, setRolePermission, visibleCameras, type CameraHost } from "./cameras.ts";
 
 const host = (): CameraHost => ({
   teams: [{ id: "station", name: "Police station" }, { id: "bank", name: "Bank" }, { id: "hall", name: "City hall" }],
@@ -87,4 +87,17 @@ test("a camera's view survives a save, and only overhead or desk is accepted", a
   assert.equal(cameraSchema.safeParse({ ...camera, view: "overhead" }).success, true);
   assert.equal(cameraSchema.safeParse({ ...camera, view: "fisheye" }).success, false);
   assert.equal(cameraSchema.safeParse({ id: "x", name: "X", placeId: "b", active: true }).success, true, "no view means overhead");
+});
+
+test("a camera's view is set and cleared; overhead is saved as no view, other cameras keep theirs", () => {
+  const h = host();
+  installCameraService(h, "station");
+  const bank = addCamera(h, "bank"), hall = addCamera(h, "hall");
+  setCameraView(h, bank.id, "desk");
+  setCameraView(h, hall.id, "desk");
+  assert.equal(h.cameras?.cameras[0]?.view, "desk");
+  setCameraView(h, bank.id, "overhead");
+  assert.equal("view" in (h.cameras?.cameras[0] ?? {}), false, "overhead is the default, not a saved value");
+  assert.equal(h.cameras?.cameras[1]?.view, "desk");
+  assert.throws(() => setCameraView(h, "nope", "desk"), /does not exist/);
 });

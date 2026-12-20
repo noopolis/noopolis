@@ -65,8 +65,17 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 @media (max-width: 700px) {
   /* The expanded timeline takes the lower screen: its Collapse control must not sit under the panel. */
   body:has(.live-timeline-toggle[aria-expanded="true"]) .v33-systems-panel { display: none; }
-  .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 66%; }
+  .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: calc(100% - 101px - 64px); /* up to the top bar, so a station page shows its actions without scrolling */ }
   .v33-systems-panel .v33-cam-picture { aspect-ratio: 100 / 46; }
+  /* A phone shows each page's actions first and its longer content after them, so they are in the first view. */
+  .v33-sys-body:has(> .v33-cam-wall) > .v33-cam-wall { order: 2; }
+  .v33-sys-body:has(> .v33-cam-wall) > [data-sys-field="detail"], .v33-sys-body:has(> .v33-cam-wall) > [data-sys-field="watch"] { order: 1; }
+  .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="access"] { order: 1; }
+  .v33-sys-body:has(> .v33-cam-angle) > [data-action="activate"], .v33-sys-body:has(> .v33-cam-angle) > [data-action="deactivate"] { order: 2; }
+  .v33-sys-body:has(> .v33-cam-angle) > .v33-cam-angle, .v33-sys-body:has(> .v33-cam-angle) > [data-hint="angle"], .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="view"], .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="detail"] { order: 3; }
+}
+@media (max-width: 700px) and (max-height: 700px) { .v33-systems-panel .v33-cam-picture { aspect-ratio: 100 / 34; } }
+@media (max-width: 700px) {
   .v33-cam-map { height: 104px; max-height: 104px; aspect-ratio: auto !important; /* the inline ratio would stretch its grid track over the rows */ }
 }
 
@@ -78,6 +87,11 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 .v33-sys-field label { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-label); }
 .v33-cam-roles { display: flex; gap: var(--space-1); flex-wrap: wrap; }
 .v33-cam-roles button { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+.v33-cam-angle { padding-right: var(--space-1); }
+.v33-cam-angle > span { display: flex; gap: var(--space-1); }
+.v33-cam-angle button { min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+.v33-cam-angle button[aria-checked="true"] { background: var(--soft-hover); font-weight: var(--weight-strong); border-color: var(--v33-tile-blue-ink); }
+.v33-cam-angle button:disabled { cursor: default; opacity: .6; }
 .v33-cam-roles button[aria-pressed="true"] { background: var(--soft-hover); font-weight: var(--weight-strong); border-color: var(--v33-tile-blue-ink); }
 .v33-cam-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .v33-cam-slot { display: grid; gap: var(--space-1); align-content: start; min-width: 0; }

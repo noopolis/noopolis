@@ -128,6 +128,14 @@ export function setDuty(host: CameraHost, personId: string, role: CameraRoleId |
   else service.duty[personId] = role;
 }
 
+/** How a camera's picture is taken. Overhead is the default and is saved as no `view` at all, so an old save stays as it was. */
+export function setCameraView(host: CameraHost, cameraId: string, view: NonNullable<Camera["view"]>): void {
+  const camera = need(host).cameras.find((entry) => entry.id === cameraId);
+  if (!camera) throw Error("That camera does not exist.");
+  if (view === "overhead") delete camera.view;
+  else camera.view = view;
+}
+
 export function setDetail(host: CameraHost, detail: CameraService["detail"]): void {
   need(host).detail = detail;
 }
