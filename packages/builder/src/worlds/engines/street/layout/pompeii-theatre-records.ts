@@ -88,7 +88,7 @@ export const THEATRE_RECORDS: readonly TheatreRecord[] = [
   },
   {
     id: "audience", object: "Seated spectators", context: "Rank decided the zone: decurions on the ima ledges and in the orchestra, magistrate and priestesses on the tribunalia",
-    date: "AD 79, inferred", location: "On the rows", scale: "A sample: one figure per 1.5 m of row, about 800 at the peak", material: "Figures of the standing figure model",
+    date: "AD 79, inferred", location: "On the rows", scale: "A sample: one figure per 1.5 m of row, about 480 at the peak", material: "Figures of the standing figure model",
     surviving: "None", repairs: "None", source: `${MAU} pp.143-145 for the ranks; filling inferred`,
     uncertainty: "How full a show was is unknown. Zone filling (ima 95 percent, media 60, summa 50) is invented.", status: "inferred", label: "Audience (inferred): ranks by zone, a sample of the 5000 places",
   },
