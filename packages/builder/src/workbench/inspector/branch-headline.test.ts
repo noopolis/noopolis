@@ -27,3 +27,8 @@ test("the coverage line names the last tick both arms reached, never the one aft
   assert.doesNotMatch(text, /62/);
   assert.match(coverageText({ at: 60, window: 60 }, same(60)), /Window tick 60 to 119\. Arm A reached tick 119, arm B tick 119: both reached the end\./);
 });
+
+test("arms that count the same at the place but differ in the city say when they first differ", () => {
+  const parted: BranchComparison = { ...same(61), identical: false, first: { tick: 72, minute: 441, moved: [], onlyA: [], onlyB: ["transmission.origin City newsroom"] } };
+  assert.equal(branchHeadline(parted, "Brewed Awakening"), "The same 2 entries at Brewed Awakening, but the arms first differ in the city at 07:21 in this run.");
+});

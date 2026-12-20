@@ -7,6 +7,7 @@ import { clockTime, type Society, type Team } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
 import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
+import { BranchVisitors } from "./BranchVisitors.tsx";
 import { branchHeadline, coverageText } from "./branch-headline.ts";
 import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
@@ -19,7 +20,7 @@ export function changeLabel(result: BranchRunResult, s: Society): string {
   if (change.kind === "staff") return "+ " + (s.people.find((p) => p.id === change.person)?.name ?? change.person);
   if (change.kind === "street") return change.label;
   if (change.kind === "credit") return "Credit limit " + change.limit + (change.after ? " from " + change.after + " min on" : "");
-  if (change.kind === "message") return "City TV: " + change.text;
+  if (change.kind === "message") return "City TV bulletin in " + change.after + " min";
   return change.rule.title;
 }
 
@@ -58,12 +59,24 @@ function Row({ icon, title, a, b, tab }: { icon: "people" | "clock" | "layers" |
   );
 }
 
-export function BranchResults({ s, team, result, liveTick, onBack }: { s: Society; team: Team; result: BranchRunResult; liveTick: number | undefined; onBack(): void }): React.JSX.Element {
+/** Where the live run stood while the arms ran: held at the moment, or for a saved moment wherever it was. */
+function liveNote(liveTick: number | undefined, liveAtStart: number | undefined, at: number, saved: boolean): { text: string; held: boolean } {
+  if (liveTick === undefined) return { text: "Your run's clock could not be read.", held: false };
+  if (saved) return liveTick === liveAtStart
+    ? { text: "Your run stayed at tick " + liveTick + " while both paths ran from the saved tick " + at + ".", held: true }
+    : { text: "Your run moved from tick " + liveAtStart + " to tick " + liveTick + " while both paths ran from the saved tick " + at + ".", held: false };
+  return liveTick === at ? { text: "Your run held at tick " + liveTick + " while both paths ran.", held: true }
+    : { text: "Your run moved to tick " + liveTick + " after the branch started at tick " + at + "; the arms still start from tick " + at + ".", held: false };
+}
+
+export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTick, saved = false, onBack }: {
+  s: Society; team: Team; result: BranchRunResult; liveTick: number | undefined; liveAtStart?: number | undefined; saved?: boolean; onBack(): void;
+}): React.JSX.Element {
   const [tab, setTab] = React.useState<Tab>("both");
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
   const first = result.trials[0];
   if (!first) return <PanelBody label="What if results"><p className="v33-flow-note" role="alert">No pair of runs finished.</p></PanelBody>;
-  const c = first.comparison, label = changeLabel(result, s);
+  const c = first.comparison, label = changeLabel(result, s), live = liveNote(liveTick, liveAtStart, result.plan.at, saved);
   const staffAt = (arm: ArmSummary): string => {
     const last = arm.staffing.at(-1);
     return last ? plural(last.staff.length, "person", "people") + " at " + hhmm(last.minute) + " (" + last.staff.map((id) => nameOf(s, id)).join(", ") + ") · " + arm.staffMinutes + " staff-minutes" : "No staff recorded";
@@ -87,6 +100,7 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
       <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
       {first && <BranchInstruments trial={first} s={s} team={team} at={result.plan.at} anchors={result.anchors} />}
+      <BranchVisitors trial={first} place={team.id} nameOf={(id) => nameOf(s, id)} tab={tab} />
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>
       </button>
@@ -113,9 +127,7 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
           : "Not a clean fork: the arms parted before the moment, at tick " + c.divergedBefore + ".")
           + (result.control.identical ? " A control run of A matched it on all " + result.control.ticks + " ticks." : " A control run of A did not match it, so these counts are not reliable.")}
       </p>
-      <p className={"v33-branch-note" + (liveTick === result.plan.at ? "" : " is-warning")} data-v33-branch="live" data-live-tick={liveTick}>
-        {liveTick === result.plan.at ? "Your run held at tick " + liveTick + " while both paths ran." : "Your run moved to tick " + liveTick + " after the branch started at tick " + result.plan.at + "; the arms still start from tick " + result.plan.at + "."}
-      </p>
+      <p className={"v33-branch-note" + (live.held ? "" : " is-warning")} data-v33-branch="live" data-live-tick={liveTick} data-saved={saved}>{live.text}</p>
       <p className="v33-branch-note" data-v33-branch="cost">{"Ran " + result.ticks.toLocaleString("en") + " ticks in " + (result.ms / 1000).toFixed(1) + " s."}</p>
       <button type="button" className="v33-row" onClick={onBack}><i><Icon name="left" /></i><span><b>Change the setup</b></span></button>
     </PanelBody>

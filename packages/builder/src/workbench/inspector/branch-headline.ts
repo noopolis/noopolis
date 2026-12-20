@@ -1,7 +1,9 @@
 // The sentence a What if result opens with and its coverage line. Movement and money are both outcomes: arms that walk
 // alike yet settle different sales did not run the same. Every tick named is one both arms actually reached.
+import { clockTime } from "@noopolis/model";
 import type { BranchComparison, BranchPlan, SalesComparison } from "../../simulation/live/index.ts";
 
+const clock = (minute: number): string => clockTime(((Math.floor(minute) % 1440) + 1440) % 1440);
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 const sales = (t: { count: number; sum: number }): string => plural(t.count, "sale") + " for " + t.sum;
 
@@ -21,6 +23,8 @@ export function branchHeadline(c: BranchComparison, place: string, money?: Sales
     else parts.push("the same " + plural(c.a.entries, "entry", "entries") + " at " + place);
     if (visitors && !moved) parts.push(Math.abs(visitors) + (visitors > 0 ? " more " : " fewer ") + (Math.abs(visitors) === 1 ? "visitor" : "visitors"));
   }
+  // The place counts alike but the city did not: say when it first differed, so no difference reads as none.
+  if (!c.identical && !moneyDiffers && staffA === staffB && !moved && !visitors && c.first) parts.push("but the arms first differ in the city at " + clock(c.first.minute));
   if (moneyDiffers && settled) {
     const where = settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum ? settled.place : settled.city;
     parts.push((c.identical ? "but B settled " : "B settled ") + sales(where.b) + " against A's " + sales(where.a) + (where === settled.place ? " at " + place : " in the city"));
