@@ -2,10 +2,10 @@
 // (the ledger in .local-evidence/v33-fidelity/instruments/LEDGER.md). Nothing is estimated: a person is exposed once,
 // when a receipt event names them and the bulletin's own audience; a message waiting on a phone is queued, not exposed.
 
-export interface LedgerValue { id: string; channel: "tv" | "chat"; scheduledMinute: number; minute: number; audience?: readonly string[]; sender?: string; place?: string }
+export interface LedgerValue { id: string; channel: "tv" | "chat"; scheduledMinute: number; minute: number; audience?: readonly string[]; sender?: string; place?: string; issuedMinute?: number }
 export interface LedgerEvent { event_id: string; kind: string; actor?: string; cause_event_ids?: readonly string[]; payload: { tick: number; content?: string; value: LedgerValue } }
 
-export interface Timed { person: string; tick: number; minute: number }
+export interface Timed { person: string; tick: number; minute: number; /** Where it happened: the home a TV set is in, the place a chat was read, `phone` while queued. */ place: string }
 export interface Repost extends Timed { eventId: string; /** The bulletin its cause chain ends at, or undefined when no receipt event backs it. */ originId: string | undefined }
 export interface BulletinSpread {
   id: string; channel: "tv" | "chat"; sender: string; scheduledMinute: number; issuedMinute: number | undefined;
@@ -28,7 +28,7 @@ export interface SpreadReport {
   unmatchedReposts: Repost[];
 }
 
-const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute });
+const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute, place: e.payload.value.place ?? "" });
 
 /** Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored. */
 export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
@@ -39,7 +39,7 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   for (const e of all) {
     if (e.kind !== "transmission.origin") continue;
     const v = e.payload.value;
-    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.minute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [] });
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [] });
   }
   const received = new Map<string, { id: string; person: string }>();
   const exposedBy = new Map<string, Set<string>>();
@@ -49,7 +49,7 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
     const t = timed(e);
     received.set(e.event_id, { id: b.id, person: t.person });
     if (!b.audience.includes(t.person)) b.excluded.push({ ...t, reason: "not in audience" });
-    else if (b.issuedMinute !== undefined && t.minute < b.issuedMinute) b.excluded.push({ ...t, reason: "before due" });
+    else if (t.minute < b.scheduledMinute) b.excluded.push({ ...t, reason: "before due" });
     else if (!exposedBy.get(b.id)?.has(t.person)) {
       exposedBy.set(b.id, (exposedBy.get(b.id) ?? new Set()).add(t.person));
       b.exposed.push(t);

@@ -1,0 +1,42 @@
+// Spread, shown with its proof: for each bulletin the counts, then every receipt, queued message and repost the run
+// recorded, each with its time and place. A receipt says the world put the message in front of a resident (a TV on at home,
+// a chat read at a place). It does not say they paid attention, and the card never claims it.
+import * as React from "react";
+import type { SpreadRow, SpreadView } from "./spread-view.ts";
+
+const clock = (minute: number): string => {
+  const day = Math.floor(minute / 1440), m = minute % 1440;
+  return `${day > 0 ? `day ${day + 1} ` : ""}${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+function Row({ row }: { row: SpreadRow }): React.JSX.Element {
+  const channel = row.channel === "tv" ? "TV" : "Chat";
+  return (
+    <li className="v33-spread-row" data-bulletin={row.id}>
+      <p><b>{channel} · {row.sender}</b><small> · due {clock(row.scheduledMinute)}{row.issuedMinute !== undefined ? `, issued ${clock(row.issuedMinute)}` : ""}</small></p>
+      {row.text ? <blockquote>{row.text}</blockquote> : null}
+      <p className="v33-spread-counts">
+        <span><b>{row.exposed.length}</b> of {row.tracked} tracked with a receipt</span>
+        <span><b>{row.addresses}</b> {row.addresses === 1 ? "address" : "addresses"}</span>
+        <span><b>{row.queued.length}</b> {row.channel === "tv" ? "aired, not home" : "queued, not read"}</span>
+        <span><b>{row.reposts.length}</b> {row.reposts.length === 1 ? "repost" : "reposts"}</span>
+      </p>
+      {row.untracked > 0 ? <p className="v33-meas-note">{row.untracked} in its audience {row.untracked === 1 ? "is" : "are"} not tracked here and not counted.</p> : null}
+      <ul aria-label={`Receipts for ${row.id}`}>
+        {row.exposed.map((t) => <li key={"r" + t.person}>{clock(t.minute)} · {t.person} received at {t.place || "unknown place"}</li>)}
+        {row.queued.map((t) => <li key={"q" + t.person}>{clock(t.minute)} · {t.person} {row.channel === "tv" ? "was not home while it aired" : "has it queued on the phone, not read yet"}</li>)}
+        {row.reposts.map((r) => <li key={r.eventId}>{clock(r.minute)} · {r.person} reposted, from {r.originId}</li>)}
+      </ul>
+    </li>
+  );
+}
+
+export function SpreadProof({ view, label }: { view: SpreadView; label: string }): React.JSX.Element | null {
+  if (view.availability === "none") return null;
+  return (
+    <>
+      <ul className="v33-spread-list" aria-label={`Bulletins at ${label}`}>{view.rows.map((row) => <Row key={row.id} row={row} />)}</ul>
+      {view.unmatched.length > 0 ? <p className="v33-meas-note">{view.unmatched.length} {view.unmatched.length === 1 ? "repost has" : "reposts have"} no receipt behind {view.unmatched.length === 1 ? "it" : "them"}: no origin can be named, not counted.</p> : null}
+    </>
+  );
+}

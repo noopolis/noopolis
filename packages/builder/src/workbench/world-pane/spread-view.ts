@@ -1,0 +1,51 @@
+// The Spread instrument's figures: message-spread.ts folds the run's transmission events, this narrows them to the people
+// the instrument tracks (those the live frames carry) and, for a place, to receipts that happened there. Nothing here
+// says anyone paid attention: a receipt is the world recording a TV on in a home or a chat read at a place.
+import { messageSpread, type BulletinSpread, type LedgerEvent, type Repost, type Timed } from "./message-spread.ts";
+
+/** `no-run`: no transmission was seen (nothing scheduled or no run), so nothing was measured. */
+export type SpreadAvailability = "none" | "measured";
+
+export interface SpreadRow {
+  id: string; channel: "tv" | "chat"; sender: string; text: string; scheduledMinute: number; issuedMinute: number | undefined;
+  /** People the bulletin can reach who are tracked, and the audience people no frame carries (not in any denominator). */
+  tracked: number; untracked: number;
+  /** Tracked residents with a receipt event, each once, and the distinct places those receipts happened in. */
+  exposed: Timed[]; addresses: number;
+  /** Tracked people it reached a phone of with no receipt yet. */
+  queued: Timed[];
+  /** Receipts outside the audience or before it was due: shown, never counted. */
+  excluded: number;
+  reposts: Repost[];
+}
+export interface SpreadView {
+  availability: SpreadAvailability;
+  rows: SpreadRow[];
+  /** Tracked residents exposed to any bulletin, each once. */
+  residents: number;
+  /** Reposts that no receipt backs, so no origin can be named. */
+  unmatched: Repost[];
+}
+
+const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, unmatched: [] };
+
+export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[]): SpreadView {
+  const report = messageSpread(events);
+  if (report.bulletins.length === 0) return EMPTY;
+  const text = new Map<string, string>();
+  for (const e of events) if (e.kind === "transmission.origin" && e.payload.content !== undefined) text.set(e.payload.value.id, e.payload.content);
+  const here = (t: Timed): boolean => !placeIds || placeIds.includes(t.place);
+  const mine = (t: Timed): boolean => tracked.has(t.person);
+  const rows = report.bulletins.map((b: BulletinSpread): SpreadRow => {
+    const exposed = b.exposed.filter((t) => mine(t) && here(t));
+    return {
+      id: b.id, channel: b.channel, sender: b.sender, text: text.get(b.id) ?? "", scheduledMinute: b.scheduledMinute, issuedMinute: b.issuedMinute,
+      tracked: b.audience.filter((p) => tracked.has(p)).length, untracked: b.audience.filter((p) => !tracked.has(p)).length,
+      exposed, addresses: new Set(exposed.map((t) => t.place)).size,
+      queued: b.queued.filter(mine), excluded: b.excluded.filter(mine).length,
+      reposts: b.reposts.filter((r) => mine(r)),
+    };
+  });
+  const residents = new Set(rows.flatMap((r) => r.exposed.map((t) => t.person))).size;
+  return { availability: "measured", rows, residents, unmatched: report.unmatchedReposts.filter(mine) };
+}

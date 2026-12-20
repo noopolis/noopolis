@@ -2,6 +2,7 @@
 import * as React from "react";
 import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "./instrument-vitals.ts";
 import type { SpendView } from "./payment-spending.ts";
+import type { SpreadView } from "./spread-view.ts";
 import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "./instrument-readings.ts";
 
 /** Why an instrument has no reading: zero is a reading, so this is only for nothing measured. */
@@ -44,6 +45,13 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS }:
 }
 
 const creditsOf = (n: number): string => (Math.round(n * 100) / 100).toLocaleString("en", { maximumFractionDigits: 2 });
+
+/** Spread now: tracked residents with a receipt event (a TV on at home, a chat read), never attention. */
+export function SpreadReadout({ view }: { view: SpreadView }): React.JSX.Element {
+  if (view.availability === "none") return <span className="v33-meas-empty">No bulletin sent yet</span>;
+  const sent = view.rows.length, exposed = view.rows.reduce((n, r) => n + r.exposed.length, 0), tracked = view.rows.reduce((n, r) => n + r.tracked, 0);
+  return <><b>{view.residents}</b> {view.residents === 1 ? "resident" : "residents"} with a receipt<small className="v33-meas-window"> · {exposed} of {tracked} tracked, {sent} {sent === 1 ? "bulletin" : "bulletins"}</small></>;
+}
 
 /** Spending now: settled sales this session, or why there is no figure (no run, or no Banking), never a zero for those. */
 export function SpendReadout({ view }: { view: SpendView }): React.JSX.Element {

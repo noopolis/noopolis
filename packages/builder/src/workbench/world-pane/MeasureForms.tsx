@@ -5,21 +5,23 @@ import { Icon } from "@noopolis/ui/react";
 import { SAMPLE_WINDOW, sampledWindow, seriesOf, type InstrumentKind, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
 import { CASE_LEVELS, HEALTH_THRESHOLDS, MIN_GROUP, SYMPTOMS, type InstrumentOptions } from "./instrument-vitals.ts";
 import { Chart } from "./MeasureCharts.tsx";
-import { Readout, SpendReadout } from "./MeasureReadout.tsx";
+import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
 import type { SpendView } from "./payment-spending.ts";
+import type { SpreadView } from "./spread-view.ts";
+import { SpreadProof } from "./SpreadProof.tsx";
 import { scopeArt, scopesOf, type Scope } from "./instrument-scopes.ts";
 
 export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps" | "chat" | "vitals" | "coin"; blurb: string; cityBlurb: string }[] = [
   { kind: "queue", label: "Queue", icon: "people", blurb: "People waiting for service", cityBlurb: "People waiting" },
   { kind: "visits", label: "Visits", icon: "footsteps", blurb: "Arrivals seen while the world plays", cityBlurb: "Arrivals" },
   { kind: "spending", label: "Spending", icon: "coin", blurb: "Settled sales at the counter", cityBlurb: "Settled sales" },
+  { kind: "spread", label: "Spread", icon: "chat", blurb: "TV and chat receipts, not attention", cityBlurb: "Residents with a receipt" },
   { kind: "mood", label: "Mood", icon: "chat", blurb: "Average mood of the people there", cityBlurb: "Average mood" },
   { kind: "energy", label: "Energy", icon: "vitals", blurb: "People at low energy, a vital of the session", cityBlurb: "People at low energy" },
   { kind: "symptoms", label: "Symptoms", icon: "vitals", blurb: "Simulated cases, a fictional state", cityBlurb: "Simulated cases" },
 ];
 // What the library lists but this build has no real source for yet: shown, never drawn with made-up lines.
 export const UNAVAILABLE: readonly { label: string; blurb: string; icon: "vitals" | "nodes" | "bus" | "people" | "bank" | "chat" | "clock" | "cloud" | "coin" }[] = [
-  { label: "Information spread", blurb: "People reached", icon: "nodes" },
   { label: "Mobility", blurb: "Trip time", icon: "bus" },
   { label: "Social mixing", blurb: "Group contacts", icon: "people" },
   { label: "Wealth", blurb: "Bank balances", icon: "bank" },
@@ -87,6 +89,8 @@ export interface InstrumentFormProps {
   readings: { scope: Scope; data: PlaceReadings | undefined }[];
   /** The settled sales of a scope (the places it covers), for the Spending instrument. */
   spendOf: (scope: Scope) => SpendView;
+  /** What the run sent by TV and chat to the people the scope covers, for the Spread instrument. */
+  spreadOf: (scope: Scope) => SpreadView;
   /** The simulated minute of the last tick, which ends the 24 hour window. */
   minute?: number | undefined;
   /** The tick last read: an average of people no longer there is not shown as now. */
@@ -108,7 +112,7 @@ const scopeGroups = (scopes: Scope[], taken: Set<string>, current: string): Reac
 };
 
 /** Settings (and install, the same form): instrument tabs, where it reads, the chart, sampling and one button. */
-export function InstrumentForm({ project, kind, installed, value, readings, spendOf, minute, now, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
+export function InstrumentForm({ project, kind, installed, value, readings, spendOf, spreadOf, minute, now, onKind, onChange, onSubmit, onRemove }: InstrumentFormProps): React.JSX.Element {
   const k = KINDS.find((entry) => entry.kind === kind) ?? KINDS[0]!;
   const scopes = scopesOf(project);
   const [first = "", second = ""] = value.places;
@@ -145,17 +149,19 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
       ) : null}
       {readings.map(({ scope, data }) => {
         const spend = kind === "spending" ? spendOf(scope) : undefined;
+        const spread = kind === "spread" ? spreadOf(scope) : undefined;
         const list = sampledWindow(data && !spend ? seriesOf(data, kind, value.options) : [], value.sampling);
         const last = list.at(-1);
         return (
           <div key={scope.value} className="v33-meas-chart" data-place={scope.value}>
             <p className="v33-meas-chart-head">
               <span className="v33-meas-value">
-                {spend ? <SpendReadout view={spend} /> : <Readout kind={kind} place={data} now={now} minute={minute} options={value.options} />}
+                {spread ? <SpreadReadout view={spread} /> : spend ? <SpendReadout view={spend} /> : <Readout kind={kind} place={data} now={now} minute={minute} options={value.options} />}
               </span>
               <Icon name={k.icon} />
             </p>
             {readings.length > 1 ? <p className="v33-meas-chart-place">{scope.label}</p> : null}
+            {spread ? <SpreadProof view={spread} label={scope.label} /> : <>
             <Chart series={data} kind={kind} sampling={value.sampling} options={value.options} {...(spend && { payments: spend.series })} label={`${k.label} readings at ${scope.label}`} large />
             <div className="v33-meas-axis"><span>{spend ? spend.series[0]?.time ?? "" : list[0]?.time ?? ""}</span><span>{spend ? spend.series.at(-1)?.time ?? "" : last?.time ?? ""}</span></div>
             {spend && spend.availability === "measured" ? (
@@ -163,6 +169,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
                 {spend.hours.map((h) => <li key={h.hour}><span>{String(h.hour % 24).padStart(2, "0")}:00{h.hour >= 24 ? ` day ${Math.floor(h.hour / 24) + 1}` : ""}</span><span>{h.count} {h.count === 1 ? "sale" : "sales"}</span><b>{Math.round(h.amount * 100) / 100} credits</b></li>)}
               </ul>
             ) : null}
+            </>}
           </div>
         );
       })}
@@ -177,7 +184,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
             ))}
           </div>
         </>
-      ) : <p className="v33-meas-sample"><span><Icon name="clock" /> {kind === "spending" ? "Settled sales only, this session" : "Counts each arrival seen between frames"}</span></p>}
+      ) : <p className="v33-meas-sample"><span><Icon name="clock" /> {kind === "spending" ? "Settled sales only, this session" : kind === "spread" ? "Receipts the run recorded, each person once" : "Counts each arrival seen between frames"}</span></p>}
       {kind === "energy" ? (
         <>
           <p className="v33-meas-sample"><span><Icon name="vitals" /> Count people at or below energy</span><b>Each person once</b></p>
@@ -205,6 +212,7 @@ export function InstrumentForm({ project, kind, installed, value, readings, spen
           <p className="v33-meas-note">Simulated symptoms are fictional states read from the session's vitals ({SYMPTOMS.map((s) => s.label.toLowerCase()).join(", ")}). They are not a disease and not a medical measure. A person counts once, at the place they last visited, and only while {MIN_GROUP} or more people are there.</p>
         </>
       ) : null}
+      {kind === "spread" ? <p className="v33-meas-note">A receipt means the world put the message in front of a tracked resident: a TV on at home while it aired, or a chat read at a place. It does not show they paid attention. A message waiting on a phone is queued, not counted. Residents the frames do not carry are left out.</p> : null}
       {kind === "spending" ? <p className="v33-meas-note">Only payments the world settled count: a sale at a counter with the buyer's card or cash. Wages, transfers and balances are not sales. A rewind opens a new session and only the current one is counted. Discarding the run to start over clears Spending, like a fresh run.</p> : null}
       {kind === "mood" || kind === "energy" ? <p className="v33-meas-note">Mood and energy are the session's own vitals for each person, not a survey. A place reads only while {MIN_GROUP} or more people are there, so no one person shows.</p> : null}
       <p className="v33-meas-note">Readings, 24 hour figures and counts use every tick; sampling thins only the chart points. Counts start when you press play. Ticks the clock jumps over are not measured and show as a break in the line.</p>
