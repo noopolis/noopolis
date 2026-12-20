@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { type InstrumentKind, type PlaceReadingStore, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
+import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "./instrument-readings.ts";
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout } from "./MeasureReadout.tsx";
 import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
