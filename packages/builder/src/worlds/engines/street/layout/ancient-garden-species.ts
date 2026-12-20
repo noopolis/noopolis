@@ -35,4 +35,7 @@ export const PALETTES: Readonly<Record<string, { trees: Species[]; shrubs: Speci
   "ornamental-comfortable": { trees: ["laurel", "pomegranate"], shrubs: ["myrtle", "oleander", "rose"], cover: ["acanthus", "ivy"] },
   "ornamental-modest": { trees: ["fig", "pomegranate"], shrubs: ["rose", "myrtle"], cover: ["ivy", "acanthus"] },
   production: { trees: ["fig", "olive", "pomegranate"], shrubs: ["vine"], cover: ["cabbage", "onion"] },
+  "production-kitchen": { trees: ["fig", "pomegranate"], shrubs: ["rose", "myrtle"], cover: ["cabbage", "onion"] },
+  "production-orchard": { trees: ["fig", "olive", "pomegranate"], shrubs: ["myrtle", "vine"], cover: ["acanthus", "cabbage", "onion"] },
+  "production-vineyard": { trees: ["fig", "olive"], shrubs: ["vine"], cover: ["vine", "cabbage"] },
 };

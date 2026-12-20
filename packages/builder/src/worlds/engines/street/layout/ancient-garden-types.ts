@@ -8,6 +8,7 @@ export type { Rect };
 /** attested: a source places it. reconstructed: chosen by analogy or by the footprint. hypothesis: a published reading we cannot test. */
 export type Basis = "attested" | "reconstructed" | "hypothesis";
 export type GardenMode = "ornamental" | "production" | "reused";
+export type CropKind = "kitchen" | "orchard" | "vineyard";
 export type Wealth = "modest" | "comfortable" | "rich";
 export type Corner = "NE" | "NW" | "SE" | "SW";
 export type Side = "N" | "S" | "E" | "W";
@@ -28,7 +29,7 @@ export type Anchor =
   | { poolEnd: 1 | -1 };
 
 export type FeatureKind =
-  | "pool" | "gutter" | "statuette" | "herm" | "relief-post" | "bust" | "sundial" | "oscillum" | "mask" | "pinax";
+  | "pool" | "gutter" | "statuette" | "herm" | "relief-post" | "bust" | "sundial" | "oscillum" | "mask" | "pinax" | "table";
 
 export interface AttestedFeature {
   id: string;
@@ -53,10 +54,16 @@ export interface GardenInput {
   ring: Point2[];
   wealth: Wealth;
   mode: GardenMode;
+  /** Sub-kind for production or reused gardens (kitchen vegetables, fruit orchard, staked vineyard). */
+  cropKind?: CropKind;
   /** Which local direction each compass side lies in, e.g. N: [1, 0]. */
   compass: Record<Side, Point2>;
   doors: DoorSpot[];
   features: AttestedFeature[];
+  /** Optional attested planting provenance (e.g. Jashemski root cavities) overriding the default analogy basis. */
+  plantingProvenance?: Provenance;
+  /** When true, do not synthesize an unattested pool even in a wealthy court. */
+  noGeneratedPool?: boolean;
   /** A paved, unplanted end of the court (stair forecourt), e.g. the raised west end of the Golden Cupids. */
   apron?: { side: Side; depth: number; provenance: Provenance };
   /** Seeds the layout: the same input and seed always give the same garden. */
@@ -85,7 +92,7 @@ export interface Piece {
   footprint: Rect; provenance: Provenance; record?: GardenRecord;
 }
 export interface GardenPlan {
-  id: string; kind: GardenInput["kind"]; mode: GardenMode; wealth: Wealth; court: Rect; planted: Rect;
+  id: string; kind: GardenInput["kind"]; mode: GardenMode; cropKind?: CropKind; wealth: Wealth; court: Rect; planted: Rect;
   apron?: { rect: Rect; provenance: Provenance };
   paths: Path[]; beds: Bed[]; plants: Plant[]; basins: Basin[]; pieces: Piece[];
   /** Rectangles kept free of anything above ground cover: door lanes and the stair axis. */

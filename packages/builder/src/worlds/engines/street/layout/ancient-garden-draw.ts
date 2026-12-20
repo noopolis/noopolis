@@ -1,5 +1,6 @@
 // Draws a planned garden into solids: earth floor, walks, gutter, forecourt, shaped beds with soil and edging, plants
-// by height class, and the pool. Layers climb from the court slab top (y .063) so nothing z-fights.
+// by height class (lean geometry per class so citywide scale stays cheap), and pool(s). Layers climb from the court
+// slab top (y .063) so nothing z-fights; everything merges into the tile's shared material buffer (0 extra draw calls).
 import type { CitySolids, Point3 } from "../../../shared/layout/index.ts";
 import { centre, inset } from "./ancient-garden-geometry.ts";
 import { drawPiece } from "./ancient-garden-pieces.ts";
@@ -18,10 +19,32 @@ function flat(m: CitySolids, [l, r, a, b]: Rect, y: number, paint: string): void
   m.face([[l, y, a], [r, y, a], [r, y, b], [l, y, b]], paint);
 }
 
+/** Lean n-sided canopy tuft: 4 sides for ground cover/crops (8 tris), 5 sides for shrubs/vines (15 tris). */
+function tuft(m: CitySolids, x: number, y: number, z: number, r: number, h: number, paint: string, sides: number): void {
+  const ring = (yy: number, rad: number, twist: number): Point3[] =>
+    Array.from({ length: sides }, (_, i): Point3 => {
+      const a = (i * 2 * Math.PI) / sides + twist;
+      return [x + Math.cos(a) * rad, y + yy, z + Math.sin(a) * rad * .9];
+    });
+  if (sides <= 4) {
+    const mid = ring(h * .38, r, .35), apex: Point3 = [x, y + h, z];
+    for (let i = 0; i < sides; i++) {
+      const next = (i + 1) % sides, light = .85 + .12 * Math.cos(i * 1.5);
+      m.face([mid[i]!, mid[next]!, apex], paint, light);
+    }
+    return;
+  }
+  const base = ring(0, r * .62, 0), mid = ring(h * .48, r, .22), apex: Point3 = [x, y + h, z];
+  for (let i = 0; i < sides; i++) {
+    const next = (i + 1) % sides, light = .82 + .13 * Math.cos((i * 2 * Math.PI) / sides - .8);
+    m.face([base[i]!, base[next]!, mid[next]!, mid[i]!], paint, light * .88);
+    m.face([mid[i]!, mid[next]!, apex], paint, light + .08);
+  }
+}
+
 function drawPath(m: CitySolids, p: Path, y: number): void {
   const [l, r, a, b] = p.rect;
   if (p.kind === "gutter") {
-    // A channel along the colonnade line: four thin dark strips just inside the court edge.
     const t = .16;
     flat(m, [l, r, a, a + t], y + .006, COLOURS.gutter);
     flat(m, [l, r, b - t, b], y + .006, COLOURS.gutter);
@@ -48,17 +71,21 @@ function drawPlant(m: CitySolids, p: Plant): void {
     course(m, x, y, z, .1, .06, p.trunk, s.trunkColour ?? "#5b4632", 6);
     const rest = p.height - p.trunk;
     m.crown(x, y + p.trunk, z, p.radius, rest, s.crown);
-    m.crown(x + p.radius * .28, y + p.trunk + rest * .25, z - p.radius * .2, p.radius * .66, rest * .75, s.crown);
-    if (s.flower) for (let i = 0; i < 3; i++) m.box(x + p.radius * (.5 - i * .4), y + p.trunk + rest * (.5 + i * .12), z + p.radius * (.3 - i * .3), .08, .08, .08, s.flower);
+    tuft(m, x + p.radius * .28, y + p.trunk + rest * .25, z - p.radius * .2, p.radius * .66, rest * .75, s.crown, 5);
+    if (s.flower) for (let i = 0; i < 2; i++) m.box(x + p.radius * (.45 - i * .7), y + p.trunk + rest * (.52 + i * .12), z + p.radius * (.25 - i * .4), .08, .08, .08, s.flower);
     return;
   }
   if (p.cls === "vine") {
     m.box(x, y, z, .07, p.height - .3, .07, COLOURS.post);
-    m.crown(x, y + p.height - .4, z, p.radius, .55, s.crown);
+    tuft(m, x, y + p.height - .45, z, p.radius, .55, s.crown, 5);
     return;
   }
-  m.crown(x, y, z, p.radius, p.height, s.crown);
-  if (s.flower && p.cls === "shrub") for (let i = 0; i < 2; i++) m.box(x + p.radius * (.3 - i * .5), y + p.height * (.7 + i * .1), z + p.radius * .3, .07, .07, .07, s.flower);
+  if (p.cls === "ground" || p.cls === "crop") {
+    tuft(m, x, y, z, p.radius, p.height, s.crown, 4);
+    return;
+  }
+  tuft(m, x, y, z, p.radius, p.height, s.crown, 5);
+  if (s.flower) m.box(x + p.radius * .25, y + p.height * .72, z + p.radius * .25, .07, .07, .07, s.flower);
 }
 
 function drawPool(m: CitySolids, plan: GardenPlan): void {
@@ -73,7 +100,6 @@ function drawPool(m: CitySolids, plan: GardenPlan): void {
   }
 }
 
-/** Draws the garden. `planted` false skips beds and plants (a far or flat view keeps only ground). */
 export function drawGarden(m: CitySolids, plan: GardenPlan): void {
   const [l, r, a, b] = plan.court, id = plan.id + "/garden";
   m.tag(id + "/floor");
@@ -81,7 +107,7 @@ export function drawGarden(m: CitySolids, plan: GardenPlan): void {
   for (const p of plan.paths) drawPath(m, p, SLAB_TOP);
   if (plan.apron) {
     const [al, ar, aa, ab] = inset(plan.apron.rect, .34);
-    m.box((al + ar) / 2, SLAB_TOP, (aa + ab) / 2, ar - al, .07, ab - aa, COLOURS.apron);
+    if (ar > al && ab > aa) m.box((al + ar) / 2, SLAB_TOP, (aa + ab) / 2, ar - al, .07, ab - aa, COLOURS.apron);
   }
   m.tag(id + "/water");
   drawPool(m, plan);

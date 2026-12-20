@@ -84,6 +84,11 @@ export function drawPiece(m: CitySolids, piece: Piece): void {
       m.box(x, base + .78, z, .56, .08, .56, marble);
       m.face([[x - .05, base + .86, z], [x + .05, base + .86, z], [x, base + 1, z + .14]], bronze);
       break;
+    case "table":
+      m.box(x - .36, base, z, .16, .68, .44, marbleDark);
+      m.box(x + .36, base, z, .16, .68, .44, marbleDark);
+      m.box(x, base + .68, z, 1.08, .08, .58, marble);
+      break;
     default:
       break;
   }

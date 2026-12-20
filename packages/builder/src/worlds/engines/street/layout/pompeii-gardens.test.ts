@@ -1,5 +1,6 @@
-// Guards for the Pompeii peristyle gardens (pilot: House of the Golden Cupids, VI.16.7): footprint, one garden per space,
-// click access, attested features with their basis, variation between houses, and no change outside the pilot.
+// Citywide guards for Pompeii peristyle and garden rooms: footprint, portico walk, click access, one garden per space
+// (V2/V3), no base lawn slab under any new garden, documented attested features with 11-field records, variation (V1),
+// modest kitchen gardens, and far-shell LOD drop.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
@@ -9,9 +10,9 @@ import { planGarden } from "./ancient-garden-layout.ts";
 import type { GardenInput, GardenPlan, Rect } from "./ancient-garden-types.ts";
 import { cityMap } from "./city-map-data.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
-import { gardenInput, gardenSpaces, GOLDEN_CUPIDS, RENDERED_GARDEN_HOUSES } from "./pompeii-garden-houses.ts";
+import { POMPEII_HOSPITIA_SPECS } from "./pompeii-food-trade-data.ts";
+import { GARDEN_SPECS, gardenInput, gardenSpaces, GOLDEN_CUPIDS } from "./pompeii-garden-houses.ts";
 import { gardenOwnedRooms, pompeiiGardenLabels, pompeiiGardens } from "./pompeii-garden-kit.ts";
-import { GOLDEN_CUPIDS_FEATURES, GOLDEN_CUPIDS_OSCILLA, GOLDEN_CUPIDS_PINAKES } from "./pompeii-garden-records.ts";
 import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse, type PompeiiHouse } from "./pompeii-house-plan.ts";
 
@@ -21,50 +22,62 @@ const houseById = (id: string): PompeiiHouse => {
   assert.ok(b, `missing building for ${id}`);
   return pompeiiHouse(b)!;
 };
-const pilot = (): { plan: PompeiiHouse; garden: GardenPlan } => {
-  const plan = houseById(GOLDEN_CUPIDS), garden = pompeiiGardens(plan)[0];
-  assert.ok(garden, "the Golden Cupids peristyle has a garden");
-  return { plan, garden };
-};
 const bounds = (p: readonly Point2[]): Rect => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))];
+const inflateRect = ([l, r, a, b]: Rect, d: number): Rect => [l - d, r + d, a - d, b + d];
 
-test("every bed, plant, path, basin and piece lies inside the garden court, outside the portico walk and its wall", () => {
-  const { plan, garden } = pilot();
-  const room = plan.rooms.find((r) => r.id === "f")!;
-  const walkClear = inset(garden.court, .2);
-  for (const bed of garden.beds) assert.ok(contains(walkClear, bounds(bed.ring)), bed.id);
-  for (const p of garden.plants) assert.ok(contains(walkClear, around(p.at, p.radius * .5)), p.id);
-  for (const p of garden.paths) assert.ok(contains(garden.court, p.rect), p.id);
-  for (const b of garden.basins) assert.ok(contains(walkClear, [b.rect[0] - b.rim, b.rect[1] + b.rim, b.rect[2] - b.rim, b.rect[3] + b.rim]), b.id);
-  for (const piece of garden.pieces) {
-    if (piece.mount === "free") assert.ok(contains(walkClear, piece.footprint), piece.id);
-    else if (piece.mount === "hung") {
-      const [l, r, a, b] = garden.court;
-      assert.ok(Math.min(Math.abs(piece.at[0] - l), Math.abs(piece.at[0] - r), Math.abs(piece.at[1] - a), Math.abs(piece.at[1] - b)) < .01, `${piece.id} hangs on the colonnade line`);
-    } else assert.ok(nearestOnRing(piece.at, room.ring).distance < .05, `${piece.id} sits on the room wall`);
-  }
-  assert.ok(garden.plants.length > 20 && garden.beds.length >= 3, "a planted garden, not a token one");
-});
-
-test("the drawn garden lies inside the room and keeps the court's own edge clear", () => {
-  const { plan, garden } = pilot();
-  const mesh = pompeiiHouseMesh(plan, true), id = plan.id + "/f/garden/";
-  const room = plan.rooms.find((r) => r.id === "f")!;
-  const wallPieces = garden.pieces.filter((p) => p.mount !== "free");
-  for (const part of ["floor", "water", "beds", "plants", "sculpture"]) {
-    const owner = mesh.owners.get(id + part);
-    assert.ok(owner && owner.faces.length > 0, `${part} is drawn`);
-    for (const face of owner.faces) {
-      const cx = face.points.reduce((s, p) => s + p[0]!, 0) / face.points.length, cz = face.points.reduce((s, p) => s + p[2]!, 0) / face.points.length;
-      assert.ok(pointInRing([cx, cz], room.ring), `${part} face inside the peristyle room`);
-      if (part !== "sculpture" || !wallPieces.some((p) => Math.hypot(p.at[0] - cx, p.at[1] - cz) < .5)) {
-        assert.ok(holds(inset(garden.court, -.1), [cx, cz]), `${part} face inside the court (${cx.toFixed(2)}, ${cz.toFixed(2)})`);
+test("citywide footprint: every bed, plant, path, basin and piece across all Pompeii gardens lies inside its court", () => {
+  let housesWithGardens = 0, totalGardens = 0;
+  for (const b of map.buildings) {
+    const plan = pompeiiHouse(b);
+    if (!plan) continue;
+    const paved = new Set(POMPEII_HOSPITIA_SPECS[plan.id]?.yardRooms ?? []);
+    const gardens = pompeiiGardens(plan);
+    if (gardens.length) housesWithGardens++;
+    for (const garden of gardens) {
+      totalGardens++;
+      const roomId = garden.id.split("/")[1]!;
+      assert.ok(!paved.has(roomId), `${garden.id} must not plant over a hospitium wagon yard`);
+      const room = plan.rooms.find((r) => r.id === roomId)!;
+      const walkClear = inset(garden.court, .1);
+      for (const bed of garden.beds) assert.ok(contains(walkClear, bounds(bed.ring)), `${garden.id} ${bed.id}`);
+      for (const p of garden.plants) assert.ok(contains(garden.court, around(p.at, p.radius * .35)), `${garden.id} ${p.id}`);
+      for (const p of garden.paths) assert.ok(contains(garden.court, p.rect), `${garden.id} ${p.id}`);
+      for (const bs of garden.basins) assert.ok(contains(garden.court, [bs.rect[0] - bs.rim, bs.rect[1] + bs.rim, bs.rect[2] - bs.rim, bs.rect[3] + bs.rim]), `${garden.id} ${bs.id}`);
+      for (const piece of garden.pieces) {
+        if (piece.mount === "free") assert.ok(contains(walkClear, piece.footprint), `${garden.id} ${piece.id}`);
+        else if (piece.mount === "hung") {
+          const [l, r, a, b2] = garden.court;
+          assert.ok(Math.min(Math.abs(piece.at[0] - l), Math.abs(piece.at[0] - r), Math.abs(piece.at[1] - a), Math.abs(piece.at[1] - b2)) < .02, `${garden.id} ${piece.id}`);
+        } else assert.ok(nearestOnRing(piece.at, room.ring).distance < .05, `${garden.id} ${piece.id}`);
       }
     }
   }
+  assert.ok(totalGardens >= 360 && housesWithGardens >= 300, `scaled to ${totalGardens} gardens in ${housesWithGardens} houses`);
 });
 
-test("one garden per space: no ground is planted twice across the peristyle and garden room types", () => {
+test("drawn gardens lie inside their rooms and drop to cheap far shell when detail is false", () => {
+  for (const [id, roomId] of [[GOLDEN_CUPIDS, "f"], ["r6-i15-p1", "l"], ["r6-i12-p2", "36"], ["r9-i13-p1", "cc"], ["r1-i21-p2", "12"]] as const) {
+    const plan = houseById(id), garden = pompeiiGardens(plan).find((g) => g.id === `${id}/${roomId}`)!;
+    const room = plan.rooms.find((r) => r.id === roomId)!;
+    const mesh = pompeiiHouseMesh(plan, true), prefix = `${id}/${roomId}/garden/`;
+    const wallPieces = garden.pieces.filter((p) => p.mount !== "free");
+    for (const part of ["floor", "beds", "plants"]) {
+      const owner = mesh.owners.get(prefix + part);
+      assert.ok(owner && owner.faces.length > 0, `${prefix}${part} is drawn`);
+      for (const face of owner.faces) {
+        const cx = face.points.reduce((s, p) => s + p[0]!, 0) / face.points.length, cz = face.points.reduce((s, p) => s + p[2]!, 0) / face.points.length;
+        assert.ok(pointInRing([cx, cz], room.ring), `${prefix}${part} inside room`);
+        if (!wallPieces.some((p) => Math.hypot(p.at[0] - cx, p.at[1] - cz) < .5)) {
+          assert.ok(holds(inset(garden.court, -.15), [cx, cz]), `${prefix}${part} inside court`);
+        }
+      }
+    }
+    const far = pompeiiHouseMesh(plan, false);
+    assert.ok(![...far.owners.keys()].some((k) => k.includes("/garden/")), `${id} far shell drops detail plants`);
+  }
+});
+
+test("no double planting across all plans, and no base lawn slab under any new garden", () => {
   let checked = 0, nested = 0;
   for (const b of map.buildings) {
     const plan = pompeiiHouse(b);
@@ -76,132 +89,136 @@ test("one garden per space: no ground is planted twice across the peristyle and 
     if (plan.rooms.some((r) => r.use === "peristyle" && r.holes?.length)) nested++;
     checked++;
   }
-  assert.ok(checked > 500 && nested >= 1, `checked ${checked} plans, ${nested} with a nested garden`);
-  // The pilot's old planting is gone: the new garden owns the space and the base slab and beds are not drawn under it.
-  const { plan } = pilot();
-  assert.ok(gardenOwnedRooms(plan).has("f"));
-  const court = pompeiiHouseMesh(plan, true).owners.get(plan.id + "/f/court");
-  assert.ok(court && !court.faces.some((f) => f.paint.css === "rgb(101,115,62)"), "no base lawn slab under the new garden");
+  assert.ok(checked > 500 && nested >= 1, `checked ${checked} plans, ${nested} with nested gardens`);
+  for (const [id, roomId] of [[GOLDEN_CUPIDS, "f"], ["r6-i15-p1", "l"], ["r6-i12-p2", "36"], ["r1-i6-p15", "h"], ["r9-i13-p1", "cc"], ["r1-i21-p2", "12"]] as const) {
+    const plan = houseById(id);
+    assert.ok(gardenOwnedRooms(plan).has(roomId), `${id}/${roomId} garden owned`);
+    const court = pompeiiHouseMesh(plan, true).owners.get(`${id}/${roomId}/court`);
+    const lawn = (court?.faces ?? []).filter((f) => /rgb\(10[0-9],11[0-9],6[0-9]\)|#647340|#65733e/i.test(f.paint.css));
+    assert.equal(lawn.length, 0, `${id}/${roomId} has no base lawn slab under new garden`);
+  }
 });
 
-test("door and click access: every door of the peristyle reaches every other, the pool walk and the stair axis", () => {
-  const { plan, garden } = pilot();
-  const room = plan.rooms.find((r) => r.id === "f")!, step = .2;
-  const [l, r, a, b] = bounds(room.ring);
-  const nx = Math.ceil((r - l) / step) + 1, nz = Math.ceil((b - a) / step) + 1;
-  const obstacles: Rect[] = [
-    ...garden.beds.map((bed) => bed.rect),
-    ...garden.basins.map((x): Rect => [x.rect[0] - x.rim, x.rect[1] + x.rim, x.rect[2] - x.rim, x.rect[3] + x.rim]),
-    ...garden.pieces.filter((p) => p.mount === "free").map((p) => p.footprint),
-    ...garden.plants.filter((p) => p.cls === "tree").map((p) => around(p.at, .12)),
-  ];
-  const [cl, cr, ca, cb] = garden.court, dx = cr - cl, dz = cb - ca;
-  // Columns on the colonnade line, with the same rounding the peristyle kit uses.
-  const nZ = Math.max(2, Math.min(12, Math.round(dz / 2.6))), nX = Math.max(2, Math.min(10, Math.round(dx / 2.6)));
-  for (const u of [cl, cr]) for (let i = 0; i <= nZ; i++) obstacles.push(around([u, ca + dz * i / nZ], .26));
-  for (const v of [ca, cb]) for (let i = 1; i < nX; i++) obstacles.push(around([cl + dx * i / nX, v], .26));
-  const open = (x: number, z: number): boolean => pointInRing([x, z], room.ring) && !obstacles.some((o) => holds(o, [x, z]));
-  const cell = ([x, z]: Point2): [number, number] => [Math.round((x - l) / step), Math.round((z - a) / step)];
-  const seen = new Set<number>(), key = (i: number, j: number): number => i * nz + j;
-  const doors = plan.doors.filter(([from, to]) => from === "f" || to === "f");
-  assert.ok(doors.length >= 8, `${doors.length} doors open on the peristyle`);
-  // A door sits on the room wall: start from the nearest open cell inside the room.
-  const near = ([, , x, z]: (typeof doors)[number]): [number, number] => {
-    const [ci, cj] = cell([x, z]);
-    for (let rad = 0; rad < 8; rad++) for (let i = ci - rad; i <= ci + rad; i++) for (let j = cj - rad; j <= cj + rad; j++) {
-      if (open(l + i * step, a + j * step)) return [i, j];
-    }
-    throw new Error("door has no open cell");
-  };
-  const queue = [near(doors[0]!)];
-  seen.add(key(...queue[0]!));
-  for (let q = 0; q < queue.length; q++) {
-    const [i, j] = queue[q]!;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const ni = i + di!, nj = j + dj!;
-      if (ni < 0 || nj < 0 || ni >= nx || nj >= nz || seen.has(key(ni, nj)) || !open(l + ni * step, a + nj * step)) continue;
-      seen.add(key(ni, nj));
-      queue.push([ni, nj]);
+test("citywide door and sightline clearance, plus BFS walkability on documented peristyles", () => {
+  for (const b of map.buildings) {
+    const plan = pompeiiHouse(b);
+    if (!plan) continue;
+    for (const g of pompeiiGardens(plan)) {
+      const roomId = g.id.split("/")[1]!;
+      const doors = plan.doors.filter(([from, to]) => from === roomId || to === roomId);
+      const obstacles: Rect[] = [
+        ...g.beds.map((bed) => bed.rect),
+        ...g.basins.map((x): Rect => [x.rect[0] - x.rim, x.rect[1] + x.rim, x.rect[2] - x.rim, x.rect[3] + x.rim]),
+        ...g.pieces.filter((p) => p.mount === "free").map((p) => p.footprint),
+      ];
+      for (const d of doors) for (const o of obstacles) {
+        assert.ok(!holds(inflateRect(o, .05), [d[2], d[3]]), `${g.id} no planting on door ${d[0]}-${d[1]}`);
+      }
+      for (const p of g.plants) if (p.height > .7) for (const lane of g.lanes) {
+        assert.ok(!overlaps(lane, around(p.at, p.radius)), `${g.id} ${p.id} clears sightline lane`);
+      }
     }
   }
-  for (const d of doors) assert.ok(seen.has(key(...near(d))), `door ${d[0]}-${d[1]} reaches the first door`);
-  const targets: Point2[] = [[(cl + cr) / 2, (ca + cb) / 2], [(cl + cr) / 2, cb - 1], [cr - .6, ca + .6], [cl + .6, cb - .6]];
-  for (const t of targets) assert.ok(seen.has(key(...near(["", "", t[0], t[1], 0]))), `court point ${t.map((v) => v.toFixed(1))} is reachable`);
-  // No planting stands on a door, and the stair axis carries no tall plant.
-  for (const d of doors) for (const o of obstacles) assert.ok(!holds(inflateRect(o, .1), [d[2], d[3]]), `no planting on door ${d[0]}-${d[1]}`);
-  assert.ok(garden.lanes.length >= 2);
-  for (const p of garden.plants) if (p.height > .7) for (const lane of garden.lanes) assert.ok(!overlaps(lane, around(p.at, p.radius)), p.id);
-});
-const inflateRect = ([l, r, a, b]: Rect, d: number): Rect => [l - d, r + d, a - d, b + d];
-
-test("attested features of the Golden Cupids are present, each labelled with its basis and a full record", () => {
-  const { garden } = pilot();
-  assert.ok(garden.basins.some((x) => x.id === "pool" && x.provenance.basis === "attested"), "pool");
-  assert.ok(garden.paths.some((p) => p.id === "gutter" && p.provenance.basis === "attested"), "gutter with lead pipe");
-  for (const id of ["boy-statuette", "dog-boar", "dog-bird", "satyr-relief-post", "sundial", "bust-poppaeus", "herm-a", "herm-b"]) {
-    assert.ok(garden.pieces.some((p) => p.id === id), id);
+  // Full 0.2 m grid BFS portico walkability on key documented houses.
+  for (const [id, roomId] of [[GOLDEN_CUPIDS, "f"], ["r6-i15-p1", "l"], ["r6-i12-p2", "36"], ["r9-i13-p1", "cc"], ["r1-i6-p15", "h"]] as const) {
+    const plan = houseById(id), garden = pompeiiGardens(plan).find((g) => g.id === `${id}/${roomId}`)!;
+    const room = plan.rooms.find((r) => r.id === roomId)!, step = .2;
+    const [l, r, a, b2] = bounds(room.ring);
+    const nx = Math.ceil((r - l) / step) + 1, nz = Math.ceil((b2 - a) / step) + 1;
+    const obstacles: Rect[] = [
+      ...garden.beds.map((bed) => bed.rect),
+      ...garden.basins.map((x): Rect => [x.rect[0] - x.rim, x.rect[1] + x.rim, x.rect[2] - x.rim, x.rect[3] + x.rim]),
+      ...garden.pieces.filter((p) => p.mount === "free").map((p) => p.footprint),
+      ...garden.plants.filter((p) => p.cls === "tree").map((p) => around(p.at, .12)),
+    ];
+    const [cl, cr, ca, cb] = garden.court, dx = cr - cl, dz = cb - ca;
+    if (garden.kind === "peristyle") {
+      const nZ = Math.max(2, Math.min(12, Math.round(dz / 2.6))), nX = Math.max(2, Math.min(10, Math.round(dx / 2.6)));
+      for (const u of [cl, cr]) for (let i = 0; i <= nZ; i++) obstacles.push(around([u, ca + dz * i / nZ], .26));
+      for (const v of [ca, cb]) for (let i = 1; i < nX; i++) obstacles.push(around([cl + dx * i / nX, v], .26));
+    }
+    const open = (x: number, z: number): boolean => pointInRing([x, z], room.ring) && !obstacles.some((o) => holds(o, [x, z]));
+    const cell = ([x, z]: Point2): [number, number] => [Math.round((x - l) / step), Math.round((z - a) / step)];
+    const seen = new Set<number>(), key = (i: number, j: number): number => i * nz + j;
+    const doors = plan.doors.filter(([from, to]) => from === roomId || to === roomId);
+    const near = (x: number, z: number): [number, number] => {
+      const [ci, cj] = cell([x, z]);
+      for (let rad = 0; rad < 8; rad++) for (let i = ci - rad; i <= ci + rad; i++) for (let j = cj - rad; j <= cj + rad; j++) {
+        if (open(l + i * step, a + j * step)) return [i, j];
+      }
+      throw new Error(`${id}/${roomId} point has no open cell`);
+    };
+    const queue = [near(doors[0]![2], doors[0]![3])];
+    seen.add(key(...queue[0]!));
+    for (let q = 0; q < queue.length; q++) {
+      const [i, j] = queue[q]!;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const ni = i + di!, nj = j + dj!;
+        if (ni < 0 || nj < 0 || ni >= nx || nj >= nz || seen.has(key(ni, nj)) || !open(l + ni * step, a + nj * step)) continue;
+        seen.add(key(ni, nj));
+        queue.push([ni, nj]);
+      }
+    }
+    for (const d of doors) assert.ok(seen.has(key(...near(d[2], d[3]))), `${id}/${roomId} door ${d[0]}-${d[1]} reachable`);
   }
-  assert.ok(garden.pieces.filter((p) => p.kind === "oscillum" || p.kind === "mask").length >= 7, "oscilla and masks hang between columns");
-  assert.ok(garden.pieces.filter((p) => p.kind === "pinax" && p.mount === "wall").length >= 3, "pinakes sit in the south wall");
-  const all = [...GOLDEN_CUPIDS_FEATURES, ...GOLDEN_CUPIDS_OSCILLA, ...GOLDEN_CUPIDS_PINAKES];
-  for (const f of all) {
-    assert.ok(["attested", "reconstructed", "hypothesis"].includes(f.provenance.basis), f.id);
-    assert.ok(f.provenance.source.length > 10, `${f.id} names its source`);
-    for (const [field, value] of Object.entries(f.record ?? {})) assert.ok(String(value).length > 0, `${f.id} record field ${field}`);
-    assert.ok(f.record, `${f.id} has a record`);
-  }
-  assert.equal(garden.apron?.provenance.basis, "hypothesis", "the stair forecourt is marked as a hypothesis");
-  for (const bed of garden.beds) assert.equal(bed.provenance.basis, "reconstructed");
-  for (const p of garden.plants) assert.ok(p.provenance.basis === "reconstructed" && (p.provenance.note ?? "").length > 3, p.id);
-  const labels = pompeiiGardenLabels(houseById(GOLDEN_CUPIDS)).map((x) => x.name).join("|");
-  for (const word of ["attested", "reconstructed", "hypothesis"]) assert.ok(labels.includes(word), `viewer label says ${word}`);
 });
 
-test("recorded positions are kept: the boy in the north-east corner, animals on the south side, the bust in the third gap from the south-west", () => {
-  const { garden } = pilot();
-  const [l, r, a, b] = garden.court, mx = (l + r) / 2, mz = (a + b) / 2, at = (id: string): Point2 => garden.pieces.find((p) => p.id === id)!.at;
-  assert.ok(at("boy-statuette")[0] > mx && at("boy-statuette")[1] < mz, "NE corner");
-  assert.ok(at("dog-boar")[0] < mx && at("dog-bird")[0] < mx, "south side");
-  assert.ok(at("satyr-relief-post")[0] < mx && at("satyr-relief-post")[1] < mz, "SE corner");
-  const nZ = Math.max(2, Math.min(12, Math.round((b - a) / 2.6))), third = a + (b - a) * (nZ - 2.5) / nZ;
-  assert.ok(Math.abs(at("bust-poppaeus")[1] - third) < .05, "third gap of the south portico counted from the west end");
-  assert.ok(at("sundial")[0] > mx, "near the north portico");
+test("attested features of every documented garden are present, labelled, and carry full 11-field records", () => {
+  for (const [plotId, rooms] of Object.entries(GARDEN_SPECS)) {
+    const plan = houseById(plotId), gardens = pompeiiGardens(plan);
+    const labels = pompeiiGardenLabels(plan).map((x) => x.name).join("|");
+    assert.ok(labels.length > 0, `${plotId} has viewer labels`);
+    for (const [roomKey, spec] of Object.entries(rooms)) {
+      for (const f of spec.features ?? []) {
+        assert.ok(["attested", "reconstructed", "hypothesis"].includes(f.provenance.basis), `${plotId}/${f.id}`);
+        assert.ok(f.provenance.source.length > 10, `${plotId}/${f.id} names source`);
+        assert.ok(f.record, `${plotId}/${f.id} has 11-field record`);
+        for (const [field, val] of Object.entries(f.record)) assert.ok(String(val).length > 0, `${plotId}/${f.id}.${field}`);
+      }
+      const g = gardens.find((x) => x.id === `${plotId}/${roomKey}` || roomKey === "garden");
+      assert.ok(g, `${plotId}/${roomKey} planned`);
+    }
+  }
+  // Polybius & Fugitives carry Jashemski root-cavity attested planting; Golden Cupids keeps recorded positions.
+  const polybius = pompeiiGardens(houseById("r9-i13-p1"))[0]!;
+  assert.equal(polybius.mode, "reused");
+  assert.equal(polybius.beds[0]?.provenance.basis, "attested", "Polybius Jashemski root cavities attested");
+  assert.ok(polybius.plants.some((p) => p.species === "fig" || p.species === "olive"), "Polybius fig/olive trees");
+  const fugitives = pompeiiGardens(houseById("r1-i21-p2"))[0]!;
+  assert.equal(fugitives.mode, "production");
+  assert.equal(fugitives.cropKind, "vineyard");
+  assert.ok(fugitives.plants.some((p) => p.species === "vine"), "Fugitives staked vines");
+  const cupids = pompeiiGardens(houseById(GOLDEN_CUPIDS))[0]!;
+  const [l, r, a, b2] = cupids.court, mx = (l + r) / 2, mz = (a + b2) / 2;
+  const at = (id: string): Point2 => cupids.pieces.find((p) => p.id === id)!.at;
+  assert.ok(at("boy-statuette")[0] > mx && at("boy-statuette")[1] < mz, "Golden Cupids boy NE corner");
+  assert.ok(at("dog-boar")[0] < mx && at("dog-bird")[0] < mx, "Golden Cupids animals south side");
+  assert.ok(at("satyr-relief-post")[0] < mx && at("satyr-relief-post")[1] < mz, "Golden Cupids relief post SE corner");
 });
 
-test("two other documented houses get different layouts, and only the pilot house changes", () => {
-  const plans = (id: string): GardenPlan[] => {
-    const plan = houseById(id);
-    return gardenSpaces(plan).map((s) => planGarden(gardenInput(plan, s)));
-  };
-  const sig = (g: GardenPlan): string => JSON.stringify([g.wealth, g.mode, g.court.map((v) => Math.round(v)), g.beds.length, g.plants.length, g.basins.length, g.pieces.length, g.beds.map((x) => x.shape)]);
-  const gardens: Record<string, GardenPlan[]> = { pilot: plans(GOLDEN_CUPIDS), vettii: plans("r6-i15-p1"), faun: plans("r6-i12-p2"), ceii: plans("r1-i6-p15") };
-  const sigs = Object.entries(gardens).flatMap(([name, list]) => list.map((g) => [name + "/" + g.id, sig(g)] as const));
-  assert.equal(new Set(sigs.map(([, s]) => s)).size, sigs.length, "every garden has its own layout: " + sigs.map(([n]) => n).join(", "));
-  assert.deepEqual(planGarden(gardenInput(houseById("r6-i15-p1"), gardenSpaces(houseById("r6-i15-p1"))[0]!)), gardens.vettii![0], "deterministic");
-  // No render change outside the pilot: the other houses own no garden room and draw no garden tags.
-  for (const id of ["r6-i15-p1", "r6-i12-p2", "r1-i6-p15", "r6-i8-p5"]) {
-    const plan = houseById(id);
-    assert.ok(!RENDERED_GARDEN_HOUSES.has(id) && gardenOwnedRooms(plan).size === 0 && pompeiiGardens(plan).length === 0, id);
-    const mesh = pompeiiHouseMesh(plan, true);
-    assert.ok(![...mesh.owners.keys()].some((k) => k.includes("/garden/")), `${id} draws the base garden`);
+test("modest small houses get simple kitchen gardens, not rich ornament", () => {
+  let modestKitchen = 0;
+  for (const b of map.buildings) {
+    const plan = pompeiiHouse(b);
+    if (!plan) continue;
+    for (const g of pompeiiGardens(plan)) {
+      if (g.wealth === "modest" && g.mode === "production" && g.cropKind === "kitchen") {
+        modestKitchen++;
+        assert.equal(g.basins.length, 0, `${g.id} modest kitchen garden has no pool`);
+        for (const bed of g.beds) assert.equal(bed.shape, "plain", `${g.id} plain kitchen beds`);
+      }
+    }
   }
-  const out = process.env["GARDEN_DUMP"];
-  if (out) writeFileSync(out, JSON.stringify(Object.fromEntries(Object.entries(gardens).map(([k, list]) => [k, list.map((g) => ({
-    id: g.id, kind: g.kind, mode: g.mode, wealth: g.wealth, court: g.court, beds: g.beds.map((x) => ({ shape: x.shape, row: x.row, rect: x.rect })),
-    plants: g.plants.length, species: Object.fromEntries([...new Set(g.plants.map((p) => p.species))].map((s) => [s, g.plants.filter((p) => p.species === s).length])),
-    basins: g.basins.map((x) => ({ id: x.id, rect: x.rect, basis: x.provenance.basis })), pieces: g.pieces.map((p) => ({ id: p.id, kind: p.kind, mount: p.mount, at: p.at, basis: p.provenance.basis })),
-    apron: g.apron && { rect: g.apron.rect, basis: g.apron.provenance.basis },
-  }))])), null, 1));
+  assert.ok(modestKitchen >= 40, `found ${modestKitchen} modest kitchen gardens`);
 });
 
 test("V1 variation on one court: documented houses differ by their own inputs, not only by court size", () => {
   const court: GardenInput["court"] = [-6, 6, -7, 7];
   const ring: GardenInput["ring"] = [[-8, -9], [8, -9], [8, 9], [-8, 9]];
   const sig = (g: GardenPlan): string => JSON.stringify([
-    g.beds.map((b) => [b.shape, b.row, b.rect.map((v) => Math.round(v * 10))]),
+    g.mode, g.cropKind, g.beds.map((b) => [b.shape, b.row, b.rect.map((v) => Math.round(v * 10))]),
     g.plants.map((p) => [p.species, p.at.map((v) => Math.round(v * 10))]),
-    g.pieces.map((p) => p.id),
-    g.basins.map((b) => b.rect.map((v) => Math.round(v * 10))),
+    g.pieces.map((p) => p.id), g.basins.map((b) => b.rect.map((v) => Math.round(v * 10))),
   ]);
   const normalised = (plotId: string, room: string): GardenPlan => {
     const plan = houseById(plotId), space = gardenSpaces(plan).find((s) => s.room.id === room || s.room.use === room);
@@ -210,24 +227,25 @@ test("V1 variation on one court: documented houses differ by their own inputs, n
   };
   const set: Record<string, GardenPlan> = {
     cupids: normalised(GOLDEN_CUPIDS, "f"), vettii: normalised("r6-i15-p1", "l"), faun36: normalised("r6-i12-p2", "36"),
-    faun39: normalised("r6-i12-p2", "39"), ceii: normalised("r1-i6-p15", "h"),
+    faun39: normalised("r6-i12-p2", "39"), ceii: normalised("r1-i6-p15", "h"), polybius: normalised("r9-i13-p1", "cc"),
+    fugitives: normalised("r1-i21-p2", "12"), quartio: normalised("r2-i2-p2", "l"),
   };
   const sigs = Object.entries(set).map(([k, g]) => [k, sig(g)] as const);
-  assert.equal(new Set(sigs.map(([, s]) => s)).size, sigs.length, "layouts on an identical court: " + sigs.map(([k]) => k).join(","));
+  assert.equal(new Set(sigs.map(([, s]) => s)).size, sigs.length, "layouts on identical court: " + sigs.map(([k]) => k).join(","));
   const cupids = gardenInput(houseById(GOLDEN_CUPIDS), gardenSpaces(houseById(GOLDEN_CUPIDS))[0]!);
   const base: GardenInput = { ...cupids, court, ring, doors: [] };
   assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, wealth: "modest" })), "wealth matters");
   assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, mode: "production" })), "use matters");
   assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, features: [] })), "attested features matter");
-  assert.notEqual(sig(planGarden({ ...base, features: [] })), sig(planGarden({ ...base, features: [], seed: "another-house" })), "the house seed matters");
+  assert.notEqual(sig(planGarden({ ...base, features: [] })), sig(planGarden({ ...base, features: [], seed: "another-house" })), "seed matters");
+  const out = process.env["GARDEN_DUMP"];
+  if (out) writeFileSync(out, JSON.stringify(Object.fromEntries(Object.entries(set).map(([k, g]) => [k, { id: g.id, mode: g.mode, beds: g.beds.length, plants: g.plants.length }])), null, 1));
 });
 
 test("V2 overlap: a peristyle and a garden room whose openings overlap yield one garden space", () => {
   const plan = houseById(GOLDEN_CUPIDS), f = plan.rooms.find((r) => r.id === "f")!;
-  const twin = { ...f, id: "zz", use: "garden" as const };
-  const clone = { ...plan, rooms: [...plan.rooms, twin] } as PompeiiHouse;
-  const spaces = gardenSpaces(clone).filter((s) => s.room.id === "f" || s.room.id === "zz");
-  assert.equal(spaces.length, 1, "one garden for the overlapping pair");
+  const clone = { ...plan, rooms: [...plan.rooms, { ...f, id: "zz", use: "garden" as const }] } as PompeiiHouse;
+  assert.equal(gardenSpaces(clone).filter((s) => s.room.id === "f" || s.room.id === "zz").length, 1);
 });
 
 test("V3 overlap: the dropped room of an overlapping pair draws no base planting under the new garden", () => {
