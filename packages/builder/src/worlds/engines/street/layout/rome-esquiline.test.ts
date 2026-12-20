@@ -92,8 +92,10 @@ test("Esquiline Part A cutaway interiors: Colosseum 2-floor hypogeum + cavea, Ba
   assert.ok(col, "missing Colosseum scene building");
   const colF0 = footprintFloor(col as Parameters<typeof footprintFloor>[0], 0);
   const colF1 = footprintFloor(col as Parameters<typeof footprintFloor>[0], 1);
-  assert.ok(colF0.labels.some((l) => /Hypogeum/i.test(l.name)), "Colosseum floor 0 shows Hypogeum");
-  assert.ok(colF1.labels.some((l) => /Imperial Pulvinar/i.test(l.name)), "Colosseum floor 1 shows Cavea by rank");
+  assert.ok(colF0.labels.some((l) => /28 capstan lift shafts \(Beste 2000\)/i.test(l.name)), "Colosseum floor 0 cites 28 capstan lift shafts (Beste 2000)");
+  assert.ok(colF1.labels.some((l) => /Imperial Pulvinar/i.test(l.name)), "Colosseum floor 1 shows Imperial Pulvinar");
+  assert.ok(colF1.labels.some((l) => /Vomitoria/i.test(l.name)), "Colosseum floor 1 shows Vomitoria");
+  assert.ok(colF0.faces.length > 500 && colF1.faces.length > 500, `Colosseum interior must be architectural (f0=${colF0.faces.length}, f1=${colF1.faces.length})`);
 
   // Insula Suburana has 2 floors: Floor 0 Thermopolium + Sandaliarius shop, Floor 1 Cenaculum flats.
   const ins = scene.buildings.get("eq-insula-suburana");
@@ -119,8 +121,18 @@ test("Esquiline Part A cutaway interiors: Colosseum 2-floor hypogeum + cavea, Ba
     const b = scene.buildings.get(placeId);
     assert.ok(b, "missing placed scene building " + placeId);
     const fl = footprintFloor(b as Parameters<typeof footprintFloor>[0], 0);
-    assert.ok(fl.faces.length > 40, `${placeId} drew too few faces (${fl.faces.length})`);
+    assert.ok(fl.faces.length >= 120, `${placeId} drew too few faces (${fl.faces.length})`);
     assert.ok(fl.labels.some((l) => label.test(l.name)), `${placeId} missing label ${String(label)}`);
+  }
+  const raw = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/rome/map.json", import.meta.url), "utf8")) as { attribution: string };
+  for (const url of [
+    "https://pleiades.stoa.org/",
+    "https://www.openstreetmap.org/copyright",
+    "https://exhibits.stanford.edu/lanciani",
+    "https://www.archeositarproject.it/open-data/",
+    "https://creativecommons.org/licenses/by-sa/4.0/",
+  ]) {
+    assert.ok(raw.attribution.includes(url), `shipped attribution missing URL ${url}`);
   }
 });
 

@@ -27,7 +27,9 @@ const ATTRIBUTION_AVENTINE =
 const ATTRIBUTION_CAELIAN =
   "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), OpenStreetMap contributors (ODbL 1.0, coordinates only), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius, Via Lata, Transtiberim, Aventine, Emporium and Piscina Publica floor medians calibrated and Severan Marble Plan footprints cross-checked; Caelian, Lateran and Porta Capena: Regione Lazio CTRN DTM elements 374113, 374114, 374073 and 374074 added, Aurelian Wall line from OpenStreetMap coordinates only, sites registered on Lanciani Tavole 36, 37 and 42)";
 const ATTRIBUTION_FULL =
-  ATTRIBUTION_CAELIAN.slice(0, -1) + "; Esquiline Part A (Colosseum valley, Velia, Oppian and Subura): sites and streets registered on Lanciani Tavole 23, 29 and 30)";
+  ATTRIBUTION_CAELIAN.slice(0, -1) +
+  "; Esquiline Part A (Colosseum valley, Velia, Oppian and Subura): sites and streets registered on Lanciani Tavole 23, 29 and 30 " +
+  "(https://exhibits.stanford.edu/lanciani), Pleiades (https://pleiades.stoa.org/), OpenStreetMap (https://www.openstreetmap.org/copyright))";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");

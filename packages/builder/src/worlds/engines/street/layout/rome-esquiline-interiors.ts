@@ -1,107 +1,51 @@
 // Cutaway interiors of the AD 320 Esquiline Part A monumental civic, imperial and cult buildings (pure CitySolids):
-// Colosseum (2-floor walkable Hypogeum cutaway + Cavea by rank), Basilica Nova (Colossal Constantine in west apse,
-// Urban Prefect north apse), Temple of Venus and Roma (back-to-back Roma Aeterna and Venus Felix), Baths of Trajan,
+// Colosseum (re-exported from rome-esquiline-colosseum.ts), Basilica Nova (12 m Colossal Constantine in west apse,
+// north tribunal apse), Temple of Venus and Roma (back-to-back Roma Aeterna and Venus Felix), Baths of Trajan,
 // Templum Pacis (Pax, Severan Marble Plan wall, Basanite Nile), Rotunda of Divus Romulus, Temple of Tellus, Porticus Liviae.
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { openScene } from "./rome-caelian-plan-scene.ts";
+export { COLOSSEUM_LIFT_COUNT, colosseumEsquilineFixtures } from "./rome-esquiline-colosseum.ts";
 
 const ROW = (n: number, a: number, b: number): number[] =>
   Array.from({ length: n }, (_, i) => a + ((b - a) * i) / Math.max(1, n - 1));
 
-/** Colosseum (Amphitheatrum Flavium): Floor 0 Hypogeum & Radial Ambulatories; Floor 1 Walkable Cavea by Rank. */
-export function colosseumEsquilineFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const s0 = openScene(frame, false), { p } = s0;
-  const rx = Math.min(s0.halfU * 0.94, 92), rz = Math.min(s0.halfV * 0.94, 76);
-  const arx = Math.min(43, rx * 0.48), arz = Math.min(27, rz * 0.36);
-
-  // Floor 0: travertine concentric ambulatories + exposed 86 x 54 m Hypogeum corridors, lift shafts, cages & partial sand deck.
-  s0.disc(0, 0, Math.min(rx, rz), 0, p.trav, 32);
-  // Radial ambulatory piers ringing the outer concourse.
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI * 2) / 24;
-    s0.box(Math.cos(a) * rx * 0.82, Math.sin(a) * rz * 0.82, 0, 2.2, 4.4, 3.6, p.trav, a);
-    s0.box(Math.cos(a) * rx * 0.64, Math.sin(a) * rz * 0.64, 0, 1.8, 3.6, 3.4, p.tufa, a);
-  }
-  // Hypogeum masonry substructure: axial central corridor + concentric elliptical tufa walls + capstan lift frames.
-  s0.slab(-arx, arx, -arz, arz, 0, p.coccio, 0.06);
-  for (const frac of [0.32, 0.56, 0.78, 0.96]) {
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI * 2) / 16;
-      const u = Math.cos(a) * arx * frac, v = Math.sin(a) * arz * frac;
-      if (u < -arx * 0.35) continue; // West third shows the timber-and-sand arena deck above the hypogeum.
-      s0.box(u, v, 0.06, 4.6, 0.75, 2.6, frac > 0.7 ? p.brick : p.tufa, a + Math.PI / 2);
-    }
-  }
-  for (const u of ROW(7, -arx * 0.25, arx * 0.78)) {
-    for (const side of [-1, 1] as const) {
-      s0.box(u, side * 4.5, 0.06, 1.4, 1.4, 2.2, p.wood); // Capstan lift shafts & trapdoor hoists.
-      s0.box(u, side * (arz * 0.84), 0.06, 2.4, 1.8, 1.9, p.iron); // Perimeter beast cages.
-    }
-  }
-  // Partial cutaway of the timber-planked & sand-covered arena floor on the west side.
-  s0.slab(-arx * 0.96, -arx * 0.32, -arz * 0.85, arz * 0.85, 2.8, p.wood, 0.25);
-  s0.slab(-arx * 0.94, -arx * 0.34, -arz * 0.82, arz * 0.82, 3.05, p.floor, 0.12);
-  // Subterranean Ludus Magnus gladiator tunnel mouth at the east end.
-  s0.box(arx + 5, 0, 0.06, 9, 4.2, 3.2, p.brick);
-  s0.label("Hypogeum: 15 masonry corridors, 28 capstan lifts and beast cages", 8, 0, 3.2);
-  s0.label("Timber-and-sand arena floor (cutaway)", -arx * 0.65, 0, 3.8);
-  s0.label("Subterranean tunnel toward Ludus Magnus", arx + 5, 0, 3.6);
-  s0.label("Vaulted travertine radial ambulatories", 0, rz * 0.78, 3.6);
-
-  // Floor 1: Walkable Cavea & Seating by Rank (Ima Cavea senatorial podium, Pulvinar, Media Cavea equites, Summa Cavea porticus).
-  const s1 = openScene(frame, false);
-  for (const [tier, r0, h, mat] of [
-    ["summa", 0.88, 3.2, p.trav],
-    ["media", 0.72, 2.2, p.marble],
-    ["ima", 0.56, 1.2, p.marble],
-  ] as const) {
-    for (let i = 0; i < 24; i++) {
-      const a = (i * Math.PI * 2) / 24;
-      s1.box(Math.cos(a) * rx * r0, Math.sin(a) * rz * r0, 0, 6.2, 5.4, h, mat, a + Math.PI / 2);
-      if (tier === "summa" && i % 2 === 0) s1.stub(Math.cos(a) * rx * 0.93, Math.sin(a) * rz * 0.93, h, 0.38, 3.2, p.marble);
-    }
-  }
-  // Imperial Pulvinar (north minor axis) and Vestals' box (south minor axis).
-  s1.box(0, -rz * 0.54, 1.2, 11, 5.2, 1.2, p.porphyry);
-  s1.throne(0, -rz * 0.54, 1.8, 90, { body: p.gilt, pedestalH: 0.4, baseM: 2.4 });
-  s1.box(0, rz * 0.54, 1.2, 9, 4.6, 1.0, p.marble);
-  s1.label("Imperial Pulvinar and Ima Cavea (senatorial marble podium)", 0, -rz * 0.54, 4.8);
-  s1.label("Media Cavea (equites and citizens)", rx * 0.72, 0, 3.4);
-  s1.label("Summa Cavea and colonnaded porticus", -rx * 0.88, 0, 4.6);
-  s1.label("Vestals box (south podium)", 0, rz * 0.54, 3.2);
-
-  return [s0.faces()[0]!, s1.faces()[0]!];
-}
-
-/** Basilica of Maxentius and Constantine (Basilica Nova, AD 320): Colossal Constantine in west apse, Urban Prefect north apse, 8 Proconnesian columns. */
+/** Basilica of Maxentius and Constantine (Basilica Nova, AD 320): 12 m Colossal Constantine in west apse, 8 Proconnesian columns. */
 export function basilicaMaxentiusFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
   s.slab(-hu * 0.94, hu * 0.94, -hv * 0.94, hv * 0.94, 0, p.floor, 0.05);
   // Polychrome opus sectile central nave carpet (giallo antico and red porphyry).
   s.slab(-hu * 0.74, hu * 0.76, -hv * 0.34, hv * 0.34, 0.05, p.giallo, 0.04);
   s.slab(-hu * 0.66, hu * 0.68, -hv * 0.24, hv * 0.24, 0.09, p.porphyry, 0.03);
-  // Eight colossal Proconnesian marble columns framing the 3 groin-vault bays.
+  // Eight colossal Proconnesian marble columns framing the 3 groin-vault bays + pier walls of the 6 side barrel vaults.
   for (const u of ROW(4, -hu * 0.68, hu * 0.68)) {
     for (const side of [-1, 1] as const) {
-      s.column(u, side * hv * 0.38, 0.05, 0.95, 5.2, "corinthian", p.marble, p.gilt);
-      s.box(u, side * hv * 0.66, 0.05, 3.4, hv * 0.44, 4.2, p.brick); // Pier walls of the 6 side barrel vaults.
+      s.column(u, side * hv * 0.38, 0.05, 0.95, 5.6, "corinthian", p.marble, p.gilt);
+      s.box(u, side * hv * 0.66, 0.05, 3.6, hv * 0.44, 4.6, p.brick);
     }
   }
-  // West Apse of Constantine: raised marble throne podium with the 12 m acrolithic Colossal Constantine I (MC 757).
-  s.box(-hu * 0.84, 0, 0.05, 11, 12, 1.6, p.marble);
-  s.throne(-hu * 0.84, 0, 7.2, 0, { body: p.marble, headgear: "diadem", pedestalH: 0.8, baseM: 1.65 });
-  s.box(-hu * 0.72, 2.2, 1.65, 0.28, 0.28, 7.6, p.gilt); // Cross-spear / labarum (Eusebius HE 9.9).
-  // Constantinian North Apse: Urban Prefect's tribunal dais, marble chancel screen and sella curulis.
-  s.box(0, -hv * 0.84, 0.05, 13, 6.2, 1.1, p.marble);
-  s.throne(0, -hv * 0.84, 1.6, 90, { body: p.gilt, pedestalH: 0.3, baseM: 1.15 });
-  s.wall(-6.5, -hv * 0.72, 6.5, -hv * 0.72, 0.45, 1.3, p.marble, 0.05);
+  // West Apse of Constantine: 3.2 m stepped marble plinth + 8.8 m seated statue = 12.0 m total height (MC 757).
+  s.box(-hu * 0.84, 0, 0.05, 12.5, 13.5, 1.6, p.trav);
+  s.box(-hu * 0.84, 0, 1.65, 10.5, 11.5, 1.55, p.marble);
+  s.throne(-hu * 0.84, 0, 8.8, 0, { body: p.marble, headgear: "diadem", pedestalH: 0.6, baseM: 3.2 });
+  s.box(-hu * 0.70, 2.8, 3.2, 0.35, 0.35, 9.6, p.gilt); // Gilded cross-spear / labarum (Eusebius HE 9.9).
+  s.box(-hu * 0.70, 2.8, 11.4, 2.2, 0.25, 0.35, p.gilt);
+  // Constantinian North Apse: tribunal dais (scholarly attribution to Urban Prefect), marble chancel screen and sella curulis.
+  s.box(0, -hv * 0.84, 0.05, 14, 6.6, 1.2, p.marble);
+  s.throne(0, -hv * 0.84, 1.8, 90, { body: p.gilt, pedestalH: 0.3, baseM: 1.25 });
+  s.wall(-7.5, -hv * 0.70, 7.5, -hv * 0.70, 0.45, 1.35, p.marble, 0.05);
+  // Courtroom spectator benches, clerks' petition desks and bronze braziers along the nave and side bays.
+  for (const u of [-hu * 0.42, 0, hu * 0.42]) {
+    s.bench(u, -hv * 0.48, 8.5, 0.9, 0.52);
+    s.bench(u, hv * 0.48, 8.5, 0.9, 0.52);
+    s.counter(u, -hv * 0.60, 4.2, 0);
+  }
   // Constantinian South Porch: 4 red porphyry columns fronting Via Sacra.
-  for (const u of ROW(4, -9, 9)) s.column(u, hv * 0.92, 0.05, 0.62, 4.8, "corinthian", p.porphyry, p.marble);
-  s.brazier(-hu * 0.55, -hv * 0.2, 1.4); s.brazier(-hu * 0.55, hv * 0.2, 1.4);
-  s.label("Colossal Enthroned Constantine I (12 m acrolith, MC 757)", -hu * 0.84, 0, 9.6);
-  s.label("Urban Prefect tribunal (Constantinian north apse)", 0, -hv * 0.84, 3.4);
-  s.label("Opus sectile nave and 8 Proconnesian marble columns", 0, 0, 1.8);
-  s.label("Constantinian porphyry south porch", 0, hv * 0.92, 5.2);
+  for (const u of ROW(4, -9, 9)) s.column(u, hv * 0.92, 0.05, 0.65, 5.0, "corinthian", p.porphyry, p.marble);
+  for (const v of [-hv * 0.22, hv * 0.22]) { s.brazier(-hu * 0.56, v, 1.5); s.brazier(hu * 0.52, v, 1.4); }
+  s.label("Colossal Enthroned Constantine I (12 m acrolith, MC 757)", -hu * 0.84, 0, 12.6);
+  s.label("North tribunal apse (attributed to Urban Prefect)", 0, -hv * 0.84, 3.6);
+  s.label("Opus sectile nave and 8 Proconnesian marble columns", 0, 0, 2.0);
+  s.label("Constantinian porphyry south porch", 0, hv * 0.92, 5.4);
   return s.faces();
 }
 
@@ -109,82 +53,118 @@ export function basilicaMaxentiusFixtures(frame: PlaceFrame): FloorFixtures[] {
 export function templeVenusRomaFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
   s.slab(-hu * 0.95, hu * 0.95, -hv * 0.95, hv * 0.95, 0, p.trav, 0.05);
-  // Flanking grey granite enclosing portico columns.
   for (const side of [-1, 1] as const) {
-    for (const u of ROW(12, -hu * 0.88, hu * 0.88)) s.stub(u, side * hv * 0.86, 0.05, 0.48, 4.2, p.granite);
+    for (const u of ROW(14, -hu * 0.88, hu * 0.88)) s.stub(u, side * hv * 0.86, 0.05, 0.48, 4.2, p.granite);
   }
-  // Central temple platform and twin back-to-back cellae divided by the central apse wall.
-  s.slab(-hu * 0.62, hu * 0.62, -hv * 0.54, hv * 0.54, 0.05, p.giallo, 0.06);
-  s.wall(0, -hv * 0.48, 0, hv * 0.48, 2.2, 4.8, p.marble, 0.11);
+  s.slab(-hu * 0.64, hu * 0.64, -hv * 0.56, hv * 0.56, 0.05, p.giallo, 0.06);
+  s.wall(0, -hv * 0.50, 0, hv * 0.50, 2.4, 5.0, p.marble, 0.11);
   for (const side of [-1, 1] as const) {
-    s.wall(-hu * 0.52, side * hv * 0.48, hu * 0.52, side * hv * 0.48, 1.4, 4.6, p.marble, 0.11);
-    for (const u of ROW(8, -hu * 0.46, hu * 0.46)) s.column(u, side * hv * 0.4, 0.11, 0.42, 4.4, "corinthian", p.porphyry, p.marble);
+    s.wall(-hu * 0.54, side * hv * 0.50, hu * 0.54, side * hv * 0.50, 1.4, 4.8, p.marble, 0.11);
+    for (const u of ROW(8, -hu * 0.46, hu * 0.46)) s.column(u, side * hv * 0.40, 0.11, 0.44, 4.5, "corinthian", p.porphyry, p.marble);
   }
-  // West cella (facing Forum): colossal enthroned helmeted Roma Aeterna.
-  s.box(-8, 0, 0.11, 8, 9, 1.4, p.marble);
-  s.throne(-8, 0, 6.2, 180, { body: p.marble, headgear: "diadem", pedestalH: 0.7, baseM: 1.5 });
-  s.altar(-22, 0, 2.2, 1.4, 1.1); s.brazier(-22, -3.2, 1.3); s.brazier(-22, 3.2, 1.3);
-  // East cella (facing Colosseum): colossal enthroned draped Venus Felix.
-  s.box(8, 0, 0.11, 8, 9, 1.4, p.marble);
-  s.throne(8, 0, 6.2, 0, { body: p.marble, headgear: "diadem", pedestalH: 0.7, baseM: 1.5 });
-  s.altar(22, 0, 2.2, 1.4, 1.1); s.brazier(22, -3.2, 1.3); s.brazier(22, 3.2, 1.3);
-  s.label("Roma Aeterna (west apse, reconstructed)", -8, 0, 8.4);
-  s.label("Venus Felix (east apse, reconstructed)", 8, 0, 8.4);
-  s.label("Porphyry wall colonnades (Maxentian rebuild)", 0, hv * 0.4, 4.8);
+  // West cella (Roma Aeterna) and East cella (Venus Felix) with offering tables, altars and braziers.
+  for (const [sign, yaw] of [[-1, 180], [1, 0]] as const) {
+    s.box(sign * 8.5, 0, 0.11, 8.5, 9.5, 1.5, p.marble);
+    s.throne(sign * 8.5, 0, 6.4, yaw, { body: p.marble, headgear: "diadem", pedestalH: 0.7, baseM: 1.6 });
+    s.altar(sign * 22, 0, 2.4, 1.5, 1.15);
+    s.brazier(sign * 22, -3.5, 1.4); s.brazier(sign * 22, 3.5, 1.4);
+    s.bench(sign * 16, -hv * 0.28, 7.0, 0.75, 0.48); s.bench(sign * 16, hv * 0.28, 7.0, 0.75, 0.48);
+  }
+  s.label("Roma Aeterna (west apse, reconstructed)", -8.5, 0, 8.6);
+  s.label("Venus Felix (east apse, reconstructed)", 8.5, 0, 8.6);
+  s.label("Porphyry wall colonnades (Maxentian rebuild)", 0, hv * 0.40, 5.0);
   return s.faces();
 }
 
-/** Baths of Trajan (Thermae Traiani): three-bay frigidarium with 4 pools, natatio, caldarium, flanking palaestrae and library exedra. */
+/** Baths of Trajan (Thermae Traiani): walled Natatio, 3-bay Frigidarium with 4 pools, Tepidarium, domed Caldarium, Palaestrae & libraries. */
 export function thermaeTraianiFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
   s.slab(-hu * 0.94, hu * 0.94, -hv * 0.94, hv * 0.94, 0, p.floor, 0.05);
-  // North open-air Natatio swimming pool.
-  s.pool(-hu * 0.34, hu * 0.34, -hv * 0.84, -hv * 0.52, p.marble, p.water, 0.75);
-  // Central three-bay Frigidarium with 4 corner plunge pools and 8 grey granite columns.
-  s.slab(-hu * 0.44, hu * 0.44, -hv * 0.26, hv * 0.26, 0.05, p.giallo, 0.04);
+  // Structural bath-block walls dividing Natatio, Frigidarium, Tepidarium, Caldarium and flanking Palaestrae.
+  for (const side of [-1, 1] as const) {
+    s.wall(side * hu * 0.48, -hv * 0.88, side * hu * 0.48, hv * 0.84, 1.8, 4.4, p.brick, 0.05);
+    s.wall(-hu * 0.48, side * hv * 0.34, hu * 0.48, side * hv * 0.34, 1.6, 4.2, p.brick, 0.05);
+  }
+  // North open-air Natatio swimming pool framed by marble colonnade and statuary niches.
+  s.pool(-hu * 0.38, hu * 0.38, -hv * 0.84, -hv * 0.44, p.marble, p.water, 0.8);
+  for (const u of ROW(8, -hu * 0.36, hu * 0.36)) s.column(u, -hv * 0.88, 0.05, 0.45, 4.2, "corinthian", p.marble, p.marble);
+  // Central three-bay Frigidarium with 4 corner plunge pools, 8 grey granite columns and marble benches.
+  s.slab(-hu * 0.46, hu * 0.46, -hv * 0.30, hv * 0.30, 0.05, p.giallo, 0.05);
   for (const su of [-1, 1] as const) {
     for (const sv of [-1, 1] as const) {
-      s.pool(su * 14 - 5, su * 14 + 5, sv * 10 - 4, sv * 10 + 4, p.marble, p.water, 0.65);
-      s.column(su * 22, sv * 11, 0.09, 0.65, 4.8, "corinthian", p.granite, p.marble);
+      s.pool(su * 16 - 6, su * 16 + 6, sv * 11 - 4.5, sv * 11 + 4.5, p.marble, p.water, 0.7);
+      s.column(su * 24, sv * 12, 0.1, 0.72, 5.2, "corinthian", p.granite, p.marble);
+      s.bench(su * 8, sv * 14, 7.2, 0.8, 0.48);
     }
   }
-  // South domed Caldarium with hot plunge alvei.
-  s.disc(0, hv * 0.62, Math.min(18, hv * 0.26), 0.06, p.porphyry, 24);
-  for (const su of [-1, 1] as const) s.pool(su * 9 - 4, su * 9 + 4, hv * 0.56, hv * 0.72, p.marble, p.water, 0.7);
-  // Flanking sand Palaestrae with colonnades, changing benches and athletic statues.
-  for (const side of [-1, 1] as const) {
-    s.slab(side * hu * 0.58, side * hu * 0.88, -hv * 0.48, hv * 0.48, 0.05, p.coccio, 0.04);
-    for (const v of ROW(6, -hv * 0.42, hv * 0.42)) s.stub(side * hu * 0.56, v, 0.05, 0.42, 4.0, p.marble);
-    s.statue(side * hu * 0.73, 0, { heightM: 2.4, pose: "athlete", body: p.marble, pedestalH: 0.7, pedestalStone: p.trav, baseM: 0.1 });
-    s.bench(side * hu * 0.72, -hv * 0.56, 7.5, 0.7, 0.48);
+  // Tepidarium transition hall and South domed Caldarium with 3 hot alvei, labrum basin and glowing braziers.
+  s.slab(-12, 12, hv * 0.36, hv * 0.48, 0.05, p.porphyry, 0.05);
+  s.disc(0, hv * 0.68, Math.min(20, hv * 0.24), 0.06, p.porphyry, 24);
+  s.disc(0, hv * 0.68, 4.2, 0.12, p.marble, 16); // Central marble labrum hot-water basin.
+  for (const su of [-1, 1] as const) {
+    s.pool(su * 11 - 5, su * 11 + 5, hv * 0.56, hv * 0.76, p.marble, p.water, 0.75);
+    s.brazier(su * 6.5, hv * 0.44, 1.3);
   }
-  s.label("Open-air Natatio swimming pool", 0, -hv * 0.68, 1.8);
-  s.label("Three-bay Frigidarium and grey granite columns", 0, 0, 4.8);
-  s.label("Domed Caldarium with hot alvei", 0, hv * 0.62, 2.2);
-  s.label("East Palaestra and apodyterium benches", hu * 0.73, 0, 3.2);
+  s.pool(-7, 7, hv * 0.78, hv * 0.90, p.marble, p.water, 0.75);
+  // Flanking Palaestrae (colonnades, wrestling sand rings, athlete statues, apodyteria lockers, unctorium oil jars, libraries).
+  for (const side of [-1, 1] as const) {
+    s.slab(side * hu * 0.54, side * hu * 0.90, -hv * 0.52, hv * 0.52, 0.05, p.coccio, 0.04);
+    for (const v of ROW(8, -hv * 0.48, hv * 0.48)) s.column(side * hu * 0.54, v, 0.05, 0.4, 4.0, "corinthian", p.marble, p.marble);
+    for (const v of ROW(8, -hv * 0.48, hv * 0.48)) s.column(side * hu * 0.88, v, 0.05, 0.4, 4.0, "corinthian", p.marble, p.marble);
+    s.statue(side * hu * 0.72, 0, { heightM: 2.5, pose: "athlete", body: p.marble, pedestalH: 0.75, pedestalStone: p.trav, baseM: 0.1 });
+    for (const v of [-hv * 0.66, -hv * 0.78]) s.bench(side * hu * 0.72, v, 10, 0.8, 0.48); // Apodyterium benches.
+    s.rack(side * hu * 0.72, -hv * 0.86, 10, 0); // Changing lockers.
+    for (const u of ROW(4, side * hu * 0.60, side * hu * 0.84)) s.jar(u, hv * 0.62, 0.35, 1.05); // Unctorium oil amphorae.
+    s.rack(side * hu * 0.72, hv * 0.80, 11, 0); // Greek & Latin library scroll racks.
+    s.bench(side * hu * 0.72, hv * 0.72, 8.5, 0.75, 0.46);
+  }
+  s.label("Open-air Natatio swimming pool", 0, -hv * 0.64, 2.2);
+  s.label("Three-bay Frigidarium and grey granite columns", 0, 0, 5.2);
+  s.label("Domed Caldarium with hot alvei and labrum", 0, hv * 0.68, 2.6);
+  s.label("Palaestra, Apodyterium and Library Exedra", hu * 0.72, 0, 3.6);
   return s.faces();
 }
 
-/** Templum Pacis: axial Cult Hall of Pax, Forma Urbis Romae marble map wall, 6 garden water channels and Basanite Nile. */
+/** Templum Pacis: enclosed four-sided marble portico, 6 garden euripi with planting beds, Cult Hall of Pax, Forma Urbis wall & libraries. */
 export function templumPacisFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
   s.slab(-hu * 0.94, hu * 0.94, -hv * 0.94, hv * 0.94, 0, p.marble, 0.05);
-  // Six marble-lined garden water channels (euripi) and Greek bronze sculptures.
-  for (const u of ROW(6, -hu * 0.62, hu * 0.62)) {
-    s.pool(u - 2.2, u + 2.2, -hv * 0.46, hv * 0.34, p.marble, p.water, 0.55);
+  // Continuous 4-sided perimeter walls + double Corinthian portico colonnades framing the garden piazza.
+  for (const side of [-1, 1] as const) {
+    s.wall(-hu * 0.92, side * hv * 0.90, hu * 0.92, side * hv * 0.90, 1.2, 4.4, p.trav, 0.05);
+    s.wall(side * hu * 0.92, -hv * 0.90, side * hu * 0.92, hv * 0.90, 1.2, 4.4, p.trav, 0.05);
+    for (const u of ROW(14, -hu * 0.78, hu * 0.78)) s.column(u, side * hv * 0.74, 0.05, 0.42, 4.2, "corinthian", p.granite, p.marble);
+    for (const v of ROW(10, -hv * 0.68, hv * 0.68)) s.column(side * hu * 0.78, v, 0.05, 0.42, 4.2, "corinthian", p.granite, p.marble);
+    s.bench(0, side * hv * 0.82, 16, 0.75, 0.46);
   }
-  s.statue(-hu * 0.36, -hv * 0.06, { heightM: 2.3, pose: "draped", body: p.tufa, pedestalH: 0.8, pedestalStone: p.marble, baseM: 0.05 });
-  s.statue(hu * 0.36, -hv * 0.06, { heightM: 2.1, pose: "athlete", body: p.bronze, pedestalH: 0.7, pedestalStone: p.marble, baseM: 0.05 });
-  // Axial Cult Hall of Pax on the south flank.
-  s.slab(-14, 14, hv * 0.52, hv * 0.9, 0.06, p.giallo, 0.05);
-  s.throne(0, hv * 0.76, 3.8, 270, { body: p.marble, pedestalH: 0.8, baseM: 0.12 });
-  s.altar(0, hv * 0.56, 1.8, 1.2, 1.0);
-  // Southwest Forma Urbis Romae Hall with the incised marble map mounted on the wall.
-  s.wall(-hu * 0.84, hv * 0.54, -hu * 0.54, hv * 0.54, 0.7, 4.4, p.brick, 0.05);
-  s.box(-hu * 0.69, hv * 0.58, 0.9, 13, 0.25, 3.2, p.marble);
-  s.label("Cult Hall of Pax (enthroned goddess, reconstructed)", 0, hv * 0.76, 4.6);
-  s.label("Forma Urbis Romae (Severan Marble Plan wall)", -hu * 0.69, hv * 0.58, 4.4);
-  s.label("Basanite Nile and Greek bronzes (Pliny NH 36.58)", -hu * 0.36, -hv * 0.06, 3.4);
+  // Six marble-lined garden water channels (euripi) separated by terracotta rose-garden planter strips.
+  for (const u of ROW(6, -hu * 0.56, hu * 0.56)) {
+    s.pool(u - 2.6, u + 2.6, -hv * 0.52, hv * 0.30, p.marble, p.water, 0.6);
+    s.box(u, -hv * 0.11, 0.08, 6.2, 2.2, 0.55, p.trav); // Marble footbridge across channel.
+  }
+  for (const u of ROW(5, -hu * 0.45, hu * 0.45)) s.slab(u - 2.4, u + 2.4, -hv * 0.48, hv * 0.26, 0.06, p.coccio, 0.14);
+  // Greek masterpieces displayed in the piazza (Pliny NH 36.58: Basanite Nile, bronze athletes, inscribed bases).
+  s.statue(-hu * 0.36, -hv * 0.11, { heightM: 2.5, pose: "draped", body: p.tufa, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.1 });
+  s.statue(hu * 0.36, -hv * 0.11, { heightM: 2.3, pose: "athlete", body: p.bronze, pedestalH: 0.85, pedestalStone: p.marble, baseM: 0.1 });
+  s.statue(0, -hv * 0.11, { heightM: 2.4, pose: "draped", body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.1 });
+  // Walled Axial Cult Hall of Pax on the south flank with 6 front columns, giallo antico floor, throne & spoil tables.
+  s.slab(-16, 16, hv * 0.44, hv * 0.88, 0.06, p.giallo, 0.05);
+  for (const side of [-1, 1] as const) s.wall(side * 16, hv * 0.44, side * 16, hv * 0.88, 1.2, 4.6, p.brick, 0.06);
+  for (const u of ROW(6, -13, 13)) s.column(u, hv * 0.44, 0.08, 0.48, 4.6, "corinthian", p.marble, p.gilt);
+  s.throne(0, hv * 0.76, 4.2, 270, { body: p.marble, pedestalH: 0.85, baseM: 0.12 });
+  s.altar(0, hv * 0.56, 2.2, 1.4, 1.1); s.brazier(-5, hv * 0.56, 1.3); s.brazier(5, hv * 0.56, 1.3);
+  s.counter(-11, hv * 0.68, 5.5, Math.PI / 2); s.counter(11, hv * 0.68, 5.5, Math.PI / 2); // Spoils display tables.
+  // Walled Southwest Forma Urbis Romae Hall + Southeast Library of Peace.
+  s.wall(-hu * 0.86, hv * 0.46, -hu * 0.44, hv * 0.46, 0.9, 4.6, p.brick, 0.05);
+  s.box(-hu * 0.65, hv * 0.50, 0.8, 16, 0.35, 3.6, p.marble); // Mounted incised Severan Marble Plan slabs.
+  s.bench(-hu * 0.65, hv * 0.64, 10, 0.85, 0.78); // Surveyor table.
+  s.wall(hu * 0.44, hv * 0.46, hu * 0.86, hv * 0.46, 0.9, 4.6, p.brick, 0.05);
+  for (const v of [hv * 0.58, hv * 0.74]) s.rack(hu * 0.65, v, 12, 0); // Library scroll racks.
+  s.bench(hu * 0.65, hv * 0.66, 9, 0.75, 0.46);
+  s.label("Cult Hall of Pax (enthroned goddess, reconstructed)", 0, hv * 0.76, 5.0);
+  s.label("Forma Urbis Romae (Severan Marble Plan wall)", -hu * 0.65, hv * 0.52, 4.8);
+  s.label("Library of Peace (scroll racks)", hu * 0.65, hv * 0.66, 3.6);
+  s.label("Basanite Nile and 6 garden euripi (Pliny NH 36.58)", -hu * 0.36, -hv * 0.11, 3.6);
   return s.faces();
 }
 
@@ -193,40 +173,73 @@ export function rotundaRomulusFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, r = Math.min(s.halfU, s.halfV) * 0.92;
   s.disc(0, 0, r, 0, p.giallo, 24);
   s.disc(0, 0, r * 0.58, 0.04, p.porphyry, 24);
-  s.statue(0, -r * 0.55, { heightM: 2.4, pose: "draped", body: p.marble, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.06, yawDeg: 90 });
-  s.altar(0, 0.5, 1.2, 0.9, 1.0);
-  for (const side of [-1, 1] as const) s.column(side * 2.4, r * 0.85, 0.04, 0.42, 4.4, "corinthian", p.porphyry, p.marble);
-  s.label("Divus Valerius Romulus (reconstructed)", 0, -r * 0.55, 3.6);
-  s.label("Original bronze doors and porphyry porch", 0, r * 0.85, 3.0);
+  s.statue(0, -r * 0.55, { heightM: 2.5, pose: "draped", body: p.marble, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.06, yawDeg: 90 });
+  s.altar(0, 0.5, 1.3, 0.95, 1.05); s.brazier(-2.2, 0.5, 1.1); s.brazier(2.2, 0.5, 1.1);
+  for (const side of [-1, 1] as const) {
+    s.column(side * 2.4, r * 0.85, 0.04, 0.42, 4.4, "corinthian", p.porphyry, p.marble);
+    s.bench(side * r * 0.62, 0, 3.2, 0.65, 0.46, Math.PI / 2);
+  }
+  s.label("Divus Valerius Romulus (reconstructed)", 0, -r * 0.55, 3.8);
+  s.label("Original bronze doors and porphyry porch", 0, r * 0.85, 3.2);
   return s.faces();
 }
 
-/** Temple of Tellus (Carinae): marble cella, seated Earth goddess and the painted Map of Italy (Varro RR 1.2.1). */
+/** Temple of Tellus (Carinae): hexastyle Corinthian podium temple, walled cella, cult statue, Map of Italy & archive racks. */
 export function templeTellusFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
-  s.slab(-hu * 0.9, hu * 0.9, -hv * 0.9, hv * 0.9, 0, p.marble, 0.06);
-  s.throne(-hu * 0.52, 0, 2.8, 0, { body: p.marble, pedestalH: 0.8, baseM: 0.06 });
-  s.altar(hu * 0.05, 0, 1.4, 1.0, 1.05); s.brazier(hu * 0.05, -2.4, 1.1); s.brazier(hu * 0.05, 2.4, 1.1);
-  // Painted Map of Italy on the north cella wall (Varro, De Re Rustica 1.2.1).
-  s.wall(-hu * 0.6, -hv * 0.72, hu * 0.3, -hv * 0.72, 0.6, 3.8, p.marble, 0.06);
-  s.box(-hu * 0.15, -hv * 0.66, 1.0, 5.2, 0.18, 2.4, p.giallo);
-  s.label("Seated Tellus holding grain and fruits (reconstructed)", -hu * 0.52, 0, 4.0);
-  s.label("Painted Map of Italy (Varro RR 1.2.1)", -hu * 0.15, -hv * 0.66, 3.6);
+  s.slab(-hu * 0.94, hu * 0.94, -hv * 0.94, hv * 0.94, 0, p.trav, 0.06);
+  s.slab(-hu * 0.72, hu * 0.52, -hv * 0.72, hv * 0.72, 0.06, p.giallo, 0.05);
+  // Walled marble cella (west 2/3) + hexastyle Corinthian pronaos portico (east 1/3) + front steps.
+  s.wall(-hu * 0.76, -hv * 0.76, -hu * 0.76, hv * 0.76, 0.95, 4.4, p.marble, 0.06);
+  s.wall(-hu * 0.76, -hv * 0.76, hu * 0.44, -hv * 0.76, 0.95, 4.4, p.marble, 0.06);
+  s.wall(-hu * 0.76, hv * 0.76, hu * 0.44, hv * 0.76, 0.95, 4.4, p.marble, 0.06);
+  for (const v of ROW(6, -hv * 0.74, hv * 0.74)) s.column(hu * 0.72, v, 0.06, 0.38, 4.4, "corinthian", p.marble, p.gilt);
+  for (const step of [0, 1, 2]) s.box(hu * (0.84 + step * 0.04), 0, 0.06, 0.55, hv * 1.35, 0.65 - step * 0.18, p.marble);
+  // Cult statue of Tellus on marble podium + sacrificial altar + bronze braziers.
+  s.box(-hu * 0.52, 0, 0.11, 4.2, 4.6, 0.85, p.marble);
+  s.throne(-hu * 0.52, 0, 3.2, 0, { body: p.marble, pedestalH: 0.7, baseM: 0.96 });
+  s.altar(hu * 0.16, 0, 1.6, 1.1, 1.05); s.brazier(hu * 0.16, -2.8, 1.2); s.brazier(hu * 0.16, 2.8, 1.2);
+  // Framed Painted Map of Italy on the north cella wall (Varro RR 1.2.1) + viewing bench + archive scroll racks on south wall.
+  s.box(-hu * 0.16, -hv * 0.67, 0.9, 7.6, 0.28, 2.8, p.porphyry);
+  s.box(-hu * 0.16, -hv * 0.64, 1.1, 7.0, 0.18, 2.4, p.giallo);
+  s.bench(-hu * 0.16, -hv * 0.44, 5.6, 0.65, 0.46);
+  s.rack(-hu * 0.18, hv * 0.64, 7.2, 0); // Praetorian urban archive scroll racks.
+  s.counter(-hu * 0.18, hv * 0.46, 4.8, 0);
+  s.label("Seated Tellus holding grain and fruits (reconstructed)", -hu * 0.52, 0, 4.6);
+  s.label("Painted Map of Italy (Varro RR 1.2.1)", -hu * 0.16, -hv * 0.64, 4.0);
+  s.label("Hexastyle pronaos and archive racks", hu * 0.45, hv * 0.52, 3.6);
   return s.faces();
 }
 
-/** Porticus Liviae: double marble colonnade, vine pergolas, central fountain and Shrine of Concordia. */
+/** Porticus Liviae: 4-sided enclosed wall + double marble colonnade, vine pergolas (Pliny NH 14.11), fountain & Shrine of Concordia. */
 export function porticusLiviaeFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV;
   s.slab(-hu * 0.94, hu * 0.94, -hv * 0.94, hv * 0.94, 0, p.trav, 0.05);
+  // Continuous perimeter portico walls + double Corinthian marble colonnade on all 4 sides.
   for (const side of [-1, 1] as const) {
-    for (const u of ROW(12, -hu * 0.84, hu * 0.84)) s.stub(u, side * hv * 0.76, 0.05, 0.4, 3.8, p.marble);
-    s.bench(0, side * hv * 0.58, 12, 0.65, 0.45);
+    s.wall(-hu * 0.92, side * hv * 0.90, hu * 0.92, side * hv * 0.90, 1.1, 4.2, p.brick, 0.05);
+    s.wall(side * hu * 0.92, -hv * 0.90, side * hu * 0.92, hv * 0.90, 1.1, 4.2, p.brick, 0.05);
+    for (const u of ROW(14, -hu * 0.82, hu * 0.82)) {
+      s.column(u, side * hv * 0.78, 0.05, 0.36, 4.0, "corinthian", p.marble, p.marble);
+      s.column(u, side * hv * 0.64, 0.05, 0.36, 4.0, "corinthian", p.marble, p.marble);
+    }
+    for (const v of ROW(8, -hv * 0.54, hv * 0.54)) {
+      s.column(side * hu * 0.82, v, 0.05, 0.36, 4.0, "corinthian", p.marble, p.marble);
+      s.column(side * hu * 0.68, v, 0.05, 0.36, 4.0, "corinthian", p.marble, p.marble);
+    }
+    // Planted garden beds, timber vine pergolas (Pliny NH 14.11), and promenade benches.
+    s.slab(-hu * 0.54, hu * 0.54, side * hv * 0.32, side * hv * 0.52, 0.06, p.coccio, 0.14);
+    for (const u of ROW(6, -hu * 0.48, hu * 0.48)) s.box(u, side * hv * 0.42, 0.2, 0.35, 0.35, 2.8, p.wood);
+    s.box(0, side * hv * 0.42, 2.95, hu * 1.0, 2.8, 0.22, p.wood); // Overhead grapevine trellis.
+    s.bench(0, side * hv * 0.58, 16, 0.75, 0.46);
   }
-  s.pool(-12, 12, -6, 6, p.marble, p.water, 0.55);
-  s.box(0, 0, 0.05, 7, 5, 0.9, p.marble);
-  s.statue(0, 0, { heightM: 2.6, pose: "draped", attribute: "cornucopia-rudder", body: p.marble, accent: p.gilt, pedestalH: 0.7, pedestalStone: p.marble, baseM: 0.95 });
-  s.label("Shrine of Concordia (Ovid Fasti 6.637)", 0, 0, 4.4);
-  s.label("Double marble colonnade and vine promenade", 0, hv * 0.72, 3.2);
+  // Central stepped marble fountain basin + columned Shrine of Concordia with altar & braziers.
+  s.pool(-16, 16, -7.5, 7.5, p.marble, p.water, 0.65);
+  s.box(0, 0, 0.05, 9.5, 6.8, 1.0, p.marble);
+  for (const su of [-3.6, 3.6]) for (const sv of [-2.4, 2.4]) s.column(su, sv, 1.05, 0.32, 3.4, "corinthian", p.porphyry, p.gilt);
+  s.statue(0, 0, { heightM: 2.8, pose: "draped", attribute: "cornucopia-rudder", body: p.marble, accent: p.gilt, pedestalH: 0.75, pedestalStone: p.marble, baseM: 1.05 });
+  s.altar(8.5, 0, 1.6, 1.1, 1.05); s.brazier(8.5, -2.4, 1.15); s.brazier(8.5, 2.4, 1.15);
+  s.label("Shrine of Concordia (Ovid Fasti 6.637)", 0, 0, 5.0);
+  s.label("Double marble colonnade and vine pergolas (Pliny NH 14.11)", 0, hv * 0.72, 4.4);
   return s.faces();
 }
