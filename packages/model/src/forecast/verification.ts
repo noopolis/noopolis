@@ -40,12 +40,17 @@ export function judgeDay(day: readonly WeatherObservation[], ancient: AncientFor
   const modernBrier = modern && hours.every((h) => h.wet !== null)
     ? modern.chances.reduce((sum, c, i) => sum + (c.chance - (hours[i]?.wet ? 1 : 0)) ** 2, 0) / modern.chances.length : null;
   const modernFit = modernBrier === null ? null : modernBrier < 0.25;
-  const fits = [ancientHeld, modernFit];
-  const sentence = fits.every((f) => f === true) ? "Both reports fit this day."
-    : fits.every((f) => f === false) ? "Neither report fit this day."
-    : ancientHeld === false ? "The modern report fit this day; the ancient call missed."
-    : modernFit === false ? "The ancient call fit this day; the modern report missed."
-    : "Not enough readings to judge both reports.";
+  // A report that was never made is named as missing, never credited or blamed.
+  const modernPart = !modern ? "there was no bulletin" : modernFit === null ? "the bulletin could not be judged"
+    : modernFit ? "the modern report fit this day" : "the modern report missed";
+  const ancientPart = !ancient ? "there was no ancient call" : ancientHeld === null ? "the ancient call could not be judged"
+    : ancientHeld ? "the ancient call fit this day" : "the ancient call missed";
+  const either = `${modernPart}; ${ancientPart}.`;
+  const sentence = modernFit === true && ancientHeld === true ? "Both reports fit this day."
+    : modernFit === false && ancientHeld === false ? "Neither report fit this day."
+    : !modern && !ancient ? "There were no reports to judge."
+    : modernFit === false && ancientHeld === true ? "The ancient call fit this day; the modern report missed."
+    : either.charAt(0).toUpperCase() + either.slice(1);
   return { rainAt, ancientHeld, modernBrier, sentence: sentence + " One day cannot validate a probability." };
 }
 
