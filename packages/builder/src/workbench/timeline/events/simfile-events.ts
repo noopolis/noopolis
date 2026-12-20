@@ -17,7 +17,7 @@ export function simfileType(kind: string): EventType {
   if (kind === "population.action" || kind === "population.work") return "action";
   if (kind === "population.decisions") return "tick";
   if (kind === "world.act") return "act";
-  if (kind === "world.message" || kind === "world.dm") return "message";
+  if (kind === "world.message" || kind === "world.dm" || kind.startsWith("transmission.")) return "message";
   if (kind.startsWith("navigation.")) return "road";
   return "sim";
 }
@@ -39,6 +39,11 @@ function simEvent(raw: unknown, tick: number, time: string | undefined, index: n
   let text: string;
   const value = loose(payload["value"]);
   if (kind.startsWith("civic.")) text = who + " · " + kind.slice(6) + " · " + field(payload, "content");
+  // A scheduled bulletin or chat message (LEDGER.md): who, what happened to it, its id and its words.
+  else if (kind.startsWith("transmission.")) {
+    const at = typeof value["minute"] === "number" ? " " + timeText(value["minute"] % 1440) : "";
+    text = who + " · " + kind.slice(13) + at + " · " + field(value, "id") + " · " + field(payload, "content");
+  }
   else if (kind === "population.action") {
     text = who + " · " + field(value, "activity") + " at " + name(place ?? "?") + " · +" + field(value, "elapsed") + "s";
   } else if (kind === "population.work") {

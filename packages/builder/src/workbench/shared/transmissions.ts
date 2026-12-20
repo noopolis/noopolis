@@ -1,0 +1,27 @@
+// The run's transmission events on the page (LEDGER.md): the playback dock publishes them with the run's minute, and
+// any panel (Interventions, the phone, Instruments) reads them here. A panel that opens later asks for the newest copy.
+import * as React from "react";
+import type { SimEvent } from "../../simulation/live/index.ts";
+
+export const TRANSMISSIONS_EVENT = "noopolis-live-transmissions";
+export const TRANSMISSIONS_REQUEST = "noopolis-live-transmissions-request";
+
+/** Every transmission event of the project's run so far, in order, each event_id once, and the run's minute now. */
+export interface TransmissionsDetail { projectId: string; tick: number; minute?: number; events: SimEvent[] }
+
+const EMPTY: Omit<TransmissionsDetail, "projectId"> = { tick: 0, events: [] };
+
+/** The project's transmission events and run minute; no events before the run writes one. */
+export function useTransmissions(projectId: string): Omit<TransmissionsDetail, "projectId"> {
+  const [detail, setDetail] = React.useState(EMPTY);
+  React.useEffect(() => {
+    const on = (event: Event): void => {
+      const next = (event as CustomEvent<TransmissionsDetail>).detail;
+      if (next?.projectId === projectId) setDetail(next);
+    };
+    window.addEventListener(TRANSMISSIONS_EVENT, on);
+    window.dispatchEvent(new Event(TRANSMISSIONS_REQUEST));
+    return () => window.removeEventListener(TRANSMISSIONS_EVENT, on);
+  }, [projectId]);
+  return detail;
+}

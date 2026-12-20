@@ -9,6 +9,8 @@ import { cameraRoleNames, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
 import { CameraPages } from "./CameraPages.tsx";
+import { InterventionPages, interventionTitles, useRunMinute } from "./InterventionPages.tsx";
+import { INTERVENTION_PARENT, isInterventionPage } from "./intervention-model.ts";
 import { CAMERA_PARENT, cameraTitles, watcherLabel, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
 import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
@@ -59,7 +61,8 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const [, redraw] = React.useReducer((n: number) => n + 1, 0);
   const edit = (change: ProjectChange): void => { editProject(change); redraw(); };
   const goCamera = (next: CameraPage, id?: string): void => { setCameraId(id ?? null); setPage(next); };
-  const back = (): SystemsPanelPage => (isCameraPage(page) ? CAMERA_PARENT[page] : "overview");
+  const back = (): SystemsPanelPage => (isCameraPage(page) ? CAMERA_PARENT[page] : isInterventionPage(page) ? INTERVENTION_PARENT[page] : "overview");
+  const now = useRunMinute(project.id);
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   const [street, setStreet] = React.useState(false);
@@ -79,7 +82,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   }, [page, close]);
 
   const act = (id: string): void => {
-    if (id === "services" || id === "interventions") return setPage(id);
+    if (id === "services" || id === "interventions" || id === "broadcast" || id === "message") return setPage(id);
     if (id === "station" || id === "feeds" || id === "access") return goCamera(id);
     if ((id === "weather" || id === "news") && log) return setForecast(id);
     close();
@@ -98,9 +101,11 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const fact = (item: PanelCard): React.JSX.Element => (
     <div key={item.id} className="v33-sys-field" data-sys-field={item.id}><small>{item.name}</small><b>{item.detail}</b></div>
   );
-  const [title, subtitle] = isCameraPage(page) ? cameraTitles(page, project, cameraId, watcherLabel(project, watching, cameraRoleNames)) : TITLES[page];
+  const [title, subtitle] = isInterventionPage(page) ? interventionTitles(page, project, now)
+    : isCameraPage(page) ? cameraTitles(page, project, cameraId, watcherLabel(project, watching, cameraRoleNames)) : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
-  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
+  const body = isInterventionPage(page) ? <InterventionPages project={project} page={page} go={setPage} edit={edit} />
+    : isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
     : page === "overview" ? roleCards().map(card)
     : page === "services" ? <>{services.cards.map(card)}{services.facts.map(fact)}</>
     : <>{interventions.cards.map(card)}{interventions.actions.map((action) => (

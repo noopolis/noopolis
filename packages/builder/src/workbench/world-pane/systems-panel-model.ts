@@ -9,8 +9,9 @@ import { cameraRoleIds, cameraCanView, forecastState, simulationSource, type Soc
 export const OPEN_SYSTEMS_EVENT = "noopolis:open-systems";
 
 import type { CameraPage } from "./camera-model.ts";
+import type { InterventionPage } from "./intervention-model.ts";
 
-export type SystemsPanelPage = "overview" | "services" | "interventions" | CameraPage;
+export type SystemsPanelPage = "overview" | "services" | "interventions" | CameraPage | InterventionPage;
 
 export interface PanelCard {
   id: string;
@@ -66,8 +67,8 @@ export function serviceCards(project: Society): { cards: PanelCard[]; facts: Pan
 export function interventionCards(street: boolean): { cards: PanelCard[]; actions: PanelCard[] } {
   return {
     cards: [
-      { id: "broadcast", name: "TV bulletin", detail: "Insert a story into the evening news", unavailable: "A run cannot take a scheduled story yet" },
-      { id: "message", name: "Phone message", detail: "Seed the building chat", unavailable: "A run cannot take a scheduled message yet" },
+      { id: "broadcast", name: "TV bulletin", detail: "Insert a story into the evening news" },
+      { id: "message", name: "Phone message", detail: "Seed the building chat" },
     ],
     actions: [
       { id: "edit-street", name: "Edit street", detail: "Change street sections while the simulation runs", ...(street ? {} : { unavailable: "This world has no street to edit" }) },

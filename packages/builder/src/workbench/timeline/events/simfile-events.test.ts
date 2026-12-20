@@ -18,6 +18,12 @@ describe("Simfile events", () => {
     expect(simfileType("goal.met")).toBe("sim");
   });
 
+  it("names a scheduled bulletin's receipt with its id and words", () => {
+    const rows = simfileRows(tick({ events: [{ kind: "transmission.received", actor: "ada", event_id: "transmission:tv-1840:received:ada",
+      payload: { tick: 4, content: "Clap at 20:00", value: { id: "tv-1840", channel: "tv", scheduledMinute: 485, minute: 485, place: "cafe" } } }] }), name, false);
+    expect(rows).toMatchObject([{ type: "message", kind: "transmission.received", agent: "ada", text: "Ada · received 08:05 · tv-1840 · Clap at 20:00" }]);
+  });
+
   it("reads a tick's events, messages and act results with names and places", () => {
     const rows = simfileRows(tick({
       events: [

@@ -54,7 +54,7 @@ describe.skipIf(!driver)("V33 Systems overview panel", () => {
     await shot(page, "desktop-services");
     await panel(page).getByRole("button", { name: "Back to Systems overview" }).click();
     await panel(page).locator('[data-sys-card="interventions"]').click();
-    assert.equal(await panel(page).locator('[data-sys-card="broadcast"]').isDisabled(), true);
+    assert.equal(await panel(page).locator('[data-sys-card="broadcast"]').isDisabled(), false);
     assert.equal(await panel(page).locator('[data-sys-field="edit-world"]').isDisabled(), false);
     await shot(page, "desktop-intervene");
 

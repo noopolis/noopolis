@@ -16,10 +16,10 @@ test("services open the police station and the weather office; the newsroom says
   assert.match(cards.find((c) => c.id === "weather")?.detail ?? "", new RegExp(weatherSummary(amsterdam)));
 });
 
-test("interventions offer Edit world always and Edit street only with a street", () => {
+test("interventions offer the TV bulletin, the phone message, Edit world always and Edit street only with a street", () => {
   assert.equal(interventionCards(false).actions[0]?.unavailable !== undefined, true);
   assert.equal(interventionCards(true).actions[0]?.unavailable, undefined);
-  assert.ok(interventionCards(true).cards.every((c) => c.unavailable));
+  assert.deepEqual(interventionCards(false).cards.map((c) => [c.id, c.unavailable]), [["broadcast", undefined], ["message", undefined]]);
 });
 
 test("an installed station lists the camera wall and feed access beside it", () => {

@@ -368,7 +368,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
               postSettledFrame(live, lastSeekResult, { sought: true });
               lastSeekResult = null;
             } else {
-              if (input?.settings.hearing) passed.push(...result.events.filter(isHearingEvent));
+              passed.push(...result.events.filter((e) => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e)));
               const filteredEvents = result.events.filter((event) => event.kind !== "clock.sync");
               if (lastPostedTick !== result.frame.tick || filteredEvents.length > 0) {
                 emitProgress(result, filteredEvents);

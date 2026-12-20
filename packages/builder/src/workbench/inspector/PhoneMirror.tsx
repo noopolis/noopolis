@@ -6,6 +6,7 @@ import { AGORA, MOLTNET, textOf, type MoltnetInbox, type MoltnetMessage, type Pe
 import { screenPictureKey, type PhoneScreen } from "../../worlds/contract/index.ts";
 import { Avatar, CardImage, clock, MoltnetMark, phoneName } from "./moltnet-parts.tsx";
 import type { PhoneNow } from "./phone-now.ts";
+import { PhoneBulletins } from "./PhoneBulletins.tsx";
 
 const HOLDS: Readonly<Record<PhoneScreen["hold"], string>> = { hand: "In hand", ear: "At the ear", show: "Held out to show", pocket: "In a pocket" };
 
@@ -92,6 +93,7 @@ export function PhoneMirror({ society, person, now }: { society: Society; person
         </div>
       </div>
       <figcaption><span className="phone-hold" data-hold={screen.hold}>{HOLDS[screen.hold]}</span>{phoneLine(now)}</figcaption>
+      <PhoneBulletins society={society} person={person} />
     </figure>
   );
 }
