@@ -67,6 +67,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       await sheet.locator('[data-v33-branch-kind="message"]').click();
       await step(page, "measure");
       await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "2 hours" }).click();
+      await sheet.locator('[data-v33-branch-measure="entries"]').click();
       await sheet.locator('[data-v33-branch="primary"]').getByRole("button", { name: "Entries" }).click();
       await sheet.locator('[data-v33-branch="span"]').getByRole("button", { name: "The last hour" }).click();
       await sheet.locator('[data-v33-branch="variant-name"]').fill("Bulletin, two hours");
