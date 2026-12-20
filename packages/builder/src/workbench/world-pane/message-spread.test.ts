@@ -8,8 +8,9 @@ const ev = (kind: string, id: string, minute: number, actor: string | undefined,
   ...(extra.cause_event_ids && { cause_event_ids: extra.cause_event_ids }),
   payload: { tick: minute, content: "Come to the square", value: { id, channel: extra.channel ?? "tv", scheduledMinute: extra.scheduledMinute ?? minute, minute, ...(extra.audience && { audience: extra.audience }), ...(extra.sender && { sender: extra.sender }) } },
 });
-const origin = (id: string, minute: number, audience: string[], channel: "tv" | "chat" = "tv") => ev("transmission.origin", id, minute, "newsroom", { audience, channel, sender: "City newsroom" });
-const received = (id: string, minute: number, who: string, channel: "tv" | "chat" = "tv") => ev("transmission.received", id, minute, who, { channel, cause_event_ids: [`transmission:${id}:origin`] });
+const origin = (id: string, minute: number, audience: string[], channel: "tv" | "chat" = "tv") => ev("transmission.origin", id, minute, "newsroom", { audience, channel, sender: "City newsroom", event_id: `transmission:${id}:origin` });
+const deliveredTo = (id: string, who: string, channel: "tv" | "chat" = "tv") => ev("transmission.delivered", id, 1140, who, { channel, cause_event_ids: [`transmission:${id}:origin`] });
+const received = (id: string, minute: number, who: string, channel: "tv" | "chat" = "tv") => ev("transmission.received", id, minute, who, { channel, cause_event_ids: [`transmission:${id}:delivered:${who}`] });
 const withMessage = (e: LedgerEvent, messageId: string): LedgerEvent => ({ ...e, payload: { ...e.payload, value: { ...e.payload.value, messageId, status: "delivered" } } });
 const shared = (id: string, minute: number, who: string): LedgerEvent => withMessage(ev("transmission.shared", id, minute, who, { event_id: `transmission:${id}:shared:${who}:${minute}`, cause_event_ids: [`transmission:${id}:received:${who}`] }), `msg-${who}-${minute}`);
 
@@ -18,7 +19,7 @@ describe("message spread", () => {
   const chat = origin("c1", 1200, ["ana", "dee"], "chat");
 
   test("a person is exposed once however often they post, and each repost matches its origin bulletin", () => {
-    const report = messageSpread([tv, received("b1", 1141, "ana"), received("b1", 1142, "ben"), shared("b1", 1150, "ana"), shared("b1", 1160, "ana"), shared("b1", 1170, "ben")]);
+    const report = messageSpread([tv, deliveredTo("b1", "ana"), deliveredTo("b1", "ben"), received("b1", 1141, "ana"), received("b1", 1142, "ben"), shared("b1", 1150, "ana"), shared("b1", 1160, "ana"), shared("b1", 1170, "ben")]);
     const b = report.bulletins[0]!;
     assert.deepEqual(b.exposed.map((x) => x.person), ["ana", "ben"]);
     assert.equal(b.reposts.length, 3, "three separate posts, three timestamps");

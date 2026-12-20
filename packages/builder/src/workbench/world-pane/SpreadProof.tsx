@@ -25,7 +25,7 @@ function Row({ row }: { row: SpreadRow }): React.JSX.Element {
       {row.denied > 0 ? <p className="v33-meas-note">{row.denied} denied {row.denied === 1 ? "post was" : "posts were"} never sent and not counted.</p> : null}
       {row.untracked > 0 ? <p className="v33-meas-note">{row.untracked} in its audience {row.untracked === 1 ? "is" : "are"} not tracked here and not counted.</p> : null}
       <ul aria-label={`Receipts for ${row.id}`}>
-        {row.exposed.map((t) => <li key={"r" + t.person}>{clock(t.minute)} · {t.person} received at {t.place || "unknown place"}</li>)}
+        {row.exposed.map((t) => <li key={"r" + t.person}>{clock(t.minute)} · {t.person} {row.channel === "tv" ? "was home while it aired" : "was at"} {t.place || "an unknown place"}{row.channel === "tv" ? "" : " after it reached their phone"}</li>)}
         {row.queued.map((t) => <li key={"q" + t.person}>{clock(t.minute)} · {t.person} {row.channel === "tv" ? "was not home while it aired" : "has it queued on the phone, not read yet"}</li>)}
         {row.reposts.map((r) => <li key={r.eventId}>{clock(r.minute)} · {r.person} reposted message {r.messageId}, from {r.originId}</li>)}
       </ul>

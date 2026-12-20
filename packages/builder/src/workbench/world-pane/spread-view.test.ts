@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { LedgerEvent } from "./message-spread.ts";
-import { spreadView } from "./spread-view.ts";
+import { eventsUpTo, spreadView } from "./spread-view.ts";
 
 // Events in the ledger's documented shape (LEDGER.md), for tests only.
 const e = (kind: string, id: string, actor: string, minute: number, extra: Record<string, unknown> = {}, causes: string[] = []): LedgerEvent => ({
@@ -9,7 +9,7 @@ const e = (kind: string, id: string, actor: string, minute: number, extra: Recor
   payload: { tick: minute, content: "Come to the square", value: { id, channel: "tv", scheduledMinute: 1140, minute, ...extra } },
 });
 const origin = { ...e("origin", "b1", "newsroom", 1140, { audience: ["a", "b", "c", "d"], sender: "City newsroom", issuedMinute: 1000 }), event_id: "transmission:b1:origin" };
-const got = (who: string, minute: number, place: string): LedgerEvent => ({ ...e("received", "b1", who, minute, { place }, ["transmission:b1:origin"]), event_id: `transmission:b1:received:${who}` });
+const got = (who: string, minute: number, place: string): LedgerEvent => ({ ...e("received", "b1", who, minute, { place }, [`transmission:b1:delivered:${who}`]), event_id: `transmission:b1:received:${who}` });
 const sets = (who: string): LedgerEvent => ({ ...e("delivered", "b1", who, 1140, { place: "home-" + who }, ["transmission:b1:origin"]), event_id: `transmission:b1:delivered:${who}` });
 
 describe("spread view", () => {
@@ -44,12 +44,12 @@ describe("spread view", () => {
 describe("repost provenance", () => {
   const share = (id: string, extra: Record<string, unknown>): LedgerEvent => ({ ...e("shared", "b1", "a", 1150, extra, ["transmission:b1:received:a"]), event_id: id });
   test("only a share that names a source message counts; a denied post and a share with no source never do", () => {
-    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "msg-1", status: "delivered" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
+    const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), share("s1", { messageId: "msg-1", status: "delivered" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
     const r = v.rows[0]!;
     assert.deepEqual([r.reposts.map((x) => x.messageId), r.unproven, r.denied], [["msg-1"], 1, 1]);
   });
   test("a receipt id is not a source message id", () => {
-    const v = spreadView([origin, got("a", 1141, "house-1"), share("s1", { messageId: "transmission:b1:received:a" })], new Set(["a"]));
+    const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), share("s1", { messageId: "transmission:b1:received:a" })], new Set(["a"]));
     assert.deepEqual([v.rows[0]!.reposts.length, v.rows[0]!.unproven], [0, 1]);
   });
   test("blank, missing-status, receipt-id, ineligible and duplicate sources never count; a real delivered message does", () => {
@@ -77,5 +77,26 @@ describe("repost provenance", () => {
     const other = { ...share("s1", ok), payload: { ...share("s1", ok).payload, content: "Something else entirely" } };
     const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), other], new Set(["a"])).rows[0]!;
     assert.deepEqual([v.reposts.length, v.unproven], [0, 1]);
+  });
+  test("a broken chain never counts: no delivery, a delivery of another bulletin, a receipt not caused by it", () => {
+    const ok = { messageId: "msg-1", status: "delivered" };
+    const fold = (...evs: LedgerEvent[]) => spreadView(evs, new Set(["a"])).rows[0]!;
+    assert.equal(fold(origin, sets("a"), got("a", 1141, "house-1"), share("s1", ok)).reposts.length, 1, "the whole chain counts");
+    assert.equal(fold(origin, got("a", 1141, "house-1"), share("s1", ok)).reposts.length, 0, "no delivery event");
+    const orphan = { ...got("a", 1141, "house-1"), cause_event_ids: ["transmission:b1:origin"] };
+    assert.equal(fold(origin, sets("a"), orphan, share("s1", ok)).reposts.length, 0, "a receipt that skips its delivery");
+    const otherDelivery = { ...sets("a"), cause_event_ids: [] };
+    assert.equal(fold(origin, otherDelivery, got("a", 1141, "house-1"), share("s1", ok)).reposts.length, 0, "a delivery the origin did not cause");
+  });
+
+  test("a replay cursor reads only the events written by its tick, and none of the live ledger ahead of it", () => {
+    const events = [origin, sets("a"), sets("b"), got("a", 1141, "house-1"), got("b", 1142, "house-1"),
+      { ...e("shared", "b1", "a", 1150, { messageId: "m1", status: "delivered" }, ["transmission:b1:received:a"]), event_id: "s" }];
+    assert.equal(eventsUpTo(events, undefined).length, events.length);
+    assert.equal(eventsUpTo(events, 1139).length, 0);
+    const early = spreadView(eventsUpTo(events, 1141), new Set(["a", "b"])).rows[0];
+    assert.equal(early?.exposed.length ?? 0, 1, "only the receipt at 1141, not the later ones or the repost");
+    assert.equal(early?.reposts.length ?? 0, 0);
+    assert.equal(spreadView(eventsUpTo(events, 1139), new Set(["a"])).availability, "none", "before the origin there is no Spread");
   });
 });

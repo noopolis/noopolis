@@ -71,6 +71,12 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   const unmatchedReposts: Repost[] = [];
   const everyId = new Set(all.map((x) => x.event_id));
   const counted = new Set<string>();
+  const byEvent = new Map(all.map((x) => [x.event_id, x]));
+  /** The receipt must be caused by this person's own delivery of this bulletin, which the bulletin's origin caused. */
+  const chained = (receiptId: string, person: string, bulletin: string): boolean => {
+    const delivery = (byEvent.get(receiptId)?.cause_event_ids ?? []).map((id) => byEvent.get(id)).find((d) => d?.kind === "transmission.delivered" && d.actor === person && d.payload.value.id === bulletin);
+    return !!delivery && (delivery.cause_event_ids ?? []).some((id) => byEvent.get(id)?.kind === "transmission.origin" && byEvent.get(id)?.payload.value.id === bulletin);
+  };
   for (const e of all.filter((x) => x.kind === "transmission.shared")) {
     const receipt = (e.cause_event_ids ?? []).find((id) => received.has(id));
     const cause = receipt ? received.get(receipt) : undefined;
@@ -81,7 +87,7 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
     if (value.status === "denied") { b.denied += 1; continue; }
     // A repost is proven by a real source message: a non blank id that is not any ledger event's id (a receipt id is not a message),
     // a delivered status, a receipt that exposed this person, and the bulletin's own words. Each message counts once.
-    const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt)
+    const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt) && chained(receipt, e.actor ?? "", b.id)
       && (b.text === "" || (e.payload.content ?? "").includes(b.text));
     if (!proven) b.unproven.push(repost);
     else if (!counted.has(messageId)) { counted.add(messageId); b.reposts.push(repost); }

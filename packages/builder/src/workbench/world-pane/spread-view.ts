@@ -32,6 +32,10 @@ export interface SpreadView {
   unmatched: Repost[];
 }
 
+/** The events a replay at `cursor` may show: those the run had written by that tick. No cursor means the live run. */
+export const eventsUpTo = <E extends { payload: { tick?: number } }>(events: readonly E[], cursor: number | undefined): readonly E[] =>
+  cursor === undefined ? events : events.filter((e) => (e.payload.tick ?? 0) <= cursor);
+
 const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, unmatched: [] };
 
 export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[]): SpreadView {

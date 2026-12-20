@@ -10,7 +10,7 @@ import type { SpendView } from "./payment-spending.ts";
 import { useReplayCursor } from "./use-replay-cursor.ts";
 import { useSpending } from "./use-spending.ts";
 import { useTransmissions } from "../shared/index.ts";
-import { spreadView, type SpreadView } from "./spread-view.ts";
+import { eventsUpTo, spreadView, type SpreadView } from "./spread-view.ts";
 import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
 import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "./instrument-scopes.ts";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
@@ -59,7 +59,9 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const spend = useSpending(project.id, true, store);
   const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
   const { events } = useTransmissions(project.id);
-  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(events as never, store.tracked, scope.kind === "city" ? undefined : scope.ids);
+  // While the timeline shows the past, only the events the recording holds up to that tick are read: never the live ledger ahead of it.
+  const shown = eventsUpTo(events, cursor);
+  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids);
   const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5, options: prefs.options });
   const auto = measuredPlace(project, selected, store);
   const scopes = scopesOf(project);
