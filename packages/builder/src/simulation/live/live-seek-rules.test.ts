@@ -30,10 +30,13 @@ const input: SessionInput = {
   world: "simfile_version: '0.2'\nname: test\n", manifests: {}, seed: "s1", organizationRoot: ".", publicVariables: [], places: {},
 };
 
-const landing = (open: SessionInput, fidelity: "full" | "coarse"): Promise<{ frame: { tick: number }; events: SimEvent[] }> =>
+type Reply = { type: string; sought?: boolean; frame: { tick: number }; events: SimEvent[] };
+const progress: Reply[] = [];
+const landing = (open: SessionInput, fidelity: "full" | "coarse"): Promise<Reply> =>
   new Promise((resolve) => {
     const port: WorkerPort = { onmessage: null, postMessage: (message) => {
-      const reply = message as { sought?: boolean; frame: { tick: number }; events: SimEvent[] } | undefined;
+      const reply = message as Reply | undefined;
+      if (reply?.type === "seek-progress") progress.push(reply);
       if (reply?.sought) resolve(reply);
     } };
     attachLiveWorker(port, engines);
@@ -46,8 +49,12 @@ test("a seek lands on a frame holding only the rules its own tick fired, stepped
   const stepped = await landing(input, "full");
   assert.equal(stepped.frame.tick, 120);
   assert.deepEqual(rules(stepped.events), ["r120"]);
-  // A coarse chunk reports every rule it fired on the ticks before its last; the landing frame shows none of them.
+  // A coarse chunk reports every rule it fired on the ticks before its last; neither the frames on the way nor the
+  // landing frame show those as their own.
+  progress.length = 0;
   const coarse = await landing({ ...input, cohortIds: ["crowd"] }, "coarse");
   assert.equal(coarse.frame.tick, 120);
   assert.deepEqual(rules(coarse.events), ["r120"]);
+  assert.ok(progress.length >= 2, "the jump went in chunks");
+  for (const frame of progress) assert.deepEqual(rules(frame.events), [`r${frame.frame.tick}`], `seek frame ${frame.frame.tick}`);
 });

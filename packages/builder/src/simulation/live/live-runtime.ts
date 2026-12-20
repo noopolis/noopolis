@@ -218,7 +218,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     runRecord: () => world.recordParts?.(options) ?? [] };
 }
 
-const ownTick = (event: SimEvent, tick: number): boolean => event.kind !== "rule.fired" || (event.payload.tick ?? tick) === tick; // a coarse seek chunk's rules fired on its earlier ticks
+const ownTick = (event: SimEvent, tick: number): boolean => event.kind !== "rule.fired" || (event.payload.tick ?? tick) === tick; // a frame shows only the rules of its own tick, not a seek chunk's earlier ones
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
   port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
@@ -370,7 +370,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
               lastSeekResult = null;
             } else {
               passed.push(...result.events.filter((e) => (!!input?.settings.hearing && isHearingEvent(e)) || isTransmissionEvent(e)));
-              const filteredEvents = result.events.filter((event) => event.kind !== "clock.sync");
+              const filteredEvents = result.events.filter((event) => event.kind !== "clock.sync" && ownTick(event, result.sample.tick));
               if (lastPostedTick !== result.frame.tick || filteredEvents.length > 0) {
                 emitProgress(result, filteredEvents);
               }
