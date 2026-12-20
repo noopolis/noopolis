@@ -10,8 +10,13 @@ import { addCamera, installCameraService, setCameraActive, setDuty, validateSoci
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { waitForCapture } from "./camera-capture-test-support.ts";
 import { openScene, settle } from "./v33-browser-test-support.ts";
 
+// The place and pose each one-feed state must show before it is taken (the Lobby has the eye-level desk view saved).
+const SHOTS: Record<string, { place: string; eye: boolean } | undefined> = {
+  camera: { place: "herengracht-bank", eye: false }, square: { place: "stadhuis", eye: false }, active: { place: "gvb-dispatch", eye: true },
+};
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const DEVICES = { desktop: [1440, 900], portrait: [834, 1194], landscape: [1194, 834], mobile: [390, 844] } as const;
 const panel = (page: Page) => page.locator(".v33-systems-panel");
@@ -50,13 +55,9 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
         // The capture is only valid on the board's fixture, with the world drawn: 11:10, three cameras, no loading line.
         await page.waitForFunction(() => !document.querySelector(".load-progress"), undefined, { timeout: 90_000 });
         assert.match(await page.locator(".live-dock").innerText(), /11:10/, `${device} ${state} is taken at 11:10`);
-        // A feed state is only valid once its cutaway has finished opening, in the world and in the tile.
-        if (["camera", "square", "active"].includes(state)) await page.waitForFunction(() => {
-          const main = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-          // The tile's own pane must show the same finished cutaway as the world, not merely exist.
-          const tile = document.querySelector<HTMLElement>(".v33-cam-render[data-render='world'] .orbit-pane[data-camera]");
-          return !!main?.dataset["cutaway"] && main.dataset["worldLayer"] === "meshes" && !!tile && tile.dataset["cutaway"] === main.dataset["cutaway"] && Number(tile.dataset["cutDepth"]) > 0.72;
-        }, undefined, { timeout: 90_000 });
+        // A feed state is only valid once its place is open and finished in the world and the tile, both in the intended pose and still.
+        const want = SHOTS[state];
+        if (want) await waitForCapture(page, want);
         if (state === "feeds") assert.equal(await panel(page).locator(".v33-cam-slot").count(), 3, "the wall shows the fixture's three cameras");
         if (state === "feeds") await page.waitForFunction(() => {
           const tiles = [...document.querySelectorAll<HTMLElement>(".v33-cam-render .orbit-pane")];
