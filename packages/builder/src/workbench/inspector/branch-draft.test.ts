@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { forgetWhatIf } from "../shared/index.ts";
-import { draftOf, dropVariant, FULL, MAX_VARIANTS, readDraft, readVariants, saveDraft, saveVariant, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
+import { readDraft, saveDraft, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
+import { readVariants, saveVariant } from "./branch-variants.ts";
 import { readMoments, saveMoment } from "./branch-moments.ts";
 
 const memory = (): Storage => {
@@ -49,39 +50,6 @@ test("removing a project forgets its moments and setups and nothing of another p
   assert.equal(readMoments("cafe-2", store).length, 1, "a project whose id starts the same keeps its moments");
   assert.deepEqual(readDraft("cafe-2", "brewed", choices, store), draft);
   assert.equal(store.getItem("noopolis.workspace"), "kept");
-});
-
-test("two named drafts at one shop each reopen with their own change, measure window and pairs", () => {
-  const store = memory();
-  const brighter: BranchDraft = { ...draft, kind: "credit", window: 60, trials: 1 }, display: BranchDraft = { ...draft, kind: "message", window: 1440, trials: 20 };
-  assert.equal(saveVariant("cafe", "brewed", "Credit hour", brighter, 1, store), undefined);
-  assert.equal(saveVariant("cafe", "brewed", "Message day", display, 2, store), undefined);
-  const kept = readVariants("cafe", "brewed", store);
-  assert.deepEqual(kept.map((v) => v.name), ["Message day", "Credit hour"], "newest first");
-  assert.deepEqual(draftOf(kept[1]!.draft, choices), brighter);
-  assert.deepEqual(draftOf(kept[0]!.draft, choices), display);
-  assert.deepEqual(readVariants("cafe", "bakery", store), [], "another place keeps its own");
-  assert.equal(saveVariant("cafe", "brewed", "Credit hour", { ...brighter, trials: 20 }, 3, store)?.code, "exists", "the same name asks first");
-  assert.equal(saveVariant("cafe", "brewed", "Credit hour", { ...brighter, trials: 20 }, 3, store, "Credit hour"), undefined);
-  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => [v.name, (v.draft as BranchDraft).trials]), [["Credit hour", 20], ["Message day", 20]], "the confirmed name replaces");
-  assert.equal(dropVariant("cafe", "brewed", "Message day", store), undefined);
-  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => v.name), ["Credit hour"]);
-  for (let i = 0; i < 7; i++) assert.equal(saveVariant("cafe", "brewed", "v" + i, draft, 10 + i, store), undefined);
-  const eight = readVariants("cafe", "brewed", store).map((v) => v.name);
-  assert.equal(eight.length, MAX_VARIANTS);
-  // The ninth: refused, and every draft stays, until the user picks one to replace.
-  assert.deepEqual(saveVariant("cafe", "brewed", "ninth", draft, 30, store), { code: "full", target: "Credit hour", message: FULL });
-  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => v.name), eight, "nothing dropped");
-  assert.equal(saveVariant("cafe", "brewed", "v0", { ...draft, trials: 1 }, 31, store, "v0"), undefined, "the confirmed name still replaces at the limit");
-  assert.equal(saveVariant("cafe", "brewed", "ninth", draft, 32, store, "Credit hour"), undefined, "replacing the one the user chose");
-  const after = readVariants("cafe", "brewed", store).map((v) => v.name);
-  assert.equal(after.length, MAX_VARIANTS);
-  assert.ok(after.includes("ninth") && !after.includes("Credit hour") && after.includes("v1"), JSON.stringify(after));
-  assert.match(saveVariant("cafe", "brewed", "  ", draft, 1, store)!.message, /Name the draft/);
-  const full: Pick<Storage, "getItem" | "setItem"> = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } };
-  assert.match(saveVariant("cafe", "brewed", "x", draft, 1, full)!.message, /could not be kept in this browser \(QuotaExceededError\)/);
-  store.setItem("noopolis.whatif.draft.v1.cafe/brewed#named", "{broken");
-  assert.deepEqual(readVariants("cafe", "brewed", store), [], "an unreadable list is ignored");
 });
 
 test("removing a project forgets its named drafts and keeps another project's", () => {
