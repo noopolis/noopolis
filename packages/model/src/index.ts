@@ -18,6 +18,7 @@ export * from "./project/inner-mind.ts";
 export * from "./project/run-targets.ts";
 export * from "./project/library-format.ts";
 export * from "./project/networks.ts";
+export * from "./project/cameras.ts";
 export * from "./bundles/index.ts";
 export * from "./project/callsigns.ts";
 export * from "./project/suggested-names.ts";

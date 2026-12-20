@@ -2,12 +2,15 @@
 // services this project really holds and the interventions the world pane really offers. Nothing is invented: a
 // board entry with no source in the project or the run is listed as unavailable with the reason, never faked.
 import { parseDocument } from "yaml";
-import { forecastState, simulationSource, type Society, type SimWorld } from "@noopolis/model";
+import { newsroomOf } from "./newsroom-model.ts";
+import { cameraRoleIds, cameraCanView, forecastState, simulationSource, type Society, type SimWorld } from "@noopolis/model";
 
 /** Window event that opens the Systems overview, sent by the Measure panel's Systems pill. */
 export const OPEN_SYSTEMS_EVENT = "noopolis:open-systems";
 
-export type SystemsPanelPage = "overview" | "services" | "interventions";
+import type { CameraPage } from "./camera-model.ts";
+
+export type SystemsPanelPage = "overview" | "services" | "interventions" | CameraPage;
 
 export interface PanelCard {
   id: string;
@@ -48,9 +51,9 @@ export function serviceCards(project: Society): { cards: PanelCard[]; facts: Pan
   const remembering = project.people.filter((person) => Boolean(person.mnemeId || person.memory?.length)).length;
   return {
     cards: [
-      { id: "station", name: "Police station", detail: "Watch cameras · Manage permissions", unavailable: "This world has no camera model yet" },
-      { id: "weather", name: "Weather office", detail: `${weatherSummary(project)} · Set up the forecast` },
-      { id: "news", name: "Newsroom", detail: "Edit and distribute bulletins", unavailable: "This world has no newsroom model yet" },
+      ...cameraCards(project),
+      { id: "weather", name: "Weather office", detail: `${weatherSummary(project)} · Forecasts and comparison` },
+      newsroomCard(project),
     ],
     facts: [
       { id: "rooms", name: "Chat rooms", detail: rooms ? plural(rooms, "room") : "None configured" },
@@ -71,4 +74,24 @@ export function interventionCards(street: boolean): { cards: PanelCard[]; action
       { id: "edit-world", name: "Edit world", detail: "Add places, people and transit with the Build tools" },
     ],
   };
+}
+
+/** Police station, its Camera wall and Feed access, side by side so they are found together. */
+export function cameraCards(project: Society): PanelCard[] {
+  const service = project.cameras;
+  if (!service) return [{ id: "station", name: "Police station", detail: "Set up · Watch cameras and manage who can" }];
+  const live = service.cameras.filter((camera) => camera.active).length;
+  const watchers = cameraRoleIds.filter((id) => cameraCanView(service, id)).length;
+  return [
+    { id: "station", name: "Police station", detail: `${plural(service.cameras.length, "camera")} · ${live} live` },
+    { id: "feeds", name: "Camera wall", detail: `Simulated feeds · ${live} live` },
+    { id: "access", name: "Feed access", detail: `${plural(watchers, "role")} can watch` },
+  ];
+}
+
+/** The Newsroom card: the world's news organization, or why there is none. */
+export function newsroomCard(project: Society): PanelCard {
+  const room = newsroomOf(project);
+  return room ? { id: "news", name: "Newsroom", detail: `${room.name} · Bulletins from the weather office` }
+    : { id: "news", name: "Newsroom", detail: "Edit and distribute bulletins", unavailable: "No newsroom: no organization with editors or reporters" };
 }

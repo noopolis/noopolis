@@ -2,6 +2,7 @@ import { bundleById } from "../bundles/starter-bundles.ts";
 import { separateLocalRoomServers } from "./rooms.ts";
 import { commonArea, commonAreaGroup } from "./routine-places.ts";
 import { children, descendants, isPerson, kind } from "./model-schema.ts";
+import { pruneCameras } from "./cameras.ts";
 import type { GraphNode, Person, Relation, Society, Team } from "./schema.ts";
 export const copy = <T>(value: T): T => structuredClone(value);
 
@@ -254,6 +255,7 @@ export function dropNode(s: Society, node: Team | Person): void {
     s.people = s.people.filter((p) => p.id !== node.id);
   } else throw new Error("Select a team or agent.");
   s.relations = s.relations.filter((r) => r.from !== node.id && r.to !== node.id);
+  pruneCameras(s);
   repairLeads(s);
 }
 

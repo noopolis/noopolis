@@ -19,6 +19,7 @@ import { personMindSchema, tripSchema } from "./person-fields.ts";
 export { tripSchema };
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
+import { cameraServiceSchema } from "./cameras.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -343,6 +344,7 @@ export const societySchema = z.looseObject({
   worldFiles: z.record(z.string(), z.string()).optional(),
   newsReplay: newsReplaySchema.optional(),
   outdoorPlaces: z.array(outdoorPlaceSchema).optional(),
+  cameras: cameraServiceSchema.optional(),
   follows: z.array(z.unknown()).optional(),
   sourceNotes: z.array(z.string()).optional(),
   cityLandscape: z.string().optional(),

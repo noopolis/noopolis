@@ -48,7 +48,7 @@ describe.skipIf(!driver)("V33 Systems overview panel", () => {
 
     await panel(page).locator('[data-sys-card="services"]').click();
     assert.equal(await panel(page).locator("header strong").innerText(), "Organization services");
-    assert.equal(await panel(page).locator('[data-sys-card="station"]').isDisabled(), true);
+    assert.equal(await panel(page).locator('[data-sys-card="station"]').isDisabled(), false);
     assert.equal(await panel(page).locator('[data-sys-card="news"]').isDisabled(), true);
     assert.equal(await panel(page).locator('[data-sys-card="weather"]').isDisabled(), false);
     await shot(page, "desktop-services");

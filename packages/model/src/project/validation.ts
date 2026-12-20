@@ -12,6 +12,7 @@ import { validatePopulation } from "../population/validate.ts";
 import { migrateNetworks } from "../bundles/bundle-migration.ts";
 import { dynamicsIssues, sceneDynamicsSchema } from "./scene-dynamics.ts";
 import { settleBodies } from "./agent-body.ts";
+import { cameraProblems, cameraServiceSchema } from "./cameras.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -71,6 +72,10 @@ export function validateSociety(input: unknown): Society {
   const key = (v: unknown): v is string => str(v) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
   if (!s || !list(s.teams) || !list(s.people) || !list(s.relations) || !str(s.description)) fail();
   if (s.liveWeather !== undefined) normalizeForecast(s.liveWeather);
+  if (s.cameras !== undefined) {
+    const parsed = cameraServiceSchema.safeParse(s.cameras);
+    if (!parsed.success || cameraProblems(s).length) fail();
+  }
   if (s.liveDecisions !== undefined && (!Array.isArray(s.liveDecisions) || s.liveDecisions.length > 10000)) fail();
   if (s.liveSession !== undefined) {
     const session: Loose = s.liveSession;

@@ -65,3 +65,30 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 @media (max-width: 700px) {
   .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 60%; }
 }
+
+/* Police station pages: the camera wall, one feed, who may watch. */
+.v33-sys-primary { min-height: 44px; border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit; font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer; }
+.v33-sys-primary:hover:not(:disabled) { background: var(--soft-hover); }
+.v33-sys-primary:disabled { cursor: default; opacity: .72; }
+.v33-sys-field select { min-height: 32px; min-width: 0; max-width: 55%; margin-left: auto; border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--surface-panel); color: inherit; font: inherit; font-size: var(--text-label); }
+.v33-sys-field label { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-label); }
+.v33-cam-roles { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.v33-cam-roles button { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+.v33-cam-roles button[aria-pressed="true"] { background: var(--soft-hover); font-weight: var(--weight-strong); border-color: var(--v33-tile-blue-ink); }
+.v33-cam-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-cam-slot { display: grid; gap: var(--space-1); align-content: start; min-width: 0; }
+.v33-cam-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.v33-cam { margin: 0; display: grid; gap: var(--space-1); }
+.v33-cam-picture { position: relative; aspect-ratio: 100 / 60; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--v33-art-ground-deep); overflow: hidden; }
+.v33-cam-picture svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.v33-cam-dot { fill: var(--v33-tile-green-ink); }
+.v33-cam-note { position: relative; padding: var(--space-1) var(--space-2); color: var(--v33-art-stand); font-size: var(--text-sm); text-align: center; }
+.v33-cam-picture .v33-cam-note[data-feed-state="live"] { position: absolute; left: 0; right: 0; bottom: 0; background: var(--v33-art-ground); }
+.v33-cam[data-feed="offline"] .v33-cam-picture, .v33-cam[data-feed="denied"] .v33-cam-picture { background: var(--v33-art-ground); }
+.v33-cam figcaption { display: grid; gap: 2px; }
+.v33-cam figcaption b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-cam-hint { color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-sm); }
+.v33-cam-matrix { display: grid; gap: var(--space-2); }
+.v33-cam-link { border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-strong); cursor: pointer; padding: 0; }
+.v33-cam-floor { fill: none; stroke: var(--v33-art-bar); stroke-width: 1; }
+.v33-cam-door { fill: none; stroke: var(--v33-art-stand); stroke-width: 2; }

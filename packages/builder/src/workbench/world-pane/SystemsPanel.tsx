@@ -5,21 +5,28 @@
 // as unavailable, with the reason.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import type { Society } from "@noopolis/model";
+import type { CameraRoleId, Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
+import { CameraPages } from "./CameraPages.tsx";
+import { CAMERA_PARENT, CAMERA_TITLES, isCameraPage, type CameraPage } from "./camera-model.ts";
+import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
+import { ForecastPanel, type ForecastPage } from "./ForecastPanel.tsx";
+import { useForecastLog, type ForecastLog } from "./forecast-log.ts";
 import { interventionCards, OPEN_SYSTEMS_EVENT, roleCards, serviceCards, type PanelCard, type SystemsPanelPage } from "./systems-panel-model.ts";
 
 export interface SystemsPanelProps {
   project: Society;
   close(): void;
+  /** The weather office's log of the run, kept while the panel is closed. */
+  log?: ForecastLog;
 }
 
 const MAP = ".map-panel";
 const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-const ART: Record<string, SystemsArtKind> = { instruments: "instruments", services: "services", interventions: "tv", station: "services", weather: "weather", news: "tv", broadcast: "tv", message: "message" };
-const TITLES: Record<SystemsPanelPage, [string, string]> = {
+const ART: Record<string, SystemsArtKind> = { instruments: "instruments", services: "services", interventions: "tv", station: "services", feeds: "services", access: "services", weather: "weather", news: "tv", broadcast: "tv", message: "message" };
+const TITLES: Record<"overview" | "services" | "interventions", [string, string]> = {
   overview: ["Systems overview", "Choose a tool · Three separate roles"],
   services: ["Organization services", "In-world services"],
   interventions: ["Interventions", "External · Changes the simulated world"],
@@ -41,8 +48,15 @@ export async function openWeather(): Promise<void> {
   await press('[data-role="services"]');
 }
 
-export function SystemsPanel({ project, close }: SystemsPanelProps): React.JSX.Element | null {
+export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.JSX.Element | null {
   const [page, setPage] = React.useState<SystemsPanelPage>("overview");
+  const [forecast, setForecast] = React.useState<ForecastPage | null>(null);
+  const [cameraId, setCameraId] = React.useState<string | null>(null);
+  const [viewer, setViewer] = React.useState<CameraRoleId>("operator");
+  const [, redraw] = React.useReducer((n: number) => n + 1, 0);
+  const edit = (change: ProjectChange): void => { editProject(change); redraw(); };
+  const goCamera = (next: CameraPage, id?: string): void => { setCameraId(id ?? null); setPage(next); };
+  const back = (): SystemsPanelPage => (isCameraPage(page) ? CAMERA_PARENT[page] : "overview");
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   const [street, setStreet] = React.useState(false);
@@ -55,7 +69,7 @@ export function SystemsPanel({ project, close }: SystemsPanelProps): React.JSX.E
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      if (page === "overview") close(); else setPage("overview");
+      if (page === "overview") close(); else setPage(back());
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -63,6 +77,8 @@ export function SystemsPanel({ project, close }: SystemsPanelProps): React.JSX.E
 
   const act = (id: string): void => {
     if (id === "services" || id === "interventions") return setPage(id);
+    if (id === "station" || id === "feeds" || id === "access") return goCamera(id);
+    if ((id === "weather" || id === "news") && log) return setForecast(id);
     close();
     if (id === "instruments") window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "library" } }));
     else if (id === "weather") void openWeather();
@@ -79,9 +95,10 @@ export function SystemsPanel({ project, close }: SystemsPanelProps): React.JSX.E
   const fact = (item: PanelCard): React.JSX.Element => (
     <div key={item.id} className="v33-sys-field" data-sys-field={item.id}><small>{item.name}</small><b>{item.detail}</b></div>
   );
-  const [title, subtitle] = TITLES[page];
+  const [title, subtitle] = isCameraPage(page) ? CAMERA_TITLES[page] : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
-  const body = page === "overview" ? roleCards().map(card)
+  const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} viewer={viewer} setViewer={setViewer} go={goCamera} edit={edit} />
+    : page === "overview" ? roleCards().map(card)
     : page === "services" ? <>{services.cards.map(card)}{services.facts.map(fact)}</>
     : <>{interventions.cards.map(card)}{interventions.actions.map((action) => (
       <button key={action.id} type="button" className="v33-sys-field" data-sys-field={action.id} disabled={!!action.unavailable} onClick={() => act(action.id)}>
@@ -90,24 +107,28 @@ export function SystemsPanel({ project, close }: SystemsPanelProps): React.JSX.E
   const panel = (
     <section className="v33-systems-panel" role="region" aria-label="Systems overview" data-sys-page={page}>
       <header>
-        <button type="button" className="v33-sys-icon" aria-label={page === "overview" ? "Back to Measure" : "Back to Systems overview"}
-          onClick={() => { if (page !== "overview") return setPage("overview"); close(); window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "readings" } })); }}><Icon name="left" /></button>
+        <button type="button" className="v33-sys-icon" aria-label={page === "overview" ? "Back to Measure" : page === "services" || page === "interventions" ? "Back to Systems overview" : "Back"}
+          onClick={() => { if (page !== "overview") return setPage(back()); close(); window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "readings" } })); }}><Icon name="left" /></button>
         <div><strong>{title}</strong><small>{subtitle}</small></div>
         <button type="button" className="v33-sys-icon" aria-label="Close Systems overview" onClick={close}><Icon name="x" /></button>
       </header>
       <div className="v33-sys-body">{body}</div>
     </section>
   );
-  return <><span ref={sentinel} hidden />{host && createPortal(panel, host)}</>;
+  const shown = forecast && log
+    ? <ForecastPanel project={project} log={log} start={forecast} close={close} leave={(to) => { setForecast(null); setPage(to); }} settings={() => { close(); void openWeather(); }} />
+    : panel;
+  return <><span ref={sentinel} hidden />{host && createPortal(shown, host)}</>;
 }
 
 /** Mounts the panel while it is open: the Measure panel's Systems pill opens it through one window event. */
 export function SystemsHost({ project }: { project: Society }): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false);
+  const { log } = useForecastLog(project.id);
   React.useEffect(() => {
     const show = (): void => setOpen(true);
     window.addEventListener(OPEN_SYSTEMS_EVENT, show);
     return () => window.removeEventListener(OPEN_SYSTEMS_EVENT, show);
   }, []);
-  return open ? <SystemsPanel project={project} close={() => setOpen(false)} /> : null;
+  return open ? <SystemsPanel project={project} close={() => setOpen(false)} log={log} /> : null;
 }
