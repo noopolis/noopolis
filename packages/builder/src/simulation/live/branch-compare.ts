@@ -11,8 +11,9 @@ export interface ArmSummary {
   entries: number;
   /** Visitors who entered in the window (not staff), each once. */
   visitors: string[];
-  /** Each of those visitors' entries in the window, in order, with the clock minute. */
-  arrivals: { person: string; minute: number }[];
+  /** Each of those visitors' entries in the window, in order, with its tick and clock minute. Count by tick: the clock
+   *  minute starts again at midnight. */
+  arrivals: { person: string; tick: number; minute: number }[];
   /** Staff present at each quarter hour of the window, as minute and names. */
   staffing: { minute: number; staff: string[] }[];
   /** Staff-minutes worked at the place in the window. */
@@ -86,7 +87,7 @@ export function summarize(trace: ArmTrace, at: number, window: number): ArmSumma
     return out;
   };
   return { fromMinute: minuteAt(at), toMinute: minuteAt(Math.min(end, trace.minutes.length) - 1), entries: inWindow.length, visitors: [...new Set(inWindow.filter((each) => !each.staff).map((each) => each.person))].sort(),
-    arrivals: inWindow.filter((each) => !each.staff).map((each) => ({ person: each.person, minute: minuteAt(each.tick) })), staffing,
+    arrivals: inWindow.filter((each) => !each.staff).map((each) => ({ person: each.person, tick: each.tick, minute: minuteAt(each.tick) })), staffing,
     staffMinutes: Math.round(staffMinutes), goals: outcomes(trace.goals), cityGoals: outcomes(trace.cityGoals),
     unfinished: window > 0 ? trace.enRoute[window - 1]?.length ?? 0 : 0, series };
 }

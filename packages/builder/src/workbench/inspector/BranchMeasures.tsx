@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
-import { MEASURE_NAMES, spansFor, type Measure, type Primary, type Span } from "./branch-primary.ts";
+import { MEASURE_NAMES, primaryOf, spansFor, type Measure, type Span } from "./branch-primary.ts";
 import type { Setup } from "./use-branch-setup.ts";
 
 const TILES: [Measure, IconName, string][] = [["entries", "people", "Shop door count"], ["visits", "clock", "Dwell & stops"], ["spending", "coin", "Retail & food"], ["mood", "vitals", "Resident sentiment"]];
@@ -12,7 +12,7 @@ const SPAN_NAMES: Record<Span, string> = { all: "The whole window", first30: "Th
 
 export function BranchMeasures({ setup, set, money, busy }: { setup: Setup; set<K extends keyof Setup>(key: K, value: Setup[K]): void; money: boolean; busy: boolean }): React.JSX.Element {
   const { measures, window } = setup;
-  const primary: Primary = setup.primary === "spending" && !money ? "entries" : setup.primary;
+  const primary = primaryOf(measures, setup.primary, money);
   const spans = spansFor(window), span = spans.includes(setup.span) ? setup.span : "all";
   const toggle = (id: Measure): void => {
     const next = measures.includes(id) ? measures.filter((m) => m !== id) : [...measures, id];
@@ -31,7 +31,7 @@ export function BranchMeasures({ setup, set, money, busy }: { setup: Setup; set<
     <div className="v33-branch-options">
       <fieldset data-v33-branch="primary"><legend>Count first</legend>
         {(["entries", "visits", "spending"] as const).map((id) => (
-          <button key={id} type="button" aria-pressed={primary === id} disabled={busy || off(id)} onClick={() => set("primary", id)}>{MEASURE_NAMES[id]}</button>
+          <button key={id} type="button" aria-pressed={primary === id} disabled={busy || off(id) || !measures.includes(id)} onClick={() => set("primary", id)}>{MEASURE_NAMES[id]}</button>
         ))}
         <button type="button" aria-pressed="false" disabled title="Arms record who enters, not who walks past">Passers-by</button>
       </fieldset>

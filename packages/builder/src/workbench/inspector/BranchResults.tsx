@@ -11,7 +11,7 @@ import { BranchVisitors } from "./BranchVisitors.tsx";
 import { firstChange, firstChangeTime } from "./branch-first-change.ts";
 import { branchHeadline, coverageText, cutText, lateStart } from "./branch-headline.ts";
 import { transmissionMinute, transmissionQueue, type ArmSummary, type BranchComparison, type BranchRunResult, type BranchTrial } from "../../simulation/live/index.ts";
-import { MEASURE_NAMES, primaryOutcome, type Measure, type Primary, type Span } from "./branch-primary.ts";
+import { MEASURE_NAMES, primaryOf, primaryOutcome, type Measure, type Primary, type Span } from "./branch-primary.ts";
 
 type Tab = "both" | "a" | "b";
 const hhmm = (minute: number): string => (Number.isFinite(minute) ? clockTime(((Math.floor(minute) % 1440) + 1440) % 1440) : "?");
@@ -80,8 +80,10 @@ function liveNote(liveTick: number | undefined, liveAtStart: number | undefined,
 export interface Counted { measures: readonly Measure[]; primary: Primary; span: Span }
 const ALL: Counted = { measures: ["entries", "visits", "spending", "mood"], primary: "entries", span: "all" };
 
-function CountedFirst({ trial, counted, at, place }: { trial: BranchTrial; counted: Counted; at: number; place: string }): React.JSX.Element {
-  const outcome = primaryOutcome(trial, counted.primary, counted.span, at, place), name = MEASURE_NAMES[counted.primary];
+function CountedFirst({ trial, counted, at, place }: { trial: BranchTrial; counted: Counted; at: number; place: string }): React.JSX.Element | null {
+  const primary = primaryOf(counted.measures, counted.primary, !!trial.sales?.a.banking);
+  if (!primary) return null;
+  const outcome = primaryOutcome(trial, primary, counted.span, at, place), name = MEASURE_NAMES[primary];
   return (
     <div className="v33-branch-readings" data-v33-branch="primary">
       <div role="group" aria-label={"Counted first: " + name}>
@@ -122,8 +124,10 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
       {result.plan.asked !== undefined && <p className="v33-branch-note is-warning" data-v33-branch="cut">
         {cutText(result.plan, c.a.fromMinute, perTick)}
       </p>}
-      <Chart c={c} tab={tab} />
-      <p className="v33-branch-note">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
+      {counted.measures.includes("entries") && <>
+        <Chart c={c} tab={tab} />
+        <p className="v33-branch-note" data-v33-branch="entries">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
+      </>}
       <Row icon="people" title="Staff on shift" a={staffAt(c.a)} b={staffAt(c.b)} tab={tab} />
       <Row icon="clock" title={"Trips to " + team.name} a={trips(c.a.goals)} b={trips(c.b.goals)} tab={tab} />
       <Row icon="layers" title="Trips across the city" a={trips(c.a.cityGoals)} b={trips(c.b.cityGoals)} tab={tab} />

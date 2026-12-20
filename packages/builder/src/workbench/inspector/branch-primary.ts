@@ -12,6 +12,13 @@ export type Span = (typeof SPANS)[number];
 
 export const MEASURE_NAMES: Record<Measure, string> = { entries: "Entries", visits: "Stops", spending: "Spending", mood: "Mood" };
 
+/** The outcome counted first: the one asked for while its instrument is picked, else the first picked one that can be;
+ *  none when only Mood is picked. A saved choice whose instrument was turned off never counts. */
+export const primaryOf = (measures: readonly string[], asked: Primary, money: boolean): Primary | undefined => {
+  const can = (p: Primary): boolean => measures.includes(p) && (p !== "spending" || money);
+  return can(asked) ? asked : PRIMARIES.find(can);
+};
+
 /** The spans a window of `window` minutes offers: the whole of it, and an hour or half hour inside it. */
 export const spansFor = (window: number): Span[] => SPANS.filter((span) => span === "all" || (span === "first30" ? window > 30 : window > 60));
 
@@ -39,7 +46,8 @@ export function primaryOutcome(trial: BranchTrial, primary: Primary, span: Span,
     return result(count(c.a.series), count(c.b.series), "entries");
   }
   if (primary === "visits") {
-    const count = (arm: typeof c.a): number => arm.arrivals.filter((x) => x.minute >= fromMinute && x.minute < toMinute).length;
+    // By tick, never by clock minute: a span across midnight runs from 23:59 to 00:03 and its clock starts again.
+    const count = (arm: typeof c.a): number => arm.arrivals.filter((x) => x.tick >= from && x.tick < to).length;
     return result(count(c.a), count(c.b), "stops");
   }
   const sales = trial.sales;
