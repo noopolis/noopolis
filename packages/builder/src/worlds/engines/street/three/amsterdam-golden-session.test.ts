@@ -41,8 +41,10 @@ const GOLDEN: Golden = {
   // Untimed connecting trips reach the station ahead of the first appointment in the window.
   // Sleeping partners no longer schedule conversation.
   // Grouped walkers take turns at short crossings. The navigation sidecar now includes their alternating discs.
-  sessionBytes: 2661491,
-  session: "6e46cfecb663ddd6",
+  // Bulletins reach crowd homes, listed in the settings (c2a616122), and each resident's opening wake is read from
+  // their own day and id rather than their order (9123cac0b). Walk node heights stay out of the session's identity.
+  sessionBytes: 2662457,
+  session: "d8baf10a9f5d2ac3",
 };
 
 describe("Amsterdam golden: session", () => {

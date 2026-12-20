@@ -37,7 +37,9 @@ export function sessionKey(input: SessionInput): string {
     return [path, kept];
   }));
   // A schedule of bulletins changes no one's moves: the playing session takes it in place (live-transmissions.ts).
-  return JSON.stringify({ ...input, manifests, settings: { ...input.settings, transmissions: undefined } });
+  // Walk node heights are read off the walk network already keyed, for comparisons only; the world never reads them,
+  // so a run saved before they were kept stays the same session.
+  return JSON.stringify({ ...input, walkHeights: undefined, manifests, settings: { ...input.settings, transmissions: undefined } });
 }
 
 /** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). */
