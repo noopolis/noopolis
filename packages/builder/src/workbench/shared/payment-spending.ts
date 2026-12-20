@@ -48,7 +48,7 @@ export class SpendingLedger {
    * Takes a page read from `from`. A page of another run replaces everything and the next read starts at 0 (what a page
    * read from a stale cursor holds is not kept); null means no run, which is not zero sales.
    */
-  apply(page: PaymentsPage | null, from: number): void {
+  take(page: PaymentsPage | null, from: number): void {
     if (!page) return this.clear();
     if (page.run !== this.run) {
       this.clear();

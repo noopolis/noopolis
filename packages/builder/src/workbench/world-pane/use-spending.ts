@@ -34,7 +34,7 @@ export function useSpending(projectId: string, enabled: boolean, store: PlaceRea
         const page = await readPayments(projectId, from);
         // A reply that was asked before the readings restarted belongs to the old session: drop it.
         if (!alive || asked !== epoch) return;
-        ledger.apply(page, from);
+        ledger.take(page, from);
         setVersion((n) => n + 1);
       } finally {
         busy = false;
