@@ -26,7 +26,7 @@ export { readRecordingLine, recordingLine, scannedTick, type RecordedTick, type 
 export { boardingLines, type BoardingLines } from "./live-steered.ts";
 export { afterCivicEdit, civicDay, onCivicDay } from "./live-civic.ts";
 export { sessionDisk, savedRunValue, putRunValue, forgetRun } from "./session-disk.ts";
-export { readHoldings, saveHoldings, noteHolding, type SavedHoldings } from "./session-holdings.ts";
+export { readHoldings, saveHoldings, noteHolding, type SavedHoldings, type SavedVisit } from "./session-holdings.ts";
 export { continuationEdits, type ContinuationEdit } from "./session-continuation.ts";
 
 export { recordedMemberDecisions } from "./live-population-day.ts";

@@ -44,8 +44,13 @@ function cafe(seed = "pilot", anaBalance = 50, arrive = true) {
     if (!found) throw Error("No agent " + id);
     return found;
   };
-  return { world, view, opening, errand };
+  return { world, view, where, opening, errand };
 }
+
+/** The next frame, as the app takes it in: whoever the frames show somewhere new arrives there or leaves. */
+const frame = (world: ReturnType<typeof cafe>["world"]): void => world.settle(new Map([...world.state].map(([id, agent]) => [id, agent.place])));
+/** Ana finishes her flat white, so only the once-a-visit rule keeps her from buying another. */
+const drink = (world: ReturnType<typeof cafe>["world"]): void => { world.of("ana").items = world.of("ana").items.filter((item) => item.label !== "flat white"); };
 
 describe("payments in the world record", () => {
   it("records the café pilot's card sale as one settled payment with matching buyer and till accounting", () => {
@@ -267,6 +272,68 @@ describe("payments in the world record", () => {
     expect(runProblems(tampered)).toEqual(["pay-2: till holds 8, payment says 99"]);
     const twice = [...legacy.world.record, ...legacy.world.record.filter((entry) => entry.payment === "pay-1")];
     expect(runProblems(twice)).toContain("payment pay-1 recorded twice");
+  });
+
+  it("goes on with an ongoing visit across reloads: paid once while inside, again only after leaving and coming back", async () => {
+    // Uninterrupted: one sale a visit, however long she stays.
+    const still = cafe();
+    still.errand("ana", 1);
+    drink(still.world);
+    frame(still.world);
+    still.errand("ana", 2);
+    expect(paymentsOf(still.world.record).map((payment) => payment.id)).toEqual(["pay-1"]);
+    // Reloaded before she buys: the visit she was on comes back unpaid, she pays once, then never again inside.
+    disk.clear();
+    const early = cafe();
+    (await restoreWallets("pilot", early.world, "run-1")).save(trackHoldings(early.world, false), 41);
+    const reopen = async (runId: string) => {
+      const again = cafe("pilot", 50, false);
+      const wallets = await restoreWallets("pilot", again.world, runId);
+      frame(again.world);
+      return { ...again, wallets };
+    };
+    const before = await reopen("run-2");
+    before.errand("ana", 1);
+    drink(before.world);
+    before.errand("ana", 2);
+    expect(paymentsOf(before.world.record).map((payment) => payment.id)).toEqual(["pay-1"]);
+    before.wallets.save(trackHoldings(before.world, false), 42);
+    // Reloaded after she paid, twice over: still inside, still paid; the till, ids and replay agree.
+    for (const runId of ["run-3", "run-4"]) {
+      const after = await reopen(runId);
+      drink(after.world);
+      after.errand("ana", 3);
+      expect(paymentsOf(after.world.record).map((payment) => payment.id)).toEqual(["pay-1"]);
+      expect(after.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
+      // Her arrival comes back once, before her sale, as it happened; the frame after the reload adds none.
+      expect(after.world.record.filter((entry) => entry.kind === "arrive" || entry.kind === "bank").map((entry) => entry.kind + " " + entry["agent"])).toEqual(["arrive ana", "arrive bo", "arrive max", "bank ana"]);
+      expect(after.world.record.filter((entry) => entry.kind === "session")).toEqual([]);
+      after.wallets.save(trackHoldings(after.world, false), 43);
+    }
+    // She really leaves and comes back: a new visit, a new sale numbered on, and the record still replays.
+    const back = await reopen("run-5");
+    drink(back.world);
+    back.where["ana"] = { moving: true };
+    frame(back.world);
+    back.where["ana"] = { place: "cafe", moving: false };
+    frame(back.world);
+    back.errand("ana", 4);
+    expect(paymentsOf(back.world.record).map((payment) => [payment.id, payment.sellerBalance])).toEqual([["pay-1", 4], ["pay-2", 8]]);
+    expect(runProblems(back.world.record)).toEqual([]);
+    expect(replayAccounts(openingOf(back.world.record)?.accounts ?? new Map(), back.world.record)).toEqual(back.world.accounts);
+    // A save from before visits were kept, and a reset: no visit comes back, so she arrives as before.
+    back.wallets.save(trackHoldings(back.world, false), 44);
+    const saved = disk.get("pilot");
+    if (!saved || typeof saved !== "object") throw Error("nothing saved");
+    disk.set("pilot", { ...saved, visits: undefined });
+    const old = await reopen("run-6");
+    expect(old.world.record.slice(-3).map((entry) => entry.kind + " " + entry["agent"])).toEqual(["arrive ana", "arrive bo", "arrive max"]);
+    expect(runProblems(old.world.record)).toEqual([]);
+    disk.set("pilot", { agents: new Map(), tills: new Map() });
+    const reset = await reopen("run-7");
+    expect(paymentsOf(reset.world.record)).toEqual([]);
+    reset.errand("ana", 1);
+    expect(paymentsOf(reset.world.record).map((payment) => [payment.id, payment.sellerBalance])).toEqual([["pay-1", 4]]);
   });
 
   it("starts from the design when the saved run was discarded by a reset", async () => {

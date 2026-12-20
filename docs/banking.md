@@ -75,7 +75,10 @@ while installed (*entity component system*, *progressive disclosure*).
    only for unique ids), so replay holds after the design's balances are edited. Ordinary reload and a cancelled reset
    keep the run and its logical id (saved with the holdings, written on the first open of a save that had none, even
    while paused): a saved run restores its opening, sessions and `bank` entries with its tills and holdings
-   (`society-wallets.ts`), so the receipts always explain the balances. A confirmed reset discards the run's money
+   (`society-wallets.ts`), so the receipts always explain the balances. It also restores each agent's ongoing visit
+   (`visits`: the place, where it stood and its `arrive` entry, put back among the money entries where it happened),
+   so someone who paid and stayed inside has still paid this visit, and only leaving and coming back starts a new one.
+   A save from before visits were kept restores none. A confirmed reset discards the run's money
    and saved holdings and starts a fresh run of the same design: no receipts carry over and payroll pays no wage for
    the clock going back, and the run gets a new id. The page reads payments with `readPayments` (worker op `payments`,
    paged by a count of payments, restarting when the run id changes); each page names the session the run is in now,

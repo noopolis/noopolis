@@ -2,8 +2,9 @@
 // run's money record with them (opening, session boundaries, bank entries): a restored till and its receipts always
 // agree, the next payment's id follows on and a replay starts from the run's own opening. A save from before the money
 // record restores its balances as a legacy opening: one that kept receipts keeps them verbatim before that opening (and
-// on disk), one with holdings only gets none made up. The run's logical id is saved too, so a reload is the same run.
-import { readHoldings, saveHoldings, noteHolding, type SavedHoldings } from "../src/simulation/live/index.ts";
+// on disk), one with holdings only gets none made up. The run's logical id is saved too, so a reload is the same run,
+// and so is each agent's ongoing visit: someone who paid and stayed inside has still paid this visit after a reload.
+import { readHoldings, saveHoldings, noteHolding, type SavedHoldings, type SavedVisit } from "../src/simulation/live/index.ts";
 import { tillOf } from "@noopolis/model";
 import type { World, WorldEntry } from "./society-world.ts";
 import type { Holdings } from "./society-loadout.ts";
@@ -41,7 +42,7 @@ export async function restoreWallets(project: string | undefined, world: World, 
   // so every later reload, paused or playing, reads the same id.
   let unsaved = !state.run;
   state.run ??= runId;
-  let banked = kept ? ledger.length : 0;
+  let banked = kept ? ledger.length + resumeVisits(world, state.visits ?? {}, ledger.length) : 0;
   const save = (holdings: Holdings, tick: number): void => {
     if (!project) return;
     let changed = unsaved;
@@ -61,10 +62,43 @@ export async function restoreWallets(project: string | undefined, world: World, 
       state.tills.set(id, account);
       changed = true;
     }
+    const visits = visitsOf(world), key = JSON.stringify(visits);
+    if (key !== JSON.stringify(state.visits ?? {})) { state.visits = visits; changed = true; }
     if (changed) void saveHoldings(project, state).catch(() => {});
   };
   return { run: state.run, save };
 }
+
+/** Each agent's ongoing visit: the place it is in, where it stands there and its arrival, placed among the money
+ * entries (the saved ledger is every money entry of the record, in order). */
+function visitsOf(world: World): Record<string, SavedVisit> {
+  return Object.fromEntries([...world.state].flatMap(([id, agent]) => {
+    if (!agent.place) return [];
+    const i = world.record.findLastIndex((entry) => entry.kind === "arrive" && entry["agent"] === id);
+    const at = world.record.slice(0, Math.max(0, i)).filter((entry) => MONEY.has(entry.kind)).length, entry = world.record[i];
+    return [[id, { place: agent.place, ...(agent.spot !== undefined && { spot: agent.spot }), outside: agent.outside, sitting: agent.sitting, ...(entry && { arrived: { at, entry } }) }]];
+  }));
+}
+
+/** Puts each agent back in the visit it was saved in, so the first frame after a reload, finding it still there, is no
+ * arrival, and its arrival back among the money entries where it happened: a payment it made since still counts for
+ * this visit, one from an earlier visit does not. An agent the frames show elsewhere leaves the visit as usual. A save
+ * from before visits were kept restores none: its agents arrive anew. Returns how many entries it put back. */
+function resumeVisits(world: World, visits: Record<string, SavedVisit>, ledger: number): number {
+  const back = Object.entries(visits).flatMap(([id, visit]) => {
+    const agent = world.state.get(id);
+    if (!agent || !world.places.has(visit.place)) return [];
+    Object.assign(agent, { place: visit.place, spot: visit.spot, outside: visit.outside, sitting: visit.sitting });
+    const entry = visit.arrived?.entry;
+    return entry && isArrival(entry) ? [{ at: Math.min(visit.arrived?.at ?? 0, ledger), entry }] : [];
+  });
+  // In record order (by position, then tick), put in last first so each lands before the money entries that followed it.
+  for (const { at, entry } of back.sort((a, b) => a.at - b.at || a.entry.tick - b.entry.tick).reverse()) world.record.splice(at, 0, entry);
+  return back.length;
+}
+
+const isArrival = (entry: Record<string, unknown>): entry is WorldEntry =>
+  entry["kind"] === "arrive" && typeof entry["agent"] === "string" && typeof entry["tick"] === "number" && typeof entry["minute"] === "number" && typeof entry["time"] === "string";
 
 /** A legacy save's receipts with the session boundaries its own format implied (a tick below the one before), written
  * as `session` entries marked `inferred`, so each receipt keeps the session it was read in. */
