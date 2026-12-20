@@ -48,14 +48,16 @@ export function BranchVariants({ projectId, place, draft, disabled, onOpen }: {
     void withDraftLock(run).then((refused) => done(refused, reread()), (failure: unknown) => done({ code: "storage", message: String(failure) }, reread()))
       .finally(() => setWriting(false));
   };
+  // A name typed while a save is still writing stays: only the name that was saved is cleared.
+  const clear = (saved: string): void => setName((now) => (now === saved ? "" : now));
   const save = (): void => write(() => saveVariant(projectId, place, name, draft, Date.now(), localStorage), (refused) => {
     if (refused?.target && (refused.code === "full" || refused.code === "exists")) { setError(undefined); setReplacing({ target: refused.target, why: refused.message }); return; }
     setError(refused?.message);
-    if (!refused) setName("");
+    if (!refused) clear(name);
   });
   const confirm = (target: VariantRef): void => write(() => saveVariant(projectId, place, name, draft, Date.now(), localStorage, target), (refused) => {
     setError(refused?.message);
-    if (!refused) { setReplacing(null); setName(""); }
+    if (!refused) { setReplacing(null); clear(name); }
     else if (refused.code === "stale") setReplacing((was) => was && { ...was, target: null });
   });
   // The confirmation is checked again on every edit, with the rule the save applies, so it never names the wrong draft.
