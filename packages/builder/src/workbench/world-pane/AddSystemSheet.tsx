@@ -5,7 +5,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { fillWallets, installBanking, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { editProject } from "../shared/index.ts";
+import { editProject, OPEN_LINKS_EVENT } from "../shared/index.ts";
 import { addSystemRows, OPEN_ADD_SYSTEM_EVENT, type SystemRow } from "./add-system-model.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
@@ -20,6 +20,7 @@ function act(row: SystemRow, close: () => void): void {
   close();
   if (row.action === "weather") void openWeather();
   else if (row.action === "measure") window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "library" } }));
+  else if (row.action === "linked") window.dispatchEvent(new Event(OPEN_LINKS_EVENT));
   else if (row.action === "banking") editProject((project) => { installBanking(project); fillWallets(project.people); return "Banking installed: every adult now has a debit card and some cash."; });
 }
 

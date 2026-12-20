@@ -13,7 +13,7 @@ describe("Add a system", () => {
     assert.deepEqual(cards.map((c) => [c.kind, c.name]), [["Services", "Weather service"], ["Broadcasts", "TV bulletin"], ["Measure", "Visit counter"],
       ["Linked worlds", "Shared weather"], ["Transit", "Public transport"]]);
     assert.equal(cards[0]?.detail, "Amsterdam climate · " + weatherSummary(amsterdam));
-    assert.deepEqual(cards.filter((c) => c.unavailable).map((c) => c.id), ["bulletin", "linked"]);
+    assert.deepEqual(cards.filter((c) => c.unavailable).map((c) => c.id), ["bulletin"]);
     assert.ok(cards.filter((c) => !c.unavailable).every((c) => c.action), "every available card opens something");
     assert.match(cards[4]?.detail ?? "", /^\d+ lines · Stops and timetables$/);
     assert.equal(packages[1]?.detail, amsterdam.people.length + " residents · Set the mix");

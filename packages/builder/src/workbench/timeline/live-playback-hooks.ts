@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { compileSession, loadEngine, openWorldWorker, recordedInput, type LiveFrame } from "../../simulation/live/index.ts";
-import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, worldsSettled } from "../shared/index.ts";
+import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed } from "./live-speed.ts";
@@ -15,16 +15,17 @@ export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion:
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
-// without it (`crowdLater`) and reads as compiling until the whole session is in.
+// without it (`crowdLater`) and reads as compiling until the whole session is in. A world that receives another's
+// weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
 export function usePreparedSession(world: Society, revision: number): { prepared: PreparedInput | null; compiling: boolean } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
-  const played = React.useRef<string | null>(null);
+  const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
   React.useEffect(() => {
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
     const early = played.current === world.id ? undefined : (input: PreparedInput): void => { if (open) setPrepared(input); };
-    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => {
+    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => withIncomingLink(world, input, () => open)).then((input) => {
       if (!open) return;
       played.current = world.id;
       setPrepared(input);
@@ -32,7 +33,7 @@ export function usePreparedSession(world: Society, revision: number): { prepared
       done();
     });
     return () => { open = false; done(); };
-  }, [world, revision]);
+  }, [world, revision, link]);
   return { prepared, compiling };
 }
 

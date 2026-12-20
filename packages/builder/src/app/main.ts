@@ -5,7 +5,7 @@ import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
-  bindNavigation, closeWorldBuilder, debugRequested, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
+  bindNavigation, closeWorldBuilder, provideLinkWorlds, debugRequested, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
   yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
 import { mountBuilder } from "./App.tsx";
@@ -57,6 +57,7 @@ const session: Session = {
   liveRevision: 0,
 };
 const society = (): Society | undefined => projectForUrl(session.data.societies, new URL(location.href));
+provideLinkWorlds(() => session.data.societies);
 let redraw = (): void => {};
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 

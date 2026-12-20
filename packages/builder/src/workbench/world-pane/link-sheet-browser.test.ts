@@ -1,0 +1,155 @@
+// Linked simulations end to end on two saved worlds: Build > Systems > Shared weather links Amsterdam to Berlin, the
+// sheet shows the update sent last and next from Amsterdam's real weather, Berlin's session records exactly one receipt
+// per hourly update (link, sender tick) and Amsterdam none, and once disconnected Berlin runs two more updates' time,
+// and after a reload, with no receipt and its own clock.
+import assert from "node:assert/strict";
+import { beforeAll, describe, test } from "vitest";
+import type { Browser, Page } from "playwright-core";
+import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
+import { linkDeliveries, prepareSession } from "../../simulation/live/index.ts";
+import { loadEngine, must } from "../../simulation/world/world-test-support.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { playToTick } from "../../../scripts/time-driver.ts";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { axeViolations, openBuild, settle } from "./v33-browser-test-support.ts";
+
+const KEY = "noopolis.world-links.v1";
+
+async function openWorld(page: Page, origin: string, world: Society, saved: Society[], seed: boolean): Promise<void> {
+  const url = `${origin}canvas/?project=${world.id}#world`;
+  if (seed) await openWithWorkspace(page, url, { ...emptyWorkspace(), active: world.id, societies: saved });
+  else await page.goto(url);
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
+  await settle(page);
+}
+
+async function openLinks(page: Page): Promise<void> {
+  await openBuild(page);
+  await page.locator('.v33-tool-dock-build [data-build-category="systems"]').click();
+  const addSystem = page.getByRole("region", { name: "Add a system" });
+  await addSystem.locator('[data-sys-card="linked"]:enabled').click();
+  await page.getByRole("region", { name: "Linked simulations" }).waitFor({ state: "visible" });
+}
+
+// Build mode holds the clock: leave it before playing.
+async function leaveBuild(page: Page): Promise<void> {
+  const done = page.locator(".v33-tool-dock-build").getByRole("button", { name: "Done", exact: true });
+  if (await done.count()) await done.click();
+  await page.locator(".v33-tool-dock-build").waitFor({ state: "detached" });
+}
+
+// The link receipts the Events console lists for this session, once it has read the session through tick `through`.
+async function receipts(page: Page, through: number): Promise<string[]> {
+  await page.getByRole("button", { name: "Show events console" }).click();
+  const events = page.locator("[data-events-console]");
+  await events.waitFor({ state: "visible" });
+  // Rows are in tick order and drawn only in view: the last one, scrolled to, carries the latest tick read.
+  await page.waitForFunction((tick) => {
+    const list = document.querySelector<HTMLElement>("[data-events-console] .ev-list");
+    if (!list) return false;
+    list.scrollTop = list.scrollHeight;
+    const labels = [...list.querySelectorAll(".ev-tick small")].map((el) => Number(el.textContent?.slice(1)) - 1);
+    return labels.length > 0 && Math.max(...labels) >= tick;
+  }, through, { timeout: 240_000, polling: 250 });
+  // The search filters after a pause in typing: wait until every row drawn matches, then until the list is whole again.
+  const texts = (): string[] => [...document.querySelectorAll("[data-events-console] .ev-row .ev-text")].map((el) => el.textContent ?? "");
+  await events.getByRole("searchbox", { name: "Search events" }).fill("link w");
+  await page.waitForFunction(`(${texts.toString()})().every((text) => text.includes("link w"))`);
+  const rows = await events.locator('.ev-row[data-type="rule"] .ev-text').allInnerTexts();
+  await events.getByRole("searchbox", { name: "Search events" }).fill("");
+  await page.waitForFunction(`(${texts.toString()})().some((text) => !text.includes("link w"))`);
+  await page.getByRole("button", { name: "Show events console" }).click();
+  return rows.filter((text) => /^link w[a-z0-9]+ t\d+\b/.test(text)).map((text) => text.replace(/ · .*$/, ""));
+}
+
+describe.skipIf(!driver)("Linked simulations: shared weather between two saved worlds", () => {
+  let browser: Browser;
+  let site: StaticSite;
+  beforeAll(async () => {
+    browser = await launchChrome();
+    site = await serveDist();
+    return async () => { await browser.close(); await site.close(); };
+  });
+
+  test("Amsterdam sends Berlin hourly weather once per update, and nothing after Disconnect", { timeout: 900_000 }, async () => {
+    // Cities open at 1x, 15 s a tick; at 300x the test clock's half-second steps play several ticks each.
+    const fast = (id: string): Society => {
+      const world = validateSociety(registryDocument("society/" + id));
+      return { ...world, liveSession: { ...world.liveSession, speed: 300 } };
+    };
+    const amsterdam = fast("amsterdam"), berlin = fast("berlin");
+    const sent = linkDeliveries(await loadEngine(), { id: "x", source: amsterdam.id, target: berlin.id, carries: "weather", every: 60, state: "active" },
+      must(prepareSession(amsterdam).input));
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+    await page.clock.install();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await openWorld(page, site.origin, amsterdam, [amsterdam, berlin], true);
+      await openLinks(page);
+      const sheet = page.getByRole("region", { name: "Linked simulations" });
+      // Setup: Berlin is the only other saved world; Weather, One-way and Every 1 h chosen; News and Two-way say why not.
+      assert.equal(await sheet.getAttribute("data-link-sheet"), "setup");
+      assert.equal(await sheet.locator("[data-link-route]").innerText(), "Amsterdam\nWeather · 1 h\nBerlin");
+      for (const [group, chosen] of [["Send to", "Berlin"], ["What crosses over", "Weather"], ["Direction", "One-way"], ["Update speed", "Every 1 h"]] as const)
+        assert.equal(await sheet.getByRole("group", { name: group }).locator('[aria-pressed="true"]').innerText(), chosen);
+      assert.equal(await sheet.getByRole("button", { name: "News" }).getAttribute("title"), "This build has no newsroom model to send");
+      assert.ok(await sheet.getByRole("button", { name: "Two-way" }).isDisabled());
+      assert.equal(await sheet.getByRole("switch").evaluateAll((els) => els.map((el) => (el as HTMLInputElement).checked).join()), "true,true");
+      // The sample is Amsterdam's real first update, as Node reads it.
+      const sample = sheet.locator('[data-link-update="sample"]');
+      await sample.waitFor({ timeout: 60_000 });
+      assert.equal(await sample.locator("[data-link-temperature]").innerText(), Math.round(must(must(sent[0]).values["temperature"])) + " C");
+      assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "setup AA");
+      await sheet.getByRole("button", { name: "Activate link" }).click();
+      await page.locator('[data-link-sheet="active"]').waitFor();
+      const saved = JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY))) as { links: { id: string; source: string; target: string; every: number; state: string }[]; accepts: Record<string, string[]> };
+      const link = must(saved.links[0]);
+      assert.deepEqual([link.source, link.target, link.every, link.state, saved.accepts], [amsterdam.id, berlin.id, 60, "active", { [berlin.id]: [amsterdam.id] }]);
+      // Active: the last update sent is the first, at 02:29, and the next is Amsterdam's 03:00.
+      const update = sheet.locator('[data-link-update="sent"]');
+      await update.waitFor({ timeout: 60_000 });
+      assert.equal(await update.getAttribute("data-link-rule"), "link_draft_t0");
+      assert.match(await update.innerText(), /^LAST SENT · 02:29\nReads Amsterdam weather · Next update 03:00\n\w+ wind sent to Berlin\n-?\d+ C$/i);
+      assert.deepEqual(await axeViolations(page, ".v33-link-sheet"), [], "active AA");
+      // Pause and resume keep the link and its permission.
+      await sheet.getByRole("button", { name: "Pause link" }).click();
+      await page.locator('[data-link-sheet="paused"]').waitFor();
+      await sheet.getByRole("button", { name: "Resume link" }).click();
+      await page.locator('[data-link-sheet="active"]').waitFor();
+      await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
+      await leaveBuild(page);
+
+      // The sender: past its 03:00 update its own session holds no receipt.
+      await playToTick(page, 130);
+      assert.deepEqual(await receipts(page, 122), []);
+
+      // The receiver: Berlin's session records Amsterdam's start and 03:00 updates, once each.
+      await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
+      await playToTick(page, 130);
+      assert.deepEqual(await receipts(page, 122), [`link ${link.id} t0`, `link ${link.id} t121`]);
+      await openLinks(page);
+      assert.equal(await sheet.getAttribute("data-link-sheet"), "receiving");
+      assert.match(await sheet.innerText(), /Receiving hourly weather from Amsterdam/);
+      await sheet.getByRole("button", { name: "Disconnect" }).click();
+      await page.locator('[data-link-sheet="setup"]').waitFor();
+      await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
+      await leaveBuild(page);
+      assert.deepEqual(JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY))), { links: [], accepts: {} });
+      // Disconnected, Berlin starts again on its own weather and runs past two more updates with no receipt.
+      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
+      await playToTick(page, 625);
+      assert.deepEqual(await receipts(page, 605), []);
+      await page.reload();
+      await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
+      await playToTick(page, 625);
+      assert.deepEqual(await receipts(page, 605), []);
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
+});

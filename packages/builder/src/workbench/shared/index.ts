@@ -119,3 +119,5 @@ export { chatPlace, hasChat } from "./chat-place.ts";
 export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";
 export { noteInWorld } from "./world-notes.ts";
 export { computeDockAnchor, type DockAlign, type DockAnchorInput, type DockAnchorStyle, type DockDirection, type RectLike } from "./dock-anchor.ts";
+export { linkWorlds, provideLinkWorlds } from "./link-worlds.ts";
+export { connectWeather, disconnectLink, linkSchedule, OPEN_LINKS_EVENT, readLinks, type LinkSchedule, setLinkState, useIncomingLink, useWorldLinks, withIncomingLink } from "./world-links.ts";

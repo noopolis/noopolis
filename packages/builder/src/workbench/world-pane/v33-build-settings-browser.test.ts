@@ -88,7 +88,7 @@ describe.skipIf(!driver)("V33 Slice 3 Build configurators, Settings, Providers, 
       await addSystem.waitFor({ state: "visible" });
       assert.deepEqual(await addSystem.locator("[data-sys-card] > span:not(.v33-art) > b").allInnerTexts(),
         ["Weather service", "TV bulletin", "Visit counter", "Shared weather", "Public transport"]);
-      assert.deepEqual(await addSystem.locator("[data-sys-card]:disabled").evaluateAll((els) => els.map((el) => el.getAttribute("data-sys-card"))), ["bulletin", "linked"]);
+      assert.deepEqual(await addSystem.locator("[data-sys-card]:disabled").evaluateAll((els) => els.map((el) => el.getAttribute("data-sys-card"))), ["bulletin"]);
       assert.deepEqual(await axeViolations(page, ".v33-add-system"), [], "Add a system dark AA");
       await addSystem.locator('[data-sys-card="transit"]').click();
       await addSystem.waitFor({ state: "detached" });
