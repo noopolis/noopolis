@@ -226,6 +226,33 @@ test("same-size generated recon houses get distinct structural layouts", () => {
   const reconIds = ["recon-1424", "recon-1353", "recon-1419"];
   const sigs = reconIds.map((id) => structSig(pompeiiGardens(houseById(id))[0]!));
   assert.equal(new Set(sigs).size, reconIds.length, "recon-1424, recon-1353, recon-1419 must differ structurally");
+
+  // Identical court geometry across distinct seeds must vary by seed and hit all four layout archetypes.
+  const court: GardenInput["court"] = [-5, 5, -6, 6];
+  const ring: GardenInput["ring"] = [[-7, -8], [7, -8], [7, 8], [-7, 8]];
+  const reconPlan = houseById("recon-1424"), reconSpace = gardenSpaces(reconPlan)[0]!;
+  const baseInput: GardenInput = {
+    ...gardenInput(reconPlan, reconSpace),
+    court, ring, doors: [], features: [], mode: "ornamental", wealth: "comfortable",
+  };
+  const identicalPlans = Array.from({ length: 24 }, (_, i) =>
+    planGarden({ ...baseInput, id: `recon-identical-${i}/garden`, seed: `recon-seed-${i}` }),
+  );
+  const identicalSigs = identicalPlans.map(structSig);
+  assert.ok(new Set(identicalSigs).size >= 12, "identical-geometry recon seeds must produce distinct structural layouts");
+  assert.ok(identicalPlans.some((g) => g.basins.length > 0), "identical-geometry recon set must include pool archetype (0)");
+  assert.ok(
+    identicalPlans.some((g) => g.basins.length === 0 && g.pieces.some((p) => p.id.startsWith("focal-"))),
+    "identical-geometry recon set must include focal-piece archetype (1)",
+  );
+  assert.ok(
+    identicalPlans.some((g) => g.basins.length === 0 && g.pieces.length === 0 && g.paths.filter((p) => p.kind === "cross").length === 1),
+    "identical-geometry recon set must include asymmetric cross archetype (2)",
+  );
+  assert.ok(
+    identicalPlans.some((g) => g.basins.length === 0 && g.pieces.length === 0 && g.paths.filter((p) => p.kind === "cross").length === 2),
+    "identical-geometry recon set must include terraced strip archetype (3)",
+  );
 });
 
 test("modest small houses get simple kitchen gardens, not rich ornament", () => {
