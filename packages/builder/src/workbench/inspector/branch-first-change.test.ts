@@ -45,3 +45,14 @@ test("a difference past the ticks both arms reached is not a change in the windo
   assert.equal(firstChange(trial(sales([]), sales([], [{ tick: 600, limit: 200, accounts: 4 }])), 60, name, place), undefined);
   assert.deepEqual(firstChange(trial(sales([]), sales([], [{ tick: 599, limit: 200, accounts: 4 }])), 60, name, place)?.kinds, ["setting"]);
 });
+
+test("a wage only B paid is the first change, at its tick, with the till it came from", () => {
+  // The e59ce7d4f hold: payroll paid Gus 5 in B only, from the café till (100 to 95), and sales matched.
+  const b: ArmSales = { ...sales([]), wages: [{ tick: 72, staff: "gus", place: "cafe", sum: 5 }], tills: [{ till: "place:cafe", start: 100, end: 95, taken: 0, paid: 5 }], tillTrail: [[72, "place:cafe", 95]] };
+  const a: ArmSales = { ...sales([]), tills: [{ till: "place:cafe", start: 100, end: 100, taken: 0, paid: 0 }] };
+  const change = firstChange(trial(a, b), 60, name, place);
+  assert.equal(firstChangeTime(change), "07:06");
+  assert.deepEqual(change?.kinds, ["wage", "balance"]);
+  assert.deepEqual(change?.lines, ["Only in B: gus earned 5 at Cafe", "Cafe's till: 100 in A, 95 in B"]);
+  assert.equal(firstChange(trial(b, b), 60, name, place), undefined, "the same wage in both arms is no change");
+});

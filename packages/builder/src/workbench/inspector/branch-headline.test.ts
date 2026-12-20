@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { BranchComparison, SalesComparison } from "../../simulation/live/index.ts";
 import type { FirstChange } from "./branch-first-change.ts";
-import { branchHeadline, coverageText, lateStart } from "./branch-headline.ts";
+import { branchHeadline, coverageText, cutText, lateStart } from "./branch-headline.ts";
 
 const arm = { fromMinute: 425, toMinute: 485, entries: 2, visitors: ["gus"], staffing: [] } as Partial<BranchComparison["a"]> as BranchComparison["a"];
 const same = (shared: number, requested = shared): BranchComparison => ({ at: 60, window: requested, sameHistory: true, identical: true, changed: [], a: arm, b: arm,
@@ -66,4 +66,14 @@ test("equality is said only with no recorded change, an incomplete run draws not
   assert.equal(late, 440, "15 min is 180 ticks, past a 120 tick window");
   assert.equal(lateStart({ at: 60, window: 360, change: { kind: "credit", limit: 200, after: 15 } }, 425, 1 / 12), undefined);
   assert.equal(branchHeadline(same(61), "Cafe", money([1, 3], [1, 3]), undefined, late), "B's change starts at 07:20, after the window ends, so nothing in the window could differ. Compare for longer to see it.");
+});
+
+test("a wage only B paid is named even when sales match", () => {
+  const wage: FirstChange = { tick: 0, minute: 420, kinds: ["wage", "balance"], said: ["B alone paid Gus 5 in wages", "Brewed Awakening's till holds 100 in A and 95 in B"], lines: [] };
+  assert.equal(branchHeadline(same(61), "Brewed Awakening", money([0, 0], [0, 0]), wage),
+    "The same movement and sales in both arms, but from 07:00 B alone paid Gus 5 in wages and Brewed Awakening's till holds 100 in A and 95 in B in this run.");
+});
+
+test("a cut window names the session's last tick and its clock, never the day's end", () => {
+  assert.equal(cutText({ at: 60, window: 60 }, 425, 1 / 12), "The window asked for ran past the end of this run's session, so both arms compare only to tick 119 (07:09), the session's last tick.");
 });

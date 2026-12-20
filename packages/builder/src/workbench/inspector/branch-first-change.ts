@@ -1,18 +1,30 @@
 // The first thing that differs between a What if pair's arms, after the moment and inside the ticks both reached: who
-// stood where (the comparison's first difference), the weather, a setting arm B alone applied (a credit limit) or a
-// payment one arm settled that the other did not. Arms that walk alike can still part on the sky or on money, so "no
-// change" is said only when none of them differs.
+// stood where (the comparison's first difference), the weather, a setting arm B alone applied (a credit limit), a
+// payment or a wage one arm settled that the other did not, or a till balance that parts. Arms that walk alike can
+// still part on the sky or on money, so "no change" is said only when none of them differs.
 import { clockTime, type Payment } from "@noopolis/model";
-import type { BranchTrial } from "../../simulation/live/index.ts";
+import type { ArmSales, ArmWage, BranchTrial } from "../../simulation/live/index.ts";
 
 /** What kind of difference it was: who stood where, the sky, a setting B alone applied or a payment one arm alone settled. */
-export type ChangeKind = "movement" | "sky" | "setting" | "payment";
+export type ChangeKind = "movement" | "sky" | "setting" | "payment" | "wage" | "balance";
 /** The earliest difference: its tick and clock minute, each kind found then with a short account, and the detail lines. */
 export interface FirstChange { tick: number; minute: number; kinds: ChangeKind[]; said: string[]; lines: string[] }
 interface Found { tick: number; minute: number; kind: ChangeKind; said: string; lines: string[] }
 
 const hhmm = (minute: number): string => clockTime(((Math.floor(minute) % 1440) + 1440) % 1440);
 const key = (p: Payment): string => [p.tick, p.buyer, p.place, p.amount, p.method].join(" ");
+const wageKey = (w: ArmWage): string => [w.tick, w.staff, w.place, w.sum].join(" ");
+
+/** Each item in one list and not the other, with its arm, earliest first. */
+function apartOf<T extends { tick: number }>(a: T[], b: T[], keyOf: (item: T) => string): (readonly ["A" | "B", T])[] {
+  const inA = new Set(a.map(keyOf)), inB = new Set(b.map(keyOf));
+  return [...a.filter((x) => !inB.has(keyOf(x))).map((x) => ["A", x] as const), ...b.filter((x) => !inA.has(keyOf(x))).map((x) => ["B", x] as const)]
+    .sort((x, y) => x[1].tick - y[1].tick);
+}
+
+/** A till's balance in an arm at `tick`: its last change by then, else its balance at the moment. */
+const tillAt = (arm: ArmSales, till: string, tick: number): number | undefined =>
+  arm.tillTrail.filter(([t, id]) => id === till && t <= tick).at(-1)?.[2] ?? arm.tills.find((t) => t.till === till)?.start;
 
 /** The first matched reading whose weather differs between the arms, with each arm's rain then. */
 export function weatherApart(trial: BranchTrial): { tick: number; minute: number; a: number; b: number } | undefined {
@@ -37,14 +49,26 @@ export function firstChange(trial: BranchTrial, at: number, nameOf: (id: string)
   if (sales) {
     const shared = new Set((sales.a.limits ?? []).map((l) => l.tick + " " + l.limit));
     const own = (sales.b.limits ?? []).find((l) => !shared.has(l.tick + " " + l.limit));
-    if (own && perTick !== undefined) found.push({ tick: own.tick, minute: c.a.fromMinute + (own.tick - at) * perTick, kind: "setting",
+    const minuteOf = (tick: number): number | undefined => (perTick === undefined ? undefined : c.a.fromMinute + (tick - at) * perTick);
+    const ownMinute = own && minuteOf(own.tick);
+    if (own && ownMinute !== undefined) found.push({ tick: own.tick, minute: ownMinute, kind: "setting",
       said: "B alone set every credit card limit to " + own.limit + " (" + own.accounts + " accounts)", lines: ["Only in B: every credit card limit set to " + own.limit + " (" + own.accounts + " accounts)"] });
-    const inA = new Set(sales.a.payments.map(key)), inB = new Set(sales.b.payments.map(key));
-    const apart = [...sales.a.payments.filter((p) => !inB.has(key(p))).map((p) => ["A", p] as const), ...sales.b.payments.filter((p) => !inA.has(key(p))).map((p) => ["B", p] as const)]
-      .sort((x, y) => x[1].tick - y[1].tick);
-    const earliest = apart[0]?.[1].tick;
-    if (earliest !== undefined) found.push({ tick: earliest, minute: apart[0]![1].minute, kind: "payment", said: "a payment settled in one arm only", lines: apart.filter(([, p]) => p.tick === earliest)
+    const paid = apartOf(sales.a.payments, sales.b.payments, key), earliest = paid[0]?.[1];
+    if (earliest) found.push({ tick: earliest.tick, minute: earliest.minute, kind: "payment", said: "a payment settled in one arm only", lines: paid.filter(([, p]) => p.tick === earliest.tick)
       .map(([arm, p]) => "Only in " + arm + ": " + nameOf(p.buyer) + " paid " + p.amount + " by " + p.method + " at " + placeName(p.place)) });
+    const wages = apartOf(sales.a.wages, sales.b.wages, wageKey), wage = wages[0]?.[1], wageMinute = wage && minuteOf(wage.tick);
+    if (wage && wageMinute !== undefined) {
+      const then = wages.filter(([, w]) => w.tick === wage.tick);
+      found.push({ tick: wage.tick, minute: wageMinute, kind: "wage", lines: then.map(([arm, w]) => "Only in " + arm + ": " + nameOf(w.staff) + " earned " + w.sum + " at " + placeName(w.place)),
+        said: then.map(([arm, w]) => arm + " alone paid " + nameOf(w.staff) + " " + w.sum + " in wages").join(" and ") });
+    }
+    const trail = apartOf(sales.a.tillTrail.map(([tick, till, balance]) => ({ tick, till, balance })), sales.b.tillTrail.map(([tick, till, balance]) => ({ tick, till, balance })),
+      (t) => t.tick + " " + t.till + " " + t.balance)[0]?.[1], trailMinute = trail && minuteOf(trail.tick);
+    if (trail && trailMinute !== undefined) {
+      const a = tillAt(sales.a, trail.till, trail.tick), b = tillAt(sales.b, trail.till, trail.tick), where = placeName(trail.till.replace(/^place:/, ""));
+      if (a !== b) found.push({ tick: trail.tick, minute: trailMinute, kind: "balance", said: where + "'s till holds " + a + " in A and " + b + " in B",
+        lines: [where + "'s till: " + a + " in A, " + b + " in B"] });
+    }
   }
   const inside = found.filter((f) => f.tick >= at && f.tick < end);
   if (!inside.length) return undefined;

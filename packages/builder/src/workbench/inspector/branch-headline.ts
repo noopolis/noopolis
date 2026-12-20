@@ -8,6 +8,13 @@ const clock = (minute: number): string => clockTime(((Math.floor(minute) % 1440)
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 const sales = (t: { count: number; sum: number }): string => plural(t.count, "sale") + " for " + t.sum;
 
+/** Why the window was cut: it asked for more than the run's session holds, so it ends on the session's last tick. */
+export function cutText(plan: Pick<BranchPlan, "at" | "window">, fromMinute: number, minutesPerTick: number | undefined): string {
+  const last = plan.at + plan.window - 1;
+  return "The window asked for ran past the end of this run's session, so both arms compare only to tick " + last
+    + (minutesPerTick === undefined ? "" : " (" + clock(fromMinute + (plan.window - 1) * minutesPerTick) + ")") + ", the session's last tick.";
+}
+
 /** The clock minute B's change starts when that is at or past the window's end, so it cannot show inside it. */
 export function lateStart(plan: Pick<BranchPlan, "at" | "window" | "change">, fromMinute: number, minutesPerTick: number): number | undefined {
   const after = "after" in plan.change ? plan.change.after ?? 0 : 0;
