@@ -56,3 +56,8 @@ test("a wage only B paid is the first change, at its tick, with the till it came
   assert.deepEqual(change?.lines, ["Only in B: gus earned 5 at Cafe", "Cafe's till: 100 in A, 95 in B"]);
   assert.equal(firstChange(trial(b, b), 60, name, place), undefined, "the same wage in both arms is no change");
 });
+
+test("a limit only arm A set, when the change was applied to A, is named as A's", () => {
+  const change = firstChange(trial(sales([], [{ tick: 240, limit: 200, accounts: 4 }]), sales([])), 60, name, place);
+  assert.deepEqual([firstChangeTime(change), change?.said], ["07:20", ["A alone set every credit card limit to 200 (4 accounts)"]]);
+});

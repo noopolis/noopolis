@@ -88,11 +88,14 @@ export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
       const credits = armCredits(plan, arm, arms.a.minutesPerTick ?? 1 / 60);
       return credits.length ? { credits } : {};
     };
-    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money, ...credit("A") }) };
-    jobs.push({ trial, arm: "A", ...a });
-    if (trial === 0) jobs.push({ trial, arm: "control", ...a });
-    jobs.push({ trial, arm: "B", input: seeded(b), staff: arms.staffB, roads: arms.roads,
-      ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money, ...credit("B") }) });
+    const asIs = { input: seeded(arms.a), staff: arms.staffA, roads: [] as RoadChange[], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money }) };
+    const changed = { input: seeded(b), staff: arms.staffB, roads: arms.roads, ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money }) };
+    // The change goes to the arm the plan names; the control repeats arm A, whichever that is.
+    const [a, other] = plan.changed === "A" ? [changed, asIs] : [asIs, changed];
+    const withCredits = (job: typeof a, arm: ArmJob["arm"]) => ({ ...job, ...(job.sales !== undefined && credit(arm)) });
+    jobs.push({ trial, arm: "A", ...withCredits(a, "A") });
+    if (trial === 0) jobs.push({ trial, arm: "control", ...withCredits(a, "control") });
+    jobs.push({ trial, arm: "B", ...withCredits(other, "B") });
   }
   return jobs;
 }

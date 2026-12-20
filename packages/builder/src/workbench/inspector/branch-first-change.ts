@@ -48,12 +48,14 @@ export function firstChange(trial: BranchTrial, at: number, nameOf: (id: string)
   if (sky) found.push({ tick: sky.tick, minute: sky.minute, kind: "sky", said: "the sky differs, rain " + Math.round(sky.a * 100) + "% in A and " + Math.round(sky.b * 100) + "% in B", lines: ["The sky: rain " + Math.round(sky.a * 100) + "% in A, " + Math.round(sky.b * 100) + "% in B"] });
   const sales = trial.sales, perTick = trial.readings.a[0]?.tickMinutes;
   if (sales) {
-    const shared = new Set((sales.a.limits ?? []).map((l) => l.tick + " " + l.limit));
-    const own = (sales.b.limits ?? []).find((l) => !shared.has(l.tick + " " + l.limit));
     const minuteOf = (tick: number): number | undefined => (perTick === undefined ? undefined : c.a.fromMinute + (tick - at) * perTick);
-    const ownMinute = own && minuteOf(own.tick);
-    if (own && ownMinute !== undefined) found.push({ tick: own.tick, minute: ownMinute, kind: "setting",
-      said: "B alone set every credit card limit to " + own.limit + " (" + own.accounts + " accounts)", lines: ["Only in B: every credit card limit set to " + own.limit + " (" + own.accounts + " accounts)"] });
+    // A limit only one arm set: arm B's change, or arm A's when the change was applied to A.
+    const limit = apartOf(sales.a.limits ?? [], sales.b.limits ?? [], (l) => l.tick + " " + l.limit)[0], limitMinute = limit && minuteOf(limit[1].tick);
+    if (limit && limitMinute !== undefined) {
+      const [arm, own] = limit;
+      found.push({ tick: own.tick, minute: limitMinute, kind: "setting", said: arm + " alone set every credit card limit to " + own.limit + " (" + own.accounts + " accounts)",
+        lines: ["Only in " + arm + ": every credit card limit set to " + own.limit + " (" + own.accounts + " accounts)"] });
+    }
     const paid = apartOf(sales.a.payments, sales.b.payments, key), earliest = paid[0]?.[1];
     if (earliest) found.push({ tick: earliest.tick, minute: earliest.minute, kind: "payment", said: "a payment settled in one arm only", lines: paid.filter(([, p]) => p.tick === earliest.tick)
       .map(([arm, p]) => "Only in " + arm + ": " + nameOf(p.buyer) + " paid " + p.amount + " by " + p.method + " at " + placeName(p.place)) });

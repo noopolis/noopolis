@@ -26,3 +26,14 @@ test("at most 20 pairs are planned, in the planner and in the jobs", () => {
   assert.equal(jobs(20).length, 41);
   assert.equal(jobs(21).length, 41, "a plan built around the planner is still held to 20 pairs");
 });
+
+test("a change applied to arm A runs in A and its control, and B runs the run as it is", () => {
+  const asIs = { seed: "seed", world: "as-is", settings: { ticks: 3 }, minutesPerTick: 1 } as Partial<SessionInput> as SessionInput;
+  const changed = { ...asIs, world: "changed" };
+  const money = { run: "r", banking: true, tick: 0, session: 0, next: 0, payments: [], accounts: {}, cash: {} };
+  const credit: BranchPlan = { ...plan(0), window: 1, change: { kind: "credit", limit: 200, after: 1 } };
+  const arms = { a: asIs, b: changed, roads: [], staffA: ["max"], staffB: ["max", "gus"], salesA: "a", salesB: "b", money };
+  const onB = armJobs(arms, credit), onA = armJobs(arms, { ...credit, changed: "A" });
+  assert.deepEqual(onB.map((j) => [j.arm, j.input.world, j.staff.length, j.credits?.length ?? 0, j.sales]), [["A", "as-is", 1, 0, "a"], ["control", "as-is", 1, 0, "a"], ["B", "changed", 2, 1, "b"]]);
+  assert.deepEqual(onA.map((j) => [j.arm, j.input.world, j.staff.length, j.credits?.length ?? 0, j.sales]), [["A", "changed", 2, 1, "b"], ["control", "changed", 2, 1, "b"], ["B", "as-is", 1, 0, "a"]]);
+});

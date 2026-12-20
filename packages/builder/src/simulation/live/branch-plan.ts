@@ -56,6 +56,8 @@ export interface BranchPlan {
   trials: number;
   /** Set when the window asked for ran past the run's day and was cut to end with it: the ticks asked for. */
   asked?: number;
+  /** The arm the change applies to; absent, B. With "A", arm A (and its control) carry the change and B runs the run as it is. */
+  changed?: "A" | "B";
 }
 
 /** The most arm pairs one comparison runs: each pair replays the run twice, so the cost stays bounded. */
@@ -136,8 +138,9 @@ export interface ArmCredit { limit: number; tick: number }
 
 /** The credit limits an arm sets, in order: the shared changes, then in arm B its own; each from the moment or its
  *  minutes after it, at `minutesPerTick`. */
-export function armCredits(plan: Pick<BranchPlan, "at" | "change" | "shared">, arm: "A" | "control" | "B", minutesPerTick: number): ArmCredit[] {
-  const changes = [...plan.shared ?? [], ...(arm === "B" && plan.change.kind === "credit" ? [plan.change] : [])];
+export function armCredits(plan: Pick<BranchPlan, "at" | "change" | "shared" | "changed">, arm: "A" | "control" | "B", minutesPerTick: number): ArmCredit[] {
+  const own = (plan.changed ?? "B") === "A" ? arm !== "B" : arm === "B";
+  const changes = [...plan.shared ?? [], ...(own && plan.change.kind === "credit" ? [plan.change] : [])];
   return changes.map((change) => ({ limit: change.limit, tick: plan.at + Math.round((change.after ?? 0) / minutesPerTick) }));
 }
 
