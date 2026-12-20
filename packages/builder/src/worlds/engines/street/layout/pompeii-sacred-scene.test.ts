@@ -52,10 +52,11 @@ describe("Pompeii sacred scene", () => {
       expect(nw.length, "no statue faces at the NW portico pedestal").toBeGreaterThan(20);
     });
 
-    it("does not draw the Isis statue at the north-east end of the portico", () => {
+    it("keeps the north-east end of the portico free of a statue (regression guard: also passes on the base)", () => {
       const ne = facesAbove(floor.faces, baseY, { u: [11.0, 11.95], v: [-9.8, -8.9] }, 1.2);
       console.info(`NE corner faces above 1.2 m: ${ne.length}`);
-      expect(ne).toHaveLength(0);
+      // One architectural face (the corner pilaster) reaches 1.2 m there; a statue adds 20 or more.
+      expect(ne.length).toBeLessThan(5);
     });
 
     it("draws the Venus at the south-west end of the west portico", () => {
