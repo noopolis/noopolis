@@ -127,4 +127,29 @@ describe("repost provenance", () => {
     assert.equal(early?.reposts.length ?? 0, 0);
     assert.equal(spreadView(eventsUpTo(events, 1139), new Set(["a"])).availability, "none", "before the origin there is no Spread");
   });
+
+  describe("chat expiry", () => {
+    const chat: LedgerEvent = { ...origin, event_id: "transmission:c1:origin", payload: { ...origin.payload, value: { ...origin.payload.value, id: "c1", channel: "chat", audience: ["a", "b"] } } };
+    const delivered = (who: string): LedgerEvent => ({ ...e("delivered", "c1", who, 1140, { place: "phone", channel: "chat" }, ["transmission:c1:origin"]), event_id: `transmission:c1:delivered:${who}` });
+    const expired = (who: string, minute: number): LedgerEvent => ({ ...e("expired", "c1", who, minute, { place: "phone", channel: "chat" }, [`transmission:c1:delivered:${who}`]), event_id: `transmission:c1:expired:${who}` });
+    const read = (who: string, minute: number): LedgerEvent => ({ ...e("received", "c1", who, minute, { place: "shop", channel: "chat" }, [`transmission:c1:delivered:${who}`]), event_id: `transmission:c1:received:${who}` });
+    const events = [chat, delivered("a"), delivered("b"), read("b", 1200), expired("a", 2580)];
+    const row = (cursor: number | undefined) => fold(eventsUpTo(events, cursor), new Set(["a", "b"])).rows[0]!;
+
+    test("a chat that expired is no longer queued, and the expiry shows only from its own tick", () => {
+      const before = row(2579), after = row(2580);
+      assert.deepEqual([before.queued.map((t) => t.person), before.expired.length], [["a"], 0], "the day before it expires it is still queued");
+      assert.deepEqual([after.queued.length, after.expired.map((t) => [t.person, t.minute])], [0, [["a", 2580]]], "at expiry it leaves the queue and is named");
+      assert.equal(row(undefined).expired.length, 1, "live shows the same");
+    });
+    test("a genuine receipt stays a receipt, and a person with a receipt never also expires", () => {
+      const v = row(undefined);
+      assert.deepEqual(v.exposed.map((t) => t.person), ["b"]);
+      const both = fold([...events, expired("b", 2600)], new Set(["a", "b"])).rows[0]!;
+      assert.deepEqual([both.exposed.length, both.expired.map((t) => t.person)], [1, ["a"]], "an expiry written for someone who read it is ignored");
+    });
+    test("a spread view is not provisional unless the caller says the ledger is still catching up", () => {
+      assert.equal(fold(events, new Set(["a"])).provisional, false);
+    });
+  });
 });

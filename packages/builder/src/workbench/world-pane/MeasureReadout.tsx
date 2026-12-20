@@ -62,7 +62,7 @@ export function StressNote({ place, asOf }: { place: PlaceReadings; asOf?: numbe
 export function SpreadReadout({ view }: { view: SpreadView }): React.JSX.Element {
   if (view.availability === "none") return <span className="v33-meas-empty">No bulletin sent yet</span>;
   const sent = view.rows.length, exposed = view.rows.reduce((n, r) => n + r.exposed.length, 0), tracked = view.rows.reduce((n, r) => n + r.tracked, 0);
-  return <><b>{view.residents}</b> {view.residents === 1 ? "resident" : "residents"} with a receipt<small className="v33-meas-window"> · {exposed} of {tracked} tracked, {sent} {sent === 1 ? "bulletin" : "bulletins"}</small></>;
+  return <><b>{view.residents}</b> {view.residents === 1 ? "resident" : "residents"} with a receipt<small className="v33-meas-window"> · {exposed} of {tracked} tracked, {sent} {sent === 1 ? "bulletin" : "bulletins"}{view.provisional ? " · provisional, still counting" : ""}</small></>;
 }
 
 /** Spending now: settled sales this session, or why there is no figure (no run, or no Banking), never a zero for those. */

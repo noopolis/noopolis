@@ -58,12 +58,12 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const cursor = useReplayCursor(project.id);
   const spend = useSpending(project.id, true, store);
   const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
-  const { events, messages } = useTransmissions(project.id);
+  const { events, messages, provisional } = useTransmissions(project.id);
   // Only posts the network had accepted by the selected tick count, each with its own tick, author, words and, when known, bulletin.
   const accepted = React.useMemo(() => (messages ? new Map(messages.flatMap((m) => (m.status === "delivered" && m.from !== undefined && m.text !== undefined && m.tick !== undefined && (cursor === undefined || m.tick <= cursor) ? [[m.id, { from: m.from, text: m.text, tick: m.tick, ...(m.origin !== undefined && { origin: m.origin }) }] as const] : []))) : undefined), [messages, cursor]);
   // While the timeline shows the past, only the events the recording holds up to that tick are read: never the live ledger ahead of it.
   const shown = eventsUpTo(events, cursor);
-  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids, accepted);
+  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => ({ ...spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids, accepted), provisional: provisional === true });
   const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5, options: prefs.options });
   const auto = measuredPlace(project, selected, store);
   const scopes = scopesOf(project);

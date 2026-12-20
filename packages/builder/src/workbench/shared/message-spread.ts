@@ -11,8 +11,10 @@ export interface BulletinSpread {
   id: string; channel: "tv" | "chat"; sender: string; scheduledMinute: number; issuedMinute: number | undefined;
   /** The people the origin says it can reach. */
   audience: string[];
-  /** Delivered to a phone and not yet received: waiting, not exposed. */
+  /** Delivered to a phone and not yet received or expired: waiting, not exposed. */
   queued: Timed[];
+  /** Chat messages that sat on a phone for 24 hours and expired with no receipt; the time is the expiry. Never queued, never exposed. */
+  expired: Timed[];
   /** Received by someone in the audience at or after the due minute: each person once, at their first receipt. */
   exposed: Timed[];
   /** Receipts the audience does not include, or dated before the bulletin was due: shown, never counted. */
@@ -66,7 +68,7 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
   for (const e of all) {
     if (e.kind !== "transmission.origin") continue;
     const v = e.payload.value;
-    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, text: e.payload.content ?? "", audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], unverified: [], denied: 0 });
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, text: e.payload.content ?? "", audience: [...(v.audience ?? [])], queued: [], exposed: [], expired: [], excluded: [], reposts: [], unproven: [], unverified: [], denied: 0 });
   }
   const received = new Map<string, { id: string; person: string; receipt: string }>();
   const exposedBy = new Map<string, Set<string>>();
@@ -85,9 +87,14 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
       eligible.add(e.event_id);
     }
   }
+  for (const e of all.filter((x) => x.kind === "transmission.expired")) {
+    const b = bulletins.get(e.payload.value.id);
+    if (b && !exposedBy.get(b.id)?.has(e.actor ?? "")) b.expired.push(timed(e));
+  }
   for (const e of all.filter((x) => x.kind === "transmission.delivered")) {
     const b = bulletins.get(e.payload.value.id);
-    if (b && !exposedBy.get(b.id)?.has(e.actor ?? "")) b.queued.push(timed(e));
+    const who = e.actor ?? "";
+    if (b && !exposedBy.get(b.id)?.has(who) && !b.expired.some((x) => x.person === who)) b.queued.push(timed(e));
   }
   const unmatchedReposts: Repost[] = [];
   const everyId = new Set(all.map((x) => x.event_id));
@@ -130,6 +137,6 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
   const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));
-  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); sortTimed(b.unproven); sortTimed(b.unverified); }
+  for (const b of list) { sortTimed(b.queued); sortTimed(b.expired); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); sortTimed(b.unproven); sortTimed(b.unverified); }
   return { bulletins: list, exposedResidents: [...new Set(list.flatMap((b) => b.exposed.map((x) => x.person)))].sort(), unmatchedReposts };
 }

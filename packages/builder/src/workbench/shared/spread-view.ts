@@ -14,6 +14,8 @@ export interface SpreadRow {
   exposed: Timed[]; addresses: number;
   /** Tracked people it reached a phone of with no receipt yet. */
   queued: Timed[];
+  /** Tracked people whose chat message expired after 24 hours with no receipt, each at its expiry time. */
+  expired: Timed[];
   /** Receipts outside the audience or before it was due: shown, never counted. */
   excluded: number;
   /** Shares that name their source message. */
@@ -32,6 +34,8 @@ export interface SpreadView {
   rows: SpreadRow[];
   /** Tracked residents exposed to any bulletin, each once. */
   residents: number;
+  /** True while the run's ledger is still catching up to take over: every count here may still change and is not final. */
+  provisional: boolean;
   /** Reposts that no receipt backs, so no origin can be named. */
   unmatched: Repost[];
 }
@@ -40,7 +44,7 @@ export interface SpreadView {
 export const eventsUpTo = <E extends { payload: { tick?: number } }>(events: readonly E[], cursor: number | undefined): readonly E[] =>
   cursor === undefined ? events : events.filter((e) => (e.payload.tick ?? 0) <= cursor);
 
-const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, unmatched: [] };
+const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, provisional: false, unmatched: [] };
 
 export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[], accepted?: ReadonlyMap<string, MessageRecord>): SpreadView {
   const report = messageSpread(events, accepted);
@@ -55,10 +59,10 @@ export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<
       id: b.id, channel: b.channel, sender: b.sender, text: text.get(b.id) ?? "", scheduledMinute: b.scheduledMinute, issuedMinute: b.issuedMinute,
       tracked: b.audience.filter((p) => tracked.has(p)).length, untracked: b.audience.filter((p) => !tracked.has(p)).length,
       exposed, addresses: new Set(exposed.map((t) => t.place)).size,
-      queued: b.queued.filter(mine), excluded: b.excluded.filter(mine).length,
+      queued: b.queued.filter(mine), expired: b.expired.filter(mine), excluded: b.excluded.filter(mine).length,
       reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, unverified: b.unverified.filter(mine).length, repostsKnown: accepted !== undefined || b.unverified.filter(mine).length === 0, denied: b.denied,
     };
   });
   const residents = new Set(rows.flatMap((r) => r.exposed.map((t) => t.person))).size;
-  return { availability: "measured", rows, residents, unmatched: report.unmatchedReposts.filter(mine) };
+  return { availability: "measured", rows, residents, provisional: false, unmatched: report.unmatchedReposts.filter(mine) };
 }
