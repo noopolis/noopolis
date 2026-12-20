@@ -2,7 +2,7 @@
 // A feed shows only what the run really holds: the people the live frame puts at the camera's place. Nothing is
 // invented; with no frame yet the feed says it is waiting for the run.
 import { cameraCanView, cameraRoleOf, type Camera, type CameraRoleId, type CameraService, type Society } from "@noopolis/model";
-import type { ReadingFrame } from "./instrument-readings.ts";
+import type { ReadingFrame } from "../shared/index.ts";
 
 export type CameraPage = "station" | "feeds" | "placement" | "access" | "feed";
 

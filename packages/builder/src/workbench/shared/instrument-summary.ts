@@ -54,3 +54,9 @@ export function summarizeArms(arms: readonly ArmInput[], scope: Scope, o: Instru
     return { id, coverage: missing.length ? "partial" : "full", missing, measures };
   });
 }
+
+/** True when every arm that read anything stopped at the same tick, so their windows cover the same simulated time. */
+export function armsMatched(arms: readonly ArmMeasures[]): boolean {
+  const ticks = new Set(arms.flatMap((a) => (a.coverage === "none" ? [] : [a.measures.tick])));
+  return ticks.size <= 1;
+}

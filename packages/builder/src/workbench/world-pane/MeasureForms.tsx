@@ -2,14 +2,14 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { SAMPLE_WINDOW, sampledWindow, seriesOf, type InstrumentKind, type PlaceReadings, type Sampling } from "./instrument-readings.ts";
-import { CASE_LEVELS, HEALTH_THRESHOLDS, MIN_GROUP, SYMPTOMS, type InstrumentOptions } from "./instrument-vitals.ts";
+import { SAMPLE_WINDOW, sampledWindow, seriesOf, type InstrumentKind, type PlaceReadings, type Sampling } from "../shared/index.ts";
+import { CASE_LEVELS, HEALTH_THRESHOLDS, MIN_GROUP, SYMPTOMS, type InstrumentOptions } from "../shared/index.ts";
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
 import type { SpendView } from "./payment-spending.ts";
 import type { SpreadView } from "./spread-view.ts";
 import { SpreadProof } from "./SpreadProof.tsx";
-import { scopeArt, scopesOf, type Scope } from "./instrument-scopes.ts";
+import { scopeArt, scopesOf, type Scope } from "../shared/index.ts";
 
 export const KINDS: readonly { kind: InstrumentKind; label: string; icon: "people" | "footsteps" | "chat" | "vitals" | "coin"; blurb: string; cityBlurb: string }[] = [
   { kind: "queue", label: "Queue", icon: "people", blurb: "People waiting for service", cityBlurb: "People waiting" },

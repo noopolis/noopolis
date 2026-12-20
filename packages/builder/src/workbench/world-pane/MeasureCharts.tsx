@@ -1,7 +1,7 @@
 // The Measure panel's charts: a small preview for tiles and cards and the large one for settings, drawn from real readings only.
 import * as React from "react";
-import type { InstrumentOptions } from "./instrument-vitals.ts";
-import { sampledWindow, seriesOf, sparkPoints, type Reading, type PlaceReadings, type InstrumentKind, type Sampling } from "./instrument-readings.ts";
+import type { InstrumentOptions } from "../shared/index.ts";
+import { sampledWindow, seriesOf, sparkPoints, type Reading, type PlaceReadings, type InstrumentKind, type Sampling } from "../shared/index.ts";
 
 const runs = (points: readonly { x: number; y: number; joined: boolean }[]): { x: number; y: number }[][] => {
   const out: { x: number; y: number }[][] = [];

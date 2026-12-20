@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { PlaceReadingStore, readout, type ReadingAgent } from "./instrument-readings.ts";
-import { scopeReadings, type Scope } from "./instrument-scopes.ts";
-import { summarizeRun } from "./instrument-summary.ts";
-import { MIN_GROUP, type ReadingVitals } from "./instrument-vitals.ts";
+import { PlaceReadingStore, readout, type ReadingAgent } from "../shared/index.ts";
+import { scopeReadings, type Scope } from "../shared/index.ts";
+import { summarizeRun } from "../shared/index.ts";
+import { MIN_GROUP, type ReadingVitals } from "../shared/index.ts";
 import { readingFrame } from "./use-instrument-readings.ts";
 import { emptyReason } from "./MeasureReadout.tsx";
 

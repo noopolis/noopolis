@@ -1,7 +1,7 @@
 // The newest live frame note of one project, from the window event the playback dock publishes each tick.
 // A component calls it only while it may watch: a viewer who is denied never mounts it, so receives no frame.
 import * as React from "react";
-import type { ReadingFrame } from "./instrument-readings.ts";
+import type { ReadingFrame } from "../shared/index.ts";
 import { readingFrame } from "./use-instrument-readings.ts";
 
 export const LIVE_FRAME_EVENT = "noopolis-live-frame";

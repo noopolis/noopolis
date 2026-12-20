@@ -1,8 +1,8 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
-import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "./instrument-vitals.ts";
-import type { SavedReports } from "./instrument-reports.ts";
-import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "./instrument-readings.ts";
+import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "../shared/index.ts";
+import type { SavedReports } from "../shared/index.ts";
+import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "../shared/index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 

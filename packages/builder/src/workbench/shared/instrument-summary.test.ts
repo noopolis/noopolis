@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { PlaceReadingStore, type ReadingAgent } from "./instrument-readings.ts";
+import { type Scope } from "./instrument-scopes.ts";
+import { armsMatched, summarizeArms } from "./instrument-summary.ts";
+import type { ReadingVitals } from "./instrument-vitals.ts";
+
+const HOME: Scope = { value: "home", label: "Home", ids: ["home"], kind: "place" };
+const vit: Record<string, ReadingVitals> = { a: { mood: 60, energy: 50, hunger: 30 }, b: { mood: 40, energy: 30, hunger: 50 } };
+const agents: ReadingAgent[] = ["a", "b"].map((id) => ({ id, place: "home", moving: false }));
+const time = (tick: number): string => { const m = (18 * 60 + tick * 10) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const arm = (id: string, ticks: number[], withVitals = true) => {
+  const store = new PlaceReadingStore();
+  for (const t of ticks) store.ingest({ tick: t, time: time(t), agents, ...(withVitals && { vitals: vit }), tickMinutes: 10 });
+  return { id, store };
+};
+
+describe("per-arm summaries", () => {
+  test("arms read to the same tick are matched, one that stopped early is not, and a gap is named never zeroed", () => {
+    const same = summarizeArms([arm("a", [10, 11, 12, 13]), arm("b", [10, 11, 12, 13])], HOME);
+    assert.equal(armsMatched(same), true);
+    const short = summarizeArms([arm("a", [10, 11, 12, 13]), arm("b", [10, 11, 12])], HOME);
+    assert.equal(armsMatched(short), false);
+    const bare = summarizeArms([arm("a", [10, 11, 12, 13]), arm("b", [10, 11, 12, 13], false), { id: "c", store: undefined }], HOME);
+    assert.equal(bare[0].coverage, "full");
+    assert.equal(bare[1].coverage, "partial");
+    assert.ok(bare[1].coverage !== "none" && bare[1].missing.includes("mood") && bare[1].missing.includes("stress"));
+    assert.equal(bare[2].coverage, "none");
+    assert.equal(armsMatched(bare), true, "an arm with no readings does not decide the window, it is flagged on its own");
+  });
+});

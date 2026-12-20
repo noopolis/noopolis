@@ -7,7 +7,7 @@ import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { scopesOf } from "./instrument-scopes.ts";
+import { scopesOf } from "../shared/index.ts";
 import { axeViolations, openScene } from "./v33-browser-test-support.ts";
 
 const shotDir = process.env["NOOPOLIS_INSTRUMENT_SHOTS"];

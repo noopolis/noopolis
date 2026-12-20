@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "./instrument-readings.ts";
+import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "../shared/index.ts";
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
 import type { SpendView } from "./payment-spending.ts";
@@ -12,7 +12,7 @@ import { useSpending } from "./use-spending.ts";
 import { useTransmissions } from "../shared/index.ts";
 import { eventsUpTo, spreadView, type SpreadView } from "./spread-view.ts";
 import { InstrumentForm, KINDS, Library, placesOf, type FormValue } from "./MeasureForms.tsx";
-import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "./instrument-scopes.ts";
+import { CITY_SCOPE, resolveScopes, scopeReadings, scopesOf } from "../shared/index.ts";
 import { OPEN_SYSTEMS_EVENT } from "./systems-panel-model.ts";
 import { loadPrefs, savePrefs, type InstrumentPrefs } from "./use-instrument-readings.ts";
 

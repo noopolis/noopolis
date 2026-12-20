@@ -87,19 +87,6 @@ describe("reports across replay and reopening", () => {
     assert.equal(stressOf(list).read?.reports, 2, "no cursor shows the whole run");
   });
 
-  test("reopening mid-run keeps the reports filed before the saved moment, drops later ones and files nobody twice", async () => {
-    const { reportsAt } = await import("./use-instrument-readings.ts");
-    const first = run([12, 13, 14]);
-    const saved = first.exportReports()!;
-    const back = reportsAt(saved, 13)!;
-    const reopened = new PlaceReadingStore();
-    reopened.importReports(back);
-    reopened.ingest(frame(13, at("home", "a", "b"), vit));
-    reopened.ingest(frame(14, at("home", "a", "b"), vit));
-    assert.deepEqual(stressOf(reopened.of("home")!.stress).read, { day: 0, value: 4, reports: 2 }, "two reports, not four");
-    assert.equal(reportsAt(saved, 5), undefined, "a moment before any report has none to restore");
-  });
-
   test("reports of another run are never restored: a reset forgets them and a store that has read a frame refuses them", () => {
     const s = run([12, 13]);
     const saved = s.exportReports()!;

@@ -2,7 +2,7 @@
 // when the run changes, when the readings restart (the clock went back, as a fresh run does), or when the project does.
 import * as React from "react";
 import { readPayments } from "../shared/index.ts";
-import type { PlaceReadingStore } from "./instrument-readings.ts";
+import type { PlaceReadingStore } from "../shared/index.ts";
 import { SpendingLedger } from "./payment-spending.ts";
 
 export const POLL_MS = 1000;

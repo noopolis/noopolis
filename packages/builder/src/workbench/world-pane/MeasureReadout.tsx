@@ -1,10 +1,10 @@
 // The one line an instrument reads now, for cards and settings: a real value in its unit, or why there is none.
 import * as React from "react";
-import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "./instrument-vitals.ts";
+import { DEFAULT_OPTIONS, MIN_GROUP, type InstrumentOptions } from "../shared/index.ts";
 import type { SpendView } from "./payment-spending.ts";
-import { STRESS_MODEL, stressOf } from "./instrument-reports.ts";
+import { STRESS_MODEL, stressOf } from "../shared/index.ts";
 import type { SpreadView } from "./spread-view.ts";
-import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "./instrument-readings.ts";
+import { readout, seriesOf, type InstrumentKind, type PlaceReadings } from "../shared/index.ts";
 
 /** Why an instrument has no reading: zero is a reading, so this is only for nothing measured. */
 export function emptyReason(kind: InstrumentKind, place: PlaceReadings | undefined, o: InstrumentOptions = DEFAULT_OPTIONS): string {

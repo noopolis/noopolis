@@ -8,7 +8,7 @@ import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
-import { scopesOf } from "./instrument-scopes.ts";
+import { scopesOf } from "../shared/index.ts";
 import { axeViolations, settle } from "./v33-browser-test-support.ts";
 
 const LAYOUTS = [
