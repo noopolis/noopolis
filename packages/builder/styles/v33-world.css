@@ -242,6 +242,10 @@
     max-height: calc(100% - 3 * var(--w33-edge) - var(--w33-hit) - 18px - var(--w33-map) - var(--space-3));
   }
 }
+/* Under a Building bar wrapped into two rows (tablets in build mode), the overview starts below the bar. */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .shell[data-page="map"]:has(.v33-building-bar[data-building-open="systems"]) .orbit-pane > .world-hud { top: calc(var(--w33-bar-bottom, 0px) + var(--space-3)); }
+}
 /* Following or choosing someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
 .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow:not([hidden])):not(
   :has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden])),

@@ -2,6 +2,7 @@
 // buildinstruments, buildbridge): Shared weather and its neighbours (Weather service, Visit counter) open their sheets
 // with the Building bar kept, Systems chosen and the run "Paused while building" behind a lock. Back returns to Add a
 // system, the Building bar's Systems too, and Done or a sheet's Close leaves build mode with the run as it was before.
+// Public transport and Population open the World builder in build mode; on its own it stays the standalone editor.
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
@@ -117,6 +118,79 @@ describe.skipIf(!driver)("Build mode through Add a system's cards", () => {
         await page.getByRole("region", { name: "Add a system" }).waitFor({ state: "detached" });
         await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
         assert.equal((await building(page)).bar, false, "Escape");
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    });
+
+    test(`${layout.name}: Public transport and Population keep build mode in the World builder; Back, Close and Apply`, { timeout: 300_000 }, async () => {
+      const { page, errors } = await openScene(browser, site.origin, amsterdam, layout.width, layout.height);
+      const builder = page.getByRole("region", { name: "World builder" });
+      const tab = (): Promise<string> => builder.locator('.wb-tabs [role="tab"][aria-selected="true"]').innerText();
+      try {
+        if (layout.playing) { await page.locator(PLAY).click(); await page.locator(PAUSE).waitFor(); }
+        else await page.locator(PLAY).waitFor();
+        const before = layout.playing ? "Running" : "Paused";
+        const after = { bar: false, chosen: null, lock: false, state: before, play: true, tools: true };
+
+        // Standalone: the World builder from the world's own edit control has no Back and no build mode.
+        await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="world-mode"][data-id="edit"]')?.click());
+        await builder.waitFor();
+        assert.equal(await builder.getByRole("button", { name: "Back to Add a system" }).count(), 0, "no Back when standalone");
+        // It pauses for the edit as it always has, with its own play button and no lock, and plays again on close.
+        assert.deepEqual(await building(page), { ...after, state: "Paused" }, "standalone World builder");
+        await builder.getByRole("button", { name: "Close world builder" }).click();
+        await builder.waitFor({ state: "detached" });
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.deepEqual(await building(page), after, "standalone World builder closed");
+
+        // Public transport: build mode stays; Back returns to Add a system.
+        await addSystem(page);
+        await page.locator('[data-sys-card="transit"]').click();
+        await builder.waitFor();
+        assert.equal(await tab(), "Transit");
+        assert.deepEqual(await building(page), BUILDING, "Public transport");
+        // The world overview the World builder brings in sits below the Building bar, never under it.
+        const overlap = await page.evaluate(() => {
+          const bar = document.querySelector(".v33-building-bar")?.getBoundingClientRect(), hud = document.querySelector(".orbit-pane > .world-hud");
+          const box = hud instanceof HTMLElement && hud.offsetParent ? hud.getBoundingClientRect() : null;
+          return bar && box && box.width && box.left < bar.right && box.top < bar.bottom ? bar.bottom - box.top : 0;
+        });
+        assert.equal(overlap, 0, "the world overview clears the Building bar");
+        await shot(page, layout.name + "-transit");
+        await builder.getByRole("button", { name: "Back to Add a system" }).click();
+        await page.getByRole("region", { name: "Add a system" }).waitFor();
+        assert.equal(await builder.count(), 0);
+        assert.deepEqual(await building(page), BUILDING, "Back from Public transport");
+
+        // Population: Close (cancel) drops the draft and leaves build mode with the run as it was.
+        await page.locator('[data-sys-field="population"]').click();
+        await builder.waitFor();
+        assert.equal(await tab(), "Population");
+        assert.deepEqual(await building(page), BUILDING, "Population");
+        const count = builder.locator('section[aria-label="Population counts"] input').first();
+        const start = Number(await count.inputValue());
+        await count.fill(String(start + 1));
+        await builder.getByRole("button", { name: "Close world builder" }).click();
+        await builder.waitFor({ state: "detached" });
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.deepEqual(await building(page), after, "Close");
+
+        // Population again: the draft starts over, and Apply saves it and leaves build mode the same way.
+        await addSystem(page);
+        await page.locator('[data-sys-field="population"]').click();
+        await builder.waitFor();
+        assert.equal(Number(await count.inputValue()), start, "a closed draft is not kept");
+        await count.fill(String(start + 1));
+        await builder.getByRole("button", { name: /Apply to world/ }).click();
+        await builder.waitFor({ state: "detached", timeout: 120_000 });
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.deepEqual(await building(page), after, "Apply");
+        await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="world-mode"][data-id="edit"]')?.click());
+        await builder.waitFor();
+        await builder.getByRole("tab", { name: "Population" }).click();
+        assert.equal(Number(await count.inputValue()), start + 1, "Apply saved the count");
         assert.deepEqual(errors, []);
       } finally {
         await page.close();

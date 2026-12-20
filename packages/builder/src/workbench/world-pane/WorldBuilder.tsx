@@ -1,5 +1,7 @@
 // Right-hand V33 World builder sheet: population, transit, places and routines edited directly over the live 3D
-// simulation without blocking the canvas, under a live preview of what applying the draft changes.
+// simulation without blocking the canvas, under a live preview of what applying the draft changes. Opened from Add a
+// system's Public transport or Population, it is a sheet of build mode: the Building bar and the playback lock stay, and
+// Back returns to Add a system.
 import * as React from "react";
 import { validateSociety, type CivicPlaceKind, type Society } from "@noopolis/model";
 import { projectFiles } from "../../simulation/export/index.ts";
@@ -11,7 +13,8 @@ import {
 import { Card, Icon, NumberInput, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
-import type { ServicePatch } from "../shared/index.ts";
+import { buildingMode, holdBuilding, useBuildSurface, type ServicePatch } from "../shared/index.ts";
+import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
 import { WorldPlacement } from "./WorldPlacement.tsx";
 import { WorldDailyLife } from "./WorldDailyLife.tsx";
@@ -52,6 +55,15 @@ export interface WorldBuilderDrawerProps {
 
 export function WorldBuilderDrawer({ project, persist, tab, close }: WorldBuilderDrawerProps): React.JSX.Element {
   const operation = React.useRef<AbortController | null>(null);
+  // Build mode only when Add a system opened it; the standalone editor stays as it was.
+  const [fromBuild] = React.useState(() => buildingMode() === "systems");
+  useBuildSurface(fromBuild, close);
+  const back = (): void => {
+    const release = holdBuilding();
+    close();
+    window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT));
+    requestAnimationFrame(() => requestAnimationFrame(release));
+  };
   const current = React.useRef(project);
   current.current = project;
 
@@ -198,6 +210,11 @@ export function WorldBuilderDrawer({ project, persist, tab, close }: WorldBuilde
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
       <form className="wb-form" onSubmit={save}>
         <PanelHeader title="World builder" subtitle={project.name} icon="globe" titleId="world-builder-title">
+          {fromBuild && (
+            <button type="button" className="icon-btn" aria-label="Back to Add a system" title="Back to Add a system" onClick={back}>
+              <Icon name="left" />
+            </button>
+          )}
           <button type="button" className="icon-btn" aria-label="Close world builder" title="Close world builder" onClick={close}>
             <Icon name="x" />
           </button>

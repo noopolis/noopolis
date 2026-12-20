@@ -16,7 +16,8 @@ export interface BuildingBarProps {
   open: BuildCategoryId;
 }
 
-/** Publishes the chosen category's left edge, so the open sheet can attach under it (v33-world.css). */
+/** Publishes the chosen category's left edge, so the open sheet can attach under it, and the bar's bottom below the
+ * world's top, so the world overview sits under a bar that wraps into two rows (v33-world.css). */
 function useAttach(bar: React.RefObject<HTMLElement | null>): void {
   React.useLayoutEffect(() => {
     const node = bar.current, shell = node?.closest<HTMLElement>(".shell");
@@ -24,6 +25,8 @@ function useAttach(bar: React.RefObject<HTMLElement | null>): void {
     const place = (): void => {
       const tab = node.querySelector<HTMLElement>('[aria-pressed="true"]');
       if (tab) shell.style.setProperty("--w33-attach-x", tab.getBoundingClientRect().left + "px");
+      const pane = node.closest(".map-panel")?.querySelector(".orbit-pane");
+      if (pane) shell.style.setProperty("--w33-bar-bottom", node.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + "px");
     };
     place();
     const watch = new ResizeObserver(place);
@@ -33,6 +36,7 @@ function useAttach(bar: React.RefObject<HTMLElement | null>): void {
       watch.disconnect();
       window.removeEventListener("resize", place);
       shell.style.removeProperty("--w33-attach-x");
+      shell.style.removeProperty("--w33-bar-bottom");
     };
   }, [bar]);
 }
