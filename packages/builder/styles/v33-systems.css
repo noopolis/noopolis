@@ -123,7 +123,9 @@ html[data-camera-focus] :not(.v33-cam-render) > .orbit-pane > .world-hud { displ
 .v33-cam-viewer { display: grid; gap: var(--space-2); }
 .v33-cam-roles small { flex-basis: 100%; }
 .v33-cam-viewer { gap: var(--space-1); }
-.v33-cam-viewer .v33-sys-field { min-height: 36px; }
+.v33-cam-viewer .v33-sys-field { min-height: 44px; }
+.v33-cam-viewer select { min-height: 44px; }
+.v33-cam-quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .v33-cam-roles { align-items: center; gap: var(--space-1); }
 .v33-cam-roles small { flex-basis: auto; margin-right: var(--space-1); }
 .v33-cam-roles button { min-height: 28px; padding: 0 var(--space-2); }

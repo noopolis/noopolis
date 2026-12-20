@@ -71,7 +71,7 @@ function Viewer({ project, watching, setWatching, lastResident }: Pick<CameraPag
   return (
     <div className="v33-cam-viewer" data-watching={watching.kind}>
       <label className="v33-sys-field"><small>Watching as</small>
-        <select aria-label="Watching as" value={watchValue(watching)} onChange={(event) => choose(event.target.value)}>
+        <select aria-label="Watching as" aria-describedby={watching.kind === "preview" ? "v33-cam-preview-hint" : undefined} value={watchValue(watching)} onChange={(event) => choose(event.target.value)}>
           <option value="designer">Designer (no feed)</option>
           <optgroup label="Designer preview as a role">
             {cameraRoleIds.map((id) => <option key={id} value={`role:${id}`}>{cameraRoleNames[id]}</option>)}
@@ -88,7 +88,7 @@ function Viewer({ project, watching, setWatching, lastResident }: Pick<CameraPag
           {project.people.find((entry) => entry.id === watching.personId)?.name} {service.duty[watching.personId] ? `is on duty as ${cameraRoleNames[service.duty[watching.personId] ?? "public"]}.` : "is not on duty and watches as Public."}
         </small>
       )}
-      {watching.kind === "preview" && <small className="v33-cam-hint" data-hint="preview">Designer preview as {cameraRoleNames[watching.role]}. Residents get only what their duty allows.</small>}
+      {watching.kind === "preview" && <small id="v33-cam-preview-hint" className="v33-cam-hint v33-cam-quiet" data-hint="preview">Designer preview as {cameraRoleNames[watching.role]}. Residents get only what their duty allows.</small>}
       {watching.kind === "designer" && <small className="v33-cam-hint" data-hint="designer">The designer watches no feed. Pick a resident or preview a role.</small>}
     </div>
   );
@@ -267,37 +267,56 @@ function Access({ project, watching, setWatching, lastResident, go, edit, mayEdi
 }
 
 /** The street view's area request (worlds/engines/street/view/street-area-frame.ts), asked of the main pane by event. */
-interface FrameAreaDetail { ids: readonly string[] | null }
+interface FrameInset { left: number; right: number; top: number; bottom: number }
+interface FrameAreaDetail { ids: readonly string[] | null; inset?: FrameInset }
 interface VisitPlaceDetail { id: string | null }
 const mainPane = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
 
-/** While the station, wall, map or access pages show, the world looks at the neighbourhood the cameras stand in: no
- *  place is selected and no cutaway opens. Leaving puts the exact earlier view back, at once. Framing waits for any
- *  flight already under way (a camera just closed) to land, so the view it keeps is the one the viewer left. */
-function CameraArea({ ids, on }: { ids: readonly string[]; on: boolean }): null {
+/** The part of the pane the panels, the dock and the top bar cover, so the framed area stays clear of them. */
+function coveredBy(pane: HTMLElement): FrameInset {
+  const box = pane.getBoundingClientRect(), inset: FrameInset = { left: 0, right: 0, top: 64, bottom: 0 };
+  const panel = document.querySelector<HTMLElement>(".v33-systems-panel")?.getBoundingClientRect();
+  if (panel && panel.width > 0) {
+    if (panel.width < box.width * 0.7) inset.right = Math.max(0, box.right - panel.left + 12);
+    else inset.bottom = Math.max(0, box.bottom - panel.top + 12);
+  }
+  const dock = document.querySelector<HTMLElement>(".live-dock")?.getBoundingClientRect();
+  if (dock && dock.width > 0) inset.bottom = Math.max(inset.bottom, box.bottom - dock.top + 12);
+  return inset;
+}
+
+/** While the station, wall, map or access pages show, the world looks at the neighbourhood the cameras stand in, as
+ *  tight as keeps every camera, the station and the panels' edges in view: no place is selected and no cutaway opens.
+ *  Leaving puts the exact earlier view back, at once. Framing waits for any flight already under way (a camera just
+ *  closed) to land, so the view it keeps is the one the viewer left. Moving between these pages frames again. */
+function CameraArea({ ids, on, page }: { ids: readonly string[]; on: boolean; page: string }): null {
   const key = ids.join(",");
+  const frame = React.useRef(0);
   React.useEffect(() => {
     if (!on) return;
-    let frame = 0, last = "", still = 0, framed: HTMLElement | undefined;
+    return () => {
+      cancelAnimationFrame(frame.current);
+      mainPane()?.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: null } }));
+    };
+  }, [on]);
+  React.useEffect(() => {
+    if (!on) return;
+    let last = "", still = 0;
     const settle = (): void => {
       const pane = mainPane(), now = pane?.dataset["camera"] ?? "";
       still = now && now === last ? still + 1 : 0;
       last = now;
-      if (!pane || still < 4) { frame = requestAnimationFrame(settle); return; }
-      framed = pane;
-      pane.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: key.split(",") } }));
+      if (!pane || still < 4) { frame.current = requestAnimationFrame(settle); return; }
+      pane.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: key.split(","), inset: coveredBy(pane) } }));
     };
-    frame = requestAnimationFrame(settle);
-    return () => {
-      cancelAnimationFrame(frame);
-      (framed && framed.isConnected ? framed : mainPane())?.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: null } }));
-    };
-  }, [key, on]);
+    frame.current = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(frame.current);
+  }, [key, on, page]);
   return null;
 }
 
 export function CameraPages(props: CameraPagesProps): React.JSX.Element {
   const service = props.project.cameras;
   const ids = service ? [...new Set([service.stationId, ...service.cameras.map((camera) => camera.placeId)].filter((id): id is string => !!id))] : [];
-  return <><CameraArea ids={ids} on={!!service && props.page !== "feed" && ids.length > 0} /><CameraPage {...props} /></>;
+  return <><CameraArea ids={ids} on={!!service && props.page !== "feed" && ids.length > 0} page={props.page} /><CameraPage {...props} /></>;
 }

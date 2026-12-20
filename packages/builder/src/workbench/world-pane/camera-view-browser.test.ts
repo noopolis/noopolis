@@ -9,9 +9,22 @@ import { addCamera, installCameraService, validateSociety } from "@noopolis/mode
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { emptyWorkspace } from "@noopolis/model";
+import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { openScene, settle } from "./v33-browser-test-support.ts";
 
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
+/** A phone with a real touchscreen: taps are touch events, as a finger sends them. */
+async function openTouchScene(browser: Browser, origin: string, society: ReturnType<typeof validateSociety>): Promise<{ page: Page; errors: string[] }> {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
+  page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
+  await openWithWorkspace(page, `${origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });
+  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+  await settle(page);
+  return { page, errors };
+}
 const panel = (page: Page) => page.locator(".v33-systems-panel");
 const watch = (page: Page, who: string) => panel(page).getByLabel("Watching as").selectOption(who === "designer" ? "designer" : `role:${who}`);
 
@@ -219,6 +232,10 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
       const framed = await settled();
       const during = await read();
       assert.notEqual(framed, services, "the wall moves the world to the cameras' neighbourhood");
+      const scaleOf = (key: string): number => Number(key.split(" ")[2]);
+      assert.ok(scaleOf(framed) > scaleOf(services) * 1.4, "the framing is tight: the world comes closer than the city view");
+      const target = await page.getByLabel("Watching as").boundingBox();
+      assert.ok(target && target.height >= 44, "the Watching as control keeps a 44px target");
       assert.equal(during.cutaway, "", "no cutaway opens");
       assert.equal(during.inspector, false, "no place is selected, so no inspector opens");
       for (let hops = 0; hops < 3 && !(await panel(page).locator('[data-sys-card="feeds"]').count()); hops++) await panel(page).getByRole("button", { name: "Back" }).click();
@@ -232,40 +249,51 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
   }
 
   for (const stop of ["locations", "access"] as const) {
-    test(`on a phone the timeline opens and collapses over the ${stop} page without reopening a camera, and the next map tap selects nothing stale`, { timeout: 300_000 }, async () => {
+    test(`on a phone, real touches open and collapse the timeline over the ${stop} page without reopening a camera, and the next world touch selects nothing stale`, { timeout: 300_000 }, async () => {
       const society = validateSociety(registryDocument("society/amsterdam"));
       installCameraService(society, "stadhuis");
       addCamera(society, "herengracht-bank", "Bank");
       addCamera(society, "gvb-dispatch", "Lobby").active = false;
-      const { page, errors } = await openScene(browser, site.origin, validateSociety(society), 390, 844);
-      const tap = async (selector: string): Promise<void> => {
-        const box = await page.locator(selector).boundingBox();
-        assert.ok(box, `${selector} is on screen`);
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      };
+      const { page, errors } = await openTouchScene(browser, site.origin, validateSociety(society));
+      const tap = (selector: string): Promise<void> => panel(page).locator(selector).tap({ timeout: 8_000 });
       const expanded = (): Promise<string | null> => page.locator(".live-dock .live-timeline-toggle").getAttribute("aria-expanded");
-      await page.locator('[data-v33-tool="measure"]').click();
-      await page.locator('[data-measure="systems"]').click();
-      await panel(page).locator('[data-sys-card="services"]').click();
-      await panel(page).locator('[data-sys-card="feeds"]').click();
-      await watch(page, "operator");
-      await panel(page).getByRole("button", { name: "Open Lobby" }).click();
-      await panel(page).locator('[data-action="activate"]').click();
-      await panel(page).locator('[data-action="deactivate"]').click();
-      await panel(page).getByRole("button", { name: "Back" }).click();
-      await panel(page).getByRole("button", { name: "Back" }).click();
-      await panel(page).locator(`[data-sys-field="${stop}"]`).click();
+      await page.locator('[data-v33-tool="measure"]').tap();
+      await page.locator('[data-measure="systems"]').tap();
+      await tap('[data-sys-card="services"]');
+      await tap('[data-sys-card="feeds"]');
+      await panel(page).getByLabel("Watching as").selectOption("role:operator");
+      await tap('[aria-label="Open Lobby"]');
+      await tap('[data-action="activate"]');
+      await tap('[data-action="deactivate"]');
+      await tap('[aria-label="Back"]');
+      await tap('[aria-label="Back"]');
+      await tap(`[data-sys-field="${stop}"]`);
       await panel(page).locator(stop === "locations" ? '[data-map="plan"]' : ".v33-cam-matrix").waitFor({ timeout: 60_000 });
       assert.equal(await page.locator("#inspector").count(), 0, "leaving a camera leaves no place selected");
-      await tap(".live-dock .live-timeline-toggle");
+      await page.locator(".live-dock .live-timeline-toggle").tap({ timeout: 8_000 });
       assert.equal(await expanded(), "true", "a touch on Timeline opens it");
-      await tap('[aria-label="Collapse timeline"]');
-      assert.equal(await expanded(), "false", "Collapse closes the timeline");
+      await page.getByRole("button", { name: "Collapse timeline" }).tap({ timeout: 8_000 });
+      assert.equal(await expanded(), "false", "a touch on Collapse closes the timeline");
       assert.equal(await panel(page).locator("[data-feed]").count(), 0, "the Collapse touch reached Collapse, not a camera row");
       assert.equal(await panel(page).locator(stop === "locations" ? '[data-map="plan"]' : ".v33-cam-matrix").count(), 1, "the page is the one the viewer was on");
-      await page.mouse.click(14, 104);
-      assert.equal(await page.locator('#inspector[data-entity="gvb-dispatch"]').count(), 0, "the next map tap does not revive the camera's place");
-      await page.locator(".live-dock .live-timeline-toggle").click({ trial: true, timeout: 5_000 });
+      const open = await page.evaluate(() => {
+        for (let y = 76; y < 350; y += 4) for (let x = 14; x < 378; x += 8) {
+          const el = document.elementFromPoint(x, y);
+          if (el?.closest(".orbit-space") && !el.closest(".v33-cam-render")) return { x, y };
+        }
+        return null;
+      });
+      assert.ok(open, "a part of the world is exposed to touch");
+      await page.touchscreen.tap(open.x, open.y);
+      assert.equal(await page.locator('#inspector[data-entity="gvb-dispatch"]').count(), 0, "the next world touch does not revive the camera's place");
+      await page.locator(".live-dock .live-timeline-toggle").tap({ trial: true, timeout: 8_000 });
+      // The ordinary inspector is fresh: Find, then Bank, opens Bank's own sheet.
+      await panel(page).getByRole("button", { name: "Close Systems overview", exact: true }).tap();
+      await page.locator('[data-v33-tool="find"]').tap();
+      const find = page.locator(".v33-tool-dock-find");
+      await find.getByRole("searchbox").fill("Herengracht Guild Bank");
+      await find.locator(".v33-dock-row", { hasText: "Herengracht Guild Bank" }).first().tap();
+      await page.locator('#inspector[data-entity="herengracht-bank"]').waitFor({ timeout: 30_000 });
       assert.deepEqual(errors, []);
       await page.close();
     });
