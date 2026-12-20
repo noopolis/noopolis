@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { chaseMove, chaseTarget, ownTickRules } from "./live-handover.ts";
+import { chaseMove, chaseTarget, legAim, ownTickRules } from "./live-handover.ts";
 
 test("the clock steps its own world until the session catching up waits at its next tick, then takes it", () => {
   assert.equal(chaseMove(100, null), "step", "still catching up: the clock does not wait");
@@ -62,4 +62,12 @@ test("the frame a catch-up takes over with keeps only the rules fired on its own
   ];
   assert.deepEqual(ownTickRules({ type: "frame", simTime: 2340, events }).events, events.slice(1));
   assert.deepEqual(ownTickRules({ type: "frame", events }).events, events, "no clock time: kept as sent");
+});
+
+test("a jump of the clock while the crowd catches up aims the next leg where it landed, not days ahead", () => {
+  // Berlin: the clock jumps 7,378 ticks to 19:30 after two steps of play, while the crowd replayed two ticks.
+  const [pace, distance] = legAim(7378, 2, 2, 7378);
+  assert.equal(chaseTarget(7380, true, pace, distance), 7381);
+  // Played, not jumped: the lead follows the measured pace as before.
+  assert.deepEqual(legAim(30, 30, 7378, 30), [30 / 7378, 30]);
 });

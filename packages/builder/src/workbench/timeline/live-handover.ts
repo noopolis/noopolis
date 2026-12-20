@@ -35,6 +35,13 @@ export function ownTickRules<T extends object>(reply: T): T {
   return { ...reply, events: kept };
 }
 
+/** The pace and distance to aim the next leg with, from how far the clock `moved` while the last leg replayed
+ * `replayed` ticks, of which it `stepped` in play. A clock that jumped meanwhile says nothing about its pace: the next
+ * leg aims at where it landed, as one just opened does, instead of a lead sized by the jump. */
+export function legAim(moved: number, stepped: number, replayed: number, distance: number): [pace: number, distance: number] {
+  return moved > stepped ? [0, 0] : [moved / Math.max(1, replayed), distance];
+}
+
 export interface Handover {
   /** Whether a session is catching up to take over. */
   busy: boolean;
@@ -74,10 +81,10 @@ export function useHandover(): Handover {
     open(input, clock, ready, spare) {
       const next = spare ?? openWorldWorker();
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
-      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = 0, legFrom = 0;
+      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = 0, legFrom = 0, stepped = 0;
       const aim = (pace: number, distance: number): void => {
         const { tick, running } = clock();
-        legClock = tick;
+        legClock = tick; stepped = 0;
         next.postMessage({ type: "seek", tick: chaseTarget(tick, running, pace, distance), fidelity: "full" });
       };
       const handOver = (event: MessageEvent): void => {
@@ -87,9 +94,9 @@ export function useHandover(): Handover {
         ready(next, new MessageEvent("message", { data: ownTickRules(replyOf(event)) }));
       };
       const behind = (at: number): void => {
-        const now = clock().tick, pace = (now - legClock) / Math.max(1, at - legFrom);
+        const now = clock().tick, [pace, distance] = legAim(now - legClock, stepped, at - legFrom, now - at);
         waitsAt = null; waiting = null; legFrom = at;
-        aim(pace, now - at);
+        aim(pace, distance);
       };
       next.onmessage = (event: MessageEvent) => {
         const data = replyOf(event);
@@ -110,6 +117,7 @@ export function useHandover(): Handover {
       };
       next.onerror = (event) => { event.preventDefault(); next.terminate(); chase.current = null; setBusy(false); };
       chase.current = (tick) => {
+        stepped++;
         const move = chaseMove(tick, waitsAt);
         if (move === "behind") behind(waitsAt ?? tick);
         if (move !== "take" || !waiting) return false;
