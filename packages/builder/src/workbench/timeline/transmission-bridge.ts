@@ -27,13 +27,20 @@ export function bridgeDetail(projectId: string, frame: { tick: number; transmiss
   return { projectId, tick, ...(minute !== undefined && { minute }), events, messages, ...(provisional && { provisional }) };
 }
 
+/** When the panels must hear again: the events, the minute, the provisional mark or the posts changed, or the replayed
+ *  tick did. A replay can show another tick of the live minute with the same events, and leaving it must say so too.
+ *  Live play is not keyed by tick: it would wake every panel each tick, and one that needs the live tick asks for it. */
+export const bridgeKey = (detail: TransmissionsDetail, view: BridgeView): string =>
+  transmissionsKey(detail.events) + "@" + (detail.minute ?? "") + (view.at === undefined ? "" : "#" + view.at)
+  + (detail.provisional ? "~" : "") + ":" + detail.messages?.length;
+
 export function useTransmissionBridge(project: Society, output: FrameReply | null, input: SessionInput | undefined, worker: React.RefObject<Worker | null>,
   view: BridgeView = { provisional: false }): void {
   const projectId = project.id;
   useScheduleFeed(worker, project, input);
   const latest = React.useRef<TransmissionsDetail | null>(null), detail = bridgeDetail(projectId, output?.frame, input && { startMinute: input.settings.startMinute, minutesPerTick: input.minutesPerTick ?? 1 / 60 }, view);
   latest.current = detail;
-  const key = transmissionsKey(detail.events) + "@" + (detail.minute ?? "") + (detail.provisional ? "~" : "") + ":" + detail.messages?.length;
+  const key = bridgeKey(detail, view);
   React.useEffect(() => {
     const send = (): void => { window.dispatchEvent(new CustomEvent(TRANSMISSIONS_EVENT, { detail: latest.current })); };
     send();
