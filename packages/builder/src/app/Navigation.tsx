@@ -92,12 +92,8 @@ function UploadGlyph(): React.JSX.Element {
     strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7 8L12 3L17 8M4 13V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V13" /></svg>;
 }
 
-// My projects opens the Projects page on its gallery of every saved project.
-export const myProjectsUrl = (): string => {
-  const url = new URL(pageUrl("home"));
-  url.searchParams.set("start", "projects");
-  return url.href;
-};
+// My projects returns to the Projects landing page (sidebar of saved projects plus Our picks).
+export const myProjectsUrl = (): string => pageUrl("home");
 
 export interface TopBarProps {
   project: Society | null | undefined;

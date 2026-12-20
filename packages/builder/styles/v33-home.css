@@ -1,27 +1,25 @@
-/* V33 home, project library and new simulation setup (Design-Board v33-home.jsx and v33.css): a full-width page with
-   no sidebar, one centred column, picture cards, the three-step line and the setup card. Tokens only; the sizes the
-   design names are kept as --text-v33h-* steps beside the shared scale. The rules key on the shell's data-page, so the
-   static shell paints the same header before the app takes over. */
-.browse-shell:is([data-page="home"], [data-page="about"]) {
+/* V33 new simulation setup (Design-Board v33-home.jsx and v33.css): full-width creation flow with no sidebar, one
+   centred column, kind picture cards, the three-step line and the setup card. Scoped to data-home-mode="create" so the
+   original landing and About keep their left sidebar and scene loop. */
+.browse-shell[data-page="home"][data-home-mode="create"] {
   --text-v33h-hero: 46px; --text-v33h-brand: 19px; --text-v33h-name: 17px; --text-v33h-cta: 15px; --text-v33h-small: 13px;
   /* The board's header: 10 px above and below a 44 px button, then its 1 px rule. */
   --v33h-header: 65px;
   grid-template: var(--v33h-header) minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--v33-home-page); color: var(--v33-home-ink);
 }
-.browse-shell:is([data-page="home"], [data-page="about"]) > .workspace-sidebar { display: none; }
-.browse-shell:is([data-page="home"], [data-page="about"]) > .work-area { grid-column: 1; grid-row: 2; overflow: auto; }
-.browse-shell:is([data-page="home"], [data-page="about"]) > .topbar {
+.browse-shell[data-page="home"][data-home-mode="create"] > .workspace-sidebar { display: none; }
+.browse-shell[data-page="home"][data-home-mode="create"] > .work-area { grid-column: 1; grid-row: 2; overflow: auto; }
+.browse-shell[data-page="home"][data-home-mode="create"] > .topbar {
   padding: 0 4%; gap: var(--space-3); border-bottom: 1px solid var(--v33-home-line); background: var(--v33-home-page); box-shadow: none;
   backdrop-filter: none;
 }
-.browse-shell:is([data-page="home"], [data-page="about"]) .brand { gap: 10px; }
-.browse-shell:is([data-page="home"], [data-page="about"]) .brand::before { width: 30px; height: 30px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand { gap: 10px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand::before { width: 30px; height: 30px; }
 /* The logo link is 44px tall for touch; the bar centres it, so nothing moves. */
-.browse-shell:is([data-page="home"], [data-page="about"]) .brand { min-height: 44px; }
-.browse-shell:is([data-page="home"], [data-page="about"]) .brand:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
-.browse-shell:is([data-page="home"], [data-page="about"]) .brand b { font-size: var(--text-v33h-brand); font-weight: var(--weight-heavy); letter-spacing: 0; }
-.projects-opening { margin: var(--space-10) auto; text-align: center; color: var(--v33-home-muted); }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand { min-height: 44px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand b { font-size: var(--text-v33h-brand); font-weight: var(--weight-heavy); letter-spacing: 0; }
 
 /* Buttons: the design's well, hairline and 10 px corners. */
 :is(.v33h-page, .topbar) :where(.v33h-return, .v33h-quiet, .v33h-back, .v33h-row, .v33h-kind > button, .v33h-cta, .v33h-card) {
@@ -41,15 +39,9 @@
 .v33h-article small { display: block; color: var(--v33-home-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.35; }
 .v33h-back { width: fit-content; }
 
-/* Hero. */
-.v33h-hero {
-  padding: 36px 44px; border: 1px solid var(--v33-home-line); border-radius: 18px;
-  background: linear-gradient(90deg, var(--v33-home-hero-start) 3%, var(--v33-home-hero-mid) 31%, var(--v33-home-hero-end)),
-    url("../src/assets/home/sky.webp") center / cover;
-}
-.v33h-hero > small { color: var(--v33-home-accent); font-weight: var(--weight-heavy); letter-spacing: 2px; text-transform: uppercase; }
-.v33h-hero h1, .v33h-title { margin: 14px 0; font-size: var(--text-v33h-hero); font-weight: var(--weight-strong); line-height: 1.05; letter-spacing: -1.6px; }
-.v33h-hero p, .v33h-summary { max-width: 385px; margin: var(--space-4) 0; color: var(--v33-home-lead); font-size: var(--text-lg); line-height: 1.32; }
+/* Titles and primary action. */
+.v33h-title { margin: 14px 0; font-size: var(--text-v33h-hero); font-weight: var(--weight-strong); line-height: 1.05; letter-spacing: -1.6px; }
+.v33h-summary { max-width: 385px; margin: var(--space-4) 0; color: var(--v33-home-lead); font-size: var(--text-lg); line-height: 1.32; }
 .v33h-article .v33h-cta { width: fit-content; padding: 10px 20px; border-color: transparent; background: var(--v33-home-cta); color: var(--v33-home-cta-ink); font-size: var(--text-v33h-cta); }
 .v33h-cta .icon { width: 12px; height: 12px; stroke-width: 2.6; }
 
@@ -145,12 +137,10 @@
   .v33h-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .browse-shell:is([data-page="home"], [data-page="about"]) { --v33h-header: 57px; --text-v33h-hero: 31px; --text-v33h-brand: 16px; }
-  .browse-shell:is([data-page="home"], [data-page="about"]) > .topbar { padding: 0 12px; }
+  .browse-shell[data-page="home"][data-home-mode="create"] { --v33h-header: 57px; --text-v33h-hero: 31px; --text-v33h-brand: 16px; }
+  .browse-shell[data-page="home"][data-home-mode="create"] > .topbar { padding: 0 12px; }
   .topbar .v33h-return { font-size: var(--text-sm); }
   .v33h-article { margin: 14px auto; }
-  .v33h-hero { padding: 18px; background-position: 60% 50%; }
-  .v33h-hero p { max-width: 265px; font-size: var(--text-md); }
   .v33h-heading h2, .v33h-h2, .v33h-library > .v33h-h2 { margin-block: 9px; font-size: var(--text-v33h-name); }
   .v33h-heading { margin: 9px 0; }
   .v33h-library > .v33h-h2 { margin-top: 12px; }

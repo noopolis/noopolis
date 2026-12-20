@@ -6,7 +6,6 @@ import { emptySociety, emptyWorkspace, type Society } from "@noopolis/model";
 import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
 import { StartProject } from "../workbench/home/index.ts";
-import { designWorkspace } from "../workbench/home/home-fixtures-test-support.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
@@ -17,7 +16,7 @@ const restore = (name: "location" | "localStorage", original: PropertyDescriptor
   else Reflect.deleteProperty(globalThis, name);
 };
 
-test("the V33 home has no sidebar, keeps every start in reach and walks a new simulation through its three steps", (t) => {
+test("the landing restores the sidebar, scene loop and Our picks, and New simulation walks the V33 creation steps", (t) => {
   const original = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
   t.onTestFinished(() => restore("location", original));
@@ -27,40 +26,46 @@ test("the V33 home has no sidebar, keeps every start in reach and walks a new si
     data, ui: view, onCreate: () => {}, starter: StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
   }));
   const fresh = render();
-  // One column under the top bar: no sidebar, no scene loop, no old welcome.
-  assert.match(fresh, /^<div class="shell browse-shell" data-page="home"><header class="topbar">/);
-  for (const gone of [/<aside\b/, /home-video/, /Welcome to Noopolis/, /Your projects/, /welcome-tools/]) assert.doesNotMatch(fresh, gone);
-  assert.match(fresh, /Build a world\. <br\/>Watch it unfold\./);
-  assert.ok(fresh.includes('data-action="starter" data-id="new"'), "New simulation opens step one");
-  assert.ok(fresh.includes('data-action="starter" data-id="projects"'), "View all opens the library");
-  // Nothing saved: no Return button, and our picks fill the cards, each starting its copy.
-  assert.doesNotMatch(fresh, /Return to/);
-  assert.match(fresh, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"/);
+  // Original landing: glass shell over scene loop, left sidebar, center banner, Our picks with original captions.
+  assert.match(fresh, /^<div class="shell browse-shell has-backdrop" data-page="home"><div class="home-video"/);
+  assert.match(fresh, /<aside id="project-sidebar" class="workspace-sidebar" aria-label="Workspace sidebar">/);
+  assert.match(fresh, /Welcome to Noopolis/);
+  assert.match(fresh, /Your projects/);
+  assert.match(fresh, /No saved projects yet\./);
+  assert.match(fresh, /data-action="starter" data-id="new"/);
+  // No V33 blue hero, no Return to project, no World settings or Session settings on landing.
+  for (const gone of [/v33h-hero/, /Build a world\./, /Return to /, /World settings/, /Session settings/]) assert.doesNotMatch(fresh, gone);
+  // Our picks with original captions, always visible.
+  assert.match(fresh, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"[\s\S]+data-id="society-scene-clank-and-slop"/);
   assert.equal(fresh.match(/data-action="start-template"/g)?.length, 4);
+  assert.match(fresh, /The old city on its canals, with trams, bikes and a busy crowd\./);
+  assert.match(fresh, /A robot barista and Max run the café at the top of the Berlin TV tower\./);
   assert.match(fresh, /covers\/society-scene-covid-couple\.avif/);
-  for (const link of ['data-action="app-settings"', 'data-action="starter" data-id="saved">Open saved', '/studio/library', '/studio/about', '"https://github.com/noopolis"'])
+  assert.doesNotMatch(fresh, /data-action="starter" data-id="saved"/, "Open saved appears only once a project is saved");
+  for (const link of ['data-action="app-settings"', '/studio/library', '/studio/about', '"https://github.com/noopolis"', '"https://github.com/orgs/noopolis/repositories"'])
     assert.ok(fresh.includes(link), link);
-  // With nothing open there is no project to set up.
-  assert.doesNotMatch(fresh, /World settings|Session settings/);
+
+  // Returning user with a saved project: sidebar lists it, Our picks stays visible, Open saved appears for mobile,
+  // and landing still has no Return to project, World settings or Session settings.
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
   const home = render();
-  assert.match(home, /Continue working/);
-  assert.match(home, new RegExp('class="v33h-return" data-action="open-society" data-id="' + saved.id + '">Return to Times Square, New York 2'));
-  assert.match(home, new RegExp('data-action="open-society" data-id="' + saved.id + '" aria-label="Open Times Square, New York 2" aria-current="true"'));
-  assert.match(home, /Society · \d+ people/);
-  // World settings and Session settings open the open project with its outline or its run setup.
-  for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]])
-    assert.match(home, new RegExp('href="/studio/canvas\\?project=' + saved.id + '&amp;panel=' + panel + '"[^>]*>' + label));
-  // The design's saved projects: each card's line and picture come from its data.
-  data.societies = designWorkspace().societies;
-  data.active = "society-amsterdam";
-  const designed = render();
-  for (const [name, line, art] of [["Amsterdam", "Society · 63 people", "society"], ["Canal Studio", "Team · 6 desks", "team"], ["Winter study", "Amsterdam · Jan 18", "study"]])
-    assert.match(designed, new RegExp('aria-label="Open ' + name + '"[^>]*><span class="v33h-art" data-art="' + art + '"[^>]*></span><span class="v33h-card-text"><b>' + name + "</b><small>" + line));
-  // Step one: what are you building, three kinds.
+  assert.match(home, /<aside id="project-sidebar" class="workspace-sidebar"/);
+  assert.match(home, new RegExp('data-action="open-society" data-id="' + saved.id + '"'));
+  assert.match(home, /Our picks/);
+  assert.equal(home.match(/data-action="start-template"/g)?.length, 4);
+  assert.match(home, /data-action="starter" data-id="saved"/);
+  for (const gone of [/v33h-hero/, /Return to /, /World settings/, /Session settings/]) assert.doesNotMatch(home, gone);
+
+  // Mobile saved-projects view marks the sidebar as browsing.
+  assert.match(render({ ...ui, start: "saved" }), /<aside id="project-sidebar" class="workspace-sidebar is-browsing"/);
+
+  // V33 creation step 1: full-width, no sidebar, no video, what are you building, three kinds.
   const choose = render({ ...ui, start: "new" });
+  assert.match(choose, /data-home-mode="create"/);
+  assert.doesNotMatch(choose, /<aside\b/);
+  assert.doesNotMatch(choose, /home-video/);
   assert.match(choose, /What are you building\?/);
   for (const kind of ["team", "organization", "society"]) assert.ok(choose.includes('data-action="starter" data-id="' + kind + '"'), kind);
   assert.match(choose, /<li class="lit" aria-current="step">1 · Choose a world/);
@@ -93,8 +98,10 @@ test("the V33 home has no sidebar, keeps every start in reach and walks a new si
   const organizations = render();
   assert.match(organizations, /data-id="preset-clank-and-slop"/);
   assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
-  // About shares the sidebar-free shell.
-  assert.doesNotMatch(render({ ...ui, page: "about" }), /<aside\b/);
+  // About keeps the workspace sidebar and has no video backdrop.
+  const about = render({ ...ui, page: "about" });
+  assert.match(about, /<aside id="project-sidebar" class="workspace-sidebar"/);
+  assert.doesNotMatch(about, /home-video/);
 });
 
 test("the society picker draws each preset's real groups, agents and connections", () => {

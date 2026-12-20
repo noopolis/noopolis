@@ -92,13 +92,13 @@ const readView = (id: string): StoredView | null => {
   return stored && typeof stored === "object" ? (stored as StoredView) : null;
 };
 
-const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved", "projects"]);
+const HOME_STARTS = new Set(["new", "society", "organization", "team", "society-review", "organization-review", "team-review", "presets", "folder", "saved", "projects"]);
 
 export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
   if (page === "home" || page === "about" || !s) {
     const requested = page === "home" ? new URL(location.href).searchParams.get("start") : null;
     const start = requested && HOME_STARTS.has(requested)
-      ? requested
+      ? (requested === "projects" ? "saved" : requested)
       : page === "home" && location.hash === "#saved-projects"
         ? "saved"
         : "welcome";

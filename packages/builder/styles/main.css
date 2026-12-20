@@ -28,6 +28,8 @@
 @import "./presets.css";
 @import "./responsive.css";
 @import "./outlets.css";
+@import "./home.css";
+@import "./home-welcome.css";
 @import "./palette.css";
 @import "./pages.css";
 @import "./replay.css";

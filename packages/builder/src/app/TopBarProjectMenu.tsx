@@ -14,12 +14,8 @@ export interface TopBarProjectMenuProps {
 
 const MENU_WIDTH = 312;
 
-// My projects opens the Projects page on its gallery of every saved project.
-const projectsUrl = (): string => {
-  const url = new URL(pageUrl("home"));
-  url.searchParams.set("start", "projects");
-  return url.href;
-};
+// My projects returns to the Projects landing page.
+const projectsUrl = (): string => pageUrl("home");
 
 export function TopBarProjectMenu({ project, ui }: TopBarProjectMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);

@@ -1,64 +1,105 @@
-// The Projects page canvas in the V33 look: the home (hero, Continue working, quick links), the project library, the
-// first step of a new simulation (what are you building) and, from the workbench chunk, the setup steps and choosers.
+// The Projects page canvas: the original welcome landing over the scene loop (banner, always-visible Our picks with
+// original captions, New simulation, mobile Open saved, ecosystem footer) and, once New simulation starts, the V33
+// creation steps (what are you building, configure, review) and choosers from the workbench chunk.
 import * as React from "react";
-import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Icon } from "@noopolis/ui/react";
-import { AppLink, pageUrl, type ViewState } from "../shared/index.ts";
+import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
+import { coverUrl, type ViewState } from "../shared/index.ts";
 import { Back, HomeCard, KindArt, setupKinds, setupOf, Steps } from "./home-parts.tsx";
-import { galleryOrder, pickCards, SavedCard, usePickIds } from "./project-cards.tsx";
-import { ProjectGallery } from "./ProjectGallery.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
+// One way to start: opens step 1 of the V33 new simulation flow (choose a world, configure, review).
+const starts = [
+  ["new", "New simulation", "Start with an empty town, or pick a real city or a ready-made simulation."],
+] as const;
+
 const ecosystem = {
-  GitHub: "https://github.com/noopolis",
   Spawnfile: "https://spawnfile.com/",
   Simfile: "https://simfile.org/",
   Moltnet: "https://moltnet.dev/",
+  "GitHub organization": "https://github.com/noopolis",
 };
 
-// The open project's page with one of its panels open: the outline's world settings or the clock's run setup.
-function panelUrl(projectId: string, panel: "outline" | "session"): string {
-  const url = new URL(pageUrl("map", location.href, projectId));
-  url.searchParams.set("panel", panel);
-  return url.href;
+function EcosystemFooter(): React.JSX.Element {
+  return (
+    <footer className="ecosystem-footer">
+      <span id="ecosystem-heading">Our open-source ecosystem</span>
+      <nav aria-labelledby="ecosystem-heading">
+        {Object.entries(ecosystem).map(([name, url]) => (
+          <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>
+        ))}
+      </nav>
+    </footer>
+  );
 }
 
-function HomeStart({ data }: { data: LibraryWorkspace }): React.JSX.Element {
-  const saved = galleryOrder(data).slice(0, 3);
-  const picks = usePickIds();
-  const open = saved[0];
+// Our picks: the stories we open first, always visible on landing with their original captions.
+function OurPicks(): React.JSX.Element {
+  return (
+    <section className="our-picks" aria-labelledby="our-picks-heading">
+      <h2 id="our-picks-heading">Our picks</h2>
+      <div className="our-picks-grid">
+        {homePicks().map((pick) => (
+          <PresetCard
+            key={pick.id}
+            as="button"
+            className="pick-card"
+            dataAction="start-template"
+            dataId={pick.id}
+            cover={<span className="world-cover is-capture"><img src={coverUrl(pick.id)} alt="" decoding="async" draggable={false} /></span>}
+            title={pick.name}
+            headerEnd={<Icon name="right" />}
+            description={pick.line}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
   return (
     <>
-      <section className="v33h-hero" aria-labelledby="v33h-hero-title">
-        <small>Noopolis builder</small>
-        <h1 id="v33h-hero-title">Build a world.{" "}<br />Watch it unfold.</h1>
-        <p>Give AI agents roles and routines. Run their day, change one thing and compare what happens.</p>
-        <button type="button" className="v33h-cta" data-action="starter" data-id="new"><Icon name="plus" />New simulation</button>
-      </section>
-      <div className="v33h-heading">
-        <h2 id="v33h-continue">{saved.length ? "Continue working" : "Our picks"}</h2>
-        <button type="button" className="v33h-quiet" data-action="starter" data-id="projects">View all ›</button>
+      <header className="canvas-greeting">
+        <h1>Welcome to Noopolis</h1>
+        <p>
+          Design teams and cities of AI agents visually, watch their day, and export ready-to-run{" "}
+          <a
+            href={ecosystem.Spawnfile}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open Spawnfile in a new tab"
+          >
+            Spawnfile
+          </a>{" "}
+          (agents &amp; teams) and{" "}
+          <a
+            href={ecosystem.Simfile}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open Simfile in a new tab"
+          >
+            Simfile
+          </a>{" "}
+          (shared world) projects.
+        </p>
+      </header>
+      <OurPicks />
+      <div className="welcome-tools" role="group" aria-label="Start a project">
+        {starts.map(([id, label, detail]) => (
+          <button key={id} type="button" className="start-row society" aria-label={label} data-action="starter" data-id={id}
+            aria-controls="starter-content">
+            <span className="start-row-mark"><Icon name="plus" /></span>
+            <strong>{label}</strong>
+            <span className="start-row-detail">{detail}</span>
+            <Icon name="right" />
+          </button>
+        ))}
+        {saved && (
+          <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
+        )}
       </div>
-      <div className={"v33h-cards" + (saved.length ? "" : " our-picks our-picks-grid")} role="list" aria-labelledby="v33h-continue">
-        {saved.length
-          ? saved.map((project) => (
-            <div role="listitem" key={project.id}><SavedCard project={project} active={project.id === data.active} picks={picks} /></div>
-          ))
-          : pickCards(4).map((card) => <div role="listitem" key={card.key}>{card}</div>)}
-      </div>
-      {open && (
-        <div className="v33h-links" role="group" aria-label={"Settings of " + open.name}>
-          <AppLink className="v33h-quiet" href={panelUrl(open.id, "outline")}>World settings</AppLink>
-          <AppLink className="v33h-quiet" href={panelUrl(open.id, "session")}>Session settings</AppLink>
-        </div>
-      )}
-      <footer className="v33h-footer">
-        <AppLink href={pageUrl("about")}>About</AppLink>
-        <AppLink href={pageUrl("library")}>Library</AppLink>
-        <button type="button" data-action="starter" data-id="saved">Open saved</button>
-        <button type="button" data-action="app-settings" data-id="general">Settings</button>
-        {Object.entries(ecosystem).map(([name, url]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
-      </footer>
+      <EcosystemFooter />
     </>
   );
 }
@@ -83,6 +124,9 @@ function ChooseKind(): React.JSX.Element {
 export const choosingStart = (ui: Pick<ViewState, "start">): boolean =>
   isProjectKind(ui.start) || !!setupOf(ui.start) || ui.start === "presets" || ui.start === "folder";
 
+/** Whether the Projects page is in the V33 creation flow (step 1 kind picker, configure, review, presets or folder). */
+export const isCreating = (ui: Pick<ViewState, "start">): boolean => ui.start === "new" || choosingStart(ui);
+
 export interface WelcomeProps {
   data: LibraryWorkspace;
   ui: ViewState;
@@ -92,13 +136,20 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
-  const view = choosingStart(ui) ? "setup" : ui.start === "projects" || ui.start === "saved" ? "library" : ui.start === "new" ? "new" : "home";
+  if (isCreating(ui)) {
+    const view = choosingStart(ui) ? "setup" : "new";
+    return (
+      <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
+        <div id="starter-content" className="v33h-article" data-view={view}>
+          {view === "setup" ? starter?.({ data, ui, onCreate }) : <ChooseKind />}
+        </div>
+      </section>
+    );
+  }
   return (
-    <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
-      <div id="starter-content" className="v33h-article" data-view={view}>
-        {view === "setup" ? starter?.({ data, ui, onCreate })
-          : view === "library" ? <ProjectGallery data={data} ui={ui} />
-            : view === "new" ? <ChooseKind /> : <HomeStart data={data} />}
+    <section className="viewport welcome-canvas" aria-label="Welcome canvas">
+      <div id="starter-content" className="welcome-center">
+        <StartChoices saved={data.societies.length > 0} />
       </div>
     </section>
   );
