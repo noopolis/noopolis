@@ -38,7 +38,7 @@ export interface AreaFrameHost {
   frontage(id: string): number | undefined;
 }
 
-const PAD = 0.08, MIN_PAD = 10;
+const PAD = 0.08;
 
 export function streetAreaFrame(host: AreaFrameHost): void {
   host.pane.addEventListener(FRAME_AREA_EVENT, (event) => {
@@ -52,20 +52,26 @@ export function streetAreaFrame(host: AreaFrameHost): void {
     const from = host.camera();
     const boxes = detail.ids.map(host.boundsOf).filter((box): box is Bounds4 => !!box);
     if (!from || host.inside() || !boxes.length) return;
-    const [l, r, n, f] = boxes.reduce((all, box) => [Math.min(all[0], box[0]), Math.max(all[1], box[1]), Math.min(all[2], box[2]), Math.max(all[3], box[3])] as Bounds4);
-    const padX = Math.max(MIN_PAD, (r - l) * PAD), padZ = Math.max(MIN_PAD, (f - n) * PAD);
-    const area: Bounds4 = [l - padX, r + padX, n - padZ, f + padZ];
     const { bounds, height } = host.scope(), { w, h } = host.size();
+    const [l, r, n, f] = boxes.reduce((all, box) => [Math.min(all[0], box[0]), Math.max(all[1], box[1]), Math.min(all[2], box[2]), Math.max(all[3], box[3])] as Bounds4);
+    const area: Bounds4 = [l, r, n, f];
     host.returnView.remember(host.ui, from, { bounds, height });
     const state: StreetUi = { ...host.ui, zoom: 1, orbitPan: { x: 0, y: 0 }, cityAnchor: null };
-    // The area fits the clear part of the pane (beside the panel, above the dock) and sits in the middle of it.
+    // Each place's box is projected on its own, so places far apart on a slant do not drag the whole rectangle in.
     const inset = detail.inset ?? { left: 0, right: 0, top: 0, bottom: 0 };
     const clearW = Math.max(80, w - inset.left - inset.right), clearH = Math.max(80, h - inset.top - inset.bottom);
-    const fitted = cityCamera(area, height, state, clearW, clearH), full = cityCamera(area, height, state, w, h);
-    const zoomed: StreetUi = { ...state, zoom: fitted.scale / full.fit };
-    const flat = cityCamera(area, height, zoomed, w, h);
+    const base = cityCamera(area, height, state, w, h);
+    const heights = [0, 24];
+    const corners = boxes.flatMap(([bl, br, bn, bf]) => [[bl, bn], [bl, bf], [br, bn], [br, bf]].flatMap(([x = 0, z = 0]) => heights.map((y) => base.project([x, y, z]))));
+    const xs = corners.map((c) => c.x), ys = corners.map((c) => c.y);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const room = 1 - 2 * PAD;
+    const factor = Math.min((clearW * room) / Math.max(1, x1 - x0), (clearH * room) / Math.max(1, y1 - y0));
+    const zoomed: StreetUi = { ...state, zoom: factor };
     const sx = (inset.left - inset.right) / 2, sy = (inset.top - inset.bottom) / 2;
-    const pivot = flat.center.map((c, i) => c - (sx * (flat.right[i] ?? 0) + sy * (flat.down[i] ?? 0)) / flat.scale);
+    const panX = sx - factor * ((x0 + x1) / 2 - w / 2), panY = sy - factor * ((y0 + y1) / 2 - h / 2);
+    const scaled = cityCamera(area, height, zoomed, w, h);
+    const pivot = scaled.center.map((c, i) => c - (panX * (scaled.right[i] ?? 0) + panY * (scaled.down[i] ?? 0)) / scaled.scale);
     const end = cityCamera(area, height, zoomed, w, h, false, [pivot[0] ?? 0, pivot[1] ?? 0, pivot[2] ?? 0]);
     host.ui.cityAnchor = [...end.center];
     host.flight.flyTo(host.ui, from, end, cityCamera(bounds, height, state, w, h).fit, host.draw, { minScale: host.worldFit() });

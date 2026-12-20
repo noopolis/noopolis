@@ -74,7 +74,7 @@ function Viewer({ project, watching, setWatching, lastResident }: Pick<CameraPag
         <select aria-label="Watching as" aria-describedby={watching.kind === "preview" ? "v33-cam-preview-hint" : undefined} value={watchValue(watching)} onChange={(event) => choose(event.target.value)}>
           <option value="designer">Designer (no feed)</option>
           <optgroup label="Designer preview as a role">
-            {cameraRoleIds.map((id) => <option key={id} value={`role:${id}`}>{cameraRoleNames[id]}</option>)}
+            {cameraRoleIds.map((id) => <option key={id} value={`role:${id}`}>Preview as {cameraRoleNames[id]}</option>)}
           </optgroup>
           <optgroup label="Resident, by duty">
             <option value="resident:">No one signed in</option>
@@ -141,7 +141,7 @@ function CameraPage(props: CameraPagesProps): React.JSX.Element {
           <span><b>Camera wall</b><small>{live} active · {service.cameras.length - live} inactive</small></span>
           <Icon name="right" />
         </button>
-        {row("duty", "Duty role", `${Object.keys(service.duty).length} on duty`, () => go("access"))}
+        {row("duty", "Duty role", [...new Set(Object.values(service.duty).map((id) => cameraRoleNames[id]))].join(" + ") || "Nobody on duty", () => go("access"))}
         {row("locations", "Locations", "Map of cameras", () => go("placement"))}
         {row("access", "Access", watchers, () => go("access"))}
         <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}><Icon name="eye" />Open camera wall</button>
@@ -175,7 +175,7 @@ function CameraPage(props: CameraPagesProps): React.JSX.Element {
     if (!camera) return <p className="v33-cam-note">That camera is gone.</p>;
     return (
       <>
-        <CameraFocus placeId={camera.placeId} />
+        {camera.active && <CameraFocus placeId={camera.placeId} />}
         <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
         {row("view", "View", project.teams.find((team) => team.id === camera.placeId)?.name ?? camera.placeId)}
@@ -318,5 +318,7 @@ function CameraArea({ ids, on, page }: { ids: readonly string[]; on: boolean; pa
 export function CameraPages(props: CameraPagesProps): React.JSX.Element {
   const service = props.project.cameras;
   const ids = service ? [...new Set([service.stationId, ...service.cameras.map((camera) => camera.placeId)].filter((id): id is string => !!id))] : [];
-  return <><CameraArea ids={ids} on={!!service && props.page !== "feed" && ids.length > 0} page={props.page} /><CameraPage {...props} /></>;
+  // A feed that is off opens no place: the world stays at the neighbourhood, as the board keeps it.
+  const open = props.page === "feed" && !!service?.cameras.find((camera) => camera.id === props.cameraId)?.active;
+  return <><CameraArea ids={ids} on={!!service && !open && ids.length > 0} page={props.page} /><CameraPage {...props} /></>;
 }

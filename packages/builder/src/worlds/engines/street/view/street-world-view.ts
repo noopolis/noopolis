@@ -328,7 +328,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   streetAreaFrame({ pane, signal, ui, returnView, flight, camera: () => camera, inside: () => !!target || !!overlay || !!ui.cityTarget, draw,
     boundsOf: (id) => { const building = resolve(id).site?.building; return building && placeBounds(building); },
     visit: (id) => { go(id, null, null, false); }, leave: () => { closeInterior(); },
-    frontage: (id) => { const b = resolve(id).site?.building; if (!b) return undefined; if (b.frame) return -b.frame.yaw; /* the camera's right runs along the plan's long x side, so the broad side faces the lens */ const [l, r, n, f] = placeBounds(b), dx = b.entrance[0] - (l + r) / 2, dz = b.entrance[2] - (n + f) / 2; return Math.hypot(dx, dz) > 1 ? Math.atan2(dx, dz) : undefined; },
+    frontage: (id) => { const b = resolve(id).site?.building; if (!b) return undefined; const [l, r, n, f] = placeBounds(b), dx = b.entrance[0] - (l + r) / 2, dz = b.entrance[2] - (n + f) / 2; if (!b.frame) return Math.hypot(dx, dz) > 1 ? Math.atan2(dx, dz) : undefined; /* the camera's right runs along the plan's long side, on the modelled entrance side */ const yaw = -b.frame.yaw; return Math.sin(yaw) * dx + Math.cos(yaw) * dz < 0 ? yaw + Math.PI : yaw; },
     scope: () => ({ bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
   const up = (): boolean => landmark && !lock.locked ? go(project.id)
     : lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);

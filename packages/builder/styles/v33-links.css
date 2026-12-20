@@ -1,6 +1,6 @@
 /* V33 Linked simulations sheet (Design-Board v33 buildbridge, buildbridgedone): the route chips, segmented choices,
    locked separation switches, the update card and the active link's rows, inside the Systems panel frame. */
-.v33-link-sheet .v33-sys-body { gap: var(--space-3); }
+.v33-link-sheet .v33-sys-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .v33-link-route {
   display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--v33-line);
   border-radius: var(--radius-md); background: var(--v33-well); font-size: var(--text-label); font-weight: var(--weight-strong);
@@ -10,9 +10,9 @@
 .v33-link-route > i { flex: none; margin-inline: auto; color: var(--v33-muted, var(--ink-muted)); font-style: normal; }
 .v33-link-route > select { min-height: 28px; border: 1px solid var(--v33-line); color: inherit; font: inherit; cursor: pointer; }
 .v33-link-field { display: grid; gap: var(--space-2); min-width: 0; }
-.v33-link-field > small { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--v33-ink, var(--ink-strong)); font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-link-field > small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); color: var(--v33-ink, var(--ink-strong)); font-size: var(--text-label); font-weight: var(--weight-strong); }
 .v33-link-field > small > span { color: var(--v33-muted, var(--ink-muted)); font-weight: var(--weight-medium); }
-.v33-link-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.v33-link-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .v33-link-segment { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
 .v33-link-segment button {
   flex: 1; min-width: 0; min-height: 40px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm);
@@ -41,6 +41,7 @@
   display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-tile-green-ink);
   border-radius: var(--radius-md); background: var(--v33-tile-green-bg); font-size: var(--text-label); font-weight: var(--weight-strong);
 }
+.v33-link-status > span, .v33-link-update :is(em, small, b) { min-width: 0; overflow-wrap: anywhere; }
 .v33-link-status[data-link-state="paused"] { border-color: var(--v33-line); background: var(--soft); }
 .v33-link-status[data-link-state="paused"] > .icon { color: var(--v33-muted, var(--ink-muted)); }
 .v33-link-problem { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--error-line); border-radius: var(--radius-md); background: var(--error-surface); font-size: var(--text-label); }
@@ -73,3 +74,8 @@
 .v33-bridge-step .icon { width: 18px; height: 18px; color: var(--v33-accent); }
 .v33-bridge-step:disabled .icon { color: var(--v33-muted, var(--ink-muted)); }
 .v33-bridge-note { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }
+
+/* The paired choices stack when two would not fit side by side. */
+@media (max-width: 360px) {
+  .v33-link-pair { grid-template-columns: minmax(0, 1fr); }
+}

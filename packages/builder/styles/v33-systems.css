@@ -67,7 +67,7 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
   body:has(.live-timeline-toggle[aria-expanded="true"]) .v33-systems-panel { display: none; }
   .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 66%; }
   .v33-systems-panel .v33-cam-picture { aspect-ratio: 100 / 46; }
-  .v33-cam-map { max-height: 104px; }
+  .v33-cam-map { height: 104px; max-height: 104px; aspect-ratio: auto !important; /* the inline ratio would stretch its grid track over the rows */ }
 }
 
 /* Police station pages: the camera wall, one feed, who may watch. */

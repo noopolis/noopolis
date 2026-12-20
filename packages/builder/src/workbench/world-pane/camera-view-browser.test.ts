@@ -298,4 +298,62 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
       await page.close();
     });
   }
+
+  test("on a phone a touch on each placement row opens that camera, none is covered by the map", { timeout: 300_000 }, async () => {
+    const society = validateSociety(registryDocument("society/amsterdam"));
+    installCameraService(society, "stadhuis");
+    addCamera(society, "herengracht-bank", "Bank");
+    addCamera(society, "stadhuis", "City hall");
+    addCamera(society, "gvb-dispatch", "Lobby");
+    const { page, errors } = await openTouchScene(browser, site.origin, validateSociety(society));
+    await page.locator('[data-v33-tool="measure"]').tap();
+    await page.locator('[data-measure="systems"]').tap();
+    await panel(page).locator('[data-sys-card="services"]').tap();
+    await panel(page).locator('[data-sys-card="station"]').tap();
+    await panel(page).locator('[data-sys-field="locations"]').tap();
+    await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 60_000 });
+    for (const name of ["Bank", "City hall", "Lobby"]) {
+      await panel(page).locator(".v33-cam-link", { hasText: name }).tap({ timeout: 8_000 });
+      await panel(page).getByRole("heading", { name: `${name} camera` }).or(panel(page).getByText(`${name} camera`)).first().waitFor({ timeout: 30_000 });
+      await panel(page).getByRole("button", { name: "Back" }).tap();
+      await panel(page).getByRole("button", { name: "Back" }).tap();
+      await panel(page).locator('[data-sys-field="locations"]').tap();
+      await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 30_000 });
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  test("City hall opens the same finished cutaway every time", { timeout: 300_000 }, async () => {
+    const society = validateSociety(registryDocument("society/amsterdam"));
+    installCameraService(society, "stadhuis");
+    addCamera(society, "herengracht-bank", "Bank");
+    addCamera(society, "stadhuis", "City hall");
+    const { page, errors } = await openScene(browser, site.origin, validateSociety(society));
+    await page.locator('[data-v33-tool="measure"]').click();
+    await page.locator('[data-measure="systems"]').click();
+    await panel(page).locator('[data-sys-card="services"]').click();
+    await panel(page).locator('[data-sys-card="feeds"]').click();
+    await watch(page, "operator");
+    const seen: string[] = [];
+    for (let visit = 0; visit < 3; visit++) {
+      await panel(page).getByRole("button", { name: "Open City hall" }).click();
+      await page.waitForFunction(() => {
+        const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
+        const main = panes.find((el) => !el.closest(".v33-cam-render")), feed = document.querySelector<HTMLElement>(".v33-cam-render[data-render='world'] .orbit-pane");
+        return !!main?.dataset["cutaway"] && main.dataset["worldLayer"] === "meshes" && !!feed?.dataset["camera"];
+      }, undefined, { timeout: 60_000 });
+      await settle(page);
+      seen.push(await page.evaluate(() => {
+        const feed = [...document.querySelectorAll<HTMLElement>(".v33-cam-render .orbit-pane")][0];
+        const main = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return `${main?.dataset["cutaway"]} ${feed?.dataset["camera"]}`;
+      }));
+      await panel(page).getByRole("button", { name: "Back" }).click();
+      await panel(page).locator('[data-feed-state="live"]').first().waitFor({ timeout: 60_000 });
+    }
+    assert.equal(new Set(seen).size, 1, `City hall opens the same way each time: ${seen.join(" | ")}`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
 });
