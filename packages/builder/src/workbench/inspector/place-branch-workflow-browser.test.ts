@@ -62,6 +62,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       await shoot(page, "workflow-measure", facts);
       await sheet.locator('[data-v33-branch="variant-name"]').fill("Withhold the key");
       await sheet.locator('[data-v33-branch="variant-save"]').click();
+      await sheet.locator('[data-v33-branch-variant="Withhold the key"]').waitFor();
       // Draft two: a City TV bulletin over two hours, entries over the last hour.
       await step(page, "arms");
       await sheet.locator('[data-v33-branch-kind="message"]').click();
@@ -72,7 +73,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       await sheet.locator('[data-v33-branch="span"]').getByRole("button", { name: "The last hour" }).click();
       await sheet.locator('[data-v33-branch="variant-name"]').fill("Bulletin, two hours");
       await sheet.locator('[data-v33-branch="variant-save"]').click();
-      await sheet.locator('[data-v33-branch-variant="Withhold the key"]').waitFor();
+      await sheet.locator('[data-v33-branch-variant="Bulletin, two hours"]').waitFor();
 
       await page.reload();
       await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
