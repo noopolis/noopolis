@@ -218,6 +218,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     runRecord: () => world.recordParts?.(options) ?? [] };
 }
 
+const ownTick = (event: SimEvent, tick: number): boolean => event.kind !== "rule.fired" || (event.payload.tick ?? tick) === tick; // a coarse seek chunk's rules fired on its earlier ticks
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
   port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
@@ -241,8 +242,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       type: "frame", frame: outFrame,
       simTime: sample.sim_time,
       localMinute: frame.daylight?.minute ?? sample.variables.local_minute,
-      // A sought frame is one tick: a coarse seek's last chunk fired rules on earlier ticks, which are not this frame's.
-      events: events.filter((event) => event.kind !== "clock.sync" && (!extra?.sought || event.kind !== "rule.fired" || event.sim_time === sample.sim_time)),
+      events: events.filter((event) => event.kind !== "clock.sync" && (!extra?.sought || ownTick(event, sample.tick))),
       messages, actResults, done,
       warnings: live.warnings,
       supportsCoarseSeek: live.supportsCoarseSeek,
