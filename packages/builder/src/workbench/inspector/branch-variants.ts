@@ -108,7 +108,7 @@ export function dropVariant(projectId: string, place: string, ref: VariantRef, s
 /** Why nothing is written where the browser offers no lock shared by its tabs: two tabs could then each read the same
  *  drafts and the later write would erase the earlier one, both reporting success. */
 export const NO_LOCK: SaveRefusal = { code: "storage",
-  message: "This browser cannot stop two tabs from saving drafts over each other, so nothing was saved. Your setup and the name you typed stay as they are." };
+  message: "This browser cannot stop two tabs from writing drafts over each other, so nothing was saved or removed. Your setup and the name you typed stay as they are." };
 
 /** Runs `write` while no other tab of this browser writes drafts. Without a lock the tabs share, it writes nothing and
  *  returns NO_LOCK. */
