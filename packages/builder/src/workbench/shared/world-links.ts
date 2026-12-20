@@ -4,8 +4,8 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  allowLink, compileSession, declineLink, deliverySteps, engineModule, incomingLink, linkedInputSteps, loadEngine, parseLinks, revokeLink,
-  sessionKey, withLink, withLinkState, type LinkDelivery, type LinkEvery, type LinkReceipt, type PreparedInput, type WeatherEngine, type WorldLink, type WorldLinks,
+  allowLink, compileSession, declineLink, deliverySteps, engineModule, incomingLink, linkPlan, loadEngine, parseLinks, revokeLink, sessionKey,
+  spannedInputSteps, withLink, withLinkState, type LinkDelivery, type LinkEvery, type LinkReceipt, type LinkSpan, type SessionInput, type PreparedInput, type WeatherEngine, type WorldLink, type WorldLinks,
 } from "../../simulation/live/index.ts";
 import { linkWorlds } from "./link-worlds.ts";
 import { getSessionStats, subscribeSessionStats } from "./live-session-stats.ts";
@@ -72,50 +72,59 @@ async function weatherEngine(): Promise<WeatherEngine> {
   return loaded;
 }
 
-// Each receiving world's minutes a tick, from the session that took its link in, so its receipts read off its clock.
-const receiverPace = new Map<string, number>();
+// Each receiving world's minutes a tick and clock start, from the session that took its link in, so its receipts read
+// off its own clock.
+const receiverClock = new Map<string, { pace: number; start: number }>();
 
-/** `prepared` (the session of `project`) with the weather of the world it receives from, when it has an active,
- *  allowed link to a saved world; else `prepared` as it is. A link that starts on a session that already `played`
- *  pauses it and starts after the tick it shows, so the weather it played stays as played and changes only with the
- *  next receipt; the link keeps that minute, so a reload opens the same run. */
+/** `prepared` (the session of `project`) with each span its run takes a saved world's weather in; else `prepared`
+ *  as it is. A link that starts or stops on a session that already `played` pauses it and starts or ends its span at
+ *  the tick it shows, so the weather it played stays as played and changes only with a receipt or a recorded hand
+ *  back. The spans are saved, so a reload opens the same run and records nothing twice. */
 export async function withIncomingLink(project: Society, prepared: PreparedInput, open: () => boolean, played = false): Promise<PreparedInput> {
-  const link = incomingLink(readLinks(), project.id), target = prepared.input;
-  const source = link && linkWorlds().find((world) => world.id === link.source);
-  if (!link || !target || !source) return prepared;
-  const starting = played && link.from === undefined, pace = target.minutesPerTick ?? 1 / 60;
-  if (starting) window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "pause-for-edit" } }));
-  const sender = (await compileSession(source)).input;
-  if (!sender || !open()) return prepared;
-  let from = link.from;
-  // Read as late as the input allows, once the clock it paused has stopped.
-  const start = (): number | undefined => starting ? (from = getSessionStats(project).tick * pace) : from;
-  const input = await runInSlices(linkedInputSteps(await (engine ??= weatherEngine()), link, target, sender, start), open);
-  if (!input || !open()) return prepared;
-  receiverPace.set(project.id, pace);
-  if (starting && from !== undefined) {
-    const at = from;
-    edit((links) => ({ ...links, links: links.links.map((each) => each.id === link.id ? { ...each, from: at } : each) }));
+  const target = prepared.input;
+  if (!target) return prepared;
+  const plan = linkPlan(readLinks(), project.id, played), pace = target.minutesPerTick ?? 1 / 60, moves = plan.changes && played;
+  if (moves) window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "pause-for-edit" } }));
+  const known = plan.spans(0), sources: Record<string, SessionInput> = {};
+  for (const id of new Set(known.map((span) => span.source))) {
+    const world = linkWorlds().find((each) => each.id === id), input = world && (await compileSession(world)).input;
+    if (input) sources[id] = input;
   }
-  return { ...prepared, input, key: sessionKey(input) };
+  if (!open()) return prepared;
+  let spans = known;
+  // Read as late as the input allows, once the clock it paused has stopped.
+  const minute = (): number => moves ? getSessionStats(project).tick * pace : 0;
+  const input = known.length ? await runInSlices(spannedInputSteps(await (engine ??= weatherEngine()), target, (at) => (spans = plan.spans(at)), sources, minute), open) : target;
+  if (!input || !open()) return prepared;
+  receiverClock.set(project.id, { pace, start: target.settings.startMinute ?? 0 });
+  if (plan.changes) {
+    const kept = spans;
+    edit((links) => {
+      const runs = { ...links.runs, [project.id]: kept };
+      if (!kept.length) delete runs[project.id];
+      return { ...links, runs };
+    });
+  }
+  return input === target ? prepared : { ...prepared, input, key: sessionKey(input) };
 }
 
-/** The receipt a receiver plays last by its clock's `minute`: the last update after its link started. */
-export function lastReceipt(link: WorldLink, deliveries: readonly LinkDelivery[], minute: number): LinkReceipt | undefined {
-  const last = deliveries.filter((delivery) => delivery.minute <= minute + 1e-6 && (link.from === undefined || delivery.minute > link.from)).at(-1);
-  return last && { rule: `link_${link.id}_t${last.sourceTick}`, sourceTick: last.sourceTick, minute: last.minute };
+/** The receipt a receiver plays last in its open span by its clock's elapsed `minute`, on its clock from `start`. */
+export function lastReceipt(span: LinkSpan, deliveries: readonly LinkDelivery[], minute: number, start: number): LinkReceipt | undefined {
+  const last = deliveries.filter((delivery) => delivery.minute <= minute + 1e-6 && (span.from === undefined || delivery.minute > span.from)).at(-1);
+  return last && { rule: `link_${span.link}_t${last.sourceTick}`, sourceTick: last.sourceTick, minute: last.minute, appliedAt: start + last.minute };
 }
 
 /** Keeps `project`'s last receipt in the saved links while it receives, so its sender's sheet tells what it got. */
 export function usePublishReceipts(project: Society): void {
-  const link = incomingLink(useWorldLinks(), project.id), source = link && linkWorlds().find((world) => world.id === link.source);
+  const state = useWorldLinks(), link = incomingLink(state, project.id), source = link && linkWorlds().find((world) => world.id === link.source);
+  const span = link && state.runs[project.id]?.find((each) => each.link === link.id && each.until === undefined);
   React.useEffect(() => {
-    if (!link || !source) return;
+    if (!link || !source || !span) return;
     let open = true, deliveries: readonly LinkDelivery[] | null = null;
     const publish = (): void => {
-      const pace = receiverPace.get(project.id), stats = getSessionStats(project);
-      if (!open || !deliveries || pace === undefined || stats.projectId !== project.id) return;
-      const receipt = lastReceipt(link, deliveries, stats.tick * pace), saved = readLinks().received[link.id];
+      const clock = receiverClock.get(project.id), stats = getSessionStats(project);
+      if (!open || !deliveries || !clock || stats.projectId !== project.id) return;
+      const receipt = lastReceipt(span, deliveries, stats.tick * clock.pace, clock.start), saved = readLinks().received[link.id];
       if (receipt?.rule === saved?.rule) return;
       edit((links) => {
         const received = { ...links.received };
@@ -127,7 +136,7 @@ export function usePublishReceipts(project: Society): void {
     void linkSchedule(source, link.every).then((schedule) => { deliveries = schedule?.deliveries ?? null; publish(); }, () => {});
     const stop = subscribeSessionStats(publish);
     return () => { open = false; stop(); };
-  }, [link?.id, link?.from, link?.every, source, project]);
+  }, [link?.id, span?.from, link?.every, source, project]);
 }
 
 /** What a sender sends at each update, and the clock minute its session starts on. */

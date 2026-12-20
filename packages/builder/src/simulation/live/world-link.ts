@@ -2,18 +2,27 @@
 // payload is pinned), so the page works the link out before the receiving session starts: it runs the sender's
 // weather on its own clock and seed, reads it at each update, and writes each reading into the receiver's world as a
 // rule that fires once. A rule's `rule.fired` event is the receipt (`link_<link>_t<sender tick>`), so the run, its
-// record and its replay all hold every delivery. Nothing else crosses: no people, memories, messages or clock.
+// record and its replay all hold every delivery. The sender tick is the tick of the sender's own weather model at that
+// minute of its clock, run on its seed; it is not the sender's live session, which may stand paused anywhere. The
+// receiver keeps the spans its run took a link in (`runs`); where one ended, a rule that fires once hands the weather
+// back to the receiver's own generators (`link_<link>_local_<cause>_r<receiver tick>`). Nothing else crosses: no people,
+// memories, messages or clock.
 import { parse } from "yaml";
 import type { LiveSession, SessionInput } from "./live-types.ts";
 
 export type LinkEvery = 15 | 60 | 360;
-/** `from`: the receiver's elapsed minute when the link started on a session that had already played; only updates
- *  after it cross, so what the receiver played stays as it played. */
-export interface WorldLink { id: string; source: string; target: string; carries: "weather"; every: LinkEvery; state: "active" | "paused"; from?: number }
-/** A receipt a receiver played last: its rule, the sender's tick it read and the elapsed minute it fired on. */
-export interface LinkReceipt { rule: string; sourceTick: number; minute: number }
-/** The links, the senders each receiver itself allowed, and each link's last receipt as its receiver played it. */
-export interface WorldLinks { links: WorldLink[]; allows: Record<string, string[]>; received: Record<string, LinkReceipt> }
+export interface WorldLink { id: string; source: string; target: string; carries: "weather"; every: LinkEvery; state: "active" | "paused" }
+/** Why a span ended: the sender paused its link, the receiver stopped receiving, or the link was disconnected. */
+export type LinkEnd = "paused" | "stopped" | "disconnected";
+/** A span of a receiver's run on one link: from its elapsed minute when the link started (absent: from the run's start)
+ *  to the minute it went back to its own weather, and why. Only updates inside it cross. */
+export interface LinkSpan { link: string; source: string; every: LinkEvery; from?: number; until?: number; cause?: LinkEnd }
+/** A receipt a receiver played last: its rule, the sender's weather-model tick it read, the elapsed minute it fired on
+ *  and the receiver's clock minute it was applied at. */
+export interface LinkReceipt { rule: string; sourceTick: number; minute: number; appliedAt: number }
+/** The links, the senders each receiver itself allowed, each link's last receipt as its receiver played it, and the
+ *  spans each receiver's run took a link in. */
+export interface WorldLinks { links: WorldLink[]; allows: Record<string, string[]>; received: Record<string, LinkReceipt>; runs: Record<string, LinkSpan[]> }
 export interface WeatherEngine { createSession(input: SessionInput): LiveSession }
 /** One delivery: when the sender read it (its session's tick and minute) and what it sent. */
 export interface LinkDelivery { rule: string; sourceTick: number; minute: number; values: Record<string, number> }
@@ -53,12 +62,18 @@ const EVERY: readonly LinkEvery[] = [15, 60, 360];
 const isLink = (value: unknown): value is WorldLink => {
   const link = value as Partial<WorldLink> | null;
   return !!link && typeof link.id === "string" && /^[a-z0-9]+$/.test(link.id) && typeof link.source === "string" && typeof link.target === "string"
-    && link.carries === "weather" && EVERY.includes(link.every as LinkEvery) && (link.state === "active" || link.state === "paused")
-    && (link.from === undefined || Number.isFinite(link.from));
+    && link.carries === "weather" && EVERY.includes(link.every as LinkEvery) && (link.state === "active" || link.state === "paused");
+};
+const ENDS: readonly LinkEnd[] = ["paused", "stopped", "disconnected"];
+const isSpan = (value: unknown): value is LinkSpan => {
+  const span = value as Partial<LinkSpan> | null;
+  return !!span && typeof span.link === "string" && /^[a-z0-9]+$/.test(span.link) && typeof span.source === "string" && EVERY.includes(span.every as LinkEvery)
+    && (span.from === undefined || Number.isFinite(span.from)) && (span.until === undefined) === (span.cause === undefined)
+    && (span.until === undefined || (Number.isFinite(span.until) && ENDS.includes(span.cause as LinkEnd)));
 };
 const isReceipt = (value: unknown): value is LinkReceipt => {
   const receipt = value as Partial<LinkReceipt> | null;
-  return !!receipt && typeof receipt.rule === "string" && Number.isFinite(receipt.sourceTick) && Number.isFinite(receipt.minute);
+  return !!receipt && typeof receipt.rule === "string" && Number.isFinite(receipt.sourceTick) && Number.isFinite(receipt.minute) && Number.isFinite(receipt.appliedAt);
 };
 const strings = (list: unknown): string[] => Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
 
@@ -69,15 +84,28 @@ export function parseLinks(text: string | null): WorldLinks {
     const parsed = record(JSON.parse(text ?? "null"));
     const allows = Object.fromEntries(Object.entries(record(parsed["allows"])).map(([target, list]) => [target, strings(list)] as const).filter(([, list]) => list.length));
     const received = Object.fromEntries(Object.entries(record(parsed["received"])).filter(([, receipt]) => isReceipt(receipt)));
-    return { links: (Array.isArray(parsed["links"]) ? parsed["links"] : []).filter(isLink), allows, received } as WorldLinks;
-  } catch { return { links: [], allows: {}, received: {} }; }
+    const runs = Object.fromEntries(Object.entries(record(parsed["runs"])).map(([target, list]) => [target, Array.isArray(list) ? list.filter(isSpan) : []] as const)
+      .filter(([, list]) => list.length));
+    return { links: (Array.isArray(parsed["links"]) ? parsed["links"] : []).filter(isLink), allows, received, runs } as WorldLinks;
+  } catch { return { links: [], allows: {}, received: {}, runs: {} }; }
 }
 
-const restart = (link: WorldLink): WorldLink => {
-  const next = { ...link };
-  delete next.from;
-  return next;
+const endOf = (state: WorldLinks, span: LinkSpan): LinkEnd => {
+  const link = state.links.find((each) => each.id === span.link);
+  return !link ? "disconnected" : link.state === "paused" ? "paused" : !linkAllowed(state, link) ? "stopped" : "disconnected";
 };
+/** The spans `target`'s run takes in now, given the elapsed `minute` its clock shows when a span starts or ends. A
+ *  session that has not `played` starts its run again, so its spans start again; one that has keeps what it played. */
+export function linkPlan(state: WorldLinks, target: string, played: boolean): { changes: boolean; spans(minute: number): LinkSpan[] } {
+  const link = incomingLink(state, target), spans = state.runs[target] ?? [], open = spans.find((span) => span.until === undefined);
+  const fresh = link ? [{ link: link.id, source: link.source, every: link.every }] : [];
+  if ((open?.link ?? "") === (link?.id ?? "")) return { changes: false, spans: () => spans };
+  if (!played) return { changes: true, spans: () => fresh };
+  return { changes: true, spans: (minute) => [
+    ...spans.map((span) => span === open ? { ...span, until: minute, cause: endOf(state, span) } : span),
+    ...fresh.map((span) => ({ ...span, from: minute })),
+  ] };
+}
 const grant = (allows: WorldLinks["allows"], target: string, source: string, on: boolean): WorldLinks["allows"] => {
   const list = (allows[target] ?? []).filter((each) => each !== source), next = { ...allows, [target]: on ? [...list, source] : list };
   if (!next[target]?.length) delete next[target];
@@ -85,7 +113,7 @@ const grant = (allows: WorldLinks["allows"], target: string, source: string, on:
 };
 /** `state` with `link` asked for: a request its receiver has not allowed; or why it cannot join. */
 export function withLink(state: WorldLinks, link: WorldLink): WorldLinks | string {
-  return linkProblem(state.links, link) ?? { ...state, links: [...state.links, restart(link)] };
+  return linkProblem(state.links, link) ?? { ...state, links: [...state.links, link] };
 }
 const change = (state: WorldLinks, id: string, edit: (link: WorldLink) => WorldLinks): WorldLinks => {
   const link = state.links.find((each) => each.id === id);
@@ -94,19 +122,19 @@ const change = (state: WorldLinks, id: string, edit: (link: WorldLink) => WorldL
 const others = (state: WorldLinks, id: string): WorldLink[] => state.links.filter((each) => each.id !== id);
 /** The receiver allows its link's sender: the only way weather starts to cross. */
 export const allowLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) =>
-  ({ ...state, links: [...others(state, id), restart(link)], allows: grant(state.allows, link.target, link.source, true) }));
+  ({ ...state, allows: grant(state.allows, link.target, link.source, true) }));
 /** The receiver takes its permission back: nothing crosses until it allows the link again. */
 export const revokeLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) =>
-  ({ ...state, links: [...others(state, id), restart(link)], allows: grant(state.allows, link.target, link.source, false) }));
+  ({ ...state, allows: grant(state.allows, link.target, link.source, false) }));
 /** The link and its permission gone, as a receiver declining it or either side disconnecting leaves them. */
 export const declineLink = (state: WorldLinks, id: string): WorldLinks => change(state, id, (link) => {
   const received = { ...state.received };
   delete received[id];
-  return { links: others(state, id), allows: grant(state.allows, link.target, link.source, false), received };
+  return { ...state, links: others(state, id), allows: grant(state.allows, link.target, link.source, false), received };
 });
 /** The sender pauses or resumes its link; a resumed link starts again at the receiver's next update. */
-export const withLinkState = (state: WorldLinks, id: string, next: WorldLink["state"]): WorldLinks => change(state, id, (link) =>
-  ({ ...state, links: state.links.map((each) => each.id === id ? { ...restart(link), state: next } : each) }));
+export const withLinkState = (state: WorldLinks, id: string, next: WorldLink["state"]): WorldLinks => change(state, id, () =>
+  ({ ...state, links: state.links.map((each) => each.id === id ? { ...each, state: next } : each) }));
 
 const doc = (world: string): Doc => {
   const parsed: unknown = world.trimStart().startsWith("{") ? JSON.parse(world) : parse(world);
@@ -212,19 +240,25 @@ const widened = (own: unknown, theirs: unknown): unknown => {
 };
 const band = (probe: number): unknown[] => [{ variable: "link_probe", above: probe - EPSILON }, { variable: "link_probe", below: probe + EPSILON }];
 
-/** `target`'s world receiving `deliveries`: its own weather holds while a delivery holds it, and comes back on days the
- *  link does not cover. Every delivery is one rule that fires once, on the receiver's tick at the sender's minute. */
-export function linkedWorld(target: SessionInput, source: SessionInput, all: readonly LinkDelivery[], probes: readonly number[], from?: number): string {
-  // A link that starts mid-run takes only the updates after it started; it turns the receiver's weather over to the
-  // sender at the first of them, so the weather before stays the receiver's own.
-  const deliveries = all.filter((delivery) => from === undefined || delivery.minute > from);
-  const world = doc(target.world), sent = new Set(deliveries.flatMap((delivery) => Object.keys(delivery.values)));
-  const sourceVariables = record(doc(source.world)["variables"]);
+/** One span of a receiver's run with the sender it reads and that sender's deliveries. */
+export interface LinkPart { span: LinkSpan; source: SessionInput; deliveries: readonly LinkDelivery[] }
+const inside = (span: LinkSpan) => (delivery: LinkDelivery): boolean =>
+  (span.from === undefined || delivery.minute > span.from) && (span.until === undefined || delivery.minute <= span.until + 1e-6);
+
+/** `target`'s world receiving each span's deliveries: inside a span a delivery holds its weather; before a span's first
+ *  update and after it ends, the receiver's own generators run, and its own weather comes back on days no link covers.
+ *  Every delivery is one rule that fires once, on the receiver's tick at the sender's minute, and every span that
+ *  delivered and ended is one rule that fires once on the receiver's tick after it ended. */
+export function linkedWorld(target: SessionInput, parts: readonly LinkPart[], probes: readonly number[]): string {
+  const world = doc(target.world), pass = passMinutes(target), perTick = minutesPerTick(target);
+  const kept = parts.map((part) => ({ ...part, deliveries: part.deliveries.filter(inside(part.span)) })).filter((part) => part.deliveries.length);
+  const sent = new Set(kept.flatMap((part) => part.deliveries.flatMap((delivery) => Object.keys(delivery.values))));
   const variables = { ...record(world["variables"]), ...PROBE };
   // The receiver keeps its own declarations, so its own weather comes back unchanged; a sent value's range widens to
   // hold the sender's, so no delivery is clamped.
   for (const id of sent) {
-    const own: unknown = Object.getOwnPropertyDescriptor(variables, id)?.value, theirs = record(sourceVariables[id]);
+    const own: unknown = Object.getOwnPropertyDescriptor(variables, id)?.value;
+    const theirs = record(kept.map((part) => record(doc(part.source.world)["variables"])[id]).find(Boolean));
     Object.assign(variables, { [id]: own ? { ...record(own), range: widened(record(own)["range"], theirs["range"]) } : theirs });
   }
   const gated = Object.fromEntries(Object.entries(generators(world)).map(([id, generator]) => {
@@ -232,34 +266,62 @@ export function linkedWorld(target: SessionInput, source: SessionInput, all: rea
     const off = { variable: "link_on", below: 0.5 };
     return [id, { ...generator, when: generator.when ? { all: [generator.when, off] } : off }];
   }));
-  const pass = passMinutes(target), rules: Record<string, unknown> = { ...record(world["rules"]) };
-  const first = deliveries[0], firstPass = first ? Math.floor(first.minute / pass) : Infinity;
-  probes.forEach((probe, index) => {
-    if (index < firstPass) return;
-    const at = first && index === firstPass && from !== undefined ? [{ variable: "link_elapsed", above: first.minute - index * pass - 0.001 }] : [];
-    rules[`link_on_${index}`] = { fire: "once", when: { all: [...band(probe), ...at] }, do: [{ action: "variable:set", variable: "link_on", value: 1 }] };
+  const rules: Record<string, unknown> = { ...record(world["rules"]) };
+  const after = (minute: number, which: number, by: number): unknown => ({ variable: "link_elapsed", above: minute - which * pass + by });
+  const set = (variable: string, value: number): unknown => ({ action: "variable:set", variable, value });
+  kept.forEach(({ span, deliveries }, index) => {
+    // The span holds the weather from its first update; each pass is a fresh world, so it holds it again at each
+    // pass's start, through the pass it ended in.
+    const first = must(deliveries[0]), firstPass = Math.floor(first.minute / pass);
+    const lastPass = span.until === undefined ? probes.length - 1 : Math.floor(span.until / pass);
+    for (let which = firstPass; which <= lastPass && which < probes.length; which++) {
+      const at = which === firstPass ? [after(first.minute, which, -0.001)] : [];
+      rules[`link_on_${index}_${which}`] = { fire: "once", when: { all: [...band(must(probes[which])), ...at] }, do: [set("link_on", 1)] };
+    }
+    for (const delivery of deliveries) {
+      const which = Math.floor(delivery.minute / pass), probe = probes[which];
+      if (probe === undefined) continue;
+      rules[delivery.rule] = { fire: "once", when: { all: [...band(probe), after(delivery.minute, which, -0.001)] },
+        do: Object.entries(delivery.values).map(([variable, value]) => set(variable, value)) };
+    }
+    const probe = span.until === undefined ? undefined : probes[lastPass];
+    if (span.until === undefined || probe === undefined) return;
+    // Back to the receiver's own weather on the tick after the span ended: its generators go on from the last update.
+    rules[`link_${span.link}_local_${span.cause ?? "disconnected"}_r${Math.round(span.until / perTick)}`] = { fire: "once",
+      when: { all: [...band(probe), after(span.until, lastPass, perTick / 2)] }, do: [set("link_on", 0)] };
   });
-  for (const delivery of deliveries) {
-    const which = Math.floor(delivery.minute / pass), probe = probes[which];
-    if (probe === undefined) continue;
-    const at = { variable: "link_elapsed", above: delivery.minute - which * pass - 0.001 };
-    rules[delivery.rule] = { fire: "once", when: { all: [...band(probe), at] },
-      do: Object.entries(delivery.values).map(([variable, value]) => ({ action: "variable:set", variable, value })) };
-  }
   return JSON.stringify({ ...world, variables, generators: { ...gated, ...PROBE_GENERATORS }, rules });
 }
 
-/** The receiver's session input with `link` applied, or the input as it was when the link cannot apply. */
-export const linkedInput = (engine: WeatherEngine, link: WorldLink, target: SessionInput, source: SessionInput): SessionInput =>
-  drain(linkedInputSteps(engine, link, target, source));
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw Error("Expected a value");
+  return value;
+}
 
-/** The same, in slices. */
-/** `from` is read once the deliveries are in, so a page can take the receiver's tick as late as it can. */
-export function* linkedInputSteps(engine: WeatherEngine, link: WorldLink, target: SessionInput, source: SessionInput,
-  from: () => number | undefined = () => link.from): Generator<void, SessionInput, void> {
-  const deliveries = yield* deliverySteps(engine, link, source);
-  const probes = passProbes(engine, target, linkDays(link.every)), after = from();
+/** The receiver's session input with `link` applied from the start, or the input as it was when the link cannot apply. */
+export const linkedInput = (engine: WeatherEngine, link: WorldLink, target: SessionInput, source: SessionInput): SessionInput =>
+  spannedInput(engine, target, [{ link: link.id, source: link.source, every: link.every }], { [link.source]: source });
+
+/** The receiver's session input with each span its run took a link in, read from `sources` by world id. */
+export const spannedInput = (engine: WeatherEngine, target: SessionInput, spans: readonly LinkSpan[], sources: Record<string, SessionInput>): SessionInput =>
+  drain(spannedInputSteps(engine, target, () => spans, sources, () => 0));
+
+/** The same in slices, with the spans as `plan` makes them at the elapsed `minute`, read once the deliveries are in so
+ *  a page can take its receiver's tick as late as it can. */
+export function* spannedInputSteps(engine: WeatherEngine, target: SessionInput, plan: (minute: number) => readonly LinkSpan[],
+  sources: Record<string, SessionInput>, minute: () => number): Generator<void, SessionInput, void> {
+  const read = new Map<string, LinkDelivery[]>();
+  for (const span of plan(0)) {
+    const source = sources[span.source];
+    if (!source || read.has(span.link)) continue;
+    read.set(span.link, yield* deliverySteps(engine, { id: span.link, source: span.source, target: "", carries: "weather", every: span.every, state: "active" }, source));
+  }
+  const spans = plan(minute()), probes = passProbes(engine, target, Math.max(1, ...spans.map((span) => linkDays(span.every))));
   yield;
-  if (!deliveries.some((delivery) => after === undefined || delivery.minute > after)) return target;
-  return { ...target, world: linkedWorld(target, source, deliveries, probes, after) };
+  const parts = spans.flatMap((span) => {
+    const source = sources[span.source], deliveries = read.get(span.link);
+    return source && deliveries ? [{ span, source, deliveries }] : [];
+  });
+  if (!parts.some(({ span, deliveries }) => deliveries.some(inside(span)))) return target;
+  return { ...target, world: linkedWorld(target, parts, probes) };
 }

@@ -25,6 +25,16 @@ export function chaseTarget(live: number, running: boolean, pace = 0, distance =
   return live + 1 + Math.ceil(2 * rate * distance / (1 - rate));
 }
 
+/** The frame a session caught up takes over with, holding only the rules fired on its own tick. A catch-up may step in
+ *  coarse chunks, whose last frame carries every rule the chunk fired; the clock already showed those ticks from the
+ *  world it played, so they would be recorded twice, or at the wrong tick. */
+export function ownTickRules<T extends object>(reply: T): T {
+  const { simTime, events } = reply as { simTime?: unknown; events?: unknown };
+  if (!Array.isArray(events) || typeof simTime !== "number") return reply;
+  const kept = (events as readonly { kind?: unknown; sim_time?: unknown }[]).filter((event) => event.kind !== "rule.fired" || event.sim_time === simTime);
+  return { ...reply, events: kept };
+}
+
 export interface Handover {
   /** Whether a session is catching up to take over. */
   busy: boolean;
@@ -74,7 +84,7 @@ export function useHandover(): Handover {
         chase.current = null;
         rewind.current = null;
         setBusy(false);
-        ready(next, event);
+        ready(next, new MessageEvent("message", { data: ownTickRules(replyOf(event)) }));
       };
       const behind = (at: number): void => {
         const now = clock().tick, pace = (now - legClock) / Math.max(1, at - legFrom);

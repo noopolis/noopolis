@@ -62,7 +62,8 @@ async function receipts(page: Page, through: number): Promise<string[]> {
   await events.getByRole("searchbox", { name: "Search events" }).fill("");
   await page.waitForFunction(`(${texts.toString()})().some((text) => !text.includes("link w"))`);
   await page.getByRole("button", { name: "Show events console" }).click();
-  return rows.filter((text) => /^link w[a-z0-9]+ t\d+\b/.test(text)).map((text) => text.replace(/ · .*$/, ""));
+  // Receipts (`t<sender tick>`) and hand-backs to local weather (`local <cause> r<receiver tick>`).
+  return rows.filter((text) => /^link w[a-z0-9]+ (t\d+|local \w+ r\d+)\b/.test(text)).map((text) => text.replace(/ · .*$/, ""));
 }
 
 describe.skipIf(!driver)("Linked simulations: shared weather between two saved worlds", () => {
@@ -83,6 +84,8 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
     const amsterdam = fast("amsterdam"), berlin = fast("berlin");
     const sent = linkDeliveries(await loadEngine(), { id: "x", source: amsterdam.id, target: berlin.id, carries: "weather", every: 60, state: "active" },
       must(prepareSession(amsterdam).input));
+    const berlinStart = must(prepareSession(berlin).input).settings.startMinute ?? 0;
+    const clock = (minute: number): string => [Math.floor(minute / 60) % 24, Math.floor(minute) % 60].map((part) => String(part).padStart(2, "0")).join(":");
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
     await page.clock.install();
     const errors: string[] = [];
@@ -109,7 +112,7 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       // Activating only asks: the sender grants nothing, and its sheet waits for Berlin with no update claimed.
       await page.locator('[data-link-sheet="waiting"]').waitFor();
       const stored = async (): Promise<{ links: { id: string; source: string; target: string; every: number; state: string; from?: number }[];
-        allows: Record<string, string[]>; received: Record<string, { rule: string }> }> => JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY)));
+        allows: Record<string, string[]>; received: Record<string, { rule: string }>; runs: Record<string, object[]> }> => JSON.parse(must(await page.evaluate((key) => localStorage.getItem(key), KEY)));
       const saved = await stored(), link = must(saved.links[0]);
       assert.deepEqual([link.source, link.target, link.every, link.state, saved.allows], [amsterdam.id, berlin.id, 60, "active", {}]);
       assert.equal(await sheet.locator("[data-link-update]").getAttribute("data-link-update"), "waiting");
@@ -147,8 +150,17 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await playToTick(page, 380);
       assert.deepEqual(await receipts(page, 362), [`link ${link.id} t361`]);
       assert.equal(must((await stored()).received[link.id]).rule, `link_${link.id}_t361`, "the receipt the sender's sheet shows");
-      // Berlin stops receiving: the sheet asks again, and Amsterdam's 05:00 and 06:00 updates do not cross.
+      // Berlin's sheet tells its own clock's time it applied the update apart from the minute of Amsterdam's computed
+      // weather schedule it read: 04:00 on Amsterdam's schedule, not Amsterdam's live run.
       await openLinks(page);
+      const applied = sheet.locator('[data-link-update="applied"]');
+      await applied.waitFor({ timeout: 60_000 });
+      assert.equal(await applied.getAttribute("data-link-rule"), `link_${link.id}_t361`);
+      assert.equal(await applied.locator("[data-link-applied]").textContent(), `Applied in Berlin · ${clock(berlinStart + must(sent[2]).minute)} Berlin time`);
+      assert.equal(await applied.locator("[data-link-computed]").textContent(), "Computed Amsterdam weather for 04:00 · Next computed for 05:00");
+      assert.match(await applied.innerText(), /From Amsterdam weather schedule, not its live run/);
+      // Berlin stops receiving at tick 380: the sheet asks again, its weather goes back to its own on tick 381 as one
+      // recorded hand-back, and Amsterdam's 05:00 and 06:00 updates do not cross. Declining after records nothing more.
       await sheet.getByRole("button", { name: "Stop receiving" }).click();
       await page.locator('[data-link-sheet="request"]').waitFor();
       assert.deepEqual((await stored()).allows, {});
@@ -156,14 +168,19 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await page.locator('[data-link-sheet="setup"]').waitFor();
       await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
       await leaveBuild(page);
-      assert.deepEqual(await stored(), { links: [], allows: {}, received: {} });
+      assert.deepEqual([(await stored()).links, (await stored()).allows, (await stored()).received], [[], {}, {}]);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
       await playToTick(page, 625);
-      assert.deepEqual(await receipts(page, 605), [`link ${link.id} t361`]);
+      const history = [`link ${link.id} t361`, `link ${link.id} local stopped r380`];
+      assert.deepEqual(await receipts(page, 605), history);
+      // Berlin keeps the span it played, accepted at tick 130 and stopped at 380, so its run replays the same.
+      assert.deepEqual((await stored()).runs, { [berlin.id]: [{ link: link.id, source: amsterdam.id, every: 60, from: 32.5, until: 95, cause: "stopped" }] });
+      // After a reload Berlin's run holds that history once and records nothing new.
       await page.reload();
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
       await playToTick(page, 865);
-      assert.deepEqual((await receipts(page, 845)).filter((receipt) => receipt !== `link ${link.id} t361`), []);
+      const after = await receipts(page, 845);
+      assert.ok(after.every((row) => history.includes(row)) && new Set(after).size === after.length, after.join());
       assert.deepEqual(errors, []);
     } finally {
       await page.close();

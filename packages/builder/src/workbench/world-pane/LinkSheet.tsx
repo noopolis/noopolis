@@ -20,11 +20,12 @@ const SPEEDS: readonly LinkEvery[] = [15, 60, 360];
 // A world can receive weather when it plays a city with its weather on: teams and organizations have none.
 const hasWeather = (world: Society): boolean => cityEnvironment(world) && world.liveSession?.weather !== false;
 
-function useSchedule(source: Society, every: LinkEvery): LinkSchedule | null | undefined {
+function useSchedule(source: Society | undefined, every: LinkEvery): LinkSchedule | null | undefined {
   const [schedule, setSchedule] = React.useState<LinkSchedule | null | undefined>(undefined);
   React.useEffect(() => {
     let open = true;
     setSchedule(undefined);
+    if (!source) { setSchedule(null); return; }
     void linkSchedule(source, every).then((value) => { if (open) setSchedule(value); }, () => { if (open) setSchedule(null); });
     return () => { open = false; };
   }, [source, every]);
@@ -99,22 +100,26 @@ function Setup({ project, worlds }: { project: Society; worlds: readonly Society
   </>;
 }
 
-// What the receiver got last, as its own clock played it and published it; never the sender's own tick, which runs apart.
-function Sent({ project, link, target, schedule, receipt }: { project: Society; link: WorldLink; target: string; schedule: LinkSchedule | null | undefined;
-  receipt: LinkReceipt | undefined }): React.JSX.Element {
-  if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {project.name} weather</em></div>;
+// The update the receiver applied last and the next one due, read from what the receiver published. The link computes
+// the sender's weather from its weather schedule on the receiver's clock: the sender's live run plays apart and may
+// stand paused, so the sender's own clock time is said apart from the reading's.
+function Applied({ sender, link, receiver, schedule, receipt, here }: { sender: Society | undefined; link: WorldLink; receiver: string;
+  schedule: LinkSchedule | null | undefined; receipt: LinkReceipt | undefined; here: "sender" | "receiver" }): React.JSX.Element {
+  const live = React.useSyncExternalStore(subscribeSessionStats, () => (sender ? getSessionStats(sender).simTime : "--:--"));
+  const name = sender?.name ?? "The sender";
+  if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {name} weather schedule</em></div>;
   const index = receipt && schedule ? schedule.deliveries.findIndex((delivery) => delivery.sourceTick === receipt.sourceTick) : -1;
   const last = schedule?.deliveries[index], next = schedule?.deliveries[index + 1];
   if (!schedule || !receipt || !last) {
-    return <div className="v33-link-update" data-link-update="waiting"><div><em>No update received yet</em>
-      <small>{target} gets its first update on its own clock once it plays with the link allowed</small></div></div>;
+    return <div className="v33-link-update" data-link-update="waiting"><div><em>No update applied yet</em>
+      <small>{receiver} applies the first one on its own clock once it plays with the link allowed</small></div></div>;
   }
   const wind = windFrom(last.values), temperature = degrees(last.values), at = (minute: number): string => formatSimClock(schedule.start + minute);
-  return <div className="v33-link-update" data-link-update="sent" data-link-rule={receipt.rule} data-source-tick={receipt.sourceTick}>
+  return <div className="v33-link-update" data-link-update="applied" data-link-rule={receipt.rule} data-source-tick={receipt.sourceTick}>
     <div>
-      <em>Last sent · {at(last.minute)}</em>
-      <small>Reads {project.name} weather · {next ? `Next update ${at(next.minute)}` : `Link covers the first ${Math.round(schedule.deliveries.length * link.every / 1440) || 1} days`}</small>
-      <b>{wind ?? "Calm"} wind sent to {target}</b>
+      <em data-link-applied>Applied in {receiver} · {formatSimClock(receipt.appliedAt)} {receiver} time</em>
+      <small data-link-computed>Computed {name} weather for {at(last.minute)} · {next ? `Next computed for ${at(next.minute)}` : `Schedule covers the first ${Math.round(schedule.deliveries.length * link.every / 1440) || 1} days`}</small>
+      <b>{wind ?? "Calm"} wind · {here === "sender" ? `${name} live clock ${live}, not read by the link` : `From ${name} weather schedule, not its live run`}</b>
     </div>
     {temperature && <strong data-link-temperature>{temperature}</strong>}
   </div>;
@@ -128,7 +133,7 @@ function Active({ project, link, target, where, allowed, receipt }: { project: S
       <span>{paused ? `Link paused · ${target} keeps its own weather` : allowed ? `Link active · Sending ${EVERY_WORD[link.every]} weather to ${target}`
         : `Waiting for ${target} to accept · No weather crosses yet`}</span></div>
     <Route from={project.name} every={link.every} to={where ? `${target} · ${where}` : target} />
-    <Sent project={project} link={link} target={target} schedule={schedule} receipt={allowed ? receipt : undefined} />
+    <Applied sender={project} link={link} receiver={target} schedule={schedule} receipt={allowed ? receipt : undefined} here="sender" />
     <div className="v33-link-row"><Icon name="check" /><span><b>One-way weather only</b><small>{target} cannot change anything in {project.name}</small></span></div>
     <div className="v33-link-row"><Icon name="check" /><span><b>{target} decides</b><small>Only {target} can allow or stop receiving</small></span></div>
     <footer>
@@ -138,8 +143,9 @@ function Active({ project, link, target, where, allowed, receipt }: { project: S
   </>;
 }
 
-function Receiving({ project, link, source, where, allowed }: { project: Society; link: WorldLink; source: string; where?: string | undefined; allowed: boolean }): React.JSX.Element {
-  const paused = link.state === "paused";
+function Receiving({ project, link, source, sender, where, allowed, receipt }: { project: Society; link: WorldLink; source: string; sender: Society | undefined;
+  where?: string | undefined; allowed: boolean; receipt: LinkReceipt | undefined }): React.JSX.Element {
+  const paused = link.state === "paused", schedule = useSchedule(allowed ? sender : undefined, link.every);
   if (!allowed) {
     return <>
       <div className="v33-link-status" data-link-state="request"><Icon name="clock" />
@@ -157,6 +163,7 @@ function Receiving({ project, link, source, where, allowed }: { project: Society
     <div className="v33-link-status" data-link-state={link.state}><Icon name={paused ? "clock" : "check"} />
       <span>{paused ? `Link paused by ${source} · ${project.name} keeps its own weather` : `Receiving ${EVERY_WORD[link.every]} weather from ${source}`}</span></div>
     <Route from={where ? `${source} · ${where}` : source} every={link.every} to={project.name} />
+    <Applied sender={sender} link={link} receiver={project.name} schedule={schedule} receipt={receipt} here="receiver" />
     <div className="v33-link-row"><Icon name="check" /><span><b>Weather only</b><small>{project.name} cannot change anything in {source}. Each update shows in Events.</small></span></div>
     <div className="v33-link-row"><Icon name="check" /><span><b>Separate memories & clocks</b><small>Each city runs on its own schedule</small></span></div>
     <footer>
@@ -196,7 +203,8 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
       </header>
       <div className="v33-sys-body">
         {sending ? <Active project={project} link={sending} target={name(sending.target)} where={where} allowed={allowed} receipt={state.received[sending.id]} />
-          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} where={where} allowed={allowed} />
+          : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)}
+            sender={worlds.find((world) => world.id === receiving.source)} where={where} allowed={allowed} receipt={state.received[receiving.id]} />
           : <Setup project={project} worlds={worlds.filter((world) => world.id !== project.id && hasWeather(world))} />}
       </div>
     </section>

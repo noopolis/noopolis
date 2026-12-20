@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { chaseMove, chaseTarget } from "./live-handover.ts";
+import { chaseMove, chaseTarget, ownTickRules } from "./live-handover.ts";
 
 test("the clock steps its own world until the session catching up waits at its next tick, then takes it", () => {
   assert.equal(chaseMove(100, null), "step", "still catching up: the clock does not wait");
@@ -51,4 +51,15 @@ test("a slow opening cannot send the crowd hundreds of ticks into the future", (
   const live = 26, behind = live - 12;
   assert.ok(chaseTarget(live, true, 15 / 12, behind) <= live + 1 + 2 * behind);
   assert.equal(chaseTarget(live, false, 15 / 12, behind), live);
+});
+
+test("the frame a catch-up takes over with keeps only the rules fired on its own tick", () => {
+  // A coarse chunk from tick 128 to 156 fired a weather receipt at tick 140 (sim second 2100); the clock showed it then.
+  const events = [
+    { kind: "rule.fired", sim_time: 2100, actor: "link_w1_t140" },
+    { kind: "rule.fired", sim_time: 2340, actor: "link_w1_local_stopped_r155" },
+    { kind: "transmission.delivered", sim_time: 2000 },
+  ];
+  assert.deepEqual(ownTickRules({ type: "frame", simTime: 2340, events }).events, events.slice(1));
+  assert.deepEqual(ownTickRules({ type: "frame", events }).events, events, "no clock time: kept as sent");
 });

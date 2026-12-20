@@ -19,18 +19,17 @@ export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion:
 // weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
 export function usePreparedSession(world: Society, revision: number): { prepared: PreparedInput | null; compiling: boolean } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
-  const played = React.useRef<string | null>(null), took = React.useRef(""), link = useIncomingLink(world.id);
+  const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
   React.useEffect(() => {
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
     const early = played.current === world.id ? undefined : (input: PreparedInput): void => { if (open) setPrepared(input); };
-    // A link that starts while this world plays starts at its next update; an edit keeps the link as it started.
-    const starts = played.current === world.id && !!link && took.current !== link;
+    // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
+    const starts = played.current === world.id;
     void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
       if (!open) return;
       played.current = world.id;
-      took.current = link;
       setPrepared(input);
       setCompiling(false);
       done();
