@@ -1,0 +1,58 @@
+// What a What if setup asks arm B to change, and the sentence the setup shows for it. Times are clock times after the
+// moment; a setting (a credit limit) or a bulletin may start later than the moment, by a delay the setup offers only
+// inside the window.
+import { clockTime, type Team } from "@noopolis/model";
+import type { BranchChange } from "../../simulation/live/index.ts";
+
+export type Kind = "staff" | "close" | "home" | "credit" | "message";
+
+export const hhmm = (minute: number): string => clockTime(((Math.round(minute) % 1440) + 1440) % 1440);
+export const later = (minute: number, by: number): string => hhmm(Math.ceil((minute + by) / 5) * 5);
+
+/** The delays a setting or bulletin may start after, in minutes, that fall inside a window of `window` minutes. */
+export function delays(kind: Kind, window: number): number[] {
+  const all = kind === "message" ? [5, 15, 30, 60] : kind === "credit" ? [0, 15, 30, 60] : [];
+  return all.filter((after) => after < window);
+}
+
+export interface ChangeInput { kind: Kind; team: Team; person: string; minute: number; until: string; credit: number; after: number; text: string }
+
+export const BULLETIN_SENDER = "City newsroom";
+export const BULLETIN_MINUTES = 5;
+
+export function changeFor({ kind, team, person, minute, until, credit, after, text }: ChangeInput): BranchChange {
+  if (kind === "credit") return { kind: "credit", limit: credit, ...(after > 0 && { after }) };
+  if (kind === "message") return { kind: "message", text: text.trim(), sender: BULLETIN_SENDER, after, minutes: BULLETIN_MINUTES };
+  if (kind === "staff") return { kind: "staff", person, place: team.id, start: later(minute, 5), end: until };
+  const from = later(minute, 15);
+  return kind === "close"
+    ? { kind: "rule", rule: { id: "what-if-closed", title: team.name + " closes", attributes: [], deontic: "must-not", aim: "enter " + team.name,
+      conditions: "from " + from + " to " + until, orElse: "", effect: { kind: "closed", place: team.id, days: [], from, to: until } } }
+    : { kind: "rule", rule: { id: "what-if-home", title: "Everyone home", attributes: [], deontic: "must", aim: "stay home",
+      conditions: "from " + from + " to " + until, orElse: "", effect: { kind: "home", from, to: until } } };
+}
+
+/** The short name of arm B's change, for the arm card and the summary. */
+export function activeLabel(kind: Kind, team: Team, name: string, credit: number, after: number): string {
+  const from = after > 0 ? " from " + after + " min on" : "";
+  if (kind === "staff") return "+ " + (name || "a worker");
+  if (kind === "close") return team.name + " closes";
+  if (kind === "home") return "Everyone home";
+  if (kind === "credit") return "Credit limit " + credit + from;
+  return "City TV bulletin in " + after + " min";
+}
+
+/** What arm B does, in one sentence, and what both arms share. */
+export function describe(input: ChangeInput, name: string, shared: number | null): string {
+  const both = shared === null ? "" : " Both arms open with every credit limit at " + shared + ".";
+  return arm(input, name) + both;
+}
+
+function arm({ kind, team, minute, until, credit, after }: ChangeInput, name: string): string {
+  if (kind === "credit") return "Arm B: every person's credit card limit is " + credit + (after > 0 ? " from " + later(minute, after) + ", once, " + after + " minutes after the moment." : " from now on.");
+  if (kind === "message") return "Arm B: City TV airs your bulletin at " + hhmm(Math.ceil(minute + after)) + " for " + BULLETIN_MINUTES + " minutes, to every home. "
+    + "Who was home while it aired is measured. Arms run no minds, so nobody reposts it and reposts are not measured.";
+  if (kind === "staff") return "Arm B: " + name + " walks to " + team.name + " at " + later(minute, 5) + " and works until " + until + ".";
+  if (kind === "close") return "Arm B: a rule enacted now shuts " + team.name + " from " + later(minute, 15) + " to " + until + ". People get the rule's usual time to leave.";
+  return "Arm B: a rule enacted now keeps everyone home from " + later(minute, 15) + " to " + until + ". People set off home before it starts.";
+}
