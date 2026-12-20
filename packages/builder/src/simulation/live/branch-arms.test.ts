@@ -36,3 +36,10 @@ test("a branch whose arm A does not rebuild the paused frame, or whose B parts b
   assert.match(branchResult(plan, jobs, [ticks(8), ticks(8), early], 0, paused).refused ?? "", /reached before the moment \(tick 1\)/);
   assert.equal(branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0).moment, "unchecked", "no paused frame to hold it to");
 });
+
+test("each arm's readings for the Instruments cover only the window both arms reached", () => {
+  const jobs = [job("A"), job("control"), job("B")];
+  const { readings } = branchResult(plan, jobs, [ticks(8), ticks(8), ticks(5)], 0).trials[0]!;
+  assert.deepEqual([readings.a.map((r) => r.tick), readings.b.map((r) => r.tick)], [[3, 4], [3, 4]], "B stopped after tick 4, so A's ticks 5 to 7 are left out");
+  assert.deepEqual(branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0).trials[0]!.readings.a.map((r) => r.tick), [3, 4, 5, 6, 7]);
+});

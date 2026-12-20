@@ -6,7 +6,7 @@ import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
 import { trialSeed, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
-import { traceArm, type ArmTrace } from "./branch-trace.ts";
+import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
 
 export interface BranchEngine { createSession(input: SessionInput): LiveSession }
@@ -25,7 +25,13 @@ export interface BranchArms {
   money?: LiveMoney;
 }
 
-export interface BranchTrial { seed: string | undefined; comparison: BranchComparison; sales?: { a: ArmSales; b: ArmSales; comparison: SalesComparison } }
+export interface BranchTrial {
+  seed: string | undefined;
+  comparison: BranchComparison;
+  sales?: { a: ArmSales; b: ArmSales; comparison: SalesComparison };
+  /** Each arm's observations at the watched place over the ticks both arms reached, for the Instruments to read. */
+  readings: { a: ArmReading[]; b: ArmReading[] };
+}
 
 export interface BranchResult {
   plan: BranchPlan;
@@ -90,7 +96,9 @@ export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: 
     if (!a || !b) continue;
     const comparison = compareArms(a, b, plan.at, plan.window), end = plan.at + comparison.coverage.shared;
     const sales = a.sales && b.sales && { a: clipSales(a.sales, end), b: clipSales(b.sales, end) };
-    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, ...(sales && { sales: { ...sales, comparison: compareSales(sales.a, sales.b, plan.place) } }) });
+    const matched = (trace: ArmTrace): ArmReading[] => trace.readings.filter((reading) => reading.tick >= plan.at && reading.tick < end);
+    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, readings: { a: matched(a), b: matched(b) },
+      ...(sales && { sales: { ...sales, comparison: compareSales(sales.a, sales.b, plan.place) } }) });
   }
   const a = find(0, "A"), again = find(0, "control");
   const sameSales = a?.sales && again?.sales && JSON.stringify(a.sales) === JSON.stringify(again.sales);
