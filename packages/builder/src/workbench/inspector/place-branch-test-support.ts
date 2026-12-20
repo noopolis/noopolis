@@ -58,6 +58,8 @@ export async function step(page: Page, id: "moment" | "arms" | "measure"): Promi
   await page.locator(`#inspector [data-v33-branch-step="${id}"][aria-current="step"]`).waitFor();
 }
 export async function openWhatIf(page: Page): Promise<void> {
+  // The sheet can still be open from before a reset; its tab then is already the What if.
+  if (await page.locator('#inspector[data-v33-view="whatif"]').isVisible()) return;
   await page.locator('[data-v33-tool="find"]').click();
   const find = page.locator(".v33-tool-dock-find");
   await find.getByRole("searchbox").fill("Brewed Awakening");
