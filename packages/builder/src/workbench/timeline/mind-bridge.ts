@@ -37,6 +37,9 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
         ...(agent.vehicleId && stops.get(agent.vehicleId) && { stop: stops.get(agent.vehicleId) as string }),
       } }),
     }));
+    // How each person is doing, for the Measure instruments (mood and health): only these two numbers.
+    const vitals = output.frame.vitals && Object.fromEntries(Object.entries(output.frame.vitals).map(([id, v]) => [id, { mood: v.mood, energy: v.energy }]));
+    const tickMinutes = input.minutesPerTick;
     // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.
     const sky = output.frame.weather;
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
@@ -44,8 +47,17 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     // from the session's clock.
     const moment = civicMoment(input.settings.startMinute + output.frame.tick * (input.minutesPerTick ?? 1 / 60));
     const civic = (project.civics || groupMeetings(project).length > 0) && civicView(project, moment, (rule) => ruleSentence(rule, civicRoles(project)));
-    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, moment,
-      ...(weather && { weather }), ...(civic && { civic }) } }));
+    // The whole sky for the weather office's forecast pages (world pane), apart from what minds see: every reading, the
+    // daylight level and the clock's day and minute.
+    const light = output.frame.daylight?.light;
+    if (sky) window.dispatchEvent(new CustomEvent("noopolis-live-sky", { detail: { projectId, tick: output.frame.tick, moment, weather: sky, ...(light !== undefined && { light }) } }));
+    const tick = output.frame.tick, time = frameTime(output, input) ?? "";
+    const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, agents, transit, moment,
+      ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
+    // A panel that opens after the frame (the Systems camera wall) asks for the newest one, so a paused world still shows.
+    send();
+    window.addEventListener("noopolis-live-frame-request", send);
+    return () => window.removeEventListener("noopolis-live-frame-request", send);
   }, [output, input, projectId, transit, asleep]);
 }
 

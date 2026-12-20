@@ -1,0 +1,60 @@
+/* V33 weather office and newsroom pages (Design-Board v33 weather, ancient, forecast, news, announcer, comparison and
+   the forecast accuracy evidence), inside the Systems panel: method choice, drawings, quotes, the issue clock, the two
+   method cards and a footer action. */
+.v33-forecast-panel { max-height: calc(100% - 120px); }
+.v33-fc-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-fc-choice button { min-height: 44px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+.v33-fc-choice button[aria-pressed="true"] { border-color: var(--v33-line); background: var(--v33-raised); font-weight: var(--weight-strong); }
+.v33-fc-art { position: relative; display: flex; align-items: center; min-height: 120px; border-radius: var(--radius-md); overflow: hidden; }
+.v33-fc-art svg { display: block; height: 116px; }
+.v33-fc-art[data-method="ancient"] { background: linear-gradient(90deg, var(--v33-tile-amber-bg), var(--v33-art-ground-deep)); }
+.v33-fc-art[data-method="modern"] { background: var(--v33-tile-blue-bg); }
+.v33-fc-art[data-method="modern"] svg { width: 100%; }
+.v33-fc-art strong { display: grid; gap: var(--space-2); margin: 0 var(--space-6) 0 auto; font-size: var(--text-xl); font-weight: var(--weight-strong); }
+.v33-fc-art strong small { font-size: var(--text-label); font-weight: var(--weight-book); }
+.v33-fc-vane { fill: none; stroke: var(--v33-tile-amber-ink); stroke-width: 2; }
+.v33-fc-arrow { stroke-width: 4; stroke-linecap: round; }
+.v33-fc-reach { fill: var(--v33-tile-blue-ink); fill-opacity: .17; stroke: var(--v33-tile-blue-ink); stroke-dasharray: 4 4; }
+.v33-fc-station { fill: var(--v33-tile-blue-ink); stroke: var(--v33-ink); stroke-width: 2; }
+.v33-fc-art text { fill: var(--v33-ink); font-size: var(--text-label); }
+.v33-fc-art text.v33-fc-station-label { fill: var(--v33-muted); font-size: var(--text-sm); }
+.v33-fc-quote { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-fc-quote strong { font-size: var(--text-sheet); font-weight: var(--weight-strong); line-height: 1.35; }
+.v33-fc-quote small { color: var(--v33-ink); font-size: var(--text-label); }
+.v33-fc-plot { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-fc-plot strong { font-size: var(--text-xl); font-weight: var(--weight-strong); }
+.v33-fc-chart { display: block; width: 100%; height: auto; }
+.v33-fc-chart text { fill: var(--v33-muted); font-size: var(--text-sm); }
+.v33-fc-grid { stroke: var(--v33-line); }
+.v33-fc-bar { fill: var(--v33-tile-blue-ink); }
+.v33-fc-observed { stroke: var(--v33-tile-amber-ink); stroke-width: 2; stroke-dasharray: 3 2; }
+.v33-fc-clock { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: var(--space-2) 0; text-align: center; }
+.v33-fc-clock::before { content: ""; position: absolute; left: 16.6%; right: 16.6%; top: 37px; height: 1px; background: var(--v33-tile-blue-ink); }
+.v33-fc-clock div { position: relative; display: grid; gap: 22px; }
+.v33-fc-clock div::after { content: ""; position: absolute; left: calc(50% - 4px); top: 33px; width: 8px; height: 8px; border-radius: 50%; background: var(--v33-tile-blue-ink); }
+.v33-fc-clock b { color: var(--v33-tile-amber-ink); font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-fc-clock span { font-size: var(--text-label); }
+.v33-fc-methods { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.v33-fc-methods button { display: grid; gap: 4px; justify-items: start; min-height: 116px; padding: var(--space-3) var(--space-4) var(--space-3) 48px; border: 0; border-radius: var(--radius-md); color: var(--v33-ink); font: inherit; text-align: left; cursor: pointer; }
+.v33-fc-methods [data-method="ancient"] { background: linear-gradient(135deg, var(--v33-tile-amber-bg), var(--v33-art-ground-deep)); }
+.v33-fc-methods [data-method="modern"] { background: linear-gradient(135deg, var(--v33-tile-blue-bg), var(--v33-art-ground-deep)); }
+.v33-fc-methods b { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-fc-methods b .icon { width: 12px; height: 12px; }
+.v33-fc-methods span, .v33-fc-methods small { font-size: var(--text-label); }
+.v33-fc-methods strong { font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33-fc-feed { position: relative; display: grid; align-content: space-between; min-height: 180px; padding: var(--space-2) var(--space-3) var(--space-4); border-radius: var(--radius-md); overflow: hidden; }
+.v33-fc-feed i { position: absolute; inset: 0; background: url("../src/assets/build-sky.webp") center / cover; }
+.v33-fc-feed i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, var(--v33-photo-veil)); }
+.v33-fc-feed b, .v33-fc-feed strong { position: relative; }
+.v33-fc-feed b { justify-self: start; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--v33-art-band); font-size: var(--text-sm); font-weight: var(--weight-strong); }
+.v33-fc-feed strong { color: var(--v33-photo-ink); font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33-fc-note { padding: 0 var(--space-1); }
+.v33-fc-wait { margin: 0; padding: var(--space-3); border: 1px dashed var(--v33-line); border-radius: var(--radius-md); color: var(--v33-muted); font-size: var(--text-label); }
+.v33-fc-footer { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--v33-line); }
+.v33-fc-cta { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--v33-cta-bg); color: var(--v33-cta-ink); font: inherit; font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer; }
+.v33-fc-cta .icon { width: 16px; height: 16px; }
+.v33-fc-cta:disabled { cursor: default; opacity: .6; }
+@media (max-width: 700px) {
+  .v33-forecast-panel { max-height: calc(100% - 220px); }
+  .v33-fc-methods button { padding-left: var(--space-8); min-height: 110px; }
+}
