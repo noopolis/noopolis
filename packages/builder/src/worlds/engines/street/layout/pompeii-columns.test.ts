@@ -51,7 +51,10 @@ test("records name what Mau does not give or what AD 79 changed: Isis, Basilica 
   assert.match(fortuna.repairs, /not been rebuilt/);
   assert.equal(court.status, "attested");
   assert.match(court.uncertainty, /Choice recorded/);
-  assert.match(court.uncertainty, /Corinthian/);
+  assert.match(court.repairs, /earthquake/);
+  assert.doesNotMatch(court.repairs, /AD 79/);
+  assert.equal(court.look.capitalOrder, "corinthian");
+  assert.ok(court.look.capital && court.look.stucco, "stucco coat and a painted recast capital, not marble");
 });
 
 test("the Faun houses its orders as Mau gives them: Tuscan atrium, Corinthian tetrastyle, Ionic then Doric peristyle", () => {

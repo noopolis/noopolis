@@ -15,6 +15,9 @@ export interface ColumnLook {
   // A coat of stucco over the shaft, and paint on its lower third.
   stucco?: Material;
   lower?: Material;
+  // A capital recast in stucco: its paint, and the order whose form it was moulded to resemble (Apollo court, Mau X).
+  capital?: Material;
+  capitalOrder?: AncientOrder;
   // A foot: the Attic base (Ionic, Corinthian) or the Tuscan base. The Greek Doric has none.
   base: boolean;
 }

@@ -79,7 +79,7 @@ function fineColumn(m: CitySolids, x: number, y: number, z: number, r0: number, 
   const rAt = (yy: number): number => r + (rTop - r) * ((yy - y0) / shaftH);
   if (y1 > y0) section(m, x, z, y0, y1, r, rAt(y1), 0, look.lower ?? coat);
   section(m, x, z, y1, y2, rAt(y1), rTop, look.flutes, coat);
-  capital(m, order, x, y2, z, rTop, r, capH, cap, yaw);
+  capital(m, look.capitalOrder ?? order, x, y2, z, rTop, r, capH, look.capital ?? cap, yaw);
 }
 
 // The plain stand-in: a ten-sided shaft in the coat's colour (the painted foot kept), a bell and an abacus, all inside the
@@ -92,8 +92,9 @@ function plainColumn(m: CitySolids, x: number, y: number, z: number, r0: number,
   const y1 = y0 + shaftH * foot;
   if (foot > 0) lathe(m, x, z, [[r * k, y0], [rAt(y1) * k, y1]], 10, look.lower ?? coat);
   lathe(m, x, z, [[rAt(y1) * k, y1], [rTop * k, y2]], 10, coat);
-  lathe(m, x, z, [[rTop * k, y2], [r * (order === "ionic" ? 1.05 : order === "corinthian" ? 1.12 : 1.16) * k, y2 + capH * .66]], 8, cap);
-  m.box(x, y2 + capH * .66, z, r * 2.1 * k, capH * .32, r * 2.1 * k, cap, yaw);
+  const form = look.capitalOrder ?? order, paint = look.capital ?? cap;
+  lathe(m, x, z, [[rTop * k, y2], [r * (form === "ionic" ? 1.05 : form === "corinthian" ? 1.12 : 1.16) * k, y2 + capH * .66]], 8, paint);
+  m.box(x, y2 + capH * .66, z, r * 2.1 * k, capH * .32, r * 2.1 * k, paint, yaw);
 }
 
 /** One column in the active style. `r`, `h` and `y` are in the caller's units; the shaft is thinned or thickened toward its Vitruvian ratio.
