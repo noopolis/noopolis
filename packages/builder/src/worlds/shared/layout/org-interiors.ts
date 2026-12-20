@@ -2,6 +2,7 @@
 // and their interior furniture for workplace buildings.
 import type { MeshSink } from "./city-solids.ts";
 import { isVisitorVenueUse } from "./venue-programs.ts";
+import { OPS_DESK, RECEPTION_DESK } from "./fixture-ids.ts";
 import { fitFixture, kitAt, kitChair, kitFridge } from "./kit-furnish.ts";
 
 export const ORG_ROOM_TYPES = ["meeting", "breakroom", "reception", "ops"] as const;
@@ -65,8 +66,8 @@ export function orgSpecializedRooms(place: OrgPlaceInput): OrgRoomSpec[] {
   return rooms;
 }
 
-export function pottedPlant(m: MeshSink, x: number, z: number, size = 0.92): void {
-  if (kitAt(m, "plant", x, z, Math.PI / 2, { scale: [size, size, size] })) return;
+export function pottedPlant(m: MeshSink, x: number, z: number, size = 0.92, id?: string): void {
+  if (kitAt(m, "plant", x, z, Math.PI / 2, { scale: [size, size, size], ...(id && { id }) })) return;
   m.box(x, 0.14, z, 0.42 * size, 0.4 * size, 0.42 * size, "#c48c6e");
   m.crown(x, 0.46 * size, z, 0.37 * size, 0.66 * size, "#74a080");
 }
@@ -165,7 +166,7 @@ function receptionRoom(m: MeshSink, x: number, z: number, far: number): void {
 
   // Reception counter facing the entrance.
   const counterZ = z - 0.62;
-  if (fitFixture(m, "counter", x - .2, .14, counterZ, 3.26, 1.06, .92)) {
+  if (fitFixture(m, "counter", x - .2, .14, counterZ, 3.26, 1.06, .92, undefined, undefined, RECEPTION_DESK)) {
     fitFixture(m, "monitor", x - .65, 1.2, counterZ - .06, .64, .38, .32, -Math.PI / 2);
     fitFixture(m, "table-lamp", x + .68, 1.2, counterZ + .08, .34, .44, .26);
   } else {
@@ -227,7 +228,7 @@ function opsRoom(m: MeshSink, x: number, z: number, far: number): void {
 
   // Central ops monitoring console with dual displays and operator seat.
   const cz = z + 0.82;
-  if (fitFixture(m, "desk", x, .15, cz, 2.46, .83, .92)) {
+  if (fitFixture(m, "desk", x, .15, cz, 2.46, .83, .92, undefined, undefined, OPS_DESK)) {
     for (const side of [-1, 1]) fitFixture(m, "monitor", x + side * .56, .98, cz - .16, .86, .48, .4);
   } else {
     m.box(x, 0.15, cz, 2.35, 0.74, 0.84, "#5d6b6e");

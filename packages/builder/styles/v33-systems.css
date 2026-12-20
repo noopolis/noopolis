@@ -2,7 +2,7 @@
    cards with the board's own card imagery, and field rows. On phones it sits above the playback bar. */
 .v33-systems-panel {
   position: absolute; z-index: 30; top: var(--w33-edge, 16px); right: var(--w33-edge, 16px);
-  width: min(422px, calc(100% - 2 * var(--w33-edge, 16px))); max-height: calc(100% - 200px); display: flex; flex-direction: column;
+  width: min(422px, calc(100% - 2 * var(--w33-edge, 16px))); max-height: calc(100% - 104px); display: flex; flex-direction: column;
   border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet, var(--surface-panel)); color: var(--v33-ink, var(--ink-strong));
   box-shadow: var(--v33-sheet-shadow); overflow: hidden;
 }
@@ -109,9 +109,19 @@ html[data-camera-focus] :not(.v33-cam-render) > .orbit-pane > .world-hud { displ
 .v33-cam-map-block { fill: var(--v33-art-bar); opacity: .7; }
 .v33-cam-map-building { fill: var(--v33-art-bar); stroke: var(--v33-art-cloud); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .85; }
 .v33-cam-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 2px solid var(--v33-art-cloud); border-radius: var(--radius-pill, 50%); background: var(--v33-art-band); color: var(--v33-art-cloud); font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer; }
+/* The direction a camera looks, a wedge from its pin toward where its lens points; the pin stands on top. */
+.v33-cam-cone { position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; background: var(--v33-tile-green-ink); opacity: .8; clip-path: polygon(50% 50%, 14% 0, 86% 0); pointer-events: none; }
+.v33-cam-cone[data-active="false"] { background: var(--v33-art-none); opacity: .75; }
 .v33-cam-pin[data-active="false"] { border-color: var(--v33-art-none); color: var(--v33-art-none); }
 .v33-cam-pin[aria-pressed="true"] { border-color: var(--v33-tile-green-ink); }
 .v33-cam-slot:first-child:nth-last-child(n + 3) { grid-column: 1 / -1; }
+/* The wide first tile gives up height so the wall's Detail and Who can watch rows stay in the first view. */
+@media (min-width: 701px) {
+  .v33-cam-slot:first-child:nth-last-child(n + 3) .v33-cam-picture { aspect-ratio: 100 / 32; }
+}
+@media (min-width: 701px) and (max-height: 860px) {
+  .v33-cam-slot:first-child:nth-last-child(n + 3) .v33-cam-picture { aspect-ratio: 100 / 26; }
+}
 .v33-cam-time, .v33-cam-tag { position: absolute; z-index: 1; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--v33-art-ground); color: var(--v33-art-cloud); font-size: var(--text-tag); font-weight: var(--weight-strong); }
 .v33-cam-time { top: var(--space-1); left: var(--space-1); display: inline-flex; align-items: center; gap: var(--space-1); }
 .v33-cam-time::before { content: ""; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--v33-tile-green-ink); }

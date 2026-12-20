@@ -18,9 +18,9 @@ const size = (name: FixtureName): readonly number[] => fixtureSheet(name).size;
 const floorAt = (x: number, z: number, y = 0): Point3 => [x, FLOOR + y, z];
 
 export function fitFixture(m: MeshSink, name: FixtureName, x: number, y: number, z: number, width: number, height: number,
-  depth: number, heading = UP, colors?: Readonly<Record<string, string>>): boolean {
+  depth: number, heading = UP, colors?: Readonly<Record<string, string>>, id?: string): boolean {
   const [wide, high, deep] = size(name);
-  return placeFixture(m, name, [x, y, z], heading, { scale: [width / wide!, height / high!, depth / deep!], ...(colors && { colors }) });
+  return placeFixture(m, name, [x, y, z], heading, { scale: [width / wide!, height / high!, depth / deep!], ...(colors && { colors }), ...(id && { id }) });
 }
 
 /** A kit fixture on the floor at (x, z), lifted by y. */

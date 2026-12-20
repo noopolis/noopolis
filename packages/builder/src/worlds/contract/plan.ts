@@ -2,7 +2,7 @@
 // and the chosen places at their real position in that layout. The same scene the layout preview projects, so the
 // pins stand where the street view draws the places. Null until a real-map world's layout has arrived.
 import { sceneLayout, type Society } from "@noopolis/model";
-import { cityOfProject, loadStreetData, projectMap, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
+import { cityOfProject, frontageYaw, lensHeading, loadStreetData, projectMap, streetDataReady, streetLayoutHeavy, streetSceneModel } from "../engines/street/layout/index.ts";
 
 export interface PlanBox { x0: number; z0: number; x1: number; z1: number }
 export interface WorldPlan {
@@ -10,7 +10,7 @@ export interface WorldPlan {
   bounds: readonly [number, number, number, number];
   boxes: PlanBox[];
   /** Where each requested place stands in the layout; places the layout does not hold are left out. */
-  marks: { id: string; x: number; z: number }[];
+  marks: { id: string; x: number; z: number; /** The plan direction a camera there looks along, from the building's entrance side; absent when the footprint does not say. */ facing?: readonly [number, number] }[];
   /** The real city's named districts as outlines in the same plane; empty off a real map. */
   districts: { id: string; name: string; ring: readonly (readonly [number, number])[]; at: readonly [number, number] }[];
   /** The window a map of the places should show: the places with room around them, inside the bounds. */
@@ -59,7 +59,10 @@ export function worldPlan(project: Society, ids: readonly string[]): WorldPlan |
   for (const [id, { min, max }] of scene.mesh.owners) {
     const [x0 = 0, , z0 = 0] = min, [x1 = 0, , z1 = 0] = max;
     if (!Number.isFinite(x0 + x1 + z0 + z1)) continue;
-    if (wanted.has(id)) marks.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
+    if (wanted.has(id)) {
+      const building = scene.buildings.get(id), yaw = building && frontageYaw(building);
+      marks.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, ...(yaw !== undefined && { facing: lensHeading(yaw) }) });
+    }
     else if ((x1 - x0) * (z1 - z0) <= area * 0.01 && boxes.length < MAX_BOXES) boxes.push({ x0, z0, x1, z1 });
   }
   const districts = (cityOfProject(project)?.areas ?? []).filter((area) => area.role === "district" && area.ring.length >= 3)

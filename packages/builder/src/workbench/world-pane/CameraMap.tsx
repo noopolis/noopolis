@@ -24,8 +24,12 @@ export function CameraMap({ project, cameras, selected, onSelect }: { project: S
         const mark = plan.marks.find((entry) => entry.id === camera.placeId);
         if (!mark) return null;
         return (
-          <button key={camera.id} type="button" className="v33-cam-pin" data-pin={camera.id} data-active={camera.active} aria-pressed={selected === camera.id}
+          <React.Fragment key={camera.id}>
+          {mark.facing && <span className="v33-cam-cone" data-cone={camera.id} data-active={camera.active} data-facing={mark.facing.map((n) => n.toFixed(2)).join(" ")}
+            style={{ ...at(mark.x, mark.z), rotate: `${Math.atan2(mark.facing[0], mark.facing[1])}rad` }} />}
+          <button type="button" className="v33-cam-pin" data-pin={camera.id} data-active={camera.active} aria-pressed={selected === camera.id}
             aria-label={`${index + 1}, ${camera.name}`} style={at(mark.x, mark.z)} onClick={() => onSelect(camera.id)}>{index + 1}</button>
+          </React.Fragment>
         );
       })}
     </div>

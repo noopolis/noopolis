@@ -23,6 +23,7 @@ function station() {
   addCamera(society, "herengracht-bank", "Bank");
   addCamera(society, "stadhuis", "City hall");
   const lobby = addCamera(society, "gvb-dispatch", "Lobby");
+  lobby.view = "desk";
   setCameraActive(society, lobby.id, false, "operator");
   setDuty(society, society.people[0]?.id ?? "", "operator");
   // The board shows 11:10: the design starts its day there, so the run, the clock and the sky all agree.
@@ -52,9 +53,15 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
         // A feed state is only valid once its cutaway has finished opening, in the world and in the tile.
         if (["camera", "square", "active"].includes(state)) await page.waitForFunction(() => {
           const main = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-          return !!main?.dataset["cutaway"] && main.dataset["worldLayer"] === "meshes" && !!document.querySelector(".v33-cam-render[data-render='world'] .orbit-pane[data-camera]");
+          // The tile's own pane must show the same finished cutaway as the world, not merely exist.
+          const tile = document.querySelector<HTMLElement>(".v33-cam-render[data-render='world'] .orbit-pane[data-camera]");
+          return !!main?.dataset["cutaway"] && main.dataset["worldLayer"] === "meshes" && !!tile && tile.dataset["cutaway"] === main.dataset["cutaway"] && Number(tile.dataset["cutDepth"]) > 0.72;
         }, undefined, { timeout: 90_000 });
         if (state === "feeds") assert.equal(await panel(page).locator(".v33-cam-slot").count(), 3, "the wall shows the fixture's three cameras");
+        if (state === "feeds") await page.waitForFunction(() => {
+          const tiles = [...document.querySelectorAll<HTMLElement>(".v33-cam-render .orbit-pane")];
+          return tiles.length > 0 && tiles.every((tile) => !!tile.dataset["cutaway"] && Number(tile.dataset["cutDepth"]) > 0.72);
+        }, undefined, { timeout: 90_000 });
         await page.waitForFunction(() => !document.querySelector("#toast.show") && Number(getComputedStyle(document.querySelector("#toast") ?? document.body).opacity) === 0, undefined, { timeout: 15_000 });
         await page.screenshot({ path: path.join(shots ?? "", `${device}-${state}.png`) });
       };

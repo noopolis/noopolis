@@ -341,13 +341,14 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
       await page.waitForFunction(() => {
         const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
         const main = panes.find((el) => !el.closest(".v33-cam-render")), feed = document.querySelector<HTMLElement>(".v33-cam-render[data-render='world'] .orbit-pane");
-        return !!main?.dataset["cutaway"] && main.dataset["worldLayer"] === "meshes" && !!feed?.dataset["camera"];
+        // Both panes show the finished cutaway of the place: the world's and the tile's own.
+        return main?.dataset["cutaway"] === "stadhuis" && main.dataset["worldLayer"] === "meshes" && feed?.dataset["cutaway"] === "stadhuis" && Number(feed.dataset["cutDepth"]) > 0.72 && !!feed.dataset["camera"];
       }, undefined, { timeout: 60_000 });
       await settle(page);
       seen.push(await page.evaluate(() => {
         const feed = [...document.querySelectorAll<HTMLElement>(".v33-cam-render .orbit-pane")][0];
         const main = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-        return `${main?.dataset["cutaway"]} ${feed?.dataset["camera"]}`;
+        return `${main?.dataset["cutaway"]} ${feed?.dataset["cutaway"]} ${feed?.dataset["camera"]}`;
       }));
       await panel(page).getByRole("button", { name: "Back" }).click();
       await panel(page).locator('[data-feed-state="live"]').first().waitFor({ timeout: 60_000 });

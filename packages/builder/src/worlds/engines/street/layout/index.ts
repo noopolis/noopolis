@@ -21,6 +21,7 @@ export * from "./street-paths.ts";
 export * from "./street-pedestrian-navigation.ts";
 export * from "./street-place-index.ts";
 export * from "./street-road-trail.ts";
+export * from "./place-frontage.ts";
 export * from "./street-scene.ts";
 export { mapSight } from "./street-shot-world.ts";
 export * from "./street-service.ts";

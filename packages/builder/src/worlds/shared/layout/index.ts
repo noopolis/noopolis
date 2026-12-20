@@ -25,6 +25,7 @@ export * from "./city-venues.ts";
 export * from "./city-weather-field.ts";
 export * from "./city-weather-sky.ts";
 export * from "./city-weather.ts";
+export * from "./fixture-ids.ts";
 export * from "./floor-architecture.ts";
 export * from "./footprint-cells.ts";
 export * from "./footprint-floor.ts";

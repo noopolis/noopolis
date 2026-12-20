@@ -73,3 +73,18 @@ test("cameras survive a save and removing a place or person prunes the station",
   dropNode(again, again.teams.find((t) => t.id === "a")!);
   assert.equal(again.cameras, undefined, "no station place, no station");
 });
+
+test("a camera's view survives a save, and only overhead or desk is accepted", async () => {
+  const { readDesign, writeDesign } = await import("./design-io.ts");
+  const { FORMAT } = await import("./model-schema.ts");
+  const { cameraSchema } = await import("./cameras.ts");
+  const s = readDesign(JSON.stringify({ format: FORMAT, society: { id: "t", worldLayout: "buenos-aires-almagro", liveSession: { date: "2020-03-25", startMinute: 1258, simSecondsPerTick: 60, ticks: 12 }, teams: [{ id: "a", groupType: "Household" }], people: [{ id: "p1" }] } }));
+  s.teams.push({ ...s.teams[0]!, id: "b" });
+  installCameraService(s, "a");
+  const camera = addCamera(s, "b");
+  camera.view = "desk";
+  assert.equal(readDesign(writeDesign(s)).cameras?.cameras[0]?.view, "desk");
+  assert.equal(cameraSchema.safeParse({ ...camera, view: "overhead" }).success, true);
+  assert.equal(cameraSchema.safeParse({ ...camera, view: "fisheye" }).success, false);
+  assert.equal(cameraSchema.safeParse({ id: "x", name: "X", placeId: "b", active: true }).success, true, "no view means overhead");
+});

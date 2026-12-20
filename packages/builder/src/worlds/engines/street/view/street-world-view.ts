@@ -27,6 +27,7 @@ import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetAreaFrame } from "./street-area-frame.ts";
+import { frontageYaw } from "../layout/place-frontage.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
 import { streetFocusLock } from "./street-focus-lock.ts";
@@ -327,9 +328,9 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   streetAreaFrame({ pane, signal, ui, returnView, flight, camera: () => camera, inside: () => !!target || !!overlay || !!ui.cityTarget, draw,
     boundsOf: (id) => { const building = resolve(id).site?.building; return building && placeBounds(building); },
-    visit: (id) => { go(id, null, null, false); }, leave: () => { closeInterior(); },
-    frontage: (id) => { const b = resolve(id).site?.building; if (!b) return undefined; const [l, r, n, f] = placeBounds(b), dx = b.entrance[0] - (l + r) / 2, dz = b.entrance[2] - (n + f) / 2; if (!b.frame) return Math.hypot(dx, dz) > 1 ? Math.atan2(dx, dz) : undefined; /* the camera's right runs along the plan's long side, on the modelled entrance side */ const yaw = -b.frame.yaw; return Math.sin(yaw) * dx + Math.cos(yaw) * dz < 0 ? yaw + Math.PI : yaw; },
-    scope: () => ({ bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
+    visit: (id) => { go(id, null, null, false); }, leave: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } closeInterior(); },
+    frontage: (id) => { const b = resolve(id).site?.building; return b && frontageYaw(b); },
+    eye: () => shots.watch(), scope: () => ({ bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
   const up = (): boolean => landmark && !lock.locked ? go(project.id)
     : lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
   function fit(): void {

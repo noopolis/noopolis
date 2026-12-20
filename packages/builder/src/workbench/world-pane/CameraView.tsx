@@ -4,8 +4,15 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { subscribeViewFrames, useWorlds } from "../shared/index.ts";
+import { lookAtDesk } from "./camera-desk-look.ts";
 
 const CAMERA_TILT = 1.0, CAMERA_ZOOM = 1.8;
+/** A tile wider than the board's picture shows the same building across its width, not small in the middle of it. */
+const PICTURE_RATIO = 100 / 54, MAX_WIDEN = 1.7;
+const widen = (canvas: HTMLCanvasElement): number => {
+  const ratio = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  return Number.isFinite(ratio) && ratio > PICTURE_RATIO ? Math.min(MAX_WIDEN, ratio / PICTURE_RATIO) : 1;
+};
 export type CameraViewState = "loading" | "world" | "unavailable";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: Node[]): HTMLElementTagNameMap[K] {
@@ -25,7 +32,7 @@ function cameraPaneParts(canvas: HTMLCanvasElement): Node[] {
   return [el("header", "", heading, el("p", "")), stage];
 }
 
-export function CameraView({ project, placeId, label }: { project: Society; placeId: string; label: string }): React.JSX.Element {
+export function CameraView({ project, placeId, label, look = "overhead" }: { project: Society; placeId: string; label: string; look?: "overhead" | "desk" | undefined }): React.JSX.Element {
   const worlds = useWorlds();
   const host = React.useRef<HTMLDivElement>(null);
   const latest = React.useRef(project);
@@ -55,7 +62,7 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
       // Facing the street side when the real footprint and door say which side that is.
       const ask: { id: string; yaw?: number } = { id: placeId };
       canvas.closest(".orbit-pane")?.dispatchEvent(new CustomEvent("noopolis-place-frontage", { detail: ask }));
-      Object.assign(scene, { tilt: CAMERA_TILT, zoom: CAMERA_ZOOM, ...(ask.yaw === undefined ? {} : { yaw: ask.yaw }) });
+      Object.assign(scene, { tilt: CAMERA_TILT, zoom: CAMERA_ZOOM * widen(canvas), ...(ask.yaw === undefined ? {} : { yaw: ask.yaw }) });
     } catch (error) {
       panel.remove();
       setReason(error instanceof Error ? `${error.message} ${(error.stack ?? "").split("\n")[1] ?? ""}` : "mount failed");
@@ -63,6 +70,10 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
       return;
     }
     const mounted = view;
+    // A desk view stands at eye level looking at the room's front desk and a plant once its place is open. A place
+    // without them, or one that never finishes opening, keeps the overhead picture.
+    const pane = canvas.closest<HTMLElement>(".orbit-pane");
+    const stopLooking = look === "desk" && pane ? lookAtDesk(pane, placeId, (seen) => { target.dataset["eye"] = seen ? "desk" : "overhead"; }) : () => {};
     const mountMs = performance.now() - began;
     // The counters go straight onto the element: a feed redrawing with every tick never re-renders the panel.
     target.dataset["mountMs"] = String(Math.round(mountMs));
@@ -89,10 +100,11 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
     return () => {
       off();
       cancelAnimationFrame(queued);
+      stopLooking();
       mounted.dispose();
       panel.remove();
     };
-  }, [worlds, id, placeId]);
+  }, [worlds, id, placeId, look]);
   return (
     <div ref={host} className="v33-cam-render" role="img" aria-label={label} data-render={state} data-render-reason={reason}
       data-mount-ms="0" data-render-frames="0" data-draw-ms="0" />

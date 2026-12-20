@@ -23,8 +23,8 @@ function Live({ project, service, camera, role, render = true }: CameraFeedProps
   const names = new Map(project.people.map((person) => [person.id, person.name]));
   return (
     <>
-      {render && <CameraView project={project} placeId={camera.placeId} label={`${camera.name} simulated camera`} />}
-      <svg viewBox="0 0 100 60" role="img" aria-label={`${camera.name}: ${view.here.length} here`} data-feed-people={view.here.length}>
+      {render && <CameraView project={project} placeId={camera.placeId} look={camera.view} label={`${camera.name} simulated camera`} />}
+      <svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${camera.name}: ${view.here.length} here`} data-feed-people={view.here.length}>
         <rect x="4" y="6" width="92" height="48" rx="3" className="v33-cam-floor" />
         <path d="M44 54h12" className="v33-cam-door" />
         {view.here.map((id, index) => {

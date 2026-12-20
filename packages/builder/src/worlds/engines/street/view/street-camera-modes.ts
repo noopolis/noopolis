@@ -2,7 +2,7 @@
 // follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
 // middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
 // viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
-import { eyeCamera, floorFacesInWorld, metres, type WorldFloor, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorFacesInWorld, metres, OPS_DESK, RECEPTION_DESK, type WorldFloor, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
@@ -10,6 +10,7 @@ import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
   blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
+import { eyeAim } from "../layout/street-eye-pose.ts";
 import { clearSpot, firstPersonPose, matchSky, walkGlide, walkOrigin, walkSpace, walkStep, type WalkFloor } from "../layout/first-person.ts";
 import { firstPersonInput, editable } from "./first-person-input.ts";
 import { drawScale, type StreetBuilding } from "../layout/street-scene.ts";
@@ -31,6 +32,8 @@ const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
 // before it is gathered again round where it stands then.
 const SOLIDS_REACH = 9, SOLIDS_DRIFT = 3;
 // The live layer's heading (from +x toward +z) as a shot's (from +z toward +x).
+// What the eye-level look watches: a front desk (by the id its room's furnishing gives it) and the plant nearest it.
+const DESKS = [RECEPTION_DESK, OPS_DESK];
 const shotHeading = (heading: number): number => Math.PI / 2 - heading;
 const ease = (t: number): number => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
@@ -67,6 +70,10 @@ export interface StreetCamera {
   shot(mode: ShotMode, cut?: boolean): void;
   /** Stand a camera on a platform (its edge and the track beside it) and watch; null takes it away. */
   place(platform: { walk: Point; ride: Point } | null): void;
+  /** Stand an eye at head height in the open room, looking at its front desk and the plant nearest it; false when no room is open or it lacks them. */
+  watch(): boolean;
+  /** Take a `watch` eye out of the room at once and back to the sky; nothing when no such eye stands. */
+  unwatch(): void;
   /** Back up to the sky; false when already there. */
   escape(): boolean;
   readonly mode: ShotMode;
@@ -368,6 +375,17 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       if (mode === "platform") return;
       set("platform");
     },
+    watch() {
+      const room = openFloor(), aim = room && eyeAim(room.inside.fixtures ?? [], DESKS, "plant", metres(1) * drawScale(city));
+      if (!aim) return false;
+      walk = aim.at;
+      set("walk", true);
+      yaw = aim.yaw;
+      tilt = aim.tilt;
+      tick();
+      return true;
+    },
+    unwatch() { if (mode === "walk") set("sky", true); },
     escape,
     inset(px) { inset = Math.max(0, px); insetAt = performance.now(); },
     get mode() { return mode; },

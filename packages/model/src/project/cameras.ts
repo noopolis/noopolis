@@ -7,7 +7,9 @@ export const cameraRoleIds = ["operator", "dispatcher", "reporter", "public"] as
 export type CameraRoleId = (typeof cameraRoleIds)[number];
 export const cameraRoleNames: Record<CameraRoleId, string> = { operator: "Operator", dispatcher: "Dispatcher", reporter: "Reporter", public: "Public" };
 
-export const cameraSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(80), placeId: z.string().min(1), active: z.boolean() });
+export const cameraSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(80), placeId: z.string().min(1), active: z.boolean(),
+  /** What the feed shows: the place from above (default), or its front desk and a plant at eye level, where the place has them. */
+  view: z.enum(["overhead", "desk"]).optional() });
 export const cameraRoleSchema = z.object({ id: z.enum(cameraRoleIds), view: z.boolean(), control: z.boolean() });
 export const cameraServiceSchema = z.object({
   /** The place that runs the service: the police station. */

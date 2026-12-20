@@ -15,6 +15,9 @@ export interface FrameAreaDetail { ids: readonly string[] | null; inset?: FrameI
 export const FRONTAGE_EVENT = "noopolis-place-frontage";
 /** Asked of a pane: the yaw that looks at a place's front from its street, filled in by the view when its geometry says. */
 export interface FrontageDetail { id: string; yaw?: number }
+export const EYE_EVENT = "noopolis-eye-view";
+/** Asked of a pane whose place is open: stand at eye level and look at the room's front desk and a plant; `seen` says whether the room had them. */
+export interface EyeViewDetail { seen?: boolean }
 export interface VisitPlaceDetail { id: string | null }
 
 export interface AreaFrameHost {
@@ -36,6 +39,8 @@ export interface AreaFrameHost {
   leave(): void;
   /** The yaw that faces the place's entrance side, when its real footprint and door say which side that is. */
   frontage(id: string): number | undefined;
+  /** Stands an eye in the open room looking at its front desk and a plant; false when it cannot. */
+  eye(): boolean;
 }
 
 const PAD = 0.08;
@@ -78,6 +83,9 @@ export function streetAreaFrame(host: AreaFrameHost): void {
   }, { signal: host.signal });
   host.pane.addEventListener(FRONTAGE_EVENT, (event) => {
     if (event instanceof CustomEvent && event.detail) { const ask = event.detail as FrontageDetail; const yaw = host.frontage(ask.id); if (yaw !== undefined) ask.yaw = yaw; }
+  }, { signal: host.signal });
+  host.pane.addEventListener(EYE_EVENT, (event) => {
+    if (event instanceof CustomEvent && event.detail) { const ask = event.detail as EyeViewDetail; ask.seen = host.eye(); }
   }, { signal: host.signal });
   host.pane.addEventListener(VISIT_PLACE_EVENT, (event) => {
     const detail = event instanceof CustomEvent ? event.detail as VisitPlaceDetail : null;

@@ -10,6 +10,7 @@ import { Icon } from "@noopolis/ui/react";
 import type { ProjectChange } from "../shared/index.ts";
 import { CameraFeed } from "./CameraFeed.tsx";
 import { CameraMap } from "./CameraMap.tsx";
+import { lookAtDesk } from "./camera-desk-look.ts";
 import { SystemsArt } from "./SystemsArt.tsx";
 import { mayEditStation, watchRole, type CameraPage, type Watching } from "./camera-model.ts";
 
@@ -31,7 +32,7 @@ const RENDER_LIMIT = 4;
 
 /** Opening a camera takes the world's own view to the camera's place; leaving it puts the view back (the pane's own
  *  close control). Only a viewer who may watch reaches this page's feed, but the designer may open any camera. */
-function CameraFocus({ placeId }: { placeId: string }): null {
+function CameraFocus({ placeId, look }: { placeId: string; look: Camera["view"] }): null {
   React.useEffect(() => {
     // The visit is the world's own request: it opens the place without selecting it, so no inspector opens and none
     // outlives the camera.
@@ -39,7 +40,10 @@ function CameraFocus({ placeId }: { placeId: string }): null {
     pane?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: placeId } }));
     // The camera's own panel says where the world is looking, so the world's place card would only repeat it.
     document.documentElement.dataset["cameraFocus"] = placeId;
+    // A desk camera has the world stand at eye level in the room as well, the same view its tile shows.
+    const stop = look === "desk" && pane ? lookAtDesk(pane, placeId) : undefined;
     return () => {
+      stop?.();
       delete document.documentElement.dataset["cameraFocus"];
       (pane?.isConnected ? pane : mainPane())?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: null } }));
     };
@@ -175,7 +179,7 @@ function CameraPage(props: CameraPagesProps): React.JSX.Element {
     if (!camera) return <p className="v33-cam-note">That camera is gone.</p>;
     return (
       <>
-        {camera.active && <CameraFocus placeId={camera.placeId} />}
+        {camera.active && <CameraFocus placeId={camera.placeId} look={camera.view} />}
         <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
         {row("view", "View", project.teams.find((team) => team.id === camera.placeId)?.name ?? camera.placeId)}
