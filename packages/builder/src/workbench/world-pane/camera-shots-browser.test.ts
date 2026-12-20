@@ -1,0 +1,84 @@
+// Matched screenshots of the eight camera states on the four board devices, for pairing with the Design-Board's
+// v33-<device>-<state> images. It writes <device>-<state>.png into NOOPOLIS_SHOT_DIR and asserts only that each state
+// opened; it is skipped without that folder.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { beforeAll, describe, test } from "vitest";
+import type { Browser, Page } from "playwright-core";
+import { addCamera, installCameraService, setCameraActive, setDuty, validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { openScene, settle } from "./v33-browser-test-support.ts";
+
+const shots = process.env["NOOPOLIS_SHOT_DIR"];
+const DEVICES = { desktop: [1440, 900], portrait: [834, 1194], landscape: [1194, 834], mobile: [390, 844] } as const;
+const panel = (page: Page) => page.locator(".v33-systems-panel");
+
+function station() {
+  const society = validateSociety(registryDocument("society/amsterdam"));
+  installCameraService(society, "stadhuis");
+  addCamera(society, "herengracht-bank", "Bank");
+  addCamera(society, "stadhuis", "City hall");
+  const lobby = addCamera(society, "gvb-dispatch", "Lobby");
+  setCameraActive(society, lobby.id, false, "operator");
+  setDuty(society, society.people[0]?.id ?? "", "operator");
+  return validateSociety(society);
+}
+
+describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
+  let browser: Browser;
+  let site: StaticSite;
+  beforeAll(async () => {
+    browser = await launchChrome();
+    site = await serveDist();
+    return async () => { await browser.close(); await site.close(); };
+  });
+
+  for (const [device, [width, height]] of Object.entries(DEVICES)) {
+    test(device, { timeout: 480_000 }, async () => {
+      await mkdir(shots ?? "", { recursive: true });
+      const { page, errors } = await openScene(browser, site.origin, station(), width, height);
+      const shot = async (state: string): Promise<void> => {
+        await page.waitForFunction(() => [...document.querySelectorAll(".v33-cam-render")].every((el) => el.getAttribute("data-render") !== "loading"), undefined, { timeout: 60_000 });
+        await settle(page);
+        await page.screenshot({ path: path.join(shots ?? "", `${device}-${state}.png`) });
+      };
+      const open = async (selector: string): Promise<void> => { await panel(page).locator(selector).click(); };
+      await page.locator('[data-v33-tool="measure"]').click();
+      await page.locator('[data-measure="systems"]').click();
+      await open('[data-sys-card="services"]');
+      await open('[data-sys-card="station"]');
+      await shot("station");
+      await open('[data-action="open-wall"]');
+      await open('[data-viewer="operator"]');
+      await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 90_000 });
+      await shot("feeds");
+      await open('[aria-label="Open Bank"]');
+      await panel(page).locator('[data-feed="live"]').waitFor();
+      await shot("camera");
+      await open('[aria-label="Back"]');
+      await open('[aria-label="Open City hall"]');
+      await panel(page).locator('[data-feed="live"]').waitFor();
+      await shot("square");
+      await open('[aria-label="Back"]');
+      await open('[aria-label="Open Lobby"]');
+      await panel(page).locator('[data-feed="offline"]').waitFor();
+      await shot("offline");
+      await open('[data-action="activate"]');
+      await panel(page).locator('[data-feed="live"]').waitFor();
+      await shot("active");
+      await open('[aria-label="Back"]');
+      await open('[aria-label="Back"]');
+      await open('[data-sys-field="locations"]');
+      await panel(page).locator('[data-map="plan"]').waitFor({ timeout: 60_000 });
+      await shot("placement");
+      await open('[aria-label="Back"]');
+      await open('[data-sys-field="access"]');
+      await shot("access");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+});

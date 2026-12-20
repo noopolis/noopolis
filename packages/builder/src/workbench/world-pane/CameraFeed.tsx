@@ -32,6 +32,7 @@ function Live({ project, service, camera, role, render = true }: CameraFeedProps
           return <circle key={id} cx={spot.x} cy={spot.y} r="3.2" className="v33-cam-dot"><title>{names.get(id) ?? id}</title></circle>;
         })}
       </svg>
+      <span className="v33-cam-time" aria-hidden="true">{view.time || `Tick ${view.tick}`}</span>
       <span className="v33-cam-note" data-feed-state="live" data-feed-tick={view.tick}>
         {view.here.length} here{view.arriving ? ` · ${view.arriving} arriving` : ""} · Tick {view.tick}{view.time ? ` · ${view.time}` : ""}
       </span>
@@ -48,10 +49,11 @@ export function CameraFeed(props: CameraFeedProps): React.JSX.Element {
     <figure className="v33-cam" data-camera={camera.id} data-feed={state} data-size={size}>
       <div className="v33-cam-picture">
         {state === "live" && <Live {...props} />}
-        {state === "offline" && <span className="v33-cam-note" data-feed-state="offline">Camera off</span>}
+        {state === "offline" && <span className="v33-cam-note" data-feed-state="offline">{size === "big" ? "Inactive" : "Off"}</span>}
         {state === "denied" && <span className="v33-cam-note" data-feed-state="denied">{cameraRoleNames[role]} cannot watch cameras</span>}
+        <span className="v33-cam-tag">{camera.name}</span>
       </div>
-      <figcaption><b>{camera.name}</b><small>{place === camera.name ? "" : `${place} · `}{status} · {cameraRoleNames[role]} view</small></figcaption>
+      {size === "wall" && <figcaption><b>{camera.name}</b><small>{place === camera.name ? "" : `${place} · `}{status} · {cameraRoleNames[role]} view</small></figcaption>}
     </figure>
   );
 }

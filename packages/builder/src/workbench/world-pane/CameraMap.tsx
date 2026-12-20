@@ -8,9 +8,17 @@ export function CameraMap({ project, cameras, selected, onSelect }: { project: S
   const key = cameras.map((camera) => camera.placeId).join(",");
   const plan = React.useMemo(() => worldPlan(project, cameras.map((camera) => camera.placeId)), [project, key]);
   if (!plan) return <p className="v33-cam-note" data-map="none">The map appears once the world's layout is ready.</p>;
-  const [l, r, b, t] = plan.bounds, w = Math.max(1, r - l), h = Math.max(1, t - b);
+  // Frame the cameras with room around them, not the whole city, so the pins and the buildings near them read.
+  const xs = plan.marks.map((mark) => mark.x), zs = plan.marks.map((mark) => mark.z);
+  const spanX = Math.max(...xs, 0) - Math.min(...xs, 0), spanZ = Math.max(...zs, 0) - Math.min(...zs, 0);
+  const pad = Math.max(60, Math.max(spanX, spanZ) * 0.3);
+  const [bl, br, bb, bt] = plan.bounds;
+  const l = Math.max(bl, (xs.length ? Math.min(...xs) : bl) - pad), r = Math.min(br, (xs.length ? Math.max(...xs) : br) + pad);
+  const b = Math.max(bb, (zs.length ? Math.min(...zs) : bb) - pad), t = Math.min(bt, (zs.length ? Math.max(...zs) : bt) + pad);
+  const w = Math.max(1, r - l), h = Math.max(1, t - b);
   const at = (x: number, z: number): { left: string; top: string } => ({ left: `${((x - l) / w) * 100}%`, top: `${(1 - (z - b) / h) * 100}%` });
-  const d = plan.boxes.map(({ x0, z0, x1, z1 }) => `M${x0 - l} ${t - z1}h${x1 - x0}v${z1 - z0}h${x0 - x1}z`).join("");
+  const d = plan.boxes.filter((box) => box.x1 >= l && box.x0 <= r && box.z1 >= b && box.z0 <= t)
+    .map(({ x0, z0, x1, z1 }) => `M${x0 - l} ${t - z1}h${x1 - x0}v${z1 - z0}h${x0 - x1}z`).join("");
   return (
     <div className="v33-cam-map" data-map="plan" style={{ aspectRatio: `${w} / ${h}` }}>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true"><path d={d} className="v33-cam-map-block" /></svg>

@@ -10,6 +10,7 @@ import { Icon } from "@noopolis/ui/react";
 import type { ProjectChange } from "../shared/index.ts";
 import { CameraFeed } from "./CameraFeed.tsx";
 import { CameraMap } from "./CameraMap.tsx";
+import { SystemsArt } from "./SystemsArt.tsx";
 import { mayEditStation, watchRole, type CameraPage, type Watching } from "./camera-model.ts";
 
 export interface CameraPagesProps {
@@ -107,12 +108,18 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
   const live = service.cameras.filter((camera) => camera.active).length;
 
   if (page === "station") {
+    const watchers = cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(" + ") || "Nobody";
     return (
       <>
-        {row("wall", "Camera wall", `${service.cameras.length} cameras · ${live} live`, () => go("feeds"))}
-        {row("duty", "Duty role", `${Object.keys(service.duty).length} assigned`, () => go("access"))}
-        {row("locations", "Locations", `${service.cameras.length} placed`, () => go("placement"))}
-        {row("access", "Access", cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(", ") || "Nobody", () => go("access"))}
+        <button type="button" className="v33-sys-card" data-sys-field="wall" onClick={() => go("feeds")}>
+          <SystemsArt kind="services" />
+          <span><b>Camera wall</b><small>{live} active · {service.cameras.length - live} inactive</small></span>
+          <Icon name="right" />
+        </button>
+        {row("duty", "Duty role", `${Object.keys(service.duty).length} on duty`, () => go("access"))}
+        {row("locations", "Locations", "Map of cameras", () => go("placement"))}
+        {row("access", "Access", watchers, () => go("access"))}
+        <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}>Open camera wall</button>
       </>
     );
   }
@@ -132,9 +139,9 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
           ))}
         </div>
         {!service.cameras.length && <p className="v33-cam-note">No cameras yet. Add one in Camera locations.</p>}
-        {row("detail", "Detail", service.detail === "active" ? "Active views only" : "All views",
+        {row("detail", "Designer · Detail", service.detail === "active" ? "Active views only" : "All views",
           () => edit((s) => { setDetail(s, service.detail === "active" ? "all" : "active"); }), !mayEdit)}
-        {row("watch", "Who can watch", cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(", ") || "Nobody", () => go("access"))}
+        {row("watch", "Who can watch", cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(" + ") || "Nobody", () => go("access"))}
       </>
     );
   }
@@ -145,6 +152,9 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
       <>
         <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
         <CameraFeed project={project} service={service} camera={camera} role={viewer} size="big" />
+        {row("view", "View", project.teams.find((team) => team.id === camera.placeId)?.name ?? camera.placeId)}
+        {row("detail", "Designer detail", camera.active ? "Full local detail" : "No detail request")}
+        {row("access", "Access", cameraRoleIds.filter((id) => cameraCanView(service, id)).map((id) => cameraRoleNames[id]).join(" + ") || "Nobody", () => go("access"))}
         <Switch project={project} camera={camera} viewer={viewer} edit={props.edit} />
       </>
     );
@@ -183,7 +193,7 @@ function Placement({ project, free, placeName, go, edit, mayEdit }: Pick<CameraP
           <button type="button" className="v33-sys-primary" data-action="add-camera" disabled={!mayEdit} onClick={() => edit((s) => { addCamera(s, chosen); return "Camera added."; })}>Add camera</button>
         </>
       )}
-      {row("wall", "Camera wall", `${service.cameras.length} cameras`, () => go("feeds"))}
+      <button type="button" className="v33-sys-primary" data-action="open-wall" onClick={() => go("feeds")}>Camera wall</button>
     </>
   );
 }
@@ -199,12 +209,13 @@ function Access({ project, watching, setWatching, lastResident, go, edit, mayEdi
       <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
       {!mayEdit && <small className="v33-cam-hint" data-hint="read-only">Only the designer edits access. A resident cannot grant themselves anything.</small>}
       <div className="v33-cam-matrix" role="table" aria-label="Role access">
+        <div role="row" className="v33-cam-head"><small>Station role</small><small>View</small><small>Control</small></div>
         {cameraRoleIds.map((id) => (
           <div key={id} role="row" className="v33-sys-field" data-role-row={id}>
-            <small>{cameraRoleNames[id]}{id === "public" ? " · everyone not on duty" : ""}</small>
+            <small>{cameraRoleNames[id]}{id === "public" ? " · not on duty" : ""}</small>
             {(["view", "control"] as const).map((key) => (
               <label key={key}><input type="checkbox" aria-label={`${cameraRoleNames[id]} ${key}`} checked={on(id, key)} disabled={!mayEdit || (key === "control" && !cameraCanView(service, id))}
-                onChange={(event) => edit((s) => { setRolePermission(s, id, key, event.target.checked); })} />{key === "view" ? "View" : "Control"}</label>
+                onChange={(event) => edit((s) => { setRolePermission(s, id, key, event.target.checked); })} /></label>
             ))}
           </div>
         ))}

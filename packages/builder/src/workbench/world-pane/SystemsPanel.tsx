@@ -5,11 +5,11 @@
 // as unavailable, with the reason.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import type { Society } from "@noopolis/model";
+import { cameraRoleNames, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
 import { CameraPages } from "./CameraPages.tsx";
-import { CAMERA_PARENT, CAMERA_TITLES, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
+import { CAMERA_PARENT, cameraTitles, watcherLabel, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
 import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { ForecastPanel, type ForecastPage } from "./ForecastPanel.tsx";
@@ -98,7 +98,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const fact = (item: PanelCard): React.JSX.Element => (
     <div key={item.id} className="v33-sys-field" data-sys-field={item.id}><small>{item.name}</small><b>{item.detail}</b></div>
   );
-  const [title, subtitle] = isCameraPage(page) ? CAMERA_TITLES[page] : TITLES[page];
+  const [title, subtitle] = isCameraPage(page) ? cameraTitles(page, project, cameraId, watcherLabel(project, watching, cameraRoleNames)) : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
   const body = isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
     : page === "overview" ? roleCards().map(card)

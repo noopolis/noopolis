@@ -1,23 +1,27 @@
 // The police station's camera pages as data: which page opens from which, and what one feed shows a viewer.
 // A feed shows only what the run really holds: the people the live frame puts at the camera's place. Nothing is
 // invented; with no frame yet the feed says it is waiting for the run.
-import { cameraCanView, cameraRoleOf, type Camera, type CameraRoleId, type CameraService } from "@noopolis/model";
+import { cameraCanView, cameraRoleOf, type Camera, type CameraRoleId, type CameraService, type Society } from "@noopolis/model";
 import type { ReadingFrame } from "./instrument-readings.ts";
 
 export type CameraPage = "station" | "feeds" | "placement" | "access" | "feed";
 
-export const CAMERA_TITLES: Record<CameraPage, [string, string]> = {
-  station: ["Organization services", "Police station"],
-  feeds: ["Camera wall", "Simulated cameras"],
-  placement: ["Camera locations", "Station · Select a simulated camera"],
-  access: ["Feed access", "Simulated cameras"],
-  feed: ["Camera feed", "Simulated camera"],
-};
+/** The heading and subheading of a camera page, as the board words them. `who` names the watcher ("Operator"). */
+export function cameraTitles(page: CameraPage, project: Society, cameraId: string | null, who: string): [string, string] {
+  const service = project.cameras;
+  const place = project.teams.find((team) => team.id === service?.stationId)?.name ?? "Station";
+  const camera = service?.cameras.find((entry) => entry.id === cameraId);
+  if (page === "station") return ["Police station", `${place} · Organization services`];
+  if (page === "feeds") return ["Camera wall", `${who} · Simulated scenes`];
+  if (page === "placement") return ["Camera locations", "Station · Select a simulated camera"];
+  if (page === "access") return ["Feed access", "Police station · Simulated cameras"];
+  return [camera ? (camera.active ? `${camera.name} camera` : "Inactive camera") : "Camera", `${who} · Simulated scene`];
+}
 /** The page a back chevron returns to; the station returns to the Services page. */
 export const CAMERA_PARENT: Record<CameraPage, CameraPage | "services"> = {
   station: "services", feeds: "station", placement: "station", access: "station", feed: "feeds",
 };
-export const isCameraPage = (page: string): page is CameraPage => page in CAMERA_TITLES;
+export const isCameraPage = (page: string): page is CameraPage => page in CAMERA_PARENT;
 
 export type FeedView =
   | { kind: "denied" }
@@ -63,3 +67,11 @@ export function watchRole(service: CameraService, watching: Watching): CameraRol
 
 /** Only the designer, alone or previewing a role, edits the station: a resident cannot grant themselves anything. */
 export const mayEditStation = (watching: Watching): boolean => watching.kind !== "resident";
+
+/** Who is watching, in a word for the panel's subheading. */
+export function watcherLabel(project: Society, watching: Watching, roleNames: Record<CameraRoleId, string>): string {
+  if (watching.kind === "designer") return "Designer";
+  if (watching.kind === "preview") return roleNames[watching.role];
+  const person = project.people.find((entry) => entry.id === watching.personId);
+  return person && project.cameras ? roleNames[watchRole(project.cameras, watching)] : "Resident";
+}

@@ -221,7 +221,7 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     assert.match(await panel(page).getByLabel("Resident").locator(`option[value="${RESIDENTS.nobody}"]`).innerText(), /Public$/);
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-sys-field="access"]').click();
-    assert.match(await panel(page).locator('[data-role-row="public"] small').first().innerText(), /everyone not on duty/);
+    assert.match(await panel(page).locator('[data-role-row="public"] small').first().innerText(), /not on duty/);
     assert.deepEqual(errors, []);
     await page.close();
   });
