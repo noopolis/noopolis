@@ -7,8 +7,8 @@ import { visitorRows } from "./branch-visitors.ts";
 
 const SHOWN = 12;
 
-export function BranchVisitors({ trial, place, nameOf, tab }: { trial: BranchTrial; place: string; nameOf(id: string): string; tab: "both" | "a" | "b" }): React.JSX.Element {
-  const rows = visitorRows(trial, place), differs = rows.filter((row) => row.differs).length;
+export function BranchVisitors({ trial, place, at, nameOf, tab }: { trial: BranchTrial; place: string; at: number; nameOf(id: string): string; tab: "both" | "a" | "b" }): React.JSX.Element {
+  const rows = visitorRows(trial, place, at), differs = rows.filter((row) => row.differs).length;
   return (
     <section className="v33-branch-visitors" aria-label="Visitor records" data-v33-branch="visitors" data-differs={differs}>
       <small className="v33-visits-label">{"Visitor records · " + (rows.length ? differs + " of " + rows.length + " differ" : "none")}</small>

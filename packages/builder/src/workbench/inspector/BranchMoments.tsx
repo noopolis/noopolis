@@ -18,7 +18,7 @@ export function StartingConditions({ s, team, source, banking, liveTick }: { s: 
   const sales = money?.payments.filter((p) => p.tick <= source.tick) ?? [];
   const rows: [string, string][] = [
     ["Clock", hhmm(source.minute) + " · tick " + source.tick + (money ? " · session " + money.session : "")],
-    ["At " + team.name, here === undefined ? "Not read: the frame was not drawn" : here.length ? here.map(name).join(", ") : "Nobody inside"],
+    ["At " + team.name, !source.present ? "Not read: the frame was not drawn" : here?.length ? here.map(name).join(", ") : "Nobody inside"],
     ["Till", !banking ? "Banking is not installed" : till === undefined ? "Read from your run when both paths start" : String(till)],
     ["Settled this session", !banking ? "No money moves without Banking" : money ? (sales.length ? plural(sales.length, "sale") + " up to tick " + source.tick : "No sale yet") : "Read from your run when both paths start"],
     ["Your run", source.saved ? "Stays where it is" + (liveTick === undefined ? "" : ", at tick " + liveTick) + ". The arms start from the saved tick." : "Stays paused at this tick while both paths run"],

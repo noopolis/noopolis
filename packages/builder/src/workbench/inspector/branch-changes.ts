@@ -6,7 +6,8 @@ import type { BranchChange } from "../../simulation/live/index.ts";
 
 export type Kind = "staff" | "close" | "home" | "credit" | "message";
 
-export const hhmm = (minute: number): string => clockTime(((Math.round(minute) % 1440) + 1440) % 1440);
+/** A clock minute as the clock shows it: the minute it is in, never the next one. */
+export const hhmm = (minute: number): string => clockTime(((Math.floor(minute) % 1440) + 1440) % 1440);
 export const later = (minute: number, by: number): string => hhmm(Math.ceil((minute + by) / 5) * 5);
 
 /** The delays a setting or bulletin may start after, in minutes, that fall inside a window of `window` minutes. */
@@ -49,7 +50,8 @@ export function describe(input: ChangeInput, name: string, shared: number | null
 }
 
 function arm({ kind, team, minute, until, credit, after }: ChangeInput, name: string): string {
-  if (kind === "credit") return "Arm B: every person's credit card limit is " + credit + (after > 0 ? " from " + later(minute, after) + ", once, " + after + " minutes after the moment." : " from now on.");
+  // The limit starts on the tick `after` minutes past the moment (armCredits), so the sentence names that very minute.
+  if (kind === "credit") return "Arm B: every person's credit card limit is " + credit + (after > 0 ? " from " + hhmm(minute + after) + ", once, " + after + " minutes after the moment." : " from now on.");
   if (kind === "message") return "Arm B: City TV airs your bulletin at " + hhmm(Math.ceil(minute + after)) + " for " + BULLETIN_MINUTES + " minutes, to every home. "
     + "Who was home while it aired is measured. Arms run no minds, so nobody reposts it and reposts are not measured.";
   if (kind === "staff") return "Arm B: " + name + " walks to " + team.name + " at " + later(minute, 5) + " and works until " + until + ".";

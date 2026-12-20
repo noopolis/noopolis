@@ -8,6 +8,7 @@ import { Icon, PanelBody } from "@noopolis/ui/react";
 import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
+import { firstChange, firstChangeTime } from "./branch-first-change.ts";
 import { branchHeadline, coverageText } from "./branch-headline.ts";
 import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
@@ -76,6 +77,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
   const first = result.trials[0];
   if (!first) return <PanelBody label="What if results"><p className="v33-flow-note" role="alert">No pair of runs finished.</p></PanelBody>;
+  const change = firstChange(first, result.plan.at, (id) => nameOf(s, id), (id) => s.teams.find((t) => t.id === id)?.name ?? id);
   const c = first.comparison, label = changeLabel(result, s), live = liveNote(liveTick, liveAtStart, result.plan.at, saved);
   const staffAt = (arm: ArmSummary): string => {
     const last = arm.staffing.at(-1);
@@ -100,19 +102,15 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
       <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
       {first && <BranchInstruments trial={first} s={s} team={team} at={result.plan.at} anchors={result.anchors} />}
-      <BranchVisitors trial={first} place={team.id} nameOf={(id) => nameOf(s, id)} tab={tab} />
+      <BranchVisitors trial={first} place={team.id} at={result.plan.at} nameOf={(id) => nameOf(s, id)} tab={tab} />
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>
       </button>
       {open === "changed" && <ul className="v33-branch-list">{c.changed.length ? c.changed.map((row) => <li key={row.person}>{nameOf(s, row.person) + ": " + plural(row.a, "entry", "entries") + " in A, " + row.b + " in B"}</li>) : <li>No visitor entered a different number of times.</li>}</ul>}
       <button type="button" className="v33-row" aria-expanded={open === "first"} data-v33-branch="first" onClick={() => setOpen(open === "first" ? "" : "first")}>
-        <i><Icon name="layers" /></i><span><b>First change in the city</b></span><small className="v33-row-hint">{c.first ? hhmm(c.first.minute) : "None"}</small>
+        <i><Icon name="layers" /></i><span><b>First change in the city</b></span><small className="v33-row-hint">{firstChangeTime(change)}</small>
       </button>
-      {open === "first" && <ul className="v33-branch-list">{c.first ? [
-        ...c.first.moved.slice(0, 6).map((m) => nameOf(s, m.person) + ": " + m.a + " in A, " + m.b + " in B"),
-        ...c.first.onlyB.slice(0, 6).map((line) => "Only in B: " + line),
-        ...c.first.onlyA.slice(0, 6).map((line) => "Only in A: " + line),
-      ].map((line) => <li key={line}>{line}</li>) : <li>The arms never differed in the window.</li>}</ul>}
+      {open === "first" && <ul className="v33-branch-list">{change ? change.lines.map((line) => <li key={line}>{line}</li>) : <li>The arms never differed in the window: not in who stood where, a setting or a payment.</li>}</ul>}
       <button type="button" className="v33-row" aria-expanded={open === "trials"} data-v33-branch="trials" onClick={() => setOpen(open === "trials" ? "" : "trials")}>
         <i><Icon name="clock" /></i><span><b>Does it repeat?</b></span><small className="v33-row-hint">{plural(result.trials.length, "pair")}</small>
       </button>

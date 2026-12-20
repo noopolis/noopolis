@@ -1,6 +1,7 @@
-// Each visitor's own record in a What if pair: when they came in each arm and, where the run has Banking, whether they
-// paid, left unserved or were still inside when the matched window closed. Only visits that began in the ticks both arms
-// reached are counted (the trial's sales are clipped to them); a visitor of one arm only reads "No visit" in the other.
+// Each visitor's own record in a What if pair: when they came in each arm and, where the run has Banking and they hold
+// an account, whether they paid, left unserved or were still inside when the matched window closed. A visitor is
+// anyone who entered in the ticks both arms reached from the moment on, crowd included; a visit that began before the
+// moment is history, not a visit of the window. A visitor of one arm only reads "No visit" in the other.
 import { clockTime } from "@noopolis/model";
 import type { ArmSales, ArmVisit, BranchTrial } from "../../simulation/live/index.ts";
 
@@ -18,14 +19,16 @@ function visitText(visit: ArmVisit, sales: ArmSales): string {
   return came + (visit.left !== undefined ? ", left unserved" : ", still inside at the end");
 }
 
-/** One row per visitor of either arm, those whose record differs first. */
-export function visitorRows(trial: BranchTrial, place: string): VisitorRow[] {
+/** One row per visitor of either arm, those whose record differs first. `at` is the moment's tick. */
+export function visitorRows(trial: BranchTrial, place: string, at: number): VisitorRow[] {
   const money = trial.sales;
   const arm = (key: "a" | "b"): Map<string, string> => {
-    const out = new Map<string, string>();
-    if (money) {
-      for (const visit of money[key].visits.filter((v) => v.place === place)) out.set(visit.person, [out.get(visit.person), visitText(visit, money[key])].filter(Boolean).join("; "));
-    } else for (const person of trial.comparison[key].visitors) out.set(person, "Visited");
+    const out = new Map<string, string>(), add = (person: string, text: string): void => void out.set(person, [out.get(person), text].filter(Boolean).join("; "));
+    const visits = money ? money[key].visits.filter((v) => v.place === place && v.arrived >= at) : [];
+    const served = new Set(visits.map((v) => v.person));
+    for (const visit of visits) add(visit.person, visitText(visit, money![key]));
+    // Who has no visit record (a crowd member, someone without an account): the entry alone, service not tracked.
+    for (const { person, minute } of trial.comparison[key].arrivals) if (!served.has(person)) add(person, "In " + hhmm(minute) + (money ? ", service not tracked" : ""));
     return out;
   };
   const a = arm("a"), b = arm("b");

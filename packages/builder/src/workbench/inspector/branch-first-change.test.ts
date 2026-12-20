@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Payment } from "@noopolis/model";
+import type { ArmSales, ArmSummary, BranchComparison, BranchTrial } from "../../simulation/live/index.ts";
+import { firstChange, firstChangeTime } from "./branch-first-change.ts";
+
+const pay = (buyer: string, tick: number, method: Payment["method"]): Payment => ({ id: "pay-" + tick, session: 0, tick, minute: 425 + (tick - 60) / 12, time: "", place: "cafe",
+  buyer, seller: "place:cafe", amount: 3, method, sellerBalance: 0, buyerBalance: 0 });
+const sales = (payments: Payment[], limits?: ArmSales["limits"]): ArmSales => ({ banking: true, forked: { run: "r", session: 0, tick: 60 }, opening: {}, before: [], wagesBefore: [],
+  payments, wages: [], sessions: 0, problems: [], tills: [], tillTrail: [], visits: [], from: 60, to: 600, ...(limits && { limits }) });
+const arm = { fromMinute: 425 } as Partial<ArmSummary> as ArmSummary;
+const trial = (a: ArmSales, b: ArmSales, first?: BranchComparison["first"]): BranchTrial => ({ seed: "s", transmissions: { a: [], b: [] },
+  readings: { a: [{ tick: 60, time: "07:05", agents: [], tickMinutes: 1 / 12, needs: { localMinute: 425, agents: [] } }], b: [] },
+  comparison: { a: arm, b: arm, ...(first && { first }) } as Partial<BranchComparison> as BranchComparison, sales: { a, b, comparison: {} as NonNullable<BranchTrial["sales"]>["comparison"] } });
+const name = (id: string): string => id, place = (): string => "Cafe";
+
+test("arms that walk alike but set a credit limit apart first differ when B sets it, not never", () => {
+  // Credit from 15 minutes after the moment: tick 60 + 180. Nobody moved or paid differently.
+  const change = firstChange(trial(sales([]), sales([], [{ tick: 240, limit: 200, accounts: 4 }])), 60, name, place);
+  assert.equal(firstChangeTime(change), "07:20");
+  assert.deepEqual(change?.lines, ["Only in B: every credit card limit set to 200 (4 accounts)"]);
+});
+
+test("a payment one arm settles alone is a change; shared limits and shared sales are not", () => {
+  const both = [{ tick: 61, limit: 300, accounts: 4 }], gus = pay("gus", 100, "debit");
+  assert.equal(firstChange(trial(sales([gus], both), sales([gus], both)), 60, name, place), undefined, "nothing differs");
+  const change = firstChange(trial(sales([gus], both), sales([gus, pay("dev", 300, "credit")], both)), 60, name, place);
+  assert.equal(change?.tick, 300);
+  assert.deepEqual(change?.lines, ["Only in B: dev paid 3 by credit at Cafe"]);
+  const moved = firstChange(trial(sales([]), sales([pay("dev", 300, "credit")]), { tick: 200, minute: 436, moved: [], onlyA: [], onlyB: ["presence.arrived dev"] }), 60, name, place);
+  assert.equal(moved?.tick, 200, "the earliest of the three");
+});

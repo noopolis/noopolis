@@ -42,7 +42,10 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
   const [result, setResult] = React.useState<{ run: BranchRunResult; saved: boolean; liveAtStart: number | undefined } | null>(null);
   const [failure, setFailure] = React.useState("");
   const run = React.useRef<BranchRun | null>(null);
-  React.useEffect(() => () => run.current?.cancel(), []);
+  // Cancel works from the first click: while the run's money is still being read no arm has started, and none will.
+  const stop = React.useRef<{ cancelled: boolean } | null>(null);
+  const cancel = (): void => { if (stop.current) stop.current.cancelled = true; run.current?.cancel(); };
+  React.useEffect(() => () => cancel(), []);
   const ruled = !!s.civics, busy = !!progress;
   const minute = chosen ? chosen.minute : moment?.settled ? moment.minute : undefined;
   const offered = delays(kind, window), delay = offered.includes(after) ? after : offered[0] ?? 0;
@@ -53,9 +56,11 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
     if (!input) return;
     setFailure(""); setResult(null);
     setProgress({ arm: "A", trial: 0, tick: 0, of: 1 });
-    const liveAtStart = moment?.tick;
+    const liveAtStart = moment?.tick, token = { cancelled: false };
+    stop.current = token;
     void (async () => {
       const from = await startingPoint(s.id, banking, chosen, moment);
+      if (token.cancelled) throw Error("Cancelled before any arm started.");
       const plan: BranchPlan = { place: team.id, at: from.tick, window: 0, trials, change: changeFor({ ...input, minute: from.minute, until: later(from.minute, window + 60) }),
         ...(shared !== null && { shared: [{ kind: "credit", limit: shared }] }) };
       const started = startBranch(s, plan, setProgress, { worker: branchArmWorker, extraStaff: kind === "staff" ? [person] : [], windowMinutes: window, live: from.live,
@@ -65,7 +70,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       if (done.refused) throw Error(done.refused);
       setResult({ run: done, saved: from.saved, liveAtStart });
     })().catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)))
-      .finally(() => { setProgress(null); run.current = null; });
+      .finally(() => { setProgress(null); run.current = null; if (stop.current === token) stop.current = null; });
   };
   if (result) return <BranchResults s={s} team={team} result={result.run} liveTick={moment?.tick} liveAtStart={result.liveAtStart} saved={result.saved} onBack={() => setResult(null)} />;
   const name = s.people.find((p) => p.id === person)?.name ?? "";
@@ -144,7 +149,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
           <div className="v33-branch-progress" role="status" aria-live="polite" data-v33-branch="running">
             <span>{"Running arm " + (progress.arm === "control" ? "A again (control)" : progress.arm) + (trials > 1 ? ", pair " + (progress.trial + 1) : "")}</span>
             <progress max={progress.of} value={progress.tick} />
-            <button type="button" className="v33-row" onClick={() => run.current?.cancel()}><span><b>Cancel</b></span></button>
+            <button type="button" className="v33-row" data-v33-branch="cancel" onClick={cancel}><span><b>Cancel</b></span></button>
           </div>
         ) : (
           <button type="button" className="v33-branch-start" disabled={!ready} data-v33-branch="start" onClick={start}>
