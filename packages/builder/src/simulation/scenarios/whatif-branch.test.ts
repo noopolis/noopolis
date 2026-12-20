@@ -93,3 +93,20 @@ test("a market told at 11:10 to close at 11:30 in Amsterdam: the same morning, t
   assert.ok(comparison.first && comparison.first.tick >= plan.at, "the arms part at or after the moment");
   assert.ok(comparison.a.entries > 0 && comparison.b.entries < comparison.a.entries, "fewer people enter the closed market: " + comparison.a.entries + " vs " + comparison.b.entries);
 });
+
+// A rule that empties someone's day after the moment leaves their opening as it was: each resident's opening wake comes
+// from their day before the rules and their own id, so Anneke's early closure moves no one's wake before 07:00.
+test("Anneke's care post closes at 07:15 on a 06:45 morning: both arms hold the same opening to the coordinate", { timeout: 900_000 }, async () => {
+  const city = validateSociety(amsterdamSociety()), governed = city.civics ? city : { ...city, civics: startingCivics(city) };
+  const society = { ...governed, liveSession: { ...governed.liveSession, startMinute: 6 * 60 + 45 } };
+  const rule: RuleText = { id: "what-if-closed", title: "Warmoesstraat Care Post closes", attributes: [], deontic: "must-not", aim: "enter Warmoesstraat Care Post",
+    conditions: "from 07:15 to 09:00", orElse: "", effect: { kind: "closed", place: "warmoesstraat-care", days: [], from: "07:15", to: "09:00" } };
+  const input = prepareSession(society).input!;
+  const plan: BranchPlan = { place: "warmoesstraat-care", at: tickAt(input, 7 * 60), window: 20, trials: 1, change: { kind: "rule", rule } };
+  const result = await branch(society, plan);
+  const { comparison } = result.trials[0]!;
+  assert.equal(plan.at, 60);
+  assert.equal(comparison.divergedBefore, undefined, "no tick before the moment differs in frames or events");
+  assert.equal(comparison.sameHistory, true);
+  assert.equal(result.control.identical, true);
+});

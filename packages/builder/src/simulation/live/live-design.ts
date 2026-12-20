@@ -74,7 +74,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     : parse(source)) as LiveWorld;
   // The groups that meet on the day the session plays send their members there; then the rules reshape every day.
   const opening = declared.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
-  const project = withCivicRoutines(withMeetings(unruled, civicDay(declared), opening), opening);
+  const met = withMeetings(unruled, civicDay(declared), opening), project = withCivicRoutines(met, opening);
   const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
   const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";
@@ -187,7 +187,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRealTransit = realTransit && installCityTransit(
     project, world, session, getStreets()?.city.residentScale ?? 1, tickMinutes(world.clock),
   );
-  const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
+  const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
+    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
