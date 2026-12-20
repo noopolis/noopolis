@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { ancientForecast, sunriseReading } from "./ancient-method.ts";
-import { MODERN_MODEL, modernForecast } from "./modern-method.ts";
+import { MODERN_MODEL, modernForecast, modernInputs } from "./modern-method.ts";
 import { amsterdamOffset, byDay, dayOf, fromRunWeather, lastAt, readKnmiHourly, type WeatherObservation } from "./observations.ts";
 import { sunTimes } from "./solar.ts";
 import { hourlyOutcome, judgeDay, methodSkill, wetBetween } from "./verification.ts";
@@ -69,6 +69,17 @@ test("no reading, no forecast; readings after 10:45 never change the bulletin", 
   assert.throws(() => ancientForecast(sunriseReading(list, sun(day).rise), undefined), /noon reading/);
   const later = list.map((r) => r.minute > 645 ? { ...r, cloud: 1, humidity: 1, precip: 9 } : r);
   assert.deepEqual(modernForecast(later, doy(day)), modernForecast(list, doy(day)));
+});
+
+test("the bulletin reads the latest readings at or before 10:45 and 07:45, and only fresh ones", () => {
+  const day = days.get(dayOf(2025, 10, 13)) ?? assert.fail("day");
+  assert.deepEqual([modernInputs(day).now?.minute, modernInputs(day).before?.minute], [600, 420], "hourly records: the 10:00 and 07:00 hours");
+  const morning = day.filter((r) => r.minute <= 480);
+  assert.equal(modernInputs(morning).now, undefined, "a record that ends at 08:00 has no 10:45 reading");
+  assert.throws(() => modernForecast(morning, doy(dayOf(2025, 10, 13))), /10:45 and 07:45/);
+  assert.equal(modernInputs(day, 15).now, undefined, "an hourly record is not fresh enough for a run's quarter window");
+  const quarter = day.flatMap((r) => [0, 15, 30, 45].map((q) => ({ ...r, minute: r.minute + q })));
+  assert.deepEqual([modernInputs(quarter, 15).now?.minute, modernInputs(quarter, 15).before?.minute], [645, 465]);
 });
 
 test("a run's sample becomes a reading: wind level to m/s, blowing toward to coming from, rain level to mm/h", () => {

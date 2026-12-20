@@ -8,7 +8,7 @@ builder's weather office pages feed them the run's own weather, the tests feed t
 | `observations.ts` | `WeatherObservation` (one reading), `fromRunWeather` (a run's sample: wind level of 14 m/s, direction blowing toward, rain level), `readKnmiHourly` (a KNMI hourly station file, UT hours moved to Amsterdam time). |
 | `solar.ts` | Sunrise and sunset in UT for real station days. A run reads them from its own daylight. |
 | `ancient-method.ts` | Wind vane and sky log at sunrise and noon, read by fixed North Sea weather lore: words, no probability. |
-| `modern-method.ts` | The 11:00 bulletin: chance of rain for each hour 11:00 to 16:00 from the 10:45 readings and three hours before, one logistic model per hour (`modern-coefficients.json`). |
+| `modern-method.ts` | The 11:00 bulletin: chance of rain for each hour 11:00 to 16:00 from the latest readings at or before 10:45 and 07:45, one logistic model per hour (`modern-coefficients.json`). |
 | `verification.ts` | First rain after the issue, each hour wet or dry, a day's verdict, and skill over many days (Brier score against climatology, how often each ancient call came true). |
 | `knmi-240-2025.csv` | Real readings for tests: KNMI station 240 (Schiphol), 2025, local 04:00 to 21:00, in the station's units. |
 

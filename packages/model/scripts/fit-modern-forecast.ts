@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   amsterdamOffset, ancientForecast, BULLETIN_HOURS, byDay, dateOf, fitLogistic, hourlyOutcome, lastAt, methodSkill, modernFeatures,
-  modernForecast, READINGS_MINUTE, sunriseReading, sunTimes, wetBetween, type ModernModel, readKnmiHourly,
+  modernForecast, modernInputs, sunriseReading, sunTimes, wetBetween, type ModernModel, readKnmiHourly,
 } from "../src/forecast/index.ts";
 
 const [folder, flag] = process.argv.slice(2);
@@ -24,7 +24,7 @@ const doy = (day: number): number => day - Math.floor(Date.UTC(yearOf(day), 0, 1
 interface Row { day: number; x: number[]; wet: (boolean | null)[] }
 const rows: Row[] = [];
 for (const [day, list] of days) {
-  const now = lastAt(list, READINGS_MINUTE), before = now && lastAt(list, now.minute - 180);
+  const { now, before } = modernInputs(list);
   const x = modernFeatures(now, before, doy(day));
   if (x) rows.push({ day, x, wet: hourlyOutcome(list).map((h) => h.wet) });
 }

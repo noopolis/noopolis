@@ -21,7 +21,7 @@ export const MODERN_MODEL: ModernModel = coefficients;
 
 export const FEATURES = ["bias", "cloud", "cloud change", "humidity", "humidity change", "raining", "wind from east", "wind from north", "wind", "season sine", "season cosine"];
 
-/** The model's inputs from the latest reading and the one three hours before it, or null when either is missing. */
+/** The model's inputs from the 10:45 reading and the 07:45 one, or null when either is missing. */
 export function modernFeatures(now: WeatherObservation | undefined, before: WeatherObservation | undefined, dayOfYear: number): number[] | null {
   if (!now || !before || [now.cloud, now.humidity, before.cloud, before.humidity].some(Number.isNaN)) return null;
   const calm = Number.isNaN(now.from), angle = (now.from * Math.PI) / 180, season = (2 * Math.PI * dayOfYear) / 365.25;
@@ -40,12 +40,22 @@ export interface ModernForecast {
   peak: { hour: number; chance: number };
 }
 
+/** The two readings the bulletin reads: the latest at or before 10:45 and the latest at or before 07:45, each taken
+ * within `window` minutes of its mark (60 for hourly station records, 15 for a run's quarter readings). Fixed cutoffs,
+ * so nothing after a mark is read; an older reading counts as missing, never as the mark's. */
+export function modernInputs(day: readonly WeatherObservation[], window = 60): { now: WeatherObservation | undefined; before: WeatherObservation | undefined } {
+  const at = (mark: number): WeatherObservation | undefined => {
+    const reading = lastAt(day, mark);
+    return reading && reading.minute > mark - window ? reading : undefined;
+  };
+  return { now: at(READINGS_MINUTE), before: at(READINGS_MINUTE - 180) };
+}
+
 /** The 11:00 bulletin from one day's readings. Throws when the 10:45 readings are missing: no reading, no bulletin. */
-export function modernForecast(day: readonly WeatherObservation[], dayOfYear: number, model: ModernModel = MODERN_MODEL): ModernForecast {
-  const now = lastAt(day, READINGS_MINUTE);
-  const before = now && lastAt(day, now.minute - 180);
+export function modernForecast(day: readonly WeatherObservation[], dayOfYear: number, model: ModernModel = MODERN_MODEL, window = 60): ModernForecast {
+  const { now, before } = modernInputs(day, window);
   const x = modernFeatures(now, before, dayOfYear);
-  if (!x || !now || !before) throw Error("The modern method needs readings at 10:45 and three hours before.");
+  if (!x || !now || !before) throw Error("The modern method needs readings at 10:45 and 07:45.");
   const chances = model.hours.map((hour, i) => ({ hour, chance: logistic(model.weights[i] ?? [], x) }));
   const peak = chances.reduce((best, c) => c.chance > best.chance ? c : best, chances[0] ?? { hour: 11, chance: 0 });
   return { chances, readAt: now.minute, earlierAt: before.minute, peak };
