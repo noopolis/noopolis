@@ -44,7 +44,7 @@ test("a span across midnight counts the stop at 00:01 by its tick, as by day", (
 });
 
 test("passers-by count walkers near the door who never go in, over the span, and say why when an arm cannot", () => {
-  const door = { tick: 0, points: [[0, 0]], source: "layout" as const };
+  const door = { tick: 0, points: [[0, 0, 0]], source: "layout" as const };
   const near = (...at: [number, string][]): ArmPassingRecord => ({ door, nearDoor: at.map(([tick, person]) => ({ tick, person })) });
   const both = (a: ArmPassingRecord, b: ArmPassingRecord): BranchTrial => ({ ...trial(), passing: { a, b } });
   const t = both(near([64, "p425"], [70, "ida"], [71, "ida"], [150, "max"]), near([70, "ida"]));

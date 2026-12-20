@@ -5,7 +5,7 @@
 // is the place's walk node in the compiled layout, at its height; a layout without one falls back to where entrants
 // last stood outdoors before stepping in, and until someone has entered, passing is not measured, and the result says
 // so rather than reading zero.
-import type { ArmTrace } from "./branch-trace.ts";
+import { position, type ArmTrace } from "./branch-trace.ts";
 
 /** What an arm keeps for passing, clipped to the ticks both arms reached. */
 export interface ArmPassingRecord { door?: { tick: number; points: number[][]; source: "layout" | "entrants" }; nearDoor: { tick: number; person: string }[] }
@@ -20,6 +20,7 @@ export const passingRecord = (trace: Pick<ArmTrace, "door" | "nearDoor">, end: n
 /** Passers-by and entrants over ticks [from, to), with `arrivals` the arm's non-staff arrivals at the place. */
 export function passersBy(record: ArmPassingRecord, arrivals: readonly { person: string; tick: number }[], from: number, to: number): ArmPassing {
   if (!record.door) return { measured: false, reason: "the layout gives this place no door and nobody has entered it yet, so where its door stands is not known" };
+  if (!record.door.points.length || !record.door.points.every((point) => position(point))) return { measured: false, reason: "where its door stands was recorded without a known position" };
   if (record.door.tick > from) return { measured: false, reason: "its door was first seen at tick " + record.door.tick + ", after the span starts" };
   const inSpan = <T extends { tick: number }>(x: T): boolean => x.tick >= from && x.tick < to;
   const entrants = [...new Set(arrivals.filter(inSpan).map((x) => x.person))].sort();

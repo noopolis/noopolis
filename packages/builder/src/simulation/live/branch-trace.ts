@@ -67,11 +67,17 @@ export const PASS_RADIUS = 8;
 export const LEVEL_GAP = 2;
 const DOOR_MERGE = 1;
 const distance = (a: readonly number[], b: readonly number[]): number => Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0));
+/** The (x, y, z) of a point or pose when all three are finite numbers, else undefined: a height lost on the way (NaN,
+ *  or null once it has been through JSON) is unknown, never ground level. */
+export const position = (point: readonly unknown[] | undefined): [number, number, number] | undefined => {
+  const [x, y, z] = point ?? [];
+  return typeof x === "number" && typeof y === "number" && typeof z === "number" && [x, y, z].every(Number.isFinite) ? [x, y, z] : undefined;
+};
 /** Whether a pose (x, y, z, heading) is at a door point (x, y, z): within PASS_RADIUS on the ground and LEVEL_GAP in
- *  height. A pose or point with no finite height is never at the door. */
-export const atDoor = (point: readonly number[], pose: readonly number[]): boolean => {
-  const [px = NaN, py = NaN, pz = NaN] = point, [x = NaN, y = NaN, z = NaN] = pose;
-  return Math.hypot(px - x, pz - z) <= PASS_RADIUS && Math.abs(py - y) <= LEVEL_GAP;
+ *  height. A pose or point without a finite position is never at the door. */
+export const atDoor = (point: readonly unknown[], pose: readonly unknown[]): boolean => {
+  const door = position(point), at = position(pose);
+  return !!door && !!at && Math.hypot(door[0] - at[0], door[2] - at[2]) <= PASS_RADIUS && Math.abs(door[1] - at[1]) <= LEVEL_GAP;
 };
 const onFoot = (agent: { mode?: string | undefined; vehicleId?: string | undefined }): boolean => (agent.mode === undefined || agent.mode === "walk") && agent.vehicleId === undefined;
 
@@ -80,8 +86,7 @@ const onFoot = (agent: { mode?: string | undefined; vehicleId?: string | undefin
 export function layoutDoor(input: { places?: Record<string, unknown>; walkNodes?: number[]; walkHeights?: number[] }, place: string): [number, number, number] | undefined {
   const meta = input.places?.[place], at = meta && typeof meta === "object" && "at" in meta ? meta.at : undefined;
   if (typeof at !== "number") return undefined;
-  const x = input.walkNodes?.[2 * at], y = input.walkHeights?.[at], z = input.walkNodes?.[2 * at + 1];
-  return x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite) ? undefined : [x, y, z];
+  return position([input.walkNodes?.[2 * at], input.walkHeights?.[at], input.walkNodes?.[2 * at + 1]]);
 }
 
 export interface TraceOptions {
@@ -132,7 +137,7 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
   const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [], nearDoor: [],
     ...(door && { door: { tick: 0, points: [[...door]], source: "layout" as const } }) };
   // Each person's last pose outdoors, so an arrival shows where the door they came through stands.
-  const outdoors = new Map<string, readonly number[]>();
+  const outdoors = new Map<string, [number, number, number]>();
   return {
     add(step) {
       const tick = step.frame.tick;
@@ -147,7 +152,7 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
           const pose = outdoors.get(actor);
           if (pose && out.door?.source !== "layout") {
             out.door ??= { tick, points: [], source: "entrants" };
-            if (!out.door.points.some((point) => distance(point, pose) < DOOR_MERGE)) out.door.points.push(pose.slice(0, 3));
+            if (!out.door.points.some((point) => distance(point, pose) < DOOR_MERGE)) out.door.points.push(pose);
           }
         }
         const outcome = event.kind === "goal.met" ? "met" : event.kind === "goal.late" ? "late" : event.kind === "goal.missed" ? "missed" : undefined;
@@ -161,7 +166,10 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
         if (agent.place !== undefined || !agent.at) continue;
         if (tick >= from && points && onFoot(agent) && !staff.has(agent.id) && !inPlace(agent.to, place) && !inPlace(agent.from, place)
           && [agent.at, ...agent.trail ?? []].some((pose) => points.some((point) => atDoor(point, pose)))) out.nearDoor.push({ tick, person: agent.id });
-        outdoors.set(agent.id, agent.at);
+        // Only a pose with a known position can show where a door stands; an unknown one forgets any older pose too.
+        const known = position(agent.at);
+        if (known) outdoors.set(agent.id, known);
+        else outdoors.delete(agent.id);
       }
       if (tick < from) return;
       if (tick === from) out.moment = momentDigest(step.frame);

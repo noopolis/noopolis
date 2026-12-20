@@ -88,3 +88,22 @@ test("a pose without a height never counts, and a door learned from entrants kee
   assert.deepEqual(learned.door, { tick: 1, points: [DOOR], source: "entrants" });
   assert.deepEqual(passersBy(learned, learned.arrivals, 2, 3), { measured: true, passers: ["beside"], entrants: [], doors: 1, door: "entrants" });
 });
+
+test("an unknown height, NaN or null after JSON, never sets a door, never stands at one and never reads as a measured zero", () => {
+  const raw = [10, NaN, 10, 0], restored = JSON.parse(JSON.stringify(raw)) as number[];
+  assert.equal(restored[1], null, "JSON turns the lost height into null");
+  for (const pose of [raw, restored]) {
+    const t = run([at(0, [{ id: "first", at: pose }]), at(1, [{ id: "first", place: "cafe" }], ["first"]), at(2, [out("walker", 10)])]);
+    assert.equal(t.door, undefined, "an entrant at an unknown height shows no door");
+    assert.deepEqual(passersBy(t, t.arrivals, 2, 3), { measured: false, reason: "the layout gives this place no door and nobody has entered it yet, so where its door stands is not known" });
+    const walker = run([at(0, []), at(1, []), at(2, [{ id: "walker", at: pose }])], [10, 0, 10]);
+    assert.deepEqual(passersBy(walker, walker.arrivals, 2, 3), { measured: true, passers: [], entrants: [], doors: 1, door: "layout" }, "a walker at an unknown height is not at a ground door");
+  }
+  const later = run([at(0, [out("first", 10, { to: "cafe" })]), at(1, [{ id: "first", at: raw, to: "cafe" }]), at(2, [{ id: "first", place: "cafe" }], ["first"])]);
+  assert.equal(later.door, undefined, "an unknown last pose forgets the earlier known one, since the door is where they last stood");
+  const kept = run([at(0, [out("first", 10, { to: "cafe" })]), at(1, [{ id: "first", place: "cafe" }], ["first"]), at(2, [out("walker", 11)])]);
+  const sent = JSON.parse(JSON.stringify({ ...kept, door: { ...kept.door!, points: [[10, NaN, 10]] } })) as typeof kept;
+  assert.deepEqual(passersBy(sent, sent.arrivals, 2, 3), { measured: false, reason: "where its door stands was recorded without a known position" }, "a stored door with a null height is not measured");
+  assert.equal(layoutDoor({ places: { cafe: { at: 1 } }, walkNodes: [0, 0, 10, 10], walkHeights: JSON.parse(JSON.stringify([0, NaN])) as number[] }, "cafe"), undefined, "nor does a restored layout height");
+  assert.equal(layoutDoor({ places: { cafe: { at: 0 } }, walkNodes: [0, 0], walkHeights: [0] }, "cafe")?.join(), "0,0,0", "a real zero height is ground level");
+});

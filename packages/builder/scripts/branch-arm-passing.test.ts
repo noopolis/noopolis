@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { compileBrowserSession } from "@noopolis/model";
-import { branchResult, layoutDoor, liveSessionFiles, passersBy, placeStaff, runArm, sessionInput, type ArmJob, type BranchPlan } from "../src/simulation/live/index.ts";
+import { branchResult, layoutDoor, liveSessionFiles, passersBy, placeStaff, prepareSession, runArm, sessionInput, type ArmJob, type BranchPlan, type SessionInput } from "../src/simulation/live/index.ts";
 import { primaryOutcome } from "../src/workbench/inspector/branch-primary.ts";
 import { branch, cafe, evidence, freshEngine } from "./branch-arm-test-support.ts";
 
@@ -66,5 +66,31 @@ test("a kiosk on the lower lift landing counts the six walkers on its level, in 
   assert.equal(typeof outcome === "string" ? outcome : [outcome.a, outcome.b].join(), "6,6", "six in both arms");
   const end = plan.at + trial.comparison.coverage.shared, a = passersBy(trial.passing!.a, trial.comparison.a.arrivals, plan.at, end);
   assert.ok(a.measured && !a.passers.includes("gus-ledger"), "Gus is a floor away");
+  const again = await oneArm(JSON.parse(JSON.stringify(input)) as SessionInput, plan.place, plan.at, plan.window);
+  assert.deepEqual(again.measured && again.passers, a.passers, "the same six from the input restored from JSON");
   if (evidence) writeFileSync(evidence + "/passers-ground-kiosk.json", JSON.stringify({ door: layoutDoor(input, plan.place), gus, outcome, a }, null, 2));
+}, 600_000);
+
+/** One arm of `input` from tick `at` for `window` ticks, read for passers-by over the whole window. */
+async function oneArm(input: SessionInput, place: string, at: number, window: number) {
+  const plan: BranchPlan = { place, at, window, trials: 1, change: { kind: "credit", limit: 200 } };
+  const trace = runArm(await freshEngine(), input, plan, [...placeStaff(cafe(), place)], [], () => {});
+  return passersBy(trace, trace.arrivals.filter((x) => !x.staff), at, at + window);
+}
+
+test("an input saved before heights, or restored from JSON, never reads an unknown door level as a measured count", async () => {
+  const input = prepareSession(cafe()).input!, { walkHeights, ...old } = input, restored = JSON.parse(JSON.stringify(input)) as SessionInput;
+  assert.ok(walkHeights?.length && restored.walkHeights?.length === walkHeights.length);
+  const hayes = ["curb-errands.1", "curb-errands.2", "curb-errands.4", "curb-errands.5"], seen: Record<string, unknown> = {};
+  for (const [name, arm] of [["current", input], ["restored", restored]] as const) {
+    const h = await oneArm(arm, "home-hayes", 24, 120), c = await oneArm(arm, "brewed-awakening", 24, 720);
+    assert.deepEqual(h, { measured: true, passers: hayes, entrants: [], doors: 1, door: "layout" }, name + ": Hayes four");
+    assert.ok(c.measured && c.passers.length === 0 && c.entrants.length === 7, name + ": cafe zero with seven entrants");
+    seen[name] = { hayes: h, cafe: c };
+  }
+  const h = await oneArm(old, "home-hayes", 24, 120), c = await oneArm(old, "brewed-awakening", 24, 720);
+  assert.equal(h.measured, false, "without heights and with nobody entering, Hayes is not measured");
+  assert.equal(c.measured, false, "without heights, the cafe's door is first seen after the fork, so it is not measured");
+  seen["old"] = { hayes: h, cafe: c };
+  if (evidence) writeFileSync(evidence + "/passers-inputs.json", JSON.stringify(seen, null, 2));
 }, 600_000);
