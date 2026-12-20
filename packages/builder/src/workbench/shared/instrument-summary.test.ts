@@ -27,5 +27,11 @@ describe("per-arm summaries", () => {
     assert.ok(second?.coverage === "partial" && second.missing.includes("mood") && second.missing.includes("stress"));
     assert.equal(third?.coverage, "none");
     assert.equal(armsMatched(bare), true, "an arm with no readings does not decide the window, it is flagged on its own");
+    assert.equal(armsMatched(summarizeArms([arm("a", [10, 11, 12, 13]), { id: "c", store: undefined }], HOME)), false, "one arm alone has nothing to match");
+    assert.equal(armsMatched(summarizeArms([{ id: "c", store: undefined }, { id: "d", store: undefined }], HOME)), false, "no arm read anything");
+    const long = summarizeArms([arm("a", [10, 11, 12]), arm("b", [12])], HOME);
+    assert.equal(armsMatched(long), false, "the same end, but one arm saw three ticks and the other one");
+    const gap = summarizeArms([arm("a", [10, 11, 12]), arm("b", [10, 12])], HOME);
+    assert.equal(armsMatched(gap), false, "the same ends, a tick unobserved in one");
   });
 });

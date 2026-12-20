@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { LedgerEvent } from "./message-spread.ts";
-import { eventsUpTo, spreadView } from "./spread-view.ts";
+import { eventsUpTo, spreadView as fold } from "./spread-view.ts";
+
+// The network's accepted message records the fixtures name: a share counts only when its message id is among them.
+const RECORDS: ReadonlySet<string> = new Set(["msg-1", "msg-2", "m1"]);
+const spreadView = (events: readonly LedgerEvent[], tracked: ReadonlySet<string>, places?: readonly string[], accepted: ReadonlySet<string> | undefined = RECORDS) => fold(events, tracked, places, accepted);
 
 // Events in the ledger's documented shape (LEDGER.md), for tests only.
 const e = (kind: string, id: string, actor: string, minute: number, extra: Record<string, unknown> = {}, causes: string[] = []): LedgerEvent => ({
@@ -47,6 +51,17 @@ describe("repost provenance", () => {
     const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), share("s1", { messageId: "msg-1", status: "delivered" }), share("s2", {}), share("s3", { messageId: "msg-2", status: "denied" })], new Set(["a"]));
     const r = v.rows[0]!;
     assert.deepEqual([r.reposts.map((x) => x.messageId), r.unproven, r.denied], [["msg-1"], 1, 1]);
+  });
+  test("an invented message id, or no message records at all, never counts: the share is unverified", () => {
+    const chain = [origin, sets("a"), got("a", 1141, "house-1")];
+    const ok = share("s1", { messageId: "msg-1", status: "delivered" });
+    assert.equal(fold([...chain, ok], new Set(["a"]), undefined, new Set(["msg-1"])).rows[0]!.reposts.length, 1, "a recorded message counts");
+    const invented = fold([...chain, share("s1", { messageId: "made-up-9", status: "delivered" })], new Set(["a"]), undefined, new Set(["msg-1"])).rows[0]!;
+    assert.deepEqual([invented.reposts.length, invented.unverified], [0, 1], "an id no record backs");
+    const none = fold([...chain, ok], new Set(["a"])).rows[0]!;
+    assert.deepEqual([none.reposts.length, none.unverified], [0, 1], "no records given: nothing is verified");
+    const deniedRecord = fold([...chain, ok], new Set(["a"]), undefined, new Set()).rows[0]!;
+    assert.equal(deniedRecord.reposts.length, 0, "an id the records do not list as accepted");
   });
   test("a receipt id is not a source message id", () => {
     const v = spreadView([origin, sets("a"), got("a", 1141, "house-1"), share("s1", { messageId: "transmission:b1:received:a" })], new Set(["a"]));

@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { type InstrumentKind, type PlaceReadingStore, type Sampling } from "../shared/index.ts";
+import { placeAsOf, type InstrumentKind, type PlaceReadingStore, type Sampling } from "../shared/index.ts";
 import { Chart } from "./MeasureCharts.tsx";
 import { Readout, SpendReadout, SpreadReadout } from "./MeasureReadout.tsx";
 import type { SpendView } from "../shared/index.ts";
@@ -58,10 +58,11 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const cursor = useReplayCursor(project.id);
   const spend = useSpending(project.id, true, store);
   const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
-  const { events } = useTransmissions(project.id);
+  const { events, messages } = useTransmissions(project.id);
+  const accepted = React.useMemo(() => (messages ? new Set(messages.filter((m) => m.status === "delivered").map((m) => m.id)) : undefined), [messages]);
   // While the timeline shows the past, only the events the recording holds up to that tick are read: never the live ledger ahead of it.
   const shown = eventsUpTo(events, cursor);
-  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids);
+  const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids, accepted);
   const [draft, setDraft] = React.useState<FormValue>({ places: [], sampling: 5, options: prefs.options });
   const auto = measuredPlace(project, selected, store);
   const scopes = scopesOf(project);
@@ -120,12 +121,12 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       });
       setView({ id: "readings" });
     };
-    const shown = resolveScopes(project, valuesFor(draft.places)).map((scope) => ({ scope, data: scopeReadings(store, scope) }));
+    const shown = resolveScopes(project, valuesFor(draft.places)).map((scope) => ({ scope, data: placeAsOf(scopeReadings(store, scope), cursor) }));
     return (
       <>
         {header(on ? "Instrument settings" : "Add an instrument", on ? "Installed · Measured readings" : label, () => setView({ id: "readings" }))}
         <div className="v33-dock-body v33-meas-settings">
-          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} spendOf={spendOf} spreadOf={spreadOf} asOf={cursor} minute={store.minute} now={store.tick} onKind={(next) => open(next)}
+          <InstrumentForm project={project} kind={kind} installed={on} value={draft} readings={shown} spendOf={spendOf} spreadOf={spreadOf} asOf={cursor} minute={store.minute} now={cursor ?? store.tick} onKind={(next) => open(next)}
             onChange={setDraft} onSubmit={submit}
             onRemove={() => { update({ ...prefs, installed: prefs.installed.filter((id) => id !== kind) }); setView({ id: "readings" }); }} />
         </div>
@@ -140,11 +141,11 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
       <div className="v33-dock-body">
         {installed.length === 0 && <p className="v33-dock-empty">No instruments installed. Add one from the library.</p>}
         {installed.flatMap((k) => resolveScopes(project, valuesFor(prefs.places[k.kind] ?? [])).map((scope) => {
-          const place = scopeReadings(store, scope);
+          const place = placeAsOf(scopeReadings(store, scope), cursor);
           return (
             <button key={k.kind + scope.value} type="button" className="v33-meas-card is-button" data-instrument={k.kind} data-place={scope.value} onClick={() => open(k.kind)}>
               <span className="v33-meas-card-head"><span><Icon name={k.icon} /> <b>{k.label}</b> · {scope.label}</span><small>{sampleLabel(k.kind)} <Icon name="right" /></small></span>
-              <span className="v33-meas-card-body"><span className="v33-meas-value">{k.kind === "spread" ? <SpreadReadout view={spreadOf(scope)} /> : k.kind === "spending" ? <SpendReadout view={spendOf(scope)} /> : <Readout kind={k.kind} place={place} now={store.tick} minute={store.minute} options={prefs.options} asOf={cursor} />}</span>
+              <span className="v33-meas-card-body"><span className="v33-meas-value">{k.kind === "spread" ? <SpreadReadout view={spreadOf(scope)} /> : k.kind === "spending" ? <SpendReadout view={spendOf(scope)} /> : <Readout kind={k.kind} place={place} now={cursor ?? store.tick} minute={store.minute} options={prefs.options} asOf={cursor} />}</span>
                 <Chart series={place} kind={k.kind} sampling={samplingOf(k.kind)} options={prefs.options} {...(k.kind === "spending" && { payments: spendOf(scope).series })} label={`${k.label} readings at ${scope.label}`} /></span>
             </button>
           );

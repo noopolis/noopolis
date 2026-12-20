@@ -33,15 +33,17 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS, a
   if (!read || !place) return <span className="v33-meas-empty">{emptyReason(kind, place, options)}</span>;
   if (kind === "queue") return <><b>{read.value}</b> waiting <small className="v33-meas-peak" data-peak={read.peak}>peak {read.peak}</small></>;
   const people = (n: number): string => `${n} ${n === 1 ? "person" : "people"}`;
+  const win = place.window;
   if (kind === "mood") {
-    const day = minute === undefined ? null : place.window.stats(minute);
-    const who = minute === undefined ? 0 : place.window.distinct(minute).size;
+    const day = minute === undefined ? null : win.stats(minute);
+    const who = minute === undefined ? 0 : win.distinct(minute).size;
     return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}<StressNote place={place} asOf={asOf} /></>;
   }
   if (kind === "symptoms") return <><b>{read.value}</b> new simulated {read.value === 1 ? "case" : "cases"}<small className="v33-meas-window"> · since counting began · {options.level === 1 ? "1 or more" : "2 or more"} symptoms · {options.transit ? "places and transit" : "places"}</small></>;
   if (kind === "energy") {
-    const low = minute === undefined ? null : place.window.distinctLow(options.threshold, minute).size;
-    const who = minute === undefined ? 0 : place.window.distinct(minute).size;
+    const held = minute !== undefined && win.stats(minute) !== null;
+    const low = held ? win.distinctLow(options.threshold, minute).size : null;
+    const who = held ? win.distinct(minute).size : 0;
     return <><b>{read.value}</b> of {read.of} at or below {options.threshold} energy<small className="v33-meas-window">{low === null ? "" : ` · ${low} of ${people(who)} in 24 h`}</small></>;
   }
   return <><b>{read.value}</b> visits · {read.people} {read.people === 1 ? "person" : "people"}</>;

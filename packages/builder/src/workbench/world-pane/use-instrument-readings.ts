@@ -1,7 +1,7 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
 import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "../shared/index.ts";
-import type { SavedReports } from "../shared/index.ts";
+import type { SavedReports, SavedWindows } from "../shared/index.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "../shared/index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -48,6 +48,42 @@ export function reportsAt(saved: SavedReports, tick: number): SavedReports | und
   const filed = new Map<string, number>();
   for (const r of reports) filed.set(r.id, Math.max(filed.get(r.id) ?? -1, r.day));
   return { offset: saved.offset, lastTick: tick, filed: [...filed], reports };
+}
+
+const windowsKey = (projectId: string): string => `noopolis:instrument-windows:${projectId}`;
+// Past this many characters the windows are not kept: a reopened page then starts them over, and says so by counting from there.
+const WINDOWS_LIMIT = 1_500_000;
+
+/** The 24 hour windows saved for this project's run, or undefined when none, malformed or too old to trust. Strict. */
+export function loadWindows(projectId: string): SavedWindows | undefined {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(windowsKey(projectId)) ?? "null");
+    if (!isRecord(raw) || !num(raw.tickMinutes) || !num(raw.lastTick) || !isRecord(raw.places)) return undefined;
+    const places: SavedWindows["places"] = {};
+    for (const [id, w] of Object.entries(raw.places)) {
+      if (!isRecord(w) || !Array.isArray(w.people) || !Array.isArray(w.entries) || !num(w.resolution)) return undefined;
+      const people = w.people.filter((x: unknown): x is string => typeof x === "string");
+      const index = (list: unknown): list is number[] => Array.isArray(list) && list.every((i) => num(i) && Number.isInteger(i) && i >= 0 && i < people.length);
+      const entries: SavedWindows["places"][string]["entries"] = [];
+      for (const e of w.entries) {
+        if (!isRecord(e) || !num(e.tick) || !num(e.minute) || !num(e.n) || !num(e.mood) || !index(e.ids) || !Array.isArray(e.low) || e.low.length !== 3) return undefined;
+        const [l30, l44, l60]: unknown[] = e.low;
+        if (!index(l30) || !index(l44) || !index(l60)) return undefined;
+        entries.push({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids, low: [l30, l44, l60] });
+      }
+      places[id] = { people, resolution: w.resolution, entries };
+    }
+    return { tickMinutes: raw.tickMinutes, lastTick: raw.lastTick, places };
+  } catch { return undefined; }
+}
+
+function saveWindows(projectId: string, store: PlaceReadingStore): void {
+  try {
+    const out = store.exportWindows();
+    const text = out ? JSON.stringify(out) : "";
+    if (text && text.length <= WINDOWS_LIMIT) localStorage.setItem(windowsKey(projectId), text);
+    else localStorage.removeItem(windowsKey(projectId));
+  } catch { /* storage is full or off: the windows stay in this page only */ }
 }
 
 /** A live frame note read as readings input, or null when the note is not for this project. */
@@ -106,22 +142,33 @@ export function useInstrumentReadings(projectId: string, enabled: boolean, place
   const enabledRef = React.useRef(enabled);
   enabledRef.current = enabled;
   React.useEffect(() => {
+    let lastSave = 0;
     const onFrame = (event: Event): void => {
       if (!(event instanceof CustomEvent)) return;
       const frame = readingFrame(event.detail, projectId);
       if (!frame) return;
       // A reopened page gets one frame (the saved moment), not the run so far: take back the reports filed up to it.
+      if (store.tick < 0) {
+        const windows = loadWindows(projectId);
+        // The same tick length means the same run's clock; the saved entries up to this frame's tick are the 24 hours before it.
+        if (windows && frame.tickMinutes === windows.tickMinutes) store.importWindows(windows, frame.tick);
+      }
       if (store.tick < 0) { const saved = loadReports(projectId); const usable = saved && reportsAt(saved, frame.tick); if (usable) store.importReports(usable); }
       const resets = store.resets, filed = store.reportVersion;
       store.ingest(frame);
       try {
-        if (store.resets !== resets) localStorage.removeItem(reportsKey(projectId));
+        if (store.resets !== resets) { localStorage.removeItem(reportsKey(projectId)); localStorage.removeItem(windowsKey(projectId)); }
         if (store.reportVersion !== filed) { const out = store.exportReports(); if (out) localStorage.setItem(reportsKey(projectId), JSON.stringify(out)); }
       } catch { /* storage is full or off: the reports stay in this page only */ }
+      // Saved at most once a second of real time, and when the page is hidden or closed.
+      const now = Date.now();
+      if (now - lastSave > 1000) { lastSave = now; saveWindows(projectId, store); }
       if (enabledRef.current) setVersion((v) => v + 1);
     };
+    const onHide = (): void => { if (store.tick >= 0) saveWindows(projectId, store); };
     window.addEventListener("noopolis-live-frame", onFrame);
-    return () => window.removeEventListener("noopolis-live-frame", onFrame);
+    window.addEventListener("pagehide", onHide);
+    return () => { window.removeEventListener("noopolis-live-frame", onFrame); window.removeEventListener("pagehide", onHide); };
   }, [store, projectId]);
   return { store, version };
 }

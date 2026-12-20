@@ -34,6 +34,16 @@ describe("per-arm spending and spread", () => {
     assert.ok(a!.coverage === "measured" && a!.view.rows.length === 1 && a!.view.rows[0]!.id === "new");
     assert.equal(b!.coverage, "none");
   });
+  test("a bulletin from before the window is inherited whole, an empty ledger is not a missing one, a reversed window measures nothing", () => {
+    const events = [...bulletin("old", 2), ...bulletin("new", 12), { ...ev("received", "old", "a", 14, { place: "home" }, ["transmission:old:delivered:a"]), event_id: "transmission:old:received:late" }];
+    const [a] = summarizeArmSpread([{ id: "a", events }], new Set(["a"]), w);
+    assert.ok(a!.coverage === "measured" && a!.view.rows.length === 1 && a!.view.rows[0]!.id === "new" && a!.view.unmatched.length === 0);
+    const [empty] = summarizeArmSpread([{ id: "e", events: [] }], new Set(["a"]), w);
+    assert.equal(empty!.coverage, "empty");
+    const [rev] = summarizeArmSpread([{ id: "r", events }], new Set(["a"]), { from: 20, to: 10 });
+    assert.equal(rev!.coverage, "none");
+    assert.equal(summarizeArmSpending([{ id: "r", payments: [], banking: true }], { from: 20, to: 10 })[0]!.coverage, "none");
+  });
   test("the matched end is the shortest arm", () => {
     assert.equal(matchedEnd([30, 22, undefined]), 22);
     assert.equal(matchedEnd([undefined]), undefined);

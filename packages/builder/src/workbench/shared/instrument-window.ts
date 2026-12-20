@@ -8,7 +8,10 @@ export const WINDOW_MINUTES = 24 * 60;
 /** One day of five second ticks. Slower ticks stay exact; faster ones merge. */
 export const MAX_ENTRIES = 17_280;
 
-interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number> }
+interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number>; /** Who was in the group, and who of them at or below each threshold, so a replay can count the people up to its tick. */ ids: readonly string[]; lowIds: Record<HealthThreshold, readonly string[]> }
+/** An entry as saved with a page that may reopen: people are named by their place in `people`. */
+export interface SavedEntry { tick: number; minute: number; n: number; mood: number; ids: number[]; low: [number[], number[], number[]] }
+export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[] }
 export interface WindowStats { samples: number; ticks: number; value: number; /** Ticks one entry may span: 1 is exact to the tick. */ resolution: number }
 
 /** Minutes are rounded to a microminute so a 5 second tick (a twelfth of a minute) compares equal to itself however it was computed. */
@@ -21,6 +24,8 @@ export interface WindowView {
   lowShare(t: HealthThreshold, now: number): { low: number; of: number };
   distinct(now: number): Set<string>;
   distinctLow(t: HealthThreshold, now: number): Set<string>;
+  /** The same window as a replay at `tick` sees it: only what was read by then, ending at the last minute read by then. */
+  at(tick: number): WindowView;
 }
 
 /** Several places' windows read as one: person readings add, and a person seen in two places counts once. */
@@ -34,6 +39,7 @@ export function combineWindows(parts: readonly WindowView[]): WindowView {
     lowShare: (t, now) => parts.reduce((sum, p) => { const s = p.lowShare(t, now); return { low: sum.low + s.low, of: sum.of + s.of }; }, { low: 0, of: 0 }),
     distinct: (now) => new Set(parts.flatMap((p) => [...p.distinct(now)])),
     distinctLow: (t, now) => new Set(parts.flatMap((p) => [...p.distinctLow(t, now)])),
+    at: (tick) => combineWindows(parts.map((p) => p.at(tick))),
   };
 }
 
@@ -44,6 +50,8 @@ export class PlaceWindow implements WindowView {
   private mood = 0;
   private low = zeroLow();
   private resolution = 1;
+  /** The newest minute whose entry left the window as too old: a replay needing anything at or before it has lost part of its 24 hours. */
+  private dropped = -Infinity;
   /** The simulated minute each person was last seen in a group, and last seen at or below each threshold. */
   private seen = new Map<string, number>();
   private seenLow: Record<HealthThreshold, Map<string, number>> = { 30: new Map(), 44: new Map(), 60: new Map() };
@@ -60,7 +68,7 @@ export class PlaceWindow implements WindowView {
     for (const t of HEALTH_THRESHOLDS) for (const id of lowIds[t]) seenLow[t].set(id, this.seenLow[t].get(id));
     const low = zeroLow();
     for (const t of HEALTH_THRESHOLDS) low[t] = lowIds[t].length;
-    const entry: Entry = { tick, minute, n, mood, low };
+    const entry: Entry = { tick, minute, n, mood, low, ids, lowIds: { 30: [...lowIds[30]], 44: [...lowIds[44]], 60: [...lowIds[60]] } };
     this.entries.push(entry);
     this.n += n;
     this.mood += mood;
@@ -94,7 +102,7 @@ export class PlaceWindow implements WindowView {
   /** Entries at or before `now - 24 h` leave: the window is (now - 24 h, now]. */
   private trim(now: number): void {
     const cutoff = snap(now - WINDOW_MINUTES);
-    while (this.head < this.entries.length && this.entries[this.head]!.minute <= cutoff) this.drop(this.entries[this.head++]!);
+    while (this.head < this.entries.length && this.entries[this.head]!.minute <= cutoff) { this.dropped = Math.max(this.dropped, this.entries[this.head]!.minute); this.drop(this.entries[this.head++]!); }
     if (this.head > 1024) { this.entries = this.entries.slice(this.head); this.head = 0; }
   }
 
@@ -110,7 +118,7 @@ export class PlaceWindow implements WindowView {
     for (let i = 0; i < live.length; i += 2) {
       const a = live[i]!;
       const b = live[i + 1];
-      merged.push(b ? { tick: b.tick, minute: b.minute, n: a.n + b.n, mood: a.mood + b.mood, low: { 30: a.low[30] + b.low[30], 44: a.low[44] + b.low[44], 60: a.low[60] + b.low[60] } } : a);
+      merged.push(b ? { tick: b.tick, minute: b.minute, n: a.n + b.n, mood: a.mood + b.mood, low: { 30: a.low[30] + b.low[30], 44: a.low[44] + b.low[44], 60: a.low[60] + b.low[60] }, ids: [...new Set([...a.ids, ...b.ids])], lowIds: { 30: [...new Set([...a.lowIds[30], ...b.lowIds[30]])], 44: [...new Set([...a.lowIds[44], ...b.lowIds[44]])], 60: [...new Set([...a.lowIds[60], ...b.lowIds[60]])] } } : a);
     }
     this.entries = merged;
     this.head = 0;
@@ -136,5 +144,57 @@ export class PlaceWindow implements WindowView {
 
   distinctLow(t: HealthThreshold, now: number): Set<string> {
     return new Set([...this.seenLow[t]].filter(([, at]) => at > snap(now - WINDOW_MINUTES)).map(([id]) => id));
+  }
+
+  /** The window a replay at `tick` sees: nothing read after it, and the 24 hours ending at the last minute read by then. */
+  at(tick: number): WindowView {
+    const upTo = this.entries.slice(this.head).filter((e) => e.tick <= tick);
+    const end = upTo.at(-1)?.minute;
+    const cutoff = end === undefined ? 0 : snap(end - WINDOW_MINUTES);
+    // A replay older than the window the page kept has lost part of its 24 hours: it reads none rather than a short one.
+    const lost = this.dropped > cutoff;
+    const inside = lost ? [] : upTo.filter((e) => e.minute > cutoff);
+    const resolution = this.resolution;
+    const people = (pick: (e: Entry) => readonly string[]): Set<string> => new Set(inside.flatMap(pick));
+    const view: WindowView = {
+      stats: () => {
+        const n = inside.reduce((sum, e) => sum + e.n, 0);
+        return n > 0 ? { samples: n, ticks: inside.length, value: inside.reduce((sum, e) => sum + e.mood, 0) / n, resolution } : null;
+      },
+      lowShare: (t) => ({ low: inside.reduce((sum, e) => sum + e.low[t], 0), of: inside.reduce((sum, e) => sum + e.n, 0) }),
+      distinct: () => people((e) => e.ids),
+      distinctLow: (t) => people((e) => e.lowIds[t]),
+      at: (earlier) => this.at(Math.min(earlier, tick)),
+    };
+    return view;
+  }
+
+  /** Everything the window holds, for a page that reopens mid-run. People are listed once and entries point at them. */
+  save(): SavedWindow {
+    const people: string[] = [], index = new Map<string, number>();
+    const ref = (id: string): number => { let at = index.get(id); if (at === undefined) { at = people.length; people.push(id); index.set(id, at); } return at; };
+    const entries = this.entries.slice(this.head).map((e): SavedEntry => ({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids.map(ref), low: [e.lowIds[30].map(ref), e.lowIds[44].map(ref), e.lowIds[60].map(ref)] }));
+    return { people, resolution: this.resolution, entries };
+  }
+
+  /** Puts a saved window back into an empty one, keeping only the entries read by `tick`. Anything else is dropped, never repaired. */
+  restore(saved: SavedWindow, tick: number): void {
+    if (this.entries.length - this.head > 0) return;
+    const name = (i: number): string | undefined => saved.people[i];
+    const names = (list: readonly number[]): string[] => list.flatMap((i) => name(i) ?? []);
+    this.resolution = saved.resolution;
+    for (const e of saved.entries) {
+      if (e.tick > tick) break;
+      const lowIds = { 30: names(e.low[0]), 44: names(e.low[1]), 60: names(e.low[2]) };
+      const ids = names(e.ids);
+      this.entries.push({ tick: e.tick, minute: snap(e.minute), n: e.n, mood: e.mood, low: { 30: lowIds[30].length, 44: lowIds[44].length, 60: lowIds[60].length }, ids, lowIds });
+      this.n += e.n;
+      this.mood += e.mood;
+      for (const t of HEALTH_THRESHOLDS) this.low[t] += lowIds[t].length;
+      for (const id of ids) this.seen.set(id, snap(e.minute));
+      for (const t of HEALTH_THRESHOLDS) for (const id of lowIds[t]) this.seenLow[t].set(id, snap(e.minute));
+    }
+    const last = this.entries.at(-1);
+    if (last) this.expire(last.minute);
   }
 }

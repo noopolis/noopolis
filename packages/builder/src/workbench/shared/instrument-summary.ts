@@ -8,6 +8,9 @@ export interface RunMeasures {
   scope: string;
   /** The last tick the run read. Arms compared at the same tick are comparable. */
   tick: number;
+  /** The first tick it read and how many ticks it read from there: the observation its figures rest on. */
+  first: number;
+  frames: number;
   visits: number;
   queuePeak: number;
   /** Mood now and its 24 h average over person readings; null while no group of the smallest size was there. */
@@ -29,7 +32,7 @@ export function summarizeRun(store: PlaceReadingStore, scope: Scope, o: Instrume
   const energy = readout(place, "energy", store.tick, o);
   const cases = readout(place, "symptoms", undefined, o);
   return {
-    scope: scope.value, tick: store.tick, visits: place?.visits ?? 0,
+    scope: scope.value, tick: store.tick, first: store.firstTick, frames: store.frames, visits: place?.visits ?? 0,
     queuePeak: readout(place, "queue")?.peak ?? 0,
     mood: mood && day ? { now: mood.value, day: day.value, samples: day.samples, people: who } : null,
     energy: energy ? { threshold: o.threshold, low: energy.value, of: energy.of, distinct: minute === undefined ? 0 : place?.window.distinctLow(o.threshold, minute).size ?? 0 } : null,
@@ -55,8 +58,14 @@ export function summarizeArms(arms: readonly ArmInput[], scope: Scope, o: Instru
   });
 }
 
-/** True when every arm that read anything stopped at the same tick, so their windows cover the same simulated time. */
+/**
+ * True when at least two arms read something and they observed the same thing: the same first tick, the same last tick and
+ * the same number of ticks read between them (a run with gaps or a later start has fewer samples behind its figures). One
+ * arm alone, or none, has nothing to be matched with.
+ */
 export function armsMatched(arms: readonly ArmMeasures[]): boolean {
-  const ticks = new Set(arms.flatMap((a) => (a.coverage === "none" ? [] : [a.measures.tick])));
-  return ticks.size <= 1;
+  const read = arms.flatMap((a) => (a.coverage === "none" ? [] : [a.measures]));
+  if (read.length < 2) return false;
+  const [head, ...rest] = read;
+  return rest.every((m) => m.first === head!.first && m.tick === head!.tick && m.frames === head!.frames);
 }

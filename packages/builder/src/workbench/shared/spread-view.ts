@@ -20,6 +20,8 @@ export interface SpreadRow {
   reposts: Repost[];
   /** Shares with no source message id: provenance is missing, so they are not counted. */
   unproven: number;
+  /** Shares whose message id no accepted message record backs: shown, never counted. */
+  unverified: number;
   /** Shares the world denied, never counted. */
   denied: number;
 }
@@ -38,8 +40,8 @@ export const eventsUpTo = <E extends { payload: { tick?: number } }>(events: rea
 
 const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, unmatched: [] };
 
-export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[]): SpreadView {
-  const report = messageSpread(events);
+export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[], accepted?: ReadonlySet<string>): SpreadView {
+  const report = messageSpread(events, accepted);
   if (report.bulletins.length === 0) return EMPTY;
   const text = new Map<string, string>();
   for (const e of events) if (e.kind === "transmission.origin" && e.payload.content !== undefined) text.set(e.payload.value.id, e.payload.content);
@@ -52,7 +54,7 @@ export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<
       tracked: b.audience.filter((p) => tracked.has(p)).length, untracked: b.audience.filter((p) => !tracked.has(p)).length,
       exposed, addresses: new Set(exposed.map((t) => t.place)).size,
       queued: b.queued.filter(mine), excluded: b.excluded.filter(mine).length,
-      reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, denied: b.denied,
+      reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, unverified: b.unverified.filter(mine).length, denied: b.denied,
     };
   });
   const residents = new Set(rows.flatMap((r) => r.exposed.map((t) => t.person))).size;

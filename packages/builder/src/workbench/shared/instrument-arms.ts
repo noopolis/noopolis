@@ -20,8 +20,11 @@ export type SpendArm =
   | { id: string; coverage: "none"; reason: string }
   | { id: string; coverage: "measured"; amount: number; count: number; buyers: number; /** Payments dropped as before the window or after it. */ outside: { before: number; after: number } };
 
+const reversed = (w: ArmWindow): boolean => !(w.from <= w.to);
+
 export function summarizeArmSpending(arms: readonly SpendArmInput[], window: ArmWindow): SpendArm[] {
   return arms.map((arm): SpendArm => {
+    if (reversed(window)) return { id: arm.id, coverage: "none", reason: "the window ends before it starts" };
     if (arm.payments === undefined) return { id: arm.id, coverage: "none", reason: "no payment record for this arm" };
     if (arm.banking === false) return { id: arm.id, coverage: "none", reason: "no Banking in this arm, so no payment can happen" };
     const before = arm.payments.filter((p) => p.tick < window.from).length;
@@ -31,18 +34,23 @@ export function summarizeArmSpending(arms: readonly SpendArmInput[], window: Arm
   });
 }
 
-export interface SpreadArmInput { id: string; /** Undefined: the arm kept no transmission ledger (not measured). */ events: readonly LedgerEvent[] | undefined }
-export type SpreadArm = { id: string; coverage: "none"; reason: string } | { id: string; coverage: "measured"; view: SpreadView };
+export interface SpreadArmInput { id: string; /** Undefined: the arm kept no transmission ledger (not measured). */ events: readonly LedgerEvent[] | undefined; /** Ids of the arm's accepted message records; without them no share is verified. */ accepted?: ReadonlySet<string> | undefined }
+/** `empty`: the arm kept a ledger and no bulletin was sent in the window, which is a record of nothing, not a missing record. */
+export type SpreadArm = { id: string; coverage: "none"; reason: string } | { id: string; coverage: "empty" } | { id: string; coverage: "measured"; view: SpreadView };
 
 const inWindow = (e: LedgerEvent, w: ArmWindow): boolean => e.payload.tick >= w.from && e.payload.tick <= w.to;
 
 /**
- * Each arm's Spread view over the window only. An origin sent before the window is dropped with its receipts, so a
- * bulletin both arms inherited never counts as either arm's doing.
+ * Each arm's Spread view over the window only. A bulletin sent before the window is inherited history: every event of
+ * it is dropped, its later receipts and shares too, so neither arm is credited with it.
  */
 export function summarizeArmSpread(arms: readonly SpreadArmInput[], tracked: ReadonlySet<string>, window: ArmWindow, placeIds?: readonly string[]): SpreadArm[] {
   return arms.map((arm): SpreadArm => {
+    if (reversed(window)) return { id: arm.id, coverage: "none", reason: "the window ends before it starts" };
     if (arm.events === undefined) return { id: arm.id, coverage: "none", reason: "no transmission ledger for this arm" };
-    return { id: arm.id, coverage: "measured", view: spreadView(arm.events.filter((e) => inWindow(e, window)), tracked, placeIds) };
+    const inherited = new Set(arm.events.filter((e) => e.kind === "transmission.origin" && e.payload.tick < window.from).map((e) => e.payload.value.id));
+    const mine = arm.events.filter((e) => inWindow(e, window) && !inherited.has(e.payload.value.id));
+    const view = spreadView(mine, tracked, placeIds, arm.accepted);
+    return view.availability === "none" ? { id: arm.id, coverage: "empty" } : { id: arm.id, coverage: "measured", view };
   });
 }

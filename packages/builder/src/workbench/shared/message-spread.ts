@@ -23,6 +23,8 @@ export interface BulletinSpread {
   reposts: Repost[];
   /** Shares that quote this bulletin but name no source message: shown, never counted as reposts. */
   unproven: Repost[];
+  /** Shares that name a message and pass every other check, but no accepted message record backs the id (or none was given): shown, never counted. */
+  unverified: Repost[];
   /** Shares the world denied (never posted): never counted. */
   denied: number;
 }
@@ -36,8 +38,12 @@ export interface SpreadReport {
 
 const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute, place: e.payload.value.place ?? "" });
 
-/** Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored. */
-export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
+/**
+ * Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored.
+ * `accepted` is the ids of the network's accepted message records: a share counts as a repost only when its message id is
+ * among them. Without records nothing can be verified, so no share counts and each is listed as unverified.
+ */
+export function messageSpread(events: readonly LedgerEvent[], accepted?: ReadonlySet<string>): SpreadReport {
   const byId = new Map<string, LedgerEvent>();
   for (const e of events) if (e.kind.startsWith("transmission.") && !byId.has(e.event_id)) byId.set(e.event_id, e);
   const all = [...byId.values()];
@@ -45,7 +51,7 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
   for (const e of all) {
     if (e.kind !== "transmission.origin") continue;
     const v = e.payload.value;
-    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, text: e.payload.content ?? "", audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], denied: 0 });
+    bulletins.set(v.id, { id: v.id, channel: v.channel, sender: v.sender ?? e.actor ?? "", scheduledMinute: v.scheduledMinute, issuedMinute: v.issuedMinute, text: e.payload.content ?? "", audience: [...(v.audience ?? [])], queued: [], exposed: [], excluded: [], reposts: [], unproven: [], unverified: [], denied: 0 });
   }
   const received = new Map<string, { id: string; person: string; receipt: string }>();
   const exposedBy = new Map<string, Set<string>>();
@@ -90,10 +96,11 @@ export function messageSpread(events: readonly LedgerEvent[]): SpreadReport {
     const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt) && chained(receipt, e.actor ?? "", b.id)
       && (b.text === "" || (e.payload.content ?? "").includes(b.text));
     if (!proven) b.unproven.push(repost);
+    else if (!accepted?.has(messageId)) b.unverified.push(repost);
     else if (!counted.has(messageId)) { counted.add(messageId); b.reposts.push(repost); }
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
   const sortTimed = (xs: Timed[]): void => void xs.sort((a, b) => a.minute - b.minute || a.person.localeCompare(b.person));
-  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); sortTimed(b.unproven); }
+  for (const b of list) { sortTimed(b.queued); sortTimed(b.exposed); sortTimed(b.excluded); sortTimed(b.reposts); sortTimed(b.unproven); sortTimed(b.unverified); }
   return { bulletins: list, exposedResidents: [...new Set(list.flatMap((b) => b.exposed.map((x) => x.person)))].sort(), unmatchedReposts };
 }

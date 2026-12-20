@@ -19,7 +19,8 @@ describe("message spread", () => {
   const chat = origin("c1", 1200, ["ana", "dee"], "chat");
 
   test("a person is exposed once however often they post, and each repost matches its origin bulletin", () => {
-    const report = messageSpread([tv, deliveredTo("b1", "ana"), deliveredTo("b1", "ben"), received("b1", 1141, "ana"), received("b1", 1142, "ben"), shared("b1", 1150, "ana"), shared("b1", 1160, "ana"), shared("b1", 1170, "ben")]);
+    const events = [tv, deliveredTo("b1", "ana"), deliveredTo("b1", "ben"), received("b1", 1141, "ana"), received("b1", 1142, "ben"), shared("b1", 1150, "ana"), shared("b1", 1160, "ana"), shared("b1", 1170, "ben")];
+    const report = messageSpread(events, new Set(events.flatMap((x) => (x.payload.value.messageId ? [x.payload.value.messageId] : []))));
     const b = report.bulletins[0]!;
     assert.deepEqual(b.exposed.map((x) => x.person), ["ana", "ben"]);
     assert.equal(b.reposts.length, 3, "three separate posts, three timestamps");
