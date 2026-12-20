@@ -5,6 +5,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { subscribeViewFrames, useWorlds } from "../shared/index.ts";
 
+const CAMERA_TILT = 1.2, CAMERA_ZOOM = 1.35;
 export type CameraViewState = "loading" | "world" | "unavailable";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: Node[]): HTMLElementTagNameMap[K] {
@@ -48,7 +49,10 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
     const began = performance.now();
     let view: ReturnType<typeof worlds.mountScene> | null = null;
     try {
-      view = worlds.mountScene(canvas, current, { focus: placeId, zoom: 1, mountedSkin: "camera" }, () => {}, {});
+      const scene = { focus: placeId, zoom: 1, mountedSkin: "camera" };
+      view = worlds.mountScene(canvas, current, scene, () => {}, {});
+      // A camera looks down on its place, close, as the board's feeds do, not from the city's wide oblique angle.
+      Object.assign(scene, { tilt: CAMERA_TILT, zoom: CAMERA_ZOOM });
     } catch (error) {
       panel.remove();
       setReason(error instanceof Error ? `${error.message} ${(error.stack ?? "").split("\n")[1] ?? ""}` : "mount failed");

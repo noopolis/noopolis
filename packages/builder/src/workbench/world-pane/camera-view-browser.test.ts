@@ -184,4 +184,90 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.deepEqual(errors, []);
     await page.close();
   });
+
+  for (const [width, height] of [[1440, 900], [834, 1194], [1194, 834], [390, 844]] as const) {
+    test(`the wall frames the cameras' neighbourhood with no selection or cutaway, and leaving restores the view exactly at ${width}x${height}`, { timeout: 300_000 }, async () => {
+      const society = validateSociety(registryDocument("society/amsterdam"));
+      installCameraService(society, "stadhuis");
+      addCamera(society, "herengracht-bank", "Bank");
+      addCamera(society, "stadhuis", "City hall");
+      const { page, errors } = await openScene(browser, site.origin, validateSociety(society), width, height);
+      const read = (): Promise<{ camera: string; cutaway: string; inspector: boolean }> => page.evaluate(() => {
+        const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return { camera: pane?.dataset["camera"] ?? "", cutaway: pane?.dataset["cutaway"] ?? "", inspector: !!document.getElementById("inspector") };
+      });
+      const settled = async (): Promise<string> => {
+        let last = "", still = 0;
+        for (let i = 0; i < 120 && still < 6; i++) {
+          await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+          const now = (await read()).camera;
+          still = now === last ? still + 1 : 0;
+          last = now;
+        }
+        return last;
+      };
+      await page.mouse.move(width * 0.5, height * 0.5);
+      await page.mouse.wheel(0, -200);
+      const before = await settled();
+      await page.locator('[data-v33-tool="measure"]').click();
+      await page.locator('[data-measure="systems"]').click();
+      await panel(page).locator('[data-sys-card="services"]').click();
+      const services = await settled();
+      await panel(page).locator('[data-sys-card="feeds"]').click();
+      await watch(page, "operator");
+      await panel(page).locator('[data-feed-state="live"]').first().waitFor({ timeout: 60_000 });
+      const framed = await settled();
+      const during = await read();
+      assert.notEqual(framed, services, "the wall moves the world to the cameras' neighbourhood");
+      assert.equal(during.cutaway, "", "no cutaway opens");
+      assert.equal(during.inspector, false, "no place is selected, so no inspector opens");
+      for (let hops = 0; hops < 3 && !(await panel(page).locator('[data-sys-card="feeds"]').count()); hops++) await panel(page).getByRole("button", { name: "Back" }).click();
+      await panel(page).locator('[data-sys-card="feeds"]').waitFor();
+      assert.equal(await settled(), services, "leaving the wall restores the earlier view exactly");
+      await panel(page).getByRole("button", { name: "Close Systems overview", exact: true }).click();
+      assert.equal(await settled(), before, "closing the panel keeps the viewer's own view");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
+
+  for (const stop of ["locations", "access"] as const) {
+    test(`on a phone the timeline opens and collapses over the ${stop} page without reopening a camera, and the next map tap selects nothing stale`, { timeout: 300_000 }, async () => {
+      const society = validateSociety(registryDocument("society/amsterdam"));
+      installCameraService(society, "stadhuis");
+      addCamera(society, "herengracht-bank", "Bank");
+      addCamera(society, "gvb-dispatch", "Lobby").active = false;
+      const { page, errors } = await openScene(browser, site.origin, validateSociety(society), 390, 844);
+      const tap = async (selector: string): Promise<void> => {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box, `${selector} is on screen`);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      };
+      const expanded = (): Promise<string | null> => page.locator(".live-dock .live-timeline-toggle").getAttribute("aria-expanded");
+      await page.locator('[data-v33-tool="measure"]').click();
+      await page.locator('[data-measure="systems"]').click();
+      await panel(page).locator('[data-sys-card="services"]').click();
+      await panel(page).locator('[data-sys-card="feeds"]').click();
+      await watch(page, "operator");
+      await panel(page).getByRole("button", { name: "Open Lobby" }).click();
+      await panel(page).locator('[data-action="activate"]').click();
+      await panel(page).locator('[data-action="deactivate"]').click();
+      await panel(page).getByRole("button", { name: "Back" }).click();
+      await panel(page).getByRole("button", { name: "Back" }).click();
+      await panel(page).locator(`[data-sys-field="${stop}"]`).click();
+      await panel(page).locator(stop === "locations" ? '[data-map="plan"]' : ".v33-cam-matrix").waitFor({ timeout: 60_000 });
+      assert.equal(await page.locator("#inspector").count(), 0, "leaving a camera leaves no place selected");
+      await tap(".live-dock .live-timeline-toggle");
+      assert.equal(await expanded(), "true", "a touch on Timeline opens it");
+      await tap('[aria-label="Collapse timeline"]');
+      assert.equal(await expanded(), "false", "Collapse closes the timeline");
+      assert.equal(await panel(page).locator("[data-feed]").count(), 0, "the Collapse touch reached Collapse, not a camera row");
+      assert.equal(await panel(page).locator(stop === "locations" ? '[data-map="plan"]' : ".v33-cam-matrix").count(), 1, "the page is the one the viewer was on");
+      await page.mouse.click(14, 104);
+      assert.equal(await page.locator('#inspector[data-entity="gvb-dispatch"]').count(), 0, "the next map tap does not revive the camera's place");
+      await page.locator(".live-dock .live-timeline-toggle").click({ trial: true, timeout: 5_000 });
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+  }
 });

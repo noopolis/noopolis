@@ -31,38 +31,20 @@ const RENDER_LIMIT = 4;
 
 /** Opening a camera takes the world's own view to the camera's place; leaving it puts the view back (the pane's own
  *  close control). Only a viewer who may watch reaches this page's feed, but the designer may open any camera. */
-/** Visiting a camera's place opens that place's inspector, and closing it through the app redraws the pane and freezes
- *  the flight back half way. So a sheet the camera opened is only kept off the screen on a phone (where it covers the
- *  timeline) until the next touch of the world, which brings the ordinary inspector back. */
-function hideCameraSheet(): void {
-  const root = document.documentElement;
-  root.dataset["cameraAway"] = "";
-  const back = (event: Event): void => {
-    if (event.target instanceof Element && event.target.closest(".v33-systems-panel, .live-dock, #inspector")) return;
-    delete root.dataset["cameraAway"];
-    document.removeEventListener("pointerdown", back, true);
-  };
-  document.addEventListener("pointerdown", back, true);
-}
-
-function CameraFocus({ placeId }: { placeId: string }): React.JSX.Element {
-  const visit = React.useRef<HTMLButtonElement>(null);
+function CameraFocus({ placeId }: { placeId: string }): null {
   React.useEffect(() => {
-    // Visiting the place opens its inspector; one that was not open before goes away with the camera, so it never
-    // lies over the timeline once the viewer is back on the station pages.
-    const inspectorWasOpen = !!document.getElementById("inspector") && !("cameraAway" in document.documentElement.dataset);
-    visit.current?.click();
-    delete document.documentElement.dataset["cameraAway"];
-    // The camera's own panel says where the world is looking, so the place card would only repeat it.
-    document.documentElement.dataset.cameraFocus = placeId;
+    // The visit is the world's own request: it opens the place without selecting it, so no inspector opens and none
+    // outlives the camera.
+    const pane = mainPane();
+    pane?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: placeId } }));
+    // The camera's own panel says where the world is looking, so the world's place card would only repeat it.
+    document.documentElement.dataset["cameraFocus"] = placeId;
     return () => {
-      delete document.documentElement.dataset.cameraFocus;
-      const close = [...document.querySelectorAll<HTMLElement>("[data-close-interior]")].find((el) => !el.closest(".v33-cam-render"));
-      close?.click();
-      if (!inspectorWasOpen) hideCameraSheet();
+      delete document.documentElement.dataset["cameraFocus"];
+      (pane?.isConnected ? pane : mainPane())?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: null } }));
     };
   }, [placeId]);
-  return <button ref={visit} type="button" hidden data-action="visit-place" data-id={placeId} data-camera-focus={placeId} />;
+  return null;
 }
 
 const row = (key: string, label: string, value: string, onClick?: () => void, disabled = false): React.JSX.Element => (
@@ -139,7 +121,7 @@ function Switch({ project, camera, viewer, edit }: Pick<CameraPagesProps, "proje
   );
 }
 
-export function CameraPages(props: CameraPagesProps): React.JSX.Element {
+function CameraPage(props: CameraPagesProps): React.JSX.Element {
   const { project, page, cameraId, watching, setWatching, go, lastResident } = props;
   const mayEdit = mayEditStation(watching);
   const edit = (change: ProjectChange): void => { if (!mayEdit) throw Error("Only the designer edits the police station."); props.edit(change); };
@@ -282,4 +264,40 @@ function Access({ project, watching, setWatching, lastResident, go, edit, mayEdi
       <button type="button" className="v33-sys-primary" data-action="preview-operator" disabled={!mayEdit} onClick={() => { setWatching({ kind: "preview", role: "operator" }); go("feeds"); }}><Icon name="eye" />Preview as operator</button>
     </>
   );
+}
+
+/** The street view's area request (worlds/engines/street/view/street-area-frame.ts), asked of the main pane by event. */
+interface FrameAreaDetail { ids: readonly string[] | null }
+interface VisitPlaceDetail { id: string | null }
+const mainPane = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+
+/** While the station, wall, map or access pages show, the world looks at the neighbourhood the cameras stand in: no
+ *  place is selected and no cutaway opens. Leaving puts the exact earlier view back, at once. Framing waits for any
+ *  flight already under way (a camera just closed) to land, so the view it keeps is the one the viewer left. */
+function CameraArea({ ids, on }: { ids: readonly string[]; on: boolean }): null {
+  const key = ids.join(",");
+  React.useEffect(() => {
+    if (!on) return;
+    let frame = 0, last = "", still = 0, framed: HTMLElement | undefined;
+    const settle = (): void => {
+      const pane = mainPane(), now = pane?.dataset["camera"] ?? "";
+      still = now && now === last ? still + 1 : 0;
+      last = now;
+      if (!pane || still < 4) { frame = requestAnimationFrame(settle); return; }
+      framed = pane;
+      pane.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: key.split(",") } }));
+    };
+    frame = requestAnimationFrame(settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      (framed && framed.isConnected ? framed : mainPane())?.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: null } }));
+    };
+  }, [key, on]);
+  return null;
+}
+
+export function CameraPages(props: CameraPagesProps): React.JSX.Element {
+  const service = props.project.cameras;
+  const ids = service ? [...new Set([service.stationId, ...service.cameras.map((camera) => camera.placeId)].filter((id): id is string => !!id))] : [];
+  return <><CameraArea ids={ids} on={!!service && props.page !== "feed" && ids.length > 0} /><CameraPage {...props} /></>;
 }
