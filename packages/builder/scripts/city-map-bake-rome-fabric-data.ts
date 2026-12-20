@@ -102,3 +102,15 @@ export const ZONES_CAELIAN: readonly Zone[] = [
   // Sparse suburban villas and horti along the intramural Via Appia and Via Latina.
   { id: "appia-intramural", bounds: [41.8742, 12.4992, 41.8800, 12.5022], bearingDeg: 58, kind: "domus" },
 ];
+
+/** Named Esquiline Part A households laid after the Caelian. */
+export const HOUSEHOLD_PARCELS_ESQUILINE: readonly HouseholdParcel[] = [
+  { name: "Insula Vici Cyprii", lat: 41.8933, lon: 12.4917, wM: 20, dM: 15, bearingDeg: 18, kind: "insula", heightM: 18.6 },
+  { name: "Domus Carinarum", lat: 41.8933, lon: 12.4892, wM: 28, dM: 22, bearingDeg: 22, kind: "domus", heightM: 10.2 },
+];
+
+/** Esquiline Part A fabric zones (dense Subura insulae and Oppian slope infill). */
+export const ZONES_ESQUILINE: readonly Zone[] = [
+  { id: "esquiline-subura-infill", bounds: [41.8936, 12.4888, 41.8962, 12.4926], bearingDeg: 18, kind: "insula" },
+  { id: "esquiline-labicana-insulae", bounds: [41.8891, 12.4956, 41.8906, 12.4984], bearingDeg: 10, kind: "insula" },
+];

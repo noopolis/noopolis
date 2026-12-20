@@ -192,6 +192,7 @@ const romeMapPath = resolve(here, "../../../registry/cities/rome/map.json");
 const BAKED_DISTRICTS: readonly { plans: readonly string[]; places: string }[] = [
   { plans: ["plans-aventine-hills.json", "plans-aventine-emporium.json"], places: "places-aventine.json" },
   { plans: ["plans-caelian.json"], places: "places-caelian.json" },
+  { plans: ["plans-esquiline.json"], places: "places-esquiline.json" },
 ];
 
 function checkBakedLabels(): string[] {

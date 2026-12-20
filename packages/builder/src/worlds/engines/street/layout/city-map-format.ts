@@ -62,6 +62,8 @@ export interface CityMapFile {
   core?: number[];
   // The box the city covered before its last district was added past it: that district's areas are left out of a map that stops there.
   inner?: number[];
+  // Optional named district stages baked into this map (omitted when hidden so older maps stay byte-identical).
+  districts?: string[];
   names: string[];
   buildings: {
     // Per building: ring count, then each ring (outer first) as count, x0, z0, dx, dz...

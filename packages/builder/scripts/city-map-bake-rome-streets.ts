@@ -10,6 +10,7 @@ import { buildCampusMartiusCovers, buildCampusMartiusWays } from "./city-map-bak
 import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-rome-transtiberim-streets.ts";
 import { buildAventineCovers, buildAventineWays } from "./city-map-bake-rome-aventine-streets.ts";
 import { buildCaelianCovers, buildCaelianWays } from "./city-map-bake-rome-caelian-streets.ts";
+import { buildEsquilineCovers, buildEsquilineWays } from "./city-map-bake-rome-esquiline-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
@@ -19,6 +20,8 @@ export interface RawCover {
   aventine?: true;
   /** A cover of the Caelian district, laid after the Aventine. */
   caelian?: true;
+  /** A cover of the Esquiline Part A district, laid after the Caelian. */
+  esquiline?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
   ghost?: boolean;
 }
@@ -34,6 +37,8 @@ export interface RawWay {
   aventine?: true;
   /** A street of the Caelian district, laid after the Aventine. */
   caelian?: true;
+  /** A street of the Esquiline Part A district, laid after the Caelian. */
+  esquiline?: true;
   points: P[];
 }
 
@@ -68,6 +73,7 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     ...buildTranstiberimCovers(proj),
     ...buildAventineCovers(proj),
     ...buildCaelianCovers(proj),
+    ...buildEsquilineCovers(proj),
   ];
 }
 
@@ -175,5 +181,10 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     }),
     // Caelian, Lateran and Porta Capena street network (Lanciani Tavole 36, 37, 42).
     ...buildCaelianWays(proj, { scauri: n.scauri, lateranE: n.lateranE, aventineAppiaS: p(41.8758, 12.4981) }),
+    // Esquiline Part A (Colosseum valley, Velia, Oppian and Subura) street network (Lanciani Tavole 23, 29, 30).
+    ...buildEsquilineWays(proj, {
+      colSouth: n.colSouth, colEast: n.colEast, colSE: n.colSE, suburaHub: n.suburaHub,
+      suburaE: n.suburaE, oppianW: n.oppianW, labicanaE: n.labicanaE, metaSudans: n.metaSudans,
+    }),
   ];
 }
