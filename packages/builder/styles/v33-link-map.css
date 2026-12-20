@@ -36,4 +36,6 @@
   .street-link-card b { font-size: var(--text-sm); }
   .street-link-here, .street-link-card small { display: none; }
   .street-link-chips { width: calc(100% - 2 * var(--space-3)); justify-content: space-between; }
+  /* The sheet leaves the map a strip: while it is open the gesture hint gives way to the marks, as it does to Add. */
+  .shell[data-page="map"] .map-panel:has(.v33-link-sheet) .map-stage .gesture-hint { display: none; }
 }

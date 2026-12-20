@@ -13,6 +13,11 @@ const SVG = "http://www.w3.org/2000/svg";
 const INSET = 10, GAP = 16;
 // How close the camera comes when it turns to a covered pin: the phone board's view of the Dam.
 const AIM_ZOOM = 3;
+// The camera keeps the view's middle over the city, which can cut an aim short: each further try (up to AIMS) comes
+// CLOSER, so the same shift on screen asks less of the ground.
+const AIMS = 3, CLOSER = 1.6;
+// How far the aimed pin stays inside the clear part's edge behind it.
+const PIN_ROOM = 20;
 // A pin stands on the ground at the map's origin, a little above it as the place anchors do.
 const LIFT = 0.4, ORIGIN: Point = [0, LIFT, 0];
 
@@ -43,8 +48,8 @@ const place = (el: HTMLElement, x: number, y: number): void => {
 const same = (a: ViewBox | null, b: ViewBox): boolean => !!a && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 
 /** The link's marks, in their own layer of `space`, removed with `signal`; `redraw` draws the view again when the
- *  controls over it move (a sheet opens or closes). Once for each link shown, when the controls cover its pin (a phone's
- *  sheet), the camera turns to the pin and comes close enough to show it in the clear part, as the phone board does. */
+ *  controls over it move (a sheet opens or closes). Once for each link shown, when the controls cover its pin or leave its
+ *  cards no room (a phone's sheet), the camera turns to the pin and comes close, as the phone board does. */
 export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: StreetUi, redraw: () => void): StreetLinkMarks {
   const layer = document.createElement("div");
   layer.className = "street-link-marks";
@@ -63,11 +68,12 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
   chips.className = "street-link-chips";
   layer.append(svg, pin, link.el, here.el, away.el, chips);
   space.append(layer);
-  let marks: WorldLinkMarks | null = null, clear: ViewBox | null = null, watch = 0, panned = false;
+  let marks: WorldLinkMarks | null = null, clear: ViewBox | null = null, watch = 0, aims = 0;
   // The covering controls open and close without the view drawing: while marks show, look four times a second.
   const look = (): void => {
     const next = viewClear(space);
-    if (!same(clear, next)) { clear = next; redraw(); }
+    // A sheet still sliding in moves the clear part after an aim: the camera may turn to the pin again once it settles.
+    if (!same(clear, next)) { clear = next; aims = 0; redraw(); }
   };
   signal.addEventListener("abort", () => { clearInterval(watch); layer.remove(); }, { once: true });
 
@@ -75,7 +81,7 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
     marks = next;
     clearInterval(watch);
     clear = null;
-    panned = false;
+    aims = 0;
     if (!next) { layer.hidden = true; return; }
     watch = window.setInterval(look, 250);
     for (const [c, text] of [[link, next.link], [here, next.here], [away, next.away]] as const) {
@@ -89,22 +95,36 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
     if (!marks) return;
     clear ??= viewClear(space);
     const box = { left: clear.left + INSET, top: clear.top + INSET, right: clear.right - INSET, bottom: clear.bottom - INSET };
+    if (view.perspective || box.right <= box.left || box.bottom <= box.top) { if (!layer.hidden) layer.hidden = true; return; }
     const p = view.project(ORIGIN);
-    const shown = !view.perspective && p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom;
+    // The linked world's real bearing turned into the screen's direction; the pan and zoom leave it as it is.
+    const b = marks.away.bearing * Math.PI / 180, far = view.project([Math.sin(b) * 100, LIFT, -Math.cos(b) * 100]);
+    const dx = far.x - p.x, dy = far.y - p.y, length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;
+    const shown = p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom;
     if (layer.hidden === shown) layer.hidden = !shown;
-    if (!shown && !panned && !view.perspective && box.right > box.left && box.bottom > box.top) {
-      panned = true;
-      // The pin centred across the clear part and two thirds down it, under the link's card.
-      const pan = { x: (box.left + box.right) / 2 - view.w / 2, y: box.top + (box.bottom - box.top) * 2 / 3 - view.h / 2 };
-      queueMicrotask(() => { Object.assign(ui, { cityAnchor: [...ORIGIN], zoom: Math.max(ui.zoom, AIM_ZOOM), orbitPan: pan }); redraw(); });
-      return;
-    }
-    if (!shown) return;
+    const parts = [away.el, link.el, here.el, chips];
+    for (const el of parts) if (el.hidden) el.hidden = false;
+    const [a, l, h, c] = parts.map((el) => ({ w: el.offsetWidth, h: el.offsetHeight })) as [Size, Size, Size, Size];
+    // When the pin is covered or its two cards find no room (a phone's sheet), the camera
+    // comes close and sets the pin back from the clear part's middle against the bearing, so the line and the card fit
+    // ahead of it.
+    const aim = (): void => {
+      aims += 1;
+      layer.hidden = true;
+      const cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
+      // Back along the clear part's longer run, then held inside it: a thin strip keeps the pin at one end of it.
+      const reach = Math.max(Math.abs(ux) > 1e-6 ? (box.right - box.left) / 2 / Math.abs(ux) : 0,
+        Math.abs(uy) > 1e-6 ? (box.bottom - box.top) / 2 / Math.abs(uy) : 0);
+      const back = Math.max(0, Math.min(reach - PIN_ROOM, (Math.abs(ux) * a.w + Math.abs(uy) * a.h) / 2 + GAP));
+      const inside = (v: number, lo: number, hi: number): number => lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi);
+      const x = inside(cx - ux * back, box.left + PIN_ROOM, box.right - PIN_ROOM), y = inside(cy - uy * back, box.top + PIN_ROOM, box.bottom - PIN_ROOM);
+      const pan = { x: x - view.w / 2, y: y - view.h / 2 }, zoom = aims > 1 ? ui.zoom * CLOSER : Math.max(ui.zoom, AIM_ZOOM);
+      queueMicrotask(() => { Object.assign(ui, { cityAnchor: [...ORIGIN], zoom, orbitPan: pan }); redraw(); });
+    };
+    if (!shown) { if (aims < AIMS) aim(); return; }
     place(pin, p.x, p.y);
     // Each mark takes the first of its spots that lies in the clear part and over no mark placed before it, or hides.
-    const parts = [link.el, here.el, away.el, chips];
-    for (const el of parts) if (el.hidden) el.hidden = false;
-    const [l, h, a, c] = parts.map((el) => ({ w: el.offsetWidth, h: el.offsetHeight })) as [Size, Size, Size, Size];
+    // The linked world's card goes first: it names the other world and how far away it is.
     const taken: ViewBox[] = [{ left: p.x - 12, top: p.y - 12, right: p.x + 12, bottom: p.y + 12 }];
     const put = (el: HTMLElement, size: Size, spots: readonly (readonly [number, number])[]): ViewBox | null => {
       for (const [x, y] of spots) {
@@ -120,10 +140,7 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
     const across = (size: Size): number => clamp(p.x - size.w / 2, box.left, box.right - size.w);
     const above = (size: Size): readonly [number, number] => [across(size), p.y - GAP - size.h];
     const below = (size: Size): readonly [number, number] => [across(size), p.y + GAP];
-    put(link.el, l, [above(l), below(l)]);
-    // The linked world's real bearing, turned into the screen's direction from the pin, to where it leaves the clear part.
-    const b = marks.away.bearing * Math.PI / 180, far = view.project([Math.sin(b) * 100, LIFT, -Math.cos(b) * 100]);
-    const dx = far.x - p.x, dy = far.y - p.y, length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;
+    // Where the bearing leaves the clear part.
     const reach = (u: number, from: number, lo: number, hi: number): number => u > 1e-6 ? (hi - from) / u : u < -1e-6 ? (lo - from) / u : Infinity;
     const t = Math.min(reach(ux, p.x, box.left, box.right), reach(uy, p.y, box.top, box.bottom));
     const along = [1, .85, .7, .55, .4].flatMap((f) => [0, -1, 1].map((side): readonly [number, number] => {
@@ -135,6 +152,8 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
     for (let y = box.top; y + a.h <= box.bottom; y += 12) for (let x = box.left; x + a.w <= box.right; x += 12) grid.push([x, y]);
     grid.sort(([x1, y1], [x2, y2]) => Math.hypot(x1 + a.w / 2 - ex, y1 + a.h / 2 - ey) - Math.hypot(x2 + a.w / 2 - ex, y2 + a.h / 2 - ey));
     const card = put(away.el, a, [...along, ...grid]);
+    const said = card && put(link.el, l, [above(l), below(l)]);
+    if (!said && aims < AIMS) { aim(); return; }
     put(here.el, h, [below(h), above(h)]);
     put(chips, c, [[box.left, box.bottom - c.h], [box.left, box.top]]);
     line.toggleAttribute("hidden", !card);
