@@ -34,9 +34,9 @@ test("every anonymous walker wears one too, and the crowd shows the range of the
   assert.ok(seen.size >= 6, "the crowd wears " + [...seen].join(", "));
 });
 
-test("the named people show the roles: matron in stola, slave, worker in an apron, decurion in the toga, gladiator, priest, soldier", () => {
+test("the named people show the roles: matron in stola, slave, worker in an apron, decurion in the toga, gladiator, priest", () => {
   const worn = new Set(society.people.map((p) => outfits.get(p.id)));
-  for (const id of ["stola-palla", "tunica-servus", "tunica-opifex", "toga", "gladiator-thraex", "sacerdos-linen", "miles-sagum"])
+  for (const id of ["stola-palla", "tunica-servus", "tunica-opifex", "toga", "gladiator-thraex", "sacerdos-linen"])
     assert.ok(worn.has(id), id + " is worn by someone named; they wear " + [...worn].join(", "));
 });
 

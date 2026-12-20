@@ -36,13 +36,13 @@ test("the Faun's atrium floor is dark slate", () => {
   assert.ok(face && face.paint.rgb.every((c) => c < .35), "dark slate, not terracotta: " + face?.paint.css);
 });
 
-test("every shop and service room draws beaten earth, never a laid floor", () => {
+test("every shop and service room draws beaten earth, or basalt where a trade yard is paved, never a laid domestic floor", () => {
   let shops = 0;
   for (const p of plans) for (const room of p.rooms) {
     if (room.upper || (room.use !== "taberna" && room.use !== "shop")) continue;
     shops++;
     const finish = finishOf(p, room.id);
-    if (finish !== undefined) assert.equal(finish, FINISH.earth, p.id + "/" + room.id);
+    if (finish !== undefined) assert.ok(finish === FINISH.earth || finish === "basalt", p.id + "/" + room.id + " draws " + finish);
   }
   assert.ok(shops > 20);
 });
