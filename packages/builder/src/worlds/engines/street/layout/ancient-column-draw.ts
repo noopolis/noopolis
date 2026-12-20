@@ -3,7 +3,7 @@
 // metres per unit, for the height rule of the taper. Used inside a column style scope (ancient-column-style.ts).
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, lathe } from "./city-landmark-kit.ts";
-import { taper, type ColumnLook } from "./ancient-column-style.ts";
+import { fineCollector, plainColumns, taper, type ColumnLook } from "./ancient-column-style.ts";
 import type { AncientOrder } from "./ancient-orders.ts";
 
 const TAU = Math.PI * 2;
@@ -61,14 +61,18 @@ function capital(m: CitySolids, order: AncientOrder, x: number, y: number, z: nu
   m.box(x, echinusTop, z, r * 2.17, abH, r * 2.17, paint, yaw);
 }
 
-/** One column in the active style. `r`, `h` and `y` are in the caller's units; the shaft is thinned or thickened toward its Vitruvian ratio. */
-export function drawStyledColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
-  shaft: Material, cap: Material, yaw: number, unit: number): void {
-  // Hold the caller's height; take the radius from the ratio, within a quarter of the caller's own.
+interface Shape { r: number; baseH: number; capH: number; y0: number; y2: number; rTop: number; shaftH: number }
+// Hold the caller's height; take the radius from the ratio, within a quarter of the caller's own.
+function shapeOf(r0: number, y: number, h: number, order: AncientOrder, look: ColumnLook, unit: number): Shape {
   const r = Math.min(r0 * 1.3, Math.max(r0 * .75, h / (2 * look.ratio)));
   const baseH = look.base ? Math.min(r * .9, h * .07) : 0, capH = Math.min(order === "corinthian" ? 2 * r : r * (order === "ionic" ? .7 : 1), h * .2);
   const y0 = y + baseH, y2 = y + h - capH, shaftH = y2 - y0;
-  const rTop = r * taper(order, shaftH * unit);
+  return { r, baseH, capH, y0, y2, rTop: r * taper(order, shaftH * unit), shaftH };
+}
+
+function fineColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
+  shaft: Material, cap: Material, yaw: number, unit: number): void {
+  const { r, baseH, capH, y0, y2, rTop, shaftH } = shapeOf(r0, y, h, order, look, unit);
   const coat = look.stucco ?? shaft;
   if (look.base) base(m, x, y, z, r, baseH, look.lower ?? coat);
   const y1 = y0 + shaftH * (look.lower || look.plain ? Math.max(look.plain, look.lower ? 1 / 3 : 0) : 0);
@@ -76,4 +80,32 @@ export function drawStyledColumn(m: CitySolids, x: number, y: number, z: number,
   if (y1 > y0) section(m, x, z, y0, y1, r, rAt(y1), 0, look.lower ?? coat);
   section(m, x, z, y1, y2, rAt(y1), rTop, look.flutes, coat);
   capital(m, order, x, y2, z, rTop, r, capH, cap, yaw);
+}
+
+// The plain stand-in: a ten-sided shaft in the coat's colour (the painted foot kept), a bell and an abacus, all inside the
+// fine column so that, drawn together, only the fine one shows. About as light as the column the base drew.
+function plainColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
+  shaft: Material, cap: Material, yaw: number, unit: number): void {
+  const { r, y0, y2, capH, rTop, shaftH } = shapeOf(r0, y, h, order, look, unit);
+  const coat = look.stucco ?? shaft, k = .93;
+  const foot = look.lower || look.plain ? Math.max(look.plain, look.lower ? 1 / 3 : 0) : 0, rAt = (yy: number): number => r + (rTop - r) * ((yy - y0) / shaftH);
+  const y1 = y0 + shaftH * foot;
+  if (foot > 0) lathe(m, x, z, [[r * k, y0], [rAt(y1) * k, y1]], 10, look.lower ?? coat);
+  lathe(m, x, z, [[rAt(y1) * k, y1], [rTop * k, y2]], 10, coat);
+  lathe(m, x, z, [[rTop * k, y2], [r * (order === "ionic" ? 1.05 : order === "corinthian" ? 1.12 : 1.16) * k, y2 + capH * .66]], 8, cap);
+  m.box(x, y2 + capH * .66, z, r * 2.1 * k, capH * .32, r * 2.1 * k, cap, yaw);
+}
+
+/** One column in the active style. `r`, `h` and `y` are in the caller's units; the shaft is thinned or thickened toward its Vitruvian ratio.
+ *  In a plain scope (withPlainColumns) it is the light stand-in, and the fine column goes to the collector when one is set. */
+export function drawStyledColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
+  shaft: Material, cap: Material, yaw: number, unit: number): void {
+  const taken = fineCollector();
+  if (taken) {
+    const from = taken.m.faces.length;
+    fineColumn(taken.m, x, y, z, r0, h, order, look, shaft, cap, yaw, unit);
+    taken.columns.push({ x, z, from, to: taken.m.faces.length });
+    return;
+  }
+  (plainColumns() ? plainColumn : fineColumn)(m, x, y, z, r0, h, order, look, shaft, cap, yaw, unit);
 }

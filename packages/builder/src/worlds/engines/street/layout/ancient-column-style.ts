@@ -1,7 +1,7 @@
 // A dynamic scope that dresses every ancientColumn drawn inside it with a period look (fluting, stucco, painted lower
 // third, Vitruvian proportions). Outside a scope ancientColumn is unchanged, so only the cities that open one
 // (Pompeii) change; Rome and Athens draw as before. A recorder lets a test list the orders a building really draws.
-import type { Material } from "../../../shared/layout/index.ts";
+import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { AncientOrder } from "./ancient-orders.ts";
 
 /** How one column is dressed. Every field has a default from the order (see columnLook). */
@@ -56,6 +56,32 @@ export function recordColumnOrders<T>(draw: () => T): { result: T; orders: Ancie
 }
 
 export const noteColumn = (order: AncientOrder): void => recorder?.(order);
+
+// Level of detail. A landmark's model is built once for every zoom, so its columns are drawn plain (a stand-in as light as
+// the old column) and the fine column (flutes, base, carved capital) is collected on the side, to be drawn over the
+// plain one only on the street-detail tiles. The plain column stands inside the fine one, so nothing shows through.
+let coarse = false;
+/** One column the collector took: where it stands and which faces of the collector's solids are its fine drawing. */
+export interface CollectedColumn { x: number; z: number; from: number; to: number }
+let collector: { m: CitySolids; columns: CollectedColumn[] } | undefined;
+
+/** Run `draw` with every styled column drawn plain. */
+export function withPlainColumns<T>(draw: () => T): T {
+  const outer = coarse;
+  coarse = true;
+  try { return draw(); } finally { coarse = outer; }
+}
+
+/** Run `draw` and draw the fine form of every styled column into `into`, not into what `draw` builds. Lists the columns. */
+export function collectFineColumns(into: CitySolids, draw: () => void): CollectedColumn[] {
+  const outer = collector, columns: CollectedColumn[] = [];
+  collector = { m: into, columns };
+  try { draw(); } finally { collector = outer; }
+  return columns;
+}
+
+export const plainColumns = (): boolean => coarse;
+export const fineCollector = (): typeof collector => collector;
 
 /** The look of a column of `order` in the active scope; undefined outside one. */
 export function columnLook(order: AncientOrder): ColumnLook | undefined {

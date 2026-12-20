@@ -4,7 +4,8 @@
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
 import { finishInk } from "../../../shared/three/index.ts";
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
-import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, type MeshFace } from "../../../shared/layout/index.ts";
+import { withPlainColumns } from "../layout/ancient-column-style.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
@@ -24,9 +25,11 @@ export const drawsLandmark = (building: MapBuilding, whole: MapBuilding): boolea
 const built = new WeakMap<MapBuilding, Float32Array>();
 
 // A material tag belongs to the whole triangle, including the cached models on streamed tiles.
-export function solidTriangles(m: CitySolids): Float32Array {
+export const solidTriangles = (m: CitySolids): Float32Array => faceTriangles(m.faces);
+
+export function faceTriangles(faces: readonly MeshFace[]): Float32Array {
   const out: number[] = [];
-  for (const { points, paint } of m.faces) {
+  for (const { points, paint } of faces) {
     const [r, g, b] = paint.rgb;
     const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
     for (let i = 1; i + 1 < points.length; i++)
@@ -42,7 +45,7 @@ function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
   if (!triangles) {
     const m = citySolids();
     m.finishes = buildingFinishes(map.city, whole)?.palette;
-    mapLandmark(map, whole)?.draw(m, map, whole);
+    withPlainColumns(() => mapLandmark(map, whole)?.draw(m, map, whole));
     built.set(whole, triangles = solidTriangles(m));
   }
   return triangles;

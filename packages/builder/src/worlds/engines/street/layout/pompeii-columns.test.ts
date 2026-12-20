@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
 import { ancientColumn, type AncientOrder } from "./ancient-orders.ts";
-import { FLUTES, VITRUVIAN_RATIO, recordColumnOrders, taper, withColumnStyle } from "./ancient-column-style.ts";
+import { FLUTES, VITRUVIAN_RATIO, collectFineColumns, recordColumnOrders, taper, withColumnStyle, withPlainColumns } from "./ancient-column-style.ts";
 import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { buildingTypeOrders, columnRecords, forumColonnade } from "./pompeii-columns.ts";
@@ -61,4 +61,21 @@ test("in a Pompeii scope a Doric column is fluted and its lower third painted; o
   assert.ok(plain < 40, "the old column is a 10-sided lathe and an abacus");
   assert.ok(fluted > 2 * plain, "the period column has 20 flutes of two facets, a plain foot and a capital");
   assert.equal(draw(), plain, "the scope ends with the draw");
+});
+
+test("a landmark's plain stand-in is light and lies inside the fine column, which goes to the collector", () => {
+  const triangles = (m: ReturnType<typeof citySolids>): number => m.faces.reduce((n, f) => n + f.points.length - 2, 0);
+  const reach = (m: ReturnType<typeof citySolids>): number => Math.max(...m.faces.flatMap((f) => f.points.map((p) => Math.hypot(p[0]! - 3, p[2]! - 4))));
+  const draw = (m: ReturnType<typeof citySolids>): void =>
+    withColumnStyle(() => ({ flutes: 24, base: true, lower: "#9e3824", plain: 1 / 3 }), () => ancientColumn(m, 3, 0, 4, .1, 1.6, "ionic", "#ccc", "#aaa"));
+  const fine = citySolids(), plain = citySolids();
+  draw(fine);
+  withPlainColumns(() => draw(plain));
+  assert.ok(triangles(plain) <= 110, "the stand-in costs about what the old column did: " + triangles(plain));
+  assert.ok(triangles(fine) > 3 * triangles(plain), "the fine column has flutes, a base and a carved capital: " + triangles(fine));
+  assert.ok(reach(plain) < reach(fine), "the stand-in is inside the fine column");
+  const into = citySolids(), away = citySolids();
+  const placed = collectFineColumns(into, () => withPlainColumns(() => draw(away)));
+  assert.equal(away.faces.length, 0, "the collector takes the column from the model");
+  assert.deepEqual(placed.map((c) => [c.x, c.z, c.to - c.from]), [[3, 4, fine.faces.length]]);
 });
