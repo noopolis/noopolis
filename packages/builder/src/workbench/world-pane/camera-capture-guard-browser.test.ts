@@ -7,11 +7,15 @@ import { addCamera, installCameraService, setCameraView, setDuty, validateSociet
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { readCapture, waitForCapture } from "./camera-capture-test-support.ts";
+import { readCapture, waitForCapture, STILL_FRAMES, type CaptureWant } from "./camera-capture-test-support.ts";
 import { openScene } from "./v33-browser-test-support.ts";
 
 const panel = (page: Page) => page.locator(".v33-systems-panel");
 const LOBBY = "gvb-dispatch";
+// The Lobby front desk and plant heading, from the independent geometry check of the dispatch floor.
+const DESK: [number, number] = [-0.0462, 0.99893];
+const EYE: CaptureWant = { place: LOBBY, eye: true, tile: DESK, main: DESK };
+const FLAT: CaptureWant = { place: LOBBY, eye: false, tile: [0.53967, 0.84188] };
 
 describe.skipIf(!driver)("V33 camera capture guard", () => {
   let browser: Browser;
@@ -34,11 +38,11 @@ describe.skipIf(!driver)("V33 camera capture guard", () => {
     await panel(page).getByRole("button", { name: "Open Lobby" }).click();
     await panel(page).locator('[data-feed="live"]').waitFor({ timeout: 90_000 });
 
-    const first = await waitForCapture(page, { place: LOBBY, eye: true });
+    const first = await waitForCapture(page, EYE);
     assert.match(first.key, /low/, "the settled reading is at eye level");
     // Negative controls: the same settled view must not pass for another place or pose, nor with one stale pane.
-    assert.equal((await readCapture(page, { place: "stadhuis", eye: true })).ok, false, "another place");
-    assert.equal((await readCapture(page, { place: LOBBY, eye: false })).ok, false, "the other pose");
+    assert.equal((await readCapture(page, { ...EYE, place: "stadhuis" })).ok, false, "another place");
+    assert.equal((await readCapture(page, FLAT)).ok, false, "the other pose");
     // A stale pane: change one attribute of one pane and read in the same turn, before the engine can restamp it; `put`
     // gives back what was there, so each control starts from the real settled view.
     type Stale = { pane: "main" | "tile"; attr: string; value: string | null };
@@ -59,31 +63,77 @@ describe.skipIf(!driver)("V33 camera capture guard", () => {
     ];
     for (const stale of eyeAt) {
       await change(stale, false);
-      assert.equal((await readCapture(page, { place: LOBBY, eye: true })).ok, false, `${stale.pane} ${stale.attr} stale at the right place must not pass at eye level`);
+      assert.equal((await readCapture(page, EYE)).ok, false, `${stale.pane} ${stale.attr} stale at the right place must not pass at eye level`);
       await change(stale, true);
-      await waitForCapture(page, { place: LOBBY, eye: true });
+      await waitForCapture(page, EYE);
     }
     // Both panes agreeing on the wrong place is no better: both say City hall while the shot is the Lobby.
     await change({ pane: "main", attr: "data-cutaway", value: "stadhuis" }, false);
     await change({ pane: "tile", attr: "data-cutaway", value: "stadhuis" }, false);
-    assert.equal((await readCapture(page, { place: LOBBY, eye: true })).ok, false, "both panes on the wrong place");
-    assert.equal((await readCapture(page, { place: "stadhuis", eye: true })).ok, true, "the guard reads what the panes say, so the wrong place passes only when asked for");
+    assert.equal((await readCapture(page, EYE)).ok, false, "both panes on the wrong place");
+    assert.equal((await readCapture(page, { ...EYE, place: "stadhuis" })).ok, true, "the guard reads what the panes say, so the wrong place passes only when asked for");
     await change({ pane: "main", attr: "data-cutaway", value: "stadhuis" }, true);
     await change({ pane: "tile", attr: "data-cutaway", value: "stadhuis" }, true);
-    await waitForCapture(page, { place: LOBBY, eye: true });
+    await waitForCapture(page, EYE);
+    // Headings that are wrong, missing or malformed, in each pane on its own and in both together, with every other stamp right.
+    const lens = (pane: "main" | "tile", value: string | null) => change({ pane, attr: "data-lens", value }, false);
+    const unlens = (pane: "main" | "tile") => change({ pane, attr: "data-lens", value: null }, true);
+    for (const [name, value] of [["wrong", "1 0"], ["missing", null], ["not a number", "NaN 1"], ["infinite", "Infinity 0"], ["too short", "1"], ["too long", "1 0 0"], ["words", "left right"], ["not a direction", "5 0"], ["empty", ""]] as const) {
+      for (const panes of [["main"], ["tile"], ["main", "tile"]] as const) {
+        for (const pane of panes) await lens(pane, value);
+        assert.equal((await readCapture(page, EYE)).ok, false, `a ${name} heading in ${panes.join(" and ")} must not pass`);
+        for (const pane of panes) await unlens(pane);
+      }
+    }
+    await waitForCapture(page, EYE);
+    // Both panes publish the same wrong heading, and also render it: it still must not match the expected pose.
+    const turned = "0 0 -1 0 -1 0";
+    for (const pane of ["main", "tile"] as const) {
+      const was = await page.evaluate(({ which, tokens }) => {
+        const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
+        const el = which === "main" ? panes.find((x) => !x.closest(".v33-cam-render")) : panes.find((x) => !!x.closest(".v33-cam-render"));
+        const old = el?.dataset["camera"] ?? "";
+        const parts = old.split(" ");
+        if (el) { el.dataset["camera"] = [...parts.slice(0, 5), ...tokens.split(" "), ...parts.slice(11)].join(" "); el.dataset["lens"] = "-1.00000 0.00000"; }
+        return old;
+      }, { which: pane, tokens: turned });
+      if (pane === "tile") assert.equal((await readCapture(page, EYE)).ok, false, "panes that publish and render the same wrong heading must not pass");
+      await page.evaluate(({ which, old }) => {
+        const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
+        const el = which === "main" ? panes.find((x) => !x.closest(".v33-cam-render")) : panes.find((x) => !!x.closest(".v33-cam-render"));
+        if (el) { el.dataset["camera"] = old; el.dataset["lens"] = "-0.04620 0.99893"; }
+      }, { which: pane, old: was });
+    }
+    await waitForCapture(page, EYE);
+    // One bad frame between good ones starts the count again: the wait cannot finish before eight clean frames after it.
+    const flicker = page.evaluate(() => new Promise<{ restoredAt: number }>((done) => {
+      const el = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((x) => !!x.closest(".v33-cam-render"));
+      const good = el?.dataset["lens"] ?? "";
+      let frames = 0;
+      const tick = (): void => {
+        frames++;
+        if (frames === 3 && el) el.dataset["lens"] = "NaN NaN";
+        if (frames === 4 && el) { el.dataset["lens"] = good; done({ restoredAt: performance.now() }); return; }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+    const waited = await waitForCapture(page, EYE);
+    const { restoredAt } = await flicker;
+    assert.ok(waited.since >= restoredAt - 20 && waited.run >= STILL_FRAMES, `the passing run began at ${waited.since}, after the bad frame was restored at ${restoredAt}, and lasted ${waited.run} frames`);
     // Repeated shots: each switch is waited for in both panes, and what passes really is in that pose.
     const lowOf = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].map((el) => el.hasAttribute("data-camera-low")));
     for (const eye of [false, true, false, true, false]) {
       await page.locator(`.v33-systems-panel [role="radio"][data-angle="${eye ? "desk" : "overhead"}"]`).click();
-      const read = await waitForCapture(page, { place: LOBBY, eye });
+      const read = await waitForCapture(page, eye ? EYE : FLAT);
       assert.equal(read.ok, true);
       assert.ok((await lowOf()).every((low) => low === eye), `both panes are ${eye ? "at eye level" : "overhead"} when the guard passes`);
       if (!eye) for (const pane of ["main", "tile"] as const) {
         const stale: Stale = { pane, attr: "data-camera-low", value: "" };
         await change(stale, false);
-        assert.equal((await readCapture(page, { place: LOBBY, eye: false })).ok, false, `${pane} still at eye level must not pass overhead`);
+        assert.equal((await readCapture(page, FLAT)).ok, false, `${pane} still at eye level must not pass overhead`);
         await change(stale, true);
-        await waitForCapture(page, { place: LOBBY, eye: false });
+        await waitForCapture(page, FLAT);
       }
     }
     await page.close();

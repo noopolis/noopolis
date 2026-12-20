@@ -10,12 +10,16 @@ import { addCamera, installCameraService, setCameraActive, setDuty, validateSoci
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { waitForCapture } from "./camera-capture-test-support.ts";
+import { waitForCapture, type CaptureWant } from "./camera-capture-test-support.ts";
 import { openScene, settle } from "./v33-browser-test-support.ts";
 
-// The place and pose each one-feed state must show before it is taken (the Lobby has the eye-level desk view saved).
-const SHOTS: Record<string, { place: string; eye: boolean } | undefined> = {
-  camera: { place: "herengracht-bank", eye: false }, square: { place: "stadhuis", eye: false }, active: { place: "gvb-dispatch", eye: true },
+// The place, pose and heading each one-feed state must show before it is taken (the Lobby has the eye-level desk view
+// saved). The headings are the ones the design's geometry gives: the entrance side of each building, and the Lobby
+// front desk and plant (recorded in the independent geometry check of the dispatch floor).
+const SHOTS: Record<string, CaptureWant | undefined> = {
+  camera: { place: "herengracht-bank", eye: false, tile: [0.05705, -0.99837] },
+  square: { place: "stadhuis", eye: false, tile: [0.02702, -0.99963] },
+  active: { place: "gvb-dispatch", eye: true, tile: [-0.0462, 0.99893], main: [-0.0462, 0.99893] },
 };
 const shots = process.env["NOOPOLIS_SHOT_DIR"];
 const DEVICES = { desktop: [1440, 900], portrait: [834, 1194], landscape: [1194, 834], mobile: [390, 844] } as const;
