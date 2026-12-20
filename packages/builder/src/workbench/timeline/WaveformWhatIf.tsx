@@ -36,19 +36,10 @@ function UpGlyph(): React.JSX.Element {
     strokeLinecap="round" strokeLinejoin="round"><path d="m6 15 6-6 6 6" /></svg>;
 }
 
-function BranchGlyph(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" className="v33-whatif-glyph" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-      <circle cx="6" cy="5" r="2.5" /><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" />
-      <path d="M6 7.5v9M18 7.5c0 7.5-12 1-12 9" />
-    </svg>
-  );
-}
-
 function WhatIfTip({ moment, onSeek, onTimeline }: { moment: WhatIfMoment; onSeek?: (() => void) | undefined; onTimeline(): void }): React.JSX.Element {
   const time = timeText(moment.minute);
   return (
-    <div className="v33-whatif-tip" role="group" aria-label={"What if from " + time} data-moment={moment.minute}
+    <div className="v33-whatif-tip" role="group" aria-label={"Playback at " + time} data-moment={moment.minute}
       data-past={moment.past} style={{ "--moment": moment.fraction } as React.CSSProperties}>
       <div className="v33-whatif-head">
         <span className="v33-whatif-time">{time}</span>
@@ -57,12 +48,13 @@ function WhatIfTip({ moment, onSeek, onTimeline }: { moment: WhatIfMoment; onSee
       <strong>{momentSummary(moment)}</strong>
       {moment.events.map((mark) => <span key={mark.id} className="v33-whatif-event">{mark.title}</span>)}
       <p className="v33-whatif-note">
-        {moment.past ? "Replays read-only from here. Edits apply to the live run." : "Runs the live clock ahead to this time."}
+        {(moment.past ? "Playback replays read-only from here. Edits apply to the live run." : "Playback runs the live clock ahead to this time.")
+          + " To compare a change, open a place's What if."}
       </p>
       <div className="v33-whatif-actions">
         {onSeek && (
           <button type="button" className="v33-whatif-go" onClick={onSeek}>
-            <BranchGlyph />{moment.past ? "Replay from here" : "Jump to here"}
+            {moment.past ? "Replay from here" : "Jump the clock here"}
           </button>
         )}
         <button type="button" className="v33-whatif-more" onClick={onTimeline}>Open timeline</button>

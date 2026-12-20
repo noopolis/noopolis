@@ -1,0 +1,40 @@
+/* V33 What if branch (Design-Board fork, whatifarm, whatifmeasure, results, worlddiff, trials). */
+.v33-branch-moment { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); }
+.v33-branch-moment b { font-size: var(--text-lg); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-branch-moment p, .v33-branch-note { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.v33-branch-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.v33-branch-field select { min-height: 40px; padding: 0 var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-raised); color: var(--ink-strong); font-size: var(--text-md); }
+.v33-branch-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.v33-branch-options fieldset { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
+.v33-branch-options legend { width: 100%; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.v33-branch-options button {
+  flex: 1 1 0; min-height: 40px; border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--soft);
+  color: var(--ink-strong); font-size: var(--text-md); cursor: pointer;
+}
+.v33-branch-options button[aria-pressed="true"] { background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); font-weight: var(--weight-strong); }
+.v33-branch-start {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 44px;
+  border: 0; border-radius: var(--radius-md); background: var(--v33-accent); color: var(--v33-accent-ink);
+  font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-branch-start:disabled { opacity: 0.5; cursor: default; }
+.v33-branch-start .icon { width: 18px; height: 18px; }
+.v33-branch-progress { display: grid; gap: var(--space-2); font-size: var(--text-md); color: var(--ink-strong); }
+.v33-branch-progress progress { width: 100%; height: 8px; accent-color: var(--v33-accent); }
+.v33-branch-headline { margin: var(--space-1) 0 0; font-size: var(--text-sheet); font-weight: var(--weight-strong); line-height: var(--leading-tight); color: var(--ink-strong); text-align: center; }
+.v33-branch-chart { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); }
+.v33-branch-chart svg { width: 100%; height: 120px; overflow: visible; }
+.v33-branch-chart path { fill: none; stroke-width: 2.5; }
+.v33-branch-chart path[data-arm="a"] { stroke: var(--text-muted); stroke-dasharray: 6 4; }
+.v33-branch-chart path[data-arm="b"] { stroke: var(--v33-accent); }
+.v33-branch-chart figcaption { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+.v33-branch-chart figcaption i { display: inline-block; width: 18px; margin-right: var(--space-1); vertical-align: middle; border-top: 2px dashed var(--text-muted); }
+.v33-branch-chart figcaption [data-arm="b"] i { border-top: 2px solid var(--v33-accent); }
+.v33-branch-chart figcaption b { color: var(--ink-strong); }
+.v33-branch-row { display: flex; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); }
+.v33-branch-row > i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--v33-raised); font-style: normal; }
+.v33-branch-row .icon { width: 16px; height: 16px; }
+.v33-branch-row > span { display: grid; gap: 2px; min-width: 0; }
+.v33-branch-row b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-branch-row small { font-size: var(--text-sm); color: var(--text-muted); }
+.v33-branch-list { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-3); list-style: none; font-size: var(--text-sm); color: var(--ink-strong); }

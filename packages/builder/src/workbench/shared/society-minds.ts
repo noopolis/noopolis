@@ -220,7 +220,7 @@ const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
 
 /** The places a mind may go: homes, shops, parks and workplaces, as the live world names them, each with its bundles.
  * While the Clothing package is installed every home carries a wardrobe. */
-function mindPlaces(project: Society) {
+export function mindPlaces(project: Society) {
   const dressed = !!readClothing(project);
   const withWardrobe = (bundles: AttachedBundle[]): AttachedBundle[] => (bundles.some((entry) => entry.bundle === "wardrobe") ? bundles
     : [...(bundles.length ? bundles : defaultBundles(false)), { bundle: "wardrobe" }]);

@@ -1,0 +1,105 @@
+// What if on Brewed Awakening (Design-Board v33 fork, whatifarm, staffpair): pause the café, add one extra worker
+// from now, run both paths in workers and read the result. The live run keeps its tick and stays paused, the
+// unchanged control matches arm A tick for tick, and staff on shift rises by the one person added.
+// NOOPOLIS_WHATIF_SHOTS=<folder> captures the setup and the result at four sizes.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { beforeAll, describe, test } from "vitest";
+import type { Browser, Page } from "playwright-core";
+import { validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { axeViolations, openScene } from "../world-pane/v33-browser-test-support.ts";
+
+const shots = process.env["NOOPOLIS_WHATIF_SHOTS"];
+const SIZES = [[1440, 900], [1024, 768], [768, 1024], [390, 844]] as const;
+const liveTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
+
+async function shoot(page: Page, name: string, facts: Record<string, unknown>): Promise<void> {
+  if (!shots) return;
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.locator("#inspector").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/${name}-${width}x${height}.png` });
+    facts[`${name}-${width}x${height}-axe`] = (await axeViolations(page, "#inspector")).length;
+  }
+  await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
+}
+
+describe.skipIf(!driver)("V33 place What if", () => {
+  let browser: Browser;
+  let site: StaticSite;
+  beforeAll(async () => {
+    browser = await launchChrome();
+    site = await serveDist();
+    return async () => {
+      await browser.close();
+      await site.close();
+    };
+  });
+
+  test("an extra worker at the café: matched control, one changed input, original run untouched", { timeout: 600_000 }, async () => {
+    const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    // The run starts at 12:20 so the moment falls near the lunch rush after a short history.
+    const society = validateSociety({ ...base, liveSession: { ...base.liveSession, startMinute: 12 * 60 + 20 } });
+    const { page, errors } = await openScene(browser, site.origin, society);
+    const facts: Record<string, unknown> = {};
+    if (shots) await mkdir(shots, { recursive: true });
+    try {
+      await page.getByRole("button", { name: "Show session activity" }).click();
+      await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
+      await page.getByRole("button", { name: "Close session panel" }).click();
+      await page.getByRole("button", { name: "Play live simulation" }).click();
+      await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 60, null, { timeout: 120_000, polling: 100 });
+      await page.getByRole("button", { name: "Pause live simulation" }).click();
+      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+      const paused = await liveTick(page);
+      await page.locator('[data-v33-tool="find"]').click();
+      const find = page.locator(".v33-tool-dock-find");
+      await find.getByRole("searchbox").fill("Brewed Awakening");
+      await find.locator(".v33-dock-row:not([data-action='follow-agent'])", { hasText: "Brewed Awakening" }).first().click();
+      const sheet = page.locator("#inspector");
+      await sheet.locator('[data-v33-place-nav="what-if"]').click();
+      await page.locator('#inspector[data-v33-view="whatif"]').waitFor();
+      // The moment is the newest frame the paused view drew, which can land just after the sheet opens.
+      await sheet.locator('[data-v33-branch="moment"] b', { hasText: /^Now/ }).waitFor();
+      const moment = await sheet.locator('[data-v33-branch="moment"] b').innerText();
+      assert.match(moment, /^Now · \d\d:\d\d$/);
+      assert.equal(await sheet.locator('[data-v33-branch-kind="staff"]').getAttribute("aria-pressed"), "true");
+      const worker = await sheet.locator(".v33-branch-field select option:checked").innerText();
+      facts["moment"] = moment;
+      facts["worker"] = worker;
+      facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
+      await shoot(page, "setup", facts);
+
+      const started = Date.now();
+      await sheet.locator('[data-v33-branch="start"]').click();
+      await sheet.locator('[data-v33-branch="headline"]').waitFor({ timeout: 480_000 });
+      facts["wallSeconds"] = (Date.now() - started) / 1000;
+      // The original run kept its tick and stayed paused while both paths ran.
+      assert.equal(await liveTick(page), paused, "live tick unchanged");
+      await page.getByRole("button", { name: "Play live simulation" }).waitFor();
+      const history = await sheet.locator('[data-v33-branch="history"]').innerText();
+      assert.doesNotMatch(history, /Not a clean fork/, "same history and matched control");
+      const staff = sheet.getByRole("group", { name: "Staff on shift" });
+      const staffRow = await staff.innerText();
+      const count = async (arm: string): Promise<number> => Number((await staff.locator(`[data-arm="${arm}"]`).innerText()).match(/^[AB]: (\d+)/)?.[1]);
+      assert.equal(await count("b"), (await count("a")) + 1, "staff on shift rises by the one worker added: " + staffRow);
+      assert.match(await staff.locator('[data-arm="b"]').innerText(), new RegExp(worker), "the added worker is on shift in B");
+      // Money: each arm settles on its own world; both open alike and share the morning's sales, and the window's
+      // figures are each arm's own settled sales, here none at the café over the hour in either arm.
+      const money = sheet.locator('[data-v33-branch="payments"]');
+      assert.doesNotMatch(await money.innerText(), /Not comparable|Not measured/);
+      assert.match(await money.getByRole("group", { name: "Sales at Brewed Awakening" }).innerText(), /A: (No sale settled|\d+ sales? · \d+ taken)\nB: (No sale settled|\d+ sales? · \d+ taken)/);
+      Object.assign(facts, { pausedTick: paused, headline: await sheet.locator('[data-v33-branch="headline"]').innerText(), history, staffRow,
+        cost: await sheet.locator('[data-v33-branch="cost"]').innerText(), payments: await money.innerText() });
+      await shoot(page, "result", facts);
+      assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if result AA");
+      assert.deepEqual(errors, [], "zero console and page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await page.close();
+    }
+  });
+});

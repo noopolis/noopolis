@@ -1,0 +1,96 @@
+// Runs a What if branch on the simulation engine: arm A (the design as it is), arm B (one changed input) and, for the
+// first trial, a control arm that repeats A unchanged, which must match A tick for tick. Every arm steps from tick 0
+// with the same seed on an engine of its own (in browsers its own worker), so no arm sees another's state and the
+// history before the moment is replayed, never assumed. The live run is not touched.
+import type { RoadChange } from "@noopolis/model";
+import { compareArms, type BranchComparison } from "./branch-compare.ts";
+import { trialSeed, type BranchPlan } from "./branch-plan.ts";
+import { compareSales, type ArmSales, type SalesComparison } from "./branch-sales.ts";
+import { traceArm, type ArmTrace } from "./branch-trace.ts";
+import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
+
+export interface BranchEngine { createSession(input: SessionInput): LiveSession }
+
+export interface BranchArms {
+  a: SessionInput;
+  b: SessionInput;
+  /** Arm B's engine changes at the moment. */
+  roads: readonly RoadChange[];
+  staffA: readonly string[];
+  staffB: readonly string[];
+  /** Each arm's money spec, for a runner that settles sales (opaque here); absent: money is not measured. */
+  salesA?: unknown;
+  salesB?: unknown;
+}
+
+export interface BranchTrial { seed: string | undefined; comparison: BranchComparison; sales?: { a: ArmSales; b: ArmSales; comparison: SalesComparison } }
+
+export interface BranchResult {
+  plan: BranchPlan;
+  trials: BranchTrial[];
+  /** The control arm repeated arm A of the first trial: whether every tick matched, and over how many ticks. */
+  control: { identical: boolean; ticks: number; sameSales?: boolean };
+  /** Ticks stepped over all arms and the time they took. */
+  ticks: number;
+  ms: number;
+}
+
+export interface BranchProgress { arm: string; trial: number; tick: number; of: number }
+
+export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPlan, staff: readonly string[], roads: readonly RoadChange[],
+  progress: (tick: number) => void, observe?: (step: LiveStep) => void): ArmTrace {
+  const session = engine.createSession(input);
+  if (roads.length) session.scheduleNavigation([...roads]);
+  const trace = traceArm({ place: plan.place, staff: new Set(staff), from: plan.at });
+  const end = plan.at + plan.window;
+  while (!session.done && session.tick < end) {
+    const step = session.step();
+    trace.add(step);
+    observe?.(step);
+    if (step.frame.tick % 200 === 0) progress(step.frame.tick);
+  }
+  return trace.trace();
+}
+
+const sameDigests = (a: ArmTrace, b: ArmTrace): boolean => a.digests.length === b.digests.length && a.digests.every((digest, i) => digest === b.digests[i]);
+
+/** One arm to run: which trial, which arm, its seeded input, staff and engine changes. */
+export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown }
+
+/** Every arm a branch runs, in order: per trial A then B, and the control after the first trial's A. */
+export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
+  const jobs: ArmJob[] = [];
+  for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
+    const seed = trialSeed(arms.a.seed, trial);
+    const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
+    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && { sales: arms.salesA }) };
+    jobs.push({ trial, arm: "A", ...a });
+    if (trial === 0) jobs.push({ trial, arm: "control", ...a });
+    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads, ...(arms.salesB !== undefined && { sales: arms.salesB }) });
+  }
+  return jobs;
+}
+
+/** The branch's result from its jobs' traces, in `armJobs` order. */
+export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: readonly ArmTrace[], ms: number): BranchResult {
+  const find = (trial: number, arm: ArmJob["arm"]): ArmTrace | undefined => traces[jobs.findIndex((job) => job.trial === trial && job.arm === arm)];
+  const trials: BranchTrial[] = [];
+  for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
+    const a = find(trial, "A"), b = find(trial, "B");
+    if (!a || !b) continue;
+    const sales = a.sales && b.sales && { a: a.sales, b: b.sales, comparison: compareSales(a.sales, b.sales, plan.place) };
+    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison: compareArms(a, b, plan.at, plan.window), ...(sales && { sales }) });
+  }
+  const a = find(0, "A"), again = find(0, "control");
+  const sameSales = a?.sales && again?.sales && JSON.stringify(a.sales) === JSON.stringify(again.sales);
+  return { plan, trials, control: { identical: !!a && !!again && sameDigests(a, again), ticks: again?.digests.length ?? 0, ...(sameSales !== undefined && { sameSales }) },
+    ticks: traces.reduce((sum, trace) => sum + trace.digests.length, 0), ms };
+}
+
+/** Runs every arm in turn, each on a fresh engine from `engine()`. */
+export function runBranch(engine: () => BranchEngine, arms: BranchArms, plan: BranchPlan, onProgress: (progress: BranchProgress) => void = () => undefined,
+  clock: () => number = () => Date.now()): BranchResult {
+  const started = clock(), jobs = armJobs(arms, plan), of = plan.at + plan.window;
+  const traces = jobs.map((job) => runArm(engine(), job.input, plan, job.staff, job.roads, (tick) => onProgress({ arm: job.arm, trial: job.trial, tick, of })));
+  return branchResult(plan, jobs, traces, clock() - started);
+}

@@ -264,8 +264,8 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
   }
 
   // Root V33 Person overview sheet (Design-Board v33-desktop-today.jpg): the pulse, six tiles, Configure and two links.
-  // What if lives on the playback timeline, so its link opens the timeline.
-  const openWhatIf = (event: React.MouseEvent<HTMLElement>): void => {
+  // The playback timeline holds the run history, so this link opens it.
+  const openTimeline = (event: React.MouseEvent<HTMLElement>): void => {
     event.currentTarget.closest(".shell, body")?.querySelector<HTMLElement>(".live-timeline-toggle")?.click();
   };
   const pulse = personPulseSummary(society, person, pov);
@@ -334,7 +334,7 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
 
       <div className="v33-links">
         <button type="button" data-v33-person-nav="decision" onClick={() => onNavigate("decision")}>Key decision ›</button>
-        <button type="button" data-v33-person-nav="what-if" onClick={openWhatIf}>What if ›</button>
+        <button type="button" data-v33-person-nav="timeline" onClick={openTimeline}>Timeline ›</button>
         {innerParts(person).length > 0 && (
           <button type="button" data-action="inside" data-id={"enter:" + person.id}>Inside ›</button>
         )}

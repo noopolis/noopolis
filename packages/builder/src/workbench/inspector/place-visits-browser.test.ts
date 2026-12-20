@@ -100,21 +100,15 @@ describe.skipIf(!driver)("V33 shop Visitor history and What if", () => {
       await staff.locator(".v33-visit", { hasText: "Gerrit Brouwer" }).click();
       await page.locator('#inspector[data-v33-sheet="person"][data-entity="gerrit-brouwer"]').waitFor();
 
-      // What if opens the shop's comparison drafts in the sheet; the timeline stays shut and no result shows.
+      // What if opens the branch setup in the sheet; the timeline stays shut and no result shows before a run.
       await openShop(page);
       await sheet.locator('[data-v33-place-nav="what-if"]').click();
       await page.locator('#inspector[data-v33-view="whatif"]').waitFor();
       assert.equal(await page.getByRole("region", { name: "Expanded timeline" }).count(), 0, "What if is no timeline detour");
-      assert.deepEqual(await sheet.locator("[data-v33-whatif] b").allInnerTexts(), ["Window lighting", "Stops outside", "Window display"]);
-      await sheet.locator('[data-v33-whatif="display"]').click();
-      await sheet.locator('[data-v33-whatif="display"][aria-pressed="true"]').waitFor();
-      const draft = sheet.locator('[data-v33-whatif-draft="display"]');
-      assert.deepEqual(await draft.locator("figcaption").evaluateAll((els) => els.map((el) => el.textContent)), ["AUsual display", "BNew display"]);
-      assert.match(await draft.getByRole("status").innerText(), /needs branched runs, which are not available yet\. No results are shown\./);
-      assert.doesNotMatch(await draft.innerText(), /\d+\s+entries/, "no made-up counts");
+      assert.deepEqual(await sheet.locator("[data-v33-branch-kind] b").allInnerTexts(), ["Extra worker", "Closes early", "Everyone home"]);
+      assert.match(await sheet.locator('[data-v33-branch="moment"]').innerText(), /Your run and its clock stay as they are\./);
+      assert.equal(await sheet.locator('[data-v33-branch="headline"]').count(), 0, "no result before a run");
       assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if AA");
-      await draft.locator('[data-v33-place-nav="visits"]').click();
-      await page.locator('#inspector[data-v33-view="visits"]').waitFor();
       await sheet.getByRole("button", { name: "Back to Canal Hardware" }).click();
       await page.locator('#inspector[data-v33-view="hub"]').waitFor();
       assert.deepEqual(errors, [], "zero console and page errors");
