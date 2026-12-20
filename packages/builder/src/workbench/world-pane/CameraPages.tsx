@@ -252,6 +252,7 @@ function Access({ project, watching, setWatching, lastResident, go, edit, mayEdi
     <>
       <Viewer project={project} watching={watching} setWatching={setWatching} lastResident={lastResident} />
       {!mayEdit && <small className="v33-cam-hint" data-hint="read-only">Only the designer edits access. A resident cannot grant themselves anything.</small>}
+      <small className="v33-cam-hint" data-hint="scope">These permissions belong to this saved copy. Copies opened elsewhere keep their own and run separately.</small>
       <div className="v33-cam-matrix" role="table" aria-label="Role access">
         <div role="row" className="v33-cam-head"><small>Station role</small><small>View</small><small>Control</small></div>
         {cameraRoleIds.map((id) => (
