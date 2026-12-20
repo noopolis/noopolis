@@ -179,5 +179,17 @@ record(["Porta Appia", "Porta Latina", "Porta Metronia", "Porta Asinaria"], "lat
 record(["Aurelian Wall Caelian"], "latericium", "latericium", "limestone", "limestone", "latericium");
 record(["Arcus Antoniniani"], "latericium", "latericium", "cocciopesto", "limestone", "limestone");
 
-/** Per-building material lookup for AD 320 Campus Martius, Transtiberim and Aventine monuments, workshops and insulae. */
+// 18 Esquiline Part A material profiles (materials-esquiline.json).
+record(["Amphitheatrum Flavium"], "limestone", "limestone", "limestone", "whiteMarble", "plaster");
+record(["Ludus Magnus", "Ludus Matutinus", "Ludus Dacicus"], "latericium", "latericium", "limestone", "limestone", "plaster");
+record(["Thermae Traiani", "Thermae Titi"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Sette Sale"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
+record(["Porticus Liviae", "Templum Pacis", "Temple of Tellus"], "latericium", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Moneta Caesaris"], "greyTuff", "latericium", "basalt", "limestone", "plaster");
+record(["Basilica Maxentii", "Temple of Venus and Roma"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Colossus Solis", "Meta Sudans", "Arch of Constantine"], "whiteMarble", "whiteMarble", "limestone", "colouredMarble", "whiteMarble");
+record(["Rotunda of Divus Romulus"], "latericium", "plaster", "sectile", "colouredMarble", "plaster");
+record(["Horrea Piperataria", "Insula Suburana", "Fullonica Clivi Suburani", "Pistrinum Argileti"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+
+/** Per-building material lookup for AD 320 Rome monuments, workshops and insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;
