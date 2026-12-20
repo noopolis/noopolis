@@ -3,11 +3,25 @@
 // 10:45:05, so nothing after a mark is read), the reading taken when the light rose past half (sunrise) and the minute
 // it fell below half again (dusk). Clock minutes are kept to the second. Marks the clock jumped over keep an older
 // frame, with its own time: a forecast that needs a fresher one says so. A frame seen again (a replay) replaces itself.
+// The office issues each report once, on the first frame at or after its time (11:00, noon) that the clock reaches
+// from before it, and keeps what it had then: the readings so far and the sunrise reading. Later frames, replays and
+// light seen later never change an issued report. A light crossing counts only between frames at most a quarter apart.
 import * as React from "react";
 import { fromRunWeather, type RunWeather, type WeatherObservation } from "@noopolis/model";
 import { LIVE_SKY_EVENT } from "../shared/index.ts";
 
-export interface LoggedDay { day: number; readings: WeatherObservation[]; sunrise?: number; sunriseReading?: WeatherObservation; dusk?: number }
+/** What the office had when it issued a report: the frame's own time, the day's readings so far and the sunrise reading. */
+export interface Issued { at: number; readings: WeatherObservation[]; sunrise?: WeatherObservation }
+export interface LoggedDay {
+  day: number; readings: WeatherObservation[]; sunrise?: number; sunriseReading?: WeatherObservation; dusk?: number;
+  /** The 11:00 bulletin's and the noon announcement's issue, once the clock reached them from before. */
+  bulletin?: Issued; announcement?: Issued;
+}
+
+/** When the office issues each report: the bulletin at 11:00, the announcement at noon. */
+export const ISSUE_TIMES = { bulletin: 11 * 60, announcement: 12 * 60 } as const;
+/** The longest gap between two light readings that may still place a sunrise or dusk between them. */
+const LIGHT_GAP = 15;
 export interface SkyNote { projectId: string; tick: number; day: number; minute: number; weather: RunWeather; light?: number }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -27,10 +41,13 @@ export function skyNote(detail: unknown): SkyNote | null {
 const toSecond = (minute: number): number => Math.round(minute * 60) / 60;
 
 interface DayLight { last?: [number, number]; sunrise?: WeatherObservation; dusk?: number }
+interface DayIssues { bulletin?: Issued; announcement?: Issued }
 
 export class ForecastLog {
   private readonly days = new Map<number, Map<number, WeatherObservation>>();
   private readonly light = new Map<number, DayLight>();
+  private readonly issues = new Map<number, DayIssues>();
+  private events = 0;
   /** The clock's latest day and minute. */
   now: { day: number; minute: number } | null = null;
   /** The clock's earliest day and minute seen: where the run began, or the replay's first frame. */
@@ -47,28 +64,52 @@ export class ForecastLog {
     if (note.light !== undefined) {
       const light = this.light.get(note.day) ?? {};
       // Crossings count only between frames in clock order, so a replayed earlier frame changes nothing.
-      if (light.last && light.last[0] < minute) {
+      if (light.last && light.last[0] < minute && minute - light.last[0] <= LIGHT_GAP) {
         if (!light.sunrise && light.last[1] < 0.5 && note.light >= 0.5) light.sunrise = reading;
         if (light.dusk === undefined && minute > 720 && light.last[1] >= 0.5 && note.light < 0.5) light.dusk = minute;
       }
       if (!light.last || light.last[0] < minute) light.last = [minute, note.light];
       this.light.set(note.day, light);
     }
+    const before = this.now;
+    if (before && (before.day < note.day || before.minute < minute)) this.issue(note.day, minute, before);
     if (!this.first || note.day < this.first.day || (note.day === this.first.day && minute < this.first.minute)) this.first = { day: note.day, minute };
     if (!this.now || note.day > this.now.day || (note.day === this.now.day && minute > this.now.minute)) this.now = { day: note.day, minute };
   }
 
+  // Issues the day's reports this frame reaches from before their time, with what the log holds now.
+  private issue(day: number, minute: number, before: { day: number; minute: number }): void {
+    const issues = this.issues.get(day) ?? {};
+    for (const kind of ["bulletin", "announcement"] as const) {
+      const at = ISSUE_TIMES[kind];
+      if (issues[kind] || minute < at || (before.day === day && before.minute >= at)) continue;
+      const sunrise = this.light.get(day)?.sunrise;
+      issues[kind] = { at: minute, readings: this.readings(day), ...(sunrise && { sunrise }) };
+      this.events++;
+    }
+    this.issues.set(day, issues);
+  }
+
+  private readings(day: number): WeatherObservation[] {
+    return [...(this.days.get(day)?.values() ?? [])].sort((a, b) => a.minute - b.minute);
+  }
+
   /** One run day's readings in time order, with sunrise (and the reading taken then) and dusk once the light crossed half. */
   day(day: number): LoggedDay {
-    const readings = [...(this.days.get(day)?.values() ?? [])].sort((a, b) => a.minute - b.minute);
-    const light = this.light.get(day);
-    return { day, readings, ...(light?.sunrise && { sunrise: light.sunrise.minute, sunriseReading: light.sunrise }), ...(light?.dusk !== undefined && { dusk: light.dusk }) };
+    const light = this.light.get(day), issues = this.issues.get(day);
+    return { day, readings: this.readings(day), ...(light?.sunrise && { sunrise: light.sunrise.minute, sunriseReading: light.sunrise }),
+      ...(light?.dusk !== undefined && { dusk: light.dusk }), ...(issues?.bulletin && { bulletin: issues.bulletin }), ...(issues?.announcement && { announcement: issues.announcement }) };
   }
 
   get size(): number {
     let n = 0;
     for (const day of this.days.values()) n += day.size;
     return n;
+  }
+
+  /** Changes whenever a reading is added or a report is issued. */
+  get version(): number {
+    return this.size + this.events;
   }
 }
 
@@ -80,9 +121,9 @@ export function useForecastLog(projectId: string): { log: ForecastLog; version: 
     const onSky = (event: Event): void => {
       const note = event instanceof CustomEvent ? skyNote(event.detail) : null;
       if (!note || note.projectId !== projectId) return;
-      const before = log.size;
+      const before = log.version;
       log.ingest(note);
-      if (log.size !== before) setVersion((v) => v + 1);
+      if (log.version !== before) setVersion((v) => v + 1);
     };
     window.addEventListener(LIVE_SKY_EVENT, onSky);
     return () => window.removeEventListener(LIVE_SKY_EVENT, onSky);

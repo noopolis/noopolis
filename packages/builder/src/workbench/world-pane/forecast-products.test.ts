@@ -79,7 +79,7 @@ test("a jump over 10:45 leaves no bulletin and says why; nothing is filled in", 
   const gap = forecastDay(amsterdam, logUntil(20 * 60, real.filter((r) => r.minute < 420 || r.minute > 700)));
   assert.ok(!isWait(gap));
   assert.equal(gap.modern, null);
-  assert.match(gap.why.modern ?? "", /jumped past/);
+  assert.equal(gap.why.modern, "The clock jumped from before 11:00 to 12:00, so no bulletin was issued.");
 });
 
 test("a run that begins at 10:00 in daylight says so and promises tomorrow's reports", () => {

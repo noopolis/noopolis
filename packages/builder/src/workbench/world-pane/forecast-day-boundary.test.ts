@@ -1,67 +1,13 @@
-// A run that starts at 09:15, as Berlin's newsroom does, played through the next day's dusk on the production path:
-// each 15-minute tick's sky goes through the live sky helper the playback uses (start minute plus ticks, then the
-// clock's day and minute), the log's event parser and the log, and the office reads it at each clock checkpoint.
-// The weather is real: KNMI Schiphol hourly readings of 31 October (day 1) and 1 November 2025 (day 2), held at
-// each hour's value until the next, with Schiphol's real daylight.
+// A run that starts at 09:15, as Berlin's newsroom does, played through the next day's dusk on the production path
+// (forecast-replay-test-support.ts): the late start, normal 15-minute and 5-second timing, skipped frames, a jump
+// over 10:45 and a storm after it.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { amsterdamOffset, dayOf, modernForecast, RUN_WIND_FULL_SCALE, sunTimes, type RunWeather, type WeatherObservation } from "@noopolis/model";
+import { type RunWeather } from "@noopolis/model";
 import { registryWorld } from "../../simulation/catalog/index.ts";
-import { liveSky } from "../shared/index.ts";
-import { ForecastLog, skyNote } from "./forecast-log.ts";
-import { bulletinLine, calibration, forecastDay, isWait, type ForecastDay, type ForecastWait } from "./forecast-products.ts";
+import { bulletinLine, calibration, isWait } from "./forecast-products.ts";
+import { FIVE_SECONDS, hourly, play, report, START } from "./forecast-replay-test-support.ts";
 
-const csv = readFileSync(new URL("../../../../model/src/forecast/knmi-240-2025.csv", import.meta.url), "utf8").trim().split("\n").slice(1);
-const readingsOf = (day: number): WeatherObservation[] => csv.map((line) => line.split(",")).filter((c) => Number(c[0]) === day).map((c) => ({
-  day, minute: Number(c[1]), cloud: Number(c[2]) / 8, from: c[3] ? Number(c[3]) : Number.NaN, wind: Number(c[4]) / 10,
-  humidity: Number(c[5]) / 100, temperature: Number(c[6]) / 10, precip: Number(c[7]) / 10,
-}));
-const days = [dayOf(2025, 10, 31), dayOf(2025, 11, 1)] as const;
-const real = days.map(readingsOf);
-const START = 9 * 60 + 15, DOY = days[0] - dayOf(2025, 1, 1);
-/** The playback's tick lengths: 15 minutes (compact) and 5 seconds, Berlin's own, as 300x plays it. */
-const QUARTER = 15, FIVE_SECONDS = 1 / 12;
-
-// The sky a run would carry at one clock moment: the latest real hour, the night held at the evening's last.
-function skyAt(day: number, minute: number): { weather: RunWeather; light: number } {
-  const today = real[day] ?? [], before = today.filter((r) => r.minute <= minute).at(-1) ?? real[day - 1]?.at(-1) ?? today[0];
-  if (!before) throw Error("no reading");
-  const date = day === 0 ? days[0] : days[1];
-  const sun = sunTimes(date, 52.3, 4.77), offset = amsterdamOffset(date) * 60;
-  const light = sun && minute >= sun.rise + offset && minute < sun.set + offset ? 0.9 : 0.05;
-  return { light, weather: { cloud: before.cloud, wind: before.wind / RUN_WIND_FULL_SCALE, rain: 1 - Math.exp(-before.precip / 2.5), precip: before.precip,
-    direction: Number.isNaN(before.from) ? 0 : (before.from + 180) % 360, humidity: before.humidity, temperature: before.temperature } };
-}
-
-interface Playback {
-  tick?: number;
-  /** Which ticks reach the page: all by default; fewer when frames are skipped. */
-  delivered?: (tick: number) => boolean;
-  /** Changes the sky the run would carry, to show what the office must never read. */
-  tamper?: (day: number, minute: number, weather: RunWeather) => RunWeather;
-}
-
-// Plays the run tick by tick and stops at each checkpoint, given as day and minute, to read the office.
-function play(checkpoints: [number, number][], { tick: length = QUARTER, delivered = () => true, tamper = (_d, _m, w) => w }: Playback = {}): (ForecastDay | ForecastWait)[] {
-  const project = registryWorld("society/amsterdam"), log = new ForecastLog(), seen: (ForecastDay | ForecastWait)[] = [];
-  let next = 0;
-  for (let tick = 0; next < checkpoints.length; tick++) {
-    const at = START + tick * length, day = Math.floor(at / 1440), minute = at % 1440;
-    const [d, m] = checkpoints[next] ?? [0, 0];
-    if (!delivered(tick)) continue;
-    const { weather, light } = skyAt(day, minute);
-    log.ingest(skyNote(liveSky(project.id, tick, START, length, tamper(day, minute, weather), light)) ?? assert.fail("a live sky event the log reads"));
-    // The page reads the office after a frame it was sent.
-    if (day > d || (day === d && minute >= m)) {
-      seen.push(forecastDay(project, log, DOY));
-      next++;
-    }
-  }
-  return seen;
-}
-const report = (state: ForecastDay | ForecastWait | undefined): ForecastDay => !state || isWait(state) ? assert.fail(state?.wait ?? "no report") : state;
-const hourly = modernForecast(real[1] ?? [], DOY + 1).chances;
 
 test("a 09:15 start: day 1 says why it has no reports, day 2 issues at 11:00 and closes at dusk on real rain", () => {
   const [before, ...rest] = play([[0, 645], [0, 660], [0, 720], [0, 1140], [1, 645], [1, 660], [1, 720], [1, 1140]]);
@@ -95,6 +41,7 @@ test("5-second playback reads the frames at 07:45:00, 10:45:00, sunrise and 12:0
   assert.deepEqual(issue?.observed.modern, { earlier: 465, now: 645 }, "the documented inputs, not the frame before them");
   assert.deepEqual(issue?.modern?.chances, hourly);
   assert.equal(noon?.observed.noon, 720);
+  assert.deepEqual(noon?.issued, { modern: 660, ancient: 720 }, "issued on the 11:00:00 and 12:00:00 frames");
   assert.equal(noon?.observed.sunrise, noon?.sunrise, "the reading taken at the light's crossing");
 });
 

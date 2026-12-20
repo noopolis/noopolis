@@ -6,7 +6,7 @@ import {
   ancientForecast, climatePreset, firstRainAfter, forecastState, ISSUE_MINUTE, judgeDay, lastAt, modernForecast, normalizeForecast, READINGS_MINUTE,
   simulationSource, type AncientForecast, type WeatherObservation, type DayVerdict, type ModernForecast, type SimWorld, type Society,
 } from "@noopolis/model";
-import type { ForecastLog } from "./forecast-log.ts";
+import { ISSUE_TIMES, type ForecastLog, type Issued } from "./forecast-log.ts";
 
 export interface ForecastDay {
   day: number;
@@ -28,6 +28,8 @@ export interface ForecastDay {
   closed: boolean;
   /** When each reading a method read was actually taken (clock minutes, to the second). */
   observed: { modern?: { earlier: number; now: number }; sunrise?: number; noon?: number };
+  /** When each report was actually issued: the clock frame that reached 11:00 or noon. */
+  issued: { modern?: number; ancient?: number };
 }
 
 export interface ForecastWait { wait: string; readings: number }
@@ -120,25 +122,43 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   const late = (minute: number): string | null => log.first && log.first.day === day && log.first.minute > minute
     ? `The run began at ${clockText(log.first.minute)}, after the ${clockText(minute)} reading it needs. Tomorrow's report is the first.` : null;
   let modern: ModernForecast | null = null, ancient: AncientForecast | null = null;
-  const observed: ForecastDay["observed"] = {};
+  const observed: ForecastDay["observed"] = {}, issued: ForecastDay["issued"] = {};
+  // Why a report was not issued at all, or was issued too late to stand for its time.
+  const unissued = (issue: Issued | undefined, at: number, name: string): string | null => {
+    if (!issue) return log.first?.day === day && log.first.minute >= at ? `The run began at ${clockTime(log.first.minute)}, after ${clockText(at)}. Tomorrow's ${name} is the first.`
+      : `The clock jumped past ${clockText(at)}, so no ${name} was issued.`;
+    return issue.at - at > RUN_WINDOW ? `The clock jumped from before ${clockText(at)} to ${clockTime(issue.at)}, so no ${name} was issued.` : null;
+  };
+  const bulletin = logged.bulletin;
   if (doy === null) why.modern = "This run's weather has no calendar day, so the bulletin has no season to read.";
   else {
-    const now = readingAt(logged.readings, READINGS_MINUTE), earlier = readingAt(logged.readings, READINGS_MINUTE - 180);
-    if (now.reading && earlier.reading) {
-      modern = modernForecast(logged.readings, doy, undefined, RUN_WINDOW);
+    const gone = unissued(bulletin, ISSUE_TIMES.bulletin, "bulletin");
+    const now = bulletin && readingAt(bulletin.readings, READINGS_MINUTE), earlier = bulletin && readingAt(bulletin.readings, READINGS_MINUTE - 180);
+    const lacking = [now?.reading, earlier?.reading].find((r) => r && !Number.isFinite(r.humidity));
+    if (gone || !bulletin || !now || !earlier) why.modern = gone ?? "";
+    else if (!now.reading || !earlier.reading) why.modern = late(READINGS_MINUTE - 180) ?? `${earlier.stale ?? now.stale ?? ""} The clock jumped past it, so there is no bulletin.`;
+    else if (lacking) why.modern = `The ${clockTime(lacking.minute)} reading has no humidity, so there is no bulletin.`;
+    else {
+      modern = modernForecast(bulletin.readings, doy, undefined, RUN_WINDOW);
       observed.modern = { earlier: earlier.reading.minute, now: now.reading.minute };
-    } else why.modern = late(READINGS_MINUTE - 180) ?? `${earlier.stale ?? now.stale ?? ""} The clock jumped past it, so there is no bulletin.`;
+      issued.modern = bulletin.at;
+    }
   }
-  if (!passed(12 * 60)) why.ancient = "The announcer reads the vane and the sky at noon.";
-  else if (!logged.sunriseReading) why.ancient = log.first?.day === day && log.first.minute > 0
-    ? `The run began at ${clockText(log.first.minute)} in daylight, after sunrise. Tomorrow's call is the first.` : "No sunrise was seen in this run's light, so there is no morning reading.";
+  const announcement = logged.announcement;
+  if (!passed(ISSUE_TIMES.announcement)) why.ancient = "The announcer reads the vane and the sky at noon.";
   else {
-    const noon = readingAt(logged.readings, 12 * 60);
-    if (noon.reading) {
-      ancient = ancientForecast(logged.sunriseReading, noon.reading);
-      observed.sunrise = logged.sunriseReading.minute;
+    const gone = unissued(announcement, ISSUE_TIMES.announcement, "call");
+    const noon = announcement && readingAt(announcement.readings, ISSUE_TIMES.announcement);
+    if (gone || !announcement || !noon) why.ancient = gone ?? "";
+    else if (!announcement.sunrise) why.ancient = log.first?.day === day && log.first.minute > 0 && !logged.sunriseReading && log.first.minute < ISSUE_TIMES.announcement
+      ? `The run began at ${clockTime(log.first.minute)} in daylight, after sunrise. Tomorrow's call is the first.` : "No sunrise was seen before noon in this run's light, so there is no morning reading.";
+    else if (!noon.reading) why.ancient = `${noon.stale ?? ""} The clock jumped past noon, so there is no call.`;
+    else {
+      ancient = ancientForecast(announcement.sunrise, noon.reading);
+      observed.sunrise = announcement.sunrise.minute;
       observed.noon = noon.reading.minute;
-    } else why.ancient = `${noon.stale ?? ""} The clock jumped past noon, so there is no call.`;
+      issued.ancient = announcement.at;
+    }
   }
   const closed = logged.dusk !== undefined && passed(logged.dusk);
   const end = closed && logged.dusk !== undefined ? logged.dusk : now.day > day ? 24 * 60 : now.minute;
@@ -148,13 +168,14 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   else verdict = judgeDay(logged.readings, ancient, modern, ISSUE_MINUTE, logged.dusk ?? 24 * 60);
   return {
     day, when: day === now.day ? "Today" : day === now.day - 1 ? "Yesterday" : `Day ${day + 1}`, date: doy === null ? null : dateText(doy),
-    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed, observed,
+    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed, observed, issued,
     ...(logged.sunrise !== undefined && { sunrise: logged.sunrise }), ...(logged.dusk !== undefined && { dusk: logged.dusk }),
   };
 }
 
 /** The bulletin's state for its header: issued only when there is a report. */
-export const bulletinLine = (state: ForecastDay | ForecastWait): string => !isWait(state) && state.modern ? "Issued 11:00" : "No bulletin";
+export const bulletinLine = (state: ForecastDay | ForecastWait): string =>
+  !isWait(state) && state.modern && state.issued.modern !== undefined ? `Issued ${clockTime(state.issued.modern)}` : "No bulletin";
 
 export const isWait = (value: ForecastDay | ForecastWait): value is ForecastWait => "wait" in value;
 
