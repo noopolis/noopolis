@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
-import { bankingInstalled, removeBanking, validateSociety, type Society } from "@noopolis/model";
+import { bankingInstalled, CASH, removeBanking, startingCivics, validateSociety, type RuleText, type Society } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { armJobs, branchDesign, branchResult, compareSales, engineModule, momentMinute, placeStaff, prepareSession, runArm,
   type ArmJob, type BranchEngine, type BranchPlan, type BranchResult, type SessionInput } from "../src/simulation/live/index.ts";
@@ -57,6 +57,62 @@ test("an extra worker at the café: matched openings and morning sales, control 
   assert.ok(sales.a.before.every((p) => p.tick < plan.at) && sales.a.payments.every((p) => p.tick >= plan.at), "the window holds no sale from before the moment");
   assert.ok(!sales.b.payments.some((p) => p.buyer === "dev-hayes" && p.place === plan.place), "Dev works the counter in B, so never buys there");
 });
+
+/** The café with a government in both arms; B shuts it from 07:20 to 09:30, the moment is 07:05, the window 150 minutes. */
+async function closure(design: (society: Society) => Society = (society) => society) {
+  const base = design(cafe()), society = base.civics ? base : { ...base, civics: startingCivics(base) };
+  const a = prepareSession(society).input!;
+  const plan: BranchPlan = { place: "brewed-awakening", at: tickAt(a, 7 * 60 + 5), window: Math.round(150 / a.minutesPerTick!), trials: 1,
+    change: { kind: "rule", rule: shut } };
+  const until = momentMinute(a.settings.startMinute ?? 0, a.minutesPerTick!, plan.at);
+  const changed = branchDesign(society, plan.change, until);
+  const staff = [...placeStaff(society, plan.place)];
+  const jobs = armJobs({ a, b: prepareSession(changed).input!, roads: [], staffA: staff, staffB: staff, salesA: branchSalesSpec(society), salesB: branchSalesSpec(society, changed) }, plan);
+  const result = await run(jobs, plan);
+  return { plan, result, trial: result.trials[0]!, sales: result.trials[0]!.sales! };
+}
+
+test("the café closes during its busy morning: sales differ by arm and reconcile to payments, tills, service and trips", { timeout: 300_000 }, async () => {
+  // The baseline sells at 07:11 and 08:38: the window from 07:05 holds both, and B shuts the doors from 07:20 to 09:30.
+  const { plan, result, trial, sales } = await closure(), c = trial.comparison;
+  if (evidence) writeFileSync(evidence + "/cafe-closure.json", JSON.stringify({ plan, control: result.control, sameHistory: c.sameHistory, sameEvents: c.sameEvents,
+    divergedBefore: c.divergedBefore, coverage: c.coverage, summary: { a: { ...c.a, series: undefined }, b: { ...c.b, series: undefined } }, money: sales.comparison, a: sales.a, b: sales.b }, null, 2));
+  assert.equal(result.control.identical, true);
+  assert.equal(result.control.sameSales, true, "the control settles exactly what A settles");
+  assert.equal(c.coverage.complete, true);
+  // The closure renumbers the compiled routes, which shifts walkers by millimetres before the moment; what happened and
+  // where everyone was still match tick for tick, and so do the sales before it.
+  assert.equal(c.sameEvents, true, "same events and places up to the moment");
+  assert.equal(sales.comparison.sameBefore, true);
+  assert.deepEqual(sales.comparison.faults, [], "openings, earlier sales, replay and tills all reconcile");
+  for (const arm of [sales.a, sales.b]) {
+    const till = arm.tills.find((t) => t.till === "place:" + plan.place)!;
+    assert.equal(till.taken, arm.payments.filter((p) => p.place === plan.place).reduce((sum, p) => sum + p.amount, 0), "the till took exactly its payments");
+    assert.equal(till.end - till.start, till.taken - till.paid);
+  }
+  assert.ok(sales.a.payments.length > 0, "the baseline sells in this window");
+  assert.notEqual(sales.comparison.place.b.sum, sales.comparison.place.a.sum, "closing the doors changes what the till takes");
+  // Each sale is a served visit; the counter serves a body on rules on the tick it arrives, so each wait is 0 minutes.
+  const { service } = sales.comparison;
+  assert.equal(service.a.served, sales.comparison.place.a.count);
+  assert.equal(service.b.served, sales.comparison.place.b.count);
+});
+
+test("one served visit and one outstanding: a regular who cannot pay stays unserved, counted against every visit", { timeout: 300_000 }, async () => {
+  // Both arms: Dev opens with 1 on his account, no credit and no cash, short of a 3 espresso. Only B's closure differs.
+  const broke = (society: Society): Society => ({ ...society, people: society.people.map((p) => (p.id === "dev-hayes"
+    ? { ...p, bank: { balance: 1, creditLimit: 0 }, items: (p.items ?? []).filter((item) => item.label !== CASH) } : p)) });
+  const { sales } = await closure(broke), { service } = sales.comparison;
+  if (evidence) writeFileSync(evidence + "/cafe-outstanding.json", JSON.stringify({ service, a: sales.a.visits, b: sales.b.visits, payments: { a: sales.a.payments, b: sales.b.payments } }, null, 2));
+  assert.deepEqual(sales.comparison.faults, []);
+  assert.equal(service.a.visits, 2, "Gus and Dev both come in arm A");
+  assert.equal(service.a.served, 1, "Gus is served");
+  assert.equal(service.a.leftUnserved + service.a.waiting, 1, "Dev is not");
+  assert.ok(!sales.a.payments.some((p) => p.buyer === "dev-hayes"), "and no payment is invented for him");
+});
+
+const shut: RuleText = { id: "what-if-closed", title: "Brewed Awakening closes", attributes: [], deontic: "must-not", aim: "enter Brewed Awakening",
+  conditions: "from 07:20 to 09:30", orElse: "", effect: { kind: "closed", place: "brewed-awakening", days: [], from: "07:20", to: "09:30" } };
 
 test("ids repeat across arms without mixing: the same buyer at the same tick buys something else in B", { timeout: 300_000 }, async () => {
   const society = cafe();

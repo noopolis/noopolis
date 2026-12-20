@@ -2,8 +2,8 @@
 // opening, never the live run's saved holdings), that follows the arm's frames as a mind run follows the live ones. The
 // clock pays wages by payroll; each tick is one beat, on which every body on rules runs its bank and shop errands
 // through the same counters and cards as a mind run. Model bodies have no model in an arm and settle nothing.
-import { bankingPackage, paymentsOf, runProblems, type Payment } from "@noopolis/model";
-import type { ArmSales, ArmWage, LiveStep } from "../src/simulation/live/index.ts";
+import { bankingPackage, paymentProblems, paymentsOf, replayAccounts, type Account, type Payment } from "@noopolis/model";
+import type { ArmSales, ArmTill, ArmVisit, ArmWage, LiveStep } from "../src/simulation/live/index.ts";
 import type { AgentMindSpec, MindPlace, Whereabouts, WorldView } from "./society-bodies.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
@@ -21,6 +21,26 @@ function wageOf(entry: WorldEntry): ArmWage | undefined {
   return typeof staff === "string" && typeof place === "string" && typeof sum === "number" ? { tick: entry.tick, staff, place, sum } : undefined;
 }
 
+/** The clock minute a step stands at, counted on from the run's start (not wrapped at midnight). */
+const minuteOf = (step: LiveStep): number => step.sample.variables["local_minute"] ?? 0;
+
+/** Every account the replay from the opening leaves different from the world's own. */
+function replayMatches(opening: ReadonlyMap<string, Account>, after: readonly WorldEntry[], accounts: ReadonlyMap<string, Account>): string[] {
+  const replayed = replayAccounts(opening, after);
+  return [...new Set([...replayed.keys(), ...accounts.keys()])].flatMap((id) =>
+    (replayed.get(id)?.balance === accounts.get(id)?.balance ? [] : [id + ": replay holds " + replayed.get(id)?.balance + ", the world " + accounts.get(id)?.balance]));
+}
+
+/** Each till's change over the window beside what its window sales took in and its wages paid out. */
+function tillChanges(start: Record<string, number>, end: Record<string, number>, payments: readonly Payment[], wages: readonly ArmWage[]): ArmTill[] {
+  return Object.keys({ ...start, ...end }).filter((id) => id.startsWith("place:")).map((till) => {
+    const place = till.slice("place:".length);
+    const taken = payments.filter((p) => p.seller === till).reduce((sum, p) => sum + p.amount, 0);
+    const paid = wages.filter((w) => w.place === place).reduce((sum, w) => sum + w.sum, 0);
+    return { till, start: start[till] ?? 0, end: end[till] ?? 0, taken, paid };
+  });
+}
+
 /** Follows one arm: `observe` each step in order, then `result` for the window from tick `from` to `to`. */
 export function armSales(spec: ArmSalesSpec, from: number, to: number): { observe(step: LiveStep): void; result(): ArmSales } {
   let positions = new Map<string, Whereabouts>();
@@ -32,7 +52,14 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number): { observ
   const world = createWorld({ seed: spec.seed, agents: spec.agents, places: spec.places.map((place) => worldPlace(place, spec.packages)), view,
     packages: spec.packages, wake: () => undefined });
   // No saved holdings: the arm opens from its design alone and writes that opening, as a fresh run with no save does.
-  world.log("opening", { accounts: Object.fromEntries([...world.accounts].map(([id, account]) => [id, { ...account }])), source: "design" });
+  // Replay starts at this entry, never at the record's start: the boundary is explicit.
+  const openedWith = new Map<string, Account>([...world.accounts].map(([id, account]) => [id, { ...account }]));
+  const openingAt = world.record.length;
+  world.log("opening", { accounts: Object.fromEntries(openedWith), source: "design" });
+  const balances = (): Record<string, number> => Object.fromEntries([...world.accounts].map(([id, account]) => [id, account.balance]));
+  let atFrom: Record<string, number> | undefined;
+  // Each visit by someone not on the place's staff, opened on arrival, served by their payment there, closed on leaving.
+  const visits: ArmVisit[] = [], open = new Map<string, ArmVisit>();
   const payday = payroll(world);
   const bodies = spec.agents.filter((agent) => agent.body === "mechanical");
   const opening = Object.fromEntries([...world.accounts].map(([id, account]) => [id, account.balance]));
@@ -53,21 +80,42 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number): { observ
         }
         changed = undefined;
       }
+      if (!atFrom && now.tick >= from) atFrom = balances();
       world.clock(now.tick);
       world.settle(before);
+      for (const agent of spec.agents) {
+        const was = before.get(agent.id), here = world.of(agent.id).place, visit = open.get(agent.id);
+        if (here === was) continue;
+        if (visit) { visit.left = now.tick; open.delete(agent.id); }
+        const place = here && world.places.get(here);
+        if (place && !world.isStaff(agent.id, place)) {
+          const started: ArmVisit = { person: agent.id, place: place.id, arrived: now.tick, arrivedMinute: minuteOf(step) };
+          visits.push(started);
+          open.set(agent.id, started);
+        }
+      }
+      const settled = world.record.length;
       payday(now.minute, now.tick);
       // A mind run's first beat follows its first observation; an arm's beats follow each tick's.
       for (const body of bodies) if (!bankErrand(world, body, now.tick, spec.seed, () => undefined)) shopErrand(world, body, now.tick, spec.seed, () => undefined);
+      for (const payment of paymentsOf(world.record.slice(settled))) {
+        const visit = open.get(payment.buyer);
+        if (visit && visit.place === payment.place && visit.served === undefined) { visit.served = now.tick; visit.servedMinute = minuteOf(step); }
+      }
     },
     result(): ArmSales {
-      const payments: Payment[] = paymentsOf(world.record), wages = world.record.flatMap((entry) => wageOf(entry) ?? []);
-      const inWindow = (tick: number): boolean => tick >= from && tick <= to;
+      const after = world.record.slice(openingAt + 1);
+      const payments: Payment[] = paymentsOf(after);
+      const inWindow = (tick: number): boolean => tick >= from && tick < to;
+      const wages = after.flatMap((entry) => wageOf(entry) ?? []);
       return {
         banking: world.packages.includes(bankingPackage.id), opening,
         before: payments.filter((p) => p.tick < from), wagesBefore: wages.filter((w) => w.tick < from),
         payments: payments.filter((p) => inWindow(p.tick)), wages: wages.filter((w) => inWindow(w.tick)),
         sessions: world.record.filter((entry) => entry.kind === "session").length,
-        problems: runProblems(world.record), from, to,
+        problems: [...paymentProblems(openedWith, after), ...replayMatches(openedWith, after, world.accounts)], from, to,
+        visits,
+        tills: tillChanges(atFrom ?? balances(), balances(), payments.filter((p) => inWindow(p.tick)), wages.filter((w) => inWindow(w.tick))),
       };
     },
   };

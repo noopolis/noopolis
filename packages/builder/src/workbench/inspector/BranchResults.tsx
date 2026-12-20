@@ -22,6 +22,7 @@ export function changeLabel(result: BranchResult, s: Society): string {
 const nameOf = (s: Society, id: string): string => s.people.find((p) => p.id === id)?.name ?? (id.includes(".") ? "Visitor from " + id.split(".")[0]!.replace(/-/g, " ") : id);
 
 function headline(c: BranchComparison, team: Team): string {
+  if (!c.coverage.complete) return "Incomplete: the arms did not reach the end of the window, so no conclusion is drawn.";
   if (c.identical) return "Both arms ran the same. The change made no difference here.";
   const staffA = c.a.staffing.at(-1)?.staff.length ?? 0, staffB = c.b.staffing.at(-1)?.staff.length ?? 0;
   const visitors = c.b.visitors.length - c.a.visitors.length;
@@ -67,7 +68,7 @@ function Row({ icon, title, a, b, tab }: { icon: "people" | "clock" | "layers" |
   );
 }
 
-export function BranchResults({ s, team, result, onBack }: { s: Society; team: Team; result: BranchResult; onBack(): void }): React.JSX.Element {
+export function BranchResults({ s, team, result, liveTick, onBack }: { s: Society; team: Team; result: BranchResult; liveTick: number | undefined; onBack(): void }): React.JSX.Element {
   const [tab, setTab] = React.useState<Tab>("both");
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
   const first = result.trials[0];
@@ -85,11 +86,16 @@ export function BranchResults({ s, team, result, onBack }: { s: Society; team: T
         ))}
       </div>
       <h3 className="v33-branch-headline" data-v33-branch="headline">{headline(c, team)}</h3>
+      <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
+        {"Window " + (result.plan.window + " ticks from tick " + result.plan.at) + ". Arm A ran to tick " + c.coverage.a + ", arm B to tick " + c.coverage.b
+          + (c.coverage.complete ? ", both reached the end." : " of " + c.coverage.requested + ": counts cover only the ticks both ran.")}
+      </p>
       <Chart c={c} tab={tab} />
       <p className="v33-branch-note">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
       <Row icon="people" title="Staff on shift" a={staffAt(c.a)} b={staffAt(c.b)} tab={tab} />
       <Row icon="clock" title={"Trips to " + team.name} a={trips(c.a.goals)} b={trips(c.b.goals)} tab={tab} />
       <Row icon="layers" title="Trips across the city" a={trips(c.a.cityGoals)} b={trips(c.b.cityGoals)} tab={tab} />
+      <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>
@@ -113,8 +119,13 @@ export function BranchResults({ s, team, result, onBack }: { s: Society; team: T
       ))}</ul>}
       <p className={"v33-flow-note" + (c.sameHistory && result.control.identical ? "" : " is-warning")} role="status" data-v33-branch="history">
         <Icon name={c.sameHistory && result.control.identical ? "check" : "alert"} />
-        {(c.sameHistory ? "Same history in both arms up to the moment." : "Not a clean fork: the arms parted before the moment, at tick " + c.divergedBefore + ". This world plans ahead, so the change was seen early.")
+        {(c.sameHistory ? "Same history in both arms up to the moment."
+          : c.sameEvents ? "Same events and places in both arms up to the moment. Walkers stand slightly apart from tick " + c.divergedBefore + ", because the change renumbers compiled routes."
+            : "Not a clean fork: the arms parted before the moment, at tick " + c.divergedBefore + ". This world plans ahead, so the change was seen early.")
           + (result.control.identical ? " A control run of A matched it on all " + result.control.ticks + " ticks." : " A control run of A did not match it, so these counts are not reliable.")}
+      </p>
+      <p className={"v33-branch-note" + (liveTick === result.plan.at ? "" : " is-warning")} data-v33-branch="live" data-live-tick={liveTick}>
+        {liveTick === result.plan.at ? "Your run held at tick " + liveTick + " while both paths ran." : "Your run moved to tick " + liveTick + " after the branch started at tick " + result.plan.at + "; the arms still start from tick " + result.plan.at + "."}
       </p>
       <p className="v33-branch-note" data-v33-branch="cost">{"Ran " + result.ticks.toLocaleString("en") + " ticks in " + (result.ms / 1000).toFixed(1) + " s."}</p>
       <button type="button" className="v33-row" onClick={onBack}><i><Icon name="left" /></i><span><b>Change the setup</b></span></button>

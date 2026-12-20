@@ -19,6 +19,8 @@ export interface ArmSummary {
   goals: Record<BranchGoal["outcome"], number>;
   /** The same for every trip in the city. */
   cityGoals: Record<BranchGoal["outcome"], number>;
+  /** Trips to the place still under way at the arm's last tick. */
+  unfinished: number;
   /** Entries counted at each tick of the window, cumulative. */
   series: number[];
 }
@@ -32,13 +34,19 @@ export interface FirstDifference {
   moved: { person: string; a: string; b: string }[];
 }
 
+/** How far each arm ran: the comparison holds only when both reached the window's end. */
+export interface Coverage { requested: number; a: number; b: number; complete: boolean }
+
 export interface BranchComparison {
   at: number;
   window: number;
+  coverage: Coverage;
   /** Every tick before the moment had the same digest in both arms. */
   sameHistory: boolean;
   /** The first tick before the moment whose digests differ, when the change reached back. */
   divergedBefore?: number;
+  /** Before the moment both arms had the same events and everyone in the same places, whatever their exact positions. */
+  sameEvents: boolean;
   /** The first tick at or after the moment whose digests differ; absent when the arms never differ. */
   first?: FirstDifference;
   identical: boolean;
@@ -76,7 +84,8 @@ export function summarize(trace: ArmTrace, at: number, window: number): ArmSumma
     return out;
   };
   return { fromMinute: minuteAt(at), toMinute: minuteAt(Math.min(end, trace.minutes.length) - 1), entries: inWindow.length, visitors: [...new Set(inWindow.filter((each) => !each.staff).map((each) => each.person))].sort(), staffing,
-    staffMinutes: Math.round(staffMinutes), goals: outcomes(trace.goals), cityGoals: outcomes(trace.cityGoals), series };
+    staffMinutes: Math.round(staffMinutes), goals: outcomes(trace.goals), cityGoals: outcomes(trace.cityGoals),
+    unfinished: trace.enRoute.length, series };
 }
 
 function firstDifference(a: ArmTrace, b: ArmTrace, at: number): FirstDifference | undefined {
@@ -105,9 +114,11 @@ export function compareArms(a: ArmTrace, b: ArmTrace, at: number, window: number
   const visitsA = visits(a), visitsB = visits(b);
   const changed = [...new Set([...visitsA.keys(), ...visitsB.keys()])].sort()
     .map((person) => ({ person, a: visitsA.get(person) ?? 0, b: visitsB.get(person) ?? 0 })).filter((row) => row.a !== row.b);
+  const requested = at + window, coverage = { requested, a: a.digests.length, b: b.digests.length, complete: a.digests.length >= requested && b.digests.length >= requested };
   return {
-    at, window, sameHistory: divergedBefore === undefined, ...(divergedBefore !== undefined && { divergedBefore }),
-    ...(first && { first }), identical: divergedBefore === undefined && !first && a.digests.length === b.digests.length,
+    at, window, coverage, sameHistory: divergedBefore === undefined, ...(divergedBefore !== undefined && { divergedBefore }),
+    sameEvents: a.events.slice(0, at).every((digest, tick) => digest === b.events[tick]) && a.events.length >= at && b.events.length >= at,
+    ...(first && { first }), identical: coverage.complete && divergedBefore === undefined && !first && a.digests.length === b.digests.length,
     a: summaryA, b: summaryB, changed,
   };
 }

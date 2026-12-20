@@ -5,26 +5,32 @@ import * as React from "react";
 import { clockTime, isHousehold, isPerson, type Society, type Team } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
 import { movesMoney, placeStaff, startBranch, type BranchChange, type BranchPlan, type BranchProgress, type BranchResult, type BranchRun } from "../../simulation/live/index.ts";
-import { branchArmWorker, branchSalesSpec, subscribeViewFrames } from "../shared/index.ts";
+import { branchArmWorker, branchSalesSpec, subscribePlayback, subscribeViewFrames, type PlaybackNote } from "../shared/index.ts";
 import { BranchResults } from "./BranchResults.tsx";
 
-interface Moment { tick: number; minute: number | undefined }
 type Kind = "staff" | "close" | "home";
 const WINDOWS = [60, 120] as const, TRIALS = [1, 3] as const;
 
 const hhmm = (minute: number): string => clockTime(((Math.round(minute) % 1440) + 1440) % 1440);
 const later = (minute: number, by: number): string => hhmm(Math.ceil((minute + by) / 5) * 5);
 
-/** The tick and clock minute the playback stands at, from the newest frame it handed the world view. */
+interface Moment { tick: number; minute: number | undefined; settled: boolean }
+
+/** The moment to branch from: the clock's last acknowledged tick, settled only while paused and not stepping, with the
+ *  clock minute of the frame drawn for that very tick. */
 function useMoment(projectId: string): Moment | null {
-  const [moment, setMoment] = React.useState<Moment | null>(null);
+  const [clock, setClock] = React.useState<PlaybackNote | null>(null);
+  const [drawn, setDrawn] = React.useState<{ tick: number; minute: number | undefined } | null>(null);
+  React.useEffect(() => subscribePlayback(projectId, setClock), [projectId]);
   React.useEffect(() => subscribeViewFrames(projectId, (note) => {
     const frame = note?.frame as { tick?: unknown; daylight?: { minute?: unknown } } | undefined;
     if (typeof frame?.tick !== "number") return;
-    const minute = typeof frame.daylight?.minute === "number" ? frame.daylight.minute : undefined;
-    setMoment((was) => (was?.tick === frame.tick ? was : { tick: frame.tick as number, minute }));
+    const tick = frame.tick, minute = typeof frame.daylight?.minute === "number" ? frame.daylight.minute : undefined;
+    setDrawn((was) => (was?.tick === tick && was.minute === minute ? was : { tick, minute }));
   }), [projectId]);
-  return moment;
+  if (!clock || clock.tick === undefined) return null;
+  const settled = !clock.running && !clock.busy && drawn?.tick === clock.tick;
+  return { tick: clock.tick, minute: drawn?.tick === clock.tick ? drawn.minute : undefined, settled };
 }
 
 function changeFor(kind: Kind, team: Team, person: string, minute: number, until: string): BranchChange {
@@ -50,11 +56,11 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
   const [failure, setFailure] = React.useState("");
   const run = React.useRef<BranchRun | null>(null);
   React.useEffect(() => () => run.current?.cancel(), []);
-  const minute = moment?.minute;
+  const minute = moment?.settled ? moment.minute : undefined;
   const ruled = !!s.civics;
   const end = minute === undefined ? "" : later(minute, window + 60);
   const start = (): void => {
-    if (!moment || minute === undefined) return;
+    if (!moment?.settled || minute === undefined) return;
     const plan: BranchPlan = { place: team.id, at: moment.tick, window: 0, trials, change: changeFor(kind, team, person, minute, end) };
     setFailure(""); setResult(null);
     setProgress({ arm: "A", trial: 0, tick: 0, of: 1 });
@@ -65,8 +71,9 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       .finally(() => { setProgress(null); run.current = null; });
   };
   const cancel = (): void => { run.current?.cancel(); };
-  if (result) return <BranchResults s={s} team={team} result={result} onBack={() => setResult(null)} />;
-  const when = minute === undefined ? "" : "Now · " + hhmm(minute);
+  if (result) return <BranchResults s={s} team={team} result={result} liveTick={moment?.tick} onBack={() => setResult(null)} />;
+  const when = !moment ? "Play the run to pick a moment" : !moment.settled ? "Pause the run to branch from now"
+    : minute === undefined ? "Waiting for the paused frame" : "Now · " + hhmm(minute) + " · tick " + moment.tick;
   const tile = (id: Kind, icon: "people" | "settings" | "clock", title: string, hint: string, disabled = false): React.JSX.Element => (
     <button type="button" className="v33-row" aria-pressed={kind === id} disabled={disabled || !!progress} data-v33-branch-kind={id} onClick={() => setKind(id)}>
       <i><Icon name={icon} /></i><span><b>{title}</b><small>{hint}</small></span>
@@ -76,7 +83,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
     <PanelBody label={team.name + " what if"}>
       <section className="v33-branch-moment" aria-label="Branch moment" data-v33-branch="moment">
         <small className="v33-visits-label">Branch moment</small>
-        <b>{when || "Play the run to pick a moment"}</b>
+        <b>{when}</b>
         <p>Both arms replay this run from its start on the same seed. Arm B changes one thing from here on. Your run and its clock stay as they are.</p>
       </section>
       <small className="v33-visits-label">Arm B changes</small>
@@ -110,7 +117,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
           <button type="button" className="v33-row" onClick={cancel}><span><b>Cancel</b></span></button>
         </div>
       ) : (
-        <button type="button" className="v33-branch-start" disabled={!moment || minute === undefined || (kind === "staff" && !person)} data-v33-branch="start" onClick={start}>
+        <button type="button" className="v33-branch-start" disabled={!moment?.settled || minute === undefined || (kind === "staff" && !person)} data-v33-branch="start" onClick={start}>
           Start both paths<Icon name="right" />
         </button>
       )}

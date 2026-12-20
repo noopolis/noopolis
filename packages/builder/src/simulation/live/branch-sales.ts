@@ -5,6 +5,25 @@
 import type { Payment } from "@noopolis/model";
 
 export interface ArmWage { tick: number; staff: string; place: string; sum: number }
+/** A till over the window: its balance at the moment and at the end, the window's sales into it and wages out of it. */
+export interface ArmTill { till: string; start: number; end: number; taken: number; paid: number }
+
+/** One visit to a place by someone not on its staff: when they came in, when they paid (served) and when they left. */
+export interface ArmVisit { person: string; place: string; arrived: number; arrivedMinute: number; served?: number; servedMinute?: number; left?: number }
+
+/** Service at the watched place over the window, from visits that began in it. */
+export interface ServiceTally {
+  /** Visits that began in the window: the denominator. */
+  visits: number;
+  /** Of those, served before the window closed, with each one's wait in minutes, arrival to payment. */
+  served: number;
+  waits: number[];
+  medianWait: number | undefined;
+  /** Left without paying in the window. */
+  leftUnserved: number;
+  /** Still in the place unserved when the window closed. */
+  waiting: number;
+}
 
 export interface ArmSales {
   /** Whether Banking ran in the arm. False: no sale or wage can settle. */
@@ -19,9 +38,13 @@ export interface ArmSales {
   wages: ArmWage[];
   /** Session entries the arm's world wrote; an arm only steps forward, so any is a fault. */
   sessions: number;
-  /** Replay of the arm's record from its opening: empty when every balance follows. */
+  /** Replay of the arm's record from its own opening entry: empty when every payment and balance follows. */
   problems: string[];
-  /** The tick range the window covers, inclusive of `from`. */
+  /** Each till's window, to reconcile: end - start = taken - paid. */
+  tills: ArmTill[];
+  /** Every visit by someone not on the place's staff, from tick 0. */
+  visits: ArmVisit[];
+  /** The ticks the window covers: from `from` up to, not including, `to`, as the arrivals count them. */
   from: number;
   to: number;
 }
@@ -38,6 +61,7 @@ export interface SalesComparison {
   place: { a: SalesTally; b: SalesTally };
   city: { a: SalesTally; b: SalesTally };
   wages: { a: SalesTally; b: SalesTally };
+  service: { a: ServiceTally; b: ServiceTally };
 }
 
 const tally = (payments: readonly { buyer?: string; staff?: string; amount?: number; sum?: number }[]): SalesTally => ({
@@ -53,6 +77,25 @@ const sameList = <T>(a: readonly T[], b: readonly T[], key: (item: T) => string)
 const sameRecord = (a: Record<string, number>, b: Record<string, number>): boolean =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, balance]) => b[id] === balance);
 
+const median = (values: readonly number[]): number | undefined => {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((x, y) => x - y), mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
+/** Service at `place` from the visits that began in the arm's window; outcomes after it closes are not counted. */
+export function serviceAt(arm: ArmSales, place: string): ServiceTally {
+  const begun = arm.visits.filter((v) => v.place === place && v.arrived >= arm.from && v.arrived < arm.to);
+  const served = begun.filter((v) => v.served !== undefined && v.served < arm.to);
+  const left = begun.filter((v) => !served.includes(v) && v.left !== undefined && v.left < arm.to);
+  const waits = served.map((v) => Math.round(((v.servedMinute ?? v.arrivedMinute) - v.arrivedMinute) * 10) / 10);
+  return { visits: begun.length, served: served.length, waits, medianWait: median(waits), leftUnserved: left.length, waiting: begun.length - served.length - left.length };
+}
+
+/** Tills whose window change is not what their window sales and wages make it. */
+const unreconciled = (arm: ArmSales): string[] => arm.tills.flatMap((t) =>
+  (t.end - t.start === t.taken - t.paid ? [] : [t.till + " moved " + (t.end - t.start) + " but took " + t.taken + " and paid " + t.paid + "."]));
+
 /** Compares two arms' money over the same window at `place`. */
 export function compareSales(a: ArmSales, b: ArmSales, place: string): SalesComparison {
   const sameOpening = sameRecord(a.opening, b.opening);
@@ -64,8 +107,9 @@ export function compareSales(a: ArmSales, b: ArmSales, place: string): SalesComp
     ...(a.from !== b.from || a.to !== b.to ? ["The arms cover different windows."] : []),
     ...(a.sessions || b.sessions ? ["An arm's clock went back, so its record holds more than one session."] : []),
     ...[...a.problems.map((p) => "A: " + p), ...b.problems.map((p) => "B: " + p)],
+    ...[...unreconciled(a).map((t) => "A: " + t), ...unreconciled(b).map((t) => "B: " + t)],
   ];
   const at = (arm: ArmSales): Payment[] => arm.payments.filter((p) => p.place === place);
   return { sameOpening, sameBefore, faults, place: { a: tally(at(a)), b: tally(at(b)) }, city: { a: tally(a.payments), b: tally(b.payments) },
-    wages: { a: tally(a.wages), b: tally(b.wages) } };
+    wages: { a: tally(a.wages), b: tally(b.wages) }, service: { a: serviceAt(a, place), b: serviceAt(b, place) } };
 }

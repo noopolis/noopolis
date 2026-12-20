@@ -36,5 +36,5 @@ export * from "./live-transmission-schedule.ts";
 export * from "./branch-plan.ts";
 export * from "./branch-client.ts";
 export { armJobs, branchResult, runArm, type ArmJob, type BranchEngine, type BranchProgress, type BranchResult, type BranchTrial } from "./branch-arms.ts";
-export { compareSales, type ArmSales, type ArmWage, type SalesComparison, type SalesTally } from "./branch-sales.ts";
+export { compareSales, serviceAt, type ArmSales, type ArmTill, type ArmVisit, type ArmWage, type ServiceTally, type SalesComparison, type SalesTally } from "./branch-sales.ts";
 export type { ArmSummary, BranchComparison, FirstDifference } from "./branch-compare.ts";

@@ -5,7 +5,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather } from "../../simulation/live/index.ts";
 import { Icon, SkyDial } from "@noopolis/ui/react";
-import { LoadProgress } from "../shared/index.ts";
+import { LoadProgress, publishPlayback } from "../shared/index.ts";
 import { timeText, type FrameReply } from "./live-log.ts";
 import { buildWaveformData } from "./live-waveform.ts";
 import { LiveSpeedMenu } from "./LiveSpeedMenu.tsx";
@@ -72,6 +72,9 @@ export function LiveStripDock({
   timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline, onSeekToMinute,
 }: LiveStripDockProps): React.JSX.Element {
   const wave = React.useMemo(() => buildWaveformData(timeline, 48), [timeline]);
+  // The clock as this dock shows it, for features that act on a paused, settled clock (a place's What if).
+  const tick = output?.frame.tick, busy = stepping || compiling;
+  React.useEffect(() => { publishPlayback(project.id, { running, busy, tick }); }, [project.id, running, busy, tick]);
 
   return (
     <div

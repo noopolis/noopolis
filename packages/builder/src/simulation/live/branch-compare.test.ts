@@ -8,9 +8,9 @@ const step = (tick: number, agents: { id: string; place?: string }[], events: Si
   ({ frame: { tick, agents } as LiveStep["frame"], sample: { tick, sim_time: tick, variables: { local_minute: 600 + tick }, occupancy: {}, transit: [] }, events, actions: [], messages: [], actResults: [], done: false });
 const arrive = (actor: string, place: string): SimEvent => ({ kind: "presence.arrived", actor, target: place, payload: { place } });
 
-function arm(changeAt: number | null): ReturnType<ReturnType<typeof traceArm>["trace"]> {
+function arm(changeAt: number | null, ticks = 8): ReturnType<ReturnType<typeof traceArm>["trace"]> {
   const trace = traceArm({ place: "cafe", staff: new Set(["max", "dev"]), from: 3 });
-  for (let tick = 0; tick < 8; tick++) {
+  for (let tick = 0; tick < ticks; tick++) {
     const devIn = changeAt !== null && tick >= changeAt;
     trace.add(step(tick, [{ id: "max", place: "cafe" }, { id: "dev", place: devIn ? "cafe" : "home" }],
       [...(tick === 5 ? [arrive("gus", "cafe")] : []), ...(changeAt === tick ? [arrive("dev", "cafe")] : [])]));
@@ -42,7 +42,29 @@ test("a change that reaches back before the moment is reported, not hidden", () 
   const c = compareArms(arm(null), arm(1), 3, 5);
   assert.equal(c.sameHistory, false);
   assert.equal(c.divergedBefore, 1);
+  assert.equal(c.sameEvents, false, "Dev arrived earlier in B: an event, not a position");
   assert.equal(c.identical, false);
+});
+
+test("arms that differ only in exact positions before the moment keep the same events", () => {
+  const shifted = (dx: number) => {
+    const trace = traceArm({ place: "cafe", staff: new Set(["max"]), from: 2 });
+    for (let tick = 0; tick < 4; tick++) { const base = step(tick, [{ id: "max", place: "cafe" }]); trace.add({ ...base, frame: { ...base.frame, agents: [{ id: "max", place: "cafe", at: [dx, 0, 0, 0] }] } }); }
+    return trace.trace();
+  };
+  const c = compareArms(shifted(0), shifted(0.002), 2, 2);
+  assert.equal(c.sameHistory, false);
+  assert.equal(c.sameEvents, true);
+});
+
+test("an arm that stops short is incomplete, never identical: one tick of a long window proves nothing", () => {
+  const short = compareArms(arm(null, 4), arm(null, 4), 3, 5);
+  assert.deepEqual(short.coverage, { requested: 8, a: 4, b: 4, complete: false });
+  assert.equal(short.identical, false, "no difference over 1 of 5 ticks is not no difference");
+  const uneven = compareArms(arm(null), arm(null, 6), 3, 5);
+  assert.deepEqual(uneven.coverage, { requested: 8, a: 8, b: 6, complete: false });
+  assert.equal(uneven.identical, false);
+  assert.equal(compareArms(arm(null), arm(null), 3, 5).coverage.complete, true);
 });
 
 test("digests are stable FNV-1a values", () => {

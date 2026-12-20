@@ -12,6 +12,8 @@ export interface BranchGoal { tick: number; person: string; place: string; outco
 export interface ArmTrace {
   /** One digest per tick stepped, from tick 0. */
   digests: string[];
+  /** Per tick, a digest of what happened and where everyone is, positions left out. */
+  events: string[];
   /** The ticks' clock minutes, as the engine's `local_minute` reads them. */
   minutes: number[];
   arrivals: BranchArrival[];
@@ -24,6 +26,8 @@ export interface ArmTrace {
   /** From `from` on, each tick's events as `kind actor target` lines and where each named person is. */
   lines: string[][];
   places: Record<string, string>[];
+  /** Who was still on the way to the place at the last tick: trips not finished in the window. */
+  enRoute: string[];
   /** What the arm settled in money, when the page asked for it; absent means not measured. */
   sales?: ArmSales;
 }
@@ -63,13 +67,22 @@ export function stepDigest(step: LiveStep): string {
   return digestText(JSON.stringify([frame.tick, frame.agents, frame.crowd?.at ?? null, frame.crowd?.travelling ?? null, events]).replace(RULE_NAME, "rule").replace(LOOKUP, '"lookup":""').replace(SPOTS, '"spots":{}'));
 }
 
+/** What a tick holds apart from exact positions: each person's place and journey, and each event's kind and parties. */
+export function eventDigest(step: LiveStep): string {
+  const where = step.frame.agents.map((agent) => [agent.id, agent.place ?? "", agent.from ?? "", agent.to ?? ""]);
+  const named = (id: string | undefined): string => (id && /^c\d+$/.test(id) ? "rule" : id ?? "");
+  const happened = step.events.map((event) => [event.kind, named(event.actor), named(event.target)]);
+  return digestText(JSON.stringify([step.frame.tick, where, happened]));
+}
+
 export function traceArm(options: TraceOptions): { add(step: LiveStep): void; trace(): ArmTrace } {
   const { place, staff, from } = options;
-  const out: ArmTrace = { digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [] };
+  const out: ArmTrace = { digests: [], events: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [] };
   return {
     add(step) {
       const tick = step.frame.tick;
       out.digests.push(stepDigest(step));
+      out.events.push(eventDigest(step));
       out.minutes.push(step.sample.variables["local_minute"] ?? NaN);
       for (const event of step.events) {
         const actor = event.actor;
@@ -87,6 +100,7 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
       out.staffOnShift.push(step.frame.agents.filter((agent) => staff.has(agent.id) && inPlace(agent.place, place)).map((agent) => agent.id).sort());
       out.lines.push(step.events.map((event) => [event.kind, event.actor ?? "", event.target ?? ""].join(" ").replace(/\bc\d+\b/g, "rule")));
       out.places.push(Object.fromEntries(step.frame.agents.map((agent) => [agent.id, agent.place ?? "on the way"])));
+      out.enRoute = step.frame.agents.filter((agent) => agent.place === undefined && inPlace(agent.to, place)).map((agent) => agent.id).sort();
     },
     trace: () => out,
   };

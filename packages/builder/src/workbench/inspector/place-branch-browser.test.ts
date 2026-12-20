@@ -14,6 +14,17 @@ import { axeViolations, openScene } from "../world-pane/v33-browser-test-support
 
 const shots = process.env["NOOPOLIS_WHATIF_SHOTS"];
 const SIZES = [[1440, 900], [1024, 768], [768, 1024], [390, 844]] as const;
+/** Everything the page keeps for its runs: local storage and every saved-run store (holdings, money ledger, run id). */
+const savedState = (page: Page): Promise<string> => page.evaluate(async () => {
+  const replacer = (_: string, value: unknown): unknown => (value instanceof Map ? { map: [...value.entries()] } : value);
+  const db = await new Promise<IDBDatabase>((done, fail) => { const r = indexedDB.open("noopolis-saved-runs", 1); r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });
+  const stores: Record<string, unknown> = {};
+  for (const name of [...db.objectStoreNames]) {
+    stores[name] = await new Promise((done) => { const r = db.transaction(name).objectStore(name).getAll(); r.onsuccess = () => done(r.result); r.onerror = () => done("unreadable"); });
+  }
+  db.close();
+  return JSON.stringify({ local: Object.fromEntries(Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)])), stores }, replacer);
+});
 const liveTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
 
 async function shoot(page: Page, name: string, facts: Record<string, unknown>): Promise<void> {
@@ -65,7 +76,7 @@ describe.skipIf(!driver)("V33 place What if", () => {
       // The moment is the newest frame the paused view drew, which can land just after the sheet opens.
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: /^Now/ }).waitFor();
       const moment = await sheet.locator('[data-v33-branch="moment"] b').innerText();
-      assert.match(moment, /^Now · \d\d:\d\d$/);
+      assert.match(moment, new RegExp("^Now · \\d\\d:\\d\\d · tick " + await liveTick(page) + "$"));
       assert.equal(await sheet.locator('[data-v33-branch-kind="staff"]').getAttribute("aria-pressed"), "true");
       const worker = await sheet.locator(".v33-branch-field select option:checked").innerText();
       facts["moment"] = moment;
@@ -73,11 +84,15 @@ describe.skipIf(!driver)("V33 place What if", () => {
       facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
       await shoot(page, "setup", facts);
 
+      const kept = await savedState(page);
       const started = Date.now();
       await sheet.locator('[data-v33-branch="start"]').click();
       await sheet.locator('[data-v33-branch="headline"]').waitFor({ timeout: 480_000 });
       facts["wallSeconds"] = (Date.now() - started) / 1000;
-      // The original run kept its tick and stayed paused while both paths ran.
+      // The original run kept its tick, its saved money, run id and every stored value, and stayed paused.
+      const after = await savedState(page);
+      facts["savedStateBytes"] = kept.length;
+      assert.equal(after, kept, "branching changes nothing the live run keeps");
       assert.equal(await liveTick(page), paused, "live tick unchanged");
       await page.getByRole("button", { name: "Play live simulation" }).waitFor();
       const history = await sheet.locator('[data-v33-branch="history"]').innerText();
@@ -99,6 +114,46 @@ describe.skipIf(!driver)("V33 place What if", () => {
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await page.close();
+    }
+  });
+  test("the moment is the paused clock's acknowledged tick, and the live run holds it while both paths run", { timeout: 600_000 }, async () => {
+    const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    const society = validateSociety({ ...base, liveSession: { ...base.liveSession, startMinute: 12 * 60 + 20 } });
+    const { page, errors } = await openScene(browser, site.origin, society);
+    const facts: Record<string, unknown> = {};
+    try {
+      await page.getByRole("button", { name: "Show session activity" }).click();
+      await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
+      await page.getByRole("button", { name: "Close session panel" }).click();
+      await page.getByRole("button", { name: "Play live simulation" }).click();
+      await page.locator('[data-v33-tool="find"]').click();
+      const find = page.locator(".v33-tool-dock-find");
+      await find.getByRole("searchbox").fill("Brewed Awakening");
+      await find.locator(".v33-dock-row:not([data-action='follow-agent'])", { hasText: "Brewed Awakening" }).first().click();
+      const sheet = page.locator("#inspector");
+      await sheet.locator('[data-v33-place-nav="what-if"]').click();
+      await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 20, null, { polling: 100 });
+      // While the clock plays there is no moment to branch from.
+      const start = sheet.locator('[data-v33-branch="start"]');
+      facts["whilePlaying"] = { moment: await sheet.locator('[data-v33-branch="moment"] b').innerText(), startDisabled: await start.isDisabled() };
+      assert.equal(await start.isDisabled(), true, "Start waits for a pause");
+      await page.getByRole("button", { name: "Pause live simulation" }).click();
+      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+      const paused = await liveTick(page);
+      // The sheet's moment is that very tick once the paused frame is drawn, never one in flight.
+      await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + paused + "$") }).waitFor();
+      assert.equal(await start.isDisabled(), false);
+      await start.click();
+      await sheet.locator('[data-v33-branch="headline"]').waitFor({ timeout: 480_000 });
+      const live = sheet.locator('[data-v33-branch="live"]');
+      Object.assign(facts, { paused, afterRun: await liveTick(page), liveNote: await live.innerText(), coverage: await sheet.locator('[data-v33-branch="coverage"]').innerText() });
+      assert.equal(await live.getAttribute("data-live-tick"), String(paused), "the branch started at the paused tick and the run held it");
+      assert.equal(await liveTick(page), paused, "the dock still reads the paused tick");
+      assert.equal(await sheet.locator('[data-v33-branch="coverage"]').getAttribute("data-complete"), "true");
+      assert.deepEqual(errors, [], "zero console and page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/pause-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
       await page.close();
     }
   });

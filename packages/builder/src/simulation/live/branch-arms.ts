@@ -83,7 +83,9 @@ export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: 
   }
   const a = find(0, "A"), again = find(0, "control");
   const sameSales = a?.sales && again?.sales && JSON.stringify(a.sales) === JSON.stringify(again.sales);
-  return { plan, trials, control: { identical: !!a && !!again && sameDigests(a, again), ticks: again?.digests.length ?? 0, ...(sameSales !== undefined && { sameSales }) },
+  // The control holds only when it ran the whole window and repeated A on every tick of it.
+  const covered = !!again && again.digests.length >= plan.at + plan.window;
+  return { plan, trials, control: { identical: covered && !!a && !!again && sameDigests(a, again), ticks: again?.digests.length ?? 0, ...(sameSales !== undefined && { sameSales }) },
     ticks: traces.reduce((sum, trace) => sum + trace.digests.length, 0), ms };
 }
 

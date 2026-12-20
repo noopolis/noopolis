@@ -4,9 +4,12 @@
 import * as React from "react";
 import type { Society, Team } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { movesMoney, type BranchResult, type SalesTally } from "../../simulation/live/index.ts";
+import { movesMoney, type BranchResult, type SalesTally, type ServiceTally } from "../../simulation/live/index.ts";
 
 const tallied = (t: SalesTally, none: string): string => (t.count ? t.count + (t.count === 1 ? " sale" : " sales") + " · " + t.sum + " taken" : none);
+const served = (t: ServiceTally): string => (t.visits
+  ? t.served + " of " + t.visits + " visits served" + (t.medianWait !== undefined ? ", median wait " + t.medianWait + " min" : "") + " · " + t.leftUnserved + " left unserved · " + t.waiting + " still waiting"
+  : "No visit began");
 const paid = (t: SalesTally): string => (t.count ? t.count + (t.count === 1 ? " wage" : " wages") + " · " + t.sum + " paid" : "No wage paid");
 
 function Note({ text }: { text: string }): React.JSX.Element {
@@ -23,11 +26,12 @@ export function BranchMoney({ s, team, result, tab }: { s: Society; team: Team; 
   if (!sales) return <Note text="Not measured in this run." />;
   const faults = [...sales.comparison.faults, ...(result.control.sameSales === false ? ["The control arm settled different payments from arm A."] : [])];
   if (faults.length) return <Note text={"Not comparable. " + faults.join(" ")} />;
-  const { place, city, wages } = sales.comparison;
+  const { place, city, wages, service } = sales.comparison;
   const rows: [string, string, string][] = [
     ["Sales at " + team.name, tallied(place.a, "No sale settled"), tallied(place.b, "No sale settled")],
     ["Sales across the city", tallied(city.a, "No sale settled"), tallied(city.b, "No sale settled")],
     ["Wages", paid(wages.a), paid(wages.b)],
+    ["Service at " + team.name, served(service.a), served(service.b)],
   ];
   return (
     <div className="v33-branch-money" role="group" aria-label="Payments" data-v33-branch="payments">
@@ -40,7 +44,8 @@ export function BranchMoney({ s, team, result, tab }: { s: Society; team: Team; 
           </span>
         </div>
       ))}
-      <p className="v33-branch-note">{"Settled payments only. Both arms opened with the same balances"
+      <p className="v33-branch-note">{"A visit is served when its visitor pays there; the wait runs from arrival to payment, over visits that began in the window. "
+        + "Settled payments only. Both arms opened with the same balances"
         + (sales.a.before.length ? " and settled the same " + sales.a.before.length + (sales.a.before.length === 1 ? " sale" : " sales") + " before the moment, which are not counted here."
           : "; no sale settled before the moment.")}</p>
     </div>
