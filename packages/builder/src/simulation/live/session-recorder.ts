@@ -53,7 +53,8 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
   const port = channel(), waiting = new Map<number, (line: string | null) => void>(), scans = new Map<number, (ticks: ScannedTick[]) => void>();
   const spans = new Map<number, (runs: [number, number][]) => void>();
   if (project) port.send({ type: "open", project });
-  let asked = 0, first = -1, last = -1;
+  // `era` counts resets: a restore asked before one leaves the new range alone.
+  let asked = 0, first = -1, last = -1, era = 0;
   let runs: [number, number][] = [];
   port.onReply(({ id, found, ticks, runs: kept }) => {
     if (ticks) scans.get(id)?.(ticks);
@@ -95,9 +96,10 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
     restore(tick) {
       runs = [[tick, tick]];
       first = last = tick;
-      const id = ++asked;
+      const id = ++asked, mine = era;
       return new Promise((resolve) => {
         spans.set(id, (kept) => {
+          if (mine !== era) return resolve();
           runs = joinSpans([...kept.filter(([a]) => a <= tick).map(([a, b]): [number, number] => [a, Math.min(b, tick)]), ...runs]);
           first = runs[0]?.[0] ?? -1;
           resolve();
@@ -123,7 +125,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
       });
     },
     range: () => ({ first, last }),
-    reset() { first = last = -1; runs = []; },
+    reset() { era++; first = last = -1; runs = []; },
     dispose() {
       port.close();
       for (const resolve of waiting.values()) resolve(null);

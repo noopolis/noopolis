@@ -258,5 +258,22 @@ test("after a reload a time the run jumped past has no recording, and a recorded
   assert.equal(await bannerTick(page), expected, `the replay shows the tick whose clock read ${clockText(beside)}`);
   assert.equal(await page.locator(".activity-seeking-status").count(), 0, "the note goes once a recorded time shows");
   assert.equal(await dockTick(page), live, "the live run waits at its own tick");
+
+  // Resetting from the replay: a cancelled reset leaves it as it was; a confirmed one leaves it at once for the new start.
+  const reset = page.getByRole("button", { name: "Reset session", exact: true });
+  const dialog = page.locator("dialog[open]");
+  await reset.click();
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await bannerTick(page), expected, "a cancelled reset keeps the replay");
+  await reset.click();
+  await dialog.getByRole("button", { name: "Reset session", exact: true }).click();
+  await banner.waitFor({ state: "detached", timeout: 5_000 });
+  await page.waitForFunction((before) => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane"), dock = document.querySelector<HTMLElement>(".live-dock");
+    return dock?.getAttribute("aria-busy") === "false" && pane?.dataset["liveTick"] === dock.dataset["liveTick"] && Number(dock.dataset["liveTick"]) < before;
+  }, landed, { timeout: 60_000 });
+  assert.ok(await dockTick(page) < landed, "the run starts again, before any tick of the old one");
   assert.deepEqual(errors, []);
 });

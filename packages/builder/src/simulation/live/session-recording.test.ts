@@ -124,11 +124,32 @@ test("the recorder tracks contiguous spans across coarse-seek gaps", () => {
   }
 });
 
-test("the store's spans join ticks thinning left apart and keep a jump's gap", () => {
+test("the store's spans are runs of consecutive ticks, split by any tick missing", () => {
   const store = new RecordingStore();
-  for (const tick of [0, 1, 2, 3, 5, 7, 15, 7500, 7501, 7504]) store.add(tick, recordingLine(recorded(tick, 0)));
-  assert.deepEqual(store.runs(), [[0, 15], [7500, 7504]]);
+  for (const tick of [0, 1, 2, 3, 5, 100, 101, 108, 7500, 7501, 7504]) store.add(tick, recordingLine(recorded(tick, 0)));
+  assert.deepEqual(store.runs(), [[0, 3], [5, 5], [100, 101], [108, 108], [7500, 7501], [7504, 7504]]);
   assert.deepEqual(new RecordingStore().runs(), []);
+});
+
+test("a reset before the restore's reply keeps the old spans out", async () => {
+  const recorder = openSessionRecorder();
+  let world: MessagePort | undefined;
+  recorder.connect({ postMessage: (message: { port: MessagePort }) => { world = message.port; } });
+  try {
+    for (const tick of [0, 1, 2, 100, 101, 108, 500]) world?.postMessage({ type: "add", tick: recorded(tick, 0) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await recorder.restore(500);
+    // Short gaps stay gaps: only the saved ticks themselves count.
+    assert.deepEqual([99, 100, 101, 102, 107, 108, 109].map((tick) => recorder.has(tick)), [false, true, true, false, false, true, false]);
+    const pending = recorder.restore(500);
+    recorder.reset();
+    recorder.saw(0);
+    await pending;
+    assert.deepEqual([recorder.has(100), recorder.has(0), recorder.range()], [false, true, { first: 0, last: 0 }]);
+  } finally {
+    world?.close();
+    recorder.dispose();
+  }
 });
 
 test("after a reload the recorder knows only the spans the recording kept, up to the tick it resumes at", async () => {

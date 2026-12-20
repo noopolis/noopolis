@@ -32,8 +32,6 @@ export function readRecordingLine<T extends RecordedTick = RecordedTick>(line: s
 }
 
 export const RECORDING_BUDGET_BYTES = 128 * 1024 * 1024;
-/** The widest gap between kept ticks that thinning leaves inside a span: about three halvings, less than a minute of a 5 s clock. */
-export const THINNED_GAP = 8;
 
 export interface RecordingStats { count: number; bytes: number; firstTick: number; lastTick: number }
 
@@ -87,15 +85,12 @@ export class RecordingStore {
     return this.ticks.slice(from, from + max).map((at, index) => ({ tick: at, line: strFromU8(inflateSync(this.lines[from + index]!)) }));
   }
 
-  /**
-   * The spans of ticks recorded, as `[first, last]` pairs. Ticks up to `THINNED_GAP` apart count as one span, since
-   * thinning drops every other old tick; a wider gap is time a jump went past.
-   */
+  /** The spans of ticks recorded, as `[first, last]` pairs of consecutive ticks: a tick thinned or jumped past splits them. */
   runs(): [number, number][] {
     const runs: [number, number][] = [];
     for (const tick of this.ticks) {
       const last = runs.at(-1);
-      if (last && tick - last[1] <= THINNED_GAP) last[1] = tick;
+      if (last && tick === last[1] + 1) last[1] = tick;
       else runs.push([tick, tick]);
     }
     return runs;

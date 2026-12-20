@@ -4,7 +4,7 @@
 // from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
 // returns to the run untouched.
 import * as React from "react";
-import { savedRunValue, putRunValue, openSessionRecorder, THINNED_GAP, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
+import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, publishSessionRecords, setReplayTick, showProfileReplay } from "../shared/index.ts";
 import { keepFeed, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { wallTicks } from "./events/index.ts";
@@ -138,9 +138,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     const mine = ++token.current;
     void store().read(tick).then((recorded) => {
       if (mine !== token.current) return;
-      // Only the tick itself, or one thinning dropped, shows it: never a frame from another time.
-      const at = recorded?.frame.tick ?? -1;
-      if (!recorded || at > tick || tick - at > THINNED_GAP) { setUnrecorded(unrecordedText(time)); return; }
+      // Only the tick itself shows it, never a frame from another time.
+      if (!recorded || recorded.frame.tick !== tick) { setUnrecorded(unrecordedText(time)); return; }
       setUnrecorded("");
       stepped.current = false;
       land(recorded, null);
@@ -192,6 +191,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       log.current = [];
       voices.current = [];
       liveTick.current = 0;
+      restoring.current = Promise.resolve();
       recorder.current?.reset();
     },
     seekPast(targetMinute, tick, minute, minutesPerTick) {
