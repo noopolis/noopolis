@@ -65,6 +65,8 @@ describe("the custom man's jacket correctives", async () => {
 
   it("binds the committed model's jacket to its own version and moves it in a swing", () => {
     const wearer = posedWearer(base, look, { skin, step: 1, passing: 0 }), rig = personRig(wearer);
+    expect(targetFingerprint(jacketOf(wearer).geometry), "a stale table: rerun the corrective-table tool on the fit's spec")
+      .toBe(knownCorrectives[0]!.version);
     expect(rig.correctives.map((d) => d.bone.name)).toEqual(["upperarmL", "upperarmR"]);
     expect(Math.max(...jacketOf(wearer).morphTargetInfluences!)).toBeGreaterThan(.5);
   });

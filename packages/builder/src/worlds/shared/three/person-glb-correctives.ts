@@ -17,6 +17,9 @@ export interface CorrectiveSpec {
   drivers: readonly { joint: "upperarm.L" | "upperarm.R"; keys: readonly { way: Way; target: number }[] }[];
 }
 
+// Written by the pilot's corrective-table tool from the fit's spec and the packed model; the test beside this file
+// fails when characters/custom-man.glb no longer matches it (a stale table).
+// <custom-man>
 // characters/custom-man.glb as packed on 20 December 2026: its jacket fitted 15 mm clear of the shirt (width 0.15).
 export const knownCorrectives: readonly CorrectiveSpec[] = [{
   mesh: "jacket", version: "6:9a3535f5", width: .15,
@@ -27,18 +30,19 @@ export const knownCorrectives: readonly CorrectiveSpec[] = [{
       { way: [-.171844, -.738791, .651657], target: 5 }] },
   ],
 }];
+// </custom-man>
 
 const elbow: Readonly<Record<string, string>> = { "upperarm.L": "lowerarm.L", "upperarm.R": "lowerarm.R" };
 const bits = new Float32Array(1), word = new Uint32Array(bits.buffer);
 const seen = new WeakMap<BufferGeometry, string>();
 
-/** A geometry's morph targets as a version: their count and an FNV-1a hash of every position delta's bits. */
+/** A geometry's morph targets as a version: their count and an FNV-1a hash of every position and normal delta's bits. */
 export function targetFingerprint(geometry: BufferGeometry): string {
   const known = seen.get(geometry);
   if (known) return known;
   const targets = geometry.morphAttributes["position"] ?? [];
   let hash = 0x811c9dc5;
-  for (const target of targets) for (let i = 0; i < target.count; i++) for (let c = 0; c < 3; c++) {
+  for (const target of [...targets, ...geometry.morphAttributes["normal"] ?? []]) for (let i = 0; i < target.count; i++) for (let c = 0; c < 3; c++) {
     bits[0] = target.getComponent(i, c);
     hash = Math.imul(hash ^ word[0]!, 0x01000193) >>> 0;
   }
