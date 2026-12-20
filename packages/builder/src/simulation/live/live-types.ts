@@ -96,10 +96,15 @@ export interface SessionTrafficMeta {
   readonly road?: SessionTrafficRoadMeta | undefined;
 }
 
+/** A network post as the network returned it on the step it was sent (LEDGER.md, "Message lookup"). */
+export interface NetworkPost { id: string; status: "delivered" | "denied"; from: string; tick: number; network?: string; room?: string }
+
 export interface LiveFrame {
   scene?: import("@noopolis/model").SceneObservation;
   /** Every transmission event the session has written so far (LEDGER.md). */
   transmissions?: SimEvent[];
+  /** Every network post so far that quotes a bulletin, as the network returned it: what a share's messageId names. */
+  transmissionMessages?: NetworkPost[];
   tick: number;
   loop: number;
   agents: FrameAgent[];

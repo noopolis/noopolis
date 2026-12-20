@@ -3,7 +3,7 @@
 // item carried over midnight is never issued or delivered twice; each event_id is written once, so seeks never repeat one.
 // A schedule changes while the world plays: items not yet due are replaced, items already due stay as they ran, and an
 // item added at or before the clock is refused, so the ledger is always the one a run from the start would write.
-import type { SimEvent, SimSample } from "./live-types.ts";
+import type { NetworkPost, SimEvent, SimSample } from "./live-types.ts";
 import type { CompiledTransmission } from "./live-transmission-schedule.ts";
 
 export const isTransmissionEvent = (e: Pick<SimEvent, "kind">): boolean => e.kind.startsWith("transmission.");
@@ -27,6 +27,9 @@ export interface TransmissionRecord {
   received: { person: string; minute: number; place: string }[];
   /** Each phone a chat waited on to be seen until it expired unread (CHAT_UNREAD_MINUTES). */
   expired: { person: string; minute: number }[];
+  /** Chat only: each phone it was delivered to that has been neither seen at a place nor expired yet. Never "unread":
+   *  no reading is recorded. Not yet due is no record at all. */
+  waiting: { person: string; minute: number }[];
   /** Each accepted message that passed it on, by the network message id it came from. */
   shared: { person: string; minute: number; messageId: string }[];
   /** The crowd's homes City TV reached: no one there is tracked, so none of them is a receipt. */
@@ -48,7 +51,7 @@ const minuteOf = (t: CompiledTransmission, tick: number, perTick: number): numbe
 
 export function openTransmissions(initial: readonly CompiledTransmission[], clock: Clock, crowdHomes: readonly string[] = [],
   before: readonly string[] = []) {
-  const written = new Set<string>(before), log: SimEvent[] = [], waiting = new Set<string>();
+  const written = new Set<string>(before), log: SimEvent[] = [], waiting = new Set<string>(), posts = new Map<string, NetworkPost>();
   let list = initial, stops = windowTicks(list), watch = new Set(stops), active = list.length > 0;
   // A chat an earlier day delivered and nobody has seen or expired waits on in this one.
   for (const t of list) for (const { person } of t.channel === "chat" ? t.audience : []) {
@@ -104,9 +107,13 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
       // A post that quotes the text, by someone it had reached, once per source message, with the network's outcome:
       // "delivered" spreads it, "denied" reached no one and is kept only so the attempt is visible. No other status counts.
       for (const m of messages as Said[]) {
-        const who = said(m, ["from", "actor", "agent", "sender"]), text = said(m, ["content", "text", "body"]), message = said(m, ["id"]);
+        const who = said(m, ["from", "actor", "agent", "sender"]), text = said(m, ["content", "text", "body"]), message = said(m, ["id"])?.trim();
         const got = "transmission:" + t.id + ":received:" + who;
-        if ((m.status !== "delivered" && m.status !== "denied") || !who || !message || !text?.includes(t.text) || !written.has(got)) continue;
+        if ((m.status !== "delivered" && m.status !== "denied") || !who || !message || !text?.includes(t.text)) continue;
+        // The post as the network returned it, whoever sent it: the lookup a share's messageId must match.
+        posts.set(message, { id: message, status: m.status, from: who, tick: sample.tick,
+          ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }) });
+        if (!written.has(got)) continue;
         write("shared", "transmission:" + t.id + ":shared:" + who + ":" + message, who, sample.tick, t, [got], {
           messageId: message, status: m.status, ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }),
           chain: [origin, "transmission:" + t.id + ":delivered:" + who, got] });
@@ -132,6 +139,8 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
     observe,
     /** Every transmission event so far, in order. */
     events: (): SimEvent[] => log.slice(),
+    /** Every network post so far that quotes a scheduled text, by message id, as the network returned it. */
+    messages: (): NetworkPost[] => [...posts.values()],
   };
 }
 export type TransmissionSession = ReturnType<typeof openTransmissions>;
@@ -145,7 +154,7 @@ export function transmissionLedger(events: readonly SimEvent[]): TransmissionRec
     const v = e.payload.value as { id: string; channel: TransmissionRecord["channel"]; scheduledMinute: number; minute: number; sender?: string;
       audience?: string[]; place?: string; issuedMinute?: number; messageId?: string; status?: string };
     const r = records.get(v.id) ?? { id: v.id, channel: v.channel, sender: v.sender ?? "", text: e.payload.content ?? "", minute: v.scheduledMinute,
-      sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [] };
+      sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [], waiting: [] };
     records.set(v.id, r);
     const person = e.actor ?? "";
     if (e.kind === "transmission.origin") Object.assign(r, { sent: v.minute, sender: v.sender ?? r.sender, audience: v.audience ?? [],
@@ -156,5 +165,16 @@ export function transmissionLedger(events: readonly SimEvent[]): TransmissionRec
     else if (e.kind === "transmission.crowd") r.crowd.push({ place: v.place ?? "", minute: v.minute });
     else if (e.kind === "transmission.shared" && v.status === "delivered") r.shared.push({ person, minute: v.minute, messageId: v.messageId ?? "" });
   }
+  for (const r of records.values()) if (r.channel === "chat") {
+    const ended = new Set([...r.received, ...r.expired].map((x) => x.person));
+    r.waiting = r.delivered.filter((d) => !ended.has(d.person)).map(({ person, minute }) => ({ person, minute }));
+  }
   return [...records.values()];
 }
+
+/** Whether a share event names a real accepted post: its messageId is a network post the run recorded, accepted, from
+ *  the share's own actor. A share no post backs (an invented or relabelled id) is not a repost. */
+export const backedShare = (share: SimEvent, posts: readonly NetworkPost[]): boolean => {
+  const v = share.payload.value as { messageId?: unknown; status?: unknown } | undefined, post = posts.find((p) => p.id === v?.messageId);
+  return share.kind === "transmission.shared" && !!share.event_id && !!post && post.status === "delivered" && v?.status === "delivered" && post.from === share.actor;
+};

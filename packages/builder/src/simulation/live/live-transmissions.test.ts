@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SimEvent, SimSample } from "./live-types.ts";
-import { openTransmissions, transmissionLedger } from "./live-transmissions.ts";
+import { backedShare, openTransmissions, transmissionLedger } from "./live-transmissions.ts";
 import { compileTransmissions, type Transmission } from "./live-transmission-schedule.ts";
 
 const clock = { startMinute: 18 * 60, minutesPerTick: 1 };
@@ -136,4 +136,23 @@ test("City TV reaches the crowd's homes too, with no receipt, and the chat never
 test("a building chat waits a day to be seen, then expires unread; City TV has no wait", () => {
   const [tv, chat] = compiled;
   assert.deepEqual([tv!.expires, chat!.expires], [undefined, chat!.tick + 1440]);
+});
+
+test("each post quoting a bulletin is kept as the network returned it, and only a share a real accepted post backs counts", () => {
+  const post = (id: string, from: string, status = "delivered") => ({ id, from, status, network: "daily", room: "newsroom", text: "Heard: At 20:00, clap for the medics." });
+  const said = (tick: number) => tick === 7 ? [post("m1", "brass"), post("m2", "brass", "denied"), post(" ", "brass")] : [];
+  const { session, out } = play(every, said);
+  assert.deepEqual(session.messages(), [
+    { id: "m1", status: "delivered", from: "brass", tick: 7, network: "daily", room: "newsroom" },
+    { id: "m2", status: "denied", from: "brass", tick: 7, network: "daily", room: "newsroom" }]);
+  const [accepted, denied] = out.filter((e) => e.kind === "transmission.shared");
+  const relabel = (e: SimEvent, value: Record<string, unknown>): SimEvent => ({ ...e, payload: { ...e.payload, value: { ...(e.payload.value as object), ...value } } });
+  assert.deepEqual([accepted!, denied!, relabel(accepted!, { messageId: "invented" }), relabel(denied!, { status: "delivered" }), { ...accepted!, actor: "vesta" },
+    { ...accepted!, event_id: "" }].map((e) => backedShare(e, session.messages())), [true, false, false, false, false, false]);
+});
+
+test("a chat on a phone not yet seen at a place is waiting, never unread; a seen or expired one is not", () => {
+  const chat = (ticks: number[]) => transmissionLedger(play(ticks).out).find((r) => r.id === "stairwell")!;
+  assert.deepEqual(chat([0, 1, 2, 3, 4, 5]).waiting, [{ person: "spike", minute: 1084 }]);
+  assert.deepEqual(chat(every).waiting, []);
 });

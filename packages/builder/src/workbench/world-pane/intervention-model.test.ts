@@ -46,7 +46,7 @@ test("the queue reads each item's state from the run's ledger only", () => {
 test("the delivery line is the item's own issue, due and observation times, with the step the run stands at", () => {
   const tv = { channel: "tv" as const, at: "18:40", minutes: 5, issued: 556 };
   assert.deepEqual(deliveryLine(tv, undefined, 600), { before: 556, deliver: 1120, observe: 1125, phase: "before" });
-  const aired = { id: "tv-1840", channel: "tv" as const, sender: "", text: "", minute: 1120, sent: 1120, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [] };
+  const aired = { id: "tv-1840", channel: "tv" as const, sender: "", text: "", minute: 1120, sent: 1120, audience: [], delivered: [], received: [], shared: [], crowd: [], expired: [], waiting: [] };
   assert.equal(deliveryLine(tv, aired, 1122).phase, "observe");
   assert.equal(deliveryLine(tv, aired, 1170).phase, "done");
   const chat = { channel: "chat" as const, at: "17:36", issued: 556 };

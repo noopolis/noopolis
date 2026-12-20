@@ -4,7 +4,7 @@
 // count. Every pass holds about what a one-day session holds, so a long run keeps its memory bounded.
 import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
-import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings, SimEvent } from "./live-types.ts";
+import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, NetworkPost, SessionInput, SessionSettings, SimEvent } from "./live-types.ts";
 import { passTransmissions, transmissionReach } from "./live-transmission-schedule.ts";
 
 /** The most ticks one Simfile browser world runs. */
@@ -97,7 +97,7 @@ export function passOpening(input: SessionInput, tick: number): number {
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   // The bulletins earlier passes delivered, on the session's count: each world starts its own ledger empty.
-  let delivered: SimEvent[] = [], passLedger: SimEvent[] = [];
+  let delivered: SimEvent[] = [], passLedger: SimEvent[] = [], posted: NetworkPost[] = [], passPosts: NetworkPost[] = [];
   const passInput = (pass: number): SessionInput => inputForPass(input, pass, passTicks, delivered.flatMap((e) => e.event_id ?? []));
   let pass = Math.floor(passOpening(input, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
@@ -108,17 +108,18 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
   const current = (): LiveSession => {
     if (!live.done) return live;
     applied.push(...shiftActs(live.appliedActs()));
-    delivered = [...delivered, ...passLedger]; passLedger = [];
+    delivered = [...delivered, ...passLedger]; passLedger = []; posted = [...posted, ...passPosts]; passPosts = [];
     live = open(passInput(++pass));
     if (edits.length) live.scheduleNavigation(carriedRoadChanges(edits));
     return live;
   };
   // A pass's last step ends its world, never the session.
   const shift = (step: LiveStep): LiveStep => {
-    const moved = shiftStep(step, base(), tickSeconds), ledger = step.frame.transmissions;
+    const moved = shiftStep(step, base(), tickSeconds), ledger = step.frame.transmissions, posts = step.frame.transmissionMessages;
     if (ledger) passLedger = ledger.map((e) => ({ ...e, payload: { ...e.payload, tick: (e.payload.tick ?? 0) + base() } }));
-    const all = [...delivered, ...passLedger];
-    return { ...moved, frame: { ...moved.frame, ...((ledger || all.length) && { transmissions: all }) }, done: false };
+    if (posts) passPosts = posts.map((p) => ({ ...p, tick: p.tick + base() }));
+    const all = [...delivered, ...passLedger], heard = [...posted, ...passPosts];
+    return { ...moved, frame: { ...moved.frame, ...((ledger || all.length) && { transmissions: all, transmissionMessages: heard }) }, done: false };
   };
   const seekCoarse: NonNullable<LiveSession["seekCoarse"]> = (target, loop, onSample, sampleEvery, handoff, onEvents) => {
     const pass = current(), from = base();

@@ -150,7 +150,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     const frame: LiveFrame = { tick: sample.tick, loop, agents, ...(crowd && { crowd }),
       ...(sample.flows && { flows: sample.flows }), ...(sample.fidelity && { fidelity: sample.fidelity }),
       ...(parkedAt && { parkedAt }), ...(sessionTraffic && sample.tick === 0 && { traffic: sessionTraffic }),
-      weather: sampleWeather(sample.variables), ...(tx.active() && { transmissions: tx.events() }),
+      weather: sampleWeather(sample.variables), ...(tx.active() && { transmissions: tx.events(), transmissionMessages: tx.messages() }),
       ...(input.physicalWalk && { physicalWalk: true }),
       ...(input.roadSections?.length && { roadSections: input.roadSections, closedRoads: sample.closedSections ?? [] }),
       ...(daylight && { daylight, simTime: sample.sim_time }),

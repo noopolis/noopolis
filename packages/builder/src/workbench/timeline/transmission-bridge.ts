@@ -5,7 +5,7 @@
 // its clock and no other worker takes over.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { sessionTransmissions, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
+import { sessionTransmissions, type NetworkPost, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { TRANSMISSIONS_EVENT, TRANSMISSIONS_REQUEST, type TransmissionsDetail } from "../shared/index.ts";
 import type { FrameReply } from "./live-log.ts";
 
@@ -18,12 +18,13 @@ export interface BridgeView { at?: number | undefined; provisional: boolean }
 
 /** The detail the panels get: the events up to the tick shown (none before the first, whatever the live run holds),
  *  that tick's run minute (day * 1440 + local minute) and the provisional mark. */
-export function bridgeDetail(projectId: string, frame: { tick: number; transmissions?: SimEvent[] } | undefined,
+export function bridgeDetail(projectId: string, frame: { tick: number; transmissions?: SimEvent[]; transmissionMessages?: NetworkPost[] } | undefined,
   clock: { startMinute: number; minutesPerTick: number } | undefined, { at, provisional }: BridgeView): TransmissionsDetail {
   const all = frame?.transmissions ?? [], tick = at ?? frame?.tick ?? 0;
   const events = at === undefined ? all : all.filter((e) => (e.payload.tick ?? 0) <= at);
+  const posts = frame?.transmissionMessages ?? [], messages = at === undefined ? posts : posts.filter((p) => p.tick <= at);
   const minute = frame && clock ? Math.floor(clock.startMinute + tick * clock.minutesPerTick) : undefined;
-  return { projectId, tick, ...(minute !== undefined && { minute }), events, ...(provisional && { provisional }) };
+  return { projectId, tick, ...(minute !== undefined && { minute }), events, messages, ...(provisional && { provisional }) };
 }
 
 export function useTransmissionBridge(project: Society, output: FrameReply | null, input: SessionInput | undefined, worker: React.RefObject<Worker | null>,
@@ -32,7 +33,7 @@ export function useTransmissionBridge(project: Society, output: FrameReply | nul
   useScheduleFeed(worker, project, input);
   const latest = React.useRef<TransmissionsDetail | null>(null), detail = bridgeDetail(projectId, output?.frame, input && { startMinute: input.settings.startMinute, minutesPerTick: input.minutesPerTick ?? 1 / 60 }, view);
   latest.current = detail;
-  const key = transmissionsKey(detail.events) + "@" + (detail.minute ?? "") + (detail.provisional ? "~" : "");
+  const key = transmissionsKey(detail.events) + "@" + (detail.minute ?? "") + (detail.provisional ? "~" : "") + ":" + detail.messages?.length;
   React.useEffect(() => {
     const send = (): void => { window.dispatchEvent(new CustomEvent(TRANSMISSIONS_EVENT, { detail: latest.current })); };
     send();

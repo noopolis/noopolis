@@ -20,6 +20,8 @@ const EMPTY: Omit<TransmissionsDetail, "projectId"> = { tick: 0, events: [] };
 // The newest copy the dock holds, asked for at once, so a panel shows it on its first paint.
 function newest(projectId: string): Omit<TransmissionsDetail, "projectId"> {
   let got = EMPTY;
+  // A page rendered outside a browser (a server render) has no dock to ask.
+  if (typeof window === "undefined") return got;
   const on = (event: Event): void => {
     const next = (event as CustomEvent<TransmissionsDetail>).detail;
     if (next?.projectId === projectId) got = next;
