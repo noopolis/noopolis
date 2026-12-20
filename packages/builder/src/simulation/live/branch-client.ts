@@ -34,7 +34,7 @@ export interface BranchOptions {
 }
 
 /** A branch's result with where arm B ran: on arm A's world, or on its own compile and why. */
-export type BranchRunResult = BranchResult & { world: "shared" | { unshared: string } };
+export type BranchRunResult = BranchResult & { world: "shared" | { unshared: string }; /** Arm A's place anchors, which the page reads vitals by. */ anchors?: Record<string, string> };
 
 function runArmInWorker(job: ArmJob, plan: BranchPlan, progress: (tick: number) => void, workers: Map<Worker, (error: Error) => void>, spawn: (arm: string) => Worker): Promise<ArmTrace> {
   return new Promise((resolve, reject) => {
@@ -81,7 +81,8 @@ export function startBranch(society: Society, asked: BranchPlan, onProgress: (pr
       }
     };
     await Promise.all(Array.from({ length: Math.min(PARALLEL, jobs.length) }, lane));
-    return { ...branchResult(plan, jobs, traces, Math.round(performance.now() - started), live), world: "input" in forked ? "shared" : { unshared: forked.unshared } };
+    return { ...branchResult(plan, jobs, traces, Math.round(performance.now() - started), live), world: "input" in forked ? "shared" : { unshared: forked.unshared },
+      ...(a.input.settings.anchors && { anchors: a.input.settings.anchors }) };
   })();
   return { result, cancel: () => {
     cancelled = true;

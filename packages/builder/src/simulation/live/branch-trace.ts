@@ -2,7 +2,8 @@
 // what happened at the place the branch watches. Digests prove two arms held the same history; the place's records
 // are what the comparison counts. Nothing here is estimated: each figure is a count of recorded events.
 import type { ArmSales } from "./branch-sales.ts";
-import type { LiveStep, SimEvent } from "./live-types.ts";
+import { isTransmissionEvent } from "./live-transmissions.ts";
+import type { FrameAgent, LiveStep, LiveWeather, SimEvent } from "./live-types.ts";
 
 /** An arrival at the watched place (or one of its rooms). */
 export interface BranchArrival { tick: number; person: string; staff: boolean }
@@ -17,6 +18,9 @@ export interface ArmReading {
   agents: { id: string; place?: string; to?: string; moving: boolean; waiting?: boolean }[];
   vitals?: Record<string, { mood: number; energy: number; hunger: number }>;
   tickMinutes?: number;
+  /** What a body's needs are read from, as the page reads them off a live frame (agent-needs.ts): the clock, the weather
+   *  and the frame's own agents at or bound for the place. */
+  needs: { localMinute: number; daylight?: { minute: number }; weather?: LiveWeather; agents: FrameAgent[] };
 }
 
 export interface ArmTrace {
@@ -40,6 +44,9 @@ export interface ArmTrace {
   moment?: string;
   /** From `from` on, each tick at the watched place for the Instruments, one arm's own observations. */
   readings: ArmReading[];
+  /** The bulletin events the arm's session wrote (live-transmissions.ts), every tick: origins, deliveries and receipts by
+   *  presence. Arms run no minds, so no message passes a bulletin on and no share is ever among them. */
+  transmissions: SimEvent[];
   /** What the arm settled in money, when the page asked for it; absent means not measured. */
   sales?: ArmSales;
 }
@@ -49,6 +56,8 @@ export interface TraceOptions {
   staff: ReadonlySet<string>;
   /** The first tick whose staff presence is kept (the branch moment). */
   from: number;
+  /** Simulated minutes one tick stands for, as the live frame note carries it. */
+  tickMinutes?: number;
 }
 
 const FNV_OFFSET = 0xcbf29ce484222325n, FNV_PRIME = 0x100000001b3n, MASK = 0xffffffffffffffffn;
@@ -84,13 +93,14 @@ export function momentDigest(frame: { tick: number; agents: readonly { id: strin
 }
 
 export function traceArm(options: TraceOptions): { add(step: LiveStep): void; trace(): ArmTrace } {
-  const { place, staff, from } = options;
-  const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [] };
+  const { place, staff, from, tickMinutes } = options;
+  const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [] };
   return {
     add(step) {
       const tick = step.frame.tick;
       out.digests.push(stepDigest(step));
       out.minutes.push(step.sample.variables["local_minute"] ?? NaN);
+      out.transmissions.push(...step.events.filter(isTransmissionEvent));
       for (const event of step.events) {
         const actor = event.actor;
         if (!actor) continue;
@@ -111,14 +121,14 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
       const minute = (((step.sample.variables["local_minute"] ?? 0) % 1440) + 1440) % 1440, vitals = step.frame.vitals;
       const here = step.frame.agents.filter((agent) => inPlace(agent.place, place) || inPlace(agent.to, place));
       out.readings.push({ tick, time: String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(Math.floor(minute % 60)).padStart(2, "0"),
-        // Read as the live Instruments read a drawn frame's agents (use-instrument-readings.ts), so both count alike.
-        agents: here.map((agent) => {
-          const raw: Record<string, unknown> = { ...agent };
-          return { id: agent.id, moving: raw["moving"] === true, ...(agent.place !== undefined && { place: agent.place }), ...(agent.to !== undefined && { to: agent.to }),
-            ...(raw["waiting"] === true && { waiting: true }) };
-        }),
+        // Read as the live frame note maps a frame's agents for the Instruments (mind-bridge.ts), so both count alike:
+        // moving while bound somewhere and in no place, waiting while held at a door.
+        agents: here.map((agent) => ({ id: agent.id, moving: agent.place === undefined && agent.to !== undefined,
+          ...(agent.place !== undefined && { place: agent.place }), ...(agent.to !== undefined && { to: agent.to }), ...(agent.awaitingEntry && { waiting: true }) })),
         ...(vitals && { vitals: Object.fromEntries(here.flatMap((agent) => { const v = vitals[agent.id]; return v ? [[agent.id, { mood: v.mood, energy: v.energy, hunger: v.hunger }]] : []; })) }),
-        ...(step.frame.tickSeconds !== undefined && { tickMinutes: step.frame.tickSeconds / 60 }) });
+        ...(tickMinutes !== undefined && { tickMinutes }),
+        needs: { localMinute: step.sample.variables["local_minute"] ?? 0, ...(step.frame.daylight && { daylight: { minute: step.frame.daylight.minute } }),
+          ...(step.frame.weather && { weather: step.frame.weather }), agents: here } });
       out.enRoute.push(step.frame.agents.filter((agent) => agent.place === undefined && inPlace(agent.to, place)).map((agent) => agent.id).sort());
     },
     trace: () => out,

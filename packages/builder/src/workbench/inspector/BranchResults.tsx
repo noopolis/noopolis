@@ -7,37 +7,24 @@ import { clockTime, type Society, type Team } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
 import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
-import { type ArmSummary, type BranchComparison, type BranchResult } from "../../simulation/live/index.ts";
+import { branchHeadline, coverageText } from "./branch-headline.ts";
+import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
 type Tab = "both" | "a" | "b";
 const hhmm = (minute: number): string => (Number.isFinite(minute) ? clockTime(((Math.floor(minute) % 1440) + 1440) % 1440) : "?");
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 
-export function changeLabel(result: BranchResult, s: Society): string {
+export function changeLabel(result: BranchRunResult, s: Society): string {
   const change = result.plan.change;
   if (change.kind === "staff") return "+ " + (s.people.find((p) => p.id === change.person)?.name ?? change.person);
   if (change.kind === "street") return change.label;
-  if (change.kind === "credit") return "Credit limit " + change.limit;
+  if (change.kind === "credit") return "Credit limit " + change.limit + (change.after ? " from " + change.after + " min on" : "");
+  if (change.kind === "message") return "City TV: " + change.text;
   return change.rule.title;
 }
 
 /** Who someone is in the results: a resident by name, a crowd member by their group. */
 const nameOf = (s: Society, id: string): string => s.people.find((p) => p.id === id)?.name ?? (id.includes(".") ? "Visitor from " + id.split(".")[0]!.replace(/-/g, " ") : id);
-
-function headline(c: BranchComparison, team: Team): string {
-  if (!c.coverage.complete) return "Incomplete: the arms did not reach the end of the window, so no conclusion is drawn.";
-  if (c.identical) return "Both arms ran the same. The change made no difference here.";
-  const staffA = c.a.staffing.at(-1)?.staff.length ?? 0, staffB = c.b.staffing.at(-1)?.staff.length ?? 0;
-  const visitors = c.b.visitors.length - c.a.visitors.length;
-  const parts: string[] = [];
-  if (staffA !== staffB) parts.push(staffB + " on shift instead of " + staffA);
-  const moved = c.b.entries - c.a.entries;
-  if (moved) parts.push(Math.abs(moved) + (moved > 0 ? " more " : " fewer ") + (Math.abs(moved) === 1 ? "entry" : "entries") + " at " + team.name);
-  else parts.push("the same " + plural(c.a.entries, "entry", "entries") + " at " + team.name);
-  if (visitors && !moved) parts.push(Math.abs(visitors) + (visitors > 0 ? " more " : " fewer ") + (Math.abs(visitors) === 1 ? "visitor" : "visitors"));
-  const text = parts.join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1) + " in this run.";
-}
 
 function Chart({ c, tab }: { c: BranchComparison; tab: Tab }): React.JSX.Element {
   const width = 360, height = 120, top = Math.max(1, c.a.series.at(-1) ?? 0, c.b.series.at(-1) ?? 0);
@@ -71,7 +58,7 @@ function Row({ icon, title, a, b, tab }: { icon: "people" | "clock" | "layers" |
   );
 }
 
-export function BranchResults({ s, team, result, liveTick, onBack }: { s: Society; team: Team; result: BranchResult; liveTick: number | undefined; onBack(): void }): React.JSX.Element {
+export function BranchResults({ s, team, result, liveTick, onBack }: { s: Society; team: Team; result: BranchRunResult; liveTick: number | undefined; onBack(): void }): React.JSX.Element {
   const [tab, setTab] = React.useState<Tab>("both");
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
   const first = result.trials[0];
@@ -88,10 +75,9 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
         ))}
       </div>
-      <h3 className="v33-branch-headline" data-v33-branch="headline">{headline(c, team)}</h3>
+      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison)}</h3>
       <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
-        {"Window " + (result.plan.window + " ticks from tick " + result.plan.at) + ". Arm A ran to tick " + c.coverage.a + ", arm B to tick " + c.coverage.b
-          + (c.coverage.complete ? ", both reached the end." : " of " + c.coverage.requested + ": counts cover only the ticks both ran.")}
+        {coverageText(result.plan, c)}
       </p>
       <Chart c={c} tab={tab} />
       <p className="v33-branch-note">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
@@ -100,7 +86,7 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
       <Row icon="layers" title="Trips across the city" a={trips(c.a.cityGoals)} b={trips(c.b.cityGoals)} tab={tab} />
       <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
-      {first && <BranchInstruments trial={first} team={team} at={result.plan.at} />}
+      {first && <BranchInstruments trial={first} s={s} team={team} at={result.plan.at} anchors={result.anchors} />}
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>
       </button>

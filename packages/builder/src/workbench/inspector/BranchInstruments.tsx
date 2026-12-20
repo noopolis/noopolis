@@ -3,7 +3,7 @@
 // with no record of a measure says why instead of reading zero; a measure is compared only when both arms observed the
 // same ticks.
 import * as React from "react";
-import type { Team } from "@noopolis/model";
+import type { Society, Team } from "@noopolis/model";
 import type { ArmMeasures, SpendArm, SpreadArm } from "../shared/index.ts";
 import type { BranchTrial } from "../../simulation/live/index.ts";
 import { armInstruments } from "./branch-instruments.ts";
@@ -12,16 +12,25 @@ const readout = (arm: ArmMeasures | undefined, read: (m: Extract<ArmMeasures, { 
   !arm ? "Not measured" : arm.coverage === "none" ? "Not measured: " + arm.reason : read(arm.measures);
 const spent = (arm: SpendArm | undefined): string =>
   !arm ? "Not measured" : arm.coverage === "none" ? "Not measured: " + arm.reason : arm.count ? arm.count + (arm.count === 1 ? " sale · " : " sales · ") + arm.amount + " spent" : "No sale (measured)";
-const spreadText = (arm: SpreadArm | undefined): string =>
-  !arm ? "Not measured" : arm.coverage === "none" ? "Not measured: " + arm.reason : arm.coverage === "empty" ? "No bulletin (measured)" : "Measured";
+// A bulletin's reach is the world's record of a set on at home; reposts need a mind to pass it on, which no arm runs.
+const spreadText = (arm: SpreadArm | undefined): string => {
+  if (!arm) return "Not measured";
+  if (arm.coverage === "none") return "Not measured: " + arm.reason;
+  if (arm.coverage === "empty") return "No bulletin (measured)";
+  const exposed = arm.view.rows.reduce((sum, row) => sum + row.exposed.length, 0), tracked = arm.view.rows.reduce((sum, row) => sum + row.tracked, 0);
+  return arm.view.rows.length + (arm.view.rows.length === 1 ? " bulletin · " : " bulletins · ") + exposed + " of " + tracked + " reached at home · reposts not measured";
+};
 
-export function BranchInstruments({ trial, team, at }: { trial: BranchTrial; team: Team; at: number }): React.JSX.Element {
-  const { measures, matched, spending, spread, to } = React.useMemo(() => armInstruments(trial, team, at), [trial, team, at]);
+const mood = (m: Extract<ArmMeasures, { measures: unknown }>["measures"]): string =>
+  m.mood ? (Math.round(m.mood.now * 100) / 100) + " now · " + m.mood.people + " people" : "Fewer than two people to read";
+
+export function BranchInstruments({ trial, s, team, at, anchors }: { trial: BranchTrial; s: Society; team: Team; at: number; anchors?: Record<string, string> | undefined }): React.JSX.Element {
+  const { measures, matched, spending, spread, to } = React.useMemo(() => armInstruments(trial, s, team, at, anchors), [trial, s, team, at, anchors]);
   const [a, b] = measures;
   const rows: [string, string, string][] = [
     ["Visits", readout(a, (m) => String(m.visits)), readout(b, (m) => String(m.visits))],
     ["Queue peak", readout(a, (m) => String(m.queuePeak)), readout(b, (m) => String(m.queuePeak))],
-    ["Mood", readout(a, (m) => (m.mood ? String(Math.round(m.mood.now)) : "Too few people to read")), readout(b, (m) => (m.mood ? String(Math.round(m.mood.now)) : "Too few people to read"))],
+    ["Mood", readout(a, mood), readout(b, mood)],
     ["Spending", spent(spending[0]), spent(spending[1])],
     ["Spread", spreadText(spread[0]), spreadText(spread[1])],
   ];

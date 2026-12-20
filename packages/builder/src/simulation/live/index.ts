@@ -37,6 +37,6 @@ export * from "./branch-plan.ts";
 export * from "./branch-client.ts";
 export { armJobs, branchResult, runArm, type ArmJob, type BranchEngine, type BranchProgress, type BranchResult, type BranchTrial, type LiveMoment } from "./branch-arms.ts";
 export { forkInput } from "./branch-input.ts";
-export { momentDigest, type ArmReading } from "./branch-trace.ts";
+export { momentDigest, traceArm, type ArmReading } from "./branch-trace.ts";
 export { clipSales, compareSales, liveMoneyOf, serviceAt, type LiveMoney, type ArmSales, type ArmTill, type ArmVisit, type ArmWage, type ServiceTally, type SalesComparison, type SalesTally } from "./branch-sales.ts";
 export type { ArmSummary, BranchComparison, FirstDifference } from "./branch-compare.ts";
