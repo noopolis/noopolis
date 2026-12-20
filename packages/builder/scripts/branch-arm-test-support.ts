@@ -47,7 +47,7 @@ export async function pause(society: Society, input: SessionInput, at: number, e
 export async function run(jobs: ArmJob[], plan: BranchPlan, paused: Paused): Promise<BranchResult> {
   const traces = [];
   for (const job of jobs) {
-    const money = armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, paused.money, job.credit);
+    const money = armSales(job.sales as ArmSalesSpec, plan.at, plan.at + plan.window, paused.money, job.credits);
     const trace = runArm(await freshEngine(), job.input, plan, job.staff, job.roads, () => undefined, (step) => money.observe(step));
     traces.push({ ...trace, sales: money.result() });
   }

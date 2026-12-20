@@ -76,3 +76,25 @@ test("a credit limit set at the moment: Dev, broke, is served where his card has
   assert.ok(dev(both.sales.a).length > 0, "a limit in both arms reaches arm A too");
   assert.deepEqual(dev(both.sales.b), [], "and in B the café is shut when he comes");
 });
+
+test("a credit limit that starts later reaches every account once, at its own tick, and only sales after it use it", { timeout: 400_000 }, async () => {
+  // Dev comes in at 08:38 and stays. A limit an hour after a 07:05 moment (08:05) serves him on arrival; one two hours
+  // after it (09:05) serves him only from 09:05, never before.
+  const dev = (arm: { payments: { buyer: string; place: string; tick: number }[] }) => arm.payments.filter((p) => p.buyer === "dev-hayes" && p.place === "brewed-awakening");
+  const soon = await branch(brokeDev(), 7 * 60 + 5, 150, { kind: "credit", limit: 200, after: 60 });
+  const late = await branch(brokeDev(), 7 * 60 + 5, 150, { kind: "credit", limit: 200, after: 120 });
+  if (evidence) writeFileSync(evidence + "/cafe-credit-later.json", JSON.stringify({ soon: { plan: soon.plan, limits: soon.sales.b.limits, dev: dev(soon.sales.b) },
+    late: { plan: late.plan, limits: late.sales.b.limits, dev: dev(late.sales.b) } }, null, 2));
+  for (const { result, sales, plan } of [soon, late]) {
+    assert.equal(result.refused, undefined);
+    assert.deepEqual(sales.comparison.faults, [], "the replay checks each sale against the limit in force then");
+    assert.equal(sales.a.limits, undefined, "arm A sets no limit");
+    assert.equal(sales.b.limits?.length, 1, "the limit is set once");
+    assert.ok(sales.b.limits![0]!.tick > plan.at && sales.b.limits![0]!.accounts > 0);
+  }
+  assert.equal(soon.sales.b.limits![0]!.tick, soon.plan.at + Math.round(60 / soon.a.minutesPerTick!));
+  assert.ok(dev(soon.sales.b).length === 1 && dev(soon.sales.b)[0]!.tick > soon.sales.b.limits![0]!.tick, "served by credit after the limit starts");
+  const lateSale = dev(late.sales.b)[0];
+  assert.ok(lateSale && lateSale.tick >= late.sales.b.limits![0]!.tick && lateSale.tick > dev(soon.sales.b)[0]!.tick, "served only once the later limit starts");
+  assert.deepEqual(dev(late.sales.a), [], "arm A never serves him");
+});

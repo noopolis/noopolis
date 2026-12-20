@@ -4,7 +4,7 @@
 // wages by payroll; each tick is one beat, on which every body on rules runs its bank and shop errands through the
 // same counters and cards as a mind run. Model bodies have no model in an arm and settle nothing.
 import { afterOpening, bankingPackage, paymentProblems, paymentsOf, replayAccounts, type Account, type Payment } from "@noopolis/model";
-import type { ArmSales, ArmTill, ArmVisit, ArmWage, LiveMoney, LiveStep } from "../src/simulation/live/index.ts";
+import type { ArmCredit, ArmSales, ArmTill, ArmVisit, ArmWage, LiveMoney, LiveStep } from "../src/simulation/live/index.ts";
 import { openOnLive } from "./branch-live-money.ts";
 import type { AgentMindSpec, MindPlace, Whereabouts, WorldView } from "./society-bodies.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
@@ -82,14 +82,15 @@ export function followRun(spec: ArmSalesSpec) {
 }
 
 /** The run's money with each person's credit limit set to `limit`; places' tills keep theirs. */
-export const withCredit = (money: LiveMoney, limit: number | undefined): LiveMoney => limit === undefined ? money : {
+const withCredit = (money: LiveMoney, limit: number | undefined): LiveMoney => limit === undefined ? money : {
   ...money, accounts: Object.fromEntries(Object.entries(money.accounts).map(([id, account]) => [id, id in money.cash ? { ...account, limit } : account])),
 };
 
 /** Follows one arm: `observe` each step in order, then `result` for the window from tick `from` to `to`, opened at
- * `from` on the run's `money`, with every person's credit limit set to `credit` when given. A money snapshot from another
+ * `from` on the run's `money`. Each credit limit in `credits` reaches every person's account once: those due at the
+ * moment as the arm opens, a later one at its own tick, written to the record so a replay checks sales against it. A money snapshot from another
  * tick is a problem: the arm cannot stand for the run. */
-export function armSales(spec: ArmSalesSpec, from: number, to: number, money: LiveMoney, credit?: number): { observe(step: LiveStep): void; result(): ArmSales } {
+export function armSales(spec: ArmSalesSpec, from: number, to: number, money: LiveMoney, credits: readonly ArmCredit[] = []): { observe(step: LiveStep): void; result(): ArmSales } {
   const follow = followRun(spec), { world } = follow;
   // The arm's money before the moment is a replay's; at the moment it becomes the run's, with an opening entry.
   let openedWith: Map<string, Account> | undefined;
@@ -99,10 +100,23 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
   const tillTrail: [number, string, number][] = [];
   // Each visit by someone not on the place's staff, opened on arrival, served by their payment there, closed on leaving.
   const visits: ArmVisit[] = [], open = new Map<string, ArmVisit>();
+  const later = credits.filter((credit) => credit.tick > from), limits: NonNullable<ArmSales["limits"]> = [];
   return {
     observe(step: LiveStep): void {
       const before = follow.look(step), tick = follow.now.tick;
       const tills = openedWith && balances();
+      for (const due of openedWith ? later.filter((credit) => credit.tick <= tick) : []) {
+        later.splice(later.indexOf(due), 1);
+        let accounts = 0;
+        for (const id of Object.keys(money.cash)) {
+          const account = world.accounts.get(id);
+          if (!account) continue;
+          world.accounts.set(id, { ...account, limit: due.limit });
+          world.log("limit", { agent: id, limit: due.limit, source: "what-if" });
+          accounts++;
+        }
+        limits.push({ tick, limit: due.limit, accounts });
+      }
       follow.settle(before);
       for (const agent of spec.agents) {
         const was = before.get(agent.id), here = world.of(agent.id).place, visit = open.get(agent.id);
@@ -124,7 +138,9 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
           const there = world.places.get(place.id);
           if (there) there.setup.staff = worldPlace(place, spec.packages).setup.staff;
         }
-        forkProblems.push(...openOnLive(world, spec.agents.map((agent) => agent.id), withCredit(money, credit)));
+        const now = credits.filter((credit) => credit.tick <= from).at(-1);
+        forkProblems.push(...openOnLive(world, spec.agents.map((agent) => agent.id), withCredit(money, now?.limit)));
+        if (now) limits.push({ tick, limit: now.limit, accounts: Object.keys(money.cash).filter((id) => world.accounts.has(id)).length });
         openedWith = new Map([...world.accounts].map(([id, account]) => [id, { ...account }]));
         atFrom = balances();
       }
@@ -142,7 +158,7 @@ export function armSales(spec: ArmSalesSpec, from: number, to: number, money: Li
       const wages = after.flatMap((entry) => wageOf(entry) ?? []);
       return {
         banking: world.packages.includes(bankingPackage.id), forked: { run: money.run, session: money.session, tick: money.tick },
-        opening: Object.fromEntries([...opened].map(([id, account]) => [id, account.balance])),
+        opening: Object.fromEntries([...opened].map(([id, account]) => [id, account.balance])), ...(limits.length > 0 && { limits }),
         before: money.payments.filter((p) => p.tick <= from), wagesBefore: [],
         payments: payments.filter((p) => inWindow(p.tick)), wages: wages.filter((w) => inWindow(w.tick)),
         sessions: after.filter((entry) => entry.kind === "session").length,

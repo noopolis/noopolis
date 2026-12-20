@@ -4,10 +4,10 @@
 // history before the moment is replayed, never assumed. The live run is not touched.
 import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
-import { armCredit, trialSeed, type BranchPlan } from "./branch-plan.ts";
+import { armCredits, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
-import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
+import type { LiveSession, LiveStep, SessionInput, SimEvent } from "./live-types.ts";
 
 export interface BranchEngine { createSession(input: SessionInput): LiveSession }
 
@@ -31,6 +31,9 @@ export interface BranchTrial {
   sales?: { a: ArmSales; b: ArmSales; comparison: SalesComparison };
   /** Each arm's observations at the watched place over the ticks both arms reached, for the Instruments to read. */
   readings: { a: ArmReading[]; b: ArmReading[] };
+  /** Each arm's bulletin events up to the last tick both reached, earlier ones included, so a bulletin sent before the
+   *  moment is known as inherited. */
+  transmissions: { a: SimEvent[]; b: SimEvent[] };
 }
 
 export interface BranchResult {
@@ -56,7 +59,7 @@ export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPl
   progress: (tick: number) => void, observe?: (step: LiveStep) => void): ArmTrace {
   const session = engine.createSession(input);
   if (roads.length) session.scheduleNavigation([...roads]);
-  const trace = traceArm({ place: plan.place, staff: new Set(staff), from: plan.at });
+  const trace = traceArm({ place: plan.place, staff: new Set(staff), from: plan.at, ...(input.minutesPerTick !== undefined && { tickMinutes: input.minutesPerTick }) });
   const end = plan.at + plan.window;
   while (!session.done && session.tick < end) {
     const step = session.step();
@@ -70,7 +73,7 @@ export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPl
 const sameDigests = (a: ArmTrace, b: ArmTrace): boolean => a.digests.length === b.digests.length && a.digests.every((digest, i) => digest === b.digests[i]);
 
 /** One arm to run: which trial, which arm, its seeded input, staff and engine changes. */
-export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown; money?: LiveMoney; credit?: number }
+export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown; money?: LiveMoney; credits?: ArmCredit[] }
 
 /** Every arm a branch runs, in order: per trial A then B, and the control after the first trial's A. */
 export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
@@ -79,9 +82,9 @@ export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
     const seed = trialSeed(arms.a.seed, trial);
     const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
     const money = arms.money && { money: arms.money };
-    const credit = (arm: ArmJob["arm"]): { credit?: number } => {
-      const limit = armCredit(plan, arm);
-      return limit === undefined ? {} : { credit: limit };
+    const credit = (arm: ArmJob["arm"]): { credits?: ArmCredit[] } => {
+      const credits = armCredits(plan, arm, arms.a.minutesPerTick ?? 1 / 60);
+      return credits.length ? { credits } : {};
     };
     const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money, ...credit("A") }) };
     jobs.push({ trial, arm: "A", ...a });
@@ -102,7 +105,8 @@ export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: 
     const comparison = compareArms(a, b, plan.at, plan.window), end = plan.at + comparison.coverage.shared;
     const sales = a.sales && b.sales && { a: clipSales(a.sales, end), b: clipSales(b.sales, end) };
     const matched = (trace: ArmTrace): ArmReading[] => trace.readings.filter((reading) => reading.tick >= plan.at && reading.tick < end);
-    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, readings: { a: matched(a), b: matched(b) },
+    const sent = (trace: ArmTrace): SimEvent[] => trace.transmissions.filter((event) => (event.payload.tick ?? 0) < end);
+    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, readings: { a: matched(a), b: matched(b) }, transmissions: { a: sent(a), b: sent(b) },
       ...(sales && { sales: { ...sales, comparison: compareSales(sales.a, sales.b, plan.place) } }) });
   }
   const a = find(0, "A"), again = find(0, "control");

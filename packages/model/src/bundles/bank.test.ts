@@ -68,4 +68,15 @@ describe("accounts", () => {
     expect(opening.get("ana")).toEqual(account(50, 100));
     expect(() => replayAccounts(opening, [{ kind: "bank", agent: "ana", from: "account", to: "cash", sum: 60 } as BankEntry])).toThrow(/does not replay/);
   });
+
+  it("replays a credit limit set while the run played from that entry on, once", () => {
+    const opening = new Map([["ana", account(0, 0)], ["place:cafe", account(0)]]);
+    const buy = { kind: "bank", agent: "ana", from: "credit", to: "place", sum: 30, party: "place:cafe" };
+    expect(() => replayAccounts(opening, [buy])).toThrow(/does not replay/);
+    const raise = { kind: "limit", agent: "ana", limit: 200 }, malformed = { kind: "limit", agent: "ana", limit: -1 };
+    const after = replayAccounts(opening, [raise, buy]);
+    expect(after.get("ana")).toEqual(account(0, 200, 30));
+    expect(after.get("place:cafe")).toEqual(account(30));
+    expect(replayAccounts(opening, [malformed]).get("ana"), "a malformed limit changes nothing").toEqual(account(0, 0));
+  });
 });

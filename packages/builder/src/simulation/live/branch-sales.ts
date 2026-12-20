@@ -63,6 +63,8 @@ export interface ArmSales {
   forked: { run: string; session: number; tick: number };
   /** Every account's balance as the arm's opening entry wrote it. */
   opening: Record<string, number>;
+  /** Each credit limit the arm set: the tick, the limit and how many people's accounts took it. */
+  limits?: { tick: number; limit: number; accounts: number }[];
   /** Settled before the moment: both arms must hold the same. */
   before: Payment[];
   wagesBefore: ArmWage[];
@@ -143,7 +145,7 @@ export function clipSales(arm: ArmSales, end: number): ArmSales {
       taken: payments.filter((p) => p.seller === till.till).reduce((sum, p) => sum + p.amount, 0),
       paid: wages.filter((w) => w.place === place).reduce((sum, w) => sum + w.sum, 0) };
   });
-  return { ...arm, to: end, payments, wages, tills, tillTrail: arm.tillTrail.filter(([tick]) => tick < end),
+  return { ...arm, to: end, payments, wages, tills, tillTrail: arm.tillTrail.filter(([tick]) => tick < end), ...(arm.limits && { limits: arm.limits.filter((l) => l.tick < end) }),
     visits: arm.visits.filter((v) => v.arrived < end).map((v) => ({ person: v.person, place: v.place, arrived: v.arrived, arrivedMinute: v.arrivedMinute,
       ...(v.served !== undefined && v.served < end && { served: v.served, ...(v.servedMinute !== undefined && { servedMinute: v.servedMinute }) }),
       ...(v.left !== undefined && v.left < end && { left: v.left }) })) };

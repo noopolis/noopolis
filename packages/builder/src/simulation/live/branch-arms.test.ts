@@ -47,9 +47,10 @@ test("each arm's readings for the Instruments cover only the window both arms re
 test("a credit limit reaches arm B alone as its change, both arms when shared, and only arms that open on the run's money", () => {
   const money = { run: "r", banking: true, tick: 3, session: 0, next: 0, payments: [], accounts: {}, cash: {} };
   const arms = { a: input, b: input, roads: [], staffA: [], staffB: [], salesA: {}, salesB: {}, money };
-  const credit = (asked: BranchPlan): (number | undefined)[] => armJobs(arms, asked).map((each) => each.credit);
-  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200 } }), [undefined, undefined, 200], "A, its control, then B");
-  assert.deepEqual(credit({ ...plan, shared: [{ kind: "credit", limit: 50 }] }), [50, 50, 50]);
-  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200 }, shared: [{ kind: "credit", limit: 50 }] }), [50, 50, 200], "B's own change comes last");
-  assert.deepEqual(armJobs({ a: input, b: input, roads: [], staffA: [], staffB: [], salesA: {}, salesB: {} }, { ...plan, shared: [{ kind: "credit", limit: 50 }] }).map((each) => each.credit), [undefined, undefined, undefined]);
+  const credit = (asked: BranchPlan): (string[] | undefined)[] => armJobs(arms, asked).map((each) => each.credits?.map((c) => c.limit + "@" + c.tick));
+  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200 } }), [undefined, undefined, ["200@3"]], "A, its control, then B");
+  assert.deepEqual(credit({ ...plan, shared: [{ kind: "credit", limit: 50 }] }), [["50@3"], ["50@3"], ["50@3"]]);
+  assert.deepEqual(credit({ ...plan, change: { kind: "credit", limit: 200, after: 1 }, shared: [{ kind: "credit", limit: 50 }] }), [["50@3"], ["50@3"], ["50@3", "200@63"]],
+    "B's own change comes last, a minute after the moment at a second a tick");
+  assert.deepEqual(armJobs({ a: input, b: input, roads: [], staffA: [], staffB: [], salesA: {}, salesB: {} }, { ...plan, shared: [{ kind: "credit", limit: 50 }] }).map((each) => each.credits), [undefined, undefined, undefined]);
 });

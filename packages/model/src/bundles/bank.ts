@@ -74,6 +74,13 @@ export const balanceText = (account: Account): string =>
 export interface BankEntry { kind: "bank"; agent: string; from: MoneySource; to: MoneyTarget; sum: number; party?: string }
 const isBankEntry = (entry: { kind: string }): entry is BankEntry => entry.kind === "bank";
 
+/** A credit limit set while the run played (`kind: "limit"`): the account and its new limit, or undefined. */
+export function limitChange(entry: { kind: string }): { agent: string; limit: number } | undefined {
+  if (entry.kind !== "limit" || !("agent" in entry) || !("limit" in entry)) return undefined;
+  const { agent, limit } = entry;
+  return typeof agent === "string" && typeof limit === "number" && Number.isInteger(limit) && limit >= 0 ? { agent, limit } : undefined;
+}
+
 /** Where a record's money starts: the entries after its `opening` entry, or all of them when it has none. Moves before
  * the opening (an older save's receipts) are already in the opening's balances, so no replay counts them again. */
 export function afterOpening<T extends { kind: string }>(record: readonly T[]): readonly T[] {
@@ -89,6 +96,8 @@ export const openingAt = (record: readonly { kind: string }[]): number => record
 export function replayAccounts(opening: ReadonlyMap<string, Account>, record: readonly { kind: string }[]): Map<string, Account> {
   const accounts = new Map([...opening].map(([id, account]) => [id, { ...account }]));
   for (const entry of afterOpening(record)) {
+    const limit = limitChange(entry), held = limit ? accounts.get(limit.agent) : undefined;
+    if (limit && held) accounts.set(limit.agent, { ...held, limit: limit.limit });
     if (!isBankEntry(entry)) continue;
     const change = accountChange(entry);
     const mine = accounts.get(entry.agent);

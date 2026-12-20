@@ -3,6 +3,7 @@
 // same history up to the moment unless the change reaches back before it, which the comparison then reports.
 import { bankingPackage, installedPackages, type CivicRule, type RoadChange, type RuleText, type Society, type Trip } from "@noopolis/model";
 import { afterCivicEdit } from "./live-civic.ts";
+import { scheduleTransmission, transmissionQueue, type Transmission } from "./live-transmission-schedule.ts";
 
 /** A person who works an extra shift at a place, from `start` to `end` (clock times, "HH:MM"). */
 export interface StaffChange { kind: "staff"; person: string; place: string; start: string; end: string }
@@ -13,8 +14,17 @@ export interface StreetChange { kind: "street"; section: string; closed: boolean
 export interface RuleChange { kind: "rule"; rule: RuleText }
 /** Every person's credit card limit set at the moment: a Banking setting, applied to the run's own accounts as the arm
  *  opens on them, so the design and its compiled world stay arm A's. */
-export interface CreditChange { kind: "credit"; limit: number }
-export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange;
+export interface CreditChange { kind: "credit"; limit: number; /** Minutes after the moment it starts; absent, at the moment. */ after?: number }
+/** A City TV bulletin arm B airs `after` minutes past the moment, for `minutes`, as a designer schedules one. */
+export interface MessageChange { kind: "message"; text: string; sender: string; after: number; minutes: number }
+export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange | MessageChange;
+
+/** The bulletin a message change schedules, issued at the run minute `until` the moment starts. */
+export function branchBulletin(change: MessageChange, until: number): Transmission {
+  const minute = Math.ceil(until + change.after), day = Math.floor(minute / 1440), clock = minute - day * 1440;
+  const at = String(Math.floor(clock / 60)).padStart(2, "0") + ":" + String(clock % 60).padStart(2, "0");
+  return { id: "what-if-bulletin", channel: "tv", day, at, text: change.text, sender: change.sender, minutes: change.minutes, issued: Math.floor(until) };
+}
 
 export interface BranchPlan {
   /** The place whose entries, staff and trips the arms count. */
@@ -46,6 +56,10 @@ export const momentMinute = (startMinute: number, minutesPerTick: number, at: nu
  *  `until` is the run minute the moment starts, which a rule needs. */
 export function branchDesign(society: Society, change: BranchChange, until = 0): Society {
   if (change.kind === "street" || change.kind === "credit") return society;
+  if (change.kind === "message") {
+    const transmissions = scheduleTransmission(transmissionQueue(society), branchBulletin(change, until));
+    return { ...society, liveSession: { ...society.liveSession, transmissions } };
+  }
   if (change.kind === "rule") {
     const civics = society.civics;
     if (!civics) throw Error("This city has no government, so it has no rulebook to change. Set one up under Government first.");
@@ -79,10 +93,14 @@ export function branchDesign(society: Society, change: BranchChange, until = 0):
 
 const asList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((each): each is string => typeof each === "string") : []);
 
-/** The credit limit an arm opens with: the last of the shared changes and, in arm B, its own; none leaves the run's. */
-export function armCredit(plan: Pick<BranchPlan, "change" | "shared">, arm: "A" | "control" | "B"): number | undefined {
+/** A credit limit an arm sets, and the tick it starts on. */
+export interface ArmCredit { limit: number; tick: number }
+
+/** The credit limits an arm sets, in order: the shared changes, then in arm B its own; each from the moment or its
+ *  minutes after it, at `minutesPerTick`. */
+export function armCredits(plan: Pick<BranchPlan, "at" | "change" | "shared">, arm: "A" | "control" | "B", minutesPerTick: number): ArmCredit[] {
   const changes = [...plan.shared ?? [], ...(arm === "B" && plan.change.kind === "credit" ? [plan.change] : [])];
-  return changes.at(-1)?.limit;
+  return changes.map((change) => ({ limit: change.limit, tick: plan.at + Math.round((change.after ?? 0) / minutesPerTick) }));
 }
 
 /** Arm B's engine changes at the moment: a street's closure; none for a design change. */
