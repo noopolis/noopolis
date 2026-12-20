@@ -81,12 +81,13 @@ test("a jump past 11:00 by more than a quarter issues nothing, and the newsroom 
   assert.match(text("forecast", log, project), /There is no bulletin to air yet/);
 });
 
-test("an issued report keeps what it had: a replay of the morning in other weather leaves it as issued", () => {
+test("an issued report keeps what it had: later frames with a morning clock in other weather leave it as issued", () => {
   const { log, project, seen } = run([[1, 760]], fast);
   const [before] = seen.map(report);
+  let tick = (log.now?.tick ?? 0) + 1;
   for (let minute = 600; minute <= 650; minute += FIVE_SECONDS) {
     const { weather, light } = skyAt(1, minute);
-    log.ingest(skyNote({ projectId: project.id, tick: 0, moment: { day: 1, minute }, weather: { ...weather, cloud: 1, humidity: 1, precip: 20, rain: 1 }, light }) ?? assert.fail("note"));
+    log.ingest(skyNote({ projectId: project.id, tick: tick++, moment: { day: 1, minute }, weather: { ...weather, cloud: 1, humidity: 1, precip: 20, rain: 1 }, light }) ?? assert.fail("note"));
   }
   const after = report(forecastDay(project, log, DOY));
   assert.deepEqual(after?.modern, before?.modern);

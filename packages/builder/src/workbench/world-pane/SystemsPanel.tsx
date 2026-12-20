@@ -16,7 +16,8 @@ import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_BRIDGE_EVENT } from "./linked-worlds-model.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { ForecastPanel, type ForecastPage } from "./ForecastPanel.tsx";
-import { useForecastLog, type ForecastLog } from "./forecast-log.ts";
+import { ForecastLog } from "./forecast-log.ts";
+import { useForecastLog, useShownLog } from "./forecast-log-store.ts";
 import { interventionCards, OPEN_SYSTEMS_EVENT, roleCards, serviceCards, type PanelCard, type SystemsPanelPage } from "./systems-panel-model.ts";
 
 export interface SystemsPanelProps {
@@ -27,6 +28,7 @@ export interface SystemsPanelProps {
 }
 
 const MAP = ".map-panel";
+const EMPTY_LOG = new ForecastLog();
 const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 const ART: Record<string, SystemsArtKind> = { instruments: "instruments", services: "services", interventions: "tv", station: "services", feeds: "services", access: "services", weather: "weather", news: "tv", broadcast: "tv", message: "message" };
 const TITLES: Record<"overview" | "services" | "interventions", [string, string]> = {
@@ -129,8 +131,9 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
       <div className="v33-sys-body">{body}</div>
     </section>
   );
+  const shownLog = useShownLog(log ?? EMPTY_LOG, project.id);
   const shown = forecast && log
-    ? <ForecastPanel project={project} log={log} start={forecast} close={close} leave={(to, issue) => { setForecast(null); setSeed(issue); setPage(to); }} settings={() => { close(); void openWeather(); }} />
+    ? <ForecastPanel project={project} log={shownLog} start={forecast} close={close} leave={(to, issue) => { setForecast(null); setSeed(issue); setPage(to); }} settings={() => { close(); void openWeather(); }} />
     : panel;
   return <><span ref={sentinel} hidden />{host && createPortal(shown, host)}</>;
 }

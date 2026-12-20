@@ -10,11 +10,11 @@ import { emptySociety, type Society } from "@noopolis/model";
 import { cancelTransmission, transmissionProblem, transmissionQueue } from "../../simulation/live/index.ts";
 import { registryWorld } from "../../simulation/catalog/index.ts";
 import { bulletinSeed, ForecastPanel } from "./ForecastPanel.tsx";
-import { ForecastLog, skyNote } from "./forecast-log.ts";
+import { ForecastLog } from "./forecast-log.ts";
 import { bulletinText, forecastDay, type ForecastDay } from "./forecast-products.ts";
 import { draftDispatch, draftTransmission, newDraft, sourceIssueOf, type Dispatch, type IssueSeed } from "./intervention-model.ts";
 import { newsroomOf } from "./newsroom-model.ts";
-import { DOY, FIVE_SECONDS, report, run, skyAt, START } from "./forecast-replay-test-support.ts";
+import { DOY, FIVE_SECONDS, report, run, skyAt } from "./forecast-replay-test-support.ts";
 
 const berlin = registryWorld("society/scene-clank-and-slop");
 const room = newsroomOf(berlin) ?? assert.fail("Berlin has a newsroom");
@@ -48,7 +48,7 @@ test("two bulletins with equal text are two issues with their own ids, ticks and
   assert.equal(chatB.building, newDraft(s, "chat", 0).building);
 });
 
-test("reopening the newsroom, reloading the page and replaying frames name the same issue", () => {
+test("reopening the newsroom, replaying the timeline and playing the run again name the same issue", () => {
   const { days: [, second], log } = twins();
   assert.ok(second);
   const id = second.issue.modern?.id;
@@ -57,13 +57,11 @@ test("reopening the newsroom, reloading the page and replaying frames name the s
   assert.match(panel(), /Schedule on City TV/);
   assert.match(panel(), /Schedule in a building chat/);
   assert.equal(report(forecastDay(berlin, log, DOY)).issue.modern?.id, id, "reading again keeps the id");
-  // A replay sends earlier frames again: the issue stands.
-  for (let tick = 0; tick < 600; tick += 60) {
-    const at = START + tick * FIVE_SECONDS, day = Math.floor(at / 1440), { weather, light } = skyAt(day, at % 1440);
-    log.ingest(skyNote({ projectId: berlin.id, tick, moment: { day, minute: at % 1440 }, weather, light }) ?? assert.fail("note"));
-  }
-  assert.equal(report(forecastDay(berlin, log, DOY)).issue.modern?.id, id, "a replay never rewrites the issue");
-  // A reload builds a fresh log from the same frames: the id is the run's, so it is the same.
+  // A timeline replay reads the log as of its tick, and back at live the issue stands as it was.
+  const shown = log.asOf({ day: 2, minute: Math.floor(second.issued.modern ?? 0), tick: second.issue.modern?.tick ?? 0 });
+  assert.equal(report(forecastDay(berlin, shown, DOY)).issue.modern?.id, id);
+  assert.equal(report(forecastDay(berlin, log.asOf(undefined), DOY)).issue.modern?.id, id, "a replay never rewrites the issue");
+  // A run played again from the start issues the same id: it comes from the run's own day and tick.
   assert.equal(twins().days[1]?.issue.modern?.id, id);
 });
 
