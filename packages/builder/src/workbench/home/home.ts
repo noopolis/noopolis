@@ -22,6 +22,7 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   ui.start = next;
   ui.navOpen = false;
   render();
+  app.querySelector<HTMLElement>(".work-area")?.scrollTo({ top: 0, left: 0 });
   const targets: Record<string, string> = {
     saved: "#saved-search, .saved-projects .projects-search-btn, .saved-projects .recent-project",
     new: ".v33h-kinds .v33h-card",

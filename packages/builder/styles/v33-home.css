@@ -9,7 +9,12 @@
   background: var(--v33-home-page); color: var(--v33-home-ink);
 }
 .browse-shell[data-page="home"][data-home-mode="create"] > .workspace-sidebar { display: none; }
-.browse-shell[data-page="home"][data-home-mode="create"] > .work-area { grid-column: 1; grid-row: 2; overflow: auto; }
+.browse-shell[data-page="home"][data-home-mode="create"] > .work-area {
+  grid-column: 1; grid-row: 2; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
+}
+.browse-shell[data-page="home"][data-home-mode="create"] .welcome-canvas.v33h-page {
+  height: auto; min-height: 100%; overflow: visible;
+}
 .browse-shell[data-page="home"][data-home-mode="create"] > .topbar {
   padding: 0 4%; gap: var(--space-3); border-bottom: 1px solid var(--v33-home-line); background: var(--v33-home-page); box-shadow: none;
   backdrop-filter: none;
@@ -99,11 +104,26 @@
 .v33h-steps li { flex: 1; padding-top: 10px; border-top: 4px solid var(--v33-home-step); }
 .v33h-steps .lit { border-color: var(--v33-home-accent); color: var(--v33-home-accent); }
 
-/* Setup card. */
-.v33h-setup { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 24px; padding: 18px; border-radius: 16px; background: var(--v33-home-well); }
-.v33h-setup-art { height: 340px; overflow: hidden; border-radius: 12px; }
-.v33h-setup-art > *, .v33h-setup-art .v33h-art { width: 100%; height: 100%; margin: 0; }
+/* Setup card: the selected world's preview anchors the left column; the form sits cleanly beside it. */
+.v33h-article #blank-project.v33h-setup {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 20px; padding: 18px;
+  border-radius: 16px; background: var(--v33-home-well);
+}
+.v33h-preview { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.v33h-setup-art { height: 340px; overflow: hidden; border-radius: 12px; background: var(--v33-home-field); }
+.v33h-setup-art > *, .v33h-setup-art .v33h-art { display: block; width: 100%; height: 100%; margin: 0; }
 .v33h-setup-art img { width: 100%; height: 100%; object-fit: cover; }
+.v33h-preview-facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-3);
+  border: 1px solid var(--v33-home-line); border-radius: 10px; background: var(--v33-home-field);
+}
+.v33h-preview-facts > div { min-width: 0; }
+.v33h-preview-facts dt { color: var(--v33-home-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.v33h-preview-facts dd {
+  margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--v33-home-ink); font-size: var(--text-md); font-weight: var(--weight-strong);
+}
+.v33h-worlds-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .v33h-setup-body { min-width: 0; }
 .v33h-name-field { display: grid; gap: 6px; }
 .v33h-setup-body > small { margin-bottom: 6px; }
@@ -136,6 +156,12 @@
 @media (max-width: 760px) {
   .v33h-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 720px) {
+  .v33h-article #blank-project.v33h-setup { display: block; padding: var(--space-3); }
+  .v33h-preview { margin-bottom: var(--space-3); }
+  .v33h-setup-art { height: 200px; }
+  .v33h-kind { max-width: none; }
+}
 @media (max-width: 600px) {
   .browse-shell[data-page="home"][data-home-mode="create"] { --v33h-header: 57px; --text-v33h-hero: 31px; --text-v33h-brand: 16px; }
   .browse-shell[data-page="home"][data-home-mode="create"] > .topbar { padding: 0 12px; }
@@ -148,11 +174,9 @@
   .v33h-article .v33h-card { grid-template-columns: 86px minmax(0, 1fr) auto; padding: 0; }
   .v33h-art { grid-column: 1; height: 74px; margin: 0; }
   .v33h-card-text { padding: 3px var(--space-3); }
-  .v33h-setup { display: block; padding: var(--space-3); }
-  /* The board's picture here is an inline image: its line adds 4 px under the 12 px margin. */
-  .v33h-setup-art { height: 138px; margin-bottom: 16px; }
+  .v33h-setup-art { height: 176px; }
+  .v33h-preview-facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .v33h-steps { margin: var(--space-4) 0; font-size: var(--text-sm); }
-  .v33h-kind { max-width: none; }
   .v33h-top { flex-wrap: nowrap; }
   .v33h-top > .v33h-back { flex: none; }
   /* The search takes what Back and Import leave; a Reopen folder button moves to a second line rather than squeeze it. */
@@ -169,7 +193,10 @@
 .v33h-panel .new-simulation { display: grid; gap: var(--space-3); }
 .v33h-panel .ui-cover-search > input { border-color: var(--v33-home-line); background: var(--v33-home-field); }
 .v33h-panel .ui-cover-tile { border-color: var(--v33-home-line); background: var(--v33-home-well); }
-.v33h-panel .ui-cover-tile.is-active { border-color: var(--v33-home-pressed-line); background: var(--v33-home-pressed); }
+.v33h-panel .ui-cover-tile.is-active {
+  border-color: var(--v33-home-accent); background: var(--v33-home-pressed);
+  box-shadow: 0 0 0 2px var(--v33-home-accent);
+}
 .v33h-panel .ui-cover-group-label { color: var(--v33-home-accent); font-weight: var(--weight-strong); }
 .new-simulation-start { flex-wrap: wrap; }
 .new-simulation-area { display: flex; align-items: center; gap: var(--space-2); color: var(--v33-home-muted); font-size: var(--text-sm); }

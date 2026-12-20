@@ -48,9 +48,13 @@ export function useSessionClock(design: Society): Clock | null {
 export const sessionLine = (clock: Clock | null): string =>
   (clock ? clock.stepSeconds + " s steps" : "Steps") + " · Local simulation";
 
+/** Day and compiled start minute, or Day 1 until the compiler answers. */
+export const startClockLine = (clock: Clock | null): string =>
+  "Day 1" + (clock ? " · " + clockText(clock.startMinute) : "");
+
 /** One line of where and when it starts: the world, day one and the minute its clock starts. */
 export const startLine = (world: string, clock: Clock | null): string =>
-  world + " · Day 1" + (clock ? " · " + clockText(clock.startMinute) : "");
+  world + " · " + startClockLine(clock);
 
 const plural = (word: string): string => (/(s|x|ch|sh)$/u.test(word) ? word + "es" : /[^aeiou]y$/u.test(word) ? word.slice(0, -1) + "ies" : word + "s");
 

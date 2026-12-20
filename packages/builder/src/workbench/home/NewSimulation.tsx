@@ -78,9 +78,17 @@ export function useSocietyStart(data: LibraryWorkspace, onCreate: CreateProject)
   }
   const design = React.useMemo(() => presetOption?.design ?? startSimulation("Untitled simulation", "society", choice, area || undefined),
     [presetOption, choice, area]);
-  // The whole of Amsterdam shows the board's labelled map; any other world shows its own picture.
+  // The whole of Amsterdam shows the board's labelled map; Empty town shows its own town illustration; every other world shows its own picture.
   const boardMap = (presetOption?.layout ?? world?.layout) === "amsterdam";
-  const cover = boardMap ? null : presetOption ? presetCover(presetOption) : city ? worldCover(city.id, cityOptions) : choice ? worldCover(choice) : null;
+  const cover = boardMap
+    ? null
+    : !choice
+      ? <span className="empty-town-art" />
+      : presetOption
+        ? presetCover(presetOption)
+        : city
+          ? worldCover(city.id, cityOptions)
+          : worldCover(choice);
   return {
     world: areaName ?? world?.name ?? "Untitled simulation",
     design,

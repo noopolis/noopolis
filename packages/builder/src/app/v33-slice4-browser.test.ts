@@ -62,7 +62,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     return { page, errors };
   }
 
-  test("the V33 home, project library and setup steps replace the old home, keep every action and pass axe at every size", { timeout: 300_000 }, async () => {
+  test("the restored landing and V33 setup steps keep every action, scroll cleanly and pass axe at every size", { timeout: 300_000 }, async () => {
     const saved = [almagro(), amsterdam()];
     for (const theme of THEMES) for (const [size, width, height] of SIZES) {
       const { page, errors } = await open("", width, height, theme, saved);
@@ -70,64 +70,33 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
       const fits = async (what: string): Promise<void> =>
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${size}: ${what} fits`);
       try {
-        await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
+        await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
-        // The old home is gone: no sidebar, no scene loop, no welcome greeting or start row.
-        for (const old of [".workspace-sidebar", ".home-video", ".welcome-tools", ".canvas-greeting", ".saved-projects"])
-          assert.equal(await page.locator(old).count(), 0, size + ": no " + old);
-        assert.equal(await page.getByRole("heading", { name: "Welcome to Noopolis" }).count(), 0);
-        // The design's frame: a 65 px header (57 on a phone: 10 px around a 44 px button over a 1 px rule) over one column of at most 1060 px.
-        const header = (await page.locator(".topbar").boundingBox())!, column = (await page.locator(".v33h-article").boundingBox())!;
-        assert.equal(Math.round(header.height), phone ? 57 : 65, size + ": header height");
-        assert.equal(Math.round(column.width), Math.round(Math.min(width * 0.92, 1060)), size + ": column width");
-        await page.getByRole("button", { name: "Return to " + saved[0]!.name }).waitFor();
-        const cards = page.locator(".v33h-cards .v33h-card");
-        assert.equal(await cards.count(), 2, "one Continue working card per saved project");
-        const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
-        assert.equal(first.y === second.y, !phone, size + (phone ? ": cards stack" : ": cards sit in a row"));
-        // The open project's World settings and Session settings, as the design has them; app Settings and the
-        // Library stay in the footer.
-        const settings = page.getByRole("group", { name: "Settings of " + saved[0]!.name });
-        for (const [label, panel] of [["World settings", "outline"], ["Session settings", "session"]] as const)
-          assert.match((await settings.getByRole("link", { name: label, exact: true }).getAttribute("href")) ?? "", new RegExp("project=" + saved[0]!.id + "&panel=" + panel));
-        for (const [role, name] of [["link", "Library"], ["button", "Settings"], ["button", "Open saved"]] as const)
-          await page.locator(".v33h-footer").getByRole(role, { name, exact: true }).waitFor();
-        // The footer keeps every action; when it wraps, its rows hold the same number of actions.
-        const rows = await page.locator(".v33h-footer > *").evaluateAll((all) => Object.values(all.reduce<Record<number, number>>((row, each) => {
-          const top = Math.round(each.getBoundingClientRect().top);
-          row[top] = (row[top] ?? 0) + 1;
-          return row;
-        }, {})));
-        assert.equal(new Set(rows).size, 1, size + ": balanced footer rows " + rows.join(","));
+        // Restored landing: left sidebar, scene loop, always-visible Our picks, no V33 hero or landing Return/settings.
+        await page.locator(".workspace-sidebar").waitFor();
+        assert.equal(await page.locator(".home-video").count(), 1, size + ": scene loop backdrop");
+        assert.equal(await page.locator(".our-picks .pick-card").count(), 4, size + ": Our picks visible with saved projects");
+        assert.equal(await page.locator(".v33h-hero").count(), 0, size + ": no V33 hero");
+        assert.equal(await page.locator(".v33h-return").count(), 0, size + ": no Return on landing");
+        assert.equal(await page.getByRole("link", { name: /World settings|Session settings/ }).count(), 0, size + ": no project settings on landing");
+        assert.equal(await page.locator("#saved-project-list .project-row").count(), 2, size + ": saved projects in sidebar");
         await fits("home");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: home passes axe`);
 
-        // View all: the library, one card per saved project with delete, our picks after them, back to the home.
-        await page.getByRole("button", { name: "View all ›" }).click();
-        const library = page.getByRole("region", { name: "All simulations" });
-        await library.waitFor();
-        assert.equal(await library.locator(".v33h-saved").count(), 2);
-        assert.equal(await library.locator(".v33h-saved").first().locator(".v33h-card").getAttribute("aria-current"), "true", "the open project first");
-        assert.equal(await library.locator('[data-action="delete-project"]').count(), 2);
-        assert.equal(await library.locator('.v33h-saved [data-action="start-template"]').count(), 0, "no pick stands among the saved projects");
-        assert.equal(await library.getByRole("list", { name: "Our picks" }).locator('[data-action="start-template"]').count(), 4);
-        await library.getByRole("button", { name: "Import project", exact: true }).waitFor();
-        // Search shows whole, and each delete's 44 px touch area stays clear of its card's chevron.
-        const search = (await library.getByRole("searchbox", { name: "Search saved projects" }).boundingBox())!;
-        assert.ok(search.width >= 88 && search.x >= 0 && search.x + search.width <= width, size + ": search fits " + JSON.stringify(search));
-        for (const clash of await library.locator(".v33h-saved").evaluateAll((items) => items.map((item) => {
-          const trash = item.querySelector(".v33h-trash")!.getBoundingClientRect(), chevron = item.querySelector(".v33h-card > .icon")!.getBoundingClientRect();
-          const [x, y] = [trash.left + trash.width / 2 - 22, trash.top + trash.height / 2 - 22];
-          return x < chevron.right && x + 44 > chevron.left && y < chevron.bottom && y + 44 > chevron.top;
-        }))) assert.equal(clash, false, size + ": delete clear of the chevron");
-        await fits("library");
-        assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: library passes axe`);
-        await library.getByRole("button", { name: "‹ My projects" }).click();
-        await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
+        if (phone) {
+          await page.getByRole("button", { name: "Open saved", exact: true }).click();
+          await page.locator("#project-sidebar.is-browsing #saved-project-list").waitFor({ state: "visible" });
+          await fits("mobile-saved");
+          await page.getByRole("button", { name: "Close saved projects" }).click();
+          await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
+        }
 
-        // New simulation: three kinds, then configure, review and back with the name kept.
-        await page.getByRole("button", { name: "New simulation", exact: true }).click();
+        // New simulation: three kinds, then configure (with visual world choices exposed), review and back with edits kept.
+        await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
         await page.getByRole("heading", { name: "What are you building?" }).waitFor();
+        const header = (await page.locator(".topbar").boundingBox())!, column = (await page.locator(".v33h-article").boundingBox())!;
+        assert.equal(Math.round(header.height), phone ? 57 : 65, size + ": create header height");
+        assert.equal(Math.round(column.width), Math.round(Math.min(width * 0.92, 1060)), size + ": create column width");
         assert.equal(await page.locator(".v33h-steps .lit").count(), 1);
         assert.equal(await page.locator(".v33h-kinds .v33h-card").count(), 3);
         await page.getByRole("button", { name: /^Team / }).click();
@@ -143,11 +112,10 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         await name.fill("Test team");
         const kinds = page.getByRole("group", { name: "What you are building" });
         assert.equal(await kinds.getByRole("button", { name: "Team", exact: true }).getAttribute("aria-pressed"), "true");
+        // Visual choices are exposed directly on Configure without needing to toggle them open.
         const world = page.locator('[aria-controls="v33h-world"]');
-        await world.click();
         assert.equal(await world.getAttribute("aria-expanded"), "true");
-        await page.getByRole("radiogroup", { name: "How the team starts" }).waitFor();
-        await world.click();
+        await page.getByRole("radiogroup", { name: "How the team starts" }).waitFor({ state: "visible" });
         const session = page.locator('[aria-controls="v33h-session"]');
         await session.click();
         for (const each of ["Providers", "Choose a preset", "Open a folder"]) await page.locator("#v33h-session").getByRole("button", { name: each, exact: true }).waitFor();
@@ -164,10 +132,10 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: review passes axe`);
         await page.getByRole("button", { name: "‹ Back" }).click();
         assert.equal(await name.inputValue(), "Test team", "Back keeps the name");
-        // The Society toggle opens the society's own picker with every made-up world kept and the retired ones gone.
+        // The Society toggle exposes the society's visual world picker directly with every made-up world kept and the retired ones gone.
         await kinds.getByRole("button", { name: "Society", exact: true }).click();
         await page.getByRole("heading", { name: "Configure your society" }).waitFor();
-        await world.click();
+        await page.locator("#v33h-world .ui-cover-picker").waitFor({ state: "visible" });
         for (const kept of ["Empty town", "Metropolis", "Robot mind"]) assert.equal(await page.getByRole("radio", { name: kept, exact: true }).count(), 1, kept);
         for (const gone of ["Hierarchy", "World Summit", "Office building"]) assert.equal(await page.getByRole("radio", { name: gone, exact: true }).count(), 0, gone);
         assert.deepEqual(errors, [], `${theme} ${size}: no console or page errors`);
@@ -180,7 +148,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
   test("Review creates the project it shows", { timeout: 120_000 }, async () => {
     const { page, errors } = await open("", 1440, 900, "dark", []);
     try {
-      await page.getByRole("button", { name: "New simulation", exact: true }).click();
+      await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
       await page.getByRole("button", { name: /^Organization / }).click();
       await page.getByRole("textbox", { name: "Simulation name" }).fill("Night desk");
       await page.getByRole("button", { name: "Review setup ›" }).click();
@@ -198,14 +166,14 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     }
   });
 
-  test("the project menu's My projects opens the gallery, and a gallery card opens its project", { timeout: 120_000 }, async () => {
+  test("the project menu's My projects returns to landing, and a sidebar project opens its world", { timeout: 120_000 }, async () => {
     const [first, second] = [almagro(), amsterdam()];
     const { page, errors } = await open("canvas/?project=" + first.id + "#world", 1440, 900, "dark", [first, second]);
     try {
       await page.locator(".v33-project-trigger").click();
       await page.locator(".v33-project-menu").getByRole("menuitem", { name: "My projects" }).click();
-      await page.getByRole("region", { name: "All simulations" }).waitFor();
-      await page.getByRole("button", { name: "Open " + second.name, exact: true }).click();
+      await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
+      await page.locator("#saved-project-list .recent-project", { hasText: second.name }).click();
       await page.waitForURL((url) => url.searchParams.get("project") === second.id);
       assert.equal(await page.locator(".project-nameplate, .v33-project-trigger").first().innerText().then((text) => text.includes(second.name)), true);
       assert.deepEqual(errors, []);
