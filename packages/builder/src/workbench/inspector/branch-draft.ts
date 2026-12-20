@@ -111,15 +111,41 @@ const writeVariants = (projectId: string, place: string, list: BranchVariant[], 
 /** Why a new draft cannot be kept while MAX_VARIANTS are: nothing is ever dropped to make room. */
 export const FULL = "This place keeps " + MAX_VARIANTS + " drafts, the most it holds. Remove one, or replace one with this setup.";
 
-/** Keeps `draft` under `name`, replacing only a draft of the same name, or the one named `replacing` when the user chose
- *  it. At MAX_VARIANTS a new name is refused with FULL and every draft stays. Returns why it failed. */
+/** A draft name as kept: trimmed, inner spaces as one, at most MAX_NAME long. */
+export const cleanName = (name: string): string => name.trim().replace(/\s+/g, " ").slice(0, MAX_NAME);
+/** Two names are the same draft when they match ignoring case and spacing. */
+const sameName = (a: string, b: string): boolean => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+
+/** Why a save is refused, with nothing written: `target` is the draft the user may confirm replacing instead. */
+export interface SaveRefusal { code: "name" | "full" | "exists" | "conflict" | "stale" | "storage"; message: string; target?: string }
+
+/** Whether `name` can be kept beside the drafts `kept`, replacing only `replacing`, the draft the user confirmed. A name
+ *  another draft holds is refused unless that draft is the one confirmed; a confirmed draft no longer kept is stale. */
+export function checkSave(kept: readonly BranchVariant[], name: string, replacing?: string): SaveRefusal | undefined {
+  const clean = cleanName(name);
+  if (!clean) return { code: "name", message: "Name the draft first." };
+  const same = kept.find((v) => sameName(v.name, clean));
+  if (replacing !== undefined) {
+    const target = kept.find((v) => v.name === replacing);
+    if (!target) return { code: "stale", message: "The draft " + replacing + " is no longer kept here, so nothing was replaced. Pick the draft to replace again." };
+    if (same && same.name !== target.name) return { code: "conflict", target: same.name,
+      message: "Another draft is named " + same.name + ". Rename this setup, or pick " + same.name + " to replace. Nothing was saved." };
+    return undefined;
+  }
+  if (same) return { code: "exists", target: same.name, message: "A draft named " + same.name + " is kept here. Replace it, or rename this setup." };
+  if (kept.length >= MAX_VARIANTS) return { code: "full", target: kept.at(-1)?.name ?? "", message: FULL };
+  return undefined;
+}
+
+/** Keeps `draft` under `name`. Without `replacing` it only adds a new name; with it, it replaces exactly that draft,
+ *  which the user confirmed. Anything else (an empty name, a name another draft holds, the limit, a confirmed draft
+ *  that is gone) is refused before any write, and every kept draft stays as it was. */
 export function saveVariant(projectId: string, place: string, name: string, draft: BranchDraft, now = Date.now(),
-  store: Pick<Storage, "getItem" | "setItem"> = localStorage, replacing?: string): string | undefined {
-  const clean = name.trim().slice(0, MAX_NAME);
-  if (!clean) return "Name the draft first.";
-  const kept = readVariants(projectId, place, store), others = kept.filter((v) => v.name !== clean && v.name !== replacing);
-  if (others.length >= MAX_VARIANTS) return FULL;
-  return writeVariants(projectId, place, [{ name: clean, saved: now, draft }, ...others], store);
+  store: Pick<Storage, "getItem" | "setItem"> = localStorage, replacing?: string): SaveRefusal | undefined {
+  const kept = readVariants(projectId, place, store), refused = checkSave(kept, name, replacing);
+  if (refused) return refused;
+  const failed = writeVariants(projectId, place, [{ name: cleanName(name), saved: now, draft }, ...kept.filter((v) => v.name !== replacing)], store);
+  return failed === undefined ? undefined : { code: "storage", message: failed };
 }
 
 /** Forgets the draft named `name`. Returns why it failed. */

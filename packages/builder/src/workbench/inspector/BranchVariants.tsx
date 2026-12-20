@@ -2,7 +2,7 @@
 // one shop can hold several variants, and reopen each with its change, measures, window and pairs.
 import * as React from "react";
 import { Icon } from "@noopolis/ui/react";
-import { dropVariant, FULL, MAX_NAME, MAX_VARIANTS, readVariants, saveVariant, type BranchDraft, type BranchVariant } from "./branch-draft.ts";
+import { checkSave, cleanName, dropVariant, FULL, MAX_NAME, MAX_VARIANTS, readVariants, saveVariant, type BranchDraft, type BranchVariant } from "./branch-draft.ts";
 
 const day = (ms: number): string => new Date(ms).toLocaleDateString("en", { day: "numeric", month: "short" });
 const KINDS: Record<string, string> = { staff: "Extra worker", close: "Closes early", home: "Everyone home", credit: "Credit limit", message: "Message", weather: "Rain", withhold: "Withheld message" };
@@ -20,16 +20,27 @@ export function BranchVariants({ projectId, place, draft, disabled, onOpen }: {
   const [list, setList] = React.useState<BranchVariant[]>(() => readVariants(projectId, place));
   const [name, setName] = React.useState("");
   const [error, setError] = React.useState<string | undefined>();
-  // At the limit nothing is dropped: the user picks a draft to replace, or cancels and keeps every one.
-  const [replacing, setReplacing] = React.useState<string | null>(null);
-  const reread = (failed: string | undefined): void => { setError(failed); setList(readVariants(projectId, place)); };
-  const save = (over?: string): void => {
-    const failed = saveVariant(projectId, place, name, draft, Date.now(), localStorage, over);
-    reread(failed === FULL ? undefined : failed);
-    if (failed === FULL) setReplacing(list[list.length - 1]?.name ?? "");
-    else { setReplacing(null); if (!failed) setName(""); }
+  // Nothing is replaced unless the user confirms which draft: at the limit, or when the name is already taken.
+  const [replacing, setReplacing] = React.useState<{ target: string; why: string } | null>(null);
+  const reread = (): BranchVariant[] => { const now = readVariants(projectId, place); setList(now); return now; };
+  const save = (): void => {
+    const refused = saveVariant(projectId, place, name, draft, Date.now(), localStorage);
+    reread();
+    if (refused?.target !== undefined && (refused.code === "full" || refused.code === "exists")) { setError(undefined); setReplacing({ target: refused.target, why: refused.message }); return; }
+    setError(refused?.message);
+    if (!refused) setName("");
   };
-  const full = list.length >= MAX_VARIANTS && !list.some((v) => v.name === name.trim());
+  const confirm = (target: string): void => {
+    const refused = saveVariant(projectId, place, name, draft, Date.now(), localStorage, target);
+    const now = reread();
+    setError(refused?.message);
+    if (!refused) { setReplacing(null); setName(""); }
+    else if (refused.code === "stale") setReplacing(now.length ? { target: now.at(-1)!.name, why: replacing?.why ?? FULL } : null);
+  };
+  // The confirmation is checked again on every edit, with the rule the save applies, so it never names the wrong draft.
+  const blocked = replacing && checkSave(list, name, replacing.target);
+  const renamed = replacing && cleanName(name) && cleanName(name) !== replacing.target ? " with " + cleanName(name) : "";
+  const full = list.length >= MAX_VARIANTS && !list.some((v) => v.name === cleanName(name));
   return (
     <section className="v33-branch-saved" aria-label="Named drafts" data-v33-branch="variants">
       <small className="v33-visits-label">{"Drafts at this place · " + list.length + " of " + MAX_VARIANTS}</small>
@@ -38,24 +49,25 @@ export function BranchVariants({ projectId, place, draft, disabled, onOpen }: {
           <span>Draft name</span>
           <input type="text" value={name} maxLength={MAX_NAME} disabled={disabled} data-v33-branch="variant-name" onChange={(event) => setName(event.target.value)} />
         </label>
-        <button type="button" className="v33-row" disabled={disabled || !name.trim() || replacing !== null} data-v33-branch="variant-save" onClick={() => save()}>
+        <button type="button" className="v33-row" disabled={disabled || !name.trim() || replacing !== null} data-v33-branch="variant-save" onClick={save}>
           <i><Icon name="plus" /></i><span><b>Save as draft</b></span>
         </button>
       </div>
       {full && replacing === null && <p className="v33-branch-note" data-v33-branch="variant-full">{FULL}</p>}
       {replacing !== null && (
         <div className="v33-branch-replace" role="group" aria-label="Replace a draft" data-v33-branch="variant-replace">
-          <p className="v33-flow-note" role="alert">{FULL}</p>
+          <p className="v33-flow-note" role="alert">{replacing.why}</p>
           <label className="v33-branch-field">
             <span>Replace which draft</span>
-            <select value={replacing} disabled={disabled} data-v33-branch="variant-replace-pick" onChange={(event) => setReplacing(event.target.value)}>
+            <select value={replacing.target} disabled={disabled} data-v33-branch="variant-replace-pick" onChange={(event) => setReplacing({ ...replacing, target: event.target.value })}>
               {list.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
             </select>
           </label>
-          <button type="button" className="v33-row" disabled={disabled || !replacing} data-v33-branch="variant-replace-confirm" onClick={() => save(replacing)}>
-            <span><b>{"Replace " + replacing}</b></span>
+          {blocked && <p className="v33-flow-note" role="status" data-v33-branch="variant-blocked">{blocked.message}</p>}
+          <button type="button" className="v33-row" disabled={disabled || !!blocked} data-v33-branch="variant-replace-confirm" onClick={() => confirm(replacing.target)}>
+            <span><b>{"Replace " + replacing.target + renamed}</b></span>
           </button>
-          <button type="button" className="v33-row" disabled={disabled} data-v33-branch="variant-replace-cancel" onClick={() => setReplacing(null)}><span><b>Cancel</b></span></button>
+          <button type="button" className="v33-row" disabled={disabled} data-v33-branch="variant-replace-cancel" onClick={() => { setReplacing(null); setError(undefined); }}><span><b>Cancel</b></span></button>
         </div>
       )}
       {error && <p className="v33-flow-note" role="alert" data-v33-branch="variant-error">{error}</p>}
@@ -66,7 +78,7 @@ export function BranchVariants({ projectId, place, draft, disabled, onOpen }: {
             <i><Icon name="layers" /></i><span><b>{variant.name}</b><small>{day(variant.saved) + " · " + variantSummary(variant.draft)}</small></span>
           </button>
           <button type="button" className="v33-row" disabled={disabled} aria-label={"Remove the draft " + variant.name}
-            onClick={() => reread(dropVariant(projectId, place, variant.name))}><Icon name="x" /></button>
+            onClick={() => { setError(dropVariant(projectId, place, variant.name)); reread(); }}><Icon name="x" /></button>
         </div>
       ))}
     </section>
