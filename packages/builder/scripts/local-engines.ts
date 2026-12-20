@@ -2,6 +2,7 @@
 // check, remove, chat and embed. Each engine's library loads on first use, inside the models worker only.
 import type { InitProgressReport, ModelRecord } from "@mlc-ai/web-llm";
 import type { InstallProgress, LocalModel } from "../src/workbench/shared/index.ts";
+import { MODELS_UNAVAILABLE } from "../src/workbench/shared/models-unavailable.ts";
 import { decisionBudget, decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
 import { guidedGenerator, type GuidedPipe, type TextMessage } from "./transformers-guided.ts";
 
@@ -36,8 +37,16 @@ const pickDevice = (): Promise<Device> => {
 
 const task = (model: LocalModel): "text-generation" | "feature-extraction" => (model.kind === "embedding" ? "feature-extraction" : "text-generation");
 
+// An engine library that does not load (the offline file imports it from its pinned web address) makes every model
+// on it unavailable, said so in words the page shows. Offline, the offline file does not try.
+async function engineLibrary<T>(load: () => Promise<T>): Promise<T> {
+  if (globalThis.origin === "null" && !navigator.onLine) throw Error(MODELS_UNAVAILABLE);
+  try { return await load(); } catch { throw Error(MODELS_UNAVAILABLE); }
+}
+const webllm = () => engineLibrary(() => import("@mlc-ai/web-llm"));
+
 async function transformers() {
-  const lib = await import("@huggingface/transformers");
+  const lib = await engineLibrary(() => import("@huggingface/transformers"));
   lib.env.allowLocalModels = false;
   return lib;
 }
@@ -74,7 +83,7 @@ async function loadTransformers(model: LocalModel, progress?: Progress): Promise
 }
 
 async function loadWebllm(model: LocalModel, progress?: Progress): Promise<Loaded> {
-  const lib = await import("@mlc-ai/web-llm");
+  const lib = await webllm();
   const engine = await lib.CreateMLCEngine(model.model, {
     initProgressCallback: (report: InitProgressReport) => progress?.({ loaded: report.progress, total: 1, text: report.text }),
   });
@@ -126,7 +135,7 @@ export function useModel(model: LocalModel, progress?: Progress): Promise<Loaded
  */
 export async function fetchModel(model: LocalModel, progress?: Progress): Promise<void> {
   if (model.engine !== "webllm") return;
-  const lib = await import("@mlc-ai/web-llm");
+  const lib = await webllm();
   const record = lib.prebuiltAppConfig.model_list.find((r: ModelRecord) => r.model_id === model.model);
   if (!record) throw Error("WebLLM has no model " + model.model + ".");
   // WebLLM's own model URL rule (cleanModelUrl): the repository's main branch.
@@ -161,7 +170,7 @@ export async function installModel(model: LocalModel, progress: Progress): Promi
 }
 
 export async function isCached(model: LocalModel): Promise<boolean> {
-  if (model.engine === "webllm") return (await import("@mlc-ai/web-llm")).hasModelInCache(model.model);
+  if (model.engine === "webllm") return (await webllm()).hasModelInCache(model.model);
   const lib = await transformers();
   return lib.ModelRegistry.is_pipeline_cached(task(model), model.model, model.dtype ? { dtype: model.dtype as "q4" } : {});
 }
@@ -171,7 +180,7 @@ export async function removeModel(model: LocalModel): Promise<void> {
   const old = loaded.get(key);
   loaded.delete(key);
   if (old) await old.then((done) => done.dispose(), () => undefined);
-  if (model.engine === "webllm") { await (await import("@mlc-ai/web-llm")).deleteModelAllInfoInCache(model.model); return; }
+  if (model.engine === "webllm") { await (await webllm()).deleteModelAllInfoInCache(model.model); return; }
   const lib = await transformers();
   await lib.ModelRegistry.clear_pipeline_cache(task(model), model.model, model.dtype ? { dtype: model.dtype as "q4" } : {});
 }

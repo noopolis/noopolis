@@ -2,6 +2,7 @@
 // Settings > Providers, and with none configured, an offer to install the recommended small browser model.
 import * as React from "react";
 import { Action } from "@noopolis/ui/react";
+import { MODELS_UNAVAILABLE } from "./models-unavailable.ts";
 import { gpuSupport, installModel, type InstallProgress, type LocalModel } from "./local-models.ts";
 import { BROWSER_PROVIDERS, configuredModels, onProvidersChange, RECOMMENDED_MODEL, updateProvider, type ConfiguredModel } from "./model-providers.ts";
 
@@ -29,8 +30,9 @@ export function useInstall(): { state: InstallState; install: (model: LocalModel
       addBrowserModel(model, bytes);
       setState({ phase: "idle", progress: null, error: "" });
       return true;
-    } catch {
-      setState({ phase: "error", progress: null, error: "Install stopped. Check your connection and free storage, then retry. Files already cached can be reused." });
+    } catch (failure) {
+      const unavailable = failure instanceof Error && failure.message === MODELS_UNAVAILABLE;
+      setState({ phase: "error", progress: null, error: unavailable ? MODELS_UNAVAILABLE : "Install stopped. Check your connection and free storage, then retry. Files already cached can be reused." });
       return false;
     }
   }, []);

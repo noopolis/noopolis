@@ -9,7 +9,10 @@ export interface HubModel { id: string; downloads: number; likes: number }
 export interface Quantization { dtype: string; bytes: number }
 type Fetch = typeof fetch;
 
+// Offline, the Hub is not asked: the browser would only fail the request.
+export const HUB_OFFLINE = "The Hugging Face Hub needs a network connection.";
 async function json<T>(url: string, send: Fetch): Promise<T> {
+  if (globalThis.navigator?.onLine === false) throw Error(HUB_OFFLINE);
   const response = await send(url);
   if (!response.ok) throw Error("The Hugging Face Hub answered " + response.status + ".");
   return await response.json() as T;
