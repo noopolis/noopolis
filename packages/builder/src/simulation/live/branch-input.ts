@@ -31,9 +31,16 @@ export function forkInput(a: SessionInput, b: SessionInput): { input: SessionInp
     world: b.world.replace(dataB, dataA),
     manifests: b.manifests,
     publicVariables: [...new Set([...a.publicVariables, ...b.publicVariables])],
-    // A bulletin schedule changes no one's moves, so arm B keeps its own on arm A's world.
-    settings: { ...a.settings, ticks: Math.max(a.settings.ticks, b.settings.ticks), ...(b.settings.transmissions ? { transmissions: b.settings.transmissions } : {}) },
+    // A bulletin schedule changes no one's moves, so arm B keeps its own on arm A's world, even when it is empty (a
+    // message withheld): arm A's schedule never leaks into B.
+    settings: withTransmissions({ ...a.settings, ticks: Math.max(a.settings.ticks, b.settings.ticks) }, b.settings.transmissions),
   } };
+}
+
+function withTransmissions(settings: SessionInput["settings"], transmissions: SessionInput["settings"]["transmissions"]): SessionInput["settings"] {
+  const rest = { ...settings };
+  delete rest.transmissions;
+  return transmissions ? { ...rest, transmissions } : rest;
 }
 
 const GENERATORS = /^generators:\n/m;
