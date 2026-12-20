@@ -4,7 +4,7 @@
 import { parseDocument } from "yaml";
 import {
   ancientForecast, climatePreset, firstRainAfter, forecastState, ISSUE_MINUTE, judgeDay, lastAt, modernForecast, normalizeForecast, READINGS_MINUTE,
-  simulationSource, sunriseReading, type AncientForecast, type DayVerdict, type ModernForecast, type SimWorld, type Society,
+  simulationSource, type AncientForecast, type WeatherObservation, type DayVerdict, type ModernForecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import type { ForecastLog } from "./forecast-log.ts";
 
@@ -26,6 +26,8 @@ export interface ForecastDay {
   verdict: DayVerdict | null;
   /** Whether the clock is past dusk on this day, so the outcome is known. */
   closed: boolean;
+  /** When each reading a method read was actually taken (clock minutes, to the second). */
+  observed: { modern?: { earlier: number; now: number }; sunrise?: number; noon?: number };
 }
 
 export interface ForecastWait { wait: string; readings: number }
@@ -35,6 +37,22 @@ export const clockText = (minute: number): string => {
   const m = Math.floor(minute);
   return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 };
+
+/** A reading's own time: "10:45" on the minute, "10:44:55" when it was taken between minutes. */
+export const clockTime = (minute: number): string => {
+  const seconds = Math.round((minute - Math.floor(minute)) * 60);
+  return seconds === 0 || seconds === 60 ? clockText(Math.round(minute)) : `${clockText(minute)}:${String(seconds).padStart(2, "0")}`;
+};
+
+/** How fresh a run reading must be for its mark: one quarter. */
+const RUN_WINDOW = 15;
+
+/** The latest reading at or before a mark, if it was taken within the quarter before it. */
+function readingAt(readings: readonly WeatherObservation[], mark: number): { reading?: WeatherObservation; stale?: string } {
+  const reading = lastAt(readings, mark);
+  if (reading && reading.minute > mark - RUN_WINDOW) return { reading };
+  return { stale: `No reading in the quarter before ${clockText(mark)}${reading ? `: the last was at ${clockTime(reading.minute)}` : ""}.` };
+}
 
 // The run's forecast settings, normalized, or null when it has none it can read.
 function runForecast(project: Society): ReturnType<typeof normalizeForecast> | null {
@@ -102,15 +120,25 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   const late = (minute: number): string | null => log.first && log.first.day === day && log.first.minute > minute
     ? `The run began at ${clockText(log.first.minute)}, after the ${clockText(minute)} reading it needs. Tomorrow's report is the first.` : null;
   let modern: ModernForecast | null = null, ancient: AncientForecast | null = null;
+  const observed: ForecastDay["observed"] = {};
   if (doy === null) why.modern = "This run's weather has no calendar day, so the bulletin has no season to read.";
   else {
-    try { modern = modernForecast(logged.readings, doy); } catch { why.modern = late(READINGS_MINUTE - 180) ?? `No readings at ${clockText(READINGS_MINUTE)} and three hours before: the clock jumped past them.`; }
+    const now = readingAt(logged.readings, READINGS_MINUTE), earlier = readingAt(logged.readings, READINGS_MINUTE - 180);
+    if (now.reading && earlier.reading) {
+      modern = modernForecast(logged.readings, doy, undefined, RUN_WINDOW);
+      observed.modern = { earlier: earlier.reading.minute, now: now.reading.minute };
+    } else why.modern = late(READINGS_MINUTE - 180) ?? `${earlier.stale ?? now.stale ?? ""} The clock jumped past it, so there is no bulletin.`;
   }
   if (!passed(12 * 60)) why.ancient = "The announcer reads the vane and the sky at noon.";
-  else if (logged.sunrise === undefined) why.ancient = log.first?.day === day && log.first.minute > 0
+  else if (!logged.sunriseReading) why.ancient = log.first?.day === day && log.first.minute > 0
     ? `The run began at ${clockText(log.first.minute)} in daylight, after sunrise. Tomorrow's call is the first.` : "No sunrise was seen in this run's light, so there is no morning reading.";
   else {
-    try { ancient = ancientForecast(sunriseReading(logged.readings, logged.sunrise), lastAt(logged.readings, 12 * 60)); } catch { why.ancient = "No reading at sunrise or noon: the clock jumped past it."; }
+    const noon = readingAt(logged.readings, 12 * 60);
+    if (noon.reading) {
+      ancient = ancientForecast(logged.sunriseReading, noon.reading);
+      observed.sunrise = logged.sunriseReading.minute;
+      observed.noon = noon.reading.minute;
+    } else why.ancient = `${noon.stale ?? ""} The clock jumped past noon, so there is no call.`;
   }
   const closed = logged.dusk !== undefined && passed(logged.dusk);
   const end = closed && logged.dusk !== undefined ? logged.dusk : now.day > day ? 24 * 60 : now.minute;
@@ -120,10 +148,13 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   else verdict = judgeDay(logged.readings, ancient, modern, ISSUE_MINUTE, logged.dusk ?? 24 * 60);
   return {
     day, when: day === now.day ? "Today" : day === now.day - 1 ? "Yesterday" : `Day ${day + 1}`, date: doy === null ? null : dateText(doy),
-    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed,
+    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed, observed,
     ...(logged.sunrise !== undefined && { sunrise: logged.sunrise }), ...(logged.dusk !== undefined && { dusk: logged.dusk }),
   };
 }
+
+/** The bulletin's state for its header: issued only when there is a report. */
+export const bulletinLine = (state: ForecastDay | ForecastWait): string => !isWait(state) && state.modern ? "Issued 11:00" : "No bulletin";
 
 export const isWait = (value: ForecastDay | ForecastWait): value is ForecastWait => "wait" in value;
 

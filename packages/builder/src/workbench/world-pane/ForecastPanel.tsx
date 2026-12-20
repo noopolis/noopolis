@@ -8,7 +8,7 @@ import { Icon } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { RainChart, Stations, Vane } from "./ForecastArt.tsx";
 import type { ForecastLog } from "./forecast-log.ts";
-import { calibration, clockText, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
+import { bulletinLine, calibration, clockText, clockTime, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
 import { newsroomOf } from "./newsroom-model.ts";
 
 export type ForecastPage = "weather" | "ancient" | "forecast" | "news" | "announcer" | "comparison" | "evidence";
@@ -59,6 +59,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
   const day = isWait(state) ? null : state;
   const dated = (d: ForecastDay): string => [d.when, d.date].filter(Boolean).join(" · ");
   const go = (to: ForecastPage) => () => setPage(to);
+  const noonText = (d: ForecastDay): string => d.observed.noon === undefined || d.observed.noon === 720 ? "Noon" : clockTime(d.observed.noon);
   const rainText = (d: ForecastDay): string => d.rainAt !== null ? `Rain at ${clockText(d.rainAt)}` : d.closed ? "No rain before dusk" : "No rain yet";
   const { title, subtitle, body, cta } = ((): { title: string; subtitle: string; body: React.ReactNode; cta?: Cta } => {
     const methods = <div className="v33-fc-choice" role="group" aria-label="Forecast method">
@@ -85,19 +86,21 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
           {methods}
           {a && day && <Vane from={lastFrom(log, day)} wind={a.wind} sky={a.sky} />}
           <Row id="inputs" name="Inputs" value="Wind vane + sky log" />
-          <Row id="observation" name="Observation" value="At sunrise and noon" />
+          <Row id="observation" name="Observation" value={day?.observed.sunrise !== undefined && day.observed.noon !== undefined
+            ? `${clockTime(day.observed.sunrise)} and ${clockTime(day.observed.noon)}` : "At sunrise and noon"} />
           <Row id="compare" name="Compare methods" value="Same day · Both reports" go={go("comparison")} />
           {wait ?? (a ? <Quote text={a.headline} note="Forecast from available evidence only" /> : <Wait text={day?.why.ancient ?? ""} />)}
         </> };
       }
       case "forecast": {
         const m = day?.modern;
-        return { title: "Forecast bulletin", subtitle: day ? `${dated(day)} · Issued 11:00` : "Issued 11:00",
+        return { title: "Forecast bulletin", subtitle: day ? `${dated(day)} · ${bulletinLine(day)}` : bulletinLine(state),
           cta: room ? { label: "Preview on TV", icon: "eye", go: "news" } : { label: "Preview on TV", icon: "eye", why: "This world has no newsroom to air it" }, body: wait ?? (m && day ? <>
             <div className="v33-fc-plot"><strong>Chance of rain by hour</strong><RainChart modern={m} /><small>Modern method · {day.date ?? dated(day)} · Local time</small></div>
             <div className="v33-fc-clock">
-              {([[clockText(m.readAt), "Ground readings"], ["11:00", "Forecast issued"], [`${m.peak.hour}:00`, `${percent(m.peak.chance)} rain`]] as const).map(([t, l]) => <div key={l}><b>{t}</b><span>{l}</span></div>)}
+              {([[clockTime(m.readAt), "Ground readings"], ["11:00", "Forecast issued"], [`${m.peak.hour}:00`, `${percent(m.peak.chance)} rain`]] as const).map(([t, l]) => <div key={l}><b>{t}</b><span>{l}</span></div>)}
             </div>
+            <Row id="readings" name="Readings used" value={`${clockTime(m.earlierAt)} and ${clockTime(m.readAt)}`} />
             <Row id="calibration" name="Calibration" value={cal.short} />
             <Row id="compare" name="Compare methods" value="Same day · Both reports" go={go("comparison")} />
             <Row id="review" name="Admin review" value="Compare forecast with reality" go={go("evidence")} />
@@ -118,8 +121,8 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
         const a = day?.ancient;
         return { title: "Town announcer", subtitle: day ? `${dated(day)} · ${day.closed ? "Day closed" : "Live"}` : "Noon", cta: { label: "Compare forecasts", icon: "layers", go: "comparison" }, body: wait ?? (a && day ? <>
           <Vane from={lastFrom(log, day)} wind={a.wind} sky={a.sky} />
-          <Quote text={`“${a.quote}”`} note="Town announcer · Noon · Ancient method" />
-          <Row id="earlier" name="Earlier reading" value={a.earlier} />
+          <Quote text={`“${a.quote}”`} note={`Town announcer · ${noonText(day)} · Ancient method`} />
+          <Row id="earlier" name="Earlier reading" value={day.observed.sunrise !== undefined ? `${a.earlier} · ${clockTime(day.observed.sunrise)}` : a.earlier} />
           <Row id="replay" name="Admin replay" value={rainText(day)} go={go("comparison")} />
         </> : <Wait text={day?.why.ancient ?? ""} />) };
       }
@@ -127,7 +130,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
         const a = day?.ancient, m = day?.modern;
         return { title: "Forecast comparison", subtitle: day ? `${dated(day)} · Same weather` : "Same weather", body: wait ?? (day ? <>
           <div className="v33-fc-methods">
-            <button type="button" data-method="ancient" onClick={go("announcer")}><b>Ancient<Icon name="right" /></b><span>Wind & sky · Noon</span>
+            <button type="button" data-method="ancient" onClick={go("announcer")}><b>Ancient<Icon name="right" /></b><span>Wind & sky · {noonText(day)}</span>
               <strong>{a ? a.headline.replace(" before dusk", "") : "Not yet"}</strong><small>{a ? "Before dusk" : day.why.ancient}</small></button>
             <button type="button" data-method="modern" onClick={go("forecast")}><b>Modern<Icon name="right" /></b><span>Readings · 11:00</span>
               <strong>{m ? `${percent(m.peak.chance)} rain` : "Not yet"}</strong><small>{m ? `At ${m.peak.hour}:00` : day.why.modern}</small></button>

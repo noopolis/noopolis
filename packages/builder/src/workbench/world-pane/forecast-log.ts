@@ -1,12 +1,13 @@
-// The weather office's log of the run: one reading every 15 simulated minutes of each run day, from the live sky
-// events the playback sends ("noopolis-live-sky", timeline/mind-bridge.ts), and when the day's light rose past and fell
-// below half (sunrise and dusk). Readings the clock jumped over are missing, never filled in: a forecast that needs
-// them says so. A quarter seen again (a replay) keeps its newest reading.
+// The weather office's log of the run, from the live sky events the playback sends (shared/live-sky.ts): for each
+// quarter-hour mark of each run day, the latest frame at or before it (the 10:45 mark keeps the 10:45:00 frame, never
+// 10:45:05, so nothing after a mark is read), the reading taken when the light rose past half (sunrise) and the minute
+// it fell below half again (dusk). Clock minutes are kept to the second. Marks the clock jumped over keep an older
+// frame, with its own time: a forecast that needs a fresher one says so. A frame seen again (a replay) replaces itself.
 import * as React from "react";
 import { fromRunWeather, type RunWeather, type WeatherObservation } from "@noopolis/model";
 import { LIVE_SKY_EVENT } from "../shared/index.ts";
 
-export interface LoggedDay { day: number; readings: WeatherObservation[]; sunrise?: number; dusk?: number }
+export interface LoggedDay { day: number; readings: WeatherObservation[]; sunrise?: number; sunriseReading?: WeatherObservation; dusk?: number }
 export interface SkyNote { projectId: string; tick: number; day: number; minute: number; weather: RunWeather; light?: number }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -22,35 +23,46 @@ export function skyNote(detail: unknown): SkyNote | null {
   return { projectId: detail.projectId, tick: detail.tick, day, minute, weather, ...(finite(detail.light) && { light: detail.light }) };
 }
 
+/** A clock minute to the second: frames carry minutes like 644.9999 for 10:45:00. */
+const toSecond = (minute: number): number => Math.round(minute * 60) / 60;
+
+interface DayLight { last?: [number, number]; sunrise?: WeatherObservation; dusk?: number }
+
 export class ForecastLog {
   private readonly days = new Map<number, Map<number, WeatherObservation>>();
-  private readonly light = new Map<number, [number, number][]>();
+  private readonly light = new Map<number, DayLight>();
   /** The clock's latest day and minute. */
   now: { day: number; minute: number } | null = null;
   /** The clock's earliest day and minute seen: where the run began, or the replay's first frame. */
   first: { day: number; minute: number } | null = null;
 
   ingest(note: Pick<SkyNote, "day" | "minute" | "weather" | "light">): void {
-    const quarter = Math.floor(note.minute / 15);
+    const minute = toSecond(note.minute), reading = fromRunWeather(note.day, minute, note.weather);
+    // The mark this frame stands for: the next quarter at or after it.
+    const mark = Math.ceil(minute / 15) * 15;
     const day = this.days.get(note.day) ?? new Map<number, WeatherObservation>();
-    day.set(quarter, fromRunWeather(note.day, Math.round(note.minute * 100) / 100, note.weather));
+    const held = day.get(mark);
+    if (!held || held.minute <= minute) day.set(mark, reading);
     this.days.set(note.day, day);
     if (note.light !== undefined) {
-      const light = this.light.get(note.day) ?? [];
-      light.push([note.minute, note.light]);
+      const light = this.light.get(note.day) ?? {};
+      // Crossings count only between frames in clock order, so a replayed earlier frame changes nothing.
+      if (light.last && light.last[0] < minute) {
+        if (!light.sunrise && light.last[1] < 0.5 && note.light >= 0.5) light.sunrise = reading;
+        if (light.dusk === undefined && minute > 720 && light.last[1] >= 0.5 && note.light < 0.5) light.dusk = minute;
+      }
+      if (!light.last || light.last[0] < minute) light.last = [minute, note.light];
       this.light.set(note.day, light);
     }
-    if (!this.first || note.day < this.first.day || (note.day === this.first.day && note.minute < this.first.minute)) this.first = { day: note.day, minute: note.minute };
-    if (!this.now || note.day > this.now.day || (note.day === this.now.day && note.minute > this.now.minute)) this.now = { day: note.day, minute: note.minute };
+    if (!this.first || note.day < this.first.day || (note.day === this.first.day && minute < this.first.minute)) this.first = { day: note.day, minute };
+    if (!this.now || note.day > this.now.day || (note.day === this.now.day && minute > this.now.minute)) this.now = { day: note.day, minute };
   }
 
-  /** One run day's readings in time order, with sunrise and dusk once the light crossed half. */
+  /** One run day's readings in time order, with sunrise (and the reading taken then) and dusk once the light crossed half. */
   day(day: number): LoggedDay {
     const readings = [...(this.days.get(day)?.values() ?? [])].sort((a, b) => a.minute - b.minute);
-    const light = [...(this.light.get(day) ?? [])].sort((a, b) => a[0] - b[0]);
-    const sunrise = light.find(([, level], i) => level >= 0.5 && (light[i - 1]?.[1] ?? 1) < 0.5)?.[0];
-    const dusk = light.find(([minute, level], i) => minute > 720 && level < 0.5 && (light[i - 1]?.[1] ?? 1) >= 0.5)?.[0];
-    return { day, readings, ...(sunrise !== undefined && { sunrise }), ...(dusk !== undefined && { dusk }) };
+    const light = this.light.get(day);
+    return { day, readings, ...(light?.sunrise && { sunrise: light.sunrise.minute, sunriseReading: light.sunrise }), ...(light?.dusk !== undefined && { dusk: light.dusk }) };
   }
 
   get size(): number {
