@@ -4,26 +4,8 @@
 // RECONSTRUCTED from the general record of Roman dress, not from a single find (see the model file for each basis).
 import type { RomanPeriodOutfit } from "@noopolis/model";
 import type { Material, MeshSink, Posture } from "./city-mesh.ts";
-import type { Cut } from "./robot-garments.ts";
+import type { Cut, PeriodTrim } from "./robot-garment-types.ts";
 import { shell } from "./robot-body-geometry.ts";
-
-// What a Cut cannot say: trims drawn on top of the tunic.
-export interface PeriodTrim {
-  // A vertical stripe pair down the front (clavus): the mark of rank.
-  clavus?: Material;
-  // A leather apron over the front of the tunic.
-  apron?: Material;
-  // The amulet of a free-born child.
-  bulla?: Material;
-  // A wide belt worn without a tunic (the gladiator's balteus).
-  loinBelt?: Material;
-  greaves?: Material;
-  // A sleeve of leather and metal on one arm (manica), a plate over one shoulder (galerus).
-  armGuard?: Material;
-  shoulderGuard?: Material;
-  // Hobnailed army sandals with straps up the shin.
-  caligae?: boolean;
-}
 
 const leather = "#7a4f2e", bronze = "#a9824a", linen = "#efe3c4";
 const robe = (top: Material, hem: number, extra: Partial<Cut> = {}): Cut => ({ top, skirt: top, hem, sandals: true, ...extra });

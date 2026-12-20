@@ -5,36 +5,10 @@ import type { OutfitId } from "@noopolis/model";
 import type { Material, MeshSink, Posture } from "./city-mesh.ts";
 import type { Point } from "../layout/index.ts";
 import { shell } from "./robot-body-geometry.ts";
-import { drawPeriodHeadwear, drawPeriodTrim, periodCuts, type PeriodHeadwear, type PeriodTrim } from "./robot-garments-period.ts";
+import { drawPeriodHeadwear, drawPeriodTrim, periodCuts, type PeriodHeadwear } from "./robot-garments-period.ts";
+import type { Cut } from "./robot-garment-types.ts";
 
-// What one outfit wears. Colours are the cloth's own; clothes are not tinted by the robot's enamel.
-export interface Cut {
-  // Upper body: a close shirt or tunic, and whether its sleeves reach the wrist.
-  top?: Material;
-  long?: boolean;
-  // Below the waist: a hem at this height (knee .24, ankle .07) for tunics, robes and gowns, or trousers.
-  skirt?: Material;
-  hem?: number;
-  trousers?: Material;
-  // Trousers cut above the knee.
-  shorts?: boolean;
-  belt?: Material;
-  // A toga's sash from the left shoulder across the chest, a drape over the left arm and an optional border.
-  toga?: Material;
-  border?: Material;
-  // A mantle over the shoulders and back (palla, cloak), falling to this height.
-  mantle?: Material;
-  mantleHem?: number;
-  // A shirt front and tie, a collar band, a badge.
-  shirt?: Material;
-  tie?: Material;
-  collar?: Material;
-  badge?: Material;
-  sandals?: boolean;
-  bucket?: boolean;
-  // Trims of Roman dress of the period (robot-garments-period.ts).
-  period?: PeriodTrim;
-}
+export type { Cut, PeriodTrim } from "./robot-garment-types.ts";
 
 const leather = "#7a4f2e", linen = "#efe3c4", wool = "#e9e1cc";
 const cuts: Readonly<Record<OutfitId, Cut>> = {

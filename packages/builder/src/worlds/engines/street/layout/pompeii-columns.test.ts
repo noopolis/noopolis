@@ -39,6 +39,21 @@ test("every record names its source and its doubt, and an attested one cites Mau
   for (const row of buildingTypeOrders) assert.ok(row.orders.length && row.basis, row.type);
 });
 
+test("records name what Mau does not give or what AD 79 changed: Isis, Basilica and Fortuna are reconstructed, Apollo's recast capitals are recorded", () => {
+  const find = (landmark: string, space?: string) => columnRecords.find((r) => r.landmark === landmark && (!space || r.space === space))!;
+  const isis = find("pompeii/temple-of-isis"), basilica = find("pompeii/basilica"), fortuna = find("pompeii/fortuna"), court = find("pompeii/temple-of-apollo", "temenos court");
+  assert.equal(isis.status, "reconstructed");
+  assert.match(isis.uncertainty, /Corinthian capitals/);
+  assert.equal(basilica.status, "reconstructed");
+  assert.match(basilica.uncertainty, /big columns/);
+  assert.equal(fortuna.status, "reconstructed");
+  assert.match(fortuna.repairs, /AD 63/);
+  assert.match(fortuna.repairs, /not been rebuilt/);
+  assert.equal(court.status, "attested");
+  assert.match(court.uncertainty, /Choice recorded/);
+  assert.match(court.uncertainty, /Corinthian/);
+});
+
 test("the Faun houses its orders as Mau gives them: Tuscan atrium, Corinthian tetrastyle, Ionic then Doric peristyle", () => {
   assert.equal(houseColumnOrder("faun", "7", "atrium", true), "corinthian");
   assert.equal(houseColumnOrder("faun", "36", "peristyle", false), "ionic");

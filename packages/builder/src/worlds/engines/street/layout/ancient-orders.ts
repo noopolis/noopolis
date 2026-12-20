@@ -2,12 +2,13 @@
 // Shared across ancient Mediterranean cities; callers pass all material colours through AncientLook.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, landmarkFrame, lathe, type LandmarkFrame } from "./city-landmark-kit.ts";
+import type { AncientOrder } from "./ancient-order-type.ts";
 import { drawStyledColumn } from "./ancient-column-draw.ts";
 import { columnLook, noteColumn } from "./ancient-column-style.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
-export type AncientOrder = "tuscan" | "doric" | "ionic" | "corinthian";
+export type { AncientOrder } from "./ancient-order-type.ts";
 
 export interface AncientLook {
   wall: string;

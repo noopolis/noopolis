@@ -4,7 +4,7 @@
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, lathe } from "./city-landmark-kit.ts";
 import { fineCollector, plainColumns, taper, type ColumnLook } from "./ancient-column-style.ts";
-import type { AncientOrder } from "./ancient-orders.ts";
+import type { AncientOrder } from "./ancient-order-type.ts";
 
 const TAU = Math.PI * 2;
 

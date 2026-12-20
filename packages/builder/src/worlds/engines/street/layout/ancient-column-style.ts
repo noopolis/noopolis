@@ -2,7 +2,7 @@
 // third, Vitruvian proportions). Outside a scope ancientColumn is unchanged, so only the cities that open one
 // (Pompeii) change; Rome and Athens draw as before. A recorder lets a test list the orders a building really draws.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
-import type { AncientOrder } from "./ancient-orders.ts";
+import type { AncientOrder } from "./ancient-order-type.ts";
 
 /** How one column is dressed. Every field has a default from the order (see columnLook). */
 export interface ColumnLook {
