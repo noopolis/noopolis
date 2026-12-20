@@ -21,6 +21,11 @@ export function untexturedBase(id: "custom/man" | "custom/woman"): Promise<Perso
 
 /** A committed character file (`characters/<file>`), parsed without its pictures. */
 export async function untexturedCharacter(file: string): Promise<PersonCharacter> {
+  return parsePersonGlb(await untexturedBytes(file));
+}
+
+/** A committed character file's bytes with its pictures left out, as a character source would hand them over. */
+export async function untexturedBytes(file: string): Promise<Uint8Array> {
   const bytes = new Uint8Array(await readFile(new URL(`characters/${file}`, import.meta.url)));
   const doc = glbJson(bytes) as ReturnType<typeof glbJson> & { materials?: Record<string, unknown>[] };
   for (const key of ["textures", "images", "samplers"]) Reflect.deleteProperty(doc, key);
@@ -36,7 +41,7 @@ export async function untexturedCharacter(file: string): Promise<PersonCharacter
   out.set(bytes.subarray(0, 12));
   view.setUint32(8, out.length, true); view.setUint32(12, padded.length, true); view.setUint32(16, 0x4e4f534a, true);
   out.set(padded, 20); out.set(rest, 20 + padded.length);
-  return parsePersonGlb(out);
+  return out;
 }
 
 /** A standing pose of a person look's skin (its rest and measures, as the live look has them): `step` and `passing`
