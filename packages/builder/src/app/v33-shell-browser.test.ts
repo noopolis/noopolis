@@ -260,12 +260,15 @@ describe.skipIf(!driver)("V33 World frame", () => {
         await menu.getByText(label, { exact: true }).waitFor();
       await page.keyboard.press("Escape");
 
-      // An open interior keeps its HUD: trends, chat, the floor stepper, closing the interior and the world modes.
-      await page.getByRole("button", { name: "Trends", exact: true }).waitFor();
+      // An open interior keeps compact controls (chat, floor stepper, close) and hides obsolete overview clutter;
+      // Edit world and Live trends remain reachable through Build and Measure.
+      assert.equal(await page.locator(".world-hud .world-kpis-block").isVisible(), false, "no automatic overview KPIs inside interior");
       await page.locator(".world-hud-chat-btn").waitFor({ state: "visible" });
       await page.locator(".floor-stepper").waitFor({ state: "visible" });
       await page.locator("button[data-close-interior]").waitFor({ state: "visible" });
-      await page.locator('[data-action="world-mode"][data-id="edit"]').click();
+      await page.locator('[data-v33-tool="build"]').click();
+      await page.locator('.v33-tool-dock-build [data-build-category="systems"]').click();
+      await page.locator('[data-sys-card="transit"]').click();
       await page.locator(".world-builder-drawer").waitFor({ state: "visible" });
       await page.locator(".world-hud-place-grid").waitFor({ state: "visible" });
       await page.locator('[data-action="world-mode"][data-id="live"]').click();

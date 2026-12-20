@@ -251,6 +251,64 @@
   :has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden])),
   [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
 
+/* Normal interior or place view (not Trends, not Edit world, not a building world): keep compact navigation, Chat,
+   floor stepper, close/place controls and any follow pill; hide the obsolete world overview clutter. */
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) :is(
+  .world-card > p,
+  .world-kpis-block,
+  .world-hud-settings-btn,
+  .v33-hud-expand
+),
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) > :is(
+  .world-hud-actions,
+  .city-toolbar
+) {
+  display: none;
+}
+/* Desktop and tablet: breadcrumb already names the open place, so drop the duplicate title and keep footer controls on one row. */
+@media (min-width: 621px) {
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .orbit-path:not([hidden])):not(
+    :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]
+  ) .world-card .canvas-heading {
+    display: none;
+  }
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .orbit-path:not([hidden])):not(
+    :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]
+  ) .world-card:not(:has(.world-hud-chat-btn:not([hidden]))) {
+    display: none;
+  }
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .world-card {
+    padding: 0; border: 0; background: transparent;
+  }
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .world-hud-footer {
+    flex-flow: row wrap; align-items: center; padding-top: 0; border-top: 0; gap: var(--space-2);
+  }
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .floor-stepper {
+    flex: 1 1 auto; min-width: 140px;
+  }
+  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
+    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
+  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .street-interior-close {
+    flex: none; width: auto;
+  }
+}
+
 /* Minimap: 182px wide at the bottom left, the map credit across its top. The camera row, the layers and the full
    credit open above it on hover or focus; a world without a minimap keeps them as the card itself. */
 .shell[data-page="map"] .map-stage { --map-dock-width: var(--w33-side); --map-dock-inset: var(--w33-edge); }
