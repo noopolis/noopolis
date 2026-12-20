@@ -18,9 +18,12 @@ export function useClockLift(): void {
         if (dock && typeof ResizeObserver !== "undefined") {
           watching = new ResizeObserver(apply);
           watching.observe(dock);
+          for (const child of dock.children) watching.observe(child);
         }
       }
-      if (dock) root.style.setProperty("--v33-clock-lift", Math.max(0, Math.round(window.innerHeight - dock.getBoundingClientRect().top)) + "px");
+      // The dock can be taller than what it shows (its box runs up the pane), so measure the panel and bar themselves.
+      const top = dock ? Math.min(...[...dock.children].map((child) => child.getBoundingClientRect()).filter((box) => box.height > 0).map((box) => box.top), window.innerHeight) : null;
+      if (top !== null) root.style.setProperty("--v33-clock-lift", Math.max(0, Math.round(window.innerHeight - top)) + "px");
       else root.style.removeProperty("--v33-clock-lift");
     };
     const mutations = new MutationObserver(apply);

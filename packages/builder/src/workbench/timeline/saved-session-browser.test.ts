@@ -39,9 +39,7 @@ async function screenshot(page: Page, name: string) {
 }
 async function inspect(page: Page, name: string) {
   const dock = page.locator(".live-dock");
-  // A reopened project restores its person sheet, which covers the Session panel's column: close it first.
-  const restored = page.locator("#inspector[data-entity]");
-  if (await restored.isVisible()) { await restored.getByRole("button", { name: "Close inspector" }).first().click(); await restored.waitFor({ state: "hidden" }); }
+  // A reopened project restores its person sheet; the Session panel opens beside it and stays operable.
   await dock.locator(".live-clock").first().click();
   const panel = page.getByRole("region", { name: "Session activity" });
   const feed = await panel.getByLabel("Activity feed").innerText();

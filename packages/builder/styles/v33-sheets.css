@@ -313,6 +313,19 @@ button.v33-spec-row:hover { background: var(--soft); }
   .shell[data-page="map"] .live-dock[data-open] > .live-panel { background: linear-gradient(var(--surface-panel) calc(100% - 84px), var(--v33-join)) !important; backdrop-filter: none; }
 }
 
+/* On desktop the Session panel grows up from the clock at the right edge, where a Person or Place sheet docks. The sheet
+   ends above the open panel (useClockLift), so the panel's Close and tabs stay visible and no focus lands under the sheet;
+   the sheet's own body scrolls. */
+@media (min-width: 601px) {
+  :root[style*="--v33-clock-lift"] .shell .inspector.v33-sheet:is([data-v33-sheet="person"], [data-v33-sheet="place"]) {
+    max-height: calc(100dvh - var(--v33-clock-lift) - var(--header-height, 48px) - var(--float-inset) - var(--space-2));
+  }
+  /* A long Feed would fill the whole column, so beside a sheet the panel takes at most half of it and scrolls inside. */
+  .shell.inspect-open[data-page="map"]:has(#inspector:is([data-v33-sheet="person"], [data-v33-sheet="place"])) .live-dock[data-open] > .live-panel {
+    max-height: 50dvh;
+  }
+}
+
 /* Following someone on a phone puts the camera shots in the bottom strip: the map credit keeps the strip's start, in
    two short lines, and the shots start after it, so it never covers a shot button. */
 @media (max-width: 600px) {
