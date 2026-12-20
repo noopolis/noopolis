@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { ancientForecast, dayOf, lastAt, modernForecast, sunriseReading, type WeatherObservation } from "@noopolis/model";
+import { amsterdamOffset, ancientForecast, dayOf, lastAt, modernForecast, sunriseReading, sunTimes, type WeatherObservation } from "@noopolis/model";
 import { registryWorld } from "../../simulation/catalog/index.ts";
 import { ForecastLog, skyNote } from "./forecast-log.ts";
 import { forecastDay, headline, isWait, weatherDayOfYear } from "./forecast-products.ts";
@@ -11,14 +11,20 @@ import { serviceCards } from "./systems-panel-model.ts";
 // Real KNMI Schiphol readings of 13 October 2025 (the model's held-out year), sent as the live sky events a run sends:
 // wind as a level of 14 m/s, direction the wind blows toward, rain in mm/h, and the daylight level.
 const csv = readFileSync(new URL("../../../../model/src/forecast/knmi-240-2025.csv", import.meta.url), "utf8");
-const oct13 = dayOf(2025, 10, 13);
-const real: WeatherObservation[] = csv.trim().split("\n").slice(1).map((line) => line.split(",")).filter((c) => Number(c[0]) === oct13).map((c) => ({
-  day: oct13, minute: Number(c[1]), cloud: Number(c[2]) / 8, from: c[3] ? Number(c[3]) : Number.NaN, wind: Number(c[4]) / 10,
+const readingsOf = (day: number): WeatherObservation[] => csv.trim().split("\n").slice(1).map((line) => line.split(",")).filter((c) => Number(c[0]) === day).map((c) => ({
+  day, minute: Number(c[1]), cloud: Number(c[2]) / 8, from: c[3] ? Number(c[3]) : Number.NaN, wind: Number(c[4]) / 10,
   humidity: Number(c[5]) / 100, temperature: Number(c[6]) / 10, precip: Number(c[7]) / 10,
 }));
-const SUNRISE = 482, DUSK = 1133;
-const note = (r: WeatherObservation, day = 0): unknown => ({
-  projectId: "p", tick: r.minute, moment: { day, minute: r.minute }, light: r.minute >= SUNRISE && r.minute < DUSK ? 0.9 : 0.1,
+// Schiphol's real sunrise and sunset that day, in local minutes.
+const sun = (day: number): [number, number] => {
+  const t = sunTimes(day, 52.3, 4.77) ?? assert.fail("sun"), at = amsterdamOffset(day) * 60;
+  return [t.rise + at, t.set + at];
+};
+const oct13 = dayOf(2025, 10, 13);
+const real = readingsOf(oct13);
+const [SUNRISE, DUSK] = sun(oct13);
+const note = (r: WeatherObservation, day = 0, [rise, set] = [SUNRISE, DUSK]): unknown => ({
+  projectId: "p", tick: r.minute, moment: { day, minute: r.minute }, light: r.minute >= rise && r.minute < set ? 0.9 : 0.1,
   weather: { cloud: r.cloud, wind: r.wind / 14, direction: Number.isNaN(r.from) ? 0 : (r.from + 180) % 360, rain: 0, precip: r.precip, humidity: r.humidity, temperature: r.temperature },
 });
 const logUntil = (minute: number, readings = real): ForecastLog => {
@@ -46,6 +52,22 @@ test("the weather office reports a real day as the model reads it, and waits for
   assert.equal(evening.rainAt, null);
   assert.equal(evening.verdict?.sentence, "Both reports fit this day. One day cannot validate a probability.");
   assert.equal(headline(evening.modern ?? assert.fail("bulletin")), "A dry afternoon ahead");
+});
+
+test("a real wet day, 1 November 2025: both reports call rain, it comes at 12:00 and the newsroom leads with it", () => {
+  const nov1 = dayOf(2025, 11, 1), wet = readingsOf(nov1), light = sun(nov1), doy = nov1 - dayOf(2025, 1, 1);
+  const log = new ForecastLog();
+  for (const r of wet) log.ingest(skyNote(note(r, 0, light)) ?? assert.fail("note"));
+  const day = forecastDay(amsterdam, log, doy);
+  assert.ok(!isWait(day));
+  assert.equal(day.date, "1 Nov");
+  assert.deepEqual(day.modern, modernForecast(wet, doy));
+  assert.equal(day.ancient?.call, "likely");
+  assert.equal(day.rainAt, 720, "the first observed rain after the 11:00 issue");
+  assert.equal(headline(day.modern ?? assert.fail("bulletin")), "Rain likely this afternoon");
+  assert.ok(day.closed && day.verdict, "the day closes at the real dusk");
+  assert.deepEqual(day.modern?.chances.map((c) => Math.round(c.chance * 100)), [62, 52, 48, 43, 40, 42]);
+  assert.equal(day.verdict.sentence, "Both reports fit this day. One day cannot validate a probability.");
 });
 
 test("a jump over 10:45 leaves no bulletin and says why; nothing is filled in", () => {

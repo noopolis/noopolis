@@ -68,7 +68,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
       case "weather": {
         const m = day?.modern, now = day && m ? day : null;
         const at = now ? log.day(now.day).readings.filter((r) => r.minute <= (m?.readAt ?? 0)).at(-1) : undefined;
-        return { title: "Weather service", subtitle: day ? `${dated(day)} · ${day.closed ? "Replay" : "Live"}` : "Modern method", cta: { label: "Preview bulletin", icon: "document", go: "forecast" }, body: <>
+        return { title: "Weather service", subtitle: day ? `${dated(day)} · ${day.closed ? "Day closed" : "Live"}` : "Modern method", cta: { label: "Preview bulletin", icon: "document", go: "forecast" }, body: <>
           {methods}
           {at && <Stations readings={[{ label: "Air", value: `${Math.round(at.temperature)}°` }, { label: "Humidity", value: percent(at.humidity) }, { label: "Cloud", value: `${Math.round(at.cloud * 8)}/8` }]} />}
           <Row id="inputs" name="Inputs" value="Cloud, humidity, wind and rain" />
@@ -80,7 +80,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
       }
       case "ancient": {
         const a = day?.ancient;
-        return { title: "Ancient weather", subtitle: day ? `${dated(day)} · ${day.closed ? "Replay" : "Live"}` : "Wind vane and sky log", cta: { label: "Read town announcement", icon: "document", go: "announcer" }, body: <>
+        return { title: "Ancient weather", subtitle: day ? `${dated(day)} · ${day.closed ? "Day closed" : "Live"}` : "Wind vane and sky log", cta: { label: "Read town announcement", icon: "document", go: "announcer" }, body: <>
           {methods}
           {a && day && <Vane from={lastFrom(log, day)} wind={a.wind} sky={a.sky} />}
           <Row id="inputs" name="Inputs" value="Wind vane + sky log" />
@@ -114,7 +114,7 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
       }
       case "announcer": {
         const a = day?.ancient;
-        return { title: "Town announcer", subtitle: day ? `${dated(day)} · ${day.closed ? "Observer replay" : "Live"}` : "Noon", cta: { label: "Compare forecasts", icon: "layers", go: "comparison" }, body: wait ?? (a && day ? <>
+        return { title: "Town announcer", subtitle: day ? `${dated(day)} · ${day.closed ? "Day closed" : "Live"}` : "Noon", cta: { label: "Compare forecasts", icon: "layers", go: "comparison" }, body: wait ?? (a && day ? <>
           <Vane from={lastFrom(log, day)} wind={a.wind} sky={a.sky} />
           <Quote text={`“${a.quote}”`} note="Town announcer · Noon · Ancient method" />
           <Row id="earlier" name="Earlier reading" value={a.earlier} />
