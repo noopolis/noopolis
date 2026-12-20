@@ -150,6 +150,10 @@ what the other folders use; when a new caller needs a file the facade does not l
   by the scene's sun and sky. Until it loads, and wherever it cannot, the look draws as before. The pane's
   `data-drawn-characters` counts the people drawn as characters. `person-glb-stage-test-support.ts` draws each posture
   as the look and as its character side by side, for tuning the rig.
+  The custom man's jacket carries unnamed, numbered morph targets that `person-glb-correctives.ts` drives from his upper
+  arms, for that exact build only (a fingerprint of the targets); its fit file `characters/custom-man-correctives.json`
+  is written again by `person-glb-correctives.test.ts` run with `NOOPOLIS_UPDATE_CORRECTIVES=1` (or set to a fit's
+  JSON path) after the model changes, and any other model draws as plain skinning.
 - Room fixtures (kitchens, bathrooms, beds, sofas, desks, cafe tables, stair parts) are the authored interior kit
   (`blender/build_interiors.py`): `shared/three/interiors/{near,far}.glb`, loaded lazily when a cutaway opens, and
   each fixture's sheet in `shared/layout/interior-kit.json`, which layout reads without the models. Furnishing records

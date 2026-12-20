@@ -1,9 +1,11 @@
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { customLook } from "@noopolis/model";
-import { drawnPositions, posedWearer, standingSkin, untexturedBase } from "./custom-layer-fit-test-support.ts";
+import { drawnPositions, posedWearer, standingSkin, untexturedBase, untexturedCharacter } from "./custom-layer-fit-test-support.ts";
 import { personRig } from "./person-glb-rig.ts";
-import { checkCorrectives, driveCorrectives, knownCorrectives, poseCorrectives, targetFingerprint, type CorrectiveSpec } from "./person-glb-correctives.ts";
+import { checkCorrectives, correctivesJson, driveCorrectives, knownCorrectives, poseCorrectives, targetFingerprint,
+  type CorrectiveSpec } from "./person-glb-correctives.ts";
 
 // Both upper arms pointing down their rest axis (-Y), and a mesh with one unnamed target an arm, the left keyed to its
 // arm swung 60 degrees ahead and the right to its arm swung 60 degrees back.
@@ -56,7 +58,7 @@ describe("pose correctives", () => {
       [bad(keys({ way: [0, 0, 0], target: 0 })), /direction/], [bad(keys({ way: [Number.NaN, -1, 0], target: 0 })), /direction/],
       [bad(keys({ way: [0, -2, 0], target: 0 })), /direction/], [bad(keys(key, key)), /twice/],
       [bad(keys({ ...key, target: 2 })), /target 2/], [bad(keys({ ...key, target: .5 })), /target/], [bad(keys({ ...key, target: 1 })), /target 1 twice/],
-      [bad([{ joint: "wrist.L" as "upperarm.L", keys: [key] }, right]), /joint/], [bad(keys()), /no keys/],
+      [bad([{ joint: "wrist.L", keys: [key] }, right]), /joint/], [bad(keys()), /no keys/],
       [bad([spec.drivers[0]!]), /no driver for upperarm.R/], [bad([right]), /no driver for upperarm.L/],
       [bad([...spec.drivers, { joint: "upperarm.L", keys: [{ ...key, target: 1 }] }]), /upperarm.L twice/],
     ] as const) {
@@ -74,10 +76,31 @@ describe("the custom man's jacket correctives", async () => {
 
   it("binds the committed model's jacket to its own version and moves it in a swing", () => {
     const wearer = posedWearer(base, look, { skin, step: 1, passing: 0 }), rig = personRig(wearer);
-    expect(targetFingerprint(jacketOf(wearer).geometry), "a stale table: rerun the corrective-table tool on the fit's spec")
+    expect(targetFingerprint(jacketOf(wearer).geometry), "a stale fit file: rerun with NOOPOLIS_UPDATE_CORRECTIVES=1")
       .toBe(knownCorrectives[0]!.version);
     expect(rig.correctives.map((d) => d.bone.name)).toEqual(["upperarmL", "upperarmR"]);
     expect(Math.max(...jacketOf(wearer).morphTargetInfluences!)).toBeGreaterThan(.5);
+  });
+
+  // NOOPOLIS_UPDATE_CORRECTIVES=1 restamps the committed fit file after the model changes; set to a fit's JSON path
+  // (mesh, width, drivers) it writes that fit instead. The same inputs always give the same bytes.
+  it("keeps a fit file stamped with the model's own version, written again byte for byte", async () => {
+    const file = new URL("characters/custom-man-correctives.json", import.meta.url), update = process.env.NOOPOLIS_UPDATE_CORRECTIVES;
+    const committed = await readFile(file, "utf8"), jacket = jacketOf(base.scene);
+    const fit = JSON.parse(update && update !== "1" ? await readFile(update, "utf8") : committed) as CorrectiveSpec;
+    const spec: CorrectiveSpec = { mesh: fit.mesh, version: targetFingerprint(jacket.geometry), width: fit.width, drivers: fit.drivers };
+    checkCorrectives(spec, jacket.morphTargetInfluences!.length);
+    if (update) await writeFile(file, correctivesJson(spec));
+    else expect(correctivesJson(spec), "a stale fit file: rerun with NOOPOLIS_UPDATE_CORRECTIVES=1").toBe(committed);
+    expect(committed).not.toMatch(/\d{4}-\d{2}-\d{2}|\/Users\/|\/home\/|[A-Z]:\\/);
+  });
+
+  it("drives no other committed character", async () => {
+    const files = (await readdir(new URL("characters/", import.meta.url))).filter((f) => f.endsWith(".glb") && f !== "custom-man.glb");
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
+      expect(personRig((await untexturedCharacter(file)).scene).correctives, file).toEqual([]);
+    }
   });
 
   it("draws every posed jacket vertex as plain skinning with its targets at rest, as an older loader does", () => {

@@ -15,8 +15,13 @@ import { personRig, poseRig } from "./person-glb-rig.ts";
 import { peopleMotion } from "./people-motion.ts";
 
 /** A committed customizable base, parsed without its pictures. */
-export async function untexturedBase(id: "custom/man" | "custom/woman"): Promise<PersonCharacter> {
-  const bytes = new Uint8Array(await readFile(new URL(`characters/${id.replace("/", "-")}.glb`, import.meta.url)));
+export function untexturedBase(id: "custom/man" | "custom/woman"): Promise<PersonCharacter> {
+  return untexturedCharacter(`${id.replace("/", "-")}.glb`);
+}
+
+/** A committed character file (`characters/<file>`), parsed without its pictures. */
+export async function untexturedCharacter(file: string): Promise<PersonCharacter> {
+  const bytes = new Uint8Array(await readFile(new URL(`characters/${file}`, import.meta.url)));
   const doc = glbJson(bytes) as ReturnType<typeof glbJson> & { materials?: Record<string, unknown>[] };
   for (const key of ["textures", "images", "samplers"]) Reflect.deleteProperty(doc, key);
   for (const m of doc.materials ?? []) {

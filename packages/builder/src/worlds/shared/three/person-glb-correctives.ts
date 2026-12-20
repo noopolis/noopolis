@@ -7,6 +7,7 @@
 // local turn). A key pulls by exp(-(angle / width)^2); the rest way pulls too but has no shape; a target's weight is
 // its pull over the sum of all pulls, or over 1 when that sum is under 1, so a pose far from every key fades to 0.
 import { Vector3, type Bone, type BufferGeometry, type Mesh, type Object3D } from "three";
+import customMan from "./characters/custom-man-correctives.json" with { type: "json" };
 
 // A unit direction [x, y, z]; checkCorrectives holds it to three finite numbers.
 type Way = readonly number[];
@@ -15,31 +16,23 @@ export interface CorrectiveSpec {
   mesh: string;
   version: string;
   width: number;
-  drivers: readonly { joint: "upperarm.L" | "upperarm.R"; keys: readonly { way: Way; target: number }[] }[];
+  // Upper arms only ("upperarm.L", "upperarm.R"); checkCorrectives rejects any other joint.
+  drivers: readonly { joint: string; keys: readonly { way: Way; target: number }[] }[];
 }
 
-// Written by the pilot's corrective-table tool from the fit's spec and the packed model; the test beside this file
-// fails when characters/custom-man.glb no longer matches it (a stale table).
-// <custom-man>
-// characters/custom-man.glb as packed on 2026-12-20: its jacket fitted 20 mm clear of the shirt, 7 keys an arm (width 0.2).
-export const knownCorrectives: readonly CorrectiveSpec[] = [{
-  mesh: "jacket", version: "14:76df2c35", width: .2,
-  drivers: [
-    { joint: "upperarm.L", keys: [
-      { way: [.324306, -.945903, -.009676], target: 0 }, { way: [.171844, -.738791, .651657], target: 1 },
-      { way: [.168772, -.983789, -.060628], target: 2 }, { way: [.143259, -.864082, .482534], target: 3 },
-      { way: [.310186, -.948757, .060368], target: 4 }, { way: [.163007, -.874294, .457208], target: 5 },
-      { way: [.324801, -.945733, -.009645], target: 6 }
-    ] },
-    { joint: "upperarm.R", keys: [
-      { way: [-.189352, -.909114, .371023], target: 7 }, { way: [-.168772, -.983789, -.060628], target: 8 },
-      { way: [-.171844, -.738791, .651657], target: 9 }, { way: [-.180097, -.976206, .120774], target: 10 },
-      { way: [-.119458, -.879807, .460075], target: 11 }, { way: [-.259257, -.957615, .125532], target: 12 },
-      { way: [-.139498, -.853322, .502376], target: 13 }
-    ] },
-  ],
-}];
-// </custom-man>
+// characters/custom-man.glb's jacket: the fit's keys (each a unit direction and a target) and the version of the
+// targets they were fitted to. The test beside this file fails when either changes without the other, and with
+// NOOPOLIS_UPDATE_CORRECTIVES set it writes the file again from the fit and the packed model (correctivesJson).
+export const knownCorrectives: readonly CorrectiveSpec[] = [customMan];
+
+/** A spec as its file holds it: directions to six decimals, one key a line, so a regeneration is byte-identical. */
+export function correctivesJson(spec: CorrectiveSpec): string {
+  const round = (x: number) => Math.round(x * 1e6) / 1e6 || 0;
+  const drivers = spec.drivers.map((d) => `    { "joint": ${JSON.stringify(d.joint)}, "keys": [\n${d.keys.map((k) =>
+    `      { "way": ${JSON.stringify(k.way.map(round))}, "target": ${k.target} }`).join(",\n")}\n    ] }`);
+  return `{\n  "mesh": ${JSON.stringify(spec.mesh)},\n  "version": ${JSON.stringify(spec.version)},\n  "width": ${round(spec.width)},\n` +
+    `  "drivers": [\n${drivers.join(",\n")}\n  ]\n}\n`;
+}
 
 const elbow: Readonly<Record<string, string>> = { "upperarm.L": "lowerarm.L", "upperarm.R": "lowerarm.R" };
 const bits = new Float32Array(1), word = new Uint32Array(bits.buffer);
