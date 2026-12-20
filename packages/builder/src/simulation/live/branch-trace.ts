@@ -136,8 +136,10 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
   const { place, staff, from, tickMinutes, door } = options;
   const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [], nearDoor: [],
     ...(door && { door: { tick: 0, points: [[...door]], source: "layout" as const } }) };
-  // Each person's last pose outdoors, so an arrival shows where the door they came through stands.
-  const outdoors = new Map<string, [number, number, number]>();
+  // Who stood outdoors at a known position on the last tick stepped, and that tick: an arrival shows where its door
+  // stands only from the entrant's own sample on the tick just before it. Someone absent from that frame, a tick
+  // skipped, a pose missing or not finite, or a person indoors leaves no sample, so no older position is ever reused.
+  let outdoors = new Map<string, [number, number, number]>(), sampled = -1;
   return {
     add(step) {
       const tick = step.frame.tick;
@@ -149,7 +151,7 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
         if (!actor) continue;
         if (event.kind === "presence.arrived" && inPlace(placeOf(event), place)) {
           if (tick > 0) out.arrivals.push({ tick, person: actor, staff: staff.has(actor) });
-          const pose = outdoors.get(actor);
+          const pose = sampled === tick - 1 ? outdoors.get(actor) : undefined;
           if (pose && out.door?.source !== "layout") {
             out.door ??= { tick, points: [], source: "entrants" };
             if (!out.door.points.some((point) => distance(point, pose) < DOOR_MERGE)) out.door.points.push(pose);
@@ -161,16 +163,16 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
         if (inPlace(goal.place, place)) out.goals.push(goal);
         if (tick >= from) out.cityGoals.push(goal);
       }
-      const points = out.door?.points;
+      const points = out.door?.points, seen = new Map<string, [number, number, number]>();
       for (const agent of step.frame.agents) {
         if (agent.place !== undefined || !agent.at) continue;
         if (tick >= from && points && onFoot(agent) && !staff.has(agent.id) && !inPlace(agent.to, place) && !inPlace(agent.from, place)
           && [agent.at, ...agent.trail ?? []].some((pose) => points.some((point) => atDoor(point, pose)))) out.nearDoor.push({ tick, person: agent.id });
-        // Only a pose with a known position can show where a door stands; an unknown one forgets any older pose too.
         const known = position(agent.at);
-        if (known) outdoors.set(agent.id, known);
-        else outdoors.delete(agent.id);
+        if (known) seen.set(agent.id, known);
       }
+      outdoors = seen;
+      sampled = tick;
       if (tick < from) return;
       if (tick === from) out.moment = momentDigest(step.frame);
       out.staffOnShift.push(step.frame.agents.filter((agent) => staff.has(agent.id) && inPlace(agent.place, place)).map((agent) => agent.id).sort());

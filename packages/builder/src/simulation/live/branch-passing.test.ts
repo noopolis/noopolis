@@ -13,9 +13,9 @@ const at = (tick: number, agents: FrameAgent[], arrived: string[] = []): LiveSte
   events: arrived.map((actor) => ({ kind: "presence.arrived", actor, target: "cafe", payload: { tick } })), actions: [], messages: [], actResults: [], done: false });
 const out = (id: string, x: number, extra: Partial<FrameAgent> = {}): FrameAgent => ({ id, at: [x, 0, 10, 0], ...extra });
 
-function run(steps: LiveStep[], door?: [number, number, number]) {
+function run(steps: LiveStep[], door?: [number, number, number], json = false) {
   const trace = traceArm({ place: "cafe", staff: new Set(["barista"]), from: 2, tickMinutes: 1, ...(door && { door }) });
-  for (const step of steps) trace.add(step);
+  for (const step of steps) trace.add(json ? JSON.parse(JSON.stringify(step)) as LiveStep : step);
   return trace.trace();
 }
 
@@ -106,4 +106,30 @@ test("an unknown height, NaN or null after JSON, never sets a door, never stands
   assert.deepEqual(passersBy(sent, sent.arrivals, 2, 3), { measured: false, reason: "where its door stands was recorded without a known position" }, "a stored door with a null height is not measured");
   assert.equal(layoutDoor({ places: { cafe: { at: 1 } }, walkNodes: [0, 0, 10, 10], walkHeights: JSON.parse(JSON.stringify([0, NaN])) as number[] }, "cafe"), undefined, "nor does a restored layout height");
   assert.equal(layoutDoor({ places: { cafe: { at: 0 } }, walkNodes: [0, 0], walkHeights: [0] }, "cafe")?.join(), "0,0,0", "a real zero height is ground level");
+});
+
+test("a door is inferred only from the entrant's own known outdoor sample on the tick just before they enter", () => {
+  const unknown = { measured: false, reason: "the layout gives this place no door and nobody has entered it yet, so where its door stands is not known" };
+  const enters = (before: LiveStep[], tick: number): LiveStep[] => [...before, at(tick, [{ id: "first", place: "cafe" }], ["first"]), at(tick + 1, [out("walker", 10)])];
+  const cases: [string, LiveStep[], number][] = [
+    ["a sample with no position at all", enters([at(0, [out("first", 10)]), at(1, [{ id: "first", to: "cafe" }])], 2), 2],
+    ["the entrant absent from the last frame", enters([at(0, [out("first", 10)]), at(1, [out("other", 40)])], 2), 2],
+    ["a skipped tick", enters([at(0, [out("first", 10)])], 2), 2],
+    ["an indoor sample last", enters([at(0, [out("first", 10)]), at(1, [{ id: "first", place: "home" }])], 2), 2],
+  ];
+  for (const json of [false, true]) for (const [name, steps, fork] of cases) {
+    const t = run(steps, undefined, json);
+    assert.equal(t.door, undefined, name + (json ? " after JSON" : ""));
+    assert.deepEqual(passersBy(t, t.arrivals, fork, fork + 2), unknown, name);
+  }
+  for (const json of [false, true]) {
+    // A later entry from a known sample sets the door; the failed one before it leaves no trace.
+    const later = run([at(0, [out("first", 10)]), at(1, [{ id: "first", to: "cafe" }]), at(2, [{ id: "first", place: "cafe" }, out("second", 30, { to: "cafe" })], ["first"]),
+      at(3, [{ id: "second", place: "cafe" }], ["second"]), at(4, [out("walker", 31)])], undefined, json);
+    assert.deepEqual(later.door, { tick: 3, points: [[30, 0, 10]], source: "entrants" });
+    assert.deepEqual(passersBy(later, later.arrivals, 3, 5), { measured: true, passers: ["walker"], entrants: ["second"], doors: 1, door: "entrants" });
+    // A mapped door stays the door whatever an entrant's samples hold.
+    const mapped = run([at(0, [out("first", 10)]), at(1, [{ id: "first", to: "cafe" }]), at(2, [{ id: "first", place: "cafe" }, out("walker", 11)], ["first"])], [10, 0, 10], json);
+    assert.deepEqual(passersBy(mapped, mapped.arrivals, 2, 3), { measured: true, passers: ["walker"], entrants: ["first"], doors: 1, door: "layout" });
+  }
 });
