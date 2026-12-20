@@ -49,11 +49,15 @@ export function ProjectArt({ project, picks }: { project: Society; picks: Readon
   return cover ? <CoverArt src={coverUrl(cover)} /> : <KindArt kind={art ?? projectKindOf(project).name.toLowerCase()} />;
 }
 
-/** A saved project's card, which opens it. */
-export const SavedCard = ({ project, active, picks }: { project: Society; active: boolean; picks: ReadonlySet<string> }): React.JSX.Element => (
-  <HomeCard data-action="open-society" data-id={project.id} aria-label={"Open " + project.name} aria-current={active ? "true" : undefined}
-    art={<ProjectArt project={project} picks={picks} />} title={project.name} line={projectLine(project)} />
-);
+/** A saved project's card, which opens it. A large world takes a while to open, so the card says so once pressed. */
+export function SavedCard({ project, active, picks }: { project: Society; active: boolean; picks: ReadonlySet<string> }): React.JSX.Element {
+  const [opening, setOpening] = React.useState(false);
+  return (
+    <HomeCard data-action="open-society" data-id={project.id} aria-label={"Open " + project.name} aria-current={active ? "true" : undefined}
+      aria-busy={opening || undefined} onClick={() => setOpening(true)}
+      art={<ProjectArt project={project} picks={picks} />} title={project.name} line={opening ? "Opening project…" : projectLine(project)} />
+  );
+}
 
 /** Our picks as cards that start a copy in one click. */
 export const pickCards = (limit?: number): React.JSX.Element[] => homePicks().slice(0, limit).map((pick) => (

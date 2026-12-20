@@ -39,6 +39,9 @@ async function screenshot(page: Page, name: string) {
 }
 async function inspect(page: Page, name: string) {
   const dock = page.locator(".live-dock");
+  // A reopened project restores its person sheet, which covers the Session panel's column: close it first.
+  const restored = page.locator("#inspector[data-entity]");
+  if (await restored.isVisible()) { await restored.getByRole("button", { name: "Close inspector" }).first().click(); await restored.waitFor({ state: "hidden" }); }
   await dock.locator(".live-clock").first().click();
   const panel = page.getByRole("region", { name: "Session activity" });
   const feed = await panel.getByLabel("Activity feed").innerText();
@@ -52,7 +55,9 @@ async function inspect(page: Page, name: string) {
   await holding.getByText("160", { exact: true }).waitFor();
   const profile = await inspector.locator(".pov-now").innerText();
   const history = await inspector.locator(".pov-timeline").innerText();
-  if (await panel.isVisible()) await page.getByRole("button", { name: "Close session panel" }).click();
+  // V33 opens the person sheet over the Session panel, covering its Close: the clock that opened it closes it.
+  if (await panel.isVisible()) await dock.locator(".live-clock").first().click();
+  await panel.waitFor({ state: "hidden" });
   await dock.getByRole("button", { name: "Show full timeline" }).click();
   const drawer = page.getByRole("region", { name: "Expanded timeline" });
   const timeline = await drawer.locator(".tl-tracks-col").innerHTML();
@@ -74,7 +79,12 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   const world = origin ? new URL("canvas?project=berlin-corner", origin).href : home + "?page=canvas&project=berlin-corner";
   await openWithWorkspace(page, world, { ...emptyWorkspace(), active: town.id, societies: [town] });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 8);
-  await page.getByRole("button", { name: "Edit world", exact: true }).click();
+  // V33 keeps the world card hidden at rest; Edit world is an intervention in Measure, Systems.
+  await page.locator('[data-v33-tool="measure"]').click();
+  await page.locator('[data-measure="systems"]').click();
+  await page.locator('.v33-systems-panel [data-sys-card="interventions"]').click();
+  await page.locator('.v33-systems-panel [data-sys-field="edit-world"]').click();
+  await page.locator('.world-hud[data-world-mode="edit"]').waitFor();
   const clock = page.locator('.live-dock[aria-busy="false"]');
   await clock.getByRole("button", { name: "Play live simulation" }).waitFor();
   const editTick = await clock.getAttribute("data-live-tick");
@@ -104,7 +114,7 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   await page.close();
   page = await context.newPage();
   await page.goto(home);
-  const saved = page.locator('.recent-project[data-id="berlin-corner"]').first();
+  const saved = page.locator('.v33h-card[data-action="open-society"][data-id="berlin-corner"]').first();
   await saved.evaluate(el => new MutationObserver(() => {
     if (el.textContent?.includes("Opening project")) sessionStorage.setItem("saw-opening", "yes");
   }).observe(el, { subtree: true, childList: true, characterData: true }));
