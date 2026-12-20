@@ -3,7 +3,7 @@
 // rig posed from a standing look's bone matrices as the live layer poses it (person-glb-layer.ts), every vertex
 // skinned by three.js, then the meshes drawn into a small software depth buffer to count what each camera sees.
 import { readFile } from "node:fs/promises";
-import { Box3, PerspectiveCamera, Quaternion, Ray, SkinnedMesh, Vector3, type Object3D } from "three";
+import { Box3, BufferAttribute, PerspectiveCamera, Quaternion, Ray, SkinnedMesh, Vector3, type Object3D } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { CustomLook } from "@noopolis/model";
 import { restLegLength, rigTargets, type MeshSkin } from "../layout/index.ts";
@@ -82,11 +82,14 @@ export function drawnPositions(mesh: SkinnedMesh): Float32Array {
 }
 
 /** Faces of `inner` on the arm (upper arm weight `share` or more) that `outer` covers at rest: the line out along
- * the face's normal meets `outer` within `reach`. Read from the base itself, unposed. */
+ * the face's normal meets `outer` within `reach`. Read from the base itself, unposed, as drawn (so a part bound in
+ * another pose is read where it draws at rest). */
 export function coveredArmFaces(base: Object3D, inner: string, outer: string, share = .1, reach = .07): Set<number> {
+  base.updateMatrixWorld(true);
   const im = skinned(base, inner), om = skinned(base, outer), names = im.skeleton.bones.map((b) => b.name);
   const arm = new Set(["upperarmL", "upperarmR"].map((n) => names.indexOf(n)));
-  const ip = im.geometry.getAttribute("position"), ii = im.geometry.getIndex(), op = om.geometry.getAttribute("position"), oi = om.geometry.getIndex();
+  const drawn = (mesh: SkinnedMesh) => new BufferAttribute(drawnPositions(mesh), 3);
+  const ip = drawn(im), ii = im.geometry.getIndex(), op = drawn(om), oi = om.geometry.getIndex();
   const si = im.geometry.getAttribute("skinIndex"), sw = im.geometry.getAttribute("skinWeight");
   if (!ii || !oi) throw new Error("indexed garments expected");
   const armWeight = (v: number): number => {
@@ -164,7 +167,7 @@ export function seenFaces(scene: Object3D, meshes: readonly string[], part: stri
   return seen;
 }
 
-const welded = (mesh: SkinnedMesh): { at: (v: number) => number; faces: number[][]; pos: (v: number) => Vector3 } => {
+const welded = (mesh: SkinnedMesh): { faces: number[][] } => {
   const p = mesh.geometry.getAttribute("position"), index = mesh.geometry.getIndex(), ids = new Map<string, number>(), rep: number[] = [];
   if (!index) throw new Error("indexed garments expected");
   for (let v = 0; v < p.count; v++) {
@@ -173,13 +176,16 @@ const welded = (mesh: SkinnedMesh): { at: (v: number) => number; faces: number[]
     rep.push(ids.get(key)!);
   }
   const faces = Array.from({ length: index.count / 3 }, (_, t) => [0, 1, 2].map((k) => rep[index.getX(t * 3 + k)]!));
-  return { at: (v) => rep[v]!, faces, pos: (v) => new Vector3().fromBufferAttribute(p, v) };
+  return { faces };
 };
 
 /** Open edges of a garment (on one face only, coincident vertices taken as one) that lie at the armholes: between
- * 0.15 and 0.3 m to either side of the middle and 1.2 to 1.5 m up, where the neck, hem and cuff openings are not. */
+ * 0.15 and 0.3 m to either side of the middle and 1.2 to 1.5 m up as drawn at rest, where the neck, hem and cuff
+ * openings are not. */
 export function armholeOpenEdges(base: Object3D, name: string): number {
-  const { faces, pos } = welded(skinned(base, name)), count = new Map<string, number>();
+  base.updateMatrixWorld(true);
+  const mesh = skinned(base, name), at = drawnPositions(mesh), { faces } = welded(mesh), count = new Map<string, number>();
+  const pos = (v: number) => new Vector3().fromArray(at, v * 3);
   for (const f of faces) for (const [a, b] of [[f[0]!, f[1]!], [f[1]!, f[2]!], [f[2]!, f[0]!]] as const) {
     const key = a < b ? `${a} ${b}` : `${b} ${a}`;
     count.set(key, (count.get(key) ?? 0) + 1);
