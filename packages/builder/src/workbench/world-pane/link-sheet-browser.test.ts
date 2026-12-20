@@ -41,29 +41,26 @@ async function leaveBuild(page: Page): Promise<void> {
   await page.locator(".v33-tool-dock-build").waitFor({ state: "detached" });
 }
 
-// The link receipts the Events console lists for this session, once it has read the session through tick `through`.
+// The link rules the Events console lists for this session, as `<rule id>@<tick>`, once it has read the session's
+// record through tick `through`: receipts (`t<sender tick>`) and hand-backs to local weather (`local_<cause>_r<tick>`).
 async function receipts(page: Page, through: number): Promise<string[]> {
   await page.getByRole("button", { name: "Show events console" }).click();
   const events = page.locator("[data-events-console]");
   await events.waitFor({ state: "visible" });
-  // Rows are in tick order and drawn only in view: the last one, scrolled to, carries the latest tick read.
-  await page.waitForFunction((tick) => {
-    const list = document.querySelector<HTMLElement>("[data-events-console] .ev-list");
-    if (!list) return false;
-    list.scrollTop = list.scrollHeight;
-    const labels = [...list.querySelectorAll(".ev-tick small")].map((el) => Number(el.textContent?.slice(1)) - 1);
-    return labels.length > 0 && Math.max(...labels) >= tick;
-  }, through, { timeout: 240_000, polling: 250 });
+  await page.waitForFunction((tick) => Number(document.querySelector("[data-events-console]")?.getAttribute("data-read-tick")) >= tick,
+    through, { timeout: 240_000, polling: 250 });
   // The search filters after a pause in typing: wait until every row drawn matches, then until the list is whole again.
   const texts = (): string[] => [...document.querySelectorAll("[data-events-console] .ev-row .ev-text")].map((el) => el.textContent ?? "");
   await events.getByRole("searchbox", { name: "Search events" }).fill("link w");
   await page.waitForFunction(`(${texts.toString()})().every((text) => text.includes("link w"))`);
-  const rows = await events.locator('.ev-row[data-type="rule"] .ev-text').allInnerTexts();
+  const rows = await events.locator('.ev-row[data-type="rule"]').allInnerTexts();
   await events.getByRole("searchbox", { name: "Search events" }).fill("");
   await page.waitForFunction(`(${texts.toString()})().some((text) => !text.includes("link w"))`);
   await page.getByRole("button", { name: "Show events console" }).click();
-  // Receipts (`t<sender tick>`) and hand-backs to local weather (`local <cause> r<receiver tick>`).
-  return rows.filter((text) => /^link w[a-z0-9]+ (t\d+|local \w+ r\d+)\b/.test(text)).map((text) => text.replace(/ · .*$/, ""));
+  return rows.flatMap((text) => {
+    const rule = /^link_w[a-z0-9]+_(t\d+|local_[a-z]+_r\d+)$/m.exec(text)?.[0], tick = /T([\d,]+)/.exec(text)?.[1];
+    return rule && tick ? [`${rule}@${Number(tick.replaceAll(",", "")) - 1}`] : [];
+  });
 }
 
 describe.skipIf(!driver)("Linked simulations: shared weather between two saved worlds", () => {
@@ -148,7 +145,7 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await leaveBuild(page);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
       await playToTick(page, 380);
-      assert.deepEqual(await receipts(page, 362), [`link ${link.id} t361`]);
+      assert.deepEqual(await receipts(page, 362), [`link_${link.id}_t361@361`]);
       assert.equal(must((await stored()).received[link.id]).rule, `link_${link.id}_t361`, "the receipt the sender's sheet shows");
       // Berlin's sheet tells its own clock's time it applied the update apart from the minute of Amsterdam's computed
       // weather schedule it read: 04:00 on Amsterdam's schedule, not Amsterdam's live run.
@@ -171,16 +168,15 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       assert.deepEqual([(await stored()).links, (await stored()).allows, (await stored()).received], [[], {}, {}]);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
       await playToTick(page, 625);
-      const history = [`link ${link.id} t361`, `link ${link.id} local stopped r380`];
+      const history = [`link_${link.id}_t361@361`, `link_${link.id}_local_stopped_r380@381`];
       assert.deepEqual(await receipts(page, 605), history);
       // Berlin keeps the span it played, accepted at tick 130 and stopped at 380, so its run replays the same.
       assert.deepEqual((await stored()).runs, { [berlin.id]: [{ link: link.id, source: amsterdam.id, every: 60, from: 32.5, until: 95, cause: "stopped" }] });
-      // After a reload Berlin's run holds that history once and records nothing new.
       await page.reload();
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
       await playToTick(page, 865);
-      const after = await receipts(page, 845);
-      assert.ok(after.every((row) => history.includes(row)) && new Set(after).size === after.length, after.join());
+      // After a reload the run resumes by a jump over both: its record holds each once, on its own tick, and nothing new.
+      assert.deepEqual(await receipts(page, 845), history);
       assert.deepEqual(errors, []);
     } finally {
       await page.close();

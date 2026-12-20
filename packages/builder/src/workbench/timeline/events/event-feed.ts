@@ -56,6 +56,9 @@ export class EventFeed {
     this.name = name;
   }
 
+  /** The last tick of the session recording read so far, -1 before the first. */
+  get read(): number { return this.tick; }
+
   /** The live tick now: a tick behind what was read means the session started again, so the console does too. */
   saw(tick: number, ms = Date.now()): void {
     if (tick < this.tick) this.restart();

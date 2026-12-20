@@ -48,6 +48,8 @@ export interface EventFeedView {
   store: EventStore;
   /** Bumped with every change of the rows shown. */
   version: number;
+  /** The last recorded tick read so far. */
+  read: number;
   filter: EventFilter;
   setFilter(next: EventFilter): void;
 }
@@ -59,6 +61,7 @@ export function useEventFeed(project: Society, input: SessionInput | undefined, 
   const names = React.useMemo(() => projectNames(project, input), [project, input]);
   const state = consoleFor(project.id, scanRef, names);
   const [version, setVersion] = React.useState(state.store.version);
+  const [read, setRead] = React.useState(state.feed.read);
   const [filter, setFilterState] = React.useState(state.filter);
   React.useEffect(() => { if (liveTick !== undefined) state.feed.saw(liveTick); }, [liveTick, state]);
   React.useEffect(() => {
@@ -68,6 +71,7 @@ export function useEventFeed(project: Society, input: SessionInput | undefined, 
       try { more = await state.feed.poll(); } catch { more = false; }
       if (stopped) return;
       setVersion(state.store.version);
+      setRead(state.feed.read);
       timer = setTimeout(() => { void run(); }, more ? CATCH_UP_MS : POLL_MS);
     };
     void run();
@@ -79,5 +83,5 @@ export function useEventFeed(project: Society, input: SessionInput | undefined, 
     setFilterState(next);
     setVersion(state.store.version);
   };
-  return { store: state.store, version, filter, setFilter };
+  return { store: state.store, version, read, filter, setFilter };
 }

@@ -27,7 +27,7 @@ function placeIds(project: Society, input: SessionInput | undefined): string[] {
 }
 
 export function EventsConsole({ project, input, tick, scan, onSeekToMinute }: EventsConsoleProps): React.JSX.Element {
-  const { store, version, filter, setFilter } = useEventFeed(project, input, scan, tick);
+  const { store, version, read, filter, setFilter } = useEventFeed(project, input, scan, tick);
   const name = React.useMemo(() => projectNames(project, input), [project, input]);
   const agents = React.useMemo(() => [...project.people].sort((a, b) => a.name.localeCompare(b.name)).map((person) => person.id), [project.people]);
   const places = React.useMemo(() => placeIds(project, input).sort((a, b) => name(a).localeCompare(name(b))), [project, input, name]);
@@ -40,7 +40,7 @@ export function EventsConsole({ project, input, tick, scan, onSeekToMinute }: Ev
   const onPlace = (id: string): void => setFilter({ ...filter, place: id });
   const rows = store.rows;
   return (
-    <div className="ev-console" data-events-console data-rows={rows.length} data-kept={store.size} data-selected={selected?.seq}>
+    <div className="ev-console" data-events-console data-read-tick={read} data-rows={rows.length} data-kept={store.size} data-selected={selected?.seq}>
       <EventFilters filter={filter} agents={agents} places={places} name={name} onChange={setFilter} />
       <p className="ev-count" role="status" aria-live="off">
         {rows.length.toLocaleString("en")} of {store.size.toLocaleString("en")} events
