@@ -92,6 +92,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   onCaughtUp: () => void): LiveReplay {
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
   const liveTick = React.useRef(0), token = React.useRef(0), stepped = React.useRef(false);
+  // Settles once a reloaded run knows which spans its recording kept; a past moment picked before then waits for it.
+  const restoring = React.useRef<Promise<void>>(Promise.resolve());
   const [view, setView] = React.useState<ReplayView | null>(null), project = React.useRef(projectId), [unrecorded, setUnrecorded] = React.useState("");
   project.current = projectId;
   const viewRef = React.useRef(view);
@@ -165,7 +167,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       void savedRunValue<Voice[]>("mindFeed", [projectId, "voices", "history"]).then(saved => { if (saved) voices.current = saved; }).catch(() => {});
       log.current = lines;
       liveTick.current = tick;
-      void store().restore(tick);
+      restoring.current = store().restore(tick);
     },
     connect: (world, resume, recording) => store().connect(world, resume, recording),
     recorded: (tick) => store().read(tick),
@@ -195,8 +197,12 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     seekPast(targetMinute, tick, minute, minutesPerTick) {
       const wanted = pastTick(targetMinute, tick, minute, minutesPerTick);
       if (wanted < 0) return false;
-      if (store().has(wanted)) goTo(wanted, timeText(targetMinute));
-      else { token.current++; setUnrecorded(unrecordedText(timeText(targetMinute))); }
+      const mine = ++token.current, time = timeText(targetMinute);
+      void restoring.current.then(() => {
+        if (mine !== token.current) return;
+        if (store().has(wanted)) goTo(wanted, time);
+        else setUnrecorded(unrecordedText(time));
+      });
       return true;
     },
     unrecorded,
