@@ -23,9 +23,19 @@ async function walker(file: string, id: string) {
   const bent = (n: string) => rig.bones.get(n)!.getWorldQuaternion(new Quaternion()).multiply(bind.get(n)!);
   const scale = rig.legLength / restLegLength(skin.rest), shoes = body.getObjectByName("shoes") as SkinnedMesh;
   const pose = (step: number, passing: number) => {
-    poseRig(rig, rigTargets(skin.rest, peopleMotion(skin, step, passing, [], {})), scale); body.updateMatrixWorld(true);
-    const thighs = (["L", "R"] as const).map((s) => bent("thigh." + s)), pelvis = bent("root");
-    return { thighs, roll: Math.max(...thighs.map((q) => pelvis.angleTo(q) * deg)), shoes: drawnPositions(shoes) };
+    const targets = rigTargets(skin.rest, peopleMotion(skin, step, passing, [], {})), places = poseRig(rig, targets, scale);
+    body.updateMatrixWorld(true);
+    const thighs = (["L", "R"] as const).map((s) => bent("thigh." + s)), pelvis = bent("root"), drawn = drawnPositions(shoes);
+    // Each shoe's lowest point (its left at +X) against the lowest of the look's sole, and how far its ankle strays
+    // across the floor from the look's: the look's own foot plants and slides only as the look's does.
+    const lowest = [Infinity, Infinity];
+    for (let i = 0; i < drawn.length; i += 3) { const f = drawn[i]! > 0 ? 0 : 1; lowest[f] = Math.min(lowest[f]!, drawn[i + 1]!); }
+    const sole = targets.legs.map((leg, f) => (lowest[f]! - Math.min(...leg.sole!.map((p) => p[1] * scale))) * 1e3);
+    const stray = targets.legs.map((leg, f) => {
+      const ankle = places.get("foot." + "LR"[f])!;
+      return Math.hypot(ankle.x + leg.end[2] * scale, ankle.z - leg.end[0] * scale) * 1e3;
+    });
+    return { thighs, roll: Math.max(...thighs.map((q) => pelvis.angleTo(q) * deg)), shoes: drawn, sole, stray };
   };
   return { atPhase: (d: number) => pose(Math.sin(d / deg), Math.cos(d / deg)), pose };
 }
@@ -60,5 +70,18 @@ describe("thighs across the gait", () => {
       expect(travel(fresh, again)).toBe(0);
     }
     expect(worst.roll, `a thigh turned ${worst.roll.toFixed(0)} degrees from the hips`).toBeLessThan(90);
+  }, 120000);
+
+  for (const [file, id] of rigs) it(`stands ${file}'s shoes on the look's soles, still and through the gait`, async () => {
+    const w = await walker(file, id), worst = { sole: 0, stray: 0, at: "" };
+    const samples: [string, Sample][] = [["standing", w.pose(0, 0)], ...Array.from({ length: 721 }, (_, i): [string, Sample] => [`gait ${i / 2}`, w.atPhase(i / 2)]),
+      ...Array.from({ length: 101 }, (_, i): [string, Sample] => [`start ${i}`, w.pose(0, i / 100)])];
+    for (const [label, s] of samples) {
+      const sole = Math.max(...s.sole.map(Math.abs));
+      if (sole > worst.sole) Object.assign(worst, { sole, at: label });
+      worst.stray = Math.max(worst.stray, ...s.stray);
+    }
+    expect(worst.sole, `a shoe stood ${worst.sole.toFixed(1)} mm off the look's sole at ${worst.at}`).toBeLessThan(5);
+    expect(worst.stray, "an ankle strayed across the floor from the look's").toBeLessThan(1);
   }, 120000);
 });

@@ -44,6 +44,8 @@ export interface RestSkeleton {
   // The hand's and foot's far ends, by side (-1 then +1).
   handEnds: readonly [Vec3, Vec3];
   toes: readonly [Vec3, Vec3];
+  // The floor a standing or seated model's feet rest on (none under a lying one).
+  ground?: number;
 }
 
 const sides = [-1, 1] as const;
@@ -85,7 +87,7 @@ export function restSkeleton(kind: SkeletonShape, m: SkeletonMeasures, dy = 0): 
   const seat = (seated ? .42 - m.legR * 1.2 : 0) + dy;
   const sitsOn = seated ? [...[-.06, 0, .06, .12].flatMap((x) => sides.map((s): Vec3 => [x, seat, s * m.legZ])),
     ...sides.map((s): Vec3 => [0, seat + .06, s * (m.legZ + m.legR * 1.2)])] : [];
-  return { kind, joints, seat, sitsOn, handEnds, toes };
+  return { kind, joints, seat, sitsOn, handEnds, toes, ground: dy };
 }
 
 const smooth = (x: number): number => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);

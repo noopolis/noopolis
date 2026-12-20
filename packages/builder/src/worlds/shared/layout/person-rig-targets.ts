@@ -11,8 +11,9 @@ type Vec3 = Triple;
 /** A body part's turn as three unit axes: its right, its up and the way it faces. */
 export interface PartFrame { right: Vec3; up: Vec3; forward: Vec3 }
 
-/** One arm or leg: where it leaves the torso, bends and ends, and the tip past its end (hand or toes). */
-export interface LimbTargets { root: Vec3; middle: Vec3; end: Vec3; tip: Vec3 }
+/** One arm or leg: where it leaves the torso, bends and ends, and the tip past its end (hand or toes). A leg whose
+ * look stands or sits also carries its sole: the floor under its heel and under its toes, posed with the foot. */
+export interface LimbTargets { root: Vec3; middle: Vec3; end: Vec3; tip: Vec3; sole?: readonly [Vec3, Vec3] }
 
 export interface RigTargets {
   // The look's rest model: a lying model's limbs rest along its length.
@@ -65,10 +66,12 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>): RigTar
   const chestRest = partFrame(sub(j[bone.head]!, j[bone.chest]!), sub(j[bone.upperArm[1]!]!, j[bone.upperArm[0]!]!));
   const limb = (bones: readonly [number, number, number], tip: Vec3): LimbTargets =>
     ({ root: at(bones[0]), middle: at(bones[1]), end: at(bones[2]), tip: placed(pose, bones[2], tip) });
-  const side = (i: 0 | 1): [LimbTargets, LimbTargets] => [
-    limb([bone.upperArm[i]!, bone.forearm[i]!, bone.hand[i]!], rest.handEnds[i]),
-    limb([bone.thigh[i]!, bone.shin[i]!, bone.foot[i]!], rest.toes[i]),
-  ];
+  const leg = (i: 0 | 1): LimbTargets => {
+    const targets = limb([bone.thigh[i]!, bone.shin[i]!, bone.foot[i]!], rest.toes[i]), ankle = j[bone.foot[i]!]!, toes = rest.toes[i], floor = rest.ground;
+    if (floor === undefined) return targets;
+    return { ...targets, sole: [placed(pose, bone.foot[i]!, [ankle[0], floor, ankle[2]]), placed(pose, bone.foot[i]!, [toes[0], floor, toes[2]])] };
+  };
+  const side = (i: 0 | 1): [LimbTargets, LimbTargets] => [limb([bone.upperArm[i]!, bone.forearm[i]!, bone.hand[i]!], rest.handEnds[i]), leg(i)];
   const [leftArm, leftLeg] = side(0), [rightArm, rightLeg] = side(1);
   return {
     kind: rest.kind,
