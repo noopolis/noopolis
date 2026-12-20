@@ -11,6 +11,7 @@ import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { DecisionSheet } from "./DecisionSheet.tsx";
 import type { AgentPovSnapshot } from "./agent-pov.ts";
 import { LiveHoldingSection } from "./LiveHolding.tsx";
+import { PlaceBranch } from "./PlaceBranch.tsx";
 import { PersonConfigureDetail, PersonProfileBanner } from "./PersonConfigureDetail.tsx";
 import { RecentLines } from "./RecentLines.tsx";
 import { RemoveAgentButton } from "./ProfileTab.tsx";
@@ -43,6 +44,17 @@ const needTone = (key: "energy" | "hunger" | "social" | "mood", value: number): 
   if (key === "social") return value <= 25 ? "negative" : value <= 45 ? "warning" : "info";
   return value <= 30 ? "negative" : value <= 55 ? "warning" : "positive";
 };
+
+/** What if for a person compares one change at their workplace from the paused moment, as the place's own What if does. */
+function PersonWhatIf({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const work = worksAt(society, person);
+  if (work) return <PlaceBranch s={society} team={work} />;
+  return (
+    <PanelBody label={"What if for " + person.name}>
+      <p className="v33-branch-note" data-v33-branch="no-workplace">{firstNameOf(person.name)} has no workplace. Open a place and choose What if to compare one change there.</p>
+    </PanelBody>
+  );
+}
 
 /** One end of the day rail: the home or workplace it names opens that place (the city scopes to it). */
 function PulseEnd({ label, id }: { label: string; id: string | undefined }): React.JSX.Element {
@@ -196,6 +208,7 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
   const liveStatus = pov.live ? `${pov.mood} · ${pov.place || "Moving"}` : "Ready in world";
 
   if (view === "live") return <AgentPovPanel society={society} person={person} />;
+  if (view === "whatif") return <PersonWhatIf society={society} person={person} />;
   if (view === "decision" || view === "known" || view === "decision-fact" || view === "decision-saved")
     return <DecisionSheet view={view} society={society} person={person} pov={pov} onNavigate={onNavigate} />;
   if (view === "phone") {
@@ -264,10 +277,6 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
   }
 
   // Root V33 Person overview sheet (Design-Board v33-desktop-today.jpg): the pulse, six tiles, Configure and two links.
-  // The playback timeline holds the run history, so this link opens it.
-  const openTimeline = (event: React.MouseEvent<HTMLElement>): void => {
-    event.currentTarget.closest(".shell, body")?.querySelector<HTMLElement>(".live-timeline-toggle")?.click();
-  };
   const pulse = personPulseSummary(society, person, pov);
   const memCount = memoryEntries(person.seed ?? "").length;
   const sim = isSimulation(society);
@@ -334,7 +343,7 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
 
       <div className="v33-links">
         <button type="button" data-v33-person-nav="decision" onClick={() => onNavigate("decision")}>Key decision ›</button>
-        <button type="button" data-v33-person-nav="timeline" onClick={openTimeline}>Timeline ›</button>
+        <button type="button" data-v33-person-nav="what-if" onClick={() => onNavigate("whatif")}>What if ›</button>
         {innerParts(person).length > 0 && (
           <button type="button" data-action="inside" data-id={"enter:" + person.id}>Inside ›</button>
         )}

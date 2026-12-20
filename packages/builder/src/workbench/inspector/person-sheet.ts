@@ -34,6 +34,7 @@ export type PersonViewId =
   | "wallet"
   | "today"
   | "live"
+  | "whatif"
   | "decision"
   | "known"
   | "decision-fact"
@@ -120,6 +121,7 @@ export function tabForPersonView(view: PersonViewId): InspectorTab | undefined {
     case "needs":
     case "wallet":
     case "today":
+    case "whatif":
     case "decision":
     case "known":
     case "decision-fact":
@@ -194,6 +196,7 @@ export function personSheetMeta(
     wallet: ["Wallet & bank", `${first} · Finances`],
     today: ["Today & memories", `${first} · ${pov.time}`],
     live: ["Live activity", `${first} · ${pov.place || "In the city"}`],
+    whatif: ["What if", `${first} · ${worksAt(society, person)?.name ?? "No workplace"} · Compare one change from now`],
     decision: ["What changed?", evidenceSubtitle(person.id, first, society.name, pov.time)],
     known: ["What changed?", evidenceSubtitle(person.id, first, society.name, pov.time)],
     "decision-fact": [factTitle(person.id), `${first} · ${society.name}`],

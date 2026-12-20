@@ -128,7 +128,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       // The old overview stack is gone: no portrait, FPV, Inside, star, place rows or Routine and Decision model links.
       assert.equal(await inspector.locator(".v33-sheet-head .portrait, .v33-sheet-head .v33-fpv-btn, .v33-sheet-head .starred, .v33-sheet-head .inside-enter, .v33-group-links, .v33-link-row").count(), 0);
       assert.match(await inspector.locator(".v33-sheet-head p").innerText(), /^[^·]+ · (At work|At home|On the move|.+)$/);
-      // Follow toggles, Key decision opens the mind and What if opens the timeline.
+      // Follow toggles, Key decision opens the mind and What if opens a branch at her workplace.
       const follow = inspector.locator(".v33-sheet-head .inspect-follow-btn");
       const following = await follow.getAttribute("aria-pressed");
       await follow.click();
@@ -136,10 +136,13 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await inspector.locator('[data-v33-person-nav="decision"]').click();
       assert.equal(await inspector.getAttribute("data-v33-view"), "decision");
       await inspector.locator(".v33-sheet-back").click();
-      await inspector.locator('[data-v33-person-nav="timeline"]').click();
-      await page.locator('.live-timeline-toggle[aria-expanded="true"]').waitFor({ state: "attached" });
-      await page.getByRole("button", { name: "Collapse timeline" }).click();
-      await page.locator('.live-timeline-toggle[aria-expanded="false"]').waitFor({ state: "attached" });
+      // What if opens the branch setup for her workplace in the sheet, with no result before a run, and Back returns.
+      await inspector.locator('[data-v33-person-nav="what-if"]').click();
+      await page.locator('#inspector[data-v33-view="whatif"] [data-v33-branch="moment"]').waitFor();
+      assert.equal(await inspector.locator('[data-v33-branch="headline"]').count(), 0, "no result before a run");
+      assert.equal(await page.getByRole("region", { name: "Expanded timeline" }).count(), 0, "What if is no timeline detour");
+      await inspector.locator(".v33-sheet-back").click();
+      await page.locator('#inspector[data-v33-view="overview"]').waitFor();
       // First-person view moved to Live activity, saving to the library to Configure.
       await inspector.locator('[data-v33-tile="live"]').click();
       await inspector.locator(".v33-sheet-head .v33-fpv-btn").waitFor({ state: "visible" });
@@ -201,7 +204,8 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await page.locator('#inspector[data-v33-sheet="place"]').waitFor({ state: "visible" });
       assert.equal(await inspector.getAttribute("data-v33-view"), "hub");
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
-      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "visits"], "a church sells nothing, so it has no shop What if");
+      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "visits", "what-if"], "any place that is not a home compares staff and rules in its What if");
+      assert.equal(await inspector.locator('[data-v33-place-nav="what-if"] small').innerText(), "Staff, rules: compare one change");
       assert.equal(await inspector.locator('[role="tablist"], .v33-place-hero, .v33-resident-strip').count(), 0, "hub keeps the old tab stack out");
       const placeBox = await inspector.boundingBox();
       assert.ok(placeBox && Math.abs(placeBox.width - 424) <= 1, "Place sheet is 424 wide");
