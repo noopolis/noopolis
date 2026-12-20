@@ -40,7 +40,8 @@ export function weatherApart(trial: BranchTrial): { tick: number; minute: number
  *  part there. The headline reads the same answer, so the two never disagree. */
 export function firstChange(trial: BranchTrial, at: number, nameOf: (id: string) => string, placeName: (id: string) => string): FirstChange | undefined {
   const c = trial.comparison, found: Found[] = [], end = at + c.coverage.shared;
-  if (c.first) found.push({ tick: c.first.tick, minute: c.first.minute, kind: "movement", said: "the arms part in who stood where", lines: [
+  if (c.first) found.push({ tick: c.first.tick, minute: c.first.minute, kind: "movement",
+    said: c.first.moved.length ? "the arms part in who stood where" : "something happened in one arm only (" + [...c.first.onlyB.map((e) => "B: " + e), ...c.first.onlyA.map((e) => "A: " + e)].slice(0, 2).join(", ") + ")", lines: [
     ...c.first.moved.slice(0, 6).map((m) => nameOf(m.person) + ": " + m.a + " in A, " + m.b + " in B"),
     ...c.first.onlyB.slice(0, 6).map((line) => "Only in B: " + line), ...c.first.onlyA.slice(0, 6).map((line) => "Only in A: " + line)] });
   const sky = weatherApart(trial);

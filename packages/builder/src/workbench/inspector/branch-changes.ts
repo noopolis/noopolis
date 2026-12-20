@@ -4,7 +4,7 @@
 import { clockTime, type Team } from "@noopolis/model";
 import type { BranchChange } from "../../simulation/live/index.ts";
 
-export type Kind = "staff" | "close" | "home" | "credit" | "message" | "weather";
+export type Kind = "staff" | "close" | "home" | "credit" | "message" | "weather" | "withhold";
 export type Channel = "tv" | "chat";
 
 /** A clock minute as the clock shows it: the minute it is in, never the next one. */
@@ -21,12 +21,15 @@ export interface ChangeInput {
   kind: Kind; team: Team; person: string; minute: number; until: string; credit: number; after: number; text: string;
   /** For a message: City TV, or one household's building chat (`building`, named `buildingName`). */
   channel: Channel; building: string; buildingName: string;
+  /** For a withheld message: the scheduled message's id, and how it reads ("11:09 · Building chat · I left a spare..."). */
+  withheld?: string | undefined; withheldName?: string | undefined;
 }
 
 export const BULLETIN_SENDER = "City newsroom";
 export const BULLETIN_MINUTES = 5;
 
-export function changeFor({ kind, team, person, minute, until, credit, after, text, channel, building }: ChangeInput): BranchChange {
+export function changeFor({ kind, team, person, minute, until, credit, after, text, channel, building, withheld }: ChangeInput): BranchChange {
+  if (kind === "withhold") return { kind: "withhold", id: withheld ?? "" };
   if (kind === "credit") return { kind: "credit", limit: credit, ...(after > 0 && { after }) };
   if (kind === "weather") return { kind: "weather", sky: "rain", after };
   if (kind === "message") return { kind: "message", text: text.trim(), sender: BULLETIN_SENDER, after, minutes: BULLETIN_MINUTES, ...(channel === "chat" && { channel, building }) };
@@ -40,8 +43,9 @@ export function changeFor({ kind, team, person, minute, until, credit, after, te
 }
 
 /** The short name of arm B's change, for the arm card and the summary. */
-export function activeLabel(kind: Kind, team: Team, name: string, credit: number, after: number, channel: Channel = "tv"): string {
+export function activeLabel(kind: Kind, team: Team, name: string, credit: number, after: number, channel: Channel = "tv", held = ""): string {
   const from = after > 0 ? " from " + after + " min on" : "";
+  if (kind === "withhold") return held ? "Withholds " + held.split(" · ")[0] + " message" : "Withholds a message";
   if (kind === "weather") return "Rain" + (from || " from now");
   if (kind === "staff") return "+ " + (name || "a worker");
   if (kind === "close") return team.name + " closes";
@@ -56,7 +60,9 @@ export function describe(input: ChangeInput, name: string, shared: number | null
   return arm(input, name) + both;
 }
 
-function arm({ kind, team, minute, until, credit, after, channel, buildingName }: ChangeInput, name: string): string {
+function arm({ kind, team, minute, until, credit, after, channel, buildingName, withheldName }: ChangeInput, name: string): string {
+  if (kind === "withhold") return "Arm B never sends the scheduled message " + (withheldName ? "(" + withheldName + ")" : "you pick") + ". Arm A sends it as scheduled. "
+    + "Each arm's receipts are measured: who it reached and where. Arms run no minds, so nobody acts on what they read.";
   if (kind === "weather") return "Arm B: it rains over the whole city from " + hhmm(minute + after) + " to the end of the window, with heavy cloud. "
     + "Arm A keeps the weather it had. Nothing before the moment changes.";
   if (kind === "message" && channel === "chat") return "Arm B: your message reaches every phone in the " + buildingName + " building chat at " + hhmm(Math.ceil(minute + after)) + ". "

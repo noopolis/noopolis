@@ -13,6 +13,8 @@ export interface BranchDraft {
   text: string;
   channel: string;
   building: string;
+  /** The scheduled message arm B withholds, by id. */
+  withheld: string;
   shared: number | null;
   window: number;
   trials: number;
@@ -26,6 +28,8 @@ export interface DraftChoices {
   people: readonly string[];
   channels: readonly string[];
   buildings: readonly string[];
+  /** The ids of the messages the design schedules. */
+  messages: readonly string[];
   windows: readonly number[];
   trials: readonly number[];
   maxText: number;
@@ -45,7 +49,7 @@ export function readDraft(projectId: string, place: string, choices: DraftChoice
       ? { run: raw["moment"]["run"], tick: raw["moment"]["tick"] as number } : undefined;
   const fields: { [K in keyof BranchDraft]: BranchDraft[K] | undefined } = {
     step: one(raw["step"], choices.steps), kind: one(raw["kind"], choices.kinds), person: one(raw["person"], choices.people),
-    channel: one(raw["channel"], choices.channels), building: one(raw["building"], choices.buildings),
+    channel: one(raw["channel"], choices.channels), building: one(raw["building"], choices.buildings), withheld: one(raw["withheld"], choices.messages),
     window: one(raw["window"], choices.windows), trials: one(raw["trials"], choices.trials),
     credit: amount(raw["credit"]), after: amount(raw["after"]),
     text: typeof raw["text"] === "string" && raw["text"].length <= choices.maxText ? raw["text"] : undefined,

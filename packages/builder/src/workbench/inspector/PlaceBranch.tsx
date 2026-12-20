@@ -8,7 +8,7 @@
 import * as React from "react";
 import { isPerson, readBanking, type Society, type Team } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
-import { buildingChats, movesMoney, placeStaff, startBranch, type BranchPlan, type BranchProgress, type BranchRun, type BranchRunResult, type LiveMoney,
+import { buildingChats, movesMoney, pendingTransmissions, placeStaff, startBranch, transmissionMinute, transmissionQueue, type BranchPlan, type BranchProgress, type BranchRun, type BranchRunResult, type LiveMoney,
   type LiveMoment } from "../../simulation/live/index.ts";
 import { branchArmWorker, branchSalesSpec, readLiveMoney } from "../shared/index.ts";
 import { BranchArmStep } from "./BranchArmStep.tsx";
@@ -32,7 +32,8 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
   const chats = React.useMemo(() => buildingChats(s), [s]);
   const banking = movesMoney(s), designLimit = readBanking(s)?.creditLimit ?? 200;
   const rains = s.liveSession?.weather !== false && (s.liveWeather?.mode ?? "climate") === "climate";
-  const { setup, set, saveError } = useBranchSetup(s, team, candidates.map((p) => p.id), chats.map((c) => c.building), designLimit);
+  const messages = React.useMemo(() => transmissionQueue(s).map((t) => t.id), [s]);
+  const { setup, set, saveError } = useBranchSetup(s, team, candidates.map((p) => p.id), chats.map((c) => c.building), messages, designLimit);
   const { step, chosen, kind, person, credit, text, shared, window, trials, channel, building } = setup;
   const [progress, setProgress] = React.useState<BranchProgress | null>(null);
   const [result, setResult] = React.useState<{ run: BranchRunResult; saved: boolean; liveAtStart: number | undefined } | null>(null);
@@ -47,8 +48,12 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
   const offered = delays(kind, window), delay = offered.includes(setup.after) ? setup.after : offered[0] ?? 0;
   const name = s.people.find((p) => p.id === person)?.name ?? "";
   const buildingName = chats.find((c) => c.building === building)?.name ?? building;
+  // Only a message still to come after the moment can be withheld.
+  const pending = React.useMemo(() => (minute === undefined ? [] : pendingTransmissions(s, minute).map((t) => ({ id: t.id,
+    name: hhmm(transmissionMinute(t)) + " · " + (t.channel === "chat" ? "Building chat" : "City TV") + " · " + (t.text.length > 40 ? t.text.slice(0, 39) + "…" : t.text) }))), [s, minute]);
+  const held = pending.find((m) => m.id === setup.withheld) ?? pending[0];
   const input = minute === undefined ? undefined
-    : { kind, team, person, minute, until: later(minute, window + 60), credit, after: delay, text, channel, building, buildingName };
+    : { kind, team, person, minute, until: later(minute, window + 60), credit, after: delay, text, channel, building, buildingName, withheld: held?.id, withheldName: held?.name };
   const start = (): void => {
     if (!input) return;
     setFailure(""); setResult(null);
@@ -70,10 +75,10 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       .finally(() => { setProgress(null); run.current = null; if (stop.current === token) stop.current = null; });
   };
   if (result) return <BranchResults s={s} team={team} result={result.run} liveTick={moment?.tick} liveAtStart={result.liveAtStart} saved={result.saved} onBack={() => setResult(null)} />;
-  const active = activeLabel(kind, team, name, credit, delay, channel);
+  const active = activeLabel(kind, team, name, credit, delay, channel, held?.name);
   const when = chosen ? "Saved · " + hhmm(chosen.minute) + " · tick " + chosen.tick : !moment ? "Play the run to pick a moment" : !moment.settled ? "Pause the run to branch from now"
     : minute === undefined ? "Waiting for the paused frame" : "Now · " + hhmm(minute) + " · tick " + moment.tick;
-  const ready = minute !== undefined && (chosen !== null || !!moment?.settled) && (kind !== "staff" || !!person) && (kind !== "message" || (!!text.trim() && (channel === "tv" || !!building)));
+  const ready = minute !== undefined && (chosen !== null || !!moment?.settled) && (kind !== "staff" || !!person) && (kind !== "message" || (!!text.trim() && (channel === "tv" || !!building))) && (kind !== "withhold" || !!held);
   const runs = trials * 2 + 1;
   return (
     <PanelBody label={team.name + " what if"}>
@@ -84,7 +89,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
         <button type="button" className="v33-branch-start" data-v33-branch="next" onClick={() => set("step", "arms")}>Next: the two arms<Icon name="right" /></button>
       </>}
       {step === "arms" && <BranchArmStep setup={setup} set={set} busy={busy} active={active} change={input && describe(input, name, shared)}
-        options={{ team, candidates, chats, banking, ruled: !!s.civics, rains, designLimit }} onNext={() => set("step", "measure")} />}
+        options={{ team, candidates, chats, banking, ruled: !!s.civics, rains, designLimit, pending, held: held?.id }} onNext={() => set("step", "measure")} />}
       {step === "measure" && <>
         <Measures money={banking} />
         <div className="v33-branch-options">

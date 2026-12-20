@@ -10,7 +10,7 @@ import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
 import { firstChange, firstChangeTime } from "./branch-first-change.ts";
 import { branchHeadline, coverageText, cutText, lateStart } from "./branch-headline.ts";
-import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
+import { transmissionMinute, transmissionQueue, type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
 type Tab = "both" | "a" | "b";
 const hhmm = (minute: number): string => (Number.isFinite(minute) ? clockTime(((Math.floor(minute) % 1440) + 1440) % 1440) : "?");
@@ -23,6 +23,10 @@ export function changeLabel(result: BranchRunResult, s: Society): string {
   if (change.kind === "credit") return "Credit limit " + change.limit + (change.after ? " from " + change.after + " min on" : "");
   if (change.kind === "message") return (change.channel === "chat" ? "Building chat" : "City TV bulletin") + " in " + change.after + " min";
   if (change.kind === "weather") return "Rain from " + change.after + " min on";
+  if (change.kind === "withhold") {
+    const held = transmissionQueue(s).find((t) => t.id === change.id);
+    return "Withholds " + (held ? hhmm(transmissionMinute(held)) + " " + (held.channel === "chat" ? "building chat" : "City TV") + " message" : "a message");
+  }
   return change.rule.title;
 }
 

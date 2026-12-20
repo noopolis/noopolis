@@ -1,4 +1,4 @@
-// The What if arms step (Design-Board v33 whatifarm, whatifboth): what both arms share and arm B's one change, with its
+// The What if arms step (Design-Board v33 whatifarm, whatifboth, withheld): what both arms share and arm B's one change, with its
 // settings and when it starts. Every change offered is one an arm can make from the moment on without touching what
 // came before it; one this design cannot make is shown disabled with the reason.
 import * as React from "react";
@@ -10,12 +10,16 @@ import { MAX_TEXT, type Setup } from "./use-branch-setup.ts";
 
 const length = (minutes: number): string => (minutes < 60 ? minutes + " min" : minutes / 60 + (minutes === 60 ? " hour" : " hours"));
 
-export interface ArmOptions { team: Team; candidates: readonly Person[]; chats: readonly { building: string; name: string }[]; banking: boolean; ruled: boolean; rains: boolean; designLimit: number }
+export interface ArmOptions {
+  team: Team; candidates: readonly Person[]; chats: readonly { building: string; name: string }[]; banking: boolean; ruled: boolean; rains: boolean; designLimit: number;
+  /** The scheduled messages still to come after the moment, and the one arm B withholds. */
+  pending: readonly { id: string; name: string }[]; held: string | undefined;
+}
 
 export function BranchArmStep({ setup, set, options, active, change, busy, onNext }: {
   setup: Setup; set<K extends keyof Setup>(key: K, value: Setup[K]): void; options: ArmOptions; active: string; change: string | undefined; busy: boolean; onNext(): void;
 }): React.JSX.Element {
-  const { team, candidates, chats, banking, ruled, rains, designLimit } = options;
+  const { team, candidates, chats, banking, ruled, rains, designLimit, pending, held } = options;
   const { kind, shared, channel } = setup;
   const offered = delays(kind, setup.window), delay = offered.includes(setup.after) ? setup.after : offered[0] ?? 0;
   const pick = (next: Kind): void => { set("kind", next); set("after", delays(next, setup.window)[0] ?? 0); };
@@ -43,6 +47,7 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
       {tile("credit", "credit", "Credit limit", banking ? "A Banking setting for everyone" : "Needs Banking", !banking)}
       {tile("message", "newspaper", "Message", "City TV or a building chat; reposts are not measured")}
       {tile("weather", "rain", "Rain", rains ? "Rain over the city from a time you pick" : "Needs the climate weather", !rains)}
+      {tile("withhold", "minus", "Withhold a message", pending.length ? "B never sends one already scheduled" : "No message is scheduled after the moment", !pending.length)}
     </div>
     {kind === "staff" && (
       <label className="v33-branch-field">
@@ -71,6 +76,14 @@ export function BranchArmStep({ setup, set, options, active, change, busy, onNex
         <textarea value={setup.text} maxLength={MAX_TEXT} rows={3} disabled={busy} data-v33-branch="bulletin" onChange={(event) => set("text", event.target.value)} />
       </label>
     </>}
+    {kind === "withhold" && pending.length > 0 && (
+      <label className="v33-branch-field">
+        <span>Which scheduled message B withholds</span>
+        <select value={held} disabled={busy} data-v33-branch="withheld" onChange={(event) => set("withheld", event.target.value)}>
+          {pending.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+      </label>
+    )}
     {offered.length > 0 && (
       <fieldset className="v33-branch-options" data-v33-branch="delay"><legend>{kind === "message" ? "Sent" : "Starts"}</legend>
         {offered.map((d) => <button key={d} type="button" aria-pressed={delay === d} disabled={busy} onClick={() => set("after", d)}>{d === 0 ? "At the moment" : "After " + length(d)}</button>)}

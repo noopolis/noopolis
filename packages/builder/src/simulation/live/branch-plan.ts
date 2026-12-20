@@ -22,7 +22,15 @@ export interface MessageChange { kind: "message"; text: string; sender: string; 
 /** Rain over the city in arm B from `after` minutes past the moment: the climate model's drizzle and cloud cover held
  *  high from that tick on, so its rain, cloud, sun and wet ground follow from them. */
 export interface WeatherChange { kind: "weather"; sky: "rain"; after: number }
-export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange | MessageChange | WeatherChange;
+/** A message the design already schedules after the moment, which arm B never sends: arm A sends it as scheduled. */
+export interface WithholdChange { kind: "withhold"; id: string }
+export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange | MessageChange | WeatherChange | WithholdChange;
+
+/** The run minute a scheduled message goes out: its day and its clock time. */
+export const transmissionMinute = (t: Pick<Transmission, "day" | "at">): number => (t.day ?? 0) * 1440 + Number(t.at.slice(0, 2)) * 60 + Number(t.at.slice(3, 5));
+/** The messages the design schedules after run minute `until`, earliest first: the ones arm B can still withhold. */
+export const pendingTransmissions = (society: Society, until: number): Transmission[] =>
+  transmissionQueue(society).filter((t) => transmissionMinute(t) > until).sort((a, b) => transmissionMinute(a) - transmissionMinute(b));
 
 /** The bulletin a message change schedules, issued at the run minute `until` the moment starts. */
 export function branchBulletin(change: MessageChange, until: number): Transmission {
@@ -81,6 +89,11 @@ export const momentMinute = (startMinute: number, minutesPerTick: number, at: nu
  *  `until` is the run minute the moment starts, which a rule needs. */
 export function branchDesign(society: Society, change: BranchChange, until = 0): Society {
   if (change.kind === "street" || change.kind === "credit" || change.kind === "weather") return society;
+  if (change.kind === "withhold") {
+    const queue = transmissionQueue(society);
+    if (!queue.some((t) => t.id === change.id)) throw Error("That message is no longer scheduled, so there is nothing to withhold.");
+    return { ...society, liveSession: { ...society.liveSession, transmissions: queue.filter((t) => t.id !== change.id) } };
+  }
   if (change.kind === "message") {
     const transmissions = scheduleTransmission(transmissionQueue(society), branchBulletin(change, until));
     return { ...society, liveSession: { ...society.liveSession, transmissions } };
