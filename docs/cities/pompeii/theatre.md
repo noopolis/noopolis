@@ -30,6 +30,14 @@ performance 09:30 to 12:30, dispersal 12:30 to 13:15. The simulation has no cale
 day (inferred). The velarium goes up only in an event hour and only when the weather is warm, dry and calm (inferred
 thresholds). The Odeon recital (16:00 to 18:00) is inferred too; its roof is attested and stays at every hour.
 
+## Viewer notes and gaps
+
+The open cutaway prints one note for each record that is a hypothesis, an inference or a gap (the AD 79 repaired state, the
+audience sample of about 480 figures for about 5000 places, the summa outside passage) and one `Venue hours` line for each
+schedule entry, with its attested or inferred basis. Not modelled: the summa gallery outside passage (Mau p.144: vaulted,
+door count uncertain). Venues are data: `VENUES` and `VENUE_SCHEDULE` give each venue its fill rules, its actor events and its
+awning, so the amphitheatre, baths or a temple add rows and no code. The seat tables of a new venue are still its own.
+
 ## Rejected sources
 
 - Google Earth and Google 3D Tiles: not allowed.
