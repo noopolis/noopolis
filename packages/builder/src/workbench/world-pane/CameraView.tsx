@@ -5,7 +5,6 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { subscribeViewFrames, useWorlds } from "../shared/index.ts";
 
-export interface CameraViewStats { mountMs: number; frames: number; drawMs: number }
 export type CameraViewState = "loading" | "world" | "unavailable";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: Node[]): HTMLElementTagNameMap[K] {
@@ -32,7 +31,6 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
   latest.current = project;
   const [state, setState] = React.useState<CameraViewState>("loading");
   const [reason, setReason] = React.useState("");
-  const [stats, setStats] = React.useState<CameraViewStats>({ mountMs: 0, frames: 0, drawMs: 0 });
   const id = project.id;
   React.useEffect(() => {
     const target = host.current;
@@ -59,24 +57,37 @@ export function CameraView({ project, placeId, label }: { project: Society; plac
     }
     const mounted = view;
     const mountMs = performance.now() - began;
-    let frames = 0, drawMs = 0;
-    const off = subscribeViewFrames(id, (note) => {
+    // The counters go straight onto the element: a feed redrawing with every tick never re-renders the panel.
+    target.dataset["mountMs"] = String(Math.round(mountMs));
+    let frames = 0, drawMs = 0, newest: Parameters<Parameters<typeof subscribeViewFrames>[1]>[0] | undefined, queued = 0, pending = false;
+    // Ticks can come faster than the screen shows them: the feed draws the newest frame once per display frame.
+    const paint = (): void => {
+      queued = 0;
+      if (!pending) return;
+      pending = false;
       const at = performance.now();
-      mounted.setLiveFrame(note ? Object.assign<Record<string, unknown>, object>({}, note.frame) : null, false);
+      mounted.setLiveFrame(newest ? Object.assign<Record<string, unknown>, object>({}, newest.frame) : null, false);
       mounted.draw();
       frames += 1;
       drawMs += performance.now() - at;
-      setStats({ mountMs, frames, drawMs });
+      target.dataset["renderFrames"] = String(frames);
+      target.dataset["drawMs"] = (drawMs / frames).toFixed(1);
+    };
+    const off = subscribeViewFrames(id, (note) => {
+      newest = note;
+      pending = true;
+      if (!queued) queued = requestAnimationFrame(paint);
     });
     setState("world");
     return () => {
       off();
+      cancelAnimationFrame(queued);
       mounted.dispose();
       panel.remove();
     };
   }, [worlds, id, placeId]);
   return (
     <div ref={host} className="v33-cam-render" role="img" aria-label={label} data-render={state} data-render-reason={reason}
-      data-mount-ms={Math.round(stats.mountMs)} data-render-frames={stats.frames} data-draw-ms={stats.frames ? (stats.drawMs / stats.frames).toFixed(1) : "0"} />
+      data-mount-ms="0" data-render-frames="0" data-draw-ms="0" />
   );
 }
