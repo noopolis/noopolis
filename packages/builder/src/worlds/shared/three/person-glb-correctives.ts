@@ -8,7 +8,8 @@
 // its pull over the sum of all pulls, or over 1 when that sum is under 1, so a pose far from every key fades to 0.
 import { Vector3, type Bone, type BufferGeometry, type Mesh, type Object3D } from "three";
 
-type Way = readonly [number, number, number];
+// A unit direction [x, y, z]; checkCorrectives holds it to three finite numbers.
+type Way = readonly number[];
 /** One asset version's driver: the mesh, its targets' fingerprint and each arm's keys (target by index). */
 export interface CorrectiveSpec {
   mesh: string;
@@ -59,14 +60,19 @@ export function targetFingerprint(geometry: BufferGeometry): string {
   return version;
 }
 
-/** Throws unless the spec can drive a mesh with `targets` morph targets: a finite positive width, unit directions,
- * known joints and each target an index in range used once. */
+/** Throws unless the spec can drive a mesh with `targets` morph targets: a finite positive width, one driver for each
+ * upper arm, unit directions and each target an index in range used once. */
 export function checkCorrectives(spec: CorrectiveSpec, targets: number): void {
   const fail = (why: string): never => { throw new Error(`pose correctives for ${spec.mesh}: ${why}`); };
   if (!Number.isFinite(spec.width) || spec.width <= 0) fail("width " + spec.width);
-  const used = new Set<number>();
-  for (const { joint, keys } of spec.drivers) {
+  const used = new Set<number>(), joints = new Set<string>();
+  for (const { joint } of spec.drivers) {
     if (!elbow[joint]) fail("joint " + joint);
+    if (joints.has(joint)) fail(joint + " twice");
+    joints.add(joint);
+  }
+  for (const joint of Object.keys(elbow)) if (!joints.has(joint)) fail("no driver for " + joint);
+  for (const { joint, keys } of spec.drivers) {
     if (!keys.length) fail("no keys on " + joint);
     for (const { way, target } of keys) {
       if (way.length !== 3 || !way.every(Number.isFinite) || Math.abs(Math.hypot(...way) - 1) > 1e-3) fail("direction " + way.join(","));

@@ -5,19 +5,25 @@ import { drawnPositions, posedWearer, standingSkin, untexturedBase } from "./cus
 import { personRig } from "./person-glb-rig.ts";
 import { checkCorrectives, driveCorrectives, knownCorrectives, poseCorrectives, targetFingerprint, type CorrectiveSpec } from "./person-glb-correctives.ts";
 
-// An upper arm pointing down its rest axis (-Y), and a mesh with one unnamed target keyed to the arm swung 60 degrees ahead.
+// Both upper arms pointing down their rest axis (-Y), and a mesh with one unnamed target an arm, the left keyed to its
+// arm swung 60 degrees ahead and the right to its arm swung 60 degrees back.
 function arm() {
-  const upper = new Bone(), lower = new Bone();
-  upper.name = "upperarmL"; lower.name = "lowerarmL"; lower.position.set(0, -.3, 0); upper.add(lower);
+  const scene = new Group(), bones = new Map<string, Bone>();
+  for (const side of ["L", "R"]) {
+    const upper = new Bone(), lower = new Bone();
+    upper.name = "upperarm" + side; lower.name = "lowerarm" + side; lower.position.set(0, -.3, 0); upper.add(lower); scene.add(upper);
+    bones.set("upperarm." + side, upper); bones.set("lowerarm." + side, lower);
+  }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3));
-  geometry.morphAttributes["position"] = [new Float32BufferAttribute([0, 0, .01], 3)];
-  const mesh = new Mesh(geometry), scene = new Group();
-  mesh.name = "sleeve"; mesh.updateMorphTargets(); scene.add(upper, mesh);
+  geometry.morphAttributes["position"] = [new Float32BufferAttribute([0, 0, .01], 3), new Float32BufferAttribute([0, 0, -.01], 3)];
+  const mesh = new Mesh(geometry);
+  mesh.name = "sleeve"; mesh.updateMorphTargets(); scene.add(mesh);
   const swing = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -degrees * Math.PI / 180);
-  const ahead = new Vector3(0, -1, 0).applyQuaternion(swing(60)).toArray();
-  const spec: CorrectiveSpec = { mesh: "sleeve", version: targetFingerprint(geometry), width: .4, drivers: [{ joint: "upperarm.L", keys: [{ way: ahead, target: 0 }] }] };
-  return { scene, upper, mesh, swing, spec, bones: new Map([["upperarm.L", upper], ["lowerarm.L", lower]]) };
+  const way = (degrees: number) => new Vector3(0, -1, 0).applyQuaternion(swing(degrees)).toArray();
+  const spec: CorrectiveSpec = { mesh: "sleeve", version: targetFingerprint(geometry), width: .4, drivers: [
+    { joint: "upperarm.L", keys: [{ way: way(60), target: 0 }] }, { joint: "upperarm.R", keys: [{ way: way(-60), target: 1 }] }] };
+  return { scene, upper: bones.get("upperarm.L")!, mesh, swing, spec, bones };
 }
 const weight = (mesh: Mesh) => mesh.morphTargetInfluences![0]!;
 
@@ -39,17 +45,20 @@ describe("pose correctives", () => {
     expect(poseCorrectives(scene, bones, [{ ...spec, version: "1:00000000" }])).toEqual([]);
   });
 
-  it("rejects bad directions, widths and targets before use", () => {
+  it("rejects bad directions, widths, targets and missing or doubled arm drivers before use", () => {
     const { scene, mesh, bones, spec } = arm(), key = spec.drivers[0]!.keys[0]!;
     const bad = (change: Partial<CorrectiveSpec> | CorrectiveSpec["drivers"]): CorrectiveSpec =>
       Array.isArray(change) ? { ...spec, drivers: change } : { ...spec, ...change };
-    const keys = (...list: { way: readonly [number, number, number]; target: number }[]) => [{ joint: "upperarm.L" as const, keys: list }];
+    const right = spec.drivers[1]!;
+    const keys = (...list: { way: readonly number[]; target: number }[]) => [{ joint: "upperarm.L" as const, keys: list }, right];
     for (const [broken, why] of [
       [bad({ width: Infinity }), /width/], [bad({ width: 0 }), /width/], [bad({ width: Number.NaN }), /width/],
       [bad(keys({ way: [0, 0, 0], target: 0 })), /direction/], [bad(keys({ way: [Number.NaN, -1, 0], target: 0 })), /direction/],
       [bad(keys({ way: [0, -2, 0], target: 0 })), /direction/], [bad(keys(key, key)), /twice/],
-      [bad(keys({ ...key, target: 1 })), /target 1/], [bad(keys({ ...key, target: .5 })), /target/],
-      [bad([{ joint: "wrist.L" as "upperarm.L", keys: [key] }]), /joint/], [bad(keys()), /no keys/],
+      [bad(keys({ ...key, target: 2 })), /target 2/], [bad(keys({ ...key, target: .5 })), /target/], [bad(keys({ ...key, target: 1 })), /target 1 twice/],
+      [bad([{ joint: "wrist.L" as "upperarm.L", keys: [key] }, right]), /joint/], [bad(keys()), /no keys/],
+      [bad([spec.drivers[0]!]), /no driver for upperarm.R/], [bad([right]), /no driver for upperarm.L/],
+      [bad([...spec.drivers, { joint: "upperarm.L", keys: [{ ...key, target: 1 }] }]), /upperarm.L twice/],
     ] as const) {
       expect(() => poseCorrectives(scene, bones, [broken]), String(why)).toThrow(why);
       expect(mesh.morphTargetInfluences![0]).toBe(0);
