@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptySociety, type Payment, type Team } from "@noopolis/model";
-import type { ArmSales, BranchTrial } from "../../simulation/live/index.ts";
+import type { ArmSales, BranchTrial, SimEvent } from "../../simulation/live/index.ts";
 import { armInstruments } from "./branch-instruments.ts";
 
 const team = { id: "cafe", name: "Cafe" } as Team;
@@ -34,4 +34,23 @@ test("no money record, no frames or different interior ticks are flagged, never 
   const empty = armInstruments(trial([], [10], 1), society, team, 10);
   assert.equal(empty.measures[0]?.coverage, "none");
   assert.equal(empty.matched, false);
+});
+
+test("Spread keeps missing, empty and measured apart: a reversed window, no bulletin, and a bulletin that reached one home of three", () => {
+  const value = (extra: Record<string, unknown> = {}) => ({ id: "what-if-bulletin", channel: "tv", scheduledMinute: 437, minute: 437, ...extra });
+  const tv: SimEvent[] = [
+    { kind: "transmission.origin", actor: "City newsroom", event_id: "transmission:what-if-bulletin:origin", payload: { tick: 11, content: "Open now", value: value({ audience: ["dev", "gus", "max"], sender: "City newsroom", issuedMinute: 432 }) } },
+    ...["dev", "gus", "max"].map((who): SimEvent => ({ kind: "transmission.delivered", actor: who, event_id: "transmission:what-if-bulletin:delivered:" + who,
+      cause_event_ids: ["transmission:what-if-bulletin:origin"], payload: { tick: 11, content: "Open now", value: value({ place: "home-" + who }) } })),
+    { kind: "transmission.received", actor: "dev", event_id: "transmission:what-if-bulletin:received:dev", cause_event_ids: ["transmission:what-if-bulletin:delivered:dev"],
+      payload: { tick: 11, content: "Open now", value: value({ place: "home-dev", basis: "presence" }) } },
+  ];
+  const aired = { ...trial([10, 11, 12], [10, 11, 12], 3), transmissions: { a: [], b: tv } };
+  const [a, b] = armInstruments(aired, society, team, 10).spread;
+  assert.equal(a?.coverage, "empty", "no bulletin in A is a measured nothing");
+  assert.ok(b?.coverage === "measured", "B's bulletin is measured");
+  const row = b.view.rows[0]!;
+  assert.deepEqual([row.tracked, row.exposed.map((x) => x.person)], [3, ["dev"]], "one of three reached at home");
+  const reversed = armInstruments({ ...aired, comparison: { coverage: { shared: 0 } } as BranchTrial["comparison"] }, society, team, 10).spread;
+  assert.deepEqual(reversed.map((arm) => arm.coverage), ["none", "none"], "no window read is not measured, never empty");
 });

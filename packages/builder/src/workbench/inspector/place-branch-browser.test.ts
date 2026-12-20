@@ -2,7 +2,8 @@
 // from now, run both paths in workers and read the result. The live run keeps its tick and stays paused, the
 // unchanged control matches arm A tick for tick, and staff on shift rises by the one person added. After a reload,
 // a closure during the morning opens both arms on the run's own money, with its receipt, and sells nothing while shut.
-// NOOPOLIS_WHATIF_SHOTS=<folder> captures the setup and the result at four sizes.
+// A moment saved before a reload starts a later branch from its own tick, with a City TV bulletin in B, while the run
+// stays at its own tick. NOOPOLIS_WHATIF_SHOTS=<folder> captures each step and result at four sizes.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
@@ -11,6 +12,7 @@ import { startingCivics, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { painted } from "../../../scripts/time-driver.ts";
 import { axeViolations, openScene } from "../world-pane/v33-browser-test-support.ts";
 
 const shots = process.env["NOOPOLIS_WHATIF_SHOTS"];
@@ -39,13 +41,24 @@ async function shoot(page: Page, name: string, facts: Record<string, unknown>): 
   await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
 }
 
+/** The tick the paused clock settles on: once the clock reads paused and idle, a frame already in flight may still land,
+ *  so the tick counts only when a drawn frame leaves it as it was. */
+async function settledTick(page: Page): Promise<number> {
+  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  for (let tick = await liveTick(page); ;) {
+    await painted(page);
+    const next = await liveTick(page);
+    if (next === tick) return tick;
+    tick = next;
+  }
+}
 /** Plays at the fastest speed until the dock passes `tick`, then pauses and waits for the paused frame. */
 async function playPast(page: Page, tick: number): Promise<number> {
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction((at) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= at, tick, { timeout: 120_000, polling: 100 });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-  return liveTick(page);
+  return settledTick(page);
 }
 async function fastest(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Show session activity" }).click();
@@ -92,8 +105,7 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await page.getByRole("button", { name: "Play live simulation" }).click();
       await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 60, null, { timeout: 120_000, polling: 100 });
       await page.getByRole("button", { name: "Pause live simulation" }).click();
-      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-      const paused = await liveTick(page);
+      const paused = await settledTick(page);
       await page.locator('[data-v33-tool="find"]').click();
       const find = page.locator(".v33-tool-dock-find");
       await find.getByRole("searchbox").fill("Brewed Awakening");
@@ -108,7 +120,8 @@ describe.skipIf(!driver)("V33 place What if", () => {
       assert.equal(await sheet.locator('[data-v33-branch="steps"] small').innerText(), "Step 1 of 3");
       await step(page, "arms");
       assert.equal(await sheet.locator('[data-v33-branch-kind="staff"]').getAttribute("aria-pressed"), "true");
-      assert.equal(await sheet.locator('[data-v33-branch-kind="message"]').isDisabled(), true, "a message reaches no one in arms that run no minds");
+      assert.equal(await sheet.locator('[data-v33-branch-kind="message"]').isDisabled(), false, "a City TV bulletin is a change an arm can air");
+      assert.equal(await sheet.locator('[data-v33-branch-kind="weather"]').isDisabled(), true, "weather is not a branch input");
       const worker = await sheet.locator(".v33-branch-field select option:checked").innerText();
       facts["moment"] = moment;
       facts["worker"] = worker;
@@ -172,8 +185,7 @@ describe.skipIf(!driver)("V33 place What if", () => {
       facts["whilePlaying"] = { summary: await sheet.locator('[data-v33-branch="summary"]').innerText(), startDisabled: await start.isDisabled() };
       assert.equal(await start.isDisabled(), true, "Start waits for a pause");
       await page.getByRole("button", { name: "Pause live simulation" }).click();
-      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-      const paused = await liveTick(page);
+      const paused = await settledTick(page);
       // The sheet's moment is that very tick once the paused frame is drawn, never one in flight.
       await step(page, "moment");
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + paused + "$") }).waitFor();
@@ -234,11 +246,78 @@ describe.skipIf(!driver)("V33 place What if", () => {
       facts["instruments"] = await instruments.innerText();
       assert.equal(await instruments.getAttribute("data-matched"), "true", "both arms observed the same ticks");
       assert.equal(await instruments.getByRole("group", { name: "Spending" }).innerText(), "Spending\nA: 1 sale · 3 spent\nB: No sale (measured)", "the fork's receipt is history, not an arm's sale");
-      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /A: Not measured: no transmission ledger/);
+      // Each arm keeps a bulletin ledger and neither aired one: a measured nothing, not a missing measure.
+      assert.equal(await instruments.getByRole("group", { name: "Spread" }).innerText(), "Spread\nA: No bulletin (measured)\nB: No bulletin (measured)");
       await shoot(page, "closure", facts);
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/closure-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await page.close();
+    }
+  });
+
+  test("a moment saved before a reload starts a branch later from that tick, with a City TV bulletin in B, while the run stays where it is", { timeout: 600_000 }, async () => {
+    const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    const { page, errors } = await openScene(browser, site.origin, base);
+    const facts: Record<string, unknown> = {};
+    if (shots) await mkdir(shots, { recursive: true });
+    try {
+      await fastest(page);
+      const saved = await playPast(page, 60);
+      await openWhatIf(page);
+      const sheet = page.locator("#inspector");
+      await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + saved + "$") }).waitFor();
+      const save = sheet.locator('[data-v33-branch-moment="save"]');
+      await sheet.locator('[data-v33-branch-moment="save"]:not([disabled])').waitFor();
+      await save.click();
+      await sheet.locator(`[data-v33-branch-saved="${saved}"]`).waitFor();
+      facts["conditionsNow"] = await sheet.locator('[data-v33-branch="conditions"]').innerText();
+      const stored = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("noopolis.whatif.moments.v1.")));
+      assert.equal(stored.length, 1, "kept under this project only");
+      // A reload, then the run plays on: the saved moment is still this run's and needs no clock move.
+      await page.reload();
+      await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      await fastest(page);
+      const now = await playPast(page, saved + 30);
+      await openWhatIf(page);
+      const row = sheet.locator(`[data-v33-branch-saved="${saved}"]`);
+      await row.locator("button:not([disabled])").first().waitFor();
+      assert.equal(await row.getAttribute("data-blocked"), "false", "the same run after a reload");
+      await row.locator("button").first().click();
+      await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("^Saved · \\d\\d:\\d\\d · tick " + saved + "$") }).waitFor();
+      const conditions = await sheet.locator('[data-v33-branch="conditions"]').innerText();
+      facts["conditionsSaved"] = conditions;
+      assert.match(conditions, new RegExp("tick " + saved + " · session \\d+"));
+      assert.match(conditions, new RegExp("Stays where it is, at tick " + now));
+      await shoot(page, "saved-moment", facts);
+      await step(page, "arms");
+      await sheet.locator('[data-v33-branch-kind="message"]').click();
+      await sheet.locator('[data-v33-branch="delay"]').getByRole("button", { name: "After 15 min" }).click();
+      facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
+      assert.match(facts["change"] as string, /reposts are not measured/);
+      await shoot(page, "bulletin-arms", facts);
+      await step(page, "measure");
+      const kept = await savedState(page);
+      await sheet.locator('[data-v33-branch="start"]').click();
+      await sheet.locator('[data-v33-branch="headline"], [data-v33-branch="refused"]').first().waitFor({ timeout: 480_000 });
+      assert.equal(await sheet.locator('[data-v33-branch="refused"]').count(), 0, "a saved moment of this run branches: " + await sheet.locator('[data-v33-branch="refused"]').allInnerTexts());
+      assert.equal(await savedState(page), kept, "branching changes nothing the live run keeps");
+      assert.equal(await liveTick(page), now, "the live run stayed at its own tick");
+      const live = sheet.locator('[data-v33-branch="live"]');
+      assert.equal(await live.innerText(), "Your run stayed at tick " + now + " while both paths ran from the saved tick " + saved + ".");
+      assert.match(await sheet.locator('[data-v33-branch="history"]').innerText(), /^Same history in both arms up to the moment, to the coordinate\. A control run of A matched/);
+      const spread = await sheet.locator('[data-v33-branch="instruments"]').getByRole("group", { name: "Spread" }).innerText();
+      assert.match(spread, /^Spread\nA: No bulletin \(measured\)\nB: 1 bulletin · \d+ of \d+ reached at home · reposts not measured$/, "only B aired it, reposts not claimed");
+      const visitors = sheet.locator('[data-v33-branch="visitors"]');
+      Object.assign(facts, { saved, now, headline: await sheet.locator('[data-v33-branch="headline"]').innerText(), spread, visitors: await visitors.innerText(),
+        coverage: await sheet.locator('[data-v33-branch="coverage"]').innerText() });
+      assert.doesNotMatch(facts["headline"] as string, /made no difference|ran the same/, "B aired a bulletin A did not");
+      assert.match(await visitors.innerText(), /^Visitor records · (\d+ of \d+ differ|none)/);
+      await shoot(page, "bulletin-result", facts);
+      assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if result AA");
+      assert.deepEqual(errors, [], "zero console and page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/saved-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
       await page.close();
     }
   });
