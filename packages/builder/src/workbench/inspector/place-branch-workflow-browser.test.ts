@@ -153,8 +153,9 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
         await sheet.locator('[data-v33-branch="variant-save"]').click();
         await sheet.locator(`[data-v33-branch-variant="Review ${i}"]`).waitFor();
       }
-      const eight = await names();
+      const eight = await names(), stored = (): Promise<string> => page.evaluate(() => Object.entries(localStorage).find(([key]) => key.endsWith("#named"))?.[1] ?? "");
       assert.equal(eight.length, 8);
+      const records = (text: string): { name: string }[] => JSON.parse(text) as { name: string }[], eightRecords = records(await stored());
       await sheet.locator('[data-v33-branch="variant-full"]').waitFor();
       await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "3 hours" }).click();
       await sheet.locator('[data-v33-branch="variant-name"]').fill("Review 9");
@@ -175,6 +176,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       const after = await names();
       assert.equal(after.length, 8);
       assert.ok(after.includes("Review 9") && !after.includes("Review 4") && after.includes("Review 1"), "only the chosen draft was replaced: " + after.join(", "));
+      assert.equal(JSON.stringify(records(await stored()).slice(1)), JSON.stringify(eightRecords.filter((v) => v.name !== "Review 4")), "the seven others byte for byte");
       await page.reload();
       await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
       await openWhatIf(page);
@@ -183,6 +185,34 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       await sheet.locator('[data-v33-branch-variant="Review 9"] button').first().click();
       assert.equal(await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "3 hours" }).getAttribute("aria-pressed"), "true", "Review 9 reopens with its window");
       facts["after"] = after;
+      // Renaming while a replacement is confirmed: a name another draft holds blocks the confirm and nothing is written.
+      const kept = await stored(), name = sheet.locator('[data-v33-branch="variant-name"]'), confirm = replace.locator('[data-v33-branch="variant-replace-confirm"]');
+      await name.fill("Collision probe");
+      await sheet.locator('[data-v33-branch="variant-save"]').click();
+      await replace.locator('[data-v33-branch="variant-replace-pick"]').selectOption("Review 2");
+      assert.equal(await confirm.innerText(), "Replace Review 2 with Collision probe");
+      for (const taken of ["Review 3", "review  3"]) {
+        await name.fill(taken);
+        assert.equal(await confirm.isDisabled(), true, taken + " blocks the confirm");
+        assert.match(await replace.locator('[data-v33-branch="variant-blocked"]').innerText(), /^Another draft is named Review 3\. Rename this setup, or pick Review 3 to replace\. Nothing was saved\.$/);
+      }
+      facts["blocked"] = await replace.innerText();
+      await shoot(page, "variant-blocked", facts);
+      await name.fill("Review 10");
+      assert.equal(await confirm.isDisabled(), false);
+      assert.equal(await confirm.innerText(), "Replace Review 2 with Review 10", "the confirm names what it will do after the edit");
+      await replace.locator('[data-v33-branch="variant-replace-cancel"]').click();
+      assert.equal(await stored(), kept, "cancel writes nothing");
+      // A plain save under a taken name asks which draft to replace, in any case or spacing.
+      await name.fill(" review 1");
+      await sheet.locator('[data-v33-branch="variant-save"]').click();
+      assert.equal(await replace.locator('[data-v33-branch="variant-replace-pick"]').inputValue(), "Review 1");
+      assert.match(await replace.innerText(), /A draft named Review 1 is kept here\. Replace it, or rename this setup\./);
+      await replace.locator('[data-v33-branch="variant-replace-cancel"]').click();
+      assert.equal(await stored(), kept, "asking writes nothing");
+      await page.reload();
+      await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      assert.equal(await stored(), kept, "the same drafts after a reload");
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/variant-limit-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
