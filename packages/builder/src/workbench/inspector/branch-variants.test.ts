@@ -114,3 +114,13 @@ test("without a lock the tabs share, no draft is written at all; with one, the w
   assert.equal(await withDraftLock(() => { assert.ok(held, "written inside the lock"); return saveVariant("cafe", "brewed", "Mine", draft(60), 9, store); }, locks as LockManager), undefined);
   assert.equal(readVariants("cafe", "brewed", store)[0]?.name, "Mine");
 });
+
+test("a lock the browser refuses to grant writes nothing like a missing one; an error inside the held lock is said as it is", async () => {
+  const store = filled(2), before = store.getItem(key);
+  const refusing = { request: () => Promise.reject(new DOMException("The request was denied.", "SecurityError")) } as Pick<LockManager, "request">;
+  assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store), refusing as LockManager), NO_LOCK);
+  assert.equal(store.getItem(key), before);
+  const granting = { request: (_name: string, _options: LockOptions, run: () => unknown) => Promise.resolve().then(run) } as Pick<LockManager, "request">;
+  const inside = await withDraftLock(() => { throw new Error("disk is gone"); }, granting as LockManager);
+  assert.deepEqual(inside, { code: "storage", message: "The draft could not be kept (disk is gone). Nothing changed." });
+});

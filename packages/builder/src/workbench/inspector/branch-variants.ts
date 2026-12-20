@@ -110,9 +110,16 @@ export function dropVariant(projectId: string, place: string, ref: VariantRef, s
 export const NO_LOCK: SaveRefusal = { code: "storage",
   message: "This browser cannot stop two tabs from writing drafts over each other, so nothing was saved or removed. Your setup and the name you typed stay as they are." };
 
-/** Runs `write` while no other tab of this browser writes drafts. Without a lock the tabs share, it writes nothing and
- *  returns NO_LOCK. */
+/** Runs `write` while no other tab of this browser writes drafts. Without a lock the tabs share, or when the browser
+ *  refuses to grant it (a SecurityError, say), it writes nothing and returns NO_LOCK; an error from the write itself,
+ *  once the lock is held, is said as it is. */
 export async function withDraftLock(write: () => SaveRefusal | undefined, locks: LockManager | undefined = typeof navigator === "undefined" ? undefined : navigator.locks): Promise<SaveRefusal | undefined> {
   if (!locks || typeof locks.request !== "function") return NO_LOCK;
-  return locks.request(LOCK, { mode: "exclusive" }, () => write());
+  let held = false;
+  try {
+    return await locks.request(LOCK, { mode: "exclusive" }, () => { held = true; return write(); });
+  } catch (error) {
+    if (!held) return NO_LOCK;
+    return { code: "storage", message: "The draft could not be kept (" + (error instanceof Error ? error.message : String(error)) + "). Nothing changed." };
+  }
 }
