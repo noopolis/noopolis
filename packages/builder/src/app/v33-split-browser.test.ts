@@ -1,6 +1,7 @@
 // The V33 Split (Design Board V33 split moves): the world frames the Team graph overview's places and shows their pins
 // in the part of the world the graph leaves clear; a first press on a graph place marks its pin without opening a sheet;
-// the playback bar runs under both panes; on desktop the minimap gives way to the map credit's box.
+// the playback bar runs under both panes; on desktop the minimap gives way to the map credit's box. On narrow phones
+// the header keeps Export and Settings whole, 44px and working in every map view.
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser } from "playwright-core";
@@ -75,6 +76,38 @@ describe.skipIf(!driver)("V33 Split", () => {
         await page.locator(".city-building.chosen", { hasText: device.press }).waitFor();
         assert.equal(await page.locator(".inspector").filter({ visible: true }).count(), 0, `${device.name}: no inspector opens`);
         assert.deepEqual(errors, [], `${device.name}: no page errors`);
+      } finally {
+        await page.close();
+      }
+    }
+  });
+
+  test("a narrow phone header keeps Export and Settings whole, 44px and working in World, Team graph and Split", { timeout: 240_000 }, async () => {
+    const amsterdam = validateSociety(registryDocument("society/amsterdam"));
+    for (const [width, height] of [[320, 568], [390, 844]] as const) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: "reduce", hasTouch: true, isMobile: true });
+      try {
+        await openWithWorkspace(page, `${site.origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam] });
+        await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 60_000 });
+        for (const [view, deck] of [["World", "3d"], ["Team graph", "map"], ["Split", "split"]] as const) {
+          await page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name: view, exact: true }).click();
+          await page.locator(`.editor-deck[data-view="${deck}"]`).waitFor();
+          const at = `${width}px ${view}`;
+          const boxes = await page.evaluate(() => [".v33-export-btn", ".v33-settings-btn"].map((selector) => {
+            const el = document.querySelector(selector)!, r = el.getBoundingClientRect();
+            return { selector, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0, size: Math.min(r.width, r.height),
+              hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+          }));
+          for (const box of boxes) assert.deepEqual(box, { ...box, inside: true, hit: true }, `${at}: ${box.selector}`);
+          for (const box of boxes) assert.ok(box.size >= 44, `${at}: ${box.selector} is a 44px target`);
+          await page.getByRole("button", { name: "Export", exact: true }).click();
+          await page.getByRole("dialog", { name: /^Export / }).getByRole("button", { name: "Close export" }).click();
+          await page.getByRole("button", { name: "App settings", exact: true }).click();
+          const settings = page.locator("dialog[open]");
+          await settings.getByRole("heading", { name: "Settings" }).waitFor();
+          await settings.getByRole("button", { name: "Done" }).click();
+          await settings.waitFor({ state: "detached" });
+        }
       } finally {
         await page.close();
       }
