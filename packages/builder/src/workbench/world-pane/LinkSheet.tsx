@@ -177,7 +177,8 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
-  const under = useToolsBottom(host);
+  const under = useToolsBottom(host), sheet = React.useRef<HTMLElement>(null);
+  useYieldFocus(sheet, host);
   // A sheet of build mode when Add a system opened it: Done closes it, and closing it ends the mode.
   useBuildSurface(true, close);
   React.useEffect(() => {
@@ -195,7 +196,7 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   // How far and which way the other world's city lies from this one (the board's distance chip).
   const where = linkWhere(project, sending?.target ?? receiving?.source);
   const panel = (
-    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()} style={under}>
+    <section className="v33-systems-panel v33-link-sheet" role="region" aria-label="Linked simulations" data-link-sheet={view.toLowerCase()} style={under} ref={sheet}>
       <header>
         <button type="button" className="v33-sys-icon" aria-label="Back to Add a system"
           onClick={() => { close(); window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); }}><Icon name="left" /></button>
@@ -228,6 +229,38 @@ function useToolsBottom(host: Element | null): React.CSSProperties | undefined {
     return () => observer.disconnect();
   }, [host]);
   return bottom === undefined ? undefined : { "--link-tools-bottom": bottom + "px" } as React.CSSProperties;
+}
+
+/** While a narrow pane's tool takes the sheet's place (v33-links.css), the sheet waits hidden. When the tool closes
+ *  and the sheet held focus last before the tools, focus comes back to the control it left, or the sheet's first control
+ *  if that one is gone. Focus someone moved to another control stays there. */
+function useYieldFocus(sheet: React.RefObject<HTMLElement | null>, host: Element | null): void {
+  React.useEffect(() => {
+    const el = sheet.current, tools = host?.querySelector(".v33-tools-host");
+    if (!el || !tools) return;
+    // Which held focus last: the sheet, or a control outside it and the tools.
+    let last: HTMLElement | null = null, sheetLast = false, held: HTMLElement | null = null;
+    const onFocus = (event: FocusEvent): void => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!target) return;
+      if (el.contains(target)) { last = target; sheetLast = true; } else if (!target.closest(".v33-tools-host")) sheetLast = false;
+    };
+    const hidden = (): boolean => getComputedStyle(el).visibility === "hidden";
+    let waiting = hidden();
+    const observer = new MutationObserver(() => {
+      if (hidden() === waiting) return;
+      waiting = !waiting;
+      if (waiting) { held = sheetLast ? last : null; return; }
+      const back = held, at = document.activeElement;
+      held = null;
+      if (!back || (at && at !== document.body && !at.closest(".v33-tools-host"))) return;
+      const fallback = el.querySelector<HTMLElement>(".v33-sys-body :is(button, select, input):not(:disabled)") ?? el.querySelector<HTMLElement>("header button");
+      (back.isConnected && back.checkVisibility() && !back.matches(":disabled") ? back : fallback)?.focus({ preventScroll: true });
+    });
+    observer.observe(tools, { childList: true });
+    document.addEventListener("focusin", onFocus);
+    return () => { observer.disconnect(); document.removeEventListener("focusin", onFocus); };
+  }, [sheet, host]);
 }
 
 /** Mounts the sheet while it is open: Add a system's Shared weather opens it through one window event. */

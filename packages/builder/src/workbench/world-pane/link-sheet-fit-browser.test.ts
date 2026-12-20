@@ -51,6 +51,7 @@ describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () =>
   let browser: Browser;
   let site: StaticSite;
   const amsterdam = validateSociety(registryDocument("society/amsterdam")), berlin = validateSociety(registryDocument("society/berlin"));
+  const review = { ...berlin, id: "review-world", name: "Review world" };
 
   beforeAll(async () => {
     browser = await launchChrome();
@@ -119,7 +120,7 @@ describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () =>
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       try {
-        await openWithWorkspace(page, `${site.origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam, berlin] });
+        await openWithWorkspace(page, `${site.origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam, berlin, review] });
         await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
         await page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name: "Split", exact: true }).tap();
         await page.locator('.editor-deck[data-view="split"]').waitFor();
@@ -139,16 +140,60 @@ describe.skipIf(!driver)("Linked simulations sheet on phones and tablets", () =>
         assert.ok("Activate link" in controls && "Back to Add a system" in controls, Object.keys(controls).join());
         assert.deepEqual(Object.keys(controls).filter((name) => !controls[name]), [], "its own controls");
         assert.equal(await page.locator(".city-building.pinned").count(), pins, "the pins stay");
-        // A real tap on each tool opens it in the sheet's place, and the sheet comes back when it closes: Find and
-        // Measure close on a second tap, and Build goes on to build mode.
+        // A tool opened from the row takes the sheet's place, and the sheet comes back when it closes, with its draft,
+        // its destination and focus on the control it left: by touch (two taps) and by keyboard (Enter, then Escape).
+        const target = sheet.getByRole("combobox", { name: "Send to" }), speed = sheet.getByRole("button", { name: "15 min", exact: true });
+        await target.selectOption(review.id);
+        const focused = (): Promise<string> => page.evaluate(() => {
+          const at = document.activeElement;
+          return at instanceof HTMLElement && at !== document.body ? (at.getAttribute("aria-label") ?? at.textContent?.trim() ?? at.tagName) : "";
+        });
+        const back = async (how: string): Promise<void> => {
+          await sheet.waitFor({ state: "visible" });
+          assert.deepEqual([await target.inputValue(), await speed.getAttribute("aria-pressed"), await focused()], [review.id, "true", "15 min"], how);
+        };
         for (const [tool, region] of [["find", "Find people and places"], ["measure", "Measure and activity"]] as const) {
-          await page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`).tap();
+          const button = page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`);
+          await speed.tap();
+          await button.tap();
           await page.getByRole("region", { name: region }).waitFor();
           await sheet.waitFor({ state: "hidden" });
-          await page.locator(`.v33-tool-btn[data-v33-tool="${tool}"]`).tap();
+          await button.tap();
           await page.getByRole("region", { name: region }).waitFor({ state: "detached" });
-          await sheet.waitFor({ state: "visible" });
+          await back(`${tool} by touch`);
+          await button.focus();
+          await page.keyboard.press("Enter");
+          await page.getByRole("region", { name: region }).waitFor();
+          await page.keyboard.press("Escape");
+          await page.getByRole("region", { name: region }).waitFor({ state: "detached" });
+          await back(`${tool} by keyboard`);
         }
+        // Focus moved to another control while Find was open stays there.
+        await page.locator('.v33-tool-btn[data-v33-tool="find"]').tap();
+        const split = page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name: "Split", exact: true });
+        await split.focus();
+        await page.getByRole("button", { name: "Close Find" }).dispatchEvent("click");
+        await sheet.waitFor({ state: "visible" });
+        assert.equal(await focused(), "Split", "another control keeps focus");
+        // When the control it left is gone (another tab activated the link meanwhile), focus goes to the sheet's first one.
+        const activate = sheet.getByRole("button", { name: "Activate link" });
+        await activate.focus();
+        await page.locator('.v33-tool-btn[data-v33-tool="find"]').focus();
+        await page.keyboard.press("Enter");
+        await page.getByRole("region", { name: "Find people and places" }).waitFor();
+        await page.evaluate(([source, to]) => {
+          const key = "noopolis.world-links.v1", saved = JSON.parse(localStorage.getItem(key) ?? "{}") as { links?: unknown[] };
+          localStorage.setItem(key, JSON.stringify({ ...saved, links: [{ id: "wfocus1", source, target: to, carries: "weather", every: 15, state: "active" }] }));
+          window.dispatchEvent(new StorageEvent("storage", { key }));
+        }, [amsterdam.id, review.id]);
+        await page.keyboard.press("Escape");
+        await page.locator('[data-link-sheet="waiting"]').waitFor();
+        assert.equal(await page.evaluate(() => {
+          const at = document.activeElement;
+          return at instanceof HTMLElement && !!at.closest(".v33-link-sheet .v33-sys-body") && at.checkVisibility();
+        }), true, "the fallback is a visible control of the sheet");
+        await sheet.getByRole("button", { name: "Disconnect" }).tap();
+        await page.locator('[data-link-sheet="setup"]').waitFor();
         // From Build, the sheet keeps the Building bar and its lock in reach; its buttons take real taps and Back keeps build mode.
         await page.locator('.v33-tool-btn[data-v33-tool="build"]').tap();
         await page.getByRole("region", { name: "Build tools" }).waitFor();
