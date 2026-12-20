@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
-import { validateSociety } from "@noopolis/model";
 import { eyeCamera } from "../../../shared/layout/index.ts";
 import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -22,7 +21,7 @@ const map = cityMap("pompeii");
 const theatre = venueBuilding(map, "large-theatre")!;
 const [cx, cz] = theatreFrame(theatre.rings[0] ?? []).at(0, 0);
 const y0 = landmarkBaseY(map, theatre) + THEATRE_PLINTH;
-const project = validateSociety(pompeiiSociety());
+const project = pompeiiSociety();
 const walkers = createStreetWalkers(cityMapScene(project, false, false), project);
 
 /** An eye at `from` looking at the theatre's middle. */
