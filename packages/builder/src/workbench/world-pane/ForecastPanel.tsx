@@ -95,7 +95,8 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
       case "forecast": {
         const m = day?.modern;
         return { title: "Forecast bulletin", subtitle: day ? `${dated(day)} · ${bulletinLine(day)}` : bulletinLine(state),
-          cta: room ? { label: "Preview on TV", icon: "eye", go: "news" } : { label: "Preview on TV", icon: "eye", why: "This world has no newsroom to air it" }, body: wait ?? (m && day ? <>
+          cta: !room ? { label: "Preview on TV", icon: "eye", why: "This world has no newsroom to air it" }
+            : !m ? { label: "Preview on TV", icon: "eye", why: "There is no bulletin to air yet" } : { label: "Preview on TV", icon: "eye", go: "news" }, body: wait ?? (m && day ? <>
             <div className="v33-fc-plot"><strong>Chance of rain by hour</strong><RainChart modern={m} /><small>Modern method · {day.date ?? dated(day)} · Local time</small></div>
             <div className="v33-fc-clock">
               {([[clockTime(m.readAt), "Ground readings"], ["11:00", "Forecast issued"], [`${m.peak.hour}:00`, `${percent(m.peak.chance)} rain`]] as const).map(([t, l]) => <div key={l}><b>{t}</b><span>{l}</span></div>)}
