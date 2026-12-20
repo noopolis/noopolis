@@ -4,31 +4,25 @@
 // from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
 // returns to the run untouched.
 import * as React from "react";
-import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
+import { savedRunValue, putRunValue, openSessionRecorder, THINNED_GAP, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, publishSessionRecords, setReplayTick, showProfileReplay } from "../shared/index.ts";
-import { keepFeed, type FrameReply, type LogLine } from "./live-log.ts";
+import { keepFeed, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { wallTicks } from "./events/index.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
 
-/** The most recent tick at or before the live one whose clock read `targetMinute`, or -1 when it is not in the past. */
+/**
+ * The past tick a jump to `targetMinute` names: the latest one whose clock read it, when that is no farther back than
+ * the next time it comes round ahead. -1 when it is now, nearer ahead, or before the run began.
+ */
 export function pastTick(targetMinute: number, liveTick: number, liveMinute: number, minutesPerTick: number | undefined): number {
   const step = minutesPerTick && Number.isFinite(minutesPerTick) && minutesPerTick > 0 ? minutesPerTick : 1;
-  const back = Math.round((((liveMinute - targetMinute) % 1440) + 1440) % 1440 / step);
-  return back > 0 && back <= liveTick ? liveTick - back : -1;
+  const back = Math.round((((liveMinute - targetMinute) % 1440) + 1440) % 1440 / step), ahead = Math.round(1440 / step) - back;
+  return back > 0 && back <= ahead && back <= liveTick ? liveTick - back : -1;
 }
 
-/** The most recent recorded tick at or before the live one whose clock read `targetMinute`, or -1 if unrecorded or not past. */
-export function recordedPastTick(
-  targetMinute: number,
-  liveTick: number,
-  liveMinute: number,
-  minutesPerTick: number | undefined,
-  hasRecorded: (tick: number) => boolean,
-): number {
-  const wanted = pastTick(targetMinute, liveTick, liveMinute, minutesPerTick);
-  return wanted >= 0 && hasRecorded(wanted) ? wanted : -1;
-}
+/** What the dock says when the moment picked is past but has no recording, because a jump went past it. */
+export const unrecordedText = (time: string): string => `No recording at ${time}: the run jumped past it.`;
 
 /** The log as it read at `tick`. */
 export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => keepFeed(lines.filter((line) => line.tick <= tick), LOG_SHOWN);
@@ -58,8 +52,13 @@ export interface LiveReplay {
   /** Notes a live tick the dock showed, with its log lines. */
   record(data: FrameReply, lines: readonly LogLine[]): void;
   reset(): void;
-  /** Replays the past moment `targetMinute` names; false when it is now or ahead, for a live jump instead. */
+  /**
+   * Replays the past moment `targetMinute` names, exactly as recorded; false when it is now or nearer ahead, for a live
+   * jump instead. True too when that moment has no recording: the view stays and `unrecorded` says why.
+   */
   seekPast(targetMinute: number, liveTick: number, liveMinute: number, minutesPerTick: number | undefined): boolean;
+  /** The note for the last past moment picked that had no recording, else empty. */
+  unrecorded: string;
   backToLive(): void;
 }
 
@@ -93,7 +92,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   onCaughtUp: () => void): LiveReplay {
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
   const liveTick = React.useRef(0), token = React.useRef(0), stepped = React.useRef(false);
-  const [view, setView] = React.useState<ReplayView | null>(null), project = React.useRef(projectId);
+  const [view, setView] = React.useState<ReplayView | null>(null), project = React.useRef(projectId), [unrecorded, setUnrecorded] = React.useState("");
   project.current = projectId;
   const viewRef = React.useRef(view);
   viewRef.current = view;
@@ -118,6 +117,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   // Closes the replay at once, so a step already due before the next render finds it closed.
   const backToLive = (): void => {
     token.current++;
+    setUnrecorded("");
     if (viewRef.current) clearVoices();
     showProfileReplay(null);
     viewRef.current = null;
@@ -132,10 +132,14 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     window.addEventListener("noopolis:live-playback", onPlayback);
     return () => window.removeEventListener("noopolis:live-playback", onPlayback);
   }, []);
-  const goTo = (tick: number): void => {
+  const goTo = (tick: number, time: string): void => {
     const mine = ++token.current;
     void store().read(tick).then((recorded) => {
-      if (!recorded || mine !== token.current) return;
+      if (mine !== token.current) return;
+      // Only the tick itself, or one thinning dropped, shows it: never a frame from another time.
+      const at = recorded?.frame.tick ?? -1;
+      if (!recorded || at > tick || tick - at > THINNED_GAP) { setUnrecorded(unrecordedText(time)); return; }
+      setUnrecorded("");
       stepped.current = false;
       land(recorded, null);
     });
@@ -161,7 +165,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       void savedRunValue<Voice[]>("mindFeed", [projectId, "voices", "history"]).then(saved => { if (saved) voices.current = saved; }).catch(() => {});
       log.current = lines;
       liveTick.current = tick;
-      store().saw(tick, 0);
+      void store().restore(tick);
     },
     connect: (world, resume, recording) => store().connect(world, resume, recording),
     recorded: (tick) => store().read(tick),
@@ -189,11 +193,13 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       recorder.current?.reset();
     },
     seekPast(targetMinute, tick, minute, minutesPerTick) {
-      const wanted = recordedPastTick(targetMinute, tick, minute, minutesPerTick, (at) => store().has(at));
+      const wanted = pastTick(targetMinute, tick, minute, minutesPerTick);
       if (wanted < 0) return false;
-      goTo(wanted);
+      if (store().has(wanted)) goTo(wanted, timeText(targetMinute));
+      else { token.current++; setUnrecorded(unrecordedText(timeText(targetMinute))); }
       return true;
     },
+    unrecorded,
     backToLive,
   };
 }

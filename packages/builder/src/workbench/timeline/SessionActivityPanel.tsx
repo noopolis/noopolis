@@ -61,6 +61,8 @@ export interface SessionActivityPanelProps {
   minds: MindRun;
   headingRef: React.RefObject<HTMLHeadingElement>;
   seekingLabel?: string;
+  /** Why the last past moment picked could not be shown, else empty. */
+  jumpNote?: string;
   savedState?: React.RefObject<SessionActivitySavedState>;
   onToggleRun(): void;
   onSpeedChange(next: number): void;
@@ -119,7 +121,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
 
 function ActivityView({
   project, input, output, target, failure, running, speed, runningSpeed, recording, weather, minute, entries, minds,
-  seekingLabel, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onSaveSettings,
+  seekingLabel, jumpNote, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onSaveSettings,
 }: SessionActivityPanelProps & { activeTab: SessionActivityTab; onTab(next: SessionActivityTab): void }): React.JSX.Element {
   const [vehicleSearch, setVehicleSearchState] = React.useState(() => savedState?.current?.vehicleSearch ?? "");
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -162,7 +164,7 @@ function ActivityView({
         <TimeJump minute={minute} seekingLabel={seekingLabel} onSeek={onSeekToMinute} />
       </div>
     )}
-    {seekingLabel && <p className="activity-seeking-status" role="status" aria-live="polite">{seekingLabel}</p>}
+    {(seekingLabel || jumpNote) && <p className="activity-seeking-status" role="status" aria-live="polite">{seekingLabel || jumpNote}</p>}
     {output && input && (
       <PanelTabs className="activity-tabs" tabs={tabs.map(([id, label]) => ({ id, label }))} current={activeTab} label="Session sections" onPick={setActiveTab} />
     )}

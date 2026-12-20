@@ -32,6 +32,8 @@ export function readRecordingLine<T extends RecordedTick = RecordedTick>(line: s
 }
 
 export const RECORDING_BUDGET_BYTES = 128 * 1024 * 1024;
+/** The widest gap between kept ticks that thinning leaves inside a span: about three halvings, less than a minute of a 5 s clock. */
+export const THINNED_GAP = 8;
 
 export interface RecordingStats { count: number; bytes: number; firstTick: number; lastTick: number }
 
@@ -85,6 +87,20 @@ export class RecordingStore {
     return this.ticks.slice(from, from + max).map((at, index) => ({ tick: at, line: strFromU8(inflateSync(this.lines[from + index]!)) }));
   }
 
+  /**
+   * The spans of ticks recorded, as `[first, last]` pairs. Ticks up to `THINNED_GAP` apart count as one span, since
+   * thinning drops every other old tick; a wider gap is time a jump went past.
+   */
+  runs(): [number, number][] {
+    const runs: [number, number][] = [];
+    for (const tick of this.ticks) {
+      const last = runs.at(-1);
+      if (last && tick - last[1] <= THINNED_GAP) last[1] = tick;
+      else runs.push([tick, tick]);
+    }
+    return runs;
+  }
+
   stats(): RecordingStats {
     return { count: this.ticks.length, bytes: this.size, firstTick: this.ticks[0] ?? -1, lastTick: this.ticks.at(-1) ?? -1 };
   }
@@ -125,10 +141,11 @@ export type RecordingRequest =
   | { type: "open"; project: string }
   | { type: "source"; port: MessagePort; project?: string | undefined; recording?: string | undefined }
   | { type: "read"; id: number; tick: number; after?: boolean }
-  | { type: "scan"; id: number; after: number; max: number };
+  | { type: "scan"; id: number; after: number; max: number }
+  | { type: "runs"; id: number };
 /** What happened on one recorded tick, without its frame: the events console reads these. */
 export type ScannedTick = Omit<RecordedTick, "frame"> & { tick: number };
-export interface RecordingReply { id: number; found: { tick: number; line: string } | null; ticks?: ScannedTick[] }
+export interface RecordingReply { id: number; found: { tick: number; line: string } | null; ticks?: ScannedTick[]; runs?: [number, number][] }
 
 /** A recorded tick's events, messages and act results, read from its line. */
 export function scannedTick(line: string): ScannedTick {
@@ -148,6 +165,10 @@ export function attachRecordingPort(port: RecordingPort, store = new RecordingSt
   port.onmessage = ({ data }) => {
     if (data.type === "scan") {
       void ready.then(() => port.postMessage({ id: data.id, found: null, ticks: store.scan(data.after, data.max).map((row) => scannedTick(row.line)) }));
+      return;
+    }
+    if (data.type === "runs") {
+      void ready.then(() => port.postMessage({ id: data.id, found: null, runs: store.runs() }));
       return;
     }
     if (data.type === "read") {

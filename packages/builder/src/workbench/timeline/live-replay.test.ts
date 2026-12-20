@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { logAt, pastTick, recordedPastTick, replyOfRecord, sayVoices } from "./live-replay.ts";
+import { logAt, pastTick, replyOfRecord, sayVoices } from "./live-replay.ts";
 import { openSessionRecorder } from "../../simulation/live/index.ts";
 
 test("a past minute is the latest tick its clock read it, now and ahead are not past", () => {
@@ -12,20 +12,28 @@ test("a past minute is the latest tick its clock read it, now and ahead are not 
   assert.equal(pastTick(1430, 100, 30, 1), 60, "across midnight");
 });
 
-test("seeking ahead after a coarse seek never hijacks the jump to an unrecorded past tick", () => {
+test("a time nearer ahead is a live jump, not the same time a day back", () => {
   // Pompeii opens at 06:15 (tick 0, 0.5 min/tick), coarse-seeks to 06:00 next day (tick 2850), steps to 2851 (06:00:30),
-  // then seeks to 07:00 (minute 420). pastTick wraps 23h back to tick 90, which was never recorded.
+  // then seeks to 07:00 (minute 420): an hour ahead, not 23 hours back to tick 90.
+  assert.equal(pastTick(420, 2851, 360.5, 0.5), -1);
+  // Clank & Slop opens at 07:40 (5 s a tick); at 00:08 on day 2 (tick 11856), 07:43 is the coming morning, not day 1's.
+  assert.equal(pastTick(463, 11856, 1448, 1 / 12), -1);
+  assert.equal(pastTick(1119, 7912, 1126, 1 / 12), 7828, "18:39 at 18:46 is seven minutes back");
+  assert.equal(pastTick(660, 7912, 1126, 1 / 12), 2320, "11:00 at 18:46 is nearer back than ahead");
+  assert.equal(pastTick(1126 - 720, 8640, 1126, 1), 7920, "twelve hours either way is the past");
+});
+
+test("a past tick a jump skipped is not recorded", () => {
   const recorder = openSessionRecorder();
   try {
     recorder.saw(0);
     recorder.saw(2850);
-    recorder.saw(2851);
-    assert.equal(pastTick(420, 2851, 360.5, 0.5), 90);
-    assert.equal(recordedPastTick(420, 2851, 360.5, 0.5, (t) => recorder.has(t)), -1);
-    assert.equal(recordedPastTick(375, 2851, 360.5, 0.5, (t) => recorder.has(t)), -1, "opening pre-seek tick is not replayed");
-    // Stepped ticks after the coarse seek remain replayable.
-    for (let t = 2852; t <= 2900; t++) recorder.saw(t);
-    assert.equal(recordedPastTick(370, 2900, 385, 0.5, (t) => recorder.has(t)), 2870);
+    for (let t = 2851; t <= 2900; t++) recorder.saw(t);
+    // At 06:25 on day 2, 22:55 on day 1 is tick 2000, inside the jump.
+    assert.equal(pastTick(1375, 2900, 385, 0.5), 2000);
+    assert.equal(recorder.has(2000), false);
+    assert.equal(recorder.has(pastTick(370, 2900, 385, 0.5)), true);
+    assert.equal(pastTick(370, 2900, 385, 0.5), 2870);
   } finally {
     recorder.dispose();
   }

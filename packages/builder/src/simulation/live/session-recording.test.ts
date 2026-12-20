@@ -109,7 +109,7 @@ test("the recorder answers a scan through its port", async () => {
   recorder.dispose();
 });
 
-test("the recorder tracks contiguous spans across coarse-seek gaps and restores continuous history", () => {
+test("the recorder tracks contiguous spans across coarse-seek gaps", () => {
   const recorder = openSessionRecorder();
   try {
     for (let t = 0; t <= 10; t++) recorder.saw(t);
@@ -119,10 +119,33 @@ test("the recorder tracks contiguous spans across coarse-seek gaps and restores 
     assert.equal(recorder.has(250), false);
     assert.equal(recorder.has(500), true);
     assert.equal(recorder.has(501), true);
-    recorder.saw(120, 0);
-    assert.equal(recorder.has(60), true);
-    assert.equal(recorder.has(121), false);
   } finally {
+    recorder.dispose();
+  }
+});
+
+test("the store's spans join ticks thinning left apart and keep a jump's gap", () => {
+  const store = new RecordingStore();
+  for (const tick of [0, 1, 2, 3, 5, 7, 15, 7500, 7501, 7504]) store.add(tick, recordingLine(recorded(tick, 0)));
+  assert.deepEqual(store.runs(), [[0, 15], [7500, 7504]]);
+  assert.deepEqual(new RecordingStore().runs(), []);
+});
+
+test("after a reload the recorder knows only the spans the recording kept, up to the tick it resumes at", async () => {
+  // Before the reload the run played ticks 0 to 17, jumped to 7500, played to 7504 and saved; a stale tick 9000 lies past it.
+  const recorder = openSessionRecorder();
+  let world: MessagePort | undefined;
+  recorder.connect({ postMessage: (message: { port: MessagePort }) => { world = message.port; } });
+  try {
+    for (const tick of [...Array.from({ length: 18 }, (_, i) => i), 7500, 7501, 7502, 7503, 7504]) world?.postMessage({ type: "add", tick: recorded(tick, 0) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const restored = recorder.restore(7504);
+    recorder.saw(7505);
+    await restored;
+    assert.deepEqual([3, 17, 18, 47, 7499, 7500, 7504, 7505, 7506].map((tick) => recorder.has(tick)), [true, true, false, false, false, true, true, true, false]);
+    assert.deepEqual(recorder.range(), { first: 0, last: 7505 });
+  } finally {
+    world?.close();
     recorder.dispose();
   }
 });

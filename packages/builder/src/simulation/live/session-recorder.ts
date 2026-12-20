@@ -6,8 +6,13 @@ import { attachRecordingPort, readRecordingLine, type RecordedTick, type Recordi
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   /** Has a live world worker send its settled frames to the recording from now on. */
   connect(world: { postMessage(message: unknown, transfer: Transferable[]): void }, resume?: boolean, recording?: string): void;
-  /** Notes a tick the live run showed; one at or before the first starts the range again. Optional `from` restores a continuous span. */
-  saw(tick: number, from?: number): void;
+  /** Notes a tick the live run showed; one at or before the first starts the range again. */
+  saw(tick: number): void;
+  /**
+   * After a reload: the spans the recording kept up to `tick` (the tick the run resumes at), read from its saved frames,
+   * so ticks a jump went past before the reload stay unrecorded. Ticks noted meanwhile are kept.
+   */
+  restore(tick: number): Promise<void>;
   /** True when `tick` lies inside a recorded span (not inside an unrecorded coarse-seek gap). */
   has(tick: number): boolean;
   /** The tick recorded at `tick` or the nearest before it; with `after`, the first one after it. */
@@ -46,14 +51,17 @@ function channel(): Channel {
 
 export function openSessionRecorder<T extends RecordedTick = RecordedTick>(project?: string): SessionRecorder<T> {
   const port = channel(), waiting = new Map<number, (line: string | null) => void>(), scans = new Map<number, (ticks: ScannedTick[]) => void>();
+  const spans = new Map<number, (runs: [number, number][]) => void>();
   if (project) port.send({ type: "open", project });
   let asked = 0, first = -1, last = -1;
   let runs: [number, number][] = [];
-  port.onReply(({ id, found, ticks }) => {
+  port.onReply(({ id, found, ticks, runs: kept }) => {
     if (ticks) scans.get(id)?.(ticks);
+    else if (kept) spans.get(id)?.(kept);
     else waiting.get(id)?.(found?.line ?? null);
     waiting.delete(id);
     scans.delete(id);
+    spans.delete(id);
   });
   return {
     connect(world, resume = false, recording) {
@@ -61,14 +69,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
       world.postMessage({ type: "record-to", port: port1, resume }, [port1]);
       port.send({ type: "source", port: port2, project, recording }, [port2]);
     },
-    saw(tick, from) {
-      if (from !== undefined) {
-        const lo = Math.min(from, tick);
-        runs = [[lo, tick]];
-        first = lo;
-        last = tick;
-        return;
-      }
+    saw(tick) {
       if (runs.length === 0 || tick <= first) {
         runs = [[tick, tick]];
         first = last = tick;
@@ -90,6 +91,19 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
         first = tick;
       } else runs.push([tick, tick]);
       last = tick;
+    },
+    restore(tick) {
+      runs = [[tick, tick]];
+      first = last = tick;
+      const id = ++asked;
+      return new Promise((resolve) => {
+        spans.set(id, (kept) => {
+          runs = joinSpans([...kept.filter(([a]) => a <= tick).map(([a, b]): [number, number] => [a, Math.min(b, tick)]), ...runs]);
+          first = runs[0]?.[0] ?? -1;
+          resolve();
+        });
+        port.send({ type: "runs", id });
+      });
     },
     has(tick) {
       return runs.some(([a, b]) => tick >= a && tick <= b);
@@ -114,8 +128,21 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
       port.close();
       for (const resolve of waiting.values()) resolve(null);
       for (const resolve of scans.values()) resolve([]);
+      for (const resolve of spans.values()) resolve([]);
       waiting.clear();
       scans.clear();
+      spans.clear();
     },
   };
+}
+
+/** Spans in order, overlapping or touching ones joined. */
+export function joinSpans(spans: readonly [number, number][]): [number, number][] {
+  const joined: [number, number][] = [];
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    const last = joined.at(-1);
+    if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b);
+    else joined.push([a, b]);
+  }
+  return joined;
 }
