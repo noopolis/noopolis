@@ -2,19 +2,28 @@
 // alike yet settle different sales did not run the same. Every tick named is one both arms actually reached.
 import { clockTime } from "@noopolis/model";
 import type { BranchComparison, BranchPlan, SalesComparison } from "../../simulation/live/index.ts";
+import type { FirstChange } from "./branch-first-change.ts";
 
 const clock = (minute: number): string => clockTime(((Math.floor(minute) % 1440) + 1440) % 1440);
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
 const sales = (t: { count: number; sum: number }): string => plural(t.count, "sale") + " for " + t.sum;
 
-/** `rainFrom`: the clock minute the arms' weather first differs, when it does. */
-export function branchHeadline(c: BranchComparison, place: string, money?: SalesComparison, rainFrom?: number): string {
+/** The clock minute B's change starts when that is at or past the window's end, so it cannot show inside it. */
+export function lateStart(plan: Pick<BranchPlan, "at" | "window" | "change">, fromMinute: number, minutesPerTick: number): number | undefined {
+  const after = "after" in plan.change ? plan.change.after ?? 0 : 0;
+  return plan.at + Math.round(after / minutesPerTick) >= plan.at + plan.window ? fromMinute + after : undefined;
+}
+
+/** The opening sentence. `change` is the first difference the result lists (the same answer, so they agree); `late`
+ *  is when B's change starts if that is past the window. Equality is said only when no difference was recorded. */
+export function branchHeadline(c: BranchComparison, place: string, money?: SalesComparison, change?: FirstChange, late?: number): string {
   if (!c.coverage.complete) return "Incomplete: the arms did not reach the end of the window, so no conclusion is drawn.";
   const settled = money && !money.faults.length ? money : undefined;
   const moneyDiffers = !!settled && (settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum
     || settled.city.a.count !== settled.city.b.count || settled.city.a.sum !== settled.city.b.sum);
-  if (c.identical && !moneyDiffers && rainFrom === undefined) return "Both arms ran the same. The change made no difference here.";
-  if (c.identical && !moneyDiffers) return "The same movement in both arms, but the sky differed from " + clock(rainFrom!) + " in this run.";
+  if (c.identical && !moneyDiffers && !change) return late === undefined ? "Both arms ran the same. The change made no difference here."
+    : "B's change starts at " + clock(late) + ", after the window ends, so nothing in the window could differ. Compare for longer to see it.";
+  if (c.identical && !moneyDiffers && change) return "The same movement" + (settled ? " and sales" : "") + " in both arms, but from " + clock(change.minute) + " " + change.said.join(" and ") + " in this run.";
   const parts: string[] = [];
   if (c.identical) parts.push("the same movement in both arms");
   const staffA = c.a.staffing.at(-1)?.staff.length ?? 0, staffB = c.b.staffing.at(-1)?.staff.length ?? 0;
@@ -26,7 +35,8 @@ export function branchHeadline(c: BranchComparison, place: string, money?: Sales
     if (visitors && !moved) parts.push(Math.abs(visitors) + (visitors > 0 ? " more " : " fewer ") + (Math.abs(visitors) === 1 ? "visitor" : "visitors"));
   }
   // The place counts alike but the city did not: say when it first differed, so no difference reads as none.
-  if (!c.identical && !moneyDiffers && staffA === staffB && !moved && !visitors && c.first) parts.push("but the arms first differ in the city at " + clock(c.first.minute));
+  const from = change?.minute ?? c.first?.minute;
+  if (!c.identical && !moneyDiffers && staffA === staffB && !moved && !visitors && from !== undefined) parts.push("but the arms first differ in the city at " + clock(from));
   if (moneyDiffers && settled) {
     const where = settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum ? settled.place : settled.city;
     parts.push((c.identical ? "but B settled " : "B settled ") + sales(where.b) + " against A's " + sales(where.a) + (where === settled.place ? " at " + place : " in the city"));

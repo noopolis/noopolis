@@ -11,7 +11,7 @@ const sales = (payments: Payment[], limits?: ArmSales["limits"]): ArmSales => ({
 const arm = { fromMinute: 425 } as Partial<ArmSummary> as ArmSummary;
 const trial = (a: ArmSales, b: ArmSales, first?: BranchComparison["first"]): BranchTrial => ({ seed: "s", transmissions: { a: [], b: [] },
   readings: { a: [{ tick: 60, time: "07:05", agents: [], tickMinutes: 1 / 12, needs: { localMinute: 425, agents: [] } }], b: [] },
-  comparison: { a: arm, b: arm, ...(first && { first }) } as Partial<BranchComparison> as BranchComparison, sales: { a, b, comparison: {} as NonNullable<BranchTrial["sales"]>["comparison"] } });
+  comparison: { a: arm, b: arm, coverage: { requested: 600, a: 600, b: 600, shared: 540, complete: true }, ...(first && { first }) } as Partial<BranchComparison> as BranchComparison, sales: { a, b, comparison: {} as NonNullable<BranchTrial["sales"]>["comparison"] } });
 const name = (id: string): string => id, place = (): string => "Cafe";
 
 test("arms that walk alike but set a credit limit apart first differ when B sets it, not never", () => {
@@ -38,4 +38,10 @@ test("rain in one arm is a change at the first reading whose sky differs", () =>
   const change = firstChange(rainy, 60, name, place);
   assert.equal(change?.tick, 61);
   assert.deepEqual(change?.lines, ["The sky: rain 0% in A, 80% in B"]);
+});
+
+test("a difference past the ticks both arms reached is not a change in the window", () => {
+  // Both arms reached tick 599 (60 + 540): a limit B set at tick 600 falls outside.
+  assert.equal(firstChange(trial(sales([]), sales([], [{ tick: 600, limit: 200, accounts: 4 }])), 60, name, place), undefined);
+  assert.deepEqual(firstChange(trial(sales([]), sales([], [{ tick: 599, limit: 200, accounts: 4 }])), 60, name, place)?.kinds, ["setting"]);
 });

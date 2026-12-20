@@ -8,8 +8,8 @@ import { Icon, PanelBody } from "@noopolis/ui/react";
 import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
-import { firstChange, firstChangeTime, weatherApart } from "./branch-first-change.ts";
-import { branchHeadline, coverageText } from "./branch-headline.ts";
+import { firstChange, firstChangeTime } from "./branch-first-change.ts";
+import { branchHeadline, coverageText, lateStart } from "./branch-headline.ts";
 import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
 type Tab = "both" | "a" | "b";
@@ -78,6 +78,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
   const first = result.trials[0];
   if (!first) return <PanelBody label="What if results"><p className="v33-flow-note" role="alert">No pair of runs finished.</p></PanelBody>;
+  const perTick = first.readings.a[0]?.tickMinutes;
   const change = firstChange(first, result.plan.at, (id) => nameOf(s, id), (id) => s.teams.find((t) => t.id === id)?.name ?? id);
   const c = first.comparison, label = changeLabel(result, s), live = liveNote(liveTick, liveAtStart, result.plan.at, saved);
   const staffAt = (arm: ArmSummary): string => {
@@ -91,7 +92,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
         ))}
       </div>
-      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, weatherApart(first)?.minute)}</h3>
+      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, change, perTick === undefined ? undefined : lateStart(result.plan, c.a.fromMinute, perTick))}</h3>
       <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
         {coverageText(result.plan, c)}
       </p>
