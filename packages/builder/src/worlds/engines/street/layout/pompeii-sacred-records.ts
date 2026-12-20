@@ -42,6 +42,8 @@ export interface SacredRecord {
   source: string;
   uncertainty: string;
   placement: SacredStatus;
+  /** Set when who the figure shows is argued over, so the viewer tag says so next to the find status. */
+  identification?: "disputed";
   ad79State: string;
   label: string;
   figure: SacredFigureSpec | null;
@@ -89,7 +91,10 @@ function toRecord(raw: RawRecord): SacredRecord {
   for (const field of RECORD_TEXT_FIELDS) {
     if (raw[field].trim().length === 0) throw new Error(`sacred record ${raw.id}: empty ${field}`);
   }
+  const identification = "identification" in raw ? raw.identification : undefined;
+  if (identification !== undefined && identification !== "disputed") throw new Error(`sacred record ${raw.id}: bad identification ${identification}`);
   return {
+    ...(identification ? { identification } : {}),
     id: raw.id, site: raw.site, object: raw.object, context: raw.context, date: raw.date, findspot: raw.findspot, display: raw.display,
     scale: raw.scale, material: raw.material, pose: raw.pose, survivingParts: raw.survivingParts,
     laterRepairs: raw.laterRepairs, source: raw.source, uncertainty: raw.uncertainty, placement: raw.placement,
@@ -113,5 +118,5 @@ export function sacredRecord(id: string): SacredRecord {
 /** Viewer label: the record label plus its evidence status, so hypotheses read as hypotheses. */
 export const sacredLabel = (id: string): string => {
   const r = sacredRecord(id);
-  return `${r.label} [${r.placement}]`;
+  return r.identification ? `${r.label} [${r.placement}, identification ${r.identification}]` : `${r.label} [${r.placement}]`;
 };

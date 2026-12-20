@@ -9,7 +9,7 @@ import { isisToUv } from "./pompeii-landmark-isis.ts";
 
 interface Box { u: readonly [number, number]; v: readonly [number, number] }
 
-const STATUS_TAG = /\[(attested|inferred|reconstructed)\]/;
+const STATUS_TAG = /\[(attested|inferred|reconstructed)[\],]/;
 // Cutaway floor sits 0.14 scene units above floor.base for every Pompeii sanctuary cutaway.
 const FLOOR_LIFT = 0.14;
 

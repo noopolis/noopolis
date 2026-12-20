@@ -16,7 +16,7 @@ import {
 import { VIII725_RECORD_IDS, isViii725 } from "./pompeii-sacred-titles.ts";
 import { CAPITOLIUM_TRIAD, apolloCourtPlacements, capitoliumEquestrians, fortunaNichePlacement } from "./pompeii-sacred-sites.ts";
 
-const TAG = /\[(attested|inferred|reconstructed)\]$/;
+const TAG = /\[(attested|inferred|reconstructed)(, identification disputed)?\]$/;
 
 function recordingPen(): { pen: FigurePen; mats: Set<FigMat> } {
   const mats = new Set<FigMat>();
@@ -77,6 +77,11 @@ test("Isis: no cult statue on the cella base, the Naples 976 Isis stands at the 
 test("Apollo bronze placement is labelled inferred and Diana shows as surviving in part", () => {
   const apollo = sacredRecord("apollo-bronze-apollo"), diana = sacredRecord("apollo-bronze-diana");
   assert.equal(apollo.placement, "inferred");
+  assert.equal(apollo.figure?.heightM, 1.47, "Getty: 147 cm, not the 1.85 m guessed from Mau's life size");
+  assert.match(apollo.scale, /147/);
+  assert.match(apollo.scale, /Mau/, "the conflict with Mau's life size is logged");
+  assert.match(apollo.laterRepairs, /1860s/);
+  assert.match(apollo.laterRepairs, /epoxy/, "the 1860s drapery ends were recreated in epoxy by the Getty");
   assert.match(sacredLabel("apollo-bronze-apollo"), /\[inferred\]$/);
   assert.equal(diana.figure?.survives, "upper");
   assert.match(diana.label, /survives/);
@@ -96,7 +101,8 @@ test("Apollo bronze placement is labelled inferred and Diana shows as surviving 
 
 test("the Fortuna Augusta apse image has no unattested attributes and the imperial portraits stay in the niches", () => {
   const img = sacredRecord("fortuna-shrine-image");
-  assert.equal(img.placement, "attested");
+  assert.equal(img.placement, "reconstructed", "the shrine place is attested, the figure is not");
+  assert.equal(sacredLabel("fortuna-shrine-image"), "Fortuna Augusta image (no attributes) [reconstructed]", "one tag, no contradiction");
   assert.equal(img.figure?.type, "standing-draped");
   assert.match(img.uncertainty, /rudder|cornucopia/i);
   for (const id of ["fortuna-niche-tullius", "fortuna-niche-augustus"]) assert.equal(sacredRecord(id).figure?.type, "toga-portrait");
@@ -138,4 +144,16 @@ test("every record keeps the findspot apart from the display place, and the Isis
   assert.match(isis.findspot, /p\. 176/);
   assert.match(isis.display, /north end/);
   assert.match(sacredRecord("isis-portico-venus-mann6298").findspot, /South-west corner/);
+});
+
+test("round 3 data fixes: disputed VIII.7.25 tag, portico material, Isis colonnade record", () => {
+  for (const id of VIII725_RECORD_IDS) assert.match(sacredLabel(id), /\[attested, identification disputed\]$/, id);
+  const portico = sacredRecord("fortuna-portico-state");
+  assert.match(portico.material, /^unknown for AD 79/, "marble veneer is not stated as attested");
+  assert.match(portico.material, /not rebuilt/);
+  const col = sacredRecord("isis-colonnade-reused-columns");
+  assert.match(col.material, /Corinthian capitals, coated with white stucco/);
+  assert.match(col.laterRepairs, /eight instead of seven at the ends and ten on the sides/);
+  assert.equal(col.figure, null);
+  assert.match(readFileSync(new URL("./pompeii-landmark-isis-parts.ts", import.meta.url), "utf8"), /"corinthian", ISIS_MAT\.stuccoWhite, ISIS_MAT\.stuccoWhite/, "model draws stuccoed Corinthian capitals");
 });
