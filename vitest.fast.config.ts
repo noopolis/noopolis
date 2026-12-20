@@ -37,6 +37,7 @@ export const nightlyOnly = [
   "packages/builder/src/simulation/scenarios/live-population.test.ts",
   "packages/builder/src/simulation/scenarios/live-rhythm.test.ts",
   "packages/builder/src/simulation/scenarios/live-session.test.ts",
+  "packages/builder/src/simulation/scenarios/world-link.test.ts",
   "packages/builder/src/simulation/scenarios/live-wasm.test.ts",
   "packages/builder/src/simulation/scenarios/new-society-commute.test.ts",
   "packages/builder/src/simulation/scenarios/session-compile.test.ts",

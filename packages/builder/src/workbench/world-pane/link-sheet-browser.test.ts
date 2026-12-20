@@ -91,10 +91,11 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await openWorld(page, site.origin, amsterdam, [amsterdam, berlin], true);
       await openLinks(page);
       const sheet = page.getByRole("region", { name: "Linked simulations" });
-      // Setup: Berlin is the only other saved world; Weather, One-way and Every 1 h chosen; News and Two-way say why not.
+      // Setup: Weather, One-way and Every 1 h chosen; News and Two-way say why not.
       assert.equal(await sheet.getAttribute("data-link-sheet"), "setup");
-      assert.equal(await sheet.locator("[data-link-route]").innerText(), "Amsterdam\nWeather · 1 h\nBerlin");
-      for (const [group, chosen] of [["Send to", "Berlin"], ["What crosses over", "Weather"], ["Direction", "One-way"], ["Update speed", "Every 1 h"]] as const)
+      // Berlin is the only other saved city world (the workspace's team is not offered), so the route names it.
+      assert.equal(await sheet.locator("[data-link-route]").textContent(), "Amsterdam→Weather · 1 h→Berlin");
+      for (const [group, chosen] of [["What crosses over", "Weather"], ["Direction", "One-way"], ["Update speed", "Every 1 h"]] as const)
         assert.equal(await sheet.getByRole("group", { name: group }).locator('[aria-pressed="true"]').innerText(), chosen);
       assert.equal(await sheet.getByRole("button", { name: "News" }).getAttribute("title"), "This build has no newsroom model to send");
       assert.ok(await sheet.getByRole("button", { name: "Two-way" }).isDisabled());

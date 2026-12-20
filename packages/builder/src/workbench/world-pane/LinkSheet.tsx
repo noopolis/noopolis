@@ -4,7 +4,7 @@
 // pauses or disconnects the link. News and two-way links stay listed with the reason this build has none.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import type { Society } from "@noopolis/model";
+import { cityEnvironment, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
 import type { LinkEvery, WorldLink } from "../../simulation/live/index.ts";
 import {
@@ -15,6 +15,8 @@ import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { degrees, EVERY_LABEL, EVERY_SHORT, EVERY_WORD, linkMoment, windFrom } from "./link-sheet-model.ts";
 
 const SPEEDS: readonly LinkEvery[] = [15, 60, 360];
+// A world can receive weather when it plays a city with its weather on: teams and organizations have none.
+const hasWeather = (world: Society): boolean => cityEnvironment(world) && world.liveSession?.weather !== false;
 
 function useSchedule(source: Society, every: LinkEvery): LinkSchedule | null | undefined {
   const [schedule, setSchedule] = React.useState<LinkSchedule | null | undefined>(undefined);
@@ -30,16 +32,22 @@ function useSchedule(source: Society, every: LinkEvery): LinkSchedule | null | u
 const useSenderTick = (project: Society): number =>
   React.useSyncExternalStore(subscribeSessionStats, () => getSessionStats(project).tick);
 
-function Route({ from, every, to }: { from: string; every: LinkEvery; to: string }): React.JSX.Element {
+// The route as the board writes it. In setup the receiver is a choice among the other saved city worlds.
+function Route({ from, every, to, choose }: { from: string; every: LinkEvery; to: string; choose?: { worlds: readonly Society[]; value: string; pick(id: string): void } }): React.JSX.Element {
   return <div className="v33-link-route" data-link-route>
-    <span>{from}</span><Icon name="right" /><span>Weather · {EVERY_SHORT[every]}</span><Icon name="right" /><span>{to}</span>
+    <span>{from}</span><i aria-hidden="true">→</i><span>Weather · {EVERY_SHORT[every]}</span><i aria-hidden="true">→</i>
+    {choose && choose.worlds.length > 1
+      ? <select aria-label="Send to" value={choose.value} onChange={(event) => choose.pick(event.target.value)}>
+        {choose.worlds.map((world) => <option key={world.id} value={world.id}>{world.name}</option>)}
+      </select>
+      : <span>{to}</span>}
   </div>;
 }
 
 function Update({ project, every, target, schedule, label }: { project: Society; every: LinkEvery; target: string; schedule: LinkSchedule | null | undefined; label: "sample" | "sent" }): React.JSX.Element {
   const tick = useSenderTick(project);
   if (schedule === undefined) return <div className="v33-link-update" data-link-update="reading" aria-busy="true"><em>Reading {project.name} weather</em></div>;
-  const moment = schedule && linkMoment(schedule.deliveries, schedule.start, label === "sample" ? 0 : tick);
+  const moment = schedule && linkMoment(schedule.deliveries, schedule.start, tick);
   if (!moment) return <div className="v33-link-update" data-link-update="none"><em>No weather to send</em><small>{project.name} has no weather running.</small></div>;
   const { values } = moment.last, wind = windFrom(values), temperature = degrees(values);
   return <div className="v33-link-update" data-link-update={label} data-link-rule={moment.last.rule} data-source-tick={moment.last.sourceTick}>
@@ -59,7 +67,7 @@ function Segment<T extends string | number>({ label, options, value, pick, disab
   </div>;
 }
 
-function Setup({ project, worlds, close }: { project: Society; worlds: readonly Society[]; close(): void }): React.JSX.Element {
+function Setup({ project, worlds }: { project: Society; worlds: readonly Society[] }): React.JSX.Element {
   const [target, setTarget] = React.useState(worlds[0]?.id ?? ""), [every, setEvery] = React.useState<LinkEvery>(60);
   const [problem, setProblem] = React.useState("");
   const schedule = useSchedule(project, every), receiver = worlds.find((world) => world.id === target);
@@ -68,11 +76,8 @@ function Setup({ project, worlds, close }: { project: Society; worlds: readonly 
     setProblem(typeof made === "string" ? made : made ? "" : "Choose a world to send weather to.");
   };
   return <>
-    <Route from={project.name} every={every} to={receiver?.name ?? "Another world"} />
-    <div className="v33-link-field"><small>Send to</small>
-      {worlds.length ? <Segment<string> label="Send to" options={worlds.map((world) => ({ id: world.id, name: world.name }))} value={target} pick={setTarget} />
-        : <p className="v33-link-empty">Save another world to link it. Links join saved worlds only.</p>}
-    </div>
+    <Route from={project.name} every={every} to={receiver?.name ?? "No other world"} choose={{ worlds, value: target, pick: setTarget }} />
+    {!worlds.length && <p className="v33-link-empty">Save another city world to link it. Links join saved city worlds with weather.</p>}
     <div className="v33-link-pair">
       <div className="v33-link-field"><small>What crosses over</small>
         <Segment label="What crosses over" options={[{ id: "weather", name: "Weather" }, { id: "news", name: "News", off: "This build has no newsroom model to send" }]} value="weather" pick={() => {}} /></div>
@@ -87,8 +92,7 @@ function Setup({ project, worlds, close }: { project: Society; worlds: readonly 
       <input type="checkbox" role="switch" checked disabled readOnly title="Always separate: each world keeps its own clock" /></label>
     <Update project={project} every={every} target={receiver?.name ?? "the other world"} schedule={schedule} label="sample" />
     {problem && <p className="v33-link-problem" role="alert">{problem}</p>}
-    <footer><button type="button" className="v33-link-activate" disabled={!receiver} onClick={activate}>Activate link <Icon name="check" /></button>
-      <button type="button" className="v33-sys-primary" onClick={close}>Cancel</button></footer>
+    <footer data-end><button type="button" className="v33-link-activate" disabled={!receiver || !schedule?.deliveries.length} onClick={activate}>Activate link <Icon name="check" /></button></footer>
   </>;
 }
 
@@ -147,7 +151,7 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
       <div className="v33-sys-body">
         {sending ? <Active project={project} link={sending} target={name(sending.target)} />
           : receiving ? <Receiving project={project} link={receiving} source={name(receiving.source)} />
-          : <Setup project={project} worlds={worlds.filter((world) => world.id !== project.id)} close={close} />}
+          : <Setup project={project} worlds={worlds.filter((world) => world.id !== project.id && hasWeather(world))} />}
       </div>
     </section>
   );

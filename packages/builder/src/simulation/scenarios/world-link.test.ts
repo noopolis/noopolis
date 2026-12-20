@@ -3,6 +3,7 @@
 // against their inputs without the link.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { parse } from "yaml";
 import { linkDeliveries, linkedInput, passProbes, weatherWorld, linkProblem, incomingLink, type WorldLink } from "../live/world-link.ts";
 import { prepareSession, type SessionInput, type SimEvent } from "../live/index.ts";
 import { amsterdamSociety, berlinSociety, parisSociety } from "../cities/index.ts";
@@ -66,6 +67,16 @@ test("the receiver gets each delivery exactly once, as a recorded receipt, and i
   console.log("link ms", Math.round(performance.now() - started), "world bytes", berlin.world.length, "->", linked.world.length);
   const deliveries = linkDeliveries(engine, link, amsterdam), probes = passProbes(engine, berlin, 4);
   assert.equal(new Set(probes).size, probes.length);
+  // Nothing but weather crosses: every added rule sets a weather variable (or the link's own switch), and the
+  // receiver's people, places, cohorts, messages and agents are its own.
+  const before = JSON.parse(JSON.stringify(parse(berlin.world))) as Record<string, Record<string, unknown>>;
+  const after = JSON.parse(linked.world) as Record<string, Record<string, unknown>>;
+  const added = Object.entries(after["rules"] ?? {}).filter(([id]) => !(id in (before["rules"] ?? {})));
+  assert.equal(added.length, deliveries.length + probes.length);
+  for (const [, rule] of added) for (const action of (rule as { do: { action: string; variable: string }[] }).do)
+    assert.ok(action.action === "variable:set" && /^(weather_|temperature$|link_on$)/.test(action.variable), JSON.stringify(action));
+  for (const key of Object.keys(before)) if (!["variables", "generators", "rules"].includes(key)) assert.deepEqual(after[key], before[key], key);
+  assert.deepEqual(linked.manifests, berlin.manifests);
   // The full receiving session, its first hour and a half: one receipt per hour, matching link, sender tick and payload.
   const session = engine.createSession(oneWorld(linked, 363));
   const seen: { rule: string; tick: number; variables: Record<string, number> }[] = [];
