@@ -67,7 +67,9 @@
 }
 .v33-topbar :is(.v33-crumbs, .header-actions) { display: flex; align-items: center; min-width: 0; }
 .v33-topbar .header-actions { gap: var(--space-1); margin-left: auto; }
-.v33-topbar :is(.v33-crumbs, .topbar-project, .project-nameplate) { flex: none; }
+/* The crumbs keep their size; a long project name shortens inside its button (v33-shell.css), never past it. */
+.v33-topbar :is(.v33-crumbs, .topbar-project) { flex: none; }
+.v33-topbar .project-nameplate { flex: 0 1 auto; }
 .v33-topbar .project-nameplate { padding-left: 0; border-left: 0; color: var(--w33-ink); }
 .v33-topbar :is(.v33-back, .v33-project-trigger, .header-picker button, .header-actions .button) {
   display: inline-flex;

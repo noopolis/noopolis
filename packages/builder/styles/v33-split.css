@@ -38,6 +38,5 @@
   .shell[data-page="map"] > header.topbar.v33-topbar .v33-back { min-width: var(--w33-hit); justify-content: center; }
   .shell[data-page="map"] > header.topbar.v33-topbar .v33-back span { display: none; }
   .shell[data-page="map"] > header.topbar.v33-topbar :is(.topbar-project, .v33-project-trigger) { flex: 0 1 auto; min-width: 0; }
-  .shell[data-page="map"] > header.topbar.v33-topbar .project-nameplate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .shell[data-page="map"] > header.topbar.v33-topbar .header-actions { flex: none; }
 }
