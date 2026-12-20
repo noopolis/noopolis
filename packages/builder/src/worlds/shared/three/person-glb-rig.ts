@@ -137,7 +137,12 @@ export function poseRig(rig: PersonRig, targets: RigTargets, scale: number): Rig
     const lookLength = lookMiddle.distanceTo(lookRoot) + lookEnd.distanceTo(lookMiddle);
     const goal = reach === "absolute" ? lookEnd : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
     const pole = lookMiddle.clone().sub(lookRoot);
-    const restBend = square(restOf(end).clone().sub(restOf(lower)), restOf(lower).clone().sub(restOf(upper))).applyQuaternion(parent);
+    // Where the solve bends the limb once the look's pole lines up with it. A leg bends to its knee's own rest side, off
+    // the hip to ankle line: the shin's side is the opposite way, so a nearly straight leg would buckle backward there,
+    // its knee plane spinning as the two cross and its thigh rolling half a turn. Arms keep the side they were fitted to.
+    const restBend = (reach === "absolute"
+      ? square(restOf(lower).clone().sub(restOf(upper)), restOf(end).clone().sub(restOf(upper)))
+      : square(restOf(end).clone().sub(restOf(lower)), restOf(lower).clone().sub(restOf(upper)))).applyQuaternion(parent);
     const [middle, tip] = twoBone([root.x, root.y, root.z], [goal.x, goal.y, goal.z], l1, l2, [pole.x, pole.y, pole.z], 0, [restBend.x, restBend.y, restBend.z]);
     const knee = new Vector3(...middle), reached = new Vector3(...tip);
     const upperRest = restOf(lower).clone().sub(restOf(upper)), lowerRest = restOf(end).clone().sub(restOf(lower));
