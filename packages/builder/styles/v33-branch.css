@@ -3,7 +3,7 @@
 .v33-branch-moment b { font-size: var(--text-lg); font-weight: var(--weight-strong); color: var(--ink-strong); }
 .v33-branch-moment p, .v33-branch-note { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
 .v33-branch-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
-.v33-branch-field select { min-height: 40px; padding: 0 var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-raised); color: var(--ink-strong); font-size: var(--text-md); }
+.v33-branch-field :is(select, input) { min-height: 40px; padding: 0 var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-raised); color: var(--ink-strong); font-size: var(--text-md); }
 .v33-branch-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .v33-branch-options fieldset { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
 .v33-branch-options legend { width: 100%; margin-bottom: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
@@ -56,11 +56,6 @@
 .v33-branch-credit > span { display: flex; justify-content: space-between; }
 .v33-branch-credit b { color: var(--ink-strong); font-weight: var(--weight-strong); }
 .v33-branch-credit input { width: 100%; accent-color: var(--v33-accent); }
-.v33-branch-measures li { display: flex; gap: var(--space-2); align-items: flex-start; }
-.v33-branch-measures li > span { display: grid; gap: 2px; }
-.v33-branch-measures li[data-on="false"] { color: var(--text-muted); }
-.v33-branch-measures .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; }
-.v33-branch-measures small { color: var(--text-muted); }
 .v33-branch-instruments { display: grid; gap: var(--space-2); }
 .v33-branch-readings { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); font-size: var(--text-sm); }
 .v33-branch-readings > div { display: grid; grid-template-columns: 7rem 1fr 1fr; gap: var(--space-2); color: var(--ink-strong); }
@@ -78,3 +73,4 @@
 @media (max-width: 480px) { .v33-branch-start-state p, .v33-branch-visitors li { grid-template-columns: 1fr; gap: 0; } }
 .v33-branch-visitors li em { font-style: normal; color: var(--text-muted); }
 .v33-branch-saved .v33-row[aria-pressed="true"] { border-color: var(--v33-accent); }
+.v33-branch-saved-row .v33-branch-field { align-self: end; }

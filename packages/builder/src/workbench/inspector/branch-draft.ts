@@ -2,7 +2,7 @@
 // change and its settings, what both arms share, the window, the pairs and the chosen moment. What is read back is
 // checked against what the setup offers now; a field that no longer fits (a person gone, an option removed) falls back
 // to its default, and a chosen moment counts only while it is still saved for the run playing now.
-import { whatifDraftKey } from "../shared/index.ts";
+import { whatifDraftKey, whatifVariantsKey } from "../shared/index.ts";
 
 export interface BranchDraft {
   step: string;
@@ -18,6 +18,10 @@ export interface BranchDraft {
   shared: number | null;
   window: number;
   trials: number;
+  /** The instruments compared, the primary outcome and the clock span it is counted over. */
+  measures: string[];
+  primary: string;
+  span: string;
   moment: { run: string; tick: number } | null;
 }
 
@@ -32,6 +36,9 @@ export interface DraftChoices {
   messages: readonly string[];
   windows: readonly number[];
   trials: readonly number[];
+  measures: readonly string[];
+  primaries: readonly string[];
+  spans: readonly string[];
   maxText: number;
 }
 
@@ -42,6 +49,11 @@ const amount = (value: unknown): number | undefined => (typeof value === "number
 export function readDraft(projectId: string, place: string, choices: DraftChoices, store: Pick<Storage, "getItem"> = localStorage): Partial<BranchDraft> {
   let raw: unknown;
   try { raw = JSON.parse(store.getItem(whatifDraftKey(projectId, place)) ?? "null"); } catch { return {}; }
+  return draftOf(raw, choices);
+}
+
+/** The fields of a kept setup that still fit what the setup offers now. */
+export function draftOf(raw: unknown, choices: DraftChoices): Partial<BranchDraft> {
   if (!isRecord(raw)) return {};
   const one = <T>(value: unknown, of: readonly T[]): T | undefined => (of.includes(value as T) ? (value as T) : undefined);
   const moment = raw["moment"] === null ? null
@@ -51,6 +63,9 @@ export function readDraft(projectId: string, place: string, choices: DraftChoice
     step: one(raw["step"], choices.steps), kind: one(raw["kind"], choices.kinds), person: one(raw["person"], choices.people),
     channel: one(raw["channel"], choices.channels), building: one(raw["building"], choices.buildings), withheld: one(raw["withheld"], choices.messages),
     window: one(raw["window"], choices.windows), trials: one(raw["trials"], choices.trials),
+    measures: Array.isArray(raw["measures"]) && raw["measures"].length > 0 && raw["measures"].every((m) => choices.measures.includes(m as string))
+      ? [...new Set(raw["measures"] as string[])] : undefined,
+    primary: one(raw["primary"], choices.primaries), span: one(raw["span"], choices.spans),
     credit: amount(raw["credit"]), after: amount(raw["after"]),
     text: typeof raw["text"] === "string" && raw["text"].length <= choices.maxText ? raw["text"] : undefined,
     shared: raw["shared"] === null ? null : amount(raw["shared"]), moment,
@@ -66,4 +81,40 @@ export function saveDraft(projectId: string, place: string, draft: BranchDraft, 
   } catch (error) {
     return "This setup could not be kept in this browser (" + (error instanceof Error ? error.message : String(error)) + "). It stays until the page closes.";
   }
+}
+
+/** A setup kept under a name, so one place can hold several to reopen: the name, when it was saved and the setup. */
+export interface BranchVariant { name: string; saved: number; draft: unknown }
+export const MAX_VARIANTS = 8, MAX_NAME = 40;
+
+/** A place's named drafts, newest first; entries that cannot be read are left out. */
+export function readVariants(projectId: string, place: string, store: Pick<Storage, "getItem"> = localStorage): BranchVariant[] {
+  let raw: unknown;
+  try { raw = JSON.parse(store.getItem(whatifVariantsKey(projectId, place)) ?? "[]"); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((row: unknown) => (isRecord(row) && typeof row["name"] === "string" && row["name"].trim() && row["name"].length <= MAX_NAME
+    && typeof row["saved"] === "number" && isRecord(row["draft"]) ? [{ name: row["name"], saved: row["saved"], draft: row["draft"] }] : []));
+}
+
+const writeVariants = (projectId: string, place: string, list: BranchVariant[], store: Pick<Storage, "setItem">): string | undefined => {
+  try {
+    store.setItem(whatifVariantsKey(projectId, place), JSON.stringify(list));
+    return undefined;
+  } catch (error) {
+    return "The draft could not be kept in this browser (" + (error instanceof Error ? error.message : String(error)) + ").";
+  }
+};
+
+/** Keeps `draft` under `name`, replacing one of the same name; the oldest past MAX_VARIANTS go. Returns why it failed. */
+export function saveVariant(projectId: string, place: string, name: string, draft: BranchDraft, now = Date.now(),
+  store: Pick<Storage, "getItem" | "setItem"> = localStorage): string | undefined {
+  const clean = name.trim().slice(0, MAX_NAME);
+  if (!clean) return "Name the draft first.";
+  const list = [{ name: clean, saved: now, draft }, ...readVariants(projectId, place, store).filter((v) => v.name !== clean)].slice(0, MAX_VARIANTS);
+  return writeVariants(projectId, place, list, store);
+}
+
+/** Forgets the draft named `name`. Returns why it failed. */
+export function dropVariant(projectId: string, place: string, name: string, store: Pick<Storage, "getItem" | "setItem"> = localStorage): string | undefined {
+  return writeVariants(projectId, place, readVariants(projectId, place, store).filter((v) => v.name !== name), store);
 }

@@ -10,7 +10,8 @@ import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
 import { firstChange, firstChangeTime } from "./branch-first-change.ts";
 import { branchHeadline, coverageText, cutText, lateStart } from "./branch-headline.ts";
-import { transmissionMinute, transmissionQueue, type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
+import { transmissionMinute, transmissionQueue, type ArmSummary, type BranchComparison, type BranchRunResult, type BranchTrial } from "../../simulation/live/index.ts";
+import { MEASURE_NAMES, primaryOutcome, type Measure, type Primary, type Span } from "./branch-primary.ts";
 
 type Tab = "both" | "a" | "b";
 const hhmm = (minute: number): string => (Number.isFinite(minute) ? clockTime(((Math.floor(minute) % 1440) + 1440) % 1440) : "?");
@@ -75,8 +76,25 @@ function liveNote(liveTick: number | undefined, liveAtStart: number | undefined,
     : { text: "Your run moved to tick " + liveTick + " after the branch started at tick " + at + "; the arms still start from tick " + at + ".", held: false };
 }
 
-export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTick, saved = false, onBack }: {
-  s: Society; team: Team; result: BranchRunResult; liveTick: number | undefined; liveAtStart?: number | undefined; saved?: boolean; onBack(): void;
+/** What the setup asked to measure: the instruments shown, the outcome counted first and its span. */
+export interface Counted { measures: readonly Measure[]; primary: Primary; span: Span }
+const ALL: Counted = { measures: ["entries", "visits", "spending", "mood"], primary: "entries", span: "all" };
+
+function CountedFirst({ trial, counted, at, place }: { trial: BranchTrial; counted: Counted; at: number; place: string }): React.JSX.Element {
+  const outcome = primaryOutcome(trial, counted.primary, counted.span, at, place), name = MEASURE_NAMES[counted.primary];
+  return (
+    <div className="v33-branch-readings" data-v33-branch="primary">
+      <div role="group" aria-label={"Counted first: " + name}>
+        <b>{name + (outcome ? " · " + hhmm(outcome.from) + " to " + hhmm(outcome.to) : "")}</b>
+        {outcome ? <><span data-arm="a">{"A: " + outcome.a + " " + outcome.unit}</span><span data-arm="b">{"B: " + outcome.b + " " + outcome.unit}</span></>
+          : <span>Not measured: no money moves in this run</span>}
+      </div>
+    </div>
+  );
+}
+
+export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTick, saved = false, counted = ALL, onBack }: {
+  s: Society; team: Team; result: BranchRunResult; liveTick: number | undefined; liveAtStart?: number | undefined; saved?: boolean; counted?: Counted; onBack(): void;
 }): React.JSX.Element {
   const [tab, setTab] = React.useState<Tab>("both");
   const [open, setOpen] = React.useState<"" | "changed" | "first" | "trials">("");
@@ -97,6 +115,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
         ))}
       </div>
       <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, change, perTick === undefined ? undefined : lateStart(result.plan, c.a.fromMinute, perTick))}</h3>
+      <CountedFirst trial={first} counted={counted} at={result.plan.at} place={team.id} />
       <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
         {coverageText(result.plan, c)}
       </p>
@@ -110,7 +129,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
       <Row icon="layers" title="Trips across the city" a={trips(c.a.cityGoals)} b={trips(c.b.cityGoals)} tab={tab} />
       <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
-      {first && <BranchInstruments trial={first} s={s} team={team} at={result.plan.at} anchors={result.anchors} />}
+      {first && <BranchInstruments trial={first} s={s} team={team} at={result.plan.at} anchors={result.anchors} show={counted.measures} />}
       <BranchVisitors trial={first} place={team.id} at={result.plan.at} nameOf={(id) => nameOf(s, id)} tab={tab} />
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { forgetWhatIf } from "../shared/index.ts";
-import { readDraft, saveDraft, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
+import { draftOf, dropVariant, MAX_VARIANTS, readDraft, readVariants, saveDraft, saveVariant, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
 import { readMoments, saveMoment } from "./branch-moments.ts";
 
 const memory = (): Storage => {
@@ -10,9 +10,10 @@ const memory = (): Storage => {
     setItem: (key, value) => void data.set(key, value), removeItem: (key) => void data.delete(key), clear: () => data.clear() };
 };
 const choices: DraftChoices = { steps: ["moment", "arms", "measure"], kinds: ["staff", "credit", "message"], people: ["max", "dev"], channels: ["tv", "chat"],
-  buildings: ["home-hayes"], messages: ["pieter-key"], windows: [30, 60, 1440], trials: [1, 20], maxText: 280 };
+  buildings: ["home-hayes"], messages: ["pieter-key"], windows: [30, 60, 1440], trials: [1, 20],
+  measures: ["entries", "visits", "spending", "mood"], primaries: ["entries", "visits", "spending"], spans: ["all", "first30", "first60", "last60"], maxText: 280 };
 const draft: BranchDraft = { step: "measure", kind: "message", person: "dev", credit: 150, after: 15, text: "Open now", channel: "chat", building: "home-hayes", withheld: "pieter-key",
-  shared: 200, window: 1440, trials: 20, moment: { run: "run-1", tick: 67 } };
+  shared: 200, window: 1440, trials: 20, measures: ["visits", "mood"], primary: "visits", span: "last60", moment: { run: "run-1", tick: 67 } };
 
 test("a setup is read back as kept, per project and place", () => {
   const store = memory();
@@ -25,7 +26,7 @@ test("a setup is read back as kept, per project and place", () => {
 test("kept fields that no longer fit fall back one by one; unreadable setups are ignored", () => {
   const store = memory();
   store.setItem("noopolis.whatif.draft.v1.cafe/brewed", JSON.stringify({ ...draft, person: "gone", window: 999, trials: 7, kind: "weather", credit: -5,
-    text: "x".repeat(281), withheld: "unscheduled", moment: { run: 3, tick: 1 } }));
+    text: "x".repeat(281), withheld: "unscheduled", measures: ["entries", "passersby"], primary: "mood", span: "noon", moment: { run: 3, tick: 1 } }));
   assert.deepEqual(readDraft("cafe", "brewed", choices, store), { step: "measure", after: 15, channel: "chat", building: "home-hayes", shared: 200 });
   store.setItem("noopolis.whatif.draft.v1.cafe/brewed", "{broken");
   assert.deepEqual(readDraft("cafe", "brewed", choices, store), {});
@@ -48,4 +49,35 @@ test("removing a project forgets its moments and setups and nothing of another p
   assert.equal(readMoments("cafe-2", store).length, 1, "a project whose id starts the same keeps its moments");
   assert.deepEqual(readDraft("cafe-2", "brewed", choices, store), draft);
   assert.equal(store.getItem("noopolis.workspace"), "kept");
+});
+
+test("two named drafts at one shop each reopen with their own change, measure window and pairs", () => {
+  const store = memory();
+  const brighter: BranchDraft = { ...draft, kind: "credit", window: 60, trials: 1 }, display: BranchDraft = { ...draft, kind: "message", window: 1440, trials: 20 };
+  assert.equal(saveVariant("cafe", "brewed", "Credit hour", brighter, 1, store), undefined);
+  assert.equal(saveVariant("cafe", "brewed", "Message day", display, 2, store), undefined);
+  const kept = readVariants("cafe", "brewed", store);
+  assert.deepEqual(kept.map((v) => v.name), ["Message day", "Credit hour"], "newest first");
+  assert.deepEqual(draftOf(kept[1]!.draft, choices), brighter);
+  assert.deepEqual(draftOf(kept[0]!.draft, choices), display);
+  assert.deepEqual(readVariants("cafe", "bakery", store), [], "another place keeps its own");
+  assert.equal(saveVariant("cafe", "brewed", "Credit hour", { ...brighter, trials: 20 }, 3, store), undefined);
+  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => [v.name, (v.draft as BranchDraft).trials]), [["Credit hour", 20], ["Message day", 20]], "the same name replaces");
+  assert.equal(dropVariant("cafe", "brewed", "Message day", store), undefined);
+  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => v.name), ["Credit hour"]);
+  for (let i = 0; i < 12; i++) saveVariant("cafe", "brewed", "v" + i, draft, 10 + i, store);
+  assert.equal(readVariants("cafe", "brewed", store).length, MAX_VARIANTS, "the oldest go past the cap");
+  assert.match(saveVariant("cafe", "brewed", "  ", draft, 1, store)!, /Name the draft/);
+  const full: Pick<Storage, "getItem" | "setItem"> = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } };
+  assert.match(saveVariant("cafe", "brewed", "x", draft, 1, full)!, /could not be kept in this browser \(QuotaExceededError\)/);
+  store.setItem("noopolis.whatif.draft.v1.cafe/brewed#named", "{broken");
+  assert.deepEqual(readVariants("cafe", "brewed", store), [], "an unreadable list is ignored");
+});
+
+test("removing a project forgets its named drafts and keeps another project's", () => {
+  const store = memory();
+  saveVariant("cafe", "brewed", "A", draft, 1, store); saveVariant("cafe-2", "brewed", "B", draft, 1, store);
+  assert.equal(forgetWhatIf("cafe", store), 1);
+  assert.deepEqual(readVariants("cafe", "brewed", store), []);
+  assert.equal(readVariants("cafe-2", "brewed", store).length, 1);
 });

@@ -67,20 +67,3 @@ export function ArmCards({ shared, active }: { shared: number; active: string })
     </div>
   );
 }
-
-/** What both arms count over the window both reach. */
-export function Measures({ money }: { money: boolean }): React.JSX.Element {
-  const rows: [IconName, string, string, boolean][] = [
-    ["people", "Entries", "Who comes in, minute by minute", true],
-    ["clock", "Visits and service", "Each visit, served or not, and how long it waited", true],
-    ["coin", "Spending", money ? "Sales, tills and wages, opened on your run's money" : "Needs Banking: no money moves in this run", money],
-    ["vitals", "Readings", "Each arm's people at the place, tick by tick, for the Instruments", true],
-  ];
-  return (
-    <ul className="v33-branch-list v33-branch-measures" aria-label="Both arms measure" data-v33-branch="measures">
-      {rows.map(([icon, title, hint, on]) => (
-        <li key={title} data-on={on}><Icon name={on ? icon : "minus"} /><span><b>{title}</b><small>{hint}</small></span></li>
-      ))}
-    </ul>
-  );
-}

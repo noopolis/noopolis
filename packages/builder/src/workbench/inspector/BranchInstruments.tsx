@@ -24,16 +24,21 @@ const spreadText = (arm: SpreadArm | undefined): string => {
 const mood = (m: Extract<ArmMeasures, { measures: unknown }>["measures"]): string =>
   m.mood ? (Math.round(m.mood.now * 100) / 100) + " now · " + m.mood.people + " people" : "Fewer than two people to read";
 
-export function BranchInstruments({ trial, s, team, at, anchors }: { trial: BranchTrial; s: Society; team: Team; at: number; anchors?: Record<string, string> | undefined }): React.JSX.Element {
+export function BranchInstruments({ trial, s, team, at, anchors, show }: {
+  trial: BranchTrial; s: Society; team: Team; at: number; anchors?: Record<string, string> | undefined;
+  /** The instruments the setup picked; the Spread of a message is always shown. */
+  show?: readonly string[] | undefined;
+}): React.JSX.Element {
   const { measures, matched, spending, spread, to } = React.useMemo(() => armInstruments(trial, s, team, at, anchors), [trial, s, team, at, anchors]);
   const [a, b] = measures;
-  const rows: [string, string, string][] = [
-    ["Visits", readout(a, (m) => String(m.visits)), readout(b, (m) => String(m.visits))],
-    ["Queue peak", readout(a, (m) => String(m.queuePeak)), readout(b, (m) => String(m.queuePeak))],
-    ["Mood", readout(a, mood), readout(b, mood)],
-    ["Spending", spent(spending[0]), spent(spending[1])],
-    ["Spread", spreadText(spread[0]), spreadText(spread[1])],
+  const all: [string, string, string, string][] = [
+    ["visits", "Visits", readout(a, (m) => String(m.visits)), readout(b, (m) => String(m.visits))],
+    ["visits", "Queue peak", readout(a, (m) => String(m.queuePeak)), readout(b, (m) => String(m.queuePeak))],
+    ["mood", "Mood", readout(a, mood), readout(b, mood)],
+    ["spending", "Spending", spent(spending[0]), spent(spending[1])],
+    ["spread", "Spread", spreadText(spread[0]), spreadText(spread[1])],
   ];
+  const rows = all.filter(([id]) => id === "spread" || !show || show.includes(id)).map(([, ...row]) => row);
   return (
     <section className="v33-branch-instruments" aria-label="Instruments by arm" data-v33-branch="instruments" data-matched={matched}>
       <small className="v33-visits-label">Instruments by arm</small>

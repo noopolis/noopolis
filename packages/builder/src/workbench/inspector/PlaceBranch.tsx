@@ -13,12 +13,14 @@ import { buildingChats, movesMoney, pendingTransmissions, placeStaff, startBranc
 import { branchArmWorker, branchSalesSpec, readLiveMoney } from "../shared/index.ts";
 import { BranchArmStep } from "./BranchArmStep.tsx";
 import { BranchMoments } from "./BranchMomentStep.tsx";
-import { BranchResults } from "./BranchResults.tsx";
-import { Measures, StepBar } from "./BranchSetup.tsx";
+import { BranchResults, type Counted } from "./BranchResults.tsx";
+import { BranchMeasures } from "./BranchMeasures.tsx";
+import { StepBar } from "./BranchSetup.tsx";
 import { activeLabel, changeFor, delays, describe, hhmm, later } from "./branch-changes.ts";
 import { momentBlock, type BranchMoment } from "./branch-moments.ts";
 import { useMoment } from "./use-branch-moment.ts";
-import { TRIALS, useBranchSetup, WINDOWS } from "./use-branch-setup.ts";
+import { draftFrom, TRIALS, useBranchSetup, WINDOWS } from "./use-branch-setup.ts";
+import { BranchVariants } from "./BranchVariants.tsx";
 
 const length = (minutes: number): string => (minutes === 1440 ? "1 day" : minutes < 60 ? minutes + " min" : minutes / 60 + (minutes === 60 ? " hour" : " hours"));
 
@@ -33,10 +35,10 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
   const banking = movesMoney(s), designLimit = readBanking(s)?.creditLimit ?? 200;
   const rains = s.liveSession?.weather !== false && (s.liveWeather?.mode ?? "climate") === "climate";
   const messages = React.useMemo(() => transmissionQueue(s).map((t) => t.id), [s]);
-  const { setup, set, saveError } = useBranchSetup(s, team, candidates.map((p) => p.id), chats.map((c) => c.building), messages, designLimit);
+  const { setup, set, saveError, open } = useBranchSetup(s, team, candidates.map((p) => p.id), chats.map((c) => c.building), messages, designLimit);
   const { step, chosen, kind, person, credit, text, shared, window, trials, channel, building } = setup;
   const [progress, setProgress] = React.useState<BranchProgress | null>(null);
-  const [result, setResult] = React.useState<{ run: BranchRunResult; saved: boolean; liveAtStart: number | undefined } | null>(null);
+  const [result, setResult] = React.useState<{ run: BranchRunResult; saved: boolean; liveAtStart: number | undefined; counted: Counted } | null>(null);
   const [failure, setFailure] = React.useState("");
   const run = React.useRef<BranchRun | null>(null);
   // Cancel works from the first click: while the run's money is still being read no arm has started, and none will.
@@ -58,7 +60,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
     if (!input) return;
     setFailure(""); setResult(null);
     setProgress({ arm: "A", trial: 0, tick: 0, of: 1 });
-    const liveAtStart = moment?.tick, token = { cancelled: false };
+    const liveAtStart = moment?.tick, token = { cancelled: false }, counted: Counted = { measures: setup.measures, primary: setup.primary, span: setup.span };
     stop.current = token;
     void (async () => {
       const from = await startingPoint(s.id, banking, chosen, moment);
@@ -70,11 +72,11 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       run.current = started;
       const done = await started.result;
       if (done.refused) throw Error(done.refused);
-      setResult({ run: done, saved: from.saved, liveAtStart });
+      setResult({ run: done, saved: from.saved, liveAtStart, counted });
     })().catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)))
       .finally(() => { setProgress(null); run.current = null; if (stop.current === token) stop.current = null; });
   };
-  if (result) return <BranchResults s={s} team={team} result={result.run} liveTick={moment?.tick} liveAtStart={result.liveAtStart} saved={result.saved} onBack={() => setResult(null)} />;
+  if (result) return <BranchResults s={s} team={team} result={result.run} liveTick={moment?.tick} liveAtStart={result.liveAtStart} saved={result.saved} counted={result.counted} onBack={() => setResult(null)} />;
   const active = activeLabel(kind, team, name, credit, delay, channel, held?.name);
   const when = chosen ? "Saved · " + hhmm(chosen.minute) + " · tick " + chosen.tick : !moment ? "Play the run to pick a moment" : !moment.settled ? "Pause the run to branch from now"
     : minute === undefined ? "Waiting for the paused frame" : "Now · " + hhmm(minute) + " · tick " + moment.tick;
@@ -91,7 +93,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
       {step === "arms" && <BranchArmStep setup={setup} set={set} busy={busy} active={active} change={input && describe(input, name, shared)}
         options={{ team, candidates, chats, banking, ruled: !!s.civics, rains, designLimit, pending, held: held?.id }} onNext={() => set("step", "measure")} />}
       {step === "measure" && <>
-        <Measures money={banking} />
+        <BranchMeasures setup={setup} set={set} money={banking} busy={busy} />
         <div className="v33-branch-options">
           <fieldset><legend>Compare for</legend>
             {WINDOWS.map((w) => <button key={w} type="button" aria-pressed={window === w} disabled={busy} onClick={() => set("window", w)}>{length(w)}</button>)}
@@ -118,6 +120,7 @@ export function PlaceBranch({ s, team }: { s: Society; team: Team }): React.JSX.
             Start both paths<Icon name="right" />
           </button>
         )}
+        <BranchVariants projectId={s.id} place={team.id} draft={draftFrom(setup)} disabled={busy} onOpen={open} />
       </>}
     </PanelBody>
   );

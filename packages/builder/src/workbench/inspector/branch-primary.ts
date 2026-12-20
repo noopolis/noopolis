@@ -1,0 +1,49 @@
+// What a What if compares first (Design-Board v33 whatifmeasure, draftaaa): the instruments picked, one primary
+// outcome and the clock span it is counted over, inside the ticks both arms reached. Every count reads the arm's own
+// record: entries from its door count, stops from the visits that began, spending from the sales it settled.
+import type { BranchTrial } from "../../simulation/live/index.ts";
+
+export const MEASURES = ["entries", "visits", "spending", "mood"] as const;
+export type Measure = (typeof MEASURES)[number];
+export const PRIMARIES = ["entries", "visits", "spending"] as const;
+export type Primary = (typeof PRIMARIES)[number];
+export const SPANS = ["all", "first30", "first60", "last60"] as const;
+export type Span = (typeof SPANS)[number];
+
+export const MEASURE_NAMES: Record<Measure, string> = { entries: "Entries", visits: "Stops", spending: "Spending", mood: "Mood" };
+
+/** The spans a window of `window` minutes offers: the whole of it, and an hour or half hour inside it. */
+export const spansFor = (window: number): Span[] => SPANS.filter((span) => span === "all" || (span === "first30" ? window > 30 : window > 60));
+
+/** The ticks [from, to) a span covers, clipped to the `shared` ticks both arms reached from `at`. */
+export function spanTicks(span: Span, at: number, shared: number, minutesPerTick: number): [number, number] {
+  const end = at + shared, of = (minutes: number): number => Math.round(minutes / minutesPerTick);
+  if (span === "first30") return [at, Math.min(end, at + of(30))];
+  if (span === "first60") return [at, Math.min(end, at + of(60))];
+  if (span === "last60") return [Math.max(at, end - of(60)), end];
+  return [at, end];
+}
+
+export interface Outcome { a: number; b: number; from: number; to: number; unit: string }
+
+/** The primary outcome in each arm over the span; undefined when it was not measured (spending without Banking). */
+export function primaryOutcome(trial: BranchTrial, primary: Primary, span: Span, at: number, place: string): Outcome | undefined {
+  const c = trial.comparison, perTick = trial.readings.a[0]?.tickMinutes;
+  if (perTick === undefined) return undefined;
+  const [from, to] = spanTicks(span, at, c.coverage.shared, perTick);
+  const minute = (tick: number): number => c.a.fromMinute + (tick - at) * perTick;
+  const fromMinute = minute(from), toMinute = minute(to);
+  const result = (a: number, b: number, unit: string): Outcome => ({ a, b, from: fromMinute, to: toMinute, unit });
+  if (primary === "entries") {
+    const count = (series: number[]): number => (to > from ? (series[to - at - 1] ?? 0) - (from > at ? series[from - at - 1] ?? 0 : 0) : 0);
+    return result(count(c.a.series), count(c.b.series), "entries");
+  }
+  if (primary === "visits") {
+    const count = (arm: typeof c.a): number => arm.arrivals.filter((x) => x.minute >= fromMinute && x.minute < toMinute).length;
+    return result(count(c.a), count(c.b), "stops");
+  }
+  const sales = trial.sales;
+  if (!sales?.a.banking || !sales.b.banking) return undefined;
+  const sum = (arm: typeof sales.a): number => arm.payments.filter((p) => p.place === place && p.tick >= from && p.tick < to).reduce((total, p) => total + p.amount, 0);
+  return result(sum(sales.a), sum(sales.b), "spent");
+}
