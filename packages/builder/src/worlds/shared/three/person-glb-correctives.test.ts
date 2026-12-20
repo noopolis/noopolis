@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { customLook } from "@noopolis/model";
+import { drawnPositions, posedWearer, standingSkin, untexturedBase } from "./custom-layer-fit-test-support.ts";
+import { personRig } from "./person-glb-rig.ts";
+import { checkCorrectives, driveCorrectives, knownCorrectives, poseCorrectives, targetFingerprint, type CorrectiveSpec } from "./person-glb-correctives.ts";
+
+// An upper arm pointing down its rest axis (-Y), and a mesh with one unnamed target keyed to the arm swung 60 degrees ahead.
+function arm() {
+  const upper = new Bone(), lower = new Bone();
+  upper.name = "upperarmL"; lower.name = "lowerarmL"; lower.position.set(0, -.3, 0); upper.add(lower);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3));
+  geometry.morphAttributes["position"] = [new Float32BufferAttribute([0, 0, .01], 3)];
+  const mesh = new Mesh(geometry), scene = new Group();
+  mesh.name = "sleeve"; mesh.updateMorphTargets(); scene.add(upper, mesh);
+  const swing = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -degrees * Math.PI / 180);
+  const ahead = new Vector3(0, -1, 0).applyQuaternion(swing(60)).toArray();
+  const spec: CorrectiveSpec = { mesh: "sleeve", version: targetFingerprint(geometry), width: .4, drivers: [{ joint: "upperarm.L", keys: [{ way: ahead, target: 0 }] }] };
+  return { scene, upper, mesh, swing, spec, bones: new Map([["upperarm.L", upper], ["lowerarm.L", lower]]) };
+}
+const weight = (mesh: Mesh) => mesh.morphTargetInfluences![0]!;
+
+describe("pose correctives", () => {
+  it("draws the authored mesh at rest, the full corrective at its key, part of it between and none far away", () => {
+    const { scene, upper, mesh, swing, spec, bones } = arm(), list = poseCorrectives(scene, bones, [spec]);
+    driveCorrectives(list);
+    expect(weight(mesh)).toBeLessThan(2e-3);
+    upper.quaternion.copy(swing(60)); driveCorrectives(list);
+    expect(weight(mesh)).toBeGreaterThan(.99);
+    upper.quaternion.copy(swing(30)); driveCorrectives(list);
+    expect(weight(mesh)).toBeGreaterThan(.1); expect(weight(mesh)).toBeLessThan(.9);
+    upper.quaternion.copy(swing(170)); driveCorrectives(list);
+    expect(weight(mesh)).toBeLessThan(1e-3);
+  });
+
+  it("drives nothing on a mesh whose targets are another version", () => {
+    const { scene, bones, spec } = arm();
+    expect(poseCorrectives(scene, bones, [{ ...spec, version: "1:00000000" }])).toEqual([]);
+  });
+
+  it("rejects bad directions, widths and targets before use", () => {
+    const { scene, mesh, bones, spec } = arm(), key = spec.drivers[0]!.keys[0]!;
+    const bad = (change: Partial<CorrectiveSpec> | CorrectiveSpec["drivers"]): CorrectiveSpec =>
+      Array.isArray(change) ? { ...spec, drivers: change } : { ...spec, ...change };
+    const keys = (...list: { way: readonly [number, number, number]; target: number }[]) => [{ joint: "upperarm.L" as const, keys: list }];
+    for (const [broken, why] of [
+      [bad({ width: Infinity }), /width/], [bad({ width: 0 }), /width/], [bad({ width: Number.NaN }), /width/],
+      [bad(keys({ way: [0, 0, 0], target: 0 })), /direction/], [bad(keys({ way: [Number.NaN, -1, 0], target: 0 })), /direction/],
+      [bad(keys({ way: [0, -2, 0], target: 0 })), /direction/], [bad(keys(key, key)), /twice/],
+      [bad(keys({ ...key, target: 1 })), /target 1/], [bad(keys({ ...key, target: .5 })), /target/],
+      [bad([{ joint: "wrist.L" as "upperarm.L", keys: [key] }]), /joint/], [bad(keys()), /no keys/],
+    ] as const) {
+      expect(() => poseCorrectives(scene, bones, [broken]), String(why)).toThrow(why);
+      expect(mesh.morphTargetInfluences![0]).toBe(0);
+    }
+    for (const spec of knownCorrectives) checkCorrectives(spec, 6);
+  });
+});
+
+describe("the custom man's jacket correctives", async () => {
+  const base = await untexturedBase("custom/man"), skin = await standingSkin("stage-man");
+  const look = customLook({ id: "m", age: 36, character: "custom/man", appearance: { wear: { layers: ["jacket"] } } })!;
+  const jacketOf = (scene: Group | ReturnType<typeof posedWearer>) => scene.getObjectByName("jacket") as SkinnedMesh;
+
+  it("binds the committed model's jacket to its own version and moves it in a swing", () => {
+    const wearer = posedWearer(base, look, { skin, step: 1, passing: 0 }), rig = personRig(wearer);
+    expect(rig.correctives.map((d) => d.bone.name)).toEqual(["upperarmL", "upperarmR"]);
+    expect(Math.max(...jacketOf(wearer).morphTargetInfluences!)).toBeGreaterThan(.5);
+  });
+
+  it("draws every posed jacket vertex as plain skinning with its targets at rest, as an older loader does", () => {
+    const wearer = posedWearer(base, look, { skin, step: 1, passing: 0 }), jacket = jacketOf(wearer);
+    jacket.morphTargetInfluences!.fill(0);
+    const still = drawnPositions(jacket);
+    const plain = jacket.geometry.clone();
+    plain.morphAttributes = {};
+    jacket.geometry = plain; jacket.updateMorphTargets();
+    const skinned = drawnPositions(jacket);
+    expect(still.length / 3).toBe(2206);
+    expect(Math.max(...still.map((v, i) => Math.abs(v - skinned[i]!)))).toBeLessThan(1e-6);
+  });
+
+  it("leaves a model without targets, or with changed ones, as plain skinning", () => {
+    for (const change of [(g: BufferGeometry) => { g.morphAttributes = {}; },
+      (g: BufferGeometry) => { const t = g.morphAttributes["position"]![0]!; t.setX(0, t.getX(0) + 1e-3); }]) {
+      const wearer = posedWearer(base, look), jacket = jacketOf(wearer), geometry = jacket.geometry.clone();
+      geometry.morphAttributes = Object.fromEntries(Object.entries(jacket.geometry.morphAttributes).map(([k, list]) => [k, (list ?? []).map((a) => a.clone())]));
+      change(geometry);
+      jacket.geometry = geometry; jacket.updateMorphTargets();
+      expect(personRig(wearer).correctives).toEqual([]);
+    }
+  });
+});

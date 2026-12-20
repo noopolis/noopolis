@@ -6,6 +6,7 @@
 // difference of their rest places. Works in the character's own frame: metres, +Y up, facing +Z, its left at +X.
 import { Matrix4, PropertyBinding, Quaternion, Vector3, type Bone, type Object3D } from "three";
 import { twoBone, type LimbTargets, type PartFrame, type RigTargets, type Triple } from "../layout/index.ts";
+import { driveCorrectives, poseCorrectives, type PoseCorrectives } from "./person-glb-correctives.ts";
 
 const sides = ["L", "R"] as const;
 // Parents first, as the contract nests them.
@@ -26,6 +27,8 @@ export interface PersonRig {
   armLength: number;
   // The way the hand points at rest, from the wrist toward the knuckles, per side.
   handAhead: readonly [Vector3, Vector3];
+  // Morph targets keyed to the joints' turns (person-glb-correctives.ts), set at the end of each pose.
+  correctives: PoseCorrectives;
 }
 
 /** Finds the contract's joints under a character's scene and their rest places (the scene at its own origin). Joints
@@ -56,7 +59,7 @@ export function personRig(scene: Object3D): PersonRig {
     return fingers.length ? knuckles.divideScalar(fingers.length).sub(wrist).normalize() : new Vector3(0, -1, 0);
   }) as [Vector3, Vector3];
   return { bones, rest, legLength: span("thigh.L", "shin.L") + span("shin.L", "foot.L"),
-    armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead };
+    armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead, correctives: poseCorrectives(scene, bones) };
 }
 
 // The look's frame to the character's: ahead (+X) becomes +Z, its right (+Z) becomes -X.
@@ -151,5 +154,6 @@ export function poseRig(rig: PersonRig, targets: RigTargets, scale: number): Rig
     const endNow = endAhead.clone().applyQuaternion(lowerTurn).normalize();
     set(end, tipWay.lengthSq() > 1e-12 ? new Quaternion().setFromUnitVectors(endNow, tipWay.normalize()).multiply(lowerTurn) : lowerTurn);
   }
+  driveCorrectives(rig.correctives);
   return places;
 }
