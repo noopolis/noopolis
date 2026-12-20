@@ -1,10 +1,7 @@
-// Guard: every statue has a type label and a record, stands at its type's real proportions (height in heads) on a
-// plinth, and a god's statue cannot be re-identified here (this file holds only the looks of types).
+// Unit tests of the statue kit: every statue record has a type label, a source and a doubt, each type stands at its real
+// proportions on a plinth, and placing turns and moves it. The guard that fails on the base is pompeii-statues-guard.test.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cityMap } from "./city-map-data.ts";
-import { pompeiiHouse } from "./pompeii-house-plan.ts";
-import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { drawStatue, drawStatueModel, statueModels, statueRecords, statueTypes, type StatueType } from "./pompeii-statues.ts";
 import type { StatueSink, V3 } from "./pompeii-statue-geometry.ts";
 
@@ -49,9 +46,3 @@ test("the placed statue turns with its yaw and moves with its position", () => {
   assert.ok(Math.abs(extent(b.points, 1)[0] - 1) < 1e-9);
 });
 
-test("the Faun's atrium draws the typed satyr, not the old stack of blocks", () => {
-  const faun = cityMap("pompeii").buildings.flatMap((b) => { const p = pompeiiHouse(b); return p?.special === "faun" ? [p] : []; })[0];
-  assert.ok(faun);
-  const owner = pompeiiHouseMesh(faun, true).owners.get(faun.id + "/27/faun-statue");
-  assert.ok(owner && owner.faces.length > 120, "a satyr of limbs and a head, not six boxes: " + owner?.faces.length);
-});

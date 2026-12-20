@@ -1,5 +1,5 @@
-// Guard: the columns Pompeii draws are the orders its building-type table says, dressed in the period's look, and a
-// column drawn outside a Pompeii scope is the old one (so Rome and Athens keep theirs). Orders and sources: pompeii-columns.ts.
+// Unit tests of the column table: the drawn orders agree with the table, every record has its source and doubt, the Vitruvian
+// numbers hold, and a column outside a Pompeii scope is the old one. The guard that fails on the base is pompeii-columns-guard.test.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
@@ -29,12 +29,6 @@ test("a building the table covers never draws an order outside it", () => {
     const allowed = tabled(name);
     for (const order of drawnOrders(name)) assert.ok(allowed.has(order), name + " draws " + order);
   }
-});
-
-test("Apollo's court is Ionic and its temple Corinthian, the Eumachia portico Doric (Mau ch. X and XV)", () => {
-  const apollo = drawnOrders("Temple of Apollo");
-  assert.ok(apollo.has("ionic") && apollo.has("corinthian") && !apollo.has("tuscan"));
-  assert.ok(drawnOrders("Building of Eumachia").has("doric"));
 });
 
 test("every record names its source and its doubt, and an attested one cites Mau by chapter", () => {

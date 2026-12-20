@@ -122,7 +122,7 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   const f = br.metreFrame([lf.cx, lf.cz], br.yGround, lf.yaw);
   const portD = Math.min(2.2, lf.halfV * 1.94 * 0.16) * M;
 
-  // [excavated] Perimeter peribolos colonnade, Roman Ionic under a Doric entablature (Mau ch. X), inside Fourth Style fresco walls.
+  // [excavated] Perimeter peribolos colonnade (matching drawTempleOfApollo inside Fourth Style fresco walls).
   for (const side of [-1, 1] as const) {
     const colV = side * (widM / 2 - portD + 0.5);
     f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "ionic");

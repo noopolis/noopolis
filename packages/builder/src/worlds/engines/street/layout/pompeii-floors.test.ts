@@ -1,11 +1,10 @@
-// Guard: every documented floor has its attested kind, and the rest follow the room's use and the house's means.
-// On the base every room of every house had one terracotta floor, so these fail there.
+// Unit tests of the floor rules: the records name the kinds, and the rest follow the room's use and the house's means.
+// The guard that fails on the base (what the house mesh draws) is pompeii-floors-guard.test.ts.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "./city-map-data.ts";
-import { floorOf, floorRecords, floorTier, houseFloors } from "./pompeii-floors.ts";
+import { floorOf, floorRecords, floorTier } from "./pompeii-floors.ts";
 import { pompeiiHouse, type PompeiiHouse } from "./pompeii-house-plan.ts";
-import { pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 
 const plans = cityMap("pompeii").buildings.flatMap((b) => { const plan = pompeiiHouse(b); return plan ? [plan] : []; });
 const plan = (id: string): PompeiiHouse => {
@@ -49,8 +48,3 @@ test("floors follow use and means: signinum in a modest atrium, earth in shops a
   assert.deepEqual([...kinds].sort(), ["earth", "mosaic", "sectile", "signinum", "tessellated"]);
 });
 
-test("the house kit draws these floors, one finish per room", () => {
-  const faun = plan("r6-i12-p2"), floors = houseFloors(faun), mesh = pompeiiHouseMesh(faun, true);
-  assert.ok(Object.keys(floors).length >= faun.rooms.filter((r) => !r.upper && r.use !== "garden").length);
-  for (const room of ["26", "27", "33", "37"]) assert.ok(mesh.owners.get(faun.id + "/" + room + "/floor")?.faces.length, room);
-});

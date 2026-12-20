@@ -1,6 +1,5 @@
-// Guard: every figure in Pompeii, named or anonymous, wears the dress of the period and never modern clothes. Fails on
-// the base, where the Pompeii skin dressed civilians in "tunic" only by variety and left the unnamed crowd bare.
-// Control: the other cities' skins do not dress by period, so their figures keep their own outfits.
+// Unit tests of the period dress: the id lists, the role rules and the crowd shares. The guard that every figure wears
+// period dress, and that fails on the base, is pompeii-dress-guard.test.ts.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
@@ -16,24 +15,11 @@ const dressing = characterDressingSchema.parse(skin("pompeii").characters);
 const society = validateSociety(pompeiiSociety());
 const outfits = societyOutfits(society, dressing);
 
-test("every named person of Pompeii has a period garment set and none is modern", () => {
-  assert.ok(society.people.length > 90);
-  for (const person of society.people) {
-    const outfit = outfits.get(person.id);
-    assert.ok(outfit && romanDressIds.includes(outfit), person.id + " wears " + outfit);
-    assert.ok(!modernDressIds.includes(outfit), person.id + " wears modern dress");
-  }
-});
-
-test("every anonymous walker has a period garment set too, and the crowd shares add up to the whole", () => {
-  const seen = new Set<string>();
-  for (let i = 0; i < 4000; i++) {
-    const outfit = outfits.get("walker." + i + ".pompeii");
-    assert.ok(outfit && romanDressIds.includes(outfit), "walker " + i + " wears " + outfit);
-    seen.add(outfit);
-  }
+test("the crowd shares add up to the whole and every share is a period set", () => {
   assert.equal(periodCrowdShares.reduce((sum, [, share]) => sum + share, 0), 100);
-  for (const [id] of periodCrowdShares) assert.ok(seen.has(id), id + " appears in the crowd");
+  for (const [id] of periodCrowdShares) assert.ok(romanDressIds.includes(id) && !modernDressIds.includes(id), id);
+  assert.ok(society.people.length > 90);
+  assert.ok(outfits.size >= society.people.length);
 });
 
 test("the named people show the range: matron in stola, slaves in undyed tunics, a worker in an apron, a decurion in the toga, a gladiator", () => {
