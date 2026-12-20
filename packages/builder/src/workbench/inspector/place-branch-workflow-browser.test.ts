@@ -55,6 +55,8 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "1 hour" }).click();
       await sheet.locator('[data-v33-branch-measure="spending"]').click();
       await sheet.locator('[data-v33-branch-measure="mood"]').click();
+      await sheet.locator('[data-v33-branch-measure="entries"]').click();
+      assert.equal(await sheet.locator('[data-v33-branch="primary"]').getByRole("button", { name: "Entries" }).isDisabled(), true, "Entries off cannot be counted first");
       await sheet.locator('[data-v33-branch="primary"]').getByRole("button", { name: "Stops" }).click();
       await sheet.locator('[data-v33-branch="span"]').getByRole("button", { name: "The first 30 min" }).click();
       await shoot(page, "workflow-measure", facts);
@@ -82,6 +84,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       assert.equal(await pressed(page, '[data-v33-branch="span"]', "The first 30 min"), "true", "its span came back");
       assert.equal(await sheet.locator('[data-v33-branch-measure="mood"]').getAttribute("aria-pressed"), "true");
       assert.equal(await sheet.locator('[data-v33-branch-measure="spending"]').getAttribute("aria-pressed"), "false");
+      assert.equal(await sheet.locator('[data-v33-branch-measure="entries"]').getAttribute("aria-pressed"), "false", "Entries stayed off");
       assert.equal(await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "1 hour" }).getAttribute("aria-pressed"), "true");
       await sheet.locator('[data-v33-branch-variant="Bulletin, two hours"] button').first().click();
       assert.equal(await pressed(page, '[data-v33-branch="span"]', "The last hour"), "true", "the other draft keeps its own span");
@@ -115,9 +118,10 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       assert.match(first.primary, /^Stops · \d\d:\d\d to \d\d:\d\d\nA: \d+ stops\nB: \d+ stops$/);
       assert.match(first.history, /^Same history in both arms up to the moment, to the coordinate\. A control run of A matched/);
       const instruments = sheet.locator('[data-v33-branch="instruments"]');
-      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /^Spread\nA: 1 bulletin · \d+ of \d+ reached by phone · reposts not measured\nB: No bulletin \(measured\)$/, "A sends it, B withholds it");
+      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /^Spread\nA: 1 bulletin · \d+ of \d+ people reached by phone · reposts not measured\nB: No bulletin \(measured\)$/, "A sends it, B withholds it");
       assert.equal(await instruments.getByRole("group", { name: "Mood" }).count(), 1, "mood was picked");
       assert.equal(await instruments.getByRole("group", { name: "Spending" }).count(), 0, "spending was not");
+      assert.equal(await sheet.locator('[data-v33-branch="chart"], [data-v33-branch="entries"]').count(), 0, "Entries off: no door count chart");
       assert.doesNotMatch(first.headline, /ran the same|made no difference/, "the arms differ by the message");
       await shoot(page, "workflow-result", facts);
       assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if result AA");
@@ -130,6 +134,57 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/workflow-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await page.close();
+    }
+  });
+
+  test("a ninth named draft drops none of the eight: the user replaces one or cancels, and a reload keeps the choice", { timeout: 300_000 }, async () => {
+    const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    const { page, errors } = await openScene(browser, site.origin, base);
+    const facts: Record<string, unknown> = {};
+    const names = async (): Promise<string[]> => page.locator("#inspector [data-v33-branch-variant]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-branch-variant") ?? ""));
+    try {
+      await openWhatIf(page);
+      const sheet = page.locator("#inspector");
+      await step(page, "measure");
+      for (let i = 1; i <= 8; i++) {
+        await sheet.locator('[data-v33-branch="variant-name"]').fill("Review " + i);
+        await sheet.locator('[data-v33-branch="variant-save"]').click();
+        await sheet.locator(`[data-v33-branch-variant="Review ${i}"]`).waitFor();
+      }
+      const eight = await names();
+      assert.equal(eight.length, 8);
+      await sheet.locator('[data-v33-branch="variant-full"]').waitFor();
+      await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "3 hours" }).click();
+      await sheet.locator('[data-v33-branch="variant-name"]').fill("Review 9");
+      await sheet.locator('[data-v33-branch="variant-save"]').click();
+      const replace = sheet.locator('[data-v33-branch="variant-replace"]');
+      await replace.waitFor();
+      facts["limit"] = await replace.innerText();
+      assert.deepEqual(await names(), eight, "the ninth save drops nothing");
+      await shoot(page, "variant-limit", facts);
+      await replace.locator('[data-v33-branch="variant-replace-cancel"]').click();
+      assert.deepEqual(await names(), eight, "cancel keeps all eight");
+      assert.equal(await sheet.locator('[data-v33-branch="variant-name"]').inputValue(), "Review 9", "the unsaved name stays");
+      assert.equal(await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "3 hours" }).getAttribute("aria-pressed"), "true", "the unsaved setup stays");
+      await sheet.locator('[data-v33-branch="variant-save"]').click();
+      await replace.locator('[data-v33-branch="variant-replace-pick"]').selectOption("Review 4");
+      await replace.locator('[data-v33-branch="variant-replace-confirm"]').click();
+      await sheet.locator('[data-v33-branch-variant="Review 9"]').waitFor();
+      const after = await names();
+      assert.equal(after.length, 8);
+      assert.ok(after.includes("Review 9") && !after.includes("Review 4") && after.includes("Review 1"), "only the chosen draft was replaced: " + after.join(", "));
+      await page.reload();
+      await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      await openWhatIf(page);
+      await step(page, "measure");
+      assert.deepEqual((await names()).sort(), [...after].sort(), "the same eight after a reload");
+      await sheet.locator('[data-v33-branch-variant="Review 9"] button').first().click();
+      assert.equal(await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "3 hours" }).getAttribute("aria-pressed"), "true", "Review 9 reopens with its window");
+      facts["after"] = after;
+      assert.deepEqual(errors, [], "zero console and page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/variant-limit-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
       await page.close();
     }
   });
