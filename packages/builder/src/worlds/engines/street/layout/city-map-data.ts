@@ -345,7 +345,6 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     bounds,
     ...(file.core && { core: [file.core[0] ?? 0, file.core[1] ?? 0, file.core[2] ?? 0, file.core[3] ?? 0] as MapBox }),
     ...(file.inner && { inner: [file.inner[0] ?? 0, file.inner[1] ?? 0, file.inner[2] ?? 0, file.inner[3] ?? 0] as MapBox }),
-    ...(file.districts?.length && { districts: file.districts }),
     outline: runs(file.outline)[0] ?? [],
     buildings,
     water,
@@ -377,6 +376,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     groundNormal: { value: terrain.normalAt, enumerable: false },
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
     ...(horizon && { horizon: { value: horizon, enumerable: false } }),
+    ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });
   return map as CityMap;

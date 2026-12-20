@@ -125,7 +125,7 @@ export function drawThermaeTiti(s: CitySolids, map: CityMap, b: MapBuilding): nu
 /** Sette Sale: two-storey 9-chamber brick concrete cistern with alternating apsed and rectangular buttress bays. */
 export function drawSetteSale(s: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_BRICK_LOOK, T = ROME_TRAVERTINE_LOOK;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], y0 = landmarkBaseY(map, b);
   const top = y0 + m(12.0);
   retainingPlinth(s, map, outer, y0, L.brick);
   prism(s, outer, y0, top, L.brick, L.stone);
@@ -298,7 +298,7 @@ export function drawRotundaRomulus(s: CitySolids, map: CityMap, b: MapBuilding):
 /** Horrea Piperataria (surviving AD 320 spice-trade tabernae wing south of Basilica Nova): vaulted brick shops. */
 export function drawHorreaPiperataria(s: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_BRICK_LOOK, T = ROME_TRAVERTINE_LOOK;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], y0 = landmarkBaseY(map, b);
   const top = y0 + m(9.8);
   retainingPlinth(s, map, outer, y0, L.stone);
   prism(s, outer, y0, top, L.brick, L.roof);

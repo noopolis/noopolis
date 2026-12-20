@@ -45,7 +45,7 @@ test("every Esquiline area row carries stage=esquiline and esquiline-district is
   const dist = staged.find((a) => a.id === "esquiline-district");
   assert.ok(dist && dist.role === "district" && dist.outer && dist.late, "esquiline-district must be an outer late district");
   const withStage = areasOn(city, map);
-  const withoutStage = areasOn(city, { ...map, districts: undefined });
+  const withoutStage = areasOn(city, { bounds: map.bounds, ...(map.core && { core: map.core }), ...(map.inner && { inner: map.inner }) });
   assert.ok(withStage.some((a) => a.stage === "esquiline"), "active when map includes esquiline");
   assert.equal(withoutStage.some((a) => a.stage === "esquiline"), false, "dropped when esquiline is hidden");
 });
