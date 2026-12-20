@@ -245,7 +245,7 @@ describe.skipIf(!driver)("V33 place What if", () => {
       assert.equal(await live.innerText(), "Your run stayed at tick " + now + " while both paths ran from the saved tick " + saved + ".");
       assert.match(await sheet.locator('[data-v33-branch="history"]').innerText(), /^Same history in both arms up to the moment, to the coordinate\. A control run of A matched/);
       const spread = await sheet.locator('[data-v33-branch="instruments"]').getByRole("group", { name: "Spread" }).innerText();
-      assert.match(spread, /^Spread\nA: No bulletin \(measured\)\nB: 1 bulletin · \d+ of \d+ reached at home · reposts not measured$/, "only B aired it, reposts not claimed");
+      assert.match(spread, /^Spread\nA: No bulletin \(measured\)\nB: 1 bulletin · \d+ of \d+ people reached at home · reposts not measured$/, "only B aired it, reposts not claimed");
       const visitors = sheet.locator('[data-v33-branch="visitors"]');
       Object.assign(facts, { saved, now, headline: await sheet.locator('[data-v33-branch="headline"]').innerText(), spread, visitors: await visitors.innerText(),
         coverage: await sheet.locator('[data-v33-branch="coverage"]').innerText() });

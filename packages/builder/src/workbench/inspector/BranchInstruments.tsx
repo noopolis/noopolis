@@ -17,10 +17,14 @@ export const spreadText = (arm: SpreadArm | undefined): string => {
   if (!arm) return "Not measured";
   if (arm.coverage === "none") return "Not measured: " + arm.reason;
   if (arm.coverage === "empty") return "No bulletin (measured)";
-  const exposed = arm.view.rows.reduce((sum, row) => sum + row.exposed.length, 0), tracked = arm.view.rows.reduce((sum, row) => sum + row.tracked, 0);
+  const rows = arm.view.rows;
   // City TV reaches people at home; a building chat reaches their phones.
-  const where = arm.view.rows.every((row) => row.channel === "chat") ? " reached by phone" : arm.view.rows.every((row) => row.channel === "tv") ? " reached at home" : " reached";
-  return arm.view.rows.length + (arm.view.rows.length === 1 ? " bulletin · " : " bulletins · ") + exposed + " of " + tracked + where + " · reposts not measured";
+  const where = rows.every((row) => row.channel === "chat") ? " reached by phone" : rows.every((row) => row.channel === "tv") ? " reached at home" : " reached";
+  const one = (row: (typeof rows)[number]): string => row.exposed.length + " of " + row.tracked;
+  if (rows.length === 1) return "1 bulletin · " + one(rows[0]!) + " people" + where + " · reposts not measured";
+  // Several bulletins: people once each, and each bulletin's own receipts over its own audience.
+  const people = new Set(rows.flatMap((row) => row.exposed.map((x) => x.person))).size;
+  return rows.length + " bulletins · " + people + (people === 1 ? " person" : " people") + where + ", each counted once · receipts per bulletin: " + rows.map(one).join(", ") + " · reposts not measured";
 };
 
 const mood = (m: Extract<ArmMeasures, { measures: unknown }>["measures"]): string =>
