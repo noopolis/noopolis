@@ -57,7 +57,9 @@
 .v33-fc-cta .icon { width: 16px; height: 16px; }
 .v33-fc-cta:disabled { cursor: default; opacity: .6; }
 @media (max-width: 700px) {
-  .v33-forecast-panel { max-height: calc(100% - 220px); }
+  .v33-forecast-panel { max-height: calc(100% - 160px); }
+  .v33-forecast-panel > header { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+  .v33-fc-footer { padding: var(--space-2) var(--space-4) var(--space-3); }
   /* A phone shows each page whole on the first view: tighter spacing, a lower drawing, a smaller plot title. */
   .v33-forecast-panel .v33-sys-body { gap: 6px; padding-top: var(--space-2); }
   .v33-fc-art { min-height: 96px; }
@@ -65,5 +67,8 @@
   .v33-fc-plot { padding: var(--space-2) var(--space-3); }
   .v33-fc-plot strong { font-size: var(--text-lg); }
   .v33-fc-clock { padding: 0; }
+  .v33-fc-clock div { gap: 16px; }
+  .v33-fc-clock::before { top: 31px; }
+  .v33-fc-clock div::after { top: 27px; }
   .v33-fc-methods button { padding-left: var(--space-8); min-height: 110px; }
 }
