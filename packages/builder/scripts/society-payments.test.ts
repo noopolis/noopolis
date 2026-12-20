@@ -150,7 +150,7 @@ describe("payments in the world record", () => {
   it("brings a saved run's opening, sessions and receipts back with its balances, and replays after a design edit", async () => {
     disk.clear();
     const first = cafe();
-    const save = await restoreWallets("pilot", first.world);
+    const { save } = await restoreWallets("pilot", first.world, "run-1");
     first.world.clock(42);
     first.errand("ana", 1);
     Object.assign(first.view, { tick: 0, minute: 480, time: "08:00" });
@@ -158,7 +158,7 @@ describe("payments in the world record", () => {
     save(trackHoldings(first.world, false), 42);
     // Reopened after Ana's opening balance was edited from 50 to 80 in the design.
     const again = cafe("pilot", 80, false);
-    await restoreWallets("pilot", again.world);
+    await restoreWallets("pilot", again.world, "run-2");
     expect(again.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
     expect(again.world.accounts.get("ana")?.balance).toBe(46);
     expect(openingOf(again.world.record)?.source).toBe("design");
@@ -175,35 +175,73 @@ describe("payments in the world record", () => {
     expect(replayAccounts(openingOf(again.world.record)?.accounts ?? new Map(), again.world.record)).toEqual(again.world.accounts);
   });
 
-  it("restores a save from before receipts were kept as a legacy opening, with no receipts made up", async () => {
+  it("keeps an older save's genuine receipts verbatim before its legacy opening, and gives a holdings-only save none", async () => {
     disk.clear();
     const first = cafe();
-    const save = await restoreWallets("pilot", first.world);
+    const { save } = await restoreWallets("pilot", first.world, "run-1");
     first.errand("ana", 1);
     save(trackHoldings(first.world, false), 42);
     const old = disk.get("pilot");
     if (!old || typeof old !== "object") throw Error("nothing saved");
-    disk.set("pilot", { ...old, ledger: undefined, bank: [{ kind: "bank", tick: 42, minute: 495, time: "08:15", agent: "ana", from: "debit", to: "place", sum: 4, party: "place:cafe" }] });
+    // The 2ddb4ee67 form: holdings, tills and the run's `bank` entries, no opening and no ledger.
+    const receipts = first.world.record.filter((entry) => entry.kind === "bank");
+    const before = paymentsOf(first.world.record);
+    disk.set("pilot", { ...old, ledger: undefined, run: undefined, bank: receipts });
     const again = cafe();
-    await restoreWallets("pilot", again.world);
+    const { save: saveAgain } = await restoreWallets("pilot", again.world, "run-2");
     expect(again.world.accounts.get(tillOf("cafe"))?.balance).toBe(4);
-    expect(paymentsOf(again.world.record)).toEqual([]);
+    expect(paymentsOf(again.world.record)).toEqual(before);
     const opening = openingOf(again.world.record);
-    expect(opening?.source).toBe("legacy");
-    expect(opening?.accounts.get(tillOf("cafe"))?.balance).toBe(4);
+    expect([opening?.source, opening?.prior, opening?.accounts.get(tillOf("cafe"))?.balance]).toEqual(["legacy", "receipts", 4]);
     expect(runProblems(again.world.record)).toEqual([]);
+    again.world.of("ana").items = again.world.of("ana").items.filter((item) => item.label !== "flat white");
+    again.world.settle(new Map([["ana", "street"]]));
+    again.errand("ana", 2);
+    expect(paymentsOf(again.world.record).map((payment) => [payment.id, payment.sellerBalance])).toEqual([["pay-1", 4], ["pay-2", 8]]);
+    expect(runProblems(again.world.record)).toEqual([]);
+    saveAgain(trackHoldings(again.world, false), 43);
+    // Nothing is migrated away: the older field stays as it was saved, and a second upgrade reads the same receipts.
+    expect(disk.get("pilot")).toMatchObject({ bank: receipts });
+    const third = cafe();
+    await restoreWallets("pilot", third.world, "run-3");
+    expect(paymentsOf(third.world.record)).toEqual(paymentsOf(again.world.record));
+    expect(runProblems(third.world.record)).toEqual([]);
+    // Holdings only (3e2ab6645): the balances are the opening, and no receipt is made up for them.
+    disk.set("pilot", { ...old, ledger: undefined, run: undefined, bank: undefined });
+    const bare = cafe();
+    await restoreWallets("pilot", bare.world, "run-4");
+    expect(paymentsOf(bare.world.record)).toEqual([]);
+    expect([openingOf(bare.world.record)?.source, openingOf(bare.world.record)?.prior]).toEqual(["legacy", "holdings"]);
+    expect(runProblems(bare.world.record)).toEqual([]);
+  });
+
+  it("keeps the run's logical id through reloads and exposes the session after a rewind with no sale", async () => {
+    disk.clear();
+    const first = cafe();
+    const { run, save } = await restoreWallets("pilot", first.world, "run-1");
+    first.world.clock(42);
+    first.errand("ana", 1);
+    save(trackHoldings(first.world, false), 42);
+    Object.assign(first.view, { tick: 0, minute: 480, time: "08:00" });
+    first.world.clock(0);
+    expect(paymentsSince(first.world.record, 0)).toMatchObject({ session: 1, next: 1 });
+    save(trackHoldings(first.world, false), 0);
+    const again = cafe("pilot", 50, false);
+    expect((await restoreWallets("pilot", again.world, "run-2")).run).toBe(run);
+    // Pages count payments, so a cursor from before the reload still reads on in the shorter restored record.
+    expect(paymentsSince(again.world.record, 1)).toMatchObject({ payments: [], from: 1, next: 1, session: 1 });
   });
 
   it("starts from the design when the saved run was discarded by a reset", async () => {
     disk.clear();
     const first = cafe();
-    const save = await restoreWallets("pilot", first.world);
+    const { save } = await restoreWallets("pilot", first.world, "run-1");
     first.errand("ana", 1);
     save(trackHoldings(first.world, false), 42);
     disk.set("pilot", { agents: new Map(), tills: new Map() });
     const fresh = cafe(), again = cafe();
-    await restoreWallets(undefined, fresh.world);
-    await restoreWallets("pilot", again.world);
+    await restoreWallets(undefined, fresh.world, "run-3");
+    await restoreWallets("pilot", again.world, "run-2");
     expect(again.world.accounts).toEqual(fresh.world.accounts);
     expect(again.world.record).toEqual(fresh.world.record);
     expect(openingOf(again.world.record)?.source).toBe("design");

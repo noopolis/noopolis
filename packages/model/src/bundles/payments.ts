@@ -75,22 +75,28 @@ export function paymentsOf(record: readonly RecordEntry[], from = 0): Payment[] 
   return out;
 }
 
-/** Where a run's money started: `design` (the design's values when the run began) or `legacy` (balances a save from
- * before receipts were kept restored, attributed as the opening because no receipts explain them). */
+/** Where a run's money started: `design` (the design's values when the run began) or `legacy` (the balances a save from
+ * before openings were recorded held when it was restored). */
 export type OpeningSource = "design" | "legacy";
+/** What a legacy save held besides its balances: `holdings` only, or also its `receipts` (the `bank` entries it kept).
+ * Those receipts stay in the record, verbatim and before the opening; the opening's balances already include them. */
+export type PriorRecord = "holdings" | "receipts";
 
 /** The fields of a run's `opening` entry, written once when its money starts: every account then, and where it came from.
  * A replay starts here, never from the design as it is now, so editing the design later changes no past run. */
-export interface OpeningFields { accounts: Record<string, Account>; source: OpeningSource }
+export interface OpeningFields { accounts: Record<string, Account>; source: OpeningSource; prior?: PriorRecord }
+export interface Opening { accounts: Map<string, Account>; source: OpeningSource; prior?: PriorRecord | undefined; at: number }
 
 const isAccount = (value: unknown): value is Account => typeof value === "object" && value !== null && "balance" in value && "owed" in value
   && "limit" in value && typeof value.balance === "number" && typeof value.owed === "number" && typeof value.limit === "number";
 
 /** The run's opening accounts from its record, or undefined for a record without an `opening` entry. */
-export function openingOf(record: readonly RecordEntry[]): { accounts: Map<string, Account>; source: OpeningSource } | undefined {
-  const entry = record.find((each) => each.kind === "opening"), accounts = entry?.["accounts"], source = entry?.["source"];
+/** The run's opening from its record (its accounts, source and record index), or undefined without an `opening` entry. */
+export function openingOf(record: readonly RecordEntry[]): Opening | undefined {
+  const at = record.findIndex((each) => each.kind === "opening"), entry = record[at], accounts = entry?.["accounts"], source = entry?.["source"];
   if (!entry || !accounts || typeof accounts !== "object" || (source !== "design" && source !== "legacy")) return undefined;
-  return { accounts: new Map(Object.entries(accounts).flatMap(([id, account]) => (isAccount(account) ? [[id, { ...account }] as const] : []))), source };
+  const prior = entry["prior"] === "holdings" || entry["prior"] === "receipts" ? entry["prior"] : undefined;
+  return { accounts: new Map(Object.entries(accounts).flatMap(([id, account]) => (isAccount(account) ? [[id, { ...account }] as const] : []))), source, prior, at };
 }
 
 /** How many payments a record holds: the count the next payment's id follows. */
@@ -118,16 +124,24 @@ export function paymentProblems(opening: ReadonlyMap<string, Account>, record: r
   return problems;
 }
 
-/** `paymentProblems` from the run's own recorded opening; a record without one is a problem in itself. */
+/** `paymentProblems` from the run's own recorded opening, over the entries after it (a legacy save's receipts before it
+ * are already in its balances); a record without one is a problem in itself. */
 export function runProblems(record: readonly RecordEntry[]): string[] {
   const opening = openingOf(record);
-  return opening ? paymentProblems(opening.accounts, record) : ["the record has no opening entry"];
+  return opening ? paymentProblems(opening.accounts, record.slice(opening.at + 1)) : ["the record has no opening entry"];
 }
 
-/** A page of payments for a reader that polls: those settled at record entries `from` on, and where the next read starts.
- * A `from` past the record's end means the run was reset, so the page starts over from 0. */
-export interface PaymentsPage { payments: Payment[]; from: number; next: number }
+/** The session the run is in now: the last `session` entry's, or 0. A rewind with no sale since still counts. */
+export function currentSession(record: readonly RecordEntry[]): number {
+  const entry = record.findLast((each) => each.kind === "session");
+  return entry ? num(entry["session"]) ?? 0 : 0;
+}
+
+/** A page of payments for a reader that polls: the run's payments from the `from`-th on (a count, so it holds when a
+ * restored run's record is shorter), where the next read starts and the session the run is in now. A `from` past the
+ * run's payments means another run, so the page starts over from 0. */
+export interface PaymentsPage { payments: Payment[]; from: number; next: number; session: number }
 export function paymentsSince(record: readonly RecordEntry[], from: number): PaymentsPage {
-  const start = from > record.length ? 0 : Math.max(0, from);
-  return { payments: paymentsOf(record, start), from: start, next: record.length };
+  const all = paymentsOf(record), start = from > all.length ? 0 : Math.max(0, from);
+  return { payments: all.slice(start), from: start, next: all.length, session: currentSession(record) };
 }

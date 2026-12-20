@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { openingOf, parsePayment, paymentCount, paymentId, paymentOf, paymentsOf, runProblems } from "./payments.ts";
+import { openingOf, parsePayment, paymentCount, paymentId, paymentOf, paymentsOf, paymentsSince, runProblems } from "./payments.ts";
 
 const sale = { kind: "bank", tick: 42, minute: 495, time: "08:15", agent: "ana", from: "debit", to: "place", sum: 4, party: "place:cafe",
   payment: "pay-1", place: "cafe", item: "flat white", sellerBalance: 4, buyerBalance: 46 };
@@ -23,6 +23,18 @@ describe("payments", () => {
     assert.deepEqual(paymentsOf(record).map((payment) => [payment.id, payment.session]), [["pay-1", 0], ["pay-2", 1], ["pay-3", 1]]);
     assert.deepEqual(paymentsOf(record, 4).map((payment) => [payment.id, payment.session]), [["pay-3", 1]]);
     assert.equal(paymentCount(record), 3);
+    // Pages count payments and carry the current session, also after a rewind with no sale yet.
+    assert.deepEqual(paymentsSince(record, 2).payments.map((payment) => payment.id), ["pay-3"]);
+    assert.deepEqual(paymentsSince([sale, { kind: "session", tick: 0, session: 1 }], 1), { payments: [], from: 1, next: 1, session: 1 });
+    assert.equal(paymentsSince(record, 9).from, 0, "a cursor past the run's payments starts over");
+  });
+
+  test("replays from the opening on, keeping a legacy save's receipts before it as evidence", () => {
+    const opening = { kind: "opening", tick: 42, source: "legacy", prior: "receipts", accounts: { ana: { balance: 46, owed: 0, limit: 100 }, "place:cafe": { balance: 4, owed: 0, limit: 0 } } };
+    const record = [sale, opening, { ...sale, payment: "pay-2", sellerBalance: 8, buyerBalance: 42 }];
+    assert.equal(openingOf(record)?.prior, "receipts");
+    assert.deepEqual(paymentsOf(record).map((payment) => payment.id), ["pay-1", "pay-2"]);
+    assert.deepEqual(runProblems(record), []);
   });
 
   test("reads a run's opening from its record, never from the design", () => {

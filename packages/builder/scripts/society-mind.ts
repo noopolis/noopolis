@@ -125,7 +125,11 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // Every model call, recorded once for the observer (never the world): who asked, the context, reply, tokens and ticks.
   const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
   // The world clock pays wages from every till with payroll, the same for every body.
-  const saveWallets = await restoreWallets(options.savedProject, world);
+  // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
+  // raw training captures in its runtime home, all exportable with `files`.
+  const capture = runCapture(mind, options.seed, keys);
+  // A saved run keeps its logical id (`wallets.run`) through reloads; a fresh one takes this capture's.
+  const { run: moneyRun, save: saveWallets } = await restoreWallets(options.savedProject, world, capture.runId);
   const payday = payroll(world, (staff, text) => {
     const spec = agents.find((agent) => agent.id === staff);
     if (!stopped && spec) post({ kind: "act", agent: staff, body: spec.body, text, reason: "payday", beat, time: view.time });
@@ -135,9 +139,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
-  // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
-  // raw training captures in its runtime home, all exportable with `files`.
-  const capture = runCapture(mind, options.seed, keys);
   const cast = (id: string): string => sceneCast(world, options.residents ?? agents, id);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
   const llmSession = async (spec: AgentMindSpec) => {
@@ -384,9 +385,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),
       ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
-    /** Settled payments (`noopolis.payment.v1`) from world entry `from` on, for Spending and What if readers; `banking`
-     * says whether this run moves money at all, so no sales and no Banking read apart. */
-    payments: (from: number) => ({ run: capture.runId, banking: packages.includes("banking"), ...paymentsSince(world.record, from) }),
+    /** Settled payments (`noopolis.payment.v1`) from the `from`-th on, for Spending and What if readers, under the run's
+     * logical id; `banking` says whether this run moves money at all, so no sales and no Banking read apart. */
+    payments: (from: number) => ({ run: moneyRun, banking: packages.includes("banking"), ...paymentsSince(world.record, from) }),
     /** One world entry whole, such as a model call with its prompt. */
     record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };

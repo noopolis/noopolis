@@ -67,14 +67,17 @@ while installed (*entity component system*, *progressive disclosure*).
    it (`sellerBalance`, `buyerBalance`, `buyerOwed` on credit). `paymentsOf` reads only those entries, never presence or
    needs, and numbers each payment's `session` from the record's explicit `session` entries (the world writes one
    each time its clock goes back, silent rewinds included). The record starts with an `opening` entry: the accounts
-   the run began with (`source` `design`, or `legacy` for a save made before openings were recorded, whose holdings
-   are kept as opening state with no made-up receipts). `openingOf` reads it and `runProblems` replays the record
-   from it, so replay holds after the design's balances are edited. Ordinary reload and a cancelled reset keep the
-   run: a saved run restores its opening, sessions and `bank` entries with its tills and holdings
+   the run began with (`source` `design`, or `legacy` for a save made before openings were recorded). A legacy opening
+   says what that save held: `prior: "holdings"` (balances only, no receipt made up for them) or `prior: "receipts"`
+   (its `bank` entries, kept verbatim before the opening, with the sessions that format implied marked `inferred`; the
+   older field stays on disk as saved). `openingOf` reads it and `runProblems` replays the entries after it, so replay
+   holds after the design's balances are edited. Ordinary reload and a cancelled reset keep the run and its logical id
+   (saved with the holdings): a saved run restores its opening, sessions and `bank` entries with its tills and holdings
    (`society-wallets.ts`), so the receipts always explain the balances. A confirmed reset discards the run's money
    and saved holdings and starts a fresh run of the same design: no receipts carry over and payroll pays no wage for
-   the clock going back. The page reads payments with `readPayments` (worker op `payments`, paged by record index,
-   restarting when the run id changes); its `banking` flag tells a run without Banking from one with no sale.
+   the clock going back, and the run gets a new id. The page reads payments with `readPayments` (worker op `payments`,
+   paged by a count of payments, restarting when the run id changes); each page names the session the run is in now,
+   also after a rewind with no sale yet, and its `banking` flag tells a run without Banking from one with no sale.
 11. **Editor.** Cards show in the inventory with their own icons (`card`, `credit`). The agent's Tools tab shows a Bank
    section only while Banking is installed: opening balance, debit and credit card switches (which add and remove the
    card items) and the credit limit. Every place but a home shows a Money section in its own Tools tab
