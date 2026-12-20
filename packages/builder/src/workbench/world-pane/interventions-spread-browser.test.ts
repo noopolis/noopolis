@@ -1,7 +1,8 @@
 // Through the Berlin editor: Foreman reads a Building chat message and posts it to a room the network accepts and to
 // one it denies. The Spread card counts the accepted post as the one repost, names its message and bulletin, and shows
 // the denied post apart, never counted, in default and reduced motion. The page publishes both posts as the network
-// returned them, ids and outcomes without their text, so a share with an invented id finds no post behind it.
+// returned them, with the quoting text and no other post (Foreman's own talk stays out), so a share with an invented id
+// finds no post behind it.
 
 interface Published { tick: number; minute?: number; events: SimEvent[]; messages?: NetworkPost[] }
 declare global { interface Window { __posts: Published | null } }
@@ -12,7 +13,7 @@ function watch(): void {
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser } from "playwright-core";
-import { repostNewsroom } from "../../simulation/scenarios/transmission-spread-test-support.ts";
+import { REPOST_TEXT, repostNewsroom } from "../../simulation/scenarios/transmission-spread-test-support.ts";
 import { backedShare, type NetworkPost, type SimEvent } from "../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
@@ -49,9 +50,9 @@ describe.skipIf(!driver)("Interventions: accepted and denied posts in Spread", (
     assert.match(text, /1 denied post was never sent and not counted\./);
     await shot(page, motion, "spread");
     const published = (await page.evaluate(() => window.__posts))!;
-    assert.deepEqual(published.messages?.map((m) => [m.id, m.status, m.from]), [
-      ["browser-agent:repost-newsroom", "delivered", "foreman"], ["browser-agent:repost-unavailable", "denied", "foreman"]]);
-    assert.ok(published.messages.every((m) => !("text" in m) && !("content" in m) && !("body" in m)), "no post text on the page");
+    assert.deepEqual(published.messages?.map((m) => [m.id, m.status, m.from, m.text]), [
+      ["browser-agent:repost-newsroom", "delivered", "foreman", REPOST_TEXT], ["browser-agent:repost-unavailable", "denied", "foreman", REPOST_TEXT]],
+    "only posts quoting the bulletin, never Foreman's own talk");
     const shares = published.events.filter((e) => e.kind === "transmission.shared");
     const invented = { ...shares[0]!, payload: { ...shares[0]!.payload, value: { ...(shares[0]!.payload.value as object), messageId: "browser-agent:made-up" } } };
     assert.deepEqual([...shares, invented].map((e) => backedShare(e, published.messages ?? [])), [true, false, false], "only the accepted post counts, once");

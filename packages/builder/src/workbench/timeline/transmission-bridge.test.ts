@@ -4,7 +4,7 @@ import type { SimEvent } from "../../simulation/live/index.ts";
 import { bridgeDetail } from "./transmission-bridge.ts";
 
 const event = (id: string, tick: number): SimEvent => ({ kind: "transmission." + id, event_id: id, payload: { tick } });
-const post = (id: string, tick: number) => ({ id, status: "delivered" as const, from: "foreman", tick });
+const post = (id: string, tick: number) => ({ id, status: "delivered" as const, from: "foreman", tick, text: "Heard: chalk triangle." });
 const output = { tick: 60, transmissions: [event("origin", 20), event("received", 40)], transmissionMessages: [post("m1", 45)] }, input = { startMinute: 540, minutesPerTick: 1 };
 
 test("a replayed tick before any bulletin event publishes none, whatever the live run holds, at that tick's minute", () => {

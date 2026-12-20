@@ -38,7 +38,7 @@ export interface TransmissionRecord {
 
 type Clock = { minutesPerTick: number };
 type Said = { id?: unknown; status?: unknown; network?: unknown; room?: unknown; from?: unknown; actor?: unknown; agent?: unknown; sender?: unknown;
-  content?: unknown; text?: unknown; body?: unknown };
+  content?: unknown; text?: unknown; body?: unknown; at_tick?: unknown; source?: unknown };
 const said = (m: Said, keys: (keyof Said)[]) => keys.map((k) => m[k]).find((v): v is string => typeof v === "string");
 
 // A full step either side of every window and on each chat's expiry, whichever tick the sample reports.
@@ -51,7 +51,7 @@ const minuteOf = (t: CompiledTransmission, tick: number, perTick: number): numbe
 
 export function openTransmissions(initial: readonly CompiledTransmission[], clock: Clock, crowdHomes: readonly string[] = [],
   before: readonly string[] = []) {
-  const written = new Set<string>(before), log: SimEvent[] = [], waiting = new Set<string>(), posts = new Map<string, NetworkPost>();
+  const written = new Set<string>(before), log: SimEvent[] = [], waiting = new Set<string>(), posts = new Map<string, NetworkPost>(), seenAt = new Map<string, number>();
   let list = initial, stops = windowTicks(list), watch = new Set(stops), active = list.length > 0;
   // A chat an earlier day delivered and nobody has seen or expired waits on in this one.
   for (const t of list) for (const { person } of t.channel === "chat" ? t.audience : []) {
@@ -59,12 +59,15 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
     if (written.has(id("delivered")) && !written.has(id("received")) && !written.has(id("expired"))) waiting.add(id("received"));
   }
 
+  // When a receipt was written: an earlier day's (in `before`) came before anything this world plays.
+  const receiptTick = (id: string): number => seenAt.get(id) ?? (written.has(id) ? -Infinity : Infinity);
   function observe(sample: SimSample, events: readonly SimEvent[], messages: readonly unknown[] = []): SimEvent[] {
     const out: SimEvent[] = [];
     if (!list.length) return out;
     const write = (kind: string, id: string, actor: string, tick: number, t: CompiledTransmission, causes: string[], extra: Record<string, unknown> = {}) => {
       if (written.has(id)) return false;
       written.add(id);
+      if (kind === "received") seenAt.set(id, tick);
       out.push({ kind: "transmission." + kind, actor, event_id: id, cause_event_ids: causes,
         payload: { tick, content: t.text, value: { id: t.id, channel: t.channel, scheduledMinute: t.minute, minute: minuteOf(t, tick, clock.minutesPerTick), ...extra } } });
       return true;
@@ -104,19 +107,27 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
         else continue;
         waiting.delete(got);
       }
-      // A post that quotes the text, by someone it had reached, once per source message, with the network's outcome:
-      // "delivered" spreads it, "denied" reached no one and is kept only so the attempt is visible. No other status counts.
-      for (const m of messages as Said[]) {
-        const who = said(m, ["from", "actor", "agent", "sender"]), text = said(m, ["content", "text", "body"]), message = said(m, ["id"])?.trim();
+    }
+    // A post that quotes a bulletin, with the network's outcome: "delivered" spreads it, "denied" reached no one and is
+    // kept only so the attempt is visible. It credits one bulletin its poster was seen with at or before it was posted:
+    // the one its `source` names, else the only one it can be. Two or more candidates and no source: no share at all.
+    for (const m of messages as Said[]) {
+      const who = said(m, ["from", "actor", "agent", "sender"]), text = said(m, ["content", "text", "body"]), message = said(m, ["id"])?.trim();
+      if ((m.status !== "delivered" && m.status !== "denied") || !who || !message || !text || posts.has(message)) continue;
+      const quoted = list.filter((t) => sample.tick >= t.tick && text.includes(t.text));
+      if (!quoted.length) continue;
+      const at = typeof m.at_tick === "number" ? m.at_tick : sample.tick, source = said(m, ["source"]);
+      const seen = quoted.filter((t) => receiptTick("transmission:" + t.id + ":received:" + who) <= at);
+      const credited = source ? seen.filter((t) => t.id === source) : seen.length === 1 ? seen : [];
+      // The post as the network returned it, whoever sent it: the lookup a share's messageId must match.
+      posts.set(message, { id: message, status: m.status, from: who, tick: at, text, ...(source && { source }),
+        ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }),
+        ...(credited[0] ? { origin: credited[0].id } : seen.length > 1 && { candidates: seen.map((t) => t.id) }) });
+      for (const t of credited) {
         const got = "transmission:" + t.id + ":received:" + who;
-        if ((m.status !== "delivered" && m.status !== "denied") || !who || !message || !text?.includes(t.text)) continue;
-        // The post as the network returned it, whoever sent it: the lookup a share's messageId must match.
-        posts.set(message, { id: message, status: m.status, from: who, tick: sample.tick,
-          ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }) });
-        if (!written.has(got)) continue;
-        write("shared", "transmission:" + t.id + ":shared:" + who + ":" + message, who, sample.tick, t, [got], {
-          messageId: message, status: m.status, ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }),
-          chain: [origin, "transmission:" + t.id + ":delivered:" + who, got] });
+        write("shared", "transmission:" + t.id + ":shared:" + who + ":" + message, who, at, t, [got], {
+          messageId: message, status: m.status, postTick: at, ...(typeof m.network === "string" && { network: m.network }), ...(typeof m.room === "string" && { room: m.room }),
+          chain: ["transmission:" + t.id + ":origin", "transmission:" + t.id + ":delivered:" + who, got] });
       }
     }
     log.push(...out);

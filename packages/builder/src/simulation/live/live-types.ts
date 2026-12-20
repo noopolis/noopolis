@@ -97,7 +97,13 @@ export interface SessionTrafficMeta {
 }
 
 /** A network post as the network returned it on the step it was sent (LEDGER.md, "Message lookup"). */
-export interface NetworkPost { id: string; status: "delivered" | "denied"; from: string; tick: number; network?: string; room?: string }
+export interface NetworkPost { id: string; status: "delivered" | "denied"; from: string; tick: number; text: string; network?: string; room?: string;
+  /** The bulletin id the post names as its source, when the network gives one. */
+  source?: string;
+  /** The one bulletin it credits: its source, else the only one its poster was seen with at or before `tick`. */
+  origin?: string;
+  /** Two or more bulletins it could quote and no source: it credits none and stays unverified. */
+  candidates?: string[] }
 
 export interface LiveFrame {
   scene?: import("@noopolis/model").SceneObservation;

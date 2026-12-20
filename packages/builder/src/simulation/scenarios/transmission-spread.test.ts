@@ -4,7 +4,7 @@
 // the same events.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { repostNewsroom } from "./transmission-spread-test-support.ts";
+import { REPOST_TEXT, repostNewsroom } from "./transmission-spread-test-support.ts";
 import { backedShare, engineModule, prepareSession, transmissionLedger, type LiveSession, type NetworkPost, type SessionInput, type SimEvent } from "../live/index.ts";
 
 test("each post of a bulletin names its message and outcome, only the accepted one spreads it, and a replay writes the same events", async () => {
@@ -18,7 +18,8 @@ test("each post of a bulletin names its message and outcome, only the accepted o
       posts: steps.at(-1)!.frame.transmissionMessages ?? [] };
   };
   const live = run();
-  assert.deepEqual(live.messages.map((m) => [m.id, m.status]), [["browser-agent:repost-newsroom", "delivered"], ["browser-agent:repost-unavailable", "denied"]]);
+  assert.deepEqual(live.messages.map((m) => [m.id, m.status]), [["browser-agent:repost-newsroom", "delivered"], ["browser-agent:repost-unavailable", "denied"],
+    ["browser-agent:own-talk", "delivered"]]);
   const shared = live.events.filter((e) => e.kind === "transmission.shared");
   // Each post names its own message and the network's outcome; both rest on Foreman's receipt.
   assert.deepEqual(shared.map((e) => [e.event_id, (e.payload.value as { status: string }).status, e.cause_event_ids]), [
@@ -26,7 +27,8 @@ test("each post of a bulletin names its message and outcome, only the accepted o
     ["transmission:review-chat:shared:foreman:browser-agent:repost-unavailable", "denied", ["transmission:review-chat:received:foreman"]]]);
   assert.deepEqual(transmissionLedger(live.events)[0]!.shared.map((s) => s.messageId), ["browser-agent:repost-newsroom"], "only the accepted post spreads it");
   // The posts as the network returned them, for a consumer to check each share against: the real ids and outcomes.
-  assert.deepEqual(live.posts.map((p) => [p.id, p.status, p.from]), live.messages.map((m) => [m.id, m.status, "foreman"]));
+  // Only posts that quote a bulletin are kept, with their text; Foreman's own talk is not.
+  assert.deepEqual(live.posts.map((p) => [p.id, p.status, p.from, p.text]), live.messages.slice(0, 2).map((m) => [m.id, m.status, "foreman", REPOST_TEXT]));
   assert.deepEqual(shared.map((e) => backedShare(e, live.posts)), [true, false]);
   const value = shared[0]!.payload.value as { messageId: string; room: string; chain: string[]; minute: number };
   assert.deepEqual([value.messageId, value.room, value.chain], ["browser-agent:repost-newsroom", "newsroom",

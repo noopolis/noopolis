@@ -87,7 +87,7 @@ test("a post that quotes the text from someone it reached is recorded once per s
   assert.deepEqual(shared.map((e) => [e.event_id, (e.payload.value as { status: string }).status, e.cause_event_ids]), [
     ["transmission:evening-news:shared:brass:m1", "delivered", ["transmission:evening-news:received:brass"]],
     ["transmission:evening-news:shared:brass:m2", "denied", ["transmission:evening-news:received:brass"]]]);
-  assert.deepEqual(shared[0]!.payload.value, { id: "evening-news", channel: "tv", scheduledMinute: 1083, minute: 1087, messageId: "m1", status: "delivered", network: "daily", room: "newsroom",
+  assert.deepEqual(shared[0]!.payload.value, { id: "evening-news", channel: "tv", scheduledMinute: 1083, minute: 1087, messageId: "m1", status: "delivered", postTick: 7, network: "daily", room: "newsroom",
     chain: ["transmission:evening-news:origin", "transmission:evening-news:delivered:brass", "transmission:evening-news:received:brass"] });
   assert.deepEqual(transmissionLedger(shared.concat(shared))[0]!.shared, [{ person: "brass", minute: 1087, messageId: "m1" }]);
 });
@@ -140,11 +140,12 @@ test("a building chat waits a day to be seen, then expires unread; City TV has n
 
 test("each post quoting a bulletin is kept as the network returned it, and only a share a real accepted post backs counts", () => {
   const post = (id: string, from: string, status = "delivered") => ({ id, from, status, network: "daily", room: "newsroom", text: "Heard: At 20:00, clap for the medics." });
-  const said = (tick: number) => tick === 7 ? [post("m1", "brass"), post("m2", "brass", "denied"), post(" ", "brass")] : [];
+  // A post that quotes no bulletin is someone's own talk: it is never kept.
+  const said = (tick: number) => tick === 7 ? [post("m1", "brass"), post("m2", "brass", "denied"), post(" ", "brass"), { ...post("m4", "brass"), text: "Lunch at noon?" }] : [];
   const { session, out } = play(every, said);
   assert.deepEqual(session.messages(), [
-    { id: "m1", status: "delivered", from: "brass", tick: 7, network: "daily", room: "newsroom" },
-    { id: "m2", status: "denied", from: "brass", tick: 7, network: "daily", room: "newsroom" }]);
+    { id: "m1", status: "delivered", from: "brass", tick: 7, text: "Heard: At 20:00, clap for the medics.", network: "daily", room: "newsroom", origin: "evening-news" },
+    { id: "m2", status: "denied", from: "brass", tick: 7, text: "Heard: At 20:00, clap for the medics.", network: "daily", room: "newsroom", origin: "evening-news" }]);
   const [accepted, denied] = out.filter((e) => e.kind === "transmission.shared");
   const relabel = (e: SimEvent, value: Record<string, unknown>): SimEvent => ({ ...e, payload: { ...e.payload, value: { ...(e.payload.value as object), ...value } } });
   assert.deepEqual([accepted!, denied!, relabel(accepted!, { messageId: "invented" }), relabel(denied!, { status: "delivered" }), { ...accepted!, actor: "vesta" },
@@ -155,4 +156,18 @@ test("a chat on a phone not yet seen at a place is waiting, never unread; a seen
   const chat = (ticks: number[]) => transmissionLedger(play(ticks).out).find((r) => r.id === "stairwell")!;
   assert.deepEqual(chat([0, 1, 2, 3, 4, 5]).waiting, [{ person: "spike", minute: 1084 }]);
   assert.deepEqual(chat(every).waiting, []);
+});
+
+test("one post credits one bulletin: its source, else the only one its poster was seen with by the post's own tick", () => {
+  const twin = (id: string, tick: number, home: string, person: string) => ({ ...compiled[0]!, id, tick, tickMinute: 1080 + tick, until: tick + 2, audience: [{ person, home }] });
+  // Two bulletins with the same text: Brass is home for both, Vesta only for the late one (home from tick 5).
+  const list = [twin("early", 3, "home-brass", "brass"), twin("late", 6, "home-brass", "brass"), twin("vesta", 6, "home-vesta", "vesta")];
+  const post = (id: string, from: string, at: number, source?: string) => ({ id, from, status: "delivered", at_tick: at, text: "Heard: At 20:00, clap for the medics.", ...(source && { source }) });
+  const session = openTransmissions(list, clock), out: SimEvent[] = [];
+  for (const tick of every) out.push(...session.observe(sample(tick), arrival(tick), tick === 8 ? [post("both", "brass", 8), post("named", "brass", 8, "late"),
+    post("early-post", "brass", 4), post("before-seen", "vesta", 4)] : []));
+  const shares = out.filter((e) => e.kind === "transmission.shared").map((e) => [e.event_id, e.payload.tick]);
+  assert.deepEqual(shares, [["transmission:late:shared:brass:named", 8], ["transmission:early:shared:brass:early-post", 4]]);
+  assert.deepEqual(session.messages().map((m) => [m.id, m.tick, m.origin, m.candidates]), [
+    ["both", 8, undefined, ["early", "late"]], ["named", 8, "late", undefined], ["early-post", 4, "early", undefined], ["before-seen", 4, undefined, undefined]]);
 });
