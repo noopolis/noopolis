@@ -33,7 +33,8 @@ const input: SessionInput = {
 const landing = (open: SessionInput, fidelity: "full" | "coarse"): Promise<{ frame: { tick: number }; events: SimEvent[] }> =>
   new Promise((resolve) => {
     const port: WorkerPort = { onmessage: null, postMessage: (message) => {
-      if (message && typeof message === "object" && "sought" in message) resolve(message as { frame: { tick: number }; events: SimEvent[] });
+      const reply = message as { sought?: boolean; frame: { tick: number }; events: SimEvent[] } | undefined;
+      if (reply?.sought) resolve(reply);
     } };
     attachLiveWorker(port, engines);
     port.onmessage!({ data: { type: "open", input: open } });
