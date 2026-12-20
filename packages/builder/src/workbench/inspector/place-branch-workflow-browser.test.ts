@@ -115,7 +115,7 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
       assert.match(first.primary, /^Stops · \d\d:\d\d to \d\d:\d\d\nA: \d+ stops\nB: \d+ stops$/);
       assert.match(first.history, /^Same history in both arms up to the moment, to the coordinate\. A control run of A matched/);
       const instruments = sheet.locator('[data-v33-branch="instruments"]');
-      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /^Spread\nA: 1 bulletin · .*\nB: No bulletin \(measured\)$/, "A sends it, B withholds it");
+      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /^Spread\nA: 1 bulletin · \d+ of \d+ reached by phone · reposts not measured\nB: No bulletin \(measured\)$/, "A sends it, B withholds it");
       assert.equal(await instruments.getByRole("group", { name: "Mood" }).count(), 1, "mood was picked");
       assert.equal(await instruments.getByRole("group", { name: "Spending" }).count(), 0, "spending was not");
       assert.doesNotMatch(first.headline, /ran the same|made no difference/, "the arms differ by the message");

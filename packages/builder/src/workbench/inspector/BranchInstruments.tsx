@@ -13,12 +13,14 @@ const readout = (arm: ArmMeasures | undefined, read: (m: Extract<ArmMeasures, { 
 const spent = (arm: SpendArm | undefined): string =>
   !arm ? "Not measured" : arm.coverage === "none" ? "Not measured: " + arm.reason : arm.count ? arm.count + (arm.count === 1 ? " sale · " : " sales · ") + arm.amount + " spent" : "No sale (measured)";
 // A bulletin's reach is the world's record of a set on at home; reposts need a mind to pass it on, which no arm runs.
-const spreadText = (arm: SpreadArm | undefined): string => {
+export const spreadText = (arm: SpreadArm | undefined): string => {
   if (!arm) return "Not measured";
   if (arm.coverage === "none") return "Not measured: " + arm.reason;
   if (arm.coverage === "empty") return "No bulletin (measured)";
   const exposed = arm.view.rows.reduce((sum, row) => sum + row.exposed.length, 0), tracked = arm.view.rows.reduce((sum, row) => sum + row.tracked, 0);
-  return arm.view.rows.length + (arm.view.rows.length === 1 ? " bulletin · " : " bulletins · ") + exposed + " of " + tracked + " reached at home · reposts not measured";
+  // City TV reaches people at home; a building chat reaches their phones.
+  const where = arm.view.rows.every((row) => row.channel === "chat") ? " reached by phone" : arm.view.rows.every((row) => row.channel === "tv") ? " reached at home" : " reached";
+  return arm.view.rows.length + (arm.view.rows.length === 1 ? " bulletin · " : " bulletins · ") + exposed + " of " + tracked + where + " · reposts not measured";
 };
 
 const mood = (m: Extract<ArmMeasures, { measures: unknown }>["measures"]): string =>
