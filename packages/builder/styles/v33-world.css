@@ -162,6 +162,12 @@
 .v33-building-bar .v33-build-state { flex: none; color: var(--w33-ink); font: var(--weight-strong) var(--text-md) / 1.2 var(--sans); }
 .v33-building-bar .v33-build-state small { display: block; color: var(--w33-muted); font-weight: var(--weight-book); }
 .v33-building-tabs { display: flex; gap: var(--space-1); min-width: 0; }
+/* Beside a Systems card's sheet on a tablet the bar wraps: Building and Done above, the categories below (board portrait). */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .shell[data-page="map"] .v33-building-bar[data-building-open="systems"] { flex-wrap: wrap; justify-content: space-between; width: calc(50vw - 2 * var(--w33-edge)); }
+  .v33-building-bar[data-building-open="systems"] .v33-building-tabs { order: 1; flex-basis: 100%; justify-content: space-between; }
+  .v33-building-bar[data-building-open="systems"] .v33-building-tab { flex-direction: column; gap: 0; padding-inline: var(--space-1); }
+}
 .v33-building-tab {
   display: inline-flex; align-items: center; gap: var(--space-2); height: var(--w33-hit); padding: 0 var(--space-2);
   border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--w33-ink);

@@ -1,0 +1,126 @@
+// Build mode through Add a system's cards on the four V33 layouts (Design-Board v33 addsystem, buildservices,
+// buildinstruments, buildbridge): Shared weather and its neighbours (Weather service, Visit counter) open their sheets
+// with the Building bar kept, Systems chosen and the run "Paused while building" behind a lock. Back returns to Add a
+// system, the Building bar's Systems too, and Done or a sheet's Close leaves build mode with the run as it was before.
+import assert from "node:assert/strict";
+import { beforeAll, describe, test } from "vitest";
+import type { Browser, Page } from "playwright-core";
+import { validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../simulation/catalog/index.ts";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { openBuild, openScene, settle } from "./v33-browser-test-support.ts";
+
+const LAYOUTS = [
+  { name: "desktop", width: 1440, height: 900, playing: true },
+  { name: "portrait", width: 834, height: 1194, playing: true },
+  { name: "landscape", width: 1194, height: 834, playing: false },
+  { name: "mobile", width: 390, height: 844, playing: false },
+] as const;
+
+const PAUSE = '.live-strip [aria-label="Pause live simulation"]', PLAY = '.live-strip [aria-label="Play live simulation"]';
+
+/** What build mode shows: the Building bar with its chosen category, the lock and the run's state. */
+async function building(page: Page): Promise<{ bar: boolean; chosen: string | null; lock: boolean; state: string; play: boolean; tools: boolean }> {
+  await settle(page);
+  return page.evaluate(() => {
+    const bar = document.querySelector(".v33-building-bar");
+    return {
+      bar: !!bar,
+      chosen: bar?.querySelector('[aria-pressed="true"]')?.getAttribute("data-build-category") ?? null,
+      lock: !!document.querySelector(".live-dock[data-building] .v33-build-lock"),
+      state: document.querySelector(".live-strip .live-run-state")?.textContent?.trim() ?? "",
+      play: !!document.querySelector(".live-strip .live-play"),
+      tools: !!document.querySelector('nav.v33-tools-bar[aria-label="World tools"]'),
+    };
+  });
+}
+
+/** With NOOPOLIS_SHOTS set, keeps a picture of each step there for the board comparison. */
+const shot = async (page: Page, name: string): Promise<void> => {
+  const dir = process.env["NOOPOLIS_SHOTS"];
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+};
+
+const BUILDING = { bar: true, chosen: "systems", lock: true, state: "Paused while building", play: false, tools: false };
+
+async function addSystem(page: Page): Promise<void> {
+  await openBuild(page);
+  await page.locator('.v33-tool-dock-build [data-build-category="systems"]').click();
+  await page.getByRole("region", { name: "Add a system" }).waitFor();
+}
+
+describe.skipIf(!driver)("Build mode through Add a system's cards", () => {
+  let browser: Browser;
+  let site: StaticSite;
+  const amsterdam = validateSociety(registryDocument("society/amsterdam"));
+
+  beforeAll(async () => {
+    browser = await launchChrome();
+    site = await serveDist();
+    return async () => { await browser.close(); await site.close(); };
+  });
+
+  for (const layout of LAYOUTS) {
+    test(`${layout.name}: the cards keep build mode, Back and Systems return, Done and Close restore playback`, { timeout: 300_000 }, async () => {
+      const { page, errors } = await openScene(browser, site.origin, amsterdam, layout.width, layout.height);
+      try {
+        if (layout.playing) { await page.locator(PLAY).click(); await page.locator(PAUSE).waitFor(); }
+        else await page.locator(PLAY).waitFor();
+        const before = layout.playing ? "Running" : "Paused";
+
+        await addSystem(page);
+        assert.deepEqual(await building(page), BUILDING, "Add a system");
+        await shot(page, layout.name + "-add-system");
+        assert.equal(await page.locator(PAUSE).count(), 0, "the run holds while building");
+
+        // Shared weather, then Back to Add a system.
+        await page.locator('[data-sys-card="linked"]').click();
+        await page.getByRole("region", { name: "Linked simulations" }).waitFor();
+        assert.deepEqual(await building(page), BUILDING, "Shared weather");
+        await shot(page, layout.name + "-shared-weather");
+        await page.getByRole("button", { name: "Back to Add a system" }).click();
+        await page.getByRole("region", { name: "Add a system" }).waitFor();
+        assert.deepEqual(await building(page), BUILDING, "Back from Shared weather");
+
+        // Visit counter opens the Measure library; the Building bar's Systems comes back to Add a system.
+        await page.locator('[data-sys-card="visits"]').click();
+        await page.locator(".v33-tool-dock-measure").waitFor();
+        assert.deepEqual(await building(page), BUILDING, "Visit counter");
+        await shot(page, layout.name + "-visits");
+        // Phones show only Building and Done (board mobile); there Done and Build's Systems reopen the sheet.
+        const systems = page.locator('.v33-building-bar [data-build-category="systems"]');
+        if (await systems.isVisible()) await systems.click();
+        else { await page.locator(".v33-building-bar .v33-build-done").click(); await page.locator(".v33-building-bar").waitFor({ state: "detached" }); await addSystem(page); }
+        await page.getByRole("region", { name: "Add a system" }).waitFor();
+        assert.equal(await page.locator(".v33-tool-dock-measure").count(), 0, "Systems closes the card's sheet");
+        assert.deepEqual(await building(page), BUILDING, "Systems from Visit counter");
+
+        // Weather service opens the run's weather settings, then Done leaves build mode as the run was.
+        await page.locator('[data-sys-card="weather"]').click();
+        await page.locator('.live-panel[data-view="activity"]').waitFor();
+        assert.deepEqual(await building(page), BUILDING, "Weather service");
+        await shot(page, layout.name + "-weather");
+        await page.locator(".v33-building-bar .v33-build-done").click();
+        await page.locator('.live-panel[data-view="activity"]').waitFor({ state: "detached" });
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.deepEqual(await building(page), { bar: false, chosen: null, lock: false, state: before, play: true, tools: true }, "Done");
+
+        // A sheet's Close ends build mode too, and Escape on Add a system.
+        await addSystem(page);
+        await page.locator('[data-sys-card="linked"]').click();
+        await page.getByRole("button", { name: "Close Linked simulations" }).click();
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.deepEqual(await building(page), { bar: false, chosen: null, lock: false, state: before, play: true, tools: true }, "Close");
+        await addSystem(page);
+        await page.keyboard.press("Escape");
+        await page.getByRole("region", { name: "Add a system" }).waitFor({ state: "detached" });
+        await page.locator(layout.playing ? PAUSE : PLAY).waitFor();
+        assert.equal((await building(page)).bar, false, "Escape");
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+});

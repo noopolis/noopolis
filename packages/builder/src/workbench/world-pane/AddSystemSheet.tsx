@@ -1,11 +1,12 @@
 // The V33 Add a system sheet (Design-Board v33 addsystem), opened by Build's Systems: the systems this world can take,
 // each card opening what this build really has (the run's Weather settings, the Measure library, the World builder's
-// transit and population), Banking installed in place, and board systems with no model listed with the reason.
+// transit and population), Banking installed in place, and board systems with no model listed with the reason. The
+// sheet starts build mode: the Building bar and the playback lock stay while a card's sheet is open (shared build-mode.ts).
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { fillWallets, installBanking, type Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import { editProject, OPEN_LINKS_EVENT } from "../shared/index.ts";
+import { editProject, endBuilding, holdBuilding, OPEN_LINKS_EVENT, startBuilding, useBuildSurface } from "../shared/index.ts";
 import { addSystemRows, OPEN_ADD_SYSTEM_EVENT, type SystemRow } from "./add-system-model.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
@@ -16,20 +17,28 @@ const ART: Record<string, SystemsArtKind> = { weather: "weather", bulletin: "tv"
 /** World builder sections the cards open through the app's own world-mode action. */
 const BUILDER: Partial<Record<string, string>> = { transit: "transit", population: "population" };
 
+/** Opens a card's sheet in place of this one, keeping build mode until it is open. Banking installs in place. */
 function act(row: SystemRow, close: () => void): void {
+  if (row.action === "banking") {
+    editProject((project) => { installBanking(project); fillWallets(project.people); return "Banking installed: every adult now has a debit card and some cash."; });
+    return;
+  }
+  const release = holdBuilding();
   close();
-  if (row.action === "weather") void openWeather();
-  else if (row.action === "measure") window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "library" } }));
+  if (row.action === "weather") { void openWeather().finally(release); return; }
+  if (row.action === "measure") window.dispatchEvent(new CustomEvent(OPEN_MEASURE_EVENT, { detail: { view: "library" } }));
   else if (row.action === "linked") window.dispatchEvent(new Event(OPEN_LINKS_EVENT));
-  else if (row.action === "banking") editProject((project) => { installBanking(project); fillWallets(project.people); return "Banking installed: every adult now has a debit card and some cash."; });
+  // The World builder and the Add panel are editors of their own; build mode ends when they take over.
+  requestAnimationFrame(() => requestAnimationFrame(release));
 }
 
 function AddSystemSheet({ project, close }: { project: Society; close(): void }): React.JSX.Element {
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
+  useBuildSurface(true, close);
   React.useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => { if (event.key === "Escape") { event.preventDefault(); close(); } };
+    const onKey = (event: KeyboardEvent): void => { if (event.key === "Escape") { event.preventDefault(); endBuilding(); close(); } };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [close]);
@@ -44,9 +53,9 @@ function AddSystemSheet({ project, close }: { project: Society; close(): void })
     <section className="v33-systems-panel v33-add-system" role="region" aria-label="Add a system">
       <header>
         <button type="button" className="v33-sys-icon" aria-label="Back to Build"
-          onClick={() => { close(); document.querySelector<HTMLElement>('[data-v33-tool="build"]')?.click(); }}><Icon name="left" /></button>
+          onClick={() => { endBuilding(); close(); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-v33-tool="build"]')?.click()); }}><Icon name="left" /></button>
         <div><strong>Add a system</strong><small>{project.name} · City systems</small></div>
-        <button type="button" className="v33-sys-icon" aria-label="Close Add a system" onClick={close}><Icon name="x" /></button>
+        <button type="button" className="v33-sys-icon" aria-label="Close Add a system" onClick={() => { endBuilding(); close(); }}><Icon name="x" /></button>
       </header>
       <div className="v33-sys-body">
         {cards.map((row) => (
@@ -73,7 +82,7 @@ function AddSystemSheet({ project, close }: { project: Society; close(): void })
 export function AddSystemHost({ project }: { project: Society }): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
-    const show = (): void => setOpen(true);
+    const show = (): void => { startBuilding("systems"); setOpen(true); };
     window.addEventListener(OPEN_ADD_SYSTEM_EVENT, show);
     return () => window.removeEventListener(OPEN_ADD_SYSTEM_EVENT, show);
   }, []);

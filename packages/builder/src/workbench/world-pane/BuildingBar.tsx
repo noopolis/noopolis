@@ -1,9 +1,11 @@
-// The V33 Building bar (Design Board hall): while Build's Government sheet is open, the bar takes the World tools
-// bar's place with the run state, the six Build categories (the open one chosen) and Done. Each category dispatches
-// the action its Build tile does, Done closes the sheet, and the sheet attaches under the chosen category.
+// The V33 Building bar (Design Board hall, addsystem, buildbridge): while Build's Government sheet or a Systems sheet
+// (build mode) is open, the bar takes the World tools bar's place with the run state, the six Build categories (the
+// open one chosen) and Done. Each category dispatches the action its Build tile does, Done closes the sheet and ends
+// build mode, and the sheet attaches under the chosen category.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
+import { closeSurfaces, endBuilding } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { buildCategories, type BuildCategoryId } from "./build-configurators.ts";
 import { useRunPlaying, worldSupport } from "./BuildDock.tsx";
@@ -41,7 +43,7 @@ export function BuildingBar({ project, open }: BuildingBarProps): React.JSX.Elem
   const playing = useRunPlaying(bar);
   useAttach(bar);
   return (
-    <nav ref={bar} className="v33-tools-bar v33-building-bar" aria-label="Building">
+    <nav ref={bar} className="v33-tools-bar v33-building-bar" aria-label="Building" data-building-open={open}>
       <span className="v33-build-state">
         <Icon name="cube" />
         <span>Building<small>{playing ? "Run live" : "Run paused"}</small></span>
@@ -59,14 +61,14 @@ export function BuildingBar({ project, open }: BuildingBarProps): React.JSX.Elem
             data-tab={category.tab}
             data-target={category.target}
             aria-pressed={category.id === open}
-            onClick={category.opens ? () => window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)) : undefined}
+            onClick={category.opens ? () => { closeSurfaces(); window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); } : endBuilding}
           >
             <Icon name={category.icon} />
             <span>{category.label}</span>
           </button>
         ))}
       </span>
-      <button type="button" className="v33-build-done" data-action="close-government" aria-label="Done">
+      <button type="button" className="v33-build-done" data-action="close-government" aria-label="Done" onClick={endBuilding}>
         <Icon name="check" /><span>Done</span>
       </button>
     </nav>

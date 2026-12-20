@@ -85,6 +85,12 @@
   color: var(--w33-muted); font: var(--weight-book) var(--text-sm) / 1.2 var(--sans); white-space: nowrap;
 }
 
+/* Build mode: a lock in the play button's place, the run "Paused while building", no speed or panels (v31 bar). */
+.v33-build-lock { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--w33-muted); }
+.v33-build-lock svg { width: 22px; height: 22px; }
+.shell[data-page="map"] .live-dock[data-building] .live-strip.v33-live-strip .live-clock { width: auto; }
+.v33-live-utilities[hidden] { display: none; }
+
 /* One speed control; its menu opens upward. */
 .v33-speed-wrap { position: relative; flex: none; }
 .shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--text-md); }

@@ -9,7 +9,7 @@ import { Icon } from "@noopolis/ui/react";
 import { linkAllowed, type LinkEvery, type LinkReceipt, type WorldLink } from "../../simulation/live/index.ts";
 import {
   acceptLink, connectWeather, disconnectLink, formatSimClock, getSessionStats, linkSchedule, linkWorlds, OPEN_LINKS_EVENT, setLinkState, stopReceiving,
-  subscribeSessionStats, usePublishReceipts, useWorldLinks, type LinkSchedule,
+  subscribeSessionStats, usePublishReceipts, useBuildSurface, useWorldLinks, type LinkSchedule,
 } from "../shared/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { degrees, EVERY_LABEL, EVERY_SHORT, EVERY_WORD, linkMoment, windFrom } from "./link-sheet-model.ts";
@@ -168,6 +168,8 @@ function LinkSheet({ project, close }: { project: Society; close(): void }): Rea
   const sentinel = React.useRef<HTMLSpanElement>(null);
   const [host, setHost] = React.useState<Element | null>(null);
   React.useLayoutEffect(() => setHost(sentinel.current?.closest(".map-panel") ?? null), []);
+  // A sheet of build mode when Add a system opened it: Done closes it, and closing it ends the mode.
+  useBuildSurface(true, close);
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent): void => { if (event.key === "Escape") { event.preventDefault(); close(); } };
     document.addEventListener("keydown", onKey);

@@ -1,11 +1,12 @@
 // The V33 bottom playback bar (.live-dock): the transport (round play, the time and run state, one speed control), the
 // activity waveform up to now with the day still ahead dashed (a click opens the timeline, hover gives What if), and the
-// Events and Run setup panels, which open upward from their own buttons.
+// Events and Run setup panels, which open upward from their own buttons. In build mode the bar holds the run "Paused
+// while building" behind a lock (Design-Board v31 bar, v33 buildbridge) and plays it again on Done if it was playing.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather } from "../../simulation/live/index.ts";
 import { Icon, SkyDial } from "@noopolis/ui/react";
-import { LoadProgress, publishPlayback } from "../shared/index.ts";
+import { LoadProgress, publishPlayback, useBuilding, useBuildSurface } from "../shared/index.ts";
 import { timeText, type FrameReply } from "./live-log.ts";
 import { buildWaveformData } from "./live-waveform.ts";
 import { LiveSpeedMenu } from "./LiveSpeedMenu.tsx";
@@ -57,6 +58,21 @@ const glyphs = {
   setup: "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0M18 17a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0",
 } as const;
 
+/** Pauses a playing run while build mode lasts and plays it again when the mode ends; true while it is held. */
+function useBuildLock(running: boolean, toggle: () => void): boolean {
+  const building = !!useBuilding();
+  const latest = React.useRef({ running, toggle });
+  latest.current = { running, toggle };
+  const resume = React.useRef(false);
+  React.useEffect(() => {
+    if (building && latest.current.running) { resume.current = true; latest.current.toggle(); }
+    else if (!building && resume.current) { resume.current = false; if (!latest.current.running) latest.current.toggle(); }
+  }, [building]);
+  return building;
+}
+
+const LOCK = "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zM12 15v2";
+
 export function BarGlyph({ name }: { name: keyof typeof glyphs }): React.JSX.Element {
   const solid = name === "play" || name === "pause";
   return (
@@ -72,6 +88,9 @@ export function LiveStripDock({
   timelineOpen, timeline, minds, triggerRef, settingsTriggerRef, children, onToggleRun, onSpeedChange, onToggleView, onExpandTimeline, onSeekToMinute,
 }: LiveStripDockProps): React.JSX.Element {
   const wave = React.useMemo(() => buildWaveformData(timeline, 48), [timeline]);
+  const locked = useBuildLock(running, onToggleRun) && !failure;
+  // The session panel a Weather card opens is a sheet of build mode, so Done closes it.
+  useBuildSurface(locked && !!view, () => { if (view) onToggleView(view); });
   // The clock as this dock shows it, for features that act on a paused, settled clock (a place's What if).
   const tick = output?.frame.tick, busy = stepping || compiling;
   React.useEffect(() => { publishPlayback(project.id, { running, busy, tick }); }, [project.id, running, busy, tick]);
@@ -89,13 +108,19 @@ export function LiveStripDock({
       data-live-step-ms={Math.round(stepMs)}
       data-mind-status={minds.phase || undefined}
       data-mind-note={minds.phase ? minds.warning || minds.note : undefined}
+      data-building={locked || undefined}
     >
       {view && children}
       {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
       {!view && !timelineOpen && !failure && <TinyModelNotice project={project} />}
       <div className="live-strip v33-live-strip" hidden={timelineOpen}>
         <div className="v33-transport">
-          {!failure && (
+          {locked && (
+            <span className="v33-build-lock" role="img" aria-label="Run locked while building">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={LOCK} /></svg>
+            </span>
+          )}
+          {!failure && !locked && (
             <button
               type="button"
               className="live-play"
@@ -124,18 +149,18 @@ export function LiveStripDock({
                 <span className={"live-dot" + (running && !failure ? " on" : "")} />
                 {failure ? "Issue" : minute !== undefined ? timeText(minute) : "--:--"}
               </b>
-              <span className="live-run-state">{failure ? "Session" : !output ? "Opening" : running ? "Running" : "Paused"}</span>
+              <span className="live-run-state">{failure ? "Session" : locked ? "Paused while building" : !output ? "Opening" : running ? "Running" : "Paused"}</span>
               {sky && <span className="live-sky">{sky}</span>}
             </span>
           </button>
-          {!failure && onSpeedChange && (
+          {!failure && !locked && onSpeedChange && (
             <LiveSpeedMenu speed={speed} runningSpeed={runningSpeed} onSpeedChange={onSpeedChange} />
           )}
         </div>
         {!failure && (
           <WaveformWhatIf wave={wave} timeline={timeline} timelineOpen={timelineOpen} onExpandTimeline={onExpandTimeline} onSeekToMinute={onSeekToMinute} />
         )}
-        <div className="v33-live-utilities">
+        <div className="v33-live-utilities" hidden={locked}>
           {project.civics && (
             <button
               type="button"

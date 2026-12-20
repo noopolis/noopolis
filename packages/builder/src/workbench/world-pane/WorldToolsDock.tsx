@@ -4,7 +4,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
-import { computeDockAnchor, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
+import { computeDockAnchor, useBuilding, useBuildSurface, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
 import { BuildDock } from "./BuildDock.tsx";
 import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureDock.tsx";
 import { SystemsHost } from "./SystemsPanel.tsx";
@@ -121,6 +121,8 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
       const target = event.target instanceof Node ? event.target : null;
       if (!target) return;
       if (barRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      // The Building bar stands in for the tools bar in build mode: its Systems and Done close the panel themselves.
+      if (target instanceof Element && target.closest(".v33-building-bar")) return;
       setActive(null);
     };
     document.addEventListener("keydown", onKey, true);
@@ -132,6 +134,10 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   }, [active]);
 
   const close = (): void => setActive(null);
+  // Build mode keeps the Building bar over a Systems card's Measure library, which is one of its sheets.
+  const building = useBuilding();
+  useBuildSurface(!!building && active === "measure", close);
+  const buildingBar = ui.governmentOpen ? "government" : building && (!active || active === "measure") ? "systems" : null;
   const toggle = (id: WorldToolId): void => setActive((prev) => (prev === id ? null : id));
 
   const mapPanel = barRef.current?.closest<HTMLElement>(".map-panel") ?? null;
@@ -143,7 +149,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   return (
     <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined} data-v33-side={active === "measure" && side ? "true" : undefined}>
       <SystemsHost project={project} />
-      {!active && ui.governmentOpen ? <BuildingBar project={project} open="government" /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
+      {(!active && ui.governmentOpen) || buildingBar === "systems" ? <BuildingBar project={project} open={buildingBar ?? "government"} /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
         {TOOLS.map(({ id, label, icon }) => {
           const open = active === id;
           const engaged = open || (id === "build" && (!!ui.worldBuilderOpen || !!ui.shelf || !!ui.governmentOpen));
