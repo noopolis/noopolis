@@ -36,7 +36,9 @@ The open cutaway prints one note for each record that is a hypothesis, an infere
 audience sample of about 480 figures for about 5000 places, the summa outside passage) and one `Venue hours` line for each
 schedule entry, with its attested or inferred basis. Not modelled: the summa gallery outside passage (Mau p.144: vaulted,
 door count uncertain). Venues are data: `VENUES` and `VENUE_SCHEDULE` give each venue its fill rules, its actor events and its
-awning, so the amphitheatre, baths or a temple add rows and no code. The seat tables of a new venue are still its own.
+awning, and each venue's drawing (people, awning, notes) is looked up by its venue id: a new venue adds a row, a crowd entry
+(`VENUE_CROWDS`) and an awning kit (`VENUE_AWNINGS`) and the loops draw it. Its seat tables are its own. The notes stand on open
+ground behind the stage (`placeNotes`), so none runs under a neighbour's roof.
 
 ## Rejected sources
 

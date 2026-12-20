@@ -11,20 +11,25 @@ import {
 } from "./pompeii-theatre-frame.ts";
 import { tribunalSpots } from "./pompeii-theatre-passages.ts";
 import { STAGE_TOP, THEATRE_PLINTH } from "./pompeii-theatre-ad79.ts";
-import { ASSUMED_DAY, venueBuilding, venueState, type VenueState } from "./pompeii-venue-schedule.ts";
+import { ASSUMED_DAY, LARGE_THEATRE, POMPEII_VENUE_DATA, venueBuilding, venueState, type VenueData, type VenueId, type VenueState } from "./pompeii-venue-schedule.ts";
 import type { NightPose } from "./red-window-figures.ts";
 
 export type TheatreZone = CaveaZone | "orchestra" | "tribunalia" | "stage";
 
-export interface TheatreFigure {
+/** One place a person can stand in any venue: the theatre's rows, an arena's tiers, a bath's benches. */
+export interface CrowdFigure {
   readonly id: string;
-  readonly zone: TheatreZone;
+  readonly zone: string;
   readonly at: readonly [number, number, number];
   readonly heading: number;
   readonly posture: "seated" | "standing";
   readonly activity: string;
   /** The figure is present while this is below the zone's filling (0 to 1). */
   readonly rank: number;
+}
+
+export interface TheatreFigure extends CrowdFigure {
+  readonly zone: TheatreZone;
 }
 
 /** How full each zone is at the peak of a show. Inferred; the lower rows fill first, the gallery last. */
@@ -92,15 +97,17 @@ export function theatreFigures(map: CityMap, b: MapBuilding): readonly TheatreFi
   return list;
 }
 
-/** The figures present at a clock reading. */
-export function theatreCast(table: readonly TheatreFigure[], state: VenueState): TheatreFigure[] {
+/** The figures present at a clock reading. A zone fills by its density; the actor zone is present only while actors are. */
+export function theatreCast<F extends CrowdFigure>(
+  table: readonly F[], state: VenueState, density: Readonly<Record<string, number>> = ZONE_DENSITY, actorZone = "stage",
+): F[] {
   if (state.phase === "closed") return [];
-  return table.filter((f) => (f.zone === "stage" ? state.actors : f.rank < state.fill * ZONE_DENSITY[f.zone]));
+  return table.filter((f) => (f.zone === actorZone ? state.actors : f.rank < state.fill * (density[f.zone] ?? 0)));
 }
 
 /** Counts by zone at a clock reading, for the audits. */
 export function theatreCounts(map: CityMap, b: MapBuilding, minute: number): Record<TheatreZone | "audience" | "actors", number> {
-  const state = venueState("large-theatre", { minute, warm: true, day: ASSUMED_DAY });
+  const state = venueState(LARGE_THEATRE, { minute, warm: true, day: ASSUMED_DAY });
   const counts = { ima: 0, diazoma: 0, media: 0, summa: 0, orchestra: 0, tribunalia: 0, stage: 0, audience: 0, actors: 0 };
   for (const f of theatreCast(theatreFigures(map, b), state)) {
     counts[f.zone]++;
@@ -110,10 +117,11 @@ export function theatreCounts(map: CityMap, b: MapBuilding, minute: number): Rec
   return counts;
 }
 
-const shells = new WeakMap<MapBuilding, readonly [number, number, number, number]>();
+type Shell = readonly [number, number, number, number];
+const shells = new WeakMap<MapBuilding, Shell>();
 
 /** The drum as a cylinder (centre x, z, radius, wall top, world units): what hides the audience from an eye outside. */
-function theatreShell(map: CityMap, b: MapBuilding): readonly [number, number, number, number] {
+function theatreShell(map: CityMap, b: MapBuilding): Shell {
   const hit = shells.get(b);
   if (hit) return hit;
   const fr = theatreFrame(b.rings[0] ?? []), [x, z] = fr.at(THEATRE_ORG_U, THEATRE_ORG_V);
@@ -122,16 +130,34 @@ function theatreShell(map: CityMap, b: MapBuilding): readonly [number, number, n
   return shell;
 }
 
-/** Pushes the theatre's people for the clock minute as scenery poses. Pompeii only; other cities draw nothing here. */
-export function theatreLifePoses(map: CityMap, minute: number, emit: (pose: NightPose) => void): void {
+/** What a venue needs to put people in it: its places, how full each zone gets, and the wall that hides them from outside.
+ *  A new venue registers one of these next to its row in the venue table; the loop below reads nothing else. */
+export interface VenueCrowd {
+  figures(map: CityMap, b: MapBuilding): readonly CrowdFigure[];
+  shell(map: CityMap, b: MapBuilding): Shell;
+  readonly density: Readonly<Record<string, number>>;
+  /** The zone of performers, present only while the venue's actors are; it is never hidden by the shell. */
+  readonly actorZone: string;
+}
+
+export const VENUE_CROWDS: Readonly<Record<VenueId, VenueCrowd>> = {
+  [LARGE_THEATRE]: { figures: theatreFigures, shell: theatreShell, density: ZONE_DENSITY, actorZone: "stage" },
+};
+
+/** Pushes every venue's people for the clock minute as scenery poses. Pompeii only; other cities draw nothing here. */
+export function venueLifePoses(
+  map: CityMap, minute: number, emit: (pose: NightPose) => void, data: VenueData = POMPEII_VENUE_DATA, crowds: Readonly<Record<VenueId, VenueCrowd>> = VENUE_CROWDS,
+): void {
   if (map.city !== "pompeii" || minute < 0) return;
-  const b = venueBuilding(map, "large-theatre");
-  if (!b) return;
-  const state = venueState("large-theatre", { minute, warm: true }), shell = theatreShell(map, b);
-  for (const f of theatreCast(theatreFigures(map, b), state)) {
-    emit({
-      id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0,
-      venue: "large-theatre", ...(f.zone === "stage" ? {} : { shell }),
-    });
+  for (const [venue, crowd] of Object.entries(crowds)) {
+    const b = venueBuilding(map, venue, data);
+    if (!b) continue;
+    const state = venueState(venue, { minute, warm: true }, data), shell = crowd.shell(map, b);
+    for (const f of theatreCast(crowd.figures(map, b), state, crowd.density, crowd.actorZone)) {
+      emit({
+        id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0,
+        venue, ...(f.zone === crowd.actorZone ? {} : { shell }),
+      });
+    }
   }
 }

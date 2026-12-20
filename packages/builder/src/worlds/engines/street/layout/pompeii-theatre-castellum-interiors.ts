@@ -10,7 +10,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "./pompeii-theatre-frame.ts";
 import { drawTheatreBowl } from "./pompeii-theatre-ad79.ts";
-import { theatreNotes } from "./pompeii-theatre-notes.ts";
+import { placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { createWorkBridge, type WorkBridge } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
@@ -164,6 +164,7 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
     }
 
     const lbl = (name: string, su: number, sv: number, yM = 2.4) => ({ name, at: w.pt(sf.at(su, sv), yM) });
+    const notes = theatreNotes(), noteSpots = placeNotes(map, b, sf.at, notes.length);
     return [{
       faces: m.faces,
       labels: [
@@ -179,8 +180,7 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
         lbl("Scaenae Frons", 0, 1.85, 4.6),
         lbl("Tribunalia", orgU + rMax * 0.44, orgV - 0.7, 4.6),
         lbl("Postscaenium", 0, 0.65, 1.8),
-        // The notes stand in a column on the ground behind the stage, one line apart, so none covers another.
-        ...theatreNotes().map((note, i) => lbl(note, 7, -1.0 - i * 1.2, 1.8)),
+        ...notes.map((note, i) => lbl(note, noteSpots[i]!.su, noteSpots[i]!.sv, noteSpots[i]!.y)),
       ],
     }];
   };

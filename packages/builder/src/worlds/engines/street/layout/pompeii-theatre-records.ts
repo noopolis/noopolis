@@ -90,7 +90,7 @@ export const THEATRE_RECORDS: readonly TheatreRecord[] = [
     id: "audience", object: "Seated spectators", context: "Rank decided the zone: decurions on the ima ledges and in the orchestra, magistrate and priestesses on the tribunalia",
     date: "AD 79, inferred", location: "On the rows", scale: "A sample: one figure per 1.5 m of row, about 480 at the peak", material: "Figures of the standing figure model",
     surviving: "None", repairs: "None", source: `${MAU} pp.143-145 for the ranks; filling inferred`,
-    uncertainty: "How full a show was is unknown. Zone filling (ima 95 percent, media 60, summa 50) is invented.", status: "inferred", label: "Audience (inferred): a sample of about 480 figures for about 5000 places, ranks by zone",
+    uncertainty: "How full a show was is unknown. Zone filling (ima 95 percent, media 60, summa 50) is invented.", status: "inferred", label: "Audience (inferred): about 480 figures of 5000 places",
   },
   {
     id: "schedule", object: "Event hours", context: "Daytime scenic games; the simulated day has no calendar and is shown as a festival day",
@@ -103,14 +103,14 @@ export const THEATRE_RECORDS: readonly TheatreRecord[] = [
     date: "Not recorded", location: "Outside the summa cavea", scale: "Door count uncertain; the passage does not run the full length", material: "Tufa vault",
     surviving: "Mau describes it as vaulted; no more", repairs: "None recorded", source: `${MAU} p.144`,
     uncertainty: "Not drawn. Mau gives the door count as uncertain and the passage as partial, so any geometry would be invented. The summa spectators have no drawn entrance of their own.",
-    status: "not-modelled", label: "Summa gallery outside passage: not modelled (Mau p.144, door count uncertain)",
+    status: "not-modelled", label: "Summa gallery outside passage: not modelled (Mau p.144)",
   },
   {
     id: "ad79-state", object: "State of the theatre in AD 79", context: "After the earthquake of AD 62 the Quadriporticus behind the stage became a gladiators' barracks (GUIDE p.114)",
     date: "AD 62 to 79", location: "Whole building", scale: "Not applicable", material: "Not applicable",
     surviving: "Not recorded in the sources read", repairs: "A secondary summary of Sear (Roman Theatres, 2006, pp.380-382) lists a fourth phase, AD 63 to 79, of repairs after the AD 62 earthquake with brick-faced work; Mau and the guide state none. Not checked against Sear itself",
     source: `${MAU}; ${GUIDE}; guide p.114; Sear 2006 via a secondary page`, uncertainty: "Repairs after AD 62 are likely, but whether the theatre was in use or closed for repair on the day of the eruption is not stated. The model shows it working, repaired.",
-    status: "hypothesis", label: "Hypothesis: theatre repaired and in use in AD 79 (AD 63 to 79 repair phase, use not recorded)",
+    status: "hypothesis", label: "Hypothesis: theatre repaired and in use in AD 79",
   },
 ];
 

@@ -12,16 +12,16 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { drawOdeon } from "./pompeii-landmark-venues.ts";
 import { THEATRE_PLINTH, largeTheatreSolids } from "./pompeii-theatre-ad79.ts";
 import { CAVEA, CAVEA_ROWS, CRYPTA_DOOR_ANGLES, STAIR_ANGLES, STAIR_HALF, THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "./pompeii-theatre-frame.ts";
-import { theatreCast, theatreCounts, theatreFigures, theatreLifePoses } from "./pompeii-theatre-life.ts";
+import { theatreCast, theatreCounts, theatreFigures, venueLifePoses, type VenueCrowd } from "./pompeii-theatre-life.ts";
 import { PARODOS_V, cryptaClearance, parodosClearance, parodosSpans } from "./pompeii-theatre-passages.ts";
-import { theatreNotes } from "./pompeii-theatre-notes.ts";
+import { NOTE_HALF, placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { THEATRE_RECORDS } from "./pompeii-theatre-records.ts";
 import { frameAt } from "./pompeii-theatre-solids.ts";
 import { VENUE_SCHEDULE, VENUES, entryLine, isWarm, venueBuilding, venueState, type VenueData } from "./pompeii-venue-schedule.ts";
 import { citySolids, eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
 import { shotSolids } from "./street-shot-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
-import { activeVenueItems, collectVenueMeshes } from "../three/pompeii-venue-meshes.ts";
+import { activeVenueItems, collectVenueMeshes, type AwningKit } from "../three/pompeii-venue-meshes.ts";
 import { drawnScene } from "../three/street-drawing.ts";
 import type { NightPose } from "./red-window-figures.ts";
 
@@ -65,19 +65,19 @@ test("the velarium is deployed on a warm performance day and furled at cold and 
   assert.equal(isWarm({ sun: 0.9, rain: 0, wind: 0.2 }), true);
   assert.equal(isWarm({ sun: 0.9, rain: 0.6, wind: 0.2 }), false);
   assert.equal(isWarm({ sun: 0.1, rain: 0, wind: 0.2 }), false);
-  const venues = collectVenueMeshes(map)!;
-  assert.ok(venues, "Pompeii builds the awning meshes");
+  const venues = collectVenueMeshes(map)!, awning = venues.awnings["large-theatre"]!;
+  assert.ok(awning, "Pompeii builds the awning meshes");
   const sunny = { sun: 0.9, rain: 0, wind: 0.1 };
   const [ox, oz] = fr.at(0, 0), cam = eyeCamera([ox, y0 + 60, oz + 1], 0, Math.PI / 2 - 0.02, 60, 1280, 720, 400);
-  assert.equal(activeVenueItems(venues, hh(11), sunny, cam)[0]?.mesh, venues.states.deployed);
-  assert.equal(activeVenueItems(venues, hh(11), { ...sunny, rain: 0.8 }, cam)[0]?.mesh, venues.states.furled);
-  assert.equal(activeVenueItems(venues, hh(15), sunny, cam)[0]?.mesh, venues.states.furled);
-  assert.ok(venues.states.deployed.faces.length > venues.states.furled.faces.length * 0.5, "the deployed awning has its sail panels");
+  assert.equal(activeVenueItems(venues, hh(11), sunny, cam)[0]?.mesh, awning.states.deployed);
+  assert.equal(activeVenueItems(venues, hh(11), { ...sunny, rain: 0.8 }, cam)[0]?.mesh, awning.states.furled);
+  assert.equal(activeVenueItems(venues, hh(15), sunny, cam)[0]?.mesh, awning.states.furled);
+  assert.ok(awning.states.deployed.faces.length > awning.states.furled.faces.length * 0.5, "the deployed awning has its sail panels");
   // The deployed sails stretch over the cavea and orchestra: faces over the orchestra at the sail height.
-  const lowest = Math.min(...venues.states.deployed.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
+  const lowest = Math.min(...awning.states.deployed.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
   assert.ok(lowest > 4, "sails hang clear above the seats");
-  const furledTop = Math.max(...venues.states.furled.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
-  assert.ok(Math.min(...venues.states.furled.faces.filter((f) => f.points.every((p) => (p[1] ?? 0) > 7.2 && (p[1] ?? 0) < furledTop - 0.1)).flatMap((f) => f.points.map((p) => p[1] ?? 0))) > 7, "furled bundles stay up at the rim");
+  const furledTop = Math.max(...awning.states.furled.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
+  assert.ok(Math.min(...awning.states.furled.faces.filter((f) => f.points.every((p) => (p[1] ?? 0) > 7.2 && (p[1] ?? 0) < furledTop - 0.1)).flatMap((f) => f.points.map((p) => p[1] ?? 0))) > 7, "furled bundles stay up at the rim");
 });
 
 test("open sky: no roof mesh over the cavea, nothing above the rim in the static building", () => {
@@ -164,13 +164,13 @@ test("every figure stands on a tread inside the footprint", () => {
 
 test("poses come out only for Pompeii and only at the scheduled hours", () => {
   const poses: NightPose[] = [];
-  theatreLifePoses(map, hh(11), (p) => poses.push(p));
+  venueLifePoses(map, hh(11), (p) => poses.push(p));
   assert.ok(poses.length > 400 && poses.every((p) => p.mode === "walk" && !p.offstage));
   assert.ok(poses.some((p) => p.posture === "seated") && poses.some((p) => p.posture === "standing"));
   const none: NightPose[] = [];
-  theatreLifePoses(map, hh(7), (p) => none.push(p));
-  theatreLifePoses(map, -1, (p) => none.push(p));
-  for (const city of ["rome", "athens"] as const) theatreLifePoses(cityMap(city), hh(11), (p) => none.push(p));
+  venueLifePoses(map, hh(7), (p) => none.push(p));
+  venueLifePoses(map, -1, (p) => none.push(p));
+  for (const city of ["rome", "athens"] as const) venueLifePoses(cityMap(city), hh(11), (p) => none.push(p));
   assert.equal(none.length, 0, "empty off hours, and nothing in Rome or Athens");
 });
 
@@ -253,4 +253,46 @@ test("a second venue plugs in as data only: fill, actors and awning come from it
   assert.equal(venueState("large-theatre", { minute: hh(10), warm: true }, data).actors, true);
   assert.equal(venueState("odeon", { minute: hh(10), warm: true }, data).fill, 0);
   assert.throws(() => venueState("baths", { minute: 0, warm: true }, data));
+});
+
+test("a second venue draws as data: its people, its awning and its notes come from its table rows and kits", () => {
+  // The dummy amphitheatre stands on the Odeon's plot of the real map. Nothing in the drawing code names it.
+  const data: VenueData = {
+    venues: { ...VENUES, amphitheatre: { id: "amphitheatre", name: "Amphitheatre", plod: "r2-i6-p1", area: "Odeon", roofed: false, velarium: true, fills: { games: "full" }, actorsIn: ["games"] } },
+    schedule: [...VENUE_SCHEDULE, { id: "amphitheatre.games", venue: "amphitheatre", days: ["ludi"], startMin: 8 * 60, endMin: 12 * 60, type: "games", basis: "attested", source: "test data", note: "test data" }],
+  };
+  const spot = (id: string, zone: string, rank: number) => ({ id, zone, at: [1, 2, 3] as const, heading: 0, posture: "seated" as const, activity: "listening", rank });
+  const crowd: VenueCrowd = { figures: () => [spot("a.1", "tier", 0.1), spot("a.2", "arena", 0.1)], shell: () => [0, 0, 5, 5], density: { tier: 1 }, actorZone: "arena" };
+  const poses: NightPose[] = [];
+  venueLifePoses(map, hh(10), (p) => poses.push(p), data, { amphitheatre: crowd });
+  assert.deepEqual(poses.map((p) => [p["venue"], p.id, p["shell"] === undefined]), [["amphitheatre", "a.1", false], ["amphitheatre", "a.2", true]], "the crowd and its actors come out, tagged with the venue");
+  const off: NightPose[] = [];
+  venueLifePoses(map, hh(15), (p) => off.push(p), data, { amphitheatre: crowd });
+  assert.equal(off.length, 0, "empty outside its hours");
+  const base = collectVenueMeshes(map)!.awnings["large-theatre"]!;
+  const kit: AwningKit = () => base;
+  const venues = collectVenueMeshes(map, data, { amphitheatre: kit })!;
+  assert.deepEqual(Object.keys(venues.awnings), ["amphitheatre"], "its awning is built by its kit");
+  const [ox, oz] = fr.at(0, 0), cam = eyeCamera([ox, y0 + 60, oz + 1], 0, Math.PI / 2 - 0.02, 60, 1280, 720, 400);
+  const sunny = { sun: 0.9, rain: 0, wind: 0.1 };
+  assert.equal(activeVenueItems(venues, hh(10), sunny, cam, data)[0]?.mesh, base.states.deployed, "deployed in its hours on a warm day");
+  assert.equal(activeVenueItems(venues, hh(10), { ...sunny, rain: 0.8 }, cam, data)[0]?.mesh, base.states.furled);
+  assert.deepEqual(theatreNotes("amphitheatre", data, []), ["Venue hours: games 08:00 to 12:00 (attested)"], "its schedule line comes from the table");
+});
+
+test("the viewer notes stand on open ground: no other building lies under any note, and none shares a spot", () => {
+  const labels = theatreNotes(), spots = placeNotes(map, theatre, (su, sv) => fr.at(su, sv), labels.length);
+  assert.equal(spots.length, labels.length);
+  const others = map.buildings.filter((o) => o !== theatre && !o.hidden && !o.outline && o.partOf === undefined);
+  for (const [k, spot] of spots.entries()) {
+    for (let du = -NOTE_HALF; du <= NOTE_HALF; du += 1) {
+      const [x, z] = fr.at(spot.su + du, spot.sv);
+      assert.equal(others.some((o) => inFootprint([x, z], o.rings)), false, `note ${k} is clear of other buildings at ${du}`);
+    }
+  }
+  const keys = new Set(spots.map((s) => `${s.su.toFixed(1)}/${s.sv.toFixed(1)}/${s.y.toFixed(1)}`));
+  assert.equal(keys.size, spots.length, "no two notes stand on the same spot");
+  // Negative control: the old column behind the stage at u=7 ran under a neighbour.
+  const old = [-1, -2.2, -3.4, -4.6, -5.8, -7].some((sv) => { for (let du = -NOTE_HALF; du <= NOTE_HALF; du += 1) { const [x, z] = fr.at(7 + du, sv); if (others.some((o) => inFootprint([x, z], o.rings))) return true; } return false; });
+  assert.equal(old, true, "negative control: the previous column was under a neighbour");
 });

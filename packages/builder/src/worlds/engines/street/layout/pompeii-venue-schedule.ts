@@ -53,9 +53,12 @@ export interface VenueData {
   readonly schedule: readonly VenueEntry[];
 }
 
+/** The Large Theatre's key in the venue table: the one place theatre-specific code names it. */
+export const LARGE_THEATRE: VenueId = "large-theatre";
+
 export const VENUES: Readonly<Record<VenueId, VenueInfo>> = {
-  "large-theatre": {
-    id: "large-theatre", name: "Large Theatre (Teatro Grande)", plod: "r8-i7-p20", area: "Large Theatre", roofed: false, velarium: true,
+  [LARGE_THEATRE]: {
+    id: LARGE_THEATRE, name: "Large Theatre (Teatro Grande)", plod: "r8-i7-p20", area: "Large Theatre", roofed: false, velarium: true,
     fills: { "doors-open": "ramp-up", performance: "full", dispersal: "ramp-down" }, actorsIn: ["performance"],
   },
   odeon: { id: "odeon", name: "Odeon (Teatro Piccolo, theatrum tectum)", plod: "r8-i7-p19", area: "Odeon", roofed: true, velarium: false, fills: {}, actorsIn: [] },

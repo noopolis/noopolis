@@ -37,10 +37,10 @@ test("a seated audience during a performance, nobody outside it, actors only on 
 });
 
 test("the drawn Pompeii scene carries the awning in both states; other cities carry none", () => {
-  const scene = drawnScene(cityMapScene(pompeiiSociety(), false, false)) as unknown as { venueMeshes?: { states: Record<string, { faces: unknown[] }> } };
+  const scene = drawnScene(cityMapScene(pompeiiSociety(), false, false)) as unknown as { venueMeshes?: { awnings: Record<string, { states: Record<string, { faces: unknown[] }> }> } };
   assert.ok(scene.venueMeshes, "venue meshes are drawn");
-  assert.ok((scene.venueMeshes?.states["deployed"]?.faces.length ?? 0) > 100);
-  assert.ok((scene.venueMeshes?.states["furled"]?.faces.length ?? 0) > 20);
+  assert.ok((scene.venueMeshes?.awnings["large-theatre"]?.states["deployed"]?.faces.length ?? 0) > 100);
+  assert.ok((scene.venueMeshes?.awnings["large-theatre"]?.states["furled"]?.faces.length ?? 0) > 20);
   const ams = drawnScene(cityMapScene(amsterdamSociety(), false, false)) as unknown as { venueMeshes?: unknown };
   assert.equal(ams.venueMeshes, undefined);
   const rome: NightPose[] = [];
