@@ -120,6 +120,7 @@ The Circus north road now meets the Circus at its north-east bend, between the S
 4. Transtiberim street grid, five bridges (including Pons Aurelius), Vicus Censorius, Via Portuensis and the Aurelian Wall Janiculum circuit are now built in `city-map-bake-rome-transtiberim-{streets,monuments}.ts` (see [transtiberim.md](transtiberim.md)).
 5. Aventine, Emporium, Testaccio and Piscina Publica streets, plazas, monuments and the southern Aurelian Wall circuit (Porta Ostiensis and Porta Ardeatina) are now built in `city-map-bake-rome-aventine-{streets,monuments}.ts` (see [aventine.md](aventine.md)).
 6. Caelian, Lateran and Porta Capena streets, monuments and the Aurelian Wall reach with Porta Metronia, Porta Asinaria, Porta Latina and Porta Appia are built in `city-map-bake-rome-caelian-{data,streets,monuments}.ts` (see [caelian.md](caelian.md)).
+7. Esquiline Part A (Colosseum valley, Velia, Oppian and Subura) monuments, streets, Via Labicana and Vicus Capitis Africae are built in `city-map-bake-rome-esquiline-{data,streets,monuments}.ts` (see [esquiline.md](esquiline.md)); Part B (Esquiline plateau and Sessorium) follows next.
 
 Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
 Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.
