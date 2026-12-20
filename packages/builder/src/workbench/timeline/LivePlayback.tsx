@@ -47,8 +47,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
-  // The minute the worker is jumping to, until its jump ends: a session taking over mid-jump runs the jump again.
-  const seekingTo = React.useRef<number | null>(null);
+  // The minute being jumped to (a session taking over mid-jump runs it again); the worker told to reset, until its next frame.
+  const seekingTo = React.useRef<number | null>(null), resetOn = React.useRef<Worker | null>(null);
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
   const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
@@ -191,6 +191,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
         if (data.type === "applied-acts") return;
+        if (resetOn.current === opened && (data.type === "seek-progress" || (data.type === "frame" && data.sought))) return; // a reset's leftover jump
+        if (data.type === "frame" && resetOn.current === opened) resetOn.current = null;
         // A seek sends a structured clone of this worker's fixed input roads. Reuse the same table as ordinary frames.
         if (sessionTraffic && (data.type === "frame" || data.type === "seek-progress") && data.frame?.traffic) data.frame.traffic = sessionTraffic;
         if (data.type === "road-error") {
@@ -220,8 +222,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           return;
         }
         pending(false);
-        setSeeking(false);
-        seekingTo.current = null;
+        setSeeking(false); seekingTo.current = null;
         clearSeekTimer();
         setSeekingLabel("");
         engines();
@@ -311,7 +312,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
-    if (busy.current || !worker.current) return;
+    if (!worker.current || (busy.current && type !== "restart")) return;
+    // A reset outranks a running jump or step: the worker drops the jump, and no queued or carried one runs after it.
+    if (type === "restart") { pendingSeek.current = seekingTo.current = null; resetOn.current = worker.current; clearSeekTimer(); setSeekingLabel(""); setSeeking(false); }
     if (type === "step" && handover.step(frameRef.current?.tick ?? 0)) return;
     pending(true);
     stepSentAt.current = type === "step" ? performance.now() : 0;

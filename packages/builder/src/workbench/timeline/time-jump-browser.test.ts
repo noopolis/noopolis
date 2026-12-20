@@ -12,7 +12,7 @@ import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
-interface Gate { framed: boolean; held: (() => void)[] | null; jumper: Worker | null; ended: boolean; release(): void }
+interface Gate { framed: boolean; held: (() => void)[] | null; jumper: Worker | null; ended: boolean; posts: string[]; seen: string[]; release(): void }
 declare global { interface Window { __gate: Gate } }
 
 const dockAt = (page: Page, time: string): Promise<unknown> => page.waitForFunction((t) => {
@@ -23,7 +23,7 @@ const dockAt = (page: Page, time: string): Promise<unknown> => page.waitForFunct
 // World workers: an "open" after the first frame (the session taking over) waits for `release`; the worker given the
 // first jump keeps its jumped frame to itself until it ends.
 function gateWorlds(): void {
-  const gate: Gate = { framed: false, held: [], jumper: null, ended: false,
+  const gate: Gate = { framed: false, held: [], jumper: null, ended: false, posts: [], seen: [],
     release() { const sends = this.held ?? []; this.held = null; for (const send of sends) send(); } };
   window.__gate = gate;
   const Native = window.Worker;
@@ -34,6 +34,7 @@ function gateWorlds(): void {
       const post = this.postMessage.bind(this), end = this.terminate.bind(this);
       this.postMessage = (message: unknown, transfer?: unknown) => {
         const type = (message as { type?: string } | null)?.type;
+        if (type) gate.posts.push(type);
         if (type === "seek" && !gate.jumper) gate.jumper = this;
         const send = (): void => post(message, transfer as Transferable[]);
         if (type === "open" && gate.framed && gate.held) gate.held.push(send);
@@ -45,12 +46,42 @@ function gateWorlds(): void {
     override set onmessage(handler: ((event: MessageEvent) => void) | null) {
       super.onmessage = handler && ((event: MessageEvent) => {
         if (this === window.__gate.jumper && event.data?.type === "frame" && event.data.sought) return;
+        if (event.data?.type === "frame") window.__gate.seen.push(`${event.data.frame.tick}${event.data.sought ? " sought" : ""}`);
         handler.call(this, event);
       });
     }
     override get onmessage(): ((event: MessageEvent) => void) | null { return super.onmessage; }
   };
 }
+
+const DEVICES = { desktop: { width: 1440, height: 900, touch: false }, phone: { width: 390, height: 844, touch: true } } as const;
+
+async function openGated(browser: Browser, origin: string, device: keyof typeof DEVICES): Promise<{ page: Page; errors: string[] }> {
+  const { width, height, touch } = DEVICES[device];
+  const amsterdam = validateSociety(registryDocument("society/amsterdam"));
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch, reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  await page.addInitScript(gateWorlds);
+  await openWithWorkspace(page, `${origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam] });
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  return { page, errors };
+}
+
+// Presses Jump to 11:10 and waits until the first session runs it; the crowd's session is then held from opening.
+async function jumpPending(page: Page): Promise<void> {
+  const activity = page.getByRole("region", { name: "Session activity" });
+  await activity.locator(".activity-time-chip").click();
+  await activity.locator(".activity-time-input").fill("11:10");
+  await activity.getByRole("button", { name: "Jump", exact: true }).click();
+  await activity.getByRole("status").filter({ hasText: "Jumping to 11:10" }).waitFor({ timeout: 30_000 });
+}
+
+const clock = (page: Page): Promise<{ time: string; tick: number; busy: string | null; chip: string }> => page.evaluate(() => {
+  const dock = document.querySelector<HTMLElement>(".live-dock");
+  return { time: dock?.querySelector(".live-time")?.textContent ?? "", tick: Number(dock?.dataset["liveTick"]), busy: dock?.getAttribute("aria-busy") ?? null,
+    chip: document.querySelector(".activity-time-chip")?.getAttribute("aria-label") ?? "" };
+});
 
 describe.skipIf(!driver)("Session activity Jump to time", () => {
   let browser: Browser;
@@ -59,6 +90,62 @@ describe.skipIf(!driver)("Session activity Jump to time", () => {
     browser = await launchChrome();
     site = await serveDist();
     return async () => { await browser.close(); await site.close(); };
+  });
+
+  for (const device of ["desktop", "phone"] as const)
+    test(`on ${device}, Reset confirmed during a pending jump wins, even across the crowd's session taking over`, { timeout: 180_000 }, async () => {
+      const { page, errors } = await openGated(browser, site.origin, device);
+      try {
+        await page.waitForFunction(() => /\d\d:\d\d/.test(document.querySelector(".live-dock .live-time")?.textContent ?? ""));
+        const start = (await clock(page)).time;
+        assert.equal(start, "02:29");
+        await jumpPending(page);
+        assert.equal((await clock(page)).busy, "true");
+        await page.getByRole("button", { name: "Reset session", exact: true }).click();
+        await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+        const posted = await page.evaluate(() => window.__gate.posts.length);
+        // Let the crowd's session take over now, while the reset is the newest intent.
+        await page.waitForFunction(() => (window.__gate.held?.length ?? 0) > 0, null, { timeout: 90_000 });
+        await page.evaluate(() => window.__gate.release());
+        await page.waitForFunction(() => window.__gate.ended, null, { timeout: 90_000 });
+        await page.waitForFunction(() => document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false", null, { timeout: 60_000, polling: 100 });
+        const after = await clock(page);
+        assert.deepEqual({ time: after.time, tick: after.tick }, { time: start, tick: 0 }, "the reset clock is at the session's start");
+        assert.match(after.chip, new RegExp("now " + start));
+        // No jump is sent again after the reset, and no jumped frame reaches the page.
+        const later = await page.evaluate((n) => window.__gate.posts.slice(n), posted);
+        assert.ok(!later.includes("seek"), "no jump after the reset: " + later.join(","));
+        assert.ok(!(await page.evaluate(() => window.__gate.seen)).some((f) => f.endsWith("sought")));
+        // Normal playback at 1x: one tick of 15 clock seconds after Play, at the next minute.
+        await page.getByRole("button", { name: "Play simulation" }).first().click();
+        await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 1, null, { timeout: 30_000, polling: 100 });
+        await page.getByRole("button", { name: "Pause simulation" }).first().click();
+        const played = await clock(page);
+        assert.ok(played.tick >= 1 && played.tick <= 2, JSON.stringify(played));
+        assert.equal(played.time, "02:30");
+        // A later jump still works.
+        await jumpPending(page);
+        await page.waitForFunction(() => document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false" && document.querySelector(".live-dock .live-time")?.textContent?.includes("11:10"), null, { timeout: 120_000, polling: 100 });
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    });
+
+  test("a cancelled Reset leaves the pending jump to finish", { timeout: 180_000 }, async () => {
+    const { page, errors } = await openGated(browser, site.origin, "desktop");
+    try {
+      await jumpPending(page);
+      await page.getByRole("button", { name: "Reset session", exact: true }).click();
+      await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Cancel" }).click();
+      await page.waitForFunction(() => (window.__gate.held?.length ?? 0) > 0, null, { timeout: 90_000 });
+      await page.evaluate(() => window.__gate.release());
+      await page.waitForFunction(() => document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false" && document.querySelector(".live-dock .live-time")?.textContent?.includes("11:10"), null, { timeout: 120_000, polling: 100 });
+      assert.ok(!(await page.evaluate(() => window.__gate.posts)).includes("restart"));
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
   });
 
   test("a jump pressed before the crowd's session takes over reaches 11:10, repeats and leaves valid readings", { timeout: 300_000 }, async () => {
