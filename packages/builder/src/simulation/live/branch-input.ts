@@ -35,3 +35,16 @@ export function forkInput(a: SessionInput, b: SessionInput): { input: SessionInp
     settings: { ...a.settings, ticks: Math.max(a.settings.ticks, b.settings.ticks), ...(b.settings.transmissions ? { transmissions: b.settings.transmissions } : {}) },
   } };
 }
+
+const GENERATORS = /^generators:\n/m;
+const sets = (world: string, variable: string): boolean => new RegExp("^    variable: " + variable + "$", "m").test(world);
+
+/** The world with rain from `tick` on: generators named to run after every weather generator of the tick (Simfile runs
+ *  them in id order) that hold the climate model's drizzle and cloud cover high. Before `tick` each adds exactly zero,
+ *  so the world's history is unchanged. Undefined when the world has no climate weather to change. */
+export function rainFrom(world: string, tick: number): string | undefined {
+  if (!GENERATORS.test(world) || !sets(world, "weather_drizzle") || !sets(world, "weather_cover")) return undefined;
+  const hold = (variable: string, level: number): string => "  weather_zz_what_if_" + variable.slice("weather_".length) + ":\n    kind: deterministic\n    variable: " + variable
+    + "\n    set_eq: " + variable + " + step(" + (tick - 0.5) + ", tick) * (" + level + " - " + variable + ")\n";
+  return world.replace(GENERATORS, (head) => head + hold("weather_cover", 0.95) + hold("weather_drizzle", 4));
+}

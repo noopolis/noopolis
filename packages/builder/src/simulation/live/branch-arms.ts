@@ -4,6 +4,7 @@
 // history before the moment is replayed, never assumed. The live run is not touched.
 import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
+import { rainFrom } from "./branch-input.ts";
 import { armCredits, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
@@ -78,6 +79,7 @@ export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: Sess
 /** Every arm a branch runs, in order: per trial A then B, and the control after the first trial's A. */
 export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
   const jobs: ArmJob[] = [];
+  const b = withWeather(arms, plan);
   for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
     const seed = trialSeed(arms.a.seed, trial);
     const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
@@ -89,10 +91,19 @@ export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
     const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money, ...credit("A") }) };
     jobs.push({ trial, arm: "A", ...a });
     if (trial === 0) jobs.push({ trial, arm: "control", ...a });
-    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads,
+    jobs.push({ trial, arm: "B", input: seeded(b), staff: arms.staffB, roads: arms.roads,
       ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money, ...credit("B") }) });
   }
   return jobs;
+}
+
+/** Arm B's input with its weather change, from the first tick after the moment plus its delay. */
+function withWeather(arms: BranchArms, plan: BranchPlan): SessionInput {
+  if (plan.change.kind !== "weather") return arms.b;
+  const tick = plan.at + 1 + Math.round(plan.change.after / (arms.a.minutesPerTick ?? 1 / 60));
+  const world = rainFrom(arms.b.world, tick);
+  if (world === undefined) throw Error("This design's weather is not the climate model, so a branch cannot make it rain. Set the weather to a climate in the session settings.");
+  return { ...arms.b, world };
 }
 
 /** The branch's result from its jobs' traces, in `armJobs` order, checked against the paused run's `live` moment. */

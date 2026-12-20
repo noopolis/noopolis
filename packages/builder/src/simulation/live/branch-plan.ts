@@ -15,15 +15,22 @@ export interface RuleChange { kind: "rule"; rule: RuleText }
 /** Every person's credit card limit set at the moment: a Banking setting, applied to the run's own accounts as the arm
  *  opens on them, so the design and its compiled world stay arm A's. */
 export interface CreditChange { kind: "credit"; limit: number; /** Minutes after the moment it starts; absent, at the moment. */ after?: number }
-/** A City TV bulletin arm B airs `after` minutes past the moment, for `minutes`, as a designer schedules one. */
-export interface MessageChange { kind: "message"; text: string; sender: string; after: number; minutes: number }
-export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange | MessageChange;
+/** A bulletin arm B sends `after` minutes past the moment, as a designer schedules one: on City TV for `minutes`, or to
+ *  one household's building chat (`building`, the household's team id). */
+export interface MessageChange { kind: "message"; text: string; sender: string; after: number; minutes: number; channel?: "tv" | "chat"; building?: string }
+/** Rain over the city in arm B from `after` minutes past the moment: the climate model's drizzle and cloud cover held
+ *  high from that tick on, so its rain, cloud, sun and wet ground follow from them. */
+export interface WeatherChange { kind: "weather"; sky: "rain"; after: number }
+export type BranchChange = StaffChange | StreetChange | RuleChange | CreditChange | MessageChange | WeatherChange;
 
 /** The bulletin a message change schedules, issued at the run minute `until` the moment starts. */
 export function branchBulletin(change: MessageChange, until: number): Transmission {
   const minute = Math.ceil(until + change.after), day = Math.floor(minute / 1440), clock = minute - day * 1440;
   const at = String(Math.floor(clock / 60)).padStart(2, "0") + ":" + String(clock % 60).padStart(2, "0");
-  return { id: "what-if-bulletin", channel: "tv", day, at, text: change.text, sender: change.sender, minutes: change.minutes, issued: Math.floor(until) };
+  const sent = { id: "what-if-bulletin", day, at, text: change.text, sender: change.sender, minutes: change.minutes, issued: Math.floor(until) };
+  if (change.channel !== "chat") return { ...sent, channel: "tv" };
+  if (!change.building) throw Error("Choose the building chat the message goes to.");
+  return { ...sent, channel: "chat", building: change.building };
 }
 
 export interface BranchPlan {
@@ -55,7 +62,7 @@ export const momentMinute = (startMinute: number, minutesPerTick: number, at: nu
 /** Arm B's design: arm A's with the change, or the same design when the change happens in the engine (a street).
  *  `until` is the run minute the moment starts, which a rule needs. */
 export function branchDesign(society: Society, change: BranchChange, until = 0): Society {
-  if (change.kind === "street" || change.kind === "credit") return society;
+  if (change.kind === "street" || change.kind === "credit" || change.kind === "weather") return society;
   if (change.kind === "message") {
     const transmissions = scheduleTransmission(transmissionQueue(society), branchBulletin(change, until));
     return { ...society, liveSession: { ...society.liveSession, transmissions } };

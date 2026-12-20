@@ -21,7 +21,8 @@ export function changeLabel(result: BranchRunResult, s: Society): string {
   if (change.kind === "staff") return "+ " + (s.people.find((p) => p.id === change.person)?.name ?? change.person);
   if (change.kind === "street") return change.label;
   if (change.kind === "credit") return "Credit limit " + change.limit + (change.after ? " from " + change.after + " min on" : "");
-  if (change.kind === "message") return "City TV bulletin in " + change.after + " min";
+  if (change.kind === "message") return (change.channel === "chat" ? "Building chat" : "City TV bulletin") + " in " + change.after + " min";
+  if (change.kind === "weather") return "Rain from " + change.after + " min on";
   return change.rule.title;
 }
 
