@@ -35,7 +35,6 @@
 /* Charts: a tint per instrument, line over a faint fill, guides and an end point on the large chart. */
 .v33-spark { width: 96px; height: 36px; flex: none; --spark: var(--v33-accent); }
 .v33-spark[data-tint="visits"] { --spark: var(--series-3); }
-.v33-spark[data-tint="spending"] { --spark: var(--series-4); }
 .v33-spark[data-tint="mood"] { --spark: var(--series-5); }
 .v33-spark[data-tint="health"] { --spark: var(--series-6); }
 .v33-spark-line { fill: none; stroke: var(--spark); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
