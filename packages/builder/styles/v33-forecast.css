@@ -49,6 +49,8 @@
 .v33-fc-feed b { justify-self: start; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--v33-art-band); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .v33-fc-feed strong { color: var(--v33-photo-ink); font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .v33-fc-note { padding: 0 var(--space-1); }
+/* Rows that only state a value sit flat between lines, as on the board; only rows that open something are boxed. */
+.v33-forecast-panel div.v33-sys-field { min-height: 40px; border: 0; border-bottom: 1px solid var(--v33-line); border-radius: 0; background: transparent; }
 .v33-fc-wait { margin: 0; padding: var(--space-3); border: 1px dashed var(--v33-line); border-radius: var(--radius-md); color: var(--v33-muted); font-size: var(--text-label); }
 .v33-fc-footer { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--v33-line); }
 .v33-fc-cta { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--v33-cta-bg); color: var(--v33-cta-ink); font: inherit; font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer; }
@@ -56,5 +58,12 @@
 .v33-fc-cta:disabled { cursor: default; opacity: .6; }
 @media (max-width: 700px) {
   .v33-forecast-panel { max-height: calc(100% - 220px); }
+  /* A phone shows each page whole on the first view: tighter spacing, a lower drawing, a smaller plot title. */
+  .v33-forecast-panel .v33-sys-body { gap: 6px; padding-top: var(--space-2); }
+  .v33-fc-art { min-height: 96px; }
+  .v33-fc-art svg { height: 92px; }
+  .v33-fc-plot { padding: var(--space-2) var(--space-3); }
+  .v33-fc-plot strong { font-size: var(--text-lg); }
+  .v33-fc-clock { padding: 0; }
   .v33-fc-methods button { padding-left: var(--space-8); min-height: 110px; }
 }

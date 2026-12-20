@@ -101,12 +101,11 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
         return { title: "Forecast bulletin", subtitle: day ? `${dated(day)} · ${bulletinLine(day)}` : bulletinLine(state),
           cta: !room ? { label: "Preview on TV", icon: "eye", why: "This world has no newsroom to air it" }
             : !m ? { label: "Preview on TV", icon: "eye", why: "There is no bulletin to air yet" } : { label: "Preview on TV", icon: "eye", go: "news" }, body: wait ?? (m && day ? <>
-            <div className="v33-fc-plot"><strong>Chance of rain by hour</strong><RainChart modern={m} /><small>Modern method · {day.date ?? dated(day)} · Local time</small></div>
+            <div className="v33-fc-plot"><strong>Chance of rain by hour</strong><RainChart modern={m} /><small data-fc-note="readings">Modern method · Readings {clockTime(m.earlierAt)} and {clockTime(m.readAt)} · Local time</small>
+              <small data-fc-note="calibration">Calibrated on {cal.short}</small></div>
             <div className="v33-fc-clock">
               {([[clockTime(m.readAt), "Ground readings"], [day.issued.modern !== undefined ? clockTime(day.issued.modern) : "11:00", "Forecast issued"], [`${m.peak.hour}:00`, `${percent(m.peak.chance)} rain`]] as const).map(([t, l]) => <div key={l}><b>{t}</b><span>{l}</span></div>)}
             </div>
-            <Row id="readings" name="Readings used" value={`${clockTime(m.earlierAt)} and ${clockTime(m.readAt)}`} />
-            <Row id="calibration" name="Calibration" value={cal.short} />
             <Row id="compare" name="Compare methods" value="Same day · Both reports" go={go("comparison")} />
             <Row id="review" name="Admin review" value="Compare forecast with reality" go={go("evidence")} />
           </> : <Wait text={day?.why.modern ?? ""} />) };
