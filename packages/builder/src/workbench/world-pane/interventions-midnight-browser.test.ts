@@ -16,15 +16,17 @@ import { openScene } from "./v33-browser-test-support.ts";
 import { jumpTo } from "./intervention-browser-test-support.ts";
 
 interface Detail { tick: number; minute?: number; events: SimEvent[]; provisional?: boolean }
-declare global { interface Window { __night: { last: Detail | null; history: { ids: string; provisional: boolean }[] } } }
+declare global { interface Window { __night: { last: Detail | null; evening: Detail | null; history: { ids: string; provisional: boolean }[] } } }
 
 // Every ledger the page publishes, in order: what every panel reads.
 function watch(): void {
-  const seen: Window["__night"] = { last: null, history: [] };
+  const seen: Window["__night"] = { last: null, evening: null, history: [] };
   window.__night = seen;
   window.addEventListener("noopolis-live-transmissions", (event) => {
     const detail = (event as CustomEvent<Detail>).detail;
     seen.last = detail;
+    // The last ledger published before midnight: a minute at 300 times lasts a fifth of a second, too short to poll.
+    if ((detail.minute ?? 0) % 1440 >= 1380 && (detail.minute ?? 0) < 1440) seen.evening = detail;
     seen.history.push({ ids: detail.events.map((e) => e.event_id + "@" + e.payload.tick).sort().join(" "), provisional: detail.provisional === true });
   });
 }
@@ -44,8 +46,6 @@ function newsroom(transmissions: Transmission[]): Society {
   return validateSociety(town);
 }
 const last = (page: Page): Promise<Detail | null> => page.evaluate(() => window.__night.last);
-const clockShows = (page: Page, pattern: string): Promise<unknown> => page.waitForFunction((p) =>
-  new RegExp(p).test(document.querySelector(".live-dock .live-time")?.textContent ?? ""), pattern, { timeout: 240_000, polling: 250 });
 const value = (e: SimEvent) => e.payload.value as { id: string; minute: number };
 
 describe.skipIf(!driver)("Interventions across midnight", () => {
@@ -72,11 +72,11 @@ describe.skipIf(!driver)("Interventions across midnight", () => {
     await jumpTo(page, "23:56");
     const play = page.getByRole("button", { name: "Play live simulation" });
     if (await play.isVisible()) await play.click();
-    await clockShows(page, "\\b23:59\\b");
-    const before = (await last(page))?.events ?? [];
-    await clockShows(page, "\\b00:(1[2-9]|[2-5]\\d)\\b");
+    await page.waitForFunction(() => (window.__night.last?.minute ?? 0) >= 1452, undefined, { timeout: 240_000, polling: 250 });
     await page.getByRole("button", { name: "Pause live simulation" }).click();
-    await page.waitForFunction(() => (window.__night.last?.minute ?? 0) >= 1452, undefined, { timeout: 60_000 });
+    const evening = await page.evaluate(() => window.__night.evening);
+    assert.ok(evening && (evening.minute ?? 0) >= 1438, "a ledger published before midnight after both items were due: " + evening?.minute);
+    const before = evening.events;
     const { events, minute } = (await last(page))!;
     assert.equal(new Set(events.map((e) => e.event_id)).size, events.length, "each event once");
     assert.deepEqual(events.filter((e) => e.kind === "transmission.origin").map((e) => value(e).id).sort(), ["chat-2358", "tv-2357"], "each issued once");
