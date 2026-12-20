@@ -155,7 +155,7 @@ export class PlaceReadingStore {
     const gap = frame.tick - base;
     // A repeated tick refreshes the queue only. A jump ahead is not measured: people are placed again without being counted.
     const seeded = base >= 0 && gap === 1;
-    if (!repeat && this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
+    if (!repeat && this.lastTick >= 0 && gap > 1) { this.skipped += gap - 1; this.unread.add(this.lastTick + 1, frame.tick - 1); }
     if (this.lastTick < 0) {
       this.since = frame.time;
       this.firstTick = this.restoredFrom ?? frame.tick;
@@ -267,6 +267,7 @@ export class PlaceReadingStore {
     this.restoredFrom = from;
     for (const [a, b] of saved.unread ?? []) if (a <= tick) this.unread.add(a, Math.min(b, tick));
     if (saved.lastTick < tick) this.unread.add(saved.lastTick + 1, tick - 1);
+    if (saved.unread === undefined) this.migrate(saved, from);
     this.tickMinutes = saved.tickMinutes;
     for (const [id, w] of Object.entries(saved.places)) this.read(id).window = restoredWindow(this.windows, id, w, tick, saved.tickMinutes);
     for (const [id, v] of Object.entries(saved.series ?? {})) {
@@ -279,6 +280,20 @@ export class PlaceReadingStore {
       place.visitLog = v.log.filter(([at]) => at <= tick);
       place.visits = place.visitLog.reduce((n, [, came]) => n + came, 0);
       place.people = new Map(v.people.filter(([, first]) => first <= tick));
+    }
+  }
+
+  /**
+   * Older saves know their holes only as where their page began and, per place, a minute their page had not read. Their
+   * known missing history is kept: every tick before the page began, and the stretch from the place's last saved reading
+   * to the reopened moment. Importing the same save again adds the same runs, so it is safe to repeat.
+   */
+  private migrate(saved: SavedWindows, from: number): void {
+    if (from > 0) this.unread.add(0, from - 1);
+    for (const w of Object.values(saved.places)) {
+      if (typeof w.unreadEnd !== "number" || w.unreadEnd <= 0) continue;
+      const last = w.entries.reduce((n, e) => Math.max(n, e.tick), from - 1);
+      this.unread.add(last + 1, Math.round(w.unreadEnd / saved.tickMinutes) - 1);
     }
   }
 

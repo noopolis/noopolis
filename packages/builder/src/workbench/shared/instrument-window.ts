@@ -11,7 +11,7 @@ export const MAX_ENTRIES = 17_280;
 interface Entry { tick: number; minute: number; n: number; mood: number; low: Record<HealthThreshold, number>; /** Who was in the group, and who of them at or below each threshold, so a replay can count the people up to its tick. */ ids: readonly string[]; lowIds: Record<HealthThreshold, readonly string[]> }
 /** An entry as saved with a page that may reopen: people are named by their place in `people`. */
 export interface SavedEntry { tick: number; minute: number; n: number; mood: number; ids: number[]; low: [number[], number[], number[]] }
-export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null }
+export interface SavedWindow { people: string[]; resolution: number; entries: SavedEntry[]; /** The newest minute whose entry had left the window as too old (null: none had), so a replay of an older moment knows its history is gone. */ dropped?: number | null; /** Older saves only: the minute of a stretch their page had not read, replaced by the store-wide `unread` list. */ unreadEnd?: number | null }
 export interface WindowStats {
   samples: number; ticks: number; value: number;
   /** Ticks one entry may span: 1 is exact to the tick. */
@@ -162,11 +162,13 @@ export class PlaceWindow implements WindowView {
     return this.n > 0 ? { samples: this.n, ticks: this.entries.length - this.head, value: this.mood / this.n, resolution: this.resolution, partial: this.partialAt(this.perTick > 0 ? Math.round(now / this.perTick) : 0) } : null;
   }
 
-  /** Whether any tick of the 24 hours ending at tick `end` was never read by any page. */
+  /** Whether any tick of the 24 hours ending at tick `end` was never read by any page. Whole seconds and whole ticks only, so no tick length moves the edge. */
   private partialAt(end: number): boolean {
     if (this.perTick <= 0) return false;
-    const first = Math.max(0, Math.floor((snap(end * this.perTick) - WINDOW_MINUTES) / this.perTick + 1e-9) + 1);
-    return this.unread.overlaps(first, end);
+    const seconds = Math.max(1, Math.round(this.perTick * 60));
+    // A tick is in the window when fewer than 24 hours (86,400 s) lie between it and the end: (end - tick) * seconds < 86,400.
+    const back = Math.ceil(86_400 / seconds) - 1;
+    return this.unread.overlaps(Math.max(0, end - back), end);
   }
 
   /** Person readings at or below the threshold in the window, over person readings. */

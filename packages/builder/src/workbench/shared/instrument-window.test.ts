@@ -208,4 +208,63 @@ describe("the 24 hour window in a replay and across a reload", () => {
       assert.equal(partial(fourth), false);
     });
   });
+
+  describe("exact edges, skipped ticks and older saves", () => {
+    const frameAt = (tick: number, seconds: number, place = "home") => ({ tick, time: "", agents: ["a", "b"].map((id): ReadingAgent => ({ id, place, moving: false })), vitals: { a: vit.a!, b: vit.b! }, tickMinutes: seconds / 60 });
+    const keep = (store: PlaceReadingStore) => JSON.parse(JSON.stringify(store.exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+    const flag = (store: PlaceReadingStore, tick: number): boolean | undefined => placeAsOf(store.of("home"), tick)?.window.stats(0)?.partial;
+
+    test("the warning leaves on the tick the sample count says the gap left, for 5 s, 20 s, 5 min and 10 min ticks", () => {
+      for (const seconds of [5, 20, 300, 600]) {
+        const day = 86_400 / seconds, gapEnd = 14;
+        const store = new PlaceReadingStore();
+        store.ingest(frameAt(0, seconds));
+        // A gap tick is inside the window ending at `end` when (end - tick) * seconds < 86,400, which an integer oracle counts directly.
+        const ends = [gapEnd + day - 2, gapEnd + day - 1, gapEnd + day, gapEnd + day + 1];
+        // The page reads on tick by tick; at each end tick its live window is compared with an integer oracle.
+        const live = new PlaceReadingStore();
+        live.importWindows(keep(store), gapEnd + 1);
+        for (let t = gapEnd + 1; t <= ends.at(-1)!; t++) {
+          live.ingest(frameAt(t, seconds));
+          if (!ends.includes(t)) continue;
+          const oracle = Array.from({ length: gapEnd }, (_, i) => i + 1).some((missing) => (t - missing) * seconds < 86_400);
+          assert.equal(live.of("home")?.window.stats(live.minute!)?.partial, oracle, `${seconds} s ticks, window ending at tick ${t}`);
+        }
+      }
+    });
+    test("frames at ticks 0, 1 and 4 leave 2 and 3 unread, through a reload and a replay; a repeated tick leaves nothing", () => {
+      const store = new PlaceReadingStore();
+      for (const t of [0, 1, 4]) store.ingest(frameAt(t, 600));
+      assert.deepEqual(store.unread.intervals, [[2, 3]]);
+      store.ingest(frameAt(4, 600));
+      assert.deepEqual(store.unread.intervals, [[2, 3]], "the same tick again is a repeat, not a gap");
+      const reopened = new PlaceReadingStore();
+      reopened.importWindows(keep(store), 4);
+      reopened.ingest(frameAt(4, 600));
+      assert.deepEqual(reopened.unread.intervals, [[2, 3]], "kept through the reload");
+      assert.equal(flag(reopened, 4), true);
+      assert.equal(flag(reopened, 1), false, "a replay that ends before the skipped ticks has none missing");
+      assert.equal(flag(reopened, 3), true);
+    });
+    test("a save from before the unread list keeps the history it knew was missing, and importing it again changes nothing", () => {
+      const legacy = JSON.parse(`{"tickMinutes":10,"lastTick":16,"firstTick":10,"places":{"home":{"people":["a","b"],"resolution":1,"entries":[{"tick":10,"minute":100,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":11,"minute":110,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":12,"minute":120,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":13,"minute":130,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":14,"minute":140,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":15,"minute":150,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]},{"tick":16,"minute":160,"n":2,"mood":0,"ids":[0,1],"low":[[],[],[0,1]]}],"dropped":null,"unreadEnd":null}},"visits":{}}`) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+      assert.equal(legacy.unread, undefined, "the old save has no unread list");
+      const once = new PlaceReadingStore();
+      once.importWindows(legacy, 16);
+      once.ingest(frameAt(16, 600));
+      assert.deepEqual(once.unread.intervals, [[0, 9]], "ticks 0 to 9 came before the page that wrote it began reading");
+      assert.equal(flag(once, 16), true);
+      const again = new PlaceReadingStore();
+      again.importWindows(legacy, 16);
+      again.importWindows(legacy, 16);
+      again.ingest(frameAt(16, 600));
+      assert.deepEqual(again.unread.intervals, [[0, 9]], "a second import of the same save adds nothing");
+      const saved = keep(once);
+      assert.deepEqual(saved.unread, [[0, 9]], "and the save made now carries the list itself");
+      for (let t = 17; t <= 160; t++) once.ingest(frameAt(t, 600));
+      assert.equal(flag(once, 160), false, "tick 9 left the 24 hours ending at tick 160");
+      once.ingest(frameAt(0, 600));
+      assert.deepEqual(once.unread.intervals, [], "a reset forgets it");
+    });
+  });
 });
