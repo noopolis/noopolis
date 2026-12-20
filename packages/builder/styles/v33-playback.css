@@ -90,6 +90,11 @@
 .v33-build-lock svg { width: 22px; height: 22px; }
 .shell[data-page="map"] .live-dock[data-building] .live-strip.v33-live-strip .live-clock { width: auto; }
 .v33-live-utilities[hidden] { display: none; }
+/* Narrow screens step the bar aside for the World builder. Opened from Add a system, it is build mode: the bar
+   stays, with only its lock, state and clock, so the pause shows (the standalone builder still steps it aside). */
+@media (max-width: 1180px) {
+  .shell.world-builder-open [data-pane="world"] .live-mount:has(> .live-dock[data-building]) { display: block; }
+}
 
 /* One speed control; its menu opens upward. */
 .v33-speed-wrap { position: relative; flex: none; }

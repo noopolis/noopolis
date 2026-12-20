@@ -25,16 +25,35 @@ const PAUSE = '.live-strip [aria-label="Pause live simulation"]', PLAY = '.live-
 async function building(page: Page): Promise<{ bar: boolean; chosen: string | null; lock: boolean; state: string; play: boolean; tools: boolean }> {
   await settle(page);
   return page.evaluate(() => {
+    // On screen with a real size: the lock and its words, not merely in the page.
+    const shown = (el: Element | null): boolean => {
+      const box = el?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ? el.getBoundingClientRect() : null;
+      return !!box && box.width >= 16 && box.height >= 12 && box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+    };
     const bar = document.querySelector(".v33-building-bar");
     return {
       bar: !!bar,
       chosen: bar?.querySelector('[aria-pressed="true"]')?.getAttribute("data-build-category") ?? null,
-      lock: !!document.querySelector(".live-dock[data-building] .v33-build-lock"),
+      lock: shown(document.querySelector(".live-dock[data-building] .v33-build-lock")) && shown(document.querySelector(".live-dock[data-building] .live-run-state")),
       state: document.querySelector(".live-strip .live-run-state")?.textContent?.trim() ?? "",
       play: !!document.querySelector(".live-strip .live-play"),
       tools: !!document.querySelector('nav.v33-tools-bar[aria-label="World tools"]'),
     };
   });
+}
+
+/** The World builder's controls that something outside it covers at their middle. */
+async function covered(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.world-builder-drawer :is(button, input, [role="tab"])')]
+    .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+    .filter((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+      const top = document.elementFromPoint(x, y);
+      return !top?.closest(".world-builder-drawer");
+    })
+    .map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName));
 }
 
 /** With NOOPOLIS_SHOTS set, keeps a picture of each step there for the board comparison. */
@@ -151,6 +170,7 @@ describe.skipIf(!driver)("Build mode through Add a system's cards", () => {
         await builder.waitFor();
         assert.equal(await tab(), "Transit");
         assert.deepEqual(await building(page), BUILDING, "Public transport");
+        assert.deepEqual(await covered(page), [], "the lock covers no World builder control");
         // The world overview the World builder brings in sits below the Building bar, never under it.
         const overlap = await page.evaluate(() => {
           const bar = document.querySelector(".v33-building-bar")?.getBoundingClientRect(), hud = document.querySelector(".orbit-pane > .world-hud");
@@ -169,6 +189,7 @@ describe.skipIf(!driver)("Build mode through Add a system's cards", () => {
         await builder.waitFor();
         assert.equal(await tab(), "Population");
         assert.deepEqual(await building(page), BUILDING, "Population");
+        assert.deepEqual(await covered(page), [], "the lock covers no World builder control");
         const count = builder.locator('section[aria-label="Population counts"] input').first();
         const start = Number(await count.inputValue());
         await count.fill(String(start + 1));
