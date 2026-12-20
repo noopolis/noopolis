@@ -47,4 +47,79 @@ describe("the 24 hour window in a replay and across a reload", () => {
     into.importWindows(saved, 52);
     assert.equal(into.of("home")!.window.stats(0)?.samples, 4, "a store that has read a frame refuses saved windows");
   });
+
+  describe("visitors by tick", () => {
+    // a and b start at home; a goes to the shop at tick 1, back at 2, b goes at 3, a again at 4.
+    const route: [string, string][][] = [[["a", "home"], ["b", "home"]], [["a", "shop"], ["b", "home"]], [["a", "home"], ["b", "home"]], [["a", "home"], ["b", "shop"]], [["a", "shop"], ["b", "shop"]]];
+    const walk = (tick: number) => ({ tick, time: "", agents: route[tick]!.map(([id, place]): ReadingAgent => ({ id, place, moving: false })), tickMinutes: 10 });
+    const play = (to: number, store = new PlaceReadingStore()): PlaceReadingStore => { for (let t = 0; t <= to; t++) store.ingest(walk(t)); return store; };
+    const seen = (store: PlaceReadingStore, tick?: number) => { const p = placeAsOf(store.of("shop"), tick); return [p?.visits ?? 0, p?.people.size ?? 0]; };
+
+    test("a replay counts the visits and the distinct visitors up to its tick, a repeat visit adds a visit and no visitor", () => {
+      const live = play(4);
+      assert.deepEqual(seen(live), [3, 2], "three arrivals, two people, live");
+      assert.deepEqual(seen(live, 0), [0, 0]);
+      assert.deepEqual(seen(live, 2), [1, 1], "only a had come by tick 2");
+      assert.deepEqual(seen(live, 3), [2, 2]);
+      assert.deepEqual(seen(live, 4), [3, 2], "a came a second time: a visit, not a visitor");
+      assert.deepEqual(seen(live, undefined), [3, 2], "back to live shows everything again");
+    });
+    test("a reopened page keeps who came and when, a replay on it is cut the same way, and a reset forgets them", () => {
+      const first = play(4);
+      const saved = JSON.parse(JSON.stringify(first.exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+      const reopened = new PlaceReadingStore();
+      reopened.importWindows(saved, 4);
+      reopened.ingest(walk(4));
+      assert.deepEqual(seen(reopened), [3, 2], "the same after reopening");
+      assert.deepEqual(seen(reopened, 2), [1, 1], "and a replay on the reopened page is cut at its tick");
+      const earlier = new PlaceReadingStore();
+      earlier.importWindows(saved, 2);
+      earlier.ingest(walk(2));
+      assert.deepEqual(seen(earlier), [1, 1], "reopened at tick 2: what happened after is not kept");
+      first.ingest(walk(0));
+      assert.equal(first.resets, 1);
+      assert.deepEqual(seen(first), [0, 0], "the clock went back: a new run starts empty");
+    });
+  });
+
+  describe("what a reopened page did not keep", () => {
+    const saveAt = (tick: number) => JSON.parse(JSON.stringify(run(tick).exportWindows())) as NonNullable<ReturnType<PlaceReadingStore["exportWindows"]>>;
+    const stats = (store: PlaceReadingStore) => store.of("home")?.window.stats(store.minute!) ?? null;
+
+    test("the saved moment's own readings show on a replay after reload, and a window that lost nothing is not partial", () => {
+      const saved = saveAt(51);
+      const reopened = new PlaceReadingStore();
+      reopened.importWindows(saved, 51);
+      const past = placeAsOf(reopened.of("home"), 51)!;
+      assert.equal(past.mood.at(-1)?.tick, 51, "the mood reading made at the saved tick is back, not 'No readings yet'");
+      assert.equal(past.window.stats(0)?.samples, 52 * 4);
+      assert.equal(past.window.stats(0)?.partial, false);
+    });
+    test("history that was already older than a day at the reopened moment is not brought back as current", () => {
+      const saved = saveAt(5);
+      const reopened = new PlaceReadingStore();
+      reopened.importWindows(saved, 150);
+      assert.equal(reopened.of("home")?.window.stats(1500) ?? null, null, "tick 0 to 5 are older than 24 hours at tick 150: none are current");
+      reopened.ingest(frame(150));
+      const now = stats(reopened)!;
+      assert.equal(now.samples, 4, "only the reading just made, not eight from the expired history");
+      assert.equal(now.partial, true, "and the unread stretch is named, not hidden");
+    });
+    test("a replay older than what the saved page kept reads none after reload too, never a short window", () => {
+      const saved = saveAt(160);
+      const reopened = new PlaceReadingStore();
+      reopened.importWindows(saved, 160);
+      reopened.ingest(frame(160));
+      assert.equal(placeAsOf(reopened.of("home"), 20)!.window.stats(0), null, "ticks 0 to 16 had left the window before the save");
+      assert.equal(placeAsOf(reopened.of("home"), 160)!.window.stats(0)?.samples, 144 * 4);
+    });
+    test("when nothing was saved the window says it is partial instead of passing eight readings off as a day", () => {
+      const lost = new PlaceReadingStore();
+      lost.ingest(frame(51));
+      lost.ingest(frame(52));
+      const now = stats(lost)!;
+      assert.deepEqual([now.samples, now.partial], [8, true]);
+      assert.equal(stats(run(52))?.partial, false, "a page that read the run from tick 0 has the whole window");
+    });
+  });
 });

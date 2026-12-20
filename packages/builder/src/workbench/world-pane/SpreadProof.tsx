@@ -19,10 +19,12 @@ function Row({ row }: { row: SpreadRow }): React.JSX.Element {
         <span><b>{row.exposed.length}</b> of {row.tracked} tracked with a receipt</span>
         <span><b>{row.addresses}</b> {row.addresses === 1 ? "address" : "addresses"}</span>
         <span><b>{row.queued.length}</b> {row.channel === "tv" ? "aired, not home" : "queued on the phone, no receipt"}</span>
-        <span><b>{row.reposts.length}</b> {row.reposts.length === 1 ? "repost" : "reposts"} with a source message</span>
+        {row.repostsKnown
+          ? <span><b>{row.reposts.length}</b> {row.reposts.length === 1 ? "repost" : "reposts"} with a source message</span>
+          : <span data-reposts="unknown"><b>?</b> reposts, unknown: no message records to check them</span>}
       </p>
       {row.unproven > 0 ? <p className="v33-meas-note">{row.unproven} {row.unproven === 1 ? "share names" : "shares name"} no source message, so provenance is missing and {row.unproven === 1 ? "it is" : "they are"} not counted.</p> : null}
-      {row.unverified > 0 ? <p className="v33-meas-note">{row.unverified} {row.unverified === 1 ? "share names" : "shares name"} a message that no accepted message record backs, so {row.unverified === 1 ? "it is" : "they are"} not counted.</p> : null}
+      {row.unverified > 0 ? <p className="v33-meas-note">{row.unverified} {row.unverified === 1 ? "share names" : "shares name"} a message that no accepted message record backs (or none was given), so {row.unverified === 1 ? "it is" : "they are"} not counted.</p> : null}
       {row.denied > 0 ? <p className="v33-meas-note">{row.denied} denied {row.denied === 1 ? "post was" : "posts were"} never sent and not counted.</p> : null}
       {row.untracked > 0 ? <p className="v33-meas-note">{row.untracked} in its audience {row.untracked === 1 ? "is" : "are"} not tracked here and not counted.</p> : null}
       <ul aria-label={`Receipts for ${row.id}`}>

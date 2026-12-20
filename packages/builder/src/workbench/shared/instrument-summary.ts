@@ -11,6 +11,8 @@ export interface RunMeasures {
   /** The first tick it read and how many ticks it read from there: the observation its figures rest on. */
   first: number;
   frames: number;
+  /** A digest of exactly which ticks it read: two arms are compared only when these are equal. */
+  observed: string;
   visits: number;
   queuePeak: number;
   /** Mood now and its 24 h average over person readings; null while no group of the smallest size was there. */
@@ -32,7 +34,7 @@ export function summarizeRun(store: PlaceReadingStore, scope: Scope, o: Instrume
   const energy = readout(place, "energy", store.tick, o);
   const cases = readout(place, "symptoms", undefined, o);
   return {
-    scope: scope.value, tick: store.tick, first: store.firstTick, frames: store.frames, visits: place?.visits ?? 0,
+    scope: scope.value, tick: store.tick, first: store.firstTick, frames: store.frames, observed: store.observed, visits: place?.visits ?? 0,
     queuePeak: readout(place, "queue")?.peak ?? 0,
     mood: mood && day ? { now: mood.value, day: day.value, samples: day.samples, people: who } : null,
     energy: energy ? { threshold: o.threshold, low: energy.value, of: energy.of, distinct: minute === undefined ? 0 : place?.window.distinctLow(o.threshold, minute).size ?? 0 } : null,
@@ -67,5 +69,5 @@ export function armsMatched(arms: readonly ArmMeasures[]): boolean {
   const read = arms.flatMap((a) => (a.coverage === "none" ? [] : [a.measures]));
   if (read.length < 2) return false;
   const [head, ...rest] = read;
-  return rest.every((m) => m.first === head!.first && m.tick === head!.tick && m.frames === head!.frames);
+  return rest.every((m) => m.first === head!.first && m.tick === head!.tick && m.frames === head!.frames && m.observed === head!.observed);
 }

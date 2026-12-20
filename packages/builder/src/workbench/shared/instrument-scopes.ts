@@ -65,8 +65,8 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
   const parts = scope.ids.flatMap((id) => store.of(id) ?? []);
   if (parts.length === 0) return undefined;
   if (scope.ids.length === 1) return parts[0];
-  const people = new Set<string>();
-  for (const part of parts) for (const id of part.people) people.add(id);
+  const people = new Map<string, number>();
+  for (const part of parts) for (const [id, first] of part.people) people.set(id, Math.min(first, people.get(id) ?? first));
   return {
     queue: sumSeries(parts.map((p) => p.queue)),
     visitSeries: sumSeries(parts.map((p) => p.visitSeries)),
@@ -81,6 +81,7 @@ export function scopeReadings(store: PlaceReadingStore, scope: Scope): PlaceRead
     hidden: parts.reduce((n, p) => n + p.hidden, 0),
     stress: mergeStress(parts.map((p) => p.stress)),
     people,
+    visitLog: parts.flatMap((p) => p.visitLog).sort((a, b) => a[0] - b[0]),
   };
 }
 

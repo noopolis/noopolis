@@ -33,5 +33,8 @@ describe("per-arm summaries", () => {
     assert.equal(armsMatched(long), false, "the same end, but one arm saw three ticks and the other one");
     const gap = summarizeArms([arm("a", [10, 11, 12]), arm("b", [10, 12])], HOME);
     assert.equal(armsMatched(gap), false, "the same ends, a tick unobserved in one");
+    const sameSize = summarizeArms([arm("a", [10, 11, 13]), arm("b", [10, 12, 13])], HOME);
+    assert.equal(armsMatched(sameSize), false, "same first, last and count, but a different tick missing inside");
+    assert.equal(armsMatched(summarizeArms([arm("a", [10, 12, 13]), arm("b", [10, 12, 13])], HOME)), true, "the same ticks read");
   });
 });

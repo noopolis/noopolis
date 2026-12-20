@@ -3,7 +3,7 @@
 // last tick every arm reached (an arm that ran longer has an unmatched tail, left out too). An arm with no records
 // is "none": not measured, never a zero.
 import type { Payment } from "@noopolis/model";
-import type { LedgerEvent } from "./message-spread.ts";
+import type { LedgerEvent, MessageRecord } from "./message-spread.ts";
 import { spreadView, type SpreadView } from "./spread-view.ts";
 
 /** Ticks from `from` up to and including `to`: the part of the run both arms lived. */
@@ -34,7 +34,7 @@ export function summarizeArmSpending(arms: readonly SpendArmInput[], window: Arm
   });
 }
 
-export interface SpreadArmInput { id: string; /** Undefined: the arm kept no transmission ledger (not measured). */ events: readonly LedgerEvent[] | undefined; /** Ids of the arm's accepted message records; without them no share is verified. */ accepted?: ReadonlySet<string> | undefined }
+export interface SpreadArmInput { id: string; /** Undefined: the arm kept no transmission ledger (not measured). */ events: readonly LedgerEvent[] | undefined; /** The arm's accepted message records by id; without them no share is verified. */ accepted?: ReadonlyMap<string, MessageRecord> | undefined }
 /** `empty`: the arm kept a ledger and no bulletin was sent in the window, which is a record of nothing, not a missing record. */
 export type SpreadArm = { id: string; coverage: "none"; reason: string } | { id: string; coverage: "empty" } | { id: string; coverage: "measured"; view: SpreadView };
 

@@ -38,7 +38,10 @@ export interface PlaceReadings {
   visits: number;
   /** Frames where people were there but too few to read an average without showing one person. */
   hidden: number;
-  people: Set<string>;
+  /** Each person who arrived here, with the tick of their first arrival: a replay counts only those by its tick. */
+  people: Map<string, number>;
+  /** Arrivals here as [tick, count], so the visits up to any tick are known. */
+  visitLog: [number, number][];
   /** Simulated daily self-reports filed at this place, by day (instrument-reports.ts). */
   stress: PlaceStress;
 }
@@ -57,7 +60,7 @@ export const SAMPLE_WINDOW = 60;
 export type Sampling = 1 | 5;
 
 function emptyReadings(): PlaceReadings {
-  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Set(), stress: [] };
+  return { queue: [], visitSeries: [], mood: [], low: { 30: [], 44: [], 60: [] }, window: new PlaceWindow(), present: { tick: -1, people: 0 }, cases: { 1: [], 2: [] }, transitCases: { 1: [], 2: [] }, caseRun: { place: { 1: 0, 2: 0 }, transit: { 1: 0, 2: 0 } }, visits: 0, hidden: 0, people: new Map(), visitLog: [], stress: [] };
 }
 
 function push(list: Reading[], reading: Reading): void {
@@ -71,11 +74,13 @@ function push(list: Reading[], reading: Reading): void {
 }
 
 /** The windows of every place with its tick length, as saved for a page that reopens. */
-export interface SavedWindows { tickMinutes: number; lastTick: number; places: Record<string, SavedWindow> }
+export interface SavedVisits { people: [string, number][]; log: [number, number][] }
+export interface SavedSeries { mood: Reading[]; low: Record<HealthThreshold, Reading[]> }
+export interface SavedWindows { tickMinutes: number; lastTick: number; /** The first tick the saving page observed of the run, so a window that reaches back before it is flagged partial. */ firstTick?: number; places: Record<string, SavedWindow>; /** The mood and energy series, so a replay or a reopened page shows the readings it saved. */ series?: Record<string, SavedSeries>; /** Who arrived where, and when, so visits and visitors survive a reopen. */ visits?: Record<string, SavedVisits> }
 
-function restoredWindow(windows: Map<string, PlaceWindow>, id: string, saved: SavedWindow, tick: number): PlaceWindow {
+function restoredWindow(windows: Map<string, PlaceWindow>, id: string, saved: SavedWindow, tick: number, tickMinutes: number, from: number, until: number): PlaceWindow {
   const window = windows.get(id) ?? new PlaceWindow();
-  window.restore(saved, tick);
+  window.restore(saved, tick, tickMinutes, from, until);
   windows.set(id, window);
   return window;
 }
@@ -101,6 +106,10 @@ export class PlaceReadingStore {
   /** The first tick read and how many different ticks were read since: what an arm observed, for comparing two arms. */
   firstTick = -1;
   frames = 0;
+  /** Which ticks were read, so two arms with as many frames but different gaps are not taken for the same observation. */
+  private readTicks = new Set<number>();
+  /** Set when a reopened page took back saved readings: the run was observed from this tick, not from the reopened one. */
+  private restoredFrom: number | undefined;
   /** The clock time of the first frame counted, which every count starts from. */
   since = "";
   /** Simulated minutes a tick stands for, once a frame says. */
@@ -130,6 +139,8 @@ export class PlaceReadingStore {
     this.since = "";
     this.firstTick = -1;
     this.frames = 0;
+    this.readTicks.clear();
+    this.restoredFrom = undefined;
   }
 
   ingest(frame: ReadingFrame): void {
@@ -142,14 +153,16 @@ export class PlaceReadingStore {
     // A repeated tick refreshes the queue only. A jump ahead is not measured: people are placed again without being counted.
     const seeded = base >= 0 && gap === 1;
     if (!repeat && this.lastTick >= 0 && gap > 1) this.skipped += gap - 1;
-    if (this.lastTick < 0) { this.since = frame.time; this.firstTick = frame.tick; }
+    if (this.lastTick < 0) { this.since = frame.time; this.firstTick = this.restoredFrom ?? frame.tick; }
     if (!repeat) this.frames += 1;
+    this.readTicks.add(frame.tick);
     for (const agent of frame.agents) {
       if (agent.waiting && agent.to) waiting.set(agent.to, (waiting.get(agent.to) ?? 0) + 1);
       // The first frame only says who is already inside; an arrival is a change seen between frames.
       if (seeded && !repeat && agent.place && this.where.get(agent.id) !== agent.place) {
         arrivals.set(agent.place, (arrivals.get(agent.place) ?? 0) + 1);
-        this.read(agent.place).people.add(agent.id);
+        const there = this.read(agent.place);
+        if (!there.people.has(agent.id)) there.people.set(agent.id, frame.tick);
       }
       this.where.set(agent.id, agent.place);
     }
@@ -165,7 +178,9 @@ export class PlaceReadingStore {
     if (frame.tickMinutes) this.tickMinutes = frame.tickMinutes;
     for (const id of new Set([...this.watched, ...this.places.keys(), ...waiting.keys(), ...arrivals.keys(), ...vitals.keys(), ...cases.keys()])) {
       const place = this.read(id);
-      place.visits += arrivals.get(id) ?? 0;
+      const came = arrivals.get(id) ?? 0;
+      place.visits += came;
+      if (came > 0) place.visitLog.push([frame.tick, came]);
       const here = vitals.get(id);
       place.present = { tick: frame.tick, people: here?.people ?? 0 };
       if (here && here.people >= MIN_GROUP) {
@@ -229,13 +244,31 @@ export class PlaceReadingStore {
     if (!this.tickMinutes) return undefined;
     const places: Record<string, SavedWindow> = {};
     for (const [id, w] of this.windows) { const saved = w.save(); if (saved.entries.length > 0) places[id] = saved; }
-    return Object.keys(places).length === 0 ? undefined : { tickMinutes: this.tickMinutes, lastTick: this.lastTick, places };
+    const visits: Record<string, SavedVisits> = {};
+    for (const [id, p] of this.places) if (p.visitLog.length > 0) visits[id] = { people: [...p.people], log: p.visitLog };
+    const series: Record<string, SavedSeries> = {};
+    for (const [id, p] of this.places) if (p.mood.length > 0) series[id] = { mood: p.mood, low: p.low };
+    return Object.keys(places).length === 0 && Object.keys(visits).length === 0 ? undefined : { tickMinutes: this.tickMinutes, lastTick: this.lastTick, firstTick: this.firstTick, places, visits, series };
   }
 
   /** Puts saved windows back up to `tick`, only into a store that has read nothing yet. The caller has checked they belong to this run. */
   importWindows(saved: SavedWindows, tick: number): void {
     if (this.lastTick >= 0) return;
-    for (const [id, w] of Object.entries(saved.places)) this.read(id).window = restoredWindow(this.windows, id, w, tick);
+    const from = saved.firstTick ?? Math.min(...Object.values(saved.places).flatMap((w) => w.entries.map((e) => e.tick)), tick);
+    this.restoredFrom = from;
+    this.tickMinutes = saved.tickMinutes;
+    for (const [id, w] of Object.entries(saved.places)) this.read(id).window = restoredWindow(this.windows, id, w, tick, saved.tickMinutes, from, saved.lastTick);
+    for (const [id, v] of Object.entries(saved.series ?? {})) {
+      const place = this.read(id), upTo = (list: readonly Reading[]): Reading[] => list.filter((r) => r.tick <= tick);
+      place.mood = upTo(v.mood);
+      for (const t of HEALTH_THRESHOLDS) place.low[t] = upTo(v.low[t]);
+    }
+    for (const [id, v] of Object.entries(saved.visits ?? {})) {
+      const place = this.read(id);
+      place.visitLog = v.log.filter(([at]) => at <= tick);
+      place.visits = place.visitLog.reduce((n, [, came]) => n + came, 0);
+      place.people = new Map(v.people.filter(([, first]) => first <= tick));
+    }
   }
 
   private read(id: string): PlaceReadings {
@@ -243,6 +276,7 @@ export class PlaceReadingStore {
     if (!place) {
       place = emptyReadings();
       const window = new PlaceWindow();
+      window.observedFrom = Math.max(0, this.restoredFrom ?? this.firstTick);
       place.window = window;
       this.windows.set(id, window);
       this.places.set(id, place);
@@ -274,6 +308,13 @@ export class PlaceReadingStore {
     return this.tickMinutes ? this.lastTick * this.tickMinutes : undefined;
   }
 
+  /** A digest of the ticks read (32 bit FNV-1a over them in order): equal digests, equal observation. */
+  get observed(): string {
+    let hash = 0x811c9dc5;
+    for (const tick of [...this.readTicks].sort((a, b) => a - b)) hash = Math.imul(hash ^ tick, 0x01000193);
+    return (hash >>> 0).toString(16);
+  }
+
   get tick(): number {
     return this.lastTick;
   }
@@ -281,7 +322,7 @@ export class PlaceReadingStore {
 
 /**
  * The place as a timeline replay at `tick` saw it: every series cut at the tick, the 24 hour window as it stood, and the
- * visit count as of the tick. People who ever visited are not kept by tick, so that count stays the run's (see `visits`).
+ * visits and visitors as of the tick.
  */
 export function placeAsOf(place: PlaceReadings | undefined, tick: number | undefined): PlaceReadings | undefined {
   if (!place || tick === undefined) return place;
@@ -291,7 +332,7 @@ export function placeAsOf(place: PlaceReadings | undefined, tick: number | undef
     ...place,
     queue: cut(place.queue), visitSeries, mood: cut(place.mood), low: { 30: cut(place.low[30]), 44: cut(place.low[44]), 60: cut(place.low[60]) },
     cases: { 1: cut(place.cases[1]), 2: cut(place.cases[2]) }, transitCases: { 1: cut(place.transitCases[1]), 2: cut(place.transitCases[2]) },
-    visits: visitSeries.at(-1)?.value ?? 0, window: place.window.at(tick), stress: place.stress.filter((r) => r.tick <= tick),
+    visits: place.visitLog.reduce((n, [at, came]) => (at <= tick ? n + came : n), 0), people: new Map([...place.people].filter(([, first]) => first <= tick)), visitLog: place.visitLog.filter(([at]) => at <= tick), window: place.window.at(tick), stress: place.stress.filter((r) => r.tick <= tick),
   };
 }
 

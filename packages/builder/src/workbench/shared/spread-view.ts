@@ -1,7 +1,7 @@
 // The Spread instrument's figures: message-spread.ts folds the run's transmission events, this narrows them to the people
 // the instrument tracks (those the live frames carry) and, for a place, to receipts that happened there. Nothing here
 // says anyone paid attention: a receipt is the world recording a TV on in a home or a chat read at a place.
-import { messageSpread, type BulletinSpread, type LedgerEvent, type Repost, type Timed } from "./message-spread.ts";
+import { messageSpread, type BulletinSpread, type LedgerEvent, type MessageRecord, type Repost, type Timed } from "./message-spread.ts";
 
 /** `no-run`: no transmission was seen (nothing scheduled or no run), so nothing was measured. */
 export type SpreadAvailability = "none" | "measured";
@@ -22,6 +22,8 @@ export interface SpreadRow {
   unproven: number;
   /** Shares whose message id no accepted message record backs: shown, never counted. */
   unverified: number;
+  /** False when shares exist that cannot be checked because no message records were given: the repost count is then unknown, not zero. */
+  repostsKnown: boolean;
   /** Shares the world denied, never counted. */
   denied: number;
 }
@@ -40,7 +42,7 @@ export const eventsUpTo = <E extends { payload: { tick?: number } }>(events: rea
 
 const EMPTY: SpreadView = { availability: "none", rows: [], residents: 0, unmatched: [] };
 
-export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[], accepted?: ReadonlySet<string>): SpreadView {
+export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<string>, placeIds?: readonly string[], accepted?: ReadonlyMap<string, MessageRecord>): SpreadView {
   const report = messageSpread(events, accepted);
   if (report.bulletins.length === 0) return EMPTY;
   const text = new Map<string, string>();
@@ -54,7 +56,7 @@ export function spreadView(events: readonly LedgerEvent[], tracked: ReadonlySet<
       tracked: b.audience.filter((p) => tracked.has(p)).length, untracked: b.audience.filter((p) => !tracked.has(p)).length,
       exposed, addresses: new Set(exposed.map((t) => t.place)).size,
       queued: b.queued.filter(mine), excluded: b.excluded.filter(mine).length,
-      reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, unverified: b.unverified.filter(mine).length, denied: b.denied,
+      reposts: b.reposts.filter((r) => mine(r)), unproven: b.unproven.filter(mine).length, unverified: b.unverified.filter(mine).length, repostsKnown: accepted !== undefined || b.unverified.filter(mine).length === 0, denied: b.denied,
     };
   });
   const residents = new Set(rows.flatMap((r) => r.exposed.map((t) => t.person))).size;

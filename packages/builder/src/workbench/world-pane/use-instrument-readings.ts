@@ -1,7 +1,7 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
 import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "../shared/index.ts";
-import type { SavedReports, SavedWindows } from "../shared/index.ts";
+import type { Reading, SavedReports, SavedWindows } from "../shared/index.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "../shared/index.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -71,9 +71,35 @@ export function loadWindows(projectId: string): SavedWindows | undefined {
         if (!index(l30) || !index(l44) || !index(l60)) return undefined;
         entries.push({ tick: e.tick, minute: e.minute, n: e.n, mood: e.mood, ids: e.ids, low: [l30, l44, l60] });
       }
-      places[id] = { people, resolution: w.resolution, entries };
+      places[id] = { people, resolution: w.resolution, entries, dropped: num(w.dropped) ? w.dropped : null };
     }
-    return { tickMinutes: raw.tickMinutes, lastTick: raw.lastTick, places };
+    const visits: NonNullable<SavedWindows["visits"]> = {};
+    if (isRecord(raw.visits)) {
+      for (const [id, v] of Object.entries(raw.visits)) {
+        const pair = (x: unknown): x is [unknown, unknown] => Array.isArray(x) && x.length === 2;
+        if (!isRecord(v) || !Array.isArray(v.people) || !Array.isArray(v.log)) return undefined;
+        const people: [string, number][] = [], log: [number, number][] = [];
+        for (const x of v.people) { if (!pair(x) || typeof x[0] !== "string" || !num(x[1])) return undefined; people.push([x[0], x[1]]); }
+        for (const x of v.log) { if (!pair(x) || !num(x[0]) || !num(x[1])) return undefined; log.push([x[0], x[1]]); }
+        visits[id] = { people, log };
+      }
+    }
+    const series: NonNullable<SavedWindows["series"]> = {};
+    if (isRecord(raw.series)) {
+      const list = (x: unknown): Reading[] | undefined => {
+        if (!Array.isArray(x)) return undefined;
+        const out: Reading[] = [];
+        for (const r of x) { if (!isRecord(r) || !num(r.tick) || typeof r.time !== "string" || !num(r.value) || (r.weight !== undefined && !num(r.weight))) return undefined; out.push({ tick: r.tick, time: r.time, value: r.value, ...(num(r.weight) && { weight: r.weight }) }); }
+        return out;
+      };
+      for (const [id, v] of Object.entries(raw.series)) {
+        if (!isRecord(v) || !isRecord(v.low)) return undefined;
+        const mood = list(v.mood), a = list(v.low["30"]), b = list(v.low["44"]), c = list(v.low["60"]);
+        if (!mood || !a || !b || !c) return undefined;
+        series[id] = { mood, low: { 30: a, 44: b, 60: c } };
+      }
+    }
+    return { tickMinutes: raw.tickMinutes, lastTick: raw.lastTick, ...(num(raw.firstTick) && { firstTick: raw.firstTick }), places, visits, series };
   } catch { return undefined; }
 }
 

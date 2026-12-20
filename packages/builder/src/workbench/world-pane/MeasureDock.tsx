@@ -59,7 +59,7 @@ export function MeasureDock({ project, selected, store, close, press, hasTrends,
   const spend = useSpending(project.id, true, store);
   const spendOf = (scope: { kind: string; ids: string[] }): SpendView => spend.ledger.view(scope.kind === "city" ? undefined : scope.ids);
   const { events, messages } = useTransmissions(project.id);
-  const accepted = React.useMemo(() => (messages ? new Set(messages.filter((m) => m.status === "delivered").map((m) => m.id)) : undefined), [messages]);
+  const accepted = React.useMemo(() => (messages ? new Map(messages.flatMap((m) => (m.status === "delivered" && m.from !== undefined && m.text !== undefined ? [[m.id, { from: m.from, text: m.text }] as const] : []))) : undefined), [messages]);
   // While the timeline shows the past, only the events the recording holds up to that tick are read: never the live ledger ahead of it.
   const shown = eventsUpTo(events, cursor);
   const spreadOf = (scope: { kind: string; ids: string[] }): SpreadView => spreadView(shown as never, store.tracked, scope.kind === "city" ? undefined : scope.ids, accepted);

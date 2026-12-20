@@ -37,7 +37,7 @@ export function Readout({ kind, place, now, minute, options = DEFAULT_OPTIONS, a
   if (kind === "mood") {
     const day = minute === undefined ? null : win.stats(minute);
     const who = minute === undefined ? 0 : win.distinct(minute).size;
-    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}</small> : null}<StressNote place={place} asOf={asOf} /></>;
+    return <><b>{Math.round(read.value)}</b> mood{day ? <small className="v33-meas-window" data-window-samples={day.samples} data-window-partial={day.partial ? "true" : "false"}> · 24 h average {Math.round(day.value)} over {day.samples} person readings · {people(who)} in 24 h{day.resolution > 1 ? ` · merged to ${day.resolution} ticks` : ""}{day.partial ? " · partial: part of the last 24 h was not read" : ""}</small> : null}<StressNote place={place} asOf={asOf} /></>;
   }
   if (kind === "symptoms") return <><b>{read.value}</b> new simulated {read.value === 1 ? "case" : "cases"}<small className="v33-meas-window"> · since counting began · {options.level === 1 ? "1 or more" : "2 or more"} symptoms · {options.transit ? "places and transit" : "places"}</small></>;
   if (kind === "energy") {

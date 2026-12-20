@@ -36,14 +36,21 @@ export interface SpreadReport {
   unmatchedReposts: Repost[];
 }
 
+const belongs = (record: MessageRecord | undefined, actor: string, content: string | undefined): boolean =>
+  !!record && record.from === actor && content !== undefined && record.text.trim() === content.trim();
+
 const timed = (e: LedgerEvent): Timed => ({ person: e.actor ?? "", tick: e.payload.tick, minute: e.payload.value.minute, place: e.payload.value.place ?? "" });
+
+/** What the network recorded for one accepted message: who posted it and what it said. A share is tied to it by all three. */
+export interface MessageRecord { from: string; text: string }
 
 /**
  * Folds the run's events into per-bulletin spread. Duplicate event ids count once; other event kinds are ignored.
- * `accepted` is the ids of the network's accepted message records: a share counts as a repost only when its message id is
- * among them. Without records nothing can be verified, so no share counts and each is listed as unverified.
+ * `accepted` is the network's accepted message records by id: a share counts as a repost only when a record with its message id
+ * was posted by the sharer and says what the share says. Without records, or with a record that is someone else's or another
+ * text, nothing is verified, so no share counts and each is listed as unverified.
  */
-export function messageSpread(events: readonly LedgerEvent[], accepted?: ReadonlySet<string>): SpreadReport {
+export function messageSpread(events: readonly LedgerEvent[], accepted?: ReadonlyMap<string, MessageRecord>): SpreadReport {
   const byId = new Map<string, LedgerEvent>();
   for (const e of events) if (e.kind.startsWith("transmission.") && !byId.has(e.event_id)) byId.set(e.event_id, e);
   const all = [...byId.values()];
@@ -96,7 +103,7 @@ export function messageSpread(events: readonly LedgerEvent[], accepted?: Readonl
     const proven = messageId !== undefined && !everyId.has(messageId) && value.status === "delivered" && !!receipt && eligible.has(receipt) && chained(receipt, e.actor ?? "", b.id)
       && (b.text === "" || (e.payload.content ?? "").includes(b.text));
     if (!proven) b.unproven.push(repost);
-    else if (!accepted?.has(messageId)) b.unverified.push(repost);
+    else if (!belongs(accepted?.get(messageId), e.actor ?? "", e.payload.content)) b.unverified.push(repost);
     else if (!counted.has(messageId)) { counted.add(messageId); b.reposts.push(repost); }
   }
   const list = [...bulletins.values()].sort((a, b) => a.scheduledMinute - b.scheduledMinute || a.id.localeCompare(b.id));
