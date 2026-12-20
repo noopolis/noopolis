@@ -94,7 +94,7 @@ describe("districts keep their own crowd", () => {
 
 describe("which cities keep district crowds", () => {
   it("does so only for a city that declares an outer district, whatever its map shows", () => {
-    assert.deepEqual(crowdDistricts({ mapCity: "rome" }).map((d) => d.id), ["caelian-district"]);
+    assert.deepEqual(crowdDistricts({ mapCity: "rome" }).map((d) => d.id), ["caelian-district", "esquiline-district"]);
     for (const id of ["pompeii", "athens", "amsterdam"]) assert.deepEqual(crowdDistricts({ mapCity: id }), [], id);
     assert.deepEqual(crowdDistricts({}), []);
   });

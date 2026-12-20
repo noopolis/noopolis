@@ -206,6 +206,18 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Aurelia Balnearia", stratum: "M", role: "Baths of Severus Attendant", place: "ca-thermae-severianae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:30"] },
     { name: "Dama (Caelian Carter)", stratum: "N", role: "Night Grain Carter", place: "ca-macellum", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
+
+  // --- Regiones III-IV Esquiline Part A (Oppian, Velia & Subura) ---
+  { id: "domus-carinarum", name: "Domus Carinarum", district: "subura", address: "Carinae 6", kind: "domus", members: [
+    { name: "Quintus Fabius Monetarius", stratum: "S", role: "Procurator of the Imperial Mint", place: "eq-moneta", mode: "Horse", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Fabia Concordia", stratum: "P", role: "Custodian of Porticus Liviae", place: "eq-porticus-liviae", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Lucius Verrius Pacensis", stratum: "C", role: "Keeper of the Forma Urbis Hall", place: "eq-templum-pacis", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+  ] },
+  { id: "insula-vici-cyprii", name: "Insula Vici Cyprii", district: "subura", address: "Vicus Cyprius 14", kind: "insula", members: [
+    { name: "Publius Clodius Sandaliarius", stratum: "M", role: "Subura Shoemaker and Shopkeeper", place: "eq-insula-suburana", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-carinarum", baths: true },
+    { name: "Clodia Piperaria", stratum: "M", role: "Horrea Piperataria Spice Factor", place: "eq-horrea-piperataria", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "subura-lacus" },
+    { name: "Gaius Titius Aquarius", stratum: "M", role: "Sette Sale Cistern Inspector", place: "eq-sette-sale", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "16:30"] },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -222,6 +234,7 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["domus-aventino", "insula-emporii", "Publius Aelius Praefectus coordinates Cohort IV Vigiles night patrols with Gnaeus Sentius Mensores around Horrea Galbana and Porticus Aemilia."],
   ["domus-laterani", "insula-scauri", "Flavius Valerius Lateranus orders limestone, lime and column drums for the Lateran basilica from Gaius Pomponius Pistor's neighbours the stonecutters."],
   ["domus-claudiana", "insula-peregrinorum", "Titus Claudius Flaminalis and Marcus Aurelius Frumentarius agree the escort of the Claudian procession down the Clivus Scauri."],
+  ["domus-carinarum", "insula-vici-cyprii", "Quintus Fabius Monetarius and Publius Clodius Sandaliarius share Subura news along the Vicus Cyprius."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

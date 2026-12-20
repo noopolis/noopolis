@@ -24,7 +24,7 @@ export function buildEsquilineCovers(proj: CityProjection): RawCover[] {
     return { kind, ...(name && { name }), rings: [rectRing(x, z, w, d, deg)], esquiline: true };
   };
   return [
-    sq(41.89415, 12.49565, 80, 44, 30, "garden", "Hortus Porticus Liviae"),
+    sq(41.89432, 12.49540, 72, 38, 30, "garden", "Hortus Porticus Liviae"),
   ];
 }
 

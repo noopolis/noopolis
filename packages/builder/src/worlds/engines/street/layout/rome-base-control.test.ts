@@ -51,10 +51,10 @@ test("the Aventine monuments are appended after the fabric and the base monument
   assert.ok(map.buildings.length > ROME_BASE_BUILDINGS + 800, "the district fabric follows the base fabric");
 });
 
-test("a few dozen base buildings are superseded in place, only two monuments (the Claudian temple block and the Caelian arcade) and none drawn", () => {
+test("a few dozen base buildings are superseded in place, only the replaced Caelian and Esquiline monuments and none drawn", () => {
   const superseded = supersededBuildings(file);
   assert.ok(superseded.length > 0 && superseded.length < 400, `${superseded.length} superseded`);
-  assert.deepEqual(superseded.filter((i) => i < 400), [26, 27], "the Caelian replaces the Templum Divi Claudii and the Arcus Neroniani block");
+  assert.deepEqual(superseded.filter((i) => i < 130), [14, 19, 20, 23, 25, 26, 27], "Caelian and Esquiline replace only their superseded base monument slots");
   const map = cityMap("rome");
   for (const index of superseded) assert.ok((map.buildings[index]?.rings[0]?.length ?? 0) < 3);
 });

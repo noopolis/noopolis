@@ -54,8 +54,8 @@ test("the Caelian places sit inside the extent, in the source count, and are bui
 
 test("every Caelian area row is late and outer so the hide switch and the culling drop it without a data revert", () => {
   const areas = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/rome/areas.geo.json", import.meta.url), "utf8")) as
-    { features: { properties: { id: string; name: string; late?: boolean; outer?: boolean } }[] };
-  const rows = areas.features.map((f) => f.properties).filter((p) => p.outer);
+    { features: { properties: { id: string; name: string; late?: boolean; outer?: boolean; stage?: string } }[] };
+  const rows = areas.features.map((f) => f.properties).filter((p) => p.outer && !p.stage);
   assert.equal(rows.length, 28, "the district row plus 27 landmark rows");
   for (const p of rows) assert.equal(p.late, true, p.id + " must be late as well");
   const named = new Set(rows.map((p) => p.name));

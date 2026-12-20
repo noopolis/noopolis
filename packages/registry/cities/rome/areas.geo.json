@@ -1220,6 +1220,108 @@
       "id": "arcus-antoniniani",
       "properties": { "role": "landmark", "name": "Arcus Antoniniani", "late": true, "outer": true },
       "geometry": { "type": "Point", "coordinates": [12.50005, 41.8744] }
+    },
+    {
+      "type": "Feature",
+      "id": "esquiline-district",
+      "properties": { "role": "district", "name": "Regiones III-IV Esquiline, Oppian, Velia & Subura", "late": true, "outer": true, "stage": "esquiline" },
+      "geometry": { "type": "Polygon", "coordinates": [[[12.4870, 41.8888], [12.4992, 41.8888], [12.4992, 41.8980], [12.4870, 41.8980], [12.4870, 41.8888]]] }
+    },
+    {
+      "type": "Feature",
+      "id": "ludus-magnus",
+      "properties": { "role": "landmark", "name": "Ludus Magnus", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49495, 41.88988] }
+    },
+    {
+      "type": "Feature",
+      "id": "ludus-matutinus",
+      "properties": { "role": "landmark", "name": "Ludus Matutinus", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49560, 41.88924] }
+    },
+    {
+      "type": "Feature",
+      "id": "ludus-dacicus",
+      "properties": { "role": "landmark", "name": "Ludus Dacicus", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49480, 41.89092] }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-titi",
+      "properties": { "role": "landmark", "name": "Thermae Titi", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49280, 41.89150] }
+    },
+    {
+      "type": "Feature",
+      "id": "sette-sale",
+      "properties": { "role": "landmark", "name": "Sette Sale", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49845, 41.89258] }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-liviae",
+      "properties": { "role": "landmark", "name": "Porticus Liviae", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49540, 41.89432] }
+    },
+    {
+      "type": "Feature",
+      "id": "moneta-caesaris",
+      "properties": { "role": "landmark", "name": "Moneta Caesaris", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49764, 41.88930] }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-pacis",
+      "properties": { "role": "landmark", "name": "Templum Pacis", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48733, 41.89265] }
+    },
+    {
+      "type": "Feature",
+      "id": "meta-sudans",
+      "properties": { "role": "landmark", "name": "Meta Sudans", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49078, 41.89019] }
+    },
+    {
+      "type": "Feature",
+      "id": "arch-constantine",
+      "properties": { "role": "landmark", "name": "Arch of Constantine", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49067, 41.88976] }
+    },
+    {
+      "type": "Feature",
+      "id": "rotunda-divus-romulus",
+      "properties": { "role": "landmark", "name": "Rotunda of Divus Romulus", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48720, 41.89185] }
+    },
+    {
+      "type": "Feature",
+      "id": "horrea-piperataria",
+      "properties": { "role": "landmark", "name": "Horrea Piperataria", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48795, 41.89135] }
+    },
+    {
+      "type": "Feature",
+      "id": "insula-suburana",
+      "properties": { "role": "landmark", "name": "Insula Suburana", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.49035, 41.89522] }
+    },
+    {
+      "type": "Feature",
+      "id": "temple-tellus",
+      "properties": { "role": "landmark", "name": "Temple of Tellus", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48980, 41.89380] }
+    },
+    {
+      "type": "Feature",
+      "id": "fullonica-subura",
+      "properties": { "role": "landmark", "name": "Fullonica Clivi Suburani", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48940, 41.89490] }
+    },
+    {
+      "type": "Feature",
+      "id": "pistrinum-argileti",
+      "properties": { "role": "landmark", "name": "Pistrinum Argileti", "late": true, "stage": "esquiline" },
+      "geometry": { "type": "Point", "coordinates": [12.48880, 41.89370] }
     }
   ]
 }

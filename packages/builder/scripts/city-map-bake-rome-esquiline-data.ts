@@ -34,7 +34,7 @@ export const ESQUILINE_SITES: readonly EsquilineSite[] = [
   { id: "ludus-dacicus", name: "Ludus Dacicus", lat: 41.89092, lon: 12.49480, w: 50, d: 38, deg: 12, use: "civic", roof: "hipped", heightM: 11, status: "attested_fur", court: 9 },
   { id: "thermae-titi", name: "Thermae Titi", lat: 41.89150, lon: 12.49280, w: 96, d: 70, deg: 22, use: "civic", roof: "dome", heightM: 22, status: "reconstructed" },
   { id: "sette-sale", name: "Sette Sale", lat: 41.89258, lon: 12.49845, w: 56, d: 40, deg: -5, use: "works", roof: "flat", heightM: 12, status: "excavated" },
-  { id: "porticus-liviae", name: "Porticus Liviae", lat: 41.89415, lon: 12.49565, w: 108, d: 70, deg: 30, use: "civic", roof: "hipped", heightM: 13, status: "attested_fur", court: 12 },
+  { id: "porticus-liviae", name: "Porticus Liviae", lat: 41.89432, lon: 12.49540, w: 96, d: 62, deg: 30, use: "civic", roof: "hipped", heightM: 13, status: "attested_fur", court: 11 },
   { id: "moneta-caesaris", name: "Moneta Caesaris", lat: 41.88930, lon: 12.49764, w: 54, d: 42, deg: -12, use: "civic", roof: "hipped", heightM: 14, status: "reconstructed", court: 9 },
   // --- Velia, Colosseum Plaza and Subura (Regio IV) ---
   { id: "templum-pacis", name: "Templum Pacis", lat: 41.89265, lon: 12.48733, w: 116, d: 96, deg: 32, use: "civic", roof: "hipped", heightM: 15, status: "excavated", court: 14 },
