@@ -46,6 +46,7 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
       const shot = async (state: string): Promise<void> => {
         await page.waitForFunction(() => [...document.querySelectorAll(".v33-cam-render")].every((el) => el.getAttribute("data-render") !== "loading"), undefined, { timeout: 60_000 });
         await settle(page);
+        await page.waitForFunction(() => !document.querySelector("#toast.show") && Number(getComputedStyle(document.querySelector("#toast") ?? document.body).opacity) === 0, undefined, { timeout: 15_000 });
         await page.screenshot({ path: path.join(shots ?? "", `${device}-${state}.png`) });
       };
       const open = async (selector: string): Promise<void> => { await panel(page).locator(selector).click(); };
@@ -57,10 +58,19 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
       await open('[data-action="open-wall"]');
       await watch(page, "operator");
       await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 90_000 });
+      // The wall is taken once the main world has drawn its place, not while it still reports drawing.
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].filter((el) => !el.closest(".v33-cam-render")).every((el) => el.getAttribute("data-world-layer") === "meshes"), undefined, { timeout: 90_000 });
       await shot("feeds");
       await open('[aria-label="Open Bank"]');
       await panel(page).locator('[data-feed="live"]').waitFor();
       await shot("camera");
+      // Access stays on screen and clear of the timeline dock, so it can be tapped (390 by 844 included).
+      const reach = await page.evaluate(() => {
+        const access = document.querySelector('.v33-systems-panel [data-sys-field="access"]')?.getBoundingClientRect();
+        const dock = document.querySelector(".live-dock, [data-live-dock]")?.getBoundingClientRect();
+        return { bottom: access?.bottom ?? Infinity, top: dock?.top ?? innerHeight, height: innerHeight };
+      });
+      assert.ok(reach.bottom <= reach.top && reach.bottom <= reach.height, `Access is visible above the timeline at ${width}x${height}`);
       await open('[aria-label="Back"]');
       await open('[aria-label="Open City hall"]');
       await panel(page).locator('[data-feed="live"]').waitFor();
@@ -72,6 +82,9 @@ describe.skipIf(!driver || !shots)("V33 camera states on four devices", () => {
       await open('[data-action="activate"]');
       await panel(page).locator('[data-feed="live"]').waitFor();
       await shot("active");
+      // The board's placement view has the lobby still off: put it back as the fixture started.
+      await open('[data-action="deactivate"]');
+      await panel(page).locator('[data-feed="offline"]').waitFor();
       await open('[aria-label="Back"]');
       await open('[aria-label="Back"]');
       await open('[data-sys-field="locations"]');

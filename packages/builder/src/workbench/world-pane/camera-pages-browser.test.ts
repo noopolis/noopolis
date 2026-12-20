@@ -100,8 +100,10 @@ describe.skipIf(!driver)("V33 police station cameras", () => {
     await slot.locator('[data-action="deactivate"]').click();
     await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-state="offline"]').waitFor();
     assert.equal(await panel(page).locator('[data-camera="herengracht-guild-bank"] [data-feed-tick]').count(), 0, "a stopped feed shows no frame");
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent?.includes("Camera off") === true, undefined, { timeout: 10_000 });
     await slot.locator('[data-action="activate"]').click();
     await live.waitFor();
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent?.includes("Camera on") === true, undefined, { timeout: 10_000 });
     assert.deepEqual(errors, []);
     await page.close();
   });

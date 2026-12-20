@@ -63,7 +63,8 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 .v33-art[data-off] { filter: grayscale(.6) brightness(.8); }
 
 @media (max-width: 700px) {
-  .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 60%; }
+  .v33-systems-panel { top: auto; bottom: 101px; left: var(--w33-edge, 12px); right: var(--w33-edge, 12px); width: auto; max-height: 66%; }
+  .v33-systems-panel .v33-cam-picture { aspect-ratio: 100 / 46; }
 }
 
 /* Police station pages: the camera wall, one feed, who may watch. */
@@ -99,7 +100,7 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 /* A feed shows the world's picture only: the engine's own controls, labels and heading stay hidden. */
 .v33-cam-render header, .v33-cam-render .orbit-tools, .v33-cam-render .orbit-pane > :not(.orbit-space),
 .v33-cam-render .orbit-space > :not(canvas) { display: none !important; }
-html[data-camera-focus] #inspector { display: none; }
+html[data-camera-focus] #inspector, html[data-camera-focus] :not(.v33-cam-render) > .orbit-pane > .world-hud { display: none !important; } /* the map card sets display with longer selectors */
 .v33-cam-map { position: relative; width: 100%; max-height: 170px; border-radius: var(--radius-md); background: var(--v33-art-ground-deep); overflow: hidden; }
 .v33-cam-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .v33-cam-map-block { fill: var(--v33-art-bar); opacity: .7; }

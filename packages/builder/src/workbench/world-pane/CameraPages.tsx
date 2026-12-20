@@ -114,7 +114,7 @@ function Switch({ project, camera, viewer, edit }: Pick<CameraPagesProps, "proje
   if (!cameraCanControl(service, viewer)) return <small className="v33-cam-hint" data-hint="view-only">{cameraRoleNames[viewer]} can view active feeds only.</small>;
   return (
     <button type="button" className="v33-sys-primary" data-action={camera.active ? "deactivate" : "activate"}
-      onClick={() => edit((s) => { setCameraActive(s, camera.id, !camera.active, viewer); return camera.active ? "Camera off." : "Camera on."; })}>
+      onClick={() => edit((s) => { const on = !camera.active; setCameraActive(s, camera.id, on, viewer); return on ? "Camera on." : "Camera off."; })}>
       {camera.active ? "Deactivate preview" : "Preview activation"}
     </button>
   );

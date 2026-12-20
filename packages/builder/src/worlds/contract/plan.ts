@@ -20,7 +20,7 @@ export interface WorldPlan {
 }
 
 const MAX_BOXES = 2500;
-const MAX_FOOTPRINTS = 1500;
+const MAX_FOOTPRINTS = 2500;
 // An outline with fewer than 4 points, or smaller than this many metres on a side, is not worth a stroke.
 const MIN_SIDE = 2;
 
@@ -28,16 +28,17 @@ function footprintsIn(project: Society, [l, r, b, t]: readonly [number, number, 
   try {
     const { map } = projectMap(project);
     const found = map.buildingsNear((l + r) / 2, (b + t) / 2, Math.max(r - l, t - b) / 2);
-    const rings: WorldPlan["footprints"] = [];
+    const kept: { area: number; ring: (readonly [number, number])[] }[] = [];
     for (const building of found) {
       const [left, right, near, far] = building.box;
       if (building.hidden || building.outline || right < l || left > r || far < b || near > t) continue;
       if (right - left < MIN_SIDE && far - near < MIN_SIDE) continue;
       const ring = building.rings[0];
       if (!ring || ring.length < 3) continue;
-      rings.push(ring.map(([x = 0, z = 0]) => [x, z] as const));
-      if (rings.length >= MAX_FOOTPRINTS) break;
+      kept.push({ area: (right - left) * (far - near), ring: ring.map(([x = 0, z = 0]) => [x, z] as const) });
     }
+    // Over the cap the largest stay, so the cut falls evenly over the window, not on one corner of it.
+    const rings: WorldPlan["footprints"] = kept.sort((x, y) => y.area - x.area).slice(0, MAX_FOOTPRINTS).map((entry) => entry.ring);
     return rings;
   } catch { return []; }
 }

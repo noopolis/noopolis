@@ -84,7 +84,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     const boxes = await panel(page).locator('[data-pin]').evaluateAll((els) => els.map((el) => [el.getAttribute("style")]));
     assert.notDeepEqual(boxes[0], boxes[1], "the two places stand apart on the map");
     const shapes = Number(await panel(page).locator("[data-footprints]").getAttribute("data-footprints"));
-    assert.ok(shapes > 0 && shapes <= 1500, `real building outlines are drawn within the cap (${shapes})`);
+    assert.ok(shapes > 0 && shapes <= 2500, `real building outlines are drawn within the cap (${shapes})`);
     if (shots) { await settle(page); await page.screenshot({ path: path.join(shots, "placement.png") }); }
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     assert.deepEqual(errors, []);
@@ -133,8 +133,8 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
     assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
     const card = (): Promise<{ focus: string; shown: boolean }> => page.evaluate(() => {
-      const el = document.getElementById("inspector");
-      return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!el && getComputedStyle(el).display !== "none" };
+      const hud = [...document.querySelectorAll<HTMLElement>(".orbit-pane > .world-hud")].find((el) => !el.closest(".v33-cam-render"));
+      return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!hud && getComputedStyle(hud).display !== "none" };
     });
     const during = await card();
     assert.ok(during.focus, "the page marks the camera focus");
@@ -146,8 +146,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.equal(after.camera, before.camera, "leaving the camera restores the previous framing exactly");
     assert.equal((await card()).focus, "", "the camera focus mark is gone after Back");
     assert.equal(await page.locator("html[data-camera-focus]").count(), 0);
-    const inspected = await page.evaluate(() => { const el = document.getElementById("inspector"); return !el || getComputedStyle(el).display !== "none"; });
-    assert.ok(inspected, "normal place inspection is not suppressed after the camera closes");
+    assert.equal((await card()).shown, true, "the world's own place card is back once the camera closes");
     assert.deepEqual(errors, []);
     await page.close();
   });
