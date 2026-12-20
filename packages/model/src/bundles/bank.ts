@@ -74,11 +74,19 @@ export const balanceText = (account: Account): string =>
 export interface BankEntry { kind: "bank"; agent: string; from: MoneySource; to: MoneyTarget; sum: number; party?: string }
 const isBankEntry = (entry: { kind: string }): entry is BankEntry => entry.kind === "bank";
 
-/** Every account after a run, rebuilt from its opening accounts and the world record alone. Throws on a record that
- * breaks the account rules, so a tampered or partial record never replays quietly. */
+/** Where a record's money starts: the entries after its `opening` entry, or all of them when it has none. Moves before
+ * the opening (an older save's receipts) are already in the opening's balances, so no replay counts them again. */
+export function afterOpening<T extends { kind: string }>(record: readonly T[]): readonly T[] {
+  const at = record.findIndex((entry) => entry.kind === "opening");
+  return at < 0 ? record : record.slice(at + 1);
+}
+
+/** Every account after a run, rebuilt from its opening accounts and the world record alone, from the record's opening
+ * entry on (`afterOpening`). Throws on a record that breaks the account rules, so a tampered or partial record never
+ * replays quietly. */
 export function replayAccounts(opening: ReadonlyMap<string, Account>, record: readonly { kind: string }[]): Map<string, Account> {
   const accounts = new Map([...opening].map(([id, account]) => [id, { ...account }]));
-  for (const entry of record) {
+  for (const entry of afterOpening(record)) {
     if (!isBankEntry(entry)) continue;
     const change = accountChange(entry);
     const mine = accounts.get(entry.agent);

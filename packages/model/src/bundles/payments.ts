@@ -2,7 +2,7 @@
 // a payment id, the place, what was bought and both sides' standing after it. Only those entries are payments: nothing
 // here reads presence, needs or budgets, so a payment is always one the world settled. Pure, for the run, the page and
 // the replay alike.
-import { accountChange, replayAccounts, tillOf, type Account } from "./bank.ts";
+import { accountChange, afterOpening, replayAccounts, tillOf, type Account } from "./bank.ts";
 
 /** The record of `noopolis.payment.v1` payments, as the world writes them and every reader parses them. */
 export const PAYMENT_RECORD = "noopolis.payment.v1";
@@ -106,11 +106,18 @@ export const paymentCount = (record: readonly RecordEntry[]): number => record.r
  * payment equal to the replayed accounts', each card buyer's too, and every till's takings equal to its payments. */
 export function paymentProblems(opening: ReadonlyMap<string, Account>, record: readonly RecordEntry[]): string[] {
   const problems: string[] = [], seen = new Set<string>(), accounts = new Map([...opening].map(([id, account]) => [id, { ...account }]));
+  // Receipts before the record's opening entry are in its balances already: their ids count, their moves do not.
+  const replayed = new Set(afterOpening(record));
   for (const entry of record) {
     if (entry.kind !== "bank") continue;
+    if (!replayed.has(entry)) {
+      const prior = paymentOf(entry);
+      if (prior && seen.has(prior.id)) problems.push("payment " + prior.id + " recorded twice");
+      if (prior) seen.add(prior.id);
+      continue;
+    }
     // Each entry moves the accounts exactly as the replay does, then its payment is checked against them.
-    const replayed = replayAccounts(accounts, [entry]);
-    for (const [id, account] of replayed) accounts.set(id, account);
+    for (const [id, account] of replayAccounts(accounts, [entry])) accounts.set(id, account);
     const payment = paymentOf(entry);
     if (entry["to"] === "place" && entry["payment"] !== undefined && !payment) problems.push("malformed payment " + String(entry["payment"]));
     if (!payment) continue;
@@ -124,11 +131,11 @@ export function paymentProblems(opening: ReadonlyMap<string, Account>, record: r
   return problems;
 }
 
-/** `paymentProblems` from the run's own recorded opening, over the entries after it (a legacy save's receipts before it
- * are already in its balances); a record without one is a problem in itself. */
+/** `paymentProblems` from the run's own recorded opening (a legacy save's receipts before it are already in its
+ * balances); a record without one is a problem in itself. */
 export function runProblems(record: readonly RecordEntry[]): string[] {
   const opening = openingOf(record);
-  return opening ? paymentProblems(opening.accounts, record.slice(opening.at + 1)) : ["the record has no opening entry"];
+  return opening ? paymentProblems(opening.accounts, record) : ["the record has no opening entry"];
 }
 
 /** The session the run is in now: the last `session` entry's, or 0. A rewind with no sale since still counts. */

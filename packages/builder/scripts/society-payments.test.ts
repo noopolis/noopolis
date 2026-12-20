@@ -232,6 +232,43 @@ describe("payments in the world record", () => {
     expect(paymentsSince(again.world.record, 1)).toMatchObject({ payments: [], from: 1, next: 1, session: 1 });
   });
 
+  it("gives a b604a30aa save without an id one id for every paused reopen, and replays a legacy record once", async () => {
+    disk.clear();
+    const first = cafe();
+    const { save } = await restoreWallets("pilot", first.world, "run-1");
+    first.errand("ana", 1);
+    save(trackHoldings(first.world, false), 42);
+    const old = disk.get("pilot");
+    if (!old || typeof old !== "object") throw Error("nothing saved");
+    // The b604a30aa form: a ledger with its opening but no run id. Two paused reopens, nothing bought in between.
+    disk.set("pilot", { ...old, run: undefined });
+    const opened = [];
+    for (const runId of ["run-2", "run-3"]) {
+      const again = cafe("pilot", 50, false);
+      const wallets = await restoreWallets("pilot", again.world, runId);
+      wallets.save(trackHoldings(again.world, false), 42);
+      await Promise.resolve();
+      opened.push(wallets.run);
+    }
+    expect(opened).toEqual(["run-2", "run-2"]);
+    // A 2ddb4ee67 save (receipts, no opening): the whole record replays to the restored balances, 7 counted once.
+    disk.set("pilot", { ...old, ledger: undefined, run: undefined, bank: first.world.record.filter((entry) => entry.kind === "bank") });
+    const legacy = cafe("pilot", 50, false);
+    await restoreWallets("pilot", legacy.world, "run-4");
+    const recorded = openingOf(legacy.world.record)?.accounts ?? new Map();
+    expect(replayAccounts(recorded, legacy.world.record)).toEqual(legacy.world.accounts);
+    // A fresh sale after the opening is replayed, and a tampered one is still caught.
+    legacy.world.of("ana").items = legacy.world.of("ana").items.filter((item) => item.label !== "flat white");
+    legacy.world.settle(new Map([["ana", "street"]]));
+    legacy.errand("ana", 2);
+    expect(replayAccounts(recorded, legacy.world.record)).toEqual(legacy.world.accounts);
+    expect(runProblems(legacy.world.record)).toEqual([]);
+    const tampered = legacy.world.record.map((entry) => (entry.payment === "pay-2" ? { ...entry, sellerBalance: 99 } : entry));
+    expect(runProblems(tampered)).toEqual(["pay-2: till holds 8, payment says 99"]);
+    const twice = [...legacy.world.record, ...legacy.world.record.filter((entry) => entry.payment === "pay-1")];
+    expect(runProblems(twice)).toContain("payment pay-1 recorded twice");
+  });
+
   it("starts from the design when the saved run was discarded by a reset", async () => {
     disk.clear();
     const first = cafe();

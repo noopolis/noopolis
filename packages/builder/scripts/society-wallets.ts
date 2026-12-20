@@ -37,11 +37,15 @@ export async function restoreWallets(project: string | undefined, world: World, 
   }
   // The older `bank` field stays on disk as it was; only `ledger` is read from now on.
   state.ledger = ledger;
+  // A save without a logical id (older forms) gets one now, written at the first save even if nothing else changed,
+  // so every later reload, paused or playing, reads the same id.
+  let unsaved = !state.run;
   state.run ??= runId;
   let banked = kept ? ledger.length : 0;
   const save = (holdings: Holdings, tick: number): void => {
     if (!project) return;
-    let changed = false;
+    let changed = unsaved;
+    unsaved = false;
     const moves = world.record.slice(banked).filter((entry) => MONEY.has(entry.kind));
     banked = world.record.length;
     if (moves.length) { ledger.push(...moves); changed = true; }

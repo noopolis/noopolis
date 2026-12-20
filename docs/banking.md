@@ -61,7 +61,8 @@ while installed (*entity component system*, *progressive disclosure*).
 10. **Replay.** Every move is a `bank` entry in the world record (agent, from, to, sum, party); a wage's agent is the
    till. The opening accounts include each payroll till.
    `replayAccounts(opening, record)` rebuilds every account from the record alone with the same `accountChange`,
-   and refuses a record that breaks the rules.
+   and refuses a record that breaks the rules. Replay starts after the record's `opening` entry when it has one
+   (`afterOpening`), for every caller, so moves already in the opening's balances are never counted twice.
    A sale into a place's till is also a payment (`noopolis.payment.v1`, `bundles/payments.ts`): its `bank` entry carries
    a `payment` id (`pay-<n>`, the run's n-th payment, stable under replay), the `place`, the `item` and both sides after
    it (`sellerBalance`, `buyerBalance`, `buyerOwed` on credit). `paymentsOf` reads only those entries, never presence or
@@ -70,9 +71,10 @@ while installed (*entity component system*, *progressive disclosure*).
    the run began with (`source` `design`, or `legacy` for a save made before openings were recorded). A legacy opening
    says what that save held: `prior: "holdings"` (balances only, no receipt made up for them) or `prior: "receipts"`
    (its `bank` entries, kept verbatim before the opening, with the sessions that format implied marked `inferred`; the
-   older field stays on disk as saved). `openingOf` reads it and `runProblems` replays the entries after it, so replay
-   holds after the design's balances are edited. Ordinary reload and a cancelled reset keep the run and its logical id
-   (saved with the holdings): a saved run restores its opening, sessions and `bank` entries with its tills and holdings
+   older field stays on disk as saved). `openingOf` reads it and `runProblems` replays from it (receipts before it count
+   only for unique ids), so replay holds after the design's balances are edited. Ordinary reload and a cancelled reset
+   keep the run and its logical id (saved with the holdings, written on the first open of a save that had none, even
+   while paused): a saved run restores its opening, sessions and `bank` entries with its tills and holdings
    (`society-wallets.ts`), so the receipts always explain the balances. A confirmed reset discards the run's money
    and saved holdings and starts a fresh run of the same design: no receipts carry over and payroll pays no wage for
    the clock going back, and the run gets a new id. The page reads payments with `readPayments` (worker op `payments`,
