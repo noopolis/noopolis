@@ -83,6 +83,7 @@ describe.skipIf(!driver)("V33 What if in arm A", () => {
       const first = await run();
       facts["first"] = first;
       assert.match(first.primary, /^Passers-by · \d\d:\d\d to \d\d:\d\d\nA: 0 passers-by\nB: 0 passers-by$/, "a measured zero at the café");
+      assert.match(first.headline, /^3 on shift instead of 2, 1 more entry at Brewed Awakening/, "the headline reads arm A, which has the change, against B");
       assert.match(first.tabs, /^Both\nA · (?!As it is).+\nB · As it is$/, "arm A carries the change");
       await shoot(page, "arm-a-result", facts);
       assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if result AA");

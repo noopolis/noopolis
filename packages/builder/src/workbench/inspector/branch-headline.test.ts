@@ -77,3 +77,11 @@ test("a wage only B paid is named even when sales match", () => {
 test("a cut window names the session's last tick and its clock, never the day's end", () => {
   assert.equal(cutText({ at: 60, window: 60 }, 425, 1 / 12), "The window asked for ran past the end of this run's session, so both arms compare only to tick 119 (07:09), the session's last tick.");
 });
+
+test("with the change in arm A, the sentence reads arm A against B as it is", () => {
+  const staff = (n: number) => [{ minute: 480, staff: Array.from({ length: n }, (_, i) => "s" + i) }];
+  const extra: BranchComparison = { ...same(61), identical: false, a: { ...arm, entries: 8, staffing: staff(3) }, b: { ...arm, entries: 7, staffing: staff(2) } };
+  assert.equal(branchHeadline(extra, "Brewed Awakening", undefined, undefined, undefined, "A"), "3 on shift instead of 2, 1 more entry at Brewed Awakening in this run.");
+  assert.equal(branchHeadline(extra, "Brewed Awakening"), "2 on shift instead of 3, 1 fewer entry at Brewed Awakening in this run.", "B changed reads B against A");
+  assert.match(branchHeadline(same(61), "Cafe", money([2, 6], [1, 3]), credit, undefined, "A"), /^The same movement in both arms, but A settled 2 sales for 6 against B's 1 sale for 3 at Cafe in this run\.$/);
+});

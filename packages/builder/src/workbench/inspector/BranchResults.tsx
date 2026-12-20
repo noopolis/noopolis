@@ -117,7 +117,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
         ))}
       </div>
-      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, change, perTick === undefined ? undefined : lateStart(result.plan, c.a.fromMinute, perTick))}</h3>
+      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, change, perTick === undefined ? undefined : lateStart(result.plan, c.a.fromMinute, perTick), changed)}</h3>
       <CountedFirst trial={first} counted={counted} at={result.plan.at} place={team.id} />
       <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
         {coverageText(result.plan, c)}

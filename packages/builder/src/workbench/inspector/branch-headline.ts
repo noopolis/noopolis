@@ -22,8 +22,12 @@ export function lateStart(plan: Pick<BranchPlan, "at" | "window" | "change">, fr
 }
 
 /** The opening sentence. `change` is the first difference the result lists (the same answer, so they agree); `late`
- *  is when the change starts if that is past the window. Equality is said only when no difference was recorded. */
-export function branchHeadline(c: BranchComparison, place: string, money?: SalesComparison, change?: FirstChange, late?: number): string {
+ *  is when the change starts if that is past the window. Equality is said only when no difference was recorded. The
+ *  sentence reads the changed arm against the one as it is, whichever arm `changed` names. */
+export function branchHeadline(arms: BranchComparison, place: string, paid?: SalesComparison, change?: FirstChange, late?: number, changed: "A" | "B" = "B"): string {
+  const flip = changed === "A", c = flip ? { ...arms, a: arms.b, b: arms.a } : arms, sameArm = changed === "A" ? "B" : "A";
+  const swap = <T>(pair: { a: T; b: T }): { a: T; b: T } => (flip ? { a: pair.b, b: pair.a } : pair);
+  const money = paid && flip ? { ...paid, place: swap(paid.place), city: swap(paid.city) } : paid;
   if (!c.coverage.complete) return "Incomplete: the arms did not reach the end of the window, so no conclusion is drawn.";
   const settled = money && !money.faults.length ? money : undefined;
   const moneyDiffers = !!settled && (settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum
@@ -46,7 +50,7 @@ export function branchHeadline(c: BranchComparison, place: string, money?: Sales
   if (!c.identical && !moneyDiffers && staffA === staffB && !moved && !visitors && from !== undefined) parts.push("but the arms first differ in the city at " + clock(from));
   if (moneyDiffers && settled) {
     const where = settled.place.a.count !== settled.place.b.count || settled.place.a.sum !== settled.place.b.sum ? settled.place : settled.city;
-    parts.push((c.identical ? "but B settled " : "B settled ") + sales(where.b) + " against A's " + sales(where.a) + (where === settled.place ? " at " + place : " in the city"));
+    parts.push((c.identical ? "but " : "") + changed + " settled " + sales(where.b) + " against " + sameArm + "'s " + sales(where.a) + (where === settled.place ? " at " + place : " in the city"));
   }
   const text = parts.join(", ");
   return text.charAt(0).toUpperCase() + text.slice(1) + " in this run.";
