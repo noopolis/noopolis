@@ -2,7 +2,7 @@
 // a payment id, the place, what was bought and both sides' standing after it. Only those entries are payments: nothing
 // here reads presence, needs or budgets, so a payment is always one the world settled. Pure, for the run, the page and
 // the replay alike.
-import { accountChange, afterOpening, replayAccounts, tillOf, type Account } from "./bank.ts";
+import { accountChange, openingAt, replayAccounts, tillOf, type Account } from "./bank.ts";
 
 /** The record of `noopolis.payment.v1` payments, as the world writes them and every reader parses them. */
 export const PAYMENT_RECORD = "noopolis.payment.v1";
@@ -107,10 +107,11 @@ export const paymentCount = (record: readonly RecordEntry[]): number => record.r
 export function paymentProblems(opening: ReadonlyMap<string, Account>, record: readonly RecordEntry[]): string[] {
   const problems: string[] = [], seen = new Set<string>(), accounts = new Map([...opening].map(([id, account]) => [id, { ...account }]));
   // Receipts before the record's opening entry are in its balances already: their ids count, their moves do not.
-  const replayed = new Set(afterOpening(record));
-  for (const entry of record) {
+  // By position, never by object: a record may hold the same receipt object twice, once on each side of the opening.
+  const opened = openingAt(record);
+  for (const [at, entry] of record.entries()) {
     if (entry.kind !== "bank") continue;
-    if (!replayed.has(entry)) {
+    if (at < opened) {
       const prior = paymentOf(entry);
       if (prior && seen.has(prior.id)) problems.push("payment " + prior.id + " recorded twice");
       if (prior) seen.add(prior.id);

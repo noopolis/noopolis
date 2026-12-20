@@ -37,6 +37,17 @@ describe("payments", () => {
     assert.deepEqual(runProblems(record), []);
   });
 
+  test("names a duplicate receipt by where it sits, the same object or a copy, and never blames the sale between", () => {
+    const opening = { kind: "opening", tick: 42, source: "legacy", prior: "receipts", accounts: { ana: { balance: 46, owed: 0, limit: 100 }, "place:cafe": { balance: 4, owed: 0, limit: 0 } } };
+    const second = { ...sale, payment: "pay-2", sellerBalance: 8, buyerBalance: 42 }, record = [sale, opening, second];
+    // The receipt before the opening appears again after it: that copy moves money again, the one before it does not.
+    const twice = ["payment pay-1 recorded twice", "pay-1: till holds 12, payment says 4", "pay-1: buyer holds 38, payment says 46"];
+    assert.deepEqual(runProblems([...record, sale]), twice, "the same object");
+    assert.deepEqual(runProblems([...record, { ...sale }]), twice, "a copy");
+    assert.deepEqual(runProblems(JSON.parse(JSON.stringify([...record, sale]))), twice, "read back from JSON");
+    assert.deepEqual(runProblems([sale, opening, { ...second, sellerBalance: 99 }]), ["pay-2: till holds 8, payment says 99"]);
+  });
+
   test("reads a run's opening from its record, never from the design", () => {
     const record = [{ kind: "opening", tick: 0, source: "legacy", accounts: { ana: { balance: 50, owed: 0, limit: 0 }, bad: { balance: "x" } } }, sale];
     assert.deepEqual([...openingOf(record)?.accounts ?? []], [["ana", { balance: 50, owed: 0, limit: 0 }]]);
