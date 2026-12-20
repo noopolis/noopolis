@@ -14,6 +14,12 @@ export function walkNodePositions(nodes: unknown): number[] | undefined {
   return out;
 }
 
+/** Heights (y, metres) of the navigation nodes, one number a node in `walkNodePositions` order; NaN where a node has none. */
+export function walkNodeHeights(nodes: unknown): number[] | undefined {
+  if (!Array.isArray(nodes) || nodes.length === 0) return undefined;
+  return nodes.map((node) => (Array.isArray(node) && typeof node[1] === "number" ? node[1] : NaN));
+}
+
 /** Rows of from x, from z, to x, to z, walkers for every link someone walks on this tick. */
 export function walkLinkRows(flows: FlowSample | undefined, nodes: readonly number[] | undefined): number[] | undefined {
   if (!flows?.byLink || !nodes) return undefined;

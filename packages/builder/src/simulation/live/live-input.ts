@@ -3,7 +3,7 @@ import type { FleetWorld } from "./live-fleet.ts";
 import { parseProjectWorld, referencedWorldFiles, roadSections, simfileAgentIds, stripComposedWorld, tickMinutes } from "@noopolis/model";
 import type { ProjectFiles, SimActor, SimClock, SimCohort, SimGroup, SimNavigation } from "@noopolis/model";
 import type { SessionGroupMeta, SessionInput, SessionSettings } from "./live-types.ts";
-import { walkNodePositions } from "./live-walk-links.ts";
+import { walkNodeHeights, walkNodePositions } from "./live-walk-links.ts";
 
 export { referencedWorldFiles };
 
@@ -94,7 +94,7 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
     spots: Object.fromEntries(Object.entries(nav.foot_places || {}).map(([id, places]) => [id, Object.values(places).map((node) => nav.nodes?.[node])])),
   };
   const minutesPerTick = tickMinutes(parsed.clock);
-  const walkNodes = walkNodePositions(nav?.nodes);
+  const walkNodes = walkNodePositions(nav?.nodes), walkHeights = walkNodeHeights(nav?.nodes);
   const clockSpeed = typeof parsed.clock.speed === "number" && Number.isFinite(parsed.clock.speed) && parsed.clock.speed > 0
     ? parsed.clock.speed
     : undefined;
@@ -136,6 +136,7 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
     ...(pedestrianClearance && { physicalWalk: true, pedestrianClearance }),
     ...(parsed.navigation && { roadSections: roadSections(parsed.navigation), roadChanges: parsed.navigation.changes ?? [] }),
     ...(walkNodes && { walkNodes }),
+    ...(walkHeights && { walkHeights }),
     ...(bodySizes && { bodySizes }),
     ...(Object.keys(transitStops).length > 0 && { transitStops }),
     ...(Object.keys(terminals).length > 0 && { terminals }),

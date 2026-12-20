@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { passersBy } from "./branch-passing.ts";
-import { layoutDoor, PASS_RADIUS, traceArm } from "./branch-trace.ts";
+import { layoutDoor, LEVEL_GAP, PASS_RADIUS, traceArm } from "./branch-trace.ts";
 import type { FrameAgent, LiveStep } from "./live-types.ts";
 
 const DOOR = [10, 0, 10];
@@ -13,7 +13,7 @@ const at = (tick: number, agents: FrameAgent[], arrived: string[] = []): LiveSte
   events: arrived.map((actor) => ({ kind: "presence.arrived", actor, target: "cafe", payload: { tick } })), actions: [], messages: [], actResults: [], done: false });
 const out = (id: string, x: number, extra: Partial<FrameAgent> = {}): FrameAgent => ({ id, at: [x, 0, 10, 0], ...extra });
 
-function run(steps: LiveStep[], door?: [number, number]) {
+function run(steps: LiveStep[], door?: [number, number, number]) {
   const trace = traceArm({ place: "cafe", staff: new Set(["barista"]), from: 2, tickMinutes: 1, ...(door && { door }) });
   for (const step of steps) trace.add(step);
   return trace.trace();
@@ -53,15 +53,38 @@ test("before anyone has entered, passing is not measured rather than read as non
   assert.deepEqual(passersBy(late, late.arrivals, 2, 4), { measured: false, reason: "its door was first seen at tick 3, after the span starts" });
 });
 
-test("a layout door is known from the first tick, compared on the ground plan, and only people on foot pass it", () => {
-  assert.deepEqual(layoutDoor({ places: { cafe: { at: 1 } }, walkNodes: [0, 0, 10, 10] }, "cafe"), [10, 10]);
-  assert.equal(layoutDoor({ places: { cafe: { label: "Cafe" } }, walkNodes: [0, 0] }, "cafe"), undefined, "a place with no walk node has no layout door");
+test("a layout door is the walk node at its own height, known from the first tick, and only people on foot pass it", () => {
+  const nodes = { walkNodes: [0, 0, 10, 10], walkHeights: [0.3, 86] };
+  assert.deepEqual(layoutDoor({ places: { cafe: { at: 1 } }, ...nodes }, "cafe"), [10, 86, 10], "x, height, z");
+  assert.equal(layoutDoor({ places: { cafe: { label: "Cafe" } }, ...nodes }, "cafe"), undefined, "a place with no walk node has no layout door");
+  assert.equal(layoutDoor({ places: { cafe: { at: 1 } }, walkNodes: [0, 0, 10, 10] }, "cafe"), undefined, "a layout without heights gives no door");
+  assert.equal(layoutDoor({ places: { cafe: { at: 1 } }, walkNodes: [0, 0, 10, 10], walkHeights: [0, NaN] }, "cafe"), undefined, "nor a node without one");
   const t = run([
     at(0, [out("early", 10)]),
     at(1, [out("early", 10)]),
-    at(2, [out("walker", 10), { ...out("driver", 10), mode: "car" }, { ...out("rider", 10), vehicleId: "bus-1" }, { id: "upstairs", at: [10, 86, 10, 0] }]),
-  ], [10, 10]);
-  assert.deepEqual(t.door, { tick: 0, points: [[10, 10]], source: "layout" });
-  assert.deepEqual(passersBy(t, t.arrivals, 2, 3), { measured: true, passers: ["upstairs", "walker"], entrants: [], doors: 1, door: "layout" },
-    "nobody entered, yet the door is known; cars and riders do not pass on foot; height is not compared on the ground plan");
+    at(2, [out("walker", 10), { ...out("driver", 10), mode: "car" }, { ...out("rider", 10), vehicleId: "bus-1" }]),
+  ], [10, 0, 10]);
+  assert.deepEqual(t.door, { tick: 0, points: [[10, 0, 10]], source: "layout" });
+  assert.deepEqual(passersBy(t, t.arrivals, 2, 3), { measured: true, passers: ["walker"], entrants: [], doors: 1, door: "layout" }, "nobody entered, yet the door is known; cars and riders do not pass on foot");
+});
+
+test("a raised door counts walkers on its own level and never those a floor above or below it", () => {
+  const up = (id: string, x: number, y: number): FrameAgent => ({ id, at: [x, y, 10, 0] });
+  const t = run([at(0, []), at(1, []), at(2, [up("terrace", 12, 86), up("street", 10, 0.3), up("lift-top", 10, 86 + 84.243), up("stairs", 10, 86 - LEVEL_GAP - 1)])], [10, 86, 10]);
+  assert.deepEqual(passersBy(t, t.arrivals, 2, 3), { measured: true, passers: ["terrace"], entrants: [], doors: 1, door: "layout" }, "same level only");
+});
+
+test("the door's reach ends at PASS_RADIUS along the ground and LEVEL_GAP in height, both inclusive", () => {
+  const pose = (id: string, dx: number, dy: number): FrameAgent => ({ id, at: [10 + dx, 5 + dy, 10, 0] });
+  const t = run([at(0, []), at(1, []), at(2, [pose("edge", PASS_RADIUS, 0), pose("beyond", PASS_RADIUS + 0.01, 0), pose("top", 0, LEVEL_GAP), pose("over", 0, LEVEL_GAP + 0.01),
+    pose("under", 0, -LEVEL_GAP), pose("below", 0, -LEVEL_GAP - 0.01), pose("corner", PASS_RADIUS, LEVEL_GAP)])], [10, 5, 10]);
+  assert.deepEqual(passersBy(t, t.arrivals, 2, 3), { measured: true, passers: ["corner", "edge", "top", "under"], entrants: [], doors: 1, door: "layout" });
+});
+
+test("a pose without a height never counts, and a door learned from entrants keeps their level too", () => {
+  const blind = run([at(0, []), at(1, []), at(2, [{ id: "flat", at: [10, NaN, 10, 0] }])], [10, 0, 10]);
+  assert.deepEqual(passersBy(blind, blind.arrivals, 2, 3), { measured: true, passers: [], entrants: [], doors: 1, door: "layout" });
+  const learned = run([at(0, [out("first", 10, { to: "cafe" })]), at(1, [{ id: "first", place: "cafe" }], ["first"]), at(2, [{ id: "above", at: [10, 86, 10, 0] }, out("beside", 12)])]);
+  assert.deepEqual(learned.door, { tick: 1, points: [DOOR], source: "entrants" });
+  assert.deepEqual(passersBy(learned, learned.arrivals, 2, 3), { measured: true, passers: ["beside"], entrants: [], doors: 1, door: "entrants" });
 });

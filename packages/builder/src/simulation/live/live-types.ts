@@ -364,6 +364,8 @@ export interface SessionInput {
   roadChanges?: unknown[];
   /** Navigation node ground positions (x, z per node) to place each frame's walk links. */
   walkNodes?: number[];
+  /** Each navigation node's height (y, metres), in `walkNodes` order: where a door stands above the street. */
+  walkHeights?: number[];
   bodySizes?: Record<string, unknown>;
   transitStops?: Record<string, Record<string, string>>;
   minutesPerTick?: number;

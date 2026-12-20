@@ -1,9 +1,10 @@
-// Passers-by at a What if place, from each arm's own walking record: a person outdoors who came within PASS_RADIUS of
-// the place's door, while neither heading to it nor leaving it, and who did not enter it over the same ticks. Staff are
-// left out. Each person counts once however often they pass, and an entrant is never a passer-by, so the two never
-// overlap. Only people on foot count. The door is the place's walk node in the compiled layout; a layout without one
-// falls back to where entrants last stood outdoors before stepping in, and until someone has entered, passing is not
-// measured, and the result says so rather than reading zero.
+// Passers-by at a What if place, from each arm's own walking record: a person outdoors at the place's door (within
+// PASS_RADIUS along the ground and LEVEL_GAP in height, so never a floor above or below it), while neither heading to
+// it nor leaving it, and who did not enter it over the same ticks. Staff are left out. Each person counts once however
+// often they pass, and an entrant is never a passer-by, so the two never overlap. Only people on foot count. The door
+// is the place's walk node in the compiled layout, at its height; a layout without one falls back to where entrants
+// last stood outdoors before stepping in, and until someone has entered, passing is not measured, and the result says
+// so rather than reading zero.
 import type { ArmTrace } from "./branch-trace.ts";
 
 /** What an arm keeps for passing, clipped to the ticks both arms reached. */

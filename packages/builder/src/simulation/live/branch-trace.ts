@@ -49,30 +49,39 @@ export interface ArmTrace {
   transmissions: SimEvent[];
   /** What the arm settled in money, when the page asked for it; absent means not measured. */
   sales?: ArmSales;
-  /** Where the place's door stands. From the compiled layout when it has one: the walk node the place is bound to (x, z),
-   *  known from tick 0. Otherwise learned from the run: each entrant's last outdoor pose before they stepped in (x, y, z),
+  /** Where the place's door stands, (x, y, z) in metres. From the compiled layout when it has one: the walk node the place
+   *  is bound to, known from tick 0. Otherwise learned from the run: each entrant's last outdoor pose before they stepped in (x, y, z),
    *  and the tick it was first known. Absent: neither, so passing cannot be measured. */
   door?: { tick: number; points: number[][]; source: "layout" | "entrants" };
-  /** From `from` on, each tick someone on foot outdoors came within PASS_RADIUS of a door point while neither heading to
+  /** From `from` on, each tick someone on foot outdoors stood at a door point (`atDoor`: PASS_RADIUS along the ground,
+   *  LEVEL_GAP in height) while neither heading to
    *  the place nor leaving it, staff and anyone in a vehicle left out. Whether they entered is read from `arrivals`, so
    *  nobody counts twice. */
   nearDoor: { tick: number; person: string }[];
 }
 
-/** How close to a door point, in world units (metres), counts as walking past it. */
+/** How close to a door point along the ground, in metres, counts as walking past it. */
 export const PASS_RADIUS = 8;
+/** How far above or below a door, in metres, still counts as its level: under a storey, so a walker on the floor above
+ *  or below (a lift landing over a street door, a terrace over a shopfront) never passes it. */
+export const LEVEL_GAP = 2;
 const DOOR_MERGE = 1;
 const distance = (a: readonly number[], b: readonly number[]): number => Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0));
-/** From a door point to a pose: a layout door (x, z) is on the ground plan, so only x and z count. */
-const fromDoor = (point: readonly number[], pose: readonly number[]): number =>
-  point.length === 2 ? Math.hypot((point[0] ?? 0) - (pose[0] ?? 0), (point[1] ?? 0) - (pose[2] ?? 0)) : distance(point, pose);
+/** Whether a pose (x, y, z, heading) is at a door point (x, y, z): within PASS_RADIUS on the ground and LEVEL_GAP in
+ *  height. A pose or point with no finite height is never at the door. */
+export const atDoor = (point: readonly number[], pose: readonly number[]): boolean => {
+  const [px = NaN, py = NaN, pz = NaN] = point, [x = NaN, y = NaN, z = NaN] = pose;
+  return Math.hypot(px - x, pz - z) <= PASS_RADIUS && Math.abs(py - y) <= LEVEL_GAP;
+};
 const onFoot = (agent: { mode?: string | undefined; vehicleId?: string | undefined }): boolean => (agent.mode === undefined || agent.mode === "walk") && agent.vehicleId === undefined;
 
-/** The door of `place` in a compiled session: the walk node it is bound to, as (x, z); undefined when it has none. */
-export function layoutDoor(input: { places?: Record<string, unknown>; walkNodes?: number[] }, place: string): [number, number] | undefined {
+/** The door of `place` in a compiled session: the walk node it is bound to, as (x, y, z) in metres; undefined when it has
+ *  none or the layout gives that node no height, since a door at an unknown level cannot be told from the floor above. */
+export function layoutDoor(input: { places?: Record<string, unknown>; walkNodes?: number[]; walkHeights?: number[] }, place: string): [number, number, number] | undefined {
   const meta = input.places?.[place], at = meta && typeof meta === "object" && "at" in meta ? meta.at : undefined;
-  const x = typeof at === "number" ? input.walkNodes?.[2 * at] : undefined, z = typeof at === "number" ? input.walkNodes?.[2 * at + 1] : undefined;
-  return x === undefined || z === undefined ? undefined : [x, z];
+  if (typeof at !== "number") return undefined;
+  const x = input.walkNodes?.[2 * at], y = input.walkHeights?.[at], z = input.walkNodes?.[2 * at + 1];
+  return x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite) ? undefined : [x, y, z];
 }
 
 export interface TraceOptions {
@@ -82,8 +91,8 @@ export interface TraceOptions {
   from: number;
   /** Simulated minutes one tick stands for, as the live frame note carries it. */
   tickMinutes?: number;
-  /** The place's door in the compiled layout (`layoutDoor`); absent, it is learned from entrants. */
-  door?: readonly [number, number];
+  /** The place's door in the compiled layout (`layoutDoor`), (x, y, z); absent, it is learned from entrants. */
+  door?: readonly [number, number, number];
 }
 
 const FNV_OFFSET = 0xcbf29ce484222325n, FNV_PRIME = 0x100000001b3n, MASK = 0xffffffffffffffffn;
@@ -121,7 +130,7 @@ export function momentDigest(frame: { tick: number; agents: readonly { id: strin
 export function traceArm(options: TraceOptions): { add(step: LiveStep): void; trace(): ArmTrace } {
   const { place, staff, from, tickMinutes, door } = options;
   const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [], nearDoor: [],
-    ...(door && { door: { tick: 0, points: [[door[0], door[1]]], source: "layout" as const } }) };
+    ...(door && { door: { tick: 0, points: [[...door]], source: "layout" as const } }) };
   // Each person's last pose outdoors, so an arrival shows where the door they came through stands.
   const outdoors = new Map<string, readonly number[]>();
   return {
@@ -151,7 +160,7 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
       for (const agent of step.frame.agents) {
         if (agent.place !== undefined || !agent.at) continue;
         if (tick >= from && points && onFoot(agent) && !staff.has(agent.id) && !inPlace(agent.to, place) && !inPlace(agent.from, place)
-          && [agent.at, ...agent.trail ?? []].some((pose) => points.some((point) => fromDoor(point, pose) <= PASS_RADIUS))) out.nearDoor.push({ tick, person: agent.id });
+          && [agent.at, ...agent.trail ?? []].some((pose) => points.some((point) => atDoor(point, pose)))) out.nearDoor.push({ tick, person: agent.id });
         outdoors.set(agent.id, agent.at);
       }
       if (tick < from) return;
