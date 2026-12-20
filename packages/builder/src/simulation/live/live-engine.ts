@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import { enginePayload, loadEnginePayload, type EnginePayload } from "#engine-payload";
+import { importSource } from "./module-script.ts";
 import { RIDE_EVENTS } from "./live-stop-flows.ts";
 import type { SessionInput } from "./live-types.ts";
 
@@ -37,6 +38,8 @@ async function unpacked(base64: string): Promise<string> {
   return new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).text();
 }
 export const engineModule = (): string => engineSource() + payload().moduleFooter;
+/** The loaded engine as a module of its own, on this page or worker (a page opened from a file included). */
+export const importEngine = async <T>(): Promise<T> => await importSource(engineModule()) as T;
 
 const SEEK_WORKER_SHIM = `\n;(() => {
   if (self.__noopolisSeek === "v2") return;

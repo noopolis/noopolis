@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  allowLink, compileSession, declineLink, deliverySteps, engineModule, incomingLink, linkPlan, loadEngine, parseLinks, revokeLink, sessionKey,
+  allowLink, compileSession, declineLink, deliverySteps, importEngine, incomingLink, linkPlan, loadEngine, parseLinks, revokeLink, sessionKey,
   spannedInputSteps, withLink, withLinkState, type LinkDelivery, type LinkEvery, type LinkReceipt, type LinkSpan, type SessionInput, type PreparedInput, type WeatherEngine, type WorldLink, type WorldLinks,
 } from "../../simulation/live/index.ts";
 import { linkWorlds } from "./link-worlds.ts";
@@ -67,9 +67,7 @@ export function useIncomingLink(target: string): string {
 let engine: Promise<WeatherEngine> | undefined;
 async function weatherEngine(): Promise<WeatherEngine> {
   await loadEngine();
-  const url = URL.createObjectURL(new Blob([engineModule()], { type: "text/javascript" }));
-  const loaded: WeatherEngine = await import(/* @vite-ignore */ url);
-  return loaded;
+  return importEngine<WeatherEngine>();
 }
 
 // Each receiving world's minutes a tick and clock start, from the session that took its link in, so its receipts read

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
 import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
+import { classicWorker } from "./offline-workers.ts";
 import { routePage, withShell } from "./vite-shell.ts";
 
 const assetType: Record<string, string> = { ".webp": "image/webp", ".woff2": "font/woff2" };
@@ -60,24 +61,15 @@ const offlineShells = (html: string): string => {
 };
 
 // Vite fills in each dynamic import's preload list per chunk; in the inlined output nothing is left to preload.
-// A module worker's file becomes a blob made from its code, since the offline file has no files beside it, and so
-// does each chunk the worker imports (the Amsterdam map). The split output, built first, wrote them to assets/.
+// A worker's file becomes a blob made from its code, since the offline file has no files beside it. The split output,
+// built first, wrote it and the chunks it imports to assets/.
 const workerUrl = /new URL\(""\+new URL\("[^"]*?([^/"]+-worker-[^"/]+\.js)",import\.meta\.url\)\.href,import\.meta\.url\)/g;
-const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
 const jsonAssetUrl = /new URL\("[^"]+\.json",import\.meta\.url\)\.href/g;
 // Any other asset a chunk names by URL (a character model) stays a file beside the page. A blob module's
 // import.meta.url is no base for a relative URL, so the URL resolves against the page, which sits above assets/.
 const fileAssetUrl = /new URL\("((?![a-z][a-z0-9+.-]*:)[^"]+)",import\.meta\.url\)/g;
-// A page opened from a file has an opaque origin, where Chrome starts no module worker from a blob and imports no
-// blob module into a worker. A worker that imports no chunk therefore runs as a classic script: its only module
-// feature, import.meta.url, becomes its own (blob) location, and the page starts it without `type: "module"`.
+// Every offline worker starts as a classic script (offline-workers.ts), so the page starts it without `type: "module"`.
 const workerCall = /globalThis\.__noopolisWorker\(("[^"]+")\),\{type:"module",?/g;
-export function classicWorker(source: string): string {
-  const classic = source.replaceAll("import.meta.url", "self.location.href");
-  if (classic.includes("import.meta")) throw Error("An offline worker reads import.meta beyond its URL.");
-  return classic;
-}
-const blobUrl = (code: string): string => "URL.createObjectURL(new Blob([" + JSON.stringify(code) + "],{type:\"text/javascript\"}))";
 // The browser model engines (named by ENGINE_CHUNKS in vite.config.ts) are not inlined: a browser model needs the
 // network to download anyway, so the offline file imports the same pinned versions from jsDelivr when one is used.
 export const ENGINE_CHUNKS: Readonly<Record<string, string>> = { "engine-webllm": "@mlc-ai/web-llm", "engine-transformers": "@huggingface/transformers" };
@@ -94,27 +86,19 @@ const scriptTag = (id: string, code: string): string =>
   '<script type="text/plain" id="' + id + '">' + asciiScript(code).replace(/<\/script/gi, "<\\/script") + "</script>\n";
 
 async function offlineScripts(bundle: Bundle): Promise<string> {
-  const workers = new Map<string, string>(), classic = new Set<string>();
+  const workers = new Map<string, string>();
   const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
   const entry = chunks.find((file) => file.isEntry);
   if (!entry) throw Error("Missing the entry script in the build.");
   const tags: string[] = [], modules: Record<string, string> = {};
   for (const chunk of chunks) {
     const dir = path.posix.dirname(chunk.fileName);
-    const read = (name: string): string => text(bundle[path.posix.join(dir, name)], name);
+    const read = (name: string): string => text(bundle[path.posix.join(dir, name)], name).replace(jsonAssetUrl, '""');
     let code = text(chunk, chunk.fileName).replaceAll("__VITE_PRELOAD__", "void 0").replace(jsonAssetUrl, '""');
-    for (const [, name = ""] of code.matchAll(workerUrl)) {
-      if (workers.has(name)) continue;
-      const source = read(name).replace(jsonAssetUrl, '""'), dependencies = new Map<string, string>();
-      for (const [, dependency = ""] of source.matchAll(chunkImport)) {
-        const url = await engineUrl(dependency);
-        dependencies.set(dependency, url ? 'import("' + url + '")' : "import(" + blobUrl(read(dependency)) + ")");
-      }
-      if (!dependencies.size) classic.add(name);
-      workers.set(name, dependencies.size ? source.replace(chunkImport, (_, dependency: string) => dependencies.get(dependency)!) : classicWorker(source));
-    }
+    for (const [, name = ""] of code.matchAll(workerUrl))
+      if (!workers.has(name)) workers.set(name, await classicWorker(read(name), name, read, engineUrl));
     code = code.replace(workerUrl, (_, name: string) => "globalThis.__noopolisWorker(" + JSON.stringify(name) + ")")
-      .replace(workerCall, (call: string, name: string) => classic.has(JSON.parse(name) as string) ? "globalThis.__noopolisWorker(" + name + "),{" : call)
+      .replace(workerCall, (_, name: string) => "globalThis.__noopolisWorker(" + name + "),{")
       .replace(fileAssetUrl, (_, name: string) => "new URL(" + JSON.stringify("./" + path.posix.join(dir, name)) + ",location.href)");
     for (const dep of new Set([...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])])) {
       const relative = path.posix.relative(dir, dep);
