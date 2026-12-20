@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { pointInRing, type Point2 } from "../../../shared/layout/index.ts";
 import { around, contains, holds, inset, overlaps } from "./ancient-garden-geometry.ts";
 import { planGarden } from "./ancient-garden-layout.ts";
-import type { GardenPlan, Rect } from "./ancient-garden-types.ts";
+import type { GardenInput, GardenPlan, Rect } from "./ancient-garden-types.ts";
 import { cityMap } from "./city-map-data.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { gardenInput, gardenSpaces, GOLDEN_CUPIDS, RENDERED_GARDEN_HOUSES } from "./pompeii-garden-houses.ts";
@@ -192,4 +192,48 @@ test("two other documented houses get different layouts, and only the pilot hous
     basins: g.basins.map((x) => ({ id: x.id, rect: x.rect, basis: x.provenance.basis })), pieces: g.pieces.map((p) => ({ id: p.id, kind: p.kind, mount: p.mount, at: p.at, basis: p.provenance.basis })),
     apron: g.apron && { rect: g.apron.rect, basis: g.apron.provenance.basis },
   }))])), null, 1));
+});
+
+test("V1 variation on one court: documented houses differ by their own inputs, not only by court size", () => {
+  const court: GardenInput["court"] = [-6, 6, -7, 7];
+  const ring: GardenInput["ring"] = [[-8, -9], [8, -9], [8, 9], [-8, 9]];
+  const sig = (g: GardenPlan): string => JSON.stringify([
+    g.beds.map((b) => [b.shape, b.row, b.rect.map((v) => Math.round(v * 10))]),
+    g.plants.map((p) => [p.species, p.at.map((v) => Math.round(v * 10))]),
+    g.pieces.map((p) => p.id),
+    g.basins.map((b) => b.rect.map((v) => Math.round(v * 10))),
+  ]);
+  const normalised = (plotId: string, room: string): GardenPlan => {
+    const plan = houseById(plotId), space = gardenSpaces(plan).find((s) => s.room.id === room || s.room.use === room);
+    assert.ok(space, plotId + "/" + room);
+    return planGarden({ ...gardenInput(plan, space), court, ring, doors: [] });
+  };
+  const set: Record<string, GardenPlan> = {
+    cupids: normalised(GOLDEN_CUPIDS, "f"), vettii: normalised("r6-i15-p1", "l"), faun36: normalised("r6-i12-p2", "36"),
+    faun39: normalised("r6-i12-p2", "39"), ceii: normalised("r1-i6-p15", "h"),
+  };
+  const sigs = Object.entries(set).map(([k, g]) => [k, sig(g)] as const);
+  assert.equal(new Set(sigs.map(([, s]) => s)).size, sigs.length, "layouts on an identical court: " + sigs.map(([k]) => k).join(","));
+  const cupids = gardenInput(houseById(GOLDEN_CUPIDS), gardenSpaces(houseById(GOLDEN_CUPIDS))[0]!);
+  const base: GardenInput = { ...cupids, court, ring, doors: [] };
+  assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, wealth: "modest" })), "wealth matters");
+  assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, mode: "production" })), "use matters");
+  assert.notEqual(sig(planGarden(base)), sig(planGarden({ ...base, features: [] })), "attested features matter");
+  assert.notEqual(sig(planGarden({ ...base, features: [] })), sig(planGarden({ ...base, features: [], seed: "another-house" })), "the house seed matters");
+});
+
+test("V2 overlap: a peristyle and a garden room whose openings overlap yield one garden space", () => {
+  const plan = houseById(GOLDEN_CUPIDS), f = plan.rooms.find((r) => r.id === "f")!;
+  const twin = { ...f, id: "zz", use: "garden" as const };
+  const clone = { ...plan, rooms: [...plan.rooms, twin] } as PompeiiHouse;
+  const spaces = gardenSpaces(clone).filter((s) => s.room.id === "f" || s.room.id === "zz");
+  assert.equal(spaces.length, 1, "one garden for the overlapping pair");
+});
+
+test("V3 overlap: the dropped room of an overlapping pair draws no base planting under the new garden", () => {
+  const plan = houseById(GOLDEN_CUPIDS), f = plan.rooms.find((r) => r.id === "f")!;
+  const clone = { ...plan, rooms: [...plan.rooms, { ...f, id: "zz", use: "garden" as const }] } as PompeiiHouse;
+  const mesh = pompeiiHouseMesh(clone, true);
+  const lawn = (mesh.owners.get(plan.id + "/zz/court")?.faces ?? []).filter((x) => /rgb\(10[0-9],11[0-9],6[0-9]\)|#647340|#65733e/i.test(x.paint.css));
+  assert.equal(lawn.length, 0, "no base lawn from the dropped room (" + lawn.length + " faces)");
 });

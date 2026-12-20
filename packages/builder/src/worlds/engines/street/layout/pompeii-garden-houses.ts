@@ -61,9 +61,8 @@ export const GARDEN_SPECS: Readonly<Record<string, Readonly<Record<string, Garde
 
 export interface GardenSpace { room: HouseRoom; opening: Rect; kind: "peristyle" | "garden" }
 
-/** The planted spaces of a plan, one garden per space. A peristyle that holds a nested garden delegates to it, and a
- *  garden whose opening overlaps a larger peristyle or garden opening is dropped, so no ground is planted twice. */
-export function gardenSpaces(plan: PompeiiHouse): GardenSpace[] {
+/** All candidate peristyle and garden rooms with an open court (before overlap deduplication). */
+export function gardenCandidates(plan: PompeiiHouse): GardenSpace[] {
   const nested = new Set<string>();
   for (const outer of plan.rooms) if (outer.use === "peristyle" && outer.holes?.length) {
     for (const r of plan.rooms) if (r !== outer && outer.holes.includes(r.ring)) nested.add(r.id);
@@ -71,9 +70,17 @@ export function gardenSpaces(plan: PompeiiHouse): GardenSpace[] {
   const all: GardenSpace[] = [];
   for (const room of plan.rooms) {
     if (room.use !== "peristyle" && room.use !== "garden") continue;
+    if (room.use === "peristyle" && room.holes?.length) continue;
     const opening = plan.courts[room.id] ?? courtOpening(room);
     if (opening) all.push({ room, opening, kind: room.use === "peristyle" || nested.has(room.id) ? "peristyle" : "garden" });
   }
+  return all;
+}
+
+/** The planted spaces of a plan, one garden per space. A peristyle that holds a nested garden delegates to it, and a
+ *  garden whose opening overlaps a larger peristyle or garden opening is dropped, so no ground is planted twice. */
+export function gardenSpaces(plan: PompeiiHouse): GardenSpace[] {
+  const all = gardenCandidates(plan);
   const size = ({ opening: [l, r, a, b] }: GardenSpace): number => (r - l) * (b - a);
   const kept: GardenSpace[] = [];
   for (const s of [...all].sort((p, q) => size(q) - size(p))) {

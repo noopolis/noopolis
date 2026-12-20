@@ -4,7 +4,7 @@ import type { CitySolids } from "../../../shared/layout/index.ts";
 import { drawGarden } from "./ancient-garden-draw.ts";
 import { planGarden } from "./ancient-garden-layout.ts";
 import type { GardenPlan, Provenance } from "./ancient-garden-types.ts";
-import { gardenInput, gardenSpaces, RENDERED_GARDEN_HOUSES } from "./pompeii-garden-houses.ts";
+import { gardenCandidates, gardenInput, gardenSpaces, RENDERED_GARDEN_HOUSES } from "./pompeii-garden-houses.ts";
 import type { PompeiiHouse } from "./pompeii-house-plan.ts";
 
 const cache = new WeakMap<PompeiiHouse, GardenPlan[]>();
@@ -17,9 +17,9 @@ export function pompeiiGardens(plan: PompeiiHouse): GardenPlan[] {
   return known;
 }
 
-/** Rooms whose base planting the new gardens replace. */
+/** Rooms whose base planting the new gardens replace (including any dropped overlapping room). */
 export function gardenOwnedRooms(plan: PompeiiHouse): ReadonlySet<string> {
-  return RENDERED_GARDEN_HOUSES.has(plan.id) ? new Set(gardenSpaces(plan).map((s) => s.room.id)) : new Set();
+  return RENDERED_GARDEN_HOUSES.has(plan.id) ? new Set(gardenCandidates(plan).map((s) => s.room.id)) : new Set();
 }
 
 export function drawPompeiiGardens(m: CitySolids, plan: PompeiiHouse): void {
