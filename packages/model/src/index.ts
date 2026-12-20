@@ -46,6 +46,7 @@ export * from "./project/rooms.ts";
 export * from "./project/chat-rooms.ts";
 export * from "./project/day-parts.ts";
 export * from "./agora/index.ts";
+export * from "./forecast/index.ts";
 export * from "./moltnet/index.ts";
 export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
