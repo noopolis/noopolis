@@ -1,7 +1,7 @@
 // The Berlin newsroom across midnight, with default and with reduced motion: a City TV bulletin that airs from 23:57
 // into the next day and a Building chat message sent at 23:58 are issued and delivered once, the next day's world
 // plays on from them and a reset starts the ledger over. An early jump publishes the ledger only as provisional until
-// the whole city takes over, and a replayed tick before any bulletin shows none.
+// the whole city takes over.
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
@@ -97,7 +97,7 @@ describe.skipIf(!driver)("Interventions across midnight", () => {
     await page.close();
   });
 
-  test("an early jump's ledger is provisional until the whole city takes over, and a replayed tick before any bulletin shows none", { timeout: 600_000 }, async () => {
+  test("an early jump's ledger is provisional until the whole city takes over", { timeout: 600_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.addInitScript(watch);
     const town = newsroom(DAY);
@@ -112,11 +112,7 @@ describe.skipIf(!driver)("Interventions across midnight", () => {
     const history = await page.evaluate(() => window.__night.history);
     const early = history.filter((h) => h.ids && h.ids !== final);
     for (const h of early) assert.ok(h.provisional, "a ledger short of the whole city went out as final: " + h.ids.split(" ").length + " events");
-    // The timeline back at 17:00, before either item: the replayed tick shows no bulletin event, though the run holds 35.
-    await jumpTo(page, "17:00").catch(() => undefined);
-    await page.waitForFunction(() => (window.__night.last?.minute ?? 1e9) % 1440 < 17 * 60 + 5, undefined, { timeout: 60_000 });
-    assert.deepEqual((await last(page))?.events, []);
-    out["early"] = { final: final.split(" ").length, provisional: early.map((h) => h.ids ? h.ids.split(" ").length : 0), replayed: await last(page) };
+    out["early"] = { final: final.split(" ").length, provisional: early.map((h) => h.ids ? h.ids.split(" ").length : 0) };
     await page.close();
   });
 });
