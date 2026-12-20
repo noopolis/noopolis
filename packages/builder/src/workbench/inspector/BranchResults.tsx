@@ -1,9 +1,11 @@
 // A What if branch's results (Design-Board v33 results, changed, worlddiff, trials, lighta, lightb): both arms side by
 // side or one at a time, every figure counted from that arm's run. The history check says whether both arms held the
-// same run up to the moment and whether the control arm repeated arm A; the money rows are BranchMoney's.
+// same run up to the moment and whether the control arm repeated arm A; the money rows are BranchMoney's and
+// each arm's instruments BranchInstruments'.
 import * as React from "react";
 import { clockTime, type Society, type Team } from "@noopolis/model";
 import { Icon, PanelBody } from "@noopolis/ui/react";
+import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
 import { type ArmSummary, type BranchComparison, type BranchResult } from "../../simulation/live/index.ts";
 
@@ -98,6 +100,7 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
       <Row icon="layers" title="Trips across the city" a={trips(c.a.cityGoals)} b={trips(c.b.cityGoals)} tab={tab} />
       <Row icon="clock" title={"Still on the way to " + team.name} a={plural(c.a.unfinished, "person", "people") + " at the end"} b={plural(c.b.unfinished, "person", "people") + " at the end"} tab={tab} />
       <BranchMoney s={s} team={team} result={result} tab={tab} />
+      {first && <BranchInstruments trial={first} team={team} at={result.plan.at} />}
       <button type="button" className="v33-row" aria-expanded={open === "changed"} data-v33-branch="changed" onClick={() => setOpen(open === "changed" ? "" : "changed")}>
         <i><Icon name="people" /></i><span><b>Whose visit changed?</b></span><small className="v33-row-hint">{plural(c.changed.length, "person", "people")}</small>
       </button>

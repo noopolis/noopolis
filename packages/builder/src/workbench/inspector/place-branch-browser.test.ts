@@ -52,6 +52,11 @@ async function fastest(page: Page): Promise<void> {
   await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
   await page.getByRole("button", { name: "Close session panel" }).click();
 }
+/** Goes to one of the setup's three steps. */
+async function step(page: Page, id: "moment" | "arms" | "measure"): Promise<void> {
+  await page.locator(`#inspector [data-v33-branch-step="${id}"]`).click();
+  await page.locator(`#inspector [data-v33-branch-step="${id}"][aria-current="step"]`).waitFor();
+}
 async function openWhatIf(page: Page): Promise<void> {
   await page.locator('[data-v33-tool="find"]').click();
   const find = page.locator(".v33-tool-dock-find");
@@ -100,12 +105,16 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: /^Now/ }).waitFor();
       const moment = await sheet.locator('[data-v33-branch="moment"] b').innerText();
       assert.match(moment, new RegExp("^Now · \\d\\d:\\d\\d · tick " + await liveTick(page) + "$"));
+      assert.equal(await sheet.locator('[data-v33-branch="steps"] small').innerText(), "Step 1 of 3");
+      await step(page, "arms");
       assert.equal(await sheet.locator('[data-v33-branch-kind="staff"]').getAttribute("aria-pressed"), "true");
+      assert.equal(await sheet.locator('[data-v33-branch-kind="message"]').isDisabled(), true, "a message reaches no one in arms that run no minds");
       const worker = await sheet.locator(".v33-branch-field select option:checked").innerText();
       facts["moment"] = moment;
       facts["worker"] = worker;
       facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
       await shoot(page, "setup", facts);
+      await step(page, "measure");
 
       const kept = await savedState(page);
       const started = Date.now();
@@ -158,14 +167,17 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await sheet.locator('[data-v33-place-nav="what-if"]').click();
       await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 20, null, { polling: 100 });
       // While the clock plays there is no moment to branch from.
+      await step(page, "measure");
       const start = sheet.locator('[data-v33-branch="start"]');
-      facts["whilePlaying"] = { moment: await sheet.locator('[data-v33-branch="moment"] b').innerText(), startDisabled: await start.isDisabled() };
+      facts["whilePlaying"] = { summary: await sheet.locator('[data-v33-branch="summary"]').innerText(), startDisabled: await start.isDisabled() };
       assert.equal(await start.isDisabled(), true, "Start waits for a pause");
       await page.getByRole("button", { name: "Pause live simulation" }).click();
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
       const paused = await liveTick(page);
       // The sheet's moment is that very tick once the paused frame is drawn, never one in flight.
+      await step(page, "moment");
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + paused + "$") }).waitFor();
+      await step(page, "measure");
       assert.equal(await start.isDisabled(), false);
       await start.click();
       await sheet.locator('[data-v33-branch="headline"]').waitFor({ timeout: 480_000 });
@@ -197,9 +209,14 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await openWhatIf(page);
       const sheet = page.locator("#inspector");
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + paused + "$") }).waitFor();
+      await shoot(page, "step-moment", facts);
+      await step(page, "arms");
       await sheet.locator('[data-v33-branch-kind="close"]').click();
-      await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "2 hours" }).click();
       facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
+      await shoot(page, "step-arms", facts);
+      await step(page, "measure");
+      await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "2 hours" }).click();
+      await shoot(page, "step-measure", facts);
       const kept = await savedState(page);
       await sheet.locator('[data-v33-branch="start"]').click();
       await sheet.locator('[data-v33-branch="headline"], [data-v33-branch="refused"]').first().waitFor({ timeout: 480_000 });
@@ -213,6 +230,11 @@ describe.skipIf(!driver)("V33 place What if", () => {
       assert.match(note, new RegExp("opened on your run's money at tick " + paused + ", session \\d+, with 503 in Brewed Awakening's till and settled the same 1 sale in this session"), "the run's own till and its receipt");
       const sales = await money.getByRole("group", { name: "Sales at Brewed Awakening" }).innerText();
       assert.match(sales, /A: 1 sale · 3 taken\nB: No sale settled/, "Dev's 08:38 espresso sells only while the café is open");
+      const instruments = sheet.locator('[data-v33-branch="instruments"]');
+      facts["instruments"] = await instruments.innerText();
+      assert.equal(await instruments.getAttribute("data-matched"), "true", "both arms observed the same ticks");
+      assert.equal(await instruments.getByRole("group", { name: "Spending" }).innerText(), "Spending\nA: 1 sale · 3 spent\nB: No sale (measured)", "the fork's receipt is history, not an arm's sale");
+      assert.match(await instruments.getByRole("group", { name: "Spread" }).innerText(), /A: Not measured: no transmission ledger/);
       await shoot(page, "closure", facts);
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
