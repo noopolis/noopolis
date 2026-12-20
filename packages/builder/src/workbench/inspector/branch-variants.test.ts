@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { whatifVariantsKey } from "../shared/index.ts";
 import type { BranchDraft } from "./branch-draft.ts";
-import { checkSave, dropVariant, FULL, MAX_VARIANTS, readVariants, saveVariant, type VariantRef } from "./branch-variants.ts";
+import { checkSave, dropVariant, FULL, MAX_VARIANTS, NO_LOCK, readVariants, saveVariant, withDraftLock, type VariantRef } from "./branch-variants.ts";
 
 type Memory = Pick<Storage, "getItem" | "setItem"> & { writes: number; fail?: boolean };
 const memory = (): Memory => {
@@ -102,4 +102,15 @@ test("the check the confirm button shows is the one the save applies", () => {
   assert.equal(checkSave(kept, "Review 3", two)?.code, "conflict");
   assert.equal(checkSave(kept, "Review 9", { ...two, rev: "other" })?.code, "stale");
   assert.equal(checkSave(kept, "", two)?.code, "name");
+});
+
+test("without a lock the tabs share, no draft is written at all; with one, the write runs while it is held", async () => {
+  const store = filled(2), before = store.getItem(key);
+  assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store)), NO_LOCK, "no navigator.locks in Node");
+  assert.deepEqual(await withDraftLock(() => saveVariant("cafe", "brewed", "Mine", draft(60), 9, store), undefined), NO_LOCK);
+  assert.equal(store.getItem(key), before, "nothing written");
+  let held = false;
+  const locks = { request: (name: string, _options: LockOptions, run: () => unknown) => { assert.equal(name, "noopolis.whatif.variants"); held = true; const out = run(); held = false; return Promise.resolve(out); } } as Pick<LockManager, "request">;
+  assert.equal(await withDraftLock(() => { assert.ok(held, "written inside the lock"); return saveVariant("cafe", "brewed", "Mine", draft(60), 9, store); }, locks as LockManager), undefined);
+  assert.equal(readVariants("cafe", "brewed", store)[0]?.name, "Mine");
 });

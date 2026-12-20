@@ -1,8 +1,8 @@
 // A place's named What if drafts (Design-Board v33 draftaaa to draftccb), kept in this browser beside the open setup.
 // Each record carries a revision, new on every save, so a replacement names the exact record the user chose: one that
 // was edited, or removed and made again under the same name and content, in another tab is a different revision, and
-// the replacement is refused. Every write reads, checks and writes in one step, under a lock tabs share, and checks the
-// stored text again just before writing; rows this code cannot read are written back as they were.
+// the replacement is refused. Every write reads, checks and writes in one step, only while holding the lock all tabs
+// share (Web Locks); a browser without it writes nothing. Rows this code cannot read are written back as they were.
 import { whatifVariantsKey } from "../shared/index.ts";
 import { isRecord, type BranchDraft } from "./branch-draft.ts";
 
@@ -105,8 +105,14 @@ export function dropVariant(projectId: string, place: string, ref: VariantRef, s
     : { code: "stale", message: staleText(kept, ref).replace("nothing was replaced", "nothing was removed").replace(" Choose the draft to replace again.", "") }));
 }
 
-/** Runs `write` while no other tab of this browser writes drafts, where the browser offers a shared lock. */
-export async function withDraftLock<T>(write: () => T): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  return locks ? locks.request(LOCK, () => write()) : write();
+/** Why nothing is written where the browser offers no lock shared by its tabs: two tabs could then each read the same
+ *  drafts and the later write would erase the earlier one, both reporting success. */
+export const NO_LOCK: SaveRefusal = { code: "storage",
+  message: "This browser cannot stop two tabs from saving drafts over each other, so nothing was saved. Your setup and the name you typed stay as they are." };
+
+/** Runs `write` while no other tab of this browser writes drafts. Without a lock the tabs share, it writes nothing and
+ *  returns NO_LOCK. */
+export async function withDraftLock(write: () => SaveRefusal | undefined, locks: LockManager | undefined = typeof navigator === "undefined" ? undefined : navigator.locks): Promise<SaveRefusal | undefined> {
+  if (!locks || typeof locks.request !== "function") return NO_LOCK;
+  return locks.request(LOCK, { mode: "exclusive" }, () => write());
 }
