@@ -7,6 +7,7 @@ import { compareArms, type BranchComparison } from "./branch-compare.ts";
 import { rainFrom } from "./branch-input.ts";
 import { armCredits, MAX_TRIALS, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
+import { passingRecord, type ArmPassingRecord } from "./branch-passing.ts";
 import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput, SimEvent } from "./live-types.ts";
 
@@ -35,6 +36,8 @@ export interface BranchTrial {
   /** Each arm's bulletin events up to the last tick both reached, earlier ones included, so a bulletin sent before the
    *  moment is known as inherited. */
   transmissions: { a: SimEvent[]; b: SimEvent[] };
+  /** Each arm's door and who came near it, for passers-by (branch-passing.ts); absent in fixtures that predate it. */
+  passing?: { a: ArmPassingRecord; b: ArmPassingRecord };
 }
 
 export interface BranchResult {
@@ -121,6 +124,7 @@ export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: 
     const matched = (trace: ArmTrace): ArmReading[] => trace.readings.filter((reading) => reading.tick >= plan.at && reading.tick < end);
     const sent = (trace: ArmTrace): SimEvent[] => trace.transmissions.filter((event) => (event.payload.tick ?? 0) < end);
     trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, readings: { a: matched(a), b: matched(b) }, transmissions: { a: sent(a), b: sent(b) },
+      passing: { a: passingRecord(a, end), b: passingRecord(b, end) },
       ...(sales && { sales: { ...sales, comparison: compareSales(sales.a, sales.b, plan.place) } }) });
   }
   const a = find(0, "A"), again = find(0, "control");

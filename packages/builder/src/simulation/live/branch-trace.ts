@@ -49,7 +49,18 @@ export interface ArmTrace {
   transmissions: SimEvent[];
   /** What the arm settled in money, when the page asked for it; absent means not measured. */
   sales?: ArmSales;
+  /** Where the place's door stands, learned from the run itself: each entrant's last outdoor pose before they stepped in
+   *  (x, y, z), and the tick it was first known. Absent: nobody has entered yet, so passing cannot be measured. */
+  door?: { tick: number; points: number[][] };
+  /** From `from` on, each tick someone outdoors came within PASS_RADIUS of a door point while neither heading to the
+   *  place nor leaving it, staff left out. Whether they entered is read from `arrivals`, so nobody counts twice. */
+  nearDoor: { tick: number; person: string }[];
 }
+
+/** How close to a door point, in world units (metres), counts as walking past it. */
+export const PASS_RADIUS = 8;
+const DOOR_MERGE = 1;
+const distance = (a: readonly number[], b: readonly number[]): number => Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0), (a[2] ?? 0) - (b[2] ?? 0));
 
 export interface TraceOptions {
   place: string;
@@ -94,7 +105,9 @@ export function momentDigest(frame: { tick: number; agents: readonly { id: strin
 
 export function traceArm(options: TraceOptions): { add(step: LiveStep): void; trace(): ArmTrace } {
   const { place, staff, from, tickMinutes } = options;
-  const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [] };
+  const out: ArmTrace = { readings: [], digests: [], minutes: [], arrivals: [], goals: [], cityGoals: [], staffOnShift: [], lines: [], places: [], enRoute: [], transmissions: [], nearDoor: [] };
+  // Each person's last pose outdoors, so an arrival shows where the door they came through stands.
+  const outdoors = new Map<string, readonly number[]>();
   return {
     add(step) {
       const tick = step.frame.tick;
@@ -106,12 +119,24 @@ export function traceArm(options: TraceOptions): { add(step: LiveStep): void; tr
         if (!actor) continue;
         if (event.kind === "presence.arrived" && inPlace(placeOf(event), place)) {
           if (tick > 0) out.arrivals.push({ tick, person: actor, staff: staff.has(actor) });
+          const pose = outdoors.get(actor);
+          if (pose) {
+            out.door ??= { tick, points: [] };
+            if (!out.door.points.some((point) => distance(point, pose) < DOOR_MERGE)) out.door.points.push(pose.slice(0, 3));
+          }
         }
         const outcome = event.kind === "goal.met" ? "met" : event.kind === "goal.late" ? "late" : event.kind === "goal.missed" ? "missed" : undefined;
         if (!outcome) continue;
         const goal = { tick, person: actor, place: placeOf(event), outcome } as const;
         if (inPlace(goal.place, place)) out.goals.push(goal);
         if (tick >= from) out.cityGoals.push(goal);
+      }
+      const points = out.door?.points;
+      for (const agent of step.frame.agents) {
+        if (agent.place !== undefined || !agent.at) continue;
+        if (tick >= from && points && !staff.has(agent.id) && !inPlace(agent.to, place) && !inPlace(agent.from, place)
+          && [agent.at, ...agent.trail ?? []].some((pose) => points.some((point) => distance(point, pose) <= PASS_RADIUS))) out.nearDoor.push({ tick, person: agent.id });
+        outdoors.set(agent.id, agent.at);
       }
       if (tick < from) return;
       if (tick === from) out.moment = momentDigest(step.frame);
