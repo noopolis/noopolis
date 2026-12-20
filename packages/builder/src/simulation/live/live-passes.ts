@@ -85,7 +85,7 @@ export function passOpening(input: SessionInput, tick: number): number {
   const { passTicks, transmissions = [] } = input.settings;
   let start = passStart(tick, input.settings);
   for (let earlier = start; passTicks; start = earlier) {
-    for (const t of transmissions) if (t.tick < start && transmissionReach(t) > start) earlier = Math.min(earlier, passStart(t.tick, input.settings));
+    for (const t of transmissions) if (t.tick < start && transmissionReach(t) >= start) earlier = Math.min(earlier, passStart(t.tick, input.settings));
     if (earlier === start) break;
   }
   return start;

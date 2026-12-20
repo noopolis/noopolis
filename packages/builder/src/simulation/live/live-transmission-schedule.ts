@@ -141,12 +141,12 @@ export function sessionTransmissions(society: Society, clock: { startMinute: num
     .map((t) => ({ ...t, audience: t.audience.map((a) => ({ ...a, home: placeOf.get(a.home) ?? a.home })) }));
 }
 
-/** The last tick an item can still write on: its TV window or its chat's wait to be seen. */
-export const transmissionReach = (t: CompiledTransmission): number => Math.max(t.until, t.expires ?? t.until);
+/** The last tick an item can still write on, inclusive: its TV window's last tick or its chat's expiry tick. */
+export const transmissionReach = (t: CompiledTransmission): number => Math.max(t.until - 1, t.expires ?? t.until - 1);
 
 /** The items one world of `ticks` ticks starting at session tick `from` plays, on that world's count: those due in
  *  it, and those due earlier that still air or wait to be seen (a negative tick), which it plays on from what the
  *  earlier worlds wrote (`openTransmissions`'s `before`). */
 export const passTransmissions = (list: readonly CompiledTransmission[], from: number, ticks: number): CompiledTransmission[] =>
-  list.filter((t) => t.tick < from + ticks && transmissionReach(t) > from)
+  list.filter((t) => t.tick < from + ticks && transmissionReach(t) >= from)
     .map((t) => ({ ...t, tick: t.tick - from, until: t.until - from, ...(t.expires !== undefined && { expires: t.expires - from }) }));

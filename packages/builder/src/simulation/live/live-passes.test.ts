@@ -140,8 +140,8 @@ const nightly = (bases: number[]) => (pass: SessionInput): LiveSession => {
     scheduleNavigation: () => [], act: () => {}, appliedActs: () => [], runRecord: () => [], transmit: (list) => tx.schedule(list, tick - 1) };
 };
 const nightInput = { ...input, settings: { ...input.settings, transmissions: night } };
-function playNight(from = 0, until = 12): { ledger: [string, number][]; emitted: string[]; opened: number[] } {
-  const opened: number[] = [], session = openPasses(nightInput, 4, nightly(opened), from), emitted: string[] = [];
+function playNight(from = 0, until = 12, at = nightInput): { ledger: [string, number][]; emitted: string[]; opened: number[] } {
+  const opened: number[] = [], session = openPasses(at, 4, nightly(opened), from), emitted: string[] = [];
   let last: LiveStep | undefined;
   while (session.tick < until) { last = session.step(0); emitted.push(...last.events.map((e) => e.event_id ?? "")); }
   return { ledger: (last?.frame.transmissions ?? []).map((e) => [e.event_id ?? "", e.payload.tick ?? -1]), emitted, opened };
@@ -171,4 +171,17 @@ test("a jump, a reset and a session opened on the next day all play the midnight
   const jumped = playNight(5);
   assert.deepEqual(jumped.opened, [0, 4, 8]);
   assert.deepEqual(jumped.ledger, through.ledger);
+});
+
+test("a chat whose 24 hours end exactly as a day's world opens expires once there, and never takes a later receipt", () => {
+  // Cleo's phone is never at a place: due on tick 3, it expires on tick 8, the first tick of the third day's world.
+  const edge = { ...nightInput, settings: { ...nightInput.settings, transmissions: [{ ...night[1]!, id: "edge", expires: 8, audience: [{ person: "cleo", home: "home-c" }] }] } };
+  const through = playNight(0, 12, edge);
+  assert.deepEqual(through.ledger, [["transmission:edge:origin", 3], ["transmission:edge:delivered:cleo", 3], ["transmission:edge:expired:cleo", 8]]);
+  assert.equal(new Set(through.emitted).size, through.emitted.length);
+  // A session opened on that day plays the day the chat was sent first, so a jump, a reset and a reload agree.
+  assert.equal(passOpening(edge, 8), 0);
+  assert.equal(passOpening(edge, 12), 12);
+  assert.deepEqual(playNight(9, 16, edge).ledger, through.ledger);
+  assert.deepEqual(playNight(0, 16, edge).ledger, through.ledger);
 });
