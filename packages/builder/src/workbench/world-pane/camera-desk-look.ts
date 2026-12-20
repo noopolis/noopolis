@@ -16,3 +16,8 @@ export function lookAtDesk(pane: HTMLElement, placeId: string, done?: (seen: boo
   frame = requestAnimationFrame(poll);
   return () => cancelAnimationFrame(frame);
 }
+
+/** Takes the eye out of the room, back to the sky the view had, without leaving the place. */
+export function leaveDesk(pane: HTMLElement): void {
+  pane.dispatchEvent(new CustomEvent("noopolis-eye-view", { detail: { off: true } }));
+}

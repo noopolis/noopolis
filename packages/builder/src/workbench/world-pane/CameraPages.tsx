@@ -11,7 +11,7 @@ import type { ProjectChange } from "../shared/index.ts";
 import { CameraAngle } from "./CameraAngle.tsx";
 import { CameraFeed } from "./CameraFeed.tsx";
 import { CameraMap } from "./CameraMap.tsx";
-import { lookAtDesk } from "./camera-desk-look.ts";
+import { leaveDesk, lookAtDesk } from "./camera-desk-look.ts";
 import { SystemsArt } from "./SystemsArt.tsx";
 import { mayEditStation, watchRole, type CameraPage, type Watching } from "./camera-model.ts";
 
@@ -41,14 +41,19 @@ function CameraFocus({ placeId, look }: { placeId: string; look: Camera["view"] 
     pane?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: placeId } }));
     // The camera's own panel says where the world is looking, so the world's place card would only repeat it.
     document.documentElement.dataset["cameraFocus"] = placeId;
-    // A desk camera has the world stand at eye level in the room as well, the same view its tile shows.
-    const stop = look === "desk" && pane ? lookAtDesk(pane, placeId) : undefined;
     return () => {
-      stop?.();
       delete document.documentElement.dataset["cameraFocus"];
       (pane?.isConnected ? pane : mainPane())?.dispatchEvent(new CustomEvent<VisitPlaceDetail>("noopolis-visit-place", { detail: { id: null } }));
     };
   }, [placeId]);
+  // A desk camera has the world stand at eye level in the room as well, the same view its tile shows; choosing
+  // Overhead again takes it back to the sky, with the feed still open.
+  React.useEffect(() => {
+    const pane = mainPane();
+    if (look !== "desk" || !pane) return undefined;
+    const stop = lookAtDesk(pane, placeId);
+    return () => { stop(); leaveDesk(pane); };
+  }, [placeId, look]);
   return null;
 }
 

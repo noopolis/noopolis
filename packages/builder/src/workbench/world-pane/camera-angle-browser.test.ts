@@ -134,6 +134,50 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     await page.close();
   });
 
+  // The main world follows the angle chosen on the open feed, both ways, repeatedly, paused and running, and closing restores it.
+  test("switching the angle on the open feed moves the main world as well as the tile, and closing restores the view", { timeout: 500_000 }, async () => {
+    const { page, errors } = await openScene(browser, site.origin, society());
+    const main = () => page.evaluate(() => {
+      const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+      return { camera: pane?.dataset["camera"] ?? "", low: pane?.hasAttribute("data-camera-low") ?? false, lens: (pane?.dataset["lens"] ?? "").split(" ").map(Number) };
+    });
+    const still = async (): Promise<Awaited<ReturnType<typeof main>>> => {
+      let last = await main(), count = 0;
+      for (let i = 0; i < 200 && count < 8; i++) {
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+        const now = await main();
+        count = now.camera === last.camera && now.low === last.low ? count + 1 : 0;
+        last = now;
+      }
+      return last;
+    };
+    const before = await still();
+    await openFeed(page, "Lobby");
+    const overhead = await still();
+    assert.equal(overhead.low, false, "an overhead feed leaves the main world overhead");
+    const pick = async (which: "overhead" | "desk"): Promise<Awaited<ReturnType<typeof main>>> => {
+      await angle(page, which).click();
+      await page.waitForFunction((want) => (document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk") === want, which === "desk", { timeout: 90_000 });
+      if (which === "desk") await page.waitForFunction(() => [...document.querySelectorAll(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"))?.hasAttribute("data-camera-low") === true, undefined, { timeout: 90_000 });
+      else await page.waitForFunction(() => [...document.querySelectorAll(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"))?.hasAttribute("data-camera-low") === false, undefined, { timeout: 90_000 });
+      return still();
+    };
+    const check = async (which: "overhead" | "desk", running: string): Promise<void> => {
+      const world = await pick(which);
+      const tile = await lensOf(page);
+      if (which === "desk") assert.ok(apart(world.lens, tile) < 3, `${running}: the main world looks where the tile does ${world.lens} ${tile}`);
+      else { assert.equal(world.low, false, `${running}: the main world is back overhead`); assert.equal(world.camera, overhead.camera, `${running}: the overhead pose is the one it opened with`); }
+    };
+    for (const which of ["desk", "overhead", "desk", "overhead", "desk"] as const) await check(which, `paused ${which}`);
+    await page.getByRole("button", { name: "Play live simulation" }).click();
+    for (const which of ["overhead", "desk", "overhead"] as const) await check(which, `running ${which}`);
+    await panel(page).getByRole("button", { name: "Close Systems overview", exact: true }).click();
+    assert.equal((await still()).camera, before.camera, "closing restores the viewer's own view exactly");
+    assert.equal((await main()).low, false);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
   test("the map cone follows the overhead fallback where a place has no desk and plant", { timeout: 300_000 }, async () => {
     const home = society().teams.find((team) => team.id.startsWith("home-"))?.id ?? "stadhuis";
     const { page, errors } = await openScene(browser, site.origin, society((s) => { const c = addCamera(s, home, "Home"); setCameraView(s, c.id, "desk"); }));
@@ -174,6 +218,8 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
       assert.ok(seen.bottom <= seen.top, `Access is above the timeline once scrolled to (${JSON.stringify(seen)})`);
       await panel(page).locator('[data-sys-field="access"]').tap();
       await panel(page).getByText("Station role").waitFor({ timeout: 30_000 });
+      const preview = await inFirstView(page, ['[data-action="preview-operator"]']);
+      assert.ok(wanted(preview), `Preview as operator is in the first view on ${name}: ${JSON.stringify(preview)}`);
       // Back through the pages to the station, where the locations map opens.
       for (let step = 0; step < 4 && !(await panel(page).locator('[data-sys-field="locations"]').isVisible()); step++) await panel(page).getByRole("button", { name: "Back" }).tap();
       await panel(page).locator('[data-sys-field="locations"]').tap();

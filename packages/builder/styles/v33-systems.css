@@ -70,6 +70,8 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
   /* A phone shows each page's actions first and its longer content after them, so they are in the first view. */
   .v33-sys-body:has(> .v33-cam-wall) > .v33-cam-wall { order: 2; }
   .v33-sys-body:has(> .v33-cam-wall) > [data-sys-field="detail"], .v33-sys-body:has(> .v33-cam-wall) > [data-sys-field="watch"] { order: 1; }
+  .v33-sys-body:has(> .v33-cam-matrix) > .v33-cam-viewer { order: -2; }
+  .v33-sys-body:has(> .v33-cam-matrix) > [data-action="preview-operator"] { order: -1; }
   .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="access"] { order: 1; }
   .v33-sys-body:has(> .v33-cam-angle) > [data-action="activate"], .v33-sys-body:has(> .v33-cam-angle) > [data-action="deactivate"] { order: 2; }
   .v33-sys-body:has(> .v33-cam-angle) > .v33-cam-angle, .v33-sys-body:has(> .v33-cam-angle) > [data-hint="angle"], .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="view"], .v33-sys-body:has(> .v33-cam-angle) > [data-sys-field="detail"] { order: 3; }
