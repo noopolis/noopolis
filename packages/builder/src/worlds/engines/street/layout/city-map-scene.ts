@@ -17,6 +17,7 @@ import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "./city-map-way-width.ts";
+import { withPlainColumns } from "./ancient-column-style.ts";
 import { passingTrainsInSteps } from "./city-map-trains.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -51,7 +52,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         mesh.tag(place.id);
         const building = site.building;
         top = withBuildingFinishes(mesh, map.city, building,
-          () => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined));
+          () => withPlainColumns(() => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined)));
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       const house = map.city === "pompeii" ? pompeiiHouse(site.building) : undefined;
