@@ -19,7 +19,7 @@ type Row = { name: string; rev?: string; draft: { window: number } };
 const stored = (page: Page): Promise<string> => page.evaluate(() => Object.entries(localStorage).find(([key]) => key.endsWith("#named"))?.[1] ?? "");
 const rows = async (page: Page): Promise<Row[]> => JSON.parse(await stored(page) || "[]") as Row[];
 const field = (page: Page, key: string) => page.locator(`#inspector [data-v33-branch="${key}"]`);
-const window = (page: Page, label: string) => page.locator("#inspector").getByRole("group", { name: "Compare for" }).getByRole("button", { name: label, exact: true }).click();
+const compareFor = (page: Page, label: string) => page.locator("#inspector").getByRole("group", { name: "Compare for" }).getByRole("button", { name: label, exact: true }).click();
 async function save(page: Page, name: string): Promise<void> {
   await field(page, "variant-name").fill(name);
   await field(page, "variant-save").click();
@@ -70,9 +70,9 @@ describe.skipIf(!driver)("V33 What if drafts across tabs", () => {
       const confirm = field(page, "variant-replace-confirm");
 
       // The other tab edits the chosen record under its own name: the choice goes stale and nothing is written.
-      await window(page, "3 hours");
+      await compareFor(page, "3 hours");
       await begin(page, "Fresh", "Review 3");
-      await window(peer, "2 hours");
+      await compareFor(peer, "2 hours");
       await begin(peer, "Review 3", "Review 3");
       await field(peer, "variant-replace-confirm").click();
       await field(page, "variant-replace-pick").locator('option[value=""]').waitFor({ state: "attached" });
@@ -141,6 +141,74 @@ describe.skipIf(!driver)("V33 What if drafts across tabs", () => {
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/variant-tabs-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await context.close();
+    }
+  });
+  test("overlapping replacements of one record: under the shared lock the second is refused; with no lock nothing is written", { timeout: 600_000 }, async () => {
+    const society = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+    // Neither tab hears the other's writes, so only the lock and the stored revision can keep them apart.
+    await context.addInitScript(() => window.addEventListener("storage", (event) => { if (event.key?.endsWith("#named")) event.stopImmediatePropagation(); }, true));
+    const left = await context.newPage(), right = await context.newPage(), errors: string[] = [];
+    for (const tab of [left, right]) tab.on("pageerror", (err) => errors.push("pageerror: " + err.message));
+    const facts: Record<string, unknown> = {};
+    try {
+      await openWithWorkspace(left, `${site.origin}canvas/?project=${society.id}#world`, { ...emptyWorkspace(), active: society.id, societies: [society] });
+      for (const tab of [left, right]) {
+        if (tab === right) await right.goto(left.url());
+        await tab.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+        await openWhatIf(tab);
+        await step(tab, "measure");
+      }
+      for (const name of ["Review 1", "Review 2"]) {
+        await save(left, name);
+        await left.locator(`#inspector [data-v33-branch-variant="${name}"]`).waitFor();
+      }
+      await right.reload();
+      await right.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      await openWhatIf(right);
+      await step(right, "measure");
+      await compareFor(left, "2 hours");
+      await compareFor(right, "3 hours");
+      // A taken name asks which draft to replace; each tab then renames its replacement.
+      await begin(left, "Review 1", "Review 1");
+      await field(left, "variant-name").fill("Left");
+      await begin(right, "Review 1", "Review 1");
+      await field(right, "variant-name").fill("Right");
+      // Hold the lock, so both confirmations queue, then let them run one after the other.
+      await left.evaluate(() => { void navigator.locks.request("noopolis.whatif.variants", () => new Promise<void>((release) => { (window as Window & { release?: () => void }).release = release; })); });
+      await field(left, "variant-replace-confirm").click();
+      await field(right, "variant-replace-confirm").click();
+      await left.waitForFunction(async () => (await navigator.locks.query()).pending?.filter((l) => l.name === "noopolis.whatif.variants").length === 2);
+      await left.evaluate(() => (window as Window & { release?: () => void }).release?.());
+      for (const tab of [left, right]) await tab.locator('#inspector [data-v33-branch="variants"][aria-busy="false"]').waitFor();
+      const after = await rows(left);
+      facts["afterOverlap"] = after.map((v) => v.name + " " + v.draft.window);
+      assert.deepEqual(after.map((v) => v.name).sort(), ["Left", "Review 2"], "one replacement, and the other draft kept");
+      assert.equal(after.find((v) => v.name === "Left")?.draft.window, 120);
+      assert.match(await field(right, "variant-error").innerText(), /^The draft Review 1 is no longer kept here, so nothing was replaced\./, "the second is refused, not reported as saved");
+      assert.equal(await field(right, "variant-name").inputValue(), "Right", "its typed name stays");
+
+      // A browser without the lock writes nothing and says so, keeping the typed name and every record.
+      await right.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+      await right.reload();
+      await right.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      await openWhatIf(right);
+      await step(right, "measure");
+      const kept = await stored(right);
+      await save(right, "No lock");
+      assert.equal(await field(right, "variant-error").innerText(), "This browser cannot stop two tabs from writing drafts over each other, so nothing was saved or removed. Your setup and the name you typed stay as they are.");
+      assert.equal(await field(right, "variant-name").inputValue(), "No lock");
+      assert.equal(await stored(right), kept);
+      await right.getByRole("button", { name: "Remove the draft Review 2", exact: true }).click();
+      await right.locator('#inspector [data-v33-branch="variants"][aria-busy="false"]').waitFor();
+      assert.equal(await stored(right), kept, "nor removed");
+      await left.reload();
+      await left.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      assert.equal(await stored(left), kept, "the same records after a reload");
+      assert.deepEqual(errors, [], "zero page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/variant-overlap-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
       await context.close();
     }
   });
