@@ -218,14 +218,14 @@ export function drawStreetEntrance(ctx: IsisCtx): void {
   ctx.lamp(cu - 1.45, 2.68, v + 0.42);
 }
 
-/** 4-sided portico colonnade (8 N, 8 S, 7 W, 6 E with 2 central axial piers + pediment), Harpocrates niche & votive plinth. */
+/** 4-sided portico colonnade (8 N, 8 S, 7 W, 6 E with 2 central axial piers + pediment), Harpocrates niche & votive plinth. Reused Corinthian capitals coated in white stucco (Mau 1899 ch. XXV, record isis-colonnade-reused-columns). */
 export function drawPorticoColonnade(ctx: IsisCtx): void {
   const colH = ctx.cutaway ? 1.55 : 3.42, baseY = 0.16;
   const redH = Math.min(1.12, colH * 0.48), upperH = Math.max(0.2, colH - redH);
   const drawPorticoCol = (u: number, v: number): void => {
     ctx.box(u, baseY, v, 0.48, 0.14, 0.48, ISIS_MAT.tuff);
     ctx.lathe(u, v, [[0.20, baseY + 0.14], [0.185, baseY + redH]], 10, ISIS_MAT.redPlaster);
-    ctx.col(u, baseY + redH, v, 0.185, upperH, "doric", ISIS_MAT.stuccoWhite, ISIS_MAT.marble);
+    ctx.col(u, baseY + redH, v, 0.185, upperH, "corinthian", ISIS_MAT.stuccoWhite, ISIS_MAT.stuccoWhite);
   };
   const drawSquarePier = (u: number, v: number): void => {
     ctx.box(u, baseY, v, 0.56, 0.14, 0.56, ISIS_MAT.tuff);
