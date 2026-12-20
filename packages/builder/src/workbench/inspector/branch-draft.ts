@@ -87,7 +87,7 @@ export function saveDraft(projectId: string, place: string, draft: BranchDraft, 
 export interface BranchVariant { name: string; saved: number; draft: unknown }
 export const MAX_VARIANTS = 8, MAX_NAME = 40;
 
-/** A place's named drafts, newest first; entries that cannot be read are left out. */
+/** A place's named drafts, newest saved first; entries that cannot be read are left out. */
 export function readVariants(projectId: string, place: string, store: Pick<Storage, "getItem"> = localStorage): BranchVariant[] {
   let raw: unknown;
   try { raw = JSON.parse(store.getItem(whatifVariantsKey(projectId, place)) ?? "[]"); } catch { return []; }
@@ -105,13 +105,18 @@ const writeVariants = (projectId: string, place: string, list: BranchVariant[], 
   }
 };
 
-/** Keeps `draft` under `name`, replacing one of the same name; the oldest past MAX_VARIANTS go. Returns why it failed. */
+/** Why a new draft cannot be kept while MAX_VARIANTS are: nothing is ever dropped to make room. */
+export const FULL = "This place keeps " + MAX_VARIANTS + " drafts, the most it holds. Remove one, or replace one with this setup.";
+
+/** Keeps `draft` under `name`, replacing only a draft of the same name, or the one named `replacing` when the user chose
+ *  it. At MAX_VARIANTS a new name is refused with FULL and every draft stays. Returns why it failed. */
 export function saveVariant(projectId: string, place: string, name: string, draft: BranchDraft, now = Date.now(),
-  store: Pick<Storage, "getItem" | "setItem"> = localStorage): string | undefined {
+  store: Pick<Storage, "getItem" | "setItem"> = localStorage, replacing?: string): string | undefined {
   const clean = name.trim().slice(0, MAX_NAME);
   if (!clean) return "Name the draft first.";
-  const list = [{ name: clean, saved: now, draft }, ...readVariants(projectId, place, store).filter((v) => v.name !== clean)].slice(0, MAX_VARIANTS);
-  return writeVariants(projectId, place, list, store);
+  const kept = readVariants(projectId, place, store), others = kept.filter((v) => v.name !== clean && v.name !== replacing);
+  if (others.length >= MAX_VARIANTS) return FULL;
+  return writeVariants(projectId, place, [{ name: clean, saved: now, draft }, ...others], store);
 }
 
 /** Forgets the draft named `name`. Returns why it failed. */

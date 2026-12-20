@@ -74,3 +74,4 @@
 .v33-branch-visitors li em { font-style: normal; color: var(--text-muted); }
 .v33-branch-saved .v33-row[aria-pressed="true"] { border-color: var(--v33-accent); }
 .v33-branch-saved-row .v33-branch-field { align-self: end; }
+.v33-branch-replace { display: grid; gap: var(--space-2); }

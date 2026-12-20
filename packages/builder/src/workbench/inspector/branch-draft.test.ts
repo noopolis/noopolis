@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { forgetWhatIf } from "../shared/index.ts";
-import { draftOf, dropVariant, MAX_VARIANTS, readDraft, readVariants, saveDraft, saveVariant, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
+import { draftOf, dropVariant, FULL, MAX_VARIANTS, readDraft, readVariants, saveDraft, saveVariant, type BranchDraft, type DraftChoices } from "./branch-draft.ts";
 import { readMoments, saveMoment } from "./branch-moments.ts";
 
 const memory = (): Storage => {
@@ -65,8 +65,17 @@ test("two named drafts at one shop each reopen with their own change, measure wi
   assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => [v.name, (v.draft as BranchDraft).trials]), [["Credit hour", 20], ["Message day", 20]], "the same name replaces");
   assert.equal(dropVariant("cafe", "brewed", "Message day", store), undefined);
   assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => v.name), ["Credit hour"]);
-  for (let i = 0; i < 12; i++) saveVariant("cafe", "brewed", "v" + i, draft, 10 + i, store);
-  assert.equal(readVariants("cafe", "brewed", store).length, MAX_VARIANTS, "the oldest go past the cap");
+  for (let i = 0; i < 7; i++) assert.equal(saveVariant("cafe", "brewed", "v" + i, draft, 10 + i, store), undefined);
+  const eight = readVariants("cafe", "brewed", store).map((v) => v.name);
+  assert.equal(eight.length, MAX_VARIANTS);
+  // The ninth: refused, and every draft stays, until the user picks one to replace.
+  assert.equal(saveVariant("cafe", "brewed", "ninth", draft, 30, store), FULL);
+  assert.deepEqual(readVariants("cafe", "brewed", store).map((v) => v.name), eight, "nothing dropped");
+  assert.equal(saveVariant("cafe", "brewed", "v0", { ...draft, trials: 1 }, 31, store), undefined, "the same name still replaces at the limit");
+  assert.equal(saveVariant("cafe", "brewed", "ninth", draft, 32, store, "Credit hour"), undefined, "replacing the one the user chose");
+  const after = readVariants("cafe", "brewed", store).map((v) => v.name);
+  assert.equal(after.length, MAX_VARIANTS);
+  assert.ok(after.includes("ninth") && !after.includes("Credit hour") && after.includes("v1"), JSON.stringify(after));
   assert.match(saveVariant("cafe", "brewed", "  ", draft, 1, store)!, /Name the draft/);
   const full: Pick<Storage, "getItem" | "setItem"> = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } };
   assert.match(saveVariant("cafe", "brewed", "x", draft, 1, full)!, /could not be kept in this browser \(QuotaExceededError\)/);
