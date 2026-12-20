@@ -4,17 +4,35 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "vitest";
-import type { Browser } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Workspace } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
-import { fastest, playPast, step } from "../src/workbench/inspector/place-branch-test-support.ts";
 import { driver } from "./chrome-driver.ts";
-import { MODELS_UNAVAILABLE } from "../src/workbench/shared/models-unavailable.ts";
+import { painted } from "./time-driver.ts";
+import { MODELS_UNAVAILABLE } from "../src/workbench/shared/index.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const offline = (): URL => process.env["NOOPOLIS_DIST"]
   ? pathToFileURL(path.resolve(process.env["NOOPOLIS_DIST"], "offline.html"))
   : new URL("../dist/offline.html", import.meta.url);
+
+const tick = (page: Page): Promise<number> => page.locator(".live-dock").getAttribute("data-live-tick").then(Number);
+/** Plays at the fastest speed past `at`, then pauses on a settled frame. */
+async function playPast(page: Page, at: number): Promise<void> {
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
+  await page.getByRole("button", { name: "Close session panel" }).click();
+  await page.getByRole("button", { name: "Play live simulation" }).click();
+  await page.waitForFunction((past) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= past, at, { timeout: 120_000, polling: 100 });
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  // A frame already in flight may still land: the tick counts once a drawn frame leaves it as it was.
+  for (let last = await tick(page); ;) { await painted(page); const next = await tick(page); if (next === last) break; last = next; }
+}
+const step = async (page: Page, id: string): Promise<void> => {
+  await page.locator(`#inspector [data-v33-branch-step="${id}"]`).click();
+  await page.locator(`#inspector [data-v33-branch-step="${id}"][aria-current="step"]`).waitFor();
+};
 
 async function plainChrome(): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
@@ -47,7 +65,6 @@ test("a What if runs both arms in the offline file's workers, opened from disk w
   const society = validateSociety({ ...base, liveSession: { ...base.liveSession, startMinute: 12 * 60 + 20 } });
   const { page, errors, requests } = await offlinePage(browser, { page: "canvas", project: society.id }, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
-  await fastest(page);
   await playPast(page, 60);
   await page.locator('[data-v33-tool="find"]').click();
   const find = page.locator(".v33-tool-dock-find");

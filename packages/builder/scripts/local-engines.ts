@@ -2,7 +2,6 @@
 // check, remove, chat and embed. Each engine's library loads on first use, inside the models worker only.
 import type { InitProgressReport, ModelRecord } from "@mlc-ai/web-llm";
 import type { InstallProgress, LocalModel } from "../src/workbench/shared/index.ts";
-import { MODELS_UNAVAILABLE } from "../src/workbench/shared/models-unavailable.ts";
 import { decisionBudget, decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
 import { guidedGenerator, type GuidedPipe, type TextMessage } from "./transformers-guided.ts";
 
@@ -37,11 +36,15 @@ const pickDevice = (): Promise<Device> => {
 
 const task = (model: LocalModel): "text-generation" | "feature-extraction" => (model.kind === "embedding" ? "feature-extraction" : "text-generation");
 
-// An engine library that does not load (the offline file imports it from its pinned web address) makes every model
-// on it unavailable, said so in words the page shows. Offline, the offline file does not try.
+/** An engine library that did not load (the offline file imports it from its pinned web address): every model on
+ *  it is unavailable, which the worker's reply says (local-models-worker.ts). */
+export class EngineUnavailable extends Error {
+  constructor() { super("The browser model engine did not load."); }
+}
+// Offline, the offline file does not try.
 async function engineLibrary<T>(load: () => Promise<T>): Promise<T> {
-  if (globalThis.origin === "null" && !navigator.onLine) throw Error(MODELS_UNAVAILABLE);
-  try { return await load(); } catch { throw Error(MODELS_UNAVAILABLE); }
+  if (globalThis.origin === "null" && !navigator.onLine) throw new EngineUnavailable();
+  try { return await load(); } catch { throw new EngineUnavailable(); }
 }
 const webllm = () => engineLibrary(() => import("@mlc-ai/web-llm"));
 

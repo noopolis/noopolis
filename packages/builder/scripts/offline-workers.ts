@@ -3,7 +3,15 @@
 // the chunks it imports are inlined as functions that return their exports, and its only module feature,
 // import.meta.url, becomes its own (blob) location. A browser model engine stays an import of its pinned URL.
 import { Script } from "node:vm";
-import { exportList } from "../src/simulation/live/module-script.ts";
+
+// A rollup chunk ends in one export list: its body, and that list as an object literal.
+function exportList(code: string): { body: string; exports: string } | null {
+  const found = /export\s*\{([^}]*)\};?\s*$/.exec(code);
+  if (!found) return null;
+  const pairs = (found[1] ?? "").split(",").map((each) => each.trim()).filter(Boolean)
+    .map((each) => { const [local = "", as = local] = each.split(/\s+as\s+/); return JSON.stringify(as) + ":" + local; });
+  return { body: code.slice(0, found.index), exports: "{" + pairs.join(",") + "}" };
+}
 
 const chunkImport = /import\("\.\/([^"/]+\.js)"\)/g;
 /** A chunk that imports nothing, as an expression that evaluates it once and gives its exports. */

@@ -7,7 +7,9 @@ export interface LocalModel { engine: BrowserEngine; model: string; kind: ModelK
 export interface InstallProgress { loaded: number; total: number; text: string }
 export interface GpuSupport { webgpu: boolean; f16: boolean; reason: string }
 
-type Reply = { id: number; ok?: boolean; value?: unknown; error?: string; progress?: InstallProgress };
+type Reply = { id: number; ok?: boolean; value?: unknown; error?: string; unavailable?: boolean; progress?: InstallProgress };
+/** Why no browser model can run: its engine did not load, as in the offline file without a network. */
+export const MODELS_UNAVAILABLE = "Browser models are unavailable: their engine did not load. They need a network connection.";
 
 let worker: Worker | null = null;
 let asked = 0;
@@ -31,7 +33,7 @@ function modelsWorker(): Worker {
     if (reply.progress) { pending.progress?.(reply.progress); return; }
     waiting.delete(reply.id);
     if (reply.ok) pending.resolve(reply.value);
-    else pending.reject(Error(reply.error ?? "The model worker failed."));
+    else pending.reject(Error(reply.unavailable ? MODELS_UNAVAILABLE : reply.error ?? "The model worker failed."));
   });
   return worker;
 }

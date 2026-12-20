@@ -2,8 +2,7 @@
 // Settings > Providers, and with none configured, an offer to install the recommended small browser model.
 import * as React from "react";
 import { Action } from "@noopolis/ui/react";
-import { MODELS_UNAVAILABLE } from "./models-unavailable.ts";
-import { gpuSupport, installModel, type InstallProgress, type LocalModel } from "./local-models.ts";
+import { gpuSupport, installModel, MODELS_UNAVAILABLE, type InstallProgress, type LocalModel } from "./local-models.ts";
 import { BROWSER_PROVIDERS, configuredModels, onProvidersChange, RECOMMENDED_MODEL, updateProvider, type ConfiguredModel } from "./model-providers.ts";
 
 /** Adds an installed browser model to the configured list. */

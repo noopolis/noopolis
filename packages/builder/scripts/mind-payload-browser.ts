@@ -1,5 +1,5 @@
 // Browser loader for the committed mind payload. The Node loader uses zlib; this uses the web decompressor.
-import { importSource } from "../src/simulation/live/module-script.ts";
+import { importSource } from "../src/simulation/live/index.ts";
 import payload from "./mind-payload.json" with { type: "json" };
 
 const bytes = (gzip: string): ArrayBuffer => {

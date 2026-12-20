@@ -7,6 +7,7 @@ export { isBodyAct, type BodyAct } from "./live-acts.ts";
 export * from "./live-atmosphere.ts";
 export * from "./live-design.ts";
 export * from "./live-engine.ts";
+export { exportList, importSource, moduleAsScript } from "./module-script.ts";
 export * from "./live-fleet.ts";
 export * from "./live-input.ts";
 export * from "./live-motion.ts";

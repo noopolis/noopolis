@@ -2,7 +2,7 @@
 // decision and embedding turns from the page and from mind workers (through ports). Turns run one at a time per engine.
 import type { LocalModel } from "../src/workbench/shared/index.ts";
 import type { DecisionTool } from "./chat-decision.ts";
-import { fetchModel, installModel, isCached, removeModel, useModel, type TextMessage } from "./local-engines.ts";
+import { EngineUnavailable, fetchModel, installModel, isCached, removeModel, useModel, type TextMessage } from "./local-engines.ts";
 
 type Request =
   | ({ id: number; op: "install" | "fetch" | "remove" | "cached" } & LocalModel)
@@ -45,7 +45,8 @@ function serve(port: { postMessage: (message: object) => void }) {
     const send = (message: object): void => port.postMessage(message);
     void handle(request, send).then(
       (value) => send({ id: request.id, ok: true, value: value ?? null }),
-      (error: unknown) => send({ id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => send({ id: request.id, ok: false, error: error instanceof Error ? error.message : String(error),
+        ...(error instanceof EngineUnavailable && { unavailable: true }) }),
     );
   };
 }

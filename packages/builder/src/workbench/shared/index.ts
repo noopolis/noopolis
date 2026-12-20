@@ -106,7 +106,7 @@ export { branchArmWorker, branchSalesSpec, readLiveMoney } from "./branch-worker
 export { forgetWhatIf, whatifDraftKey, whatifVariantsKey, WHATIF_DRAFTS, WHATIF_MOMENTS } from "./whatif-store.ts";
 export * from "./model-providers.ts";
 export { isTiny, modelWeights, preferChatModel, quietTalkers, talkOn, tinyTalk } from "./talk-models.ts";
-export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
+export { gpuSupport, installModel, MODELS_UNAVAILABLE, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
 export { recordTourCall, tellTour, tourCalls, type TourAsk, type TourCall } from "./tour-storyteller.ts";
 export { familyWriter, type FamilyWriter } from "./family-writer.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
