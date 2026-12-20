@@ -43,7 +43,11 @@ export function ludusMagnusFixtures(frame: PlaceFrame): FloorFixtures[] {
     }
   }
   // West Armoury & subterranean gladiator tunnel mouth leading to the Colosseum hypogeum.
-  for (const side of [-1, 1] as const) s.wall(-hu * 0.94, side * 3.2, -hu * 0.64, side * 3.2, 0.9, 3.6, p.brick, 0.05);
+  for (const side of [-1, 1] as const) {
+    s.wall(-hu * 0.94, side * 3.2, -hu * 0.64, side * 3.2, 0.9, 3.6, p.brick, 0.05);
+    s.brazier(-arx * 0.9, side * arz * 0.85, 1.15);
+    s.brazier(arx * 0.9, side * arz * 0.85, 1.15);
+  }
   s.rack(-hu * 0.78, -5.8, 6.2, 0); s.rack(-hu * 0.78, 5.8, 6.2, 0);
   s.label("Oval practice arena, stepped cavea and wooden training posts (pali)", 0, 0, 3.2);
   s.label("18 walled gladiator contubernia and Tuscan portico", 0, -hv * 0.80, 4.2);
@@ -119,6 +123,7 @@ export function setteSaleFixtures(frame: PlaceFrame): FloorFixtures[] {
   // North aqueduct intake manifold channel + bronze sluice valves feeding the Baths of Trajan.
   s.box(0, -hv * 0.86, 0.08, hu * 1.4, 2.2, 1.8, p.trav);
   for (const u of ROW(5, -hu * 0.6, hu * 0.6)) s.box(u, -hv * 0.82, 1.88, 0.9, 0.9, 1.1, p.bronze);
+  s.brazier(-hu * 0.65, -hv * 0.86, 1.15); s.brazier(hu * 0.65, -hv * 0.86, 1.15);
   s.label("9 parallel cocciopesto cistern chambers with staggered sluices (~8M litres)", 0, 0, 4.6);
   s.label("Aqueduct intake manifold and bronze sluice gates", 0, -hv * 0.84, 3.6);
   return s.faces();

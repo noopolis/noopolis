@@ -23,12 +23,12 @@ export function basilicaMaxentiusFixtures(frame: PlaceFrame): FloorFixtures[] {
       s.box(u, side * hv * 0.66, 0.05, 3.6, hv * 0.44, 4.6, p.brick);
     }
   }
-  // West Apse of Constantine: 3.2 m stepped marble plinth + 8.8 m seated statue = 12.0 m total height (MC 757).
-  s.box(-hu * 0.84, 0, 0.05, 12.5, 13.5, 1.6, p.trav);
-  s.box(-hu * 0.84, 0, 1.65, 10.5, 11.5, 1.55, p.marble);
-  s.throne(-hu * 0.84, 0, 8.8, 0, { body: p.marble, headgear: "diadem", pedestalH: 0.6, baseM: 3.2 });
-  s.box(-hu * 0.70, 2.8, 3.2, 0.35, 0.35, 9.6, p.gilt); // Gilded cross-spear / labarum (Eusebius HE 9.9).
-  s.box(-hu * 0.70, 2.8, 11.4, 2.2, 0.25, 0.35, p.gilt);
+  // West Apse of Constantine: 2.2 m stepped marble plinth + 12.0 m seated acrolithic Constantine I (MC 757).
+  s.box(-hu * 0.84, 0, 0.05, 13.0, 14.0, 1.2, p.trav);
+  s.box(-hu * 0.84, 0, 1.25, 11.2, 12.2, 0.95, p.marble);
+  s.throne(-hu * 0.84, 0, 12.0, 0, { body: p.marble, headgear: "diadem", pedestalH: 0.4, baseM: 2.2 });
+  s.box(-hu * 0.70, 3.4, 2.2, 0.38, 0.38, 12.2, p.gilt); // Gilded cross-spear / labarum (Eusebius HE 9.9).
+  s.box(-hu * 0.70, 3.4, 13.2, 2.4, 0.28, 0.38, p.gilt);
   // Constantinian North Apse: tribunal dais (scholarly attribution to Urban Prefect), marble chancel screen and sella curulis.
   s.box(0, -hv * 0.84, 0.05, 14, 6.6, 1.2, p.marble);
   s.throne(0, -hv * 0.84, 1.8, 90, { body: p.gilt, pedestalH: 0.3, baseM: 1.25 });
@@ -42,7 +42,7 @@ export function basilicaMaxentiusFixtures(frame: PlaceFrame): FloorFixtures[] {
   // Constantinian South Porch: 4 red porphyry columns fronting Via Sacra.
   for (const u of ROW(4, -9, 9)) s.column(u, hv * 0.92, 0.05, 0.65, 5.0, "corinthian", p.porphyry, p.marble);
   for (const v of [-hv * 0.22, hv * 0.22]) { s.brazier(-hu * 0.56, v, 1.5); s.brazier(hu * 0.52, v, 1.4); }
-  s.label("Colossal Enthroned Constantine I (12 m acrolith, MC 757)", -hu * 0.84, 0, 12.6);
+  s.label("Colossal Enthroned Constantine I (12 m acrolith, MC 757)", -hu * 0.84, 0, 14.8);
   s.label("North tribunal apse (attributed to Urban Prefect)", 0, -hv * 0.84, 3.6);
   s.label("Opus sectile nave and 8 Proconnesian marble columns", 0, 0, 2.0);
   s.label("Constantinian porphyry south porch", 0, hv * 0.92, 5.4);

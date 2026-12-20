@@ -92,7 +92,8 @@ test("Esquiline Part A cutaway interiors: Colosseum 2-floor hypogeum + cavea, Ba
   assert.ok(col, "missing Colosseum scene building");
   const colF0 = footprintFloor(col as Parameters<typeof footprintFloor>[0], 0);
   const colF1 = footprintFloor(col as Parameters<typeof footprintFloor>[0], 1);
-  assert.ok(colF0.labels.some((l) => /28 capstan lift shafts \(Beste 2000\)/i.test(l.name)), "Colosseum floor 0 cites 28 capstan lift shafts (Beste 2000)");
+  assert.ok(colF0.labels.some((l) => /28 lifts \(reconstructed in 80 shafts\)/i.test(l.name)), "Colosseum floor 0 cites 28 lifts reconstructed in 80 shafts");
+  assert.ok(colF0.labels.some((l) => /80 entrance bays/i.test(l.name)), "Colosseum floor 0 shows 80 entrance bays");
   assert.ok(colF1.labels.some((l) => /Imperial Pulvinar/i.test(l.name)), "Colosseum floor 1 shows Imperial Pulvinar");
   assert.ok(colF1.labels.some((l) => /Vomitoria/i.test(l.name)), "Colosseum floor 1 shows Vomitoria");
   assert.ok(colF0.faces.length > 500 && colF1.faces.length > 500, `Colosseum interior must be architectural (f0=${colF0.faces.length}, f1=${colF1.faces.length})`);
@@ -159,26 +160,29 @@ test("Esquiline Part A footprints match independent OSM (ODbL) and Lanciani Tavo
       dM: (Math.max(...zs) - Math.min(...zs)) * CITY_UNIT,
     };
   };
-  const anchors: ReadonlyArray<readonly [string, number, number, number, number | null]> = [
-    ["Arch of Constantine", 41.88977, 12.49064, 5, -15.8], // OSM way 23590989
-    ["Sette Sale", 41.89290, 12.49946, 10, 86.0],          // OSM way 201950170
-    ["Thermae Titi", 41.89175, 12.49345, 20, null],        // Lanciani Tavola 30 THERMAE TITI
-    ["Temple of Tellus", 41.89320, 12.49265, 35, null],    // Lanciani Tavola 29 PORTICVS TELLVRENSIS
-    ["Meta Sudans", 41.89019, 12.49078, 12, null],         // Lanciani Tavola 29 Meta Sudans
-    ["Rotunda of Divus Romulus", 41.89173, 12.48748, 15, null], // Lanciani Tavola 29 Templum Divi Romuli
-    ["Moneta Caesaris", 41.88931, 12.49823, 25, null],     // OSM Piazza di San Clemente way 23591371
+  // Independent external anchors (OSM ODbL polygon centroids, Wikidata CC0, Lanciani T29/T30 g29/g30 similarity fits).
+  // Never copied from baked sites or map.json.
+  const anchors: ReadonlyArray<readonly [string, number, number, number, number | null, string]> = [
+    ["Arch of Constantine", 41.889762, 12.490667, 5, -15.8, "OSM way 23590989 polygon centroid"],
+    ["Sette Sale", 41.892669, 12.499435, 5, 86.0, "OSM way 201950170 polygon centroid"],
+    ["Thermae Titi", 41.891812, 12.493418, 15, null, "Lanciani T30 THERM. TITI fit (g30.json)"],
+    ["Temple of Tellus", 41.892413, 12.492258, 15, null, "Lanciani T29 PORTICVS TELLVRENSIS fit (g29.json)"],
+    ["Meta Sudans", 41.890083, 12.490667, 8, null, "Wikidata Q1924755 (CC0) / Lanciani T29 basin centre"],
+    ["Rotunda of Divus Romulus", 41.891997, 12.487397, 28, null, "Wikidata Q338397 (CC0)"],
+    ["Rotunda of Divus Romulus", 41.891922, 12.487124, 8, null, "Lanciani T29 rotunda circle centre (g29.json)"],
+    ["Moneta Caesaris", 41.889310, 12.498230, 25, null, "OSM Piazza di San Clemente way 23591371"],
   ];
-  for (const [name, lat, lon, maxDistM, targetAxis] of anchors) {
+  for (const [name, lat, lon, maxDistM, targetAxis, source] of anchors) {
     const st = ringStats(name);
     const [ax, az] = proj.project(lat, lon);
     const distM = Math.hypot(st.cx - ax, st.cz - az) * CITY_UNIT;
-    assert.ok(distM <= maxDistM, `${name} offset ${distM.toFixed(1)} m exceeds ${maxDistM} m`);
+    assert.ok(distM <= maxDistM, `${name} (${source}) offset ${distM.toFixed(1)} m exceeds ${maxDistM} m`);
     if (targetAxis !== null) {
       const diff = Math.abs((((st.axisDeg - targetAxis + 270) % 180) - 90));
-      assert.ok(diff <= 5, `${name} axis ${st.axisDeg.toFixed(1)} deg differs by ${diff.toFixed(1)} deg from ${targetAxis} deg`);
+      assert.ok(diff <= 5, `${name} (${source}) axis ${st.axisDeg.toFixed(1)} deg differs by ${diff.toFixed(1)} deg from ${targetAxis} deg`);
     }
   }
   const meta = ringStats("Meta Sudans");
-  assert.ok(meta.wM >= 23.5 && meta.wM <= 25.5 && meta.dM >= 23.5 && meta.dM <= 25.5,
-    `Meta Sudans basin must be 24-25 m (got ${meta.wM.toFixed(1)}x${meta.dM.toFixed(1)} m)`);
+  assert.ok(meta.wM >= 24.0 && meta.wM <= 26.0 && meta.dM >= 24.0 && meta.dM <= 26.0,
+    `Meta Sudans basin must be 24-26 m (got ${meta.wM.toFixed(1)}x${meta.dM.toFixed(1)} m)`);
 });

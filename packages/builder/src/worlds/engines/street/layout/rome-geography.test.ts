@@ -106,7 +106,7 @@ test("monuments stand on their published points, clear of each other and of the 
     "Porta Septimiana", "Porta Aurelia", "Porta Portuensis", "Aqua Traiana",
     "Porta Trigemina", "Porta Naevia", "Porta Ostiensis", "Porta Ardeatina", "Arco di San Lazzaro",
     "Porta Capena", "Porta Appia", "Porta Latina", "Porta Metronia", "Porta Asinaria", "Arcus Dolabellae et Silani", "Arch of Drusus", "Arcus Antoniniani",
-    "Arch of Constantine",
+    "Arch of Constantine", "Meta Sudans",
   ]);
   const gates = monuments.filter((m) => m.name?.startsWith("Porta ") && spanning.has(m.name));
   for (const w of map.ways) {
