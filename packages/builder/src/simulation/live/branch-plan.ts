@@ -45,6 +45,8 @@ export interface BranchPlan {
   shared?: readonly CreditChange[];
   /** Arm pairs to run, each pair on its own seed; the first keeps the design's seed. */
   trials: number;
+  /** Set when the window asked for ran past the run's day and was cut to end with it: the ticks asked for. */
+  asked?: number;
 }
 
 /** The seed of trial `index`: the design's own first, then seeds derived from it, the same for both arms. */

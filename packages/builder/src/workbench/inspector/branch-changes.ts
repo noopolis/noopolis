@@ -4,7 +4,8 @@
 import { clockTime, type Team } from "@noopolis/model";
 import type { BranchChange } from "../../simulation/live/index.ts";
 
-export type Kind = "staff" | "close" | "home" | "credit" | "message";
+export type Kind = "staff" | "close" | "home" | "credit" | "message" | "weather";
+export type Channel = "tv" | "chat";
 
 /** A clock minute as the clock shows it: the minute it is in, never the next one. */
 export const hhmm = (minute: number): string => clockTime(((Math.floor(minute) % 1440) + 1440) % 1440);
@@ -12,18 +13,23 @@ export const later = (minute: number, by: number): string => hhmm(Math.ceil((min
 
 /** The delays a setting or bulletin may start after, in minutes, that fall inside a window of `window` minutes. */
 export function delays(kind: Kind, window: number): number[] {
-  const all = kind === "message" ? [5, 15, 30, 60] : kind === "credit" ? [0, 15, 30, 60] : [];
+  const all = kind === "message" ? [5, 15, 30, 60] : kind === "credit" || kind === "weather" ? [0, 15, 30, 60] : [];
   return all.filter((after) => after < window);
 }
 
-export interface ChangeInput { kind: Kind; team: Team; person: string; minute: number; until: string; credit: number; after: number; text: string }
+export interface ChangeInput {
+  kind: Kind; team: Team; person: string; minute: number; until: string; credit: number; after: number; text: string;
+  /** For a message: City TV, or one household's building chat (`building`, named `buildingName`). */
+  channel: Channel; building: string; buildingName: string;
+}
 
 export const BULLETIN_SENDER = "City newsroom";
 export const BULLETIN_MINUTES = 5;
 
-export function changeFor({ kind, team, person, minute, until, credit, after, text }: ChangeInput): BranchChange {
+export function changeFor({ kind, team, person, minute, until, credit, after, text, channel, building }: ChangeInput): BranchChange {
   if (kind === "credit") return { kind: "credit", limit: credit, ...(after > 0 && { after }) };
-  if (kind === "message") return { kind: "message", text: text.trim(), sender: BULLETIN_SENDER, after, minutes: BULLETIN_MINUTES };
+  if (kind === "weather") return { kind: "weather", sky: "rain", after };
+  if (kind === "message") return { kind: "message", text: text.trim(), sender: BULLETIN_SENDER, after, minutes: BULLETIN_MINUTES, ...(channel === "chat" && { channel, building }) };
   if (kind === "staff") return { kind: "staff", person, place: team.id, start: later(minute, 5), end: until };
   const from = later(minute, 15);
   return kind === "close"
@@ -34,13 +40,14 @@ export function changeFor({ kind, team, person, minute, until, credit, after, te
 }
 
 /** The short name of arm B's change, for the arm card and the summary. */
-export function activeLabel(kind: Kind, team: Team, name: string, credit: number, after: number): string {
+export function activeLabel(kind: Kind, team: Team, name: string, credit: number, after: number, channel: Channel = "tv"): string {
   const from = after > 0 ? " from " + after + " min on" : "";
+  if (kind === "weather") return "Rain" + (from || " from now");
   if (kind === "staff") return "+ " + (name || "a worker");
   if (kind === "close") return team.name + " closes";
   if (kind === "home") return "Everyone home";
   if (kind === "credit") return "Credit limit " + credit + from;
-  return "City TV bulletin in " + after + " min";
+  return (channel === "chat" ? "Building chat" : "City TV bulletin") + " in " + after + " min";
 }
 
 /** What arm B does, in one sentence, and what both arms share. */
@@ -49,7 +56,11 @@ export function describe(input: ChangeInput, name: string, shared: number | null
   return arm(input, name) + both;
 }
 
-function arm({ kind, team, minute, until, credit, after }: ChangeInput, name: string): string {
+function arm({ kind, team, minute, until, credit, after, channel, buildingName }: ChangeInput, name: string): string {
+  if (kind === "weather") return "Arm B: it rains over the whole city from " + hhmm(minute + after) + " to the end of the window, with heavy cloud. "
+    + "Arm A keeps the weather it had. Nothing before the moment changes.";
+  if (kind === "message" && channel === "chat") return "Arm B: your message reaches every phone in the " + buildingName + " building chat at " + hhmm(Math.ceil(minute + after)) + ". "
+    + "Who saw it at a place is measured. Arms run no minds, so nobody reposts it and reposts are not measured.";
   // The limit starts on the tick `after` minutes past the moment (armCredits), so the sentence names that very minute.
   if (kind === "credit") return "Arm B: every person's credit card limit is " + credit + (after > 0 ? " from " + hhmm(minute + after) + ", once, " + after + " minutes after the moment." : " from now on.");
   if (kind === "message") return "Arm B: City TV airs your bulletin at " + hhmm(Math.ceil(minute + after)) + " for " + BULLETIN_MINUTES + " minutes, to every home. "

@@ -8,7 +8,7 @@ import { Icon, PanelBody } from "@noopolis/ui/react";
 import { BranchInstruments } from "./BranchInstruments.tsx";
 import { BranchMoney } from "./BranchMoney.tsx";
 import { BranchVisitors } from "./BranchVisitors.tsx";
-import { firstChange, firstChangeTime } from "./branch-first-change.ts";
+import { firstChange, firstChangeTime, weatherApart } from "./branch-first-change.ts";
 import { branchHeadline, coverageText } from "./branch-headline.ts";
 import { type ArmSummary, type BranchComparison, type BranchRunResult } from "../../simulation/live/index.ts";
 
@@ -91,10 +91,13 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
         ))}
       </div>
-      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison)}</h3>
+      <h3 className="v33-branch-headline" data-v33-branch="headline">{branchHeadline(c, team.name, first.sales?.comparison, weatherApart(first)?.minute)}</h3>
       <p className={"v33-branch-note" + (c.coverage.complete ? "" : " is-warning")} data-v33-branch="coverage" data-complete={c.coverage.complete}>
         {coverageText(result.plan, c)}
       </p>
+      {result.plan.asked !== undefined && <p className="v33-branch-note is-warning" data-v33-branch="cut">
+        {"The window asked for ran past the end of this run's day, so both arms compare only to tick " + (result.plan.at + result.plan.window - 1) + ", where the day ends."}
+      </p>}
       <Chart c={c} tab={tab} />
       <p className="v33-branch-note">{"We count each arrival at the door from " + hhmm(c.a.fromMinute) + " to " + hhmm(c.a.toMinute) + ", staff included. Same seed in both arms."}</p>
       <Row icon="people" title="Staff on shift" a={staffAt(c.a)} b={staffAt(c.b)} tab={tab} />
@@ -111,7 +114,7 @@ export function BranchResults({ s, team, result, liveTick, liveAtStart = liveTic
       <button type="button" className="v33-row" aria-expanded={open === "first"} data-v33-branch="first" onClick={() => setOpen(open === "first" ? "" : "first")}>
         <i><Icon name="layers" /></i><span><b>First change in the city</b></span><small className="v33-row-hint">{firstChangeTime(change)}</small>
       </button>
-      {open === "first" && <ul className="v33-branch-list">{change ? change.lines.map((line) => <li key={line}>{line}</li>) : <li>The arms never differed in the window: not in who stood where, a setting or a payment.</li>}</ul>}
+      {open === "first" && <ul className="v33-branch-list">{change ? change.lines.map((line) => <li key={line}>{line}</li>) : <li>The arms never differed in the window: not in who stood where, the sky, a setting or a payment.</li>}</ul>}
       <button type="button" className="v33-row" aria-expanded={open === "trials"} data-v33-branch="trials" onClick={() => setOpen(open === "trials" ? "" : "trials")}>
         <i><Icon name="clock" /></i><span><b>Does it repeat?</b></span><small className="v33-row-hint">{plural(result.trials.length, "pair")}</small>
       </button>

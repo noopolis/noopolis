@@ -32,3 +32,7 @@ test("arms that count the same at the place but differ in the city say when they
   const parted: BranchComparison = { ...same(61), identical: false, first: { tick: 72, minute: 441, moved: [], onlyA: [], onlyB: ["transmission.origin City newsroom"] } };
   assert.equal(branchHeadline(parted, "Brewed Awakening"), "The same 2 entries at Brewed Awakening, but the arms first differ in the city at 07:21 in this run.");
 });
+
+test("arms that walk alike under a different sky never read as the same", () => {
+  assert.equal(branchHeadline(same(61), "Cafe", undefined, 430), "The same movement in both arms, but the sky differed from 07:10 in this run.");
+});

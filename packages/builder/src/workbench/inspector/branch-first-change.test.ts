@@ -30,3 +30,12 @@ test("a payment one arm settles alone is a change; shared limits and shared sale
   const moved = firstChange(trial(sales([]), sales([pay("dev", 300, "credit")]), { tick: 200, minute: 436, moved: [], onlyA: [], onlyB: ["presence.arrived dev"] }), 60, name, place);
   assert.equal(moved?.tick, 200, "the earliest of the three");
 });
+
+test("rain in one arm is a change at the first reading whose sky differs", () => {
+  const sky = (rain: number) => ({ cloud: rain ? 0.95 : 0.2, rain, wet: 0, sun: 1, wind: 0, direction: 0 });
+  const read = (tick: number, rain: number) => ({ tick, time: "", agents: [], tickMinutes: 1 / 12, needs: { localMinute: 425 + (tick - 60) / 12, weather: sky(rain), agents: [] } });
+  const rainy: BranchTrial = { ...trial(sales([]), sales([])), readings: { a: [read(60, 0), read(61, 0), read(72, 0)], b: [read(60, 0), read(61, 0.8), read(72, 0.8)] } };
+  const change = firstChange(rainy, 60, name, place);
+  assert.equal(change?.tick, 61);
+  assert.deepEqual(change?.lines, ["The sky: rain 0% in A, 80% in B"]);
+});

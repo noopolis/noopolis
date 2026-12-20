@@ -1,0 +1,44 @@
+// A place's What if setup as the user leaves it: the step, arm B's change and its settings, what both arms share, the
+// window, the pairs and the chosen moment. It opens from the kept draft, each field only if it still fits what the
+// setup offers now, and keeps every change; a save this browser refuses is said once, and the setup still works.
+import * as React from "react";
+import type { Society, Team } from "@noopolis/model";
+import type { Step } from "./BranchSetup.tsx";
+import type { Channel, Kind } from "./branch-changes.ts";
+import { readDraft, saveDraft, type BranchDraft } from "./branch-draft.ts";
+import { readMoments, type BranchMoment } from "./branch-moments.ts";
+
+export const WINDOWS = [30, 60, 120, 180, 1440] as const;
+export const TRIALS = [1, 3, 5, 10, 20] as const;
+export const MAX_TEXT = 280;
+const STEPS: readonly Step[] = ["moment", "arms", "measure"];
+const KINDS: readonly Kind[] = ["staff", "close", "home", "credit", "message", "weather"];
+const CHANNELS: readonly Channel[] = ["tv", "chat"];
+
+export interface Setup {
+  step: Step; kind: Kind; person: string; credit: number; after: number; text: string; channel: Channel; building: string;
+  shared: number | null; window: (typeof WINDOWS)[number]; trials: (typeof TRIALS)[number]; chosen: BranchMoment | null;
+}
+
+export function useBranchSetup(s: Society, team: Team, people: readonly string[], buildings: readonly string[], creditLimit: number): {
+  setup: Setup; set: <K extends keyof Setup>(key: K, value: Setup[K]) => void; saveError: string | undefined;
+} {
+  const [setup, setSetup] = React.useState<Setup>(() => {
+    const kept = readDraft(s.id, team.id, { steps: STEPS, kinds: KINDS, people, channels: CHANNELS, buildings, windows: WINDOWS, trials: TRIALS, maxText: MAX_TEXT });
+    const chosen = kept.moment ? readMoments(s.id).find((m) => m.run === kept.moment!.run && m.tick === kept.moment!.tick) ?? null : null;
+    return {
+      step: (kept.step as Step | undefined) ?? "moment", kind: (kept.kind as Kind | undefined) ?? "staff", person: kept.person ?? people[0] ?? "",
+      credit: kept.credit ?? creditLimit, after: kept.after ?? 0, text: kept.text ?? team.name + " is open. Come by today.",
+      channel: (kept.channel as Channel | undefined) ?? "tv", building: kept.building ?? buildings[0] ?? "", shared: kept.shared ?? null,
+      window: (kept.window as Setup["window"] | undefined) ?? 60, trials: (kept.trials as Setup["trials"] | undefined) ?? 1, chosen,
+    };
+  });
+  const [saveError, setSaveError] = React.useState<string | undefined>();
+  React.useEffect(() => {
+    const { chosen, ...rest } = setup;
+    const draft: BranchDraft = { ...rest, moment: chosen && { run: chosen.run, tick: chosen.tick } };
+    setSaveError(saveDraft(s.id, team.id, draft));
+  }, [s.id, team.id, setup]);
+  const set = React.useCallback(<K extends keyof Setup>(key: K, value: Setup[K]): void => setSetup((was) => (was[key] === value ? was : { ...was, [key]: value })), []);
+  return { setup, set, saveError };
+}
