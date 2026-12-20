@@ -36,8 +36,10 @@ function platformView(walk: Point, ride: Point, city: DrawnStreetScene, cameraFo
   return best;
 }
 
+/** Flies to a framed place. `scopeFit` is the scale at zoom 1 of the view the shot lands in (an open building frames
+ *  its own bounds), which turns the shot's scale into the view's zoom; the whole city's by default. */
 export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, space: HTMLElement, ui: StreetUi, from: SceneCamera | undefined,
-  flight: CameraFlight, draw: () => void): void {
+  flight: CameraFlight, draw: () => void, scopeFit?: number): void {
   if (!from) return;
   // A flight runs between eyes in the sky: from a street-level eye it sets off from the sky camera the view goes back to.
   const start = from.perspective ? cityCamera(city.frame || city.bounds, city.height, ui, from.w, from.h, ui.cityPlan, ui.cityAnchor) : from;
@@ -50,7 +52,7 @@ export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, 
   if (ride && !ui.cityPlan) Object.assign(ui, platformView(walk, ride, city, cameraFor));
   const end = cameraFor();
   const normal = cityCamera(city.frame || city.bounds, city.height, ui, end.w, end.h, ui.cityPlan);
-  flight.flyTo(ui, start, end, normal.fit, draw, { minScale: normal.fit });
+  flight.flyTo(ui, start, end, scopeFit ?? normal.fit, draw, { minScale: normal.fit });
 }
 
 /** Moves the street camera to a ground point from the minimap (immediate on drag, shared transition on click). */

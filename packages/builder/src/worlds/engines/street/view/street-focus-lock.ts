@@ -50,6 +50,7 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
       const spots = close.map((id) => pose(id)?.at).filter((at): at is readonly number[] => !!at && at.length >= 3);
       if (spots.length < close.length) return;
       close = undefined;
+      pane.dataset["opening"] = "framed"; // the opening shot is taken (tests wait on it)
       const mid = [0, 1, 2].map((k) => spots.reduce((sum, at) => sum + (at[k] ?? 0), 0) / spots.length) as [number, number, number];
       const reach = Math.max(...spots.map((at) => Math.hypot((at[0] ?? 0) - mid[0], (at[2] ?? 0) - mid[2])));
       frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(atQueue ? 9 : 2.4, reach * 1.6 + 1.6) });
