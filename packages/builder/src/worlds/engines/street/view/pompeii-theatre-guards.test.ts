@@ -10,8 +10,8 @@ import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { drawLargeTheatre, drawOdeon } from "../layout/pompeii-landmark-venues.ts";
-import { segmentHits } from "../layout/pompeii-ray-hits.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
+import { shotSolids } from "../layout/street-shot-solids.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import { drawnScene } from "../three/street-drawing.ts";
 import { nightStreetLife } from "./night-street-life.ts";
@@ -60,7 +60,7 @@ test("open sky over the orchestra and cavea; the Odeon keeps its roof", () => {
   const m = citySolids();
   drawLargeTheatre(m, map, theatre);
   const y0 = landmarkBaseY(map, theatre);
-  const quads = m.faces.map((f) => f.points as Point3[]);
+  const sight = shotSolids(m.faces, [0, 0, 0], 1e9);
   const xs = theatre.rings[0]!.map((p) => p[0]), zs = theatre.rings[0]!.map((p) => p[1]);
   // A vertical ray over every point of a grid inside the footprint, above any stage wall, must meet nothing high up.
   let high = 0;
@@ -68,7 +68,7 @@ test("open sky over the orchestra and cavea; the Odeon keeps its roof", () => {
     const x = Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * (i + 0.5)) / 40, z = Math.min(...zs) + ((Math.max(...zs) - Math.min(...zs)) * (j + 0.5)) / 40;
     if (!inFootprint([x, z], theatre.rings)) continue;
     const from: Point3 = [x, y0 + 8.3, z], to: Point3 = [x, y0 + 20, z];
-    if (quads.some((q) => segmentHits(from, to, q))) high++;
+    if (sight.blocks(from, to)) high++;
   }
   assert.equal(high, 0, "nothing covers the theatre above 8 units");
   const o = citySolids();

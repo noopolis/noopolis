@@ -247,7 +247,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const nightFx = !(cut?.amount ?? 0)
       ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.motion?.minute ?? 0, live.motion?.tick ?? 0)
       : [];
-    const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined) : [];
+    const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx] : figures;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),

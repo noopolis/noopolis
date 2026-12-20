@@ -117,6 +117,6 @@ export function theatreLifePoses(map: CityMap, minute: number, emit: (pose: Nigh
   if (!b) return;
   const state = venueState("large-theatre", { minute, warm: true });
   for (const f of theatreCast(theatreFigures(map, b), state)) {
-    emit({ id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0 });
+    emit({ id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0, venue: "large-theatre" });
   }
 }

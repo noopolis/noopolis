@@ -56,6 +56,8 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
+// A venue's scenery figure (the theatre's audience) below this many pixels tall is not worth a draw: a far or zoomed-out view skips it.
+const VENUE_MIN_PX = 8;
 // The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
 // Remembered by walker id too, since the crowd asks again for every walker each frame.
 const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
@@ -190,6 +192,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad) return;
+        if (existing?.["venue"] !== undefined && tall < VENUE_MIN_PX) return;
         drawnWalkers++;
         const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {

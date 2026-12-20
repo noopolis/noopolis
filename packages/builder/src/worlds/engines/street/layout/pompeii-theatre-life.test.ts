@@ -11,14 +11,15 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { drawOdeon } from "./pompeii-landmark-venues.ts";
 import { THEATRE_PLINTH, largeTheatreSolids } from "./pompeii-theatre-ad79.ts";
-import { CAVEA, CAVEA_ROWS, CRYPTA_DOOR_ANGLES, STAIR_ANGLES, theatreFrame } from "./pompeii-theatre-frame.ts";
+import { CAVEA, CAVEA_ROWS, CRYPTA_DOOR_ANGLES, STAIR_ANGLES, STAIR_HALF, THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "./pompeii-theatre-frame.ts";
 import { theatreCast, theatreCounts, theatreFigures, theatreLifePoses } from "./pompeii-theatre-life.ts";
 import { PARODOS_V, cryptaClearance, parodosClearance, parodosSpans } from "./pompeii-theatre-passages.ts";
+import { theatreNotes } from "./pompeii-theatre-notes.ts";
 import { THEATRE_RECORDS } from "./pompeii-theatre-records.ts";
 import { frameAt } from "./pompeii-theatre-solids.ts";
-import { VENUE_SCHEDULE, VENUES, isWarm, venueBuilding, venueState } from "./pompeii-venue-schedule.ts";
-import { citySolids, inFootprint } from "../../../shared/layout/index.ts";
-import { segmentHits } from "./pompeii-ray-hits.ts";
+import { VENUE_SCHEDULE, VENUES, entryLine, isWarm, venueBuilding, venueState, type VenueData } from "./pompeii-venue-schedule.ts";
+import { citySolids, eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
+import { shotSolids } from "./street-shot-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 import { activeVenueItems, collectVenueMeshes } from "../three/pompeii-venue-meshes.ts";
 import { drawnScene } from "../three/street-drawing.ts";
@@ -33,7 +34,8 @@ const quads = solids.faces.map((f) => f.points as Point3[]);
 const fr = theatreFrame(theatre.rings[0] ?? []);
 const y0 = landmarkBaseY(map, theatre) + THEATRE_PLINTH;
 const world = (su: number, sv: number, y: number): Point3 => { const [x, z] = fr.at(su, sv); return [x, y0 + y, z]; };
-const open = (a: Point3, b: Point3): boolean => !quads.some((q) => segmentHits(a, b, q));
+const sight = shotSolids(solids.faces, [0, 0, 0], 1e9);
+const open = (a: Point3, b: Point3): boolean => !sight.blocks(a, b);
 
 test("the venue is found by its plot id and by name, never by index", () => {
   assert.ok(theatre, "Large Theatre found by r8-i7-p20");
@@ -66,9 +68,10 @@ test("the velarium is deployed on a warm performance day and furled at cold and 
   const venues = collectVenueMeshes(map)!;
   assert.ok(venues, "Pompeii builds the awning meshes");
   const sunny = { sun: 0.9, rain: 0, wind: 0.1 };
-  assert.equal(activeVenueItems(venues, hh(11), sunny)[0]?.mesh, venues.states.deployed);
-  assert.equal(activeVenueItems(venues, hh(11), { ...sunny, rain: 0.8 })[0]?.mesh, venues.states.furled);
-  assert.equal(activeVenueItems(venues, hh(15), sunny)[0]?.mesh, venues.states.furled);
+  const [ox, oz] = fr.at(0, 0), cam = eyeCamera([ox, y0 + 60, oz + 1], 0, Math.PI / 2 - 0.02, 60, 1280, 720, 400);
+  assert.equal(activeVenueItems(venues, hh(11), sunny, cam)[0]?.mesh, venues.states.deployed);
+  assert.equal(activeVenueItems(venues, hh(11), { ...sunny, rain: 0.8 }, cam)[0]?.mesh, venues.states.furled);
+  assert.equal(activeVenueItems(venues, hh(15), sunny, cam)[0]?.mesh, venues.states.furled);
   assert.ok(venues.states.deployed.faces.length > venues.states.furled.faces.length * 0.5, "the deployed awning has its sail panels");
   // The deployed sails stretch over the cavea and orchestra: faces over the orchestra at the sail height.
   const lowest = Math.min(...venues.states.deployed.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
@@ -85,8 +88,7 @@ test("open sky: no roof mesh over the cavea, nothing above the rim in the static
   for (const row of CAVEA_ROWS) for (const a of [0.3, 1.0, Math.PI / 2, 2.2, 2.8]) {
     const [su, sv] = fr.polar(row.f0 + (row.f1 - row.f0) * 0.3, a), p = fr.at(su, sv);
     const from: Point3 = [p[0], y0 + row.y + 0.05, p[1]], to: Point3 = [p[0], y0 + CAVEA.rimY + 3, p[1]];
-    const hit = quads.find((q) => segmentHits(from, to, q));
-    assert.ok(!hit, `sky open over ${row.zone} row f=${row.f0.toFixed(3)} at ${a.toFixed(1)}; hit ${JSON.stringify(hit?.map((v) => v.map((n) => Math.round(n * 100) / 100)))} from y ${from[1].toFixed(2)}`);
+    assert.ok(open(from, to), `sky open over ${row.zone} row f=${row.f0.toFixed(3)} at ${a.toFixed(1)} from y ${from[1].toFixed(2)}`);
   }
 });
 
@@ -125,10 +127,10 @@ test("clicking the theatre exterior opens an interior with the passages in it", 
   const sec = cutawayBuilder(scene.mesh)(placed, 0, 1, 0)!;
   assert.ok(sec, "the cutaway builds");
   const labels = sec.inside.labels.map((l) => l.name);
-  for (const want of ["Orchestra", "Ima & Media Cavea", "Summa Cavea", "Tribunalia", "Crypta (covered corridor, 6 vomitoria)", "Parodos (vaulted entry to orchestra)", "Venue times: inferred, no source states them"]) {
+  for (const want of ["Orchestra", "Ima & Media Cavea", "Summa Cavea", "Tribunalia", "Crypta (covered corridor, 6 vomitoria)", "Parodos (vaulted entry to orchestra)"]) {
     assert.ok(labels.includes(want), `interior label "${want}" (got ${labels.join(" | ")})`);
   }
-  assert.ok(labels.some((l) => /reconstructed/.test(l)), "hypotheses are marked in the viewer");
+  assert.ok(labels.some((l) => /reconstructed/.test(l)), "reconstructions are marked in the viewer");
   assert.ok(sec.mesh.faces.length > 2500, `interior geometry is rich (${sec.mesh.faces.length} faces)`);
 });
 
@@ -186,4 +188,69 @@ test("the Odeon stays roofed at every hour", () => {
   const wallTop = landmarkBaseY(map, odeon) + 0.3 + 3.55;
   const roof = m.faces.filter((f) => f.points.some((p) => (p[1] ?? 0) > wallTop + 0.5));
   assert.ok(roof.length >= 4, `the Odeon roof stands above its walls (${roof.length} faces)`);
+});
+
+test("the viewer shows the AD 79 hypothesis, the audience sample, a line per schedule entry and the summa gap", () => {
+  const scene = drawnScene(cityMapScene(pompeiiSociety(), false, false));
+  const labels = cutawayBuilder(scene.mesh)(scene.buildings.get("large-theatre")!, 0, 1, 0)!.inside.labels.map((l) => l.name);
+  assert.ok(labels.some((l) => /^Hypothesis: theatre repaired and in use in AD 79/.test(l)), "the AD 79 hypothesis is labelled");
+  const sample = labels.find((l) => /^Audience \(inferred\)/.test(l));
+  assert.ok(sample, "the audience sample is labelled");
+  const drawn = theatreCounts(map, theatre, hh(11)).audience, said = Number(/about (\d+) figures/.exec(sample ?? "")?.[1]);
+  assert.ok(Math.abs(said - drawn) / drawn < 0.05, `the label says about ${said}, the model draws ${drawn}`);
+  for (const e of VENUE_SCHEDULE.filter((x) => x.venue === "large-theatre")) assert.ok(labels.includes(`Venue hours: ${entryLine(e)}`), `a schedule line for ${e.id}`);
+  assert.ok(labels.some((l) => /^Summa gallery outside passage: not modelled/.test(l)), "the summa passage gap is labelled");
+  assert.deepEqual(theatreNotes().filter((n) => !labels.includes(n)), [], "every note reaches the viewer");
+});
+
+test("the tribunalia figures sit on a bisellium: a surface lies just under each, and nobody hovers", () => {
+  const seated = theatreFigures(map, theatre).filter((f) => f.zone === "tribunalia");
+  assert.equal(seated.length, 4);
+  for (const f of seated) {
+    assert.ok(sight.blocks([f.at[0], f.at[1] + 0.01, f.at[2]], [f.at[0], f.at[1] - 0.1, f.at[2]]), `${f.id} has a seat under it`);
+  }
+});
+
+test("nobody stands in an aisle: every cavea figure keeps clear of the six stairs, and the rows still fill up to them", () => {
+  const [x0, z0] = fr.at(0, 0), [x1, z1] = fr.at(1, 0), [x2, z2] = fr.at(0, 1);
+  const gap = (f: { at: readonly number[] }): { arc: number; radius: number } => {
+    const su = ((f.at[0]! - x0) * (x1 - x0) + (f.at[2]! - z0) * (z1 - z0)), sv = ((f.at[0]! - x0) * (x2 - x0) + (f.at[2]! - z0) * (z2 - z0));
+    const a = Math.atan2(sv - THEATRE_ORG_V, su - THEATRE_ORG_U), radius = Math.hypot(su - THEATRE_ORG_U, sv - THEATRE_ORG_V);
+    return { arc: Math.min(...STAIR_ANGLES.map((s) => Math.abs(s - a))) * radius, radius };
+  };
+  const bowl = theatreFigures(map, theatre).filter((f) => f.zone === "ima" || f.zone === "media" || f.zone === "summa");
+  assert.ok(bowl.length > 500);
+  let nearest = Infinity;
+  for (const f of bowl) {
+    const { arc } = gap(f);
+    assert.ok(arc >= STAIR_HALF, `${f.id} stands ${arc.toFixed(2)} units from a stair, inside its ${STAIR_HALF} half width`);
+    nearest = Math.min(nearest, arc);
+  }
+  assert.ok(nearest < STAIR_HALF + 0.45, `rows fill up to the aisles (nearest figure ${nearest.toFixed(2)} units from a stair)`);
+});
+
+test("a second venue plugs in as data only: fill, actors and awning come from its table", () => {
+  const data: VenueData = {
+    venues: {
+      ...VENUES,
+      amphitheatre: { id: "amphitheatre", name: "Amphitheatre", plod: "r2-i6-p1", area: "Amphitheatre", roofed: false, velarium: true, fills: { games: "full", "gates-open": "ramp-up" }, actorsIn: ["games"] },
+    },
+    schedule: [
+      ...VENUE_SCHEDULE,
+      { id: "amphitheatre.gates", venue: "amphitheatre", days: ["ludi"], startMin: 7 * 60, endMin: 8 * 60, type: "gates-open", basis: "inferred", source: "test data", note: "test data" },
+      { id: "amphitheatre.games", venue: "amphitheatre", days: ["ludi"], startMin: 8 * 60, endMin: 12 * 60, type: "games", basis: "attested", source: "test data", note: "test data" },
+    ],
+  };
+  const gates = venueState("amphitheatre", { minute: hh(7, 30), warm: true }, data), games = venueState("amphitheatre", { minute: hh(10), warm: true }, data);
+  assert.ok(gates.fill > 0.1 && gates.fill < 0.95 && !gates.actors && gates.velarium === "deployed");
+  assert.equal(games.fill, 1);
+  assert.equal(games.actors, true);
+  assert.equal(games.velarium, "deployed");
+  assert.equal(venueState("amphitheatre", { minute: hh(10), warm: false }, data).velarium, "furled");
+  assert.equal(venueState("amphitheatre", { minute: hh(15), warm: true }, data).fill, 0);
+  assert.match(games.label, /attested/);
+  // The theatre at the same hour reads its own table, untouched by the new venue.
+  assert.equal(venueState("large-theatre", { minute: hh(10), warm: true }, data).actors, true);
+  assert.equal(venueState("odeon", { minute: hh(10), warm: true }, data).fill, 0);
+  assert.throws(() => venueState("baths", { minute: 0, warm: true }, data));
 });

@@ -3,7 +3,7 @@
 // whether the drawing is attested, reconstructed or a hypothesis. Sources are listed in docs/cities/pompeii/theatre.md.
 // MAU = August Mau, Pompeii: Its Life and Art, 2nd ed. 1902 (1899 text), ch. XXI, public domain. GUIDE = Board of Cultural
 // Heritage of Pompeii, A Guide to the Pompeii Excavations (2015), p.113, not openly licensed: facts only, nothing traced.
-export type Status = "attested" | "reconstructed" | "hypothesis" | "inferred";
+export type Status = "attested" | "reconstructed" | "hypothesis" | "inferred" | "not-modelled";
 
 export interface TheatreRecord {
   readonly id: string;
@@ -38,7 +38,7 @@ export const THEATRE_RECORDS: readonly TheatreRecord[] = [
     id: "velarium-awning", object: "Velarium, linen awning on masts", context: "Stretched from the rim masts over cavea and orchestra to the roof of the stage; used on warm days",
     date: "Augustan works, before AD 79", location: "Over the cavea and orchestra", scale: "About 60 m across, drawn from socket to stage line",
     material: "Linen sails, wooden masts, ropes", surviving: "Nothing but the sockets", repairs: "None recorded",
-    source: `${MAU} p.144; ${GUIDE}; sparsiones and vela announcements, Mau p.152`, uncertainty: "Panel layout, mast height, rope runs and the furled bundles are reconstructed. The stage roof left no trace (Mau p.146).",
+    source: `${MAU} p.144; ${GUIDE}`, uncertainty: "Panel layout, mast height, rope runs and the furled bundles are reconstructed. The stage roof left no trace (Mau p.146).",
     status: "reconstructed", label: "Velarium (reconstructed): deployed on warm days in the hours of a performance, furled otherwise",
   },
   {
@@ -90,13 +90,20 @@ export const THEATRE_RECORDS: readonly TheatreRecord[] = [
     id: "audience", object: "Seated spectators", context: "Rank decided the zone: decurions on the ima ledges and in the orchestra, magistrate and priestesses on the tribunalia",
     date: "AD 79, inferred", location: "On the rows", scale: "A sample: one figure per 1.5 m of row, about 480 at the peak", material: "Figures of the standing figure model",
     surviving: "None", repairs: "None", source: `${MAU} pp.143-145 for the ranks; filling inferred`,
-    uncertainty: "How full a show was is unknown. Zone filling (ima 95 percent, media 60, summa 50) is invented.", status: "inferred", label: "Audience (inferred): ranks by zone, a sample of the 5000 places",
+    uncertainty: "How full a show was is unknown. Zone filling (ima 95 percent, media 60, summa 50) is invented.", status: "inferred", label: "Audience (inferred): a sample of about 480 figures for about 5000 places, ranks by zone",
   },
   {
     id: "schedule", object: "Event hours", context: "Daytime scenic games; the simulated day has no calendar and is shown as a festival day",
     date: "AD 79, inferred", location: "Whole venue", scale: "Doors 08:30, performance 09:30 to 12:30, dispersal to 13:15", material: "Not applicable",
     surviving: "None", repairs: "None", source: "No source read states a show hour at Pompeii",
     uncertainty: "Every time is inferred. Only the use of a velarium on warm days is attested (GUIDE).", status: "inferred", label: "Venue times: inferred (no source states them)",
+  },
+  {
+    id: "summa-passage", object: "Outside passage of the summa gallery", context: "A vaulted passage along the top of the summa cavea with 3 to 4 stairways, reaching the summa seats from outside",
+    date: "Not recorded", location: "Outside the summa cavea", scale: "Door count uncertain; the passage does not run the full length", material: "Tufa vault",
+    surviving: "Mau describes it as vaulted; no more", repairs: "None recorded", source: `${MAU} p.144`,
+    uncertainty: "Not drawn. Mau gives the door count as uncertain and the passage as partial, so any geometry would be invented. The summa spectators have no drawn entrance of their own.",
+    status: "not-modelled", label: "Summa gallery outside passage: not modelled (Mau p.144, door count uncertain)",
   },
   {
     id: "ad79-state", object: "State of the theatre in AD 79", context: "After the earthquake of AD 62 the Quadriporticus behind the stage became a gladiators' barracks (GUIDE p.114)",

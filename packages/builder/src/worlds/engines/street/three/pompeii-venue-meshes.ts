@@ -2,6 +2,7 @@
 // the awning of the Large Theatre, deployed or furled. No city-specific branch lives in the shared painter.
 import { citySolids } from "../../../shared/layout/index.ts";
 import { asMesh, type CityMesh, type TrafficItem } from "../../../shared/three/index.ts";
+import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { THEATRE_PLINTH } from "../layout/pompeii-theatre-ad79.ts";
@@ -13,6 +14,8 @@ import type { Point3 } from "../layout/street-path-types.ts";
 /** The two states of the Large Theatre's awning, in coordinates local to the theatre's floor. */
 export interface DrawnVenueMeshes {
   readonly at: Point3;
+  /** The awning's reach from its centre in world units, for the view cull. */
+  readonly radius: number;
   readonly states: Readonly<Record<VelariumState, CityMesh>>;
 }
 
@@ -33,14 +36,29 @@ export function collectVenueMeshes(map: CityMap): DrawnVenueMeshes | undefined {
     mesh.radius = radiusOf(mesh);
     return mesh;
   };
-  return { at: [cx, y0, cz], states: { deployed: build("deployed"), furled: build("furled") } };
+  const states = { deployed: build("deployed"), furled: build("furled") };
+  return { at: [cx, y0, cz], radius: Math.max(states.deployed.radius ?? 1, states.furled.radius ?? 1), states };
 }
 
-/** The awning item for a clock reading and the frame's weather; none when a cutaway is open. */
+/** Smaller on screen than this many pixels across, the awning is not worth a draw. */
+const AWNING_MIN_PX = 24;
+
+/** Is the awning's disc on this camera's screen and big enough to see? A centre off the near and far planes stays
+ *  drawn (an eye inside the bowl), so the cull never hides an awning a viewer stands under. */
+export function awningInView(venues: DrawnVenueMeshes, camera: SceneCamera): boolean {
+  const [x, y, z] = venues.at, c = camera.project([x, y, z]);
+  if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return !camera.perspective;
+  const r = camera.project([x + camera.right[0] * venues.radius, y + camera.right[1] * venues.radius, z + camera.right[2] * venues.radius]);
+  const px = Number.isFinite(r.x) ? Math.hypot(r.x - c.x, r.y - c.y) : Infinity;
+  return px >= AWNING_MIN_PX && c.x > -px && c.x < camera.w + px && c.y > -px && c.y < camera.h + px;
+}
+
+/** The awning item for a clock reading and the frame's weather; none when a cutaway is open or it is out of view. */
 export function activeVenueItems(
   venues: DrawnVenueMeshes | undefined, minute: number, weather: { sun?: number; rain?: number; wind?: number } | undefined,
+  camera: SceneCamera,
 ): TrafficItem[] {
-  if (!venues) return [];
+  if (!venues || !awningInView(venues, camera)) return [];
   const state = venueState("large-theatre", { minute, warm: isWarm(weather) });
   if (state.velarium === "none") return [];
   return [{ mesh: venues.states[state.velarium], at: venues.at, scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1] }];

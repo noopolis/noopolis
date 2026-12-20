@@ -9,7 +9,7 @@ import {
 } from "./pompeii-theatre-frame.ts";
 import { RIM_INNER_F } from "./pompeii-theatre-cavea.ts";
 import {
-  archedWall, arcSteps, frameAt, pairs, tread, wallRadial, type TheatreCtx,
+  archedWall, arcSteps, boxFrame, frameAt, pairs, tread, wallRadial, type TheatreCtx,
 } from "./pompeii-theatre-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -131,16 +131,14 @@ export function drawParodoi(c: TheatreCtx): void {
     c.m.face([p(t0u, tv0, PARODOS_DECK + 0.02), p(t1u, tv0, PARODOS_DECK + 0.02), p(t1u, tv1, PARODOS_DECK + 0.02), p(t0u, tv1, PARODOS_DECK + 0.02)], C.marble, 0.97);
     c.m.face([p(t0u, tv0, PARODOS_DECK), p(t1u, tv0, PARODOS_DECK), p(t1u, tv0, PARODOS_DECK + 0.4), p(t0u, tv0, PARODOS_DECK + 0.4)], C.marbleShade, 0.8);
     c.m.face([p(t0u, tv0, PARODOS_DECK), p(t0u, tv1, PARODOS_DECK), p(t0u, tv1, PARODOS_DECK + 0.4), p(t0u, tv0, PARODOS_DECK + 0.4)], C.marbleShade, 0.74);
-    for (const k of [0.3, 0.8]) {
-      const su = (t0u + t1u) / 2 + span.side * (k - 0.55), sv = (tv0 + tv1) / 2;
-      c.m.face([p(su - 0.2, sv - 0.17, PARODOS_DECK + 0.3), p(su + 0.2, sv - 0.17, PARODOS_DECK + 0.3), p(su + 0.2, sv + 0.17, PARODOS_DECK + 0.3), p(su - 0.2, sv + 0.17, PARODOS_DECK + 0.3)], C.marble, 0.98);
-    }
+    for (const seat of tribunalSpots(fr).filter((t) => t.side === span.side)) boxFrame(c, seat.su, seat.sv, 0.4, 0.34, PARODOS_DECK + 0.02, seat.y, C.marble);
   }
 }
 
-/** The tribunalia seat spots (frame u, v, y) for the magistrate and the priestesses, for the audience table. */
+/** The two bisellia of each tribunal (frame u, v, and the seat height): drawn as stools and sat on by the magistrate and
+ *  the priestesses, so a figure never hovers. One list serves the drawing and the audience table. */
 export function tribunalSpots(fr: TheatreFrame): { side: 1 | -1; su: number; sv: number; y: number }[] {
-  return parodosSpans(fr).flatMap((span) => [0.55, 1.35].map((k) => ({
+  return parodosSpans(fr).flatMap((span) => [0.8, 1.35].map((k) => ({
     side: span.side, su: span.uInner + span.side * k, sv: PARODOS_V - 0.1, y: PARODOS_DECK + 0.3,
   })));
 }

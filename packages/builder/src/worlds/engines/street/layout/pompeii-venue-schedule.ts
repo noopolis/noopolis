@@ -10,8 +10,9 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 export type Basis = "attested" | "inferred";
 /** The simulated day carries no calendar, so a day is one of these kinds. */
 export type DayKind = "ludi" | "ordinary";
-export type EventType = "doors-open" | "performance" | "dispersal" | "recital" | "closed";
-export type VenueId = "large-theatre" | "odeon";
+/** What a venue holds. Open on purpose: the amphitheatre, baths or a temple add their own event names as data. */
+export type EventType = string;
+export type VenueId = string;
 
 export interface VenueEntry {
   readonly id: string;
@@ -27,6 +28,9 @@ export interface VenueEntry {
   readonly note: string;
 }
 
+/** How full the audience area is during an event: climbing over the entry, full, or emptying over it. */
+export type FillRule = "ramp-up" | "full" | "ramp-down";
+
 export interface VenueInfo {
   readonly id: VenueId;
   readonly name: string;
@@ -35,13 +39,26 @@ export interface VenueInfo {
   /** The mapped area name the building is found by, so no building index is ever hard-coded. */
   readonly area: string;
   readonly roofed: boolean;
-  /** A velarium is drawn over it on warm days of an event. */
+  /** An awning is drawn over it while it is filling, full or emptying on a warm day. */
   readonly velarium: boolean;
+  /** Event types that fill the audience area, and how. An event type not listed here leaves the area empty. */
+  readonly fills: Readonly<Record<EventType, FillRule>>;
+  /** Event types in which performers are on stage (or in the arena, the pool, the cella). */
+  readonly actorsIn: readonly EventType[];
+}
+
+/** Everything a venue state is read from: the venues and their entries. Other cities or venues pass their own. */
+export interface VenueData {
+  readonly venues: Readonly<Record<VenueId, VenueInfo>>;
+  readonly schedule: readonly VenueEntry[];
 }
 
 export const VENUES: Readonly<Record<VenueId, VenueInfo>> = {
-  "large-theatre": { id: "large-theatre", name: "Large Theatre (Teatro Grande)", plod: "r8-i7-p20", area: "Large Theatre", roofed: false, velarium: true },
-  odeon: { id: "odeon", name: "Odeon (Teatro Piccolo, theatrum tectum)", plod: "r8-i7-p19", area: "Odeon", roofed: true, velarium: false },
+  "large-theatre": {
+    id: "large-theatre", name: "Large Theatre (Teatro Grande)", plod: "r8-i7-p20", area: "Large Theatre", roofed: false, velarium: true,
+    fills: { "doors-open": "ramp-up", performance: "full", dispersal: "ramp-down" }, actorsIn: ["performance"],
+  },
+  odeon: { id: "odeon", name: "Odeon (Teatro Piccolo, theatrum tectum)", plod: "r8-i7-p19", area: "Odeon", roofed: true, velarium: false, fills: {}, actorsIn: [] },
 };
 
 /** The day the viewer shows, because the simulated day has no calendar. Itself an inference, stated in every label. */
@@ -78,32 +95,40 @@ export interface VenueState {
   readonly label: string;
 }
 
+export const POMPEII_VENUE_DATA: VenueData = { venues: VENUES, schedule: VENUE_SCHEDULE };
+
 const clockText = (min: number): string => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** One schedule line for the viewer: the event, its hours and whether they are attested or inferred. */
+export const entryLine = (e: VenueEntry): string => `${e.type} ${clockText(e.startMin)} to ${clockText(e.endMin)} (${e.basis})`;
 
 /** Weather the awning goes up in: sun high, no rain, little wind. The thresholds are inferred. */
 export const isWarm = (w: { sun?: number; rain?: number; wind?: number } | undefined): boolean =>
   !!w && (w.sun ?? 0) >= 0.45 && (w.rain ?? 0) < 0.15 && (w.wind ?? 0) < 0.65;
 
-/** What a venue holds at a clock reading. */
-export function venueState(venue: VenueId, clock: VenueClock): VenueState {
-  const info = VENUES[venue], day = clock.day ?? ASSUMED_DAY;
-  const minute = ((clock.minute % 1440) + 1440) % 1440;
-  const entry = VENUE_SCHEDULE.find((e) => e.venue === venue && e.days.includes(day) && minute >= e.startMin && minute < e.endMin);
+const fillAt = (rule: FillRule | undefined, along: number): number =>
+  rule === "ramp-up" ? 0.1 + 0.85 * along : rule === "full" ? 1 : rule === "ramp-down" ? 1 - along : 0;
+
+/** What a venue holds at a clock reading, read only from the venue table and the schedule: a new venue is data. */
+export function venueState(venue: VenueId, clock: VenueClock, data: VenueData = POMPEII_VENUE_DATA): VenueState {
+  const info = data.venues[venue];
+  if (!info) throw new Error("no venue " + venue);
+  const day = clock.day ?? ASSUMED_DAY, minute = ((clock.minute % 1440) + 1440) % 1440;
+  const entry = data.schedule.find((e) => e.venue === venue && e.days.includes(day) && minute >= e.startMin && minute < e.endMin);
   const phase: EventType = entry?.type ?? "closed";
-  const span = entry ? entry.endMin - entry.startMin : 1, along = entry ? (minute - entry.startMin) / span : 0;
-  const fill = venue !== "large-theatre" ? 0
-    : phase === "doors-open" ? 0.1 + 0.85 * along : phase === "performance" ? 1 : phase === "dispersal" ? 1 - along : 0;
-  const live = venue === "large-theatre" && (phase === "doors-open" || phase === "performance" || phase === "dispersal");
-  const velarium = !info.velarium ? "none" : live && clock.warm ? "deployed" : "furled";
+  const along = entry ? (minute - entry.startMin) / (entry.endMin - entry.startMin) : 0;
+  const rule = entry ? info.fills[entry.type] : undefined;
+  const fill = fillAt(rule, along);
+  const velarium = !info.velarium ? "none" : rule && clock.warm ? "deployed" : "furled";
   const when = entry ? `${phase} ${clockText(entry.startMin)} to ${clockText(entry.endMin)}` : "no event now";
   return {
-    venue, entry, phase, fill, actors: venue === "large-theatre" && phase === "performance", velarium, roofed: info.roofed,
+    venue, entry, phase, fill, actors: info.actorsIn.includes(phase), velarium, roofed: info.roofed,
     label: `${info.name}: ${when} (${entry?.basis ?? "inferred"} times; ${ASSUMED_DAY_NOTE})`,
   };
 }
 
 /** The building of a venue on a map, found by its mapped area name. */
-export function venueBuilding(map: CityMap, venue: VenueId): MapBuilding | undefined {
-  const area = VENUES[venue].area;
-  return map.buildings.find((b) => !b.hidden && !b.outline && b.partOf === undefined && b.name === area);
+export function venueBuilding(map: CityMap, venue: VenueId, data: VenueData = POMPEII_VENUE_DATA): MapBuilding | undefined {
+  const area = data.venues[venue]?.area;
+  return area === undefined ? undefined : map.buildings.find((b) => !b.hidden && !b.outline && b.partOf === undefined && b.name === area);
 }
