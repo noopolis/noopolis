@@ -2,10 +2,11 @@
 // the world stage and its dock) with skeleton blocks shaped like the content still to come. The build renders it into every
 // page's HTML and the dev server into index.html, so the first paint needs no JavaScript; the app then renders
 // over it. It uses the real chrome's class names, so the layout never moves when the app takes over. Plain
-// React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
-// plain Node.
+// React.createElement and no imports beyond React, the plain helpers of ui/ and the plain view labels, because the
+// Vite config loads it in plain Node.
 import { createElement as h, type ReactElement } from "react";
 import { iconPaths, type IconName } from "@noopolis/ui";
+import { WORKSPACE_VIEWS } from "./view-labels.ts";
 
 export type ShellPage = "home" | "library" | "about" | "map" | "agents";
 
@@ -59,8 +60,9 @@ const card = (): ReactElement => h("header", { className: "map-title world-card"
 function editor(page: ShellPage): ReactElement {
   return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
     h("header", { className: "topbar v33-topbar" }, crumbs(),
-      page === "map" && h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, ["World", "Team graph", "Split"].map((label, i) =>
-        h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(), label))),
+      page === "map" && h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, WORKSPACE_VIEWS.map(([, label, , short], i) =>
+        h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(),
+          short ? [h("span", { key: "name", className: "view-name" }, label), h("span", { key: "short", className: "view-short" }, short)] : label))),
       actions()),
     page === "agents" && rail(),
     h("main", { className: "work-area" },

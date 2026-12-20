@@ -8,6 +8,7 @@ import { Action, Icon } from "@noopolis/ui/react";
 import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 import { ExportMenu } from "./ExportMenu.tsx";
 import { TopBarProjectMenu } from "./TopBarProjectMenu.tsx";
+import { WORKSPACE_VIEWS } from "./view-labels.ts";
 
 type PageLink = [page: BuilderPage, icon: IconName, name: string];
 const workspaceLinks: PageLink[] = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
@@ -70,26 +71,16 @@ function TopAction({ action, label, icon, className = "", ...props }: TopActionP
   );
 }
 
-const views: [id: string, label: string, icon: IconName][] = [
-  ["3d", "World", "globe"],
-  ["map", "Team graph", "nodes"],
-  ["split", "Split", "split"],
-];
-
 // Centered in the page header, so it never moves or covers the render when the view changes.
 function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   return (
     <div className="view-picker header-picker" role="group" aria-label="Workspace view">
-      {views.map(([id, label, icon]) => (
-        <Action
-          key={id}
-          action="view"
-          id={id}
-          label={label}
-          icon={icon}
-          aria-pressed={ui.view === id}
-          className={ui.view === id ? "chosen" : ""}
-        />
+      {WORKSPACE_VIEWS.map(([id, label, icon, short]) => (
+        <button key={id} type="button" className={ui.view === id ? "chosen" : ""} data-action="view" data-id={id} aria-pressed={ui.view === id}
+          aria-label={short ? label : undefined}>
+          <Icon name={icon} />
+          {short ? <><span className="view-name">{label}</span><span className="view-short" aria-hidden="true">{short}</span></> : label}
+        </button>
       ))}
     </div>
   );

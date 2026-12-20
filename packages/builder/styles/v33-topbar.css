@@ -1,0 +1,37 @@
+/* The map header's layout at the sizes the views and the project name compete for room. */
+
+/* A short view label shows only where the header needs it (narrow phones, below). */
+.v33-topbar .header-picker .view-short { display: none; }
+
+/* Above phones the views sit in the middle column of three, so the crumbs and the actions keep to their own sides:
+   centred as before while everything fits, and a long project name shortens before it reaches World. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] > header.topbar.v33-topbar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2);
+  }
+  .shell[data-page="map"] > header.topbar.v33-topbar::after { display: none; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-crumbs { grid-column: 1; justify-self: start; max-width: 100%; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back { flex: none; }
+  .shell[data-page="map"] > header.topbar.v33-topbar :is(.topbar-project, .v33-project-trigger) { flex: 0 1 auto; min-width: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .header-picker { grid-column: 2; position: static; transform: none; margin: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .header-actions { grid-column: 3; justify-self: end; margin-left: 0; }
+}
+
+/* Small tablets and phones on their side: the back link keeps its arrow, so the project name keeps some room. */
+@media (min-width: 601px) and (max-width: 760px) {
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back { min-width: var(--w33-hit); justify-content: center; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back span { display: none; }
+}
+
+/* Narrow phones (under 360px), the second row: Team graph reads Graph (its full name stays its accessible name), the
+   three views take whole 44px targets at the right and the tools fill the rest, every label inside its own button. */
+@media (max-width: 359px) {
+  .shell[data-page="map"] .v33-topbar .header-picker { width: calc(3 * 44px + 2 * var(--space-1) + 1px); }
+  .shell[data-page="map"] .v33-topbar .header-picker button { flex: 1 1 0; min-width: 44px; padding: 0; }
+  .shell[data-page="map"] .v33-topbar .header-picker .view-name { display: none; }
+  .shell[data-page="map"] .v33-topbar .header-picker .view-short { display: inline; }
+  .shell[data-page="map"] .v33-tools-host:not(:has(.v33-building-bar)) {
+    width: calc(100vw - 3 * 44px - 2 * var(--space-1) - 1px - 3 * var(--space-2));
+  }
+  .shell[data-page="map"] .v33-tools-bar .v33-tool-btn { min-width: 44px; padding: 0; font-size: var(--text-sm); }
+}
