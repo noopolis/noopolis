@@ -190,7 +190,7 @@ type Ask =
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { op: "add-memory"; agent: string; text: string }
   | { op: "holding"; agent: string; tick?: number }
-  | { op: "till"; place: string } | { op: "payments"; from: number }
+  | { op: "till"; place: string } | { op: "payments"; from: number } | { op: "money" }
   | { op: "edit"; agent: string; edit: LiveEdit };
 
 export function askMind(projectId: string, request: Ask): Promise<unknown> {

@@ -28,6 +28,7 @@ import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
 import { restoreWallets } from "./society-wallets.ts";
+import { liveMoney } from "./branch-live-money.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
 
@@ -388,6 +389,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     /** Settled payments (`noopolis.payment.v1`) from the `from`-th on, for Spending and What if readers, under the run's
      * logical id; `banking` says whether this run moves money at all, so no sales and no Banking read apart. */
     payments: (from: number) => ({ run: moneyRun, banking: packages.includes("banking"), ...paymentsSince(world.record, from) }),
+    /** The run's money at the tick it stands at, which every What if arm opens on (branch-live-money.ts). */
+    money: () => liveMoney(world, agents.map((agent) => agent.id), view.tick ?? 0, moneyRun),
     /** One world entry whole, such as a model call with its prompt. */
     record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };

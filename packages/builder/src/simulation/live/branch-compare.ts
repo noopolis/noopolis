@@ -19,7 +19,7 @@ export interface ArmSummary {
   goals: Record<BranchGoal["outcome"], number>;
   /** The same for every trip in the city. */
   cityGoals: Record<BranchGoal["outcome"], number>;
-  /** Trips to the place still under way at the arm's last tick. */
+  /** Trips to the place still under way at the last tick both arms reached. */
   unfinished: number;
   /** Entries counted at each tick of the window, cumulative. */
   series: number[];
@@ -34,8 +34,9 @@ export interface FirstDifference {
   moved: { person: string; a: string; b: string }[];
 }
 
-/** How far each arm ran: the comparison holds only when both reached the window's end. */
-export interface Coverage { requested: number; a: number; b: number; complete: boolean }
+/** How far each arm ran: the comparison holds only when both reached the window's end. `shared` is the ticks of the
+ * window both arms reached; every count covers only those, so an arm that ran longer adds nothing the other lacks. */
+export interface Coverage { requested: number; a: number; b: number; shared: number; complete: boolean }
 
 export interface BranchComparison {
   at: number;
@@ -45,8 +46,6 @@ export interface BranchComparison {
   sameHistory: boolean;
   /** The first tick before the moment whose digests differ, when the change reached back. */
   divergedBefore?: number;
-  /** Before the moment both arms had the same events and everyone in the same places, whatever their exact positions. */
-  sameEvents: boolean;
   /** The first tick at or after the moment whose digests differ; absent when the arms never differ. */
   first?: FirstDifference;
   identical: boolean;
@@ -58,6 +57,7 @@ export interface BranchComparison {
 
 const QUARTER = 15;
 
+/** One arm's counts over the `window` ticks from `at`; pass the ticks both arms reached. */
 export function summarize(trace: ArmTrace, at: number, window: number): ArmSummary {
   const end = at + window;
   const inWindow = trace.arrivals.filter((arrival) => arrival.tick >= at && arrival.tick < end);
@@ -85,11 +85,11 @@ export function summarize(trace: ArmTrace, at: number, window: number): ArmSumma
   };
   return { fromMinute: minuteAt(at), toMinute: minuteAt(Math.min(end, trace.minutes.length) - 1), entries: inWindow.length, visitors: [...new Set(inWindow.filter((each) => !each.staff).map((each) => each.person))].sort(), staffing,
     staffMinutes: Math.round(staffMinutes), goals: outcomes(trace.goals), cityGoals: outcomes(trace.cityGoals),
-    unfinished: trace.enRoute.length, series };
+    unfinished: window > 0 ? trace.enRoute[window - 1]?.length ?? 0 : 0, series };
 }
 
-function firstDifference(a: ArmTrace, b: ArmTrace, at: number): FirstDifference | undefined {
-  const length = Math.min(a.digests.length, b.digests.length);
+function firstDifference(a: ArmTrace, b: ArmTrace, at: number, end: number): FirstDifference | undefined {
+  const length = Math.min(a.digests.length, b.digests.length, end);
   for (let tick = at; tick < length; tick++) {
     if (a.digests[tick] === b.digests[tick]) continue;
     const index = tick - at, linesA = a.lines[index] ?? [], linesB = b.lines[index] ?? [];
@@ -104,20 +104,20 @@ function firstDifference(a: ArmTrace, b: ArmTrace, at: number): FirstDifference 
 export function compareArms(a: ArmTrace, b: ArmTrace, at: number, window: number): BranchComparison {
   let divergedBefore: number | undefined;
   for (let tick = 0; tick < at; tick++) if (a.digests[tick] !== b.digests[tick]) { divergedBefore = tick; break; }
-  const first = firstDifference(a, b, at);
-  const summaryA = summarize(a, at, window), summaryB = summarize(b, at, window);
+  const requested = at + window, reached = Math.min(a.digests.length, b.digests.length, requested), shared = Math.max(0, reached - at);
+  const coverage = { requested, a: a.digests.length, b: b.digests.length, shared, complete: a.digests.length >= requested && b.digests.length >= requested };
+  const first = firstDifference(a, b, at, at + shared);
+  const summaryA = summarize(a, at, shared), summaryB = summarize(b, at, shared);
   const visits = (trace: ArmTrace): Map<string, number> => {
     const out = new Map<string, number>();
-    for (const arrival of trace.arrivals) if (!arrival.staff && arrival.tick >= at && arrival.tick < at + window) out.set(arrival.person, (out.get(arrival.person) ?? 0) + 1);
+    for (const arrival of trace.arrivals) if (!arrival.staff && arrival.tick >= at && arrival.tick < at + shared) out.set(arrival.person, (out.get(arrival.person) ?? 0) + 1);
     return out;
   };
   const visitsA = visits(a), visitsB = visits(b);
   const changed = [...new Set([...visitsA.keys(), ...visitsB.keys()])].sort()
     .map((person) => ({ person, a: visitsA.get(person) ?? 0, b: visitsB.get(person) ?? 0 })).filter((row) => row.a !== row.b);
-  const requested = at + window, coverage = { requested, a: a.digests.length, b: b.digests.length, complete: a.digests.length >= requested && b.digests.length >= requested };
   return {
-    at, window, coverage, sameHistory: divergedBefore === undefined, ...(divergedBefore !== undefined && { divergedBefore }),
-    sameEvents: a.events.slice(0, at).every((digest, tick) => digest === b.events[tick]) && a.events.length >= at && b.events.length >= at,
+    at, window, coverage, sameHistory: divergedBefore === undefined && a.digests.length >= at && b.digests.length >= at, ...(divergedBefore !== undefined && { divergedBefore }),
     ...(first && { first }), identical: coverage.complete && divergedBefore === undefined && !first && a.digests.length === b.digests.length,
     a: summaryA, b: summaryB, changed,
   };

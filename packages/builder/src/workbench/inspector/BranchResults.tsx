@@ -119,9 +119,8 @@ export function BranchResults({ s, team, result, liveTick, onBack }: { s: Societ
       ))}</ul>}
       <p className={"v33-flow-note" + (c.sameHistory && result.control.identical ? "" : " is-warning")} role="status" data-v33-branch="history">
         <Icon name={c.sameHistory && result.control.identical ? "check" : "alert"} />
-        {(c.sameHistory ? "Same history in both arms up to the moment."
-          : c.sameEvents ? "Same events and places in both arms up to the moment. Walkers stand slightly apart from tick " + c.divergedBefore + ", because the change renumbers compiled routes."
-            : "Not a clean fork: the arms parted before the moment, at tick " + c.divergedBefore + ". This world plans ahead, so the change was seen early.")
+        {(c.sameHistory ? "Same history in both arms up to the moment, to the coordinate."
+          : "Not a clean fork: the arms parted before the moment, at tick " + c.divergedBefore + ".")
           + (result.control.identical ? " A control run of A matched it on all " + result.control.ticks + " ticks." : " A control run of A did not match it, so these counts are not reliable.")}
       </p>
       <p className={"v33-branch-note" + (liveTick === result.plan.at ? "" : " is-warning")} data-v33-branch="live" data-live-tick={liveTick}>

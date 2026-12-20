@@ -5,7 +5,7 @@
 import type { RoadChange } from "@noopolis/model";
 import { compareArms, type BranchComparison } from "./branch-compare.ts";
 import { trialSeed, type BranchPlan } from "./branch-plan.ts";
-import { compareSales, type ArmSales, type SalesComparison } from "./branch-sales.ts";
+import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { traceArm, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
 
@@ -21,6 +21,8 @@ export interface BranchArms {
   /** Each arm's money spec, for a runner that settles sales (opaque here); absent: money is not measured. */
   salesA?: unknown;
   salesB?: unknown;
+  /** The paused run's money at the moment, which every arm opens on; money is measured only with it. */
+  money?: LiveMoney;
 }
 
 export interface BranchTrial { seed: string | undefined; comparison: BranchComparison; sales?: { a: ArmSales; b: ArmSales; comparison: SalesComparison } }
@@ -33,7 +35,14 @@ export interface BranchResult {
   /** Ticks stepped over all arms and the time they took. */
   ticks: number;
   ms: number;
+  /** Whether arm A rebuilt the paused run's exact frame at the moment; unchecked when the page had no frame to hold. */
+  moment: "same" | "differs" | "unchecked";
+  /** Why the branch cannot stand for the paused run, so no result is shown; absent when it can. */
+  refused?: string;
 }
+
+/** What the paused run shows at the moment, to check arm A against: its tick and its frame's `momentDigest`. */
+export interface LiveMoment { tick: number; digest: string }
 
 export interface BranchProgress { arm: string; trial: number; tick: number; of: number }
 
@@ -55,7 +64,7 @@ export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPl
 const sameDigests = (a: ArmTrace, b: ArmTrace): boolean => a.digests.length === b.digests.length && a.digests.every((digest, i) => digest === b.digests[i]);
 
 /** One arm to run: which trial, which arm, its seeded input, staff and engine changes. */
-export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown }
+export interface ArmJob { trial: number; arm: "A" | "control" | "B"; input: SessionInput; staff: readonly string[]; roads: readonly RoadChange[]; sales?: unknown; money?: LiveMoney }
 
 /** Every arm a branch runs, in order: per trial A then B, and the control after the first trial's A. */
 export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
@@ -63,30 +72,37 @@ export function armJobs(arms: BranchArms, plan: BranchPlan): ArmJob[] {
   for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
     const seed = trialSeed(arms.a.seed, trial);
     const seeded = (input: SessionInput): SessionInput => (seed === undefined ? input : { ...input, seed });
-    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && { sales: arms.salesA }) };
+    const money = arms.money && { money: arms.money };
+    const a = { input: seeded(arms.a), staff: arms.staffA, roads: [], ...(arms.salesA !== undefined && money && { sales: arms.salesA, ...money }) };
     jobs.push({ trial, arm: "A", ...a });
     if (trial === 0) jobs.push({ trial, arm: "control", ...a });
-    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads, ...(arms.salesB !== undefined && { sales: arms.salesB }) });
+    jobs.push({ trial, arm: "B", input: seeded(arms.b), staff: arms.staffB, roads: arms.roads, ...(arms.salesB !== undefined && money && { sales: arms.salesB, ...money }) });
   }
   return jobs;
 }
 
-/** The branch's result from its jobs' traces, in `armJobs` order. */
-export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: readonly ArmTrace[], ms: number): BranchResult {
+/** The branch's result from its jobs' traces, in `armJobs` order, checked against the paused run's `live` moment. */
+export function branchResult(plan: BranchPlan, jobs: readonly ArmJob[], traces: readonly ArmTrace[], ms: number, live?: LiveMoment): BranchResult {
   const find = (trial: number, arm: ArmJob["arm"]): ArmTrace | undefined => traces[jobs.findIndex((job) => job.trial === trial && job.arm === arm)];
   const trials: BranchTrial[] = [];
   for (let trial = 0; trial < Math.max(1, plan.trials); trial++) {
     const a = find(trial, "A"), b = find(trial, "B");
     if (!a || !b) continue;
-    const sales = a.sales && b.sales && { a: a.sales, b: b.sales, comparison: compareSales(a.sales, b.sales, plan.place) };
-    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison: compareArms(a, b, plan.at, plan.window), ...(sales && { sales }) });
+    const comparison = compareArms(a, b, plan.at, plan.window), end = plan.at + comparison.coverage.shared;
+    const sales = a.sales && b.sales && { a: clipSales(a.sales, end), b: clipSales(b.sales, end) };
+    trials.push({ seed: jobs.find((job) => job.trial === trial)?.input.seed, comparison, ...(sales && { sales: { ...sales, comparison: compareSales(sales.a, sales.b, plan.place) } }) });
   }
   const a = find(0, "A"), again = find(0, "control");
   const sameSales = a?.sales && again?.sales && JSON.stringify(a.sales) === JSON.stringify(again.sales);
   // The control holds only when it ran the whole window and repeated A on every tick of it.
   const covered = !!again && again.digests.length >= plan.at + plan.window;
+  const moment = !live ? "unchecked" : a?.moment === live.digest && live.tick === plan.at ? "same" : "differs";
+  const reached = trials.find((t) => !t.comparison.sameHistory);
+  const refused = moment === "differs" ? "Arm A did not rebuild the paused run at tick " + plan.at + ": someone stands elsewhere in it, so neither arm stands for this run."
+    : reached ? "Arm B's change reached before the moment (tick " + (reached.comparison.divergedBefore ?? plan.at) + "), so the arms do not share the run's history."
+    : undefined;
   return { plan, trials, control: { identical: covered && !!a && !!again && sameDigests(a, again), ticks: again?.digests.length ?? 0, ...(sameSales !== undefined && { sameSales }) },
-    ticks: traces.reduce((sum, trace) => sum + trace.digests.length, 0), ms };
+    ticks: traces.reduce((sum, trace) => sum + trace.digests.length, 0), ms, moment, ...(refused && { refused }) };
 }
 
 /** Runs every arm in turn, each on a fresh engine from `engine()`. */

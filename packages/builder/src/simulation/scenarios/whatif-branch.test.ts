@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { startingCivics, validateSociety, type RuleText, type Society } from "@noopolis/model";
 import { registryWorld } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
-import { engineModule, prepareSession, type LiveSession, type SessionInput } from "../live/index.ts";
+import { engineModule, forkInput, prepareSession, type LiveSession, type SessionInput } from "../live/index.ts";
 import { branchDesign, branchRoads, placeStaff, momentMinute, type BranchPlan } from "../live/branch-plan.ts";
 import { runBranch, type BranchResult } from "../live/branch-arms.ts";
 
@@ -22,8 +22,10 @@ async function branch(society: Society, plan: BranchPlan, extraStaff: readonly s
   const a = prepareSession(society).input;
   assert.ok(a, "arm A compiles");
   const until = momentMinute(a.settings.startMinute ?? 0, a.minutesPerTick ?? 1 / 60, plan.at);
-  const b = prepareSession(branchDesign(society, plan.change, until)).input;
-  assert.ok(b, "arm B compiles");
+  const own = prepareSession(branchDesign(society, plan.change, until)).input;
+  assert.ok(own, "arm B compiles");
+  // As the page runs it: arm B on arm A's compiled world when it needs nothing that world lacks.
+  const forked = forkInput(a, own), b = "input" in forked ? forked.input : own;
   const staff = [...placeStaff(society, plan.place)];
   return runBranch(() => engines.pop()!, { a, b, roads: branchRoads(plan.change, plan.at), staffA: staff, staffB: [...staff, ...extraStaff] }, plan);
 }
@@ -74,9 +76,10 @@ test("an analyst sends Almagro home over lunch, enacted at 12:30: trips settle d
   assert.notEqual(result.trials[0]!.seed, result.trials[1]!.seed, "each trial runs both arms on a seed of its own");
 });
 
-// The crowd plans its whole day with the city's opening hours in view, so a closure set for 11:30 already changes
-// where crowd members head long before 11:10. The branch reports that it parted early instead of claiming a fork.
-test("a market told at 11:10 to close at 11:30 in Amsterdam: the branch reports that the crowd saw it coming", { timeout: 900_000 }, async () => {
+// Arm B runs on arm A's world, so the closure changes nothing before it is enacted: the crowd's day is the same up to
+// 11:10 to the coordinate, and only then do the market's entries part. (A separate compile pruned another network and
+// split the arms from the first tick, which looked like the crowd seeing the closure coming.)
+test("a market told at 11:10 to close at 11:30 in Amsterdam: the same morning, then fewer entries", { timeout: 900_000 }, async () => {
   const city = validateSociety(amsterdamSociety()), society = city.civics ? city : { ...city, civics: startingCivics(city) };
   const input = prepareSession(society).input!;
   const rule: RuleText = { id: "market-closes-early", title: "Market closes early", attributes: [], deontic: "must-not", aim: "enter Kalverstraat Market",
@@ -86,7 +89,7 @@ test("a market told at 11:10 to close at 11:30 in Amsterdam: the branch reports 
   const result = await branch(society, plan);
   const { comparison } = result.trials[0]!;
   assert.equal(result.control.identical, true, "the control arm repeats arm A tick for tick");
-  assert.equal(comparison.sameHistory, false);
-  assert.ok(comparison.divergedBefore !== undefined && comparison.divergedBefore < plan.at, "the comparison names the tick the arms parted, before the moment");
-  assert.ok(comparison.a.entries > 0 && comparison.b.entries < comparison.a.entries, "and its counts still come from the two runs");
+  assert.equal(comparison.sameHistory, true, "the whole morning repeats in B");
+  assert.ok(comparison.first && comparison.first.tick >= plan.at, "the arms part at or after the moment");
+  assert.ok(comparison.a.entries > 0 && comparison.b.entries < comparison.a.entries, "fewer people enter the closed market: " + comparison.a.entries + " vs " + comparison.b.entries);
 });

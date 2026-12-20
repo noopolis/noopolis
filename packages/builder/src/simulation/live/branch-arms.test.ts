@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { branchResult, type ArmJob } from "./branch-arms.ts";
 import type { BranchPlan } from "./branch-plan.ts";
-import { traceArm, type ArmTrace } from "./branch-trace.ts";
+import { momentDigest, traceArm, type ArmTrace } from "./branch-trace.ts";
 import type { SessionInput } from "./live-types.ts";
 
 const plan: BranchPlan = { place: "cafe", at: 3, window: 5, trials: 1, change: { kind: "street", section: "s", closed: true, label: "s" } };
@@ -21,4 +21,18 @@ test("a control that stops short does not count as matching arm A", () => {
   assert.equal(short.control.identical, false, "A and its control both stopped at tick 4 of 8");
   assert.equal(short.trials[0]!.comparison.coverage.complete, false);
   assert.equal(branchResult(plan, jobs, [ticks(8), ticks(6), ticks(8)], 0).control.identical, false, "a control shorter than A");
+});
+
+test("a branch whose arm A does not rebuild the paused frame, or whose B parts before the moment, is refused", () => {
+  const jobs = [job("A"), job("control"), job("B")];
+  const paused = { tick: 3, digest: momentDigest({ tick: 3, agents: [] }) };
+  const held = branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0, paused);
+  assert.equal(held.moment, "same");
+  assert.equal(held.refused, undefined);
+  const elsewhere = branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0, { tick: 3, digest: momentDigest({ tick: 3, agents: [{ id: "gus", place: "cafe", at: [1, 0, 0] }] }) });
+  assert.equal(elsewhere.moment, "differs");
+  assert.match(elsewhere.refused ?? "", /did not rebuild the paused run at tick 3/);
+  const early = { ...ticks(8), digests: ticks(8).digests.map((digest, tick) => (tick === 1 ? "other" : digest)) };
+  assert.match(branchResult(plan, jobs, [ticks(8), ticks(8), early], 0, paused).refused ?? "", /reached before the moment \(tick 1\)/);
+  assert.equal(branchResult(plan, jobs, [ticks(8), ticks(8), ticks(8)], 0).moment, "unchecked", "no paused frame to hold it to");
 });

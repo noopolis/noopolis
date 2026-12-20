@@ -1,12 +1,13 @@
 // What if on Brewed Awakening (Design-Board v33 fork, whatifarm, staffpair): pause the café, add one extra worker
 // from now, run both paths in workers and read the result. The live run keeps its tick and stays paused, the
-// unchanged control matches arm A tick for tick, and staff on shift rises by the one person added.
+// unchanged control matches arm A tick for tick, and staff on shift rises by the one person added. After a reload,
+// a closure during the morning opens both arms on the run's own money, with its receipt, and sells nothing while shut.
 // NOOPOLIS_WHATIF_SHOTS=<folder> captures the setup and the result at four sizes.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
-import { validateSociety } from "@noopolis/model";
+import { startingCivics, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
@@ -36,6 +37,28 @@ async function shoot(page: Page, name: string, facts: Record<string, unknown>): 
     facts[`${name}-${width}x${height}-axe`] = (await axeViolations(page, "#inspector")).length;
   }
   await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
+}
+
+/** Plays at the fastest speed until the dock passes `tick`, then pauses and waits for the paused frame. */
+async function playPast(page: Page, tick: number): Promise<number> {
+  await page.getByRole("button", { name: "Play live simulation" }).click();
+  await page.waitForFunction((at) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= at, tick, { timeout: 120_000, polling: 100 });
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  return liveTick(page);
+}
+async function fastest(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
+  await page.getByRole("button", { name: "Close session panel" }).click();
+}
+async function openWhatIf(page: Page): Promise<void> {
+  await page.locator('[data-v33-tool="find"]').click();
+  const find = page.locator(".v33-tool-dock-find");
+  await find.getByRole("searchbox").fill("Brewed Awakening");
+  await find.locator(".v33-dock-row:not([data-action='follow-agent'])", { hasText: "Brewed Awakening" }).first().click();
+  await page.locator('#inspector [data-v33-place-nav="what-if"]').click();
+  await page.locator('#inspector[data-v33-view="whatif"]').waitFor();
 }
 
 describe.skipIf(!driver)("V33 place What if", () => {
@@ -154,6 +177,46 @@ describe.skipIf(!driver)("V33 place What if", () => {
       assert.deepEqual(errors, [], "zero console and page errors");
     } finally {
       if (shots) await writeFile(`${shots}/pause-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
+      await page.close();
+    }
+  });
+
+  test("after a reload, a morning closure opens both arms on the run's money and receipt, and sells nothing while shut", { timeout: 600_000 }, async () => {
+    const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
+    const society = validateSociety({ ...base, civics: base.civics ?? startingCivics(base) });
+    const { page, errors } = await openScene(browser, site.origin, society);
+    const facts: Record<string, unknown> = {};
+    try {
+      await fastest(page);
+      // Past Gus's 07:11 espresso, then a reload: the run comes back with its receipt and plays on a little.
+      facts["beforeReload"] = await playPast(page, 150);
+      await page.reload();
+      await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+      await fastest(page);
+      const paused = await playPast(page, (facts["beforeReload"] as number) + 10);
+      await openWhatIf(page);
+      const sheet = page.locator("#inspector");
+      await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("tick " + paused + "$") }).waitFor();
+      await sheet.locator('[data-v33-branch-kind="close"]').click();
+      await sheet.getByRole("group", { name: "Compare for" }).getByRole("button", { name: "2 hours" }).click();
+      facts["change"] = await sheet.locator('[data-v33-branch="change"]').innerText();
+      const kept = await savedState(page);
+      await sheet.locator('[data-v33-branch="start"]').click();
+      await sheet.locator('[data-v33-branch="headline"], [data-v33-branch="refused"]').first().waitFor({ timeout: 480_000 });
+      assert.equal(await sheet.locator('[data-v33-branch="refused"]').count(), 0, "the branch stands for the run: " + await sheet.locator('[data-v33-branch="refused"]').allInnerTexts());
+      assert.equal(await savedState(page), kept, "branching changes nothing the live run keeps");
+      assert.equal(await liveTick(page), paused);
+      const money = sheet.locator('[data-v33-branch="payments"]');
+      const note = await money.locator(".v33-branch-note").innerText();
+      Object.assign(facts, { paused, history: await sheet.locator('[data-v33-branch="history"]').innerText(), payments: await money.innerText() });
+      assert.match(await sheet.locator('[data-v33-branch="history"]').innerText(), /^Same history in both arms up to the moment, to the coordinate\. A control run of A matched/);
+      assert.match(note, new RegExp("opened on your run's money at tick " + paused + ", session \\d+, with 503 in Brewed Awakening's till and settled the same 1 sale in this session"), "the run's own till and its receipt");
+      const sales = await money.getByRole("group", { name: "Sales at Brewed Awakening" }).innerText();
+      assert.match(sales, /A: 1 sale · 3 taken\nB: No sale settled/, "Dev's 08:38 espresso sells only while the café is open");
+      await shoot(page, "closure", facts);
+      assert.deepEqual(errors, [], "zero console and page errors");
+    } finally {
+      if (shots) await writeFile(`${shots}/closure-facts.json`, JSON.stringify({ ...facts, errors }, null, 2));
       await page.close();
     }
   });

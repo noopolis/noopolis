@@ -42,11 +42,10 @@ test("a change that reaches back before the moment is reported, not hidden", () 
   const c = compareArms(arm(null), arm(1), 3, 5);
   assert.equal(c.sameHistory, false);
   assert.equal(c.divergedBefore, 1);
-  assert.equal(c.sameEvents, false, "Dev arrived earlier in B: an event, not a position");
   assert.equal(c.identical, false);
 });
 
-test("arms that differ only in exact positions before the moment keep the same events", () => {
+test("arms two millimetres apart before the moment do not share history: exact positions count", () => {
   const shifted = (dx: number) => {
     const trace = traceArm({ place: "cafe", staff: new Set(["max"]), from: 2 });
     for (let tick = 0; tick < 4; tick++) { const base = step(tick, [{ id: "max", place: "cafe" }]); trace.add({ ...base, frame: { ...base.frame, agents: [{ id: "max", place: "cafe", at: [dx, 0, 0, 0] }] } }); }
@@ -54,16 +53,20 @@ test("arms that differ only in exact positions before the moment keep the same e
   };
   const c = compareArms(shifted(0), shifted(0.002), 2, 2);
   assert.equal(c.sameHistory, false);
-  assert.equal(c.sameEvents, true);
+  assert.equal(c.divergedBefore, 0);
+  assert.notEqual(shifted(0).moment, shifted(0.002).moment, "the frame at the moment holds exact coordinates");
 });
 
-test("an arm that stops short is incomplete, never identical: one tick of a long window proves nothing", () => {
+test("an arm that stops short is incomplete, never identical, and only the ticks both reached count", () => {
   const short = compareArms(arm(null, 4), arm(null, 4), 3, 5);
-  assert.deepEqual(short.coverage, { requested: 8, a: 4, b: 4, complete: false });
+  assert.deepEqual(short.coverage, { requested: 8, a: 4, b: 4, shared: 1, complete: false });
   assert.equal(short.identical, false, "no difference over 1 of 5 ticks is not no difference");
-  const uneven = compareArms(arm(null), arm(null, 6), 3, 5);
-  assert.deepEqual(uneven.coverage, { requested: 8, a: 8, b: 6, complete: false });
+  // B stops at tick 5, before Gus arrives at tick 5 in both arms: A's later arrival is the unmatched tail, left out.
+  const uneven = compareArms(arm(null), arm(null, 5), 3, 5);
+  assert.deepEqual(uneven.coverage, { requested: 8, a: 8, b: 5, shared: 2, complete: false });
   assert.equal(uneven.identical, false);
+  assert.deepEqual([uneven.a.entries, uneven.b.entries], [0, 0], "Gus's arrival at tick 5 is past what B reached");
+  assert.deepEqual([uneven.a.series.length, uneven.b.series.length], [2, 2]);
   assert.equal(compareArms(arm(null), arm(null), 3, 5).coverage.complete, true);
 });
 
