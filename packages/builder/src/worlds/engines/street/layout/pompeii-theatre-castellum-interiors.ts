@@ -179,7 +179,8 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
         lbl("Scaenae Frons", 0, 1.85, 4.6),
         lbl("Tribunalia", orgU + rMax * 0.44, orgV - 0.7, 4.6),
         lbl("Postscaenium", 0, 0.65, 1.8),
-        ...theatreNotes().map((note, i) => lbl(note, orgU, orgV - 3.2, 3.2 + i * 1.1)),
+        // The notes stand in a column on the ground behind the stage, one line apart, so none covers another.
+        ...theatreNotes().map((note, i) => lbl(note, 0, -1.0 - i * 1.2, 1.8)),
       ],
     }];
   };
