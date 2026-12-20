@@ -37,7 +37,8 @@ export function buildEsquilineWays(proj: CityProjection, a: EsquilineAnchors): E
   const way = (kind: WayKind, name: string | undefined, widthM: number, points: P[], fabric?: "insula" | "domus"): EsquilineWay =>
     ({ kind, ...(name && { name }), widthM, points, ...(fabric && { fabric }), esquiline: true });
 
-  const archConstN = p(41.88995, 12.49065);
+  const metaSudansW = p(41.89019, 12.49056);
+  const archConstN = p(41.88998, 12.49061);
   const archConstS = p(41.88940, 12.49072);
   const vicusCapitisS = p(41.88875, 12.49465);
   const vicusCapitisN = p(41.88935, 12.49435);
@@ -51,8 +52,8 @@ export function buildEsquilineWays(proj: CityProjection, a: EsquilineAnchors): E
   const carinaeLane = p(41.89355, 12.49030);
 
   return [
-    // Triumphal approach from Meta Sudans south through the Arch of Constantine toward the Via Triumphalis / Palatine foot.
-    way("main", undefined, 9.5, [a.metaSudans, archConstN, archConstS, a.colSouth]),
+    // Triumphal approach skirting the Meta Sudans basin south through the Arch of Constantine toward Via Triumphalis.
+    way("main", undefined, 9.5, [a.metaSudans, metaSudansW, archConstN, archConstS, a.colSouth]),
     // Vicus Capitis Africae along the west flank of Ludus Matutinus (Lanciani Tavola 30).
     way("street", "Vicus Capitis Africae", 6.5, [a.colSE, vicusCapitisN, vicusCapitisS], "domus"),
     // Via Labicana running east between Ludus Magnus and Moneta (Lanciani Tavola 30).

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { CITY_UNIT } from "@noopolis/model";
+import { CITY_UNIT, cityProjection } from "@noopolis/model";
 import { citySolids, footprintFloor } from "../../../shared/layout/index.ts";
 import { romeSociety } from "../../../../simulation/cities/index.ts";
 import { buildingFinishes } from "./ancient-finishes.ts";
@@ -122,4 +122,51 @@ test("Esquiline Part A cutaway interiors: Colosseum 2-floor hypogeum + cavea, Ba
     assert.ok(fl.faces.length > 40, `${placeId} drew too few faces (${fl.faces.length})`);
     assert.ok(fl.labels.some((l) => label.test(l.name)), `${placeId} missing label ${String(label)}`);
   }
+});
+
+test("Esquiline Part A footprints match independent OSM (ODbL) and Lanciani Tavole 29-30 anchors", () => {
+  const map = cityMap("rome");
+  const raw = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/rome/map.json", import.meta.url), "utf8")) as { origin: [number, number] };
+  const proj = cityProjection(raw.origin);
+  const ringStats = (name: string) => {
+    const b = map.buildings.find((x) => x.name === name);
+    assert.ok(b, `missing ${name}`);
+    const r = b.rings[0]!;
+    let sx = 0, sz = 0, sxx = 0, syy = 0, sxy = 0;
+    for (const [x, z] of r) { sx += x; sz += z; }
+    const cx = sx / r.length, cz = sz / r.length;
+    for (const [x, z] of r) {
+      const dx = (x - cx) * CITY_UNIT, dy = -(z - cz) * CITY_UNIT;
+      sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+    }
+    const xs = r.map(([x]) => x), zs = r.map(([, z]) => z);
+    return {
+      cx, cz,
+      axisDeg: 0.5 * Math.atan2(2 * sxy, sxx - syy) * (180 / Math.PI),
+      wM: (Math.max(...xs) - Math.min(...xs)) * CITY_UNIT,
+      dM: (Math.max(...zs) - Math.min(...zs)) * CITY_UNIT,
+    };
+  };
+  const anchors: ReadonlyArray<readonly [string, number, number, number, number | null]> = [
+    ["Arch of Constantine", 41.88977, 12.49064, 5, -15.8], // OSM way 23590989
+    ["Sette Sale", 41.89290, 12.49946, 10, 86.0],          // OSM way 201950170
+    ["Thermae Titi", 41.89175, 12.49345, 20, null],        // Lanciani Tavola 30 THERMAE TITI
+    ["Temple of Tellus", 41.89320, 12.49265, 35, null],    // Lanciani Tavola 29 PORTICVS TELLVRENSIS
+    ["Meta Sudans", 41.89019, 12.49078, 12, null],         // Lanciani Tavola 29 Meta Sudans
+    ["Rotunda of Divus Romulus", 41.89173, 12.48748, 15, null], // Lanciani Tavola 29 Templum Divi Romuli
+    ["Moneta Caesaris", 41.88931, 12.49823, 25, null],     // OSM Piazza di San Clemente way 23591371
+  ];
+  for (const [name, lat, lon, maxDistM, targetAxis] of anchors) {
+    const st = ringStats(name);
+    const [ax, az] = proj.project(lat, lon);
+    const distM = Math.hypot(st.cx - ax, st.cz - az) * CITY_UNIT;
+    assert.ok(distM <= maxDistM, `${name} offset ${distM.toFixed(1)} m exceeds ${maxDistM} m`);
+    if (targetAxis !== null) {
+      const diff = Math.abs((((st.axisDeg - targetAxis + 270) % 180) - 90));
+      assert.ok(diff <= 5, `${name} axis ${st.axisDeg.toFixed(1)} deg differs by ${diff.toFixed(1)} deg from ${targetAxis} deg`);
+    }
+  }
+  const meta = ringStats("Meta Sudans");
+  assert.ok(meta.wM >= 23.5 && meta.wM <= 25.5 && meta.dM >= 23.5 && meta.dM <= 25.5,
+    `Meta Sudans basin must be 24-25 m (got ${meta.wM.toFixed(1)}x${meta.dM.toFixed(1)} m)`);
 });
