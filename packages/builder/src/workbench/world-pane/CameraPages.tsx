@@ -9,6 +9,7 @@ import {
 import { Icon } from "@noopolis/ui/react";
 import type { ProjectChange } from "../shared/index.ts";
 import { CameraFeed } from "./CameraFeed.tsx";
+import { CameraMap } from "./CameraMap.tsx";
 import { mayEditStation, watchRole, type CameraPage, type Watching } from "./camera-model.ts";
 
 export interface CameraPagesProps {
@@ -21,6 +22,9 @@ export interface CameraPagesProps {
   /** Applies a change to the open project and draws this panel again (the project is edited in place). */
   edit(change: ProjectChange): void;
 }
+
+/** Rendered world views on one wall: each is an engine of its own, so the rest show a schematic. */
+const RENDER_LIMIT = 4;
 
 const row = (key: string, label: string, value: string, onClick?: () => void, disabled = false): React.JSX.Element => (
   <button key={key} type="button" className="v33-sys-field" data-sys-field={key} disabled={disabled || !onClick} onClick={onClick}>
@@ -106,10 +110,10 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
         <Viewer project={project} watching={watching} setWatching={setWatching} />
         {watching.kind !== "designer" && !cameraCanView(service, viewer) && <p className="v33-cam-note" data-feed-state="denied">{cameraRoleNames[viewer]} cannot watch cameras. No frames are sent.</p>}
         <div className="v33-cam-wall">
-          {watching.kind !== "designer" && seen.map((camera) => (
+          {watching.kind !== "designer" && seen.map((camera, index) => (
             <div key={camera.id} className="v33-cam-slot">
               <button type="button" className="v33-cam-open" aria-label={`Open ${camera.name}`} onClick={() => go("feed", camera.id)}>
-                <CameraFeed project={project} service={service} camera={camera} role={viewer} />
+                <CameraFeed project={project} service={service} camera={camera} role={viewer} render={index < RENDER_LIMIT} />
               </button>
               {cameraCanControl(service, viewer) && <Switch project={project} camera={camera} viewer={viewer} edit={props.edit} />}
             </div>
@@ -143,12 +147,15 @@ export function CameraPages(props: CameraPagesProps): React.JSX.Element {
 function Placement({ project, free, placeName, go, edit, mayEdit }: Pick<CameraPagesProps, "project" | "go" | "edit"> & { mayEdit: boolean; free: Society["teams"]; placeName(id: string): string }): React.JSX.Element {
   const service = project.cameras;
   const [place, setPlace] = React.useState(free[0]?.id ?? "");
+  const [selected, setSelected] = React.useState<string | null>(null);
   const chosen = free.some((team) => team.id === place) ? place : free[0]?.id ?? "";
   if (!service) return <></>;
   return (
     <>
+      <CameraMap project={project} cameras={service.cameras} selected={selected} onSelect={setSelected} />
+      {selected && service.cameras.some((camera) => camera.id === selected) && row("open", "Selected camera", service.cameras.find((camera) => camera.id === selected)?.name ?? "", () => go("feed", selected))}
       {service.cameras.map((camera, index) => (
-        <div key={camera.id} className="v33-sys-field" data-sys-field={`camera-${camera.id}`}>
+        <div key={camera.id} className="v33-sys-field" data-sys-field={`camera-${camera.id}`} data-selected={selected === camera.id}>
           <button type="button" className="v33-cam-link" onClick={() => go("feed", camera.id)}>{index + 1} · {camera.name}</button>
           <small>{placeName(camera.placeId)} · {camera.active ? "Active" : "Off"}</small>
           <button type="button" className="v33-sys-icon" aria-label={`Remove ${camera.name}`} disabled={!mayEdit} onClick={() => edit((s) => { removeCamera(s, camera.id); })}><Icon name="x" /></button>

@@ -12,7 +12,7 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
 import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
@@ -136,10 +136,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [timelineOpen]);
   const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
-    if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
+    if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
     const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
-    handle.current?.setLiveFrame({ ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current }, animate);
+    const drawn = { ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current };
+    publishViewFrame(project.id, drawn, animate);
+    handle.current?.setLiveFrame(drawn, animate);
   }
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
@@ -179,7 +181,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setSeeking(false);
     if (!prepared) return;
     const { input } = prepared;
-    if (!input) { handle.current?.setLiveFrame(null); return; }
+    if (!input) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null); return; }
     const source = checkpointSource(prepared.key).catch(() => undefined), recording = globalThis.crypto?.randomUUID?.();
     let engine: Worker | null = null, next: Worker | null = null, open = true;
     if (!upgrade) pending(true);

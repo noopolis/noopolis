@@ -92,3 +92,17 @@ button.v33-sys-field:disabled { cursor: default; opacity: .72; }
 .v33-cam-link { border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-strong); cursor: pointer; padding: 0; }
 .v33-cam-floor { fill: none; stroke: var(--v33-art-bar); stroke-width: 1; }
 .v33-cam-door { fill: none; stroke: var(--v33-art-stand); stroke-width: 2; }
+.v33-cam-render { position: absolute; inset: 0; pointer-events: none; }
+.v33-cam-render .orbit-pane, .v33-cam-render .orbit-space { position: absolute; inset: 0; width: 100%; height: 100%; }
+.v33-cam-render canvas { display: block; width: 100%; height: 100%; }
+.v33-cam-render[data-render="world"] ~ svg { display: none; }
+/* A feed shows the world's picture only: the engine's own controls, labels and heading stay hidden. */
+.v33-cam-render header, .v33-cam-render .orbit-tools, .v33-cam-render .orbit-pane > :not(.orbit-space),
+.v33-cam-render .orbit-space > :not(canvas) { display: none !important; }
+.v33-cam-map { position: relative; width: 100%; max-height: 260px; border-radius: var(--radius-md); background: var(--v33-art-ground-deep); overflow: hidden; }
+.v33-cam-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.v33-cam-map-block { fill: var(--v33-art-bar); opacity: .7; }
+.v33-cam-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 2px solid var(--v33-art-cloud); border-radius: var(--radius-pill, 50%); background: var(--v33-art-band); color: var(--v33-art-cloud); font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer; }
+.v33-cam-pin[data-active="false"] { border-color: var(--v33-art-none); color: var(--v33-art-none); }
+.v33-cam-pin[aria-pressed="true"] { border-color: var(--v33-tile-green-ink); }
+.v33-cam-slot:first-child:nth-last-child(n + 3) { grid-column: 1 / -1; }

@@ -62,6 +62,7 @@ export {
   type PreferenceStorage,
   type UserPreferences,
 } from "../core/index.ts";
+export { worldPlan, type PlanBox, type WorldPlan } from "./plan.ts";
 export { worldPreview, type PreviewPose, type PreviewShape, type PreviewTone, type WorldPreviewDrawing } from "./preview.ts";
 export { behaviors } from "../core/index.ts";
 export { populations } from "../core/index.ts";

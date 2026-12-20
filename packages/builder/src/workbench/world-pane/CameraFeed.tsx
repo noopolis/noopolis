@@ -2,6 +2,7 @@
 // simulated. A viewer who cannot watch, or a camera that is off, mounts no frame listener at all.
 import * as React from "react";
 import { cameraCanView, cameraRoleNames, type Camera, type CameraRoleId, type CameraService, type Society } from "@noopolis/model";
+import { CameraView } from "./CameraView.tsx";
 import { feedSpot, feedView } from "./camera-model.ts";
 import { useLiveFrame } from "./use-live-frame.ts";
 
@@ -11,15 +12,18 @@ export interface CameraFeedProps {
   camera: Camera;
   role: CameraRoleId;
   size?: "wall" | "big";
+  /** Draw the world itself (default) or only the schematic. */
+  render?: boolean;
 }
 
-function Live({ project, service, camera, role }: CameraFeedProps): React.JSX.Element {
+function Live({ project, service, camera, role, render = true }: CameraFeedProps): React.JSX.Element {
   const frame = useLiveFrame(project.id);
   const view = feedView(service, camera, role, frame);
   if (view.kind !== "live") return <span className="v33-cam-note" data-feed-state="waiting">Waiting for the run. Press play.</span>;
   const names = new Map(project.people.map((person) => [person.id, person.name]));
   return (
     <>
+      {render && <CameraView project={project} placeId={camera.placeId} label={`${camera.name} simulated camera`} />}
       <svg viewBox="0 0 100 60" role="img" aria-label={`${camera.name}: ${view.here.length} here`} data-feed-people={view.here.length}>
         <rect x="4" y="6" width="92" height="48" rx="3" className="v33-cam-floor" />
         <path d="M44 54h12" className="v33-cam-door" />
