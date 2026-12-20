@@ -88,22 +88,32 @@ describe.skipIf(!driver)("V33 camera capture guard", () => {
     await waitForCapture(page, EYE);
     // Both panes publish the same wrong heading, and also render it: it still must not match the expected pose.
     const turned = "0 0 -1 0 -1 0";
-    for (const pane of ["main", "tile"] as const) {
-      const was = await page.evaluate(({ which, tokens }) => {
-        const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
-        const el = which === "main" ? panes.find((x) => !x.closest(".v33-cam-render")) : panes.find((x) => !!x.closest(".v33-cam-render"));
-        const old = el?.dataset["camera"] ?? "";
-        const parts = old.split(" ");
-        if (el) { el.dataset["camera"] = [...parts.slice(0, 5), ...tokens.split(" "), ...parts.slice(11)].join(" "); el.dataset["lens"] = "-1.00000 0.00000"; }
+    // Both panes are turned at once and stay turned through the assertion; the stamps they had are kept to give back.
+    const turnBoth = () => page.evaluate((tokens) => {
+      const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
+      const both = [panes.find((x) => !x.closest(".v33-cam-render")), panes.find((x) => !!x.closest(".v33-cam-render"))];
+      return both.map((el) => {
+        if (!el) return null;
+        const old = { camera: el.dataset["camera"] ?? "", lens: el.dataset["lens"] ?? "" };
+        el.dataset["camera"] = [...old.camera.split(" ").slice(0, 5), ...tokens.split(" "), ...old.camera.split(" ").slice(11)].join(" ");
+        el.dataset["lens"] = "-1.00000 0.00000";
         return old;
-      }, { which: pane, tokens: turned });
-      if (pane === "tile") assert.equal((await readCapture(page, EYE)).ok, false, "panes that publish and render the same wrong heading must not pass");
-      await page.evaluate(({ which, old }) => {
-        const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
-        const el = which === "main" ? panes.find((x) => !x.closest(".v33-cam-render")) : panes.find((x) => !!x.closest(".v33-cam-render"));
-        if (el) { el.dataset["camera"] = old; el.dataset["lens"] = "-0.04620 0.99893"; }
-      }, { which: pane, old: was });
-    }
+      });
+    }, turned);
+    const looks = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].map((el) => ({ tile: !!el.closest(".v33-cam-render"), lens: el.dataset["lens"], axes: (el.dataset["camera"] ?? "").split(" ").slice(5, 11).join(" ") })));
+    const kept = await turnBoth();
+    assert.ok(kept.every((old) => old !== null), "both panes were found and turned");
+    const during = await looks();
+    assert.equal(during.length, 2);
+    assert.ok(during.every((pane) => pane.lens === "-1.00000 0.00000" && pane.axes === turned), `both panes stand turned together: ${JSON.stringify(during)}`);
+    assert.equal((await readCapture(page, EYE)).ok, false, "panes that publish and render the same wrong heading must not pass");
+    await page.evaluate((old) => {
+      const panes = [...document.querySelectorAll<HTMLElement>(".orbit-pane")];
+      [panes.find((x) => !x.closest(".v33-cam-render")), panes.find((x) => !!x.closest(".v33-cam-render"))].forEach((el, i) => {
+        const was = old[i];
+        if (el && was) { el.dataset["camera"] = was.camera; el.dataset["lens"] = was.lens; }
+      });
+    }, kept);
     await waitForCapture(page, EYE);
     // One bad frame between good ones starts the count again: the wait cannot finish before eight clean frames after it.
     const flicker = page.evaluate(() => new Promise<{ restoredAt: number }>((done) => {
