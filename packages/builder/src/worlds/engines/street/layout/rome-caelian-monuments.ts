@@ -144,7 +144,7 @@ export function drawCaelianCastra(m: CitySolids, map: CityMap, b: MapBuilding, k
   const B = ROME_BRICK_LOOK, L = ROME_MARBLE_LOOK;
   const brick = ancientPaint("latericium", B.brick), roof = ancientPaint("terracotta", B.roof), trav = ancientPaint("limestone", B.trim);
   const marble = ancientPaint("whiteMarble", L.marble), yard = ancientPaint("cocciopesto", B.sand);
-  const wallH = m2u(kind === "peregrina" ? 9.6 : 8.4), wU = f.halfU * (kind === "peregrina" ? 0.2 : 0.26), wV = f.halfV * (kind === "peregrina" ? 0.26 : 0.3);
+  const wallM = kind === "peregrina" ? 9.6 : 8.4, wallH = y0 + m2u(wallM), wU = f.halfU * (kind === "peregrina" ? 0.2 : 0.26), wV = f.halfV * (kind === "peregrina" ? 0.26 : 0.3);
   retainingPlinth(m, map, outer, y0, brick);
   for (const part of [[-f.halfU, f.halfU, -f.halfV, -f.halfV + wV], [-f.halfU, f.halfU, f.halfV - wV, f.halfV], [-f.halfU, -f.halfU + wU, -f.halfV + wV, f.halfV - wV], [f.halfU - wU, f.halfU, -f.halfV + wV, f.halfV - wV]] as const) {
     prism(m, subRect(f, part[0], part[1], part[2], part[3]), y0, wallH, brick, roof);
@@ -164,8 +164,8 @@ export function drawCaelianCastra(m: CitySolids, map: CityMap, b: MapBuilding, k
   for (const s of [-1, 1]) fr.box(s * 4.6, -HV * 0.28 + 4.6, 0.18, 0.5, 0.5, 4.8, trav);
   for (const s of [-1, 1]) fr.box(s * (HU * 0.3), HV * 0.0, 0.18, 0.24, 0.24, 8.4, ancientPaint("timber", L.timber));
   // A gate tower on the long south side.
-  fr.box(0, HV - 3.2, 0, 7.6, 7.6, wallH * M + 3.4, brick);
-  fr.box(0, HV - 3.2, wallH * M + 3.4, 8.6, 8.6, 0.5, roof);
+  fr.box(0, HV - 3.2, 0, 7.6, 7.6, wallM + 3.4, brick);
+  fr.box(0, HV - 3.2, wallM + 3.4, 8.6, 8.6, 0.5, roof);
   return y0 + CASTRA_COURT_TOP;
 }
 

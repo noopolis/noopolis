@@ -14,6 +14,7 @@ import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
+import { CASTRA_COURT_TOP } from "./rome-caelian-monuments.ts";
 import { drawArcusNeroniani } from "./rome-landmark-imperial.ts";
 
 interface SourcePlace { id: string; name: string; lat: number; lon: number; status?: string }
@@ -130,6 +131,22 @@ test("AD 320 sources: no Marcus Aurelius at the Lateran, no lamb and stags drawn
   assert.ok(metres(41.88467, 12.49672, macellum.centre as number[]) < 15, "the Macellum box is centred on the OSM S. Stefano Rotondo");
   const pier = map.buildings.filter((b) => b.name === "Arcus Neroniani" && b.index >= BASE_BUILDINGS).flatMap((b) => b.rings[0] ?? []);
   assert.ok(Math.min(...pier.map((p) => metres(41.88645, 12.49392, p))) < 15, "the arcade reaches the Lanciani pier toward the Claudium");
+});
+
+test("the castra barrack walls stand from the ground to their full height", () => {
+  const map = cityMap("rome");
+  for (const [name, wallM] of [["Castra Peregrina", 9.6], ["Caput Africae", 8.4]] as const) {
+    const b = map.buildings.find((x) => x.name === name && !x.hidden)!;
+    const lm = mapLandmark(map, b)!;
+    const solids = citySolids();
+    solids.instances = [];
+    const y0 = lm.draw(solids, map, b) - CASTRA_COURT_TOP, wall = wallM / CITY_UNIT;
+    const walls = solids.faces.filter((f) => {
+      const ys = f.points.map((p) => p[1] ?? 0);
+      return Math.abs(Math.min(...ys) - y0) < 0.01 && Math.abs(Math.max(...ys) - (y0 + wall)) < 0.01;
+    });
+    assert.ok(walls.length >= 4, name + ": no barrack wall runs from the ground (" + y0.toFixed(2) + ") to ground plus " + wallM + " m");
+  }
 });
 
 test("the Caelian landmarks draw within the per-district inline vertex budget", () => {
