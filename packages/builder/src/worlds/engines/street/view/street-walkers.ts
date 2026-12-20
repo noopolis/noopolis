@@ -23,6 +23,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
 import { populationVisuals } from "./street-walker-visuals.ts";
+import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 export interface PreparedWalkers {
@@ -56,8 +57,6 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
-// A venue's scenery figure (the theatre's audience) below this many pixels tall is not worth a draw: a far or zoomed-out view skips it.
-const VENUE_MIN_PX = 8;
 // The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
 // Remembered by walker id too, since the crowd asks again for every walker each frame.
 const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
@@ -192,7 +191,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad) return;
-        if (existing?.["venue"] !== undefined && tall < VENUE_MIN_PX) return;
+        if (venueCulled(existing, tall, eye?.eye, x, y, z)) return;
         drawnWalkers++;
         const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {

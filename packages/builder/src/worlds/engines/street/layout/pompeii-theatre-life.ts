@@ -110,13 +110,28 @@ export function theatreCounts(map: CityMap, b: MapBuilding, minute: number): Rec
   return counts;
 }
 
+const shells = new WeakMap<MapBuilding, readonly [number, number, number, number]>();
+
+/** The drum as a cylinder (centre x, z, radius, wall top, world units): what hides the audience from an eye outside. */
+function theatreShell(map: CityMap, b: MapBuilding): readonly [number, number, number, number] {
+  const hit = shells.get(b);
+  if (hit) return hit;
+  const fr = theatreFrame(b.rings[0] ?? []), [x, z] = fr.at(THEATRE_ORG_U, THEATRE_ORG_V);
+  const shell = [x, z, fr.rMax, landmarkBaseY(map, b) + THEATRE_PLINTH + CAVEA.rimY] as const;
+  shells.set(b, shell);
+  return shell;
+}
+
 /** Pushes the theatre's people for the clock minute as scenery poses. Pompeii only; other cities draw nothing here. */
 export function theatreLifePoses(map: CityMap, minute: number, emit: (pose: NightPose) => void): void {
   if (map.city !== "pompeii" || minute < 0) return;
   const b = venueBuilding(map, "large-theatre");
   if (!b) return;
-  const state = venueState("large-theatre", { minute, warm: true });
+  const state = venueState("large-theatre", { minute, warm: true }), shell = theatreShell(map, b);
   for (const f of theatreCast(theatreFigures(map, b), state)) {
-    emit({ id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0, venue: "large-theatre" });
+    emit({
+      id: f.id, at: [...f.at], heading: f.heading, mode: "walk", posture: f.posture, moving: false, offstage: false, activity: f.activity, stride: 0,
+      venue: "large-theatre", ...(f.zone === "stage" ? {} : { shell }),
+    });
   }
 }

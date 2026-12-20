@@ -9,7 +9,7 @@ import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { THEATRE_PLINTH } from "../layout/pompeii-theatre-ad79.ts";
-import { theatreFrame } from "../layout/pompeii-theatre-frame.ts";
+import { CAVEA, THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "../layout/pompeii-theatre-frame.ts";
 import { venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import { activeVenueItems, collectVenueMeshes } from "../three/pompeii-venue-meshes.ts";
@@ -24,12 +24,12 @@ const y0 = landmarkBaseY(map, theatre) + THEATRE_PLINTH;
 const project = pompeiiSociety();
 const walkers = createStreetWalkers(cityMapScene(project, false, false), project);
 
-/** An eye at `from` looking at the theatre's middle. */
-function lookAtTheatre(from: readonly [number, number, number], far: number) {
-  const d = [cx - from[0], y0 + 2 - from[1], cz - from[2]], len = Math.hypot(...(d as [number, number, number]));
-  return eyeCamera(from, Math.atan2(-d[0]!, -d[2]!), Math.asin(-d[1]! / len), 60, 1280, 720, far);
+/** An eye at `from` looking at `target`, or at the theatre's middle. */
+function lookAtTheatre(from: readonly [number, number, number], far: number, target: readonly [number, number, number] = [cx, y0 + 2, cz]) {
+  const d = [target[0] - from[0], target[1] - from[1], target[2] - from[2]] as const, len = Math.hypot(...d);
+  return eyeCamera(from, Math.atan2(-d[0], -d[2]), Math.asin(-d[1] / len), 60, 1280, 720, far);
 }
-const near = lookAtTheatre([cx + 8, y0 + 14, cz + 24], 600);
+const near = lookAtTheatre([cx + 8, y0 + 30, cz + 24], 600);
 const far = lookAtTheatre([cx + 260, y0 + 30, cz + 260], 900);
 const veryFar = lookAtTheatre([cx + 900, y0 + 100, cz + 900], 2500);
 
@@ -63,6 +63,15 @@ describe("the theatre's people cost nothing where they cannot be seen", () => {
   it("a near view draws the audience", () => {
     const withTheatre = frame(near, show), without = frame(near, show.filter((p) => !venue(p)));
     assert.ok(withTheatre.drawnWalkers - without.drawnWalkers >= 300, `near view gains ${withTheatre.drawnWalkers - without.drawnWalkers} figures`);
+  });
+
+  it("an eye in the street cannot see over the drum wall; an eye in the orchestra sees the cavea", () => {
+    const gained = (camera: ReturnType<typeof lookAtTheatre>) => frame(camera, show).drawnWalkers - frame(camera, show.filter((p) => !venue(p))).drawnWalkers;
+    const street = lookAtTheatre([cx + 22, y0 + 0.7, cz + 22], 600);
+    assert.ok(gained(street) <= 7, `a street eye gains ${gained(street)} figures: at most the seven actors`);
+    const [ox, oz] = theatreFrame(theatre.rings[0] ?? []).at(THEATRE_ORG_U, THEATRE_ORG_V - 1), [tx, tz] = theatreFrame(theatre.rings[0] ?? []).at(THEATRE_ORG_U, THEATRE_ORG_V + 8);
+    const orchestra = lookAtTheatre([ox, y0 + CAVEA.orchestraY + 0.7, oz], 600, [tx, y0 + 5, tz]);
+    assert.ok(gained(orchestra) >= 60, `an eye in the orchestra gains ${gained(orchestra)} figures`);
   });
 
   it("the awning is drawn near and skipped when it is a speck", () => {
