@@ -57,9 +57,9 @@ export async function run(jobs: ArmJob[], plan: BranchPlan, paused: Paused): Pro
 /** Both arms of one change at `clock` over `minutes`, arm B on arm A's world as the page runs it, from a paused run; with
  *  `changedArm` "A", arm A (and its control) carry the change instead. */
 export async function branch(society: Society, clock: number, minutes: number, change: BranchChange, extra: string[] = [], beats?: { every: number; rewind?: { from: number; to: number } },
-  shared?: BranchPlan["shared"], changedArm?: "A") {
+  shared?: BranchPlan["shared"], changedArm?: "A", place = "brewed-awakening") {
   const a = prepareSession(society).input!;
-  const plan: BranchPlan = { place: "brewed-awakening", at: tickAt(a, clock), window: Math.round(minutes / a.minutesPerTick!), trials: 1, change, ...(shared && { shared }), ...(changedArm && { changed: changedArm }) };
+  const plan: BranchPlan = { place, at: tickAt(a, clock), window: Math.round(minutes / a.minutesPerTick!), trials: 1, change, ...(shared && { shared }), ...(changedArm && { changed: changedArm }) };
   const changed = branchDesign(society, change, momentMinute(a.settings.startMinute ?? 0, a.minutesPerTick!, plan.at));
   const forked = forkInput(a, prepareSession(changed).input!);
   assert.ok("input" in forked, "arm B shares arm A's world: " + JSON.stringify(forked));

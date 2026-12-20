@@ -8,7 +8,7 @@ import { rainFrom } from "./branch-input.ts";
 import { armCredits, MAX_TRIALS, trialSeed, type ArmCredit, type BranchPlan } from "./branch-plan.ts";
 import { clipSales, compareSales, type ArmSales, type LiveMoney, type SalesComparison } from "./branch-sales.ts";
 import { passingRecord, type ArmPassingRecord } from "./branch-passing.ts";
-import { traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
+import { layoutDoor, traceArm, type ArmReading, type ArmTrace } from "./branch-trace.ts";
 import type { LiveSession, LiveStep, SessionInput, SimEvent } from "./live-types.ts";
 
 export interface BranchEngine { createSession(input: SessionInput): LiveSession }
@@ -63,7 +63,8 @@ export function runArm(engine: BranchEngine, input: SessionInput, plan: BranchPl
   progress: (tick: number) => void, observe?: (step: LiveStep) => void): ArmTrace {
   const session = engine.createSession(input);
   if (roads.length) session.scheduleNavigation([...roads]);
-  const trace = traceArm({ place: plan.place, staff: new Set(staff), from: plan.at, ...(input.minutesPerTick !== undefined && { tickMinutes: input.minutesPerTick }) });
+  const door = layoutDoor(input, plan.place);
+  const trace = traceArm({ place: plan.place, staff: new Set(staff), from: plan.at, ...(input.minutesPerTick !== undefined && { tickMinutes: input.minutesPerTick }), ...(door && { door }) });
   const end = plan.at + plan.window;
   while (!session.done && session.tick < end) {
     const step = session.step();
