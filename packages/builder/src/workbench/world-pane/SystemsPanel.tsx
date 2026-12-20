@@ -10,7 +10,7 @@ import { Icon } from "@noopolis/ui/react";
 import { SystemsArt, type SystemsArtKind } from "./SystemsArt.tsx";
 import { CameraPages } from "./CameraPages.tsx";
 import { InterventionPages, interventionTitles, useRunMinute } from "./InterventionPages.tsx";
-import { INTERVENTION_PARENT, isInterventionPage } from "./intervention-model.ts";
+import { INTERVENTION_PARENT, isInterventionPage, type IssueSeed } from "./intervention-model.ts";
 import { CAMERA_PARENT, cameraTitles, watcherLabel, DESIGNER, isCameraPage, type CameraPage, type Watching } from "./camera-model.ts";
 import { editProject, type ProjectChange } from "../shared/index.ts";
 import { OPEN_BRIDGE_EVENT } from "./linked-worlds-model.ts";
@@ -54,6 +54,9 @@ export async function openWeather(): Promise<void> {
 export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.JSX.Element | null {
   const [page, setPage] = React.useState<SystemsPanelPage>("overview");
   const [forecast, setForecast] = React.useState<ForecastPage | null>(null);
+  // The issued report the newsroom handed to the forms; dropped once the designer leaves the forms.
+  const [seed, setSeed] = React.useState<IssueSeed | undefined>(undefined);
+  React.useEffect(() => { if (!isInterventionPage(page)) setSeed(undefined); }, [page]);
   const [cameraId, setCameraId] = React.useState<string | null>(null);
   const [watching, setWatchingNow] = React.useState<Watching>(DESIGNER);
   // The last resident watched, so the designer can edit duty and return to them in one press.
@@ -106,7 +109,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
   const [title, subtitle] = isInterventionPage(page) ? interventionTitles(page, project, now)
     : isCameraPage(page) ? cameraTitles(page, project, cameraId, watcherLabel(project, watching, cameraRoleNames)) : TITLES[page];
   const services = serviceCards(project), interventions = interventionCards(street);
-  const body = isInterventionPage(page) ? <InterventionPages project={project} page={page} go={setPage} edit={edit} />
+  const body = isInterventionPage(page) ? <InterventionPages project={project} page={page} go={setPage} edit={edit} seed={seed} />
     : isCameraPage(page) ? <CameraPages project={project} page={page} cameraId={cameraId} watching={watching} setWatching={setWatching} lastResident={lastResident} go={goCamera} edit={edit} />
     : page === "overview" ? <>{roleCards().map(card)}
       <button type="button" className="v33-sys-field" data-sys-field="bridge" onClick={() => act("bridge")}><small>Linked worlds</small><b>Linked simulations</b><Icon name="right" /></button></>
@@ -127,7 +130,7 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
     </section>
   );
   const shown = forecast && log
-    ? <ForecastPanel project={project} log={log} start={forecast} close={close} leave={(to) => { setForecast(null); setPage(to); }} settings={() => { close(); void openWeather(); }} />
+    ? <ForecastPanel project={project} log={log} start={forecast} close={close} leave={(to, issue) => { setForecast(null); setSeed(issue); setPage(to); }} settings={() => { close(); void openWeather(); }} />
     : panel;
   return <><span ref={sentinel} hidden />{host && createPortal(shown, host)}</>;
 }

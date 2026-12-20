@@ -6,12 +6,15 @@
 // The office issues each report once, on the first frame at or after its time (11:00, noon) that the clock reaches
 // from before it, and keeps what it had then: the readings so far and the sunrise reading. Later frames, replays and
 // light seen later never change an issued report. A light crossing counts only between frames at most a quarter apart.
+// Each issue has an id for the run (its kind, day and the tick of the frame that issued it), so two issues with the
+// same text stay apart and a page opened again names the same issue.
 import * as React from "react";
 import { fromRunWeather, type RunWeather, type WeatherObservation } from "@noopolis/model";
 import { LIVE_SKY_EVENT } from "../shared/index.ts";
 
-/** What the office had when it issued a report: the frame's own time, the day's readings so far and the sunrise reading. */
-export interface Issued { at: number; readings: WeatherObservation[]; sunrise?: WeatherObservation }
+/** What the office had when it issued a report: its id for the run, the tick and clock time of the frame that issued it,
+ *  the day's readings so far and the sunrise reading. */
+export interface Issued { id: string; tick: number; at: number; readings: WeatherObservation[]; sunrise?: WeatherObservation }
 export interface LoggedDay {
   day: number; readings: WeatherObservation[]; sunrise?: number; sunriseReading?: WeatherObservation; dusk?: number;
   /** The 11:00 bulletin's and the noon announcement's issue, once the clock reached them from before. */
@@ -53,7 +56,7 @@ export class ForecastLog {
   /** The clock's earliest day and minute seen: where the run began, or the replay's first frame. */
   first: { day: number; minute: number } | null = null;
 
-  ingest(note: Pick<SkyNote, "day" | "minute" | "weather" | "light">): void {
+  ingest(note: Pick<SkyNote, "tick" | "day" | "minute" | "weather" | "light">): void {
     const minute = toSecond(note.minute), reading = fromRunWeather(note.day, minute, note.weather);
     // The mark this frame stands for: the next quarter at or after it.
     const mark = Math.ceil(minute / 15) * 15;
@@ -72,19 +75,19 @@ export class ForecastLog {
       this.light.set(note.day, light);
     }
     const before = this.now;
-    if (before && (before.day < note.day || before.minute < minute)) this.issue(note.day, minute, before);
+    if (before && (before.day < note.day || before.minute < minute)) this.issue(note.day, minute, note.tick, before);
     if (!this.first || note.day < this.first.day || (note.day === this.first.day && minute < this.first.minute)) this.first = { day: note.day, minute };
     if (!this.now || note.day > this.now.day || (note.day === this.now.day && minute > this.now.minute)) this.now = { day: note.day, minute };
   }
 
   // Issues the day's reports this frame reaches from before their time, with what the log holds now.
-  private issue(day: number, minute: number, before: { day: number; minute: number }): void {
+  private issue(day: number, minute: number, tick: number, before: { day: number; minute: number }): void {
     const issues = this.issues.get(day) ?? {};
     for (const kind of ["bulletin", "announcement"] as const) {
       const at = ISSUE_TIMES[kind];
       if (issues[kind] || minute < at || (before.day === day && before.minute >= at)) continue;
       const sunrise = this.light.get(day)?.sunrise;
-      issues[kind] = { at: minute, readings: this.readings(day), ...(sunrise && { sunrise }) };
+      issues[kind] = { id: `${kind}-d${day}-t${tick}`, tick, at: minute, readings: this.readings(day), ...(sunrise && { sunrise }) };
       this.events++;
     }
     this.issues.set(day, issues);

@@ -1,7 +1,7 @@
 // The V33 Interventions pages (Design-Board v33 broadcast, message, schedule, chattime, queued, sentchat) as plain
 // data: what the designer drafts, when it falls on the run's clock and what the run's ledger says happened to it.
 import type { Society } from "@noopolis/model";
-import { buildingChats, runMinute, transmissionLedger, transmissionQueue, type SimEvent, type Transmission,
+import { buildingChats, runMinute, transmissionLedger, transmissionProblem, transmissionQueue, type SimEvent, type Transmission,
   type TransmissionChannel, type TransmissionRecord } from "../../simulation/live/index.ts";
 
 export const INTERVENTION_PAGES = ["broadcast", "message", "schedule", "chattime", "queued", "sentchat"] as const;
@@ -16,7 +16,25 @@ export const channelPage = (channel: TransmissionChannel, step: "compose" | "tim
   ({ compose: { tv: "broadcast", chat: "message" }, time: { tv: "schedule", chat: "chattime" }, queue: { tv: "queued", chat: "sentchat" } } as const)[step][channel];
 export const pageChannel = (page: InterventionPage): TransmissionChannel => (["broadcast", "schedule", "queued"].includes(page) ? "tv" : "chat");
 
-export interface Draft { channel: TransmissionChannel; text: string; sender: string; building: string; at: string; minutes: number }
+/** Which issued report a dispatch carries (shared evidence services/SOURCE-ISSUE.md): the issue's id for the run, the
+ *  tick that issued it and who issued it. A dispatch typed by hand has none. */
+export interface SourceIssue { id: string; tick: number; issuer: string }
+/** A dispatch: a scheduled transmission, with the issue it carries when it carries one. */
+export type Dispatch = Transmission & { sourceIssue?: SourceIssue };
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+/** The issue a saved dispatch carries, when it carries a well-formed one; old saves and hand-typed ones carry none. */
+export function sourceIssueOf(t: Transmission): SourceIssue | undefined {
+  const s: unknown = (t as Dispatch).sourceIssue;
+  return isRecord(s) && typeof s.id === "string" && typeof s.issuer === "string" && Number.isInteger(s.tick) ? { id: s.id, tick: Number(s.tick), issuer: s.issuer } : undefined;
+}
+/** An issued report handed to the forms: its text, sender, identity and the run minute it was issued. */
+export interface IssueSeed { text: string; sender: string; issue: SourceIssue; issued: number }
+
+export interface Draft {
+  channel: TransmissionChannel; text: string; sender: string; building: string; at: string; minutes: number;
+  /** The issued report this draft carries, kept with its genuine issue minute. */
+  source?: { issue: SourceIssue; issued: number };
+}
 
 export const CHANNEL_NAME: Record<TransmissionChannel, string> = { tv: "City TV", chat: "Building chat" };
 const SENDER: Record<TransmissionChannel, string> = { tv: "City newsroom", chat: "Residents' association" };
@@ -27,11 +45,16 @@ export const clockText = (minute: number): string => {
 };
 const clockMinute = (at: string): number => Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5));
 
-/** A fresh draft: the next whole hour after now on the run's clock, the first building chat. */
-export function newDraft(society: Society, channel: TransmissionChannel, now: number | undefined): Draft {
+/** A fresh draft: the next whole hour after now on the run's clock, the first building chat; an issued report's text,
+ *  sender and identity when one is handed over, so nothing needs typing. */
+export function newDraft(society: Society, channel: TransmissionChannel, now: number | undefined, seed?: IssueSeed): Draft {
   const next = now === undefined ? 19 * 60 : Math.floor(now / 60 + 1) * 60;
-  return { channel, text: "", sender: SENDER[channel], building: buildingChats(society)[0]?.building ?? "", at: clockText(next), minutes: 5 };
+  const draft: Draft = { channel, text: "", sender: SENDER[channel], building: buildingChats(society)[0]?.building ?? "", at: clockText(next), minutes: 5 };
+  return seed ? { ...draft, text: seed.text, sender: seed.sender, source: { issue: seed.issue, issued: seed.issued } } : draft;
 }
+
+/** The run minute a draft counts as issued: its report's own issue, else now. */
+export const draftIssued = (draft: Draft, now: number | undefined): number | undefined => draft.source?.issued ?? (now === undefined ? undefined : Math.floor(now));
 
 /** The run day a draft's clock time falls on: today if still ahead, else tomorrow. */
 export const draftDay = (at: string, now: number | undefined): number => {
@@ -48,8 +71,8 @@ export const dayLabel = (society: Society, day: number): string => {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 };
 
-/** The transmission a draft schedules, with a stable id unique in the queue, or why it cannot be scheduled yet. */
-export function draftTransmission(society: Society, draft: Draft, now: number | undefined): Transmission | string {
+/** The dispatch a draft makes, with a stable id unique in the queue, or why the draft is not ready. */
+export function draftDispatch(society: Society, draft: Draft, now: number | undefined): Dispatch | string {
   if (!draft.text.trim()) return "Write the message first.";
   if (now === undefined) return "Start the session to schedule on its clock.";
   if (draft.channel === "chat" && !draft.building) return "Choose a building chat.";
@@ -59,8 +82,18 @@ export function draftTransmission(society: Society, draft: Draft, now: number | 
   const base = draft.channel + "-" + (day ? "d" + day + "-" : "") + draft.at.replace(":", "");
   let id = base;
   for (let n = 2; queue.some((t) => t.id === id); n++) id = base + "-" + n;
-  return { id, channel: draft.channel, ...(day ? { day } : {}), at: draft.at, text: draft.text.trim(), sender: draft.sender.trim() || SENDER[draft.channel],
-    ...(draft.channel === "chat" ? { building: draft.building } : { minutes: draft.minutes }), issued: Math.floor(now) };
+  const dispatch: Dispatch = { id, channel: draft.channel, ...(day ? { day } : {}), at: draft.at, text: draft.text.trim(), sender: draft.sender.trim() || SENDER[draft.channel],
+    ...(draft.channel === "chat" ? { building: draft.building } : { minutes: draft.minutes }), issued: draftIssued(draft, now) ?? Math.floor(now),
+    ...(draft.source && { sourceIssue: draft.source.issue }) };
+  return dispatch;
+}
+
+/** The dispatch a draft schedules once the schedule's own check takes it, or why it cannot be scheduled yet. A
+ *  schedule that does not keep an issue's identity yet is named, never worked around by dropping the identity. */
+export function draftTransmission(society: Society, draft: Draft, now: number | undefined): Dispatch | string {
+  const dispatch = draftDispatch(society, draft, now);
+  const problem = typeof dispatch === "string" ? dispatch : transmissionProblem(dispatch);
+  return typeof dispatch === "string" || !problem ? dispatch : dispatch.sourceIssue ? "This build's schedule cannot keep the bulletin's issue yet." : problem;
 }
 
 export interface QueueRow { item: Transmission; due: number; record: TransmissionRecord | undefined; state: "waiting" | "sent" }

@@ -7,10 +7,21 @@ import { Icon } from "@noopolis/ui/react";
 import { buildingChats, cancelTransmission, scheduleTransmission, transmissionQueue } from "../../simulation/live/index.ts";
 import { useTransmissions, type ProjectChange } from "../shared/index.ts";
 import { OPEN_MEASURE_EVENT } from "./MeasureDock.tsx";
-import { CHANNEL_NAME, channelPage, clockText, dayLabel, deliveryLine, draftDay, draftTransmission, newDraft, pageChannel, queueRows, rowSummary,
-  type DeliveryLine, type Draft, type InterventionPage, type LinePhase } from "./intervention-model.ts";
+import { CHANNEL_NAME, channelPage, clockText, dayLabel, deliveryLine, draftDay, draftIssued, draftTransmission, newDraft, pageChannel, queueRows, rowSummary,
+  sourceIssueOf, type DeliveryLine, type Draft, type InterventionPage, type IssueSeed, type LinePhase, type SourceIssue } from "./intervention-model.ts";
 
-export interface InterventionPagesProps { project: Society; page: InterventionPage; go(page: InterventionPage): void; edit(change: ProjectChange): void }
+export interface InterventionPagesProps {
+  project: Society; page: InterventionPage; go(page: InterventionPage): void; edit(change: ProjectChange): void;
+  /** An issued report to fill both forms with, handed over from the newsroom. */
+  seed?: IssueSeed | undefined;
+}
+
+/** The issue a dispatch carries, beside its text. */
+const Source = ({ issue, issued }: { issue: SourceIssue; issued: number | undefined }): React.JSX.Element => (
+  <div className="v33-sys-field" data-sys-field="source" data-source-issue={issue.id} data-source-tick={issue.tick}>
+    <small>Source</small><b>{issue.issuer}{issued !== undefined ? " · Issued " + clockText(issued) : ""}</b>
+  </div>
+);
 
 const SHOT = { tv: "hall", chat: "lobby" } as const;
 
@@ -45,6 +56,7 @@ function Compose({ project, draft, setDraft, go }: { project: Society; draft: Dr
         <textarea aria-label={tv ? "Bulletin text" : "Message text"} maxLength={280} rows={3} placeholder={tv ? "Write the bulletin" : "Write the message"}
           value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
       </div>
+      {draft.source && <Source issue={draft.source.issue} issued={draft.source.issued} />}
       <Row label="Sender" id="sender"><input value={draft.sender} maxLength={60} onChange={(e) => setDraft({ ...draft, sender: e.target.value })} /></Row>
       {tv ? <div className="v33-sys-field" data-sys-field="audience"><small>Audience</small><b>Residents at home with City TV</b></div>
         : <Row label="Audience" id="audience">
@@ -89,6 +101,7 @@ function Plan({ project, draft, line, children }: { project: Society; draft: Dra
       <div className="v33-sys-field" data-sys-field="repeat"><small>Repeat</small><b>Once</b></div>
       <div className="v33-sys-field" data-sys-field="channel"><small>Channel</small><b>{chat ? chat.name : "Evening news"}</b></div>
       <div className="v33-sys-field" data-sys-field="instrument"><small>Instrument</small><b>Exposure and sharing</b></div>
+      {draft.source && <Source issue={draft.source.issue} issued={draft.source.issued} />}
       {children}
     </>
   );
@@ -96,7 +109,7 @@ function Plan({ project, draft, line, children }: { project: Society; draft: Dra
 
 function When({ project, draft, setDraft, now, go, edit }: { project: Society; draft: Draft; setDraft(d: Draft): void; now: number | undefined; go(p: InterventionPage): void; edit(c: ProjectChange): void }): React.JSX.Element {
   const day = draftDay(draft.at, now), planned = draftTransmission(project, draft, now), problem = typeof planned === "string" ? planned : undefined;
-  const line = deliveryLine({ ...draft, ...(day && { day }), ...(now !== undefined && { issued: Math.floor(now) }) }, undefined, now);
+  const issued = draftIssued(draft, now), line = deliveryLine({ ...draft, ...(day && { day }), ...(issued !== undefined && { issued }) }, undefined, now);
   const schedule = (): void => {
     if (typeof planned === "string") return;
     edit((s) => {
@@ -123,10 +136,10 @@ function Queue({ project, page, events, now, go, edit }: { project: Society; pag
   const channel = pageChannel(page), rows = queueRows(project, channel, events);
   return (
     <>
-      {rows.map((row) => (
-        <article key={row.item.id} className="v33-iv-slot" data-transmission={row.item.id} data-state={row.state}>
+      {rows.map((row) => { const source = sourceIssueOf(row.item); return (
+        <article key={row.item.id} className="v33-iv-slot" data-transmission={row.item.id} data-state={row.state} {...(source && { "data-source-issue": source.id })}>
           <b>{row.item.at}</b><strong>{CHANNEL_NAME[channel]}</strong><p>{row.item.text}</p>
-          <small>{row.item.id} · {rowSummary(row)}</small>
+          <small>{row.item.id}{source ? " · " + source.issuer + " " + source.id : ""} · {rowSummary(row)}</small>
           <Line line={deliveryLine(row.item, row.record, now)} />
           {row.state === "waiting" && (
             <button type="button" className="v33-sys-primary" aria-label={"Cancel " + row.item.id}
@@ -135,7 +148,7 @@ function Queue({ project, page, events, now, go, edit }: { project: Society; pag
             </button>
           )}
         </article>
-      ))}
+      ); })}
       {!rows.length && <p className="v33-iv-note">Nothing scheduled on {CHANNEL_NAME[channel]} yet.</p>}
       <p className="v33-iv-note">The world delivers it inside the simulation. No real message leaves this browser.</p>
       <button type="button" className="v33-iv-go" onClick={() => go(channelPage(channel, "compose"))}><Icon name="plus" />Schedule another</button>
@@ -143,11 +156,11 @@ function Queue({ project, page, events, now, go, edit }: { project: Society; pag
   );
 }
 
-export function InterventionPages({ project, page, go, edit }: InterventionPagesProps): React.JSX.Element {
+export function InterventionPages({ project, page, go, edit, seed }: InterventionPagesProps): React.JSX.Element {
   const { events, minute } = useTransmissions(project.id);
   const channel = pageChannel(page);
   const [drafts, setDrafts] = React.useState<Record<string, Draft>>({});
-  const draft = drafts[channel] ?? newDraft(project, channel, minute);
+  const draft = drafts[channel] ?? newDraft(project, channel, minute, seed);
   const setDraft = (next: Draft): void => setDrafts((all) => ({ ...all, [channel]: next }));
   if (page === "broadcast" || page === "message") return <Compose project={project} draft={draft} setDraft={setDraft} go={go} />;
   if (page === "schedule" || page === "chattime") return <When project={project} draft={draft} setDraft={setDraft} now={minute} go={go} edit={edit} />;

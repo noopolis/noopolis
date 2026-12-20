@@ -8,8 +8,9 @@ import { Icon } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { RainChart, Stations, Vane } from "./ForecastArt.tsx";
 import type { ForecastLog } from "./forecast-log.ts";
-import { bulletinLine, calibration, clockText, clockTime, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
-import { newsroomOf } from "./newsroom-model.ts";
+import { bulletinLine, bulletinText, calibration, clockText, clockTime, forecastDay, headline, isWait, percent, type ForecastDay } from "./forecast-products.ts";
+import type { IssueSeed } from "./intervention-model.ts";
+import { newsroomOf, type Newsroom } from "./newsroom-model.ts";
 
 export type ForecastPage = "weather" | "ancient" | "forecast" | "news" | "announcer" | "comparison" | "evidence";
 const PARENT: Record<ForecastPage, ForecastPage | "services"> = {
@@ -20,8 +21,8 @@ export interface ForecastPanelProps {
   project: Society;
   log: ForecastLog;
   start: ForecastPage;
-  /** Leaves for a Systems panel page: back to Services, or on to Interventions. */
-  leave(page: "services" | "interventions"): void;
+  /** Leaves for a Systems panel page: back to Services, on to Interventions, or to a form filled with an issued report. */
+  leave(page: "services" | "interventions" | "broadcast" | "message", seed?: IssueSeed): void;
   close(): void;
   /** Opens the run's Weather settings. */
   settings(): void;
@@ -33,6 +34,12 @@ const Row = ({ name, value, go, id }: { name: string; value: string; id: string;
   go ? <button type="button" className="v33-sys-field" data-fc-row={id} onClick={go}><small>{name}</small><b>{value}</b><Icon name="right" /></button>
     : <div className="v33-sys-field" data-fc-row={id}><small>{name}</small><b>{value}</b></div>;
 const Quote = ({ text, note }: { text: string; note: string }): React.JSX.Element => <div className="v33-fc-quote"><strong>{text}</strong><small>{note}</small></div>;
+/** The day's bulletin as the forms take it: its text, the newsroom as sender, its issue and genuine issue minute. */
+export function bulletinSeed(day: ForecastDay, room: Newsroom): IssueSeed | undefined {
+  const text = bulletinText(day), issue = day.issue.modern, at = day.issued.modern;
+  return text && issue && at !== undefined ? { text, sender: room.name, issue: { ...issue, issuer: "Weather office" }, issued: day.day * 1440 + Math.floor(at) } : undefined;
+}
+
 const Wait = ({ text }: { text: string }): React.JSX.Element => <p className="v33-fc-wait" role="status">{text}</p>;
 
 export function ForecastPanel({ project, log, start, leave, close, settings }: ForecastPanelProps): React.JSX.Element {
@@ -112,10 +119,14 @@ export function ForecastPanel({ project, log, start, leave, close, settings }: F
       }
       case "news": {
         if (!room) return { title: "Newsroom", subtitle: "No newsroom", body: <Wait text="This world has no newsroom: no organization with editors or reporters." /> };
-        const m = day?.modern;
+        const m = day?.modern, seed = day ? bulletinSeed(day, room) : undefined;
         return { title: "Newsroom", subtitle: `${room.name}${day?.date ? " · " + day.date : ""}`, cta: { label: "Configure external story", icon: "plus", go: "interventions" }, body: <>
           <div className="v33-fc-feed"><i aria-hidden="true" /><b>{room.name} · Bulletin</b><strong>{m ? headline(m) : "No bulletin yet"}</strong></div>
           {m ? <Row id="bulletin" name={clockTime(day?.issued.modern ?? 660)} value="Weather office" go={go("forecast")} /> : wait ?? <Wait text={day?.why.modern ?? ""} />}
+          {seed && <>
+            <Row id="air-tv" name="Air this bulletin" value="Schedule on City TV" go={() => leave("broadcast", seed)} />
+            <Row id="send-chat" name="Send this bulletin" value="Schedule in a building chat" go={() => leave("message", seed)} />
+          </>}
           {day?.ancient && <Row id="announcement" name={clockTime(day.issued.ancient ?? 720)} value="Town announcer" go={go("announcer")} />}
           <Row id="audience" name="Audience" value={`${project.people.length} residents can tune in`} />
           <small className="v33-fc-note">Publication does not guarantee that anyone watches.</small>

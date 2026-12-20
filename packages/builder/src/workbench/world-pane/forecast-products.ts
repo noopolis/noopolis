@@ -30,6 +30,8 @@ export interface ForecastDay {
   observed: { modern?: { earlier: number; now: number }; sunrise?: number; noon?: number };
   /** When each report was actually issued: the clock frame that reached 11:00 or noon. */
   issued: { modern?: number; ancient?: number };
+  /** Which issue each report is: its id for the run and the tick that issued it, once it stands. */
+  issue: { modern?: { id: string; tick: number }; ancient?: { id: string; tick: number } };
 }
 
 export interface ForecastWait { wait: string; readings: number }
@@ -122,12 +124,12 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   const late = (minute: number): string | null => log.first && log.first.day === day && log.first.minute > minute
     ? `The run began at ${clockText(log.first.minute)}, after the ${clockText(minute)} reading it needs. Tomorrow's report is the first.` : null;
   let modern: ModernForecast | null = null, ancient: AncientForecast | null = null;
-  const observed: ForecastDay["observed"] = {}, issued: ForecastDay["issued"] = {};
+  const observed: ForecastDay["observed"] = {}, issued: ForecastDay["issued"] = {}, issue: ForecastDay["issue"] = {};
   // Why a report was not issued at all, or was issued too late to stand for its time.
-  const unissued = (issue: Issued | undefined, at: number, name: string): string | null => {
-    if (!issue) return log.first?.day === day && log.first.minute >= at ? `The run began at ${clockTime(log.first.minute)}, after ${clockText(at)}. Tomorrow's ${name} is the first.`
+  const unissued = (given: Issued | undefined, at: number, name: string): string | null => {
+    if (!given) return log.first?.day === day && log.first.minute >= at ? `The run began at ${clockTime(log.first.minute)}, after ${clockText(at)}. Tomorrow's ${name} is the first.`
       : `The clock jumped past ${clockText(at)}, so no ${name} was issued.`;
-    return issue.at - at > RUN_WINDOW ? `The clock jumped from before ${clockText(at)} to ${clockTime(issue.at)}, so no ${name} was issued.` : null;
+    return given.at - at > RUN_WINDOW ? `The clock jumped from before ${clockText(at)} to ${clockTime(given.at)}, so no ${name} was issued.` : null;
   };
   const bulletin = logged.bulletin;
   if (doy === null) why.modern = "This run's weather has no calendar day, so the bulletin has no season to read.";
@@ -142,6 +144,7 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
       modern = modernForecast(bulletin.readings, doy, undefined, RUN_WINDOW);
       observed.modern = { earlier: earlier.reading.minute, now: now.reading.minute };
       issued.modern = bulletin.at;
+      issue.modern = { id: bulletin.id, tick: bulletin.tick };
     }
   }
   const announcement = logged.announcement;
@@ -158,6 +161,7 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
       observed.sunrise = announcement.sunrise.minute;
       observed.noon = noon.reading.minute;
       issued.ancient = announcement.at;
+      issue.ancient = { id: announcement.id, tick: announcement.tick };
     }
   }
   const closed = logged.dusk !== undefined && passed(logged.dusk);
@@ -168,7 +172,7 @@ export function forecastDay(project: Society, log: ForecastLog, startDay = weath
   else verdict = judgeDay(logged.readings, ancient, modern, ISSUE_MINUTE, logged.dusk ?? 24 * 60);
   return {
     day, when: day === now.day ? "Today" : day === now.day - 1 ? "Yesterday" : `Day ${day + 1}`, date: doy === null ? null : dateText(doy),
-    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed, observed, issued,
+    readings: logged.readings.length, modern, ancient, why, rainAt, verdict, closed, observed, issued, issue,
     ...(logged.sunrise !== undefined && { sunrise: logged.sunrise }), ...(logged.dusk !== undefined && { dusk: logged.dusk }),
   };
 }
@@ -186,3 +190,9 @@ export function headline(modern: ModernForecast): string {
 }
 
 export const percent = (chance: number): string => `${Math.round(chance * 100)}%`;
+
+/** The issued bulletin as residents read it: headline, wettest hour and issue time, or null before one stands. */
+export function bulletinText(day: ForecastDay): string | null {
+  const m = day.modern, at = day.issued.modern;
+  return m && at !== undefined ? `${headline(m)}. ${percent(m.peak.chance)} chance of rain at ${m.peak.hour}:00. Weather office bulletin, issued ${clockText(at)}.` : null;
+}
