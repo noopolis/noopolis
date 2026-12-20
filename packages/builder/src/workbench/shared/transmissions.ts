@@ -11,9 +11,22 @@ export interface TransmissionsDetail { projectId: string; tick: number; minute?:
 
 const EMPTY: Omit<TransmissionsDetail, "projectId"> = { tick: 0, events: [] };
 
+// The newest copy the dock holds, asked for at once, so a panel shows it on its first paint.
+function newest(projectId: string): Omit<TransmissionsDetail, "projectId"> {
+  let got = EMPTY;
+  const on = (event: Event): void => {
+    const next = (event as CustomEvent<TransmissionsDetail>).detail;
+    if (next?.projectId === projectId) got = next;
+  };
+  window.addEventListener(TRANSMISSIONS_EVENT, on);
+  window.dispatchEvent(new Event(TRANSMISSIONS_REQUEST));
+  window.removeEventListener(TRANSMISSIONS_EVENT, on);
+  return got;
+}
+
 /** The project's transmission events and run minute; no events before the run writes one. */
 export function useTransmissions(projectId: string): Omit<TransmissionsDetail, "projectId"> {
-  const [detail, setDetail] = React.useState(EMPTY);
+  const [detail, setDetail] = React.useState(() => newest(projectId));
   React.useEffect(() => {
     const on = (event: Event): void => {
       const next = (event as CustomEvent<TransmissionsDetail>).detail;

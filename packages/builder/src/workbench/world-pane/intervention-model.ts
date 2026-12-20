@@ -1,7 +1,7 @@
 // The V33 Interventions pages (Design-Board v33 broadcast, message, schedule, chattime, queued, sentchat) as plain
 // data: what the designer drafts, when it falls on the run's clock and what the run's ledger says happened to it.
 import type { Society } from "@noopolis/model";
-import { buildingChats, CROWD, runMinute, transmissionLedger, transmissionQueue, type SimEvent, type Transmission,
+import { buildingChats, runMinute, transmissionLedger, transmissionQueue, type SimEvent, type Transmission,
   type TransmissionChannel, type TransmissionRecord } from "../../simulation/live/index.ts";
 
 export const INTERVENTION_PAGES = ["broadcast", "message", "schedule", "chattime", "queued", "sentchat"] as const;
@@ -80,10 +80,9 @@ const count = (n: number, one: string, many = one + "s"): string => n + " " + (n
 export function rowSummary(row: QueueRow): string {
   const r = row.record;
   if (!r) return "Waiting · due " + clockText(row.due);
-  const residents = r.delivered.filter((x) => x.person !== CROWD), crowd = r.delivered.length - residents.length;
-  const there = new Set(r.received.map((x) => x.person)).size, people = new Set(residents.map((x) => x.person)).size;
-  const reach = r.channel === "tv" ? count(new Set(residents.map((x) => x.place)).size, "home") + " · " + count(people, "resident") : count(people, "phone");
-  return "Sent " + clockText(r.sent) + " · " + reach + " · " + there + (r.channel === "tv" ? " at home" : " present") + (crowd ? " · " + count(crowd, "crowd home") : "");
+  const there = new Set(r.received.map((x) => x.person)).size, people = new Set(r.delivered.map((x) => x.person)).size;
+  const reach = r.channel === "tv" ? count(new Set(r.delivered.map((x) => x.place)).size, "home") + " · " + count(people, "resident") : count(people, "phone");
+  return "Sent " + clockText(r.sent) + " · " + reach + " · " + there + (r.channel === "tv" ? " at home" : " present") + (r.crowd.length ? " · " + count(r.crowd.length, "crowd home") : "");
 }
 
 export type LinePhase = "before" | "deliver" | "observe" | "done";

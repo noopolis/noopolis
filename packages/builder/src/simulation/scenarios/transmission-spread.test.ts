@@ -3,29 +3,12 @@
 // receipt it rests on; only the accepted one spreads the message. A second session of the same input (a replay) writes
 // the same events.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "vitest";
-import { validateSociety, type Society } from "@noopolis/model";
-import { registryDocument } from "../catalog/index.ts";
+import { repostNewsroom } from "./transmission-spread-test-support.ts";
 import { engineModule, prepareSession, transmissionLedger, type LiveSession, type SessionInput, type SimEvent } from "../live/index.ts";
 
-const text = "Review test: chalk triangle.";
-function newsroom(): Society {
-  const town = registryDocument("society/scene-clank-and-slop");
-  // The press shift design's daily network, with its newsroom room open to the newsroom's own team.
-  const press = (JSON.parse(readFileSync(new URL("../catalog/press-shift.design.json", import.meta.url), "utf8")) as { society: Society }).society;
-  town.liveSession = { ...town.liveSession, transmissions: [{ id: "review-chat", channel: "chat", at: "09:15", text, sender: "Building board", building: "home-foreman" }] } as Society["liveSession"];
-  const [daily, ...others] = structuredClone(press.networks ?? []);
-  const [room, ...rooms] = daily?.rooms ?? [];
-  if (!daily || !room) throw Error("The press shift design has no daily newsroom room.");
-  town.networks = [{ ...daily, rooms: [{ ...room, members: ["friedrichstadt"] }, ...rooms] }, ...others];
-  town.liveDecisions = ["newsroom", "unavailable"].map((room, index) => ({ id: "repost-" + room, agent: "foreman", tick: 4 + index,
-    choices: [{ weight: 1, action: { type: "say", text, room, network: "daily" } }] })) as Society["liveDecisions"];
-  return validateSociety(town);
-}
-
 test("each post of a bulletin names its message and outcome, only the accepted one spreads it, and a replay writes the same events", async () => {
-  const input = prepareSession(newsroom()).input;
+  const input = prepareSession(repostNewsroom()).input;
   assert.ok(input);
   const engine: { createSession(input: SessionInput): LiveSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
   const run = (): { events: SimEvent[]; messages: { id: string; status: string }[] } => {

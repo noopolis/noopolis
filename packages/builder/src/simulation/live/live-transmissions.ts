@@ -26,6 +26,8 @@ export interface TransmissionRecord {
   received: { person: string; minute: number; place: string }[];
   /** Each accepted message that passed it on, by the network message id it came from. */
   shared: { person: string; minute: number; messageId: string }[];
+  /** The crowd's homes City TV reached: no one there is tracked, so none of them is a receipt. */
+  crowd: { place: string; minute: number }[];
 }
 
 type Clock = { minutesPerTick: number };
@@ -39,9 +41,6 @@ const windowTicks = (list: readonly CompiledTransmission[]) =>
 
 // The run minute of a tick, rounded to the microminute so a 5 s tick reads 17:38 and 5 s, not a float's tail.
 const minuteOf = (t: CompiledTransmission, tick: number, perTick: number): number => Math.round((t.tickMinute + (tick - t.tick) * perTick) * 1e6) / 1e6;
-
-/** The actor of a delivery to a crowd home: the crowd's members are not tracked one by one, so it reaches the home. */
-export const CROWD = "crowd";
 
 export function openTransmissions(initial: readonly CompiledTransmission[], clock: Clock, crowdHomes: readonly string[] = []) {
   const written = new Set<string>(), log: SimEvent[] = [], waiting = new Set<string>();
@@ -70,7 +69,8 @@ export function openTransmissions(initial: readonly CompiledTransmission[], cloc
       // City TV also reaches the homes the crowd lives in. Nothing records a member there, so no receipt follows.
       if (t.channel === "tv" && sample.tick < t.until) {
         const homes = new Set(t.audience.map((a) => a.home));
-        for (const home of crowdHomes) if (!homes.has(home)) write("delivered", "transmission:" + t.id + ":delivered:" + CROWD + ":" + home, CROWD, sample.tick, t, [origin], { place: home });
+        // The crowd is not tracked one by one, so the event names the home, never a person (kind transmission.crowd).
+        for (const home of crowdHomes) if (!homes.has(home)) write("crowd", "transmission:" + t.id + ":crowd:" + home, home, sample.tick, t, [origin], { place: home });
       }
       for (const { person, home } of t.audience) {
         const got = "transmission:" + t.id + ":received:" + person, set = "transmission:" + t.id + ":delivered:" + person;
@@ -130,13 +130,14 @@ export function transmissionLedger(events: readonly SimEvent[]): TransmissionRec
     const v = e.payload.value as { id: string; channel: TransmissionRecord["channel"]; scheduledMinute: number; minute: number; sender?: string;
       audience?: string[]; place?: string; issuedMinute?: number; messageId?: string; status?: string };
     const r = records.get(v.id) ?? { id: v.id, channel: v.channel, sender: v.sender ?? "", text: e.payload.content ?? "", minute: v.scheduledMinute,
-      sent: v.minute, audience: [], delivered: [], received: [], shared: [] };
+      sent: v.minute, audience: [], delivered: [], received: [], shared: [], crowd: [] };
     records.set(v.id, r);
     const person = e.actor ?? "";
     if (e.kind === "transmission.origin") Object.assign(r, { sent: v.minute, sender: v.sender ?? r.sender, audience: v.audience ?? [],
       ...(v.issuedMinute !== undefined && { issued: v.issuedMinute }) });
     else if (e.kind === "transmission.delivered") r.delivered.push({ person, minute: v.minute, place: v.place ?? "" });
     else if (e.kind === "transmission.received") r.received.push({ person, minute: v.minute, place: v.place ?? "" });
+    else if (e.kind === "transmission.crowd") r.crowd.push({ place: v.place ?? "", minute: v.minute });
     else if (e.kind === "transmission.shared" && v.status === "delivered") r.shared.push({ person, minute: v.minute, messageId: v.messageId ?? "" });
   }
   return [...records.values()];

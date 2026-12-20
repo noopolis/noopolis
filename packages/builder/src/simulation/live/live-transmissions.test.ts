@@ -127,8 +127,8 @@ test("a schedule change keeps what already ran, cancels what is still to come an
 test("City TV reaches the crowd's homes too, with no receipt, and the chat never reaches the crowd", () => {
   const session = openTransmissions(compiled, clock, ["home-brass", "map-home-1", "map-home-2"]), out: SimEvent[] = [];
   for (const tick of every) out.push(...session.observe(sample(tick), arrival(tick)));
-  const crowd = out.filter((e) => e.actor === "crowd");
-  assert.deepEqual(crowd.map((e) => [e.event_id, e.payload.tick]), [["transmission:evening-news:delivered:crowd:map-home-1", 3], ["transmission:evening-news:delivered:crowd:map-home-2", 3]]);
+  const crowd = out.filter((e) => e.kind === "transmission.crowd");
+  assert.deepEqual(crowd.map((e) => [e.event_id, e.actor, e.payload.tick]), [["transmission:evening-news:crowd:map-home-1", "map-home-1", 3], ["transmission:evening-news:crowd:map-home-2", "map-home-2", 3]]);
   const [tv, chat] = transmissionLedger(out);
-  assert.deepEqual([tv!.received.some((r) => r.person === "crowd"), chat!.delivered.some((r) => r.person === "crowd")], [false, false]);
+  assert.deepEqual([tv!.crowd.map((c) => c.place), tv!.delivered.length, tv!.received.length, chat!.crowd], [["map-home-1", "map-home-2"], 3, 1, []]);
 });
