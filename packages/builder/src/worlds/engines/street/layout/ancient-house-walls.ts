@@ -204,13 +204,9 @@ export function drawThickWalls(
         band(a, b, base + 0.84, base + 0.89, cream, -0.006);
         band(a, b, wallTop - 0.25, wallTop, wood, -0.018);
       } else if (exterior) {
-        if (!base) {
-          band(a, b, base - 6.5, base + 0.05, extPlinth);
-          band(a, b, base + 0.05, base + 0.22, extPlinth);
-        }
+        if (!base) band(a, b, base - 6.5, base + 0.22, extPlinth);
         band(a, b, base + (base ? 0 : 0.22), extDadoH, extDado);
-        band(a, b, extDadoH, extDadoH + 0.04, cream);
-        band(a, b, extDadoH + 0.04, wallTop, paint);
+        band(a, b, extDadoH, wallTop, paint);
       } else if (ornate && !explicit) {
         band(a, b, base, base + 0.15, dark);
         band(a, b, base + 0.15, base + 0.85, "#632b21");

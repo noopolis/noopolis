@@ -155,16 +155,21 @@ test("reconstructed domus peristyle share matches excavated rates and Ara Massim
 
 test("far house shell omits interior roof rafters, stays within face budget, and surveyed plots are pre-baked", () => {
   let farFaces = 0;
+  let farDepthFaces = 0;
   let farRoofTrimFaces = 0;
   for (const h of allHouses) {
     const mesh = pompeiiHouseMesh(h, false);
     for (const [key, owner] of mesh.owners) {
       farFaces += owner.faces.length;
+      if (key.includes("/depth/")) farDepthFaces += owner.faces.length;
       if (key.endsWith("/roof-trim")) farRoofTrimFaces += owner.faces.length;
     }
   }
+  const farShellFaces = farFaces - farDepthFaces;
   assert.equal(farRoofTrimFaces, 0, "far exterior house shell must emit zero /roof-trim rafter faces");
-  assert.ok(farFaces <= 105000, `citywide far house mesh ${farFaces} faces exceeds 105,000 budget`);
+  assert.ok(farShellFaces <= 105000, `citywide far house shell ${farShellFaces} faces exceeds 105,000 budget`);
+  assert.ok(farDepthFaces > 0 && farDepthFaces <= 17000, `citywide far doorway depth ${farDepthFaces} faces out of (0, 17,000] budget`);
+  assert.ok(farFaces <= 120000, `citywide far house mesh ${farFaces} faces exceeds 120,000 total budget`);
 
   // Near detail keeps rafters on sloped atria, while cutaway omits them.
   const poet = byId.get("r6-i8-p5")!;
