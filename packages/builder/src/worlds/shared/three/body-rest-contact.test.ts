@@ -111,3 +111,21 @@ test("the line drives a smooth hand gesture while the jaw cycles, even with the 
   assert.ok(peak > .0005 && peak < .007, "largest wrist step " + peak);
   assert.ok(opens >= 8 && opens < 18, "jaw cycles " + opens);
 });
+
+test("the stock person look keeps forearms and hands above a tall office desktop", () => {
+  const deskRest = { kind: "desk" as const, floor: .65, top: .39, front: .25 };
+  for (const id of ["klaxon", "morgue"]) {
+    const model = lookModel("person", id, "seated")!;
+    const rest = scaleRest(deskRest, 1 / model.scale);
+    const [body, arms] = model.near, skin = body!.skin!;
+    const topY = skin.rest.seat + rest.top!, frontX = rest.front!;
+    const armPoints = [...new Set(arms!.faces.flatMap((f) => f.points))];
+    for (const t of [0, 5, 15, 35, 60, 95]) {
+      const { pose } = restingPose(skin, id, rest, t, undefined, () => false, false)!;
+      for (const point of armPoints) {
+        const p = trafficPoint(point, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, mesh: arms!, pose });
+        if (p[0]! > frontX + .02) assert.ok(p[1]! >= topY - 1e-3, `${id} arm below tall desktop at t=${t}: ${p[1]!} < ${topY}`);
+      }
+    }
+  }
+});

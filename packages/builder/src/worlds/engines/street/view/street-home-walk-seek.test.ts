@@ -116,3 +116,32 @@ test("homeRequest stops at the first change for ordinary household rooms even at
   assert.ok(req);
   assert.equal(calls, 2);
 });
+
+test("an accelerated 60x office rolling-chair trip completes inside the trip and matches cold seeks", () => {
+  const officeAnchor: Placed = { at: [-2, 0, 4], inside, interiorScale: 1, indoor: anchor.indoor! };
+  const deskAnchor: Placed = { ...officeAnchor, at: [-3, 0, 2], chair };
+  const meetingAnchor: Placed = { ...officeAnchor, at: [-1, 0, 6] };
+  const officeSpot: HouseRoutineSpot = { ...desk, chair };
+  const played = new HomeWalks(), dt60 = 5 / 60;
+  played.frame(0, dt60, 0, 5);
+  played.arrive("cs-research", "day", base, deskAnchor, officeSpot);
+  let maxRoll = 0;
+  for (let tick = 1; tick <= 20; tick++) {
+    const moving = tick >= 2 && tick <= 16;
+    const place = tick >= 2 ? "clank-and-slop/common" : "cs-research";
+    const dest = tick >= 2 ? meetingAnchor : deskAnchor;
+    const spot = tick >= 2 ? undefined : officeSpot;
+    const since: HomeRequest | undefined = moving ? { tick: 1, from: { place: "cs-research", phase: "day", spot: officeSpot, anchor: deskAnchor } } : undefined;
+    for (const sub of [.25, .5, .75, 1]) {
+      const now = tick - 1 + sub;
+      played.frame(now, dt60, 0, 5);
+      const p = played.cached(base.id, place, "day") ?? played.arrive(place, "day", base, dest, spot, since);
+      if ((p.sit?.roll ?? 0) > maxRoll) maxRoll = p.sit!.roll!;
+      const seek = new HomeWalks();
+      seek.frame(now, dt60, 0, 5);
+      const q = seek.arrive(place, "day", base, dest, spot, since);
+      close(shown(p), shown(q), "60x office tick " + now);
+    }
+  }
+  assert.equal(maxRoll, 1, "rolling chair moves out during 60x office departure");
+});

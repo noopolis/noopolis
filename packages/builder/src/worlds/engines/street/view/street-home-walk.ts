@@ -65,6 +65,8 @@ interface Stop {
   // A seat measured to its floor: sitting down onto it after the walk, and standing up before walking away.
   seat?: SitMotion;
   rise?: { pose: StreetPose; seat: SitMotion };
+  // An office trip runs in simulation seconds so 60x playback finishes inside the same-building trip.
+  office?: boolean;
 }
 
 // How long sitting down and standing up take, in the clock's seconds, and where one stands beside the seat before
@@ -72,7 +74,7 @@ interface Stop {
 // stiffer, further out and back from the desk, so its legs and forearms clear the seat and the desk as it turns there.
 const SIT_SECONDS = 1.9, RISE_SECONDS = 1.6, BESIDE = [.46, .58] as const, AHEAD = [.08, -.2] as const;
 // Before a rolling chair, clear of its corners and the desk edge as it swivels round to face the body.
-const CHAIR_STAND = [.62, .95] as const;
+const CHAIR_STAND = [.72, .95] as const;
 const settledOf = (stop: Stop | undefined): number | undefined => stop?.rise?.seat.settled ?? stop?.seat?.settled;
 
 export class HomeWalks {
@@ -82,16 +84,18 @@ export class HomeWalks {
   private stops = new Map<string, Stop>();
   private arrivals = new Map<string, Placed>();
   private lastTick: number | undefined;
-  private seconds = 0;
+  private delta = 0;
   private secondsPerTick = 1;
+  private simSecondsPerTick = 1;
   private minute = 0;
 
-  frame(tick: number | undefined, secondsPerTick: number, minute = 0): void {
+  frame(tick: number | undefined, secondsPerTick: number, minute = 0, simSecondsPerTick = secondsPerTick): void {
     this.minute = minute;
     const delta = tick !== undefined && this.lastTick !== undefined ? tick - this.lastTick : 0;
     if (tick === undefined || delta < 0 || delta > 1.001) { this.stops.clear(); this.arrivals.clear(); }
-    this.seconds = Math.max(0, delta) * secondsPerTick;
+    this.delta = Math.max(0, delta);
     this.secondsPerTick = secondsPerTick;
+    this.simSecondsPerTick = Math.max(secondsPerTick, simSecondsPerTick);
     this.lastTick = tick;
   }
 
@@ -124,24 +128,26 @@ export class HomeWalks {
   // seeked into the middle of it stands where one played there does.
   arrive(place: string | undefined, phase: HomeActivity, base: StreetPose, anchor: Anchor, spot?: HouseRoutineSpot, since?: HomeRequest): StreetPose {
     if (!this.stops.has(base.id) && since?.from) {
-      const savedTick = this.lastTick, savedSeconds = this.seconds;
+      const savedTick = this.lastTick, savedDelta = this.delta;
       this.lastTick = since.tick;
-      this.seconds = 0;
+      this.delta = 0;
       const fromAnchor = since.from.anchor ?? anchor;
       const fromBase = fromAnchor !== anchor && !fromAnchor.offstage ? { ...base, at: fromAnchor.at, heading: fromAnchor.heading ?? base.heading, inside: fromAnchor.inside } : base;
       this.arrive(since.from.place, since.from.phase, fromBase, fromAnchor, since.from.spot, since.from.since);
       this.lastTick = savedTick;
-      this.seconds = savedSeconds;
+      this.delta = savedDelta;
     }
     const previous = this.stops.get(base.id);
-    const elapsed = since && this.lastTick !== undefined ? Math.max(0, this.lastTick - since.tick) * this.secondsPerTick : this.seconds;
-    if (previous && since && this.seconds > elapsed) this.step(previous, this.seconds - elapsed);
+    const office = !anchor.offstage && !anchor.household;
+    const rate = office ? this.simSecondsPerTick : this.secondsPerTick, frameSeconds = this.delta * rate;
+    const elapsed = since && this.lastTick !== undefined ? Math.max(0, this.lastTick - since.tick) * rate : frameSeconds;
+    if (previous && since && frameSeconds > elapsed) this.step(previous, frameSeconds - elapsed);
     const home = !anchor.offstage && anchor.inside ? anchor : undefined;
     const pose = spot ? { ...base, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside,
       seated: false, posture: spot.posture, rest: spot.rest,
       ...(spot.balconyDoor && { balconyPassage: { door: spot.balconyDoor, open: 1 } }) } : base;
     const point = home && this.walkPoint(home, spot, this.robot(base.id) ? 1 : 0);
-    const stop: Stop = { place, phase, pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point };
+    const stop: Stop = { place, phase, pose: spot?.chair ? this.onChair(pose, spot, base.id) : pose, point, ...(office && { office: true }) };
     if (spot?.balconyDoor) stop.balconyDoor = spot.balconyDoor;
     if (spot?.cover) {
       stop.cover = spot.cover;
@@ -243,7 +249,7 @@ export class HomeWalks {
     return { ...pose, at: [spot.at[0] + forward * c, seat - robotSeatHeight * spot.scale, spot.at[2] + forward * s], ...rest && { rest } };
   }
 
-  private sample(stop: Stop, seconds = this.seconds): StreetPose {
+  private sample(stop: Stop, seconds = this.delta * (stop.office ? this.simSecondsPerTick : this.secondsPerTick)): StreetPose {
     const pose = this.step(stop, seconds);
     return pose.sit?.chair ? chairSitPose(pose) : pose;
   }

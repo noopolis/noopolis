@@ -127,7 +127,7 @@ function planted([heel, toes]: readonly Vector3[], ankle: Vector3): number {
 const toesDown = 5 * Math.PI / 12;
 // How far a hand on a tabletop stays over it, in the character's metres, and how near the top a look's wrist lies
 // when its hand is on it (in the look's units): one lower rests in the lap, one higher is raised off the table.
-const handClear = .008, onTop = .05;
+const handClear = .008, onTop = .07;
 // A table or desk top over a seat, in metres: its thickness with a little room under it, and how far along the thigh
 // from the hip the resting contact (0.25) and the knee under the desk (0.85) stand.
 const topThickness = .048, lapPivot = .25, lapClear = .6;
