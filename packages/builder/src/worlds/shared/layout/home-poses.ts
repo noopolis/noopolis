@@ -78,13 +78,13 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         return p;
       case "freshen": {
         // At the bathroom basin: slight lean over the bowl, both hands inside the water stream under the tap.
-        const front = place.front ?? .24, top = (place.top ?? .50) - .02;
+        const front = place.front ?? .24, top = (place.top ?? .50) - .05;
         p.pelvis = [-.06, 0, 0];
         p.chest = [-.16, 0, 0];
         p.head = [-.28, 0, 0];
         p.hands = [
-          { at: [front + .04, top, -.02], pole: [-.5, -1, -.65], turn: [-.25, 0, .45] },
-          { at: [front + .04, top, .02], pole: [-.5, -1, .65], turn: [-.25, 0, -.45] },
+          { at: [front + .06, top, -.01], pole: [-.5, -1, -.65], turn: [-.25, 0, .45] },
+          { at: [front + .06, top, .01], pole: [-.5, -1, .65], turn: [-.25, 0, -.45] },
         ];
         return p;
       }
@@ -204,8 +204,8 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
         out.head[2] += .04 * stroke * brush;
       } else {
         const a = t * 2 * Math.PI * 1.15, rub = .5 + .5 * Math.sin(t * 2 * Math.PI * .55);
-        left.at = [left.at[0] + .015 * Math.cos(a), left.at[1] + .007 * Math.sin(a * 2), left.at[2] + .014 * rub + .012 * Math.sin(a)];
-        right.at = [right.at[0] + .015 * Math.cos(a + Math.PI), right.at[1] + .007 * Math.sin(a * 2), right.at[2] - .014 * rub - .012 * Math.sin(a)];
+        left.at = [left.at[0] + .015 * Math.cos(a), left.at[1] + .007 * Math.sin(a * 2), left.at[2] + .014 * rub + .008 * Math.sin(a)];
+        right.at = [right.at[0] + .015 * Math.cos(a + Math.PI), right.at[1] + .007 * Math.sin(a * 2), right.at[2] - .014 * rub - .008 * Math.sin(a)];
       }
       return;
     }

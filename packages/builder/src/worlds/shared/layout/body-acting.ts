@@ -164,7 +164,6 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   // Rolled onto one sit bone, the other side lifts: the hips rise by what the roll would sink them.
   if (place.kind !== "stove" && place.kind !== "stand") out.root[1] += .004 * Math.abs(shift);
   out.root[2] += .008 * shift;
-  if (place.kind === "stove") out.root[2] += .008 * shift;
   // Gaze: places it springs between, toward the partner while they talk, back to the phone or the work.
   const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act;
   const m = place.mate?.side ?? 0, toward = -m * (place.kind === "sofa" ? .75 : .2);
@@ -215,7 +214,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     if (phase < 14) {
       // Stage 0: steady pan handle with left hand, stir pot steadily with right hand.
       const a = t * 2 * Math.PI * .55;
-      right.at = [right.at[0] + .028 * Math.cos(a), right.at[1] + .012 * Math.sin(a * 2), right.at[2] + .028 * Math.sin(a)];
+      right.at = [right.at[0] + .024 * Math.cos(a), right.at[1] + .01 * Math.sin(a * 2), right.at[2] + .024 * Math.sin(a)];
       left.at = [left.at[0] + .006 * Math.sin(a), left.at[1], left.at[2]];
     } else if (phase < 24) {
       // Stage 1: prep/season beside the burner — left hand reaches counter side, right hand sprinkles/chops above pot.
