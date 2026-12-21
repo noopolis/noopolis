@@ -226,11 +226,12 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     // A person who wears an authored character is drawn as it once it is in; the props stay the look's.
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
+    const grip = place?.kind === "stove" ? "cook" as const : place?.act === "freshen" || place?.act === "wash" ? "wash" as const : undefined;
     const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
       ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
       ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0, !!body.look) }),
       legs: standingLegs(look, id, scale, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
-      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0 } : undefined;
+      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }) } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
       ...(character && i < meshes.length && { character }) }));

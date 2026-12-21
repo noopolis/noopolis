@@ -10,6 +10,8 @@ type Vec3 = Triple;
 
 /** A body part's turn as three unit axes: its right, its up and the way it faces. */
 export interface PartFrame { right: Vec3; up: Vec3; forward: Vec3 }
+/** Procedural hand grip pose applied to MPFB2 finger phalanges. */
+export type HandGrip = "wash" | "brush" | "cook";
 
 /** One arm or leg: where it leaves the torso, bends and ends, and the tip past its end (hand or toes). A leg whose
  * look stands or sits also carries its sole: the floor under its heel and under its toes, posed with the foot. */
@@ -40,6 +42,8 @@ export interface RigTargets {
   facing?: Triple;
   // The standing look it sits down from or stands up to, and its size against this look's.
   from?: { targets: RigTargets; ratio: number };
+  // Procedural hand grip when washing, brushing or cooking.
+  grip?: HandGrip | undefined;
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -136,4 +140,5 @@ export interface PersonCharacterDraw {
   time: number;
   blink: boolean;
   talk: number;
+  grip?: HandGrip | undefined;
 }
