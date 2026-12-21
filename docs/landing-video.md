@@ -18,7 +18,7 @@ One typed shot list drives both the headless capture scripts and the static webs
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
-pnpm --filter @noopolis/builder build
+pnpm --filter '@noopolis/builder...' build
 ```
 
 Verify the shot list and CLI without launching Chrome:
@@ -64,9 +64,9 @@ pnpm --filter @noopolis/website build
 
 ## When to rebuild the renderer
 
-- **Renderer, city map, lighting, weather, vehicle or Builder code changed**: rebuild `@noopolis/builder` before previewing or recording. `capture-landing-media.ts` serves the built static bundle from `packages/builder/dist/`. To avoid racing on shared `packages/builder/dist/`, build to an isolated folder and set `NOOPOLIS_DIST=<dir>`.
+- **Renderer, city map, lighting, weather, vehicle or Builder code changed**: rebuild the Builder and its workspace dependencies with `pnpm --filter '@noopolis/builder...' build` before previewing or recording. `capture-landing-media.ts` serves the built static bundle from `packages/builder/dist/`. To avoid racing on shared `packages/builder/dist/`, build to an isolated folder and set `NOOPOLIS_DIST=<dir>`.
 - **Only shot files changed** (`landing-*-shots.ts`, `landing-reel-order.ts`): no builder rebuild is needed; the landing scripts read those TypeScript files directly.
-- **Metadata, reel order or timing changed**: rebuild `@noopolis/website` (or an isolated `--outDir`) so the landing HTML reflects the updated slide list.
+- **Metadata, reel order, `portraitFocusX` or timing changed**: run a site-only rebuild (`pnpm --filter @noopolis/website build`, or pass an isolated `--outDir`) with no re-recording.
 
 ## Traffic and station trace files
 
@@ -91,7 +91,7 @@ pnpm landing:check --shot=berlin-friedrichstrasse-platform \
 
 Inspect `<scratch>/preview/` contact sheets and recorded clips for these checks before committing media:
 
-- **Portrait crop (mobile)**: the landing stage uses `object-fit: cover; object-position: center`, cropping left and right edges on phones. Confirm the main landmark, street crossing or S-Bahn train stays centered and clear of the top bar and bottom wordmark.
+- **Portrait crop (mobile)**: the landing stage uses `object-fit: cover; object-position: center`, cropping left and right edges on phones. Confirm the main landmark, street crossing or S-Bahn train stays centered and clear of the top bar and bottom wordmark. To shift horizontal framing in portrait viewports without re-recording, set optional `portraitFocusX` (`0`..`100`, default `50`) on the shot (for example, `30` on `tokyo-marunouchi` and `38` on `new-york-midtown`); both the poster and video adopt it after a site-only rebuild (`pnpm --filter @noopolis/website build`).
 - **First and last frames**: frame 0 is encoded as the `.avif` and `.webp` poster (checked to within 8 luma of clip frame 0, <= 110 KB AVIF, and <= 12 luma WebM/MP4 parity across 5 sample points). Moving fly-overs must progress cleanly (> 9 luma start-to-end difference, zero duplicate adjacent frames).
 - **Dissolve and hold timing**: `website/src/pages/index.astro` emits `data-hold-ms` and `data-dissolve-ms` (default `1600` ms). Omitted `holdMs` resolves to `round(durationSec * 1000) - dissolveMs - 400`, leaving at least 200 ms of playback tail after the fade so clips never freeze mid-dissolve.
 - **Train clearance (`berlin-friedrichstrasse-platform`)**: the S-Bahn train must enter after frame 0 (<= 0.2% coverage on frame 0), dwell stopped for at least 1 second covering >= 15% of the frame, travel >= 100 px, and clear the platform by the final frame (<= 0.2% coverage).
