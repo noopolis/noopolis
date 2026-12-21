@@ -35,30 +35,46 @@ export interface FleetPassengerSeat {
 
 type AssetSeat = VehicleAsset["seats"][number];
 
-// Spread surface train passengers across both sides and alternating bays before filling tight adjacent seats.
-function orderedSeats(seats: readonly AssetSeat[], surfaceTrain: boolean): readonly AssetSeat[] {
+// Spread surface train passengers across both sides, both door halves and alternating bays, keeping door vestibules clear.
+function orderedSeats(seats: readonly AssetSeat[], surfaceTrain: boolean, asset?: VehicleAsset): readonly AssetSeat[] {
   if (!surfaceTrain || seats.length < 4) return seats;
-  const left = seats.filter((s) => s[2] < 0).sort((a, b) => a[0] - b[0]);
-  const right = seats.filter((s) => s[2] >= 0).sort((a, b) => a[0] - b[0]);
-  const out: AssetSeat[] = [];
-  for (const parity of [0, 1]) {
-    const max = Math.max(left.length, right.length);
-    for (let i = parity; i < max; i += 2) {
-      if (i < left.length) out.push(left[i]!);
-      if (i < right.length) out.push(right[i]!);
+  const doors = asset?.doors ?? [], halfDoor = (asset?.doorWidth ?? 0) / 2 + .08;
+  const clear = doors.length && halfDoor > .1
+    ? seats.filter(([along]) => doors.every((door) => along + .56 <= door - halfDoor || along - .15 >= door + halfDoor))
+    : seats;
+  const left = clear.filter((s) => s[2] < 0).sort((a, b) => a[0] - b[0]);
+  const right = clear.filter((s) => s[2] >= 0).sort((a, b) => a[0] - b[0]);
+  const spread = (side: readonly AssetSeat[], reverse: boolean): AssetSeat[] => {
+    const pick: AssetSeat[] = [];
+    for (const parity of [0, 1]) {
+      const bay = side.filter((_, i) => i % 2 === parity);
+      for (let lo = 0, hi = bay.length - 1; lo <= hi; lo++, hi--) {
+        pick.push(bay[reverse ? hi : lo]!);
+        if (hi > lo) pick.push(bay[reverse ? lo : hi]!);
+      }
     }
+    return pick;
+  };
+  const ls = spread(left, false), rs = spread(right, true), out: AssetSeat[] = [];
+  for (let i = 0; i < Math.max(ls.length, rs.length); i++) {
+    if (i < ls.length) out.push(ls[i]!);
+    if (i < rs.length) out.push(rs[i]!);
   }
   return out;
 }
 
 function assignedSeats(pose: TrafficPose, carIndex: number, carCount: number, asset: VehicleAsset, part: FleetPart): { id: string; seat: AssetSeat }[] {
-  const seats = orderedSeats(asset.seats, isSurfaceTrain(part));
+  const seats = orderedSeats(asset.seats, isSurfaceTrain(part), asset);
   const driven = ["drive", "taxi", "van", "car"].includes(String(pose.mode));
-  const occupants = vehicleOccupants(driven ? "car" : "bus", pose, seats.length * carCount);
+  const railSeats = pose.railSeats;
+  const occupants = railSeats ?? vehicleOccupants(driven ? "car" : "bus", pose, seats.length * carCount);
   const out: { id: string; seat: AssetSeat }[] = [];
   for (let slot = 0; slot < seats.length; slot++) {
     const id = occupants[slot * carCount + carIndex];
-    if (!id) break;
+    if (!id) {
+      if (railSeats) continue;
+      break;
+    }
     out.push({ id, seat: seats[slot]! });
   }
   return out;
@@ -142,13 +158,13 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
     if (walking?.has(id)) continue;
     const floor = surfaceTrain && asset.floor !== undefined ? asset.floor : seatFloor;
     const hardware = robotHardware(id);
-    const chosen = looks?.(id), lookName = surfaceTrain && (!chosen || chosen === "robot") ? "person" : chosen ?? "person";
-    const look = lookModel(lookName, id, "seated", false, surfaceTrain ? { settled: "hook" } : undefined, looks?.profile?.(id));
+    const lookName = looks?.(id) ?? "person";
+    const look = lookModel(lookName, id, "seated", false, surfaceTrain && lookName === "person" ? { settled: "hook" } : undefined, looks?.profile?.(id));
     const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
     const size = fitRider(fallbackMesh, look ? restingSize(look, 1) : 1, ceiling - level - .02, level - floor);
     const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
       { x: along, y: level, z: cross, scale: size, posture: "seated" });
-    const rest = surfaceTrain && Number.isFinite(floor)
+    const rest = surfaceTrain && look?.look === "person" && Number.isFinite(floor)
       ? { kind: "transit" as const, floor: Math.max(.35, level - floor) * scale, back: .15 * scale, front: .21 * scale, armrest: (cross < 0 ? -1 : 1) as -1 | 1 }
       : undefined;
     riders.push({ id, hardware, at, heading, posture: "seated", idle: true,

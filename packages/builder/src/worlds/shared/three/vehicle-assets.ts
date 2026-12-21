@@ -31,6 +31,8 @@ export interface VehicleAsset {
   glass?: CityMesh;
   seats: readonly Seat[];
   floor?: number;
+  doors?: readonly number[];
+  doorWidth?: number;
   wheels: boolean;
 }
 
@@ -147,8 +149,10 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
     }
     return { mesh, spec: { x: along*unit, y: level*unit, z: cross*unit, radius: radius*unit, depth: depth*unit, open, wood: false, solid: false } };
   }));
+  const doors = sheet.doors?.length ? sheet.doors : part.doors;
   return { body, wheels: wheels.length > 0, seats: sheet.seats?.[section] ?? [],
     ...(sheet.floor !== undefined && { floor: sheet.floor }),
+    ...(doors?.length && { doors }), ...(sheet.doorWidth !== undefined && { doorWidth: sheet.doorWidth }),
     ...(glazing.mesh.vertices.length && { glass: glazing.finish(near) }) };
 }
 

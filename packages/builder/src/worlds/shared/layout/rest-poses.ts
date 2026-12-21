@@ -303,13 +303,13 @@ export function counterPose(r: RestSkeleton, v: number, top = .62, front = .26):
 /** A held pose in a surface train seat: upright cushioned hips, bent knees, grounded feet and varied relaxed hands. */
 export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowSide: -1 | 1 = 1): HeldPose {
   const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 6.7) % 1;
-  p.root = [.02, 0, 0];
-  p.pelvis = [.04, 0, 0];
+  p.root = [-.01, 0, 0];
+  p.pelvis = [.03, 0, 0];
   p.chest = [.01, 0, 0];
   p.head = [-.05, 0, 0];
   p.lean = 1;
-  // Tucked slightly under the knees so feet ground on the carriage floor and clear the seat ahead.
-  p.feet = [foot(r, 0, -.04 + .03 * k, 0, -.03, [0, 0, .06]), foot(r, 1, -.02 - .03 * k, 0, .03, [0, 0, -.06])];
+  // Tucked cleanly under the knees so feet ground on the carriage floor and clear the seat ahead.
+  p.feet = [foot(r, 0, -.09 + .02 * k, 0, -.025, [0, 0, .05]), foot(r, 1, -.08 - .02 * k, 0, .025, [0, 0, -.05])];
   const lap = (i: 0 | 1, u: number): HandGoal => ({ thigh: i, u, lift: .03, turn: [-.07, -side(i) * 1.32, -side(i) * .36] });
   if (key === "phone") {
     p.head = [-.28, 0, 0];
