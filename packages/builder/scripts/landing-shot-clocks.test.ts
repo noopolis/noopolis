@@ -71,11 +71,24 @@ test("daylight endTime wraps cleanly across midnight", () => {
   assert.equal(formatClockMinute(sampleShotFrameClocks(midnightShot, 1).daylightMinute), "00:45");
 });
 
-test("preview and full capture evaluate identical deterministic waypoints at matching t", () => {
+test("preview and full capture evaluate identical deterministic waypoints and speed-invariant cloud integrals at matching t", () => {
   const example = LANDING_EXAMPLE_SHOTS[0]!;
+  const fastSim: LandingShot = {
+    ...example,
+    clocks: { ...example.clocks, simulationSpeed: 300 },
+  };
   for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-    assert.deepEqual(sampleShotFrameClocks(example, t), sampleShotFrameClocks(example, t));
+    const a = sampleShotFrameClocks(example, t);
+    const b = sampleShotFrameClocks(fastSim, t);
+    assert.deepEqual(a, sampleShotFrameClocks(example, t));
+    assert.deepEqual(a.cloudState, b.cloudState);
+    assert.equal(a.weatherTimeSec, b.weatherTimeSec);
+    assert.equal(a.daylightMinute, b.daylightMinute);
   }
+  const mid = sampleShotFrameClocks(example, 0.5);
+  assert.ok((mid.cloudState?.evolve ?? 0) > 0);
+  assert.ok(Math.hypot(mid.cloudState?.driftX ?? 0, mid.cloudState?.driftZ ?? 0) > 50);
+  assert.equal(sampleShotFrameClocks(LANDING_SHOTS[0]!, 0.5).cloudState, undefined);
 });
 
 test("validation rejects contradictory or out-of-range independent clock settings", () => {

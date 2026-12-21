@@ -47,7 +47,7 @@ export interface NormalizedLiveFrame {
   physicalWalk?: true;
   localMinute?: number;
   renderTick: number;
-  rainTime?: number; cloudSecPerTick?: number; tickSeconds?: number; playbackSecondsPerTick?: number; skyEpoch?: number; weatherSnap?: boolean;
+  rainTime?: number; cloudSecPerTick?: number; tickSeconds?: number; playbackSecondsPerTick?: number; skyEpoch?: number; weatherSnap?: boolean; cloudState?: { readonly driftX: number; readonly driftZ: number; readonly evolve: number };
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
@@ -204,6 +204,12 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     renderTick: num(frame.renderTick) ? frame.renderTick : num(frame.tick) && frame.tick ? frame.tick : 0,
     ...(num(frame.playbackSecondsPerTick) && frame.playbackSecondsPerTick > 0 && { playbackSecondsPerTick: frame.playbackSecondsPerTick }),
     ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}), ...(num(frame.cloudSecPerTick) ? { cloudSecPerTick: frame.cloudSecPerTick } : {}), ...(num(frame.tickSeconds) ? { tickSeconds: frame.tickSeconds } : {}), ...(num(frame.skyEpoch) ? { skyEpoch: frame.skyEpoch } : {}), ...(frame.weatherSnap ? { weatherSnap: true } : {}),
+    ...(frame.cloudState && typeof frame.cloudState === "object"
+      && num((frame.cloudState as { driftX?: unknown }).driftX)
+      && num((frame.cloudState as { driftZ?: unknown }).driftZ)
+      && num((frame.cloudState as { evolve?: unknown }).evolve)
+      ? { cloudState: frame.cloudState as { readonly driftX: number; readonly driftZ: number; readonly evolve: number } }
+      : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
     agents, ...(crowd ? { crowd } : {}), ...(flows ? { flows } : {}), ...(walkLinks ? { walkLinks } : {}), ...(cycleLinks ? { cycleLinks } : {}), ...(fidelity ? { fidelity } : {}), ...(seeking ? { seeking } : {}),

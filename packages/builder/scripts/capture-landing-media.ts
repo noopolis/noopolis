@@ -148,6 +148,7 @@ async function captureShot(
         ...(frameClock.weather ? { weather: frameClock.weather, weatherSnap: true } : {}),
         ...(frameClock.weatherTimeSec !== undefined ? { rainTime: frameClock.weatherTimeSec } : {}),
         ...(frameClock.weatherSpeed !== undefined ? { weatherSpeed: frameClock.weatherSpeed } : {}),
+        ...(frameClock.cloudState ? { cloudState: frameClock.cloudState } : {}),
       });
       const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
       const { data } = await screenshot(cdp);

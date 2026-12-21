@@ -138,6 +138,7 @@ export interface LiveFrame {
   tickSeconds?: number;
   skyEpoch?: number;
   weatherSnap?: boolean;
+  cloudState?: { readonly driftX: number; readonly driftZ: number; readonly evolve: number };
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
   sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   economy?: LiveEconomySummary | undefined;

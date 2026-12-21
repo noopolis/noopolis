@@ -64,6 +64,12 @@ export function skyFade(sky: SkyFrame, across: number): number {
 // Where the wind has carried the clouds and how far they have evolved, at render time `last` of epoch `epoch`.
 export interface SkyClock { driftX: number; driftZ: number; evolve: number; last: number; epoch: number | undefined }
 
+export interface CloudStateOverride {
+  readonly driftX: number;
+  readonly driftZ: number;
+  readonly evolve: number;
+}
+
 export interface Sky {
   frame: SkyFrame;
   map: WeatherMap;
@@ -72,7 +78,7 @@ export interface Sky {
   // `tickSeconds` is sim seconds per tick (default 5); `cloudSecPerTick` decouples continuous playback from high sim speeds;
   // `skyEpoch` increments on seeks/restarts so dropped frames at high speed never trigger a deterministic seek snap;
   // within an epoch the clouds only ever move on: a frame up to `backstep` ticks behind the last holds them still.
-  update(t: number, weather: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame;
+  update(t: number, weather: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number, cloudState?: CloudStateOverride): SkyFrame;
 }
 
 // The least a cloud shows at night, straight RGB: a little over the night ground, so the deck still reads.
@@ -115,6 +121,7 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock, ri
   const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);
   frame.veil = .4 + .6 * dioramaScale;
   const clock: SkyClock = from ? { ...from } : { driftX: 0, driftZ: 0, evolve: 0, last: NaN, epoch: undefined };
+  let captureAnchor: { driftX: number; driftZ: number; evolve: number; epoch: number | undefined } | undefined;
 
   // Visibility runs from tens of kilometres on a clear day to a kilometre or two in heavy rain, a few hundred
   // metres in fog. Rain hazes the air by the map's mean, so a band over one side of the map leaves the other clear.
@@ -137,7 +144,7 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock, ri
     frame.wet = map.maxWet > .002 ? .22 : 0;
   }
 
-  function update(t: number, w: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame {
+  function update(t: number, w: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number, cloudState?: CloudStateOverride): SkyFrame {
     // A new sky lays its first reading at once, even one that goes on from an earlier sky's clock.
     map.update(reading, frame.revision ? k : 1);
     const simTickSec = tickSeconds !== undefined && Number.isFinite(tickSeconds) && tickSeconds > 0
@@ -149,22 +156,38 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock, ri
     const speed = speedMps / unit, vx = w.windX * speed, vz = w.windZ * speed;
     const evolveRate = EVOLVE_BASE_RATE * (1 + EVOLVE_WIND_FACTOR * w.wind);
     const c = clock, step = t - c.last;
-    const continuous = skyEpoch !== undefined
-      ? skyEpoch === c.epoch && step >= -backstep
-      : step >= 0 && step <= 3;
-    if (continuous) {
-      const dt = Math.max(0, step) * cloudTickSec;
-      c.driftX += vx * dt;
-      c.driftZ += vz * dt;
-      c.evolve += evolveRate * dt;
-      c.last = Math.max(c.last, t);
-    } else {
-      // First frame, seek, or time jump: place clouds deterministically for this sim time.
-      const simSec = t * simTickSec;
-      c.driftX = vx * simSec;
-      c.driftZ = vz * simSec;
-      c.evolve = evolveRate * simSec;
+    if (cloudState) {
+      if (!captureAnchor || captureAnchor.epoch !== skyEpoch) {
+        const simSec = t * simTickSec;
+        captureAnchor = {
+          driftX: vx * simSec - (cloudState.driftX * dioramaScale) / unit,
+          driftZ: vz * simSec - (cloudState.driftZ * dioramaScale) / unit,
+          evolve: evolveRate * simSec - cloudState.evolve,
+          epoch: skyEpoch,
+        };
+      }
+      c.driftX = captureAnchor.driftX + (cloudState.driftX * dioramaScale) / unit;
+      c.driftZ = captureAnchor.driftZ + (cloudState.driftZ * dioramaScale) / unit;
+      c.evolve = captureAnchor.evolve + cloudState.evolve;
       c.last = t;
+    } else {
+      const continuous = skyEpoch !== undefined
+        ? skyEpoch === c.epoch && step >= -backstep
+        : step >= 0 && step <= 3;
+      if (continuous) {
+        const dt = Math.max(0, step) * cloudTickSec;
+        c.driftX += vx * dt;
+        c.driftZ += vz * dt;
+        c.evolve += evolveRate * dt;
+        c.last = Math.max(c.last, t);
+      } else {
+        // First frame, seek, or time jump: place clouds deterministically for this sim time.
+        const simSec = t * simTickSec;
+        c.driftX = vx * simSec;
+        c.driftZ = vz * simSec;
+        c.evolve = evolveRate * simSec;
+        c.last = t;
+      }
     }
     c.epoch = skyEpoch;
     c.driftX = wrap(c.driftX, tile); c.driftZ = wrap(c.driftZ, tile);

@@ -245,6 +245,7 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
     ...(startClock.weather ? { weather: startClock.weather, weatherSnap: true } : {}),
     ...(startClock.weatherTimeSec !== undefined ? { rainTime: startClock.weatherTimeSec } : {}),
     ...(startClock.weatherSpeed !== undefined ? { weatherSpeed: startClock.weatherSpeed } : {}),
+    ...(startClock.cloudState ? { cloudState: startClock.cloudState } : {}),
   });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await waitTilesSettled(page);
@@ -260,6 +261,7 @@ export interface CaptureFrameOverrides {
   readonly weather?: WeatherReading;
   readonly rainTime?: number;
   readonly weatherSpeed?: number;
+  readonly cloudState?: { readonly driftX: number; readonly driftZ: number; readonly evolve: number };
   readonly weatherSnap?: boolean;
 }
 

@@ -6,6 +6,11 @@ import type { LandingShot, LandingWeatherState } from "./landing-shot-types.ts";
 const MINUTES_PER_DAY = 1440;
 const BASE_WIND_DIRECTION = 50;
 const WET_SUBSTEPS = 32;
+const CLOUD_SUBSTEPS = 64;
+const WIND_SCALE_MPS = 14;
+const CALM_DRIFT_MPS = 1.0;
+const EVOLVE_BASE_RATE = 1 / 1050;
+const EVOLVE_WIND_FACTOR = 0.6;
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const wrap = (value: number, period: number): number => ((value % period) + period) % period;
@@ -51,6 +56,12 @@ export interface ResolvedLandingClocks {
   readonly hasIndependentWeather: boolean;
 }
 
+export interface CaptureCloudState {
+  readonly driftX: number;
+  readonly driftZ: number;
+  readonly evolve: number;
+}
+
 export interface FrameClockSample {
   readonly t: number;
   readonly simSeconds: number;
@@ -58,6 +69,7 @@ export interface FrameClockSample {
   readonly daylightUnwrappedMinute: number;
   readonly weatherTimeSec?: number;
   readonly weatherSpeed?: number;
+  readonly cloudState?: CaptureCloudState;
   readonly weather?: WeatherReading;
 }
 
@@ -176,6 +188,33 @@ export function sampleWeatherStates(
   return reading;
 }
 
+function integrateCloudState(
+  states: readonly LandingWeatherState[] | null,
+  rawT: number,
+  durationSec: number,
+  weatherSpeed: number,
+  windTurnDeg: number,
+): CaptureCloudState {
+  const t = clamp01(rawT);
+  if (t <= 0 || durationSec <= 0 || weatherSpeed <= 0) return { driftX: 0, driftZ: 0, evolve: 0 };
+  const totalWeatherSec = t * durationSec * weatherSpeed;
+  const du = t / CLOUD_SUBSTEPS;
+  const dtSec = totalWeatherSec / CLOUD_SUBSTEPS;
+  let driftX = 0;
+  let driftZ = 0;
+  let evolve = 0;
+  for (let i = 0; i < CLOUD_SUBSTEPS; i++) {
+    const uMid = (i + 0.5) * du;
+    const wind = states ? sampleLevels(states, uMid).wind : WEATHER_TARGETS.sun.wind;
+    const dirRad = (wrap(BASE_WIND_DIRECTION + windTurnDeg * uMid, 360) * Math.PI) / 180;
+    const speedMps = CALM_DRIFT_MPS + WIND_SCALE_MPS * wind;
+    driftX += Math.sin(dirRad) * speedMps * dtSec;
+    driftZ += -Math.cos(dirRad) * speedMps * dtSec;
+    evolve += EVOLVE_BASE_RATE * (1 + EVOLVE_WIND_FACTOR * wind) * dtSec;
+  }
+  return { driftX, driftZ, evolve };
+}
+
 /** Evaluates all three independent clocks (simulation, daylight, weather) at clip progress t in [0, 1]. */
 export function sampleShotFrameClocks(shot: LandingShot, rawT: number): FrameClockSample {
   const t = clamp01(rawT);
@@ -192,6 +231,13 @@ export function sampleShotFrameClocks(shot: LandingShot, rawT: number): FrameClo
   const weather = clocks.weatherStates
     ? sampleWeatherStates(clocks.weatherStates, t, clocks.windTurnDeg)
     : undefined;
+  const cloudState = integrateCloudState(
+    clocks.weatherStates,
+    t,
+    shot.durationSec,
+    clocks.weatherSpeed,
+    clocks.windTurnDeg,
+  );
 
   return {
     t,
@@ -200,6 +246,7 @@ export function sampleShotFrameClocks(shot: LandingShot, rawT: number): FrameClo
     daylightUnwrappedMinute,
     weatherTimeSec,
     weatherSpeed: clocks.weatherSpeed,
+    cloudState,
     ...(weather ? { weather } : {}),
   };
 }

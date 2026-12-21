@@ -9,6 +9,7 @@ export interface CaptureFrameDetail {
   readonly weather?: LiveWeather;
   readonly rainTime?: number;
   readonly weatherSpeed?: number;
+  readonly cloudState?: { readonly driftX: number; readonly driftZ: number; readonly evolve: number };
   readonly weatherSnap?: boolean;
 }
 
@@ -52,6 +53,7 @@ export function applyCaptureFrameOverrides(
     ...(weather ? { weather } : {}),
     ...(typeof detail.rainTime === "number" && Number.isFinite(detail.rainTime) ? { rainTime: detail.rainTime } : {}),
     ...(cloudSecPerTick !== undefined ? { cloudSecPerTick } : {}),
+    ...(detail.cloudState ? { cloudState: detail.cloudState } : {}),
     ...(detail.weatherSnap ? { weatherSnap: true } : {}),
   };
 }
