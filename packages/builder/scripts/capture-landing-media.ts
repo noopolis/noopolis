@@ -8,6 +8,7 @@ import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { assertFreshBuilderBuild, resolveBuilderDist } from "./builder-freshness.ts";
 import { encodeStillAvifAndWebp } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import {
@@ -314,6 +315,8 @@ async function main(): Promise<void> {
     }
     return;
   }
+
+  assertFreshBuilderBuild(resolveBuilderDist("NOOPOLIS_DIST"));
 
   const preview = cli.mode === "preview";
   const runDir = preview

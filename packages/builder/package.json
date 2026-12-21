@@ -82,6 +82,7 @@
     },
     "./drivers/*": "./scripts/*-driver.ts",
     "./generated": "./scripts/generated-files.ts",
+    "./build-freshness": "./scripts/builder-freshness.ts",
     "./landing-shots": "./scripts/landing-shots.ts"
   },
   "imports": {
@@ -112,6 +113,7 @@
     "dist/",
     "src/",
     "scripts/*-driver.ts",
+    "scripts/builder-freshness.ts",
     "scripts/landing-shots.ts",
     "scripts/landing-camera-path.ts",
     "scripts/landing-example-shots.ts",
