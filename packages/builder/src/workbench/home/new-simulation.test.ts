@@ -127,6 +127,7 @@ test("every row's closed count, badge, and copy match its real launched design a
   for (const item of items) {
     const openCounts = formatKindCounts(item.kind, item.design);
     assert.equal(item.countLabel, openCounts.shortCount, `${item.choiceId} closed count must match open count`);
+    assert.doesNotMatch(item.question, /\bHow do 1 (person|team|resident)\b/, item.choiceId);
     if (item.design.people.length > 0) {
       assert.notEqual(item.badge, "Blank", `${item.choiceId} has ${item.design.people.length} people and must not wear Blank badge`);
       assert.notEqual(item.placeLabel, "Start blank", `${item.choiceId} is populated and must not say Start blank`);
@@ -140,6 +141,7 @@ test("every row's closed count, badge, and copy match its real launched design a
   const mind = items.find((i) => i.choiceId === "mind");
   assert.ok(mind && mind.design.people.length > 0);
   assert.equal(mind.countLabel, formatKindCounts("society", mind.design).shortCount);
+  assert.equal(mind.question, "How does Unit 7 decide what to say?");
 
   const starterOrg = items.find((i) => i.choiceId === "empty-organization");
   assert.ok(starterOrg);
