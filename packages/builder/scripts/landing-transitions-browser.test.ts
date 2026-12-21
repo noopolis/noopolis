@@ -304,9 +304,15 @@ test(
       const layout = await page.evaluate(() => {
         const landing = document.querySelector<HTMLElement>(".landing")!.getBoundingClientRect();
         const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
+        const wm = document.querySelector<HTMLElement>(".hero-wordmark")!;
+        const range = document.createRange();
+        range.selectNodeContents(wm);
+        const wmTextRight = range.getBoundingClientRect().right;
         const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
         return {
           footerTopRatio: footer.top / landing.height,
+          wmFontPx: Number.parseFloat(getComputedStyle(wm).fontSize),
+          wmTextRightRatio: wmTextRight / window.innerWidth,
           ctaRows: new Set(ctas.map((r) => Math.round(r.top))).size,
           minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
           overflowX: document.documentElement.scrollWidth > window.innerWidth,
@@ -317,6 +323,10 @@ test(
         assert.ok(layout.footerTopRatio >= 0.70, `Portrait hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 70%)`);
         assert.equal(layout.ctaRows, 1, "Portrait CTAs must fit on a single row");
         assert.ok(layout.minCtaHeight >= 40, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
+      } else {
+        assert.ok(layout.wmFontPx >= 72, `Desktop wordmark too small (${layout.wmFontPx}px)`);
+        assert.ok(layout.footerTopRatio >= 0.67, `Desktop hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 67%)`);
+        assert.ok(layout.wmTextRightRatio <= 0.42, `Desktop wordmark S encroached right (${(layout.wmTextRightRatio * 100).toFixed(1)}% > 42%)`);
       }
       await page.close();
     }
