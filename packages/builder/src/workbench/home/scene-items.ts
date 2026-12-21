@@ -6,9 +6,7 @@ import {
   type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { coverUrl } from "../shared/index.ts";
-import skyHero from "../../assets/home/sky.webp";
-import teamHero from "../../assets/home/team.webp";
-import organizationHero from "../../assets/home/organization.webp";
+import { organizationHero, skyHero, teamHero } from "../../assets/index.ts";
 import {
   cityStarts, defaultName, startGroups, TEMPLATE, worldLine, type CityCard, type PresetOption,
 } from "./start-choices.ts";

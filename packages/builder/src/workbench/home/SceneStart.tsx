@@ -5,10 +5,9 @@ import { startSimulation, type LibraryWorkspace } from "../../simulation/catalog
 import { Icon } from "@noopolis/ui/react";
 import { startAreas } from "../../worlds/contract/index.ts";
 import type { ViewState } from "../shared/index.ts";
-import type { CreateProject } from "./NewSimulation.tsx";
 import { buildSceneItems, initialSceneId, type SceneItem } from "./scene-items.ts";
 import { SceneOptionsPopover, type KindFilter } from "./SceneOptionsPopover.tsx";
-import { startClockLine, startSummary, useSessionClock } from "./setup-start.ts";
+import { startClockLine, startSummary, useSessionClock, type CreateProject } from "./setup-start.ts";
 import { cityStarts, defaultName, TEMPLATE } from "./start-choices.ts";
 
 export interface SceneStartProps {

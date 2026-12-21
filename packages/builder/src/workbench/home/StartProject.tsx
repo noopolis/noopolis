@@ -11,9 +11,9 @@ import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
 import { Back } from "./home-parts.tsx";
-import type { CreateProject } from "./NewSimulation.tsx";
 import { OpenFolder } from "./OpenFolder.tsx";
 import { SceneStart } from "./SceneStart.tsx";
+import type { CreateProject } from "./setup-start.ts";
 
 export type { CreateProject };
 
