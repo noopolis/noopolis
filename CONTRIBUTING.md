@@ -41,7 +41,9 @@ them.
 - Presets: edit the entry folders in `packages/registry/` (an organization's
   Spawnfile lives in `organizations/<name>/source/`), and the git-ignored
   `registry.json` index follows: the dev server, the build and the tests rewrite it, or run `pnpm generate`.
-- Website, docs and blog: `website/`.
+- Website, docs and blog: `website/`. After a renderer change that affects the
+  landing slideshow, use the repeatable capture and verification workflow in
+  [docs/landing-video.md](docs/landing-video.md).
 
 The repository root and each package have an `AGENTS.md` and a `CLAUDE.md`
 symlink to it. New code is TypeScript with no `any`. Keep source files under
