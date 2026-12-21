@@ -3,7 +3,7 @@
 // applaud, cheer or bang a pot at a window, or look out of it, wash up at the sink, set a curtain straight; and in a
 // red-light window, stand in the doorway, lean on its frame, fix her hair at the mirror, knock on the glass or chat
 // through the door left ajar. A home spot's rest tag carries it (home-place.ts). Looks only.
-export const HOME_ACTS = ["read", "tinker", "game", "scroll", "meme", "laugh", "call", "applaud", "cheer", "pots", "window", "wash", "curtain",
+export const HOME_ACTS = ["read", "tinker", "game", "scroll", "meme", "laugh", "call", "applaud", "cheer", "pots", "window", "wash", "freshen", "curtain",
   "doorway", "lean", "mirror", "knock", "chat"] as const;
 export type HomeAct = (typeof HOME_ACTS)[number];
 

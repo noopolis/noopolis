@@ -76,6 +76,18 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         // Her weight on one hip, the other knee eased.
         p.pelvis = [0, 0, (v < .5 ? -1 : 1) * .06];
         return p;
+      case "freshen": {
+        // At the bathroom basin: slight lean over the bowl, both hands reaching the tap and rim.
+        const front = place.front ?? .22, top = (place.top ?? .6) + (r.joints[bone.pelvis]?.[1] ?? .45) - .45;
+        p.pelvis = [-.04, 0, 0];
+        p.chest = [-.1, 0, 0];
+        p.head = [-.24, 0, 0];
+        p.hands = [
+          { at: [front + .08, top + .02, -.07], pole: [-.55, -1, -.65], turn: [-.2, 0, .4] },
+          { at: [front + .08, top + .02, .07], pole: [-.55, -1, .65], turn: [-.2, 0, -.4] },
+        ];
+        return p;
+      }
       default:
         return windowActPose(act, p, v);
     }
@@ -173,6 +185,27 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       const a = t * 2 * Math.PI * .9;
       left.at = [left.at[0] + .025 * Math.cos(a), left.at[1], left.at[2] + .02 * Math.sin(a)];
       right.at = [right.at[0] + .03 * Math.cos(a + 1.3), right.at[1] + .01 * Math.sin(a * 2), right.at[2] + .025 * Math.sin(a + 1.3)];
+      return;
+    }
+    case "freshen": {
+      // Alternate between washing hands under the tap (phase 0..0.5) and brushing teeth at the mirror (phase 0.5..1).
+      const cycle = ((t + seed * 17) % 16) / 16;
+      const brush = cycle > .45 && cycle < .92 ? Math.sin(((cycle - .45) / .47) * Math.PI) : 0;
+      if (brush > .05) {
+        const stroke = Math.sin(t * 2 * Math.PI * 3.2);
+        const mouth = chest([.15, .24, .03 + .022 * stroke]);
+        right.at = [
+          right.at[0] + (mouth[0] - right.at[0]) * brush,
+          right.at[1] + (mouth[1] - right.at[1]) * brush,
+          right.at[2] + (mouth[2] - right.at[2]) * brush,
+        ];
+        out.head[0] += .18 * brush;
+        out.head[2] += .04 * stroke * brush;
+      } else {
+        const a = t * 2 * Math.PI * 1.1;
+        left.at = [left.at[0] + .02 * Math.cos(a), left.at[1] + .008 * Math.sin(a * 2), left.at[2] + .028 * Math.sin(a)];
+        right.at = [right.at[0] + .02 * Math.cos(a + Math.PI), right.at[1] + .008 * Math.sin(a * 2), right.at[2] - .028 * Math.sin(a)];
+      }
       return;
     }
     case "tinker": {

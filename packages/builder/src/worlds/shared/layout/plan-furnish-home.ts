@@ -78,7 +78,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
     else m.box(bx, FLOOR + .65 * M, back + .22, .46, .2 * M, .38, "#f1ebd2");
     if (!kitAt(m, "toilet", tx, back + .35, Math.PI / 2, { id: "kit/toilet", scale: [1, M, 1] }))
       m.box(tx, FLOOR, back + .36, .4, .4 * M, .62, "#f1ebd2");
-    return { label: room.name, seats: [], beds: [], homePlaces: [homeStand(bx, back + .95, -Math.PI / 2)] };
+    return { label: room.name, seats: [], beds: [], homePlaces: [homeStand(bx, back + .72, -Math.PI / 2, false, { kind: "stand", act: "freshen", top: .85 * M, front: .22 })] };
   }
   if (isPeriodRoom(room)) {
     // A closet has no strip to keep clear: its door opens straight onto the hall.
@@ -250,7 +250,7 @@ function bathroom({ m, w, d, back, front }: Area, doorX: number, bidet: boolean)
   m.ground(0, 0, w - .1, d - .1, .148, "#b3c6b7");
   for (const x of [-w / 4, 0, w / 4]) m.ground(x, 0, .027, d - .12, .151, "#d4d8bf");
   const stand = kitBathroom(m, { x: 0, w, back, front, doorX, bidet });
-  if (stand) return homeStand(stand[0], stand[2], -Math.PI / 2);
+  if (stand) return homeStand(stand[0], stand[2], -Math.PI / 2, false, { kind: "stand", act: "freshen", top: .85 * M, front: .22 });
   const tub = Math.min(2.2, front - back - .4);
   m.box(-w / 2 + .7, .16, back + .2 + tub / 2, 1.1, .52, tub, "#f1ebd2");
   m.ground(-w / 2 + .7, back + .2 + tub / 2, .8, tub - .3, .693, "#9dbfba");
@@ -260,7 +260,7 @@ function bathroom({ m, w, d, back, front }: Area, doorX: number, bidet: boolean)
     m.box(w / 2 - .4, .16, back + 1.45, .55, .38, .7, "#eae9d3");
     m.box(w / 2 - .18, .16, back + 1.45, .3, .75, .55, "#e5e6cc");
   }
-  return homeStand(w / 2 - .7, back + 1.03, -Math.PI / 2);
+  return homeStand(w / 2 - .7, back + 1.03, -Math.PI / 2, false, { kind: "stand", act: "freshen", top: .85 * M, front: .22 });
 }
 
 function counter(m: MeshSink, x: number, z: number, length: number, fridge: boolean): void {

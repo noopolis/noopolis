@@ -112,7 +112,7 @@ function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, s
   plan.place(px, back + .36, .42, .62, () => pan(m, px, back));
   const bx = side * (w / 2 - .27);
   plan.place(bx, back + 1.25, .42, .5, () => {
-    plan.homePlaces.push(homeStand(bx - side * .3, back + 1.6, -Math.PI / 2));
+    plan.homePlaces.push(homeStand(side * (w / 2 - .70), back + 1.25, side > 0 ? 0 : Math.PI, false, { kind: "stand", act: "freshen", top: .85 * M, front: .22 }));
     const at: Point3 = [side * (w / 2 - .2), FLOOR, back + 1.25], heading = side > 0 ? Math.PI : 0;
     if (placeFixture(m, "basin", at, heading, { id: "kit/basin", scale: [.75, M, .8] })) {
       placeFixture(m, "basin-water", at, heading, { figure: "kit/basin/on", scale: [.75, M, .8] });

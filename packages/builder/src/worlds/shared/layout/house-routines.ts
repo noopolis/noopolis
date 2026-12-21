@@ -90,7 +90,7 @@ const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 6
 // Someone with no trips stays home and lives a whole day there (home-day.ts). For the others, while home: a short wash
 // after breakfast, a rest on the bed before sleep, and time in the living room between meals. Members use the bathroom
 // in turn; one cooks before dinner and works at the kitchen table through the day whenever home.
-export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+function rawHomeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
   moments: readonly HomeMoment[] = []): HomeActivity {
   const index = site?.kind === "house" ? site.members.findIndex(person => person.id === id) : -1;
   if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && !site.members[index]?.trips?.length)
@@ -112,6 +112,21 @@ export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undef
     if (m >= 10 * 60 + 30) return "living";
   }
   return phase;
+}
+
+export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+  moments: readonly HomeMoment[] = []): HomeActivity {
+  const act = rawHomeActivity(site, id, minute, meals, moments);
+  if (act !== "bath" || site?.kind !== "house" || minute === undefined) return act;
+  const index = site.members.findIndex(person => person.id === id);
+  if (index <= 0) return act;
+  // Single-occupancy bathroom: if an earlier household member is already using it, take a useful alternate task.
+  for (let j = 0; j < index; j++) {
+    if (rawHomeActivity(site, site.members[j]!.id, minute, meals, moments) === "bath") {
+      return index % 2 === 0 ? "window" : "read";
+    }
+  }
+  return act;
 }
 
 /** The floors a household looks for a room on: its own first (the guests' floor of a flat up the stair), then the rest. */
