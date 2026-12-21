@@ -1,4 +1,5 @@
 // The World builder's places and daily life: optional facilities and the routines each one enables.
+import { Card } from "@noopolis/ui/react";
 import * as React from "react";
 import type { ActivityChoices, ActivitySettings, CityFacilities, Facility, FacilityChoices, WorldActivity } from "../../simulation/world/index.ts";
 
@@ -125,7 +126,7 @@ export function WorldDailyLife({
             const isInstalled = !!installed[id];
             const isAdded = !!additions[id];
             return (
-              <div className="wb-option-card" key={id}>
+              <Card key={id}><div className="wb-option-body">
                 {isInstalled ? (
                   <div className="wb-option-head">
                     <strong>{label}</strong>
@@ -142,7 +143,7 @@ export function WorldDailyLife({
                   </label>
                 )}
                 {!isInstalled && !isAdded && <small>{fallback}</small>}
-              </div>
+              </div></Card>
             );
           })}
         </div>
@@ -167,7 +168,7 @@ export function WorldDailyLife({
         {facilities.map(({ id, label, activity, routine, without, fallback, alternative }) => {
           const present = installed[id] || additions[id];
           return (
-            <div className="wb-option-card" key={id}>
+            <Card key={id}><div className="wb-option-body">
               <div className="wb-option-head">
                 <strong>{label}</strong>
                 <span className={"activity-system-state" + (present ? " is-on" : "")}>
@@ -188,7 +189,7 @@ export function WorldDailyLife({
                   <span>{alternative}</span>
                 </label>
               )}
-            </div>
+            </div></Card>
           );
         })}
       </div>

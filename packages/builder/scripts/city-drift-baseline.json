@@ -1,0 +1,23 @@
+{
+  "total": 17053,
+  "matched": 15556,
+  "red": 77,
+  "missingRooms": 13,
+  "surfaceHash": "4f4c0276731402c61a197ad9510708c31af5c7fa93b63c3f84a590f36efe0a03",
+  "counts": {
+    "roof-error": 484,
+    "wall-short": 3,
+    "wall-through": 3,
+    "uncovered": 1157,
+    "outside": 948,
+    "facade-offset": 0,
+    "blocked-bay": 47,
+    "clipped-bay": 32,
+    "missing-red": 11,
+    "open-step": 25,
+    "non-manifold": 110,
+    "inverted": 273,
+    "roof-degenerate": 9,
+    "wall-degenerate": 0
+  }
+}

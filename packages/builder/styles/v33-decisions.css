@@ -1,0 +1,75 @@
+/* V33 What changed? on the person sheet (Design-Board decisions.css: views, verdict, trace, fact, bubble). */
+.v33-evidence { display: grid; gap: var(--space-2); align-content: start; font-variant-numeric: tabular-nums; }
+.v33-evidence-views { display: flex; padding: var(--space-1); border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-evidence-views button {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-strong);
+  font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer;
+}
+.v33-evidence-views button[aria-pressed="true"] { background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.v33-evidence .icon { flex: none; width: var(--text-lg); height: var(--text-lg); }
+.v33-evidence-verdict { display: grid; gap: var(--space-1); padding: var(--space-1) 0; }
+.v33-evidence-verdict strong { font-size: var(--text-xl); font-weight: var(--weight-strong); line-height: var(--leading-tight); color: var(--ink-strong); }
+.v33-evidence-verdict small, .v33-evidence-note { font-size: var(--text-sm); color: var(--text-muted); }
+.v33-evidence-trace { position: relative; display: grid; gap: var(--space-1); }
+.v33-evidence-trace::before {
+  content: ""; position: absolute; top: var(--space-6); bottom: var(--space-6); left: 20px;
+  border-left: 1px dashed var(--v33-line);
+}
+.v33-evidence-fact {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: 5px var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-raised); color: var(--ink-strong);
+  text-align: left; line-height: var(--leading-tight); cursor: pointer;
+}
+.v33-evidence-fact.is-unknown { background: transparent; cursor: default; }
+.v33-evidence-fact > i {
+  z-index: 1; flex: none; display: grid; place-items: center; width: var(--space-6); height: var(--space-6);
+  border-radius: var(--radius-pill); background: var(--v33-tile-blue-bg); color: var(--v33-accent); font-style: normal;
+}
+.v33-evidence-fact.is-unknown > i { background: var(--v33-well); color: var(--text-muted); }
+.v33-evidence-fact > span { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.v33-evidence-fact b { font-size: var(--text-md); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v33-evidence-fact small { font-size: var(--text-sm); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v33-evidence-fact time { flex: none; font-size: var(--text-sm); color: var(--ink-strong); white-space: nowrap; }
+.v33-evidence-fact.is-unknown time { color: var(--text-muted); }
+.v33-evidence-fact > .icon { width: 14px; height: 14px; color: var(--text-muted); }
+.v33-evidence-bubble {
+  display: grid; grid-template-columns: auto 1fr; gap: var(--space-2); padding: var(--space-3);
+  border-radius: var(--radius-md); background: var(--v33-tile-blue-bg); color: var(--ink-strong);
+}
+.v33-evidence-bubble span { grid-column: 2; }
+.v33-evidence p { margin: 0; color: var(--ink-strong); font-size: var(--text-md); }
+.v33-evidence-link {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-selected); color: var(--ink-strong);
+  font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-evidence-link small { margin-left: auto; font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--text-muted); }
+.v33-evidence-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
+.v33-evidence-foot small { min-width: 0; font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v33-evidence-save, .v33-evidence-back {
+  display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: transparent; color: var(--ink-strong);
+  font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.ds-panel-foot .v33-evidence-save { flex: none; width: auto; }
+.v33-evidence-save .icon, .v33-evidence-back .icon { width: 16px; height: 16px; }
+
+/* The evidence bar takes the playback bar's place while What changed? is open; the playback bar is hidden, not removed. */
+body[data-evidence-bar] .live-dock { visibility: hidden; }
+.v33-evidence-bar {
+  position: fixed; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-2);
+  padding: 0 var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-lg);
+  background: var(--v33-panel); box-shadow: var(--v33-shadow); color: var(--ink-strong); font-variant-numeric: tabular-nums;
+}
+.v33-evidence-bar[data-placed="edge"] { left: 16px; right: 16px; bottom: 16px; height: 60px; }
+.v33-evidence-bar b { font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap; }
+.v33-evidence-bar button {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-strong);
+  font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-evidence-bar button:hover { background: var(--soft-hover); }
+.v33-evidence-bar .icon { flex: none; width: 18px; height: 18px; }
+.v33-evidence-bar-person { justify-self: start; }
+.v33-evidence-bar-go { justify-self: end; }

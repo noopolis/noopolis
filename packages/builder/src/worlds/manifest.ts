@@ -15,6 +15,8 @@ import type { CityMesh } from "./shared/three/index.ts";
 import {
   placeAt as pickPlace, drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars,
 } from "./shared/view/index.ts";
+// The lockdown rumor cutaway, painted on a 2D canvas over the world view (workbench/rumor).
+export { drawRumorMoment } from "./shared/view/index.ts";
 import { modelPortrait as portrait, qualityProfile, resolutionScale } from "./shared/three/index.ts";
 import type { BodyLookId, PlaceModel } from "@noopolis/model";
 import { renderLook, type RenderLook } from "./core/index.ts";
@@ -72,3 +74,11 @@ export const createFinderMap: typeof finderMap = finderMap;
 export const streetMesh: (city: CityLayout) => CityMesh = drawnNeighborhoodMesh;
 export const cityCamera: typeof sceneCamera = sceneCamera;
 export const placeAt: typeof pickPlace = pickPlace;
+
+// What the dog bake (scripts/body-bake-canines.mjs) needs: the body file reader, the breeds, their coats and leg
+// heights, and the palette unpacker.
+export { readGlb, dogBreeds, dogCoat, dogLegs } from "./shared/three/index.ts";
+export { unpackRgb } from "./shared/layout/index.ts";
+
+// The portrait preview of a person on a customizable base, from the same file and look the world draws.
+export { drawCharacterPortrait, type PortraitFrame } from "./shared/three/index.ts";

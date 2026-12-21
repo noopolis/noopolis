@@ -1,7 +1,7 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
 import { populations } from "../../../core/index.ts";
-import type { GroupColorKey } from "../../../shared/layout/index.ts";
+import { materialRgb, robotEnamel, robotHardware, type GroupColorKey } from "../../../shared/layout/index.ts";
 import type { CrowdGroupBand } from "../layout/street-crowd-placement.ts";
 
 export function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
@@ -38,3 +38,17 @@ export function populationVisuals(project: Society): { seed: string; groupCycle:
     return { seed, groupCycle };
   }
 }
+
+// The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
+// Remembered by walker id too, since the crowd asks again for every walker each frame.
+const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
+export const enamelOf = (id: string): readonly [number, number, number] => {
+  let rgb = enamelById.get(id);
+  if (rgb) return rgb;
+  const hex = robotEnamel(robotHardware(id));
+  let paint = enamels.get(hex);
+  if (!paint) enamels.set(hex, paint = materialRgb(hex));
+  if (enamelById.size > 60_000) enamelById.clear();
+  enamelById.set(id, rgb = paint);
+  return rgb;
+};

@@ -27,8 +27,8 @@ sits in front of the shell, and no full-screen loading state exists.
 7. **Crowd.** A design with a population and nothing kept from an earlier visit plays first without its crowd:
    the page's compile worker compiles the same session with no crowd placed (`crowdLater`), so the city, its transit
    and its agents play within a second or two, while a second worker compiles the whole session. The dock then holds
-   the early session at its next tick, opens the whole one on its own worker, steps it to that tick at full fidelity
-   (the same state as playing from the start) and swaps workers; the crowd appears there. The dock reads as busy
+   the early session open while the full worker replays every tick and catches up. The crowd appears when
+   the full worker takes over at the live clock. The dock reads as busy
    (`aria-busy`) until the swap, and a second visit plays the kept whole session at once.
 
 The dock's loading line shows the first unfinished layer and how many started layers are done.
@@ -349,3 +349,49 @@ reflections, and building/body cast shadows (`sun-shadow-pass.ts`, `sun-chunks.t
   `tokyo-long-tasks-browser.test.ts` record 0 samples in sun/shadow code and 0 long tasks during cutaway paint and
   the 20-step pan; the >50 ms spikes seen under shared load 22 to 38 come from pre-existing boot (`zod`), icon styling
   (`drawIcons`), `WebGLRenderer.setSize`, and building sign/block indexing.
+
+### Starting from home (tenth pass)
+
+The first frame was already fast. The full population could still be absent 100 seconds later. The same headless
+Amsterdam click on the first parents of `ui/finetune` showed why. Before 8bd81aa3b the clock held at tick 10 and
+the crowd appeared after 7.1 s. With that merge (d874564e3) the clock kept playing during edits and crowd startup.
+The worker aimed for tick 12, missed it and aimed for 330. At 34240594c the targets were 12 and 428, at cc15c2d08
+15 and 596, and at df9b9bae2 12 and 330. Under load it went from 21 to 998. Opening the engine counted as replay
+time, so the estimate could predict a wait of minutes. Now the worker chooses its first target once open and
+caps the predicted lead at twice the gap. It still replays every tick and the clock keeps playing.
+
+The Buenos Aires merge cc15c2d08 (694b87ca5) also added 284 eager page URL imports per module graph on Vite.
+An Amsterdam run requested 852 to 1,136 such modules across the page and workers, now zero. No Vite reload
+followed the initial forced optimization. Keep model kits and page assets lazy, including their URL imports.
+The two stories now reserve the place trail, an empty city omits the crowd stand-in and counts reserve two digits.
+
+Before/after, milliseconds from clicking the pick or Create simulation (Berlin preset, Buenos Aires whole city).
+Headless Chrome, fresh contexts, 1280 by 800. Vite restarted with `--force` and the source condition before
+Amsterdam each pass. Dev shows medians of five passes, offline files one pass each on shared machines.
+These are overlapping milestones. Map is the map or overview response, or the offline map message. Layout and
+compile are the first worker replies for each. Engine is the warm worker starting after payload unpack. Mesh is
+the engine mount, GLB the last initial kit decode starting, frame the first engine reply, live the first painted
+tick, tiles the first view with none pending. Task is the longest observed task of at least 50 ms.
+
+| Build | Scene | Map | Layout | Compile | Engine | Mesh | GLB | Frame | Live | Tiles | Task |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Mac dev | Amsterdam | 711/796 | 1415/1483 | 2095/2191 | 868/943 | 1599/1671 | n/a | 2257/2356 | 2307/2405 | 2624/2671 | 67/71 |
+| Mac dev | Berlin | 27/28 | 690/694 | 1344/1343 | 223/198 | 919/922 | n/a | 1497/1493 | 1547/1543 | 2145/2097 | 0/0 |
+| Mac dev | Buenos Aires | 19/28 | 386/378 | 455/427 | 225/210 | 490/481 | n/a | 512/479 | 528/508 | 1181/1198 | 0/0 |
+| Mac dev | Café | 201/199 | 538/530 | 743/741 | 350/350 | 674/668 | 756/760 | 820/803 | 870/875 | 1163/1178 | 63/66 |
+| Mac dev | Almagro | 151/173 | 465/507 | 566/625 | 331/343 | 563/623 | 661/677 | 704/755 | 832/837 | 1242/1311 | 64/67 |
+| Mac file | Amsterdam | 484/348 | 1334/955 | 2359/1678 | 516/381 | 1587/1145 | n/a | 2589/1842 | 2651/1889 | 3080/2156 | 53/0 |
+| Mac file | Berlin | 467/326 | 1310/991 | 2387/1927 | 500/358 | 1686/1290 | n/a | 2657/2124 | 2719/2179 | 3481/2698 | 58/50 |
+| Mac file | Buenos Aires | 463/345 | 809/625 | 910/697 | 513/387 | 997/768 | n/a | 948/727 | 1018/788 | 2028/1564 | 60/0 |
+| Mac file | Café | 539/404 | 916/678 | 1299/941 | 596/437 | 1206/848 | 1179/845 | 1429/1040 | 1598/1137 | 1854/1359 | 72/0 |
+| Mac file | Almagro | 617/428 | 907/640 | 1068/805 | 654/464 | 1166/802 | 1160/798 | 1208/965 | 1550/1087 | 2221/1625 | 105/76 |
+| 4090 file | Amsterdam | 651/680 | 1550/1515 | 2574/2451 | 689/717 | 1918/1816 | n/a | 2947/2758 | 3060/2868 | 3662/3401 | 73/60 |
+| 4090 file | Berlin | 583/561 | 1368/1316 | 2376/2249 | 622/603 | 1750/1719 | n/a | 2625/2608 | 2692/2671 | 3532/3412 | 68/60 |
+| 4090 file | Buenos Aires | 606/586 | 978/1029 | 1105/1166 | 671/650 | 1163/1237 | n/a | 1221/1239 | 1238/1270 | 2315/2341 | 58/0 |
+| 4090 file | Café | 684/589 | 1082/898 | 1426/1210 | 727/625 | 1277/1095 | 1272/1091 | 1575/1327 | 1704/1473 | 1907/1793 | 63/73 |
+| 4090 file | Almagro | 627/640 | 893/896 | 1055/1041 | 664/677 | 1052/1039 | 1047/1032 | 1284/1221 | 1437/1360 | 2027/1978 | 94/90 |
+
+Amsterdam's full crowd took 8.9 s in dev and 12.9 s offline in separate Mac checks. Median frame interval
+stayed 16.7 ms. No layout shift through the first full view, longest task 121 ms across the Mac checks.
+On the 4090, before the final two-digit CSS adjustment, all three new serial checks passed. On df9b9bae2
+Amsterdam missed the crowd deadline and the café and Almagro each shifted by 0.00358.

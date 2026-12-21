@@ -171,3 +171,81 @@ describe("live-runtime flow and fidelity forwarding", () => {
     assert.equal(finalMsg?.frame?.fidelity, "full");
   });
 });
+
+test("a seek into a later day of an open-ended session opens that day's world instead of playing the days before", () => {
+  const samples: SimSample[] = Array.from({ length: 4 }, (_, tick) => ({ tick, sim_time: tick * 60, variables: { local_minute: 480 + tick }, occupancy: {}, transit: [] }));
+  const engines = fakeEngines(samples), seeds: (string | undefined)[] = [];
+  const counted: BrowserEngines = { ...engines, createBrowserWorld: (source, options) => { seeds.push(options.seed); return engines.createBrowserWorld(source, options); } };
+  const posted: { type: string; sought?: boolean; frame?: { tick: number } }[] = [];
+  const port: WorkerPort = { onmessage: null, postMessage: (message) => posted.push(message as (typeof posted)[number]) };
+  attachLiveWorker(port, counted);
+  port.onmessage!({ data: { type: "open", input: { ...baseInput, settings: { ...baseInput.settings, passTicks: 4 } } } });
+  port.onmessage!({ data: { type: "seek", tick: 13, fidelity: "full" } });
+  const settled = posted.at(-1);
+  assert.equal(settled?.sought, true);
+  assert.equal(settled?.frame?.tick, 13);
+  assert.deepEqual(seeds, ["s1", "s1#3"], "only the first day and the day sought open a world");
+});
+
+test("the worker keeps messages across chunks and applies a scheduled decision at its own tick", async () => {
+  const ticks = 76;
+  const samples = Array.from({ length: ticks }, (_, tick) => ({
+    tick, sim_time: tick, occupancy: {}, transit: [], variables: { minute: tick },
+  }));
+  const engines = fakeEngines(samples);
+  const create = engines.createBrowserWorld;
+  const applied: [number, unknown][] = [];
+  engines.createBrowserWorld = (...args) => {
+    const world = create(...args);
+    const step = world.step;
+    world.step = (actions, observation) => {
+      for (const action of actions) applied.push([world.tick, action]);
+      return step(actions, observation);
+    };
+    world.seek = () => { throw Error("a population jump must preserve full traffic"); };
+    return world;
+  };
+  engines.createBrowserOrganization = () => ({
+    agentIds: [],
+    step: (tick, variables) => ({
+      messages: tick === 4 || tick === 38 ? [tick] : [],
+      actions: tick === 38 ? [variables.minute] : [],
+    }),
+  });
+  const result = new Promise<unknown>((resolve, reject) => {
+    const port: WorkerPort = { onmessage: null, postMessage: (message) => {
+      if (!message || typeof message !== "object") return;
+      if ("sought" in message) resolve(message);
+      if ("type" in message && message.type === "error") reject(Error(JSON.stringify(message)));
+    } };
+    attachLiveWorker(port, engines);
+    port.onmessage!({ data: { type: "open", input: { ...baseInput, publicVariables: ["minute"], cohortIds: ["crowd"],
+      settings: { ...baseInput.settings, ticks } } } });
+    port.onmessage!({ data: { type: "seek", tick: 70, fidelity: "coarse" } });
+  });
+  const landing = await result as { messages: unknown[]; frame: { tick: number } };
+  assert.deepEqual(applied, [[38, 37]]);
+  assert.deepEqual(landing.messages, [4, 38]);
+  assert.equal(landing.frame.tick, 70);
+});
+
+test("jumping over a pass keeps earlier mind acts for the download until restart", () => {
+  const samples = Array.from({ length: 4 }, (_, tick) => ({
+    tick, sim_time: tick, variables: {}, occupancy: { home: ["a1"] }, transit: [],
+  }));
+  const posted: unknown[] = [];
+  const port: WorkerPort = { onmessage: null, postMessage: (msg) => posted.push(msg) };
+  attachLiveWorker(port, fakeEngines(samples));
+  port.onmessage!({ data: { type: "open", input: { ...baseInput, settings: { ...baseInput.settings, passTicks: 4 } } } });
+  port.onmessage!({ data: { type: "act", acts: [{ actor: "a1", act_id: "visit", to: "office" }] } });
+  port.onmessage!({ data: { type: "step" } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  const first = posted.at(-1);
+  assert.match(JSON.stringify(first), /visit/);
+  port.onmessage!({ data: { type: "seek", tick: 9 } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  assert.deepEqual(posted.at(-1), first);
+  port.onmessage!({ data: { type: "restart" } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  assert.deepEqual(posted.at(-1), { type: "applied-acts", acts: [] });
+});

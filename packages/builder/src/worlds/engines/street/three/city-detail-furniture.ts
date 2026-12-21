@@ -4,7 +4,8 @@
 // bollards where a street runs along it.
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
-import { WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
 import { drawBerlinGasLantern } from "../layout/skin-berlin-streetscape.ts";
 import { florenceLantern } from "../layout/skin-florence.ts";
@@ -12,6 +13,8 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
+import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";
@@ -20,6 +23,11 @@ import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { appendFaces, beam, block, edgeFace, jitter, post, seedAt, spots, stripPiece } from "./city-detail-parts.ts";
 import { SIDEWALK_Y, wayFrame } from "./city-detail-streets.ts";
 import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
+import { boulevardLamp } from "./city-porteno-pavement.ts";
+import { classicalStreetProp } from "./ancient-props.ts";
+import { railSpan, streetProp } from "./street-kit.ts";
+import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
 const BOLLARD = rgb("#5e211b"), BOLLARD_CAP = rgb("#6f2a22"), WOOD = rgb("#8c6a48"), IRON = rgb("#2b2f2d");
@@ -38,10 +46,13 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
   return found && { ...found, yaw: Math.atan2(found.along[1], found.along[0]) };
 }
 
-function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): void {
+function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
+  if (classicalStreetProp(sink, "lamp", x, y, z, 0, city, d)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
   const customLamp = cityPalette(city).lamp;
-  if (customLamp) customLamp(solids, base, LANTERN_SCALE);
+  if (cityStreetscape(city)?.portenoPavement) boulevardLamp(solids, base);
+  else if (customLamp) customLamp(solids, base, LANTERN_SCALE);
   else if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "paris") parisLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "berlin") drawBerlinGasLantern(solids, base, LANTERN_SCALE);
@@ -51,6 +62,8 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): 
 }
 
 function bollard(sink: BackdropSink, x: number, z: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (streetProp(sink, "bollard", x, y, z, 0, .365 / .84)) return;
+  if (classicalStreetProp(sink, "bollard", x, y, z, 0, city, d)) return;
   if (d.style === "tokyo") {
     post(sink, x, y, z, 0.075, 0.33, d.bollard);
     post(sink, x, y + 0.33, z, 0.06, 0.035, d.bollardCap);
@@ -63,7 +76,9 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
   post(sink, x, y + (florence ? 0.31 : 0.33), z, florence ? 0.075 : 0.06, 0.035, cap);
 }
 
-function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette, y = WALK_Y): void {
+function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (streetProp(sink, "bench", x, y, z, yaw + Math.PI)) return;
+  if (classicalStreetProp(sink, "bench", x, y, z, yaw, city, d)) return;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const iron = d.style === "tokyo" ? d.iron : IRON, wood = d.style === "tokyo" ? d.wood : WOOD;
   for (const u of [-0.27, 0.27]) block(sink, x + c * u, y, z + s * u, 0.04, 0.18, 0.2, iron, yaw);
@@ -72,6 +87,8 @@ function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette
 }
 
 function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
+  if (streetProp(sink, "bin", x, y, z, yaw)) return;
+  if (classicalStreetProp(sink, "bin", x, y, z, yaw, city, d)) return;
   if (d.style === "tokyo") {
     // Roadside beverage vending machine (jidohanbaiki, 1.83 m x 0.95 m x 0.70 m) with glowing cool-white display.
     const solids = citySolids(), accent = seed % 2 === 0 ? "#d43c2c" : "#1d68b8";
@@ -96,9 +113,11 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number,
     const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
     const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
-    beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
-    beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
-    beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
+    if (!streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
+      beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
+      beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
+      beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
+    }
     if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
   }
   appendFaces(sink, solids.faces);
@@ -109,7 +128,8 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
   const dy = index.map.hasTerrain ? index.map.groundOffset(item.at[0], item.at[1]) + terrainLayerLift(Layer.sidewalk) : 0;
   switch (item.kind) {
     case "lamp":
-      lantern(sink, item.at, city, WALK_Y + dy);
+      if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
+      lantern(sink, item.at, city, d, WALK_Y + dy);
       return;
     case "bollard":
       bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
@@ -122,7 +142,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       return;
     default: {
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
-      if (item.kind === "bench") bench(sink, item.at, yaw, d, WALK_Y + dy);
+      if (item.kind === "bench") bench(sink, item.at, yaw, city, d, WALK_Y + dy);
       else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
       else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
     }
@@ -150,11 +170,16 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
     return;
   }
   const height = kind === "fence" ? 0.5 : 0.4;
-  const color = kind === "fence" ? (city === "tokyo" ? d.fence : FENCE) : (city === "tokyo" ? d.railing : RAILING);
+  const themedRail = d.style === "tokyo" || d.style === "classical";
+  const color = kind === "fence" ? (themedRail ? d.fence : FENCE) : (themedRail ? d.railing : RAILING);
   const every = kind === "fence" ? 1 : 0.6;
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
+    // Bridge rails already follow the deck outline. A barrier spanning open water (a lock or a
+    // shipping channel) must not put a street-level railing across the road above it.
+    if (kind === "railing" && waterLevel(city) < WATER_Y && onWater(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
     const da = liftAt(a), db = liftAt(b);
+    if (railSpan(sink, kind, a, b, WALK_Y + da, WALK_Y + db, height)) continue;
     for (const h of kind === "fence" ? [0.15, 0.45] : [0.38]) beam(sink, [a[0], WALK_Y + da + h, a[1]], [b[0], WALK_Y + db + h, b[1]], 0.025, color);
     for (const [t] of spots(line.at, i, every)) {
       const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
@@ -171,13 +196,16 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
   const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
   const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
-  const terrain = index.map.hasTerrain;
+  // Water sunk below the street has its brick wall drawn with the ground (city-quay-walls.ts): the face here only
+  // closes the step up to this coping.
+  const terrain = index.map.hasTerrain, sunken = !terrain && waterLevel(city) < WATER_Y;
   for (const i of segments) {
     const a = line.points[i], b = line.points[i + 1];
     const dh = terrain && a && b ? index.map.groundOffset((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + terrainLayerLift(Layer.quay) : 0;
+    if (sunken && a && b && !exposedBank(index.map, a, b, water)) continue;
     const topY = COPING_Y + dh;
     stripPiece(sink, left, right, i, 0, 1, topY, coping);
-    edgeFace(sink, edge, i, WATER_Y, topY, quayWall);
+    edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
     if (!d.quayBollards) continue;
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;

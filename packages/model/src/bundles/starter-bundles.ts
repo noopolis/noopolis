@@ -1,6 +1,7 @@
-// The starter bundles (TOOLS_DESIGN.md section 2). Data only: the eight verbs and the hearing rule are the only
-// code, and every action here is carried out by the one generic `use`.
-import { bundleSchema, type Bundle } from "./bundle-schema.ts";
+// The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
+// the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
+import type { Bundle } from "./bundle-schema.ts";
+import { bankingBundles, byCard, inCash } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
   {
@@ -25,17 +26,21 @@ const starters: Bundle[] = [
   },
   {
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],
-    description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with.",
+    description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with. While Banking is installed, customers pay each item's price into the till as its Payment says: by card at the card reader, in cash at the till, or either.",
     params: {
-      rules: { type: "text", label: "Order rule", default: "Say your order at the counter. Wait until staff call your @name. Do not order out of turn.", long: true },
+      rules: { type: "text", label: "Order rule", default: "Customers order in turn at the counter and wait for staff to call their name.", long: true },
       menu: { type: "menu", label: "Menu", default: [{ item: "flat white", price: 4, use: "drink" }, { item: "espresso", price: 3, use: "drink" }] },
       staff: { type: "people", label: "Staff" },
       machine: { type: "text", label: "Machine", default: "espresso machine" },
+      payment: { type: "choice", label: "Payment", default: "card", options: [{ value: "card", label: "Card" }, { value: "cash", label: "Cash" }, { value: "both", label: "Card or cash" }] },
     },
-    rules: "{rules}", staff: "{staff}", spots: ["counter"],
+    roles: { staff: "staff, serves customers by taking orders and preparing menu items", visitor: "customer, here to order or be served" },
+    rules: "{rules} Staff offer customers an item from the menu. To serve it, staff go to the counter, use the {machine} to make the item, and call the customer to collect it.", staff: "{staff}", spots: ["counter"],
     signs: [{ text: "Menu: {menu}", at: "counter", big: true }],
     things: {
       machine: { label: "{machine}", at: "counter", actions: { "make {menu.item}": { who: "staff", takes: "1m", gives: { label: "{menu.item}", kind: "goods", use: "{menu.use}" } } } },
+      reader: { label: "card reader", at: "counter", actions: byCard("pay for {menu.item}", "{menu.price}", undefined, { payment: ["card", "both"] }) },
+      till: { label: "till", at: "counter", actions: inCash("pay for {menu.item}", "{menu.price}", { payment: ["cash", "both"] }) },
     },
   },
   {
@@ -67,19 +72,28 @@ const starters: Bundle[] = [
   },
   {
     id: "machine", name: "Machine", on: ["place"],
-    description: "Self-service: pay cash, get an item such as a ticket or a snack.",
+    description: "Self-service: pay cash, or by card while Banking is installed, and get an item such as a ticket or a snack.",
     params: {
       machine: { type: "text", label: "Machine", default: "ticket machine" },
       menu: { type: "menu", label: "Sells", default: [{ item: "ticket", price: 3 }] },
     },
-    things: { machine: { label: "{machine}", actions: { "buy {menu.item}": { needs: "cash {menu.price}", gives: { label: "{menu.item}", use: "{menu.use}" } } } } },
+    things: { machine: { label: "{machine}", actions: { "buy {menu.item}": { needs: "cash {menu.price}", gives: { label: "{menu.item}", use: "{menu.use}" } }, ...byCard("buy {menu.item}", "{menu.price}", { label: "{menu.item}", use: "{menu.use}" }) } } },
+  },
+  {
+    id: "wardrobe", name: "Wardrobe", on: ["place"],
+    description: "Clothes to change into: wear a garment (it replaces what is in its slot) or take one off.",
+    params: { garments: { type: "list", label: "Garments", default: ["coat", "cloak", "raincoat", "sweater", "hat", "umbrella"] } },
+    things: { wardrobe: { label: "wardrobe", actions: { "wear {garments.item}": { wears: "{garments.item}" }, "take off {garments.item}": { takesOff: "{garments.item}" } } } },
+    auto: "Every home carries it while the Clothing package is installed.",
   },
 ];
 
-/** The starter bundles by id, each checked against the format. */
-export const starterBundles: ReadonlyMap<string, Bundle> = new Map(starters.map((bundle) => [bundle.id, bundleSchema.parse(bundle)]));
+/** The built-in bundles, checked against the format in place-setup.test.ts. */
+export const starterBundles: ReadonlyMap<string, Bundle> = new Map([...starters, ...bankingBundles].map((bundle) => [bundle.id, bundle]));
 
 export const bundleById = (id: string): Bundle | undefined => starterBundles.get(id);
 
-/** The bundles the editor offers for a place or an item: none that the run cannot carry out yet. */
-export const offeredBundles = (on: "place" | "item"): Bundle[] => [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.auto);
+/** The bundles the editor offers for a place or an item: none that the run cannot carry out yet, and those a package
+ * provides only while it is installed (`packages`). */
+export const offeredBundles = (on: "place" | "item", packages: readonly string[] = []): Bundle[] =>
+  [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.auto && (!bundle.package || packages.includes(bundle.package)));

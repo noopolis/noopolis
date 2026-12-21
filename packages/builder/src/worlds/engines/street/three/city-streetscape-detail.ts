@@ -13,6 +13,8 @@ import { wayFrame, wayProfile } from "./city-detail-streets.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
 import { drawTokyoViaducts } from "./city-viaduct.ts";
 import { drawClassicalStreetscapeDetail } from "./city-classical-detail.ts";
+import { drawBerlinPavement, hasBerlinPavement } from "./city-berlin-detail.ts";
+import { drawPortenoPavement } from "./city-porteno-pavement.ts";
 
 const POLE_CONCRETE = rgb("#8f8e8b");
 const POLE_STEEL = rgb("#3a3f45");
@@ -274,6 +276,9 @@ export function drawStreetscapeDetail(
     drawClassicalStreetscapeDetail(sink, index, items);
   }
   if (cfg.viaductShops?.length) drawTokyoViaducts(sink, facades, index, items.rails);
+  if (cfg.portenoPavement) drawPortenoPavement(sink, index, items, cfg);
+  else if (hasBerlinPavement(cityId)) drawBerlinPavement(sink, index, items);
+  if (!(cfg.utilityPoles || cfg.guardrails || cfg.lanternAlleys || cfg.vendingMachines || cfg.bicycleClusters)) return;
 
   const quiet = new Set(cfg.quietDistricts ?? []);
   const corporate = new Set(cfg.corporateDistricts ?? []);

@@ -1,5 +1,5 @@
 // 2D canvas drawing helpers for the street heatmap overlay (Traffic ribbons, Transit lines/stops, Activity density).
-import type { TrafficHeatmapPalette } from "../../../../ui/index.ts";
+import type { TrafficHeatmapPalette } from "@noopolis/ui";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { ActivityLoadSnapshot, TransitLoadSnapshot } from "../layout/street-heatmap-layers.ts";
 import type { Point3 } from "../layout/street-path-types.ts";

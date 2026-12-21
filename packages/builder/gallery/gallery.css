@@ -1,0 +1,50 @@
+.gallery { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; color: var(--text-strong); background: var(--surface-base); }
+.gallery-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--space-1); height: 100vh; padding: var(--space-6) var(--space-4); border-right: var(--border-width) solid var(--line-subtle); background: var(--surface-chrome); }
+.gallery-nav strong { margin-bottom: var(--space-3); font-size: var(--text-md); }
+.gallery-nav a { padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); color: var(--text-muted); font-size: var(--text-md); text-decoration: none; }
+.gallery-nav a:hover { background: var(--surface-hover); color: var(--text-strong); }
+.gallery-main { display: grid; gap: var(--space-10); padding: var(--space-8); min-width: 0; }
+.gallery-main > header { display: grid; gap: var(--space-1); }
+.gallery h1 { font-size: var(--text-2xl); font-weight: var(--weight-strong); }
+.gallery-group { display: grid; gap: var(--space-3); scroll-margin-top: var(--space-6); }
+.gallery-group > h2 { font-size: var(--text-xl); font-weight: var(--weight-strong); }
+.gallery-intro { color: var(--text-muted); font-size: var(--text-md); max-width: 75ch; }
+.gallery-row { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
+.gallery-item { display: grid; gap: var(--space-2); align-content: start; }
+.gallery-item.is-wide { flex: 1 1 420px; max-width: 640px; }
+.gallery-label { font: var(--text-sm) var(--mono); color: var(--text-faint); }
+.gallery-stack { display: grid; gap: var(--space-2); }
+.gallery-stack.is-wide { width: 320px; }
+.gallery-wrap { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.gallery-swatches { display: grid; gap: var(--space-1); }
+.gallery-swatch { display: flex; gap: var(--space-2); align-items: center; font: var(--text-sm) var(--mono); color: var(--text-muted); }
+.gallery-swatch i { width: 28px; height: 20px; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-xs); }
+.gallery-bar { display: flex; gap: var(--space-2); align-items: center; font: var(--text-sm) var(--mono); color: var(--text-muted); }
+.gallery-bar i { flex: none; height: 12px; background: var(--accent); border-radius: var(--radius-xs); }
+.gallery-radius { display: grid; place-items: center; width: 64px; height: 48px; border: var(--border-width) solid var(--line-control); background: var(--surface-raised); font-size: var(--text-sm); color: var(--text-muted); }
+.gallery-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-2); width: 100%; }
+.gallery-icons span { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-panel); font: var(--text-sm) var(--mono); color: var(--text-muted); }
+.gallery-dock { display: grid; gap: var(--space-2); width: 320px; }
+.gallery-form { width: 320px; padding: 0; }
+.gallery-panel { width: 372px; height: 600px; }
+.gallery-rail { width: 452px; height: 420px; }
+.gallery-rail-body { display: flex; flex: 1 1 0; min-height: 0; border-top: var(--border-width) solid var(--line-subtle); }
+.gallery-rail-list { flex: 1; padding: var(--space-3); color: var(--text-muted); font-size: var(--text-md); }
+.gallery-stats { display: flex; gap: var(--space-2); margin: 0; }
+.gallery-stage { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--world-stage-edge) url("../public/covers/skin-city.avif") center / cover; }
+.gallery-glass { display: grid; gap: var(--space-1); width: 220px; padding: var(--space-4); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); backdrop-filter: blur(16px) saturate(1.15); font-size: var(--text-md); }
+.gallery-glass span { color: var(--text-muted); font-size: var(--text-sm); }
+.gallery-check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-md); }
+.gallery-cover { width: 100%; aspect-ratio: 16 / 9; background: url("../public/covers/skin-city.avif") center / cover; }
+.gallery-library { width: 300px; }
+.gallery-people { width: 420px; }
+.gallery-starts { width: 100%; }
+.gallery-recent { width: 280px; }
+.gallery-sim { width: 320px; }
+.gallery-frame { width: 576px; height: 360px; overflow: hidden; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-base); }
+.gallery-frame iframe { width: 1440px; height: 900px; border: 0; transform: scale(.4); transform-origin: 0 0; }
+.gallery-frame-ask { display: grid; place-content: center; gap: var(--space-3); padding: var(--space-6); color: var(--text-muted); font-size: var(--text-md); }
+.gallery-frame-ask label { display: grid; gap: var(--space-1); }
+.gallery-item.is-wide:has(> .gallery-deck) { flex-basis: 100%; max-width: none; }
+.gallery-deck.editor-deck { height: auto; }
+.gallery-world { height: 360px; overflow: hidden; border-radius: var(--radius-lg); background: var(--world-stage-edge) url("../public/covers/skin-city.avif") center / cover; }

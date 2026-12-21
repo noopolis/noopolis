@@ -1,6 +1,6 @@
 # Florence City Fidelity Checklist Status
 
-Mapped directly against `docs/city-fidelity.md`. Legend: `[x]` covered by this research pack (ready for implementation); `[~]` partially covered (data gap or calibration work noted); `[ ]` implementation/testing step not yet executed.
+Mapped directly against [City fidelity](../../city-fidelity.md). Legend: `[x]` covered by this research pack (ready for implementation); `[~]` partially covered (data gap or calibration work noted); `[ ]` implementation/testing step not yet executed.
 
 ## 1. Map, baked once
 

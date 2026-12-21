@@ -1,0 +1,391 @@
+/* Central semantic colour tokens for both Dark (:root) and Light (:root[data-theme="light"]) modes.
+   Components pick a role here, never a raw colour. Green, yellow and red are reserved for world signals
+   and status badges; the UI leads with calm neutral surfaces, warm ivory / deep ink primary actions,
+   and periwinkle brand highlights. colors.test.ts holds every text/background pair in both themes to
+   WCAG 2.2 AA and keeps categorical sets apart under simulated protanopia, deuteranopia and tritanopia. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, lowest to highest. */
+  --surface-base: #121318;
+  --surface-chrome: #171920;
+  --surface-panel: #1e212a;
+  --surface-raised: #272b36;
+  --surface-hover: #303543;
+
+  /* World stage backdrop (neutral deep slate, zero green cast). */
+  --world-stage-center: #1e222e;
+  --world-stage-edge: #12141c;
+
+  /* Text on any surface above: strong for titles/values, muted for body detail, faint for hints. */
+  --text-strong: #f2f3f6;
+  --text-muted: #adb3c2;
+  --text-faint: #98a0b3;
+  --text-on-accent: #15161a;
+
+  /* Lines: subtle dividers, and control edges that read at >= 3:1 on every surface. */
+  --line-subtle: #2d3240;
+  --line-control: #848da3;
+
+  /* Primary CTA (Warm Ivory on dark) and Brand / Focus (Calm Periwinkle). */
+  --accent: #f2efe9;
+  --accent-hover: #ffffff;
+  --accent-line: #d6d2ca;
+  --brand: #88aef8;
+  --brand-fill: #202c47;
+  --brand-line: #6890e0;
+  --brand-ink: #dce8ff;
+  --brand-soft: rgb(122 162 247 / 0.16);
+  --focus-ring: #88aef8;
+
+  /* Status (reserved for signals, always paired with a sign, icon or word). */
+  --positive: #60ebd6;
+  --negative: #e68c82;
+  /* Lit street window. A world signal, named by place data as tone "red-light". */
+  --window-red: #9c1c2e;
+  --warning: #f5d16b;
+  --info: #84b7ee;
+  --error-surface: rgb(242 146 140 / 0.12);
+  --error-line: #6e3b3a;
+
+  /* Group colours, the same across canvas, inspector and outline, distinct under every CVD. */
+  --group-blue: #8da8eb;
+  --group-coral: #ee8c80;
+  --group-green: #72e5cc;
+  --group-gold: #f5c965;
+  --group-blue-fill: #202433;
+  --group-blue-border: #485478;
+  --group-blue-icon-bg: #2d344c;
+  --group-coral-fill: #2c2224;
+  --group-coral-border: #664446;
+  --group-coral-icon-bg: #452e31;
+  --group-green-fill: #1c2829;
+  --group-green-border: #3a5c5c;
+  --group-green-icon-bg: #274041;
+  --group-gold-fill: #2b261f;
+  --group-gold-border: #63543b;
+  --group-gold-icon-bg: #423726;
+
+  /* Categorical data series: Okabe-Ito seven hues, tuned for >= 3:1 on dark surfaces and CVD-safe. */
+  --series-1: #f9a70f;
+  --series-2: #83d1fe;
+  --series-3: #58ab87;
+  --series-4: #ebea9b;
+  --series-5: #5d7edc;
+  --series-6: #ef6c50;
+  --series-7: #d598c5;
+
+  /* Speakers: one colour per person who talks (speaker-1..6, by the person's place in the design), shared by the
+     chat window, the speaking dot and the name tag. Text-safe (>= 4.5:1 on every surface and on glass) and apart under CVD. */
+  --speaker-1: #cfdf76;
+  --speaker-2: #ff8207;
+  --speaker-3: #10daff;
+  --speaker-4: #00c073;
+  --speaker-5: #a296ff;
+  --speaker-6: #ffa4bf;
+
+  /* Floating glass over the world, and soft fills inside it. */
+  --glass: rgb(22 25 33 / 0.78);
+  --glass-strong: rgb(23 25 32 / 0.95);
+  --glass-line: rgb(255 255 255 / 0.09);
+  --glass-line-hover: rgb(255 255 255 / 0.16);
+  --glass-shadow: 0 12px 32px rgb(4 6 12 / 0.42), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  /* Clearer glass for chrome over an already dimmed backdrop (the home scene loop under its scrim), never over the bright world. */
+  --glass-clear: rgb(22 25 33 / 0.3);
+  --scrim: rgb(10 11 16 / 0.62);
+  --shadow-sm: rgb(0 0 0 / 0.22);
+  --shadow-md: rgb(0 0 0 / 0.42);
+  --shadow-lg: rgb(0 0 0 / 0.56);
+  --soft: rgb(255 255 255 / 0.06);
+  --soft-hover: rgb(255 255 255 / 0.11);
+  --soft-on: rgb(136 174 248 / 0.20);
+  --well: rgb(0 0 0 / 0.30);
+  --ink-strong: #f2f3f6;
+  --ink-soft: #cbd2e0;
+  --ink-dim: #aeb6c8;
+  --ink-on-soft: #e2ebff;
+  --cutaway-fill: rgb(242 243 246 / 0.03);
+  --cutaway-stroke: rgb(148 158 180 / 0.55);
+  --cutaway-partition-fill: rgb(242 243 246 / 0.025);
+  --cutaway-partition-stroke: rgb(148 158 180 / 0.42);
+  --cutaway-perimeter: rgb(148 158 180 / 0.65);
+  --up: var(--positive);
+  --down: var(--negative);
+
+  /* V33 dark translucent shell, anchored dock surfaces and tool accents. */
+  --v33-header: rgb(18 23 32 / 0.96);
+  --v33-panel: rgb(24 30 40 / 0.95);
+  --v33-sheet: rgb(21 26 34 / 0.94);
+  --v33-well: #090e16;
+  --v33-raised: #252d39;
+  --v33-line: rgb(218 233 255 / 0.15);
+  --v33-selected: #2a435b;
+  --v33-selected-ring: rgb(165 219 255 / 0.28);
+  --v33-join: #2e4257;
+  --v33-join-fade: rgb(46 66 87 / 0.68);
+  --v33-attach-border: #9ec6e6;
+  --v33-accent: #acd9ff;
+  --v33-accent-ink: #10151d;
+  --v33-tool-find: #acd9ff;
+  --v33-tool-build: #ffd39d;
+  --v33-tool-measure: #8de3c9;
+  --v33-shadow: 0 8px 24px rgb(5 10 20 / 0.36), 0 1px 3px rgb(5 10 20 / 0.22);
+  --v33-dock-up-shadow: 0 -6px 24px rgb(5 10 20 / 0.34);
+  --v33-dock-down-shadow: 0 10px 28px rgb(5 10 20 / 0.42);
+  --v33-wave-future: rgb(213 229 255 / 0.28);
+  --v33-highlight-top: rgb(255 255 255 / 0.06);
+  --v33-tile-blue-bg: rgb(52 94 130 / 0.34);
+  --v33-tile-blue-ink: #a8d7fc;
+  --v33-tile-green-bg: rgb(57 120 96 / 0.30);
+  --v33-tile-green-ink: #9be0ca;
+  --v33-tile-amber-bg: rgb(145 100 72 / 0.28);
+  --v33-tile-amber-ink: #ffce90;
+  --v33-pulse-start: #20344d;
+  --v33-pulse-end: #1d2735;
+  --v33-pulse-rail: #556780;
+  --v33-pulse-fill: #a0cffe;
+  --v33-status-live: #8edfc0;
+  --v33-cta-bg: #f1eee9;
+  --v33-cta-ink: #171c23;
+  /* V33 Build panel and inspectors (builder styles/v33-configurators.css, v33-sheets.css). */
+  --v33-ink: #f2f6fc;
+  --v33-muted: #b2becd;
+  --v33-photo-veil: rgb(16 32 57 / 0.53);
+  --v33-system-fill: rgb(100 200 255 / 0.14);
+  --v33-system-line: #bae2ff;
+  --v33-system-node: #ace1ff;
+  --v33-system-node-ring: #21334a;
+  --v33-sheet-well: rgb(255 255 255 / 0.035);
+  --v33-sheet-stroke: rgb(255 255 255 / 0.10);
+  --v33-sheet-border: rgb(255 255 255 / 0.125);
+  --v33-sheet-muted: #b4bfce;
+  --v33-sheet-ends: #d4e5fb;
+  --v33-sheet-shadow: 0 12px 30px rgb(0 0 0 / 0.33);
+  --v33-place-veil: rgb(16 21 29 / 0.93);
+  --v33-photo-ink: #f4f6fb;
+  /* V33 home and project setup (styles/v33-home.css). */
+  --v33-home-page: #11141a;
+  --v33-home-well: rgb(255 255 255 / 0.035);
+  --v33-home-line: rgb(255 255 255 / 0.10);
+  --v33-home-ink: #f4f6fb;
+  --v33-home-muted: #b4bfce;
+  --v33-home-lead: #cad6e4;
+  --v33-home-accent: #addaff;
+  --v33-home-cta: #badeff;
+  --v33-home-cta-ink: #142233;
+  --v33-home-hero-start: #131e2d;
+  --v33-home-hero-mid: rgb(20 32 48 / 0.92);
+  --v33-home-hero-end: rgb(20 32 48 / 0.20);
+  --v33-home-step: #303747;
+  --v33-home-field: #121820;
+  --v33-home-field-line: #53677d;
+  --v33-home-pressed: rgb(86 135 192 / 0.18);
+  --v33-home-pressed-line: rgb(119 183 239 / 0.40);
+
+  /* Aliases kept for existing stylesheets. */
+  --ink: var(--text-strong);
+  --muted: var(--text-muted);
+  --faint: var(--text-faint);
+  --line: var(--line-subtle);
+  --chrome: var(--surface-chrome);
+  --panel: var(--surface-panel);
+  --base: var(--surface-base);
+  --lime: var(--brand);
+  --coral: var(--accent);
+  /* V33 Systems card art (builder styles/v33-systems.css): drawn on its own dark ground, the same in both themes,
+     as the Design-Board's card previews. Photographs stay photographs. */
+  --v33-art-ground: #141a22;
+  --v33-art-ground-deep: #101923;
+  --v33-art-bar: #325976;
+  --v33-art-ink: #23506b;
+  --v33-art-cloud: #dae5f6;
+  --v33-art-band: #21446a;
+  --v33-art-stand: #adc4da;
+  --v33-art-none: #92a4b0;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Warm alabaster / architectural stone surfaces, lowest to highest. */
+  --surface-base: #f3f2ee;
+  --surface-chrome: #faf9f6;
+  --surface-panel: #ffffff;
+  --surface-raised: #eae8e2;
+  --surface-hover: #e1dfd8;
+
+  /* World stage backdrop (soft studio mist, zero green cast). */
+  --world-stage-center: #e7e9ef;
+  --world-stage-edge: #d7dbe4;
+
+  /* Text on any light surface above (>= 4.5:1 on every surface including --surface-raised). */
+  --text-strong: #171920;
+  --text-muted: #494e5c;
+  --text-faint: #575c6b;
+  --text-on-accent: #f6f5f0;
+
+  /* Lines: subtle dividers and >= 3:1 control edges on every light surface. */
+  --line-subtle: #dcd9d0;
+  --line-control: #6f7482;
+
+  /* Primary CTA (Deep Ink Charcoal on light) and Brand / Focus (Cobalt-Periwinkle). */
+  --accent: #181a20;
+  --accent-hover: #2c303b;
+  --accent-line: #3d424f;
+  --brand: #2b54bd;
+  --brand-fill: #e7effe;
+  --brand-line: #4970d4;
+  --brand-ink: #1a3782;
+  --brand-soft: rgb(43 84 189 / 0.12);
+  --focus-ring: #2b54bd;
+
+  /* Status deepened for >= 4.5:1 on light surfaces and glass, CVD-safe. */
+  --positive: #007375;
+  --negative: #7d102a;
+  --window-red: #9c1c2e;
+  --warning: #7a5e00;
+  --info: #102678;
+  --error-surface: rgb(181 43 43 / 0.09);
+  --error-line: #d48c8c;
+
+  /* Group colours tuned for >= 4.5:1 on light surfaces and distinct under every CVD. */
+  --group-blue: #102678;
+  --group-coral: #7d102a;
+  --group-green: #007375;
+  --group-gold: #7a5e00;
+  --group-blue-fill: #edf2fd;
+  --group-blue-border: #9cb4ec;
+  --group-blue-icon-bg: #dce6fc;
+  --group-coral-fill: #fdf0ee;
+  --group-coral-border: #e5a9a2;
+  --group-coral-icon-bg: #f9deda;
+  --group-green-fill: #ebf7f4;
+  --group-green-border: #8bc9ba;
+  --group-green-icon-bg: #d4efe8;
+  --group-gold-fill: #fbf5e6;
+  --group-gold-border: #d9be82;
+  --group-gold-icon-bg: #f4e6c4;
+
+  /* Categorical data series tuned for >= 3:1 on light surfaces and CVD-safe. */
+  --series-1: #c77600;
+  --series-2: #0c7ec4;
+  --series-3: #16544e;
+  --series-4: #4c3700;
+  --series-5: #102068;
+  --series-6: #bc4217;
+  --series-7: #983886;
+
+  /* Speakers deepened for >= 4.5:1 on light surfaces, apart under CVD. */
+  --speaker-1: #5a3400;
+  --speaker-2: #c91439;
+  --speaker-3: #0f5cde;
+  --speaker-4: #066b00;
+  --speaker-5: #2f0b55;
+  --speaker-6: #7d457b;
+
+  /* Floating glass over the world in light mode. */
+  --glass: rgb(252 252 250 / 0.91);
+  --glass-strong: rgb(255 255 255 / 0.96);
+  --glass-line: rgb(23 25 32 / 0.12);
+  --glass-line-hover: rgb(23 25 32 / 0.22);
+  --glass-shadow: 0 10px 26px rgb(20 24 34 / 0.12), 0 1px 0 rgb(255 255 255 / 0.6) inset;
+  --glass-clear: rgb(252 252 250 / 0.62);
+  --scrim: rgb(23 25 32 / 0.34);
+  --shadow-sm: rgb(20 24 34 / 0.08);
+  --shadow-md: rgb(20 24 34 / 0.14);
+  --shadow-lg: rgb(20 24 34 / 0.22);
+  --soft: rgb(23 25 32 / 0.06);
+  --soft-hover: rgb(23 25 32 / 0.11);
+  --soft-on: rgb(43 84 189 / 0.14);
+  --well: rgb(23 25 32 / 0.06);
+  --ink-strong: #171920;
+  --ink-soft: #383d4a;
+  --ink-dim: #464c5c;
+  --ink-on-soft: #1a3782;
+  --cutaway-fill: rgb(23 25 32 / 0.03);
+  --cutaway-stroke: rgb(75 82 98 / 0.50);
+  --cutaway-partition-fill: rgb(23 25 32 / 0.025);
+  --cutaway-partition-stroke: rgb(75 82 98 / 0.38);
+  --cutaway-perimeter: rgb(75 82 98 / 0.60);
+
+  /* V33 light-mode shell, anchored dock surfaces and tool accents. */
+  --v33-header: rgb(250 249 246 / 0.96);
+  --v33-panel: rgb(255 255 255 / 0.96);
+  --v33-sheet: rgb(252 252 250 / 0.96);
+  --v33-well: #e8e6df;
+  --v33-raised: #eae8e2;
+  --v33-line: rgb(23 25 32 / 0.14);
+  --v33-selected: #dce6fc;
+  --v33-selected-ring: rgb(43 84 189 / 0.28);
+  --v33-join: #e4ecfb;
+  --v33-join-fade: rgb(228 236 251 / 0.72);
+  --v33-attach-border: #4970d4;
+  --v33-accent: #2b54bd;
+  --v33-accent-ink: #ffffff;
+  --v33-tool-find: #2b54bd;
+  --v33-tool-build: #8a5200;
+  --v33-tool-measure: #006d6e;
+  --v33-shadow: 0 8px 24px rgb(20 24 34 / 0.12), 0 1px 3px rgb(20 24 34 / 0.08);
+  --v33-dock-up-shadow: 0 -6px 24px rgb(20 24 34 / 0.12);
+  --v33-dock-down-shadow: 0 10px 28px rgb(20 24 34 / 0.14);
+  --v33-wave-future: rgb(23 25 32 / 0.20);
+  --v33-highlight-top: rgb(255 255 255 / 0.55);
+  --v33-tile-blue-bg: #dce6fc;
+  --v33-tile-blue-ink: #1a3782;
+  --v33-tile-green-bg: #d4efe8;
+  --v33-tile-green-ink: #005b5d;
+  --v33-tile-amber-bg: #f4e6c4;
+  --v33-tile-amber-ink: #6e4900;
+  --v33-pulse-start: #e7effe;
+  --v33-pulse-end: #edf2fd;
+  --v33-pulse-rail: #c3cfe5;
+  --v33-pulse-fill: #2b54bd;
+  --v33-status-live: #007375;
+  --v33-cta-bg: #181a20;
+  --v33-cta-ink: #f6f5f0;
+  --v33-ink: #171920;
+  --v33-muted: #494e5c;
+  --v33-photo-veil: rgb(232 236 244 / 0.42);
+  --v33-system-fill: rgb(43 84 189 / 0.14);
+  --v33-system-line: #2b54bd;
+  --v33-system-node: #4970d4;
+  --v33-system-node-ring: #ffffff;
+  --v33-sheet-well: rgb(23 25 32 / 0.035);
+  --v33-sheet-stroke: rgb(23 25 32 / 0.12);
+  --v33-sheet-border: rgb(23 25 32 / 0.14);
+  --v33-sheet-muted: #494e5c;
+  --v33-sheet-ends: #33394a;
+  --v33-sheet-shadow: 0 12px 30px rgb(20 24 34 / 0.14);
+  --v33-place-veil: rgb(16 21 29 / 0.88);
+  --v33-photo-ink: #f4f6fb;
+  /* V33 home and project setup in light mode. */
+  --v33-home-page: #f3f2ee;
+  --v33-home-well: rgb(23 25 32 / 0.035);
+  --v33-home-line: rgb(23 25 32 / 0.14);
+  --v33-home-ink: #171920;
+  --v33-home-muted: #494e5c;
+  --v33-home-lead: #33394a;
+  --v33-home-accent: #2b54bd;
+  --v33-home-cta: #2b54bd;
+  --v33-home-cta-ink: #ffffff;
+  --v33-home-hero-start: #f7f6f2;
+  --v33-home-hero-mid: rgb(247 246 242 / 0.92);
+  --v33-home-hero-end: rgb(247 246 242 / 0.25);
+  --v33-home-step: #d5d3cc;
+  --v33-home-field: #ffffff;
+  --v33-home-field-line: #8f96a6;
+  --v33-home-pressed: #dce6fc;
+  --v33-home-pressed-line: #4970d4;
+}
+
+/* Tonal actions: secondary buttons that sit beside the neutral ivory/ink primary without competing. */
+[data-tone] { --tone-fill: var(--surface-raised); --tone-line: var(--line-control); --tone-ink: var(--text-strong); --tone-hover: var(--surface-hover); }
+[data-tone="neutral"] { --tone-fill: transparent; --tone-line: #848da3; --tone-ink: #f2f3f6; --tone-hover: rgb(255 255 255 / 0.08); }
+[data-tone="blue"] { --tone-fill: #202c47; --tone-line: #6890e0; --tone-ink: #dce8ff; --tone-hover: #29385a; }
+[data-tone="violet"] { --tone-fill: #292445; --tone-line: #8e7be3; --tone-ink: #e8e2ff; --tone-hover: #342e57; }
+[data-tone="green"] { --tone-fill: #202c47; --tone-line: #6890e0; --tone-ink: #dce8ff; --tone-hover: #29385a; }
+
+:root[data-theme="light"] [data-tone="neutral"] { --tone-fill: transparent; --tone-line: #6f7482; --tone-ink: #171920; --tone-hover: rgb(23 25 32 / 0.07); }
+:root[data-theme="light"] [data-tone="blue"] { --tone-fill: #e7effe; --tone-line: #4970d4; --tone-ink: #1a3782; --tone-hover: #d8e5fd; }
+:root[data-theme="light"] [data-tone="violet"] { --tone-fill: #eee9fc; --tone-line: #6c52c9; --tone-ink: #372285; --tone-hover: #e2d9fa; }
+:root[data-theme="light"] [data-tone="green"] { --tone-fill: #e7effe; --tone-line: #4970d4; --tone-ink: #1a3782; --tone-hover: #d8e5fd; }

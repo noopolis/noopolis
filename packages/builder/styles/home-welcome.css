@@ -27,8 +27,8 @@
   padding: 7px 12px;
   gap: 7px;
   border-radius: 6px;
-  font-size: var(--text-label);
-  font-weight: 610;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
 }
 .welcome-action .icon {
@@ -67,16 +67,16 @@
   text-align: center;
 }
 .canvas-greeting h1 {
-  font-size: clamp(52px, 13.5cqi, 144px);
+  font-size: var(--text-hero);
   line-height: 0.96;
   letter-spacing: -0.03em;
-  font-weight: 650;
+  font-weight: var(--weight-strong);
   text-wrap: balance;
 }
 .canvas-greeting p {
   max-width: 48ch;
   margin: clamp(16px, 3vh, 28px) auto 0;
-  font-size: clamp(15px, 2.1cqi, 21px);
+  font-size: var(--text-lead);
   line-height: 1.5;
   text-wrap: pretty;
   color: var(--muted);
@@ -99,7 +99,7 @@
   flex: none;
 }
 .starter-card h1 {
-  font-size: 23px;
+  font-size: var(--text-2xl);
 }
 .starter-card.preset-chooser {
   width: min(100%, 1040px);
@@ -112,8 +112,8 @@
 .project-name {
   display: grid;
   gap: 7px;
-  font-size: var(--text-label);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .create-actions,
 .starter-tabs {
@@ -131,7 +131,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .starter-tabs [aria-pressed="true"] {
   color: var(--lime);
@@ -172,3 +172,35 @@
 
 #blank-project > .field { display:grid; gap:var(--space-1); margin-top:var(--space-3); color:var(--text-muted); font-size:var(--text-sm); }
 #blank-project [name=sceneRenderer] { width:100%; min-height:var(--control-md); }
+
+/* New simulation: a name, then where it happens as a searchable picture grid, and the create row pinned below. */
+.starter-card.simulation-chooser { width: min(100%, 1040px); height: 100%; padding: 0; overflow: hidden; }
+.new-simulation-world .ui-cover-picker { flex: 1 0 auto; align-content: start; }
+.simulation-chooser > header { padding: var(--space-5) var(--space-5) 0; }
+#blank-project.new-simulation { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-4); min-height: 0; margin-top: var(--space-4); }
+.new-simulation > .project-name { margin-inline: var(--space-5); }
+.new-simulation-world {
+  flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; margin: 0; padding: 0 var(--space-5);
+  border: 0; overflow: auto; scrollbar-width: thin;
+}
+.new-simulation-world > legend {
+  padding: 0; margin-bottom: var(--space-2); font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong);
+}
+.new-simulation .ui-cover-search { position: sticky; top: 0; z-index: 1; padding-bottom: var(--space-2); background: var(--surface-panel); }
+.new-simulation > .create-actions {
+  flex: none; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-5); border-top: var(--border-width) solid var(--line-subtle); background: var(--surface-chrome);
+}
+.new-simulation-world > .create-other { padding: var(--space-2) 0 var(--space-4); }
+.new-simulation-chosen { display: grid; gap: var(--space-2); min-width: 0; }
+.new-simulation-chosen > p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.new-simulation-chosen strong { color: var(--text-strong); font-size: var(--text-md); }
+.new-simulation-chosen > .new-simulation-about { max-width: 60ch; }
+.new-simulation-start { flex-wrap: wrap; }
+.new-simulation-area { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
+.new-simulation-area > select { min-height: var(--control-md); max-width: 28ch; }
+.create-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.create-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
+.empty-town-art {
+  background: var(--welcome-cards-start-card-paper) url("../public/covers/skin-city.avif") center / cover no-repeat;
+}

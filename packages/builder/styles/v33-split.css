@@ -1,0 +1,64 @@
+/* V33 Split (Design Board V33 split moves): the world on the left frames the Team graph overview's places with their
+   pins; no gesture hint and no minimap; the map credit is a small box over the bar's left end; the playback bar runs
+   under both panes. Phones stack the graph over the world and keep the World frame's bottom strip. The phone
+   header rules at the end hold for every map view. */
+
+.shell[data-page="map"] .editor-deck[data-view="split"] .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+
+@media (min-width: 601px) {
+  /* The bar starts where it does in the World view and reaches across the graph overview's pane, the same width
+     again; the full group editor keeps its agent strip along that edge, so the bar stays in the world pane there. */
+  .shell[data-page="map"] .editor-deck[data-view="split"]:has([data-pane="canvas"] [data-graph-overview]) [data-pane="world"] .live-mount {
+    z-index: 3; right: calc(var(--w33-edge) - 100%);
+  }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock .city-minimap { display: none; }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock {
+    bottom: calc(var(--w33-edge) + 80px); width: auto; height: auto; padding: 0;
+    border: 0; background: none; box-shadow: none; backdrop-filter: none;
+  }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock:has(.map-credit) .v33-osm-credit {
+    position: relative; inset: auto; display: flex; min-height: 0; padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-panel); box-shadow: var(--v33-shadow);
+  }
+}
+@media (min-width: 601px) and (pointer: coarse) {
+  .shell[data-page="map"] .editor-deck[data-view="split"] .map-dock { bottom: calc(var(--w33-edge) + 78px); }
+}
+
+@media (max-width: 600px) {
+  /* The bottom strip's credit spans the strip unless the follow shots share it (v33-sheets.css). */
+  .shell[data-page="map"] .map-dock:has(.map-dock-shots[hidden]) .v33-osm-credit { width: auto; padding-inline: 0; }
+  /* A two-row header lays its rows out itself: the wrap spacer an older header used would push the actions in. */
+  .shell[data-page="map"] > header.topbar.v33-topbar::after { display: none; }
+}
+/* Narrow phones (under 360px): the back link keeps its arrow and the project name shortens, so Export and Settings
+   keep their whole 44px targets inside the screen. */
+@media (max-width: 359px) {
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-crumbs { flex: 0 1 auto; min-width: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back { min-width: var(--w33-hit); justify-content: center; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .v33-back span { display: none; }
+  .shell[data-page="map"] > header.topbar.v33-topbar :is(.topbar-project, .v33-project-trigger) { flex: 0 1 auto; min-width: 0; }
+  .shell[data-page="map"] > header.topbar.v33-topbar .header-actions { flex: none; }
+}
+
+/* A world pane too narrow for the Building bar in one row (Split on tablets): the bar spans the pane in two rows,
+   Building and Done above and the categories below, and the sheet build mode opens sits under it (BuildingBar.tsx
+   publishes the bar's bottom), so no sheet covers a category or Done. */
+@media (min-width: 601px) {
+  @container (max-width: 819px) {
+    .shell[data-page="map"] .map-panel .v33-tools-host:has(.v33-building-bar) { width: calc(100% - 2 * var(--w33-edge)); max-width: none; }
+    .shell[data-page="map"] .map-panel .v33-building-bar[data-building-open] { flex-wrap: wrap; justify-content: space-between; width: 100%; }
+    .shell[data-page="map"] .map-panel .v33-building-bar .v33-building-tabs { order: 1; flex-basis: 100%; justify-content: space-between; }
+    .shell[data-page="map"] .map-panel .v33-building-bar .v33-building-tab { flex-direction: column; gap: 0; padding-inline: var(--space-1); }
+    .shell[data-page="map"] .map-panel:has(.v33-building-bar) .v33-systems-panel {
+      top: calc(var(--w33-bar-bottom, 0px) + var(--space-2)); left: var(--w33-edge); right: var(--w33-edge); width: auto;
+      max-height: calc(100% - var(--w33-bar-bottom, 0px) - 104px);
+    }
+  }
+}
+/* Government's sheet docks outside the world pane: in Split on tablets, where the bar wraps, it opens under the bar too. */
+@media (min-width: 601px) and (max-width: 1639px) {
+  .shell[data-page="map"]:has(.editor-deck[data-view="split"] .v33-building-bar) .government-panel.v33-sheet {
+    top: calc(var(--w33-bar-screen-bottom, 0px) + var(--space-2)); left: var(--w33-edge); width: calc(50vw - 2 * var(--w33-edge));
+  }
+}

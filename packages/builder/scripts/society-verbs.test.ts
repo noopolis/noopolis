@@ -41,7 +41,7 @@ function cafe() {
   const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
   const tools = (id: string) => verbTools({
     mind, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
-    goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: () => {}, wake: (who, why) => woken.push(who + ": " + why),
+    goPlace: (who, to) => gone.push(who + " -> " + to), board: (who, line) => gone.push(who + " boards " + line), leave: (who, stop) => gone.push(who + " off at " + stop), acted: (who, text) => log.push(who + " " + text), said: (who, _place, text, manner) => log.push(who + " " + (manner?.verb ?? "says") + (manner?.spot ? " at the " + manner.spot : "") + ": “" + text + "”"), wake: (who, why) => woken.push(who + ": " + why),
   }, id);
   const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
     const tool = tools(id).find((entry) => entry.name === verb);
@@ -49,7 +49,7 @@ function cafe() {
     return (await tool.execute("call", params)).content.map((part) => part.text ?? "").join("");
   };
   world.settle(new Map());
-  return { world, call, clock, woken, log, gone, tools, rooms };
+  return { world, call, clock, woken, log, gone, tools, rooms, where };
 }
 
 async function scene() {
@@ -70,6 +70,19 @@ async function scene() {
 }
 
 describe("the eight verbs in a cafe", () => {
+  it("sends no speech, phone messages or network posts during sleep", async () => {
+    const { call, where, log, rooms, world } = cafe();
+    where["dev"]!.sleeping = true;
+    const before = world.record.length;
+    for (const on of ["", "phone", "internet"])
+      expect(await call("dev", "say", { text: "Hello", to: "@max", ...(on && { on }) })).toBe("You are asleep.");
+    expect(rooms.size).toBe(0);
+    expect(log).toEqual([]);
+    expect(world.speak("dev", "Hello", "normal").heardBy).toEqual([]);
+    expect(world.record.slice(before).filter(entry => entry.kind !== "verb")).toEqual([]);
+    expect(world.speak("max", "Anyone there?", "normal").heardBy).not.toContain("dev");
+  });
+
   it("gives every agent Daimon's eight verbs with the contract's schemas", () => {
     const { tools } = cafe();
     expect(mind.WORLD_VERBS_CONTRACT).toBe("daimon.world-verbs.v1");
@@ -91,6 +104,11 @@ describe("the eight verbs in a cafe", () => {
     expect(world.of("max").items.map((item) => item.label + " " + item.count)).toEqual(["cash 4"]);
   });
 
+  it("reports a line said aloud once, with how and where it was said", async () => {
+    const { log } = await scene();
+    expect(log.filter((line) => line.includes("@max one flat white please"))).toEqual(["dev says at the counter: “@max one flat white please”"]);
+  });
+
   it("lets the far agent on the terrace hear only the gist", async () => {
     const { call } = await scene();
     expect(await call("gus", "read")).toBe("Heard:\n- You hear someone talking at the counter.");
@@ -109,17 +127,23 @@ describe("the eight verbs in a cafe", () => {
 
   it("writes on a network it reaches and reads it back", async () => {
     const { call, rooms } = cafe();
-    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Internet" })).toBe("Posted on Internet.");
+    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Agora" })).toBe("Posted on Agora.");
     expect(rooms.get(networkRoom("internet"))).toHaveLength(1);
-    expect(await call("gus", "read")).toContain("On Internet:\n- Dev Rao: “Brewed has oat milk again”");
+    expect(await call("gus", "read")).toContain("On Agora:\n- Dev Rao: “Brewed has oat milk again”");
     expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
+  });
+
+  it("sends a phone message over Moltnet, the network everyone knows, and reads it back as such", async () => {
+    const { call } = cafe();
+    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet.");
+    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late”");
   });
 
   it("prints the wake with fixed headings and the line that named the agent", async () => {
     const { world } = await scene();
     const text = wakeText(world.wakeInput("max", { reach: ["Internet"], posts: [], messages: 0 }));
     expect(text).toContain("16:01. You are in Brewed (cafe), at the counter.");
-    expect(text).toContain("Rules: Say your order at the counter.");
+    expect(text).toContain("Rules: Customers order in turn at the counter");
     expect(text).toContain("People: Dev Rao @dev (next to you), Gus @gus (at terrace 1 since 16:00)");
     expect(text).toContain("Things: espresso machine at the counter (staff only): make flat white, chair: sit or stand");
     expect(text).toContain("New: Dev Rao said: “@max one flat white please”");

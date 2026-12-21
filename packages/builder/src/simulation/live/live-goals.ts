@@ -7,6 +7,7 @@ import {
   type Person, type SimActor, type SimPolicy, type Society, type Trip,
 } from "@noopolis/model";
 import { ferryPiers, walkReach } from "../../worlds/contract/index.ts";
+import { digestText } from "./branch-trace.ts";
 import { installGroupRestGuards } from "./live-group-guards.ts";
 import { resolveNamedTravelGroups } from "./live-groups.ts";
 import type { LiveWorld } from "./live-routines.ts";
@@ -28,7 +29,7 @@ const formatClock = (minutes: number): string => {
 
 interface PlannedTrip extends Trip { from: string; to: string }
 
-function orderedTrips(person: Person, sites: ReturnType<typeof tripSites>, clockStart: number): PlannedTrip[] {
+export function orderedTrips(person: Person, sites: ReturnType<typeof tripSites>, clockStart: number): PlannedTrip[] {
   const afterStart = (time: string) => (minutesOf(time) - clockStart + 1440) % 1440;
   const out: PlannedTrip[] = [];
   for (const trip of [...(person.trips ?? [])].sort((a, b) => afterStart(a.departure) - afterStart(b.departure))) {
@@ -141,6 +142,15 @@ export function climbsIndoors(getStreets: LiveStreetsReader, place: string, acto
 }
 
 /**
+ * Whether a trip is a walk up into another building, which the session scripts as a climb instead of a planner
+ * goal. A bus or bike home to an upstairs flat, or a walk home to one, stays a street trip for the planner.
+ */
+export function scriptedClimb(getStreets: LiveStreetsReader, person: Person, trip: Trip, to: string): boolean {
+  const mode = String(trip.mode ?? "walk").trim().toLowerCase();
+  return (mode === "walk" || mode === "walking") && !person.teamIds.includes(to) && climbsIndoors(getStreets, to, person.id);
+}
+
+/**
  * Installs Simfile 0.2 `actors`, `policies`, `access`, `instruments.planner` and `movement.walk_speed`
  * for all named residents in `project`, letting the route planner choose walk, bike or transit with transfers.
  */
@@ -149,6 +159,9 @@ export function installResidentGoals(
   world: LiveWorld,
   session: SessionSettings,
   getStreets: LiveStreetsReader,
+  /** Each person's trips before the rulebook reshaped their day. A resident's opening wake is read from these, so a
+   *  rule that changes a day later on (a What if arm's rule from its moment) leaves the opening the same. */
+  unruled?: ReadonlyMap<string, readonly Trip[] | undefined>,
 ): boolean {
   if (!project.people.length) return false;
   const streets = getStreets();
@@ -224,11 +237,12 @@ export function installResidentGoals(
   const plannedByPerson = new Map(people.map((person) => [person.id, orderedTrips(person, sites, startMinute)]));
   const namedGroups = resolveNamedTravelGroups(project, plannedByPerson, startMinute, speedScale);
   const groupWakeMin = new Map<string, number>();
-  let wakeSlot = 0;
-  for (const person of people) {
-    const rawTrips = (plannedByPerson.get(person.id) ?? []).filter((trip) => !climbsIndoors(getStreets, trip.to, person.id));
-    if (!rawTrips.length) continue;
-    const aligned = namedGroups.alignedTrips.get(person.id);
+  // A resident's wake slot follows from their id alone, so adding or dropping someone moves no one else's wake.
+  const wakeSlot = (id: string): number => Number.parseInt(digestText(id).slice(0, 8), 16);
+  const legs = (person: Person, planned: readonly PlannedTrip[], aligned?: ReadonlyMap<number, { departure: string; mode: string; party: string }>): PlannedTrip[] => {
+    // A walk up into another building is scripted, not planned; the trip after it still starts up there.
+    const rawTrips = planned.filter((trip) => !scriptedClimb(getStreets, person, trip, trip.to));
+    const startsAt = rawTrips.map((trip) => { const i = planned.indexOf(trip); return i > 0 ? planned[i - 1]?.to : world.presence?.[person.id]; });
     const stamped = aligned
       ? rawTrips.map((trip, i) => {
         const override = aligned.get(i);
@@ -236,13 +250,18 @@ export function installResidentGoals(
       })
       : rawTrips;
     // A trip that starts where it ends never leaves. Dropping it keeps a one-stop day from waking at tick 0.
-    let stood = world.presence?.[person.id];
-    const trips = stamped.filter((trip) => {
-      const moves = trip.to !== stood;
-      stood = trip.to;
-      return moves;
-    });
-    if (!trips.length) continue;
+    return stamped.filter((trip, i) => trip.to !== startsAt[i]);
+  };
+  const openingAfter = (trips: readonly PlannedTrip[]): number => {
+    const firstDep = (minutesOf(trips[0]!.departure) - startMinute + 1440) % 1440;
+    return Math.max(1, Math.min(firstDep, Math.max(1, firstDep - 15)));
+  };
+  for (const person of people) {
+    const trips = legs(person, plannedByPerson.get(person.id) ?? [], namedGroups.alignedTrips.get(person.id));
+    const before = unruled?.get(person.id);
+    const ruled = before !== undefined && JSON.stringify(before) !== JSON.stringify(person.trips);
+    const opening = ruled ? legs(person, orderedTrips({ ...person, trips: [...before] }, sites, startMinute)) : trips;
+    if (!trips.length && !opening.length) continue;
     const modes = personModePreferences(person, available);
     const policyId = registerPolicy({
       kind: "goal_seeker",
@@ -255,9 +274,9 @@ export function installResidentGoals(
     });
 
     const home = world.presence?.[person.id];
-    const firstDep = (minutesOf(trips[0]!.departure) - startMinute + 1440) % 1440;
-    const firstNotBefore = Math.max(1, Math.min(firstDep, Math.max(1, firstDep - 15)));
-    const canStagger = Boolean(home && trips[0]!.to !== home);
+    const firstNotBefore = trips.length ? openingAfter(trips) : undefined;
+    const openNotBefore = opening.length ? openingAfter(opening) : firstNotBefore ?? 1;
+    const canStagger = Boolean(home && opening[0] && opening[0].to !== home);
     const goals: Record<string, unknown>[] = [];
     if (canStagger && home) {
       // Stagger each resident's initial planner wake across opening minutes (matching cohort wake gates)
@@ -265,26 +284,27 @@ export function installResidentGoals(
       const groupId = namedGroups.groupByActor.get(person.id);
       let wakeMin = groupId ? groupWakeMin.get(groupId) : undefined;
       if (wakeMin === undefined) {
-        const cap = Math.min(55, Math.max(1, firstNotBefore - 1));
-        wakeMin = firstNotBefore <= 1 ? 1 : 1 + (wakeSlot++ % cap);
+        const cap = Math.min(55, Math.max(1, openNotBefore - 1));
+        wakeMin = openNotBefore <= 1 ? 1 : 1 + (wakeSlot(person.id) % cap);
         if (groupId) groupWakeMin.set(groupId, wakeMin);
       } else {
-        wakeMin = Math.min(wakeMin, Math.max(1, firstNotBefore));
+        wakeMin = Math.min(wakeMin, Math.max(1, openNotBefore));
       }
-      const holdMin = firstNotBefore - wakeMin;
+      const holdMin = Math.min(openNotBefore, firstNotBefore ?? openNotBefore) - wakeMin;
       goals.push({
         at: home,
         not_before: formatClock(wakeMin),
         ...(holdMin > 0 ? { stay: `${holdMin}m` } : {}),
       });
     }
+    if (!trips.length && !goals.length) continue;
     let prevSimMin = 1;
     for (let i = 0; i < trips.length; i++) {
       const trip = trips[i]!;
       const depOffset = (minutesOf(trip.departure) - startMinute + 1440) % 1440;
       const travelAllowance = Math.max(15, trip.minutes);
       const notBeforeMin = i === 0
-        ? firstNotBefore
+        ? firstNotBefore!
         : Math.max(prevSimMin + 2, depOffset - 2);
       const byMin = Math.min(1435, Math.max(notBeforeMin + 5, depOffset + travelAllowance));
       prevSimMin = byMin;

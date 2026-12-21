@@ -1,4 +1,5 @@
 // The World builder's transport section: local travel modes, then buses and rail.
+import { Card } from "@noopolis/ui/react";
 import * as React from "react";
 import type { WorldTransport } from "../../simulation/world/index.ts";
 import { PublicTransportFields, type ServicePatch } from "../shared/index.ts";
@@ -52,7 +53,7 @@ export function WorldTransportFields({
         <div className="activity-section-head">
           <h3 className="t-caption activity-section-title">Public transit</h3>
         </div>
-        <div className="wb-transit-card">
+        <Card><div className="wb-option-body">
           <PublicTransportFields
             settings={settings}
             patch={patch}
@@ -61,7 +62,7 @@ export function WorldTransportFields({
             expandingLayout={expandingLayout}
             onExpandLayout={onExpandLayout}
           />
-        </div>
+        </div></Card>
       </section>
     </>
   );

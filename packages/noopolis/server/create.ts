@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
-  FORMAT, compileProject, entryRef, kindAliases, legacySocietySlugs, parseRegistryIndex, registryKinds, stripWorldSidecars, uid, validateSociety, reidProject,
+  compileProject, entryRef, kindAliases, legacySocietySlugs, parseRegistryIndex, registryKinds, stripWorldSidecars, uid, validateSociety, reidProject, writeDesign,
   type ProjectFiles, type RegistryEntry, type RegistryIndex, type Society,
 } from "@noopolis/model";
 import { BoundaryError, cleanRelative } from "@noopolis/model/folder";
@@ -73,7 +73,7 @@ export async function createProject({ kind, name, dir, cwd = process.cwd(), beha
   const target = path.resolve(cwd, dir ?? entry.slug);
   const files: ProjectFiles = {
     ...compileProject(society, liveSessionFiles),
-    "noopolis.json": JSON.stringify({ format: FORMAT, society: stripWorldSidecars(society).design }, null, 2) + "\n",
+    "noopolis.json": writeDesign(stripWorldSidecars(society).design),
   };
   await emptyTarget(target);
   for (const [rel, content] of Object.entries(files)) {

@@ -36,7 +36,10 @@ export function sessionKey(input: SessionInput): string {
     if (kept["workspace"] && typeof kept["workspace"] === "object") kept["workspace"] = { ...kept["workspace"], docs: undefined };
     return [path, kept];
   }));
-  return JSON.stringify({ ...input, manifests });
+  // A schedule of bulletins changes no one's moves: the playing session takes it in place (live-transmissions.ts).
+  // Walk node heights are read off the walk network already keyed, for comparisons only; the world never reads them,
+  // so a run saved before they were kept stays the same session.
+  return JSON.stringify({ ...input, walkHeights: undefined, manifests, settings: { ...input.settings, transmissions: undefined } });
 }
 
 /** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). */
@@ -56,9 +59,9 @@ export const prepareLoadedSession = (project: Society, crowd = true): Promise<Pr
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id; asked for
 // an `early` session of a design with a crowd, with the session without its crowd. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean }
+export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed" }
   | { type: "lay-out"; id: number; project: Society }
-  | { type: "city-map"; city: string; text: string };
+  | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
@@ -85,7 +88,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd));
   port.onmessage = ({ data }) => {
     if (data.type === "city-map") {
-      provideStreetData(data.city, data.text);
+      provideStreetData(data);
       return;
     }
     if (data.type === "lay-out") {
@@ -99,6 +102,10 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id, prepared });
     void (async () => {
       const whole = cache && await cache.key(project).catch(() => null), key = whole && (crowd ? whole : whole + "\nwithout crowd");
+      if (whole && !crowd && data.early === "if-needed") {
+        const ready = await cache?.get(whole).catch(() => null);
+        if (ready) return reply(ready);
+      }
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
       const prepared = await compile(project, crowd);

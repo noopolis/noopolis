@@ -1,4 +1,5 @@
-import { illuminated, clearanceArea, corridor, parkingObstacles, rectangle } from "../../../shared/layout/index.ts";
+import { illuminated, clearanceArea, corridor, parkingObstacles, placeFixture, rectangle } from "../../../shared/layout/index.ts";
+import { streetFamily } from "./street-dressing.ts";
 import type { CitySolids, Material, ParkingObstacles } from "../../../shared/layout/index.ts";
 import type { Point3, StreetLamp, StreetNetwork } from "./street-path-types.ts";
 import { upperGround } from "./street-light-surfaces.ts";
@@ -46,6 +47,9 @@ function clearance(mesh: CitySolids, paths: StreetNetwork, scale: number): Parki
 
 function drawStreetLamp(mesh: CitySolids, lamp: StreetLamp, scale: number, nx: number, nz: number, style: FurnitureStyle<"lamp">, architecture?: string): void {
   const flame = style === "torch" || style === "brazier";
+  const city = streetFamily(architecture);
+  if (!flame && city && placeFixture(mesh, `${city}-lamp`, lamp.base, Math.atan2(nz, nx) + Math.PI / 2,
+    { detail: "far", scale: [scale, scale, scale] })) return;
   if (style === "brazier") {
     classicalBrazier(mesh, lamp, scale);
     return;

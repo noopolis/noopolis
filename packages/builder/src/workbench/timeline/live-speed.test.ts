@@ -25,9 +25,10 @@ import {
   targetTickForTime,
   weatherTiming,
 } from "./live-speed.ts";
+import { pressShiftWorld } from "../../simulation/catalog/press-shift-test-support.ts";
 
 test("live playback defaults to real time (1s/s) when simulation specifies no speed override", () => {
-  const newsroom: Society = validateSociety(registryWorld("organization/press-shift"));
+  const newsroom: Society = validateSociety(pressShiftWorld());
   const input = sessionInput(projectFiles(newsroom));
 
   const speed = defaultPlaybackSpeed(newsroom, input);
@@ -43,7 +44,7 @@ test("live playback defaults to real time (1s/s) when simulation specifies no sp
 });
 
 test("live playback respects an explicit simulation liveSession.speed override", () => {
-  const newsroom: Society = validateSociety(registryWorld("organization/press-shift"));
+  const newsroom: Society = validateSociety(pressShiftWorld());
   newsroom.liveSession = { ...newsroom.liveSession, speed: 60 };
   const input = sessionInput(projectFiles(newsroom));
 
@@ -66,7 +67,7 @@ test("the built-in cities and city projects open at 1x: none saves a faster play
 });
 
 test("live playback respects an explicit Simfile clock.speed override when liveSession.speed is unset", () => {
-  const newsroom: Society = validateSociety(registryWorld("organization/press-shift"));
+  const newsroom: Society = validateSociety(pressShiftWorld());
   const simfile = parse(String(newsroom.worldFiles?.Simfile)) as { clock: Record<string, unknown> };
   simfile.clock.speed = 12;
   if (newsroom.worldFiles) newsroom.worldFiles.Simfile = stringify(simfile);

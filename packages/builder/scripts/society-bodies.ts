@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { Item, Senses } from "@noopolis/model";
+import { clockTime, nextOpening, openAt, type BankingSettings, type CivicView, type Clothes, type Item, type OpenWindow, type Senses, type WeatherNow } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 import type { Riding, Transit } from "./society-transit.ts";
 
@@ -8,7 +8,11 @@ export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 export type PlaceKind = "home" | "shop" | "park" | "work";
 
-export interface MindPlace { id: string; name: string; kind: PlaceKind }
+export interface MindPlace {
+  id: string; name: string; kind: PlaceKind;
+  /** When visitors may come, as minutes of the day (opening-hours.ts); none means any time. */
+  hours?: readonly OpenWindow[];
+}
 
 export interface AgentMindSpec {
   id: string;
@@ -17,30 +21,52 @@ export interface AgentMindSpec {
   rules: MindRules;
   voice: boolean;
   home: string;
+  /** The day its home and workplace give it: each leg's minute of the day and where it goes (whereabouts.ts). */
+  day?: { at: number; to: string }[];
+  /** Its household's meals at home (home-meals.ts): it is home at the kitchen table for each. */
+  meals?: { kind: string; start: number; end: number }[];
   /** What it holds when the run starts; a phone reaches the internet anywhere. */
   items?: Item[];
   /** Its body's hearing: a human when unset. */
   senses?: Senses;
+  /** What its bank account opens with, while Banking is installed. */
+  bank?: BankingSettings;
+  /** What it wears when the run starts, while the Clothing package is installed. */
+  clothes?: Clothes;
   /** The people it knows by sight and name (its ties and groups), so it names them when it half hears them. */
   knows?: string[];
   /** What the person does, as the profile says ("Student"). */
   role?: string;
+  /** The profile's storyline: who the person is, for its inner council. */
+  story?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
   brief?: string;
+  /** Where it works and what is done there, then its goal and instructions: what room talk and councils keep to. */
+  duties?: string;
   /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
   soul?: string;
+  /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */
+  parts?: { name: string; voice: string }[];
+  /** A body fixed at its post (whereabouts.ts `isStationary`): it never goes anywhere, even to another spot. */
+  stationary?: boolean;
 }
 
-export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
+export interface Whereabouts { sleeping?: boolean; place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */
 export interface WorldView {
   time: string;
   minute: number;
+  /** The live frame the run last observed; the world record stamps each entry with it. */
+  tick?: number | undefined;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;
   /** The city's lines, when the live world has any. */
   transit?: Transit | undefined;
+  /** The weather outdoors, when the world has weather. */
+  weather?: WeatherNow | undefined;
+  /** The rulebook now: its sentences, who must be home and which places are shut. */
+  civic?: CivicView | undefined;
 }
 
 export type BodyAction =
@@ -49,14 +75,17 @@ export type BodyAction =
   | { kind: "wait"; text: string; reason: string }
   | { kind: "talk"; with: string; text: string; reason: string };
 
-const hash = (text: string): number => {
+/** A stable 32-bit hash: seeded draws replay the same for the same seed. */
+export const hash = (text: string): number => {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
 };
 
-export const placeName = (view: WorldView, id: string | undefined): string =>
-  view.places.find((place) => place.id === id)?.name ?? id ?? "somewhere";
+/** A place's name; a room of a place ("cafe/common") goes by the place's, and one the run does not list by none. */
+export const placeName = (view: Pick<WorldView, "places">, id: string | undefined): string => knownPlace(view, id) ?? "somewhere";
+const knownPlace = (view: Pick<WorldView, "places">, id: string | undefined): string | undefined =>
+  view.places.find((place) => place.id === id || place.id === id?.split("/")[0])?.name;
 
 const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefined => {
   const choices = view.places.filter((place) => place.kind === kind);
@@ -66,7 +95,8 @@ const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefi
 /** Going where one already is, or setting off while on the way, is waiting. */
 export function goOrWait(spec: AgentMindSpec, view: WorldView, to: string | undefined, reason: string): BodyAction {
   const here = view.where(spec.id);
-  if (here.moving) return { kind: "wait", text: "keeps walking to " + placeName(view, here.to), reason };
+  const heading = knownPlace(view, here.to);
+  if (here.moving) return { kind: "wait", text: "keeps walking" + (heading ? " to " + heading : ""), reason };
   if (!to || here.place === to) return { kind: "wait", text: "stays at " + placeName(view, here.place), reason };
   return { kind: "go", to, text: "walks to " + placeName(view, to), reason };
 }
@@ -75,11 +105,57 @@ export function goOrWait(spec: AgentMindSpec, view: WorldView, to: string | unde
 const routine = (spec: AgentMindSpec, view: WorldView, step: number): string | undefined =>
   [undefined, pick(view, "shop", spec.id)?.id, undefined, spec.home][step % 4];
 
-/** The world's fixed routine, as it walks the agent, or a seeded draw that replays the same for the same seed. */
+/** Where the agent's day has it at `minute`: home before the first leg, else the last leg it set off on, each leg
+ * moved by a seeded few minutes either way so seeded bodies keep the day without marching in step. */
+export function plannedPlace(spec: AgentMindSpec, minute: number, seed: string): string | undefined {
+  if (!spec.day?.length) return undefined;
+  let place: string | undefined = spec.home || undefined;
+  for (const leg of [...spec.day].sort((a, b) => a.at - b.at))
+    if (minute >= leg.at + (hash(seed + "/" + spec.id + "/" + leg.at) % 21) - 10) place = leg.to;
+  return place;
+}
+
+/** The rule that shuts a place now, if one does; a room of a place ("cafe/common") goes by the place's. */
+export const shutBy = (view: WorldView, place: string | undefined): string | undefined =>
+  place === undefined ? undefined : view.civic?.closed[place.split("/")[0] ?? place];
+
+/** Why a visitor finds a place closed at `minute` ("closed until 06:30"), or nothing while it is open or keeps no hours. */
+export function closedHours(place: Pick<MindPlace, "hours"> | undefined, minute: number): string | undefined {
+  const hours = place?.hours;
+  if (!hours?.length || openAt(hours, minute)) return undefined;
+  const opens = nextOpening(hours, minute);
+  return opens === undefined ? "closed" : "closed until " + clockTime(opens);
+}
+
+/** Where the rulebook sends a body now: home while a rule keeps it there or shuts the place it is in, else to its
+ * group's meeting while one holds. */
+export function ruledAction(spec: AgentMindSpec, view: WorldView): BodyAction | undefined {
+  const home = view.civic?.home[spec.id];
+  if (home) return goOrWait(spec, view, spec.home, "the rule " + home + " says so");
+  const here = view.where(spec.id).place, shut = here === spec.home ? undefined : shutBy(view, here);
+  if (shut) return goOrWait(spec, view, spec.home, placeName(view, here) + " is closed by the rule " + shut);
+  // A group meeting now takes the member there, unless a rule shuts the place.
+  const meet = view.civic?.meet?.[spec.id];
+  return meet && !shutBy(view, meet.place) ? goOrWait(spec, view, meet.place, meet.text) : undefined;
+}
+
+/** The world's fixed routine, as it walks the agent, or a seeded body's day (a little early or late) or seeded draw,
+ * which replays the same for the same seed, kept within the rulebook: home while a rule says so, and never into a
+ * place a rule shuts. */
 export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: number, seed: string): BodyAction {
   const turn = Math.floor(beat / 4);
   if (spec.rules === "deterministic") return goOrWait(spec, view, undefined, "the routine says so");
-  return goOrWait(spec, view, routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), "the seeded rules drew it");
+  const ruled = ruledAction(spec, view);
+  if (ruled) return ruled;
+  const meal = spec.home ? spec.meals?.find((each) => view.minute >= each.start && view.minute < each.end) : undefined;
+  if (meal) return goOrWait(spec, view, spec.home, "it is " + meal.kind + " at home");
+  const planned = spec.day?.length;
+  const to = planned ? plannedPlace(spec, view.minute, seed) : routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), shut = shutBy(view, to);
+  if (shut) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is closed", reason: "the rule " + shut + " says so" };
+  // A drawn errand keeps the shop's hours; a planned day already keeps them, and staff open up early.
+  const closed = planned ? undefined : closedHours(view.places.find((place) => place.id === to), view.minute);
+  if (closed) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is " + closed, reason: "it keeps its opening hours" };
+  return goOrWait(spec, view, to, planned ? "its day says so" : "the seeded rules drew it");
 }
 
 /** What the narrator is told about one action: the time, who, where they were and what they did, in world words only. */
@@ -98,7 +174,9 @@ export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in yo
 /** An LLM body's system prompt: who it is, what its profile asks of it, how it acts and how it speaks. */
 export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, contacts: string): string =>
   "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
+  + " Your job, your duties and your schedule come first: what you do and say should move them on."
   + " Each wake tells you where you are: the rules, the people, the things, what you hold, what you reach and what is new."
   + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
   + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."
-  + (contacts ? " People in the city: " + contacts + "." : "") + " Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)
+  + " To perform a task, use the listed verb with the exact target and action names. Speak to report the result."
+  + (contacts ? " Contacts around the city: " + contacts + "." : "") + " Address people aloud only when they are here. Use the phone to reach someone elsewhere. Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

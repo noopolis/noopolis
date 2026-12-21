@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
-import { closestOnSegment, FRONT_REACH, nightWindowFronts, nightWindowStreets, type Segment } from "./city-map-night-windows.ts";
+import { closestOnSegment, FRONT_REACH, frontsSegment, nightWindowFronts, nightWindowStreets, type Segment } from "./city-map-night-windows.ts";
+import { windowRooms } from "./city-map-window-rooms.ts";
 
 describe("nightWindowFronts", () => {
   const map = cityMap("amsterdam"), RED_LIGHT_NAMES = nightWindowStreets(map);
@@ -28,19 +29,16 @@ describe("nightWindowFronts", () => {
     expect(streets).toContain("Molensteeg");
   });
 
-  it("holds only houses and shops whose edges front a named red-light street", () => {
+  it("holds exactly the walls of the mapped rooms, each of a house or shop fronting a named red-light street", () => {
+    const walls = new Map<number, Set<number>>();
+    for (const room of windowRooms(map)) walls.set(room.building, (walls.get(room.building) ?? new Set<number>()).add(room.edge));
+    expect([...fronts].map(([k, v]) => [k, [...v].sort()])).toEqual([...walls].map(([k, v]) => [k, [...v].sort()]));
     for (const [index, edges] of fronts) {
       const building = map.buildings[index]!;
       expect(["house", "shop"]).toContain(building.use);
       const ring = building.rings[0]!;
-      for (const i of edges) {
-        const a = ring[i]!, b = ring[(i + 1) % ring.length]!, m: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const near = named.some((segment) => {
-          const c = closestOnSegment(m, segment);
-          return Math.hypot(c[0] - m[0], c[1] - m[1]) <= FRONT_REACH;
-        });
-        expect(near, `building ${index} edge ${i}`).toBe(true);
-      }
+      for (const i of edges)
+        expect(frontsSegment(ring[i]!, ring[(i + 1) % ring.length]!, named, FRONT_REACH * 1.5), `building ${index} edge ${i}`).toBe(true);
     }
   });
 

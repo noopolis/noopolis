@@ -27,6 +27,7 @@ export default defineConfig({
           ],
         },
         { label: "Blog", link: "/blog/" },
+        { label: "Credits & notices", link: "/notices/" },
         { label: "Open the builder", link: "/builder/" },
       ],
     }),

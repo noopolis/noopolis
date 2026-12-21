@@ -1,35 +1,35 @@
-// A real city's layout (docs/cities.md): where each place stands on the real map, its door, curb and ride, the walk, road and tram
-// networks pruned to the trips between doors and stops, and each building's floors. Working it out takes a few hundred
-// milliseconds, so it is done in two parts that are plain numbers and typed arrays (`layOutMap`, then the floors), and
-// the layout is assembled from them at a fraction of that cost (`assemble`). A page has its worker work the parts out
-// and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
+// A real city's layout (docs/cities.md): where each place stands on the map, its door, curb, ride, pruned networks and floors.
+// Built in two parts (`layOutMap`, then floors) so a worker can pass typed arrays to `adoptMapLayoutPart` (`assemble`).
 import type { Society } from "@noopolis/model";
 import {
-  cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type FootprintShape, type LazyFootprint, isBuildingLayout, type InteriorFinish,
+  cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type LazyFootprint, isBuildingLayout, type InteriorFinish,
 } from "../../../shared/layout/index.ts";
 import { homeFinish } from "./city-home-finishes.ts";
-import { homePlan } from "./city-map-homes.ts";
+import { mapHouseholds, sharedHome, type Flat } from "./city-map-flats.ts";
+import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
+import { typologyOf } from "./city-map-homes.ts";
+import { servicePlace } from "./pompeii-house-plan.ts";
+import { domusCutawayOverrides, pompeiiStreetDoor } from "./pompeii-house-cutaway.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
-import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
-import { eaveOf } from "./city-map-places.ts";
-import { mapLandmark } from "./city-map-landmarks.ts";
+import { windowColumns } from "./city-map-places.ts";
+import { landmarkFootprint } from "./city-landmark-types.ts";
+import { landmarkRings, mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
 import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
-import { spareRoom } from "./city-map-rooms.ts";
+import { romanStaffRooms, spareRoom } from "./city-map-rooms.ts";
+import { isRomanCity } from "./roman-map-visit.ts";
 import { mainNetwork, simplifiedWays, strongNetwork } from "./city-map-simplify.ts";
 import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
 import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
-import {
-  adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops,
-  type RealTransitPlacement, type RealTransitPlacementData,
-} from "./city-stop-real.ts";
+import { adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
@@ -43,6 +43,7 @@ const drivable = new Set(["main", "street", "service"]);
 // A place's spot on the map: its site, door, curb and ride, and its floors, planned on first read.
 export interface PlacedSite {
   site: MapSite;
+  flats?: Flat[] | undefined;
   centre: Point2;
   face: { at: Point2; normal: Point2 };
   entrance: Point3;
@@ -109,9 +110,14 @@ function laidOut(project: Society): NonNullable<typeof kept> {
 
 /** A design's layout: the one kept for it, or worked out here. */
 export const cityMapLayout = (project: Society): MapLayout => laidOut(project).layout;
-
 /** Whether this thread holds a design's layout, so building its scene lays nothing out. */
 export const cityMapLaidOut = (project: Society): boolean => !!keptFor(project);
+const laidOutListeners = new Set<() => void>();
+/** Calls `listener` each time a worker's layout arrives; returns what stops it. */
+export function onMapLaidOut(listener: () => void): () => void {
+  laidOutListeners.add(listener);
+  return () => laidOutListeners.delete(listener);
+}
 
 /** The parts of a design's layout as a worker hands them over: the layout, then the floors it takes longer to plan. */
 export function* cityMapLayoutParts(project: Society): Generator<MapLayoutPart> {
@@ -131,6 +137,7 @@ export function adoptMapLayoutPart(project: Society, part: MapLayoutPart): void 
     floorsComing = { key: keyOf(project), coming, arrived };
     const { city, map } = projectMap(project);
     kept = { key: keyOf(project), data: part.layout, layout: assemble(project, city, map, part.layout) };
+    for (const listener of laidOutListeners) listener();
     return;
   }
   for (const { site, footprint } of keptFor(project)?.layout.placed ?? []) {
@@ -149,7 +156,7 @@ const floorsOnTheWay = (): Promise<void> | undefined => floorsComing?.coming;
 
 // The layout from its data: the places, their sites and floors (planned on first read) and the networks.
 function assemble(project: Society, city: City, map: CityMap, data: MapLayoutData): MapLayout {
-  const { places, districts } = cityPlaces(project);
+  const { places, districts, flats } = mapHouseholds(project, city);
   const sites = new Map<string, MapSite>();
   for (const { place: id, building: b, cover: c } of data.sites) {
     const place = places.get(id), building = map.buildings[b], cover = map.cover[c];
@@ -160,40 +167,46 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const site = sites.get(id);
     if (!site) return [];
     const { place } = site, open = place.kind === "park" || !!site.cover;
-    // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
-    // nave with them alongside, and a city hall seats its clerks in its great hall.
+    // Floors follow the footprint; a small temple gets one tall cella/nave and a city hall seats clerks in its great hall.
     const plan = place.plan as StreetBuilding["plan"];
-    const landmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
+    const rawLandmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
+    const landmark = rawLandmark && (!homeSite(place) || rawLandmark.wholeHome) ? rawLandmark : undefined;
     if (landmark && site.building) {
-      // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
-      const own = landmark.plan(map, site.building, plan.floors);
+      const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
-      const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
-        scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
-        ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall,
-        fixtures: own.fixtures, ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
-        ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }) }, floorsOnTheWay);
+      const footprint = lazyFootprint({ rings: landmarkRings(map, site.building, landmark), door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
+        scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }
+    const roman = isRomanCity(city.id);
     const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
       && (plan.floors[0]?.length ?? 0) <= 6;
-    const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
-      : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
-    // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
-    const shape = site.building && shapeOf(site.building, place.kind, door.face.at, map);
+    const rawFloors = nave ? [[{ type: roman ? "chapel" : "nave", name: roman ? "Cella" : "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
+      : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map((r) => greatHall(r, roman))) : plan.floors;
+    const floors = roman && !homeSite(place) ? rawFloors.map((rooms) => romanStaffRooms([rooms], place.use === "temple" ? "Sanctuary Chamber" : "Tabularium")) : rawFloors;
+    const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
-    const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat()) : undefined;
-    const courtyardFixtures = home && site.building && site.building.rings.length > 1
+    const home = shape && homeSite(place) && !nave ? sharedHome(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
+      id, flats.get(id)) : undefined;
+    // A flat with a separate stair hall puts its service rooms together by the entry.
+    // The living room gets the wider, glazed end of the wedge.
+    if (home && shape?.stairHall) for (const rooms of home.floors) {
+      const living = rooms.findIndex(r => r.type === "living"), kitchen = rooms.findIndex(r => r.type === "kitchen");
+      if (living >= 0 && kitchen > living) [rooms[living], rooms[kitchen]] = [rooms[kitchen]!, rooms[living]!];
+    }
+    const domusCut = domusCutawayOverrides(map, site.building);
+    const fixtures = domusCut?.fixtures ?? (home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
-      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : undefined;
+      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures);
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      ...shape, floors: home?.floors ?? floors,
-      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
-      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(nave && { storeys: 1, rows: 1 as const }),
-      ...(courtyardFixtures && { fixtures: courtyardFixtures }),
+      ...shape, floors: domusCut ? [(home?.floors ?? floors).flat()] : (home?.floors ?? floors), ...(home?.rows && { rows: home.rows }),
+      spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot, roman)),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && !domusCut && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(domusCut && { openFloors: domusCut.openFloors, storeys: domusCut.storeys, levels: domusCut.levels, fill: false }),
+      ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
-    const finish = home && homeFinish(home.type);
-    return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
+    const finish = homeFinish(home?.type ?? (homeSite(place) && site.building ? typologyOf(city, site.building)?.id ?? "" : ""));
+    return [{ site, flats: flats.get(id), ...door, plan, footprint, ...(finish && { finish }) }];
   });
   const realStops = data.realStops ? adoptRealTransitStops(map, data.realStops) : undefined;
   return {
@@ -203,22 +216,15 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
   };
 }
 
-// A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
-const shapeOf = (building: MapBuilding, kind: string, door: Point2, map?: CityMap): FootprintShape => {
-  const lift = map?.hasTerrain ? GROUND_Y : 0;
-  return { rings: building.rings, door, base: .34 + (map?.hasTerrain ? building.base : 0), eave: eaveOf(building, map?.city) + lift, kind, scale: RESIDENT_SCALE };
-};
-// A household's place, laid out as the kind of house it stands in.
-const homeSite = (place: MapSite["place"]): boolean => place.kind === "house" && !isBuildingLayout(place.plan);
-
 // A city hall's clerks work in its great hall, the Burgerzaal, which runs from the hall to the outer wall.
-const greatHall = (room: StreetRoom): StreetRoom =>
-  room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: "Burgerzaal", share: 3 } : room;
+const greatHall = (room: StreetRoom, ancient = false): StreetRoom =>
+  room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: ancient ? "Curia Hall" : "Burgerzaal", share: 3 } : room;
 
 // The heavy part: sites, doors and networks, worked out from the map.
 function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
-  const { places } = cityPlaces(project);
-  const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea);
+  const { places, flats } = mapHouseholds(project, city);
+  const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea,
+    (place) => place.group?.mapBuilding, (place) => place.group?.mapAt);
   const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
   // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
   // When a map carries ferry lines across water, keep the connected street network on every ferry-served shore.
@@ -261,19 +267,22 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     // The door: where the footprint comes nearest a walkable way (or a landmark's declared street-side entry).
     const centre = ringCentre(ring);
     const landmark = site.building ? mapLandmark(map, site.building) : undefined;
-    const entry = landmark?.entry?.(map, site.building!);
+    const service = servicePlace(map.city,site.building,place.id);
+    const houseDoor = !service && !landmark?.entry ? pompeiiStreetDoor(map, site.building) : undefined;
+    const entry = service?.door ?? landmark?.entry?.(map, site.building!) ?? houseDoor;
     const curb = entry ? pinWalk(entry) : pinWalk(centre, ring.length > 40 ? ring.filter((_, i) => i % 4 === 0) : ring);
     if (!curb) continue;
-    const face = nearestOnRing(curb.at, ring);
+    const customRing = landmark?.rings?.(map, site.building!)?.[0];
+    const face = nearestOnRing(service?.door ?? houseDoor ?? (customRing ? entry : undefined) ?? curb.at, customRing ?? ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
     const doorLift = map.hasTerrain ? map.groundOffset(doorAt[0], doorAt[1]) + 0.06 : 0;
     const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
     const courtyard = site.building?.rings[1];
-    const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
+    const stay = service?.stand ?? (place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined);
     const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
-    const stayLift = stay ? lift(stay) : 0;
-    const spots = stay ? openGroundSpots(courtyard ?? ring, stay, doorAt, RESIDENT_SCALE) : [];
+    const stayLift = service ? site.building!.base + service.sill + .01 : stay ? lift(stay) : 0;
+    const spots = stay && !service ? openGroundSpots(courtyard ?? ring, stay, doorAt, PEOPLE_SCALE) : [];
     const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
     const ride = pinRoad(curb.at);
     if (site.building) {
@@ -281,15 +290,14 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
       const extra = landmark?.skip?.(map, site.building);
       if (extra) skip.push(...extra);
     }
-    // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
-    const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at, map)) : undefined;
+    const grid = site.building && homeSite(place) ? footprintGrid(homeShape(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
-    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
+    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
       ...(rest.length && { rest }) });
   }
 
   const { transport } = city.definition;
-  const arrival = project.mapArea?.crop && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
+  const arrival = (project.mapArea?.crop || city.definition.map.pages) && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
   const realTransit = resolveCityTransit(project);
   let trams: ReturnType<typeof tramLine> = null;
   let stops: MapStopPin[] = [];

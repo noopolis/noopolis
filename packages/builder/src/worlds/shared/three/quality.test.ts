@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { qualityProfiles } from "../../core/index.ts";
-import { detectTier, resolutionGovernor } from "./quality.ts";
+import { detectTier, noteFrame, resolutionGovernor, resolutionScale } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -49,4 +49,32 @@ test("dynamic resolution changes at most once per hold under fluctuating frame t
   assert.equal(steady.scale, 0.85);
   for (; t < 30_000; t += 10) steady.note(t);
   assert.equal(steady.scale, 1);
+});
+
+test("an on-demand scene keeps full resolution when its draws reach the next display frame", () => {
+  let next: FrameRequestCallback | undefined, requested = 0;
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { next = callback; return ++requested; });
+  try {
+    let stamp = 0;
+    for (let frame = 0; frame < 135; frame++) {
+      stamp += 1000 / 30;
+      noteFrame(stamp);
+      noteFrame(stamp);
+      next?.(stamp + 1000 / 60);
+    }
+    assert.equal(requested, 135);
+    assert.equal(resolutionScale(), 1);
+    for (let frame = 0; frame < 90; frame++) {
+      stamp += 1000 / 30;
+      noteFrame(stamp);
+      next?.(stamp + 1000 / 30);
+    }
+    assert.ok(resolutionScale() < 1, "sustained missed display frames reduce the resolution");
+    for (let frame = 0; frame < 600; frame++) {
+      stamp += 1000 / 60;
+      noteFrame(stamp);
+      next?.(stamp + 1000 / 60);
+    }
+    assert.equal(resolutionScale(), 1, "smooth display frames restore the full resolution");
+  } finally { vi.unstubAllGlobals(); }
 });

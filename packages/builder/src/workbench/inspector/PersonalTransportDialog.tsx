@@ -5,7 +5,7 @@ import {
   choiceLabels, parkingChoices, pathChoices, personalVehicleIds, personalVehicleKinds, vehicleSharing,
   type PersonalTransport, type PersonalVehicle, type PersonalVehicleId, type Society, type VehicleRules,
 } from "@noopolis/model";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { personalTransport, resolvedPersonalVehicles, savePersonalTransport } from "../../simulation/world/index.ts";
 import { openDialog } from "../shared/index.ts";
 

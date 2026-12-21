@@ -1,11 +1,12 @@
 import { isMap, parseDocument, type Document } from "yaml";
 import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, weatherClock, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
-  personalTransportPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+  personalTransportPackage, bankingPackage, bankingInstalled, fillWallets, installBanking, removeBanking, clothingInstalled, clothingPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
+import type { IconName } from "@noopolis/ui";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.ts";
 import { installPersonalTransport, personalTransportAvailable, personalTransportInstalled, removePersonalTransport } from "./personal-transport.ts";
+import { installClothing, removeClothing } from "./clothing.ts";
 
 export const simulationSections = ["variables", "generators", "rules"] as const;
 export type SimulationSection = (typeof simulationSections)[number];
@@ -15,7 +16,7 @@ export const worldPackages = [{
 }, {
   id: "daylight", name: "Day and night", description: "Follow dawn, daylight, dusk and night on the simulation clock.",
   ...daylightDeclarations(undefined),
-}, ...transportPackages, personalTransportPackage];
+}, ...transportPackages, personalTransportPackage, bankingPackage, clothingPackage];
 const duration = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:ms|s|m|h|d|w)$/;
 function mapping(source: string, label: string): Document {
   const doc = parseDocument(source);
@@ -69,6 +70,8 @@ export function installWorldPackage(s: Society, id: string): void {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
   if (id === personalTransportPackage.id) return installPersonalTransport(s);
+  if (id === bankingPackage.id) { installBanking(s); fillWallets(s.people); return; }
+  if (id === clothingPackage.id) return installClothing(s);
   const kind = transportPackageKind(id);
   if (kind) {
     if (effectivePublicTransport(s)[kind]) throw Error(item.name + " is already installed.");
@@ -87,6 +90,8 @@ export function installWorldPackage(s: Society, id: string): void {
 
 export function removeTransportPackage(project: Society, id: string): void {
   if (id === personalTransportPackage.id) return removePersonalTransport(project);
+  if (id === bankingPackage.id) return removeBanking(project);
+  if (id === clothingPackage.id) return removeClothing(project);
   const kind = transportPackageKind(id);
   if (!kind) throw Error("Choose a public transport package.");
   Object.assign(project, applyWorldTransport(project, { [kind]: kind === "buses" ? { enabled: false } : { mode: null } }));
@@ -96,15 +101,20 @@ export function editorTransitCapacity(project: Society): TransitCapacity {
   return modernTransitCity(project) ? transitCapacity(project) : { maxBuses: 0, defaultBuses: 0, rail: false };
 }
 
-// The palette action for a transport package: add, remove, or a note on why neither applies.
+// The palette action for a package installed or removed by hand (transport, banking, clothing): add, remove, or a
+// note on why neither applies.
 export type TransportAction = { note: string } | { action: string; label: string; icon: IconName };
 
 export function transportAction(project: Society | null | undefined, id: string, capacity?: TransitCapacity): TransportAction | undefined {
+  if (project && id === clothingPackage.id) return clothingInstalled(project) ? { action: "remove-world-package", label: "Remove from city", icon: "minus" }
+    : { action: "world-package", label: "Add to city", icon: "plus" };
   if (project && id === personalTransportPackage.id) {
     if (!personalTransportAvailable(project)) return { note: "Needs a modern city on a real map" };
     return personalTransportInstalled(project) ? { action: "remove-world-package", label: "Remove from city", icon: "minus" }
       : { action: "world-package", label: "Add to city", icon: "plus" };
   }
+  if (project && id === bankingPackage.id) return bankingInstalled(project) ? { action: "remove-world-package", label: "Remove from city", icon: "minus" }
+    : { action: "world-package", label: "Add to city", icon: "plus" };
   const kind = transportPackageKind(id);
   if (!project || !kind) return;
   if (authoredTransportModes(project)[kind]) return { note: "Defined in your Simfile" };

@@ -2,13 +2,15 @@
 // plans interior rooms/fixtures inside its footprint, and that Pompeii's housing typologies match real homes.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids, footprintGrid, planFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, footprintGrid, inFootprint, planFootprint, pointInRing, type Point2 } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import { cityMap } from "./city-map-data.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
-import { RESIDENT_SCALE } from "./city-map-levels.ts";
+import { GROUND_Y, RESIDENT_SCALE } from "./city-map-levels.ts";
+import { nearestOnRing } from "./city-map-plane.ts";
 import { cityById } from "./city-registry.ts";
+import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 test("every Pompeii landmark resolves to its surveyed building and builds exterior and interior geometry", () => {
   const city = cityById("pompeii");
@@ -94,7 +96,7 @@ test("House of the Faun uses Roman room names with no duplicates and Basilica ha
   assert.ok(fixtureLabels.some((l) => l.includes("Fauces")), "SW fauces populated");
   assert.ok(fixtureLabels.some((l) => l.includes("Tetrastyle")), "second atrium populated");
 
-  // Basilica of Pompeii: 28 giant columns (12 N + 12 S + 2 E + 2 W) + 2 tribunal boxes = 30 boxes (180 faces).
+  // Basilica of Pompeii: open 5-space P-LOD plan with 28-column nave, aisles, raised tribunal and chalcidicum.
   const basBuilding = map.buildings.find((b) => b.name === "Basilica of Pompeii");
   assert.ok(basBuilding, "Basilica building found");
   const basBuilder = landmarkBuilders["pompeii/basilica"]!;
@@ -103,10 +105,15 @@ test("House of the Faun uses Roman room names with no duplicates and Basilica ha
     rings: basBuilding.rings, door: basBuilding.rings[0]![0]!, base: 0.34, eave: basPlan.eave,
     kind: "office", scale: RESIDENT_SCALE, floors: basPlan.floors, spare: basPlan.spare,
     storeys: basPlan.storeys, rows: 2, axis: basPlan.axis, hall: basPlan.hall, fixtures: basPlan.fixtures,
+    ...(basPlan.openFloors && { openFloors: basPlan.openFloors }),
+    ...(basPlan.fill !== undefined && { fill: basPlan.fill }),
   });
-  // Each box in citySolids emits 5 faces (top + 4 sides) -> 28 columns + 2 tribunal boxes = 30 * 5 = 150 faces.
-  const basFaces = basFp.frame.fixtures?.[0]?.faces.length ?? 0;
-  assert.equal(basFaces, 30 * 5, "Basilica draws 28 columns plus 2 tribunal plinths");
+  const basFix = basFp.frame.fixtures?.[0];
+  assert.ok((basFix?.faces.length ?? 0) >= 1000, "Basilica draws full 28-column nave, tribunal and chalcidicum");
+  const basLabels = (basFix?.labels ?? []).map((l) => l.name);
+  assert.ok(basLabels.includes("28-Column Open Nave"), "Basilica labels 28-column nave");
+  assert.ok(basLabels.includes("Judicial Tribunal (Suggestus)"), "Basilica labels western tribunal");
+  assert.ok(basLabels.includes("Chalcidicum Vestibule"), "Basilica labels eastern chalcidicum");
 });
 
 test("Pompeii horizon places pre-AD 79 Vesuvius, Sarno River and Bay of Naples at real distances and bearings", () => {
@@ -132,4 +139,79 @@ test("Pompeii horizon places pre-AD 79 Vesuvius, Sarno River and Bay of Naples a
   assert.ok(heightM >= 1800 && heightM <= 2000, `pre-AD 79 Vesuvius height ${heightM.toFixed(0)} m matches Cioni et al. 1999`);
   assert.ok(seaCells > 200, "AD 79 Bay of Naples sea cells baked");
   assert.ok(riverCells > 15, "AD 79 Sarno River cells baked");
+});
+
+test("Triangular Forum leaves outdoor plaza unburied at terrain grade and bath domes clear gable roofs", () => {
+  const map = cityMap("pompeii");
+  // 1. Triangular Forum is outdoor: true; no solid slab may sit above ground across open plaza walker spots.
+  const tf = map.buildings.find((b) => b.name === "Triangular Forum");
+  assert.ok(tf, "Triangular Forum building found");
+  const tfSolids = citySolids();
+  landmarkBuilders["pompeii/triangular-forum"]!.draw(tfSolids, map, tf);
+  const openPlaza: readonly Point2[] = [
+    [-18, 126], [-22, 127], [-28, 110], [-22, 108], [-27, 123], [-15, 125], [-19, 129],
+  ];
+  for (const pt of openPlaza) {
+    const grade = GROUND_Y + map.groundOffset(pt[0], pt[1]);
+    for (const face of tfSolids.faces) {
+      const ring = face.points.map(([x, , z]): Point2 => [x!, z!]);
+      if (ring.length >= 3 && pointInRing(pt, ring)) {
+        const maxY = Math.max(...face.points.map((p) => p[1]!));
+        assert.ok(maxY <= grade + 0.05, `Triangular Forum face covers outdoor plaza at ${pt} (y=${maxY.toFixed(2)} vs grade=${grade.toFixed(2)})`);
+      }
+    }
+  }
+
+  // 2. Bath domes must stay horizontally clear of gabled terracotta roof slopes (no dome clipping through roof ridge).
+  const parseHex = (h: string): [number, number, number] => [
+    parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255,
+  ];
+  const sameColor = (rgb: readonly number[], h: string): boolean => {
+    const c = parseHex(h);
+    return Math.hypot(rgb[0]! - c[0], rgb[1]! - c[1], rgb[2]! - c[2]) < 0.02;
+  };
+  for (const [name, id] of [["Balneae et palaestra", "pompeii/palaestra-baths"], ["Central Baths", "pompeii/central-baths"]] as const) {
+    const b = map.buildings.find((x) => x.name === name);
+    assert.ok(b, name + " building found");
+    const m = citySolids();
+    landmarkBuilders[id]!.draw(m, map, b);
+    const roofSlopes = m.faces.filter((f) =>
+      sameColor(f.paint.rgb, C.terracotta) && Math.max(...f.points.map((p) => p[1]!)) - Math.min(...f.points.map((p) => p[1]!)) > 0.3);
+    const domeFaces = m.faces.filter((f) =>
+      sameColor(f.paint.rgb, C.terracottaDark) && Math.max(...f.points.map((p) => p[1]!)) - Math.min(...f.points.map((p) => p[1]!)) > 0.15);
+    // The Central Baths were a building site in AD 79 (Mau 1899 ch. XXIX), so only the finished baths need a roof and dome.
+    if (name !== "Central Baths") assert.ok(roofSlopes.length >= 2 && domeFaces.length >= 4, `${name} draws both gable roof and dome`);
+    for (const df of domeFaces) {
+      const dRing = df.points.map(([x, , z]): Point2 => [x!, z!]);
+      const cx = dRing.reduce((s, p) => s + p[0], 0) / dRing.length;
+      const cz = dRing.reduce((s, p) => s + p[1], 0) / dRing.length;
+      for (const rf of roofSlopes) {
+        const rRing = rf.points.map(([x, , z]): Point2 => [x!, z!]);
+        assert.equal(rRing.length >= 3 && (pointInRing([cx, cz], rRing) || dRing.some((p) => pointInRing(p, rRing))), false,
+          `${name} dome clips gable roof slope`);
+      }
+    }
+  }
+
+  // 3. All 5 district landmarks stay strictly inside their P-LOD footprints (<= 0.1 m overhang).
+  for (const [name, id] of [
+    ["Temple of Venus", "pompeii/temple-of-venus"],
+    ["Central Baths", "pompeii/central-baths"],
+    ["Balneae et palaestra", "pompeii/palaestra-baths"],
+    ["Area et porticus of Vibius Vinicus", "pompeii/samnite-palaestra"],
+    ["Triangular Forum", "pompeii/triangular-forum"],
+  ] as const) {
+    const b = map.buildings.find((x) => x.name === name)!;
+    const m = citySolids();
+    landmarkBuilders[id]!.draw(m, map, b);
+    let maxOverM = 0;
+    for (const f of m.faces) {
+      for (const [x, , z] of f.points) {
+        if (!inFootprint([x!, z!], b.rings)) {
+          maxOverM = Math.max(maxOverM, nearestOnRing([x!, z!], b.rings[0]!).distance * 2.4);
+        }
+      }
+    }
+    assert.ok(maxOverM <= 0.1, `${name} overhangs P-LOD footprint by ${maxOverM.toFixed(2)} m`);
+  }
 });

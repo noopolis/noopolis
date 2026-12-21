@@ -1,9 +1,13 @@
 import type { Society } from "@noopolis/model";
-import { drawIcons } from "../../../ui/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
-import { cityLabels, citySymbols, cityVitalsOverlay } from "./city-labels.ts";
+import { cityLabels, citySymbols, type CrownOf } from "./city-labels.ts";
+import { cityNameTags } from "./city-name-tags.ts";
+import { cityVitalsOverlay } from "./city-vitals.ts";
 import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
 import { citySentimentOverlay, type AgentSentimentsOf } from "./city-sentiments.ts";
+import { citySpeechOverlay } from "./city-speech.ts";
+import { bubblesShown, hasSpeech } from "./city-speech-lines.ts";
+import { markTalkers, speakerTone, talkDots } from "./city-talk-marks.ts";
 import { iconNode } from "./icon-node.ts";
 import { placeLabel, type Occupied } from "./scene-labels.ts";
 
@@ -57,7 +61,6 @@ export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: 
   (pane.querySelector<HTMLElement>(".world-hud") || pane).append(bar);
   const planToggle = viewLayerButton(pane, "grid", "Street plan", plan);
   planToggle.dataset["cityPlan"] = "";
-  drawIcons(bar);
   return { toolbar, actions: act, finderButton, planToggle };
 }
 
@@ -72,7 +75,6 @@ export function viewLayerButton(pane: HTMLElement, symbol: string, label: string
   button.append(iconNode(symbol));
   if (!iconOnly) button.append(span(label));
   layers.append(button);
-  drawIcons(button);
   return button;
 }
 
@@ -150,17 +152,49 @@ export type WorldLabels = (camera: SceneCamera, inside: LabelInside | null | und
 export function streetWorldLabels(layer: HTMLElement, project: Society, ui: CityLabelUi, city: LabelledScene,
   districts: ReadonlyMap<string, LabelDistrict>, agentPose?: AgentPoseOf,
   vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
-  sentimentsOf?: AgentSentimentsOf): WorldLabels {
-  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
-  const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div");
+  sentimentsOf?: AgentSentimentsOf, crownOf?: CrownOf): WorldLabels {
+  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div"), namesLayer = document.createElement("div");
+  const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div"), speechLayer = document.createElement("div");
+  const talkLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
+  namesLayer.className = "orbit-nodes city-names-layer";
   vitalsLayer.className = "orbit-nodes city-vitals-layer";
   vitalsLayer.hidden = !ui.showVitals;
   sentimentsLayer.className = "orbit-nodes city-sentiments-layer";
   sentimentsLayer.hidden = ui.showSentiments === false;
-  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer, sentimentsLayer);
+  speechLayer.className = "orbit-nodes city-speech-layer";
+  speechLayer.hidden = true;
+  talkLayer.className = "orbit-nodes city-talk-layer";
+  talkLayer.hidden = true;
+  layer.replaceChildren(cityLayer, mapLayer, namesLayer, vitalsLayer, sentimentsLayer, speechLayer, talkLayer);
+  // Names out of doors follow their bodies every frame; the city's own labels keep their places among them.
+  const updateNames = cityNameTags(namesLayer, project, ui, agentPose, crownOf);
   const updateVitals = cityVitalsOverlay(vitalsLayer, project, ui, agentPose, vitalsOf, hoveredId);
   const updateSentiments = citySentimentOverlay(sentimentsLayer, project, ui, agentPose, sentimentsOf);
+  const updateSpeech = citySpeechOverlay(speechLayer, project, ui, agentPose);
+  const updateDots = talkDots(talkLayer, project, agentPose);
+  const tones = new Map<string, string>();
+  const toneOf = (id: string): string => tones.get(id) ?? tones.set(id, speakerTone(project, id)).get(id) ?? "";
+  const pane = layer.closest<HTMLElement>(".orbit-pane");
+  // What agents say goes up first, so the sentiment bubbles keep clear of the lines. While a line is up or waiting, the
+  // bubbles follow on their own frames from the last drawn camera, so a still world needs no repaint to pace them.
+  let pending = 0, last: [SceneCamera, LabelInside | null | undefined, readonly Occupied[]] | null = null;
+  const updateBubbles = (camera: SceneCamera, inside: LabelInside | null | undefined, reserved: readonly Occupied[]): void => {
+    last = [camera, inside, reserved];
+    const speech = updateSpeech(camera, inside, reserved);
+    updateSentiments(camera, inside, speech.occupied, speech.speaking);
+    // Who talks now: their names light up and the rest dim; with the chat window open and no bubbles, a speaker with no
+    // name showing gets a dot over the head.
+    const named = markTalkers([cityLayer, namesLayer], speech.talking, toneOf);
+    const chatOpen = !bubblesShown(pane?.dataset["chatOpen"]);
+    updateDots(camera, inside, chatOpen ? new Set([...speech.talking].filter((id) => !named.has(id))) : new Set());
+    if (!pending && (hasSpeech() || !speechLayer.hidden) && typeof requestAnimationFrame !== "undefined") {
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        if (last && layer.isConnected) updateBubbles(...last);
+      });
+    }
+  };
   const labels = Array.from(city.regions?.values() || []).map(region => {
     const el = document.createElement("button");
     el.type = "button";
@@ -175,15 +209,14 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
     const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
     if (vitalsOnly) {
-      const afterVitals = updateVitals(camera, inside, lastOccupied);
-      updateSentiments(camera, inside, afterVitals);
+      updateBubbles(camera, inside, updateVitals(camera, inside, updateNames(camera, lastOccupied)));
       return lastOccupied;
     }
     if (previous !== key || !position) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
       position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints, landmarks: city.landmarks, terrainHeight: city.terrainHeight },
-        !city.regions && !local, sites, agentPose);
+        !city.regions && !local, sites, agentPose, crownOf);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;
     const occupied = cityLayer.hidden ? [...(reserved || [])] : position(camera, camera.w, camera.h, inside, away, reserved);
@@ -196,8 +229,7 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
       }
     }
     lastOccupied = occupied;
-    const afterVitals = updateVitals(camera, inside, occupied);
-    updateSentiments(camera, inside, afterVitals);
+    updateBubbles(camera, inside, updateVitals(camera, inside, updateNames(camera, occupied)));
     return occupied;
   };
 }
@@ -219,10 +251,14 @@ export interface DropTarget {
 
 export function bindStreetDrop(space: HTMLElement, project: Society,
   city: { buildings: ReadonlyMap<string, { unitSites: readonly { id: string; district?: string | undefined }[] }>; districts: ReadonlyMap<string, unknown> },
-  actions: DropActions, classic: boolean, context: (event: DragEvent) => DropTarget, signal: AbortSignal): void {
+  actions: DropActions, classic: boolean, context: (event: DragEvent) => DropTarget, signal: AbortSignal,
+  pointing?: (event: DragEvent) => void): void {
   const buildings = city.buildings, districtViews = city.districts;
   space.addEventListener("dragover", event => {
-    if (actions.drop && event.dataTransfer?.types.includes("application/x-noopolis")) event.preventDefault();
+    if (!actions.drop || !event.dataTransfer?.types.includes("application/x-noopolis")) return;
+    event.preventDefault();
+    // What a drop here lands in, named at the pointer.
+    pointing?.(event);
   }, { signal });
   space.addEventListener("drop", event => {
     const payload = event.dataTransfer?.getData("application/x-noopolis");
@@ -238,7 +274,8 @@ export function bindStreetDrop(space: HTMLElement, project: Society,
     if (payload.startsWith("preset:")) actions.dropPreset(payload.slice(7), parent === project.id ? null : parent);
     else if (payload.startsWith("asset:")) actions.dropAsset(payload.slice(6), entity);
     else if (payload.startsWith("skin:")) actions.dropSkin(payload.slice(5), group);
-    else actions.drop(payload, entity);
+    // A new group dropped on a building of the city's map that no place stands in moves into that building.
+    else actions.drop(payload, payload === "new-team" && /^map\/\d+$/.test(hit ?? "") ? hit ?? entity : entity);
   }, { signal });
 }
 
@@ -257,5 +294,4 @@ export function renderMembershipLinks(travel: HTMLElement, destinations: readonl
     return button;
   }));
   pane.append(travel);
-  drawIcons(travel);
 }

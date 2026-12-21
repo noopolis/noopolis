@@ -1,35 +1,42 @@
 // Each agent's mind, as its profile sets it, wakes when the session plays and holds still while it is paused.
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
-import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
-import { onMindEvent, ownRunModel, pauseProfileRun, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import type { Society } from "@noopolis/model";
+import { savedRunValue, putRunValue } from "../../simulation/live/index.ts";
+import { onMindEvent, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { rewound, applyMindEvent, mindRunKey, NO_MINDS, wakeWarning, type MindRun } from "./mind-run-state.ts";
 
-export interface MindLine { agent: string; text: string; kind: string }
-
-export interface MindRun {
-  /** "running" while minds are awake, "idle" otherwise; empty when no agent has a mind. */
-  phase: "" | "running" | "idle";
-  note: string;
-  lines: readonly MindLine[];
-}
-
-const quote = (text: string | undefined): string => "“" + (text ?? "") + "”";
+export type { MindLine, MindRun } from "./mind-run-state.ts";
 
 // The settings each project's minds run on, kept past a remount of the clock (a view switch, a panel opening), so
 // minds already awake go on instead of waking for the first time again.
 const awake = new Map<string, { key: string; stop?: ReturnType<typeof setTimeout> }>();
 
 /** Wakes the society's minds while `playing`. The city clock never waits for them. */
-export function useProfileMinds(project: Society, playing: boolean): MindRun {
-  const minded = project.people.filter((person) => person.mind);
-  // A model picked or set up in Settings > Providers, or a profile's voice, starting memory or networks changed
-  // while the session plays, wakes the minds again on it.
-  const narrator = useConfiguredModels()[0]?.ref ?? "";
-  const key = minded.length ? JSON.stringify([narrator, societyNetworks(project), minded.map((person) =>
-    [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", person.soul ?? "", person.seed ?? ""])]) : "";
+export function useProfileMinds(project: Society, playing: boolean, restored: boolean, tick?: number): MindRun {
+  const minded = project.people.filter(runsInWorld(project));
+  const key = mindRunKey(project, minded, useConfiguredModels()[0]?.ref ?? "");
   const projectRef = React.useRef(project);
   projectRef.current = project;
-  const [run, setRun] = React.useState<MindRun>({ phase: "", note: "", lines: [] });
+  const [run, setRun] = React.useState<MindRun>(NO_MINDS);
+  const tickRef = React.useRef(tick);
+  tickRef.current = tick;
+  const lastTick = React.useRef(-1);
+  React.useEffect(() => {
+    if (tick === undefined) return;
+    if (tick < lastTick.current) setRun(old => rewound(old, tick));
+    lastTick.current = tick;
+  }, [tick]);
+  React.useEffect(() => {
+    let open = true;
+    void savedRunValue<MindRun["lines"]>("mindFeed", project.id).then((lines) => {
+      if (open && lines?.length) setRun(old => ({ ...old, phase: old.phase || "idle", lines: [...lines, ...old.lines].slice(-30) }));
+    }).catch(() => {});
+    return () => { open = false; };
+  }, [project.id]);
+  React.useEffect(() => {
+    if (run.lines !== NO_MINDS.lines) void putRunValue("mindFeed", project.id, run.lines).catch(() => {});
+  }, [project.id, run.lines]);
   React.useEffect(() => {
     const id = project.id, current = awake.get(id);
     if (!key) {
@@ -37,35 +44,26 @@ export function useProfileMinds(project: Society, playing: boolean): MindRun {
       return;
     }
     if (current?.stop !== undefined) { clearTimeout(current.stop); delete current.stop; }
-    if (playing && current?.key !== key) {
-      const { started: count, missing } = startProfileRun(projectRef.current);
+    if ((playing || restored) && current?.key !== key) {
+      const { started: count, missing, quiet } = startProfileRun(projectRef.current, !playing);
       awake.set(id, { key });
-      const note = missing.length ? "No model for " + missing.join(", ") + ". Pick one in each agent's Mind tab." : count ? "started" : "";
-      setRun((old) => ({ ...old, phase: count ? "running" : "idle", note }));
+      const warning = wakeWarning(missing, quiet);
+      setRun((old) => ({ ...old, phase: count ? "running" : "idle", note: count ? "started" : "", warning }));
     } else if (current) {
       pauseProfileRun(id, !playing);
       if (current.key === key) setRun((old) => (old.phase ? old : { ...old, phase: "running" }));
     }
-  }, [key, playing]);
+  }, [key, playing, restored]);
   // Leaving the project stops its minds; a remount that follows at once keeps them.
   React.useEffect(() => () => {
     const current = awake.get(project.id);
     if (current) current.stop = setTimeout(() => { stopProfileRun(project.id); awake.delete(project.id); }, 0);
   }, [project.id]);
-  React.useEffect(() => {
-    const names = new Map(project.people.map((person) => [person.id, person.name]));
-    return onMindEvent((id, event) => {
-      if (id !== project.id) return;
-      if (event.kind === "state") {
-        setRun((old) => ({ ...old, phase: event.phase === "idle" ? "idle" : "running", note: event.note ?? old.note }));
-        return;
-      }
-      const who = names.get(event.agent ?? "") ?? event.agent ?? "";
-      const text = event.kind === "voice" ? quote(event.text)
-        : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
-          : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
-      setRun((old) => ({ ...old, lines: [...old.lines, { agent: who, text, kind: event.kind }].slice(-30) }));
-    });
-  }, [project.id, project.people]);
-  return key ? run : { phase: "", note: "", lines: [] };
+  React.useEffect(() => onMindEvent((id, event) => {
+    if (id !== project.id) return;
+    // People are looked up as each line arrives: one added or renamed since the minds woke is named, never its id.
+    const nameOf = (agent: string): string => projectRef.current.people.find((person) => person.id === agent)?.name ?? agent;
+    setRun((old) => applyMindEvent(old, event, nameOf, tickRef.current));
+  }), [project.id]);
+  return key ? run : NO_MINDS;
 }

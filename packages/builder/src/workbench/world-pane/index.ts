@@ -3,4 +3,8 @@
 export { WorldPane, type WorldMount, type WorldPaneProps } from "./WorldPane.tsx";
 export { renderWorldPane, WorldMarkup, type WorldMarkupProps } from "./WorldMarkup.tsx";
 export type { WorldGraph } from "./world-graph.ts";
+export { WorldToolsDock, type WorldToolsDockProps } from "./WorldToolsDock.tsx";
 export { WorldBuilderDrawer, WorldBuilderToggle, type PersistDraft } from "./WorldBuilder.tsx";
+// What a run measured, as plain numbers: per branch of a what-if, and how far a scheduled bulletin spread.
+export { summarizeRun, type RunMeasures } from "../shared/index.ts";
+export { messageSpread, type BulletinSpread, type LedgerEvent, type SpreadReport } from "../shared/index.ts";

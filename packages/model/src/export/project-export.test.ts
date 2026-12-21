@@ -65,3 +65,36 @@ test("saved simulations open with every person mechanical; organizations keep th
   org.rootGroupId = org.teams.find((t) => t.parentId === null)?.id;
   assert.equal(agentBody(org, org.people[0]!), "llm");
 });
+
+test("a group nobody is in stays a place in the world and never stops the export", () => {
+  const society = ward();
+  society.teams.push({ ...society.teams[0]!, id: "jordaan-cafe", name: "Jordaan Cafe", parentId: null, leadId: null, mode: "swarm" });
+  society.teams.push({ ...society.teams[0]!, id: "cafe-staff", name: "Cafe staff", parentId: "jordaan-cafe", leadId: null, mode: "hierarchical" });
+  let seen: Society | undefined;
+  const files = compileBrowserSession(society, (design) => { seen = design; return preview(); });
+  assert.ok(files.Spawnfile, "the organization compiles");
+  assert.ok(!Object.keys(files).some((path) => path.includes("jordaan-cafe") || path.includes("cafe-staff")), "the empty groups are not agent teams");
+  assert.ok(seen?.teams.some((team) => team.id === "jordaan-cafe"), "the live world still sees the cafe as a place");
+  assert.doesNotThrow(() => compileProject(society, preview));
+});
+
+test("a design saved with an older runtime or engine still loads, and Daimon's engine follows the agent's model", () => {
+  const model = (provider: string) => ({ model: { primary: { provider, name: "m" } } });
+  const saved = ward();
+  saved.people = saved.people.map((person, index) => ({
+    ...person, mind: { body: "llm" },
+    ...[
+      { runtime: { name: "daimon", options: { engine: "grok" } }, execution: model("openai") },
+      { runtime: "daimon", execution: model("xai") },
+      { runtime: "openclaw", execution: model("google") },
+    ][index],
+  }));
+  const society = validateSociety(saved);
+  const files = compileProject(society, preview);
+  assert.deepEqual(agents(files).map((path) => runtimeOf(files, path)),
+    ["daimon", { name: "daimon", options: { engine: "grok" } }, "openclaw"]);
+  const google = society.people[0];
+  assert.ok(google);
+  google.execution = model("google");
+  assert.deepEqual(runtimeOf(compileProject(society, preview), "agents/ada/Spawnfile"), { name: "daimon", options: { engine: "agy" } });
+});

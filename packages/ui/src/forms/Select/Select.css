@@ -1,0 +1,38 @@
+/* The one select look, matching the Dropdown trigger. Every native select in the app gets it, so forms keep their
+   native value, keyboard and tests. Where the browser lets a page style the open list (appearance: base-select),
+   the list matches the Dropdown menu too. */
+select {
+  width: auto; min-width: 0; min-height: var(--control-md); padding: 0 var(--space-8) 0 var(--space-3);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-sm);
+  background-color: var(--surface-base);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-faint) 50%), linear-gradient(135deg, var(--text-faint) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  color: var(--text-strong); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.3;
+  appearance: none; cursor: pointer; transition: border-color .12s, background-color .12s;
+}
+select:hover { border-color: var(--line-control); background-color: var(--surface-raised); }
+select:disabled { opacity: .48; cursor: not-allowed; }
+.field select { width: 100%; }
+
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: var(--space-2); background-image: none; padding-right: var(--space-3); }
+  select::picker-icon {
+    content: ""; width: 12px; height: 12px; margin-left: auto; background: var(--text-faint);
+    mask: var(--icon-chevron-down) center / contain no-repeat; transition: rotate .14s;
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  select:open { border-color: var(--line-control); background-color: var(--surface-raised); }
+  ::picker(select) {
+    margin-block: 6px; padding: var(--space-1); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-md);
+    background: var(--surface-panel); box-shadow: var(--shadow-lg); color: var(--text-strong);
+  }
+  select option {
+    display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-sm); padding: 0 var(--space-3);
+    border-radius: var(--radius-xs); font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer;
+  }
+  select option:hover, select option:focus-visible { background: var(--surface-hover); outline: none; }
+  select option:checked { background: var(--soft); }
+  select option::checkmark { order: 1; margin-left: auto; color: var(--brand); }
+  select optgroup { color: var(--text-faint); font-size: var(--text-sm); }
+}

@@ -63,3 +63,14 @@ test("the eye camera matches WebGL and places nearer bodies larger on screen", (
   assert.ok(camera.depth(...close) < camera.depth(...far));
   assert.equal(view.project([15, 2, 21]).depth, -Infinity);
 });
+
+test("a shallow pan keeps the regional ground registered with the city", () => {
+  const v = { ...view(.73, .14), ox: -890, oy: 530, scale: 2 };
+  const city = new AxisCamera(), region = new AxisCamera();
+  city.set(v, 1200);
+  region.setHorizon(v, 106000);
+  for (const point of [[467, 10, 430], [-397, 0, -264], [322, 85, 310]] as const) {
+    const [x, y, z] = point;
+    assert.deepEqual(region.toScreen(x, y, z), city.toScreen(x, y, z));
+  }
+});

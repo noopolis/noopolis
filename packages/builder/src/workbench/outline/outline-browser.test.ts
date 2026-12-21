@@ -1,3 +1,4 @@
+import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { test, type TestContext } from "vitest";
@@ -6,6 +7,7 @@ import { emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { distFile } from "../../../scripts/dist-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
 async function open(t: TestContext, project: Society): Promise<Page> {
@@ -15,7 +17,7 @@ async function open(t: TestContext, project: Society): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   t.onTestFinished(() => assert.deepEqual(errors, []));
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id, import.meta.url);
+  const url = new URL("?page=canvas&project=" + project.id, distFile("offline.html"));
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   return page;
 }
@@ -36,7 +38,8 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   const world = page.locator('.orbit-pane[data-skin="metropolis"][data-live-tick="0"]');
   await world.waitFor();
   await capture(page, "outline-before");
-  await page.getByRole("button", { name: "Show project outline" }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project outline/ }).click();
   const outline = page.getByRole("complementary", { name: "Project outline" });
   await outline.waitFor();
   assert.equal(await outline.getAttribute("data-skin"), "metropolis");
@@ -80,8 +83,13 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   assert.equal(dressed.behavior, "behavior/historical-rome");
 
   // Remove after an in-panel confirmation that says what happens to the people working there, then undo.
-  const heading = page.locator('[data-pane="world"] .canvas-heading + p, [data-pane="world"] header p').first();
-  const beforeBuildings = Number((await heading.innerText()).match(/(\d+) buildings/)?.[1] ?? 0);
+  const academyInWorld = async (): Promise<number> => {
+    const finder = await openPlaceFinder(page);
+    const count = await finder.locator('[role="option"][data-place-id="north-school"]').count();
+    await finder.getByRole("button", { name: "Close finder" }).click();
+    return count;
+  };
+  assert.equal(await academyInWorld(), 1);
   await outline.getByRole("button", { name: "Remove North Academy" }).click();
   const confirm = outline.getByRole("group", { name: "Remove North Academy" });
   assert.match(await confirm.innerText(), /residents who work there keep their homes and lose this workplace/);
@@ -94,12 +102,12 @@ test("the outline shows the skin, behavior and contents, and selects, renames, s
   assert.equal(without.teams.some((team) => team.id === "north-school"), false);
   assert.equal(without.people.some((person) => person.teamIds.includes("north-school")), false);
   await page.locator('.orbit-pane[data-skin="rome"][data-live-tick="0"]').waitFor();
-  assert.match(await heading.innerText(), new RegExp(`${beforeBuildings - 1} buildings`), "the live world drops the building");
+  assert.equal(await academyInWorld(), 0, "the live world drops the building");
   await capture(page, "outline-removed");
   await outline.getByRole("button", { name: "Undo" }).click();
   await outline.getByText("North Academy is back in the simulation.").waitFor();
   await row("North Academy").waitFor();
   assert.equal(await count("organization"), String(orgCount));
   assert.deepEqual(await saved(page), dressed);
-  assert.match(await heading.innerText(), new RegExp(`${beforeBuildings} buildings`));
+  assert.equal(await academyInWorld(), 1, "undo returns the building to the live world");
 });

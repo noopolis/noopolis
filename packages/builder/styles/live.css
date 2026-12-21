@@ -11,7 +11,7 @@
 .live-strip button:hover, .live-strip button[aria-expanded="true"], .live-transport button:hover { background: var(--soft-hover); }
 /* The loading line under the strip: what is still on its way, and a thin bar of the finished steps. One width for
    every label, so a new step never resizes it. */
-.load-progress { position: absolute; top: calc(100% + 4px); right: 0; display: grid; gap: 3px; justify-items: end; width: 13em; box-sizing: border-box; overflow: hidden; padding: 3px var(--space-2) 4px; border-radius: var(--radius-sm); background: var(--glass); font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; pointer-events: none; }
+.load-progress { position: absolute; top: calc(100% + 4px); right: 0; display: grid; gap: 3px; justify-items: end; width: 13em; box-sizing: border-box; overflow: hidden; padding: 3px var(--space-2) 4px; border-radius: var(--radius-sm); background: var(--glass); font-size: var(--text-sm); color: var(--ink-dim); white-space: nowrap; pointer-events: none; }
 .load-progress span { justify-self: stretch; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .load-progress progress { appearance: none; width: 100%; height: 2px; border: 0; border-radius: 1px; background: var(--soft); overflow: hidden; }
 .load-progress progress::-webkit-progress-bar { background: var(--soft); }
@@ -24,20 +24,22 @@
 .live-transport, .live-fields { display: flex; align-items: center; gap: var(--space-2); }
 .live-form p, .live-form small { color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .live-form p { margin: var(--space-2) 0; overflow-wrap: anywhere; }
-.live-form label:not(.ui-switch-row) { display: grid; gap: var(--space-1); min-width: 0; color: var(--ink-soft); font-weight: var(--weight-medium); }
+.live-form label:not(.ui-switch-row, .service-choice) { display: grid; gap: var(--space-1); min-width: 0; color: var(--ink-soft); font-weight: var(--weight-medium); }
 .live-settings { display: grid; gap: var(--space-3); }
 .live-log.mind-run-log { margin: 0; border: 0; display: grid; }
 .live-log.mind-run-log:has(li) { border: 1px solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel); max-height: 220px; overflow-y: auto; }
-.live-log.mind-run-log li { display: grid; grid-template-columns: minmax(64px, 30%) minmax(0, 1fr); gap: var(--space-2); padding: 6px var(--space-3); border-bottom: 0; }
+.live-log.mind-run-log li { display: grid; grid-template-columns: auto minmax(64px, 28%) minmax(0, 1fr); gap: var(--space-2); padding: 6px var(--space-3); border-bottom: 0; }
 .live-log.mind-run-log li + li { border-top: 1px solid var(--line-subtle); }
 .live-log.mind-run-log li b { color: var(--text-strong); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-log.mind-run-log li p { margin: 0; color: var(--text-muted); min-width: 0; font-size: var(--text-sm); }
 .public-transport-settings { display: grid; gap: var(--space-2); margin: 0; min-width: 0; padding: var(--space-3); border: 1px solid var(--glass-line); border-radius: var(--radius-md); background: var(--soft); }
-.public-transport-settings legend { padding-inline: var(--space-1); color: var(--ink-strong); font-weight: var(--weight-strong); }
+.public-transport-settings > h4 { margin: 0; padding: 0; color: var(--ink-strong); font-size: var(--text-md); font-weight: var(--weight-strong); }
 .live-settings details label { margin-top: var(--space-2); }
+.live-settings .live-check { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); }
+.live-settings .live-check small { grid-column: 2; }
 .live-form details summary { cursor: pointer; }
 .live-form :is(input:not([type="checkbox"]), select, textarea), .live-transport button { color: var(--ink-strong); background: var(--well); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); min-height: 32px; box-sizing: border-box; padding: 0 var(--space-2); min-width: 0; width: 100%; font: inherit; font-weight: var(--weight-regular); }
-.live-form input[type="checkbox"] { accent-color: var(--live-progress-fill); }
+.live-form .ds-number { min-height: 32px; border-color: var(--glass-line); background: var(--well); }
 .live-fields > * { flex: 1; }
 .live-transport { justify-content: space-between; flex-wrap: wrap; }
 .live-transport button { width: auto; }

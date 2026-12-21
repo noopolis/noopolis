@@ -165,9 +165,9 @@ function addMunicipalCouncil(project: Society, quarter: QuarterSpec): void {
       ],
     },
     agenda: [
-      { kind: "enact", id: "park-care", tick: 24, by: mayor, rule: { id: "park-care", title: "Keep parks clean", attributes: [],
+      { kind: "enact", id: "park-care", day: 0, time: "07:32", by: mayor, rule: { id: "park-care", title: "Keep parks clean", attributes: [],
         deontic: "must-not", aim: "leave litter in public parks", conditions: "at any time", orElse: "a fine" } },
-      { kind: "report", id: "cycle-lane-report", tick: 48, by: officer, ruleId: "cycle-lane-clearance",
+      { kind: "report", id: "cycle-lane-report", day: 0, time: "07:34", by: officer, ruleId: "cycle-lane-clearance",
         ...(subject ? { subject } : {}), note: "A delivery van blocked the marked cycle lane." },
     ],
   };

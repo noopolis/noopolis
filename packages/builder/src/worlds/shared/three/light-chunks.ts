@@ -18,6 +18,18 @@ uniform highp float lightOn;
 uniform highp float lightFloor;
 uniform highp vec2 lightSources;
 uniform vec3 lightAccent;
+uniform highp vec4 beacons[4];
+vec3 barLight(highp vec3 p,highp vec4 b,vec3 tint){
+  highp vec3 d=p-b.xyz;
+  float f=max(0.,1.-dot(d,d)*b.w);
+  return tint*f*f*.66;
+}
+vec3 responseLight(highp vec3 p){
+  if(beacons[0].w==0.)return vec3(0.);
+  vec3 spill=barLight(p,beacons[0],beacons[1].rgb);
+  if(beacons[2].w>0.)spill+=barLight(p,beacons[2],beacons[3].rgb);
+  return spill;
+}
 const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
 // The lamp and signature accent light at a point: x, z place it on the map, y over the ground fades it.
 vec2 lightAt(highp vec3 p){
@@ -32,6 +44,8 @@ vec2 sourcesAt(highp vec2 p){
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
 }
-// The light a surface of albedo 1 takes from a sample.
-vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+lightAccent*l.y*.85;}`;
+// The light a surface of albedo 1 takes from a sample: the street lamps' and the accent windows' (a red-light window's
+// glow on the street).
+vec3 accentLight(vec2 l){return lightAccent*l.y*.85;}
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+accentLight(l);}`;
 }

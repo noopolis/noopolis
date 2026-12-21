@@ -3,25 +3,31 @@
 // furnished by what it is. Homes get flats, shops a shop floor with stock rooms above, offices offices, churches one
 // tall nave, houseboats one small cabin floor, works a workshop or stores, stations a concourse (Centraal Station
 // also its platform level). No one lives there: a visit is a view only and never reaches the simulation.
+import { cabinFloor } from "./city-canal-level.ts";
 import {
   citySolids, inFootprint, ringArea, footprintGrid, planFootprint, storeysOf, frameBox,
 } from "../../../shared/layout/index.ts";
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
-import { homePlan } from "./city-map-homes.ts";
+import { CITY_UNIT } from "@noopolis/model";
+import { buenosAiresHouseTitle } from "./buenos-aires-homes.ts";
+import { homePlan, typologyOf } from "./city-map-homes.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./city-map-pick.ts";
-import { drawMapBuilding, eaveOf } from "./city-map-places.ts";
-import { mapLandmark, type MapLandmark } from "./city-map-landmarks.ts";
+import { drawMapBuilding, eaveOf, windowColumns } from "./city-map-places.ts";
+import { landmarkFootprint } from "./city-landmark-types.ts";
+import { landmarkRings, mapLandmark, type MapLandmark } from "./city-map-landmarks.ts";
 import { drawParts, partEave, standsOn } from "./city-map-parts.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { room, spareRoom } from "./city-map-rooms.ts";
+import { isRomanCity, romanBuildingTitle, romanPlanOf } from "./roman-map-visit.ts";
 import { grandStation, stationFixtures } from "./city-map-station.ts";
 import { buildUndergroundStationVisit, findUndergroundStation, parseUndergroundStationId } from "./city-map-underground.ts";
 import { cityById } from "./city-registry.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
+import { pompeiiSacredTitle } from "./pompeii-sacred-titles.ts";
 
 const PREFIX = "map/", BASE = .34;
 
@@ -57,15 +63,16 @@ export function mapVisits(map: CityMap, skip: ReadonlySet<number>, paint: ShellP
     const b = map.buildings[mapBuildingIndex(id) ?? -1];
     return b?.partOf !== undefined ? map.buildings[b.partOf] : b;
   };
+  const ringsOf = (b: MapBuilding): readonly (readonly Point2[])[] => mapLandmark(map, b)?.rings?.(map, b) ?? b.rings;
   return {
     pick(origin, toward) {
-      const b = pickMapBuilding(map, origin, toward, ruled);
+      const b = pickMapBuilding(map, origin, toward, ruled, ringsOf);
       return b ? mapBuildingId(b.partOf ?? b.index) : null;
     },
     title: (id) => {
       if (parseUndergroundStationId(id)) return findUndergroundStation(map.city, { stationId: id })?.name;
       const b = whole(id);
-      return b && nameOf(map, b);
+      return b && mapBuildingTitle(map, b);
     },
     open: (id) => {
       if (parseUndergroundStationId(id)) {
@@ -83,11 +90,24 @@ const plainPaint: ShellPaint = (b) => [b.use === "church" ? "#5b3a32" : "#7a3529
 const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
   b.parts?.length ? b.parts.map((index) => map.buildings[index]!).filter(Boolean) : [b];
 
-function nameOf(map: CityMap, b: MapBuilding): string {
+const isBuenosAires = (cityId: string): boolean => cityId === "buenos-aires" || cityId === "buenos-aires-almagro";
+
+/** What a map building is called: its mapped name, else its local kind ("Canal house", "Casa chorizo", "Shop"). */
+export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
+  const disputed = pompeiiSacredTitle(map, b);
+  if (disputed) return disputed;
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
+  if (isRomanCity(map.city)) return romanBuildingTitle(map.city, b, area);
   switch (b.use) {
-    case "house": return map.city === "florence" ? (area < 40 ? "Casa a schiera" : "Palazzo") : area < 40 ? "Canal house" : "Apartment block";
+    case "house":
+      if (map.city === "florence") return area < 40 ? "Casa a schiera" : "Palazzo";
+      if (isBuenosAires(map.city)) {
+        const typology = typologyOf(cityById(map.city), b);
+        return buenosAiresHouseTitle(typology?.id, area, (b.top - b.base) * CITY_UNIT);
+      }
+      if (map.city === "amsterdam") return area < 40 ? "Canal house" : "Apartment block";
+      return area < 40 ? "Townhouse" : "Apartment block";
     case "shop": return "Shop";
     case "church": return "Church";
     case "civic": return "Office building";
@@ -100,19 +120,21 @@ function nameOf(map: CityMap, b: MapBuilding): string {
 
 // One flat a floor, or the start of one on a small floor: living room, kitchen, bedroom and bathroom in turn. The
 // footprint fills the rest of each floor with more (city-map-rooms.ts).
-const flats = (count: number): StreetRoom[] => Array.from({ length: count }, (_, i) => spareRoom("house", "house", 0, i));
+const flats = (count: number, cityId: string): StreetRoom[] => isBuenosAires(cityId)
+  ? [room("living", "Living comedor"), room("kitchen", "Cocina"), room("bedroom", "Dormitorio"), room("bath", "Baño")].slice(0, count)
+  : Array.from({ length: count }, (_, i) => spareRoom("house", "house", 0, i));
 
 interface Plan { floors: StreetRoom[][]; storeys?: number; rows?: 1 | 2; eave?: number; fill?: boolean; what: string }
 
 // The floors a building gets for what it is: the rooms it must have, in order; the footprint fills each floor out.
-function planOf(b: MapBuilding, storeys: number, area: number): Plan {
+function planOf(b: MapBuilding, storeys: number, area: number, cityId: string): Plan {
   const perFloor = area < 10 ? 2 : area < 25 ? 3 : 4;
   const each = (make: (floor: number) => StreetRoom[]): StreetRoom[][] => Array.from({ length: storeys }, (_, floor) => make(floor));
   switch (b.use) {
-    case "house": return { floors: each(() => flats(perFloor)), what: "Flats" };
+    case "house": return { floors: each(() => flats(perFloor, cityId)), what: isBuenosAires(cityId) ? "Porteño flats" : "Flats" };
     case "shop": return {
       floors: each((floor) => floor === 0 ? [room("shop-floor", "Shop", 3), room("storage", "Stock room")]
-        : floor === 1 ? [room("storage", "Stock room")] : flats(perFloor)),
+        : floor === 1 ? [room("storage", "Stock room")] : flats(perFloor, cityId)),
       what: "A shop with stock rooms above",
     };
     case "civic": return {
@@ -161,18 +183,19 @@ function streetDoor(map: CityMap, b: MapBuilding, pieces: readonly MapBuilding[]
 // A great landmark opened: its own exterior as the shell, its own program inside.
 function landmarkVisit(map: CityMap, b: MapBuilding, landmark: MapLandmark, door: Point2, floor: number, name: string): MapVisit {
   const id = mapBuildingId(b.index), own = landmark.plan(map, b, []), kind = b.use === "house" ? "house" : "office";
-  const footprint = planFootprint({ rings: b.rings, door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, floors: own.floors,
-    spare: own.spare, storeys: own.storeys, rows: 2, ...(own.fill !== undefined && { fill: own.fill }),
-    axis: own.axis, hall: own.hall, fixtures: own.fixtures,
-    ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
-    ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }) });
+  const cityArchitecture = isRomanCity(map.city) ? "roman" : undefined;
+  const rings = landmarkRings(map, b, landmark);
+  const visitDoor = rings === b.rings || !rings[0]?.length ? door : nearestOnRing(door, rings[0]).at;
+  const footprint = planFootprint({ rings, door: visitDoor, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
+    ...landmarkFootprint(own) });
   const shell = citySolids();
   shell.tag(id);
   const top = landmark.draw(shell, map, b), { frame } = footprint, [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
   const building: StreetBuilding = {
     id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
+    ...(cityArchitecture && { cityArchitecture }),
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
-    entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: own.what, finish: own.finish,
+    entrance: [visitDoor[0], WALK_Y, visitDoor[1]], anchor: [x, top + .4, z], unitSites: [], visit: own.what, finish: own.finish,
   };
   return { building, shell };
 }
@@ -181,22 +204,30 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return undefined;
   const id = mapBuildingId(b.index), pieces = piecesOf(map, b), area = ringArea(outer);
-  const top = b.use === "houseboat" ? prismOf(b)[1] : Math.max(...pieces.map((piece) => piece.top));
-  const floor = b.use === "houseboat" ? prismOf(b)[0] + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
+  const top = b.use === "houseboat" ? prismOf(b, map.city)[1] : Math.max(...pieces.map((piece) => piece.top));
+  const floor = b.use === "houseboat" ? cabinFloor(map.city) + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
   // Storeys fill the parts on the ground up to their eaves; a lantern or spire on the roof adds none.
   const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
   const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map((piece) => eaveOf(piece, map.city)));
   const city = cityById(map.city);
   const door = grandStation(b) ? nearestOnRing(city.arrival, outer).at : streetDoor(map, b, pieces), kind = b.use === "house" || b.use === "houseboat" ? "house" : "office";
   const landmark = mapLandmark(map, b);
-  if (landmark) return landmarkVisit(map, b, landmark, door, floor, nameOf(map, b));
+  if (landmark) return landmarkVisit(map, b, landmark, door, floor, mapBuildingTitle(map, b));
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
-  const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE })) : undefined;
-  const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
+  const roman = isRomanCity(map.city);
+  const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
+  const fallbackType = b.use === "house" ? typologyOf(city, b)?.id : undefined;
+  const romanPlan = !home && roman ? romanPlanOf(b, storeysOf(floor, eave), area, map) : undefined;
+  const plan: Plan = home ?? romanPlan ?? planOf(b, storeysOf(floor, eave), area, map.city);
+  const finish = romanPlan?.finish ?? homeFinish(home?.type ?? fallbackType ?? "");
+  const visitFixtures = home?.fixtures ?? romanPlan?.fixtures;
   const footprint = planFootprint({
-    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, floors: plan.floors,
-    spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
+    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
+    spare: home?.spare ?? romanPlan?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
+    ...(romanPlan?.openFloors && { openFloors: romanPlan.openFloors }),
+    ...(romanPlan?.noStubs && { noStubs: true }),
+    ...(visitFixtures && { fixtures: visitFixtures }), ...(home && { windows: windowColumns(map, b) }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);
@@ -208,9 +239,10 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   if (b.parts?.length) drawParts(shell, b, pieces.filter((piece) => !piece.shed), roofline + .1, paint);
   else drawMapBuilding(shell, { ...b, top: b.use === "houseboat" ? top : raised(b) }, ...paint(b), map.city);
   const [l, r, n, f] = frameBox(frame), x = (l + r) / 2, z = (n + f) / 2;
-  const name = nameOf(map, b);
+  const name = mapBuildingTitle(map, b);
   const building: StreetBuilding = {
     id, name, kind, use: b.use, members: [], plan: { floors: footprint.floors }, frame, district: "", x, z, side: 1, childSkin: null,
+    ...(roman && { cityArchitecture: "roman" }),
     shell: { width: r - l, depth: f - n, base: floor, height: Math.max(1, top - floor), first: 0, end: 0 },
     entrance: [door[0], WALK_Y, door[1]], anchor: [x, top + .4, z], unitSites: [], visit: plan.what,
     ...(finish && { finish }),

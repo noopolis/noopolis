@@ -2,7 +2,7 @@
 import * as React from "react";
 import type { Person, Society, Team } from "@noopolis/model";
 import { coverKind, libraryDesign, presetCoverId, type LibraryItem } from "../../simulation/catalog/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { Portrait, WorldCover } from "../shared/index.ts";
 
 const isPerson = (node: Team | Person): node is Person => "teamIds" in node;

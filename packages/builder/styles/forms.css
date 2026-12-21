@@ -73,7 +73,7 @@ dialog .app-settings-form {
 }
 .form-head-sub {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-muted);
   line-height: 1.25;
 }
@@ -104,12 +104,11 @@ dialog .app-settings-form {
 .field > span,
 fieldset legend,
 summary {
-  font-size: var(--text-label);
-  font-weight: 620;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--forms-span-ink);
 }
 .field input,
-.field select,
 .field textarea {
   width: 100%;
   color: var(--ink);
@@ -125,30 +124,36 @@ summary {
   padding: 0 var(--space-8) 0 var(--space-3);
 }
 .field textarea {
-  resize: vertical;
   min-height: 54px;
 }
+.field .ds-number { border-color: var(--forms-input-line); background: var(--surface-chrome); }
+/* A group of fields reads as a plain section: its legend is the heading, with no box around it. */
 .form-body fieldset {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 8px;
+  border: 0;
+  padding: 0;
   margin: 0 0 13px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
+/* A yes or no choice reads like a ToggleSwitch row: the words, then the toggle. */
 .form-body label.choice {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 4px;
-  font-size: var(--text-label);
-  background: var(--surface-hover);
-  padding: 3px 6px;
-  border-radius: 4px;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  font-size: var(--text-md);
+  cursor: pointer;
 }
 .name-suggestion {
   color: var(--brand);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   padding: 2px 6px;
   border-radius: var(--radius-xs);
@@ -164,7 +169,7 @@ summary {
   gap: 10px;
   margin-bottom: 13px;
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .form-robot .avatar {
   width: 48px;
@@ -211,14 +216,14 @@ summary {
 .form-error,
 .form-foot .danger {
   color: var(--forms-form-error-ink);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .danger {
   margin-right: auto;
 }
 .form-note,
 .form-body > p {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
   line-height: 1.45;
   margin: 0 0 12px;
@@ -252,5 +257,48 @@ summary {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* A message that offers Undo takes clicks and keeps its button beside the text. */
+#toast.has-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-2);
+}
+#toast.has-undo.show { pointer-events: auto; }
+.toast-undo { flex: none; font-weight: var(--weight-strong); }
 /* Over a world, the camera, view and playback docks hold the bottom edge; a message rises above them. */
 body:has(.orbit-pane) #toast { bottom: 96px; }
+
+/* The group type as big buttons, and the searchable building list (workbench/shared/BuildingPicker.tsx). */
+.group-types { margin-top: var(--space-1); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-body fieldset > legend { padding: 0; margin-bottom: 5px; }
+.form-body .group-place { display: grid; gap: var(--space-2); }
+.group-place .form-note { margin: 0; }
+.building-picker { display: grid; gap: var(--space-2); }
+.building-search, .building-near { margin-bottom: 0; }
+.building-list {
+  display: grid;
+  max-height: 15rem;
+  overflow: auto;
+  border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  scrollbar-width: thin;
+}
+.building-list > .form-note { padding: var(--space-2) var(--space-3); }
+.building-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--line-subtle);
+  cursor: pointer;
+}
+.building-option:last-child { border-bottom: 0; }
+.building-option:hover { background: var(--soft); }
+.building-option:has(input:checked) { background: var(--brand-soft); }
+.building-option input { accent-color: var(--brand); }
+.building-option > span { display: grid; gap: 2px; min-width: 0; }
+.building-option b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); overflow-wrap: anywhere; }
+.building-option small { font-size: var(--text-sm); color: var(--text-muted); }

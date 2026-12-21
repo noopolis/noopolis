@@ -1,6 +1,6 @@
 # Berlin Real-City Fidelity Checklist Status
 
-Adapted from `docs/city-fidelity.md`.
+Adapted from [City fidelity](../../city-fidelity.md).
 Items below distinguish what this **research pack covers** (`[x]` researched / specified) from what **remains for the build, calibration, and verification stages** (`[ ]`), plus explicit open gaps.
 
 ## 1. Map, baked once

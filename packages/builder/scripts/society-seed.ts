@@ -13,6 +13,12 @@ export interface SeedMarks {
 
 /** Plants the agent's starting memory unless that same text was planted before; returns how many memories it added. */
 export async function plantSeed(mind: SocietyModule, agentId: string, seed: string, marks: SeedMarks): Promise<number> {
+  // Profile edits can start another mind run while the first one is still planting.
+  const plant = (): Promise<number> => plantMissing(mind, agentId, seed, marks);
+  return globalThis.navigator?.locks ? navigator.locks.request("noopolis-seed:" + agentId, plant) : plant();
+}
+
+async function plantMissing(mind: SocietyModule, agentId: string, seed: string, marks: SeedMarks): Promise<number> {
   if ((await marks.get(agentId)) === seed) return 0;
   const known = new Set((await listMemories(mind, agentId)).map((memory) => memory.text.trim()));
   const fresh = memoryEntries(seed).filter((entry) => !known.has(entry));

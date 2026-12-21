@@ -72,3 +72,11 @@ test("setAgentModel handles local Ollama endpoints cleanly", () => {
     endpoint: { compatibility: "openai", base_url: "http://host.docker.internal:11434/v1" },
   });
 });
+
+test("setAgentModel refuses a Spawnfile endpoint provider without its endpoint", () => {
+  const person = structuredClone(demo().people[0]!);
+  assert.throws(() => setAgentModel(person, { provider: "local", name: "qwen3:4b" }), /local models must declare endpoint/);
+  assert.throws(() => setAgentModel(person, { provider: "custom", name: "qwen3:4b" }), /custom models must declare endpoint/);
+  setAgentModel(person, { provider: "local", name: "qwen3:4b", endpoint: { compatibility: "openai", base_url: "http://localhost:11434/v1" } });
+  assert.equal(readAgentModel(person)?.provider, "local");
+});

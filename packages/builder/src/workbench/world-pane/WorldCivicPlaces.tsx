@@ -1,4 +1,5 @@
 // The World builder's civic places: a city hall, courthouse, temple and the rest, named in the project's skin.
+import { Card } from "@noopolis/ui/react";
 import * as React from "react";
 import { civicPlaceKindIds, civicPlaces, type CivicPlaceKind } from "@noopolis/model";
 
@@ -21,7 +22,7 @@ export function WorldCivicPlaces({ names, chosen, onToggle }: WorldCivicPlacesPr
           const { hours, staff } = civicPlaces[kind];
           const name = names[kind] ?? civicPlaces[kind].label;
           return (
-            <div className="wb-option-card" key={kind}>
+            <Card key={kind}><div className="wb-option-body">
               <label className="wb-check-row">
                 <input
                   type="checkbox"
@@ -31,7 +32,7 @@ export function WorldCivicPlaces({ names, chosen, onToggle }: WorldCivicPlacesPr
                 <span>{"Place a " + name.toLowerCase()}</span>
               </label>
               <small>{"Open " + hours.join(" to ") + ", staffed by a " + staff.toLowerCase() + "."}</small>
-            </div>
+            </div></Card>
           );
         })}
       </div>

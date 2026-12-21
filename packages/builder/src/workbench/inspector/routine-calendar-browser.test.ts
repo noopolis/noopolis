@@ -59,8 +59,8 @@ test("agent Routine tab shows Day timeline, switches Day/Month, passes axe and n
   await page.getByRole("button", { name: "Inspect Kemal Yilmaz" }).click();
   await page.locator('#inspector[data-entity="kemal-yilmaz"]').waitFor();
 
-  // Switch to Routine tab: Day view is the default.
-  await page.locator('#inspector button[data-action="tab"][data-id="routine"]').click();
+  // Open Routine sub-sheet from the V33 Person sheet: Day view is the default.
+  await page.locator('#inspector button[data-action="tab"][data-id="routine"]').first().click();
   await page.locator('.routine-panel[data-view="day"]').waitFor();
   await page.locator(".routine-live-card").waitFor();
   await page.locator(".routine-now-line").waitFor();

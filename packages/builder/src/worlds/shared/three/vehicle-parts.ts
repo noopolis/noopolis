@@ -2,6 +2,8 @@
 // of travel, +Y up; every dimension is in the city's model metres.
 import type { Material, MeshSink } from "./city-mesh.ts";
 import type { Point } from "../layout/index.ts";
+import { bodyMesh, bodyModels } from "./body-models.ts";
+import { drawMount } from "./body-glb-pets.ts";
 
 export type Pair = readonly [number, number];
 export const glass = "#385b64", tyres = "#34413f", chrome = "#b9cbc0", cream = "#f3e4be";
@@ -13,8 +15,30 @@ export function strip(m: MeshSink, a: readonly Point[], b: readonly Point[], i: 
   if (a0 && a1 && b1 && b0) m.face([a0, a1, b1, b0], color, light);
 }
 
+// One wheel as a model draws it: its axle's place, size and kind.
+export interface WheelSpec { x: number; y: number; z: number; radius: number; depth: number; open: boolean; wood: boolean; solid: boolean }
+
+// While a model is built with its wheels listed, each wheel lands here; `apart` leaves them out of the model itself.
+let listed: { wheels: WheelSpec[]; apart: boolean } | null = null;
+
+/** Builds a model while listing its wheels; with `apart` the model is drawn without them (traffic-rig.ts turns them). */
+export function listingWheels(build: () => void, apart: boolean): WheelSpec[] {
+  const outer = listed;
+  listed = { wheels: [], apart };
+  try {
+    build();
+    return listed.wheels;
+  } finally {
+    listed = outer;
+  }
+}
+
 // `open` draws spokes instead of a hub; `wood` paints the tyre and spokes timber; `solid` is a plank disc.
 export function wheel(m: MeshSink, x: number, y: number, z: number, radius: number, depth: number, open = false, wood = false, solid = false): void {
+  if (listed) {
+    listed.wheels.push({ x, y, z, radius, depth, open, wood, solid });
+    if (listed.apart) return;
+  }
   const ring = (r: number, side: number): Point[] => Array.from({ length: 8 }, (_, i): Point => {
     const a = i * Math.PI / 4;
     return [x + Math.cos(a) * r, y + Math.sin(a) * r, z + side * depth / 2];
@@ -49,6 +73,8 @@ export function profile(m: MeshSink, points: readonly Pair[], width: number, col
 
 // A horse facing +X, its body centred at x and z.
 export function horse(m: MeshSink, x: number, z = 0, coat = "#a77c57"): void {
+  const mount = bodyMesh(bodyModels("far"), "horse/standing/mid");
+  if (mount) return drawMount(m, mount, x, z, coat);
   m.box(x, .57, z, 1.08, .42, .39, coat);
   for (const end of [-1, 1]) for (const side of [-1, 1])
     m.box(x + end * .37, 0, z + side * .135, .115, .62, .105, "#705840");

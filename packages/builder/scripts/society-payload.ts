@@ -12,7 +12,7 @@ export interface MemoryRuntime {
 /** Mneme's browser ledger: the same JSONL files a local run writes, by name. */
 export interface MemoryLedger { readText: (name: string) => Promise<string> }
 /** Text files by path: where Daimon keeps each agent's runtime home in the browser. */
-export interface FileStore { list: (prefix: string) => Promise<string[]> }
+export interface FileStore { list: (prefix: string) => Promise<string[]>; read: (path: string) => Promise<string | undefined> }
 export interface RunFile { path: string; text: string }
 export interface WakeResult { text: string }
 /** One Daimon agent on the core turn loop, the loop local agents run. */
@@ -25,8 +25,9 @@ export interface PiSession {
   agent: { state: { tools: AgentTool[] } };
   subscribe: (listener: (event: SessionEvent) => void) => () => void;
 }
-export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void }
-export type StreamFn = (model: unknown, context: { messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
+/** Pi's assistant message stream; `result` settles with the finished message (or the failed one). */
+export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void; result?: () => Promise<unknown> }
+export type StreamFn = (model: unknown, context: { systemPrompt?: string; messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
 
 export interface SocietyModule {
   Session: new (options: object) => PiSession;
@@ -122,4 +123,11 @@ export function lastUserText(context: { messages?: { role: string; content: unkn
   if (typeof last.content === "string") return last.content;
   if (!Array.isArray(last.content)) return "";
   return last.content.map((part: { text?: string }) => part.text ?? "").join("");
+}
+
+export async function promptFor(session: PiSession, text: string): Promise<string> {
+  let reply = "";
+  const stop = session.subscribe((event) => { const said = assistantText(event); if (said) reply = said; });
+  try { await session.prompt(text); } finally { stop(); }
+  return reply;
 }

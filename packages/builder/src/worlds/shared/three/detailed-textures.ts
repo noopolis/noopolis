@@ -7,15 +7,15 @@
 import {
   GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
   RawShaderMaterial, RepeatWrapping, RGBAFormat, Scene, UnsignedByteType, WebGLArrayRenderTarget,
-  type DataArrayTexture, type WebGLRenderer,
+  type CompressedArrayTexture, type DataArrayTexture, type WebGLRenderer,
 } from "three";
 
 export const DETAIL_TEX_SIZE = 256;
 export const DETAIL_TEX_LAYERS = 6;
 
 export interface DetailedTextures {
-  readonly albedo: DataArrayTexture;
-  readonly normal: DataArrayTexture;
+  readonly albedo: DataArrayTexture | CompressedArrayTexture;
+  readonly normal: DataArrayTexture | CompressedArrayTexture;
   dispose(): void;
 }
 

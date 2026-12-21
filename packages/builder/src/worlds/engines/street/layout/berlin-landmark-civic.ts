@@ -6,6 +6,7 @@ import {
 import {
   band, centreOf, clock, edgesOf, facing, lathe, onEdge, opening, pilaster, polygon, prism, walls, type Edge,
 } from "./amsterdam-landmark-kit.ts";
+import { glassDome } from "./city-landmark-dome.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
@@ -183,40 +184,13 @@ export function drawReichstag(m: CitySolids, map: CityMap, b: MapBuilding): numb
   // Central Foster glass-and-steel dome (40m diameter, rising to 47m) with open lattice ribs and illuminated light cone.
   const domePart = parts.find((p) => p.roof === "dome" && ringArea(p.rings[0] ?? []) > 50);
   const [dx, dz] = domePart ? centreOf(domePart.rings[0] ?? []) : b.centre;
-  const domeBase = cornice - .5, domeApex = metres(47), R = metres(19.5), ribs = 16, rings = 7;
-  const domePoint = (t: number, a: number): Point3 => {
-    const r = R * Math.cos(t * Math.PI * .44), y = domeBase + (domeApex - domeBase) * Math.sin(t * Math.PI * .5);
-    return [dx + r * Math.cos(a), y, dz + r * Math.sin(a)];
-  };
-  // Illuminated mirrored light cone funnel inside the dome.
-  lathe(m, dx, dz, [[metres(3.2), domeBase], [metres(5.2), domeBase + metres(11)], [metres(8.2), domeApex - metres(3)]], 12,
-    illuminated(P.domeGlow, true));
-  // Lower translucent glass collar and spiral steel ramp rings visible through the open lattice.
-  lathe(m, dx, dz, [[R, domeBase], [R * .97, domeBase + metres(3.8)]], 16, illuminated(P.glassDome, true));
-  for (let s = 1; s <= 4; s++) {
-    const y = domeBase + s * metres(3.8), r = R * (0.94 - s * 0.08);
-    for (let i = 0; i < 12; i++) {
-      const a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6;
-      m.face([[dx + r * Math.cos(a0), y, dz + r * Math.sin(a0)], [dx + r * Math.cos(a1), y, dz + r * Math.sin(a1)],
-        [dx + (r - .5) * Math.cos(a1), y + .12, dz + (r - .5) * Math.sin(a1)], [dx + (r - .5) * Math.cos(a0), y + .12, dz + (r - .5) * Math.sin(a0)]], P.steel);
-    }
-  }
-  for (let i = 0; i < ribs; i++) {
-    const a = i * Math.PI * 2 / ribs, w = .12;
-    for (let j = 0; j < rings; j++) {
-      const [x0, y0, z0] = domePoint(j / rings, a), [x1, y1, z1] = domePoint((j + 1) / rings, a);
-      const nx = -Math.sin(a) * w, nz = Math.cos(a) * w;
-      m.face([[x0 - nx, y0, z0 - nz], [x0 + nx, y0, z0 + nz], [x1 + nx, y1, z1 + nz], [x1 - nx, y1, z1 - nz]], P.steel, .95);
-    }
-  }
-  for (let j = 1; j <= rings; j++) {
-    const t = j / rings;
-    for (let i = 0; i < ribs; i++) {
-      const a0 = i * Math.PI * 2 / ribs, a1 = (i + 1) * Math.PI * 2 / ribs;
-      const p0 = domePoint(t, a0), p1 = domePoint(t, a1);
-      m.face([[p0[0], p0[1] - .08, p0[2]], [p1[0], p1[1] - .08, p1[2]], [p1[0], p1[1] + .08, p1[2]], [p0[0], p0[1] + .08, p0[2]]], P.steelDark);
-    }
-  }
+  const domeApex = metres(47), lantern = metres(40);
+  glassDome(m, { x: dx, z: dz, base: cornice - .5, apex: domeApex, radius: metres(19.5), ribs: 24, rings: 17, steel: P.steel, ramp: P.steel,
+    ramps: { count: 2, length: metres(230), width: metres(1.8), top: lantern },
+    cone: { foot: cornice - .5, head: lantern + .3, footRadius: metres(1.25), headRadius: metres(7.5), facets: 30, tiers: 12 },
+    mirror: [P.domeGlow, P.glassDome] });
+  // The translucent glass collar the dome rises from.
+  lathe(m, dx, dz, [[metres(19.5), cornice - .5], [metres(19.3), cornice + metres(2.4)]], 24, illuminated(P.glassDome, true));
   return domeApex;
 }
 

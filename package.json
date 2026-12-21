@@ -11,18 +11,22 @@
     "postinstall": "pnpm generate",
     "generate": "node --conditions=noopolis-source packages/builder/scripts/generated-files.ts",
     "registry": "pnpm generate",
+    "schema": "node --conditions=noopolis-source scripts/design-schema.ts",
     "city:verify": "node --conditions=noopolis-source packages/builder/scripts/city-verify.ts",
+    "city:drift": "node --conditions=noopolis-source packages/builder/scripts/city-drift.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings 0 .",
     "typecheck": "pnpm generate && tsc -b",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:focus": "node scripts/test-focus.ts",
+    "test:candidate": "node scripts/candidate.ts",
     "test:fast": "vitest run --config vitest.fast.config.ts",
     "verify": "node scripts/verify.ts",
     "verify:fast": "node scripts/verify.ts --fast"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": "^22.23.4 || ^24 || >=26"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
@@ -35,6 +39,7 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.2",
     "vite": "6.4.6",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
   }
 }

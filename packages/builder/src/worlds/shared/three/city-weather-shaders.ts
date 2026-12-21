@@ -86,7 +86,8 @@ vec4 cloudColumn(vec2 xz){
   // In standard deviations of the noise (about .34 +- .15): the threshold leaves a share c of the sky above it.
   float soft=(base*.8+(meso-.5)*.3-.34)/.15,f=soft+(detail-.5)*1.5;
   float cc=clamp(c,.01,.99),th=log((1.-cc)/cc)/1.7;
-  float cu=smoothstep(th,th+.4,f);
+  // Centre the feather on the coverage threshold so soft edges do not suppress scattered cumulus.
+  float cu=smoothstep(th-.2,th+.2,f);
   float dome=smoothstep(th,th+1.7,soft);
   // The deck: lumps of stratocumulus (the cumulus-scale noise) gathered into thicker and thinner sheets (mesoscale),
   // opening into gaps as cover falls. Lumps rise higher and catch more light than the lanes between them.

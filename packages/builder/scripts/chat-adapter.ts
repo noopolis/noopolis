@@ -11,14 +11,15 @@ export type ChatMessage =
   | { role: "tool"; content: string; tool_call_id: string };
 export interface ChatTool { type: "function"; function: { name: string; description: string; parameters: unknown } }
 export interface ChatRequest { messages: ChatMessage[]; tools: ChatTool[] }
-export interface ChatReply { text: string; calls: ChatToolCall[] }
+/** usage: the tokens the provider reported for the call, when it reports any. */
+export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number } }
 /** Pi's provider seams: the exact request sent (a hook may replace it) and the response status, as Daimon captures them. */
 export interface ProviderHooks { payload: (body: object) => Promise<object>; response: (status: number, headers: Record<string, string>) => Promise<void> }
 export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: ProviderHooks) => Promise<ChatReply>;
 
 interface PiPart { type?: string; text?: string; id?: string; name?: string; arguments?: unknown }
 interface PiMessage { role: string; content?: unknown; toolCallId?: string }
-interface PiContext { systemPrompt?: string; messages?: PiMessage[]; tools?: { name: string; description?: string; parameters?: unknown }[] }
+export interface PiContext { systemPrompt?: string; messages?: PiMessage[]; tools?: { name: string; description?: string; parameters?: unknown }[] }
 
 // After this many tool rounds in one wake, a model is asked for its closing line with no tools offered,
 // so a model that keeps calling tools cannot hold a turn open forever.
@@ -55,16 +56,21 @@ export const toolRounds = (messages: readonly ChatMessage[]): number => {
   return rounds;
 };
 
-/** Text-only chat messages for small models: `extra` ends the system prompt, earlier actions read as decision
- * JSON and tool results as user text. Only the current wake is sent (the system prompt, the last user message and
- * the rounds after it): a session's history grows every wake and would soon overflow a small model's context, while
- * what an agent should keep reaches each wake through its memory. */
+/** The current wake: the system prompt, the last user message and the rounds after it. A session's history grows
+ * every wake and would soon overflow a local model's context (Ollama serves 4096 tokens by default and refuses
+ * more), while what an agent should keep reaches each wake through its memory and what it heard. */
+export function currentWake(messages: readonly ChatMessage[]): ChatMessage[] {
+  let wake = messages.length;
+  while (wake > 0 && messages[wake - 1]?.role !== "user") wake -= 1;
+  return messages.filter((item, index) => item.role === "system" || index >= wake - 1);
+}
+
+/** Text-only chat messages for small models, over the current wake only: `extra` ends the system prompt, earlier
+ * actions read as decision JSON and tool results as user text. */
 export function textOnly(request: ChatRequest, extra = ""): { role: "system" | "user" | "assistant"; content: string }[] {
   const out: { role: "system" | "user" | "assistant"; content: string }[] = [];
   if (request.messages[0]?.role !== "system" && extra) out.push({ role: "system", content: extra.trim() });
-  let wake = request.messages.length;
-  while (wake > 0 && request.messages[wake - 1]?.role !== "user") wake -= 1;
-  for (const message of request.messages.filter((item, index) => item.role === "system" || index >= wake - 1)) {
+  for (const message of currentWake(request.messages)) {
     if (message.role === "system") out.push({ role: "system", content: message.content + extra });
     else if (message.role === "tool") out.push({ role: "user", content: "Result: " + message.content });
     else if (message.role === "assistant") {
@@ -114,8 +120,9 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
     turn += 1;
     const stream = mind.createAssistantMessageEventStream();
     const signal = options && typeof options === "object" && "signal" in options && options.signal instanceof AbortSignal ? options.signal : undefined;
-    const message = (content: unknown[], stopReason: string, errorMessage?: string) => ({
-      role: "assistant", content, api: source.api, provider: source.provider, model: source.model, usage: USAGE, stopReason, timestamp: Date.now(),
+    const message = (content: unknown[], stopReason: string, errorMessage?: string, used?: ChatReply["usage"]) => ({
+      role: "assistant", content, api: source.api, provider: source.provider, model: source.model, stopReason, timestamp: Date.now(),
+      usage: used ? { ...USAGE, input: used.input, output: used.output, totalTokens: used.input + used.output } : USAGE,
       ...(errorMessage && { errorMessage }),
     });
     const seams = (options && typeof options === "object" ? options : {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
@@ -128,7 +135,7 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
         ...(reply.text ? [{ type: "text", text: reply.text }] : []),
         ...reply.calls.map((call) => ({ type: "toolCall", id: call.id || "call-" + turn, name: call.name, arguments: call.arguments })),
       ];
-      const done = message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop");
+      const done = message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop", undefined, reply.usage);
       stream.push({ type: "done", reason: reply.calls.length ? "toolUse" : "stop", message: done });
       stream.end(done);
     }, (error: unknown) => {

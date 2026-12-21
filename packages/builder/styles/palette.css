@@ -1,15 +1,24 @@
-/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It is the
-   clock's Session activity card in look: the same header, spacing and right edge as the Add button.
-   Add node hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
+/* The Add dock floats as one glass card over the right of the work area, so the render keeps its size. It wears the
+   inspector's glass (panels.css) like every side panel: the same header, spacing and right edge as the Add button.
+   Add to sim hides beneath it while it is open. Every size comes from the tokens in src/ui/tokens.css. */
 .shell.palette-open .add-wrap { visibility: hidden; }
 .shell .inspector.component-palette {
-  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--space-4)); right: var(--space-5); bottom: var(--space-5);
-  width: min(452px, calc(100vw - 96px)); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
-  background: var(--world-hud-live-popover-fill); backdrop-filter: blur(14px);
-  box-shadow: 0 16px 40px var(--world-hud-live-popover-shadow);
+  position: fixed; z-index: 13; top: calc(var(--header-height, 48px) + var(--float-inset)); right: var(--float-inset); bottom: var(--float-inset);
+  width: min(452px, calc(100vw - 96px));
 }
 .component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }
+/* The playback dock moves left of the Add dock, so Play stays in reach while adding. */
+@media (min-width: 1001px) {
+  .shell.palette-open { --palette-width: min(452px, 40vw); }
+  .shell.palette-open .inspector.component-palette { width: var(--palette-width); }
+  .shell.palette-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: calc(var(--palette-width) + 2 * var(--float-inset)); }
+  /* Its place is where the gesture hint sits on a laptop; while adding, the hint gives way. */
+  .shell.palette-open[data-page="map"] .map-panel .gesture-hint { display: none; }
+}
+
+@media (min-width: 1001px) and (max-width: 1280px) {
+  .shell.palette-open .map-dock { bottom: calc(var(--float-inset) + 58px + var(--space-3)); }
+}
 
 /* Search and where new groups go share one row, like the clock's speed row. */
 .palette-filters { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
@@ -23,31 +32,15 @@
   width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text-strong); font-size: var(--text-sm);
 }
 .palette-search input:focus-visible { outline: 0; }
-.palette-target { flex: 0 1 auto; min-width: 0; max-width: 55%; display: flex; align-items: center; gap: var(--space-1); color: var(--text-faint); font-size: var(--text-xs); }
+.palette-target { flex: 0 1 auto; min-width: 0; max-width: 55%; display: flex; align-items: center; gap: var(--space-1); color: var(--text-faint); font-size: var(--text-sm); }
 .palette-target > span { flex: none; }
 .palette-target .ui-dropdown-trigger {
   min-height: 30px; height: 30px; padding: 0 var(--space-2) 0 10px; border-radius: var(--radius-pill); background: var(--surface-chrome);
-  font-size: var(--text-xs); font-weight: var(--weight-strong);
+  font-size: var(--text-sm); font-weight: var(--weight-strong);
 }
-.palette-target-fixed { min-width: 0; padding: 0 var(--space-2); color: var(--text-strong); font-size: var(--text-xs); font-weight: var(--weight-strong); }
+.palette-target-fixed { min-width: 0; padding: 0 var(--space-2); color: var(--text-strong); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 /* What to add is a column of icon buttons on the left, so any number of kinds fits; the list scrolls beside it. */
 .palette-body { flex: 1 1 0; min-height: 0; display: flex; border-top: 1px solid var(--line-subtle); }
-.palette-rail {
-  flex: none; width: 72px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none;
-  padding: var(--space-2) var(--space-1); border-right: 1px solid var(--line-subtle);
-}
-.palette-rail button {
-  position: relative; display: grid; justify-items: center; gap: 2px; padding: var(--space-2) 2px; border-radius: var(--radius-md);
-  color: var(--text-faint); font-size: var(--text-xs); font-weight: var(--weight-medium); line-height: 1.2;
-}
-.palette-rail button .icon { width: 18px; height: 18px; }
-.palette-rail button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette-rail button:hover { color: var(--text-strong); background: var(--soft); }
-.palette-rail button.current { color: var(--ink-on-soft); background: var(--soft-on); }
-.palette-rail small {
-  position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 4px; border-radius: 8px;
-  color: var(--ink-strong); background: var(--palette-small-fill); font-size: var(--text-xs); line-height: 16px; text-align: center;
-}
 
 .palette-results { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 0 var(--space-3) var(--space-3); }
 .palette-results [hidden] { display: none; }
@@ -65,6 +58,7 @@
 .palette-kinds button[aria-pressed="true"] { color: var(--ink-on-soft); background: var(--soft-on); }
 .palette-results h3 { margin: var(--space-4) var(--space-2) var(--space-1); color: var(--ink-dim); }
 .palette-results section { display: grid; gap: 2px; }
+.palette-results > section:only-of-type { padding-top: var(--space-2); }
 .palette-entry[draggable="true"] { cursor: grab; }
 /* Icon-only entries (tools and profiles) keep a smaller tile. */
 .palette-entry.icon-art .dock-card-art { width: 40px; height: 40px; margin-inline: var(--space-2); }
@@ -87,3 +81,10 @@
 @media (max-width: 600px) {
   .shell .inspector.component-palette { top: calc(var(--header-height, 49px) + 6px); left: 6px; right: 6px; bottom: 49px; width: auto; border-radius: 16px; }
 }
+
+/* The rail's names are the Library's, a line or two each; each tab opens on a line about what it holds. */
+.component-palette .ds-rail { width: 96px; }
+.component-palette .ds-rail button > span { white-space: normal; text-align: center; }
+.palette-help { margin: var(--space-1) 0 var(--space-2); font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); }
+/* The label before the target keeps its width when it changes from Into to Apply to. */
+.palette-target > span[data-palette-target] { min-width: 4.4em; text-align: right; }

@@ -9,11 +9,17 @@ import { passingTrains } from "../layout/city-map-trains.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // The fitted roofs and new facade windows change the street mesh.
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
-  sceneFaces: 23774,
+  // Places in buildings with a 3D BAG roof wear it when their storeys fit under it.
+  // The sides of their roof steps now reach the lower roof, including near the edge.
+  // Exposed roof faces remain between higher wings, including over corrected region edges.
+  // Stepped roofs add faces to placed buildings. Coplanar overlaps draw once and sides reach the roof base.
+  sceneFaces: 27164,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "923cb5177cfe59ce",
+  scene: "3abdedf038a542c9",
   trains: "57c84a2de0f0ab15",
 };
 

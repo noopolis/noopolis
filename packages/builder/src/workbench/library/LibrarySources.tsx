@@ -3,7 +3,7 @@
 import * as React from "react";
 import { assetKinds } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Dropdown, Icon, Modal, SegmentedTabs } from "../../ui/components.ts";
+import { Dropdown, Icon, Modal, SegmentedTabs } from "@noopolis/ui/react";
 import { pageUrl } from "../shared/index.ts";
 import { exportLibrary } from "./library-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";
@@ -114,7 +114,7 @@ export function LibrarySources({
           <div className="library-source-actions">
             {source === "personal" && (
               <>
-                <button type="button" className="sidebar-action" onClick={onCreateAgent}>
+                <button type="button" className="button quiet" onClick={onCreateAgent}>
                   <Icon name="plus" />New agent
                 </button>
                 <Dropdown
@@ -127,7 +127,7 @@ export function LibrarySources({
               </>
             )}
             {source === "personal" && hasPersonalEntries && (
-              <button type="button" className="sidebar-action" onClick={() => exportLibrary(data)}>
+              <button type="button" className="button quiet" onClick={() => exportLibrary(data)}>
                 <Icon name="export" />Export library
               </button>
             )}
@@ -135,11 +135,11 @@ export function LibrarySources({
               <>
                 <a className="library-example" href={selected.url} target="_blank" rel="noopener noreferrer"
                   aria-label={"Source JSON for " + selected.name}>{new URL(selected.url).host}</a>
-                <button type="button" className="sidebar-action" disabled={pending}
+                <button type="button" className="button quiet" disabled={pending}
                   onClick={() => void load((signal) => libraries.refresh(selected, signal))}>Refresh</button>
               </>
             )}
-            {selected && <button type="button" className="sidebar-action" onClick={() => open("remove")}>Remove library</button>}
+            {selected && <button type="button" className="button quiet" onClick={() => open("remove")}>Remove library</button>}
             {!mode && alert}
           </div>
         )}

@@ -1,6 +1,6 @@
 // What the street view says about the place it shows: the heading, the line under it, the map's label
 // and the breadcrumb back up the districts.
-import { count, drawIcons } from "../../../../ui/index.ts";
+import { count } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { NavRoom } from "../../../shared/layout/index.ts";
 import type { StreetBuilding, StreetSite } from "../layout/street-scene.ts";
@@ -25,19 +25,21 @@ export interface ScopeFocus {
   districtWord?: string | undefined;
   // Live count of riders/people currently inside an open underground station.
   stationPeople?: number | undefined;
+  // Everyone in the project, counted on the whole map: an agent with no building yet is still in the world.
+  everyone?: number | undefined;
 }
 
 export interface ScopeText { name: string; subtitle: string; label: string }
 
-export function describeScope({ mark, room, site, target, district, projectName, districtBuildings, classic, districtWord = "neighborhood", stationPeople }: ScopeFocus): ScopeText {
+export function describeScope({ mark, room, site, target, district, projectName, districtBuildings, classic, districtWord = "neighborhood", stationPeople, everyone }: ScopeFocus): ScopeText {
   const roomName = room && "name" in room && typeof room.name === "string" ? room.name : undefined;
   const name = mark?.name || roomName || site?.name || target?.name || district?.name || projectName;
   const stack = target ?? site?.building;
   const summary = room ? [count(room.people.length, "agent"), "Floor " + (room.floor + 1)] : site && stack
     ? [count(site.members.length, site.kind === "house" ? "resident" : "agent"),
         stack.unitSites.length > 1 ? "Floor " + (site.floor + 1) : count(stack.plan.floors.length, "floor")]
-    : [count(new Set(districtBuildings.flatMap(p => p.members.map(person => person.id))).size, "agent"),
-        count(districtBuildings.length, "building")];
+    : [count(Math.max(district ? 0 : everyone ?? 0, new Set(districtBuildings.flatMap(p => p.members.map(person => person.id))).size), "agent"),
+        count(districtBuildings.length, "place")];
   const visitSubtitle = target?.visit
     ? target.frame?.underground
       ? [target.visit, count(target.plan.floors.length, "level"), stationPeople && stationPeople > 0 ? count(stationPeople, "rider") : "No riders here"].join(" · ")
@@ -81,5 +83,4 @@ export function renderBreadcrumb(breadcrumb: HTMLElement, trail: readonly ScopeC
   here.setAttribute("aria-current", "page");
   here.textContent = current;
   breadcrumb.replaceChildren(...[...steps, here].flatMap((step, i) => i ? [iconNode("right"), step] : [step]));
-  drawIcons(breadcrumb);
 }

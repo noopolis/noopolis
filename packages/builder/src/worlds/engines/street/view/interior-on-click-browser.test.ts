@@ -35,7 +35,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     let previousZoom = -1;
     let plateau = 0;
     await wheelUntil(page, -240, async () => {
-      const current = parseInt((await page.locator("[data-zoom]").textContent()) ?? "0");
+      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
       plateau = current === previousZoom ? plateau + 1 : 0;
       previousZoom = current;
       return plateau >= 2;
@@ -58,13 +58,25 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(await closeControl.isVisible(), false);
 
-    // Inspector panel "Show interior" opens it again, and the close control closes it.
-    await page.locator("#inspector").getByRole("button", { name: "Show interior", exact: true }).click();
+    // Inspector panel "Show inside" opens it again, and the close control closes it.
+    await page.locator("#inspector").getByRole("button", { name: "Show inside", exact: true }).click();
     await page.locator('.city-pane[data-cutaway="quill-household"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
-    await closeControl.click();
+    // Escape closes only the top thing: an open dropdown in the panel closes, and the interior stays open. The
+    // place's settings hold its Leader.
+    await page.locator('#inspector [data-v33-place-nav="settings"]').click();
+    const leader = page.locator("#inspector").getByRole("combobox", { name: "Leader", exact: true });
+    await leader.click();
+    await page.waitForFunction(() => document.querySelector('#inspector select[aria-label="Leader"]')?.matches(":open"));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector('#inspector select[aria-label="Leader"]')?.matches(":open"));
     await painted(page);
-    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    assert.equal(await pane.getAttribute("data-cutaway"), "quill-household");
+    assert.equal(await closeControl.isVisible(), true);
+    await closeControl.click();
+    // Closing flies out to frame the neighbourhood, the interior fading as it goes.
+    await page.locator('.city-pane[data-cutaway=""]').waitFor();
+    await page.locator(".orbit-pane:not([data-camera-transition])").waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
 
     // Reframe Lakeside, press Enter on the building button to open, then click outside to close.
@@ -103,7 +115,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     let previousZoom = -1;
     let plateau = 0;
     await wheelUntil(page, -240, async () => {
-      const current = parseInt((await page.locator("[data-zoom]").textContent()) ?? "0");
+      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
       plateau = current === previousZoom ? plateau + 1 : 0;
       previousZoom = current;
       return plateau >= 2;
@@ -143,10 +155,8 @@ test("following an agent indoors opens their building cutaway automatically and 
     const finder = await openPlaceFinder(pane);
     await finder.getByRole("combobox").fill(person.name);
     await finder.getByRole("button", { name: "Follow " + person.name, exact: true }).click();
-    await page.locator('.city-pane[data-following="pip-8"]').waitFor();
-    await painted(page);
-
-    assert.ok(await pane.getAttribute("data-cutaway"), "following indoors opens the cutaway automatically");
+    const home = page.locator('.city-pane[data-following="pip-8"][data-cutaway="moss-household"]');
+    await home.waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
     const hint = pane.getByRole("button", { name: person.name + " is inside: show interior", exact: true });
     assert.equal(await hint.isVisible(), false);
@@ -160,8 +170,8 @@ test("following an agent indoors opens their building cutaway automatically and 
 
     // Clicking the hint reopens the interior.
     await hint.click();
-    await painted(page);
-    assert.ok(await pane.getAttribute("data-cutaway"), "clicking the hint reopens the interior");
+    await home.waitFor();
+    assert.equal(await hint.isVisible(), false);
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
 
     // Stopping follow restores the building exterior cleanly.

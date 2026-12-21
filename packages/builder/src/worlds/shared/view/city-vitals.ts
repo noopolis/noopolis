@@ -1,0 +1,170 @@
+// The overhead vitals badges over the people of a street world.
+import type { Person, Society } from "@noopolis/model";
+import type { LiveAgentVitals } from "../../core/index.ts";
+import type { SceneCamera } from "../layout/index.ts";
+import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelInside } from "./city-labels.ts";
+import type { Occupied } from "./scene-labels.ts";
+
+// Toggleable, distance-culled 3D overhead agent vitals mini-bars (Energy, Hunger, Social, Mood + optional cr).
+// Reports honest live body state only, never contradictory destination-override desires.
+type VitalKey = "energy" | "hunger" | "social" | "mood";
+type VitalTone = "positive" | "warning" | "negative" | "info";
+const VITAL_SPECS: readonly (readonly [VitalKey, string])[] = [
+  ["energy", "E"],
+  ["hunger", "H"],
+  ["social", "S"],
+  ["mood", "M"],
+];
+
+function vitalTone(key: VitalKey, value: number): VitalTone {
+  if (key === "hunger") return value >= 72 ? "negative" : value >= 48 ? "warning" : "positive";
+  if (key === "social") return value <= 25 ? "negative" : value <= 45 ? "warning" : "info";
+  return value <= 30 ? "negative" : value <= 55 ? "warning" : "positive";
+}
+
+interface VitalBadgeNode {
+  el: HTMLButtonElement;
+  cr: HTMLSpanElement;
+  bars: Record<VitalKey, { cell: HTMLSpanElement; fill: HTMLSpanElement; lastVal: number; lastTone: string }>;
+  lastTitle: string;
+  lastCr: string;
+}
+
+interface Candidate {
+  person: Person; vitals: LiveAgentVitals; x: number; y: number; priority: number;
+  centerDist: number; focused: boolean; detailed: boolean; showCr: boolean; opacity: number;
+}
+function createVitalBadge(person: Person): VitalBadgeNode {
+  const el = document.createElement("button");
+  el.type = "button"; el.className = "city-vital-badge"; el.hidden = true;
+  el.dataset["orbitId"] = person.id; el.dataset["vitalAgent"] = person.id;
+  const head = document.createElement("span"), name = document.createElement("span"), cr = document.createElement("span");
+  head.className = "city-vital-head"; name.className = "city-vital-name"; name.textContent = person.name;
+  cr.className = "city-vital-cr"; cr.hidden = true;
+  head.append(name, cr);
+  const strip = document.createElement("span");
+  strip.className = "city-vital-bars";
+  const bars = {} as VitalBadgeNode["bars"];
+  for (const [key, short] of VITAL_SPECS) {
+    const cell = document.createElement("span"), label = document.createElement("span");
+    const track = document.createElement("span"), fill = document.createElement("span");
+    cell.className = "city-vital-bar"; cell.dataset["vitalKey"] = key;
+    label.className = "city-vital-key"; label.textContent = short;
+    track.className = "city-vital-track"; fill.className = "city-vital-fill";
+    track.append(fill); cell.append(label, track); strip.append(cell);
+    bars[key] = { cell, fill, lastVal: -1, lastTone: "" };
+  }
+  el.append(head, strip);
+  return { el, cr, bars, lastTitle: "", lastCr: "" };
+}
+
+export function cityVitalsOverlay(
+  layer: HTMLElement, society: Society, ui: CityLabelUi,
+  agentPose?: AgentPoseOf, vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
+): (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => Occupied[] {
+  const pool = new Map<string, VitalBadgeNode>();
+  const pane = layer.closest<HTMLElement>(".orbit-pane");
+  const smallSociety = society.people.length <= 12;
+
+  return (camera, inside, reserved) => {
+    const vitalsMap = ui.showVitals ? vitalsOf?.() : undefined;
+    if (!vitalsMap) { if (!layer.hidden) layer.hidden = true; return [...(reserved || [])]; }
+    if (layer.hidden) layer.hidden = false;
+
+    const w = camera.w, h = camera.h, camScale = camera.scale;
+    const followingId = pane?.dataset["following"] ?? null, hover = hoveredId?.() ?? null;
+    const candidates: Candidate[] = [];
+    for (const person of society.people) {
+      const vitals = vitalsMap[person.id];
+      if (!vitals) continue;
+      const pose = agentPose?.(person.id);
+      if (!pose?.at || pose.offstage) continue;
+      const focused = person.id === ui.selected || person.id === followingId;
+      const hovered = person.id === hover;
+      const inOpenFloor = Boolean(inside && pose.inside && pose.inside.id === inside.id && pose.inside.floor === inside.index);
+      const outdoors = !pose.inside;
+      const smallIndoor = Boolean(pose.inside && !inOpenFloor && smallSociety);
+      if (!focused && !hovered && !inOpenFloor && !outdoors && !smallIndoor) continue;
+      if (!focused && !hovered && camScale < 3.2) continue;
+
+      const [px = 0, py = 0, pz = 0] = pose.at;
+      const pScale = pose.scale ?? 1;
+      const lift = smallIndoor ? 2.8 : pose.posture === "sleeping" ? 0.72 : 1.55;
+      const pt = camera.project([px, py + lift * pScale, pz]);
+      if (pt.x < 20 || pt.y < 24 || pt.x > w - 20 || pt.y > h - 12) continue;
+
+      const detailed = focused || hovered || inOpenFloor || camScale >= 13.5;
+      const showCr = vitals.budget !== undefined && (focused || hovered || inOpenFloor || camScale >= 15);
+      const opacity = focused || hovered || camScale >= 12
+        ? 1
+        : Math.max(0.58, Math.min(1, 0.58 + ((camScale - 3.2) / 8.8) * 0.42));
+      const priority = focused ? 100 : hovered ? 90 : inOpenFloor ? 60 : outdoors ? 40 : 20;
+      candidates.push({
+        person, vitals, x: pt.x, y: pt.y, priority,
+        centerDist: Math.hypot(pt.x - w / 2, pt.y - h / 2),
+        focused: focused || hovered, detailed, showCr, opacity,
+      });
+    }
+
+    candidates.sort((a, b) => b.priority - a.priority || a.centerDist - b.centerDist);
+    const maxCount = camScale >= 18 ? 16 : camScale >= 10 ? 12 : 8;
+    const taken: Occupied[] = [...(reserved || [])];
+    const shown = new Set<string>();
+    let count = 0;
+
+    for (const c of candidates) {
+      if (!c.focused && count >= maxCount) continue;
+      const bw = c.showCr ? 104 : c.detailed ? 84 : 68;
+      const bh = c.detailed ? 38 : 26;
+      const padX = c.detailed ? 8 : 14;
+      const padY = c.detailed ? 6 : 12;
+      const fits = (tx: number, ty: number): boolean =>
+        !taken.some(b => tx < b.x + b.w + padX && tx + bw > b.x - padX && ty < b.y + b.h + padY && ty + bh > b.y - padY);
+      const offsets: readonly [number, number][] = c.focused || smallSociety || c.priority >= 60
+        ? [[0, 0], [0, -(bh + padY + 2)], [bw + padX + 2, 0], [-(bw + padX + 2), 0], [0, bh + padY + 2]]
+        : [[0, 0]];
+      let x = 0, y = 0, placed = false;
+      for (const [dx, dy] of offsets) {
+        const tx = Math.max(4, Math.min(w - bw - 4, Math.round(c.x - bw / 2 + dx)));
+        const ty = Math.max(4, Math.min(h - bh - 4, Math.round(c.y - bh - 4 + dy)));
+        if (c.focused || fits(tx, ty)) { x = tx; y = ty; placed = true; break; }
+      }
+      if (!placed) continue;
+      taken.push({ x, y, w: bw, h: bh });
+      shown.add(c.person.id);
+      count++;
+
+      let node = pool.get(c.person.id);
+      if (!node) {
+        node = createVitalBadge(c.person);
+        pool.set(c.person.id, node);
+        layer.append(node.el);
+      }
+      const { el, cr, bars } = node;
+      el.classList.toggle("is-compact", !c.detailed);
+      el.classList.toggle("is-focused", c.focused);
+      const eVal = Math.round(c.vitals.energy), hVal = Math.round(c.vitals.hunger);
+      const sVal = Math.round(c.vitals.social), mVal = Math.round(c.vitals.mood);
+      const vals: Record<VitalKey, number> = { energy: eVal, hunger: hVal, social: sVal, mood: mVal };
+      for (const [key] of VITAL_SPECS) {
+        const b = bars[key], val = vals[key], tone = vitalTone(key, val);
+        if (b.lastVal !== val) { b.lastVal = val; b.fill.style.width = `${val}%`; }
+        if (b.lastTone !== tone) { b.lastTone = tone; b.cell.dataset["toneLevel"] = tone; }
+      }
+      const crText = c.showCr && c.vitals.budget !== undefined ? `${Math.round(c.vitals.budget)} cr` : "";
+      if (node.lastCr !== crText) { node.lastCr = crText; cr.textContent = crText; cr.hidden = !crText; }
+      const title = c.vitals.budget !== undefined
+        ? `${c.person.name} · Energy ${eVal}% · Hunger ${hVal}% · Social ${sVal}% · Mood ${mVal}% · ${Math.round(c.vitals.budget)} cr`
+        : `${c.person.name} · Energy ${eVal}% · Hunger ${hVal}% · Social ${sVal}% · Mood ${mVal}%`;
+      if (node.lastTitle !== title) { node.lastTitle = title; el.title = title; el.setAttribute("aria-label", title); }
+      el.style.transform = `translate3d(${x}px,${y}px,0)`;
+      el.style.opacity = c.opacity < 0.99 ? c.opacity.toFixed(2) : "";
+      if (el.hidden) el.hidden = false;
+    }
+
+    for (const [id, node] of pool) {
+      if (!shown.has(id) && !node.el.hidden) node.el.hidden = true;
+    }
+    return taken;
+  };
+}

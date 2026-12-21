@@ -66,14 +66,16 @@ test("a resident's body follows the actual home, desk and school chair with its 
       assert.equal(actor.posture, inHome ? "standing" : "seated");
       if (inHome) near(actor.at[1], room.inside.base + .14 * room.inside.sy);
       else {
-        near(actor.heading, Math.PI / 2);
+        // A pupil faces the board at the back of the classroom; an office worker faces the screen toward the door.
+        const facing = child ? -1 : 1;
+        near(actor.heading, facing * Math.PI / 2);
         const chairColor = child ? "#83a39a" : "#7f9b96";
         const chair = need(horizontalTops(room.mesh, actor, chairColor).map(center).sort(nearestTo(actor.at[2]))[0], "chair");
         near(actor.at[1] + actor.scale * robotSeatHeight, chair[1]);
         const [station] = horizontalTops(room.mesh, actor, child ? "#a8bdad" : "#738683");
         assert.ok(station);
-        assert.ok(center(station)[2] > actor.at[2]);
-        const reach = Math.min(...station.points.map(p => p[2] ?? NaN)) - actor.at[2];
+        assert.ok(facing * (center(station)[2] - actor.at[2]) > 0);
+        const reach = Math.min(...station.points.map(p => facing * ((p[2] ?? NaN) - actor.at[2])));
         assert.ok(reach > .25 * actor.scale && reach < .49 * actor.scale, "keyboard or notebook within arm's reach");
         assert.ok(Math.abs((station.points[0]?.[1] ?? NaN) - (actor.at[1] + .776 * actor.scale)) < .07 * actor.scale);
       }

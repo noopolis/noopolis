@@ -7,10 +7,12 @@ import {
 } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import { centreOf, edgesOf, facing, lathe, opening, polygon, prism } from "./amsterdam-landmark-kit.ts";
+import { coreHalf, sphereCafe } from "./berlin-landmark-fernsehturm-sphere.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, FERNSEHTURM_FINISH, FERNSEHTURM_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -58,7 +60,8 @@ function drawFoldedPavilionRoof(m: CitySolids, cx: number, cz: number, rIn: numb
   }
 }
 
-// Draws one watertight diamond-faceted stainless-steel cladding band on the sphere, softly uplighted after dusk.
+// Draws one watertight diamond-faceted stainless-steel cladding band on the sphere. The steel gives no light of its own:
+// after dusk it reads as dark metal round the lit window rings, as the real ball does at night.
 function drawFacetedBand(
   m: CitySolids, cx: number, cz: number, r0: number, y0: number, r1: number, y1: number,
   sides: number, bandIndex: number, uplightBias: number,
@@ -80,11 +83,11 @@ function drawFacetedBand(
     const l1 = Math.min(.88, Math.max(.48, base - .06));
     // Alternate diagonal per cell so adjacent triangles form a seamless diamond facet lattice with zero gaps.
     if ((i + bandIndex) % 2 === 0) {
-      m.face([a, b, c], selfLit(s0, true), l0);
-      m.face([a, c, d], selfLit(s1, true), l1);
+      m.face([a, b, c], s0, l0);
+      m.face([a, c, d], s1, l1);
     } else {
-      m.face([a, b, d], selfLit(s0, true), l0);
-      m.face([b, c, d], selfLit(s1, true), l1);
+      m.face([a, b, d], s0, l0);
+      m.face([b, c, d], s1, l1);
     }
   }
 }
@@ -101,15 +104,18 @@ function drawSphereWindows(
     const a = low[i]!, b = low[j]!, c = high[j]!, d = high[i]!;
     const ang = (i + .5) * TAU / sides;
     m.face([[a[0], yBot, a[1]], [b[0], yBot, b[1]], [c[0], yTop, c[1]], [d[0], yTop, d[1]]], glass, facing([Math.cos(ang), Math.sin(ang)]));
-    // Slim sloped steel mullion fin following the exact sphere incline at each facet seam.
-    const ma = i * TAU / sides, tx = -Math.sin(ma) * ribW, tz = Math.cos(ma) * ribW;
-    const rb = rBot + .04, rt = rTop + .04;
-    const bx = cx + rb * Math.cos(ma), bz = cz + rb * Math.sin(ma);
-    const ux = cx + rt * Math.cos(ma), uz = cz + rt * Math.sin(ma);
-    m.face([
-      [bx - tx, yBot, bz - tz], [bx + tx, yBot, bz + tz],
-      [ux + tx, yTop, uz + tz], [ux - tx, yTop, uz - tz],
-    ], P.steelDark, facing([Math.cos(ma), Math.sin(ma)]));
+    // Slim sloped steel mullion fins following the exact sphere incline, at each facet seam and between its two panes,
+    // so after dusk the band reads as a ring of lit windows rather than one glowing strip.
+    for (const half of [0, .5]) {
+      const ma = (i + half) * TAU / sides, w = half ? ribW * .7 : ribW, tx = -Math.sin(ma) * w, tz = Math.cos(ma) * w;
+      const inset = half ? Math.cos(Math.PI / sides) : 1, rb = rBot * inset + .04, rt = rTop * inset + .04;
+      const bx = cx + rb * Math.cos(ma), bz = cz + rb * Math.sin(ma);
+      const ux = cx + rt * Math.cos(ma), uz = cz + rt * Math.sin(ma);
+      m.face([
+        [bx - tx, yBot, bz - tz], [bx + tx, yBot, bz + tz],
+        [ux + tx, yTop, uz + tz], [ux - tx, yTop, uz - tz],
+      ], P.steelDark, facing([Math.cos(ma), Math.sin(ma)]));
+    }
   }
 }
 
@@ -119,6 +125,9 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   const podium = polygon(x, z, metres(15.2), 16, Math.PI / 16);
   const pavilion = polygon(x, z, metres(13.8), 16, Math.PI / 16);
   const glass = illuminated(LOOK.windowGlass, true);
+  // The ball's window rings: tinted glass by day, after dusk the warm light of the rooms behind it, kept below the
+  // lamplight's white so the panes read as lit windows round the dark steel rather than one glowing ring.
+  const panes = selfLit(LOOK.paneGlow, true);
 
   // 1. Base pavilion: stepped granite plinth, dark-glazed curtain wall (warmly lit at night), piers, folded roof.
   prism(m, podium, 0, metres(1.4), P.plinth, P.concrete);
@@ -147,7 +156,7 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   lathe(m, x, z, [[metres(7.85), metres(10.4)], [metres(7.78), metres(12.2)]], 24, selfLit(LOOK.uplight, true));
   lathe(m, x, z, [[metres(4.9), metres(188.8)], [metres(5.35), metres(191.2)]], 24, selfLit(LOOK.uplight, true));
 
-  // 3. 32 m diamond-faceted stainless-steel sphere centred at 207 m (191 m to 223 m), illuminated at night.
+  // 3. 32 m diamond-faceted stainless-steel sphere centred at 207 m (191 m to 223 m), its window rings lit at night.
   const sphereR = metres(16.0), sphereSides = 24;
   const lowerBands: [number, number][] = [
     [metres(5.2), metres(191.2)], [sphereR * .54, metres(193.0)], [sphereR * .78, metres(195.8)],
@@ -158,11 +167,11 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   }
   // Lower window sill rim and 203 m Observation Deck (Aussichtsetage) panoramic windows.
   lathe(m, x, z, [[sphereR * .992, metres(201.9)], [sphereR * .994, metres(202.3)]], sphereSides, P.steelDark);
-  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, panes);
   // Equatorial stainless-steel structural ring separating deck (203 m) and rotating restaurant (207 m).
-  lathe(m, x, z, [[sphereR * 1.016, metres(205.5)], [sphereR * 1.016, metres(206.7)]], sphereSides, selfLit(LOOK.steelBelt, true));
+  lathe(m, x, z, [[sphereR * 1.016, metres(205.5)], [sphereR * 1.016, metres(206.7)]], sphereSides, LOOK.steelBelt);
   // Upper panoramic window band (207 m Sphere Restaurant / Telecafe) and brow rim.
-  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, panes);
   lathe(m, x, z, [[sphereR * .976, metres(209.7)], [sphereR * .972, metres(210.1)]], sphereSides, P.steelDark);
   // Upper diamond-faceted stainless-steel dome cap (210.1 m to 223 m).
   const upperBands: [number, number][] = [
@@ -237,7 +246,7 @@ function perimeterWindows(m: CitySolids, frame: PlaceFrame, cx: number, cz: numb
 /** Three-level interior fixtures for the Berliner Fernsehturm: base pavilion, 203 m observation deck, and 207 m Sphere cafe. */
 export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
   const [z0, z1] = frame.layout.hall, [x0, x1] = frame.layout.hallRun;
-  const midX = 0, midZ = (z0 + z1) / 2, k = frame.layout.scale;
+  const midX = 0, midZ = (z0 + z1) / 2;
   const outerR = Math.min(Math.abs(x0), Math.abs(x1), 6.0) - .28;
   const glass = illuminated(LOOK.windowGlass, true);
 
@@ -286,27 +295,8 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
   }
   perimeterWindows(deck, frame, midX, midZ, outerR, glass, true);
 
-  // Floor 2: Rotating Sphere Restaurant / Cafe at 207 m (Drehring, panoramic cafe tables, service bar, windows).
-  const cafe = citySolids();
-  safeRing(cafe, frame, midX, midZ, 1.0, outerR * .62, FLOOR, LOOK.cafeCore, 30);
-  safeRing(cafe, frame, midX, midZ, outerR * .62, outerR * .98, FLOOR + .006, LOOK.woodRing, 30);
-  if (inside(frame, 0, midZ - 1.25, .6)) lathe(cafe, 0, midZ - 1.25, [[.9, FLOOR], [.9, 1.9]], 16, P.oak);
-  if (inside(frame, -1.8, midZ - 1.32, .45)) {
-    cafe.box(-1.8, FLOOR, midZ - 1.32, 1.6, .74, .48, LOOK.barDark);
-    cafe.box(-1.8, FLOOR + .74, midZ - 1.32, 1.66, .05, .52, P.marble);
-  }
-  const tableR = outerR * .8;
-  for (let i = 0; i < 12; i++) {
-    const a = (i + .5) * TAU / 12, tx = midX + tableR * Math.cos(a), tz = midZ + tableR * Math.sin(a);
-    if (Math.abs(tz - midZ) < 1.35 * k && tx > -1) continue;
-    if (!inside(frame, tx, tz, .45)) continue;
-    lathe(cafe, tx, tz, [[.08, FLOOR], [.08, FLOOR + .52], [.34, FLOOR + .55]], 10, P.marble);
-    for (const s of [-1, 1]) {
-      const ca = a + s * .14, cx = midX + (tableR - .04) * Math.cos(ca), cz = midZ + (tableR - .04) * Math.sin(ca);
-      if (inside(frame, cx, cz, .16)) cafe.box(cx, FLOOR, cz, .24, .4, .24, P.crimson, ca);
-    }
-  }
-  perimeterWindows(cafe, frame, midX, midZ, outerR, glass, false);
+  // Floor 2: the Sphere café at 207 m, one open room round the lift core (berlin-landmark-fernsehturm-sphere.ts).
+  const [l, r, n, f] = frame.wells?.[0]?.rect ?? [-1, 1, midZ - 1, midZ + 1];
 
   return [
     {
@@ -323,9 +313,9 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
       ],
     },
     {
-      faces: cafe.faces,
+      faces: sphereCafe(frame, (l + r) / 2, (n + f) / 2, outerR),
       labels: [
-        { name: "Drehring", at: [-outerR * .72, 1.1, midZ] },
+        { name: "Drehring", at: [-outerR * .82, 1.1, midZ] },
       ],
     },
   ];
@@ -333,7 +323,7 @@ export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
 
 const PAVILION_SPARES = [["waiting", "Wartebereich"], ["waiting", "Foyer"]] as const;
 const DECK_SPARES = [["waiting", "Panoramadeck"], ["waiting", "Aussichtsgalerie"]] as const;
-const CAFE_SPARES = [["cafe", "Fenstertische"], ["breakroom", "Kaffee-Lounge"]] as const;
+const CAFE_SPARES = [["cafe", "Fensterplätze"]] as const;
 
 const FERNSEHTURM_LIFTS: readonly VerticalLink[] = [
   { id: "main-lift", kind: "lift", floors: [0, 1], at: [0, 0], rideSeconds: FERNSEHTURM_LIFT_SECONDS, capacity: FERNSEHTURM_LIFT_CAPACITY },
@@ -344,7 +334,7 @@ export const FERNSEHTURM: MapLandmark = {
   top: 368 / CITY_UNIT + 2,
   noRoofName: true,
   draw: drawFernsehturm,
-  plan(_map, b, own) {
+  plan(_map, b, own, name) {
     const { u } = orientedBox(b.rings[0] ?? []);
     const allPeople = own.flat().flatMap((r) => r.people);
     const deckStaff = allPeople.filter((p) => /technician|engineer|tower host|deck/i.test(p.role ?? "") && !/cafe/i.test(p.role ?? ""));
@@ -353,7 +343,8 @@ export const FERNSEHTURM: MapLandmark = {
       floors: [
         [room("reception", "Eingangshalle", 2), room("ticket-hall", "Kasse", 2)],
         [{ type: "cafe", name: "Bar 203", people: deckStaff, share: 2 }, room("waiting", "Aussichtsetage (203 m)", 2)],
-        [{ type: "cafe", name: "Sphere Café (207 m)", people: cafeStaff, share: 2 }, room("cafe", "Telecafé", 2)],
+        // The Sphere is one open coffee shop round the lift core, named after the place that runs it.
+        [{ type: "cafe", name: name ?? "Sphere Café", people: cafeStaff, share: 4 }, room("cafe", "Fensterplätze", 3)],
       ],
       spare(floor, slot) {
         const list = floor === 0 ? PAVILION_SPARES : floor === 1 ? DECK_SPARES : CAFE_SPARES;
@@ -361,11 +352,15 @@ export const FERNSEHTURM: MapLandmark = {
         return room(type, name);
       },
       storeys: 3,
+      fill: false,
       eave: metres(10),
       levels: [.34, FERNSEHTURM_DECK_Y, FERNSEHTURM_CAFE_Y, metres(211.5)],
       ceilings: [metres(10), FERNSEHTURM_CAFE_Y, metres(211.5)],
       lifts: FERNSEHTURM_LIFTS,
       guestFloor: 2,
+      // The Sphere is one open room round the lift core, walked round on a clear aisle.
+      openFloors: [2],
+      wells: [{ centre: b.centre, half: [coreHalf(PEOPLE_SCALE), coreHalf(PEOPLE_SCALE)], from: 2, to: 2 }],
       axis: u,
       hall: { width: 3.6, through: b.centre },
       finish: FERNSEHTURM_FINISH,

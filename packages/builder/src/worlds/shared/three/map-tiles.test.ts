@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AxisView } from "../layout/index.ts";
+import { eyeCamera, sceneCamera, type AxisView } from "../layout/index.ts";
 import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
 
 // A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.
@@ -31,12 +31,99 @@ function settle(tiles: MapTiles, view: AxisView, frames = 50): number {
 }
 
 describe("MapTiles", () => {
+  it("omits interiors above their height limit even when a large cell crosses the near plane", () => {
+    const log: string[] = [];
+    const tiles = new MapTiles(square([level("room", 50, 1, log, 10, { maxEyeY: 6 })]));
+    const at = (y: number): AxisView => ({
+      ...plan(1, 0, 0), perspective: { eye: [55, y, 55], focal: 100, near: .1, far: 90 },
+    });
+    settle(tiles,at(30));
+    expect(log).toHaveLength(0);
+    settle(tiles,at(4));
+    expect(tiles.frame(at(4)).tiles.length).toBeGreaterThan(0);
+    expect(tiles.frame(at(30)).tiles).toHaveLength(0);
+  });
+
   it("draws a level only between its zooms", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("far", 50, 0, log, 10, { until: 4 }), level("near", 10, 4, log)]), { slice: 1e9 });
     settle(tiles, plan(2, 50, 50));
     expect(tiles.frame(plan(2, 50, 50)).tiles.every((tile) => tile.level === 0)).toBe(true);
     settle(tiles, plan(10, 55, 55));
     expect(tiles.frame(plan(10, 55, 55)).tiles.every((tile) => tile.level === 1)).toBe(true);
+  });
+
+  it("keeps an offscreen house between the sun and the street across a turn, without drawing it twice", () => {
+    const log: string[] = [];
+    const houses = level("house", 20, 1, log, 10, { ceiling: 5, shadowTop: () => 5 });
+    const tiles = new MapTiles(square([houses]), { slice: 1e9 });
+    // The target is just west of a tile boundary. A wall at (62, 2, 50) blocks the low eastern sun.
+    for (const degrees of [178, 172, 90, 0, 270]) {
+      const pose = { yaw: degrees * Math.PI / 180, tilt: .15, zoom: 25, orbitPan: { x: 0, y: 0 } };
+      const camera = sceneCamera([0, 100, 0, 100], 5, pose, 800, 400, false, [54, 0, 50]);
+      const draw = () => tiles.frame(camera, 1e9, [4, 1, 0]);
+      draw();
+      const frame = draw();
+      const east = (tile: { column: number; row: number }): boolean => tile.column === 3 && tile.row === 2;
+      if (degrees === 178) expect(frame.tiles.some(east)).toBe(false);
+      if (degrees === 270) expect(frame.tiles.some(east)).toBe(true);
+      expect([...frame.tiles, ...(frame.shadowTiles ?? [])].filter(east)).toHaveLength(1);
+      expect(tiles.frame(camera).shadowTiles).toBeUndefined();
+    }
+    expect(log.filter(key => key === "house:3,2")).toHaveLength(1);
+  });
+
+  it("only requests extra roofs that can reach the ground in view, and releases them at night", () => {
+    const log: string[] = [];
+    const houses = level("roof", 10, 0, log, 10, { ceiling: 12, shadowTop: column => column === 6 ? 1 : 12 });
+    const tiles = new MapTiles(square([houses]), { idle: 0 });
+    const camera = plan(40, 55, 55);
+    // A one-unit roof at x=60 cannot reach x=57.5. A twelve-unit roof at x=70 can.
+    const draw = () => tiles.frame(camera, 1e9, [.8, .6, 0]);
+    draw();
+    const day = draw();
+    expect(log).toEqual(["roof:5,5", "roof:7,5"]);
+    expect(day.shadowTiles?.map(tile => tile.column)).toEqual([7]);
+    const released = Array.from({ length: 30 }, () => tiles.frame(camera).released).flat();
+    expect(released).toEqual(day.shadowTiles);
+  });
+
+  it("evicts an extra caster when a pan needs its budget for a visible tile", () => {
+    const houses = level("roof", 10, 0, [], 100, { ceiling: 12, shadowTop: () => 12 });
+    const tiles = new MapTiles(square([houses]), { budget: 150 });
+    const draw = (x: number) => tiles.frame(plan(40, x, 55), 1e9, [.8, .6, 0]);
+    draw(55);
+    expect(draw(55).shadowTiles?.length).toBe(1);
+    // Both old tiles can shade the new target. The camera must still get its own tile.
+    draw(45);
+    expect(draw(45).tiles.map(tile => tile.column)).toEqual([4]);
+  });
+
+  it("builds the walking destination on approach and keeps detail behind the eye for a turn", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("detail", 10, 20, log)]), { slice: 1e9, idle: 0 });
+    const eye: AxisView = { ...plan(1, 0, 0), perspective: { eye: [55, 80, 55], focal: 100, near: .1, far: 90, walkingTo: [55, 1, 55] } };
+    settle(tiles, eye);
+    expect(log).toContain("detail:5,4");
+    expect(tiles.frame(eye).tiles).toHaveLength(0);
+    eye.perspective!.eye = [55, 1, 55];
+    eye.front = [0, 0, -1];
+    eye.down = [0, -1, 0];
+    settle(tiles, eye);
+    expect(tiles.frame(eye).tiles.every(tile => tile.row >= 5)).toBe(true);
+    eye.front = [0, 0, 1];
+    expect(tiles.frame(eye).tiles.some(tile => tile.row === 4 && tile.column === 5)).toBe(true);
+    expect(log.filter(key => key === "detail:5,4")).toHaveLength(1);
+  });
+
+  it("gives a real eye fine tiles only near it, where their zoom range holds, and the coarse level out to its far plane", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("ground", 10, 0, log, 10), level("detail", 10, 20, log)]), { slice: 1e9 });
+    // At (5, 1, 4) looking along +z, 100 pixels of focal length: detail (20 pixels a unit) holds within 5 units of it.
+    const eye: AxisView = { right: [-1, 0, 0], down: [0, -1, 0], front: [0, 0, -1], scale: 5, ox: 100, oy: 100, w: 200, h: 200,
+      perspective: { eye: [5, 1, 4], focal: 100, near: .1, far: 90 } };
+    settle(tiles, eye);
+    const drawn = tiles.frame(eye).tiles;
+    const rows = (lvl: number): number[] => [...new Set(drawn.filter((tile) => tile.level === lvl).map((tile) => tile.row))].sort((a, b) => a - b);
+    expect(rows(0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(rows(1)).toEqual([0]);
   });
 
   it("builds the tiles in view nearest the middle first, a time slice a frame, and draws them from the next frame", () => {
@@ -46,9 +133,10 @@ describe("MapTiles", () => {
     const view = plan(10, 55, 55);
     expect(tiles.frame(view).tiles).toEqual([]);
     expect(log[0]).toBe("near:5,5");
-    expect(log.length).toBe(3);
+    // Two builds of 5 fit the 12 ms slice; a third would carry the frame past it, so it waits.
+    expect(log.length).toBe(2);
     expect(tiles.pending).toBeGreaterThan(0);
-    expect(tiles.frame(view).tiles.length).toBe(3);
+    expect(tiles.frame(view).tiles.length).toBe(2);
     settle(tiles, view);
     expect(tiles.frame(view).tiles.length).toBe(9);
     expect(new Set(log).size).toBe(log.length);
@@ -57,7 +145,7 @@ describe("MapTiles", () => {
   it("draws a coarse tile in place of its children until every child in view is built, never both", () => {
     const log: string[] = [], clock = { now: 0, cost: 5 };
     const source = square([level("block", 20, 0, log, 10, { until: 4 }, clock), level("house", 10, 4, log, 100, { standIn: 0 }, clock)]);
-    const tiles = new MapTiles(source, { slice: 6, now: () => clock.now }), view = plan(10, 55, 55);
+    const tiles = new MapTiles(source, { slice: 11, now: () => clock.now }), view = plan(10, 55, 55);
     // The first frame builds the four coarse tiles round the middle before any child.
     tiles.frame(view);
     expect(log.every((name) => name.startsWith("block:"))).toBe(true);
@@ -148,5 +236,19 @@ describe("MapTiles", () => {
     expect(drawn[0]?.vertices).toBe(10);
     expect(tiles.clear()).toEqual(expect.arrayContaining([...drawn]));
     expect(tiles.stats()).toMatchObject({ resident: 0, vertices: 0 });
+  });
+
+  it("replaces a coarse block tile when its finer house children are drawn in a deep perspective view", () => {
+    const log: string[] = [];
+    const source = square([level("block", 20, 0, log, 10, { until: 4 }), level("house", 10, 4, log, 10, { standIn: 0 })]);
+    const tiles = new MapTiles(source, { slice: 1e9 });
+    // Deep perspective camera whose far plane crosses the until/from boundary (focal/far < 4).
+    const eye = eyeCamera([50, 20, 115], 0, 0.25, 55, 800, 500, 400);
+    settle(tiles, eye);
+    const drawn = tiles.frame(eye).tiles;
+    const fineParents = new Set(drawn.filter((t) => t.level === 1).map((t) => `${Math.floor(t.column / 2)},${Math.floor(t.row / 2)}`));
+    const coarseDrawn = drawn.filter((t) => t.level === 0).map((t) => `${t.column},${t.row}`);
+    expect(fineParents.size).toBeGreaterThan(0);
+    for (const parent of coarseDrawn) expect(fineParents.has(parent)).toBe(false);
   });
 });

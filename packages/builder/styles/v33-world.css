@@ -1,0 +1,485 @@
+/* V33 World frame (Design Board V31 shell and V32 dock lanes): the 56px header with the project trail, the views and
+   the project actions; no rail; the Find, Build and Measure toolbar under it; the gesture hint at the top centre; the
+   minimap at the bottom left with the map credit over it; the playback bar beside it (v33-bar.css). Touch screens get
+   44px targets, phones a two-row header and the credit under the bar. */
+
+.shell[data-page="map"] {
+  --w33-header: 56px;
+  --w33-edge: var(--space-4);
+  --w33-hit: 36px;
+  --w33-side: 182px;
+  --w33-map: 140px;
+  --w33-ink: var(--v33-ink, var(--ink-strong));
+  --w33-muted: var(--v33-muted, var(--text-muted));
+  --header-height: var(--w33-header);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--w33-header) minmax(0, 1fr);
+}
+@media (pointer: coarse) {
+  .shell[data-page="map"] { --w33-hit: 44px; --w33-map: 124px; }
+}
+.shell[data-page="map"] .work-area { grid-column: 1 / -1; grid-row: 2; }
+.shell[data-page="map"].outline-open,
+.shell[data-page="map"].outline-open.inspect-open { grid-template-columns: var(--outline-width) minmax(0, 1fr); }
+.shell[data-page="map"].outline-open .project-outline { grid-column: 1; grid-row: 2; }
+.shell[data-page="map"].outline-open .work-area { grid-column: 2; }
+
+/* The map draws its own landmark lettering; the World frame shows no extra name chips (V33 sky). */
+.shell[data-page="map"] .city-pane .orbit-nodes > .city-landmark { display: none; }
+/* Society places are the V33 place pins: a dark card with the place icon, its name and a chevron. */
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building {
+  gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-line); border-radius: 12px;
+  background: var(--v33-panel); color: var(--w33-ink); box-shadow: var(--v33-shadow);
+  font: var(--weight-strong) var(--text-md) var(--sans);
+}
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building .icon { width: 16px; height: 16px; color: var(--v33-accent); }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building::after { content: "\203A"; }
+/* The framed (Split overview) and chosen places keep their pin cards where the map also letters them, as the board's pins do. */
+.shell[data-page="map"] .city-pane .physical-place-names .city-building.city-world-label:is(.pinned, .chosen) { opacity: 1; pointer-events: auto; }
+/* The chosen place pin, and the framed household's, turns gold and grows a tail down to its door, so the selection is a shape as well as a colour. */
+.shell[data-page="map"] .city-pane .orbit-nodes > .city-building { max-width: none; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building span { white-space: nowrap; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned) { border-color: var(--v33-tile-amber-ink); color: var(--v33-tile-amber-ink); }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned) .icon { color: var(--v33-tile-amber-ink); }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-building:is(.chosen, .house.pinned)::before {
+  content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; margin-left: -1px; background: var(--v33-tile-amber-ink);
+}
+/* People out of doors wear the V33 person pin: name and role on a dark card, then a chevron. */
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name {
+  gap: var(--space-1); padding: 6px var(--space-3); border: 1px solid var(--v33-line); border-radius: 12px;
+  background: var(--v33-panel); color: var(--w33-ink); box-shadow: var(--v33-shadow);
+  font: var(--weight-strong) var(--text-label) var(--sans);
+}
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name small { margin: 0; color: inherit; font: inherit; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name small::before { content: "\00B7\00A0"; }
+.shell[data-page="map"] .city-pane .orbit-nodes .city-street-name::after { content: "\203A"; margin-left: var(--space-1); }
+
+/* Header. */
+.shell[data-page="map"] > .topbar.v33-topbar {
+  height: var(--w33-header);
+  gap: 0;
+  padding: 0 var(--w33-edge);
+  justify-content: space-between;
+  background: var(--v33-header);
+  border-bottom: 1px solid var(--v33-line);
+  box-shadow: var(--v33-shadow);
+  font-family: var(--sans);
+}
+.v33-topbar :is(.v33-crumbs, .header-actions) { display: flex; align-items: center; min-width: 0; }
+.v33-topbar .header-actions { gap: var(--space-1); margin-left: auto; }
+/* The crumbs keep their size; a long project name shortens inside its button (v33-shell.css), never past it. */
+.v33-topbar :is(.v33-crumbs, .topbar-project) { flex: none; }
+.v33-topbar .project-nameplate { flex: 0 1 auto; }
+.v33-topbar .project-nameplate { padding-left: 0; border-left: 0; color: var(--w33-ink); }
+.v33-topbar :is(.v33-back, .v33-project-trigger, .header-picker button, .header-actions .button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  height: var(--w33-hit);
+  min-height: var(--w33-hit);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--w33-muted);
+  font: var(--weight-semi) var(--text-label) / 1.2 var(--sans);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.v33-topbar :is(.v33-back, .header-picker button, .header-actions .button) .icon {
+  width: 18px; height: 18px; flex: none; stroke-width: 1.75;
+}
+.v33-topbar .v33-back:hover,
+.v33-topbar .header-actions .button:hover { color: var(--w33-ink); background: var(--soft); }
+.v33-topbar .topbar-slash { height: 16px; margin-inline: var(--space-2); background: var(--v33-line); }
+.v33-topbar .v33-project-trigger { max-width: 260px; color: var(--w33-ink); font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-topbar .v33-project-trigger .icon { width: 14px; height: 18px; stroke-width: 1.5; color: var(--w33-muted); }
+.v33-topbar .v33-interior-place,
+.v33-topbar .v33-interior-exit {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  height: var(--w33-hit); min-height: var(--w33-hit); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-label) / 1.2 var(--sans); white-space: nowrap; cursor: pointer;
+}
+.v33-topbar .v33-interior-place { max-width: 170px; overflow: hidden; }
+.v33-topbar .v33-interior-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v33-topbar .v33-interior-exit { color: var(--w33-muted); border: 1px solid var(--v33-line); background: var(--soft); margin-left: var(--space-1); }
+.v33-topbar .v33-interior-exit .icon { width: 14px; height: 14px; flex: none; }
+.v33-topbar :is(.v33-interior-place, .v33-interior-exit):hover { color: var(--w33-ink); background: var(--v33-selected); }
+.v33-topbar :is(.v33-interior-place, .v33-interior-exit):focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+@media (min-width: 951px) {
+  .v33-topbar .v33-crumbs { max-width: calc(50% - 176px); }
+  .v33-topbar .v33-crumbs:has(.v33-interior-exit) .v33-project-trigger { max-width: 190px; }
+}
+.v33-topbar .header-picker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 0;
+  margin: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+  box-shadow: inset 0 0 0 1px var(--v33-line);
+}
+.shell[data-page="map"] .v33-topbar .header-picker button { padding: 0 var(--space-4); }
+.v33-topbar .header-picker button:hover { color: var(--w33-ink); background: var(--soft); }
+.v33-topbar .header-picker button:is(.chosen, [aria-pressed="true"]) {
+  background: linear-gradient(180deg, var(--v33-highlight-top), transparent), var(--v33-selected);
+  color: var(--w33-ink);
+  font-weight: var(--weight-semi);
+  box-shadow: inset 0 0 0 1px var(--v33-selected-ring), var(--v33-shadow);
+}
+.v33-topbar .header-picker :is(.chosen, [aria-pressed="true"]) .icon { color: var(--v33-accent); }
+.v33-topbar .header-actions .v33-export-btn { color: var(--w33-ink); }
+.v33-topbar .header-actions .v33-settings-btn { width: 44px; padding: 0; }
+
+/* Toolbar: Find, Build and Measure, each with its own tint. */
+.shell[data-page="map"] .v33-tools-host { top: var(--w33-edge); left: var(--w33-edge); width: 344px; }
+.shell[data-page="map"] .v33-tools-bar {
+  display: flex;
+  gap: var(--space-1);
+  height: auto;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--v33-panel);
+  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  backdrop-filter: blur(16px);
+}
+.shell[data-page="map"] .v33-tool-btn {
+  flex: auto;
+  height: var(--w33-hit);
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-md) / 1.2 var(--sans);
+}
+.shell[data-page="map"] .v33-tool-btn .icon { width: 18px; height: 18px; stroke-width: 1.75; }
+.shell[data-page="map"] .v33-tool-btn[aria-pressed="true"]:not([aria-expanded="true"]) {
+  background: linear-gradient(180deg, var(--v33-highlight-top), transparent), var(--v33-selected);
+  box-shadow: inset 0 0 0 1px var(--v33-selected-ring);
+}
+.shell[data-page="map"] .v33-tools-host.is-open .v33-tools-bar { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.shell[data-page="map"] .v33-tool-btn[aria-expanded="true"] { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.shell[data-page="map"] .v33-tool-btn[aria-expanded="true"]::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: calc(var(--space-1) + 3px); background: var(--v33-join);
+}
+
+/* Conjectural landmark note: sits under the tools bar when viewing a reconstructed extra-mural site. */
+.shell[data-page="map"] .v33-landmark-note {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-panel);
+  box-shadow: var(--v33-shadow);
+  backdrop-filter: blur(16px);
+  color: var(--w33-ink);
+  font-family: var(--sans);
+  pointer-events: auto;
+}
+.v33-landmark-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.v33-landmark-head > .icon { width: 16px; height: 16px; flex: none; color: var(--v33-tile-amber-ink); }
+.v33-landmark-head strong {
+  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v33-landmark-tag {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--v33-tile-amber-ink);
+  color: var(--v33-tile-amber-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semi);
+  line-height: 1.2;
+}
+.v33-landmark-head .v33-dock-close { margin-left: auto; }
+.v33-landmark-note p {
+  margin: var(--space-1) 0 0;
+  color: var(--w33-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-book);
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .shell[data-page="map"] .v33-landmark-note {
+    position: fixed;
+    top: calc(var(--w33-header) + var(--space-2));
+    left: var(--space-2);
+    right: var(--space-2);
+    margin-top: 0;
+    z-index: 24;
+  }
+}
+
+/* The Building bar takes the toolbar's place while a Build sheet is open; the sheet attaches under the chosen
+   category (BuildingBar.tsx publishes its left edge). */
+.shell[data-page="map"] .v33-tools-host:has(.v33-building-bar) { width: max-content; max-width: calc(100% - 2 * var(--w33-edge)); }
+.shell[data-page="map"] .v33-building-bar { align-items: center; gap: var(--space-2); pointer-events: auto; border-radius: 12px; }
+.v33-building-bar .v33-build-state { flex: none; color: var(--w33-ink); font: var(--weight-strong) var(--text-md) / 1.2 var(--sans); }
+.v33-building-bar .v33-build-state small { display: block; color: var(--w33-muted); font-weight: var(--weight-book); }
+.v33-building-tabs { display: flex; gap: var(--space-1); min-width: 0; }
+/* Beside a Systems card's sheet on a tablet the bar wraps: Building and Done above, the categories below (board portrait). */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .shell[data-page="map"] .v33-building-bar[data-building-open="systems"] { flex-wrap: wrap; justify-content: space-between; width: calc(50vw - 2 * var(--w33-edge)); }
+  .v33-building-bar[data-building-open="systems"] .v33-building-tabs { order: 1; flex-basis: 100%; justify-content: space-between; }
+  .v33-building-bar[data-building-open="systems"] .v33-building-tab { flex-direction: column; gap: 0; padding-inline: var(--space-1); }
+}
+.v33-building-tab {
+  display: inline-flex; align-items: center; gap: var(--space-2); height: var(--w33-hit); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-label) var(--sans); white-space: nowrap; cursor: pointer;
+}
+.v33-building-tab .icon { width: 18px; height: 18px; flex: none; }
+.v33-building-tab:hover { background: var(--soft); }
+.v33-building-tab[aria-pressed="true"] { position: relative; background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.v33-building-tab[aria-pressed="true"] .icon { color: var(--v33-accent); }
+.v33-building-tab:focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+.v33-building-bar .v33-build-done { flex: none; height: var(--w33-hit); font-weight: var(--weight-semi); }
+.shell[data-page="map"]:has(.v33-building-bar) .government-panel.v33-sheet {
+  left: var(--w33-attach-x, auto); right: auto; top: calc(var(--w33-header) + 2 * var(--w33-edge) + var(--w33-hit) - 6px); bottom: auto;
+  width: 424px; max-height: calc(100dvh - var(--w33-header) - 4 * var(--w33-edge) - var(--w33-hit) - 56px);
+}
+
+/* Gesture hint, top centre. Touch screens name pinch and twist. */
+.shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint {
+  top: var(--w33-edge);
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  height: auto;
+  min-height: calc(var(--w33-hit) + 10px);
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  color: color-mix(in srgb, var(--w33-ink) 75%, transparent);
+  font: var(--weight-book) var(--text-sm) / 1.4 var(--sans);
+  text-shadow: 0 1px 3px var(--v33-well), 0 0 8px var(--v33-well);
+}
+.shell[data-page="map"] .gesture-hint i { width: 3px; height: 3px; border-radius: 100%; background: currentColor; opacity: .7; }
+.shell[data-page="map"] .gesture-hint .hint-touch { display: none; }
+.shell[data-page="map"] .gesture-hint:has([data-camera-hint]:empty) .hint-rest { display: none; }
+@media (pointer: coarse) {
+  .shell[data-page="map"] .gesture-hint .hint-mouse { display: none; }
+  .shell[data-page="map"] .gesture-hint .hint-touch { display: inline; }
+}
+@container orbit-stage (max-width: 1180px) {
+  .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { display: flex; }
+}
+/* A pane too narrow for the toolbar and the hint side by side (Split) drops the hint under the toolbar. */
+@media (max-width: 950px) {
+  .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 72px; }
+}
+@container orbit-stage (max-width: 800px) {
+  .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 72px; }
+}
+.shell[data-page="map"] .map-stage:has(.v33-tools-host.is-open) .gesture-hint { visibility: hidden; }
+/* Add lives in Build (and the N key); V33 shows no separate Add button over the world. */
+.shell[data-page="map"] .editor-deck [data-pane="world"] .add-wrap { display: none; }
+
+/* World overview: hidden at rest and on normal interior opening (desktop, tablet and phone). Only intentional Measure
+   Live trends, Build Edit world, the follow pill, or a building-world room finder bring .world-hud in. */
+.shell[data-page="map"] .orbit-pane > .world-hud { display: none; }
+.shell[data-page="map"] .orbit-pane.building-pane > .world-hud,
+.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]),
+  [data-world-mode="edit"], :has(> .street-follow[data-active="true"]:not([hidden]))) {
+  display: flex;
+  top: calc(var(--w33-edge) + var(--w33-hit) + 18px);
+  left: var(--w33-edge);
+  width: 344px;
+  border-radius: var(--radius-md);
+}
+/* It ends above the map dock and scrolls past that, so it never covers the dock's controls. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .orbit-pane > .world-hud {
+    max-height: calc(100% - 3 * var(--w33-edge) - var(--w33-hit) - 18px - var(--w33-map) - var(--space-3));
+  }
+}
+/* Under a Building bar wrapped into two rows (tablets in build mode), the overview starts below the bar. */
+@media (min-width: 601px) and (max-width: 1000px) {
+  .shell[data-page="map"]:has(.v33-building-bar[data-building-open="systems"]) .orbit-pane > .world-hud { top: calc(var(--w33-bar-bottom, 0px) + var(--space-3)); }
+}
+/* Actively following someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow[data-active="true"]:not([hidden])):not(
+  :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
+
+/* Minimap: 182px wide at the bottom left, the map credit across its top. The camera row, the layers and the full
+   credit open above it on hover or focus; a world without a minimap keeps them as the card itself. */
+.shell[data-page="map"] .map-stage { --map-dock-width: var(--w33-side); --map-dock-inset: var(--w33-edge); }
+.shell[data-page="map"] .map-dock {
+  left: var(--w33-edge);
+  bottom: var(--w33-edge);
+  width: var(--w33-side);
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  background: var(--v33-well);
+  box-shadow: var(--v33-shadow);
+}
+.shell[data-page="map"] .map-dock .city-minimap { order: 0; border-radius: inherit; overflow: hidden; }
+.shell[data-page="map"] .map-dock .city-minimap-stage {
+  height: var(--w33-map); aspect-ratio: auto; border: 0; border-radius: calc(var(--radius-lg) - 1px);
+}
+.shell[data-page="map"] .map-dock .city-minimap-hide { top: auto; bottom: var(--space-1); opacity: 0; }
+.shell[data-page="map"] .map-dock:is(:hover, :focus-within) .city-minimap-hide { opacity: 1; }
+.shell[data-page="map"] .v33-osm-credit { display: none; }
+.shell[data-page="map"] .map-dock:has(.map-credit):has(.city-minimap:not([hidden])) .v33-osm-credit {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--w33-hit);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(var(--v33-well) 30%, color-mix(in srgb, var(--v33-well) 88%, transparent) 66%, transparent);
+  color: var(--w33-ink);
+  font: var(--weight-book) var(--text-sm) / 1.3 var(--sans);
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--v33-accent) 48%, transparent);
+  text-underline-offset: 2px;
+}
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) :is(.map-dock-camera, .view-layers, .map-credit) {
+  position: absolute;
+  left: 0;
+  width: 280px;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  background: var(--v33-panel);
+  border: 1px solid var(--v33-line);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .12s, visibility 0s .12s;
+}
+/* Bottom up: Layers, the camera row, then the full credit, whose height follows its sources. */
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .view-layers {
+  bottom: calc(100% + var(--space-2)); height: 40px; align-items: center; border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-dock-camera { bottom: calc(100% + var(--space-2) + 40px); height: 40px; }
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-credit {
+  bottom: calc(100% + var(--space-2) + 80px); margin: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; text-align: left;
+}
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])):is(:hover, :focus-within) :is(.map-dock-camera, .view-layers, .map-credit) {
+  opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s;
+}
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden]))::before {
+  content: ""; position: absolute; left: 0; width: 280px; bottom: 100%; height: var(--space-2);
+}
+/* A world without a minimap keeps the camera row and layers in the minimap's width, clear of the playback bar. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) {
+    display: flex; flex-direction: column; width: var(--w33-side); max-width: none; padding: var(--space-1) var(--space-2);
+    background: var(--v33-panel);
+  }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera { flex-wrap: wrap; height: auto; row-gap: 2px; }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera > * { flex: none; }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .map-dock-camera :is(.icon-btn, .orbit-tools button) {
+    width: 30px; padding: 7px;
+  }
+  .shell[data-page="map"] .map-dock:not(:has(.city-minimap:not([hidden]))) .view-layers { flex-wrap: wrap; }
+}
+
+/* Touch screens: the playback bar spans the pane, so the minimap rides above it. */
+@media (pointer: coarse) {
+  .shell[data-page="map"] .map-dock { bottom: calc(var(--w33-edge) + 62px + var(--space-3)); }
+}
+
+/* Tablets in portrait: tighter views and trail. */
+@media (max-width: 950px) and (pointer: coarse) {
+  .v33-topbar .topbar-slash { margin-inline: 0; }
+  .v33-topbar .v33-back { gap: var(--space-1); }
+  .shell[data-page="map"] .v33-topbar .header-picker button { padding: 0 var(--space-3); }
+}
+
+/* A sheet floats over the world (V33 today and hall): the playback bar keeps its full width and the gesture hint steps
+   aside. Phones dock sheets in their own place (v33-phone.css). */
+.shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: var(--w33-edge); }
+.shell.inspect-open[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { display: none; }
+
+/* The Team graph keeps the World toolbar (V33 graph); the group editor's tools sit under it. Phones carry the toolbar
+   in the header, so their tools keep their place. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .editor-deck[data-view="map"] [data-pane="canvas"] .stage-tools {
+    top: calc(2 * var(--w33-edge) + var(--w33-hit) + 10px - var(--space-2)); left: var(--w33-edge);
+  }
+}
+
+/* Phones: no minimap; the credit runs under the playback bar. */
+@media (max-width: 600px) {
+  .shell[data-page="map"] {
+    --w33-header: 104px;
+    --w33-edge: var(--space-3);
+    grid-template-rows: var(--w33-header) minmax(0, 1fr);
+  }
+  .shell[data-page="map"] > header.topbar.v33-topbar { flex-wrap: nowrap; align-items: flex-start; align-content: flex-start; padding: 0 var(--space-3); }
+  .v33-topbar .v33-back { margin-left: calc(-1 * var(--space-3)); }
+  .v33-topbar :is(.v33-back, .v33-project-trigger, .header-actions .button) { gap: var(--space-1); }
+  .v33-topbar .topbar-slash { display: none; }
+  .v33-topbar .v33-project-trigger { max-width: 132px; }
+  .v33-topbar .v33-crumbs:has(.v33-interior-place, .v33-interior-exit) .v33-back span { display: none; }
+  .v33-topbar .v33-crumbs:has(.v33-interior-place, .v33-interior-exit) .v33-project-trigger { max-width: 96px; }
+  .v33-topbar .v33-interior-place { max-width: 92px; padding: 0 var(--space-1); }
+  .v33-topbar .v33-interior-exit { min-width: 34px; padding: 0 var(--space-2); margin-left: 2px; }
+  .v33-topbar .v33-interior-exit span { display: none; }
+  .v33-topbar .header-actions .v33-settings-btn { margin-right: calc(-1 * var(--space-2)); }
+  .v33-topbar .header-picker {
+    top: var(--w33-hit); left: auto; right: var(--space-2); transform: none; width: calc(51% - var(--space-3)); box-sizing: border-box;
+  }
+  .v33-topbar .header-picker button,
+  .shell[data-page="map"] .v33-tool-btn {
+    flex: auto; flex-direction: column; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm);
+  }
+  .shell[data-page="map"] .v33-tools-host {
+    position: fixed; z-index: 25; top: var(--w33-hit); left: var(--space-2); right: auto; width: calc(49vw - var(--space-3));
+  }
+  /* An open tool panel is what the person just asked for: it sits over a place sheet (z-index 26) it shares the screen with. */
+  .shell[data-page="map"] .v33-tools-host.is-open { z-index: 27; }
+  .shell[data-page="map"] .v33-tools-bar { gap: 0; border: 0; box-shadow: none; background: var(--v33-raised); }
+  .shell[data-page="map"] .v33-tool-btn + .v33-tool-btn::before { display: none; }
+  .shell[data-page="map"] .map-stage:has(.orbit-pane) .gesture-hint { top: 0; min-height: var(--w33-hit); }
+  .v33-building-tabs { display: none; }
+  .shell[data-page="map"] .v33-tools-host:has(.v33-building-bar) { width: calc(49vw - var(--space-3)); }
+  .shell[data-page="map"] .v33-building-bar { justify-content: space-between; background: var(--v33-raised); }
+  .v33-building-bar .v33-build-state { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--text-label); }
+  .shell[data-page="map"] .v33-building-bar .v33-build-done { flex: none; width: 48px; justify-content: center; padding: 0; }
+  .shell[data-page="map"] .v33-building-bar .v33-build-done .icon { display: block; flex: none; }
+  .v33-building-bar .v33-build-done span { display: none; }
+  .shell[data-page="map"]:has(.v33-building-bar) .government-panel.v33-sheet {
+    position: fixed; left: 10px; right: 10px; top: var(--w33-header); width: auto; height: auto;
+    max-height: calc(100dvh - var(--w33-header) - 120px);
+  }
+  .shell[data-page="map"] .map-dock .city-minimap { display: none; }
+  .shell[data-page="map"] .map-dock {
+    left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--v33-well) 74%, transparent) 35%, color-mix(in srgb, var(--v33-well) 81%, transparent));
+  }
+  .shell[data-page="map"] .map-dock .v33-osm-credit {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--w33-ink);
+    font: var(--weight-book) var(--text-sm) / 1.3 var(--sans); text-decoration: underline; text-underline-offset: 2px;
+  }
+  .shell[data-page="map"] .map-dock :is(.map-dock-camera, .view-layers, .map-credit) { display: none; }
+}

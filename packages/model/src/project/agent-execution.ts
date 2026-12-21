@@ -63,11 +63,15 @@ export function readAgentModel(person: Pick<Person, "execution">): ExecutionMode
   };
 }
 
+/** Spawnfile providers that name a declared endpoint: a model under one of them must carry its endpoint. */
+export const ENDPOINT_PROVIDERS: ReadonlySet<string> = new Set(["local", "custom"]);
+
 /** Writes the Spawnfile execution.model.primary declaration onto a person while keeping other execution fields. */
 export function setAgentModel(person: Person, target: ExecutionModelTarget): void {
   const provider = target.provider.trim();
   const name = target.name.trim();
   if (!provider || !name) throw new Error("Model provider and name are required.");
+  if (ENDPOINT_PROVIDERS.has(provider) && !target.endpoint) throw new Error(`${provider} models must declare endpoint.`);
   const primary: Record<string, unknown> = { provider, name };
   if (target.auth) {
     primary["auth"] = target.auth.key ? { method: target.auth.method, key: target.auth.key } : { method: target.auth.method };
@@ -111,4 +115,28 @@ export function setAgentRuntime(person: Person, nextRuntime: string): void {
   if (typeof person.runtime === "object" && person.runtime !== null && person.runtime.name === trimmed) return;
   const next: Runtime = trimmed;
   person.runtime = next;
+}
+
+/** The Daimon engine that runs a model (Spawnfile SPEC 2.4): Grok for xAI, Antigravity for Google, Codex for the rest. */
+export function daimonEngineFor(model: Pick<ExecutionModelTarget, "provider" | "auth">): "codex" | "grok" | "agy" {
+  if (model.provider === "xai" || model.auth?.method === "grok") return "grok";
+  return model.provider === "google" ? "agy" : "codex";
+}
+
+/**
+ * The runtime an agent exports on. On Daimon the engine follows the agent's model, whatever engine an older design
+ * saved; Codex, Daimon's default, stays implicit unless it was written out. An agent without a model, or on another
+ * runtime, keeps what it saved.
+ */
+export function exportedRuntime(person: Pick<Person, "runtime" | "execution">): Runtime {
+  const runtime = person.runtime || DEFAULT_RUNTIME;
+  const model = readAgentModel(person);
+  if (agentRuntimeId(person) !== DEFAULT_RUNTIME || !model) return runtime;
+  const options: Record<string, unknown> = typeof runtime === "object" ? { ...runtime.options } : {};
+  const engine = daimonEngineFor(model);
+  // A saved engine that already fits the model stays as written.
+  if ((options["engine"] ?? "codex") === engine) return runtime;
+  delete options["engine"];
+  if (engine !== "codex") options["engine"] = engine;
+  return Object.keys(options).length ? { name: DEFAULT_RUNTIME, options } : DEFAULT_RUNTIME;
 }

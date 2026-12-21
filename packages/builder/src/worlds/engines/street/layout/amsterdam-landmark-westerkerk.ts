@@ -6,7 +6,7 @@
 // gold, and the spire with its vane.
 import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
 import {
-  band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, prism, vane, type Edge,
+  band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, onEdge, opening, pilaster, polygon, portal, prism, vane, type Edge,
 } from "./amsterdam-landmark-kit.ts";
 import { drawMass, type MassStyle, type PartRoof } from "./amsterdam-landmark-mass.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -38,7 +38,8 @@ const church: MassStyle = {
     if (gable && e.length > 2) {
       // A transept or nave gable: a great round-headed window, a smaller one up in the gable and a finial on its peak.
       opening(m, e, { at: e.length / 2, y: from + metres(3), width: Math.min(e.length * .5, metres(5.5)), height: to - from - metres(4), head: "round",
-        glass: illuminated(LOOK.glass, piece.index % 2 === 1), frame: LOOK.stone, mullions: 2, transoms: 2 });
+        glass: illuminated(LOOK.glass, piece.index % 2 === 1), frame: LOOK.stone, mullions: 2, transoms: 2, tracery: true, arcSteps: 8 });
+      if (from < .3) portal(m, e, e.length / 2, 0, metres(2.4), metres(2.6), LOOK.stone, LOOK.door, "square");
       opening(m, e, { at: e.length / 2, y: to + metres(2), width: metres(2), height: metres(3), head: "round", glass: LOOK.glass, frame: LOOK.stone });
       const [x, z] = onEdge(e, e.length / 2, .05), top = piece.top;
       lathe(m, x, z, [[.18, top - .1], [.18, top + .2], [0, top + 1]], 4, LOOK.stone, Math.PI / 4);
@@ -51,7 +52,7 @@ const church: MassStyle = {
     for (let i = 0; i < bays; i++)
       opening(m, e, { at: (i + .5) * e.length / bays, y: from + metres(2.6), width: Math.min(metres(3.6), e.length / bays * .5),
         height: to - from - metres(4.5), head: "round", glass: illuminated(LOOK.glass, (i + piece.index) % 3 === 0), frame: LOOK.stone,
-        mullions: 1, transoms: 2 });
+        mullions: 1, transoms: 2, tracery: true });
   },
 };
 

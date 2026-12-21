@@ -1,10 +1,11 @@
 // Raised block lettering for landmark facades (the name over the New York Times Building's Eighth Avenue entrance):
-// a five-by-seven capital font drawn as one box per run of lit pixels, so it needs no fonts and lives in the layout.
+// a five-by-seven capital font, with a masthead's ampersand, apostrophe, full stop and hyphen, drawn as one box per run
+// of lit pixels, so it needs no fonts and lives in the layout.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // Each capital as seven rows of five bits, top row first, the leftmost pixel the highest bit.
-const FONT: Readonly<Record<string, readonly number[]>> = {
+export const LETTER_ROWS: Readonly<Record<string, readonly number[]>> = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14],
   D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
   G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14],
@@ -14,6 +15,8 @@ const FONT: Readonly<Record<string, readonly number[]>> = {
   S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14],
   V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
   Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  "&": [12, 18, 20, 8, 21, 18, 13], "'": [4, 4, 8, 0, 0, 0, 0], ".": [0, 0, 0, 0, 0, 12, 12], "-": [0, 0, 0, 31, 0, 0, 0],
+  "%": [25, 25, 2, 4, 8, 19, 19],
 };
 
 /** How many pixels wide a line of capitals is (five per letter, one between letters, three for a space). */
@@ -27,7 +30,7 @@ export function lettering(m: CitySolids, text: string, at: Point2, y: number, u:
   const yaw = Math.atan2(u[1], u[0]);
   let along = -letteringWidth(text) * pixel / 2;
   for (const char of text) {
-    const rows = FONT[char];
+    const rows = LETTER_ROWS[char];
     if (rows)
       rows.forEach((bits, row) => {
         for (let c = 0; c < 5;) {

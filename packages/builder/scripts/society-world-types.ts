@@ -1,0 +1,36 @@
+// The records the world layer of a mind run keeps per agent (society-world.ts): what it heard and said, what it holds
+// out and leaves, what it is making, and where it stands.
+import type { ActionSetup, Clothes, Heard, Item } from "@noopolis/model";
+
+/** What a held item can do, by its bundles (a phone banks while Banking is installed). */
+export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
+
+/** A line one agent heard, kept until it reads. */
+export interface HeardLine extends Heard { line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
+/** A line an agent said aloud. */
+export interface SaidLine { line: string; minute: number; place: string; text: string }
+export interface Offer { from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
+export interface Left { place: string; spot?: string | undefined; item: Item }
+export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
+
+export interface AgentState {
+  spot?: string | undefined;
+  since?: string | undefined;
+  outside: boolean;
+  sitting: boolean;
+  items: Item[];
+  /** What it wears, while the Clothing package is installed. */
+  clothes: Clothes;
+  heard: HeardLine[];
+  /** The lines it said aloud itself, kept so its talk and history hold both sides. */
+  said: SaidLine[];
+  /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
+  notes: string[];
+  seenSigns: Set<string>;
+  waitingFor?: string | undefined;
+  place?: string | undefined;
+  /** The stop its vehicle last stood at. */
+  stopSeen?: string | undefined;
+  /** The minute it chose a line, until the frames show it on it. */
+  boarding?: number | undefined;
+}

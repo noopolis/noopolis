@@ -4,7 +4,7 @@ import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
-import { citySolids, floorInPlan, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { citySolids, floorInPlan, lamplight, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import {
   FERNSEHTURM, FERNSEHTURM_CAFE_Y, FERNSEHTURM_DECK_Y, FERNSEHTURM_LIFT_CAPACITY, FERNSEHTURM_LIFT_SECONDS,
   FERNSEHTURM_TOP,
@@ -22,7 +22,7 @@ const { createSession }: { createSession(input: SessionInput): Session<LiveFrame
 const map = cityMap("berlin");
 const towerBuilding = map.buildings.find((b) => b.name === "Berliner Fernsehturm" && !b.hidden && b.partOf === undefined)!;
 
-test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower with lit sphere and red beacons", () => {
+test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower with a dark steel ball, lit windows and red beacons", () => {
   assert.ok(towerBuilding, "Berliner Fernsehturm exists in baked Berlin map");
   const resolved = mapLandmark(map, towerBuilding);
   assert.equal(resolved, FERNSEHTURM, "mapLandmark resolves Berliner Fernsehturm by name");
@@ -32,7 +32,7 @@ test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower 
   assert.ok(Math.abs(FERNSEHTURM_TOP * CITY_UNIT - 368) < 1);
   let maxY = 0;
   let selfLitBeacons = 0;
-  let litSphereFacets = 0;
+  let litSphereFacets = 0, steelSphereFacets = 0;
   let litSphereWindows = 0;
   for (const face of m.faces) {
     let fMaxY = 0;
@@ -41,12 +41,21 @@ test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower 
       fMaxY = Math.max(fMaxY, p[1] ?? 0);
     }
     if (face.paint.selfLit && fMaxY > 255 / CITY_UNIT && face.paint.rgb[0] > .8 && face.paint.rgb[1] < .3) selfLitBeacons++;
-    if (face.paint.selfLit && fMaxY > 191 / CITY_UNIT && fMaxY < 224 / CITY_UNIT) litSphereFacets++;
-    if (face.paint.emissive && !face.paint.selfLit && fMaxY > 202 / CITY_UNIT && fMaxY < 211 / CITY_UNIT) litSphereWindows++;
+    const shell = fMaxY > 192 / CITY_UNIT && fMaxY < 223.5 / CITY_UNIT && !(fMaxY > 202 / CITY_UNIT && fMaxY < 210.2 / CITY_UNIT);
+    if (shell && face.paint.emissive) litSphereFacets++;
+    if (shell && !face.paint.emissive) steelSphereFacets++;
+    if (face.paint.emissive && fMaxY > 202 / CITY_UNIT && fMaxY < 211 / CITY_UNIT && face.points.length === 4) {
+      litSphereWindows++;
+      // What the pane gives off after dusk (shader-chunks.ts): a self-lit colour 1.15 times its own, else the lamplight.
+      const [r, g, b] = face.paint.selfLit ? face.paint.rgb.map((v) => Math.min(1, v * 1.15)) : [...lamplight];
+      assert.ok(r! > g! && g! > b! && b! < .4, "a pane glows warm amber: " + [r, g, b]);
+      assert.ok(Math.max(r!, g!, b!) < .9 && .2126 * r! + .7152 * g! + .0722 * b! < .7, "a pane's light stays below white and the bloom: " + [r, g, b]);
+    }
   }
   assert.ok(Math.abs(maxY * CITY_UNIT - 368) < 2, "drawn height near 368 m (" + (maxY * CITY_UNIT).toFixed(1) + " m)");
   assert.ok(selfLitBeacons >= 20, "self-lit red aviation beacons on antenna (" + selfLitBeacons + ")");
-  assert.ok(litSphereFacets >= 200, "self-lit faceted steel panels on sphere (" + litSphereFacets + ")");
+  assert.ok(steelSphereFacets >= 200, "faceted steel panels on the sphere (" + steelSphereFacets + ")");
+  assert.equal(litSphereFacets, 0, "the ball's steel gives no light of its own after dusk, only its windows do");
   assert.ok(litSphereWindows >= 40, "emissive panoramic window facets on sphere (" + litSphereWindows + ")");
 });
 
@@ -154,8 +163,7 @@ test("a trip to the Fernsehturm cafe rides the vertical lift service and takes i
 test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lobby for the next ride", () => {
   const project = validateSociety(berlinSociety());
   project.population = undefined;
-  // Departures are timed in 5 s ticks (12 a minute) around the lift's 20-tick cycle.
-  project.liveSession = { ...project.liveSession, simSecondsPerTick: 5, publicTransport: undefined };
+  project.liveSession = { ...project.liveSession, startMinute: 540, simSecondsPerTick: 5, publicTransport: undefined };
   project.relations = [];
   const sample = project.people.find((p) => !p.teamIds.includes("fernsehturm") && p.trips?.some((t) => t.to === "fernsehturm"))!;
   const templateTrip = sample.trips!.find((t) => t.to === "fernsehturm")!;
@@ -172,40 +180,26 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
   const visitorIds = new Set(visitors.map((p) => p.id));
   for (const person of project.people) {
     person.trips = visitorIds.has(person.id)
-      ? [{ ...templateTrip, id: "probe-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00", party: undefined }]
+      ? [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00", party: undefined }]
       : [];
   }
-  const probeInput = sessionInput(compileProject(project, liveSessionFiles));
-  const probeWorld = parseWorldSource(probeInput.world, probeInput.worldFiles) as unknown as {
-    routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
-  };
-  const accessByFrom = new Map<string, number>();
-  for (const r of Object.values(probeWorld.routes)) {
-    if (r.to === "fernsehturm" && r.ride) accessByFrom.set(r.from, r.ride.access_ticks);
-  }
-  assert.equal(accessByFrom.size, 13, "all 13 visitors compile a lift route to Fernsehturm");
-  const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  // Align all 13 departures around +13 of the 20-tick away phase (cab leaves at +2, next boards at +20).
-  const targetTick = Math.ceil((maxAccess + 12) / 20) * 20 + 13;
-  const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-  project.liveSession = { ...project.liveSession, startMinute: 540 };
-  for (const person of project.people) {
-    if (!visitorIds.has(person.id)) {
-      person.trips = [];
-      continue;
-    }
-    const depMin = 540 + Math.round((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
-    person.trips = [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: fmt(depMin), party: undefined }];
-  }
-  const files = compileProject(project, liveSessionFiles);
-  const input = sessionInput(files);
-  const session = createSession(input);
+  const input = sessionInput(compileProject(project, liveSessionFiles));
+  const world = parseWorldSource(input.world, input.worldFiles);
+  const routes = Object.values(world.routes ?? {}).filter(r => r.to === "fernsehturm" && r.ride);
+  assert.equal(new Set(routes.map(route => route.from)).size, 13, "all 13 households compile a lift route to Fernsehturm");
+  // The visitors walk from home at 09:00. Open the cab at 10:00 so they meet in the real lobby before its first ride.
+  const serviceId = "lift/fernsehturm/main-lift";
+  const lift = (world.services as Record<string, { hours?: { from: string; to: string; depot: string } }>)[serviceId];
+  assert.ok(lift, "the tower has its scheduled cab");
+  lift.hours = { from: "01:00", to: "12:00", depot: "floor-0" }; // Simfile hours start at the session's 09:00.
+  const session = createSession({ ...input, world: JSON.stringify(world) });
+  const openingTick = Math.round(60 / tickMinutes(world.clock));
 
   const boardedAt = new Map<string, number>();
   const arrivedAt = new Map<string, number>();
   let maxPassengers = 0, maxWaiters = 0, sawWaitingWhileFull = false;
 
-  for (let i = 0; i < targetTick + 180; i++) {
+  for (let i = 0; i < openingTick + 180; i++) {
     const step = session.step();
     const cab = step.frame.vehicles?.find((v) => v.service === "lift/fernsehturm/main-lift");
     const aboard = cab?.passengers?.length ?? 0;
@@ -220,7 +214,7 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
     if (arrivedAt.size === visitors.length) break;
   }
 
-  assert.ok(maxWaiters >= 10, "visitors queue in the lobby before boarding (" + maxWaiters + ")");
+  assert.equal(maxWaiters, visitors.length, "all 13 visitors queue in the lobby before boarding");
   assert.equal(maxPassengers, FERNSEHTURM_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
   assert.ok(sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
   assert.equal(boardedAt.size, visitors.length, "all 13 riders eventually board the lift");

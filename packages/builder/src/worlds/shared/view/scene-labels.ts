@@ -1,13 +1,17 @@
 import type { SceneCamera } from "../layout/index.ts";
+import { HEAD_GAP_PX, pickTagRise } from "./person-tags.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }
-export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean; focusedSeat?: boolean; padX?: number; padY?: number }
+
+// The transform each label was last given: a label that follows a body every frame writes its style only when it moves.
+const transforms = new WeakMap<HTMLElement, string>();
 
 // Name measurements survive camera movement and zoom.
 const measurements = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
 const measureKey = (el: HTMLElement, view: Pick<SceneCamera, "w">): string =>
-  [view.w, el.textContent, el.classList.contains("short-delegation"), document.fonts?.status].join("/");
+  [view.w, el.textContent, el.classList.contains("short-delegation"), globalThis.document?.fonts?.status].join("/");
 const measure = (el: HTMLElement, key: string): { key: string; w: number; h: number } => {
   const item = { key, w: el.offsetWidth, h: el.offsetHeight };
   measurements.set(el, item);
@@ -30,7 +34,7 @@ export function placeLabel(
   point: { x: number; y: number },
   view: Pick<SceneCamera, "w" | "h">,
   occupied: Occupied[],
-  { person = false, anchor = 0.82, room = false, landing = false }: LabelOptions = {},
+  { person = false, anchor = 0.82, room = false, landing = false, head = false, focusedSeat = false, padX = 3, padY = 2 }: LabelOptions = {},
 ): void {
   const key = measureKey(el, view);
   let item = measurements.get(el);
@@ -40,15 +44,30 @@ export function placeLabel(
   }
   const tryAt = (dx: number, dy: number): boolean => {
     const { w, h } = item;
-    const x = Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx));
-    const y = Math.max(1, Math.min(view.h - h - 1, point.y - h * anchor + dy));
-    if (occupied.some((a) => x < a.x + a.w + 3 && x + w > a.x - 3 && y < a.y + a.h + 2 && y + h > a.y - 2))
+    const x = Math.round(Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx)));
+    // Over a head, the tag's bottom edge stands a fixed gap above the top of the head.
+    const y = Math.round(Math.max(1, Math.min(view.h - h - 1, head ? point.y - h - HEAD_GAP_PX + dy : point.y - h * anchor + dy)));
+    if (occupied.some((a) => x < a.x + a.w + padX && x + w > a.x - padX && y < a.y + a.h + padY && y + h > a.y - padY))
       return false;
     if (el.hidden) el.hidden = false;
-    el.style.transform = "translate(" + x + "px," + y + "px)";
+    const transform = "translate(" + x + "px," + y + "px)";
+    if (transforms.get(el) !== transform) {
+      transforms.set(el, transform);
+      el.style.transform = transform;
+    }
     occupied.push({ x, y, w, h });
     return true;
   };
+  if (person) {
+    if (pickTagRise((rise) => tryAt(0, -rise * item.h)) >= 0) return;
+    // In the chosen room each seat is a control. Keep crowded seat names centred and use the space above them.
+    if (focusedSeat && item.h > 0) {
+      for (let dy = -3 * (item.h + 3); dy >= -point.y - item.h; dy -= item.h + 3)
+        if (tryAt(0, dy)) return;
+    }
+    if (!el.hidden) el.hidden = true;
+    return;
+  }
   if (tryAt(0, 0)) return;
   if (landing) {
     const w = item.w + 4, h = item.h + 4;
@@ -60,24 +79,6 @@ export function placeLabel(
     const step = item.w + 3, height = item.h + 3;
     for (const offset of [-0.65, 0.65, -1.1, 1.1])
       for (const rise of [0, -0.75, 0.75, -1.25, 1.25]) if (tryAt(offset * step, rise * height)) return;
-  }
-  if (person) {
-    const step = item.w + 4;
-    const offsets: [number, number][] = [
-      [0, 0],
-      [-0.65, 0],
-      [0.65, 0],
-      [0, -0.74],
-      [0, 0.74],
-      [-1, -0.6],
-      [1, -0.6],
-      [-1, 0.6],
-      [1, 0.6],
-      [0, -1.5],
-      [0, 1.5],
-    ];
-    for (const [x, y] of offsets)
-      if (tryAt(step * x, step * y)) return;
   }
   if (!el.hidden) el.hidden = true;
 }

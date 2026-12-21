@@ -21,9 +21,17 @@ test("registry.json lists every entry folder as its manifest says", async () => 
   assert.deepEqual(new Set(entries.map((e) => e.kind)), new Set(registryKinds));
 });
 
+test("the registry ships the code license and points readers to city-specific terms", async () => {
+  const pkg: { license: string } = JSON.parse(await readFile(path.join(registryRoot, "package.json"), "utf8"));
+  assert.equal(pkg.license, "SEE LICENSE IN LICENSE.md");
+  const terms = await readFile(path.join(registryRoot, "LICENSE.md"), "utf8");
+  assert.ok(terms.includes((await readFile(path.resolve(registryRoot, "../../LICENSE"), "utf8")).trim()));
+  for (const credit of ["cities/", "OpenStreetMap", "ODbL", "CC BY-SA 4.0"]) assert.ok(terms.includes(credit), credit);
+});
+
 test("the registry is one package and each folder holds only its manifest and data", async () => {
   const top = (await readdir(registryRoot)).sort();
-  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "LICENSE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
   for (const entry of entries) {
     const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
@@ -61,9 +69,9 @@ test("skin entries join the model's skin rules in registry order", async () => {
 
 test("layout and blueprint entries join the model's rules: every street layout, every world preset", async () => {
   const index: unknown = JSON.parse(await registryJson());
-  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "new-york", "amsterdam-ndsm", "berlin-zehlendorf", "athens", "pompeii", "evian", "doral", "metropolis", "rome"]);
+  assert.deepEqual(registryLayoutCatalog(index).forEngine("street").map((layout) => layout.id), ["city", "amsterdam", "berlin", "tokyo", "florence", "paris", "new-york", "amsterdam-ndsm", "berlin-zehlendorf", "athens", "pompeii", "evian", "doral", "metropolis", "buenos-aires-almagro", "buenos-aires", "rome"]);
   const blueprints = registryBlueprintCatalog(index);
-  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "rome", "tokyo", "pompeii", "new-york", "berlin-zehlendorf", "amsterdam-ndsm", "athens", "evian", "doral", "metropolis"]);
+  assert.deepEqual(blueprints.all.map((blueprint) => blueprint.id), ["city", "amsterdam", "florence", "paris", "berlin", "buenos-aires", "rome", "tokyo", "pompeii", "new-york", "berlin-zehlendorf", "amsterdam-ndsm", "athens", "evian", "doral", "buenos-aires-almagro", "metropolis"]);
   assert.deepEqual([blueprints.get("amsterdam")?.layout, blueprints.get("amsterdam")?.skin], ["amsterdam", "amsterdam"]);
 });
 
@@ -73,10 +81,16 @@ test("each city folder holds its configuration, areas and baked map, naming regi
   const root = path.join(registryRoot, "cities"), refs = new Set(entries.map((entry) => entryRef(entry)));
   for (const id of await readdir(root)) {
     const files = (await readdir(path.join(root, id))).sort();
-    assert.deepEqual(files.filter((file) => file !== "traffic.json" && file !== "transit.json"),
-      ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
     const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
     const city = parseCityDefinition(await read("city.json"), id);
+    // A paged city (docs/cities.md) is baked as pages and an overview instead of one map. Its transit, traffic and
+    // real roofs (`roofs.json`, only with a `map.roofModel`) and house plots (`house-plots.json`) are baked beside, and a README may credit its sources.
+    assert.equal(files.includes("roofs.json"), !!city.map.roofModel, id + " has roofs.json exactly when it names a roof model");
+    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "house-plots.json", "README.md"].includes(file)),
+      city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
+    const credits = await readFile(path.join(root, id, "README.md"), "utf8");
+    const source = city.map.treeRegister ?? city.map.imports?.find(item => item.kind === "trees");
+    if (source) assert.ok(credits.includes(source.attribution), id + " credits its tree data");
     parseCityAreas(await read("areas.geo.json"));
     for (const ref of ["layout/" + city.layout, "skin/" + city.skin, "behavior/" + city.behavior]) assert.ok(refs.has(ref), id + " names " + ref);
     assert.ok(climatePreset(city.climate), id + " names climate " + city.climate);

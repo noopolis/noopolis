@@ -3,9 +3,12 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
-import { type IconName } from "../ui/index.ts";
-import { Action, Icon } from "../ui/components.ts";
-import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { type IconName } from "@noopolis/ui";
+import { Action, Icon } from "@noopolis/ui/react";
+import { AppLink, closeOpenInterior, pageUrl, useOpenInteriorState, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { ExportMenu } from "./ExportMenu.tsx";
+import { TopBarProjectMenu } from "./TopBarProjectMenu.tsx";
+import { WORKSPACE_VIEWS } from "./view-labels.ts";
 
 type PageLink = [page: BuilderPage, icon: IconName, name: string];
 const workspaceLinks: PageLink[] = [["home", "home", "Projects"], ["library", "library", "Library"], ["about", "book", "About"]];
@@ -68,30 +71,29 @@ function TopAction({ action, label, icon, className = "", ...props }: TopActionP
   );
 }
 
-const views: [id: string, label: string, icon: IconName][] = [
-  ["3d", "World", "cube"],
-  ["map", "Canvas", "nodes"],
-  ["split", "Split", "split"],
-];
-
 // Centered in the page header, so it never moves or covers the render when the view changes.
 function ViewPicker({ ui }: { ui: ViewState }): React.JSX.Element {
   return (
     <div className="view-picker header-picker" role="group" aria-label="Workspace view">
-      {views.map(([id, label, icon]) => (
-        <Action
-          key={id}
-          action="view"
-          id={id}
-          label={label}
-          icon={icon}
-          aria-pressed={ui.view === id}
-          className={ui.view === id ? "chosen" : ""}
-        />
+      {WORKSPACE_VIEWS.map(([id, label, icon, short]) => (
+        <button key={id} type="button" className={ui.view === id ? "chosen" : ""} data-action="view" data-id={id} aria-pressed={ui.view === id}
+          aria-label={short ? label : undefined}>
+          <Icon name={icon} />
+          {short ? <><span className="view-name">{label}</span><span className="view-short" aria-hidden="true">{short}</span></> : label}
+        </button>
       ))}
     </div>
   );
 }
+
+// V33 exports upward: the arrow leaves the tray.
+function UploadGlyph(): React.JSX.Element {
+  return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7 8L12 3L17 8M4 13V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V13" /></svg>;
+}
+
+// My projects returns to the Projects landing page (sidebar of saved projects plus Our picks).
+export const myProjectsUrl = (): string => pageUrl("home");
 
 export interface TopBarProps {
   project: Society | null | undefined;
@@ -101,22 +103,56 @@ export interface TopBarProps {
 
 export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Element {
   const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
+  const interior = useOpenInteriorState();
+  const openPlace = editing && ui.page === "map" && interior.id ? editing.teams.find((team) => team.id === interior.id) : null;
+  // The V33 frame: the project pages lead back to My projects instead of showing the brand.
   return (
-    <header className="topbar">
-      <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
-        <b>Noopolis</b>
-      </AppLink>
-      {children}
-      {editing && (
-        <div className="topbar-project">
-          <span className="project-nameplate" title={editing.name}>
-            {editing.name}
-          </span>
-        </div>
+    <header className={"topbar" + (editing ? " v33-topbar" : "")}>
+      {editing ? (
+        <nav className="v33-crumbs" aria-label="Project">
+          <AppLink className="v33-back" href={myProjectsUrl()} aria-label="My projects">
+            <Icon name="left" /><span>My projects</span>
+          </AppLink>
+          <span className="topbar-slash" aria-hidden="true" />
+          <TopBarProjectMenu project={editing} ui={ui} />
+          {ui.page === "map" && interior.id && (openPlace || interior.closable) && (
+            <>
+              <span className="topbar-slash v33-interior-slash" aria-hidden="true" />
+              {openPlace && (
+                <button
+                  type="button"
+                  className="v33-interior-place"
+                  data-action="select"
+                  data-id={openPlace.id}
+                  title={"Inspect " + openPlace.name}
+                >
+                  <span>{openPlace.name}</span>
+                </button>
+              )}
+              {interior.closable && (
+                <button
+                  type="button"
+                  className="v33-interior-exit"
+                  aria-label="Close interior"
+                  title="Close interior (Escape)"
+                  onClick={closeOpenInterior}
+                >
+                  <Icon name="x" />
+                  <span>Exit</span>
+                </button>
+              )}
+            </>
+          )}
+        </nav>
+      ) : (
+        <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">
+          <b>Noopolis</b>
+        </AppLink>
       )}
+      {children}
       {ui.page === "map" && <ViewPicker ui={ui} />}
       {editing && (
-        <div className="header-actions">
+        <nav className="header-actions" aria-label="Project actions">
           {isSummitReplay(editing) && (
             <TopAction action="summit-replay" label="Open replay" icon="globe" className="replay-open" />
           )}
@@ -141,10 +177,18 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
               className={"save-button" + (ui.dirty ? " pending" : "")}
             />
           )}
-          <TopAction action="export" label="Export" icon="export" className="outline" />
-          <TopAction action="send-github" label="GitHub" title="Send project to GitHub" icon="code" className="outline" />
-          {/* Theme toggle hidden while Dark mode is the default; Light theme tokens remain intact in colors.css. */}
-        </div>
+          <ExportMenu project={editing} glyph={<UploadGlyph />} />
+          <button
+            type="button"
+            className="button project-action v33-settings-btn"
+            data-action="app-settings"
+            data-id="general"
+            aria-label="App settings"
+            title="Settings and Providers"
+          >
+            <Icon name="settings" />
+          </button>
+        </nav>
       )}
     </header>
   );

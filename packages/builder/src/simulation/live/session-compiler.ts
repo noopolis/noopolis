@@ -60,7 +60,7 @@ function ask(at: Compiler, project: Society, early = false): Promise<PreparedInp
     waiting.set(id, { at, project, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, ...(early && { early }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, ...(early && { early: "if-needed" as const }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
@@ -76,6 +76,13 @@ export async function compileSession(project: Society, early?: (prepared: Prepar
   if (!first.crowdLater) return first;
   if (first.input) early(first);
   return ask(crowd, project);
+}
+
+/** Start loading the map and its compiler while the project editor loads. The pane uses both when it mounts. */
+export async function prepareWorldMap(project: Society): Promise<void> {
+  if (!streetLayoutHeavy(project)) return;
+  compiler(page);
+  await loadStreetData(project);
 }
 
 /** Readies a design's world for the page: its data, and a real-map layout worked out on the worker and kept, so the

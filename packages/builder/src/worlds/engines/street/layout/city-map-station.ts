@@ -2,8 +2,7 @@
 // they pass under, and the level above shows the mapped platform islands and tracks under the train shed's columns.
 // Fixtures are drawn in the station's plan frame, about its origin, heights above each floor.
 import {
-  citySolids, clipRing, earClip, inFootprint, orientedBox, ringArea, roomPieces, toPlan,
-} from "../../../shared/layout/index.ts";
+  citySolids, clipRing, earClip, inFootprint, orientedBox, ringArea, roomPieces, toPlan, bodyScale } from "../../../shared/layout/index.ts";
 import type { CitySolids, FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ringCentre } from "./city-map-plane.ts";
@@ -20,7 +19,7 @@ export const grandStation = (b: MapBuilding): boolean =>
 /** The concourse's stairs and the platform level's islands, tracks and shed columns. */
 export function stationFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame, concourse: readonly StreetRoom[]): FloorFixtures[] {
   const local = ([x, z]: Point2): Point2 => { const [px, , pz] = toPlan(frame, [x, 0, z]); return [px - frame.x, pz - frame.z]; };
-  const slab = .1 * frame.layout.scale, top = slab + ISLAND;
+  const slab = .1 * bodyScale(frame.layout), top = slab + ISLAND;
   const islands = map.cover.filter((cover) => cover.kind === "platform" && ringArea(cover.rings[0] ?? []) > 3
     && inFootprint(ringCentre(cover.rings[0] ?? []), b.rings)).map((cover) => (cover.rings[0] ?? []).map(local))
     .sort((p, q) => ringCentre(p)[1] - ringCentre(q)[1]);

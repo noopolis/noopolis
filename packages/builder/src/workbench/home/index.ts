@@ -1,6 +1,8 @@
-// The Projects page (welcome choices, blank project form, preset chooser, saved projects) and the About page.
+// The Projects page (original landing, saved projects sidebar, scene loop backdrop, V33 new simulation setup, preset
+// chooser and folder panel) and the About page.
 export { About } from "./About.tsx";
 export { showStarter } from "./home.ts";
+export { HomeVideo } from "./HomeVideo.tsx";
 export { SavedProjects } from "./SavedProjects.tsx";
 export { StartProject, type CreateProject, type StartProjectProps } from "./StartProject.tsx";
-export { choosingStart, Welcome, type WelcomeProps } from "./Welcome.tsx";
+export { choosingStart, isCreating, Welcome, type WelcomeProps } from "./Welcome.tsx";

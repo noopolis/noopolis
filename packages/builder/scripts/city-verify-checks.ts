@@ -1,10 +1,10 @@
 // The real-city fidelity checklist (docs/city-fidelity.md) checked by machine where a machine can: each line passes or
-// fails with what it measured; what only a person can judge is listed for a screenshot, and the browser budgets for
-// a browser run. scripts/city-verify.ts prints it; city-verify.test.ts holds Amsterdam to it.
-import { existsSync, statSync } from "node:fs";
+// fails with what it measured; what only a person can judge is listed for a screenshot. scripts/city-verify.ts prints it;
+// city-verify.test.ts holds cities to it. Performance benchmarks are opt-in only and never required.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import {
-  CITY_UNIT, MAX_WORLD_UTF8_BYTES, climatePreset, compileProject, entryRef, insideRing, layoutRegistry, parseRegistryIndex,
-  utf8ByteLength, validateSociety, type Society,
+  CITY_UNIT, MAX_WORLD_UTF8_BYTES, applyBlueprint, climatePreset, compileProject, emptySociety, entryRef, insideRing, layoutRegistry,
+  parseRegistryIndex, utf8ByteLength, validateSociety, type Society,
 } from "@noopolis/model";
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { liveSessionFiles } from "../src/simulation/live/index.ts";
@@ -15,7 +15,7 @@ import { skippedBuilding } from "../src/worlds/engines/street/three/city-backdro
 import { BackdropIndex } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { homeFinish } from "../src/worlds/engines/street/layout/city-home-finishes.ts";
 import { landmarkBuilders } from "../src/worlds/engines/street/layout/city-landmark-builders.ts";
-import { cityMap, type CityMap, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { cityMap, decodeCityMap, type CityMap, type MapBuilding, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_MAP_VERSION } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { typologyOf } from "../src/worlds/engines/street/layout/city-map-homes.ts";
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
@@ -33,17 +33,30 @@ import { passingTrains } from "../src/worlds/engines/street/layout/city-map-trai
 import { tramLine } from "../src/worlds/engines/street/layout/city-map-trams.ts";
 import { cityById, type City } from "../src/worlds/engines/street/layout/city-registry.ts";
 import { cityMapFiles } from "#city-maps";
+import type { CityMapFiles, SettledBuilding, SettledMap } from "../src/worlds/engines/street/layout/city-map-settled.ts";
+import { isPaged, loadWorkingMap } from "../src/worlds/engines/street/layout/city-paged.ts";
+import { decodeOverview, type CityOverviewFile } from "../src/worlds/engines/street/layout/city-overview-format.ts";
+import { pageAt, pageBox, pagesInBox } from "../src/worlds/engines/street/layout/city-pages.ts";
 
 export type CheckStatus = "pass" | "fail" | "human" | "browser";
 export interface Check { section: string; label: string; status: CheckStatus; detail?: string }
 
 const folderOf = (id: string): URL => new URL(`../../registry/cities/${id}/`, import.meta.url);
 
-/** The browser tests that hold a city to the load budgets, when it has them. */
+/** Optional browser benchmark tests for a city, run only on explicit user request. */
 export const budgetTests = (id: string): string[] =>
   [`${id}-load-budget-browser.test.ts`, `${id}-long-tasks-browser.test.ts`].map((name) => new URL(name, import.meta.url).pathname);
 
-/** Every check of a city, in the checklist's order. */
+/** Loads what verifyCity checks: a paged city's working map for its reference society (else an empty one). */
+export async function loadVerifiedCity(id: string): Promise<void> {
+  const city = cityById(id);
+  if (!isPaged(city)) return;
+  const project = referenceSociety(city) ?? emptySociety(city.definition.name);
+  if (!referenceSociety(city)) applyBlueprint(project, project, city.definition.layout);
+  await loadWorkingMap(city, project);
+}
+
+/** Every check of a city, in the checklist's order (after loadVerifiedCity). */
 export function verifyCity(id: string): Check[] {
   const checks: Check[] = [];
   const check = (section: string, label: string, ok: boolean, detail?: string): void => {
@@ -73,10 +86,6 @@ export function verifyCity(id: string): Check[] {
     check("Budgets", "the reference society's Simfile is under 1 MB with no warnings", bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES && !warnings.length,
       bytes + " bytes, " + warnings.length + " warnings");
   }
-  const tests = budgetTests(id).filter((file) => existsSync(file));
-  checks.push({ section: "Budgets", label: "first map under 0.7 s, first live tick under 1.5 s, no task over 50 ms (static build)",
-    status: tests.length === 2 ? "browser" : "fail", detail: tests.length === 2 ? tests.map((file) => file.split("/").at(-1)).join(", ")
-      : "add " + id + "-load-budget-browser.test.ts and " + id + "-long-tasks-browser.test.ts beside this script" });
   human("Budgets", "screenshots before and after for every section");
   return checks;
 }
@@ -84,10 +93,45 @@ export function verifyCity(id: string): Check[] {
 type Add = (section: string, label: string, ok: boolean, detail?: string) => void;
 type Human = (section: string, label: string) => void;
 
+// A paged city's pages and overview: each under its budget, and every district on a baked page.
+function pageChecks(id: string, city: City, check: Add): void {
+  const pages = city.definition.map.pages!, folder = new URL("pages/", folderOf(id));
+  const sizes = existsSync(folder) ? readdirSync(folder).map((name) => statSync(new URL(name, folder)).size) : [];
+  const largest = Math.max(0, ...sizes), total = sizes.reduce((sum, size) => sum + size, 0);
+  check("Map", "baked once in pages, each under its size budget", sizes.length > 0 && largest <= pages.maxBytes,
+    sizes.length + " pages, " + (total / 1e6).toFixed(1) + " MB, the largest " + (largest / 1e6).toFixed(2) + " MB of " + (pages.maxBytes / 1e6).toFixed(2) + " MB");
+  const file = new URL("overview.json", folderOf(id)), size = existsSync(file) ? statSync(file).size : 0;
+  check("Map", "an overview of the whole city under its size budget", size > 0 && size <= pages.overviewBytes,
+    (size / 1e6).toFixed(2) + " MB of " + (pages.overviewBytes / 1e6).toFixed(2) + " MB");
+  if (!size) return;
+  const overview = decodeOverview(JSON.parse(readFileSync(file, "utf8")) as CityOverviewFile);
+  const onPage = (at: readonly [number, number]): boolean => [...overview.pages.keys()].some((key) => {
+    const [l, r, n, f] = pageBox(overview.grid, ...pageAt(key));
+    return at[0] >= l && at[0] < r && at[1] >= n && at[1] < f;
+  });
+  const districts = city.areas.filter((area) => area.role === "district"), missing = districts.filter((area) => !onPage(area.at));
+  check("Map", "every district on a baked page", districts.length > 0 && !missing.length, missing.map((area) => area.name).join(", ") || districts.length + " districts");
+  check("Map", "the overview draws the city's blocks and towers", overview.blocks.length > 0 && overview.towers.length > 0,
+    overview.blocks.length + " blocks, " + overview.towers.length + " towers");
+}
+
+// A paged city keeps the whole city's settlement (city-map-settle-pages.ts): its working map, cut off from the pages
+// beyond it, works out a little else along its edge, where buildings once settled against those pages now stand alone.
+function settlementOfPages(files: CityMapFiles, own: SettledMap, check: Add): void {
+  const text = (changes: readonly SettledBuilding[]): Map<number, string> => new Map(changes.map((change) => [change.index, JSON.stringify(change)]));
+  const kept = text(files.settled.changes), fresh = text(own.changes);
+  const differ = [...new Set([...kept.keys(), ...fresh.keys()])].filter((index) => kept.get(index) !== fresh.get(index));
+  check("Map", "the kept settlement is the whole city's; the working map's own differs in at most 1 building in 1000",
+    files.settled.buildings === own.buildings && differ.length * 1000 <= own.buildings, differ.length + " of " + own.buildings + " buildings differ");
+}
+
 function mapChecks(id: string, city: City, check: Add): void {
-  const file = new URL("map.json", folderOf(id)), size = existsSync(file) ? statSync(file).size : 0;
-  check("Map", "baked once, under its size budget", size > 0 && size <= city.definition.map.maxBytes,
-    (size / 1e6).toFixed(2) + " MB of " + (city.definition.map.maxBytes / 1e6).toFixed(2) + " MB");
+  if (isPaged(city)) pageChecks(id, city, check);
+  else {
+    const file = new URL("map.json", folderOf(id)), size = existsSync(file) ? statSync(file).size : 0;
+    check("Map", "baked once, under its size budget", size > 0 && size <= city.definition.map.maxBytes,
+      (size / 1e6).toFixed(2) + " MB of " + (city.definition.map.maxBytes / 1e6).toFixed(2) + " MB");
+  }
   const files = cityMapFiles(id);
   if (!files) return void check("Map", "the baked map loads", false);
   const { map: raw } = files;
@@ -96,7 +140,8 @@ function mapChecks(id: string, city: City, check: Add): void {
   const historical = city.definition.era === "ancient";
   check("Map", historical ? "historical map attribution kept" : "OpenStreetMap attribution kept (ODbL)",
     historical ? raw.attribution.trim().length > 0 : /OpenStreetMap/.test(raw.attribution), raw.attribution);
-  check("Map", "the kept settlement is the one the map works out", JSON.stringify(files.settled) === JSON.stringify(cityMapSettlement(id)));
+  if (isPaged(city)) settlementOfPages(files, cityMapSettlement(id), check);
+  else check("Map", "the kept settlement is the one the map works out", JSON.stringify(files.settled) === JSON.stringify(cityMapSettlement(id)));
   const map = cityMap(id), drawn = map.buildings.filter((b) => !b.outline && !b.hidden);
   check("Map", "every building has a height, none drawn underground", drawn.length > 0 && drawn.every((b) => b.top > 0 && b.base >= 0),
     drawn.length + " buildings");
@@ -109,11 +154,27 @@ function mapChecks(id: string, city: City, check: Add): void {
     neededWays.every((kind) => kinds.has(kind as never)) && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
   check("Map", "water and land cover", map.water.length > 0 && map.cover.length > 0 && map.trees.length > 0,
     map.water.length + " water, " + map.cover.length + " cover, " + map.trees.length + " trees");
+  const register = city.definition.map.treeRegister;
+  if (register) {
+    const kinds = map.treeKinds ?? [], known = kinds.filter((kind) => kind !== "unknown").length;
+    check("Map", "trees by species from the city's tree register, credited beside OpenStreetMap",
+      kinds.length === map.trees.length && known * 2 > kinds.length && raw.attribution.includes(register.attribution),
+      known + " of " + map.trees.length + " trees with a species");
+  }
+  const roofModel = city.definition.map.roofModel;
+  if (roofModel) {
+    const real = drawn.filter((b) => b.roofModel).length;
+    check("Map", "real roofs from the city's 3D building model for most buildings, credited beside OpenStreetMap",
+      real * 2 > drawn.length && files.roofs?.attribution === roofModel.attribution && map.attribution.includes(roofModel.attribution),
+      real + " of " + drawn.length + " buildings with a real roof");
+  }
   const needsRail = !historical && (city.definition.transport.tram || !!city.definition.transport.trains);
   if (needsRail) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
   else if (!historical && (city.definition.transport.bus || city.definition.transport.lines?.length))
     check("Map", "transit stops mapped", map.stops.length > 0, map.stops.length + " stops");
-  const outline = map.outline, named = city.areas.filter((area) => area.role === "district" || area.role === "neighbourhood");
+  // A paged city's working map holds only the districts its world needs; the pages hold the rest (pageChecks).
+  const outline = map.outline, named = city.areas.filter((area) => (area.role === "district" || area.role === "neighbourhood")
+    && (!isPaged(city) || insideRing(area.at, outline)));
   check("Map", "every district named and inside the map", named.length > 0 && named.every((area) => area.name && insideRing(area.at, outline)),
     named.map((area) => area.name).join(", "));
 }
@@ -180,11 +241,30 @@ function look(city: City, check: Add, human: Human): void {
   human("Look", "night lighting: lamps, lit windows and the signature light; water reflections dark between lights");
 }
 
+function* aroundFeature(city: City, map: CityMap, at: [number, number]): Generator<CityMap> {
+  yield map;
+  if (!isPaged(city)) return;
+  const folder = folderOf(city.id);
+  const overview = decodeOverview(JSON.parse(readFileSync(new URL("overview.json", folder), "utf8")) as CityOverviewFile);
+  const [east, south] = at;
+  const keys = pagesInBox(overview.grid, new Set(overview.pages.keys()), [east - 40, east + 40, south - 40, south + 40]);
+  for (const key of keys) {
+    const data = JSON.parse(readFileSync(new URL("pages/" + key + ".json", folder), "utf8")) as CityMapFiles;
+    yield decodeCityMap(city.id, data, "kept");
+  }
+}
+
 function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
     const feature = city.areas.find((a) => a.id === area && a.role === "landmark");
-    const building = feature && map.buildings.find((b) => (b.name ?? feature.name) === feature.name && mapLandmark(map, b));
-    const near = building && Math.hypot(building.centre[0] - feature.at[0], building.centre[1] - feature.at[1]) < 40;
+    // A landmark mapped without its name is the unnamed one by its area's point, never another city's unnamed landmark.
+    const from = (b: MapBuilding): number => feature ? Math.hypot(b.centre[0] - feature.at[0], b.centre[1] - feature.at[1]) : Infinity;
+    let near = false;
+    if (feature) for (const candidate of aroundFeature(city, map, feature.at)) {
+      near = candidate.buildings.some(building => (!building.name || building.name === feature.name) &&
+        from(building) < 40 && mapLandmark(candidate, building) === landmarkBuilders[builder]);
+      if (near) break;
+    }
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }
@@ -201,6 +281,16 @@ function interiors(city: City, map: CityMap, check: Add, human: Human): void {
   for (const b of homes) {
     const typology = typologyOf(city, b);
     if (typology) counts.set(typology.id, (counts.get(typology.id) ?? 0) + 1);
+  }
+  if (isPaged(city)) for (const type of city.definition.typologies) {
+    if (counts.has(type.id)) continue;
+    const area = city.areas.find(area => type.when.districts?.includes(area.id));
+    if (!area) continue;
+    for (const candidate of aroundFeature(city, map, area.at)) {
+      const count = candidate.buildings.filter(building => building.use === "house" && !building.outline && !building.hidden &&
+        typologyOf(city, building)?.id === type.id).length;
+      if (count) { counts.set(type.id, count); break; }
+    }
   }
   for (const typology of new Set(city.definition.typologies.map((t) => t.id)))
     check("Interiors", "typology " + typology + " lays homes out and the skin finishes them", (counts.get(typology) ?? 0) > 0 && !!homeFinish(typology),

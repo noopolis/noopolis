@@ -1,30 +1,34 @@
-// Berlin's eight bespoke landmarks mapped by the names in packages/registry/cities/berlin/city.json:
+// Berlin's bespoke landmarks mapped by the names in packages/registry/cities/berlin/city.json:
 // Brandenburger Tor, Reichstagsgebaeude, Berliner Fernsehturm, Berliner Dom, Rotes Rathaus, Altes Museum,
 // Konzerthaus Berlin and Berlin Hauptbahnhof.
 import { orientedBox } from "../../../shared/layout/index.ts";
 import { centreOf } from "./amsterdam-landmark-kit.ts";
 import {
-  BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres, REICHSTAG_CORNICE,
+  BRANDENBURGER_ATTIC, drawBrandenburgerTor, drawReichstag, drawRotesRathaus, metres,
   ROTES_RATHAUS_CORNICE,
 } from "./berlin-landmark-civic.ts";
 import { drawAltesMuseum, drawBerlinerDom, drawKonzerthaus } from "./berlin-landmark-culture.ts";
 import {
   altesMuseumFixtures, berlinerDomFixtures, brandenburgerTorFixtures,
-  konzerthausFixtures, reichstagFixtures, rotesRathausFixtures,
+  konzerthausFixtures, rotesRathausFixtures,
 } from "./berlin-landmark-interiors.ts";
 import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
+import { reichstagPlan } from "./berlin-landmark-reichstag.ts";
 import { HAUPTBAHNHOF } from "./berlin-landmark-hauptbahnhof.ts";
+import { LEIPZIGER_TOWER } from "./berlin-landmark-leipziger-tower.ts";
+import { MOSSEHAUS } from "./berlin-landmark-mossehaus.ts";
 import { PRESSEHAUS } from "./berlin-landmark-pressehaus.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import {
   ALTES_MUSEUM_FINISH, BERLINER_DOM_FINISH, BRANDENBURGER_TOR_FINISH, KONZERTHAUS_FINISH,
-  REICHSTAG_FINISH, ROTES_RATHAUS_FINISH,
+  ROTES_RATHAUS_FINISH,
 } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 import { BERLIN_MUSEUM_ISLAND_LANDMARKS } from "./berlin-landmark-museum-island.ts";
+import { MARIENKIRCHE } from "./berlin-landmark-marienkirche-plan.ts";
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
@@ -55,27 +59,10 @@ const BRANDENBURGER_TOR: MapLandmark = {
   },
 };
 
-const REICHSTAG_ROOMS: readonly (readonly (readonly [string, string])[])[] = [
-  [["office", "Fraktionsbüro"], ["meeting", "Westfoyer"], ["meeting", "Ostfoyer"], ["office", "Abgeordnetenbüro"]],
-  [["meeting", "Pressegalerie"], ["gallery", "Dachterrasse"], ["gallery", "Kuppelzugang"]],
-];
-
 const REICHSTAG: MapLandmark = {
   top: 48 / CITY_UNIT,
   draw: drawReichstag,
-  plan(_map, b) {
-    const { axis, through, gap } = courtyardSpan(b.rings, b.centre);
-    return {
-      floors: [
-        [room("council", "Plenarsaal", 3), room("meeting", "Westfoyer", 2), room("meeting", "Ostfoyer", 2)],
-        [room("meeting", "Besuchertribüne", 2), room("gallery", "Dachterrasse", 2)],
-      ],
-      spare: (floor, slot) => cycle(REICHSTAG_ROOMS[Math.min(floor, 1)]!)(floor, slot),
-      storeys: 2, eave: REICHSTAG_CORNICE, axis, hall: { width: Math.min(14, gap), through },
-      finish: REICHSTAG_FINISH, what: "Seat of the German Bundestag under Norman Foster's glass dome",
-      fixtures: reichstagFixtures,
-    };
-  },
+  plan: (map, b) => reichstagPlan(map, b, courtyardSpan(b.rings, b.centre)),
 };
 
 const BERLINER_DOM: MapLandmark = {
@@ -159,9 +146,12 @@ export const berlinLandmarks: Readonly<Record<string, MapLandmark>> = {
   "berlin/fernsehturm": FERNSEHTURM,
   "berlin/berliner-dom": BERLINER_DOM,
   "berlin/rotes-rathaus": ROTES_RATHAUS,
+  "berlin/marienkirche": MARIENKIRCHE,
   "berlin/altes-museum": ALTES_MUSEUM,
   "berlin/konzerthaus": KONZERTHAUS,
   "berlin/hauptbahnhof": HAUPTBAHNHOF,
   "berlin/pressehaus": PRESSEHAUS,
+  "berlin/mossehaus": MOSSEHAUS,
+  "berlin/leipziger-hochhaus": LEIPZIGER_TOWER,
   ...BERLIN_MUSEUM_ISLAND_LANDMARKS,
 };

@@ -27,4 +27,5 @@ export * from "./rome-society.ts";
 export * from "./tokyo-society.ts";
 export * from "./new-york-society.ts";
 export * from "./berlin-zehlendorf-society.ts";
+export * from "./buenos-aires-almagro-society.ts";
 export * from "./amsterdam-ndsm-society.ts";

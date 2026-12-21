@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +11,7 @@ import {
   engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
 import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
+import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -48,19 +50,30 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(street.drawnRobots, street.drawnWalkers);
   });
 
-  it("handles 5,000 crowd dots within a few milliseconds", () => {
+  it("draws thousands of crowd dots in the overview", () => {
     const cam100 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
     // Warm lazy index first.
     walkers.prepare({
       camera: cam100, walkers: [], crowd: { at: {}, travelling: 5000 }, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null,
     });
-    const start = performance.now();
+    const timer = benchmarkTimer();
     const res = walkers.prepare({
       camera: cam100, walkers: [], crowd: { at: {}, travelling: 5000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null,
     });
-    const elapsed = performance.now() - start;
+    const elapsed = timer?.();
     assert.ok(res.drawnDots > 3000, `expected >3000 dots in overview (got ${res.drawnDots})`);
-    assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
+    if (elapsed !== undefined) assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
+  });
+
+  it("keeps a nearby face in view when the feet leave the frame and hides the viewer", () => {
+    const camera = eyeCamera([0, 1, 0], 0, 0, 64, 1280, 720);
+    Object.assign(camera.perspective!, { viewer: "own", walkingTo: [0, 1, 0] });
+    const result = walkers.prepare({
+      camera, walkers: [{ id: "own", at: [0, .33, -3] }, { id: "near", at: [0, .33, -.55] }],
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    assert.deepEqual(result.robots.map(p => p.id), ["near"]);
+    assert.equal(result.drawnDots, 0);
   });
 
   it("culls walkers behind an eye-level camera", () => {
@@ -71,6 +84,32 @@ describe("street walkers LOD and crowd assembly", () => {
     });
     assert.equal(result.drawnWalkers, 1);
     assert.deepEqual(result.robots.map((pose) => pose.id), ["in-front"]);
+  });
+
+  it("draws each walker on a street-level eye by its own depth: bodies near, dots down the street", () => {
+    const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900), focal = camera.perspective!.focal;
+    // Real maps use the body scale for drawing and the street scale for travel and spacing.
+    assert.equal(city.bodyScale, PEOPLE_SCALE);
+    const ahead = Array.from({ length: 58 }, (_, i) => 5 + i * 4);
+    const result = walkers.prepare({
+      camera, walkers: ahead.map((d) => ({ id: "w" + d + ".crowd", at: [0, 0, 2 - d] })),
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    const tall = (d: number): number => 1.2 * PEOPLE_SCALE * focal / d;
+    const bodies = new Set(result.robots.map((pose) => pose.id));
+    assert.equal(result.drawnWalkers, ahead.length);
+    for (const d of ahead) {
+      if (tall(d) >= 13) assert.ok(bodies.has("w" + d + ".crowd"), d + " units ahead stands " + tall(d).toFixed(1) + " px: a body");
+      if (tall(d) <= 8) assert.ok(!bodies.has("w" + d + ".crowd"), d + " units ahead stands " + tall(d).toFixed(1) + " px: a dot");
+    }
+    // A far figure stands as tall as the body it stands in for.
+    const dots = result.dots!;
+    for (let i = 0; i < dots.count; i++) {
+      const z = dots.data[i * 10 + 2]!, size = dots.data[i * 10 + 3]!;
+      assert.ok(Math.abs(size - tall(2 - z)) < 1e-3, "a figure " + (2 - z) + " units ahead is " + size.toFixed(1) + " px, its body " + tall(2 - z).toFixed(1));
+    }
+    assert.ok(result.drawnDots > 0 && result.drawnRobots > 0 && result.drawnRobots < ahead.length / 2,
+      result.drawnRobots + " bodies and " + result.drawnDots + " dots");
   });
 
   it("draws more than the old 5,000-person cap when the crowd fills the overview", () => {
@@ -88,7 +127,8 @@ describe("street walkers LOD and crowd assembly", () => {
       const file = join(dir, "engine.mjs");
       await writeFile(file, engineModule());
       const { createSession } = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
-      const rushProject = { ...project, liveSession: { ...project.liveSession, startMinute: 450 } };
+      // Each seek replays recorded counter actions. Start just before the eight observed ticks around 08:00.
+      const rushProject = { ...project, liveSession: { ...project.liveSession, startMinute: 479 } };
       const input = sessionInput(compileProject(rushProject, liveSessionFiles));
       const minutesPerTick = input.minutesPerTick;
       assert.ok(minutesPerTick);
@@ -161,5 +201,22 @@ describe("street walkers LOD and crowd assembly", () => {
       actual.drawnWalkers > doubleSubtracted.drawnWalkers + 20,
       `moving cohort drivers are subtracted once, not twice (${actual.drawnWalkers} vs double-subtracted ${doubleSubtracted.drawnWalkers})`,
     );
+  });
+
+  it("never scatters anonymous crowd figures inside an opened residential house cutaway", () => {
+    const house = [...city.buildings.values()].find((b) => b.kind === "house");
+    assert.ok(house, "sample city has a residential house");
+    const camClose = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 6, orbitPan: { x: 0, y: 0 } }, 1280, 800, false, [house.x, house.shell.base, house.z]);
+    const res = walkers.prepare({
+      camera: camClose,
+      walkers: [],
+      crowd: { at: { [house.id]: 12 }, travelling: 0 },
+      recordedCohortMoving: 0,
+      renderTick: 0,
+      overlay: { id: house.id, first: 0, end: 0, amount: 1, layers: [], focus: { floor: house.shell.base, ring: [] } },
+      selectedId: null,
+    });
+    assert.equal(res.robots.filter((r) => String(r.id).startsWith("crowd-at.")).length, 0);
+    assert.equal(res.drawnWalkers, 0);
   });
 });

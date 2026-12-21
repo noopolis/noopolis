@@ -1,7 +1,7 @@
 // The focused editor for long text a sidebar field holds (identity docs, prompts, speaking lines, memories): a roomy
 // area, Save and Cancel, and a warning before unsaved changes are dropped. The field stays the value's one home.
 import * as React from "react";
-import { CanvasIcon } from "../../ui/components.ts";
+import { CanvasIcon } from "@noopolis/ui/react";
 import { openDialog } from "./dialog.tsx";
 
 export interface TextEditorOptions {

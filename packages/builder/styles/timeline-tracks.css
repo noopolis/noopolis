@@ -1,18 +1,88 @@
 /* Timeline Variant 1C track rows: jump rail, fidelity spans, target pin, playhead, and SVG trend series. */
 .tl-tracks-col {
+  --tl-label-w: 90px;
+  --tl-value-w: 184px;
   position: relative;
-  padding: 4px 12px 6px 14px;
-  border-right: 1px solid var(--line-subtle);
+  padding: 4px 14px 6px;
   user-select: none;
+  touch-action: none;
 }
 
 .tl-hero-rail-row,
 .tl-track-row,
 .tl-axis {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
+  grid-template-columns: var(--tl-label-w) minmax(0, 1fr) var(--tl-value-w);
   align-items: center;
   gap: 8px;
+}
+
+/* Each track's value at the playhead: an icon chip in the track's colour, the figure, and what it counts.
+   One line in a fixed column, so changing numbers never move it. */
+.tl-row-value {
+  --tone: var(--ink-dim);
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--line-subtle);
+}
+.tl-row-value[data-tone="amber"] { --tone: var(--tl-amber); }
+.tl-row-value[data-tone="coral"] { --tone: var(--tl-coral); }
+.tl-row-value[data-tone="blue"] { --tone: var(--tl-blue); }
+.tl-row-value[data-tone="live"] { --tone: var(--tl-live); }
+.tl-row-value[data-tone="cyan"] { --tone: var(--tl-cyan); }
+
+.tl-kpi-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: color-mix(in srgb, var(--tone) 55%, var(--ink-dim));
+  transition: background-color 0.2s, color 0.2s;
+}
+.tl-kpi-icon .icon { width: 15px; height: 15px; }
+.tl-row-value[data-active="true"] .tl-kpi-icon {
+  background: color-mix(in srgb, var(--tone) 20%, transparent);
+  color: var(--tone);
+}
+
+.tl-kpi-value {
+  color: var(--ink-strong);
+  font: var(--weight-strong) var(--text-md) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tl-kpi-unit {
+  overflow: hidden;
+  color: var(--ink-dim);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A little life when something is happening: the sun turns, movers breathe. */
+@media (prefers-reduced-motion: no-preference) {
+  .tl-row-value[data-active="true"][data-icon="sun"] .tl-kpi-icon .icon { animation: tl-kpi-turn 24s linear infinite; }
+  .tl-row-value[data-active="true"]:is([data-icon="footsteps"], [data-icon="bus"], [data-icon="car"], [data-icon="alert"]) .tl-kpi-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px var(--tone);
+    opacity: 0;
+    animation: tl-kpi-pulse 2.4s ease-out infinite;
+  }
+}
+@keyframes tl-kpi-turn { to { transform: rotate(1turn); } }
+@keyframes tl-kpi-pulse {
+  0% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
 }
 
 .tl-hero-rail-row {
@@ -30,7 +100,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--text-sm);
   font-weight: var(--weight-strong);
   color: var(--ink-soft);
   white-space: nowrap;
@@ -63,8 +133,13 @@
   overflow: hidden;
   white-space: nowrap;
   border-right: 1px solid var(--surface-base);
-  font: var(--weight-medium) 10px / 1 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
 }
+/* A label wider than its segment ends in an ellipsis, and a sliver hides it; the colour still tells the kind. */
+.tl-hr-seg > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@container (max-width: 36px) { .tl-hr-seg > span { visibility: hidden; } }
 
 .tl-hr-summary {
   background: repeating-linear-gradient(-45deg, var(--tl-summary-stripe-a), var(--tl-summary-stripe-a) 4px, var(--tl-summary-stripe-b) 4px, var(--tl-summary-stripe-b) 8px);
@@ -94,14 +169,15 @@
 }
 .tl-target-pill {
   position: absolute;
-  top: -15px;
+  top: 100%;
   left: -38px;
   padding: 1px 6px;
   border: 1px solid var(--tl-amber-line);
   border-radius: 999px;
   background: var(--surface-base);
   color: var(--tl-amber);
-  font: var(--weight-strong) 9.5px / 1.2 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -109,12 +185,19 @@
   position: absolute;
   top: 17px;
   bottom: 22px;
-  left: 112px;
-  right: 12px;
+  left: calc(14px + var(--tl-label-w) + 8px);
+  right: calc(14px + var(--tl-value-w) + 8px);
   pointer-events: none;
   z-index: 8;
 }
 .tl-playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tl-live); }
+.tl-playhead::before {
+  content: "";
+  position: absolute;
+  inset: -14px -9px 0;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
 .tl-playhead.is-coarse { background: var(--tl-amber); }
 
 .tl-scrub-pill {
@@ -125,7 +208,8 @@
   border-radius: 999px;
   background: var(--tl-live);
   color: var(--text-on-accent);
-  font: var(--weight-strong) 9.8px / 1.2 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .tl-playhead.is-coarse .tl-scrub-pill { background: var(--tl-amber); }
@@ -168,8 +252,26 @@
   border-radius: var(--radius-xs);
   background: var(--well);
   color: var(--ink-dim);
-  font: var(--weight-regular) 11px / 1 var(--mono);
+  font: var(--weight-regular) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
-.tl-axis { padding-top: 4px; color: var(--ink-dim); font: var(--weight-regular) 10px / 1 var(--mono); }
+.tl-axis { padding-top: 4px; color: var(--ink-dim); font: var(--weight-regular) var(--text-sm) / 1 var(--sans); font-variant-numeric: tabular-nums; }
 .tl-ticks { display: flex; justify-content: space-between; }
+
+@media (max-width: 760px) {
+  .tl-tracks-col { --tl-label-w: 72px; --tl-value-w: 120px; }
+  .tl-kpi-unit { display: none; }
+}
+
+
+.tl-ticks { container-type: inline-size; overflow: hidden; }
+@container (max-width: 290px) { .tl-ticks span:nth-child(even) { display: none; } }
+@container (max-width: 160px) { .tl-ticks span:not(:first-child):not(:last-child) { display: none; } }
+@container (max-width: 68px) { .tl-ticks span { visibility: hidden; } }
+.timeline-drawer { container-type: inline-size; }
+@container (max-width: 520px) {
+  .tl-tracks-col { --tl-label-w: 58px; --tl-value-w: 68px; }
+  .tl-kpi-unit, .tl-target-pill { display: none; }
+  .tl-jump-deck { flex-wrap: wrap; }
+}

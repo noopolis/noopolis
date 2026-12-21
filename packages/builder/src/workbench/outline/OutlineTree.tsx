@@ -3,8 +3,8 @@
 // organizations offer removal.
 import * as React from "react";
 import type { OutlineItem, OutlineKind } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
-import { Icon } from "../../ui/components.ts";
+import type { IconName } from "@noopolis/ui";
+import { Icon } from "@noopolis/ui/react";
 
 const icons: Readonly<Record<OutlineKind, IconName>> = {
   organization: "org", team: "team", household: "home", agent: "person", place: "park", transport: "bus",
@@ -56,9 +56,9 @@ function OutlineRow({ item, selected, depth, onRename, onRemove }: Omit<OutlineR
           <span><strong>{item.name}</strong>{item.detail && <small>{item.detail}</small>}</span>
         </button>
       )}
-      {renamable && !renaming && <button type="button" className="outline-tool" aria-label={"Rename " + item.name} title="Rename"
+      {renamable && !renaming && <button type="button" className="icon-btn outline-tool" aria-label={"Rename " + item.name} title="Rename"
         onClick={() => setRenaming(true)}><Icon name="edit" /></button>}
-      {item.kind === "organization" && !renaming && <button type="button" className="outline-tool danger" aria-label={"Remove " + item.name}
+      {item.kind === "organization" && !renaming && <button type="button" className="icon-btn outline-tool danger" aria-label={"Remove " + item.name}
         title="Remove from the simulation" onClick={() => onRemove(item)}><Icon name="trash" /></button>}
     </div>
     {nested && open && <OutlineRows items={item.children} selected={selected} depth={depth + 1} onRename={onRename} onRemove={onRemove} />}

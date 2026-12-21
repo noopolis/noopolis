@@ -1,8 +1,9 @@
 import { buildingUse, sceneArchitecture, sceneLayout, isHousehold, knownSkin, rendererRegistry, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
-import { landmarkKind } from "@noopolis/model";
+import { ageGroup, landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
-import { venueRoomSpec } from "./city-venues.ts";
+import { venueProgram, venueRooms } from "./venue-programs.ts";
+import { romanVenueRooms } from "./roman-venue-programs.ts";
 import { orgSpecializedRooms } from "./org-interiors.ts";
 import { placeParcel } from "./city-parcels.ts";
 import type { CityBlock, CityDistrict, CityLayout, CityPlace, FloorPlace, FloorPlan, FloorRoom } from "./city-layout-types.ts";
@@ -11,9 +12,11 @@ export type { CityBlock, CityDistrict, CityFrontage, CityLayout, CityPlace, Empt
 const buildingKinds = new Set(["house", "office", "school"]);
 const isStreetNode = (group: Team) =>
   [group.worldLayout, group.sceneRenderer].some(id => rendererRegistry.get(id)?.engine === "street");
+// The most desks one department's room holds before it takes another.
+const DEPARTMENT_ROOM = 8;
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
-  p?.householdRole ||
+  (p && (p.householdRole || p.age !== undefined) ? ageGroup(p) : undefined) ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
 
 function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {
@@ -53,7 +56,12 @@ function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {
 export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
   const { kind, members } = place;
   const rooms: FloorRoom[] = [];
-  const venue = venueRoomSpec(place.use);
+  // Roman places keep their own period venue rooms instead of collapsing to generic offices.
+  const roman = place.cityArchitecture === "roman";
+  const venue = roman ? undefined : venueProgram(place.use);
+  const romanRooms = roman && kind !== "house" && !place.departments?.length
+    ? romanVenueRooms(place.use, place.name, members)
+    : undefined;
   if (kind === "house") {
     rooms.push(
       { type: "living", name: "Living room", people: [] },
@@ -61,25 +69,32 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
     );
     rooms.push({ type: "bath", name: "Bathroom", people: [] });
     rooms.push(...bedrooms(members, relations));
-  } else if (venue) {
-    const [type, name, count] = venue;
-    for (let i = 0; i < count; i++)
-      rooms.push({ type, name: name + " " + (i + 1), people: i ? [] : members });
-  } else {
+  } else if (venue) rooms.push(...venueRooms(venue, members));
+  else if (romanRooms) rooms.push(...romanRooms);
+  else {
     const size = kind === "school" ? 8 : 4;
-    for (let i = 0; i < Math.max(1, members.length); i += size) {
+    const seated = new Set<string>();
+    if (kind === "office")
+      for (const { name, people } of place.departments ?? []) {
+        const own = people.filter((p) => !seated.has(p.id) && members.includes(p));
+        for (const p of own) seated.add(p.id);
+        for (let i = 0; i < own.length; i += DEPARTMENT_ROOM)
+          rooms.push({ type: "office", name: name + (i ? " " + (1 + i / DEPARTMENT_ROOM) : ""), people: own.slice(i, i + DEPARTMENT_ROOM) });
+      }
+    const rest = members.filter((p) => !seated.has(p.id));
+    for (let i = 0; i < Math.max(rooms.length ? 0 : 1, rest.length); i += size) {
       const type = kind === "school" ? "classroom" : "office";
       rooms.push({
         type,
         name: (type === "classroom" ? "Classroom" : workroomNames.get(place.use ?? "") || "Office") + " " + (1 + i / size),
-        people: members.slice(i, i + size),
+        people: rest.slice(i, i + size),
       });
     }
   }
-  const perFloor = venue?.[3] ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
+  const perFloor = venue?.perFloor ?? (kind === "house" ? 6 : kind === "school" ? 2 : 3);
   const floors: FloorRoom[][] = [];
   for (let i = 0; i < rooms.length; i += perFloor) floors.push(rooms.slice(i, i + perFloor));
-  if (kind === "office" && !venue && floors[0]) {
+  if (kind === "office" && !venue && !romanRooms && floors[0]) {
     const extra = orgSpecializedRooms(place);
     if (extra.length) {
       rooms.push(...extra);
@@ -115,6 +130,10 @@ export function cityPlaces(s: Society): CityPlaces {
     return null;
   }
   function addPlace(t: Team, kind: string): void {
+    // Embedded building rooms retain team IDs, so a visitor can target a different
+    // department even when both teams share one street address.
+    const teamRooms = rootIsSingleBuilding(t) && buildingUse(t) === "office" &&
+      s.teams.some(child => child.parentId === t.id && child.groupType === "Team");
     places.set(t.id, {
       id: t.id,
       name: t.name,
@@ -123,6 +142,7 @@ export function cityPlaces(s: Society): CityPlaces {
       cityArchitecture: sceneArchitecture(s, t, groups),
       use: t.sceneRenderer === "summit" ? "summit" : kind === "office" ? buildingUse(t) : kind,
       childSkin:
+        teamRooms ? "building" :
         t.id !== s.rootGroupId && knownSkin(t.sceneRenderer) && !isStreetNode(t)
           ? (t.sceneRenderer as string)
           : null,
@@ -208,6 +228,13 @@ export function cityPlaces(s: Society): CityPlaces {
   }
   for (const p of s.people) {
     for (const id of new Set(p.teamIds.map((id) => venue.get(id)).filter((v): v is string => !!v))) places.get(id)!.members.push(p);
+  }
+  // A team of two or more seated in an enclosing office is a department of it, with a room of its own.
+  for (const t of s.teams) {
+    const place = places.get(venue.get(t.id) ?? "");
+    if (!place || place.id === t.id || place.kind !== "office" || isHousehold(t) || t.groupType === "Organization") continue;
+    const people = s.people.filter((p) => p.teamIds.includes(t.id));
+    if (people.length >= 2) (place.departments ??= []).push({ name: t.name, people });
   }
   for (const p of places.values()) {
     const t = p.group;

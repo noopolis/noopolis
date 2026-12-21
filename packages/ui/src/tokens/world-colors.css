@@ -1,0 +1,333 @@
+/* Feature colour aliases for world views: HUD, maps, street/building chrome, live dock, replay
+   and world builder. Every UI surface, toolbar, modal and backdrop resolves through colors.css
+   so Dark and Light modes stay unified. Only in-world cartography and Roman skin pins keep
+   illustration hues. */
+:root {
+  /* styles/city.css */
+  --city-map-stage-fill: var(--world-stage-edge);
+  --city-map-stage-fill-2: var(--brand-soft);
+  --city-map-stage-fill-3: var(--world-stage-center);
+  --city-map-stage-fill-4: var(--world-stage-edge);
+  --city-facade-fill: var(--cutaway-fill);
+  --city-facade-stroke: var(--cutaway-stroke);
+  --city-partition-fill: var(--cutaway-partition-fill);
+  --city-partition-stroke: var(--cutaway-partition-stroke);
+  --city-perimeter-stroke: var(--cutaway-perimeter);
+  --city-floor-stepper-ink: var(--text-strong);
+  --city-floor-stepper-fill: var(--glass-strong);
+  --city-floor-stepper-line: var(--line-subtle);
+  --city-floor-stepper-shadow: var(--shadow-md);
+  --city-select-fill: var(--surface-raised);
+  --city-button-ink: var(--text-strong);
+  --city-button-ink-2: var(--text-muted);
+  --city-button-ink-3: var(--text-on-accent);
+  --city-button-fill: var(--accent);
+  --city-floor-stepper-ring: var(--focus-ring);
+  --city-floor-landing-fill: var(--brand-fill);
+  --city-floor-landing-shadow: var(--brand-soft);
+  --city-button-ink-4: var(--text-strong);
+  --city-button-fill-2: var(--glass-strong);
+  --city-button-ink-5: var(--brand-ink);
+  --city-toolbar-panel-ink: var(--text-strong);
+  --city-toolbar-panel-line: var(--line-subtle);
+  --city-toolbar-panel-fill: var(--glass-strong);
+  --city-toolbar-panel-shadow: var(--shadow-md);
+  --city-option-fill: var(--surface-panel);
+  --city-option-ink: var(--text-strong);
+  --city-icon-ink: var(--brand);
+  --city-toolbar-fill: var(--accent);
+  --city-toolbar-ink: var(--text-on-accent);
+  --city-icon-ink-2: var(--text-on-accent);
+  --city-street-tool-palette-ring: var(--focus-ring);
+  --city-street-edit-status-line: var(--line-control);
+  --city-street-edit-status-fill: var(--glass-strong);
+  --city-street-edit-status-ink: var(--text-strong);
+  --city-street-edit-status-line-2: var(--warning);
+  --city-street-edit-status-ink-2: var(--warning);
+  --city-district-ink: var(--text-strong);
+  --city-district-shadow: var(--shadow-sm);
+  --city-district-ink-2: var(--text-strong);
+  --city-district-fill: var(--glass-strong);
+  --city-district-line: var(--line-control);
+  --city-i-fill: var(--brand);
+  --city-district-ring: var(--focus-ring);
+  --city-district-ring-2: var(--brand-line);
+  --city-building-ink: #2b3e39;
+  --city-building-fill: #ece7d9ed;
+  --city-building-line: #b5b49c;
+  --city-icon-ink-3: #8a5b44;
+  --city-icon-ink-4: #4a7775;
+  --city-world-label-ring: var(--focus-ring);
+  --city-room-fill: #efe2c7de;
+  --city-room-ink: #685d48;
+  --city-room-ring: var(--focus-ring);
+  --city-resident-fill: var(--glass-strong);
+  --city-chosen-ink: var(--brand-ink);
+  --city-chosen-line: var(--brand-line);
+  --city-tip-fill: var(--glass-strong);
+  --city-tip-line: var(--line-control);
+  --city-tip-ink: var(--text-strong);
+  --city-route-warning-fill: var(--group-gold-fill);
+  --city-route-warning-ink: var(--warning);
+  --city-building-room-fill: #fbf3e3f0;
+  --city-building-room-line: #9d9c86;
+  --city-building-room-ink: #384941;
+  --city-building-room-shadow: #2e46352b;
+  --city-building-room-ring: var(--focus-ring);
+  --city-building-plenary-ink: var(--text-strong);
+  --city-building-plenary-fill: var(--glass-strong);
+  --city-skin-back-line: var(--line-subtle);
+  --city-skin-back-ink: var(--text-muted);
+  --city-summit-floor-line: var(--line-control);
+  --city-summit-floor-fill: var(--glass-strong);
+  --city-summit-floor-ring: var(--focus-ring);
+}
+:root {
+  /* styles/live.css */
+  --live-dock-ink: var(--ink-strong);
+  --live-play-ink: var(--brand);
+  --live-progress-fill: var(--brand);
+}
+:root {
+  /* styles/map.css */
+  --map-viewport-fill: var(--surface-hover);
+  --map-wire-stroke: var(--text-faint);
+  --map-brighter-stroke: var(--brand);
+  --map-shared-stroke: var(--info);
+  --map-wire-label-line: var(--line-subtle);
+  --map-wire-label-fill: var(--surface-panel);
+  --map-wire-label-ink: var(--text-strong);
+  --map-active-fill: var(--brand-fill);
+  --map-active-ink: var(--brand-ink);
+  --map-active-line: var(--brand-line);
+  --map-stage-tools-shadow: var(--shadow-sm);
+  --map-i-fill: var(--surface-raised);
+  --map-on-fill: var(--surface-hover);
+  --map-on-ink: var(--text-strong);
+  --map-canvas-tools-ink: var(--text-muted);
+  --map-gesture-hint-fill: var(--glass);
+  --map-group-add-line: var(--line-subtle);
+  --map-group-add-fill: var(--soft);
+}
+:root {
+  /* styles/orbit.css */
+  --orbit-map-stage-fill: var(--world-stage-center);
+  --orbit-map-stage-fill-2: var(--world-stage-edge);
+  --orbit-avatar-line: var(--line-control);
+  --orbit-avatar-fill: var(--surface-raised);
+  --orbit-avatar-shadow: var(--shadow-md);
+  --orbit-caption-fill: var(--glass-strong);
+  --orbit-small-ink: var(--text-muted);
+  --orbit-hit-ink: var(--brand-ink);
+  --orbit-hit-fill: var(--brand-fill);
+  --orbit-button-ink: var(--text-muted);
+  --orbit-button-ink-2: var(--brand-ink);
+  --orbit-icon-ink: var(--text-muted);
+  --orbit-path-ink: var(--text-strong);
+  --orbit-tools-line: var(--line-subtle);
+  --orbit-tools-fill: var(--glass-strong);
+  --orbit-tools-shadow: var(--shadow-md);
+  --orbit-button-ink-3: var(--text-muted);
+  --orbit-button-fill: var(--accent);
+  --orbit-button-ink-4: var(--text-on-accent);
+  --orbit-output-ink: var(--text-strong);
+  --orbit-presides-fill: var(--brand-soft);
+  --orbit-presides-fill-2: var(--soft-on);
+}
+:root {
+  /* styles/replay.css */
+  --replay-open-fill: var(--brand-fill);
+  --replay-open-ink: var(--brand-ink);
+  --replay-open-line: var(--brand-line);
+  --replay-button-line: var(--line-subtle);
+  --replay-button-fill: var(--surface-raised);
+  --replay-button-line-2: var(--brand-line);
+  --replay-p-ink: var(--text-muted);
+  --replay-select-line: var(--line-control);
+  --replay-error-ink: var(--negative);
+}
+:root {
+  /* styles/routine.css */
+  --routine-trip-row-line: var(--line-subtle);
+  --routine-trip-row-line-2: var(--brand-line);
+  --routine-i-fill: var(--brand);
+}
+:root {
+  /* styles/street-finder-map.css (UI chrome uses semantic tokens; atlas land/water/roads keep map art) */
+  --street-finder-map-finder-atlas-ink: var(--text-strong);
+  --street-finder-map-finder-atlas-fill: var(--world-stage-edge);
+  --street-finder-map-finder-atlas-fill-2: var(--brand-soft);
+  --street-finder-map-finder-atlas-fill-3: var(--world-stage-center);
+  --street-finder-map-finder-atlas-fill-4: var(--world-stage-edge);
+  --street-finder-map-atlas-land-fill: #415149;
+  --street-finder-map-atlas-land-stroke: #83978a;
+  --street-finder-map-atlas-blocks-fill: #596b58;
+  --street-finder-map-atlas-blocks-stroke: #91a38a;
+  --street-finder-map-atlas-district-fill: #83a985;
+  --street-finder-map-atlas-district-stroke: #9aad90;
+  --street-finder-map-atlas-tint-1-fill: #9d9b6e;
+  --street-finder-map-atlas-tint-2-fill: #98a997;
+  --street-finder-map-atlas-tint-3-fill: #718fad;
+  --street-finder-map-atlas-water-fill: #305967;
+  --street-finder-map-atlas-water-stroke: #76a9a9;
+  --street-finder-map-atlas-selected-outline-fill: var(--brand);
+  --street-finder-map-atlas-selected-outline-stroke: var(--brand-ink);
+  --street-finder-map-atlas-crossings-stroke: #c1c4ab;
+  --street-finder-map-atlas-road-edge-stroke: #a0a58c;
+  --street-finder-map-atlas-road-stroke: #303e3a;
+  --street-finder-map-atlas-walk-stroke: #c1c3a4;
+  --street-finder-map-atlas-rail-stroke: #182e37;
+  --street-finder-map-atlas-ties-stroke: #a8d1d5;
+  --street-finder-map-atlas-building-fill: #c2ad8d;
+  --street-finder-map-atlas-building-stroke: #423e32;
+  --street-finder-map-atlas-building-fill-2: #aeb8a3;
+  --street-finder-map-atlas-building-stroke-2: #455449;
+  --street-finder-map-atlas-building-fill-3: #cfa987;
+  --street-finder-map-atlas-building-stroke-3: #594935;
+  --street-finder-map-atlas-building-fill-4: #75975d;
+  --street-finder-map-atlas-building-stroke-4: #b0c68c;
+  --street-finder-map-is-active-fill: var(--brand);
+  --street-finder-map-is-active-stroke: var(--brand-ink);
+  --street-finder-map-is-active-fill-2: var(--brand);
+  --street-finder-map-is-active-stroke-2: var(--brand-ink);
+  --street-finder-map-atlas-symbol-fill: #e4eacc;
+  --street-finder-map-atlas-name-stroke: #243b32;
+  --street-finder-map-atlas-symbol-fill-2: #ecedce;
+  --street-finder-map-atlas-symbol-ink: #f0b263;
+  --street-finder-map-atlas-symbol-ink-2: #8bd5e6;
+  --street-finder-map-circle-stroke: #20352d;
+  --street-finder-map-rect-stroke: #1f302a;
+  --street-finder-map-path-stroke: #20312c;
+  --street-finder-map-circle-fill: #efbe73;
+  --street-finder-map-circle-stroke-2: #344239;
+  --street-finder-map-circle-fill-2: #e0aa9d;
+  --street-finder-map-circle-stroke-3: #3c3935;
+  --street-finder-map-circle-fill-3: #d5d9a6;
+  --street-finder-map-circle-stroke-4: #344438;
+  --street-finder-map-atlas-name-fill: #fffacb;
+  --street-finder-map-atlas-name-stroke-2: #172d23;
+  --street-finder-map-rect-stroke-2: #f7fbc7;
+  --street-finder-map-atlas-north-fill: #bfcebb;
+  --street-finder-map-path-fill: #d4dfc9;
+  --street-finder-map-path-stroke-2: #24392d;
+  --street-finder-map-atlas-controls-line: var(--line-control);
+  --street-finder-map-atlas-controls-fill: var(--glass-strong);
+  --street-finder-map-button-ink: var(--text-strong);
+  --street-finder-map-button-fill: var(--surface-raised);
+}
+:root {
+  /* styles/street-place-finder.css */
+  --street-place-finder-finder-base: var(--surface-panel);
+  --street-place-finder-finder-line: var(--line-subtle);
+  --street-place-finder-finder-muted: var(--text-muted);
+  --street-place-finder-finder-accent: var(--brand);
+  --street-place-finder-line: var(--line-subtle);
+  --street-place-finder-shadow: var(--shadow-lg);
+  --street-place-finder-fill: var(--scrim);
+  --street-place-finder-place-finder-search-line: var(--line-subtle);
+  --street-place-finder-place-finder-search-fill: var(--surface-base);
+  --street-place-finder-input-ink: var(--text-strong);
+  --street-place-finder-button-fill: var(--surface-raised);
+  --street-place-finder-button-line: var(--line-subtle);
+  --street-place-finder-button-ink: var(--text-strong);
+  --street-place-finder-button-fill-2: var(--surface-hover);
+  --street-place-finder-button-line-2: var(--brand-line);
+  --street-place-finder-button-ink-2: var(--text-on-accent);
+  --street-place-finder-ring: var(--focus-ring);
+  --street-place-finder-place-finder-map-fill: var(--world-stage-edge);
+  --street-place-finder-place-finder-directory-fill: var(--surface-chrome);
+  --street-place-finder-place-finder-follow-ink: var(--brand-ink);
+  --street-place-finder-place-finder-follow-fill: var(--brand-fill);
+  --street-place-finder-place-finder-list-scrollbar-color: var(--line-control);
+  --street-place-finder-place-finder-result-result-color: var(--group-gold);
+  --street-place-finder-place-finder-result-line: var(--line-subtle);
+  --street-place-finder-place-finder-result-result-color-2: var(--positive);
+  --street-place-finder-place-finder-result-result-color-3: var(--group-green);
+  --street-place-finder-place-finder-result-result-color-4: var(--brand);
+  --street-place-finder-place-finder-result-result-color-5: var(--warning);
+  --street-place-finder-place-finder-result-result-color-6: var(--info);
+  --street-place-finder-place-finder-result-fill: var(--brand-fill);
+}
+:root {
+  /* styles/world-builder.css */
+  --world-builder-span-ink: var(--text-strong);
+  --world-builder-travel-choice-line: var(--brand-line);
+  --world-builder-travel-choice-fill: var(--brand-fill);
+  --world-builder-builder-placement-line: var(--line-subtle);
+  --world-builder-builder-placement-fill: var(--surface-panel);
+  --world-builder-button-line: var(--line-subtle);
+  --world-builder-button-ink: var(--text-strong);
+  --world-builder-button-ink-2: var(--brand-ink);
+  --world-builder-button-line-2: var(--brand-line);
+  --world-builder-button-fill: var(--brand-fill);
+  --world-builder-builder-totals-line: var(--line-subtle);
+  --world-builder-builder-totals-ink: var(--text-muted);
+  --world-builder-b-ink: var(--text-strong);
+  --world-builder-form-error-ink: var(--negative);
+}
+:root {
+  /* styles/world-hud.css */
+  --world-hud-header-fill: var(--soft);
+  --world-hud-chosen-fill: var(--soft-hover);
+  --world-hud-city-search-fill: var(--well);
+  --world-hud-orbit-path-fill: var(--glass);
+  --world-hud-orbit-path-shadow: var(--shadow-md);
+  --world-hud-button-fill: var(--soft);
+  --world-hud-orbit-tools-fill: var(--soft-hover);
+  --world-hud-street-edit-status-fill: var(--glass-strong);
+  --world-hud-live-play-ink: var(--text-on-accent);
+  --world-hud-live-play-fill: var(--accent);
+  --world-hud-live-popover-fill: var(--glass-strong);
+  /* Sentiment speech bubbles: crisp legibility over dark and light worlds, CVD-safe hues + distinct glyphs. */
+  --sentiment-bubble-fill: var(--glass-strong);
+  --sentiment-bubble-line: var(--glass-line-hover);
+  --sentiment-bubble-shadow: var(--shadow-md);
+  --sentiment-bubble-ink: var(--ink-strong);
+  --sentiment-happy: var(--positive);
+  --sentiment-love: var(--series-7);
+  --sentiment-excited: var(--series-1);
+  --sentiment-tired: var(--info);
+  --sentiment-hungry: var(--warning);
+  --sentiment-lonely: var(--series-5);
+  --sentiment-annoyed: var(--series-6);
+  --sentiment-doubtful: var(--brand);
+  --sentiment-sad: var(--series-2);
+  /* Speech bubbles: what agents say, over any world, with a line back to the speaker. */
+  --speech-bubble-fill: var(--glass-strong);
+  --speech-bubble-line: var(--glass-line-hover);
+  --speech-bubble-shadow: var(--shadow-md);
+  --speech-bubble-ink: var(--ink-strong);
+  --speech-bubble-name: var(--brand);
+  --speech-bubble-focus: var(--focus-ring);
+  /* Timeline Variant 1C drawer and Traffic Heatmap 2A overlay tokens. */
+  --tl-panel-bg: var(--glass-strong);
+  --tl-panel-line: var(--glass-line-hover);
+  --tl-deck-bg: var(--surface-panel);
+  --tl-rail-bg: var(--surface-base);
+  --tl-live: var(--positive);
+  --tl-live-soft: color-mix(in srgb, var(--positive) 16%, transparent);
+  --tl-live-line: color-mix(in srgb, var(--positive) 42%, transparent);
+  --tl-amber: var(--warning);
+  --tl-amber-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --tl-amber-line: color-mix(in srgb, var(--warning) 48%, transparent);
+  --tl-coral: var(--negative);
+  --tl-coral-line: color-mix(in srgb, var(--negative) 52%, transparent);
+  --tl-blue: var(--brand);
+  --tl-cyan: var(--series-2);
+  --tl-violet: var(--series-7);
+  --tl-walk-fill: color-mix(in srgb, var(--positive) 52%, transparent);
+  --tl-bike-fill: color-mix(in srgb, var(--series-2) 48%, transparent);
+  --tl-transit-fill: color-mix(in srgb, var(--brand) 46%, transparent);
+  --tl-car-fill: color-mix(in srgb, var(--warning) 42%, transparent);
+  --tl-future-mask: color-mix(in srgb, var(--surface-base) 68%, transparent);
+  --tl-weather-night: color-mix(in srgb, var(--brand-fill) 78%, var(--surface-base));
+  --tl-weather-dawn: color-mix(in srgb, var(--brand-fill) 90%, var(--surface-panel));
+  --tl-weather-clear: color-mix(in srgb, var(--group-green-fill) 92%, var(--surface-panel));
+  --tl-weather-rain: color-mix(in srgb, var(--brand-fill) 95%, var(--surface-base));
+  --tl-weather-dusk: color-mix(in srgb, var(--group-gold-fill) 92%, var(--surface-panel));
+  --tl-coarse-stripe-a: color-mix(in srgb, var(--warning) 26%, transparent);
+  --tl-coarse-stripe-b: color-mix(in srgb, var(--warning) 10%, transparent);
+  --tl-summary-stripe-a: color-mix(in srgb, var(--text-faint) 18%, transparent);
+  --tl-summary-stripe-b: color-mix(in srgb, var(--surface-panel) 55%, transparent);
+  --tl-full-seg: color-mix(in srgb, var(--positive) 28%, transparent);
+}

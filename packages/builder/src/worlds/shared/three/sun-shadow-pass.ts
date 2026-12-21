@@ -8,15 +8,22 @@ import {
 } from "three";
 import type { ShadowQuality } from "../../core/index.ts";
 import {
-  bodyGaitShader, screenToPlane, type AxisView, type Vec3,
+  screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
-import { robotMotionShader } from "./shader-chunks.ts";
+import { trafficWorldPointShader } from "./shader-chunks.ts";
+
+import { shadowRegion } from "./map-tiles-view.ts";
+import type { Bounds3 } from "./occlusion.ts";
 
 export interface ShadowCaster {
+  bounds?: Bounds3 | undefined;
   geometry: BufferGeometry;
   instanced: boolean;
+  // An instanced caster that stays where it is (a tree): the frame's caster key tells when it changes.
+  still?: boolean;
+  material?: Material;
 }
 
 const staticShadowVertex = `precision highp float;
@@ -33,15 +40,10 @@ in vec4 itemAtScale;
 in vec3 itemTurnStep;
 in vec3 itemDeformation;
 in vec2 itemGait;
+in vec4 itemIdle;
+in float itemRoom;
 uniform mat4 sunLightMatrix;
-${robotMotionShader}
-${bodyGaitShader}
-vec3 worldPoint(vec3 p){
-  p=robotMotionPoint(p,itemDeformation);
-  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
-  vec2 t=itemTurnStep.xy;
-  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
-}
+${trafficWorldPointShader}
 void main(){
   gl_Position=sunLightMatrix*vec4(worldPoint(position),1.0);
 }`;
@@ -59,12 +61,12 @@ function shadowSize(tier: ShadowQuality): number {
   return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
 }
 
-function makeDepthMaterial(vertexShader: string, lightMatrix: { value: Matrix4 }): RawShaderMaterial {
+function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture }; treeClock?: { value: number } }): RawShaderMaterial {
   return new RawShaderMaterial({
     vertexShader,
     fragmentShader: shadowFragment,
     glslVersion: GLSL3,
-    uniforms: { sunLightMatrix: lightMatrix },
+    uniforms,
     side: DoubleSide,
     colorWrite: false,
     depthWrite: true,
@@ -90,6 +92,7 @@ export class SunShadowPass {
   private readonly lightMatrix = new Matrix4();
   // Shared with all lit scene materials by reference.
   readonly uniforms = {
+    treeClock: { value: 0 },
     sunShadowMap: { value: this.empty as Texture },
     sunLightMatrix: { value: this.lightMatrix },
     // x: mode (-1 legacy, 0 sun no shadow map, 1 sun + shadow map), y: 1/size, z: pcf (0/1), w: depthBias
@@ -118,12 +121,13 @@ export class SunShadowPass {
   private hasRendered = false;
   private deferred = false;
 
-  constructor(renderer: WebGLRenderer) {
+  // `bodies`: the posed bodies' bone matrices (body-draws.ts), so a posed person casts its pose.
+  constructor(renderer: WebGLRenderer, bodies?: { bodyPoses: { value: Texture } }) {
     this.renderer = renderer;
     this.empty.minFilter = NearestFilter;
     this.empty.magFilter = NearestFilter;
-    this.staticMaterial = makeDepthMaterial(staticShadowVertex, this.uniforms.sunLightMatrix);
-    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, this.uniforms.sunLightMatrix);
+    this.staticMaterial = makeDepthMaterial(staticShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix });
+    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, treeClock: this.uniforms.treeClock, ...bodies });
   }
 
   /** Depth caster materials so `warm()` can compile them asynchronously during mount. */
@@ -207,7 +211,7 @@ export class SunShadowPass {
     u.sunShadowParams.value[3] = bias;
     u.sunShadowMap.value = this.depthTexture!;
 
-    const hasInstanced = casters.some((c) => c.instanced);
+    const hasInstanced = casters.some((c) => c.instanced && !c.still);
     const fullKey = `${size}|${viewKey}|${casterSig}`;
     if (!hasInstanced && fullKey === this.lastKey) return;
     this.lastKey = hasInstanced ? "" : fullKey;
@@ -221,8 +225,8 @@ export class SunShadowPass {
         this.scene.add(mesh);
       }
       mesh.geometry = c.geometry;
-      mesh.material = c.instanced ? this.instancedMaterial : this.staticMaterial;
-      mesh.visible = true;
+      mesh.material = c.material ?? (c.instanced ? this.instancedMaterial : this.staticMaterial);
+      mesh.visible = !c.bounds || reachesShadowMap(c.bounds, this.lightMatrix);
     }
     for (let i = casters.length; i < this.poolActive; i++) {
       const mesh = this.pool[i];
@@ -305,8 +309,7 @@ export class SunShadowPass {
     const ux = Ly * rz - Lz * ry, uy = Lz * rx - Lx * rz, uz = Lx * ry - Ly * rx;
 
     const ceiling = Math.min(48, Math.max(14, reach * 0.05));
-    const [cx0, , cz0] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);
-    const maxRadius = Math.min(reach * 1.4, (Math.max(view.w, view.h) / Math.max(view.scale, 0.01)) * 1.6);
+    const { cx0, cz0, maxRadius } = shadowRegion(view, ceiling, reach);
 
     let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, minL = Infinity, maxL = -Infinity;
     const corners: readonly [number, number][] = [[0, 0], [view.w, 0], [view.w, view.h], [0, view.h]];
@@ -358,4 +361,17 @@ function copy3(target: number[], src: Vec3): void {
   target[0] = src[0];
   target[1] = src[1];
   target[2] = src[2];
+}
+
+// The light has an orthographic projection. Reject only a box wholly
+// outside one clip plane, with slack for the shader's float arithmetic.
+function reachesShadowMap(b: Bounds3, matrix: Matrix4): boolean {
+  const m = matrix.elements;
+  for (let i = 0; i < 3; i++) {
+    const x = m[i]!, y = m[i+4]!, z = m[i+8]!;
+    const center = b.x*x + b.y*y + b.z*z + m[i+12]!;
+    const radius = b.dx*Math.abs(x) + b.dy*Math.abs(y) + b.dz*Math.abs(z);
+    if (Math.abs(center) > 1.001 + radius) return false;
+  }
+  return true;
 }

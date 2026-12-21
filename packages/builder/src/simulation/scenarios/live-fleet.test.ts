@@ -2,7 +2,6 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { stringify } from "yaml";
 import type { ProjectFiles, Society } from "@noopolis/model";
-import { registryWorld } from "../catalog/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/live-input.ts";
 import { frameTransition } from "../live/live-motion.ts";
@@ -13,6 +12,7 @@ import type { LiveSession, LiveStep } from "../live/live-runtime.ts";
 import type { FrameVehicle, LiveFrame, SessionInput } from "../live/live-types.ts";
 
 import { at, found, crossingFiles, serviceFiles, type Observation } from "./live-fleet-test-support.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 interface Engine { createSession(input: SessionInput): LiveSession; recordedTick(step: LiveStep): string }
 
@@ -23,7 +23,7 @@ const compiled = "data:text/javascript;base64," + Buffer.from(engineModule()).to
 const { createSession, recordedTick } = (await import(compiled)) as Engine;
 
 function privateCarDay(missed = false) {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   const route = (from: string, to: string, mode: string, travel_ticks: number) => ({ from, to, mode, travel_ticks, direction: "one_way" });
   const depart = (tick: number, agent: string, to: string, route: string, withRiders?: string[]) => ({
     fire: "once", when: { variable: "minute", above: tick + 0.5 },
@@ -109,7 +109,7 @@ test("a conditional pickup at two different places has no invented initial garag
 });
 
 test("a bicycle commuter parks at home before riding, parks at destination, and yields at a crossing", () => {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   const east = [0, 0, 4, 0], north = [4, 0, 0, Math.PI / 2];
   found(project.worldFiles).Simfile = stringify({
     simfile_version: "0.2", name: "crossing-bike", spawnfile: "./Spawnfile", clock: { seed: "bike", tick: "1m" },

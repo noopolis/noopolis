@@ -52,18 +52,16 @@ export interface WalkerLod {
   readonly robotAlpha: number;
 }
 
-/** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height. */
-export function walkerLod(robotPixels: number, crowd = false): WalkerLod {
+/** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height, written into `out`
+ * when given (a crowd asks this for every walker each frame). */
+export function walkerLod(robotPixels: number, crowd = false, out?: { dotAlpha: number; robotAlpha: number }): WalkerLod {
   const far = crowd ? CROWD_FAR_FULL_PX : WALKER_FAR_FULL_PX;
   const near = crowd ? CROWD_NEAR_FULL_PX : WALKER_NEAR_FULL_PX;
-  if (!Number.isFinite(robotPixels) || robotPixels <= far) {
-    return { dotAlpha: 1, robotAlpha: 0 };
-  }
-  if (robotPixels >= near) {
-    return { dotAlpha: 0, robotAlpha: 1 };
-  }
-  const t = smooth(far, near, robotPixels);
-  return { dotAlpha: 1 - t, robotAlpha: t };
+  const t = !Number.isFinite(robotPixels) || robotPixels <= far ? 0 : robotPixels >= near ? 1 : smooth(far, near, robotPixels);
+  if (!out) return { dotAlpha: 1 - t, robotAlpha: t };
+  out.dotAlpha = 1 - t;
+  out.robotAlpha = t;
+  return out;
 }
 
 export function normalizeGroupColor(color: string | undefined): GroupColorKey {
@@ -121,6 +119,65 @@ export function visibleGroundBounds(
   const minZ = Math.min(c0[2], c1[2], c2[2], c3[2]) - pad;
   const maxZ = Math.max(c0[2], c1[2], c2[2], c3[2]) + pad;
   return [minX, maxX, minZ, maxZ];
+}
+
+/**
+ * The ground a view sees (y = `groundY`) as the four edges of the quad under the canvas corners, each `nx, nz, c` facing
+ * in with `pad` units to spare: (x, z) is in view when `nx * x + nz * z + c >= 0` for all four. A real eye's box round
+ * that quad holds as much ground again beside it. Undefined when the quad is not convex (an eye looking up).
+ */
+export function visibleGroundEdges(camera: AxisView, groundY = 0, pad = 8): Float64Array | undefined {
+  const corners = [screenToPlane(camera, 0, 0, groundY), screenToPlane(camera, camera.w, 0, groundY),
+    screenToPlane(camera, camera.w, camera.h, groundY), screenToPlane(camera, 0, camera.h, groundY)];
+  const edges = new Float64Array(12);
+  let turn = 0;
+  for (let k = 0; k < 4; k++) {
+    const a = corners[k]!, b = corners[(k + 1) % 4]!, c = corners[(k + 2) % 4]!;
+    const dx = b[0] - a[0], dz = b[2] - a[2], length = Math.hypot(dx, dz);
+    const cross = dx * (c[2] - b[2]) - dz * (c[0] - b[0]);
+    if (length < 1e-6 || Math.abs(cross) < 1e-9 || (turn && Math.sign(cross) !== turn)) return undefined;
+    turn = Math.sign(cross);
+    edges[3 * k] = -dz / length * turn;
+    edges[3 * k + 1] = dx / length * turn;
+    edges[3 * k + 2] = -(edges[3 * k]! * a[0] + edges[3 * k + 1]! * a[2]) + pad;
+  }
+  return edges;
+}
+
+/** Whether (x, z) lies on the ground a view sees (`visibleGroundEdges`). */
+export function inGroundView(edges: ArrayLike<number>, x: number, z: number): boolean {
+  for (let k = 0; k < 12; k += 3) if (edges[k]! * x + edges[k + 1]! * z + edges[k + 2]! < 0) return false;
+  return true;
+}
+
+/** Whether a box on the ground lies wholly beyond one edge of the ground a view sees. */
+export function outOfGroundView(edges: ArrayLike<number>, minX: number, maxX: number, minZ: number, maxZ: number): boolean {
+  for (let k = 0; k < 12; k += 3) {
+    const nx = edges[k]!, nz = edges[k + 1]!;
+    if (nx * (nx > 0 ? maxX : minX) + nz * (nz > 0 ? maxZ : minZ) + edges[k + 2]! < 0) return true;
+  }
+  return false;
+}
+
+/** The ring value of a far figure: a body seen from a real eye, in its own colour and the scene's light, with no
+ *  marker rim (dot-draws.ts). */
+export const FIGURE_RING = 2;
+
+/** Writes one far figure (10 floats, the dot layout): a walker too small on a real eye's canvas for its body, drawn as a
+ *  person's silhouette `sizePx` tall in the colour its body wears. */
+export function writeFigureInstance(out: Float32Array, offset: number, x: number, y: number, z: number,
+  rgb: readonly [number, number, number], alpha: number, sizePx: number): number {
+  out[offset] = x;
+  out[offset + 1] = y;
+  out[offset + 2] = z;
+  out[offset + 3] = sizePx;
+  out[offset + 4] = rgb[0];
+  out[offset + 5] = rgb[1];
+  out[offset + 6] = rgb[2];
+  out[offset + 7] = alpha;
+  out[offset + 8] = PEDESTRIAN_SHAPE_OFFSET;
+  out[offset + 9] = FIGURE_RING;
+  return offset + DOT_INSTANCE_FLOATS;
 }
 
 /** Writes one far-walker dot instance (10 floats) into `out` at `offset` and returns the next offset. */

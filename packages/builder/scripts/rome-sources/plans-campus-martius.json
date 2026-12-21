@@ -1,0 +1,332 @@
+{
+  "kind": "architectural-plans",
+  "scope": "campus-martius-complete",
+  "district": "campus-martius",
+  "era": "AD 320",
+  "source": "Pleiades (CC BY 3.0); OSM (ODbL 1.0); Lanciani FUR (PD); Severan FUR (facts); Palladio 1570 (PD); Claridge 2010 / Lancaster 2005 / Coarelli 1997 / Packer 1968 facts",
+  "licence": "CC BY 3.0 / ODbL 1.0 / Public Domain / published facts",
+  "count": 18,
+  "buildings": [
+    {
+      "id": "plan-cm-pantheon",
+      "name": "Pantheon (Hadrianic Rotunda, Pronaos and Forecourt)",
+      "type": "temple",
+      "lon": 12.47683,
+      "lat": 41.89861,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "110 x 60 marble forecourt + 34 x 13.6 pronaos + 56 m outer drum (43.3 m interior diameter)",
+      "plan_source": "Extant building (Pleiades 128044615); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "forecourt", "function": "Colonnaded marble forecourt with axial triumphal arch and statue bases", "dimensions_m": "110 x 60"},
+        {"code": "pronaos", "function": "Octastyle Corinthian three-aisled porch (16 monolithic granite shafts, 11.8 m tall), flanking apsed niches for Augustus and Agrippa, bronze-trussed ceiling", "dimensions_m": "34 x 13.6"},
+        {"code": "rotunda", "function": "Main circular domed cella (43.3 m diam x 43.3 m high), 8.9 m open oculus, 5 tiers of 28 coffers, 7 deep radial exedrae (alternating semicircular and trapezoidal) screened by paired Corinthian columns, plus 8 projecting wall aediculae", "dimensions_m": "43.3 diam x 43.3 high"}
+      ],
+      "source": "Pleiades 128044615; Lanciani Tavola 15; Wilson Jones 2000 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-basilica-neptuni",
+      "name": "Basilica of Neptune",
+      "type": "basilica",
+      "lon": 12.47679,
+      "lat": 41.89823,
+      "coord_frame": "Pleiades",
+      "footprint_m": "45 x 19 rectangular brick-faced concrete hall abutting Pantheon south wall",
+      "plan_source": "Extant north wall (Pleiades 360837130); Palladio 1570 (PD); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "nave", "function": "Three-bay cross-vaulted main hall supported by 8 huge monolithic fluted yellow-marble/granite columns on pedestals", "dimensions_m": "45 x 19"},
+        {"code": "south-apse", "function": "Central semicircular statue apse framed by marble dolphin-and-trident frieze", "dimensions_m": "9 diam"}
+      ],
+      "source": "Pleiades 360837130; Palladio 1570 (PD); Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-thermae-agrippae",
+      "name": "Baths of Agrippa (Thermae Agrippae)",
+      "type": "bath",
+      "lon": 12.47700,
+      "lat": 41.89693,
+      "coord_frame": "OSM",
+      "footprint_m": "120 x 90 asymmetric bath block south of Basilica Neptuni",
+      "plan_source": "OSM relation/6596512; Severan FUR fr. 38 (facts); Palladio 1570 (PD); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "rotunda-ciambella", "function": "Central domed circular frigidarium/gathering hall (extant Arco della Ciambella curve)", "dimensions_m": "25 diam"},
+        {"code": "caldaria-tepidaria", "function": "South-facing vaulted heated rooms with marble plunge pools over hypocausts", "dimensions_m": "60 x 35 zone"},
+        {"code": "apodyteria-courtyards", "function": "East/west changing rooms and porticoed gardens opening onto Stagnum Agrippae", "dimensions_m": "40 x 30 wings"}
+      ],
+      "source": "OSM relation/6596512; Severan FUR fr. 38 (facts); Palladio 1570 (PD)",
+      "licence": "ODbL 1.0 / Public Domain / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-cm-thermae-alexandrinae",
+      "name": "Baths of Nero / Severus Alexander (Thermae Alexandrinae)",
+      "type": "bath",
+      "lon": 12.47416,
+      "lat": 41.89896,
+      "coord_frame": "OSM",
+      "footprint_m": "190 x 120 axial symmetrical imperial bath block",
+      "plan_source": "OSM relation/76432; Palladio 1570 measured plan (PD); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "natatio", "function": "North open-air colonnaded swimming pool framed by red/grey granite shafts", "dimensions_m": "45 x 22"},
+        {"code": "frigidarium", "function": "Central three-bay groin-vaulted basilical cold hall with four corner plunge pools", "dimensions_m": "55 x 24"},
+        {"code": "tepidarium-caldarium", "function": "South axial heated chambers projecting into sunny garden terrace", "dimensions_m": "35 x 22 each"},
+        {"code": "palaestrae", "function": "Twin symmetrical east and west colonnaded exercise courtyards flanked by apodyteria and exedrae", "dimensions_m": "42 x 36 each"}
+      ],
+      "source": "OSM relation/76432; Palladio 1570 (PD); Yegul 1992 / Claridge 2010 facts",
+      "licence": "ODbL 1.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-stadium-domitiani",
+      "name": "Stadium of Domitian",
+      "type": "stadium",
+      "lon": 12.47310,
+      "lat": 41.89889,
+      "coord_frame": "Pleiades",
+      "footprint_m": "275 x 106.5 U-shaped athletic stadium (north semicircular sphendone, south slightly curved start line)",
+      "plan_source": "Pleiades 92342486; Piazza Navona modern outline; Lanciani Tavola 15",
+      "rooms": [
+        {"code": "arena", "function": "Sanded footrace track (1 Roman stade = ~192-240 m) with marble starting sills", "dimensions_m": "240 x 65"},
+        {"code": "cavea", "function": "Two-tier marble-seated banked stands on radial brick-faced concrete vaults (~30,000 spectators)", "dimensions_m": "20.5 deep seating ring"},
+        {"code": "arcade-tabernae", "function": "Exterior two-storey travertine Ionic/Corinthian arcade with radial stairs and vaulted ground-floor shops", "dimensions_m": "30 m high exterior ring"}
+      ],
+      "source": "Pleiades 92342486; Lanciani Tavola 15; Colini 1943 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-odeum-domitiani",
+      "name": "Odeum of Domitian",
+      "type": "theatre",
+      "lon": 12.47370,
+      "lat": 41.89675,
+      "coord_frame": "OSM",
+      "footprint_m": "Approx 100 m diameter semicircular roofed music hall",
+      "plan_source": "OSM way/125915788 (Palazzo Massimo curve); Lanciani Tavola 15/21",
+      "rooms": [
+        {"code": "cavea", "function": "Stepped marble semicircular auditorium seating ~10,000 beneath massive timber truss roof", "dimensions_m": "96 diam"},
+        {"code": "scaena", "function": "Polychrome marble scaenae frons with monolithic 8.6 m cipollino columns (one extant in Piazza dei Massimi)", "dimensions_m": "55 x 12"}
+      ],
+      "source": "OSM way/125915788; Lanciani Tavola 21; Claridge 2010 facts",
+      "licence": "ODbL 1.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-theatrum-porticus-pompei",
+      "name": "Theatre of Pompey, Temple of Venus Victrix and Porticus Pompei",
+      "type": "theatre",
+      "lon": 12.47375,
+      "lat": 41.89517,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "150 m diameter semicircular cavea + 180 x 135 quadriporticus garden extending east to Largo Argentina",
+      "plan_source": "Pleiades 541950317, 165546433; Severan FUR fr. 39 (facts); Lanciani Tavola 21",
+      "rooms": [
+        {"code": "cavea", "function": "Three-tier radial peperino/concrete vaulted seating (~17,500 seats) clad in white marble", "dimensions_m": "150 diam, 45 high"},
+        {"code": "temple-venus-victrix", "function": "Axial hexastyle/octastyle marble temple crowning upper cavea summa porticus", "dimensions_m": "28 x 18"},
+        {"code": "scaenae-frons", "function": "Deep three-apsed curved marble stage wall (shown on Severan FUR) with granite/porphyry columns", "dimensions_m": "95 x 16"},
+        {"code": "porticus-garden", "function": "Quadriporticus promenade with double plane-tree avenues, central water channels, flanking apsed exedrae, and walled Curia of Pompey at east axis", "dimensions_m": "180 x 135"}
+      ],
+      "source": "Pleiades 541950317, 165546433; Severan FUR fr. 39 (facts); Packer / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-cm-theatrum-crypta-balbi",
+      "name": "Theatre and Crypta of Balbus",
+      "type": "theatre",
+      "lon": 12.47893,
+      "lat": 41.89438,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "90 m diameter theatre + 95 x 70 quadriporticus with eastern exedra",
+      "plan_source": "Pleiades 687792644, 756231346; OSM way/125241566; Severan FUR fr. 30 (facts)",
+      "rooms": [
+        {"code": "cavea", "function": "Compact semicircular travertine-arcaded theatre (~7,700 seats)", "dimensions_m": "90 diam"},
+        {"code": "crypta-portico", "function": "Two-storey vaulted brick/tuff porticoed courtyard with marble columns and central altar/monument", "dimensions_m": "95 x 70"},
+        {"code": "east-exedra-latrina", "function": "Monumental 16 m wide semicircular exedra flanked by multi-seat marble public latrine (forica) on north side", "dimensions_m": "16 diam exedra"}
+      ],
+      "source": "Pleiades 756231346; OSM way/125241566; Manacorda 2001 facts",
+      "licence": "CC BY 3.0 / ODbL 1.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-largo-argentina",
+      "name": "Largo di Torre Argentina Sacred Area (Temples A, B, C, D)",
+      "type": "temple",
+      "lon": 12.47687,
+      "lat": 41.89538,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "90 x 70 Domitianic travertine-paved plaza holding 4 east-facing temples",
+      "plan_source": "Pleiades 967215409; OSM ways 125566963, 125566965, 125566967, 125566969",
+      "rooms": [
+        {"code": "temple-a", "function": "Juturna: hexastyle peripteral (6x9) Corinthian stuccoed tuff temple on travertine podium with front altar", "dimensions_m": "25.5 x 15.5"},
+        {"code": "temple-b", "function": "Fortuna Huiusce Diei: circular peripteral Corinthian tholos (18 columns), enlarged brick cella for colossal acrolith statue", "dimensions_m": "19.2 diam"},
+        {"code": "temple-c", "function": "Feronia: high tuff podium, tetrastyle peripteral sine postico with white-and-black mosaic cella floor", "dimensions_m": "30.5 x 17.1"},
+        {"code": "temple-d", "function": "Lares Permarini: largest prostyle hexastyle podium temple with broad concrete cella", "dimensions_m": "37 x 23.5"}
+      ],
+      "source": "Pleiades 967215409; OSM ways 125566963-125566969; Coarelli 1981 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / ODbL 1.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-porticus-octaviae",
+      "name": "Porticus Octaviae (Propylaeum, Curia, Libraries and Twin Temples)",
+      "type": "portico",
+      "lon": 12.47857,
+      "lat": 41.89252,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "132 x 119 double-aisled marble portico enclosure",
+      "plan_source": "Pleiades 236573248; OSM way/123530471; Severan FUR fr. 31u-v (facts)",
+      "rooms": [
+        {"code": "propylaeum", "function": "Extant Severan pedimented double-faced monumental entrance with 4 Corinthian marble columns and vaulted brick arch", "dimensions_m": "18 x 12"},
+        {"code": "temples-juno-jupiter", "function": "Parallel marble temples of Juno Regina (west) and Jupiter Stator (east) centred in statue-filled marble court", "dimensions_m": "35 x 20 and 38 x 24"},
+        {"code": "curia-libraries", "function": "Rear apsed Curia Octaviae (Senate meeting hall) flanked by Greek and Latin public libraries (schola)", "dimensions_m": "90 x 22 rear wing"}
+      ],
+      "source": "Pleiades 236573248; Severan FUR fr. 31u-v (facts); Claridge 2010 facts",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-cm-saepta-julia",
+      "name": "Saepta Julia (Porticus Argonautarum and Porticus Meleagri)",
+      "type": "portico",
+      "lon": 12.47775,
+      "lat": 41.89840,
+      "coord_frame": "Pleiades/FUR",
+      "footprint_m": "310 x 120 monumental marble-paved rectangular enclosure",
+      "plan_source": "Pleiades 854946506; Severan FUR fr. 35-36 (facts); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "central-court", "function": "Vast marble-paved open assembly court used for imperial ceremonies, gladiatorial shows, and high-end art/antique markets", "dimensions_m": "280 x 80"},
+        {"code": "porticus-argonautarum", "function": "West marble colonnade with brick/travertine piers and Argonaut mural gallery fronting Pantheon side", "dimensions_m": "310 x 20"},
+        {"code": "porticus-meleagri", "function": "East double-aisled luxury bazaar portico lining Via Lata side (Martial 9.59)", "dimensions_m": "310 x 20"}
+      ],
+      "source": "Pleiades 854946506; Severan FUR fr. 35-36 (facts); Martial 9.59 (PD)",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-cm-iseum-campense",
+      "name": "Iseum and Serapeum Campense",
+      "type": "temple",
+      "lon": 12.47836,
+      "lat": 41.89798,
+      "coord_frame": "OSM/FUR",
+      "footprint_m": "220 x 70 tripartite north-south Egyptian sanctuary",
+      "plan_source": "OSM way/25400176; Severan FUR fr. 35s-t (facts); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "iseum-north", "function": "Rectangular colonnaded plaza with obelisk, water basins, and podium Temple of Isis", "dimensions_m": "75 x 70"},
+        {"code": "central-dromos", "function": "Triple-arched monumental propylaea (Arcus ad Isis) flanking sphinx-and-lion avenue with Ramses II obelisks", "dimensions_m": "70 x 55"},
+        {"code": "serapeum-south", "function": "Deep semicircular colonnaded exedra lined with chapels, river-god fountains (Nile & Tiber), and Temple of Serapis", "dimensions_m": "75 x 70"}
+      ],
+      "source": "OSM way/25400176; Severan FUR fr. 35s-t (facts); Lembke 1994 / Claridge 2010 facts",
+      "licence": "ODbL 1.0 / published facts",
+      "status": "attested_fur"
+    },
+    {
+      "id": "plan-cm-hadrianeum",
+      "name": "Temple of Divus Hadrianus (Hadrianeum)",
+      "type": "temple",
+      "lon": 12.47942,
+      "lat": 41.89976,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "100 x 90 porticoed precinct enclosing 45 x 26 octastyle peripteral temple",
+      "plan_source": "Pleiades 666765291; OSM way/130920782 (11 extant north columns); Lanciani Tavola 15",
+      "rooms": [
+        {"code": "precinct", "function": "Colonnaded giallo antico marble courtyard entered from Via Lata through single-bay triumphal arch", "dimensions_m": "100 x 90"},
+        {"code": "temple-cella", "function": "4 m high peperino/marble podium carrying 8x13 fluted Proconnesian columns (15 m tall), coffered barrel-vaulted cella lined with carved personifications of Roman provinces and trophies", "dimensions_m": "45 x 26"}
+      ],
+      "source": "Pleiades 666765291; OSM way/130920782; Claridge 2010 facts",
+      "licence": "CC BY 3.0 / ODbL 1.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-porticus-minucia",
+      "name": "Porticus Minucia Frumentaria and Temple of the Nymphs",
+      "type": "portico",
+      "lon": 12.47918,
+      "lat": 41.89511,
+      "coord_frame": "Pleiades/OSM",
+      "footprint_m": "150 x 135 quadriporticus with central peripteral temple",
+      "plan_source": "Pleiades 698151983; OSM way/125375013; Severan FUR fr. 35 (facts)",
+      "rooms": [
+        {"code": "dole-portico", "function": "Double colonnade housing 45 numbered ostia (ticketed grain-dole distribution windows) for citizen tesserae", "dimensions_m": "150 x 135"},
+        {"code": "temple-nymphs", "function": "Octastyle peripteral marble temple (2 columns re-erected on Via delle Botteghe Oscure) archiving citizen dole rolls", "dimensions_m": "32 x 20"}
+      ],
+      "source": "Pleiades 698151983; OSM way/125375013; Severan FUR fr. 35 (facts)",
+      "licence": "CC BY 3.0 / ODbL 1.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-mausoleum-augusti",
+      "name": "Mausoleum of Augustus",
+      "type": "tomb",
+      "lon": 12.47641,
+      "lat": 41.90600,
+      "coord_frame": "Pleiades",
+      "footprint_m": "87 m diameter concentric concrete-and-travertine cylinder",
+      "plan_source": "Pleiades 281368358; extant ruins; Lanciani Tavola 8",
+      "rooms": [
+        {"code": "dromos-entry", "function": "South entrance portal flanked by bronze Res Gestae pillars and twin 14.5 m red granite obelisks", "dimensions_m": "30 x 4 vaulted passage"},
+        {"code": "burial-chamber", "function": "Circular vaulted imperial urn chamber with three axial niches encircling massive central concrete pier", "dimensions_m": "14 diam inner ring"},
+        {"code": "tumulus-terraces", "function": "Stepped travertine-clad outer drums planted with cypress grove rising to 44 m apex carrying gilt-bronze Augustus", "dimensions_m": "87 diam x 44 high"}
+      ],
+      "source": "Pleiades 281368358; Strabo 5.3.8 (PD); Claridge 2010 facts",
+      "licence": "CC BY 3.0 / Public Domain / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-insula-aracoeli",
+      "name": "Insula dell'Ara Coeli (Multi-Storey Apartment Block)",
+      "type": "insula",
+      "lon": 12.48225,
+      "lat": 41.89412,
+      "coord_frame": "OSM",
+      "footprint_m": "Approx 22 x 16 excavated footprint, 5+ storeys surviving (~18 m extant, originally ~21 m)",
+      "plan_source": "OSM way/125226020; Packer 1968 measured floor plans (facts)",
+      "rooms": [
+        {"code": "ground-tabernae", "function": "Street-fronting barrel-vaulted brick shops behind portico arcade with wooden mezzanine sleeping lofts (pergulae) lit by square transom windows", "dimensions_m": "3.5 x 4.5 each, 4.5 m high"},
+        {"code": "floor-2-piano-nobile", "function": "Two spacious well-lit middle-class apartments (cenacula) with large rectangular street windows, plastered reception room, and side bedrooms", "dimensions_m": "approx 75 sqm per flat, 3.2 m ceiling"},
+        {"code": "floors-3-to-5", "function": "Progressively smaller subdivided rental rooms (meritoria / single-room flats) off dark central brick corridors and timber-joisted floors, reached by steep travertine/brick stairs", "dimensions_m": "15-35 sqm units, 2.4-2.8 m ceiling"}
+      ],
+      "source": "OSM way/125226020; Packer 1968 / Claridge 2010 facts",
+      "licence": "ODbL 1.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-insula-san-paolo-regola",
+      "name": "Horrea and Insula of San Paolo alla Regola",
+      "type": "horreum",
+      "lon": 12.47346,
+      "lat": 41.89293,
+      "coord_frame": "Pleiades",
+      "footprint_m": "Approx 45 x 35 four-storey mixed commercial warehouse and apartment block",
+      "plan_source": "Pleiades 866364046; excavated 1978-1982 (Quilici 1986 facts)",
+      "rooms": [
+        {"code": "ground-horrea", "function": "Two stories of barrel-vaulted brick storage cells (opus latericium) opening onto paved basalt loading alley parallel to Tiber", "dimensions_m": "4.2 x 7.5 bays"},
+        {"code": "upper-insula", "function": "Two residential upper floors (cenacula) added in Severan remodelling over storage vaults, with plastered corridors and brick staircases", "dimensions_m": "floors 3-4 residential"}
+      ],
+      "source": "Pleiades 866364046; Quilici 1986 / Claridge 2010 facts",
+      "licence": "CC BY 3.0 / published facts",
+      "status": "excavated"
+    },
+    {
+      "id": "plan-cm-vicus-caprarius",
+      "name": "Vicus Caprarius Insula, Domus and Castellum Aquae",
+      "type": "insula",
+      "lon": 12.48410,
+      "lat": 41.90043,
+      "coord_frame": "OSM",
+      "footprint_m": "Approx 30 x 22 multi-phase brick block beside Aqua Virgo",
+      "plan_source": "OSM node/6908586063; excavated 1999-2001 (Insula del Cinema Trevi)",
+      "rooms": [
+        {"code": "castellum-cistern", "function": "Two-chamber cocciopesto-lined brick reservoir (150,000 litres) fed by Aqua Virgo", "dimensions_m": "12 x 8"},
+        {"code": "domus-suite", "function": "Early 4th c. AD elite apartment conversion with polychrome marble opus sectile floors, frescoed dadoes, and vaulted vestibule", "dimensions_m": "18 x 14"}
+      ],
+      "source": "OSM node/6908586063; Claridge 2010 facts",
+      "licence": "ODbL 1.0 / published facts",
+      "status": "excavated"
+    }
+  ]
+}

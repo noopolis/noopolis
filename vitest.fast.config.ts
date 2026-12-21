@@ -2,11 +2,14 @@ import { configDefaults, defineConfig, type TestProjectInlineConfiguration } fro
 import { project } from "./vitest.shared.ts";
 
 // The fast tier pull requests and main run: every unit test that starts no browser and boots no whole city, in about
-// a minute. The nightly run (full.yml) runs everything, browser tests, golden renders and speed budgets included.
-// A file that took over 10 s in a fast run on the 4090, or 5 s in a full run, or that needs a build, is listed here
+// a minute. The nightly run (full.yml) runs functional browser tests and golden renders; dedicated performance
+// benchmarks are opt-in only (NOOPOLIS_BENCHMARKS=1) and never run by default.
+// A file that took over 10 s in a fast run, or 5 s in a full run, or that needs a build, is listed here
 // and runs only nightly; so do the builder's serial tests (`serialTests`) and every `-browser` test.
 export const nightlyOnly = [
+  "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
+  "packages/builder/src/worlds/engines/street/three/landmark-walls-cities.test.ts",
   "packages/builder/src/simulation/cities/amsterdam-day.test.ts",
   "packages/builder/src/simulation/catalog/amsterdam-society.test.ts",
   "packages/builder/src/simulation/cities/amsterdam-transplant.test.ts",
@@ -35,7 +38,10 @@ export const nightlyOnly = [
   "packages/builder/src/simulation/scenarios/live-population.test.ts",
   "packages/builder/src/simulation/scenarios/live-rhythm.test.ts",
   "packages/builder/src/simulation/scenarios/live-session.test.ts",
+  "packages/builder/src/simulation/scenarios/world-link.test.ts",
+  "packages/builder/scripts/world-link-memory.test.ts",
   "packages/builder/src/simulation/scenarios/live-wasm.test.ts",
+  "packages/builder/src/simulation/scenarios/new-society-commute.test.ts",
   "packages/builder/src/simulation/scenarios/session-compile.test.ts",
   "packages/builder/src/simulation/scenarios/summit-worlds.test.ts",
   "packages/builder/src/simulation/scenarios/city-environment.test.ts",
@@ -98,6 +104,7 @@ export default defineConfig({
     sequence: { hooks: "list" },
     projects: [
       fast("model"),
+      fast("ui"),
       fast("builder"),
       fast("noopolis"),
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"], exclude: [...configDefaults.exclude] } }),

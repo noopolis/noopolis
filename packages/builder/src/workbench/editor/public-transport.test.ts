@@ -46,7 +46,7 @@ test("the palette composes and removes each service independently, with real fle
   const limits = editorTransitCapacity(city);
   assert.deepEqual(limits, { maxBuses: 2, defaultBuses: 1, rail: true });
   const buttons = (): PaletteButton[] => must(paletteSections({ ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] }, city, city.id)
-    .find(([label]) => label === "Simulation packages"))[1];
+    .find(([label]) => label === "World systems"))[1];
   assert.equal(find(buttons(), b => b.id === "bus-service").action, "world-package");
   installWorldPackage(city, "bus-service");
   assert.equal(find(buttons(), b => b.id === "bus-service").action, "remove-world-package");

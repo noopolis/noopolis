@@ -3,7 +3,7 @@
 import * as React from "react";
 import { slugifyRepoId, type Society } from "@noopolis/model";
 import { designFiles, loadExportTools, sendProjectToGitHub } from "../simulation/export/index.ts";
-import { Choice, Field } from "../ui/components.ts";
+import { Choice, Field } from "@noopolis/ui/react";
 import { modal } from "../workbench/shared/index.ts";
 
 function GitHubFormBody({ project }: { project: Society }): React.JSX.Element {
@@ -51,7 +51,7 @@ export function openSendToGitHub(project: Society, toast: (message: string) => v
       const description = String(form.get("description") || "").trim();
       const token = String(form.get("token") || "").trim();
       const isPrivate = form.has("private");
-      await loadExportTools();
+      await loadExportTools(project);
       const files = designFiles(project);
       const result = await sendProjectToGitHub({ token, repoName, description, isPrivate, files });
       toast(`Created ${result.fullName} (${result.filesCount} files).`);

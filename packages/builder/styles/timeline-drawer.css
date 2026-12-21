@@ -16,6 +16,10 @@
   color: var(--ink-strong);
   pointer-events: auto;
 }
+/* With the inspector open the timeline stops at its edge, as the playback dock does, so neither covers the other. */
+.shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .timeline-drawer {
+  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + 2 * var(--float-inset));
+}
 
 /* Move camera controls cleanly above the expanded timeline drawer. */
 .map-panel[data-timeline-expanded="true"] .map-stage:has(.orbit-pane) .stage-tools,
@@ -55,7 +59,7 @@
   border-radius: 50%;
   background: var(--world-hud-live-play-fill);
   color: var(--world-hud-live-play-ink);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 .tl-play-btn:hover {
@@ -64,7 +68,7 @@
 
 .tl-clock {
   min-width: 52px;
-  font: var(--weight-strong) 17px / 1 var(--mono);
+  font: var(--weight-strong) var(--text-lg) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink-strong);
 }
@@ -79,199 +83,29 @@
   background: var(--tl-rail-bg);
 }
 
-.tl-speed-btn {
-  padding: 3px 7px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--ink-dim);
-  font: var(--weight-medium) 11px / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-speed-btn:hover {
-  color: var(--ink-strong);
-  background: var(--soft);
-}
-.tl-speed-btn.is-active {
-  background: var(--surface-hover);
-  color: var(--ink-strong);
-}
-.tl-speed-btn.is-limited {
-  font-style: italic;
-}
 
-.tl-live-return {
-  padding: 3px 8px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: var(--weight-medium) 11px / 1.2 var(--mono);
-  cursor: pointer;
-}
 
-.tl-jump-preset {
-  padding: 4px 8px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
-  background: var(--surface-raised);
-  color: var(--ink-soft);
-  font: var(--weight-medium) 11px / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-jump-preset:hover,
-.tl-jump-preset.is-selected {
-  border-color: var(--tl-amber-line);
-  color: var(--ink-strong);
-}
 
-.tl-jump-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--tl-amber-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-amber-soft);
-  color: var(--tl-amber);
-  font: var(--weight-strong) 11px / 1.2 var(--mono);
-  cursor: pointer;
-}
-.tl-jump-cta:hover {
-  background: var(--soft-hover);
-}
+
+/* Collapse is the inverse of the dock's expand glyph: a quiet icon, not a labelled button. */
+.tl-speed-strip .ds-chip.is-limited { font-style: italic; }
 
 .tl-btn-collapse {
-  padding: 4px 9px;
-  border: 1px solid var(--line-subtle);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--ink-soft);
-  font: var(--weight-medium) 11px / 1.2 var(--sans);
+  background: transparent;
+  color: var(--ink-dim);
   cursor: pointer;
 }
+.tl-btn-collapse .icon { width: 16px; height: 16px; }
 .tl-btn-collapse:hover {
   color: var(--ink-strong);
-  background: var(--surface-hover);
-}
-
-.tl-lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 256px;
-  min-height: 220px;
-}
-
-/* Right-hand "At HH:MM" readout card */
-.tl-now-card {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 9px 12px;
-  background: var(--tl-now-bg);
-}
-
-.tl-now-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.tl-now-title {
-  font: var(--weight-strong) 11.5px / 1.2 var(--mono);
-  color: var(--ink-strong);
-}
-
-.tl-now-fid {
-  padding: 1px 6px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-xs);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: var(--weight-medium) 10px / 1.2 var(--mono);
-}
-.tl-now-fid.is-coarse {
-  border-color: var(--tl-amber-line);
-  background: var(--tl-amber-soft);
-  color: var(--tl-amber);
-}
-
-.tl-now-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.tl-now-tile {
-  padding: 5px 7px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--tl-tile-bg);
-}
-
-.tl-now-tile-wide {
-  grid-column: 1 / -1;
-}
-
-.tl-now-k {
-  color: var(--ink-dim);
-  font-size: 9.8px;
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tl-now-v {
-  margin-top: 1px;
-  color: var(--ink-strong);
-  font: var(--weight-strong) 11.5px / 1.25 var(--mono);
-}
-
-.tl-now-s {
-  margin-top: 1px;
-  color: var(--ink-soft);
-  font: var(--weight-regular) 9.8px / 1.25 var(--mono);
-}
-
-.tl-now-event {
-  padding: 5px 7px;
-  border: 1px solid var(--line-subtle);
-  border-left: 2px solid var(--tl-coral);
-  border-radius: var(--radius-xs);
-  background: var(--tl-tile-bg);
-  color: var(--ink-soft);
-  font-size: 10.5px;
-}
-.tl-now-event strong {
-  display: block;
-  color: var(--ink-strong);
-  font-size: 11px;
-  font-weight: var(--weight-strong);
-}
-
-/* Compact dock button to expand Timeline 1C (sits inside .live-strip, fixed size for zero layout shift). */
-.editor-deck [data-pane="world"] .live-strip .live-timeline-toggle {
-  flex: none;
-  width: 76px;
-  height: 34px;
-  padding: 0;
-  justify-content: center;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--radius-md);
   background: var(--soft);
-  color: var(--ink-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-@media (max-width: 900px) {
-  .tl-lower-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tl-tracks-col {
-    border-right: 0;
-    border-bottom: 1px solid var(--line-subtle);
-  }
 }
 
 /* A replay of the recorded session: read-only, over the top of the world, with the way back to live. */
@@ -292,27 +126,10 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(18px) saturate(1.15);
   color: var(--ink-strong);
-  font: var(--weight-medium) 12px / 1.2 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   pointer-events: auto;
 }
 .live-replay-tag { color: var(--tl-live); text-transform: uppercase; letter-spacing: 0.08em; }
 .live-replay-note { color: var(--ink-soft); white-space: nowrap; }
-.live-replay-play {
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.live-replay-live {
-  padding: 5px 10px;
-  border: 1px solid var(--tl-live-line);
-  border-radius: var(--radius-sm);
-  background: var(--tl-live-soft);
-  color: var(--tl-live);
-  font: inherit;
-  cursor: pointer;
-}
 @media (max-width: 560px) { .live-replay-note { display: none; } }

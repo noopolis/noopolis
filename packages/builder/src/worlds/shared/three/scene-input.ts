@@ -1,6 +1,6 @@
 // What a street or building view hands the scene painter: the built meshes, cutaway layers at an opacity,
 // traffic bodies and the street's district titles. The three.js and software painters both read these.
-import type { Palette, Point } from "../layout/index.ts";
+import type { Palette, PersonCharacterDraw, Point, VehicleRig } from "../layout/index.ts";
 import type { BackdropFocus, CityMesh, MeshFace } from "./city-mesh.ts";
 
 export type SceneMesh = CityMesh;
@@ -15,10 +15,13 @@ export interface MeshLayer {
   faceStart?: number;
   faceEnd?: number;
   hidden?: ReadonlySet<string>;
+  // A room's inside (an opened floor): lit by the daylight through its windows, not the sky's shadow.
+  indoor?: boolean;
 }
 
 // A body the shared robot and traffic code places: its model, place, size, heading, stride and paint.
 export interface TrafficItem {
+  cabin?: boolean;
   mesh: SceneMesh;
   at: Point;
   scale: number;
@@ -28,8 +31,16 @@ export interface TrafficItem {
   // A body look's own colours (look-palette.ts).
   palette?: Palette | undefined;
   roomLight?: number | undefined;
+  // The map building whose window a figure stands at: it is left out while that building draws as a ghost.
+  standsOn?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
+  // A vehicle part's rig (vehicle-rig.ts), in place of a body's idle signals and gait.
+  rig?: VehicleRig | undefined;
+  // A posed person's bone matrices (body-pose.ts skinMatrices), for a model that has a skin.
+  pose?: Float32Array | undefined;
+  // The authored character a person part stands for (person-glb-layer.ts).
+  character?: PersonCharacterDraw | undefined;
 }
 
 // The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's
@@ -43,7 +54,8 @@ export interface Overlay {
 }
 
 // Street district names and the hovered district's outline, as the street's district view prepares them.
-export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string }
+// alpha below 1 blends the title over the city while it fades in or out.
+export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string; alpha?: number | undefined }
 export interface DistrictScene {
   titles: readonly DistrictTitle[];
   highlight: { wash: SceneMesh; line: SceneMesh; alpha: number; title?: DistrictTitle } | null;

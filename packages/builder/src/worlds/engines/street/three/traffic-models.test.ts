@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
+import { PERSON_MODEL_HEIGHT } from "../../../shared/layout/index.ts";
 import { fileURLToPath } from "node:url";
 import { cityById } from "../layout/city-registry.ts";
 import { trafficInstances } from "../../../shared/three/index.ts";
@@ -36,7 +37,9 @@ test("street models face along the route and stay in scale with actual doors", (
   const [child, neighbor] = trafficInstances([pose("walk", { child: true }), pose("walk", { scale: .72 })]);
   assert.ok(child && neighbor);
   assert.ok(dimensions(child)[1] < height * .8 && dimensions(neighbor)[1] < .99);
-  assert.ok(dimensions(car)[1] < height && dimensions(car)[0] < 2.5);
+  // A saloon stands lower than a person and is about 2.7 people long (4.7 m beside 1.72 m).
+  assert.ok(dimensions(car)[1] < PERSON_MODEL_HEIGHT * .9 && dimensions(car)[1] > PERSON_MODEL_HEIGHT * .8);
+  assert.ok(Math.abs(dimensions(car)[0] / PERSON_MODEL_HEIGHT - 4.7 / 1.72) < .12);
   const [turn] = trafficInstances([pose("drive", { heading: Math.PI / 2 })]);
   assert.ok(turn);
   assert.ok(Math.abs(dimensions(turn)[2] - dimensions(car)[0]) < 1e-8);
@@ -264,6 +267,9 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
           read.drawImage(canvas,0,0);
           return read.getImageData(0,0,canvas.width,canvas.height).data;
         };
+        // Warm the empty night pass before counting model uploads. Its fullscreen triangle owns two static buffers.
+        const nightLight = cityLighting({ light: 0 });
+        picture([], nightLight);
         const base = picture([]);
         const changed = data => {
           let pixels = 0, x = 0;
@@ -279,7 +285,7 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
         const parked = changed(picture([moving(2.4,2.3)]));
         const paired = changed(picture([moving(-2.4,2.3), {...moving(2.4,2.3), id:"other"}]));
         const cleared = changed(picture([]));
-        const night = picture([], cityLighting({ light: 0 }));
+        const night = picture([], nightLight);
         let amber = 0, dark = 0;
         for (let i = 0; i < night.length; i += 4) if (night[i + 3] > 250) {
           if (night[i] > 250 && Math.abs(night[i + 1] - 201) <= 2 && Math.abs(night[i + 2] - 122) <= 2) amber++;

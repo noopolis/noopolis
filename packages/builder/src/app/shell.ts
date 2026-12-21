@@ -35,7 +35,8 @@ export interface Shell {
   society(): Society | undefined;
   render(keepWorld?: boolean): void;
   navigate(page: BuilderPage, view?: string | null, projectId?: string): void;
-  toast(message: string): void;
+  // With `undo`, the message offers to take the change back.
+  toast(message: string, undo?: () => void): void;
   select(id: string, reveal?: boolean, showInspector?: boolean, keepScene?: boolean): void;
 }
 
@@ -53,6 +54,8 @@ export interface ActionOptions {
   // The inspector tab a select opens on (data-tab).
   tab?: string | undefined;
   assetTarget?: string;
+  // The name a project started from a preset takes.
+  name?: string | undefined;
   // A tool access checkbox: the tool and whether it is on.
   key?: string;
   enabled?: boolean;

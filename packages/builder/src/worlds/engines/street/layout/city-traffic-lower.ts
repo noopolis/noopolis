@@ -1,7 +1,7 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
 // delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
-  worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+  openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -18,7 +18,7 @@ import { splitConflictApproaches } from "./city-traffic-conflict-split.ts";
 import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
-import { ferryPiers, walkReach } from "../../../shared/layout/index.ts";
+import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -287,6 +287,11 @@ export function installCityRoadTraffic(
   const walkSpeed = presetWalk ?? Math.min(3, Math.max(0.3, round3(plan.profile.walkSpeedMs * speedScale)));
   const carSpeed = Math.max(0.8, round3((demand.speedKmh / 3.6) * speedScale));
   const s = residentScale;
+  // Road vehicles keep their distance at the size they are drawn (vehicle-sizes.ts).
+  const bodySize = (id: "sedan" | "van" | "taxi"): [number, number, number] => {
+    const [length, width, height] = modelSize(id);
+    return [round3(length * s), round3(width * s), round3(height * s)];
+  };
 
   world.movement = { ...world.movement, walk_speed: walkSpeed };
   const existingProfiles = world.movement_profiles ?? {};
@@ -301,9 +306,9 @@ export function installCityRoadTraffic(
   world.movement_profiles = {
     ...mergedProfiles,
     walk: { speed: walkSpeed, size: walkSize, classes: ["w", "x"], yield_priority: 20 },
-    car: { speed: carSpeed, size: [round3(2.34 * s), round3(1.04 * s), round3(1.0 * s)], classes: ["r", "s"], rest_classes: carAtHome ? ["parking", "home_curb"] : ["parking"], switch_to: ["walk"], yield_priority: 5 },
-    van: { speed: carSpeed, size: [round3(2.86 * s), round3(1.10 * s), round3(1.32 * s)], classes: ["r", "s"], rest_classes: ["depot", "loading", "parking"], switch_to: ["walk"], yield_priority: 4 },
-    taxi: { speed: carSpeed, size: [round3(2.38 * s), round3(1.04 * s), round3(1.05 * s)], classes: ["r", "s"], rest_classes: ["taxi_rank", "parking"], switch_to: ["walk"], yield_priority: 6 },
+    car: { speed: carSpeed, size: bodySize("sedan"), classes: ["r", "s"], rest_classes: carAtHome ? ["parking", "home_curb"] : ["parking"], switch_to: ["walk"], yield_priority: 5 },
+    van: { speed: carSpeed, size: bodySize("van"), classes: ["r", "s"], rest_classes: ["depot", "loading", "parking"], switch_to: ["walk"], yield_priority: 4 },
+    taxi: { speed: carSpeed, size: bodySize("taxi"), classes: ["r", "s"], rest_classes: ["taxi_rank", "parking"], switch_to: ["walk"], yield_priority: 6 },
     tram: { speed: Math.max(1.2, round3((26 / 3.6) * speedScale)), size: [round3(4.0 * s), round3(0.95 * s), round3(1.2 * s)], classes: ["t", "s"], yield_priority: 30 },
   };
 
@@ -365,7 +370,8 @@ export function installCityRoadTraffic(
   };
   // Drivers who may not leave a car at home start and end at car parks.
   const homeCurb = carAtHome ? ensureHomeCurb : (): boolean => false;
-  installTrafficDemand({ cityId: city.id, profile: demand, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb: homeCurb, gatewayAliases });
+  installTrafficDemand({ cityId: city.id, profile: demand, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb: homeCurb, gatewayAliases,
+    openThrough: (id, from, to) => openThrough(placeWindows(project, id), from, to) });
   // 8. The cycle network, bike parking and each cycle vehicle's riders at its share.
   const cycle = installCityCycling({
     world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,

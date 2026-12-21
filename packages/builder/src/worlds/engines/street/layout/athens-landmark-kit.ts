@@ -4,7 +4,7 @@
 // recessed polychrome tympanum and tiled roof ribbing, and Attic limestone rock strata.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
-import { band, cap, edgesOf, facing, lathe, onEdge, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
+import { band, cap, edgesOf, facing, lathe, onEdge, prism } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
@@ -71,42 +71,57 @@ export function landmarkElevation(map: CityMap, b: MapBuilding): { baseY: number
   return { baseY, skirtY, maxY: GROUND_Y + max };
 }
 
-/** Tapered Doric column with echinus capital and square abacus. */
-export function doricColumn(m: CitySolids, x: number, y: number, z: number, r: number, h: number, color: Material = ATHENS_LOOK.marble): void {
-  const capH = Math.min(r * 1.15, h * 0.12), shaftH = h - capH;
-  lathe(m, x, z, [
-    [r, y],
-    [r * 0.8, y + shaftH],
-    [r * 1.08, y + shaftH + capH * 0.55],
-  ], 8, color);
-  const ab = r * 2.15;
-  m.box(x, y + shaftH + capH * 0.55, z, ab, capH * 0.45, ab, color);
+/** Returns +1 or -1 along frame short axis `v` pointing toward world target (tx, tz). */
+export function towardsV(f: { cx: number; cz: number; v: Point2 }, tx: number, tz: number): 1 | -1 {
+  return (tx - f.cx) * f.v[0] + (tz - f.cz) * f.v[1] >= 0 ? 1 : -1;
 }
 
-/** Slender Ionic column with Attic moulded base, tapered shaft and volute capital. */
-export function ionicColumn(m: CitySolids, x: number, y: number, z: number, r: number, h: number, color: Material = ATHENS_LOOK.marble): void {
-  const baseH = Math.min(r * 0.9, h * 0.08), capH = Math.min(r * 1.1, h * 0.1);
+/** Tapered Doric column with subtle entasis swell, necking ring, flared echinus capital and square abacus. */
+export function doricColumn(
+  m: CitySolids, x: number, y: number, z: number, r: number, h: number,
+  color: Material = ATHENS_LOOK.marble, sides = 8,
+): void {
+  const capH = Math.min(r * 1.18, h * 0.12), shaftH = h - capH;
   lathe(m, x, z, [
-    [r * 1.25, y],
-    [r * 1.15, y + baseH],
+    [r, y],
+    [r * 0.94, y + shaftH * 0.36],
+    [r * 0.79, y + shaftH * 0.94],
+    [r * 0.76, y + shaftH],
+    [r * 1.1, y + shaftH + capH * 0.54],
+  ], sides, color);
+  const ab = r * 2.22;
+  m.box(x, y + shaftH + capH * 0.54, z, ab, capH * 0.46, ab, color);
+}
+
+/** Slender Ionic column with Attic moulded base (double torus), tapered shaft and volute bolster capital. */
+export function ionicColumn(
+  m: CitySolids, x: number, y: number, z: number, r: number, h: number,
+  color: Material = ATHENS_LOOK.marble, sides = 8,
+): void {
+  const baseH = Math.min(r * 0.95, h * 0.085), capH = Math.min(r * 1.15, h * 0.1);
+  lathe(m, x, z, [
+    [r * 1.32, y],
+    [r * 1.1, y + baseH * 0.48],
+    [r * 1.2, y + baseH * 0.85],
     [r * 0.92, y + baseH],
     [r * 0.8, y + h - capH],
-  ], 8, color);
-  m.box(x, y + h - capH, z, r * 2.5, capH * 0.65, r * 1.7, color);
-  m.box(x, y + h - capH * 0.35, z, r * 2.1, capH * 0.35, r * 2.1, color);
+    [r * 0.96, y + h - capH * 0.65],
+  ], sides, color);
+  m.box(x, y + h - capH * 0.72, z, r * 2.65, capH * 0.46, r * 1.65, color);
+  m.box(x, y + h - capH * 0.28, z, r * 2.15, capH * 0.28, r * 2.15, color);
 }
 
 /** Evenly spaced row of Doric or Ionic columns between world points a and b. */
 export function colonnadeRow(
   m: CitySolids, a: Point2, b: Point2, count: number, y: number, h: number, r: number,
-  style: "doric" | "ionic" = "doric", color: Material = ATHENS_LOOK.marble,
+  style: "doric" | "ionic" = "doric", color: Material = ATHENS_LOOK.marble, sides = 8,
 ): void {
   const n = Math.max(2, count);
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
     const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-    if (style === "doric") doricColumn(m, x, y, z, r, h, color);
-    else ionicColumn(m, x, y, z, r, h, color);
+    if (style === "doric") doricColumn(m, x, y, z, r, h, color, sides);
+    else ionicColumn(m, x, y, z, r, h, color, sides);
   }
 }
 
@@ -117,7 +132,7 @@ export function colonnadeRow(
  */
 export function crepidoma(
   m: CitySolids, stylobateRing: readonly Point2[], y0: number, totalH: number, steps = 3,
-  color: Material = ATHENS_LOOK.marbleShade, tread = m2u(0.68), skirtY?: number,
+  color: Material = ATHENS_LOOK.marbleShade, tread = m2u(0.68), skirtY?: number, bottomStepColor?: Material,
 ): number {
   const sh = totalH / steps;
   const bottomRing = expandRing(stylobateRing, (steps - 1) * tread);
@@ -127,32 +142,66 @@ export function crepidoma(
   for (let i = 0; i < steps; i++) {
     const extra = (steps - 1 - i) * tread;
     const stepRing = extra > 0 ? expandRing(stylobateRing, extra) : stylobateRing;
-    prism(m, stepRing, y0 + i * sh, y0 + (i + 1) * sh, color, i === steps - 1 ? ATHENS_LOOK.marble : color);
+    const stepCol = i === 0 && bottomStepColor ? bottomStepColor : color;
+    prism(m, stepRing, y0 + i * sh, y0 + (i + 1) * sh, stepCol, i === steps - 1 ? ATHENS_LOOK.marble : stepCol);
   }
   return y0 + totalH;
 }
 
-/** Classical Doric entablature: marble architrave, polychrome blue-triglyph & red-metope frieze, and projecting geison. */
-export function doricEntablature(m: CitySolids, ring: readonly Point2[], y0: number, totalH: number): number {
+/** Classical Doric entablature: architrave with taenia, polychrome blue-triglyph & sculpted-metope frieze, and overhanging geison. */
+export function doricEntablature(
+  m: CitySolids, ring: readonly Point2[], y0: number, totalH: number, sculptedMetopes = false,
+): number {
   const L = ATHENS_LOOK;
   const archH = totalH * 0.37, friezeH = totalH * 0.41;
   prism(m, ring, y0, y0 + archH, L.marble, L.marble);
   prism(m, ring, y0 + archH, y0 + archH + friezeH, L.marbleShade, L.marbleShade);
   for (const e of edgesOf(ring, 0.3)) {
-    band(m, e, y0 + archH - 0.04, 0.06, 0.05, L.redFrieze);
+    const yaw = Math.atan2(e.u[1], e.u[0]);
+    band(m, e, y0 + archH - 0.04, 0.07, 0.06, L.redFrieze);
     const count = Math.max(2, Math.round(e.length / m2u(2.15)));
     const step = e.length / count;
     for (let i = 0; i < count; i++) {
       const at = (i + 0.5) * step;
-      const [tx, tz] = onEdge(e, at, 0.03);
-      m.box(tx, y0 + archH + 0.02, tz, Math.min(m2u(0.65), step * 0.36), friezeH - 0.04, 0.08, L.blueTriglyph, Math.atan2(e.u[1], e.u[0]));
+      const [tx, tz] = onEdge(e, at, 0.035);
+      m.box(tx, y0 + archH + 0.02, tz, Math.min(m2u(0.65), step * 0.36), friezeH - 0.04, 0.08, L.blueTriglyph, yaw);
       if (i + 1 < count) {
         const [mx, mz] = onEdge(e, at + step * 0.5, 0.02);
-        m.box(mx, y0 + archH + 0.05, mz, step * 0.48, friezeH - 0.1, 0.04, L.redFrieze, Math.atan2(e.u[1], e.u[0]));
+        m.box(mx, y0 + archH + 0.05, mz, step * 0.5, friezeH - 0.1, 0.04, L.redFrieze, yaw);
+        if (sculptedMetopes) {
+          const [rx, rz] = onEdge(e, at + step * 0.5, 0.055);
+          m.box(rx, y0 + archH + friezeH * 0.18, rz, step * 0.24, friezeH * 0.62, 0.05, L.marbleWarm, yaw);
+        }
       }
     }
   }
-  prism(m, expandRing(ring, m2u(0.5)), y0 + archH + friezeH, y0 + totalH, L.marble, L.marble);
+  const geisonRing = expandRing(ring, m2u(0.52));
+  prism(m, geisonRing, y0 + archH + friezeH, y0 + totalH, L.marble, L.marble);
+  return y0 + totalH;
+}
+
+/** Classical Ionic entablature: stepped architrave, continuous sculpted frieze (e.g. Eleusinian or blue ground), and projecting cornice. */
+export function ionicEntablature(
+  m: CitySolids, ring: readonly Point2[], y0: number, totalH: number,
+  friezeBg: Material = ATHENS_LOOK.eleusinian, reliefFigures = true,
+): number {
+  const L = ATHENS_LOOK;
+  const archH = totalH * 0.36, friezeH = totalH * 0.4;
+  prism(m, ring, y0, y0 + archH * 0.5, L.marbleShade, L.marble);
+  prism(m, expandRing(ring, m2u(0.06)), y0 + archH * 0.5, y0 + archH, L.marble, L.marble);
+  prism(m, ring, y0 + archH, y0 + archH + friezeH, friezeBg, friezeBg);
+  if (reliefFigures) {
+    for (const e of edgesOf(ring, 0.3)) {
+      const yaw = Math.atan2(e.u[1], e.u[0]);
+      const count = Math.max(2, Math.round(e.length / m2u(1.45)));
+      const step = e.length / count;
+      for (let i = 0; i < count; i++) {
+        const [rx, rz] = onEdge(e, (i + 0.5) * step, 0.035);
+        m.box(rx, y0 + archH + friezeH * 0.14, rz, Math.min(m2u(0.42), step * 0.36), friezeH * 0.72, 0.05, L.marbleWarm, yaw);
+      }
+    }
+  }
+  prism(m, expandRing(ring, m2u(0.36)), y0 + archH + friezeH, y0 + totalH, L.marble, L.marble);
   return y0 + totalH;
 }
 
@@ -202,16 +251,21 @@ export function pedimentRoof(
     // Lateral sima / eave fascia lip.
     m.face([p3(-hs, side * ht, eave - m2u(0.24)), p3(hs, side * ht, eave - m2u(0.24)), p3(hs, side * ht, eave + m2u(0.12)), p3(-hs, side * ht, eave + m2u(0.12))], gableColor, light);
   }
-  // Raised kalypteres cover-tile ribs running ridge-to-eave along both slopes.
+  // Raised kalypteres cover-tile ribs running ridge-to-eave along both slopes + eave antefixes.
   const ribCount = Math.min(26, Math.max(6, Math.round((hs * 2) / m2u(2.4))));
   const ribW = Math.min(m2u(0.24), (hs * 2) / (ribCount * 3.8));
   const ribLift = m2u(0.14);
+  const antH = Math.min(m2u(0.42), rise * 0.14);
   for (let i = 1; i < ribCount; i++) {
     const s = -hs + (i / ribCount) * (hs * 2);
     for (const side of [-1, 1] as const) {
       const a0 = p3(s - ribW, side * ht, eave + ribLift), b0 = p3(s + ribW, side * ht, eave + ribLift);
       const b1 = p3(s + ribW, 0, eave + rise + ribLift), a1 = p3(s - ribW, 0, eave + rise + ribLift);
       m.face([a0, b0, b1, a1], ribColor, side > 0 ? 0.96 : 0.84);
+      if (i % 2 === 1 && rise >= m2u(1.4)) {
+        const [ex, ez] = local2(f, s, side * (ht - m2u(0.08)));
+        m.box(ex, eave + m2u(0.06), ez, ribW * 1.9, antH, m2u(0.14), gableColor, f.yaw);
+      }
     }
   }
   // Raised ridge-tile spine (kalypter hegemon).
@@ -233,12 +287,17 @@ export function pedimentRoof(
     const insetFaceS = tympS + sign * 0.03;
     m.face([p3(insetFaceS, -tympHt, eave + 0.04), p3(insetFaceS, tympHt, eave + 0.04), p3(insetFaceS, 0, tympApexY)], tympColor, light * 0.82);
 
-    // Stepped Pentelic marble pediment sculpture figures inside the recessed tympanum.
+    // Stepped Pentelic marble pediment sculpture group (central deities, flanking chariots, reclining corner figures).
     if (sculptures && rise >= m2u(1.4)) {
-      const figS = tympS + sign * Math.min(m2u(0.28), recess * 0.48);
-      for (const [tFrac, hFrac, wFrac] of [[0, 0.68, 0.11], [-0.22, 0.52, 0.09], [0.22, 0.52, 0.09], [-0.46, 0.32, 0.1], [0.46, 0.32, 0.1]] as const) {
+      const figS = tympS + sign * Math.min(m2u(0.3), recess * 0.5);
+      const figD = Math.min(m2u(0.44), recess * 0.56);
+      const figures: readonly (readonly [number, number, number])[] = [
+        [-0.07, 0.72, 0.09], [0.07, 0.72, 0.09], [-0.24, 0.56, 0.1], [0.24, 0.56, 0.1],
+        [-0.44, 0.38, 0.11], [0.44, 0.38, 0.11], [-0.66, 0.2, 0.12], [0.66, 0.2, 0.12],
+      ];
+      for (const [tFrac, hFrac, wFrac] of figures) {
         const [fx, fz] = local2(f, figS, tFrac * tympHt);
-        m.box(fx, eave + 0.05, fz, Math.min(m2u(0.42), recess * 0.55), (tympApexY - eave) * hFrac, tympHt * wFrac, L.marble, f.yaw);
+        m.box(fx, eave + 0.05, fz, figD, (tympApexY - eave) * hFrac, tympHt * wFrac, L.marbleWarm, f.yaw);
       }
     }
 
@@ -255,12 +314,14 @@ export function pedimentRoof(
     }
 
     if (acroteria) {
-      const apexH = Math.min(m2u(1.5), rise * 0.45);
+      const apexH = Math.min(m2u(1.65), rise * 0.48);
       const [ax, az] = local2(f, outerS - sign * m2u(0.15), 0);
-      m.box(ax, eave + rise + rakingH, az, m2u(0.55), apexH, m2u(0.7), L.gold, f.yaw);
+      m.box(ax, eave + rise + rakingH, az, m2u(0.55), apexH * 0.28, m2u(0.72), L.marble, f.yaw);
+      m.box(ax, eave + rise + rakingH + apexH * 0.28, az, m2u(0.32), apexH * 0.72, m2u(0.95), L.gold, f.yaw);
       for (const side of [-1, 1] as const) {
         const [cx, cz] = local2(f, outerS - sign * m2u(0.15), side * (ht - m2u(0.25)));
-        m.box(cx, eave + rakingH, cz, m2u(0.4), apexH * 0.55, m2u(0.45), L.gold, f.yaw);
+        m.box(cx, eave + rakingH, cz, m2u(0.42), apexH * 0.2, m2u(0.46), L.marble, f.yaw);
+        m.box(cx, eave + rakingH + apexH * 0.2, cz, m2u(0.28), apexH * 0.42, m2u(0.54), L.gold, f.yaw);
       }
     }
   }
@@ -291,10 +352,22 @@ export function rockMassif(
   return topY;
 }
 
-/** Small classical olive tree inside a landmark precinct (e.g. Pandroseion beside Erechtheion). */
+/** Mediterranean olive tree inside a landmark precinct (gnarled trunk + multi-lobe tapered canopy). */
 export function precinctOliveTree(m: CitySolids, x: number, y: number, z: number, scale = 1): void {
-  m.box(x, y, z, 0.22 * scale, 1.1 * scale, 0.22 * scale, ATHENS_LOOK.timber);
-  const top = polygon(x, z, 0.95 * scale, 7);
-  walls(m, top, y + 0.9 * scale, y + 1.85 * scale, ATHENS_LOOK.olive);
-  cap(m, top, y + 1.85 * scale, ATHENS_LOOK.olive, 1.04);
+  const L = ATHENS_LOOK;
+  lathe(m, x, z, [[0.18 * scale, y], [0.12 * scale, y + 0.65 * scale], [0.14 * scale, y + 1.05 * scale]], 6, L.timber);
+  const lobes: readonly (readonly [number, number, number, number, string])[] = [
+    [0, 0, 0.95, 1.02, L.olive],
+    [0.42, 0.25, 0.72, 0.86, L.oliveLight],
+    [-0.38, -0.22, 0.68, 0.82, L.oliveDark],
+  ];
+  for (const [dx, dz, rad, h, col] of lobes) {
+    const cx = x + dx * scale, cz = z + dz * scale, y0 = y + (0.82 + (h - 0.82) * 0.4) * scale;
+    lathe(m, cx, cz, [
+      [rad * 0.45 * scale, y0],
+      [rad * scale, y0 + 0.42 * h * scale],
+      [rad * 0.78 * scale, y0 + 0.86 * h * scale],
+      [0, y0 + 1.08 * h * scale],
+    ], 7, col);
+  }
 }

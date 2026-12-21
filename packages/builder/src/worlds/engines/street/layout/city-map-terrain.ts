@@ -11,6 +11,7 @@ export interface TerrainPlateauSpec {
   readonly box: MapBox;
   readonly elevation: number;
   readonly cliffWidth: number;
+  readonly profile?: "smooth" | "linear" | undefined;
 }
 
 export interface TerrainField {
@@ -99,17 +100,21 @@ export function createTerrainField(
   const invW = right > left ? (cols - 1) / (right - left) : 0;
   const invD = far > near ? (rows - 1) / (far - near) : 0;
   const maxC = cols - 1, maxR = rows - 1;
-  const clampC = (c: number): number => (c < 0 ? 0 : c > maxC ? maxC : c);
-  const clampR = (r: number): number => (r < 0 ? 0 : r > maxR ? maxR : r);
-  const grid = (c: number, r: number): number => values[clampR(r) * cols + clampC(c)]!;
 
   const sampleDem = (x: number, z: number): number => {
     const fx = Math.max(0, Math.min(maxC, (x - left) * invW));
     const fz = Math.max(0, Math.min(maxR, (z - near) * invD));
     const c1 = Math.min(maxC - 1, Math.floor(fx)), r1 = Math.min(maxR - 1, Math.floor(fz));
     const dc = fx - c1, dr = fz - r1;
-    const row = (r: number): number => catmullRom(grid(c1 - 1, r), grid(c1, r), grid(c1 + 1, r), grid(c1 + 2, r), dc);
-    return catmullRom(row(r1 - 1), row(r1), row(r1 + 1), row(r1 + 2), dr);
+    const c0 = c1 > 0 ? c1 - 1 : 0, c2 = c1 + 1, c3 = c1 + 2 > maxC ? maxC : c1 + 2;
+    const o0 = (r1 > 0 ? r1 - 1 : 0) * cols, o1 = r1 * cols, o2 = (r1 + 1) * cols, o3 = (r1 + 2 > maxR ? maxR : r1 + 2) * cols;
+    return catmullRom(
+      catmullRom(values[o0 + c0]!, values[o0 + c1]!, values[o0 + c2]!, values[o0 + c3]!, dc),
+      catmullRom(values[o1 + c0]!, values[o1 + c1]!, values[o1 + c2]!, values[o1 + c3]!, dc),
+      catmullRom(values[o2 + c0]!, values[o2 + c1]!, values[o2 + c2]!, values[o2 + c3]!, dc),
+      catmullRom(values[o3 + c0]!, values[o3 + c1]!, values[o3 + c2]!, values[o3 + c3]!, dc),
+      dr,
+    );
   };
 
   const offsetAt = (x: number, z: number): number => {
@@ -125,7 +130,7 @@ export function createTerrainField(
         h = target;
       } else {
         const u = 1 - sd / pad;
-        const t = u * u * (3 - 2 * u);
+        const t = p.profile === "linear" ? u : u * u * (3 - 2 * u);
         h = h + (target - h) * t;
       }
     }

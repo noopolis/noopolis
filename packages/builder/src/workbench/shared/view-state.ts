@@ -3,10 +3,12 @@
 import type { Position, SkinCamera } from "@noopolis/model";
 import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
+import type { Draft, InspectorTab, Placing } from "./drafts.ts";
+import type { InsideView } from "./inside-view.ts";
 import type { BuilderPage } from "./routes.ts";
 
 export type CanvasView = "map" | "3d" | "split";
-export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory";
+export type { InspectorTab } from "./drafts.ts";
 
 // A port the user armed to draw a tie from.
 export interface PendingPort { id: string; side: "in" | "out"; flank?: string }
@@ -30,6 +32,8 @@ export interface ViewState extends ProjectView {
 // The editor fields of a project page, which a world preview also mounts the editor with.
 export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   societyId?: string | null | undefined;
+  // A project just made from a template or a pick: a real city offers its tour once it has loaded. Never saved.
+  cityTourOffer?: boolean;
   focus: string;
   selected?: string | null;
   tab?: InspectorTab;
@@ -48,14 +52,25 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   showVitals?: boolean;
   showSentiments?: boolean;
   inspectorOpen?: boolean;
+  // Inside people's heads: whose are open and which inner part is drilled into. Never saved.
+  inside?: InsideView | null;
+  // The chat window over the world: the group (an organization, a team, a household, a room) whose talk it lists while
+  // open; the world then shows who speaks instead of speech bubbles. Never saved.
+  chatOpen?: string | null;
   // The clock's Session activity panel, grown up from the clock in the world pane.
   sessionActivityOpen?: boolean;
-  // The right-hand World Builder drawer.
+  // The clock's Run setup panel open as the page loads, from the home's Session settings link. Never saved.
+  sessionSettingsOpen?: boolean;
+  // The right-hand World Builder drawer, and the section a Build category asked it to show. Never saved.
   worldBuilderOpen?: boolean;
+  worldBuilderTab?: string;
   // The right-hand floating Live Run drawer (local launcher only).
   liveRunOpen?: boolean;
   // The project outline beside the work area.
   outline?: boolean;
+  // The right-hand Government and rules panel, and where it opens: a rule template or the seating ("seat").
+  governmentOpen?: boolean;
+  governmentStart?: string;
   mobileInspector?: boolean;
   shelf?: boolean;
   pendingPort?: PendingPort | null;
@@ -66,6 +81,9 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   presetParent?: string | null;
   assetTarget?: string | undefined;
   connectTarget?: string | undefined;
+  // A new group or agent being set up in the sidebar, and a group choosing its building on the map.
+  draft?: Draft | null;
+  placing?: Placing | null;
   // Where a node added from the canvas lands; undefined leaves it to the layout.
   dropPosition?: ((node: { id: string; teamIds?: string[]; parentId?: string | null }) => Position | undefined) | undefined;
 }

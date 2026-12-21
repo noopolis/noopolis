@@ -83,8 +83,10 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
     weather_front_edge: scalar(5000, "-1000..5000"), weather_front_width: scalar(0, "0..3000"),
     weather_spawn: scalar(0, "0..1"), weather_spawn_x: scalar(0, "-100..100"), weather_spawn_z: scalar(0, "-100..100"),
     weather_spawn_size: scalar(0, "0..1"), weather_slot: scalar(SHOWER_CELLS, "0.." + SHOWER_CELLS),
-    weather_murk: scalar(0, "-10..10"), weather_drizzle: scalar(0, "0..5"), weather_cover: scalar(0.5, "0..1"),
-    weather_deck: scalar(0.5, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
+    // The world opens in the fair regime under a clear sky, so the first look shows the city; the fair regime's
+    // cumulus builds over its first hour and later regimes bring their own cloud.
+    weather_murk: scalar(0, "-10..10"), weather_drizzle: scalar(0, "0..5"), weather_cover: scalar(0, "0..1"),
+    weather_deck: scalar(0, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
     weather_speed: scalar(preset.wind[0], "0..60"), weather_wind: scalar(0.3, "0..1"), weather_gust: scalar(0.4, "0..1"),
     weather_direction: scalar((preset.prevailing + 180) % 360, "-180..540"), weather_steer: scalar(preset.prevailing, "-180..540"),
     temperature: scalar(preset.temperature[0], "-40..50"), weather_anomaly: scalar(0, "-30..30"), weather_humidity: scalar(0.8, "0..1"),

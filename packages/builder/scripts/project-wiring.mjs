@@ -25,7 +25,8 @@ import * as nativeChecks from "./native.mjs";
  *   teamDirectory: typeof import("../src/core/project-config.js").teamDirectory,
  *   parseProjectWorld: (files: Readonly<Record<string, unknown>>, worldPath?: string) => { world: ParsedWorld, sidecars: Record<string, string> },
  *   referencedWorldFiles: (source: string) => string[],
- *   worldDirectoryPrefix: (worldPath: string) => string, stripComposedWorld: (source: string) => string }} Support
+ *   worldDirectoryPrefix: (worldPath: string) => string, stripComposedWorld: (source: string) => string,
+ *   readDesign: (input: unknown) => ReturnType<typeof JSON.parse> }} Support
  * @typedef {{ id: string, mode?: string, leadId?: string, parentId?: string | null, networks?: unknown[] }} Group
  * @typedef {{ id: string, ref: string }} Member
  */
@@ -33,8 +34,9 @@ const support = /** @type {Support} */ (bundled);
 const { native } = /** @type {typeof import("./native-checks.mjs")} */ (nativeChecks);
 
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix, stripComposedWorld } = support;
-const { society } = JSON.parse(readFileSync(path.join(root, "noopolis.json"), "utf8"));
+const { parse, effectiveConnections, simfileAgentIds, upgradeSimfileWorld, simulationSource, teamDirectory, parseProjectWorld, referencedWorldFiles, worldDirectoryPrefix, stripComposedWorld, readDesign } = support;
+// The same reader the editor and the CLI use: a compact design opens with its v1 defaults filled in.
+const society = readDesign(readFileSync(path.join(root, "noopolis.json"), "utf8"));
 // A simulation whose people are mostly mechanical deploys only its LLM agents at the root; live-session.json names
 // the organization that seats everyone (preview/organization/Spawnfile), and that one matches the whole design.
 const session = existsSync(path.join(root, "live-session.json")) ? JSON.parse(readFileSync(path.join(root, "live-session.json"), "utf8")) : {};

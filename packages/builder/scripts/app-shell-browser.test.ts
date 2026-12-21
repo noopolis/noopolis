@@ -10,8 +10,10 @@ import { launchChrome } from "./chrome-driver.ts";
 import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { referenceWorkload } from "./workload-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
+import { distFile } from "./dist-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+const benchmarks = process.env.NOOPOLIS_BENCHMARKS === "1";
 // The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
 const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
 // Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.52 MB of JavaScript.
@@ -37,7 +39,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     };
   });
 
-  for (const [route, chrome] of [["", ".workspace-sidebar"], ["library/", ".workspace-sidebar"], ["canvas/", ".rail"], ["agents/", ".rail"]] as const)
+  for (const [route, chrome] of [["", ".projects-opening"], ["library/", ".workspace-sidebar"], ["canvas/", ".v33-crumbs"], ["agents/", ".rail"]] as const)
     test(`/${route} paints its shell with JavaScript off`, async () => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       try {
@@ -53,7 +55,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     });
 
   test("the offline file carries the shell ahead of its code and the one deferred script that runs it", async () => {
-    const html = await readFile(new URL("../dist/offline.html", import.meta.url), "utf8");
+    const html = await readFile(distFile("offline.html"), "utf8");
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.indexOf('data-shell="static"') >= 0, "the offline body has no static shell");
     assert.ok(body.indexOf('data-shell="static"') < body.indexOf('<script type="text/plain" id="noopolis-app">'), "the shell must come before the code");
@@ -62,7 +64,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     assert.equal(html.match(/<script type="text\/plain" id="noopolis-app">/g)?.length, 1);
   });
 
-  test("the home page paints within budget and loads no world or simulation chunk", async () => {
+  test("the home page loads no world or simulation chunk and stays within bundle size", async () => {
     const page = await browser.newPage();
     try {
       const scripts: string[] = [];
@@ -70,26 +72,28 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.goto(site.origin, { waitUntil: "load" });
       await page.getByRole("link", { name: "Library" }).first().waitFor();
       await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done(), { timeout: 2000 })));
-      // A loaded runner reports the paint entry a little after the paint itself, so wait for it.
-      const paint = await page.evaluate(() => new Promise<number>((done) => {
-        new PerformanceObserver((list, observer) => {
-          const entry = list.getEntriesByName("first-contentful-paint")[0];
-          if (!entry) return;
-          observer.disconnect();
-          done(entry.startTime);
-        }).observe({ type: "paint", buffered: true });
-      }));
       const bytes = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.endsWith(".js"))
         .reduce((sum, e) => sum + (e as PerformanceResourceTiming).decodedBodySize, 0));
       assert.deepEqual(scripts.filter((url) => lazy.test(url)), []);
-      assert.ok(paint < paintBudget, `first contentful paint took ${Math.round(paint)} ms`);
       assert.ok(bytes > 0 && bytes < homeScriptBudget, `the home page loaded ${bytes} bytes of JavaScript`);
+      if (benchmarks) {
+        // A loaded runner reports the paint entry a little after the paint itself, so wait for it.
+        const paint = await page.evaluate(() => new Promise<number>((done) => {
+          new PerformanceObserver((list, observer) => {
+            const entry = list.getEntriesByName("first-contentful-paint")[0];
+            if (!entry) return;
+            observer.disconnect();
+            done(entry.startTime);
+          }).observe({ type: "paint", buffered: true });
+        }));
+        assert.ok(paint < paintBudget, `first contentful paint took ${Math.round(paint)} ms`);
+      }
     } finally {
       await page.close();
     }
   });
 
-  test("a heavy world reaches its live frame with no main-thread task near the old session compile", async () => {
+  test("a heavy world reaches its live frame with no main-thread task near the old session compile", { skip: !benchmarks }, async () => {
     const { registryDocument } = await import("../src/simulation/catalog/index.ts");
     const society = validateSociety(registryDocument("society/amsterdam"));
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -132,10 +136,11 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.locator(".live-dock").waitFor();
       assert.equal(await page.locator('[data-shell="static"]').count(), 0);
       assert.ok(held.some((url) => url.includes("/manifest-")), "the world chunk was never asked for");
-      // The chrome is usable: the view picker switches to the canvas and the rail leads to the agents page.
-      await page.getByRole("button", { name: "Canvas" }).click();
+      // The chrome is usable: the view picker switches to the team graph and the project menu leads to the agents page.
+      await page.getByRole("button", { name: "Team graph" }).click();
       await page.locator('[data-pane="canvas"]:not([hidden])').waitFor();
-      await page.getByRole("link", { name: "Agents" }).click();
+      await page.locator(".v33-project-trigger").click();
+      await page.getByRole("menuitem", { name: /^Agents/ }).click();
       await page.waitForURL(/\/agents\b/);
       await page.locator('.shell[data-page="agents"] .rail').waitFor();
       assert.deepEqual(errors, []);

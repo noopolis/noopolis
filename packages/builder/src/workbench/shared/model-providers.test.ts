@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { agentRunModel, configuredModels, readProviders, runModel, splitRef, updateProvider, type ProvidersState } from "./model-providers.ts";
+import { demo, readAgentModel, setAgentModel } from "@noopolis/model";
+import { agentRunModel, configuredModels, endpointProviderId, readProviders, runModel, splitRef, updateProvider, type ProvidersState } from "./model-providers.ts";
 
 const state: ProvidersState = {
   memorySearch: "",
@@ -44,6 +45,24 @@ describe("model providers", () => {
       expect(readProviders().providers).toEqual([]);
       stored.set("noopolis-providers", "{not json");
       expect(readProviders()).toEqual({ providers: [], memorySearch: "" });
+    });
+
+    // Spawnfile reads an agent's provider "local" or "custom" as a declared endpoint and refuses one without it: an
+    // endpoint named "Local" in Settings stopped the world with "Session issue".
+    it("gives an endpoint named Local a provider id an agent can carry into its Spawnfile", () => {
+      expect(endpointProviderId("Local", [])).toBe("custom-local");
+      expect(endpointProviderId("Custom", [])).toBe("custom-custom");
+      expect(endpointProviderId("Ollama", ["ollama"])).toBe("ollama-2");
+      const saved = { id: "local", type: "endpoint", label: "Local", baseUrl: "http://localhost:11434/v1", models: [{ id: "qwen3:4b", kind: "chat" }] };
+      stored.set("noopolis-providers", JSON.stringify({ providers: [saved], memorySearch: "" }));
+      const person = structuredClone(demo().people[0]!);
+      for (const { ref } of configuredModels("chat")) {
+        const { provider, model } = splitRef(ref);
+        setAgentModel(person, { provider, name: model });
+        expect(readAgentModel(person)?.provider).toBe("custom-local");
+        expect(runModel(ref)).toMatchObject({ source: "endpoint", baseUrl: saved.baseUrl });
+      }
+      expect(configuredModels("chat")).toHaveLength(1);
     });
   });
 });

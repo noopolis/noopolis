@@ -1,17 +1,22 @@
 // The ground of a real map drawn by the shader: each flat ground vertex carries its surface (clinker, asphalt, tiles,
 // grass, water...) and the direction it is laid in, and the fragment shader draws the bricks, joints, grain and
-// ripples from the world position, so no texture is needed and the pattern runs on across tiles and pieces. Ground
+// ripples from the world position, so the pattern runs on across tiles and pieces. Ground
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
 // strings and numbers: no three.js import.
 
+import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { pavingChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
+import { canalChunk, waterChunk } from "./water-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
+// On terrain, negative surface values encode partial water coverage. The
+// tint interpolates in the mesh, and the reflection must fade with it.
 export const terrainGroundFloats = 10;
 export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1], ["normal", 3]] as const;
 
@@ -19,6 +24,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
+  vereda: 20, adoquines: 21, ruttedBasalt: 22,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -28,6 +34,9 @@ export function surfaceOf(surface: SurfaceId, angle = 0): number {
   return surface + Math.min(0.999, turn);
 }
 
+// Basalt is isotropic. Its angle slot can carry a signed offset, in multiples of the wheel gauge.
+export const ruttedBasalt = (across: number): number => Surface.ruttedBasalt + .5 + Math.max(-.499, Math.min(.499, across / 16));
+
 const buildGroundVertex = (withNormals: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
@@ -35,15 +44,24 @@ in float surface;${withNormals ? "\nin vec3 normal;" : ""}
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
-out vec3 world;${withNormals ? "\nout vec3 vNormal;" : ""}
+out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
+out float wheelOffset;
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  code=floor(surface);
+  code=floor(surface);${withNormals ? `
+  waterCoverage=code==1.?1.:0.;
+  if(surface<0.){code=2.;waterCoverage=-surface;}` : ""}
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
+  wheelOffset=16.;
+  if(code==${Surface.ruttedBasalt}.){
+    code=${Surface.basalt}.;
+    wheelOffset=(fract(surface)-.5)*16.;
+    grain=vec2(1.,0.);
+  }
   albedo=color;
   world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
@@ -59,11 +77,13 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
   return `precision highp float;
 in vec3 albedo;
-in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
+in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
+in float wheelOffset;
 flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float quayGreen;
 uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
@@ -118,23 +138,43 @@ vec3 basoli(vec2 p,float s){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+${streetUniforms}
+${ancientUniforms}
+#ifndef MODERN_ONLY
+${ancientGroundChunk}
+#endif
+#ifndef ANCIENT_ONLY
+${pavingChunk}
+#endif
+${waterChunk}
+${canalChunk}
 // What the water at p mirrors of the lamp heads and accent windows on its banks.
 const float RIPPLE=.38;
-vec2 mirrored(vec2 p,float px){
-  vec2 side=vec2(-viewAway.y,viewAway.x);
-  float along=dot(p,viewAway),across=dot(p,side),fine=sharp(.14,px);
-  float nearest=1./tan(min(viewTilt+RIPPLE,1.5)),farthest=1./tan(max(viewTilt-RIPPLE,.08));
+// The eye's way along the ground (away) and its tilt over the water reach p as the view's own on an axis camera; a
+// perspective eye looks at each point along its own ray.
+vec2 mirrored(vec2 p,float px,float y){
+  vec2 away=viewAway;
+  float tilt=viewTilt;
+  if(viewEye.w>.5){
+    vec2 d=p-viewEye.xz;
+    float reach=max(length(d),1e-3);
+    away=d/reach;
+    tilt=atan(viewEye.y-y,reach);
+  }
+  vec2 side=vec2(-away.y,away.x);
+  float along=dot(p,away),across=dot(p,side),fine=sharp(.14,px);
+  float nearest=1./tan(min(tilt+RIPPLE,1.5)),farthest=1./tan(max(tilt-RIPPLE,.08));
   vec2 glint=vec2(0.);
   for(int i=0;i<7;i++){
     // A run (horizontal distance per unit of height) along the streak, jittered by the waves.
     float t=(float(i)+mix(.5,noise(vec2(along*4.+float(i)*7.31,across*2.)),fine))/7.;
-    float run=mix(nearest,farthest,t),slope=(atan(1.,run)-viewTilt)/RIPPLE;
+    float run=mix(nearest,farthest,t),slope=(atan(1.,run)-tilt)/RIPPLE;
     vec2 at=p+side*(noise(vec2(along*2.5+float(i),across*.6))-.5)*.25*fine;
-    vec2 s=vec2(sourcesAt(at+viewAway*run*lightSources.x).x,sourcesAt(at+viewAway*run*lightSources.y).y);
+    vec2 s=vec2(sourcesAt(at+away*run*lightSources.x).x,sourcesAt(at+away*run*lightSources.y).y);
     glint=max(glint,s*(1.-.6*slope*slope));
   }
   float bands=mix(.55,smoothstep(.35,.7,noise(vec2(along*5.,across*3.))),fine);
-  return smoothstep(.3,.9,glint)*bands*.38;
+  return smoothstep(.3,.9,glint)*bands*.6;
 }
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
@@ -142,11 +182,22 @@ void main(){
   vec3 c=albedo;
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
-  float waveDx=0.,waveDz=0.;
+  float waveDx=0.,waveDz=0.,shade=.5;
+${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+#ifndef MODERN_ONLY
+  if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+    c=ancientGround(c,code,u,p,px,n,groundN);
+  }else
+#endif
   if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
-    float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
+    // The small waves drift on the water's clock; the swells under them hold still.
+    vec2 q=p+waterDrift();
+    float waveA=noise(vec2(q.x*1.3+q.y*.4,q.y*3.2)),waveB=noise(q*7.),wave=waveA*.6+waveB*.4;
+    // Each wave's shading fades into its average as it shrinks under a pixel: unfiltered, a wide canal seen from afar
+    // turns to grain.
+    shade=mix(.5,waveA,sharp(.31,px))*.6+mix(.5,waveB,sharp(.14,px))*.4;
     if(sunShadowParams.x>=-0.5){
       float mid=sharp(.45,px),detail=sharp(.18,px);
       float swell=noise(vec2(p.x*.14+p.y*.06,p.y*.28));
@@ -155,21 +206,27 @@ void main(){
       waveDx=(sx-swell)*1.6;
       waveDz=(sz-swell)*1.6;
       if(mid>.01){
-        float mw=noise(vec2(p.x*.55+p.y*.2,p.y*1.2));
-        float mx=noise(vec2((p.x+.25)*.55+p.y*.2,p.y*1.2));
-        float mz=noise(vec2(p.x*.55+(p.y+.25)*.2,(p.y+.25)*1.2));
+        vec2 m=p+waterDrift()*.4;
+        float mw=noise(vec2(m.x*.55+m.y*.2,m.y*1.2));
+        float mx=noise(vec2((m.x+.25)*.55+m.y*.2,m.y*1.2));
+        float mz=noise(vec2(m.x*.55+(m.y+.25)*.2,(m.y+.25)*1.2));
         waveDx+=(mx-mw)*2.4*mid;
         waveDz+=(mz-mw)*2.4*mid;
       }
       if(detail>.01){
-        float wx=noise(vec2((p.x+.08)*1.3+p.y*.4,p.y*3.2))*.6+noise((p+vec2(.08,0.))*7.)*.4;
-        float wz=noise(vec2(p.x*1.3+(p.y+.08)*.4,(p.y+.08)*3.2))*.6+noise((p+vec2(0.,.08))*7.)*.4;
+        float wx=noise(vec2((q.x+.08)*1.3+q.y*.4,q.y*3.2))*.6+noise((q+vec2(.08,0.))*7.)*.4;
+        float wz=noise(vec2(q.x*1.3+(q.y+.08)*.4,(q.y+.08)*3.2))*.6+noise((q+vec2(0.,.08))*7.)*.4;
         waveDx+=(wx-wave)*6.*detail;
         waveDz+=(wz-wave)*6.*detail;
       }
     }
-    c*=.9+.16*wave;
-  }else if(code<2.5){
+    vec3 wake=waterWakes3(p);
+    waveDx+=wake.x;
+    waveDz+=wake.y;
+    c=mix(c*(.9+.16*shade),vec3(.8,.84,.82),min(wake.z,.6));
+  }
+#ifndef ANCIENT_ONLY
+  else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));
     c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
   }else if(code<3.5){
@@ -182,6 +239,8 @@ void main(){
     float speck=hash(p*34.);
     float earth=noise(p*.22)*.6+noise(p*1.4)*.4;
     c*=.84+.14*n+.12*(earth-.5)+(.22*speck-.11)*sharp(.03,px);
+  }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
+    c=paving(c,u,p,px,n);
   }else if(code<6.5){
     vec3 b=bond(u,.11,1.2);
     float tone=hash(b.xy+7.);
@@ -232,6 +291,22 @@ void main(){
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
+  }else if(code>20.5){
+    vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
+    sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));
+    vec2 local=fract(sett)-.5,edge=abs(local)*vec2(.115,.073)-vec2(.048,.027);
+    float rim=.008-length(max(edge,0.))-min(0.,max(edge.x,edge.y));
+    float tone=hash(floor(sett)),close=sharp(.115,px);
+    c*=mix(vec3(.52,.52,.56),vec3(.93,.88,.79),mix(.5,tone,close));
+    c*=.69+.22*n+.17*fine+.15*noise(p*.49)+close*(.13*local.y-.12*local.x);
+    c*=1.-mix(.12,.26*joint(rim,.003,px)+.14*joint(rim,.008,px),close);
+  }else if(code>19.5){
+    vec2 slab=u/.166667,edge=abs(fract(slab)-.5);
+    float groove=abs(fract(slab.y*6.)-.5),tint=hash(floor(slab)+9.);
+    c*=.67+.17*mix(.5,tint,sharp(.18,px))+.16*n+.12*fine+.12*noise(p*.35);
+    c*=1.-.38*joint((.5-max(edge.x,edge.y))*.166667,.003,px)*sharp(.15,px);
+    c*=1.-.34*joint((.5-groove)*.02778,.0018,px)*sharp(.037,px);
+    c*=1.+.065*sin(slab.y*37.6991)*sharp(.028,px);
   }else if(code>18.5){
     // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
     vec3 b=bond(u,.62,1.65);
@@ -240,26 +315,60 @@ void main(){
     c*=.88+.20*tone*s1+.04*n+.03*(fine-.5);
     c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
+#endif
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
-  c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
+  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  sunSmoothGround=ancientMaterial>2.5&&px<.08;
   float shadowVis=1.;
-${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
   }` : ""}
   vec2 lamp=lightAt(world);
-  if(code>.5&&code<1.5){
+  if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
+    // Preserve the actual ground lighting under partial reflections. A
+    // replacement colour would disagree with the adjacent dry triangle.
+    vec3 dry=lit;
+    if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
+    if(sunShadowParams.x>=-0.5){
+      if(streetFinish){
+        float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
+        lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
+      }else{
+        ${withNormals
+          ? "// Open horizon water reflects coastal sky mist rather than urban canal brick."
+          : "// The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them."}
+        vec3 fronts=${withNormals
+          ? "mix(sunSkyTint,sunAmbient,.45)*(.85+.25*sunGrade.w)"
+          : "mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w"};
+        lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
+      }
+    }
     lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
-      lit+=lampLight(mirrored(p,px))*nightGlow;
+      lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
-    }
+    }${withNormals ? `
+    if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*lampLight(lamp)*nightGlow;
+  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
+  if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
+    // Keep reflected lamp colour on stone below the brightness of the windows. A red-light window's glow keeps its red:
+    // cooled with the lamps it would vanish from the paving.
+    vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
+    lit-=accent;
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
+    float peak=max(lit.r,max(lit.g,lit.b));
+    // Night bloom adds the lamp halo later. Leave it room on lit paving.
+    float knee=code==1.?.76:mix(.76,.48,nightGlow);
+    lit/=1.+max(0.,peak-knee);
+    lit+=accent/(1.+max(0.,max(accent.r,max(accent.g,accent.b))-knee));
+  }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;
@@ -271,12 +380,13 @@ export const groundDetailedFragmentShader = buildGroundFragmentShader(false, tru
 export const groundTerrainDetailedFragmentShader = buildGroundFragmentShader(true, true);
 
 /** Reverses each ground layer's triangles so the first surface to take a pixel is the top layer. */
-export function topFirstGround(ground: Float32Array, layers: readonly number[], stride = groundFloats): Float32Array {
-  const out = new Float32Array(ground.length), triangle = 3 * stride;
+export function topFirstGround(ground: Float32Array, layers: readonly number[], stride = groundFloats,
+  out: Float32Array = new Float32Array(ground.length), offset = 0): Float32Array {
+  const triangle = 3 * stride;
   for (let i = 0; i + 1 < layers.length; i++) {
     const from = layers[i]! * stride, to = layers[i + 1]! * stride;
     for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
-      for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;
+      for (let k = 0; k < triangle; k++) out[offset + back + k] = ground[at + k]!;
   }
   return out;
 }

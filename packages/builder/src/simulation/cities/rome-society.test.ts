@@ -7,7 +7,7 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, compileProject, isHousehold, minuteOf, utf8ByteLength, validTrip, validateSociety,
   type ProjectFiles, type Society,
 } from "@noopolis/model";
-import { liveSessionFiles } from "../live/index.ts";
+import { engineModule, liveSessionFiles, prepareSession, type LiveSession, type SessionInput } from "../live/index.ts";
 import { romeSociety } from "./rome-society.ts";
 
 const districtNames = {
@@ -15,6 +15,10 @@ const districtNames = {
   subura: "Subura & Velia",
   "colosseum-oppian": "Colosseum & Oppian",
   "palatine-circus": "Palatine, Circus Maximus & Tiber",
+  "campus-martius": "Campus Martius & Via Lata",
+  transtiberim: "Regio XIV Transtiberim & Tiber Island",
+  aventine: "Regiones XII-XIII Aventine, Emporium & Piscina Publica",
+  caelian: "Regiones I-II Caelian & Porta Capena",
 };
 
 interface Compiled { simfile: string; warnings: string[] }
@@ -35,14 +39,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares four Augustan regiones, 25 places, 16 households, 48 Romans and no coordinates", () => {
+test("Rome AD 320 declares eight Augustan regiones, 78 places, 34 households, 103 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
-  assert.equal(homes.length, 16);
-  assert.equal(sites.length, 20);
-  assert.equal((s.outdoorPlaces ?? []).length, 5);
-  assert.equal(s.people.length, 48);
+  assert.equal(homes.length, 34);
+  assert.equal(sites.length, 70);
+  assert.equal((s.outdoorPlaces ?? []).length, 8);
+  assert.equal(s.people.length, 103);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
@@ -75,7 +79,7 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
   assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
   const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
-  assert.equal(salutatioPlaces.length, 6, "all 6 senatorial/priestly domus host morning salutatio");
+  assert.equal(salutatioPlaces.length, 12, "all 12 senatorial/priestly domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.
@@ -101,4 +105,18 @@ test("Rome compiles cleanly to a Simfile under 1 MB with zero warnings and reloc
   validateSociety(onCity);
   assert.equal(onCity.people.length, rome.people.length);
   assert.equal(onCity.teams.length, rome.teams.length);
+});
+
+test("Rome live session opens cleanly in the simulation engine (no invalid Spawnfile manifest)", { timeout: 60000 }, async () => {
+  const rome = validateSociety(romeSociety());
+  const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64")) as {
+    createSession(input: SessionInput): LiveSession;
+  };
+  for (const crowd of [false, true]) {
+    const prep = prepareSession(rome, crowd);
+    assert.ok(prep.input, `crowd=${String(crowd)} prepared SessionInput`);
+    const session = createSession(prep.input);
+    const first = session.step();
+    assert.equal(first.frame.tick, 0, `crowd=${String(crowd)} opens at tick 0`);
+  }
 });

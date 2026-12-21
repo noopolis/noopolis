@@ -1,0 +1,28 @@
+{
+  "kind": "society",
+  "slug": "scene-covid-couple",
+  "name": "Covid 2020 couple, Almagro",
+  "description": "Mara and Julián stay in their third-floor flat during the March 2020 lockdown. Follow their neighbours across Almagro, from balconies to the supermarket.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "scene",
+    "buenos-aires",
+    "household"
+  ],
+  "skin": "skin/city",
+  "layout": "layout/buenos-aires-almagro",
+  "behavior": "behavior/modern-city",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
+  "pick": {
+    "order": 3,
+    "line": "A couple in lockdown, their neighbours and the local supermarket in Almagro."
+  },
+  "bodyLooks": { "mix": [{ "look": "people", "share": 1 }] },
+  "world": {
+    "file": "project.json"
+  }
+}

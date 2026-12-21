@@ -1,4 +1,4 @@
-import { bedPillows, romanBedding } from "./city-beds.ts";
+import { bedPillows, bedQuilt, romanBedding } from "./city-beds.ts";
 import type { MeshSink } from "./city-solids.ts";
 import type { Person } from "@noopolis/model";
 import type { Bed, PlanRoom, Pose } from "./interior-types.ts";
@@ -182,7 +182,7 @@ function atriumImpluvium(m: MeshSink, x: number, z: number): void {
 }
 
 function tricliniumCouches(m: MeshSink, x: number, z: number): void {
-  // Three dining lecti arranged in a U around a low marble mensa table.
+  // Three dining lecti arranged in a U around a marble mensa table, plus a pedimented household lararium wall shrine.
   m.box(x, .15, z + .05, 1.0, .44, .88, "#dfd5c0");
   m.box(x, .59, z + .05, 1.06, .08, .94, "#eee6d8");
   for (const [cx, cz, w, d] of [[x, z - .88, 1.85, .64], [x - 1.18, z + .1, .64, 1.65], [x + 1.18, z + .1, .64, 1.65]] as const) {
@@ -190,6 +190,14 @@ function tricliniumCouches(m: MeshSink, x: number, z: number): void {
     m.box(cx, .51, cz, w - .08, .14, d - .08, "#9c483d");
   }
   vessel(m, x + .22, .67, z + .05, [[0, .09], [.2, .14]], "#b97f4d", "#88683d");
+  // Household lararium shrine (altar pedestal, twin marble colonnettes, pediment & gilded Lares figurines) against back wall.
+  const lx = x - 1.38, lz = z - 1.18;
+  m.box(lx, .15, lz, .62, .78, .38, "#dfd5c0");
+  m.box(lx, .93, lz, .68, .08, .44, "#eee6d8");
+  for (const s of [-1, 1] as const) m.box(lx + s * .24, 1.01, lz, .07, .52, .07, "#ece4d4");
+  m.box(lx, 1.53, lz, .7, .12, .44, "#c47148");
+  m.box(lx - .09, 1.01, lz, .08, .28, .08, "#d2a246");
+  m.box(lx + .09, 1.01, lz, .08, .28, .08, "#d2a246");
 }
 
 function tablinumStudy(m: MeshSink, x: number, z: number): void {
@@ -246,10 +254,10 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
   const key = custom?.toLowerCase() ?? "";
   switch (room.type) {
     case "living":
-      if (key === "atrium") { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
-      if (key === "triclinium") { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
-      if (key === "tablinum") { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
-      if (key === "peristylium") { peristyliumGarden(m, x, z); return { label: custom!, z: -.72 }; }
+      if (key.includes("atrium")) { atriumImpluvium(m, x, z); return { label: custom!, z: -.68 }; }
+      if (key.includes("triclinium")) { tricliniumCouches(m, x, z); return { label: custom!, z: .95 }; }
+      if (key.includes("tablinum")) { tablinumStudy(m, x, z); return { label: custom!, z: -.62 }; }
+      if (key.includes("peristyl")) { peristyliumGarden(m, x, z); return { label: custom!, z: -.72 }; }
       if (custom) {
         // Cenaculum, Exedra, Vestibulum: timber Roman table, benches, lamp and storage amphora.
         m.box(x, .15, z + .08, 1.28, .66, .7, wood);
@@ -287,7 +295,7 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
       for (const side of [-1,1]) m.box(cx, .15, z + side * .81, width + .02, .32, .14, timber);
       m.box(cx, .47, z, width + .07, .16, 2.03, wood);
       m.box(cx, .63, z, width, romanBedding.mattress - .63, romanBedding.depth, linen);
-      m.box(cx, romanBedding.mattress, z + .31, width + .03, romanBedding.quilt - romanBedding.mattress, .98, "#ad604d");
+      bedQuilt(m, cx, z, width, romanBedding, -.18, "#ad604d");
       const beds = bedPillows(m, room, cx, z, width, romanBedding);
       const table = cx + width / 2 + .375;
       m.box(table, .15, z - .56, .5, .43, .5, wood);

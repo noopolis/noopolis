@@ -233,8 +233,8 @@ export function parseProjectWorld(
   if (mainWorld.simfile_version === "0.1") {
     throw Error('data is a 0.2 key; this file declares simfile_version "0.1" (run simfile migrate).');
   }
-  if (mainWorld.simfile_version !== "0.2") {
-    throw Error('data requires simfile_version "0.2".');
+  if (mainWorld.simfile_version !== "0.2" && mainWorld.simfile_version !== "0.3") {
+    throw Error('data requires simfile_version "0.2" or "0.3".');
   }
   if (!isRecord(mainWorld.data)) {
     throw Error("data must be a mapping of sidecar sections.");

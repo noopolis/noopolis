@@ -36,6 +36,7 @@ export interface ResolvedLeafGroup {
   work?: AnchorSpec;
   activities: PopulationActivity[];
   dress?: string;
+  flowWindowSeconds?: number;
   walkSpeed?: SpeedSpread;
   marginMinutes?: DurationSpread;
   learn?: number;
@@ -130,12 +131,14 @@ export function mergePopulation(
   const seed = own?.seed ?? preset?.seed;
   const scale = own?.scale ?? preset?.scale;
   const footDetail = own?.footDetail ?? preset?.footDetail;
+  const walkingDay = own?.walkingDay ?? preset?.walkingDay;
   const flowGroups = own?.flowGroups ?? preset?.flowGroups;
   return {
     ...(seed !== undefined ? { seed } : {}),
     ...(scale !== undefined ? { scale } : {}),
     ...(planner ? { planner } : {}),
     ...(footDetail !== undefined ? { footDetail } : {}),
+    ...(walkingDay && { walkingDay }),
     ...(flowGroups !== undefined ? { flowGroups } : {}),
     ...(categories ? { categories } : {}),
     ...(groups ? { groups } : {}),
@@ -256,6 +259,7 @@ export function resolvePopulationGroups(input: PopulationSettings): ResolvedLeaf
       ...(!railOrigin && (group.home ?? inherited.home) ? { home: group.home ?? inherited.home } : {}),
       ...(group.work ?? inherited.work ? { work: group.work ?? inherited.work } : {}),
       ...(group.dress ?? inherited.dress ? { dress: group.dress ?? inherited.dress } : {}),
+      ...((group.flowWindowSeconds ?? inherited.flowWindowSeconds) !== undefined && { flowWindowSeconds: group.flowWindowSeconds ?? inherited.flowWindowSeconds }),
       ...(group.walkSpeed ?? inherited.walkSpeed ? { walkSpeed: group.walkSpeed ?? inherited.walkSpeed } : {}),
       ...(group.marginMinutes ?? inherited.marginMinutes ? { marginMinutes: group.marginMinutes ?? inherited.marginMinutes } : {}),
       ...(group.learn ?? inherited.learn !== undefined ? { learn: group.learn ?? inherited.learn } : {}),

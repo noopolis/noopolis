@@ -72,3 +72,7 @@
 @media (max-height: 560px) {
   .city-minimap { display: none; }
 }
+/* An open interior grows the world card down to the dock on shorter screens: the minimap steps aside for it. */
+@media (max-height: 860px) {
+  .orbit-pane:has(.street-interior-close:not([hidden])) .city-minimap { display: none; }
+}

@@ -3,7 +3,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { destinations, projectRoot, skinExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { streetOnMap } from "../../worlds/contract/index.ts";
-import { Action, DockCard, Dropdown, Icon, SkyArt } from "../../ui/components.ts";
+import { Action, DockCard, Dropdown, Icon, PanelHeader, RailTabs, SkyArt } from "@noopolis/ui/react";
 import { AppLink, ModelPortrait, SkinPreview, SkinPreviewLink, WorldCover, pageUrl, type ViewState } from "../shared/index.ts";
 import { paletteSections, paletteTabs, type PaletteEntry, type PaletteSection } from "./palette-sections.ts";
 
@@ -30,7 +30,7 @@ function PaletteButton({ item, target }: { item: PaletteEntry; target?: string |
     ? <div className="palette-skin-entry">{button}<SkinPreviewLink id={art.skin ?? item.id} name={item.name} layout={art.layout} /></div> : button;
 }
 
-interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; found: PaletteSection[] }
+interface Tab { id: string; name: string; icon: (typeof paletteTabs)[number]["icon"]; sections: string[]; help: string; found: PaletteSection[] }
 
 export interface PaletteProps { data: LibraryWorkspace; project: Society; ui: ViewState }
 
@@ -52,8 +52,11 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   // tab has none, the first tab that does takes its place.
   const tab = needle && chosen && !hits(chosen) ? tabs.find((t) => hits(t) > 0) || chosen : chosen;
   const choose = (id: string): void => { ui.paletteTab = id; refresh(); };
+  const railTabs = tabs.map((t) => ({ id: t.id, label: t.name, icon: t.icon, badge: needle ? hits(t) : 0, badgeLabel: hits(t) + " matches" }));
   // Tabs holding several kinds offer pills that narrow the list to one of them.
   const kinds = (tab?.found || []).filter(([, items]) => items.length);
+  // Start here reads as a list in order, with no pills to narrow it.
+  const pills = kinds.length > 1 && tab?.id !== "basics";
   const narrowed = tab ? ui.paletteSection?.[tab.id] : undefined;
   const kind = kinds.some(([name]) => name === narrowed) ? narrowed ?? null : null;
   const pick = (name: string | null): void => {
@@ -92,19 +95,10 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   const wholeCity = tab?.id === "skins" && streetOnMap(project);
   return (
     <aside className="inspector component-palette" aria-label="Component palette" onKeyDown={navigate}>
-      <header className="inspect-bar palette-head">
-        <div className="inspect-who">
-          <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="plus" /></span>
-          <div className="inspect-titles">
-            <h2 className="t-clip">Add to canvas</h2>
-            <p className="t-clip">Click, or drag onto the canvas</p>
-          </div>
-        </div>
-        <div className="inspect-actions">
-          <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
-          <Action action="shelf" label="Close palette" icon="x" only />
-        </div>
-      </header>
+      <PanelHeader className="palette-head" title="Add" subtitle="Click, or drag into place" icon="plus">
+        <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
+        <Action action="shelf" label="Close palette" icon="x" only />
+      </PanelHeader>
       <div className="palette-filters">
         <label className="palette-search">
           <Icon name="search" />
@@ -125,18 +119,10 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
         </div>
       </div>
       <div className="palette-body">
-        <nav className="palette-rail" role="tablist" aria-orientation="vertical" aria-label="Component types">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id} className={t.id === tab?.id ? "current" : ""}
-              tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
-              <Icon name={t.icon} />
-              <span>{t.name}</span>
-              {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
-            </button>
-          ))}
-        </nav>
+        <RailTabs label="Component types" tabs={railTabs} current={tab?.id} onPick={choose} controls="palette-results" />
         <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
-          {kinds.length > 1 && tab && (
+          {tab?.help && !needle && <p className="palette-help">{tab.help}</p>}
+          {pills && tab && (
             <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
               {[[null, "All"] as const, ...kinds.map(([name]) => [name, name] as const)].map(([name, label]) => (
                 <button key={label} type="button" aria-pressed={kind === name} onClick={() => pick(name)}>{label}</button>
@@ -145,9 +131,9 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
           )}
           {matches.map(([name, items]) => (
             <section key={name} data-section={name}>
-              <h3 className="t-caption">{name}</h3>
+              {matches.length > 1 && <h3 className="t-caption">{name}</h3>}
               {items.map((item) => (
-                <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
+                <PaletteButton key={item.action + "/" + item.id + "/" + (item.target ?? "")} item={item} target={wholeCity ? project.id : item.target} />
               ))}
             </section>
           ))}

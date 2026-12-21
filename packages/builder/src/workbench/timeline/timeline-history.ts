@@ -21,7 +21,6 @@ export {
   classifyVehicleCounts,
   DAY_MINUTES,
   estimateJumpSeconds,
-  fidelityBadgeLabel,
   formatTimeAt,
   weatherLabelAt,
   type PeopleModeCounts,
@@ -58,6 +57,8 @@ export interface TimelineSnapshot {
   readonly startMinute: number;
   readonly currentMinute: number;
   readonly horizonMinute: number;
+  /** The day the session is on, from 1: past the first, the scale holds the last 24 hours and nothing ahead. */
+  readonly day: number;
   readonly currentFidelity: LiveFidelity;
   readonly hasWeather: boolean;
   readonly hasProfileSplit: boolean;
@@ -83,6 +84,8 @@ function distillEvents(
   let encounterCount = 0;
   let delayCount = 0;
   let encounterSpot = "";
+  // A rule that only sent someone on their daily trip is routine, not news: its departure names it as the cause.
+  const departures = new Set(events.filter((e) => e.kind === "presence.left").flatMap((e) => e.cause_event_ids ?? []));
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
     if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
@@ -99,7 +102,7 @@ function distillEvents(
       encounterCount++;
       if (e.kind === "encounter.delayed") delayCount++;
       if (!encounterSpot && e.target) encounterSpot = e.target;
-    } else if (e.kind === "rule.fired") {
+    } else if (e.kind === "rule.fired" && !(e.event_id && departures.has(e.event_id))) {
       const rule = (e.actor ?? "World rule").replaceAll("_", " ");
       out.push({
         id: e.event_id ?? `rule-${tick}-${i}`,
@@ -129,12 +132,15 @@ function distillEvents(
       minute,
       tick,
       kind: delayCount > 0 ? "world" : "agent",
-      title: delayCount > 0 ? `${delayCount} coarse delays` : `${encounterCount} coarse encounters`,
-      detail: encounterSpot ? `Around ${encounterSpot}` : "Co-presence events during coarse span",
+      title: delayCount > 0 ? plural(delayCount, "delay") + " on the way" : plural(encounterCount, "meeting"),
+      detail: (delayCount > 0 ? "People held up on their way" : "People crossing paths") +
+        (input?.settings.roadLabels?.[encounterSpot] ? " around " + input.settings.roadLabels[encounterSpot] : ""),
     });
   }
   return out;
 }
+
+const plural = (n: number, word: string): string => n + " " + word + (n === 1 ? "" : "s");
 
 const MAX_EVENTS = 120;
 
@@ -149,6 +155,7 @@ export class TimelineHistory {
   private lastTick = -1;
   private lastLoop = -1;
   private lastRain = false;
+  private day = 1;
   private hasWeatherSeen = false;
   private hasProfileSeen = false;
   private rev = 0;
@@ -164,9 +171,27 @@ export class TimelineHistory {
     this.lastTick = -1;
     this.lastLoop = -1;
     this.lastRain = false;
+    this.day = 1;
     this.hasWeatherSeen = false;
     this.hasProfileSeen = false;
     this.rev++;
+  }
+
+  restore(snapshot: TimelineSnapshot, tick: number, loop: number): void {
+    this.reset(snapshot.startMinute);
+    for (const bucket of snapshot.buckets) this.byKey.set(bucketKeyOf(bucket.minute), bucket);
+    this.spansList = snapshot.spans.map((span) => ({ ...span }));
+    this.eventsList = [...snapshot.events];
+    this.curMin = snapshot.currentMinute;
+    this.maxMin = snapshot.horizonMinute;
+    this.curFid = snapshot.currentFidelity;
+    this.day = snapshot.day;
+    this.lastTick = tick;
+    this.lastLoop = loop;
+    this.lastRain = (this.byKey.get(bucketKeyOf(this.curMin))?.weather?.rain ?? 0) >= 0.25;
+    this.hasWeatherSeen = snapshot.hasWeather;
+    this.hasProfileSeen = snapshot.hasProfileSplit;
+    this.rev = snapshot.version;
   }
 
   record(
@@ -186,6 +211,14 @@ export class TimelineHistory {
     if (this.lastTick < 0) {
       this.startMin = wrapMinute(input?.settings.startMinute ?? resolvedMinute);
       this.maxMin = resolvedMinute;
+    }
+
+    // A session that runs on past midnight starts the next day: the hours behind the clock are yesterday's.
+    const day = Math.floor(((input?.settings.startMinute ?? this.startMin) + frame.tick * (input?.minutesPerTick ?? 1)) / DAY_MINUTES) + 1;
+    if (day > this.day) {
+      this.day = day;
+      this.spansList = [];
+      this.maxMin = DAY_MINUTES;
     }
 
     const fidelity: LiveFidelity = overrideFidelity ?? frame.fidelity ?? (frame.seeking ? "coarse" : "full");
@@ -248,6 +281,7 @@ export class TimelineHistory {
       startMinute: this.startMin,
       currentMinute: this.curMin,
       horizonMinute: this.maxMin,
+      day: this.day,
       currentFidelity: this.curFid,
       hasWeather: this.hasWeatherSeen,
       hasProfileSplit: this.hasProfileSeen,

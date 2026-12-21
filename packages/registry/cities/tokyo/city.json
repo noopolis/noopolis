@@ -112,6 +112,7 @@
       { "id": "kanda", "bounds": [35.68329, 139.7646, 35.69973, 139.7725] }
     ]
   },
+  "air": {"visibilityKm": 16, "angstrom": 1.3, "albedo": 0.9, "mixingM": 1100, "glow": "#cbc3b4", "glowLevel": 0.8},
   "landmarks": {
     "tokyo-station": "tokyo/tokyo-station",
     "fushimi-yagura": "tokyo/fushimi-yagura",

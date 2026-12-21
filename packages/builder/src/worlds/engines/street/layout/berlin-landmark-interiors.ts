@@ -1,6 +1,6 @@
 // Interior fixture builders for bespoke Berlin landmarks, all placed in the PlaceFrame's plan coordinates
 // and guarded against courtyards and outer walls so every floor remains walkable.
-import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, fitFixture, inFootprint } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
@@ -61,35 +61,6 @@ export function brandenburgerTorFixtures(frame: PlaceFrame): FloorFixtures[] {
   ] }];
 }
 
-/** Reichstagsgebaeude: circular Plenarsaal with federal eagle, Besuchertribuene and glass dome ramp. */
-export function reichstagFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { midX, midZ, spanX, spanZ } = hallBox(frame);
-  const r = Math.min(spanX, spanZ) * .36;
-  const plenary = citySolids();
-  safeRing(plenary, frame, midX, midZ, 0, r, FLOOR + .005, P.marble, 24);
-  for (let tier = 0; tier < 3; tier++) {
-    const r0 = r * (.42 + tier * .17), r1 = r0 + r * .13;
-    safeRing(plenary, frame, midX, midZ, r0, r1, FLOOR + .12 * (tier + 1), tier % 2 ? "#46617d" : "#5a728a", 20);
-  }
-  if (inside(frame, midX + r * .55, midZ, .5)) {
-    plenary.box(midX + r * .55, FLOOR, midZ, .8, .55, 1.8, P.oak);
-    plenary.box(midX + r * .78, FLOOR + 1.2, midZ, .14, 1.1, 1.4, P.steelDark);
-    plenary.box(midX + r * .72, FLOOR + 1.4, midZ, .08, .65, .75, P.gold);
-  }
-
-  const gallery = citySolids();
-  if (inside(frame, midX, midZ, 1.2)) {
-    lathe(gallery, midX, midZ, [[.8, FLOOR], [1.2, FLOOR + 1.4], [1.6, FLOOR + 2.6]], 12, P.domeGlow);
-  }
-  safeRing(gallery, frame, midX, midZ, r * .65, r * .95, FLOOR + .02, "#cfd6dc", 24);
-  safeRing(gallery, frame, midX, midZ, r * .64, r * .69, FLOOR + .75, P.steelDark, 24);
-
-  return [
-    { faces: plenary.faces, labels: [{ name: "Plenarsaal", at: [midX, .9, midZ] }, { name: "Bundesadler", at: [midX + r * .72, 2.5, midZ] }] },
-    { faces: gallery.faces, labels: [{ name: "Besuchertribüne", at: [midX, 1.1, midZ + r * .78] }, { name: "Glaskuppel", at: [midX, 2.8, midZ] }] },
-  ];
-}
-
 /** Berliner Dom: Predigtkirche octagonal sanctuary, altar, marble pulpit, Sauer organ loft and Empore gallery. */
 export function berlinerDomFixtures(frame: PlaceFrame): FloorFixtures[] {
   const { x0, x1, z0, z1, midX, midZ, spanX, spanZ } = hallBox(frame);
@@ -115,11 +86,15 @@ export function berlinerDomFixtures(frame: PlaceFrame): FloorFixtures[] {
     const px = midX + p * .95;
     for (const side of [-1, 1]) {
       const pz = midZ + side * 1.6;
-      if (inside(frame, px, pz, .4)) ground.box(px, FLOOR, pz, .38, .44, Math.min(2.2, (z1 - z0) * .22), P.oak);
+      if (!inside(frame, px, pz, .4)) continue;
+      const length = Math.min(2.2, (z1 - z0) * .22);
+      if (!fitFixture(ground, "pew", px, FLOOR, pz, length, .92, .38, east > 0 ? 0 : Math.PI, { wood: P.oak }))
+        ground.box(px, FLOOR, pz, .38, .44, length, P.oak);
     }
   }
   const organX = westEnd + east * .9;
-  if (inside(frame, organX, midZ, .6)) {
+  if (inside(frame, organX, midZ, .6) && !fitFixture(ground, "organ", organX, FLOOR, midZ,
+    Math.min(4.2, spanZ * .45), 3, .9, east > 0 ? 0 : Math.PI, { wood: P.oak, brass: P.gold })) {
     ground.box(organX, FLOOR, midZ, .9, 2.8, Math.min(4.2, spanZ * .45), P.oak);
     for (let k = -2; k <= 2; k++) ground.box(organX + east * .48, FLOOR + 1.2, midZ + k * .55, .08, 1.8, .18, P.gold);
   }

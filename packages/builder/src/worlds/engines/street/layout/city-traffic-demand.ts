@@ -1,6 +1,6 @@
 // Lowers road-traffic demand onto a real city Simfile: split commuter crowd drivers
 // (park + walk via switch_to), morning delivery vans, and rank-based taxis.
-import type { SimCohort } from "@noopolis/model";
+import { canonicalPlaceId, type SimCohort } from "@noopolis/model";
 import type { CityTrafficProfile } from "./city-traffic-config.ts";
 
 export interface DemandWorld {
@@ -24,9 +24,16 @@ const shiftRange = (fromMin: number, toMin: number, startMinute: number): { unif
   return a < b ? { uniform: [formatClock(a), formatClock(b)] } : { uniform: ["00:05", formatClock(Math.max(15, b))] };
 };
 
+// A home is private: someone's home or its shared room (`shared_room_<home>`). Couriers and fares that stopped there,
+// or strangers who lived there, would stand inside it, in its residents' way.
+function privateHomes(world: DemandWorld): { has(id: string): boolean } {
+  const homes = new Set(Object.values(world.presence ?? {}));
+  return { has: (id) => homes.has(id) || homes.has(canonicalPlaceId(id, homes)) };
+}
+
 function commercialTargets(world: DemandWorld, mapGate: readonly string[]): string[] {
   const places = world.places ?? {};
-  const homes = new Set(Object.values(world.presence ?? {}));
+  const homes = privateHomes(world);
   const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
   if (mapWork.length >= 4) {
     // Mix a few named venues (observer anchors so real fleet park/reclaim events record naturally
@@ -57,7 +64,7 @@ function commercialTargets(world: DemandWorld, mapGate: readonly string[]): stri
   const commercial = [...goalTargets].filter((id) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"));
   if (commercial.length >= 4) return commercial.sort().slice(0, 14);
   const fallback = Object.entries(places)
-    .filter(([id, p]) => typeof p.at === "number" && !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"))
+    .filter(([id, p]) => typeof p.at === "number" && !homes.has(id) && !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"))
     .map(([id]) => id)
     .sort();
   return [...new Set([...commercial, ...fallback])].slice(0, 14);
@@ -73,11 +80,15 @@ export interface TrafficDemandInput {
   readonly rankIds: readonly string[];
   readonly ensureHomeCurb: (placeId: string, commit?: boolean, maxDist?: number) => boolean;
   readonly gatewayAliases?: ReadonlyMap<string, string> | undefined;
+  /** Whether a place is open to visitors from one minute of the day to another; unset, every place always is. */
+  readonly openThrough?: ((placeId: string, from: number, to: number) => boolean) | undefined;
 }
 
 /** Installs driving residents, driving crowd cohorts, delivery vans, and taxis onto `world`. */
 export function installTrafficDemand(input: TrafficDemandInput): void {
   const { cityId, profile, world, startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb, gatewayAliases } = input;
+  // The places open for a whole visit: nobody drives to a shop that is shut while they would be there.
+  const openFor = (from: number, to: number) => (id: string): boolean => input.openThrough?.(id, from, to) ?? true;
   const nav = world.navigation;
   if (!nav?.nodes) return;
   world.actors ??= {};
@@ -313,13 +324,15 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       carveFromCrowd(placed);
     }
   } else if (profile.carShare > 0) {
+    // Strangers never live or work in a private home of the society's own.
+    const own = privateHomes(world), commercialSet = new Set(commercial);
     const allPlaces = Object.entries(world.places)
-      .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number");
-    const presenceHomes = [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number");
-    const homePool = presenceHomes.length >= 4 ? presenceHomes : allPlaces.filter(([, p]) => String(p.kind ?? "") !== "square").map(([id]) => id);
-    const homeIds = homePool.slice(0, 12).filter((id) => ensureHomeCurb(id));
-    const destIds = commercial.filter((id) => !homeIds.includes(id));
-    const fallbackDest = destIds.length ? destIds : allPlaces.slice(-6).map(([id]) => id);
+      .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number" && !own.has(id));
+    const publicHomes = allPlaces.filter(([id, p]) => String(p.kind ?? "") !== "square" && !commercialSet.has(id)).map(([id]) => id);
+    const curbHomes = publicHomes.slice(0, 12).filter((id) => ensureHomeCurb(id));
+    const homeIds = curbHomes.length ? curbHomes : [...parkingIds];
+    const destIds = commercial.filter((id) => !homeIds.includes(id)).filter(openFor(460, 1140));
+    const fallbackDest = destIds.length ? destIds : allPlaces.slice(-6).map(([id]) => id).filter((id) => !homeIds.includes(id)).filter(openFor(460, 1140));
     const count = Math.max(6, Math.min(24, Math.round(140 * profile.carShare)));
     if (homeIds.length && fallbackDest.length) {
       world.cohorts["city-drivers"] = {
@@ -341,7 +354,7 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   // 3. Delivery vans on morning commercial rounds (park at loading/parking bays, deliver on foot, reclaim van).
   if (depotIds.length && parkingIds.length && profile.vanCount > 0) {
     carveFromCrowd(profile.vanCount);
-    const stops = commercial.length ? commercial : [...parkingIds];
+    const open = commercial.filter(openFor(400, 640)), stops = open.length ? open : [...parkingIds];
     world.cohorts["delivery-vans"] = {
       count: profile.vanCount,
       seed: `${cityId}-vans`,
@@ -363,15 +376,16 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
   if (rankIds.length && profile.taxiCount > 0) {
     carveFromCrowd(profile.taxiCount);
     const fareTargets = commercial.length
-      ? [...new Set([...commercial.slice(0, 10), ...rankIds])]
+      ? [...new Set([...commercial.slice(0, 10).filter(openFor(410, 560)), ...rankIds])]
       : [...new Set([...rankIds, ...parkingIds])];
+    const lateFares = [...new Set([...commercial.slice(0, 10).filter(openFor(1050, 1180)), ...rankIds])];
     world.cohorts["city-taxis"] = {
       count: profile.taxiCount,
       seed: `${cityId}-taxis`,
       policy: "taxi-policy",
       access: "taxi-planner",
       start: "rank",
-      anchors: { rank: [...rankIds], fare1: fareTargets, fare2: fareTargets, fare3: fareTargets },
+      anchors: { rank: [...rankIds], fare1: fareTargets, fare2: fareTargets, fare3: commercial.length ? lateFares : fareTargets },
       goals: [
         { at: "rank", not_before: { uniform: ["00:06", "00:20"] } },
         { at: "fare1", by: shiftRange(415, 465, startMinute), early: "25m", stay: { uniform: ["3m", "6m"] }, late: "20m", give_up: "2h" },

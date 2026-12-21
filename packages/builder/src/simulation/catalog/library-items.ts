@@ -5,7 +5,7 @@ import {
   AGENT_FORMAT, ASSET_FORMAT, FORMAT, LIBRARY_FORMAT, agentDefinition, bodyLooks, bundleById, bundleTemplateSchema, descendants, entryRef as registryRef, isAssetKind, isProfileAsset, kindCategory, offeredBundles, readLibrary,
   isEntryKind, parseEntryRef, type AgentDefinition, type BundleTemplate, type LibraryDefinition, type LibraryEntry, type LibraryIndex, type Person, type TeamEntry, type Workspace,
 } from "@noopolis/model";
-import type { IconName } from "../../ui/index.ts";
+import type { IconName } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
 import { worldPackages } from "../world/index.ts";
 import type { LibraryItem, OrganizationExample, ProjectLibrary, Template } from "./catalog-types.ts";
@@ -45,7 +45,7 @@ export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"], ["bodies", "Bodies", "footsteps"],
-  ["simulation", "Simulation packages", "globe"], ["bundles", "Bundles", "nodes"],
+  ["simulation", "World systems", "globe"], ["bundles", "Bundles", "nodes"],
   ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
 export const categoryHelp: Record<string, string> = {

@@ -1,17 +1,25 @@
 // Today's networks as bundles (TOOLS_DESIGN.md section 7): a place's `placeNetworks` becomes a network-access bundle
 // on that place (after a room-with-rules space when it had no bundles), and `phone: true` becomes a phone item with
-// network-access. `validateSociety` runs it on every load, so saved projects open in the new form.
+// network-access. `validateSociety` runs it on every load, so saved projects open in the new form. It also drops
+// bundles that were retired: card payments, since every counter takes cards while Banking is installed.
 import type { Society } from "../project/schema.ts";
 import type { AttachedBundle } from "./bundle-schema.ts";
 import { itemPresets } from "./items.ts";
 import { defaultBundles } from "./place-setup.ts";
 
 const NETWORK_ACCESS = "network-access";
+const RETIRED = new Set(["card-payments"]);
 
-/** Moves every old network field into bundles and items; returns how many fields moved. */
+/** Moves every old network field into bundles and items, and drops retired bundles; returns how many fields changed. */
 export function migrateNetworks(society: Society): number {
   let moved = 0;
   for (const team of society.teams) {
+    if (team.bundles?.some((entry) => RETIRED.has(entry.bundle))) {
+      const kept = team.bundles.filter((entry) => !RETIRED.has(entry.bundle));
+      if (kept.length) team.bundles = kept;
+      else delete team.bundles;
+      moved += 1;
+    }
     const recipes = team.placeNetworks;
     if (!recipes) continue;
     delete team.placeNetworks;

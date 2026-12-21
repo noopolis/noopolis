@@ -10,6 +10,7 @@ import { validatePopulation } from "../population/validate.ts";
 import { transportKindIds, transportNetworks } from "../skins/transport-kinds.ts";
 import { corridorArtSchema, furnitureDressingSchema, houseTypes, networkDressingSchema, placeDressingsSchema, transportDressingSchema } from "../skins/skin-dressing.ts";
 import { characterDressingSchema } from "../skins/character-dressing.ts";
+import { bodyLooksSchema } from "../skins/body-looks.ts";
 
 // The drawing engines a skin can name. The builder keeps one implementation of each.
 export const engineIds = ["street", "building", "hierarchy"] as const;
@@ -84,14 +85,25 @@ const common = {
 
 // How projects created from an entry run, when not today's defaults, and the layout their world is laid out
 // on when it is not the skin engine's default layout.
-const runs = { behavior: refTo("behavior").optional(), layout: refTo("layout").optional(), population: refTo("population").optional() };
+const runs = {
+  behavior: refTo("behavior").optional(), layout: refTo("layout").optional(), population: refTo("population").optional(),
+  // The simulation packages a project created from it starts with installed; the simulation decides what agents may use.
+  packages: z.array(z.enum(["clothing", "banking"])).optional(),
+  // The bodies its crowd and residents wear when its world names none: a real city's people with a few robots.
+  bodyLooks: bodyLooksSchema.optional(),
+};
+
+// A place among Our picks, the first tab of the preset chooser: its position and one plain line about it.
+const picked = {
+  pick: z.strictObject({ order: z.number().int(), line: z.string().min(1).max(90).regex(/^[^\n]+$/, "Keep it to one line.") }).optional(),
+};
 
 export const societyEntrySchema = z.strictObject({
-  kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, world: worldSchema,
+  kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, ...picked, world: worldSchema,
 });
 
 export const organizationEntrySchema = z.strictObject({
-  kind: z.literal("organization"), ...common, skin: refTo("skin"), ...runs,
+  kind: z.literal("organization"), ...common, skin: refTo("skin"), ...runs, ...picked,
   // A Spawnfile source folder (an exported noopolis.json or a team Spawnfile), or a default world.
   source: z.literal("source").optional(),
   world: worldSchema.optional(),

@@ -1,0 +1,19 @@
+/* A Systems panel and Session activity open together share the side of the world: the activity grows up from its own
+   button at most about half the height, and the panel keeps to the room above it, scrolling its own body. So the time
+   picker and the panel's controls both take presses (independent review of 67e59c06c). */
+.shell[data-page="map"] .live-dock[data-open] > .live-panel { anchor-name: --session-activity; }
+.shell[data-page="map"] .map-panel:has(> .v33-systems-panel) .live-dock[data-open] > .live-panel {
+  max-height: calc((100dvh - var(--w33-header) - 2 * var(--w33-edge) - 62px) * .45);
+}
+.shell[data-page="map"] .map-panel:has(.live-dock[data-open] > .live-panel) > .v33-systems-panel {
+  top: var(--w33-edge, 16px); bottom: calc(anchor(--session-activity top) + var(--space-3));
+  align-self: start; max-height: -webkit-fill-available; max-height: stretch;
+}
+/* A replay's banner (36px tall, 12px from the top, timeline-drawer.css) keeps Back to live clear: the panel starts below
+   it wherever the panel hangs from the top. Phones hang it from the bar, under the banner's room, when Session activity
+   is closed. */
+.shell[data-page="map"] .map-panel { --replay-room: calc(12px + 36px + var(--space-2)); }
+.shell[data-page="map"] .map-panel:has(> .live-replay-banner):has(.live-dock[data-open] > .live-panel) > .v33-systems-panel { top: var(--replay-room); }
+@media (min-width: 701px) {
+  .shell[data-page="map"] .map-panel:has(> .live-replay-banner) > .v33-systems-panel { top: var(--replay-room); }
+}

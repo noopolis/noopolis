@@ -1,4 +1,5 @@
 // The mounted world as the pane drives it: the engine view's members, each optional one narrowed once.
+import type { PlaceChoice, WorldDebug, WorldLinkMarks } from "../../worlds/contract/index.ts";
 import type { MountedScene } from "../../worlds/manifest.ts";
 
 export interface WorldGraph {
@@ -19,6 +20,14 @@ export interface WorldGraph {
   followAgent(id: string, name?: string): boolean;
   // Flies the camera to a place or group and opens it.
   visitPlace(id: string): boolean;
+  // Frames places together on the whole world (the Team graph overview's, beside it in Split); false when it cannot.
+  frame(ids: readonly string[], cover?: { top: number; bottom: number }): boolean;
+  // Starts or stops choosing a new group's building on a real city's map.
+  choosePlace(choice: PlaceChoice | null): void;
+  // Draws a link to another world over the map, or removes it.
+  linkMarks(marks: WorldLinkMarks | null): void;
+  // The debug pointer's view of the world (`?debug`), or null when the engine offers none.
+  debug(): WorldDebug | null;
   dispose(): void;
 }
 
@@ -42,6 +51,10 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     follow: (id) => !!call("follow", id),
     followAgent: (id, name) => !!call("followAgent", id, name),
     visitPlace: (id) => !!call("visitPlace", id),
+    frame: (ids, cover) => !!call("frame", ids, cover),
+    choosePlace: (choice) => void call("choosePlace", choice),
+    linkMarks: (marks) => void call("linkMarks", marks),
+    debug: () => scene.debug?.() ?? null,
     dispose: () => void call("dispose"),
   };
 }
@@ -51,5 +64,5 @@ export function worldGraph(scene: MountedScene): WorldGraph {
 export function pendingGraph(owner: string): WorldGraph {
   const idle = (): void => {};
   return { owner, canFocus: false, draw: idle, resize: idle, zoom: idle, fit: idle, focus: idle, select: idle, setLiveFrame: idle,
-    follow: () => false, followAgent: () => false, visitPlace: () => false, dispose: idle };
+    follow: () => false, followAgent: () => false, visitPlace: () => false, frame: () => false, choosePlace: idle, linkMarks: idle, debug: () => null, dispose: idle };
 }

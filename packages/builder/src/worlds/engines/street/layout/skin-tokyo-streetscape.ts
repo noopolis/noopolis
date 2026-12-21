@@ -159,7 +159,7 @@ export function tokyoLampPost(
   nz: number,
 ): void {
   const [x, y, z] = base;
-  const box = (height: number, offset: number, w: number, h: number, d: number, ink: string | { hex: string; emissive: true }) =>
+  const box = (height: number, offset: number, w: number, h: number, d: number, ink: Parameters<typeof m.box>[6]) =>
     m.box(x + offset * scale * nx, y + height * scale, z + offset * scale * nz,
       (nx ? d : w) * scale, h * scale, (nx ? w : d) * scale, ink);
   box(0, 0, 0.2, 0.22, 0.2, "#8e969f");

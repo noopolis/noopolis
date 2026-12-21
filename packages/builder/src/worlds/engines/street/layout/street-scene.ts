@@ -53,9 +53,16 @@ export interface StreetBuilding {
   // Parks only: the standing place, the gravel branches and their tips.
   stay?: Point3;
   rest?: Point3[];
+  // Exact walkable polygon for tilted ancient open plazas so crowds spread across the whole square.
+  openRing?: readonly Point2[];
+  // Open-front service places (thermopolium counters, lupanar): visitor stand and staff stop.
+  serviceStops?: { stand: Point3; staff: Point3 };
+  parkBenches?: { x: number; y: number; z: number; heading: number }[];
   parkPaths?: [Point3, Point3][];
   roofSign?: StreetSign;
   parkSign?: StreetSign;
+  // A place inside a landmark drawn as itself, which letters no name of its own: its label shows at every zoom.
+  unlettered?: boolean;
   // The regional city this building was composed into.
   cityId?: string;
   // A dressed civic building: the roof height the plain building would have had, which frames the camera.
@@ -181,11 +188,15 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   id?: string;
   mesh: M;
   bounds: StreetBounds;
+  // The box the sky and weather are laid over: a map whose district was added later keeps the sky it had.
+  weatherBounds?: StreetBounds | undefined;
   frame?: StreetBounds | undefined;
   hub?: TransitHub | null | undefined;
   height: number;
-  // The size of a person relative to a metropolis building.
+  // The size of a person relative to a metropolis building: the street's scale for speeds, lanes and queues.
   residentScale?: number;
+  // The size people, furniture and vehicles are drawn at, when it differs from the street's (a real map's true metre).
+  bodyScale?: number;
   buildings: Map<string, StreetBuilding>;
   places: Map<string, StreetSite>;
   memberships: Map<string, StreetSite[]>;
@@ -231,6 +242,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   mapCity?: string;
   mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
+  mapInteriors?: ReadonlyMap<string, number>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.
@@ -248,3 +260,6 @@ export const drawnMetropolis = (layout: LaidOutMetropolis): MetropolisLayout => 
 // The fields of a built street scene that routing reads. A scene fits.
 export type RouterCity = Pick<StreetScene, "bounds" | "mesh" | "streetPaths"> &
   Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit" | "mapCity" | "mapArea">>;
+
+/** The scale people, pets, furniture and vehicles are drawn at in a scene: its body scale, else its street scale. */
+export const drawScale = (city: Pick<StreetScene, "bodyScale" | "residentScale">): number => city.bodyScale ?? city.residentScale ?? 1;

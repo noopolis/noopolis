@@ -1,24 +1,37 @@
 // Reading and checking a project's civic order: the role catalog in effect, who holds which role and may do
 // what, the readable sentence of a rule, and the law history the agenda plays from the opening rulebook.
 import { characterRoleIds, type CharacterRole } from "../skins/character-dressing.ts";
+import { jobOf } from "../project/person-role.ts";
 import type { Person, Society } from "../project/schema.ts";
 import {
-  civicsSchema, defaultCivicRoles, governmentPlaceKinds, type CivicPermission, type CivicRole, type CivicRule, type Civics,
-  type LawChange, type RuleText,
+  civicsSchema, governmentPlaceKinds, policeStationPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule,
+  type Civics, type LawChange, type RuleText,
 } from "./civics-schema.ts";
+import { lawMinute, lawWhen } from "./civics-effects.ts";
 
-type CivicProject = Pick<Society, "teams" | "people" | "civics">;
+type CivicProject = Pick<Society, "teams" | "people" | "civics"> & Partial<Pick<Society, "outdoorPlaces">>;
 
 /** The role catalog in effect: the project's own, or the default one. */
-export const civicRoles = (project: Pick<Society, "civics">): readonly CivicRole[] => project.civics?.roles ?? defaultCivicRoles;
+export const civicRoles = (project: Pick<Society, "civics"> & Partial<Pick<Society, "projectType">>): readonly CivicRole[] =>
+  project.civics?.roles ?? startingRoles(project);
 
 const isCharacterRole = (id: string | undefined): id is CharacterRole =>
   id !== undefined && (characterRoleIds as readonly string[]).includes(id);
 
 /** The catalog role a person holds, if any. */
-export function roleOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CivicRole | undefined {
+export function roleOf(project: Pick<Society, "civics"> & Partial<Pick<Society, "projectType">>, person: Pick<Person, "civicRole">): CivicRole | undefined {
   return person.civicRole === undefined ? undefined : civicRoles(project).find((role) => role.id === person.civicRole);
 }
+
+/** What a person does, as their card and profile show it: their job and the catalog role they hold, if any. */
+export function titleOf(project: Pick<Society, "civics" | "projectType">, person: Pick<Person, "civicRole" | "role">): string {
+  const job = person.role?.trim() ?? "";
+  const role = roleOf(project, person)?.name ?? "";
+  return [job, role.toLowerCase() === job.toLowerCase() ? "" : role].filter(Boolean).join(" · ");
+}
+
+/** `titleOf` with the job a person reads as: a stand-in role gives way to what their age and work name them. */
+export const personTitle = (project: Society, person: Person): string => titleOf(project, { ...person, role: jobOf(project, person) });
 
 /** How a skin dresses a person: its role's dress, or a costume id saved before roles had a catalog. */
 export function dressOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CharacterRole | undefined {
@@ -56,15 +69,15 @@ export interface LawEvent {
 }
 
 const agendaOrder = (agenda: readonly LawChange[]): LawChange[] =>
-  agenda.map((change, index) => ({ change, index })).sort((a, b) => a.change.tick - b.change.tick || a.index - b.index).map(({ change }) => change);
+  agenda.map((change, index) => ({ change, index })).sort((a, b) => lawMinute(a.change) - lawMinute(b.change) || a.index - b.index).map(({ change }) => change);
 
-/** Plays the agenda over the opening rulebook in tick order. Throws on a change the code at that moment refuses. */
+/** Plays the agenda over the opening rulebook in time order. Throws on a change the code at that moment refuses. */
 export function lawHistory(civics: Civics): LawEvent[] {
   const inForce = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule]));
   const latest = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule.version]));
   const events: LawEvent[] = [];
   for (const change of agendaOrder(civics.agenda)) {
-    const at = "At tick " + change.tick + ", ";
+    const at = "On " + lawWhen(change) + ", ";
     if (change.kind === "enact" || change.kind === "amend") {
       const current = inForce.get(change.rule.id);
       if (change.kind === "enact" && current) throw Error(at + "rule " + change.rule.id + " is already in force; amend it instead.");
@@ -150,7 +163,66 @@ export function checkCivics(project: CivicProject): void {
     if (change.kind === "report" && change.subject !== undefined && !people.has(change.subject))
       throw Error("Report " + change.id + " names " + change.subject + ", who is not in this project.");
   }
-  for (const rule of [...civics.rulebook.rules, ...civics.agenda.flatMap((c) => (c.kind === "enact" || c.kind === "amend" ? [c.rule] : []))])
+  const places = new Set([...project.teams, ...project.outdoorPlaces ?? []].map((place) => place.id));
+  for (const rule of [...civics.rulebook.rules, ...civics.agenda.flatMap((c) => (c.kind === "enact" || c.kind === "amend" ? [c.rule] : []))]) {
     for (const id of rule.attributes) if (!roles.has(id)) throw Error("Rule " + rule.id + " applies to " + id + ", which is not in the role catalog.");
+    if (rule.effect?.kind === "closed" && !places.has(rule.effect.place))
+      throw Error("Rule " + rule.title + " closes " + rule.effect.place + ", which is not a place in this project.");
+  }
+  const hearing = civics.hearing;
+  if (hearing) {
+    const proposal = civics.agenda.find(c => c.id === hearing.proposal);
+    if (proposal?.kind !== "enact" || proposal.rule.effect || proposal.rule.deontic !== "must-not")
+      throw Error("A hearing needs a proposed prohibition without routine effects.");
+    for (const change of civics.agenda) {
+      if (change === proposal) continue;
+      if (change.kind !== "repeal" || change.ruleId !== proposal.rule.id)
+        throw Error("Only a sunset may accompany a hearing.");
+    }
+    const unique = (rows: { actor: string }[]) => new Set(rows.map(row => row.actor)).size === rows.length;
+    if (![hearing.members, hearing.evidence, hearing.activities].every(unique)) throw Error("Duplicate hearing participant in a list.");
+    for (const { actor } of hearing.members) {
+      const member = people.get(actor);
+      if (!member || !mayAct(project, member, "enact")) throw Error("Only lawmakers can vote.");
+    }
+    for (const { actor } of hearing.evidence) if (!people.has(actor)) throw Error("Unknown hearing witness.");
+    for (const plan of hearing.activities) {
+      if (!people.has(plan.actor) || !places.has(plan.place) || (plan.destination && !places.has(plan.destination))
+        || Boolean(plan.destination) !== Boolean(plan.leaveAfter) || civics.policing?.assignments.some(a => a.officer === plan.actor))
+        throw Error("Invalid hearing activity or destination.");
+    }
+  }
+  if (civics.policing) {
+    const cameraIds = new Set<string>();
+    for (const camera of civics.policing.cameras) {
+      if (cameraIds.has(camera.id)) throw Error("Two cameras share the id " + camera.id + ".");
+      cameraIds.add(camera.id);
+      if (!places.has(camera.place)) throw Error("Camera " + camera.id + " is placed at " + camera.place + ", which is not a place in this project.");
+    }
+    const assignedOfficers = new Set<string>();
+    for (const assignment of civics.policing.assignments) {
+      if (assignedOfficers.has(assignment.officer)) throw Error("Officer " + assignment.officer + " has duplicate camera assignments.");
+      assignedOfficers.add(assignment.officer);
+      const officer = people.get(assignment.officer);
+      if (!officer) throw Error("Camera assignment names " + assignment.officer + ", who is not in this project.");
+      if (!roleOf(project, officer)?.permissions.includes("enforce"))
+        throw Error(officer.name + " has no role that may read police camera reports.");
+      for (const cameraId of assignment.cameraIds)
+        if (!cameraIds.has(cameraId)) throw Error("Officer " + officer.name + " is assigned camera " + cameraId + ", which is not configured.");
+    }
+    if (civics.policing.station !== undefined) {
+      const station = project.teams.find((team) => team.id === civics.policing?.station);
+      if (!station) throw Error("The police station " + civics.policing.station + " is not a group in this project.");
+      if (!policeStationPlaceKinds.includes(station.buildingUse ?? ""))
+        throw Error("The police station must be a police-station building; " + station.name + " is not one.");
+    }
+    const allRuleIds = new Set(civicRuleIds(civics));
+    for (const binding of civics.policing.incidentRules ?? []) {
+      if (!allRuleIds.has(binding.ruleId))
+        throw Error("Incident rule binding for " + binding.activity + " names " + binding.ruleId + ", which is not in the rulebook.");
+      for (const place of binding.places ?? [])
+        if (!places.has(place)) throw Error("Incident rule binding for " + binding.activity + " names " + place + ", which is not a place in this project.");
+    }
+  }
   lawHistory(civics);
 }

@@ -4,7 +4,6 @@ import {
   characterRoleIds, civicIdFrom, civicPermissions, civicRoles, permissionLabels, saveCivics, startingCivics,
   type CivicPermission, type CivicRole, type Society,
 } from "@noopolis/model";
-import { modal } from "../shared/index.ts";
 import type { Box } from "./controls.tsx";
 import { Checks, NumberField, Pick, Text } from "./controls.tsx";
 
@@ -61,16 +60,14 @@ function RoleRows({ project, draft }: { project: Society; draft: Box<Draft> }): 
   </>;
 }
 
-/** Opens the role editor; a save validates the whole project before it changes. */
-export function openRoleEditor(project: Society, saved: () => void): void {
-  const civics = project.civics ?? startingCivics(project);
-  const draft: Box<Draft> = {
-    current: {
-      roles: structuredClone([...civicRoles(project)]),
-      holders: Object.fromEntries(project.people.flatMap((p) => (p.civicRole ? [[p.id, p.civicRole]] : []))),
-    },
-  };
-  modal("Roles", <RoleRows project={project} draft={draft} />, "Save roles", () => {
+/** The role catalog and who holds each role, saved together; a save validates the whole project before it changes. */
+export function RoleEditor({ project, apply }: { project: Society; apply(change: () => void): void }): React.JSX.Element {
+  const draft = React.useRef<Draft>({
+    roles: structuredClone([...civicRoles(project)]),
+    holders: Object.fromEntries(project.people.flatMap((p) => (p.civicRole ? [[p.id, p.civicRole]] : []))),
+  });
+  const save = () => apply(() => {
+    const civics = project.civics ?? startingCivics(project);
     const { roles, holders } = draft.current;
     const ids = new Map<string, string>();
     const named = roles.map((role) => {
@@ -80,6 +77,9 @@ export function openRoleEditor(project: Society, saved: () => void): void {
     }).map((role) => ({ ...role, reportsTo: role.reportsTo === null ? null : ids.get(role.reportsTo) ?? role.reportsTo }));
     saveCivics(project, { ...civics, roles: named },
       Object.fromEntries(Object.entries(holders).map(([person, role]) => [person, role ? ids.get(role) ?? role : undefined])));
-    saved();
-  }, null, "civic-dialog");
+  });
+  return <div className="civic-roles-editor">
+    <RoleRows project={project} draft={draft} />
+    <button type="button" className="button ink" onClick={save}>Save roles</button>
+  </div>;
 }

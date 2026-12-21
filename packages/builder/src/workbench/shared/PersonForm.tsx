@@ -1,21 +1,20 @@
 // The agent form: tabbed modal for identity, groups, runtime/memory and prompts.
 import * as React from "react";
-import { isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
-import { robotFaces } from "../../ui/index.ts";
-import { Field, FormDialog, Icon, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "../../ui/components.ts";
+import { AGE_GROUPS, AGE_GROUP_LABELS, isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
+import { Card, DockCard, Field, FormDialog, Icon, Note, Row, Section, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { memorySettings, readAgentSettings, runtimeName, runtimes } from "./agent-settings.ts";
 import { openDialog } from "./dialog.tsx";
 import { PromptField, promptValue, requiredName, textValue } from "./form-values.tsx";
 import { groupIcon } from "./group-icon.ts";
-import { Portrait } from "./Portrait.tsx";
+import { Portrait, robotFacesOf } from "./Portrait.tsx";
 
 type Face = Pick<Person, "id" | "name" | "portrait">;
 type AgentTab = "identity" | "groups" | "tools" | "runtime" | "prompts";
 type DocTab = "prompt" | "soul" | "seed";
 
-function PortraitPicker({ person }: { person: Face | null | undefined }): React.JSX.Element | null {
-  if (robotFaces) return null;
+function PortraitPicker({ person, society }: { person: Face | null | undefined; society: Society | null }): React.JSX.Element | null {
+  if (robotFacesOf(society)) return null;
   const current = person ? portraitOf(person) : -1;
   return (
     <fieldset className="portrait-picker">
@@ -25,7 +24,7 @@ function PortraitPicker({ person }: { person: Face | null | undefined }): React.
         return (
           <label key={index} title={title}>
             <input type="radio" name="portrait" value={index} aria-label={title} defaultChecked={index === current} />
-            <Portrait agent={{ id: "portrait-" + index, name: person?.name || "Aa", portrait: index }} />
+            <Portrait agent={{ id: "portrait-" + index, name: person?.name || "Aa", portrait: index }} society={society} />
           </label>
         );
       })}
@@ -49,22 +48,8 @@ function GroupPicker({
         {teams.map((team) => {
           const active = selected.includes(team.id);
           return (
-            <button
-              key={team.id}
-              type="button"
-              className="agent-group-card"
-              aria-pressed={active}
-              onClick={() => onToggle(team.id)}
-            >
-              <span className="agent-group-icon"><Icon name={groupIcon(team)} /></span>
-              <span className="agent-group-copy">
-                <strong className="t-clip">{team.name}</strong>
-                <small className="t-clip">{team.groupType || "Team"}</small>
-              </span>
-              <span className="agent-group-check" aria-hidden="true">
-                {active && <Icon name="check" />}
-              </span>
-            </button>
+            <DockCard key={team.id} art={<Icon name={groupIcon(team)} />} title={team.name} detail={team.groupType || "Team"}
+              mark={active ? "check" : "plus"} aria-pressed={active} className={active ? "is-on" : ""} onClick={() => onToggle(team.id)} />
           );
         })}
       </div>
@@ -85,17 +70,13 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
   const needsAdapter = runtimes.some(([id, , extra]) => id === runtime && extra);
   return (
     <div className="agent-tab-stack">
-      <div className="agent-settings-card">
-        <SelectField
-          title="Runtime"
-          name="runtime"
-          choices={choices}
-          value={runtimeName(person)}
-          onChange={(event) => setRuntime(event.currentTarget.value)}
-        />
-        <p className="setting-note">
-          Engine that runs this agent when exported. Daimon, OpenClaw and PicoClaw work out of the box.
-        </p>
+      <Card>
+        <Row label="Runtime" htmlFor="agent-runtime" hint="Engine that runs this agent when exported. Daimon, OpenClaw and PicoClaw work out of the box.">
+          <select id="agent-runtime" className="ds-inline" aria-label="Runtime" name="runtime" defaultValue={runtimeName(person)}
+            onChange={(event) => setRuntime(event.currentTarget.value)}>
+            {choices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </Row>
         <Field
           title="Speaking lines (one per round)"
           name="lines"
@@ -106,19 +87,14 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
           disabled={!scripted}
           required={scripted}
         />
-        <p className="setting-note" data-runtime-note="" hidden={!needsAdapter}>
+        <p className="ds-card-note" data-runtime-note="" hidden={!needsAdapter}>
           Export saves this target. Compiling it requires a compatible Spawnfile adapter.
         </p>
-      </div>
+      </Card>
 
-      <div className="agent-settings-card agent-memory-card">
-        <div className="agent-card-head">
-          <h3>Private memory</h3>
-          <p className="setting-note">
-            Mneme stores personal notes across sessions; dreaming summarizes older memories on a schedule.
-          </p>
-        </div>
-        <div className="agent-switch-list">
+      <Section title="Private memory">
+        <Note>Mneme stores personal notes across sessions; dreaming summarizes older memories on a schedule.</Note>
+        <Card>
           <ToggleSwitch
             label="Use Mneme memory"
             description="Persist personal notes and recall across runs"
@@ -137,16 +113,16 @@ function RuntimePanel({ person }: { person: Person | null }): React.JSX.Element 
             disabled={!remembers}
             onCheckedChange={setDreams}
           />
-        </div>
-        {remembers && dreams && (
-          <div className="agent-interval-wrap">
-            <Field title="Dream interval" name="interval" value={memory.interval} placeholder="24h" />
-          </div>
-        )}
-        <p className="setting-note" data-dream-note="" hidden={!(runtime === "daimon" && remembers && dreams)}>
-          The Spawnfile records this schedule. Automatic dream jobs currently require OpenClaw or PicoClaw.
-        </p>
-      </div>
+          {remembers && dreams && (
+            <Row label="Dream interval" htmlFor="agent-interval">
+              <input id="agent-interval" className="ds-inline" aria-label="Dream interval" name="interval" defaultValue={memory.interval} placeholder="24h" maxLength={240} />
+            </Row>
+          )}
+          <p className="ds-card-note" data-dream-note="" hidden={!(runtime === "daimon" && remembers && dreams)}>
+            The Spawnfile records this schedule. Automatic dream jobs currently require OpenClaw or PicoClaw.
+          </p>
+        </Card>
+      </Section>
     </div>
   );
 }
@@ -183,9 +159,10 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
   const initialTeamIds = p?.teamIds || (parent ? [parent] : []);
   const generated = p && s ? promptPreview(s, p.id) : p?.instructions || "";
   const existingNames = options.names || s?.people.map((person) => person.name) || [];
-  const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
-  const preview: Face | null = robotFaces && !p ? { id: uid(initialName), name: initialName } : p;
-  const households: Choices = [["adult", "Adult"], ["child", "Child"]];
+  const robot = robotFacesOf(s);
+  const initialName = p?.name ?? (robot ? suggestCallSign(existingNames) : "");
+  const preview: Face | null = robot && !p ? { id: uid(initialName), name: initialName } : p;
+  const households: Choices = AGE_GROUPS.map((group) => [group, AGE_GROUP_LABELS[group]]);
   const extras = options.profile;
 
   const [activeTab, setActiveTab] = React.useState<AgentTab>("identity");
@@ -258,7 +235,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
     <FormDialog
       title={title}
       subtitle={subtitle}
-      leading={preview ? <span className="avatar"><Portrait agent={preview} /></span> : <Icon name="agent" />}
+      leading={preview ? <span className="avatar"><Portrait agent={preview} society={s} /></span> : <Icon name="agent" />}
       headerBottom={
         <SegmentedTabs
           value={activeTab}
@@ -278,8 +255,8 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
         <div className="agent-field-row">
           <div className="field">
             <div className="field-head">
-              <label htmlFor="agent-name-input">{robotFaces ? "Call sign or name" : "Full name"}</label>
-              {robotFaces && (
+              <label htmlFor="agent-name-input">{robot ? "Call sign or name" : "Full name"}</label>
+              {robot && (
                 <button
                   type="button"
                   className="name-suggestion"
@@ -293,7 +270,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
             <input
               ref={nameRef}
               id="agent-name-input"
-              aria-label={robotFaces ? "Call sign or name" : "Full name"}
+              aria-label={robot ? "Call sign or name" : "Full name"}
               name="name"
               defaultValue={initialName}
               maxLength={240}
@@ -303,9 +280,9 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
           <Field title="Role" name="role" value={p?.role} placeholder="Lead editor, researcher..." />
         </div>
         {s && teams.some(isHousehold) && (
-          <SelectField title="Household role" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
+          <SelectField title="Age group" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
         )}
-        <PortraitPicker person={preview} />
+        <PortraitPicker person={preview} society={s} />
         <Field
           title="Personality traits, separated by commas"
           name="traits"

@@ -2,6 +2,8 @@
 // actions it calls, a place the camera can be framed on and the slice of the live layer it reads.
 import type { WorldActions, WorldUi } from "../../../core/index.ts";
 import type { CameraPose, Point } from "../../../shared/layout/index.ts";
+import type { FilmWriter } from "./city-film-messages.ts";
+import type { StoryTeller } from "./city-story-voice.ts";
 
 // The view state fields this engine keeps its camera, floor and scope in.
 export interface StreetUi extends WorldUi, CameraPose {
@@ -13,10 +15,17 @@ export interface StreetUi extends WorldUi, CameraPose {
   cityFloor?: number;
   captureFov?: number | undefined;
   cityAnchor?: number[] | null;
+  cityPinned?: readonly string[] | null;
   cityPlan?: boolean;
   cityTab?: string | undefined;
   cityTourSeen?: boolean;
+  // A project just opened new: a real city offers its tour (city-director.ts).
+  cityTourOffer?: boolean;
+  // A real city's tour is playing: a view mounted again (a place opened or closed) picks it up.
+  cityTourPlaying?: boolean;
   shelf?: unknown;
+  // The world builder is open: the world is paused for editing.
+  worldBuilderOpen?: boolean;
   inspectorOpen?: boolean;
   showTraffic?: boolean;
   trafficFilter?: "all" | "people" | "vehicles";
@@ -26,6 +35,9 @@ export interface StreetUi extends WorldUi, CameraPose {
   showVitals?: boolean;
   showSentiments?: boolean;
   floorEntry?: { id: string; index: number } | null;
+  // The society's focus (worldFocus): shown once, and unlocked by the viewer to see the city.
+  cityFocused?: boolean;
+  cityUnlocked?: boolean;
 }
 
 // The editor callbacks this engine calls.
@@ -37,6 +49,10 @@ export interface StreetActions extends WorldActions {
   dropPreset(id: string, parent: string | null): void;
   dropAsset(id: string, entity: string): void;
   dropSkin(id: string, group: string): void;
+  /** The tour's storyteller: one short ask on the chat model set up in Settings > Providers. */
+  tell?: StoryTeller | undefined;
+  /** The browser model the tour film's family messages are written on. */
+  writer?: FilmWriter | undefined;
 }
 
 // Where the camera can be framed: a station, a vehicle, an agent or a followed body.
@@ -58,7 +74,10 @@ export interface ActorPose {
   interiorScale?: number | undefined;
   posture?: string | undefined;
   inside?: { id: string; floor: number } | undefined;
+  /** The way the body faces, as the live layer draws it (an angle from +x toward +z). */
+  heading?: number | undefined;
 }
 
 // What the finder and the follow button need of a place: an agent or a vehicle by id and type.
-export interface FollowEntry { id: string; name: string; type: string; vehicleId?: string | undefined }
+/** A body to follow; `span` widens the follow's shot by that factor (the city tour pulls back to show the crowd). */
+export interface FollowEntry { id: string; name: string; type: string; vehicleId?: string | undefined; span?: number | undefined }

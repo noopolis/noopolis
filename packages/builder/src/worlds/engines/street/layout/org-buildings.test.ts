@@ -2,6 +2,7 @@
 // sits on its real street with neighbouring blocks, and lays out its designed interior room program.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { Society } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -11,6 +12,7 @@ import { footprintGrid } from "../../../shared/layout/index.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { cityById } from "./city-registry.ts";
+import { pressShiftProject } from "../../../../simulation/catalog/press-shift-test-support.ts";
 
 interface OrgExpectation {
   readonly ref: string;
@@ -19,6 +21,8 @@ interface OrgExpectation {
   readonly buildingName: string;
   readonly expectedRooms: readonly string[];
   readonly expectedFixtures: readonly string[];
+  // The project, when it is not a registry entry.
+  readonly project?: () => Society;
 }
 
 const ORG_CASES: readonly OrgExpectation[] = [
@@ -55,7 +59,8 @@ const ORG_CASES: readonly OrgExpectation[] = [
     expectedFixtures: ["Parvis & Reception", "La Redaction (News Desk)", "Editorial Bridge & Terrace"],
   },
   {
-    ref: "organization/press-shift",
+    ref: "press-shift (test design)",
+    project: pressShiftProject,
     city: "amsterdam",
     placeId: "desk",
     buildingName: "NRC-gebouw",
@@ -137,7 +142,7 @@ const HOUSEHOLD_CASES: readonly HouseholdExpectation[] = [
 
 test("every organization and work team binds to its named real landmark with its designed interior program", () => {
   for (const spec of [...ORG_CASES, ...WORK_TEAM_CASES]) {
-    const project = registryDocument(spec.ref);
+    const project = spec.project?.() ?? registryDocument(spec.ref);
     const layout = cityMapLayout(project);
     assert.equal(layout.map.city, spec.city, `${spec.ref} runs on ${spec.city}`);
 
@@ -176,7 +181,7 @@ test("every organization and work team binds to its named real landmark with its
 });
 
 test("press-shift binds its print works directly across Nes from NRC-gebouw on the Amsterdam map", () => {
-  const project = registryDocument("organization/press-shift");
+  const project = pressShiftProject();
   const layout = cityMapLayout(project);
   const desk = layout.sites.get("desk")?.building;
   const press = layout.sites.get("press")?.building;

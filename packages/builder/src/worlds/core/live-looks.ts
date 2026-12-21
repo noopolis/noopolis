@@ -1,0 +1,74 @@
+// The body each walker wears, following the design while the world stays mounted. A body is looks only, so
+// changing an agent's body shows on the next frames instead of drawing the whole world again.
+import { bodyLook, bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
+import { profileLooks, type ProfileLook } from "./live-presentation.ts";
+import { skins } from "./skins.ts";
+
+type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
+
+/** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
+export type LiveLooks = BodyLookOf & {
+  profile?: (id: string) => ProfileLook | undefined;
+  // The authored character a person wears over its person look (person.character), by agent id.
+  character?: (id: string) => string | undefined;
+  // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
+  custom?: (id: string) => CustomLook | undefined;
+  // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
+  periodOutfit?: (id: string) => OutfitId | undefined;
+  hasPerson?: boolean;
+};
+
+// Lookups between two reads of the clock: a crowd asks for every walker's look each frame, and the clock costs more
+// than the lookup.
+const LOOKUPS_PER_CHECK = 64;
+
+/** A look resolver that notices body and profile edits (checked a few times a second while it is asked); robots
+ * wherever none is chosen. */
+export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
+  let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
+  let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
+  let lookups = 0;
+  const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
+  const periodHumansOnly = Boolean(skinChars?.period);
+  const hasPerson = periodHumansOnly
+    || (project.bodyLooks?.mix?.some((entry) => (entry.look === "person" || entry.look === "people") && entry.share > 0) ?? false)
+    || project.people.some((person) => person.bodyLook === "person");
+  const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
+    project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
+      (p.appearance ? JSON.stringify(p.appearance) : "") + ":" + (p.character ?? "")).join(",");
+  const fresh = (): void => {
+    if (key !== undefined && ++lookups < LOOKUPS_PER_CHECK) return;
+    lookups = 0;
+    const at = now();
+    if (at - checked <= 200) return;
+    checked = at;
+    const next = stamp();
+    if (next !== key) {
+      key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people);
+      worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
+      custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
+    }
+  };
+  const looks: LiveLooks = (id) => {
+    fresh();
+    const resolved = resolve ? resolve(id) : "robot";
+    return periodHumansOnly && bodyLook(resolved).family === "robots" ? "person" : resolved;
+  };
+  looks.profile = (id) => {
+    fresh();
+    return shown.get(id);
+  };
+  looks.character = (id) => {
+    fresh();
+    return worn.get(id);
+  };
+  looks.custom = (id) => {
+    fresh();
+    return custom.get(id);
+  };
+  const periodMap = skinChars?.period
+    ? societyOutfits({ teams: project.teams ?? [], people: project.people, civics: project.civics }, skinChars) : undefined;
+  if (periodMap) looks.periodOutfit = (id) => periodMap.get(id);
+  looks.hasPerson = hasPerson;
+  return looks;
+}

@@ -1,7 +1,7 @@
 import { DEFAULT_CLIMATE_DAY, personalVehicleLooks, readPersonalTransport, type RoadVehicleStyle, type Society } from "@noopolis/model";
 import type { LiveAgent, NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SunContext } from "../../../shared/layout/index.ts";
-import { atSeat, liftCabSolids } from "../../../shared/layout/index.ts";
+import { atSeat, fixturesInUse, hiddenFixturePart, liftCabSolids } from "../../../shared/layout/index.ts";
 import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, type CityMesh } from "../../../shared/three/index.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -10,6 +10,11 @@ import type { StreetScene } from "../layout/street-scene.ts";
 import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { PoseFields, StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+
+/** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
+export const countRecordedCohortWalkers = (
+  agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
+): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
 
 // A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
 export interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
@@ -37,8 +42,8 @@ export function streetSunContext(project: Society, mapCity?: string): SunContext
   const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
   if (city) {
     const [lat, lon] = city.definition.map.origin;
-    const { timeZone } = city.definition;
-    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
+    const { timeZone, air } = city.definition;
+    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}), ...(air ? { air } : {}) };
   }
   return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
 }
@@ -71,18 +76,24 @@ export function appendLiftCabs(
   return { ...overlay, layers: [...overlay.layers, { mesh: cabs, alpha: 1 }] };
 }
 
-// An agent who left this floor must also disappear from its furnished seats.
+// An agent who left this floor must also disappear from its furnished seats, and a fixture someone uses shows it (a
+// fridge door open, a hob aglow, a tap running) while one nobody uses shows its parts at rest.
 export function syncAbsentSeats(
   overlay: StreetCut | undefined,
   frame: NormalizedLiveFrame | null | undefined,
   byId: ReadonlyMap<string, StreetPose>,
   seats: WeakMap<CityMesh, Set<string>>,
+  viewer?: string,
 ): void {
   if (!overlay) return;
   function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
-    if (!frame || !mesh.figures.size) return;
-    const previous = seats.get(mesh), hidden: string[] = [];
+    if (!mesh.figures.size) return;
+    const previous = seats.get(mesh), hidden: string[] = [], used = inUse(floor);
     for (const id of mesh.figures.keys()) {
+      if (id === viewer) { hidden.push(id); continue; }
+      const part = hiddenFixturePart(id, used);
+      if (part !== undefined) { if (part) hidden.push(id); continue; }
+      if (!frame) continue;
       const pose = byId.get(id), inside = pose && insideOf(pose);
       if (pose && inside && (!atSeat(pose) || inside.id !== overlay?.id || inside.floor !== floor)) hidden.push(id);
     }
@@ -90,6 +101,15 @@ export function syncAbsentSeats(
     const next = new Set(hidden);
     seats.set(mesh, next);
     return next;
+  }
+  // Only the open floor's fixtures are used: whoever stands still at one's spot. Everyone on foot has mode "walk",
+  // so only `moving` tells a walker passing by from someone at rest.
+  function inUse(floor: number): ReadonlySet<string> {
+    const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
+    if (!fixtures?.length || !frame) return new Set();
+    const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
+      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving, seated: pose.posture === "seated" }));
+    return fixturesInUse(fixtures, people);
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {
     const hidden = absent(part.mesh, part.floor);
@@ -108,3 +128,17 @@ export function withCarLook(style: RoadVehicleStyle | undefined, project: Societ
   try { carForm = personalVehicleLooks(readPersonalTransport(project)).car?.carForm; } catch { carForm = undefined; }
   return carForm ? { ...style ?? DEFAULT_ROAD_VEHICLE_STYLE, carForm } : style;
 }
+
+/** What a place, station or building is called where the view names it to people, never its internal id: a station
+ * hub's name, a place's name, a building's name, else the id read as words ("hub-hauptbahnhof" as "Hauptbahnhof"). */
+export function placeLabel(city: Pick<StreetScene, "places" | "buildings" | "transit">, id: unknown): string {
+  const key = String(id ?? "");
+  const named = city.transit?.hubs?.get(key)?.name ?? city.places.get(key)?.name ?? city.buildings.get(key)?.name;
+  if (named) return named;
+  const words = key.replace(/^(hub|stop|station|place)[-/]/, "").replace(/[-_/]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "somewhere";
+}
+
+/** The warning a view shows when someone has no mapped way between two places, naming the places as people do. */
+export const unroutedWarning = (city: Parameters<typeof placeLabel>[0], gap: Record<string, unknown>): string =>
+  "No mapped " + String(gap["mode"] ?? "walk") + " route from " + placeLabel(city, gap["from"]) + " to " + placeLabel(city, gap["to"]);

@@ -7,7 +7,7 @@ import {
   type LibraryItem, type LibraryWorkspace, type SavedAgent,
 } from "../../simulation/catalog/index.ts";
 import { saveDownload } from "../../simulation/export/index.ts";
-import { Field } from "../../ui/components.ts";
+import { Field } from "@noopolis/ui/react";
 import { modal, type BuilderPage, type ViewState } from "../shared/index.ts";
 import { catalogAction } from "./asset-actions.tsx";
 import type { LibraryStore } from "./library-store.ts";
@@ -27,7 +27,8 @@ export function exportLibrary(data: LibraryWorkspace): void {
   });
 }
 
-function addAgent(project: Society, profile: Person, parent: string | null, point?: Position): Person {
+/** Adds a Library agent to a project, its loadout (items, outfit, bank settings) included. */
+export function addAgent(project: Society, profile: Person, parent: string | null, point?: Position): Person {
   const agent: Person = { ...structuredClone(profile), id: uid(profile.name), teamIds: parent ? [parent] : [] };
   if (point && !parent) agent.position = point;
   const people = [...project.people, agent];
@@ -48,7 +49,7 @@ export interface UseContext {
   navigate: (page: BuilderPage) => void;
   persist: (dirty?: boolean) => void;
   render: () => void;
-  toast: (message: string) => void;
+  toast: (message: string, undo?: () => void) => void;
   select: (id: string, reveal?: boolean) => void;
 }
 

@@ -1,11 +1,12 @@
-// The app shell as static markup: the chrome of each page (top bar, rail or sidebar, work area, the world stage
-// and its dock) with skeleton blocks shaped like the content still to come. The build renders it into every
+// The app shell as static markup: the chrome of each page (top bar, sidebar or the agents page's rail, work area,
+// the world stage and its dock) with skeleton blocks shaped like the content still to come. The build renders it into every
 // page's HTML and the dev server into index.html, so the first paint needs no JavaScript; the app then renders
 // over it. It uses the real chrome's class names, so the layout never moves when the app takes over. Plain
-// React.createElement and no imports beyond React and the plain helpers of ui/, because the Vite config loads it in
-// plain Node.
+// React.createElement and no imports beyond React, the plain helpers of ui/ and the plain view labels, because the
+// Vite config loads it in plain Node.
 import { createElement as h, type ReactElement } from "react";
-import { iconPaths, type IconName } from "../ui/index.ts";
+import { iconPaths, type IconName } from "@noopolis/ui";
+import { WORKSPACE_VIEWS } from "./view-labels.ts";
 
 export type ShellPage = "home" | "library" | "about" | "map" | "agents";
 
@@ -30,7 +31,7 @@ function browse(page: ShellPage): ReactElement {
         }, glyph(name), h("span", null, label)))),
       h("div", { className: "sidebar-footer" },
         h("span", { className: "workspace-link sidebar-settings-btn" }, glyph("cog"), h("span", null, "Settings")))),
-    h("main", { className: "work-area" }));
+    h("main", { className: "work-area" }, page === "home" && h("p", { className: "projects-opening", role: "status" }, "Loading projects…")));
 }
 
 // The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.
@@ -38,24 +39,32 @@ const icon = (): ReactElement => glyph();
 const action = (label: string, className = ""): ReactElement =>
   h("button", { type: "button", className: "button project-action " + className, disabled: true, tabIndex: -1 }, icon(), h("span", null, label));
 const actions = (): ReactElement => h("div", { className: "header-actions", "aria-hidden": "true" },
-  action("Export", "outline"), action("GitHub", "outline"));
+  action("Export", "v33-export-btn"),
+  h("button", { type: "button", className: "button project-action v33-settings-btn", disabled: true, tabIndex: -1 }, icon()));
+// The V33 project trail: back to My projects, then the project name still to come.
+const crumbs = (): ReactElement => h("div", { className: "v33-crumbs", "aria-hidden": "true" },
+  h("span", { className: "v33-back" }, glyph("left"), h("span", null, "My projects")),
+  h("span", { className: "topbar-slash" }),
+  h("div", { className: "topbar-project" }, block("skeleton-name")));
+const rail = (): ReactElement => h("aside", { className: "rail" },
+  h("div", { className: "rail-top" },
+    h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
+    h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
+  h("div", { className: "rail-bottom" }, block("skeleton-icon rail-btn")));
 // The world card's title and summary lines, at the size of their text.
 const card = (): ReactElement => h("header", { className: "map-title world-card" },
   h("div", { className: "title-line" }, h("h1", { className: "canvas-heading" }, h("span", { className: "skeleton skeleton-text" }, " "))),
   h("p", null, h("span", { className: "skeleton skeleton-text short" }, " ")));
 
+// The World page has no rail: the playback bar, minimap and toolbar float over the full-width world.
 function editor(page: ShellPage): ReactElement {
   return h("div", { className: "shell", "data-page": page, "data-shell": "static", "aria-busy": "true" },
-    h("header", { className: "topbar" }, brand(),
-      h("div", { className: "topbar-project" }, block("skeleton-name")),
-      h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, ["World", "Canvas", "Split"].map((label, i) =>
-        h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(), label))),
+    h("header", { className: "topbar v33-topbar" }, crumbs(),
+      page === "map" && h("div", { className: "view-picker header-picker", "aria-hidden": "true" }, WORKSPACE_VIEWS.map(([, label, , short], i) =>
+        h("button", { key: label, type: "button", className: i ? "" : "chosen", disabled: true, tabIndex: -1 }, icon(),
+          short ? [h("span", { key: "name", className: "view-name" }, label), h("span", { key: "short", className: "view-short" }, short)] : label))),
       actions()),
-    h("aside", { className: "rail" },
-      h("div", { className: "rail-top" },
-        h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn")),
-        h("nav", { className: "rail-nav" }, blocks(3, "skeleton-icon rail-btn"))),
-      h("div", { className: "rail-bottom" }, block("skeleton-icon rail-btn"))),
+    page === "agents" && rail(),
     h("main", { className: "work-area" },
       h("div", { className: "editor-deck", "data-view": "3d" },
         h("section", { className: "map-panel", "data-pane": "world", "aria-label": "World view" },

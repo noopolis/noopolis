@@ -1,6 +1,7 @@
 // What the Berlin skin dresses its great landmarks in: colours and materials measured from reference photographs
 // (docs/cities/berlin/colours.md). Shapes and interior programs live in berlin-landmark-*.ts.
 import type { InteriorFinish } from "../../../shared/layout/index.ts";
+import { OUDE_KERK_LOOK, type LandmarkLook } from "./skin-amsterdam-landmarks.ts";
 
 export interface BerlinLandmarkPalette {
   sandstone: string;
@@ -92,6 +93,38 @@ export const REICHSTAG_FINISH: InteriorFinish = {
   hall: ["#dad4c8", "#a49a89"],
 };
 
+// The Plenarsaal's Reichstag blue chairs on blue-grey carpet, the aluminium Bundesadler, Richter's Schwarz Rot Gold,
+// the roof terrace's pale stone and the dome's steel ramps and mirror facets.
+export interface ReichstagLook {
+  readonly carpet: string;
+  readonly chair: string;
+  readonly government: string;
+  readonly desk: string;
+  readonly dais: string;
+  readonly wall: string;
+  readonly eagle: string;
+  readonly flag: readonly [string, string, string];
+  readonly terrace: string;
+  readonly table: string;
+  readonly ramp: string;
+  readonly mirror: readonly [string, string];
+}
+
+export const REICHSTAG_LOOK: ReichstagLook = {
+  carpet: "#8f97a8",
+  chair: "#4d5ba6",
+  government: "#3a3f4c",
+  desk: "#d8d2c4",
+  dais: "#b9b3a6",
+  wall: "#e4e0d8",
+  eagle: "#858c93",
+  flag: ["#1d1d1f", "#b8312a", "#d9a72c"],
+  terrace: "#c9c6bf",
+  table: "#e9e6df",
+  ramp: "#d5dade",
+  mirror: ["#e8eef3", "#9fb0bf"],
+};
+
 export interface FernsehturmLook {
   readonly steelFacets: readonly [string, string, string, string];
   readonly steelBelt: string;
@@ -101,6 +134,8 @@ export interface FernsehturmLook {
   readonly concreteSeam: string;
   readonly uplight: string;
   readonly windowGlass: string;
+  // The Sphere's window panes: bronze-tinted glass by day, warm lit rooms behind them after dusk.
+  readonly paneGlow: string;
   readonly mastRed: string;
   readonly mastWhite: string;
   readonly beaconRed: string;
@@ -124,6 +159,7 @@ export const FERNSEHTURM_LOOK: FernsehturmLook = {
   concreteSeam: "#a8a69f",
   uplight: "#cfc9bb",
   windowGlass: "#243340",
+  paneGlow: "#7d5430",
   mastRed: "#cc2622",
   mastWhite: "#ecebe6",
   beaconRed: "#ff2929",
@@ -137,6 +173,20 @@ export const FERNSEHTURM_LOOK: FernsehturmLook = {
   deckTrim: "#aab3ba",
   cafeCore: "#c9c4bc",
 };
+
+/** The Sphere café inside the Fernsehturm's ball: its lift core, panorama glazing and floors. `view` is what the
+ * windows show of the city far below and the sky over it, from the bottom of a pane to its top. */
+export const SPHERE_CAFE_LOOK = {
+  coreWood: ["#4b3326", "#553a2b"], coreReveal: "#8d8a83", coreCut: "#2a2521", coreSlab: "#8f8a82", shaft: "#1b1a19", liftSteel: "#b9bdbf",
+  liftSeam: "#3a3d40", liftFrame: "#6b7075", liftLamp: "#ffc27a", plinth: "#2f2c29",
+  oak: "#8a603f", drehring: "#6e4a32", drehJoint: "#a7abad", terrazzo: "#b9b1a3",
+  sill: "#5d6266", ledge: "#a77a52", mullion: "#30363b",
+  view: ["#5b6a76", "#6f7f8b", "#8fa2b2", "#b7cbdc"], skyline: "#4f5c67",
+  // The middle floor round the core: a rug, standing tables, plants and the pastry case by the counter.
+  rug: "#7c3a2e", standTop: "#ddd6ca", standFoot: "#2b2725", pot: "#8f5b43",
+  caseBody: "#4e3527", casePanel: "#3a2820", caseSteel: "#a3a9ad", caseGlass: "#d4e4ea", caseShelf: "#e9e2d6", caseLamp: "#ffe2b0",
+  pastries: ["#c98a4b", "#e3b86e", "#8b4f2b", "#f0dcb4", "#b5562f"],
+} as const;
 
 export const FERNSEHTURM_FINISH: InteriorFinish = {
   floors: { gallery: "#c6cbd0", dining: "#c2b6a6", lobby: "#b8b6af" },
@@ -193,7 +243,26 @@ export const NEUE_SYNAGOGE_FINISH: InteriorFinish = {
   hall: ["#e8dcc2", "#a87e4d"],
 };
 
+export const MOSSEHAUS_FINISH: InteriorFinish = {
+  floors: { office: "#e8e1d0", meeting: "#ddd3bd", reception: "#d9cfb8", archive: "#cfc5ae", ops: "#c9bfa8" },
+  hall: ["#efe8d8", "#8a5f0f"],
+};
+
 export const PRESSEHAUS_FINISH: InteriorFinish = {
   floors: { office: "#d4d8dc", meeting: "#ced6d2", cafe: "#ddd5c5", archive: "#c6ccd0", ops: "#bcc5ca" },
   hall: ["#dfe2e6", "#9fa7b0"],
+};
+
+export const LEIPZIGER_TOWER_FINISH: InteriorFinish = {
+  floors: { office: "#e6e0d2", meeting: "#d9d2c0", reception: "#d4cdbd", breakroom: "#dcd3c0", storage: "#c9c1ae", archive: "#cdc4b0" },
+  hall: ["#ece6da", "#8a5f0f"],
+};
+
+// St. Marienkirche: weathered red-brown brick over grey granite fieldstone, sandstone tracery, a dark tiled roof and
+// the tower's verdigris copper; whitewashed inside, its pulpit and organ case dark oak, the Totentanz fresco in the
+// tower hall.
+export const MARIENKIRCHE_LOOK: LandmarkLook & { fieldstone: string; niche: string } = {
+  ...OUDE_KERK_LOOK, brick: "#8a4634", stone: "#c9bfab", trim: "#a39985", slate: "#4a3f3b", copper: "#6c9a86", gold: "#d4ae52",
+  fieldstone: "#8d8a83", niche: "#5d2c22", plaster: "#efebe2", vault: "#e6dfd0",
+  finish: { floors: { chapel: "#b9b2a4", storage: "#a9a193" }, hall: ["#ece6da", "#8a4634"] },
 };

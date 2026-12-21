@@ -2,8 +2,8 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { drawIcons } from "../../ui/index.ts";
-import { FormDialog } from "../../ui/components.ts";
+import { drawIcons } from "@noopolis/ui";
+import { FormDialog } from "@noopolis/ui/react";
 import { withWorlds } from "./worlds.ts";
 
 const roots = new WeakMap<HTMLDialogElement, Root>();

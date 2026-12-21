@@ -3,7 +3,7 @@
 // city, shared by everything drawn at a junction: the kerb-return fillets, the lane paint and cycle lanes that stop
 // at the mouths, the kerb faces that hand over to the curved return, and the crossings and stop lines set just
 // outside. Pure geometry, no map data.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { ringHolds, type Point2 } from "../../../shared/layout/index.ts";
 
 /** What the core needs of an arm: its heading away from the junction, carriageway half-width, the length of its
  *  first segment, whether it has a sidewalk on its counter-clockwise and clockwise sides (and the map says so),
@@ -44,6 +44,8 @@ export interface JunctionCore<A extends CoreArm = CoreArm> {
   // Round each kerb return, the sharp corner it cuts and the straight kerbs up to its tangent points, which the
   // return's own kerb replaces.
   readonly zones: readonly (readonly Point2[])[];
+  // Subset of `zones` where both bordering arms carry sidewalks so drawInnerFillet actually builds a curved return.
+  readonly kerbedZones: readonly (readonly Point2[])[];
   readonly box: readonly [number, number, number, number];
   // A link: the short stretch of street between two junctions' mouths, part of one larger junction (no arms).
   readonly link?: true;
@@ -143,7 +145,7 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
     ccwSide[i] = mouths[i]!;
     cwSide[j] = mouths[j]!;
   }
-  const road: Point2[] = [], zones: Point2[][] = [];
+  const road: Point2[] = [], zones: Point2[][] = [], kerbedZones: Point2[][] = [];
   for (let i = 0; i < n; i++) {
     const { heading: [hx, hz], effectiveHalf: half } = arms[i]!;
     const cw = cwSide[i]!, ccw = ccwSide[i]!;
@@ -157,8 +159,10 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
     const out = Math.hypot(cx - ox, cz - oz) || 1, push = Math.min(1, 0.15 / Math.max(0.15, Math.sin(gapOf(arms[i]!, b) / 2)));
     // A kite from the return's centre over the corner into the road, its wings a little inside both kerbs.
     const wing = half - 0.1, wingB = b.effectiveHalf - 0.1;
-    zones.push([[ox, oz], [at[0] + hx * fillet.tanA - hz * wing, at[1] + hz * fillet.tanA + hx * wing],
-      [cx + ((cx - ox) / out) * push, cz + ((cz - oz) / out) * push], [at[0] + bx * fillet.tanB + bz * wingB, at[1] + bz * fillet.tanB - bx * wingB]]);
+    const zone: Point2[] = [[ox, oz], [at[0] + hx * fillet.tanA - hz * wing, at[1] + hz * fillet.tanA + hx * wing],
+      [cx + ((cx - ox) / out) * push, cz + ((cz - oz) / out) * push], [at[0] + bx * fillet.tanB + bz * wingB, at[1] + bz * fillet.tanB - bx * wingB]];
+    zones.push(zone);
+    if (arms[i]!.ccw && b.cw) kerbedZones.push(zone);
   }
   const ring = convexHull(road);
   let l = Infinity, r = -Infinity, near = Infinity, far = -Infinity;
@@ -166,7 +170,7 @@ export function junctionCore<A extends CoreArm>(at: Point2, arms: readonly A[], 
     l = Math.min(l, x); r = Math.max(r, x); near = Math.min(near, z); far = Math.max(far, z);
   }
   const sides = arms.map((_, i): [number, number] => [cwSide[i]!, ccwSide[i]!]);
-  return { at, arms, mouths, corners, sides, road, ring, zones, box: [l, r, near, far] };
+  return { at, arms, mouths, corners, sides, road, ring, zones, kerbedZones, box: [l, r, near, far] };
 }
 
 // The convex hull of points, counter-clockwise (monotone chain).
@@ -186,14 +190,7 @@ function convexHull(points: readonly Point2[]): Point2[] {
 }
 
 /** Whether a point lies inside a ring (even-odd rule). */
-export function insideRing(ring: readonly Point2[], x: number, z: number): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
-  }
-  return hit;
-}
+export const insideRing = ringHolds;
 
 // The fractions along p0-p1 where it crosses a ring's edges.
 function crossings(ring: readonly Point2[], p0: Point2, p1: Point2, into: number[]): void {
@@ -266,10 +263,12 @@ export class JunctionCores<A extends CoreArm = CoreArm> {
     })));
   }
 
-  /** The stretches of p0-p1, as fractions, that lie outside every core (or, with `returns`, every kerb return's zone). */
-  outside(p0: Point2, p1: Point2, returns = false): [number, number][] {
+  /** The stretches of p0-p1, as fractions, that lie outside every core (or every kerb return's zone). */
+  outside(p0: Point2, p1: Point2, returns: boolean | "kerbed" = false): [number, number][] {
     const near = this.near(Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1]));
-    const rings = returns ? near.flatMap((core) => core.zones) : near.map((core) => core.ring);
+    const rings = returns === "kerbed"
+      ? near.flatMap((core) => core.kerbedZones)
+      : returns ? near.flatMap((core) => core.zones) : near.map((core) => core.ring);
     if (!rings.length) return [[0, 1]];
     const cuts = [0, 1];
     for (const ring of rings) crossings(ring, p0, p1, cuts);
@@ -316,7 +315,7 @@ export function junctionCores<A extends CoreArm>(junctions: readonly { readonly 
     const p = (t: number, w: number): Point2 => [core.at[0] + hx * t - hz * w, core.at[1] + hz * t + hx * w];
     const ring = [p(from - 0.05, -half), p(to + 0.05, -half), p(to + 0.05, half), p(from - 0.05, half)];
     const xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
-    links.push({ at: p((from + to) / 2, 0), arms: [], mouths: [], corners: [], sides: [], road: ring, ring, zones: [], box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], link: true });
+    links.push({ at: p((from + to) / 2, 0), arms: [], mouths: [], corners: [], sides: [], road: ring, ring, zones: [], kerbedZones: [], box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], link: true });
   }));
   return new JunctionCores([...cores, ...links]);
 }

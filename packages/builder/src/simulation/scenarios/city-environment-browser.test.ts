@@ -6,7 +6,7 @@ import { parse } from "yaml";
 import { metropolisGrid } from "../cities/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
-import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
@@ -21,7 +21,8 @@ test("the offline city editor saves daylight and weather independently and downl
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
   const url = new URL("../../../dist/offline.html", import.meta.url);
   url.search = new URLSearchParams({ page: "canvas", project: project.id }).toString();
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+  // The tick fields show with technical details on (Settings > General).
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, technicalDetails);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const field = (name: string) => page.getByRole("combobox", { name, exact: true });
   const session = page.getByRole("region", { name: "Session settings" });
@@ -33,7 +34,7 @@ test("the offline city editor saves daylight and weather independently and downl
   // A generated city draws its weather from the temperate climate.
   assert.equal(await field("Weather").inputValue(), "climate");
   assert.equal(await field("Day and night").inputValue(), "on");
-  assert.equal(await page.getByLabel("Session ticks").inputValue(), "17280"); // one day of 5 s ticks
+  assert.equal(await page.getByLabel("Stop after (ticks)").inputValue(), ""); // no length: the city plays on, day after day
   await field("Weather").selectOption("off");
   await save();
   await page.reload();

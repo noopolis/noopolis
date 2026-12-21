@@ -2,14 +2,14 @@
 const SRC = "^packages/builder/src/";
 
 // Builder feature folders, lowest layer first. A folder imports only folders before it.
-const LAYERS = ["ui", "worlds", "simulation", "workbench/shared", "workbench", "app"];
+const LAYERS = ["worlds", "simulation", "workbench/shared", "workbench", "app"];
 // simulation/ features, lowest first: each imports only the ones before it, through their barrels. Tests follow
 // the order too, so no two features import each other; scenarios/ holds the tests that run several together.
 const SIMULATION = ["live", "export", "world", "summit", "cities", "catalog", "scenarios"];
 // workbench/shared/ is a layer of its own below the workbench features.
 const layerPath = (folder) => (folder === "workbench" ? `${SRC}workbench/(?!shared/)` : `${SRC}${folder}/`);
 // A folder's public entry: its index barrel, or for simulation/ and workbench/ each feature's own barrel.
-const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}ui/components\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
+const BARRELS = [`${SRC}[^/]+/index\\.ts$`, `${SRC}(simulation|workbench)/[^/]+/index\\.ts$`];
 
 const TEST = "\\.test\\.[jt]s$";
 // Tests and the helpers only tests import (named *-test-support.ts).
@@ -18,7 +18,7 @@ const TEST_CODE = [TEST, TEST_SUPPORT];
 // The scripts src/ may import: the browser test drivers and the clearance checker, which import nothing from src/,
 // and the Node registry reader behind #registry (marketplace.js), which reaches only below simulation/catalog.
 const LEAF_SCRIPTS = "^packages/builder/scripts/([a-z-]+-driver\\.ts|verify-clearance\\.mjs)$";
-const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source)?\\.js$";
+const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source|-picks)?\\.js$";
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html
@@ -28,16 +28,21 @@ const ENTRY_POINTS = [
   "^packages/builder/scripts/mind-session-worker\\.ts$", // one worker per society, started when a mind run opens
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
-  `${SRC}.+/[a-z-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
+  `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
+  `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
+  `${SRC}.+/[a-z0-9-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/
   "^packages/model/src/[a-z]+/[a-z]+-test-support\\.ts$", // fixtures the model tests share
+  "^packages/ui/src/.+-test-support\\.ts$", // helpers the design system's tests share
+  "^packages/builder/gallery/main\\.tsx$", // the design system sample page (pnpm --filter @noopolis/builder gallery)
   "^packages/model/scripts/[^/]+\\.ts$", // payload generator and the tool filter it bundles
   "^packages/noopolis/bin/",
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
-  "^scripts/(generated-setup|verify)\\.ts$",
+  "^scripts/(generated-setup|test-focus|candidate|verify|design-schema|manage-skills)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
+  "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
   "^website/src/(data|scripts)/[^/]+\\.ts$",
@@ -51,8 +56,10 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 // and draws them, view/ is the DOM side, engines never reach each other and shared/ serves every engine.
 const WORLDS = `${SRC}worlds/`;
 // The one-time OpenStreetMap bake reads and writes the city map format (scripts/city-map-bake.ts, docs/cities.md),
-// and the city verifier (scripts/city-verify-checks.ts) measures what the layout makes of it.
-const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks)|crowd-flow-shots)\\.ts$";
+// the roof bake (scripts/city-roofs-*.ts) fits the 3D roof model to it, and the city verifier
+// (scripts/city-verify-checks.ts) measures what the layout makes of it. The drift checks
+// also need the exact per-house buffers, which are private to the renderer.
+const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle(-pages)?|map-overview|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|roofs-[a-z.-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks|drift-(mesh(\\.test)?|scan|walls))|crowd-flow-shots)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 // The folders inside worlds/, and their facades: each one's index.ts, and for an engine also layout/index.ts, so code
 // that reads an engine's geometry never loads its meshes.
@@ -62,8 +69,8 @@ const LAYOUT = `${WORLDS}(engines/[^/]+|shared)/layout/`;
 // Meshes and three.js renderers: an engine's three/ folder and the pieces two engines share in shared/three/.
 const THREE = `${WORLDS}(engines/[^/]+|shared)/three/`;
 const THREE_JS = "(^|/)node_modules/three/";
-const DOM_MODULES = [`${SRC}(ui|simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
-// three/ may read ui/ palettes; the layers above worlds and React stay out.
+const DOM_MODULES = [`${SRC}(simulation|workbench|app)/`, "(^|/)packages/ui/src/", "(^|/)node_modules/(react|react-dom|wouter)/"];
+// three/ may read @noopolis/ui palettes; the layers above worlds and React stay out.
 const ABOVE_WORLDS = [`${SRC}(simulation|workbench|app)/`, "(^|/)node_modules/(react|react-dom|wouter)/"];
 // worlds/ folders, lowest first, tests included: each imports only the ones before it, so no two import each other.
 // core/ holds the types and frame reading every engine shares, contract/ the facade other folders use, manifest
@@ -165,7 +172,7 @@ const nestedRules = [
     comment: "Plain Node loads simulation/ and worlds/ behind the CLI server and cannot compile JSX.",
     severity: "error",
     from: { path: `${SRC}(simulation|worlds)/`, pathNot: TEST_CODE },
-    to: { path: ["\\.tsx$", `${SRC}ui/components\\.ts$`] },
+    to: { path: ["\\.tsx$", "(^|/)packages/ui/src/react\\.ts$"] },
   },
   {
     name: "nested-barrels",
@@ -241,6 +248,13 @@ module.exports = {
       severity: "error",
       from: { path: "^packages/model/" },
       to: { path: ["^packages/(builder|noopolis|registry)/", "^website/", "(^|/)node_modules/(react|react-dom|wouter|vite|playwright-core|three)/"] },
+    },
+    {
+      name: "agora-has-no-phone",
+      comment: "The Agora is the public square with no device: a phone (Moltnet) or a place (Athens) is a view on top of it.",
+      severity: "error",
+      from: { path: "^packages/model/src/agora/" },
+      to: { path: ["^packages/model/src/moltnet/", "^packages/model/src/project/(chat-rooms|networks)\\.ts$"] },
     },
     {
       name: "registry-data-only",

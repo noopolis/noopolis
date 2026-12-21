@@ -1,13 +1,26 @@
 // A place's attached bundles with their params filled in: the one resolved setup the run, the wake and the editor's
 // preview read. Text naming "{param}" takes the param's value; an action naming "{menu.item}" repeats per menu row.
-import { ITEM_KINDS, NETWORK_RECIPES, type AttachedBundle, type Bundle, type ItemKind, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Space } from "./bundle-schema.ts";
+import {
+  ITEM_KINDS, NETWORK_RECIPES, type AttachedBundle, type Bundle, type ItemKind, type MenuRow, type MoneySource, type MoneyTarget, type NetworkRecipe,
+  type ParamField, type ParamValue, type Space,
+} from "./bundle-schema.ts";
 import { bundleById } from "./starter-bundles.ts";
 
 export interface SpotSetup { name: string; outside: boolean }
 export interface SignSetup { text: string; at?: string; big: boolean }
 export interface ItemSpec { label: string; kind: ItemKind; use?: string }
 export interface NeedSpec { label: string; count: number }
-export interface ActionSetup { name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec }
+/** Money an action moves; `sum` "amount" is the sum the agent names. */
+export interface MoveSetup { from: MoneySource; to: MoneyTarget; sum: number | "amount"; max?: number }
+export interface ActionSetup {
+  name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec;
+  /** Items shown, not used up ("debit card"). */
+  shows?: NeedSpec[];
+  moves?: MoveSetup;
+  tells?: "balance";
+  /** A garment this action puts on or takes off (project/clothing.ts). */
+  wears?: string; takesOff?: string;
+}
 export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
 
 export interface PlaceSetup {
@@ -20,9 +33,13 @@ export interface PlaceSetup {
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
+  roles?: NonNullable<Bundle["roles"]>;
   /** The city's lines board and let riders off for this place. */
   stop: boolean;
   capacity?: number;
+  /** What the till (the owner's account) opens with, and the wage it pays each staff member daily at `hour`. */
+  till?: number;
+  wages?: { sum: number; hour: number };
   bundles: string[];
 }
 
@@ -39,7 +56,8 @@ export function bundleParams(bundle: Bundle, attached?: AttachedBundle): Params 
   const out: Params = {};
   for (const [name, field] of Object.entries(bundle.params ?? {})) {
     const given = attached?.params?.[name];
-    const fits = given !== undefined && (field.type === "text" ? typeof given === "string"
+    const fits = given !== undefined && (field.type === "choice" ? field.options.some((option) => option.value === given)
+      : field.type === "text" ? typeof given === "string"
       : field.type === "number" ? typeof given === "number"
         : field.type === "menu" ? Array.isArray(given) && (given.length === 0 || isRows(given))
           : isList(given));
@@ -53,11 +71,14 @@ const valueText = (value: ParamValue | undefined): string =>
   value === undefined ? "" : typeof value === "string" ? value : typeof value === "number" ? String(value) : isRows(value) ? rowText(value) : value.join(", ");
 
 const FIELD = /\{([a-z]+)(?:\.([a-z]+))?\}/gi;
+/** What an agent fills in when it acts ("withdraw {amount}", "transfer {amount} to {person}"): never a param. */
+export const ACTION_ARGS = ["amount", "person"] as const;
 
-/** `text` with each "{param}" (or "{param.column}" of `row`) filled in. */
+/** `text` with each "{param}" (or "{param.column}" of `row`) filled in; "{amount}" and "{person}" stay for the agent. */
 export function fill(text: string, params: Params, row?: MenuRow): string {
-  return text.replace(FIELD, (_whole, name: string, column?: string) => {
+  return text.replace(FIELD, (whole, name: string, column?: string) => {
     if (column) return row ? String(row[column as keyof MenuRow] ?? "") : "";
+    if ((ACTION_ARGS as readonly string[]).includes(name) && !(name in params)) return whole;
     return valueText(params[name]);
   }).trim();
 }
@@ -91,22 +112,51 @@ export function readNeeds(text: string): NeedSpec[] {
 
 const isItemKind = (value: unknown): value is ItemKind => typeof value === "string" && (ITEM_KINDS as readonly string[]).includes(value);
 
-function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
+const sumOf = (value: number | string, params: Params, row?: MenuRow): number | "amount" | undefined => {
+  if (typeof value === "number") return value;
+  const text = fill(value, params, row);
+  if (text === "{amount}") return "amount";
+  const n = Number(text);
+  return text && Number.isFinite(n) ? n : undefined;
+};
+
+function moveOf(move: NonNullable<Bundle["things"]>[string]["actions"][string]["moves"], params: Params, row?: MenuRow): MoveSetup | undefined {
+  if (!move) return undefined;
+  const sum = sumOf(move.sum, params, row);
+  const max = move.max === undefined ? undefined : sumOf(move.max, params, row);
+  return sum === undefined ? undefined : { from: move.from, to: move.to, sum, ...(typeof max === "number" && { max }) };
+}
+
+/** Whether a package's part runs: always without a package, and with one only where it is installed (or where no
+ * package list is given). */
+const runs = (pkg: string | undefined, packages: readonly string[] | undefined): boolean => !pkg || !packages || packages.includes(pkg);
+
+function actionsOf(bundle: Bundle, key: string, params: Params, packages?: readonly string[]): ActionSetup[] {
   const thing = bundle.things?.[key];
   if (!thing) return [];
-  return Object.entries(thing.actions).flatMap(([name, action]) => {
+  const chosen = (when: Record<string, string[]> | undefined): boolean =>
+    !when || Object.entries(when).every(([param, values]) => values.includes(String(params[param] ?? "")));
+  return Object.entries(thing.actions).filter(([, action]) => runs(action.package, packages) && chosen(action.when)).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
-    const over = rowsParam([name, action.needs, gives?.label, gives?.use]);
+    const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined, action.wears, action.takesOff]);
     const rowsValue = over ? params[over] : undefined;
-    const rows: (MenuRow | undefined)[] = over ? (isRows(rowsValue) ? rowsValue : []) : [undefined];
+    // A list param repeats per entry, each entry the row's item.
+    const rows: (MenuRow | undefined)[] = !over ? [undefined] : isRows(rowsValue) ? rowsValue
+      : isList(rowsValue) ? rowsValue.map((item) => item.trim()).filter(Boolean).map((item) => ({ item, price: 0 })) : [];
     return rows.map((row): ActionSetup => {
       const use = gives?.use ? fill(gives.use, params, row) : "";
       const label = gives ? fill(gives.label, params, row) : "";
       const kind = isItemKind(gives?.kind) ? gives.kind : use ? "goods" : "token";
+      const moves = moveOf(action.moves, params, row);
       return {
         name: fill(name, params, row), who: action.who ?? "anyone", takes: Number(action.takes?.slice(0, -1) ?? 0),
         needs: action.needs ? readNeeds(fill(action.needs, params, row)) : [],
         ...(label && { gives: { label, kind, ...(use && { use }) } }),
+        ...(action.shows && { shows: readNeeds(fill(action.shows, params, row)) }),
+        ...(moves && { moves }),
+        ...(action.tells && { tells: action.tells }),
+        ...(action.wears && { wears: fill(action.wears, params, row) }),
+        ...(action.takesOff && { takesOff: fill(action.takesOff, params, row) }),
       };
     });
   });
@@ -122,6 +172,8 @@ const networksOf = (bundle: Bundle, params: Params): NetworkRecipe[] => {
 export interface SetupOptions {
   /** Staff when a counter names none: the people who work at the place. */
   members?: readonly string[];
+  /** The simulation packages installed; a bundle or action a package provides is skipped without it. Unset: all run. */
+  packages?: readonly string[];
 }
 
 /** One place's setup from its attached bundles, in order. Unknown bundle ids are skipped (checks report them). */
@@ -131,7 +183,7 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
   let staffed = false;
   for (const entry of attached) {
     const bundle = bundleById(entry.bundle);
-    if (!bundle) continue;
+    if (!bundle || !runs(bundle.package, options.packages)) continue;
     const params = bundleParams(bundle, entry);
     setup.bundles.push(bundle.id);
     if (bundle.space) {
@@ -153,11 +205,23 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
       else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }
     }
     for (const [key, thing] of Object.entries(bundle.things ?? {})) {
+      const actions = actionsOf(bundle, key, params, options.packages);
+      // A thing whose every action belongs to a package not installed (a counter's card reader) or to a choice not made
+      // (its cash till while it takes cards only) is not there.
+      if (!actions.length && Object.keys(thing.actions).length) continue;
       let label = fill(thing.label, params) || key;
       for (let n = 2; setup.things.some((other) => other.label === label); n += 1) label = fill(thing.label, params) + " " + n;
-      setup.things.push({ id: bundle.id + "/" + key, label, actions: actionsOf(bundle, key, params), ...(thing.at && { at: thing.at }) });
+      setup.things.push({ id: bundle.id + "/" + key, label, actions, ...(thing.at && { at: thing.at }) });
     }
     for (const recipe of networksOf(bundle, params)) if (!setup.networks.includes(recipe)) setup.networks.push(recipe);
+    if (bundle.wages) {
+      const sum = numberOf(bundle.wages.sum, params), hour = numberOf(bundle.wages.at, params);
+      staffed = true;
+      if (sum && sum > 0 && hour !== undefined && hour >= 0 && hour < 24) setup.wages = { sum: Math.round(sum), hour: Math.floor(hour) };
+    }
+    const till = numberOf(bundle.till, params);
+    if (till !== undefined) setup.till = Math.max(0, Math.round(till));
+    if (bundle.roles) setup.roles = bundle.roles;
     if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
     if (bundle.stop) setup.stop = true;
     const capacity = numberOf(bundle.capacity, params);

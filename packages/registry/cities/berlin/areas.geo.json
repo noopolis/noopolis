@@ -228,6 +228,18 @@
     },
     {
       "type": "Feature",
+      "id": "marienkirche",
+      "properties": {
+        "role": "landmark",
+        "name": "St. Marienkirche"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.40655, 52.52092]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "altes-museum",
       "properties": {
         "role": "landmark",
@@ -344,6 +356,30 @@
       "geometry": {
         "type": "Point",
         "coordinates": [13.412342, 52.5248]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "mossehaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Mossehaus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39630, 52.50863]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "leipziger-hochhaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Hochhaus Leipziger Straße"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39773, 52.51016]
       }
     }
   ]

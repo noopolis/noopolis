@@ -6,7 +6,8 @@ import type { Society } from "@noopolis/model";
 export type ProjectChange = (society: Society) => string | void;
 // redraw: the map and canvas draw what changed (a name, a face, a place, a tie), so they draw again. Without it the
 // world stays mounted and the live run carries on; the run takes the change on its next tick.
-export interface EditOptions { redraw?: boolean }
+// undo: the confirmation offers to put the project back as it was before the change.
+export interface EditOptions { redraw?: boolean; undo?: boolean }
 type Editor = (change: ProjectChange, options: EditOptions) => void;
 
 let editor: Editor | null = null;

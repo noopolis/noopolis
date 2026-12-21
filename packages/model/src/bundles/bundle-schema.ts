@@ -29,6 +29,7 @@ export const paramFieldSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("people"), label }),
   z.object({ type: z.literal("menu"), label, default: z.array(menuRowSchema) }),
   z.object({ type: z.literal("networks"), label, default: z.array(z.enum(NETWORK_RECIPES)) }),
+  z.object({ type: z.literal("choice"), label, default: z.string(), options: z.array(z.object({ value: z.string(), label })).min(2) }),
 ]);
 export type ParamField = z.infer<typeof paramFieldSchema>;
 
@@ -45,13 +46,38 @@ export const signSchema = z.union([z.string(), z.object({ text: label, at: z.str
 /** What an action gives: a goods label, or a full item. */
 export const givesSchema = z.union([z.string(), z.object({ label, kind: z.enum(ITEM_KINDS).optional(), use: z.string().optional() })]);
 
-/** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"); `takes`
- * is world time ("1m") before what it gives is ready. A name, needs or gives naming "{menu.item}" repeats per row. */
+/** Where money an action moves comes from: held cash, the actor's account (shown with `shows`), its debit card (the
+ * account) or its credit card (the credit line). */
+export const MONEY_SOURCES = ["cash", "account", "debit", "credit"] as const;
+/** Where it goes: held cash, the actor's account, its credit card's debt, the person the action names, or this place's till. */
+export const MONEY_TARGETS = ["cash", "account", "credit", "person", "place"] as const;
+export type MoneySource = (typeof MONEY_SOURCES)[number];
+export type MoneyTarget = (typeof MONEY_TARGETS)[number];
+
+/** Money an action moves (docs/banking.md): `sum` is a number, a "{param}", "{menu.price}" or "{amount}", the sum the
+ * agent names; `max` caps it. */
+export const moneyMoveSchema = z.object({ from: z.enum(MONEY_SOURCES), to: z.enum(MONEY_TARGETS), sum: z.union([z.number(), z.string()]), max: z.union([z.number(), z.string()]).optional() });
+
+/** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"), `shows`
+ * items are only shown ("debit card"); `takes` is world time ("1m") before what it gives is ready. `wears` puts a
+ * garment on (in its slot, replacing what was there) and `takesOff` takes one off (project/clothing.ts). A name, needs,
+ * gives or garment naming "{menu.item}" repeats per row of that param; a list param repeats per entry
+ * ("{garments.item}"). A name naming "{amount}" or "{person}" takes them from the agent ("withdraw 20"). `moves` moves
+ * money, and with `gives` the item comes in the same action; `tells` reads the actor's account back. An action naming a
+ * `package` runs only while that package is installed (a counter sells by card while Banking is), and one naming `when`
+ * only while each choice param it names holds one of the values listed (a counter's payment: card, cash or both). */
 export const actionSchema = z.object({
   who: z.enum(["staff", "anyone"]).optional(),
   takes: z.string().regex(/^\d+m$/).optional(),
   needs: z.string().optional(),
+  shows: z.string().optional(),
   gives: givesSchema.optional(),
+  moves: moneyMoveSchema.optional(),
+  tells: z.literal("balance").optional(),
+  wears: z.string().optional(),
+  takesOff: z.string().optional(),
+  package: z.string().optional(),
+  when: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });
@@ -75,11 +101,19 @@ export const bundleSchema = z.object({
   things: z.record(z.string(), thingSchema).optional(),
   networks: z.union([z.array(z.enum(NETWORK_RECIPES)), z.string()]).optional(),
   staff: z.string().optional(),
+  roles: z.object({ staff: label, visitor: label }).optional(),
   /** A transit stop: the city's bus and train lines board and let riders off for this place. */
   stop: z.boolean().optional(),
   capacity: numberish.optional(),
+  /** What this place's till (its owner's account) holds when a run starts. */
+  till: numberish.optional(),
+  /** Wages: each day at hour `at` (0 to 23) the till pays every staff member `sum`. Staff are the counter's, else the
+   * people who work here. */
+  wages: z.object({ sum: numberish, at: numberish }).optional(),
   /** Set when the world adds it by itself (every city vehicle carries the vehicle bundle): the editor does not offer it. */
   auto: z.string().optional(),
+  /** The simulation package that provides it ("banking"): offered and run only while that package is installed. */
+  package: z.string().optional(),
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 

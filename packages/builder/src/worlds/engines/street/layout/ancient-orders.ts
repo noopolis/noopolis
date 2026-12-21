@@ -2,10 +2,13 @@
 // Shared across ancient Mediterranean cities; callers pass all material colours through AncientLook.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { facing, landmarkFrame, lathe, type LandmarkFrame } from "./city-landmark-kit.ts";
+import type { AncientOrder } from "./ancient-order-type.ts";
+import { drawStyledColumn } from "./ancient-column-draw.ts";
+import { columnLook, noteColumn } from "./ancient-column-style.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
-export type AncientOrder = "tuscan" | "doric" | "ionic" | "corinthian";
+export type { AncientOrder } from "./ancient-order-type.ts";
 
 export interface AncientLook {
   wall: string;
@@ -34,6 +37,8 @@ export interface AncientPedimentOptions {
   acroteria?: boolean;
   eaveOverhang?: number;
   gableOverhang?: number;
+  /** Run the gable ridge along the footprint's shorter axis (for wide shallow pronaos porticoes like the Pantheon). */
+  ridgeAlongShort?: boolean;
 }
 
 const m2u = (metres: number): number => metres / CITY_UNIT;
@@ -43,7 +48,7 @@ export function subRect(f: LandmarkFrame, u0: number, u1: number, v0: number, v1
   return [f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)];
 }
 
-/** Tapered classical column with order-specific base and capital (8-sided lathe shaft, lean vertex count). */
+/** Tapered classical column with round 10-sided shaft, flared echinus/bell capital and abacus. */
 export function ancientColumn(
   m: CitySolids,
   x: number,
@@ -56,18 +61,20 @@ export function ancientColumn(
   capColor: Material = shaft,
   yaw = 0,
 ): void {
-  const hasBase = order !== "doric";
-  const baseH = hasBase ? Math.min(r * 0.85, h * 0.08) : 0;
+  noteColumn(order);
+  const look = columnLook(order);
+  if (look) return drawStyledColumn(m, x, y, z, r, h, order, look, shaft, capColor, yaw, CITY_UNIT);
   const capH = order === "corinthian" ? Math.min(r * 1.55, h * 0.14) : Math.min(r * 1.1, h * 0.11);
+  const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
   const topY = y + h;
   const neckY = topY - capH;
-  const profile: [number, number][] = hasBase
-    ? [[r * 1.24, y], [r * 0.96, y + baseH], [r * 0.82, neckY], [r * (order === "corinthian" ? 1.22 : 1.08), topY - capH * 0.32]]
-    : [[r, y], [r * 0.8, neckY], [r * 1.1, topY - capH * 0.4]];
-  lathe(m, x, z, profile, 6, shaft);
-  const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
-  const abW = order === "ionic" ? r * 2.45 : order === "corinthian" ? r * 2.4 : r * 2.2;
-  m.box(x, topY - abH, z, abW, abH, order === "ionic" ? r * 1.8 : abW, capColor, yaw);
+  const capTop = topY - abH;
+  const footR = order === "doric" ? r * 1.02 : r * 1.08;
+  const bellR = r * (order === "corinthian" ? 1.24 : order === "ionic" ? 1.1 : 1.12);
+  const profile: [number, number][] = [[footR, y], [r * 0.83, neckY], [bellR, capTop]];
+  lathe(m, x, z, profile, 10, shaft);
+  const abW = order === "ionic" ? r * 2.45 : order === "corinthian" ? r * 2.4 : r * 2.22;
+  m.box(x, capTop, z, abW, abH, order === "ionic" ? r * 1.82 : abW, capColor, yaw);
 }
 
 /** Evenly spaced row of freestanding classical columns from world point a to b. */
@@ -103,7 +110,16 @@ export function ancientPedimentRoof(
   rise: number,
   opts: AncientPedimentOptions,
 ): number {
-  const f = landmarkFrame(ring);
+  const raw = landmarkFrame(ring);
+  const f = opts.ridgeAlongShort
+    ? {
+      cx: raw.cx, cz: raw.cz,
+      u: raw.v, v: [-raw.u[0], -raw.u[1]] as Point2,
+      halfU: raw.halfV, halfV: raw.halfU,
+      yaw: raw.yaw + Math.PI / 2,
+      at: (u: number, v: number): Point2 => [raw.cx + raw.v[0] * u - raw.u[0] * v, raw.cz + raw.v[1] * u - raw.u[1] * v],
+    }
+    : raw;
   const eaveOver = opts.eaveOverhang ?? Math.min(m2u(0.75), f.halfV * 0.12);
   const gableOver = opts.gableOverhang ?? Math.min(m2u(0.6), f.halfU * 0.08);
   const recess = Math.min(m2u(0.65), f.halfU * 0.08);

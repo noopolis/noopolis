@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate, registryWorld } from "../catalog/index.ts";
+import { blankProject, projectFromTemplate, societyPresets, presets, placeTemplate } from "../catalog/index.ts";
 import { amsterdamAssembly, gridSociety } from "../cities/index.ts";
 import { teamFields, commonArea, tripSites, type Person, type Society } from "@noopolis/model";
 import { applyDailyRoutines, routineCandidates } from "../world/daily-routines.ts";
 import { projectFiles } from "../export/index.ts";
 import { sessionInput, type LiveStep } from "../live/index.ts";
 import { at, find, loadEngine, must, tripsOf } from "../world/world-test-support.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 const { createSession } = await loadEngine();
 const staff = (id: string, teamIds: string[]): Person => ({ id, name: id, teamIds, role: "Editor", tools: [], story: "", goal: "", instructions: "" });
@@ -27,6 +28,15 @@ test("an office member can walk from a desk to a separate shared area in the sam
   const arrival = ticks.flatMap(s => s.events).find(e => e.kind === "presence.arrived" && e.actor === "brass" && e.payload.place !== team);
   assert.ok(arrival, "the visitor reaches the actual common area");
   assert.ok(must(at(ticks, -1).sample.occupancy[team]).includes("coil"));
+});
+
+test("a stationary member stays at its post and gets no daily trips", () => {
+  const project: Society = blankProject("Counter", "team", "building"), team = must(project.rootGroupId);
+  const rig: Person = { ...staff("rig", [team]), stationary: true }, coil = staff("coil", [team]);
+  project.people.push(rig, coil);
+  assert.equal(applyDailyRoutines(project), 1);
+  assert.equal(rig.trips, undefined);
+  assert.equal(tripsOf(coil)[0].to, commonArea(team));
 });
 
 test("daily journeys respect household, school, enabled modes and existing itineraries", () => {
@@ -53,7 +63,7 @@ test("daily journeys respect household, school, enabled modes and existing itine
   const single: Society = blankProject("Solo desk", "team");
   single.people.push(staff("solo", [must(single.rootGroupId)]));
   assert.deepEqual(routineCandidates(single), []);
-  const handWritten: Society = registryWorld("organization/press-shift"), original = structuredClone(handWritten);
+  const handWritten: Society = pressShiftWorld(), original = structuredClone(handWritten);
   assert.equal(applyDailyRoutines(handWritten), 0);
   assert.deepEqual(handWritten, original);
 });

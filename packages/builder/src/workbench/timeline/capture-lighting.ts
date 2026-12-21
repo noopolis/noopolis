@@ -1,6 +1,6 @@
 // Headless landing capture hooks: override the lighting clock without advancing simulation time.
 import { useEffect } from "react";
-import { frameTransition, type LiveFrame } from "../../simulation/live/index.ts";
+import { frameTransition, type FrameSampler, type LiveFrame } from "../../simulation/live/index.ts";
 import { daylightLight, daylightPhase } from "@noopolis/model";
 
 export function captureMode(): boolean {
@@ -11,6 +11,13 @@ export function daylightAtMinute(minute: number): NonNullable<LiveFrame["dayligh
   const wrapped = ((minute % 1440) + 1440) % 1440;
   const light = Math.round(daylightLight(wrapped) * 1e6) / 1e6;
   return { minute: wrapped, light, phase: daylightPhase(wrapped, light) };
+}
+
+// The picture a paused capture draws when a step lands: the step's start, because the capture then paints its way
+// forward through it. Drawing the step's end first would run render time backwards on the next paint, and the sky
+// re-places every cloud when time runs backwards.
+export function settledFrame(frame: LiveFrame, sample: FrameSampler | false | null | undefined, holding: boolean): LiveFrame {
+  return holding && sample ? sample(0) : frame;
 }
 
 export function useCaptureFrames(

@@ -86,8 +86,8 @@
   border-radius: 5px;
   background: var(--map-wire-label-fill);
   color: var(--map-wire-label-ink);
-  font-size: var(--text-label);
-  font-weight: 550;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   padding: 2px 6px;
   gap: 4px;
   line-height: 1.2;
@@ -96,7 +96,7 @@
   text-overflow: ellipsis;
 }
 .wire-label span {
-  font: 14px/9px var(--sans);
+  font: var(--text-md)/9px var(--sans);
   opacity: 0.75;
 }
 .wire-label[data-direction="left"] {
@@ -149,9 +149,29 @@
   color: var(--map-on-ink);
 }
 .add-wrap {
-  top: 16px;
-  right: 20px;
+  top: var(--float-inset);
+  right: var(--float-inset);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
+/* The next useful addition, under Add to sim. */
+.next-addition {
+  display: grid;
+  gap: var(--space-2);
+  width: 240px;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-lg);
+}
+.next-addition p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); }
+.next-addition b { display: block; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.next-addition .button { justify-self: start; }
+/* While a group or agent is still being set up, the next step waits until it is added. */
+body:has(#inspector.is-draft) .next-addition { display: none; }
 .coral-action .icon {
   width: 15px;
   height: 15px;
@@ -179,24 +199,40 @@
   gap: 0;
 }
 .canvas-tools [data-zoom] {
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
   min-width: 40px;
   padding: 0;
   color: var(--map-canvas-tools-ink);
 }
 .gesture-hint {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   gap: 7px;
   color: var(--faint);
   background: var(--map-gesture-hint-fill);
   padding: 2px 4px;
 }
+/* The first step of an empty project: a solid card, so it reads over any city. */
 .empty-canvas {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  width: 80%;
+  width: min(80%, 440px);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-lg);
+}
+/* Over a drawn world (clouds, roofs, water) the first step sits on its own glass card, so it always reads. */
+.map-stage > .empty-canvas:not(.next-step) {
+  width: min(460px, calc(100% - 32px));
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: 0 12px 32px var(--shadow-md);
 }
 .empty-canvas > i,
 .empty-state > .icon {
@@ -208,7 +244,7 @@
 }
 .empty-canvas h2,
 .empty-state h2 {
-  font-size: 20px;
+  font-size: var(--text-xl);
   letter-spacing: -0.035em;
   margin: 7px 0;
 }
@@ -218,8 +254,8 @@
   margin: 6px 0 14px;
 }
 .canvas-heading {
-  font-size: clamp(22px, 2vw, 30px);
-  font-weight: 580;
+  font-size: var(--text-display);
+  font-weight: var(--weight-medium);
   letter-spacing: -0.05em;
   line-height: 1.12;
 }
@@ -237,4 +273,28 @@
 }
 .group-add:hover {
   background: var(--map-group-add-fill);
+}
+/* Once the first group is placed, the next step waits under the world instead of over it. */
+.empty-canvas.next-step {
+  top: auto;
+  bottom: var(--space-10);
+  transform: translateX(-50%);
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+.empty-canvas.next-step p { margin: 0; color: var(--text-strong); }
+.empty-canvas .button + .button { margin-left: var(--space-2); }
+/* The last picture of a world drawn again after an edit, held until the new one draws. */
+.world-held { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.world-held-picture { display: block; width: 100%; height: 100%; }
+.world-held-mark {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  padding: var(--space-1) var(--space-3); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-pill);
+  background: var(--surface-panel); color: var(--text-muted); font-size: var(--text-sm);
 }

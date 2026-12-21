@@ -1,5 +1,6 @@
 import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model-schema.ts";
 import { connection } from "./access.ts";
+import { validMindParts } from "./inner-mind.ts";
 import { checkWorldAxes } from "../world/districts.ts";
 import { readPublicTransport } from "./public-transport.ts";
 import { readLocalTravelModes } from "./world-transport-modes.ts";
@@ -9,7 +10,10 @@ import { societySchema, type Society } from "./schema.ts";
 import { checkCivics } from "../civics/civics-rules.ts";
 import { validatePopulation } from "../population/validate.ts";
 import { migrateNetworks } from "../bundles/bundle-migration.ts";
+import { dynamicsIssues, sceneDynamicsSchema } from "./scene-dynamics.ts";
 import { settleBodies } from "./agent-body.ts";
+import { bodyLook, isBodyLookId } from "../skins/body-looks.ts";
+import { cameraProblems, cameraServiceSchema } from "./cameras.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -69,6 +73,10 @@ export function validateSociety(input: unknown): Society {
   const key = (v: unknown): v is string => str(v) && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
   if (!s || !list(s.teams) || !list(s.people) || !list(s.relations) || !str(s.description)) fail();
   if (s.liveWeather !== undefined) normalizeForecast(s.liveWeather);
+  if (s.cameras !== undefined) {
+    const parsed = cameraServiceSchema.safeParse(s.cameras);
+    if (!parsed.success || cameraProblems(s).length) fail();
+  }
   if (s.liveDecisions !== undefined && (!Array.isArray(s.liveDecisions) || s.liveDecisions.length > 10000)) fail();
   if (s.liveSession !== undefined) {
     const session: Loose = s.liveSession;
@@ -120,11 +128,18 @@ export function validateSociety(input: unknown): Society {
         fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
+  if (s.dynamics !== undefined) {
+    s.dynamics = sceneDynamicsSchema.parse(s.dynamics);
+    const problems = dynamicsIssues(s.dynamics, s.liveSession, [...teamIds, ...(s.outdoorPlaces ?? []).map(p => p.id)], [...ids].filter((id): id is string => typeof id === "string"));
+    if (problems.length) throw Error(problems.map(i => i.path + " " + i.message + " " + i.fix).join("\n"));
+  }
   checkWorldAxes(s, nodes);
   if (s.cityLandscape !== undefined && !["park", "canal"].includes(s.cityLandscape)) fail();
   for (const t of s.teams) {
     if (t.cityDistrict !== undefined && (!teamIds.has(t.cityDistrict) || t.cityDistrict === t.id)) fail();
     if (t.buildingUse !== undefined && (!str(t.buildingUse) || !Object.hasOwn(BUILDING_USES, t.buildingUse))) fail();
+    if (t.mapAt !== undefined && (!Array.isArray(t.mapAt) || t.mapAt.length !== 2 ||
+      !Number.isFinite(t.mapAt[0]) || Math.abs(t.mapAt[0]) > 90 || !Number.isFinite(t.mapAt[1]) || Math.abs(t.mapAt[1]) > 180)) fail();
   }
   if (s.projectType !== undefined && !["society", "organization", "team"].includes(s.projectType)) fail();
   if (s.projectType === "team" || s.projectType === "organization") {
@@ -157,10 +172,12 @@ export function validateSociety(input: unknown): Society {
     }
   }
   for (const p of s.people) {
-    if (p.householdRole !== undefined && !["adult", "child"].includes(p.householdRole)) fail();
+    if (p.householdRole !== undefined && !["adult", "teen", "child"].includes(p.householdRole)) fail();
     const mind: unknown = p.mind;
     if (mind !== undefined && (!mind || typeof mind !== "object" || Array.isArray(mind) ||
-        Object.keys(mind).some((k) => !["body", "rules", "voice"].includes(k)) ||
+        Object.keys(mind).some((k) => !["body", "rules", "voice", "parts", "model"].includes(k)) ||
+        (p.mind?.parts !== undefined && !validMindParts(p.mind.parts)) ||
+        (p.mind?.model !== undefined && (!str(p.mind.model) || p.mind.model.length > 240)) ||
         (p.mind?.body !== undefined && !["mechanical", "llm"].includes(p.mind.body)) ||
         (p.mind?.rules !== undefined && !["deterministic", "stochastic"].includes(p.mind.rules)) ||
         (p.mind?.voice !== undefined && typeof p.mind.voice !== "boolean"))) fail();
@@ -220,6 +237,22 @@ export function validateSociety(input: unknown): Society {
   migrateNetworks(s);
   if (!societySchema.safeParse(s).success) fail();
   settleBodies(s);
+  if (s.sceneRenderer === "pompeii" || s.worldLayout === "pompeii") {
+    const isRobotLook = (look: string): boolean => look === "robots" || (isBodyLookId(look) && bodyLook(look).family === "robots");
+    const mix = s.bodyLooks?.mix;
+    if (!mix || mix.some((entry) => isRobotLook(entry.look))) {
+      const kept = (mix ?? []).filter((entry) => entry.share > 0 && !isRobotLook(entry.look));
+      const total = kept.reduce((sum, entry) => sum + entry.share, 0);
+      s.bodyLooks = {
+        mix: total > 0
+          ? kept.map((entry) => ({ look: entry.look, share: kept.length === 1 ? 1 : Number((entry.share / total).toFixed(4)) }))
+          : [{ look: "people", share: 1 }],
+      };
+    }
+    for (const p of s.people) {
+      if (p.bodyLook && isRobotLook(p.bodyLook)) delete p.bodyLook;
+    }
+  }
   return s;
 }
 

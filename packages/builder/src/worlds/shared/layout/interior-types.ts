@@ -27,12 +27,19 @@ export interface InteriorSeat {
   seated?: boolean;
   seatTop?: number;
   station?: string | undefined;
+  // What the person does here (writing, editing), shown under their name while they sit at it.
+  doing?: string | undefined;
   child?: boolean | undefined;
+  // The way the robot faces, where not toward the door side (+z).
+  heading?: number | undefined;
 }
 export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3 }
 
+// Dimensions travel with the pillow through every floor projection. Offset is across the mattress.
+export interface BedCover { edge: number; id: string; width: number; offset: number; length: number; height: number; color?: string }
 // A bed's sleeper in the local floor, with the room it has around its pillow.
 export interface Bed {
+  cover: BedCover;
   id: string;
   at: Point3;
   heading: number;
@@ -41,7 +48,7 @@ export interface Bed {
   headroom: number;
   footroom: number;
 }
-export interface PlacedBed { id: string; at: Point3; heading: number; scale: number }
+export interface PlacedBed { cover: BedCover; id: string; at: Point3; heading: number; scale: number }
 
 export interface BedRoom { people: readonly Person[]; sleepers?: readonly Person[] | undefined; child?: boolean | undefined }
 // A room of a house, school or office floor plan; bedrooms may keep their own sleepers. A building layout's
@@ -52,6 +59,8 @@ export interface PlanRoom {
   people: Person[];
   child?: boolean | undefined;
   sleepers?: Person[] | undefined;
+  // A back room only its staff use (a bakehouse, a stockroom): visitors are shown into the other rooms.
+  staffOnly?: boolean | undefined;
   // Its share of a footprint floor's area: by default one, and a quarter more for each person.
   share?: number | undefined;
   // A small room (a WC, a shower room) carved from the hall-side corner of the next room on its floor, with a door of
@@ -75,6 +84,13 @@ export interface InteriorFinish {
   // Wall tiles behind a kitchen's counter and in wet rooms, and the timber of beams and trusses.
   tiles?: string | undefined;
   beams?: string | undefined;
+  // What a city's homes keep that others do not: a bidet by the toilet, a gas water heater (calefón) in the kitchen,
+  // the glazed tiles of a tall tiled stove in the front room (a Berlin Altbau's Kachelofen) and the veneer of a wall
+  // unit along the living room's side wall (a Plattenbau's Schrankwand).
+  bidet?: boolean | undefined;
+  calefon?: boolean | undefined;
+  stove?: string | undefined;
+  wallUnit?: string | undefined;
 }
 
 export interface PlanLabel { name: string; at: Point3 }
@@ -84,6 +100,7 @@ export interface Shell { width: number; depth: number; height: number; base: num
 // What the interior builders read from a street building.
 export interface InteriorPlace {
   id: string;
+  name?: string | undefined;
   kind: string;
   use: string;
   cityArchitecture?: string | undefined;

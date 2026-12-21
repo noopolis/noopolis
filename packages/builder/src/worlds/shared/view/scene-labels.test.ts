@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import { HEAD_GAP_PX } from "./person-tags.ts";
+import { placeLabel, type Occupied } from "./scene-labels.ts";
+
+// A label as placeLabel reads it: its size, whether it shows, its class names and where it was moved to.
+function tag(w: number, h: number): HTMLElement {
+  const el = { offsetWidth: w, offsetHeight: h, hidden: true, textContent: "Mara", style: { transform: "" }, classList: { contains: () => false } };
+  return el as unknown as HTMLElement;
+}
+const at = (el: HTMLElement): [number, number] => {
+  const [, x = "NaN", y = "NaN"] = /translate\((-?[\d.]+)px,(-?[\d.]+)px\)/.exec(el.style.transform) ?? [];
+  return [Number(x), Number(y)];
+};
+const view = { w: 800, h: 600 };
+
+it("a name over a head is centred on it, its bottom a fixed gap above the top of the head", () => {
+  const el = tag(60, 20);
+  placeLabel(el, { x: 300, y: 250 }, view, [], { person: true, head: true });
+  const [x, y] = at(el);
+  expect(el.hidden).toBe(false);
+  expect(x + 60 / 2).toBe(300);
+  expect(y + 20 + HEAD_GAP_PX).toBe(250);
+});
+
+it("a name whose spot is taken rises straight up, still centred, and never steps beside the head", () => {
+  const first = tag(60, 20), second = tag(60, 20), taken: Occupied[] = [];
+  placeLabel(first, { x: 300, y: 250 }, view, taken, { person: true, head: true });
+  placeLabel(second, { x: 302, y: 252 }, view, taken, { person: true, head: true });
+  const [x, y] = at(second);
+  expect(second.hidden).toBe(false);
+  expect(x + 30).toBe(302);
+  expect(y).toBeLessThan(at(first)[1]);
+});

@@ -1,25 +1,33 @@
 // The live dock's self-contained hooks: the session input compiled on a worker, an engine worker warmed ahead
-// of it, edit and capture events that pause or step playback, page visibility and the playback speed.
+// of it, edit and capture events that pause or step playback, page visibility and the playback speed. A session
+// that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker } from "../../simulation/live/index.ts";
-import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
+import { compileSession, loadEngine, openWorldWorker, recordedInput, type LiveFrame } from "../../simulation/live/index.ts";
+import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
-import { hasSession, replyOf, type PreparedInput } from "./live-log.ts";
+import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed } from "./live-speed.ts";
+
+/** Whether a frame from a composed run is one the world draws. */
+export const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
+export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
-// without it (`crowdLater`) and reads as compiling until the whole session is in.
+// without it (`crowdLater`) and reads as compiling until the whole session is in. A world that receives another's
+// weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
 export function usePreparedSession(world: Society, revision: number): { prepared: PreparedInput | null; compiling: boolean } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
-  const played = React.useRef<string | null>(null);
+  const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
   React.useEffect(() => {
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
     const early = played.current === world.id ? undefined : (input: PreparedInput): void => { if (open) setPrepared(input); };
-    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => {
+    // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
+    const starts = played.current === world.id;
+    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
       if (!open) return;
       played.current = world.id;
       setPrepared(input);
@@ -27,68 +35,14 @@ export function usePreparedSession(world: Society, revision: number): { prepared
       done();
     });
     return () => { open = false; done(); };
-  }, [world, revision]);
+  }, [world, revision, link]);
   return { prepared, compiling };
 }
 
-// The whole session taking over from one played without its crowd: it opens on its own worker and steps to `tick`
-// at full fidelity, the same state as playing it from the start, then hands `ready` its worker and that frame.
-function openAt(input: NonNullable<PreparedInput["input"]>, tick: number, ready: (worker: Worker, frame: MessageEvent) => void, failed: () => void): Worker {
-  const next = openWorldWorker();
-  next.onmessage = (event: MessageEvent) => {
-    const data = replyOf(event);
-    if (data.type === "error") failed();
-    else if (data.type === "frame" && data.sought) ready(next, event);
-  };
-  next.onerror = (event) => { event.preventDefault(); failed(); };
-  next.postMessage({ type: "open", input });
-  next.postMessage({ type: "seek", tick, fidelity: "full" });
-  return next;
-}
-
-export interface CrowdHandover {
-  /** The tick the early session waits at while the whole one steps there. */
-  holdAt: number | null;
-  /** Whether the session still waits for its crowd. */
-  busy: boolean;
-  /** The early worker the whole session takes over from, or null; call once per prepared session. */
-  take(sameProject: boolean): Worker | null;
-  /** Keeps an early session's worker for the next session to take over, ending it when none does by the next task. */
-  keep(engine: Worker): void;
-  /** Opens the whole session at `tick` while `early` waits there, then ends `early` and hands over to `ready`. */
-  open(early: Worker, input: NonNullable<PreparedInput["input"]>, tick: number, ready: (worker: Worker, frame: MessageEvent) => void): Worker;
-}
-
-// A session played without its crowd keeps its worker until the whole one takes over at `holdAt`, where it waits.
-export function useCrowdHandover(prepared: PreparedInput | null): CrowdHandover {
-  const handing = React.useRef<Worker | null>(null), crowdLater = React.useRef(false), [holdAt, setHoldAt] = React.useState<number | null>(null);
-  return {
-    holdAt,
-    busy: holdAt !== null || (crowdLater.current && !!prepared && !prepared.crowdLater),
-    take(sameProject) {
-      const early = handing.current;
-      handing.current = null;
-      setHoldAt(null);
-      const upgrade = crowdLater.current && !prepared?.crowdLater && sameProject ? early : null;
-      if (!upgrade) early?.terminate();
-      crowdLater.current = !!prepared?.crowdLater;
-      return upgrade;
-    },
-    keep(engine) {
-      handing.current = engine;
-      setTimeout(() => { if (handing.current === engine) { engine.terminate(); handing.current = null; } });
-    },
-    open(early, input, tick, ready) {
-      setHoldAt(tick);
-      const next = openAt(input, tick, (opened, frame) => { early.terminate(); setHoldAt(null); ready(opened, frame); }, () => { next.terminate(); setHoldAt(null); });
-      return next;
-    },
-  };
-}
-
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main
-// thread compiles the input; the session then opens on that worker.
-export function useWarmWorker(project: Society, worker: React.RefObject<Worker | null>): React.MutableRefObject<Worker | null> {
+// thread compiles the input; the session then opens on that worker. Once a session (`spare`, its key) plays with
+// nothing catching up, a worker warms for the next one to catch up on, so an edit starts no engine beside the clock.
+export function useWarmWorker(project: Society, worker: React.RefObject<Worker | null>, spare: string | null): React.MutableRefObject<Worker | null> {
   const warm = React.useRef<Worker | null>(null);
   React.useEffect(() => {
     let open = true;
@@ -98,6 +52,11 @@ export function useWarmWorker(project: Society, worker: React.RefObject<Worker |
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
+  React.useEffect(() => {
+    if (spare === null) return;
+    const later = setTimeout(() => { warm.current ??= openWorldWorker(); }, 2000);
+    return () => clearTimeout(later);
+  }, [spare]);
   return warm;
 }
 
@@ -138,18 +97,110 @@ export function usePageVisible(): boolean {
   return visible;
 }
 
-// The session's default speed until the viewer picks one.
+const preference = (project: string, key: string): string | null => {
+  try { return localStorage.getItem("noopolis.playback." + key + "." + project); } catch { return null; }
+};
+function storePreference(project: string, key: string, value: string): void {
+  try { localStorage.setItem("noopolis.playback." + key + "." + project, value); } catch { /* private browsing */ }
+}
+
+/** Jumps the live clock ahead to the minute of the day a real city's tour film asks for (`noopolis:tour-seek`,
+ *  city-film.ts), never back into the recorded past. */
+export function useTourSeek(seek: React.MutableRefObject<(minute: number, ahead: boolean) => void>): void {
+  React.useEffect(() => {
+    const jump = (event: Event): void => {
+      const minute: unknown = event instanceof CustomEvent ? (event.detail as { minute?: unknown } | null)?.minute : undefined;
+      if (typeof minute === "number" && Number.isFinite(minute)) seek.current(minute, true);
+    };
+    window.addEventListener("noopolis:tour-seek", jump);
+    return () => window.removeEventListener("noopolis:tour-seek", jump);
+  }, []);
+}
+
+/** The pace a real city's tour asks the clock for while it plays (`noopolis:tour-pace`, city-director.ts), or none. */
+export function tourPace(event: Event): number | undefined {
+  const speed: unknown = event instanceof CustomEvent ? (event.detail as { speed?: unknown } | null)?.speed : undefined;
+  return typeof speed === "number" && speed > 0 ? speed : undefined;
+}
+
+// The session's default speed until the viewer picks one. While a city tour plays the clock keeps the tour's pace, so
+// what its shots show stays in them; when it stops the viewer's speed returns, and a speed the viewer picks wins.
 export function usePlaybackSpeed(project: Society, input: PreparedInput["input"] | undefined): [number, (next: number) => void] {
-  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed(project));
-  const speedOverridden = React.useRef(false);
+  const [speed, setSpeedState] = React.useState(() => Number(preference(project.id, "speed")) || defaultPlaybackSpeed(project));
+  const [pace, setPace] = React.useState<number | undefined>(undefined);
+  const speedOverridden = React.useRef(!!preference(project.id, "speed"));
   const setSpeed = (next: number): void => {
+    storePreference(project.id, "speed", String(next));
     speedOverridden.current = true;
     setSpeedState(next);
+    setPace(undefined);
   };
   React.useEffect(() => {
     if (!speedOverridden.current && input) {
       setSpeedState(defaultPlaybackSpeed(project, input));
     }
   }, [project, input]);
-  return [speed, setSpeed];
+  React.useEffect(() => {
+    const paced = (event: Event): void => setPace(tourPace(event));
+    window.addEventListener("noopolis:tour-pace", paced);
+    return () => window.removeEventListener("noopolis:tour-pace", paced);
+  }, []);
+  return [pace ?? speed, setSpeed];
+}
+
+/**
+ * Whether a frame starts the sky again: a seek the viewer asked for, a restart or a step back in time. The frame a
+ * session handed over after an edit stands at the same moment, so its clouds go on where they were.
+ */
+export const startsSky = (frame: { tick: number; sought?: boolean | undefined }, previousTick: number, handedOver: boolean): boolean =>
+  (!!frame.sought && !handedOver) || frame.tick === 0 || frame.tick < previousTick;
+
+// Projects the viewer paused in this page. Leaving the world for another view and coming back keeps them paused.
+const pausedProjects = new Set<string>();
+export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && preference(projectId, "paused") !== "true" && !pausedProjects.has(projectId);
+/** Whether a world plays as it opens: only once someone lives in it. An empty city waits, so its clock does not run
+ *  while the first home is placed and the first Play is the user's. */
+export const playsOnOpen = (people: number): boolean => people > 0;
+export function rememberRunning(projectId: string, running: boolean): void {
+  storePreference(projectId, "paused", String(!running));
+  if (running) pausedProjects.delete(projectId);
+  else pausedProjects.add(projectId);
+}
+export function useRememberedRunning(projectId: string, autoplay: () => boolean): [boolean, React.Dispatch<React.SetStateAction<boolean>>] {
+  const [running, setRunning] = React.useState(() => startsRunning(projectId, autoplay()));
+  React.useEffect(() => rememberRunning(projectId, running), [projectId, running]);
+  return [running, setRunning];
+}
+
+interface RunDownloadParts {
+  prepared: PreparedInput | null;
+  tick: number;
+  /** Read when the download starts, as the refs they live in change without a render. */
+  edits(): Parameters<typeof startSessionRecording>[2];
+  worker: React.RefObject<Worker | null>;
+  recorder: React.MutableRefObject<Pick<Worker, "terminate"> | null>;
+  recording: boolean;
+  setRecording(next: boolean): void;
+  setError(message: string): void;
+}
+
+/** Starts the run download (`<project>-run.zip`) and offers it to the page (the Export sheet) once a tick is recorded. */
+export function useRunDownload(projectId: string, parts: RunDownloadParts): () => void {
+  const latest = React.useRef(parts);
+  latest.current = parts;
+  const start = React.useCallback((): void => {
+    const { prepared, tick, edits, worker, recorder, setRecording, setError } = latest.current;
+    if (recorder.current || prepared?.crowdLater) return;
+    setRecording(true);
+    recorder.current = startSessionRecording(projectId, prepared?.input && recordedInput(prepared.input, tick + 1), edits(), setError, () => {
+      recorder.current = null;
+      setRecording(false);
+    }, () => mindRunFiles(projectId), worker.current);
+  }, [projectId]);
+  const available = parts.tick > 0 && !!parts.prepared?.input && !parts.prepared.crowdLater;
+  React.useEffect(() => {
+    offerRunDownload(available ? { projectId, ticks: parts.tick, recording: parts.recording, start } : null);
+  }, [projectId, available, parts.tick, parts.recording, start]);
+  React.useEffect(() => () => offerRunDownload(null), []);
+  return start;
 }

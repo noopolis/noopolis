@@ -1,0 +1,182 @@
+import { CITY_UNIT } from "@noopolis/model";
+import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
+import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
+import { materialRgb, type CityMesh } from "./city-mesh.ts";
+import { riderSpan } from "./cabin-riders.ts";
+import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
+import type { SceneLighting } from "./scene-frame.ts";
+import { qualityProfile } from "./quality.ts";
+import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
+import type { FleetState } from "./traffic-models.ts";
+import { seatedRobotMesh } from "./robot-stand-in.ts";
+import { personalSaddles } from "./personal-vehicle-models.ts";
+import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
+import { vehicleSeatWorld } from "./vehicle-interiors.ts";
+import { vehicleOccupants } from "./vehicle-occupants.ts";
+
+const aliases: Record<string, string> = {
+  "yellow-tram": "bvg-flexity", tram: "gvb-15g", train: "ns-sng", "metro-small": "bvg-hk", "metro-large": "bvg-ik",
+  boat: "sloep",
+};
+const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
+  "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
+const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
+
+function roadPart(model: string, state: FleetState): FleetPart | undefined {
+  const { road, pose } = state;
+  if (pose.response) return { name: pose.response.model, section: "body", unit: MODEL_PER_METRE };
+  if (model === "cart" || model === "carriage" || model === "ox-wagon") {
+    const long = model === "ox-wagon" && (pose.mode === "rail" || pose.mode === "train");
+    return { name: long ? "ox-long" : model, section: "body", unit: MODEL_PER_METRE };
+  }
+  if (pose.streetVariant) return { name: pose.streetVariant, section: "body", unit: MODEL_PER_METRE };
+  const name = model === "car" ? road?.carForm ?? "sedan" : model === "van" ? road?.van.cabOver ? "cab-over" : "van"
+    : model === "taxi" ? road?.taxi.tall ? "tall-taxi" : "taxi" : model === "bus" && road?.bus?.form === "colectivo"
+      ? "colectivo" : aliases[model] ?? model;
+  const cab = coaches.has(name);
+  if (!cab && !small.has(name) && model !== "car" && model !== "van" && model !== "taxi") return undefined;
+  return { name, section: cab ? "cab" : "body", unit: model === "ferry" ? 1/CITY_UNIT : MODEL_PER_METRE,
+    open: !!pose.waiting && !!pose.stop };
+}
+
+const colour = (hex: string): number => parseInt(hex.slice(1),16);
+
+// All-round lenses. Rear-only blue lamps in New York are outside this model.
+// See the emergency fleet table in the Blender guide for the local rules.
+const blue = { on: 0x419aff, off: 0x163872, spill: [.09,.39,1] };
+const red = { on: 0xff3828, off: 0x731a24, spill: [1,.075,.035] };
+const green = { on: 0x32ff85, off: 0x12633b, spill: [.045,1,.22] };
+
+function lens(model: string) {
+  switch (model) {
+    case "buenos-aires-ambulance": return green;
+    case "new-york-police": case "new-york-ambulance":
+    case "tokyo-police": case "tokyo-ambulance":
+    case "doral-ambulance": return red;
+    default: return blue;
+  }
+}
+
+function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
+  if (!state || state.index !== undefined) return { ink: item.ink };
+  const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
+  const response = state.pose.response, bar = response && lens(response.model);
+  const taxi = part.name === "taxi" || part.name === "tall-taxi";
+  return {
+    ink: taxi ? materialRgb(road.taxi.body) : van ? materialRgb(road.van.main) : item.ink,
+    palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === -1 ? 0xffae19 : 0x8c5621,
+      state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
+      colour(road.taxi.sign), bar ? response?.flash === "port" ? bar.on : bar.off : 0,
+      bar ? response?.flash === "starboard" ? bar.on : bar.off : 0, 0],
+  };
+}
+
+// Measure a shared rider once. Fit around the seat contact, so changing size
+// keeps the thighs on the cushion and clears the ceiling, even in a hat.
+function fitRider(mesh: CityMesh, scale: number, above: number, below: number): number {
+  const extent = riderSpan(mesh);
+  return Math.min(1 / MODEL_PER_METRE, above / Math.max(.01,extent[1]*scale-robotSeatHeight),
+    below / Math.max(.01,robotSeatHeight-extent[0]*scale));
+}
+
+function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset: VehicleAsset): SeatedRider[] {
+  const { index = 0, count = 1, pose, looks } = state;
+  const seats = asset.seats, driven = ["drive","taxi","van","car"].includes(String(pose.mode));
+  const occupants = vehicleOccupants(driven ? "car" : "bus", pose, seats.length * count);
+  const scale = item.scale * part.unit, heading = item.heading ?? 0;
+  const riders: SeatedRider[] = [];
+  for (let slot = 0; slot < seats.length; slot++) {
+    const id = occupants[slot*count+index];
+    if (!id) break;
+    const [along, level, cross, ceiling = Infinity, floor = -Infinity] = seats[slot]!;
+    const hardware = robotHardware(id), look = lookModel(looks?.(id) ?? "person", id, "seated", false, undefined, looks?.profile?.(id));
+    const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
+    const size = fitRider(fallbackMesh, look ? restingSize(look,1) : 1, ceiling-level-.02, level-floor);
+    const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1,item.turn[1] ?? 0], scale,
+      { x: along, y: level, z: cross, scale: size, posture: "seated" });
+    riders.push({ id, hardware, at, heading, posture: "seated", idle: true,
+      scale: look ? restingSize(look, scale*size) : scale*size,
+      ink: look?.ink ?? materialRgb(robotEnamel(hardware)), fallbackMesh,
+      ...(look && { look }) });
+  }
+  return riders;
+}
+
+interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
+
+function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
+  const asset = vehicleAsset(part, near);
+  if (!asset) return item;
+  const state = item.fleet;
+  const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
+    canopy: asset.glass ? { mesh: asset.glass, alpha: .39 } : undefined,
+    riders: state && asset.seats.length ? passengers(item, state, part, asset) : undefined };
+  if (asset.wheels) {
+    drawn.travel ??= 0;
+    drawn.rig ??= [0,0,0,0,0];
+  }
+  if (item.body?.carrierMesh && item.body.at) {
+    const { look, hardware, at } = item.body;
+    drawn.body = undefined;
+    drawn.riders = [{ ...item.body, at, id: item.body.id ?? item.id ?? "", scale: item.scale*(look?.scale ?? 1),
+      ink: look?.ink ?? item.ink, fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware) }];
+  }
+  if (part.name === "bakfiets-family" && drawn.riders && item.body?.carrierMesh) {
+    // Two seated children are visual passengers, never extra simulation agents.
+    const children = [-1, 1].map((side): SeatedRider => {
+      const id = item.id + "/child/" + side, hardware = robotHardware(id);
+      const look = lookModel("person", id, "seated", true);
+      const size = .96;
+      const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1,item.turn[1] ?? 0], item.scale * part.unit,
+        { x: .414, y: .664, z: side * .14, scale: size, posture: "seated" });
+      return { id, hardware, at, heading: item.heading ?? 0, posture: "seated", idle: true,
+        scale: item.scale * part.unit * size * (look?.scale ?? 1),
+        ink: look?.ink ?? materialRgb(robotEnamel(hardware)), fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware),
+        ...(look && { look }) };
+    });
+    drawn.riders = [...drawn.riders, ...children];
+  }
+  return drawn;
+}
+
+export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting): readonly BodyTraffic[] | undefined {
+  if (!traffic?.length) return traffic;
+  const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
+  let first = Infinity, second = Infinity;
+  let changed: BodyTraffic[] | undefined;
+  for (let index = 0; index < traffic.length; index++) {
+    const item = traffic[index]!;
+    const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
+    if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
+    const eye = camera.perspective;
+    const depth = eye ? Math.max(eye.near, -camera.project(item.at).depth) : 0;
+    const pixels = (eye ? eye.focal / depth : camera.scale) * part.unit * item.scale;
+    // Reuse visibility and projection. Normally a single unit responds, but in
+    // lockdown two may be on calls at once. No extra pass over the street.
+    if (lighting && lighting.glow > 0 && item.fleet?.pose.response?.flash) {
+      const point = !eye && camera.project(item.at);
+      const rank = point ? Math.hypot(point.x-camera.w/2,point.y-camera.h/2) : depth;
+      if (rank < second) {
+        const lights = lighting.beacons ??= new Float32Array(16);
+        const slot = rank < first ? 0 : 8;
+        if (!slot) {
+          lights.copyWithin(8,0,8);
+          second = first;
+          first = rank;
+        } else second = rank;
+        const medical = part.name.endsWith("-ambulance"), metre = part.unit * item.scale;
+        const along = (medical ? 1.22 : .04) * metre;
+        lights[slot] = item.at[0]! + along * item.turn[0]!;
+        lights[slot+1] = item.at[1]! + (medical ? 2.6 : 1.69) * metre;
+        lights[slot+2] = item.at[2]! + along * item.turn[1]!;
+        lights[slot+3] = 1 / (11*metre)**2;
+        lights.set(lens(part.name).spill,slot+4);
+      }
+    }
+    const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
+    if (drawn === item) continue;
+    changed ??= traffic.slice();
+    changed[index] = drawn;
+  }
+  return changed ?? traffic;
+}

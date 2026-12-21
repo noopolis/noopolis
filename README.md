@@ -1,53 +1,53 @@
 # Noopolis
 
-Noopolis is a visual builder for agent societies, organizations and teams
-with Spawnfile and Simfile. It runs in the browser, opens local folders
-through the `noopolis` command and ships its presets as npm packages.
+Build a society, organization or team in your browser. Open a city, follow
+its residents through the day and see how a change affects their routines.
+Export the design, agent instructions and simulation as Spawnfile and Simfile
+projects.
+
+## Start the Builder
+
+Use the Node.js version in `.nvmrc` and the pnpm version in `package.json`.
+From the repository root, run these commands.
 
 ```sh
-npx noopolis create society amsterdam ./amsterdam
-npx noopolis ./amsterdam
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
 ```
+
+Open the address Vite prints. Choose **New simulation**, then **Society**.
+Select **Pompeii**, choose **Review setup** and then **Open sample**.
+Use **Find** to visit a person or place. Open **My projects** to go back.
+
+The browser keeps projects in local storage. Export a copy before clearing
+site data or moving to a different device. For file-based saves, see the
+[folder launcher](#folder-launcher).
 
 ## Repository
 
-This is a pnpm workspace. With Node.js 22.18 or later and pnpm (the version in
-`packageManager`, for example through `corepack enable`):
-
-```sh
-pnpm install
-pnpm verify
-```
-
 | Path | Package | Role |
 |---|---|---|
-| `packages/builder/` | `@noopolis/builder` | The web app and its static build |
-| `packages/noopolis/` | `noopolis` | CLI: folder launcher, `create`, exported harness files |
-| `packages/registry/` | `@noopolis/registry` and `@noopolis/{society,org,team,skin}-*` | One package per Library preset |
-| `website/` | `@noopolis/website` | Static Astro site: builder at `/`, `/docs`, `/blog` |
-| `scripts/` | | Registry generator and `pnpm verify` |
+| `packages/builder/` | `@noopolis/builder` | Browser editor and the static build |
+| `packages/model/` | `@noopolis/model` | Project format, validation and export |
+| `packages/ui/` | `@noopolis/ui` | Design tokens and shared controls |
+| `packages/noopolis/` | `noopolis` | Local folder launcher and command-line tools |
+| `packages/registry/` | `@noopolis/registry` | Library presets, city maps and source credits |
+| `website/` | `@noopolis/website` | Static website, Builder, docs and blog |
+| `scripts/` | | Registry generator and verification |
 
-`pnpm verify` builds everything, checks the dependency rules, lints, type-checks
-and runs the tests; CI runs exactly that. `pnpm verify:fast` checks only the
-files changed on the branch. `pnpm test:browser` adds the headless Chrome tests
-and the golden render snapshots. The website output in `website/dist` is fully
+`pnpm test:focus` runs the closest quick checks for your edits.
+`pnpm verify:fast` checks types, lints changed files and follows imports in the fast tier.
+Pull requests run types and the fast tier. Nightly verification builds once and runs
+the full suite once with headless Chrome and golden snapshots enabled.
+The website output in `website/dist` is fully
 static. Lasting design decisions are in [docs/architecture.md](docs/architecture.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Using the builder
 
-Start the Vite development server with `pnpm dev`.
-Open the address Vite prints. [Local Noopolis app](http://127.0.0.1:55520/)
-Choose **New society**, **New organization**, **Use a preset**, or **Open saved**.
-Projects are saved in this browser. Open a project to enter its canvas and agent roster.
-An editor bookmark opens that project. Projects returns to the project list.
-
-Open **World builder** on any project to change its population and transport.
-Changing the house count alone gives each added home a resident. Changing the
-agent count in an office assigns staff to its rooms. A city's placement preview
-shows the actual buildings and stops. **Apply to world** checks the design
-with the browser engines before saving it. Edited profiles and places remain
-protected when reducing a generated population.
+Use **Build** to change the world. Open **Measure** to add an instrument
+and inspect a run. Project settings include the population, rules and clock.
 
 The editable design is in `noopolis.json`. Group memberships connect residents
 to their homes and daytime places. Agent trips store their destinations, times
@@ -55,7 +55,7 @@ and travel modes. Export writes the agents and teams as nested Spawnfiles.
 It writes routes, vehicles, stops and pedestrian paths to the Simfile used
 by both the World view and the downloaded runner.
 
-Choose **Play the newsroom** to follow two agents through a morning shift.
+Choose **Play the newsroom** to follow the Clank & Slop newsroom in Berlin through a day: the morning conference, research trips, the page conference and the paper going out at 18:00.
 The World clock opens the activity log. **Session** edits travel times, scripts,
 probabilities, the seed and the forecast. The weather package adds sun, clouds,
 rain, wind and ground wetness to the Simfile. A browser worker runs the actual
@@ -122,7 +122,7 @@ or choose either control below the scene. **Fit view** frames the active view.
 The group editor lets you choose its visual skin.
 
 Robot faces follow the pointer and stay with each agent across groups.
-[Open portrait mode](http://127.0.0.1:55520/?faces=portraits) to use saved human portraits.
+Add `?faces=portraits` to the Builder URL to use saved human portraits.
 
 Agent profiles hold stories, goals, personality traits and daily trips.
 Use the Routine tab to set a departure time, travel duration and media along
@@ -193,26 +193,24 @@ copies keep their own edits.
 The official organization sources live in `packages/registry/organizations/*/source/`.
 Each folder holds an exported organization design or a team Spawnfile with
 its Markdown and members. Vite includes these in the offline app and builds
-an example index with relative URLs. [Open the local example index](http://127.0.0.1:55520/library.json).
+an example index with relative URLs. Open `/library.json` on your local server.
 
 ## Presets
 
 Choose **Add node**, press **N**, or use the plus on a group to open the searchable component palette. Click a result, press Enter in the search box, or drag an item onto the canvas. Drop a group inside another group to nest it. **Browse Library** opens the full catalog.
 Each copy has editable people, leadership and relationships.
 
-Choose **Use a preset**, then a real city (**Amsterdam**, **Berlin**, **Florence**, **Paris**, **Tokyo** or **Imperial Rome (AD 320)**)
+For a society, choose a real city (**Amsterdam**, **Berlin**, **Florence**, **Paris**, **Tokyo**, **Pompeii (AD 79)** or **Imperial Rome (AD 320)**)
 or a real neighbourhood (**Midtown Manhattan**, **Times Square**, **Zehlendorf** or the **NDSM Wharf**), for a society with real streets,
 schools, workplaces and public transit. Each resident belongs to a family and a
 school or workplace. Both memberships have private Moltnet rooms.
 **Export** downloads the nested Spawnfiles, Simfile and editable design.
 Each project ZIP includes offline wiring tests. From the extracted folder run
 `node --test checks/project.test.mjs`.
-To write a city society to a folder, run
-`npx noopolis create society amsterdam ./my-city`. Choose a new output directory.
 
 Journeys describe local routines in agent prompts.
 
-From the welcome canvas, **Use a preset** offers **G7 world** and **G20 world**.
+The Library also includes **G7 world** and **G20 world**.
 Each opens with editable member delegations, named officeholders and dated
 roster sources. The EU has both of its presidents. The G20 also includes the
 African Union and its Commission chair.
@@ -245,17 +243,19 @@ apply a newer configuration to an existing placement.
 
 ## Folder launcher
 
-With Node.js 22.18 or later, open a local folder in the editor.
+Build the command-line tools and create a fresh Amsterdam project in a temporary folder.
+Open the local address the launcher prints.
 
 ```sh
-pnpm install
-pnpm build
-mkdir -p .local/my-society
-node packages/noopolis/dist/noopolis.js .local/my-society
+pnpm install --frozen-lockfile
+pnpm --filter 'noopolis...' build
+project=$(mktemp -d)
+node packages/noopolis/dist/noopolis.js create society amsterdam "$project"
+node packages/noopolis/dist/noopolis.js "$project"
 ```
 
 `noopolis create <society|organization|team|skin> <name> [dir]` writes a
-project from a registry package into an empty folder.
+project from a registry entry into an empty folder.
 
 Saves create revisions under `.noopolis/revisions`. Export downloads nested
 Spawnfiles, agent and team Markdown, and MCP connections. A standalone team or organization exports its own root Spawnfile. Societies also include a linked Simfile and a local Moltnet configuration. A society with network follows needs Moltnet
@@ -274,7 +274,7 @@ including direct visits to Canvas, Agents and Library. For a standalone
 offline copy, open the generated `packages/builder/dist/offline.html`.
 
 Builder code lives in layered feature folders under `packages/builder/src/`, each
-behind an `index.js` barrel; `pnpm lint:deps` checks the layers, cycles and
+behind an `index.ts` barrel; `pnpm lint:deps` checks the layers, cycles and
 package boundaries. React owns the menus, palette, inspector and editor surface in `packages/builder/src/app/`.
 Wouter handles client navigation. The editor surface mounts and disposes the
 canvas engines. The build compiles the official organization folders into the Library.
@@ -286,4 +286,5 @@ exported `noopolis.json` companion, alongside ordinary Spawnfiles.
 
 ## License
 
-[MIT](LICENSE)
+The project code uses the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md)
+for model, artwork and city data credits and licenses.

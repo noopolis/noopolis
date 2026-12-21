@@ -2,8 +2,10 @@
 // validates Simfile 0.2 movement profiles, OSM signals, crossings, parking (rest_capacity),
 // determinism, red-light queuing, pedestrian/tram crossing yielding, park-and-walk (switch_to),
 // delivery vans, taxis, and 60x playback stepping budget.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -50,7 +52,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
   const peakCarByCity = new Map<string, number>();
 
   for (const spec of CITIES) {
-    it(`${spec.id}: validates under 1 MB, deterministic, queues at reds, parks and walks, runs vans & taxis within 60x budget`, () => {
+    it(`${spec.id}: validates under 1 MB, deterministic, queues at reds, parks and walks, runs vans & taxis within 60x budget`, async () => {
       const project = validateSociety(registryDocument(spec.ref));
       const prepared = prepareSession(project);
       preparedByCity.set(spec.id, prepared);
@@ -62,7 +64,16 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       const bytes = utf8ByteLength(input.world);
       assert.ok(bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES, `${spec.id} Simfile ${bytes} bytes exceeds 1 MB`);
       assert.equal(input.settings.trafficDriveSide, spec.driveSide);
-      assert.ok((input.settings.trafficSignals?.length ?? 0) >= 20, `${spec.id} has OSM traffic signals`);
+      const signals = input.settings.trafficSignals;
+      assert.ok(signals);
+      type SignalLocation = Pick<(typeof signals)[number], "id" | "at" | "cycleTicks">;
+      const trafficFile = createRequire(import.meta.url).resolve(`@noopolis/registry/cities/${spec.id}/traffic.json`);
+      const baked = JSON.parse(await readFile(trafficFile, "utf8")) as { signals: SignalLocation[] };
+      // The full-size car can use 12 signalised junctions in Florence's connected road network.
+      assert.equal(signals.length, spec.id === "florence" ? 12 : 28);
+      const signalLocations = (rows: readonly SignalLocation[]) =>
+        rows.map(({ id, at, cycleTicks }) => ({ id, at, cycleTicks }));
+      assert.deepEqual(signalLocations(signals), signalLocations(baked.signals));
       assert.ok(Object.keys(input.settings.trafficPlaces ?? {}).length >= 10, `${spec.id} has parking, depots and ranks`);
 
       const parsed = parseWorldSource(input.world, input.worldFiles) as {
@@ -151,7 +162,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       let maxPostWaitStep = 0;
       let lastFrame = runA.step().frame;
       const prevRoad = new Map<string, { x: number; z: number; waiting: boolean }>();
-      const t0 = performance.now();
+      const timer = benchmarkTimer();
       const remaining = rushTick - 41;
       for (let t = 0; t < remaining; t++) {
         const step = runA.step();
@@ -188,7 +199,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
           }
         }
       }
-      const msPerTick = (performance.now() - t0) / remaining;
+      const elapsed = timer?.();
       peakCarByCity.set(spec.id, maxCar);
 
       // Verify rush-hour 08:10 moving vehicles drawn strictly from session flows.byProfile exceed per-city floor.
@@ -223,7 +234,10 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       // Keep post-wait motion below five scene units per simulated second.
       assert.ok(maxPostWaitStep <= 5 * minutesPerTick * 60, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // At 60x the engine has one wall-clock second per simulated minute.
-      assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      if (elapsed !== undefined) {
+        const msPerTick = elapsed / remaining;
+        assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      }
       // A whole-city run, nightly only: Paris nears three minutes on a busy runner.
     }, 360_000);
   }

@@ -79,6 +79,7 @@ function makeHarness(project: Society, dirty: boolean) {
     },
     writeChanges(proj: Society | undefined, markDirty: boolean) {
       writes.push({ markDirty, society: proj });
+      return "";
     },
     render() {
       renders += 1;

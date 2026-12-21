@@ -6,8 +6,14 @@ import { ball, tinted, type MeshSink } from "./look-kit.ts";
 const eye = "#1d1a18";
 
 export function horse(m: MeshSink, rest: boolean, near: boolean): void {
-  const lift = rest ? -.26 : 0, mane = "#2a2320";
-  if (!rest) for (const x of [-.32, .32]) for (const side of [-1, 1]) {
+  const lift = rest ? -.3 : 0, mane = "#2a2320";
+  for (const x of [-.32, .32]) for (const side of [-1, 1]) {
+    if (rest) {
+      // Lying down: the legs fold under the body, the forelegs tucked ahead with the hooves showing.
+      m.box(x + .08, 0, side * .13, .22, .06, .07, tinted);
+      m.box(x + .2, 0, side * .13, .05, .05, .08, "#1f1a17");
+      continue;
+    }
     m.box(x, .03, side * .1, .07, .32, .07, tinted);
     m.box(x, 0, side * .1, .08, .05, .08, "#1f1a17");
   }

@@ -3,6 +3,9 @@
 // baked from OpenStreetMap beside it.
 import { z } from "zod";
 import { transitLineSpecSchema } from "../project/transit-lines.ts";
+import { cityPaletteSchema, hexColor } from "./city-palette.ts";
+export type { CityPaletteConfig } from "./city-palette.ts";
+import { cityAirSchema } from "./city-air.ts";
 
 export const CITY_FORMAT = "noopolis.city.v1";
 // Metres per scene unit, the same in every street world: a lot of 6 to 8 metres is 2.5 to 3.3 units.
@@ -23,10 +26,14 @@ const latLon = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(18
 const box = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 export type LatLon = z.infer<typeof latLon>;
 
+// A place's real site: a named building, an open space, a house number or the building standing on a point; a home
+// may also name the storey its household lives on (0 is the ground floor), with neighbours' flats below.
+const storey = { storey: z.number().int().min(0).optional() };
 const anchorSchema = z.union([
-  z.strictObject({ building: z.string().min(1) }),
-  z.strictObject({ cover: z.string().min(1) }),
-  z.strictObject({ street: z.string().min(1), number: z.number().int().positive() }),
+  z.strictObject({ building: z.string().min(1), ...storey }),
+  z.strictObject({ cover: z.string().min(1), ...storey }),
+  z.strictObject({ street: z.string().min(1), number: z.number().int().positive(), ...storey }),
+  z.strictObject({ at: latLon, ...storey }),
 ]);
 export type CityAnchor = z.infer<typeof anchorSchema>;
 
@@ -111,53 +118,27 @@ const streetscapeSchema = z.strictObject({
   shopCounters: z.boolean().optional(),
   electionNotices: z.boolean().optional(),
   viaductShops: z.array(viaductShopSchema).optional(),
+  // Río de la Plata dressing on backdrop houses: the water tank on each flat roof, the roof terrace's parapet and
+  // washing, balconies on each storey of a block's fronts and canvas awnings under the shop signs of the avenues.
+  rooftopTanks: z.boolean().optional(),
+  roofTerraces: z.boolean().optional(),
+  balconies: z.boolean().optional(),
+  shopAwnings: z.boolean().optional(),
+  portenoPavement: z.boolean().optional(),
+  paintedStreet: z.string().min(1).optional(),
+  // Berlin's Gruenderzeit dressing: stucco window surrounds, hoods and string courses on house and shop fronts, stacked
+  // balconies with iron railings and a projecting main cornice on Altbau fronts, and loggia stacks on Plattenbau slabs.
+  altbauFronts: z.boolean().optional(),
+  // Berlin's pavement: Litfass advertising columns at street corners and U-Bahn entrances (stairs, railings and the
+  // blue U sign) on the pavement beside each mapped metro station.
+  litfassColumns: z.boolean().optional(),
+  metroEntrances: z.boolean().optional(),
+  // Free-standing monuments OpenStreetMap maps as no building (a fountain on a square): where each stands and the
+  // builder that draws it on the street detail tiles.
+  monuments: z.array(z.strictObject({ id: slug, at: latLon, builder: z.string().min(1) })).optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 
-const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a #rrggbb hex colour.");
-const hexList = z.array(hexColor).min(1);
-const cityGroundPaletteSchema = z.strictObject({
-  land: hexColor,
-  water: hexColor,
-  quayShadow: hexColor,
-  coping: hexColor,
-  cover: z.strictObject({
-    square: hexColor, parking: hexColor, grass: hexColor, garden: hexColor, trees: hexColor,
-    flowerbed: hexColor, playground: hexColor, pitch: hexColor, platform: hexColor, pier: hexColor,
-    bridge: hexColor, construction: hexColor,
-  }),
-  sidewalk: hexColor, kerb: hexColor, footway: hexColor, parkPath: hexColor, steps: hexColor, cycle: hexColor,
-  clinker: hexColor, service: hexColor, pedestrian: hexColor, asphalt: hexColor, busway: hexColor, deck: hexColor,
-  tramBed: hexColor, ballast: hexColor, pit: hexColor, paint: hexColor,
-  // Optional surface overrides for cities whose squares or carriageways use beaten earth, polygonal basalt or ashlar flagstones.
-  squareSurface: z.enum(["slabs", "setts", "gravel", "ashlar"]).optional(),
-  roadSurface: z.enum(["asphalt", "setts", "gravel", "basalt"]).optional(),
-});
-const cityDetailPaletteSchema = z.strictObject({
-  style: z.enum(["amsterdam", "tokyo", "classical"]),
-  bollard: hexColor, bollardCap: hexColor, wood: hexColor, iron: hexColor, bin: hexColor, binLid: hexColor,
-  hoop: hexColor, signalPole: hexColor, signalHead: hexColor, fence: hexColor, railing: hexColor,
-  wall: hexColor, wallCap: hexColor, kerb: hexColor, kerbFace: hexColor, coping: hexColor,
-  quayWall: hexColor, quayBollards: z.boolean(), platform: hexColor, platformSide: hexColor, tactile: hexColor,
-});
-const cityPaletteSchema = z.strictObject({
-  ground: cityGroundPaletteSchema,
-  parapet: hexColor,
-  trunk: hexColor,
-  trees: hexList,
-  cypress: hexList.optional(),
-  treeStyle: z.enum(["broad", "mediterranean"]).optional(),
-  walls: z.strictObject({
-    brick: hexList, plaster: hexList, stone: hexList, marble: hexList, ruin: hexList, trim: hexColor,
-  }),
-  roofs: z.strictObject({
-    pitched: hexList, flat: hexList, temple: hexList.optional(), lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
-  }),
-  lampStyle: z.enum(["torch", "brazier"]).optional(),
-  crossingStyle: z.enum(["zebra", "stepping-stones"]).optional(),
-  detail: cityDetailPaletteSchema,
-});
-export type CityPaletteConfig = z.infer<typeof cityPaletteSchema>;
 
 // Generic terrain-shaping features declared in city.json so steep natural outcrops, plateaus, and cliffs
 // (smoothed away by 30 m DEM grids) are shaped deterministically from mapped outlines (e.g. OSM natural=cliff or fortifications).
@@ -168,6 +149,8 @@ const terrainPlateauSchema = z.strictObject({
   elevationM: z.number(),
   // Optional outer slope/cliff transition width in metres (defaults to 6 m for near-vertical rock cliffs).
   cliffWidthM: z.number().positive().optional(),
+  // Optional transition slope profile ("smooth" cubic smoothstep by default, or "linear" constant-grade ramp).
+  profile: z.enum(["smooth", "linear"]).optional(),
 });
 export type TerrainPlateau = z.infer<typeof terrainPlateauSchema>;
 
@@ -222,6 +205,14 @@ const roadVehicleStyleSchema = z.strictObject({
     stripe: hexColor.optional(),
     tall: z.boolean().optional(),
   }),
+  // City buses: a low-floor bus or a Buenos Aires colectivo on its high truck chassis, the body painted in one of the
+  // palette's colours, with the window band and skirt the city paints them all.
+  bus: z.strictObject({
+    form: z.enum(["low-floor", "colectivo"]),
+    palette: z.array(hexColor).min(1),
+    band: hexColor,
+    skirt: hexColor,
+  }).optional(),
 });
 export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
 
@@ -255,6 +246,20 @@ const cityTrafficSchema = z.strictObject({
 });
 export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;
 
+const mapImportSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("buildings"), url: z.url(), file: z.string().regex(/\.shp$/), height: z.string().min(1),
+    lot: z.string().min(1).optional(), attribution: z.string().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("trees"), url: z.url(), file: z.string().regex(/\.csv$/), lon: z.string().min(1), lat: z.string().min(1),
+    species: z.string().min(1).optional(), attribution: z.string().min(1),
+  }),
+  // The city's blocks (a cadastral GeoJSON of block outlines): a paged city's overview draws one mass per block.
+  z.strictObject({ kind: z.literal("blocks"), url: z.url(), file: z.string().regex(/\.geojson$/), attribution: z.string().min(1) }),
+]);
+export type CityMapImport = z.infer<typeof mapImportSchema>;
+
 export const cityDefinitionSchema = z.strictObject({
   format: z.literal(CITY_FORMAT),
   id: slug,
@@ -264,6 +269,7 @@ export const cityDefinitionSchema = z.strictObject({
   skin: slug,
   behavior: slug,
   climate: slug,
+  riverHaze: z.boolean().optional(),
   era: z.enum(["ancient", "modern"]).optional(),
   timeZone: ianaTimeZone.optional(),
   map: z.strictObject({
@@ -274,6 +280,26 @@ export const cityDefinitionSchema = z.strictObject({
       z.strictObject({ hull: z.strictObject({ waterways: z.array(z.string().min(1)), points: z.array(latLon), grow: z.number().min(0) }) }),
     ]),
     maxBytes: z.number().int().positive(),
+    // Open data the bake takes beside OpenStreetMap where it maps little: building volumes from a cadastral
+    // shapefile (height in metres per volume, volumes of one lot joined by storey) and street trees from a CSV.
+    imports: z.array(mapImportSchema).optional(),
+    // An open tree register with species and height per tree that gives each baked tree its species and height
+    // (scripts/city-trees-fetch.ts, city-map-bake-trees.ts): a DSO-style GeoJSON API (Amsterdam, the default) or an
+    // OGC WFS whose `layers` (Berlin's street and park trees) give the botanical name and the height in metres.
+    treeRegister: z.strictObject({
+      url: z.url(), attribution: z.string().min(1),
+      format: z.enum(["dso", "wfs"]).optional(), layers: z.array(z.string().min(1)).min(1).optional(),
+    }).optional(),
+    // A 3D building model whose LoD2.2 roofs replace the guessed ones (scripts/city-roofs-fetch.ts, city-map-bake-roofs.ts):
+    // the 3D BAG's tile index (its WFS), the OpenStreetMap tag naming each building's id in it, and the credit its licence asks for.
+    roofModel: z.strictObject({ source: z.literal("3dbag"), tiles: z.url(), idTag: z.string().min(1), attribution: z.string().min(1) }).optional(),
+    // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
+    // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
+    pages: z.strictObject({
+      size: z.number().int().positive().multipleOf(192),
+      maxBytes: z.number().int().positive(),
+      overviewBytes: z.number().int().positive(),
+    }).optional(),
   }),
   arrival: latLon,
   numbering: latLon,
@@ -285,8 +311,13 @@ export const cityDefinitionSchema = z.strictObject({
   roofs: roofsSchema.optional(),
   streetscape: streetscapeSchema.optional(),
   terrain: cityTerrainSchema.optional(),
+  // Canals cut below the street: how far, in metres, the water lies under the quay's top.
+  canals: z.strictObject({ quayDropM: z.number().min(0).max(5) }).optional(),
   palette: cityPaletteSchema.optional(),
+  air: cityAirSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
+  // Cities on the same ground (a district's own map) whose landmarks, as their areas and builders, this city takes too.
+  landmarksFrom: z.array(slug).optional(),
   transport: z.strictObject({
     tram: z.boolean(),
     bus: z.boolean(),
@@ -307,6 +338,11 @@ export const cityDefinitionSchema = z.strictObject({
       stretches: z.array(stretchSchema).optional(),
       uses: z.array(z.string().min(1)).min(1),
       frontReach: z.number().positive().optional(),
+      // The window rooms themselves, each where a mapped point stands (an OpenStreetMap node id and its position):
+      // when given, only the facade bays at these points light up, not every front along the streets.
+      rooms: z.array(z.strictObject({ osm: z.number().int().positive(), at: latLon })).optional(),
+      // Where the rooms' positions come from, credited with the city's map.
+      source: z.string().min(1).optional(),
     })),
     // Stacked lit screens and billboards on the facades facing the named open spaces (Times Square's plazas) within
     // `reach` units, from the shopfronts up to `rise` units over the ground floor.

@@ -1,52 +1,8 @@
 /* Inspector body: tabs, section content, traits, goals, members, the footer and memory entries. */
-.tabs {
-  flex: none;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-  gap: 10px;
-  min-height: 36px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-.tabs button {
-  align-self: stretch;
-  position: relative;
-  font-size: var(--text-label);
-  font-weight: 620;
-  color: var(--faint);
-  gap: 3px;
-  padding: 0 1px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.tabs button.current {
-  color: var(--ink);
-}
-.tabs button.current:after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--lime);
-  bottom: -1px;
-}
-.tabs small {
-  font-size: var(--text-label);
-  padding: 1px 4px;
-}
-.inspect-content {
-  padding: 16px 17px 21px;
-  display: grid;
-  gap: 18px;
-}
-.inspect-content section > p,
+.ds-panel-content section > p,
 .memory-entry p,
 .directory p {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--panels-p-ink-2);
   line-height: 1.55;
   margin-top: 6px;
@@ -67,7 +23,7 @@
   margin-top: 7px;
 }
 .trait-list span {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   padding: 3px 8px;
   color: var(--panels-span-ink);
   border: 1px solid var(--panels-span-line);
@@ -80,7 +36,7 @@
   background: var(--panels-goal-fill);
   border: 1px solid var(--panels-goal-line);
 }
-.goal .kicker,
+.goal .ds-kicker,
 .goal .icon {
   color: var(--panels-kicker-ink);
 }
@@ -89,7 +45,9 @@
 }
 .section-line {
   justify-content: space-between;
+  gap: var(--space-3);
 }
+.section-line > .ds-kicker { flex: none; white-space: nowrap; }
 .member-row {
   margin-top: 6px;
   display: flex;
@@ -123,10 +81,10 @@
   display: block;
 }
 .member-row b {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .member-row small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-top: 1px;
   color: var(--faint);
 }
@@ -139,7 +97,7 @@
 .mode-chip,
 .memory-scope {
   gap: 7px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-top: 8px;
   color: var(--muted);
 }
@@ -147,14 +105,6 @@
 .memory-scope .icon {
   width: 14px;
   height: 14px;
-}
-.inspect-foot {
-  border-top: 1px solid var(--line);
-  flex: none;
-  padding: 12px 16px;
-}
-.inspect-foot button {
-  width: 100%;
 }
 .memory-entry {
   display: flex;
@@ -170,8 +120,8 @@
 }
 .memory-entry p {
   margin: 0;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
-.inspect-content section > .button {
+.ds-panel-content section > .button {
   margin-top: 10px;
 }

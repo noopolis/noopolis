@@ -1,7 +1,8 @@
 // The shapes a live session exchanges: what the Simfile and Spawnfile browser engines report each tick,
 // the session input the builder prepares, and the frames the scene draws.
 import type { BodyAct } from "./live-acts.ts";
-import type { CompiledCrowdGroup, WeatherReading, ResolvedCorridorTable, RoadChange, TransitLineSpec } from "@noopolis/model";
+import type { CivicDecision, Civics, CompiledCrowdGroup, CouncilHearing, ResolvedCorridorTable, RoadChange, Society,
+  TransitLineSpec, WeatherReading } from "@noopolis/model";
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
   LiveFidelity, LiveSeekState, SessionTrafficCycleMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
@@ -82,6 +83,7 @@ export interface FrameVehicle extends Journey {
   /** Riders who stepped off and on at `stop`, and the tick the vehicle reached it. */
   alighting?: number | undefined;
   boarding?: number | undefined;
+  platformRiders?: { alighting: string[]; boarding: string[] } | undefined;
   dwellSince?: number | undefined;
 }
 
@@ -94,7 +96,21 @@ export interface SessionTrafficMeta {
   readonly road?: SessionTrafficRoadMeta | undefined;
 }
 
+/** A network post as the network returned it on the step it was sent (LEDGER.md, "Message lookup"). */
+export interface NetworkPost { id: string; status: "delivered" | "denied"; from: string; tick: number; text: string; network?: string; room?: string;
+  /** The bulletin id the post names as its source, when the network gives one. */
+  source?: string;
+  /** The one bulletin it credits: its source, else the only one its poster was seen with at or before `tick`. */
+  origin?: string;
+  /** Two or more bulletins it could quote and no source: it credits none and stays unverified. */
+  candidates?: string[] }
+
 export interface LiveFrame {
+  scene?: import("@noopolis/model").SceneObservation;
+  /** Every transmission event the session has written so far (LEDGER.md). */
+  transmissions?: SimEvent[];
+  /** Every network post so far that quotes a bulletin, as the network returned it: what a share's messageId names. */
+  transmissionMessages?: NetworkPost[];
   tick: number;
   loop: number;
   agents: FrameAgent[];
@@ -163,6 +179,7 @@ export interface SimSample {
   closedSections?: string[];
 }
 export interface EventPayload extends FootObservation {
+  tick?: number;
   place?: string;
   rule?: string;
   route?: string;
@@ -186,16 +203,19 @@ export interface SimEvent {
 
 // The commands the page sends the engine worker.
 export type WorkerCommand =
-  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
+  | { type: "record"; input: SessionInput; roadChanges?: RoadChange[]; acts?: AppliedActs[]; files?: RunFileText[] }
+  | { type: "applied-acts" }
   | { type: "open"; input: SessionInput }
+  | { type: "scene-record"; port: MessagePort; files: RunFileText[] }
   | { type: "road"; id: string; closed: boolean }
   | { type: "act"; acts: BodyAct[] }
   | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
   | { type: "cancel-seek" }
+  | { type: "transmissions"; list: import("./live-transmission-schedule.ts").CompiledTransmission[] }
   | { type: "restart" | "loop" | "step" };
 export interface WorkerPort {
   onmessage: ((event: { data: WorkerCommand }) => void) | null;
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
   __noopolisSeek?: boolean | "v2";
 }
 
@@ -213,24 +233,33 @@ export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
-  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  step(actions: unknown[], observation?: "full" | "summary"): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
-  /** On a world opened with `record`, after `finish`: the files `simfile run --local` writes for the same run. */
   record?(options: { sourcePath: string; engine?: SimfileEngine }): RecordFile[];
+  /** On a world opened with `record`, after `finish`: each file `simfile run --local` writes for the same run, as text and the sink's spools. */
+  recordParts?(options: { sourcePath: string; engine?: SimfileEngine }): RecordFileParts[];
 }
 /** The Simfile engine build bundled here, as `simfile run --local` from that build pins it. */
 export interface SimfileEngine { version: string; build_sha256: string }
-/** A file as text pieces: a long run's world record exceeds the longest string a JS engine holds. */
+/** Where a recorded world writes its record as it steps, read back once, in order, when the record is saved. */
+export interface RecordSpool { write(text: string): void }
+export interface RecordSink { spool(): RecordSpool }
 export interface RecordFile { path: string; chunks: readonly string[] }
+/** A record file as literal text and spools: a long run's world record exceeds what any one string or heap holds. */
+export interface RecordFileParts { path: string; parts: readonly (string | RecordSpool)[] }
+/** A file the run's agents wrote, at the path a local run exports it. */
+export interface RunFileText { path: string; text: string }
+/** The Simfile body acts a mind run had a step submit, by the tick on the session's count it was stepped with. */
+export interface AppliedActs { tick: number; acts: unknown[] }
 export interface BrowserOrganization {
   agentIds: string[];
   step(tick: number, observed: Record<string, number | undefined>): { actions: unknown[]; messages: unknown[] };
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; inputTape?: readonly unknown[]; flowDetail?: "v1"; record?: boolean | RecordSink }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
   simfileEngine?: SimfileEngine;
 }
@@ -258,11 +287,27 @@ export interface SessionTransport {
   rail?: { mode: "bus" | "train" | "tram" };
 }
 
+// The society and civics a council hearing reads.
+export interface HearingInput extends Pick<Society, "people" | "teams"> {
+  civics: Civics & { hearing: CouncilHearing };
+  decisions: CivicDecision[];
+}
+
 // live-session.json as the builder writes it.
 export interface SessionSettings {
+  hearing?: HearingInput;
+  transmissions?: import("./live-transmission-schedule.ts").CompiledTransmission[];
+  sceneDesign?: string;
   version: number;
   world: string;
+  /** The session's length when the design sets one; otherwise how long its first pass plays at least. */
   ticks: number;
+  /**
+   * Present on an open-ended session (no length set): it plays until paused or reset. Simfile bounds one world to a
+   * fixed number of ticks, so the world starts over every `passTicks` ticks (whole days where the clock allows), and
+   * the clock and the tick keep counting across passes.
+   */
+  passTicks?: number;
   speed?: number;
   startMinute: number;
   warnings: string[];
@@ -283,7 +328,11 @@ export interface SessionSettings {
   transitLines?: Record<string, SessionTransitLineMeta>;
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
+  flowDetail?: "v1";
+  populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
+  /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
+  crowdHomes?: string[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
   trafficRoad?: SessionTrafficRoadMeta;
@@ -300,6 +349,7 @@ export interface SessionGroupMeta {
 
 // What the worker needs to open one session.
 export interface SessionInput {
+  inputTape?: readonly unknown[];
   settings: SessionSettings;
   world: string;
   worldFiles?: Record<string, string>;
@@ -314,11 +364,49 @@ export interface SessionInput {
   roadChanges?: unknown[];
   /** Navigation node ground positions (x, z per node) to place each frame's walk links. */
   walkNodes?: number[];
+  /** Each navigation node's height (y, metres), in `walkNodes` order: where a door stands above the street. */
+  walkHeights?: number[];
   bodySizes?: Record<string, unknown>;
   transitStops?: Record<string, Record<string, string>>;
   minutesPerTick?: number;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
   cohortIds?: string[];
+  /** The bulletin event ids earlier days' worlds wrote, so a day's world plays on what carried over midnight. */
+  transmissionsBefore?: string[];
   groupMeta?: SessionGroupMeta;
   privateVehicles?: VehiclePlan | null;
+}
+
+// One step of a live session: the frame the scene draws and what the engines reported for it.
+export interface LiveStep {
+  frame: LiveFrame;
+  sample: SimSample;
+  events: SimEvent[];
+  actions: unknown[];
+  messages: unknown[];
+  actResults: unknown[];
+  /** The body acts a mind run asked for that this step submitted, when there were any. */
+  bodyActs?: unknown[];
+  done: boolean;
+}
+export interface LiveSession {
+  step(loop?: number): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean,
+    onEvents?: (events: readonly SimEvent[]) => void): LiveStep;
+  readonly wasmCoreActive: boolean;
+  readonly supportsCoarseSeek: boolean;
+  warnings: string[];
+  organization: BrowserOrganization | null;
+  readonly tick: number;
+  readonly done: boolean;
+  scheduleNavigation(changes: RoadChange[]): string[];
+  /** Moves a mind run asked for, applied on the next step. */
+  act(acts: readonly BodyAct[]): void;
+  /** Every body act a mind run had applied so far, at the tick it was stepped with: what a replay submits again. */
+  appliedActs(): readonly AppliedActs[];
+  /** Replaces the schedule items not yet due; returns the ids refused for being due already. */
+  transmit?(list: readonly import("./live-transmission-schedule.ts").CompiledTransmission[]): string[];
+  /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
+  runRecord(): RecordFileParts[];
+  sceneRecord?(): RecordFile[];
 }

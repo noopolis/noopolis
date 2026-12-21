@@ -10,17 +10,20 @@ import { cityById } from "../layout/city-registry.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // The walking network follows the measured bridge decks.
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
   // Main's NS rail corridors and portal places, and walk links with their walkable width, change the packed layout.
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
-  // the kerb again.
-  layoutParts: "085735997ac8a8b1",
+  // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
+  // Retaken with the bridge piers hidden and the building drift fixes in the map.
+  layoutParts: "317ba125fcb23784",
   finishes: "0caa326b3abbdc02",
-  // Interiors are seeded from each resident's record: they moved when residents became mechanical NPCs with no runtime.
-  floors: "6cec5c70460a778d",
+  // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
+  floors: "5b93bd0725026b30",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
 };

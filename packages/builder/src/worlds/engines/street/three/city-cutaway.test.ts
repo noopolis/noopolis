@@ -6,6 +6,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { sceneBranch, validateSociety } from "@noopolis/model";
 import { cityMapScene } from "../layout/city-map-scene.ts";
+import { loadStreetData } from "../layout/street-paths-context.ts";
 import { cityLayout, floorInWorld, placeBounds, sceneCamera as cityCamera } from "../../../shared/layout/index.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { cutawayBuilder, anchorsOnly } from "../../../shared/three/index.ts";
@@ -53,6 +54,7 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
   assert.equal(layerOf(part, 1).alpha, 1);
   assert.equal(layerOf(full, 2).alpha, 0);
   assert.equal(layerOf(full, 1).alpha, 0);
+  assert.deepEqual(full.layers.map((layer) => !!layer.indoor), [true, false, false], "only the open floor takes indoor light");
   assert.equal(part.mesh, full.mesh);
   assert.ok((original.max[1] ?? NaN) > (need(full.mesh.owners.get(home.id), home.id).max[1] ?? NaN));
   assert.equal(
@@ -141,4 +143,58 @@ test("a hall of studios opens over many short slices, and draws the cut built at
   assert.ok(ready.mesh.deriveVertices(0), "its buffers are derived before it is drawn");
   const digest = (mesh: CityMesh): string => createHash("sha1").update(new Float64Array(mesh.vertices)).digest("hex");
   assert.equal(digest(ready.mesh), digest(once.mesh));
+});
+
+test("a civic building set back in its lot opens its front facade down to the sill", () => {
+  const city = cityLayout(gridSociety(15)),
+    street = streetMesh(city),
+    library = built(city, "south-library");
+  const full = need(cutawayBuilder(street)(library, 0, 1, 0), "the library's ground floor");
+  // At yaw 0 the camera looks from +z: no wall of the building in that half may stand above the sill. The room's
+  // furniture belongs to the building too, so it is left out.
+  const key = (points: readonly (readonly number[])[]): string => points.map((p) => p.map((v) => v.toFixed(3))).join(";");
+  const furniture = new Set(floorInWorld(library, 0).faces.map((f) => key(f.points)));
+  const sill = full.inside.base + 0.3;
+  const tall = need(full.mesh.owners.get(library.id), library.id).faces
+    .filter((f) => !furniture.has(key(f.points)) && f.points.every((p) => (p[2] ?? NaN) > library.z + 0.05) &&
+      f.points.some((p) => (p[1] ?? NaN) > sill));
+  assert.deepEqual(tall.map((f) => f.points.map((p) => p.map((v) => +v.toFixed(2)))), []);
+});
+
+test("Palacio Raggio lifts its open-storey window glass so windows stay transparent from front and reverse views", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const scene = cityMapScene(project, false, false);
+  const flat = need(scene.places.get("home-mara-julian"), "home-mara-julian").building;
+  const cut = cutawayBuilder(scene.mesh);
+  const floor = floorInWorld(flat, 3);
+  const owner = need(scene.mesh.owners.get(flat.id), flat.id);
+  const floorGlass = owner.faces.filter((f) => f.figure?.startsWith("glass:") &&
+    f.points.every((p) => (p[1] ?? 0) > floor.base && (p[1] ?? 0) < floor.ceiling));
+  assert.ok(floorGlass.length >= 10, "Raggio storey 3 carries tagged window glass faces");
+  // Check front, side and reverse camera angles (including the reverse lounge view at 3.588 rad).
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 3.588156, -0.604754]) {
+    const open = need(cut(flat, 3, 1, yaw, false), "open Raggio floor 3 at yaw " + yaw);
+    assert.equal(layerOf(open, 2).alpha, 0, "lifted glass layer is transparent");
+    const openGlass = open.mesh.faces.filter((f) => f.figure?.startsWith("glass:") &&
+      f.points.every((p) => (p[1] ?? 0) > floor.base && (p[1] ?? 0) < floor.ceiling));
+    assert.equal(openGlass.length, 0, "no window glass remains in the open mesh at yaw " + yaw);
+    // Verify no opaque stone wall face covers the centre of any lifted window opening.
+    const stone = open.mesh.faces.filter((f) => f.owner === flat.id && f.points.length === 4);
+    for (const pane of floorGlass) {
+      const cx = pane.points.reduce((s, p) => s + (p[0] ?? 0), 0) / pane.points.length;
+      const cy = pane.points.reduce((s, p) => s + (p[1] ?? 0), 0) / pane.points.length;
+      const cz = pane.points.reduce((s, p) => s + (p[2] ?? 0), 0) / pane.points.length;
+      const blocked = stone.some((face) => {
+        const xs = face.points.map((p) => p[0] ?? 0), ys = face.points.map((p) => p[1] ?? 0), zs = face.points.map((p) => p[2] ?? 0);
+        const spanX = Math.max(...xs) - Math.min(...xs), spanZ = Math.max(...zs) - Math.min(...zs);
+        // Ignore thin mullions (< 0.05 wide); only reject wide opaque wall slabs covering the pane.
+        if (Math.hypot(spanX, spanZ) < .2) return false;
+        return cx > Math.min(...xs) + .02 && cx < Math.max(...xs) - .02 &&
+          cy > Math.min(...ys) + .02 && cy < Math.max(...ys) - .02 &&
+          cz > Math.min(...zs) + .02 && cz < Math.max(...zs) - .02;
+      });
+      assert.equal(blocked, false, `opaque wall blocks window (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)}) at yaw ${yaw}`);
+    }
+  }
 });

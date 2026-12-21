@@ -67,10 +67,17 @@ test("prismOccludesFloor asks for the building's hull only when the building sta
     return () => { asked++; return hull(); };
   };
   const behind = boxRing(0, -15, 4, 4), front = boxRing(0, 12, 4, 4);
-  assert.equal(prismOccludesFloor(floor.hull, 5, floor.middle, [0, -15], 0, 40, behind, view, counting(behind, 40)), false);
+  assert.equal(prismOccludesFloor(floor, 0, 40, behind, view, counting(behind, 40)), false);
   assert.equal(asked, 0, "a building behind the floor is rejected before its hull is worked out");
   const hull = counting(front, 40);
-  const answers = [0, 1, 2].map(() => prismOccludesFloor(floor.hull, 5, floor.middle, [0, 12], 0, 40, front, view, hull));
+  const answers = [0, 1, 2].map(() => prismOccludesFloor(floor, 0, 40, front, view, hull));
   assert.deepEqual(answers, [true, true, true]);
-  assert.equal(answers[0], prismOccludesFloor(floor.hull, 5, floor.middle, [0, 12], 0, 40, front, view), "the default hull gives the same answer");
+  assert.equal(answers[0], prismOccludesFloor(floor, 0, 40, front, view), "the default hull gives the same answer");
+});
+
+test("rayOccludesPrism leaves a house sharing a wall with the person's room alone when it stands behind or beside them", () => {
+  const view = southCamera(0.45), person = [0, 3.6, -3.8] as const;
+  assert.equal(rayOccludesPrism(person, 0, 14, boxRing(0, -8, 4, 4), view, 0.21), false, "the house behind the back wall");
+  assert.equal(rayOccludesPrism([3.7, 3.6, 0], 0, 14, boxRing(8, 0, 4, 4), view, 0.21), false, "the house beside the party wall");
+  assert.equal(rayOccludesPrism(person, 0, 14, boxRing(0, 8, 4, 4), view, 0.21), true, "the house in front");
 });

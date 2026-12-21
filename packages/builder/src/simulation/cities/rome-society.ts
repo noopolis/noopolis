@@ -1,5 +1,5 @@
-// Imperial Rome (AD 320 under Constantine) as a world-agnostic society: four Augustan regiones, twenty-five
-// anchored places, sixteen households (48 residents), Senate of Rome civics and ADICO laws (including Lex Iulia
+// Imperial Rome (AD 320 under Constantine) as a world-agnostic society: eight Augustan regiones, anchored
+// places and households (see rome-places.ts and rome-residents.ts), Senate of Rome civics and ADICO laws (including Lex Iulia
 // Municipalis banning daytime supply carts), Moltnet local rooms, and authentic hour-by-hour Roman daily routines
 // (dawn salutatio, morning Forum courts/markets/fountain water runs, afternoon thermae, evening cena, nightfall).
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
@@ -72,7 +72,10 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
 
   // Nocturnal supply carters: wheeled carts run ONLY before sunrise and after the 10th hour (Lex Iulia Municipalis).
   if (r.stratum === "N") {
-    const dest = r.place === "subura-pistrinum" ? "portus-horrea" : "subura-macellum";
+    const dest = r.place === "subura-pistrinum" ? "portus-horrea"
+      : r.place === "tr-janiculum-watermills" ? "tr-cella-vinaria-nova"
+      : r.place === "av-horrea-galbana" ? "av-porticus-aemilia"
+      : "subura-macellum";
     trips.push(
       trip("predawn-cart-out", home.id, r.place, 275 + stagger, "Cart", 18),
       trip("predawn-cart-home", r.place, home.id, 330 + stagger, "Cart", 18),
@@ -84,12 +87,16 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
 
   // Vigiles Urbani: morning inspection at barracks (06:35-07:00), midday rest, then dusk-to-night fire watch patrol.
   if (r.stratum === "V") {
+    const patrolPost = home.district === "transtiberim" ? "tr-campus-codetanus"
+      : home.district === "aventine" ? "av-piscina-publica"
+      : home.district === "caelian" ? "ca-macellum"
+      : "subura-lacus";
     trips.push(
       trip("morning-roll", home.id, r.place, 395 + stagger, "Walk", 14),
       trip("midday-rest", r.place, home.id, 540 + stagger, "Walk", 14),
       trip("night-watch-out", home.id, r.place, 1110 + stagger, "Walk", 14),
-      trip("night-patrol", r.place, "subura-lacus", 1220 + stagger, "Walk", 12),
-      trip("watch-return", "subura-lacus", home.id, 1340 + stagger, "Walk", 14),
+      trip("night-patrol", r.place, patrolPost, 1220 + stagger, "Walk", 12),
+      trip("watch-return", patrolPost, home.id, 1340 + stagger, "Walk", 14),
     );
     return trips;
   }
@@ -113,11 +120,17 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
   }
 
   const workEnd = r.shift ? minuteOf(r.shift[1]) : r.stratum === "S" || r.stratum === "C" ? 780 + stagger : 810 + stagger;
-  if (r.baths && r.place !== "rome-thermae" && workEnd <= 840) {
-    // Straight from morning business to the afternoon Baths of Trajan (hours 7 to 9), then home for cena.
+  const bathTarget = home.district === "campus-martius"
+    ? (index % 2 === 0 ? "cm-thermae-alexandrinae" : "cm-thermae-agrippae")
+    : home.district === "transtiberim" ? "tr-balnea-ampelidis"
+    : home.district === "aventine" ? "av-thermae-caracallae"
+    : home.district === "caelian" ? "ca-thermae-severianae"
+    : "rome-thermae";
+  if (r.baths && r.place !== bathTarget && r.place !== "rome-thermae" && workEnd <= 840) {
+    // Straight from morning business to the afternoon thermae (hours 7 to 9), then home for cena.
     trips.push(
-      trip("afternoon-baths", r.place, "rome-thermae", workEnd, r.mode === "Boat" ? "Walk" : r.mode, 16),
-      trip("home-for-cena", "rome-thermae", home.id, 975 + stagger, r.mode === "Boat" ? "Walk" : r.mode, 16),
+      trip("afternoon-baths", r.place, bathTarget, workEnd, r.mode === "Boat" ? "Walk" : r.mode, 16),
+      trip("home-for-cena", bathTarget, home.id, 975 + stagger, r.mode === "Boat" ? "Walk" : r.mode, 16),
     );
   } else {
     trips.push(trip("home-return", r.place, home.id, workEnd, r.mode, 16));
@@ -154,7 +167,7 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
   };
 }
 
-/** Imperial Rome (AD 320 under Constantine): four Augustan regiones, 25 places, 16 households, Senate civics. */
+/** Imperial Rome (AD 320 under Constantine): eight Augustan regiones, Senate civics. */
 export function romeSociety(): Society {
   const s: Society = {
     id: "rome", name: "Imperial Rome (AD 320)", projectType: "society", description: "",
@@ -163,7 +176,7 @@ export function romeSociety(): Society {
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],
     districts: romeDistricts.map(({ id, name }) => ({ id, name, polityId })),
-    prompt: "# Imperial Rome (AD 320)\n\nRome under Constantine I across Regiones III, IV, VIII, X and XI: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges. Live by the Roman day: dawn salutatio and fountain water runs, morning courts and trade, afternoon thermae, evening cena, and night vigiles patrols.\n",
+    prompt: "# Imperial Rome (AD 320)\n\nRome under Constantine I across Regiones I, II, III, IV, VII, VIII, IX, X, XI, XII, XIII and XIV: Forum Romanum, Imperial Fora, Campus Martius, Transtiberim and Insula Tiberina, Aventine, Emporium, Testaccio and Piscina Publica (Baths of Caracalla, Porticus Aemilia, Horrea Galbana, Pyramid of Cestius, Temples of Diana Aventina and Jupiter Dolichenus, Santa Prisca and Caracalla Mithraea, Castra Cohortis IV Vigilum, Aurelian Walls), the Caelian and Porta Capena (Temple of Divus Claudius, Macellum Magnum, Castra Peregrina, the Lateran Basilica under construction, Case Romane and the Aurelian gates), Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges. Live by the Roman day: dawn salutatio and fountain water runs, morning courts and trade, afternoon thermae, evening cena, and night vigiles patrols.\n",
   };
   for (const d of romeDistricts) {
     s.teams.push(group(d.id, d.name, null, "gold", "Circle", `${d.description} Main ways: ${d.streets}.`,
@@ -216,8 +229,9 @@ export function romeSociety(): Society {
         type: "Works with", note: `Colleagues at ${placeName}.` });
     }
   }
+  const occupied = new Set(s.people.flatMap((p) => p.teamIds));
   for (const district of s.teams.filter((t) => !t.parentId)) {
-    districtRooms(district, s.teams.filter((t) => t.parentId === district.id));
+    districtRooms(district, s.teams.filter((t) => t.parentId === district.id && occupied.has(t.id)));
   }
 
   // Senate of Rome civic order & ADICO rulebook (Lex Iulia Municipalis, Twelve Tables, Forum weights, aqueduct fountains).
@@ -248,13 +262,13 @@ export function romeSociety(): Society {
       ],
     },
     agenda: [
-      { kind: "enact", id: "grain-dole", tick: 2, by: "toga-08", rule: {
+      { kind: "enact", id: "grain-dole", day: 0, time: "06:16", by: "toga-08", rule: {
         id: "grain-dole", title: "The grain dole", attributes: ["civis"], deontic: "may",
         aim: "collect a monthly ration of grain at the Horrea Portus Tiberini", conditions: "on the first day of each month", orElse: "",
       } },
-      { kind: "report", id: "light-scale", tick: 5, by: "curator-07", ruleId: "true-measures",
+      { kind: "report", id: "light-scale", day: 0, time: "06:18", by: "curator-07", ruleId: "true-measures",
         subject: "octavia-secunda", note: "A provision stall scale in the Subura weighed light." },
-      { kind: "amend", id: "carts-at-night", tick: 8, by: "toga-08", rule: {
+      { kind: "amend", id: "carts-at-night", day: 0, time: "06:19", by: "toga-08", rule: {
         id: "no-carts-by-day", title: "Carts off the streets by day", attributes: [], deontic: "must-not",
         aim: "drive a cart through the streets of Rome",
         conditions: "between sunrise and the tenth hour, except carts for temples, public works and the grain dole",

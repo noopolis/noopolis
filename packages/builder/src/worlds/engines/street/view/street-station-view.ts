@@ -1,9 +1,11 @@
 import {
   sceneCamera as cityCamera, type CameraPose, type Point, type SceneCamera,
 } from "../../../shared/layout/index.ts";
+import type { WorldInspect } from "../../../core/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { findUndergroundStation, undergroundStationId } from "../layout/city-map-underground.ts";
+import { cityLandmarkSites } from "../layout/pompeii-hinterland.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
 import type { FollowEntry, FrameTarget, Landmark, ActorPose, StreetUi } from "./street-view-types.ts";
@@ -35,9 +37,13 @@ function platformView(walk: Point, ride: Point, city: DrawnStreetScene, cameraFo
   return best;
 }
 
+/** Flies to a framed place. `scopeFit` is the scale at zoom 1 of the view the shot lands in (an open building frames
+ *  its own bounds), which turns the shot's scale into the view's zoom; the whole city's by default. */
 export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, space: HTMLElement, ui: StreetUi, from: SceneCamera | undefined,
-  flight: CameraFlight, draw: () => void): void {
+  flight: CameraFlight, draw: () => void, scopeFit?: number): void {
   if (!from) return;
+  // A flight runs between eyes in the sky: from a street-level eye it sets off from the sky camera the view goes back to.
+  const start = from.perspective ? cityCamera(city.frame || city.bounds, city.height, ui, from.w, from.h, ui.cityPlan, ui.cityAnchor) : from;
   const walk = place.walk || place.at;
   const [x = 0, y = 0, z = 0] = walk, span = place.span ?? 6.4 * (city.residentScale ?? 1);
   const ride = place.ride;
@@ -47,7 +53,7 @@ export function frameStreetLandmark(place: FrameTarget, city: DrawnStreetScene, 
   if (ride && !ui.cityPlan) Object.assign(ui, platformView(walk, ride, city, cameraFor));
   const end = cameraFor();
   const normal = cityCamera(city.frame || city.bounds, city.height, ui, end.w, end.h, ui.cityPlan);
-  flight.flyTo(ui, from, end, normal.fit, draw, { minScale: normal.fit });
+  flight.flyTo(ui, start, end, scopeFit ?? normal.fit, draw, { minScale: normal.fit });
 }
 
 /** Moves the street camera to a ground point from the minimap (immediate on drag, shared transition on click). */
@@ -120,28 +126,48 @@ export interface StreetOpenTarget {
   ui: StreetUi;
   visitBuilding(id: string): StreetBuilding | undefined;
   floorIndex(building: StreetBuilding): number;
-  go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean): boolean;
+  showLandmark?(mark: Landmark): boolean;
+  go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean, floor?: number, inPlace?: boolean): boolean;
 }
 
 // Opens a building, unit, visitable map building, underground station, district or station via the street view's go() action.
-export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget): boolean {
+export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget, inPlace = false): boolean {
+  const siteMark = target.city.mapCity ? cityLandmarkSites(target.city.mapCity).find(site => site.id === id) : undefined;
+  if (siteMark && target.showLandmark) {
+    return target.showLandmark({ id: siteMark.id, name: siteMark.name, detail: siteMark.detail, at: siteMark.at, span: siteMark.span });
+  }
   const visit = target.visitBuilding(id);
-  if (visit) return target.go(target.projectId, null, visit, false);
+  if (visit) return target.go(target.projectId, null, visit, false, undefined, inPlace);
   // Clicking a street-level subway entrance opens its underground cutaway when baked station data exists.
   const stop = target.city.transit?.stations.get(id);
   if (stop && stop.mode === "subway" && target.city.mapCity) {
     const station = findUndergroundStation(target.city.mapCity, { near: [stop.at[0], stop.at[2]] });
     if (station) {
       const under = target.visitBuilding(undergroundStationId(station.id));
-      if (under) return target.go(target.projectId, null, under, false);
+      if (under) return target.go(target.projectId, null, under, false, undefined, inPlace);
     }
   }
   if (roomKey) target.ui.buildingRoom = roomKey;
   const key = id.startsWith("@region/") ? id.slice(8) : id;
   const building = target.city.buildings.get(key);
   if (building && !target.city.places.has(key)) {
-    const unit = building.unitSites[target.floorIndex(building)] || building.unitSites[0];
-    return unit ? target.go(unit.id) : target.go(target.projectId, null, building);
+    const unit = building.unitSites.find(unit => unit.floor === target.floorIndex(building)) || building.unitSites[0];
+    return unit ? target.go(unit.id, null, null, true, undefined, inPlace) : target.go(target.projectId, null, building, true, undefined, inPlace);
   }
-  return target.go(key);
+  return target.go(key, null, null, true, undefined, inPlace);
+}
+
+// While someone is followed, opening a place points the follow's floor at its building and inspects it; the camera
+// stays on the person.
+export function pointWhileFollowing(id: string, target: { city: DrawnStreetScene; ui: StreetUi; inspect: WorldInspect;
+  floorIndex(building: StreetBuilding): number; sync(): void; draw(): void }): void {
+  const { city, ui } = target, building = city.buildings.get(id) ?? city.places.get(id)?.building;
+  if (building && building.kind !== "park") {
+    ui.cityTarget = building.id;
+    if (ui.cityFloorPlace !== building.id) Object.assign(ui, { cityFloorPlace: building.id, cityFloor: 0 });
+    target.sync();
+    target.draw();
+  }
+  const unit = building && !city.places.has(id) ? (building.unitSites.find(unit => unit.floor === target.floorIndex(building)) || building.unitSites[0]) : undefined;
+  target.inspect(unit?.id || id, false, true, true);
 }

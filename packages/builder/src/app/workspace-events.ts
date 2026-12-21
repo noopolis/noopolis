@@ -15,8 +15,23 @@ const pane = (el: Element): "world" | "canvas" | undefined => {
   return value === "world" || value === "canvas" ? value : undefined;
 };
 
+/** True while `target` sits in a dropdown whose list is open: Escape then belongs to that list alone. */
+export function inOpenPicker(target: EventTarget | null): boolean {
+  const select = target instanceof Element ? target.closest("select") : null;
+  try {
+    return !!select?.matches(":open");
+  } catch {
+    return false; // A browser without :open draws its pickers outside the page, where Escape never reaches us.
+  }
+}
+
 export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: ViewState, { action, render, clear, toast }: WorkspaceEvents): void {
   bindPresetPanel(app, ui);
+  // Escape closes only the top thing: an open dropdown closes itself (the browser's own default) and nothing behind it
+  // hears the key, so the interior, the panel and the selection stay.
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && inOpenPicker(event.target)) event.stopPropagation();
+  }, { capture: true });
   let lastNodeClick: { id: string | undefined; at: number } | null = null;
   const run = (name: string, id?: string, from?: Element): Promise<void> => {
     const label = from instanceof HTMLElement ? from.dataset["mentionLabel"] : undefined;
@@ -56,12 +71,17 @@ export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: V
     } else lastNodeClick = null;
     void run(b.dataset["action"] ?? "", b.dataset["id"], b);
   });
+  // When the last letter key went down: a shortcut letter in the middle of a word is typing, not a command.
+  let lastLetter = -Infinity;
   document.addEventListener("keydown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (dialog.open || target?.closest("dialog") || event.ctrlKey || event.altKey || event.metaKey) return;
     const typing = !!target?.matches("input,textarea,select,[contenteditable=true]");
+    const letter = event.key.length === 1, now = event.timeStamp, burst = letter && now - lastLetter < 600;
+    if (letter) lastLetter = now;
     if (ui.page === "map" && !typing && !event.repeat) {
-      if (event.key.toLowerCase() === "n") {
+      // N opens Add to sim only from the canvas or the world the user is working in, never from stray typing.
+      if (event.key.toLowerCase() === "n" && !burst && target?.closest(".viewport, .orbit-pane")) {
         event.preventDefault();
         if (ui.shelf) app.querySelector<HTMLElement>("#component-search")?.focus();
         else void run("shelf");

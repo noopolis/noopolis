@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { characterRoleIds, outfitIds, type OutfitId } from "@noopolis/model";
+import { characterRoleIds, outfitIds, romanDressIds, type OutfitId } from "@noopolis/model";
 import { skins, dressingOf } from "../../../core/index.ts";
 import { registryWorld } from "../../../../simulation/catalog/index.ts";
 import { drawnStreetModel } from "./street-drawing.ts";
 
 const streetSkins = skins.all.filter((skin) => skin.engine === "street");
-const roman: ReadonlySet<OutfitId> = new Set(["tunic", "toga", "toga-praetexta", "magistrate-toga", "stola-palla", "worker-cloak", "vigiles-kit"]);
+const roman: ReadonlySet<string> = new Set(romanDressIds);
 const greek: ReadonlySet<OutfitId> = new Set(["chiton", "himation", "archon-himation", "dikastes-cloak", "peplos", "exomis", "scythian-archer"]);
 
 test("every street skin dresses every civic role", () => {

@@ -75,33 +75,33 @@ function disc(mesh: MeshSink, x: number, y: number, z: number, a: number, b: num
   mesh.face(ringPoints(sides).map(([u, v]) => [x, y + b * v, z + a * u]), paint);
 }
 
-function optics(mesh: MeshSink, y: number, eye: number, twin: boolean): void {
+function optics(mesh: MeshSink, y: number, eye: number, twin: boolean, sensor: boolean): void {
   const [width, height] = eyeSizes[eye] ?? [.024, .035];
   for (const side of [-1, 1]) {
     const z = (twin ? .096 : .082) * side;
-    if (twin) {
+    if (twin && !sensor) {
       capsule(mesh, .189, y + .016, z, .090, .080, .054, graphite, 14);
       capsule(mesh, .202, y + .016, z, .075, .068, .025, alloy, 14);
       capsule(mesh, .207, y + .016, z, .062, .057, .010, "#244448", 14);
     }
-    const x = twin ? .209 : .194, eyeY = y + .012;
+    const x = sensor ? .226 : twin ? .209 : .194, eyeY = y + .012;
     disc(mesh, x, eyeY, z, width, height, illuminated("#b7eddb"));
     disc(mesh, x + .001, eyeY, z, width * .50, height * .57, "#24454a", 8);
     disc(mesh, x + .002, eyeY + .010, z - .005, .007, .007, "#f4ffed", 8);
   }
-  const x = twin ? .172 : .194, mouthY = twin ? .856 : .879;
+  const x = twin && !sensor ? .172 : .194, mouthY = twin ? .856 : .879;
   mesh.face([
     [x, mouthY + .005, -.034], [x, mouthY - .003, -.012], [x, mouthY - .004, .013], [x, mouthY + .004, .033],
     [x, mouthY - .003, .032], [x, mouthY - .011, .012], [x, mouthY - .011, -.012], [x, mouthY - .003, -.033],
-  ], twin ? graphite : "#90c6b9");
+  ], twin && !sensor ? graphite : "#90c6b9");
 }
 
-export function drawFace(mesh: MeshSink, hardware: RobotHardware): void {
+export function drawFace(mesh: MeshSink, hardware: RobotHardware, sensor = false): void {
   const { head, display, eye } = hardware, y = .935;
   const twin = head === 2 && display === "optics";
-  if (!twin) visor(mesh, y, (widths[head] ?? .241) * .84, head === 1);
+  if (!sensor && !twin) visor(mesh, y, (widths[head] ?? .241) * .84, head === 1);
   if (display === "optics") {
-    optics(mesh, y, eye, twin);
+    optics(mesh, y, eye, twin, sensor);
     return;
   }
   const pattern = displays[display], light = illuminated(phosphors[eye] ?? "#aff8df");

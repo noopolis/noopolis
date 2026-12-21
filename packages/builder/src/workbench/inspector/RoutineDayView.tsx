@@ -1,8 +1,8 @@
 // Day view for an agent's Routine calendar: Plan vs Actual live strip, Special events/incidents
 // and a vertical 24-hour timeline with clickable place navigation and the live "now" marker.
 import * as React from "react";
-import type { IconName } from "../../ui/index.ts";
-import { Icon } from "../../ui/components.ts";
+import type { IconName } from "@noopolis/ui";
+import { Icon } from "@noopolis/ui/react";
 import { formatClock } from "./routine-calendar.ts";
 import type {
   RoutineBlock,
@@ -119,6 +119,37 @@ function PlaceButton({ placeName, placeTargetId, className = "routine-place-btn"
   );
 }
 
+/** Where the agent is against its plan right now; the Routine tab pins it above the day it scrolls. */
+export function RoutineLiveCard({ comparison, currentMinute }: { comparison: RoutineLiveComparison; currentMinute: number }): React.JSX.Element {
+  return (
+    <section className="routine-live-card" data-status={comparison.status} aria-label="Live plan comparison">
+      <div className="routine-live-head">
+        <span className="routine-live-clock">
+          <Icon name="clock" />
+          <time>{formatClock(currentMinute)}</time>
+        </span>
+        <span className="routine-status-pill" data-status={comparison.status}>
+          <Icon name={statusIcon(comparison.status)} />
+          <span>{comparison.statusLabel}</span>
+        </span>
+      </div>
+      <div className="routine-live-rows">
+        <div className="routine-live-row">
+          <span className="routine-live-key">Actual</span>
+          <strong className="t-clip" title={comparison.actualLabel}>{comparison.actualLabel}</strong>
+        </div>
+        {comparison.plannedBlock && (
+          <div className="routine-live-row">
+            <span className="routine-live-key">Plan</span>
+            <span className="t-clip" title={planLabel(comparison.plannedBlock)}>{planLabel(comparison.plannedBlock)}</span>
+          </div>
+        )}
+      </div>
+      {comparison.detail && <p className="routine-live-detail">{comparison.detail}</p>}
+    </section>
+  );
+}
+
 export function RoutineDayView({ day, comparison, currentMinute, editableTrips }: RoutineDayViewProps): React.JSX.Element {
   const specialList = [...day.incidents, ...day.events].sort((a, b) => (a.startMinute ?? 0) - (b.startMinute ?? 0));
   const nowIndex = day.isToday
@@ -129,33 +160,6 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
 
   return (
     <div className="routine-day">
-      {day.isToday && (
-        <section className="routine-live-card" data-status={comparison.status} aria-label="Live plan comparison">
-          <div className="routine-live-head">
-            <span className="routine-live-clock">
-              <Icon name="clock" />
-              <time>{formatClock(currentMinute)}</time>
-            </span>
-            <span className="routine-status-pill" data-status={comparison.status}>
-              <Icon name={statusIcon(comparison.status)} />
-              <span>{comparison.statusLabel}</span>
-            </span>
-          </div>
-          <div className="routine-live-rows">
-            <div className="routine-live-row">
-              <span className="routine-live-key">Actual</span>
-              <strong className="t-clip" title={comparison.actualLabel}>{comparison.actualLabel}</strong>
-            </div>
-            {comparison.plannedBlock && (
-              <div className="routine-live-row">
-                <span className="routine-live-key">Plan</span>
-                <span className="t-clip" title={planLabel(comparison.plannedBlock)}>{planLabel(comparison.plannedBlock)}</span>
-              </div>
-            )}
-          </div>
-          {comparison.detail && <p className="routine-live-detail">{comparison.detail}</p>}
-        </section>
-      )}
 
       {!day.isToday && day.simulated && day.historySummary && (
         <section className="routine-history-banner" aria-label="Simulated day summary">
@@ -226,13 +230,14 @@ export function RoutineDayView({ day, comparison, currentMinute, editableTrips }
                   <div className="routine-block-top">
                     <span className="routine-kind-chip" data-kind={block.kind}>
                       <Icon name={blockIcon(block)} />
-                      <span>{block.kind === "commute" && block.mode ? block.mode : KIND_LABELS[block.kind]}</span>
+                      <span>{block.kind === "commute" && block.mode ? block.mode : block.kind === "work" && block.title === "School" ? "School" : KIND_LABELS[block.kind]}</span>
                     </span>
                     <span className="routine-block-meta">
+                      {/* A trip leaves at its time and takes as long as the streets make it, so it shows no length. */}
                       <time className="routine-mono">
-                        {formatClock(block.startMinute)}-{formatClock(block.endMinute)}
+                        {block.kind === "commute" ? "Leaves " + formatClock(block.startMinute) : formatClock(block.startMinute) + "-" + formatClock(block.endMinute)}
                       </time>
-                      <span className="routine-dur">{formatSpan(block.startMinute, block.endMinute)}</span>
+                      {block.kind !== "commute" && <span className="routine-dur">{formatSpan(block.startMinute, block.endMinute)}</span>}
                       {editableTrips && block.tripId && (
                         <button
                           type="button"

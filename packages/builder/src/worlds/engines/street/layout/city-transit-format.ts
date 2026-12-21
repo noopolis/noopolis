@@ -221,6 +221,19 @@ export interface SessionTransitHubMeta {
   at: [number, number, number];
 }
 
+const pointPair = (point: readonly number[] | undefined): boolean =>
+  Array.isArray(point) && point.length === 2 && point.every(Number.isFinite);
+
+// Validate each baked line before decoding its length-prefixed path or placing its stops.
+function canDecodeLine(line: BakedTransitLine): boolean {
+  if (!line?.id || !Array.isArray(line.stops) || line.stops.length < 2 || !Array.isArray(line.path)) return false;
+  const count = line.path[0];
+  if (line.path.length && (!Number.isSafeInteger(count) || count! < 2 ||
+      line.path.length !== 1 + count! * 2 || !line.path.every(Number.isFinite))) return false;
+  return line.stops.every(stop => typeof stop?.name === "string" && typeof stop.id === "string" && !!stop.id &&
+    pointPair(stop.at) && (!stop.entrance || pointPair(stop.entrance)));
+}
+
 /** Decodes a baked CityTransitFile into scene-unit polylines. */
 export function decodeCityTransit(file: CityTransitFile): CityTransit {
   const entrances: DecodedTransitEntrance[] | undefined = file.entrances?.map((e) => ({
@@ -240,7 +253,7 @@ export function decodeCityTransit(file: CityTransitFile): CityTransit {
   return {
     city: file.city,
     attribution: file.attribution,
-    lines: file.lines.map((line) => {
+    lines: (file.lines ?? []).filter(canDecodeLine).map((line) => {
       const stops: DecodedTransitStop[] = line.stops.map((s) => ({
         id: s.id,
         name: s.name,

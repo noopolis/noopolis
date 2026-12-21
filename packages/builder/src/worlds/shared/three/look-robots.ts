@@ -32,22 +32,29 @@ export function coffeeBot(m: MeshSink, near: boolean): void {
 }
 
 // Trot frame: a four-legged walking robot. Legs below 0.3, body over x in [-0.42, 0.42], sensor head ahead.
-export function robotDog(m: MeshSink, near: boolean): void {
+// Resting, it folds its legs flat along its sides and lays its belly on the ground.
+export function robotDog(m: MeshSink, near: boolean, rest = false): void {
+  const lift = rest ? -.27 : 0;
   for (const x of [-.3, .3]) for (const side of [-1, 1]) {
+    if (rest) {
+      m.box(x + .04, 0, side * .17, .26, .06, .06, dark);
+      m.box(x + .18, 0, side * .17, .06, .03, .07, "#1a1f20");
+      continue;
+    }
     m.box(x, .15, side * .13, .08, .18, .065, dark);
     m.box(x + .03, 0, side * .13, .065, .17, .055, "#3b4446");
     m.box(x + .04, 0, side * .13, .08, .03, .07, "#1a1f20");
     if (near) m.box(x + .02, .15, side * .165, .06, .06, .01, steel);
   }
-  m.box(0, .3, 0, .84, .16, .3, tinted);
-  m.box(0, .46, 0, .5, .015, .06, cyan);
-  m.box(-.02, .46, 0, .7, .03, .22, "#3b4446");
-  m.box(.5, .32, 0, .18, .16, .2, dark);
-  m.box(.595, .37, 0, .012, .05, .16, cyan);
+  m.box(0, .3 + lift, 0, .84, .16, .3, tinted);
+  m.box(0, .46 + lift, 0, .5, .015, .06, cyan);
+  m.box(-.02, .46 + lift, 0, .7, .03, .22, "#3b4446");
+  m.box(.5, .32 + lift, 0, .18, .16, .2, dark);
+  m.box(.595, .37 + lift, 0, .012, .05, .16, cyan);
   if (near) {
-    for (const side of [-1, 1]) m.box(.46, .48, side * .07, .04, .06, .03, steel);
-    m.box(-.43, .34, 0, .04, .08, .12, steel);
-    m.box(.42, .3, 0, .06, .14, .24, "#3b4446");
+    for (const side of [-1, 1]) m.box(.46, .48 + lift, side * .07, .04, .06, .03, steel);
+    m.box(-.43, .34 + lift, 0, .04, .08, .12, steel);
+    m.box(.42, .3 + lift, 0, .06, .14, .24, "#3b4446");
   }
 }
 

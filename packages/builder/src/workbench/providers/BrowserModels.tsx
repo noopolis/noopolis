@@ -1,7 +1,7 @@
 // Models that run inside this browser: what is installed (and still cached), the recommended small model, and
 // the two places to find more: the Hugging Face Hub for Transformers.js and WebLLM's prebuilt catalog.
 import * as React from "react";
-import { SettingsRow, SettingsSection } from "../../ui/components.ts";
+import { SettingsRow, SettingsSection } from "@noopolis/ui/react";
 import {
   engineOf, gpuSupport, isModelCached, RecommendedModel, removeModel, updateProvider, type GpuSupport, type LocalModel,
   type ProviderEntry, type ProviderModel, type ProvidersState,
@@ -36,12 +36,15 @@ export async function uninstall(provider: ProviderEntry, model: ProviderModel): 
 }
 
 function Installed({ provider, model }: { provider: ProviderEntry; model: ProviderModel }): React.JSX.Element {
-  const [cached, setCached] = React.useState<boolean | null>(null);
+  const [cached, setCached] = React.useState<boolean | "unavailable" | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   React.useEffect(() => {
     const local = localOf(provider, model);
-    if (local) void isModelCached(local).then(setCached, () => setCached(null));
+    if (local) void isModelCached(local).then(setCached, (failure: unknown) => {
+      setCached("unavailable");
+      setError(failure instanceof Error ? failure.message : String(failure));
+    });
   }, [provider, model]);
   async function remove(): Promise<void> {
     setBusy(true);
@@ -49,7 +52,7 @@ function Installed({ provider, model }: { provider: ProviderEntry; model: Provid
   }
   return (
     <SettingsRow label={<span className="t-clip">{model.id}</span>} attributes={{ "data-installed-model": model.id, "data-cached": cached === null ? "checking" : String(cached) }}
-      description={[provider.label, model.kind === "embedding" ? "Embeddings" : "Chat", model.dtype, sizeText(model.bytes), cached === false ? "not in the cache: install again" : cached ? "cached" : ""].filter(Boolean).join(" · ")}
+      description={[provider.label, model.kind === "embedding" ? "Embeddings" : "Chat", model.dtype, sizeText(model.bytes), cached === false ? "not in the cache: install again" : cached === "unavailable" ? "unavailable" : cached ? "cached" : ""].filter(Boolean).join(" · ")}
       control={<button type="button" className="button quiet" disabled={busy} onClick={() => void remove()} aria-label={"Remove " + model.id}>{busy ? "Removing…" : "Remove"}</button>}>
       {error && <p className="providers-error" role="alert">{error}</p>}
     </SettingsRow>
@@ -75,7 +78,7 @@ export function BrowserModels({ state }: { state: ProvidersState }): React.JSX.E
           ? installed.map(({ provider, model }) => <Installed key={provider.id + model.id} provider={provider} model={model} />)
           : <SettingsRow label="Nothing installed yet" description="The recommended model is small and needs no key." control={<RecommendedModel />} />}
       </SettingsSection>
-      <SettingsSection title="Find models" fill>
+      <SettingsSection title="Find models" description="Sizes are approximate. Smaller models usually run faster. Larger models often give better answers." fill>
         {finder === "hub" ? <HubSearch state={state} gpu={gpu} source={source} /> : <WebllmCatalog state={state} gpu={gpu} source={source} />}
       </SettingsSection>
     </>

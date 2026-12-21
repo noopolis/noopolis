@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { bulletinFiles } from "./bulletin-example.ts";
 import { registryWorld } from "./presets.ts";
-import { suggestCallSign } from "@noopolis/model";
+import { readDesign, suggestCallSign } from "@noopolis/model";
 import { robotHardware } from "../../worlds/contract/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { must, textFile } from "./catalog-test-support.ts";
@@ -66,6 +66,6 @@ test("the bulletin example connects a declared publisher to a separate native su
     senses: ["sense:stop-board"],
   });
   assert.ok(bundle["agents/" + reader.id + "/Spawnfile"]);
-  const restored = projectFiles(JSON.parse(textFile(bundle, "noopolis.json")).society);
+  const restored = projectFiles(readDesign(textFile(bundle, "noopolis.json")));
   for (const key of [desk, "reader/follows.yaml", "board/Simfile", "Moltnet"]) assert.equal(restored[key], bundle[key]);
 });

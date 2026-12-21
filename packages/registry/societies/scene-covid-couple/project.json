@@ -1,0 +1,1184 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "scene-covid-couple",
+    "name": "Covid 2020 couple, Almagro",
+    "projectType": "society",
+    "description": "Mara and Julián stay in their third-floor flat during the March 2020 lockdown. Follow their neighbours across Almagro, from balconies to the supermarket.",
+    "sceneRenderer": "city",
+    "worldLayout": "buenos-aires-almagro",
+    "mapArea": {
+      "polygon": [
+        [-34.61389, -58.428888],
+        [-34.61389, -58.42721],
+        [-34.61519, -58.42721],
+        [-34.61519, -58.428888]
+      ],
+      "crop": true
+    },
+    "behavior": "behavior/modern-city",
+    "behaviorSettings": {
+      "travelModes": [
+        "walk"
+      ]
+    },
+    "worldFocus": {
+      "place": "home-mara-julian",
+      "lock": false,
+      "people": [
+        "mara",
+        "julian"
+      ]
+    },
+    "liveSession": {
+      "startMinute": 420,
+      "date": "2020-03-25"
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "buenos-aires"
+    },
+    "polities": [
+      {
+        "id": "caba",
+        "name": "Ciudad Autónoma de Buenos Aires"
+      }
+    ],
+    "districts": [
+      {
+        "id": "almagro",
+        "name": "Almagro",
+        "polityId": "caba"
+      }
+    ],
+    "teams": [
+      {
+        "id": "almagro",
+        "name": "Almagro",
+        "parentId": null,
+        "color": "blue",
+        "description": "The Almagro grid between Avenida Corrientes and Avenida Rivadavia, its shutters down under the 2020 isolation.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbours keep to their flats and meet on balconies.",
+        "groupType": "Circle",
+        "mapSymbol": "district"
+      },
+      {
+        "id": "home-mara-julian",
+        "name": "Mara and Julián's flat",
+        "parentId": "almagro",
+        "color": "gold",
+        "description": "An open-plan flat on the third floor of Palacio Raggio, Avenida Rivadavia 4498, Almagro: one room for living, cooking and sleeping, and a small balcony.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Two people and four walls: one open room all day, nowhere to go.",
+        "groupType": "Household",
+        "homeDay": {
+          "breakfast": "08:00",
+          "dinner": "21:15",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        },
+        "bundles": [
+          {
+            "bundle": "room-with-rules",
+            "params": {
+              "rules": "Mandatory isolation (DNU 297/2020) since Friday 20 March 2020: nobody goes out today. Everything happens in the one open room.",
+              "spots": [
+                "open room"
+              ],
+              "signs": [
+                "A kettle, a mate gourd and a packet of yerba on the counter.",
+                "Fridge door: Mara's timetable of online classes.",
+                "On the table: an unopened envelope from the landlord."
+              ],
+              "quiet": 0.9
+            }
+          },
+          {
+            "bundle": "network-access",
+            "params": {
+              "networks": [
+                "internet"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "parentId": "almagro",
+        "color": "gold",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Household",
+        "id": "home-vega",
+        "name": "Vega family",
+        "description": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
+        "dynamics": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
+        "homeDay": {
+          "breakfast": "07:30",
+          "dinner": "20:00",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        }
+      },
+      {
+        "parentId": "almagro",
+        "color": "gold",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Household",
+        "id": "home-rosa",
+        "name": "Rosa’s flat",
+        "description": "Rosa lives alone above Mara and Julián and phones Lucía for groceries.",
+        "dynamics": "Rosa lives alone above Mara and Julián and phones Lucía for groceries.",
+        "homeDay": {
+          "breakfast": "08:30",
+          "dinner": "19:45",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        }
+      },
+      {
+        "parentId": "almagro",
+        "color": "gold",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Household",
+        "id": "home-ines-tomas",
+        "name": "Inés and Tomás",
+        "description": "Inés and Tomás live two floors above Mara and organise the evening applause.",
+        "dynamics": "Inés and Tomás live two floors above Mara and organise the evening applause.",
+        "homeDay": {
+          "breakfast": "09:00",
+          "dinner": "21:30",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        }
+      },
+      {
+        "parentId": "almagro",
+        "color": "gold",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Household",
+        "id": "home-sosa",
+        "name": "Sosa family",
+        "description": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
+        "dynamics": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
+        "homeDay": {
+          "breakfast": "08:15",
+          "dinner": "20:30",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        }
+      },
+      {
+        "parentId": "almagro",
+        "color": "gold",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Household",
+        "id": "home-nico",
+        "name": "Nico’s flat",
+        "description": "Nico lives alone in the next block and works the morning till at Día.",
+        "dynamics": "Nico lives alone in the next block and works the morning till at Día.",
+        "homeDay": {
+          "breakfast": "07:10",
+          "dinner": "21:20",
+          "moments": [
+            {
+              "at": "20:53",
+              "minutes": 11,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        }
+      },
+      {
+        "parentId": "almagro",
+        "color": "coral",
+        "mode": "swarm",
+        "leadId": null,
+        "groupType": "Organization",
+        "id": "dia-market",
+        "name": "Día supermarket",
+        "mapSymbol": "office",
+        "buildingUse": "grocery",
+        "mapAt": [-34.614408, -58.428417],
+        "description": "Día supermarket in Almagro. Neighbours meet in the checkout queue.",
+        "dynamics": "Nico serves one shopper at a time.",
+        "bundles": [
+          {
+            "bundle": "room-with-rules",
+            "params": {
+              "spots": [
+                "checkout"
+              ],
+              "rules": "Keep your distance. Ask Nico about stock and exchange news at the checkout."
+            }
+          }
+        ]
+      }
+    ],
+    "people": [
+      {
+        "id": "mara",
+        "name": "Mara",
+        "character": "almagro/mara",
+        "role": "Teacher",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-mara-julian"
+        ],
+        "tools": [],
+        "traits": [
+          "Organised",
+          "Warm",
+          "Restless"
+        ],
+        "story": "A secondary school teacher whose classes moved online when the isolation began. She plans the day hour by hour to stay sane in one room.",
+        "goal": "Keep a routine, and get Julián to say what is wrong.",
+        "instructions": "Speak as Mara, in plain English with a Porteño rhythm. Short lines. Notice the time of day.",
+        "seed": "- Met Julián at the 2016 Feria del Libro.\n- 2020-03-19: the president announced mandatory isolation from midnight, decree 297/2020.\n- Wednesday 2020-03-25: first workday indoors after the 23 March bridge holiday and the 24 March national holiday; her first online class is at 09:00.\n",
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "mara-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "mara-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "mara-keys",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "mara-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 800
+          },
+          {
+            "id": "mara-mate",
+            "kind": "goods",
+            "label": "mate",
+            "count": 1,
+            "use": "drink"
+          }
+        ],
+        "mind": {
+          "parts": [
+            {
+              "id": "persona",
+              "name": "Persona",
+              "voice": "The calm, organised teacher. Keeps the day on schedule and the tone kind, so the flat does not turn into a fight."
+            },
+            {
+              "id": "ego",
+              "name": "Ego",
+              "voice": "Mara's practical self. Thinks about today: the 09:00 class, the shopping list, the rent due on the first of April."
+            },
+            {
+              "id": "shadow",
+              "name": "Shadow",
+              "voice": "Mara's hidden side. She saw Julián hide his phone when his brother Nico called, twice. She suspects he is lying about money and resents always being the responsible one. She has not said any of this."
+            },
+            {
+              "id": "self",
+              "name": "Self",
+              "voice": "Mara as a whole. Wants honesty between them more than a perfect routine, and believes they can face anything together if it is said out loud."
+            },
+            {
+              "id": "animus",
+              "name": "Animus",
+              "voice": "Mara's inner masculine. Wants a straight answer and a clear plan: ask him directly, set a deadline, decide."
+            }
+          ]
+        },
+        "age": 34,
+        "appearance": {
+          "description": "Chestnut brown hair in a loose bun, light olive skin, round glasses. A mustard cardigan over a cream tee, grey leggings and brown slippers."
+        }
+      },
+      {
+        "id": "julian",
+        "name": "Julián",
+        "character": "almagro/julian",
+        "role": "Sound engineer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-mara-julian"
+        ],
+        "tools": [],
+        "traits": [
+          "Funny",
+          "Proud",
+          "Evasive"
+        ],
+        "story": "A freelance sound engineer: every gig booked for March and April was cancelled. He fills the day with gear repairs and jokes.",
+        "goal": "Get through the day without a fight.",
+        "instructions": "Speak as Julián, in plain English with a Porteño rhythm. Deflect with jokes when money comes up.",
+        "seed": "- Met Mara at the 2016 Feria del Libro.\n- Mid-March 2020: all his gigs were cancelled.\n",
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "julian-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "julian-keys",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "julian-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 350
+          },
+          {
+            "id": "julian-cigarettes",
+            "kind": "goods",
+            "label": "cigarettes",
+            "count": 12
+          }
+        ],
+        "mind": {
+          "parts": [
+            {
+              "id": "persona",
+              "name": "Persona",
+              "voice": "The funny, easy-going Julián everyone likes. Keeps it light with a joke, never shows worry."
+            },
+            {
+              "id": "ego",
+              "name": "Ego",
+              "voice": "Julián's practical self. Wants to fix something today: the old mixer, lunch, a call about work. Avoids what he cannot fix."
+            },
+            {
+              "id": "shadow",
+              "name": "Shadow",
+              "voice": "Julián's hidden side, and the only one who holds his secret: he borrowed this month's rent money from his brother Nico and has not told Mara. He is ashamed and afraid she will see him as a failure."
+            },
+            {
+              "id": "self",
+              "name": "Self",
+              "voice": "Julián as a whole. Knows the secret is poisoning the room and that telling Mara gently is braver than any joke."
+            },
+            {
+              "id": "anima",
+              "name": "Anima",
+              "voice": "Julián's inner feminine. Feels how tense Mara is and wants closeness: to listen, to ask how she really is."
+            }
+          ]
+        },
+        "age": 36,
+        "appearance": {
+          "description": "Short black hair, a short beard, light skin. A faded grey t-shirt, navy track pants and black sandals."
+        }
+      },
+      {
+        "id": "lucia",
+        "name": "Lucía Vega",
+        "character": "almagro/lucia",
+        "age": 37,
+        "role": "Translator",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-vega"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
+        "goal": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
+        "instructions": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "lucia-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "lucia-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ],
+        "trips": [
+          {
+            "id": "lucia-out",
+            "from": "home-vega",
+            "to": "dia-market",
+            "departure": "09:30",
+            "mode": "Walk",
+            "minutes": 4,
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
+          },
+          {
+            "id": "lucia-back",
+            "from": "dia-market",
+            "to": "home-vega",
+            "departure": "10:15",
+            "mode": "Walk",
+            "minutes": 4,
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "diego",
+        "name": "Diego Ruiz",
+        "character": "almagro/diego",
+        "age": 39,
+        "role": "Printer",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-vega"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
+        "goal": "Help Alma with the drawing Mara assigned.",
+        "instructions": "Help Alma with the drawing Mara assigned.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "diego-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "diego-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ]
+      },
+      {
+        "id": "alma",
+        "name": "Alma Ruiz",
+        "character": "almagro/child",
+        "age": 8,
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-vega"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious"
+        ],
+        "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
+        "goal": "Draw the neighbours applauding for your teacher Mara.",
+        "instructions": "Draw the neighbours applauding for your teacher Mara.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "alma-book",
+            "kind": "goods",
+            "label": "drawing book",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": "rosa",
+        "name": "Rosa Paz",
+        "character": "almagro/rosa",
+        "age": 73,
+        "role": "Retired tailor",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-rosa"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Rosa lives alone above Mara and Julián and phones Lucía for groceries.",
+        "goal": "Call Lucía about milk and check on Mara by phone.",
+        "instructions": "Call Lucía about milk and check on Mara by phone.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "rosa-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "rosa-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ]
+      },
+      {
+        "id": "ines",
+        "name": "Inés Gil",
+        "character": "almagro/ines",
+        "age": 32,
+        "role": "Musician",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-ines-tomas"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Inés and Tomás live two floors above Mara and organise the evening applause.",
+        "goal": "Agree a signal for the applause with Mara.",
+        "instructions": "Agree a signal for the applause with Mara.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "ines-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ines-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ]
+      },
+      {
+        "id": "tomas",
+        "name": "Tomás Vidal",
+        "character": "almagro/tomas",
+        "age": 33,
+        "role": "Cook",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-ines-tomas"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Inés and Tomás live two floors above Mara and organise the evening applause.",
+        "goal": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
+        "instructions": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "tomas-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "tomas-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ],
+        "trips": [
+          {
+            "id": "tomas-out",
+            "from": "home-ines-tomas",
+            "to": "dia-market",
+            "departure": "09:30",
+            "mode": "Walk",
+            "minutes": 4,
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
+          },
+          {
+            "id": "tomas-back",
+            "from": "dia-market",
+            "to": "home-ines-tomas",
+            "departure": "10:15",
+            "mode": "Walk",
+            "minutes": 4,
+            "party": "dia-morning-run",
+            "channels": [
+              "Building chat"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "vale",
+        "name": "Valeria Sosa",
+        "character": "almagro/vale",
+        "age": 40,
+        "role": "Bookkeeper",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-sosa"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
+        "goal": "Share school news with Lucía in the queue at Día.",
+        "instructions": "Share school news with Lucía in the queue at Día.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "vale-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "vale-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ],
+        "trips": [
+          {
+            "id": "vale-out",
+            "from": "home-sosa",
+            "to": "dia-market",
+            "departure": "09:32",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": [
+              "Building chat"
+            ]
+          },
+          {
+            "id": "vale-back",
+            "from": "dia-market",
+            "to": "home-sosa",
+            "departure": "10:12",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": [
+              "Building chat"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "martin",
+        "name": "Martín Sosa",
+        "character": "almagro/martin",
+        "age": 42,
+        "role": "Mechanic",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-sosa"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
+        "goal": "Keep Bruno company until Valeria returns.",
+        "instructions": "Keep Bruno company until Valeria returns.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "martin-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "martin-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ]
+      },
+      {
+        "id": "bruno",
+        "name": "Bruno Sosa",
+        "character": "almagro/child",
+        "age": 9,
+        "role": "Pupil",
+        "householdRole": "child",
+        "teamIds": [
+          "home-sosa"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious"
+        ],
+        "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
+        "goal": "Make a drawing to show Alma.",
+        "instructions": "Make a drawing to show Alma.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "bruno-book",
+            "kind": "goods",
+            "label": "drawing book",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": "nico",
+        "name": "Nico Costa",
+        "character": "almagro/nico",
+        "age": 28,
+        "role": "Cashier",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-nico",
+          "dia-market"
+        ],
+        "tools": [],
+        "traits": [
+          "Resourceful"
+        ],
+        "story": "Nico lives alone in the next block and works the morning till at Día.",
+        "goal": "Tell neighbours what is in stock and keep the queue spaced out.",
+        "instructions": "Tell neighbours what is in stock and keep the queue spaced out.",
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "sandals"
+          }
+        },
+        "items": [
+          {
+            "id": "nico-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "nico-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 600
+          }
+        ],
+        "trips": [
+          {
+            "id": "nico-out",
+            "from": "home-nico",
+            "to": "dia-market",
+            "departure": "07:40",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          },
+          {
+            "id": "nico-back",
+            "from": "dia-market",
+            "to": "home-nico",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "tie-mara-julian",
+        "from": "mara",
+        "to": "julian",
+        "type": "Is partnered with",
+        "note": "Together since the 2016 Feria del Libro; for the first time they share two rooms all day.",
+        "strength": 5
+      },
+      {
+        "id": "tie-lucia-diego",
+        "from": "lucia",
+        "to": "diego",
+        "type": "Is partnered with",
+        "note": "They share lessons and errands.",
+        "strength": 4
+      },
+      {
+        "id": "tie-ines-tomas",
+        "from": "ines",
+        "to": "tomas",
+        "type": "Is partnered with",
+        "note": "They organise the applause.",
+        "strength": 4
+      },
+      {
+        "id": "tie-vale-martin",
+        "from": "vale",
+        "to": "martin",
+        "type": "Is partnered with",
+        "note": "They take turns shopping.",
+        "strength": 4
+      },
+      {
+        "id": "tie-lucia-alma",
+        "from": "lucia",
+        "to": "alma",
+        "type": "Is parent of",
+        "note": "Learning together at home.",
+        "strength": 4
+      },
+      {
+        "id": "tie-diego-alma",
+        "from": "diego",
+        "to": "alma",
+        "type": "Is parent of",
+        "note": "Learning together at home.",
+        "strength": 4
+      },
+      {
+        "id": "tie-vale-bruno",
+        "from": "vale",
+        "to": "bruno",
+        "type": "Is parent of",
+        "note": "Learning together at home.",
+        "strength": 4
+      },
+      {
+        "id": "tie-martin-bruno",
+        "from": "martin",
+        "to": "bruno",
+        "type": "Is parent of",
+        "note": "Learning together at home.",
+        "strength": 4
+      },
+      {
+        "id": "tie-mara-alma",
+        "from": "mara",
+        "to": "alma",
+        "type": "Teaches",
+        "note": "Mara sends drawing assignments.",
+        "strength": 4
+      },
+      {
+        "id": "tie-rosa-lucia",
+        "from": "rosa",
+        "to": "lucia",
+        "type": "Relies on",
+        "note": "Lucía brings the groceries.",
+        "strength": 4
+      },
+      {
+        "id": "tie-rosa-mara",
+        "from": "rosa",
+        "to": "mara",
+        "type": "Calls",
+        "note": "They check on each other.",
+        "strength": 4
+      },
+      {
+        "id": "tie-ines-mara",
+        "from": "ines",
+        "to": "mara",
+        "type": "Organises with",
+        "note": "They signal the evening applause.",
+        "strength": 4
+      },
+      {
+        "id": "tie-tomas-julian",
+        "from": "tomas",
+        "to": "julian",
+        "type": "Is friends with",
+        "note": "They swap recipes.",
+        "strength": 4
+      },
+      {
+        "id": "tie-vale-lucia",
+        "from": "vale",
+        "to": "lucia",
+        "type": "Knows",
+        "note": "Their children are classmates.",
+        "strength": 4
+      },
+      {
+        "id": "tie-nico-tomas",
+        "from": "nico",
+        "to": "tomas",
+        "type": "Knows",
+        "note": "Tomás is a regular at the till.",
+        "strength": 4
+      },
+      {
+        "id": "tie-alma-bruno",
+        "from": "alma",
+        "to": "bruno",
+        "type": "Is friends with",
+        "note": "Classmates exchange drawings.",
+        "strength": 4
+      }
+    ],
+    "prompt": "# Covid 2020 couple, Almagro\n\nWednesday 25 March 2020 in an open-plan flat over Avenida Rivadavia in Almagro, Buenos Aires. Argentina's mandatory isolation (decree 297/2020) began on 20 March; 23 March was a bridge holiday and 24 March a national holiday, so today is the first workday indoors.\n\n- Mara and Julián share one room all day; neither goes out.\n- Each is one person with an inner council (Persona, Ego, Shadow, Self, and Animus for her or Anima for him). The parts argue privately; only the person's line is heard.\n- Julián's Shadow holds his secret: this month's rent money is a loan from his brother.\n- 21:00 neighbours applaud health workers from their balconies.\n- One adult per shopping household walks to Día. Rosa relies on her neighbours. Keep private family matters within each flat.\n"
+  }
+}

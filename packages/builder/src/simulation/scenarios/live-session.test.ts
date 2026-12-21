@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
-import { blankProject, registryWorld } from "../catalog/index.ts";
+import { blankProject } from "../catalog/index.ts";
 import { gridSociety } from "../cities/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "../live/live-input.ts";
@@ -16,6 +16,7 @@ import { validateSociety } from "@noopolis/model";
 import type { Person, Society, Trip } from "@noopolis/model";
 import { openLiveSession, type LiveSession, type LiveStep } from "../live/live-runtime.ts";
 import type { BrowserOrganization, FrameAgent, LiveFrame, SessionInput } from "../live/live-types.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 interface RoomReader { read(agent: string, room: { network: string; room: string }): { messages: { from: string }[] } }
 interface EngineSession extends Omit<LiveSession, "organization"> { organization: (BrowserOrganization & RoomReader) | null }
@@ -59,7 +60,7 @@ function run(p: Society): { ticks: LiveStep[]; session: EngineSession } {
 const agent = (frame: LiveFrame, id: string): FrameAgent => found(frame.agents.find(a => a.id === id));
 
 test("the exported newsroom uses the same cast, weather, room transport and place-bound press on every loop", () => {
-  const project = validateSociety(registryWorld("organization/press-shift"));
+  const project = validateSociety(pressShiftWorld());
   const { ticks, session } = run(project);
   assert.deepEqual(ticks, run(project).ticks);
   const crossing = agent(at(ticks, 4).frame, "kit");
@@ -83,7 +84,7 @@ test("the exported newsroom uses the same cast, weather, room transport and plac
 });
 
 test("probability endpoints and seed changes affect native draws and preserve replay", () => {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   configureWeather(project, { mode: "weighted", chance: 0, interval: 2 });
   project.liveSession = { ...project.liveSession, mode: "weighted", chance: 0 };
   const dry = run(project).ticks;
@@ -108,7 +109,7 @@ test("probability endpoints and seed changes affect native draws and preserve re
 });
 
 test("agent decisions see only public readings and messages in their room", () => {
-  const project: Society = registryWorld("organization/press-shift"), world = simfile(project);
+  const project: Society = pressShiftWorld(), world = simfile(project);
   found(world.variables.weather_rain).scope = "agent:kit";
   setSimfile(project, world);
   project.liveDecisions = found(project.liveDecisions).filter(d => d.id !== "editor-brief");
@@ -230,7 +231,7 @@ test("a school carpool, a connecting bus and a park visit follow the selected na
 });
 
 test("a supplied Simfile controls transport and background traffic even without moving commuters", () => {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   const world = simfile(project);
   found(world.routes.crossing).mode = "bicycle";
   setSimfile(project, world);
@@ -297,7 +298,7 @@ test("idle close-ups interpolate the observed clock while a still overview stays
 });
 
 test("the bundled browser engine runs Simfile 0.2 actors and access sets and refuses agent actors without a cast", () => {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   found(project.worldFiles).Simfile = stringify({
     simfile_version: "0.2",
     name: "press-access",

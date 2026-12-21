@@ -5,31 +5,10 @@ import type { OutfitId } from "@noopolis/model";
 import type { Material, MeshSink, Posture } from "./city-mesh.ts";
 import type { Point } from "../layout/index.ts";
 import { shell } from "./robot-body-geometry.ts";
+import { drawPeriodHeadwear, drawPeriodTrim, periodCuts, type PeriodHeadwear } from "./robot-garments-period.ts";
+import type { Cut } from "./robot-garment-types.ts";
 
-// What one outfit wears. Colours are the cloth's own; clothes are not tinted by the robot's enamel.
-interface Cut {
-  // Upper body: a close shirt or tunic, and whether its sleeves reach the wrist.
-  top?: Material;
-  long?: boolean;
-  // Below the waist: a hem at this height (knee .24, ankle .07) for tunics, robes and gowns, or trousers.
-  skirt?: Material;
-  hem?: number;
-  trousers?: Material;
-  belt?: Material;
-  // A toga's sash from the left shoulder across the chest, a drape over the left arm and an optional border.
-  toga?: Material;
-  border?: Material;
-  // A mantle over the shoulders and back (palla, cloak), falling to this height.
-  mantle?: Material;
-  mantleHem?: number;
-  // A shirt front and tie, a collar band, a badge.
-  shirt?: Material;
-  tie?: Material;
-  collar?: Material;
-  badge?: Material;
-  sandals?: boolean;
-  bucket?: boolean;
-}
+export type { Cut, PeriodTrim } from "./robot-garment-types.ts";
 
 const leather = "#7a4f2e", linen = "#efe3c4", wool = "#e9e1cc";
 const cuts: Readonly<Record<OutfitId, Cut>> = {
@@ -52,12 +31,14 @@ const cuts: Readonly<Record<OutfitId, Cut>> = {
   peplos: { top: "#c46b4b", skirt: "#c46b4b", hem: .06, belt: "#d6ae5a", mantle: "#dfc49a", mantleHem: .44, sandals: true },
   exomis: { top: "#9c8767", skirt: "#9c8767", hem: .28, belt: leather, mantle: "#735f47", mantleHem: .34, sandals: true },
   "scythian-archer": { top: "#a94433", long: true, trousers: "#8c5c3e", belt: leather, badge: "#d9b45a" },
+  ...periodCuts,
 };
 
-// The headwear of an outfit, drawn with the helmet so it turns with the head: a cap or a laurel wreath.
-export type Headwear = "cap" | "wreath";
+// The headwear of an outfit, drawn with the helmet so it turns with the head: a cap, a laurel wreath or a period piece.
+export type Headwear = "cap" | "wreath" | PeriodHeadwear;
 const headwear: Partial<Record<OutfitId, Headwear>> = {
   "police-uniform": "cap", "toga-praetexta": "wreath", "archon-himation": "wreath",
+  "tunica-femina": "headcloth", "miles-sagum": "galea", "gladiator-thraex": "galea-thraex",
 };
 export const outfitHeadwear = (outfit: OutfitId | undefined): Headwear | undefined => outfit && headwear[outfit];
 
@@ -66,10 +47,18 @@ const seatedPose = (posture: Posture): boolean => posture === "seated" || postur
 
 function torso(mesh: MeshSink, cut: Cut, trim: number): void {
   if (!cut.top) return;
-  shell(mesh, "y", [
-    [-.014, .44, 0, .128, .162 * trim], [-.008, .525, 0, .152, .19 * trim],
-    [-.006, .649, 0, .168, .214 * trim], [-.014, .725, 0, .142, .2 * trim], [-.01, .77, 0, .085, .14 * trim],
-  ], cut.top, 12, .67);
+  if (cut.toga) {
+    // Drape ancient tunic shell clearly outside the GLB robot's rounded-box torso so corners never poke through.
+    shell(mesh, "y", [
+      [-.004, .44, 0, .188, .212 * trim], [-.002, .525, 0, .196, .222 * trim],
+      [0, .649, 0, .198, .226 * trim], [-.004, .725, 0, .192, .222 * trim], [-.006, .775, 0, .125, .165 * trim],
+    ], cut.top, 12, .5);
+  } else {
+    shell(mesh, "y", [
+      [-.014, .44, 0, .128, .162 * trim], [-.008, .525, 0, .152, .19 * trim],
+      [-.006, .649, 0, .168, .214 * trim], [-.014, .725, 0, .142, .2 * trim], [-.01, .77, 0, .085, .14 * trim],
+    ], cut.top, 12, .67);
+  }
   const front = .168;
   if (cut.shirt) quad(mesh, [[front + .004, .76, -.045], [front + .004, .76, .045], [front + .004, .58, 0]], cut.shirt);
   if (cut.tie) quad(mesh, [[front + .008, .74, -.014], [front + .008, .74, .014], [front + .008, .52, .012], [front + .008, .5, 0],
@@ -100,14 +89,19 @@ function sleeves(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void
 function standingLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (cut.skirt) {
     const hem = cut.hem ?? .25, flare = 1 + (.44 - hem) * .55;
+    const waistRx = cut.toga ? .19 : .13, waistX = cut.toga ? -.004 : -.016;
+    const waistRz = cut.toga ? .212 * trim : .19 * trim;
+    const midRx = cut.toga ? Math.max(.192, .13 * (1 + flare) / 2) : .13 * (1 + flare) / 2;
+    const hemRx = cut.toga ? Math.max(.196, .125 * flare) : .125 * flare;
     shell(mesh, "y", [
-      [-.02, hem, 0, .125 * flare, .19 * flare * trim], [-.02, (hem + .46) / 2, 0, .13 * (1 + flare) / 2, .19 * trim],
-      [-.016, .47, 0, .13, .175 * trim],
-    ], cut.skirt, 12, .7);
+      [waistX, hem, 0, hemRx, .19 * flare * trim], [waistX, (hem + .46) / 2, 0, midRx, waistRz],
+      [waistX, .47, 0, waistRx, waistRz],
+    ], cut.skirt, 12, cut.toga ? .5 : .7);
   }
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
-    shell(mesh, "y", [[.004, .1, z, .068, .064], [0, .26, z, .072, .07], [-.022, .43, z, .088, .086]], cut.trousers, 8, .8);
+    shell(mesh, "y", cut.shorts ? [[.002, .3, z, .074, .072], [-.022, .43, z, .088, .086]]
+      : [[.004, .1, z, .068, .064], [0, .26, z, .072, .07], [-.022, .43, z, .088, .086]], cut.trousers, 8, .8);
   }
 }
 
@@ -117,7 +111,7 @@ function seatedLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
     shell(mesh, "x", [[-.04, .43, z, .08, .074], [.1, .41, z, .078, .068], [.235, .37, z, .068, .066]], cut.trousers, 8, .82);
-    shell(mesh, "y", [[.23, .11, z, .066, .064], [.214, .35, z, .068, .066]], cut.trousers, 8, .75);
+    if (!cut.shorts) shell(mesh, "y", [[.23, .11, z, .066, .064], [.214, .35, z, .068, .066]], cut.trousers, 8, .75);
     return;
   }
   // A skirt folds over the lap and falls from the knees.
@@ -129,24 +123,46 @@ function seatedLower(mesh: MeshSink, cut: Cut, trim: number): void {
     quad(mesh, [[-.05, .47, side * w], [.27, .44, side * w], [.29, hem, side * w * 1.05], [.05, .38, side * w]], cloth, .74);
 }
 
-// A toga: a broad sash from the left shoulder down across the chest to the right hip, front and back, and a fold
-// hanging over the left arm. The border, when there is one, runs along the sash's upper edge.
+// A toga: a broad curved sash from the left shoulder down across the chest and back to the right hip,
+// clearing both the tunic and GLB chassis cleanly, plus a drape hanging over the left arm.
 function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   if (!cut.toga) return;
-  const zl = -.2 * trim, zr = .19 * trim;
-  for (const x of [.172, -.162]) {
-    const sign = Math.sign(x);
-    quad(mesh, [[x, .79, zl - .02], [x, .79, zl + .1], [x + sign * .004, .5, zr], [x + sign * .004, .43, zr - .02],
-      [x, .6, zl - .02]], cut.toga, sign > 0 ? 1 : .8);
-    if (cut.border) quad(mesh, [[x + sign * .003, .795, zl + .06], [x + sign * .003, .795, zl + .1], [x + sign * .006, .5, zr],
-      [x + sign * .006, .53, zr - .03]], cut.border);
+  const zl = -.19 * trim, zr = .185 * trim;
+  const drapeX = (sign: number, z: number, extra = 0): number => {
+    const u = Math.min(1, Math.abs(z) / (.226 * trim));
+    // Follow the squircle tunic outside both the GLB chassis corners and tunic (+/-0.198).
+    const r = .208 - .012 * u * u + extra;
+    return sign * r;
+  };
+  for (const sign of [1, -1] as const) {
+    const light = sign > 0 ? .84 : .72;
+    const topL = zl - .01, topR = zl + .1, botL = zr - .04, botR = zr + .01;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps, t1 = (i + 1) / steps;
+      const zA0 = topL + (botL - topL) * t0, zB0 = topR + (botR - topR) * t0;
+      const zA1 = topL + (botL - topL) * t1, zB1 = topR + (botR - topR) * t1;
+      const yA0 = .75 - .31 * t0, yB0 = .75 - .25 * t0;
+      const yA1 = .75 - .31 * t1, yB1 = .75 - .25 * t1;
+      quad(mesh, [
+        [drapeX(sign, zA0), yA0, zA0], [drapeX(sign, zB0), yB0, zB0],
+        [drapeX(sign, zB1), yB1, zB1], [drapeX(sign, zA1), yA1, zA1],
+      ], cut.toga, light);
+      if (cut.border) {
+        const bA0 = zB0 - .035, bA1 = zB1 - .035;
+        quad(mesh, [
+          [drapeX(sign, bA0, .003), yB0 - .005, bA0], [drapeX(sign, zB0, .003), yB0 + .004, zB0],
+          [drapeX(sign, zB1, .003), yB1 + .004, zB1], [drapeX(sign, bA1, .003), yB1 - .005, bA1],
+        ], cut.border, light);
+      }
+    }
   }
   // Over the left shoulder; on a standing body the fold hangs down the arm and swings with it.
-  shell(mesh, "y", [[-.006, .7, zl - .05, .12, .07], [-.01, .78, zl - .03, .11, .06]], cut.toga, 8, .76);
+  shell(mesh, "y", [[0, .7, zl - .04, .14, .065], [0, .775, zl - .02, .125, .06]], cut.toga, 8, .76);
   if (posture === "standing") {
     const z = zl - .085;
-    quad(mesh, [[-.07, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.05, .34, z - .02]], cut.toga, .78);
-    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border);
+    quad(mesh, [[-.08, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.06, .34, z - .02]], cut.toga, .78);
+    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border, .78);
   }
 }
 
@@ -175,9 +191,19 @@ function bucket(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void 
   mesh.box(.04, .34, z, .012, .06, .11, "#3b2a1c");
 }
 
+/** An outfit's cut without its top or its lower garment, where a worn garment takes their place. */
+export function eraCut(outfit: OutfitId, withoutTop: boolean, withoutLower: boolean): Cut {
+  const cut = { ...cuts[outfit] };
+  if (withoutTop) for (const key of ["top", "long", "shirt", "tie", "collar", "badge", "belt"] as const) delete cut[key];
+  if (withoutLower) for (const key of ["skirt", "hem", "trousers", "shorts"] as const) delete cut[key];
+  return cut;
+}
+
 /** The clothes of an outfit for one posture, in the chassis' frame. `trim` is the chassis' width factor. */
-export function drawGarment(mesh: MeshSink, outfit: OutfitId, posture: Posture, trim: number): void {
-  const cut = cuts[outfit];
+export const drawGarment = (mesh: MeshSink, outfit: OutfitId, posture: Posture, trim: number): void => drawCut(mesh, cuts[outfit], posture, trim);
+
+/** The clothes of a cut for one posture, in the chassis' frame. */
+export function drawCut(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   torso(mesh, cut, trim);
   sleeves(mesh, cut, posture, trim);
   if (seatedPose(posture)) seatedLower(mesh, cut, trim);
@@ -186,10 +212,12 @@ export function drawGarment(mesh: MeshSink, outfit: OutfitId, posture: Posture, 
   mantle(mesh, cut, posture, trim);
   sandals(mesh, cut, posture, trim);
   bucket(mesh, cut, posture, trim);
+  drawPeriodTrim(mesh, cut, posture, trim);
 }
 
 /** Headwear above the visor, around a helmet `width` wide (half width in metres). */
 export function drawHeadwear(mesh: MeshSink, kind: Headwear, width: number): void {
+  if (kind !== "cap" && kind !== "wreath") return drawPeriodHeadwear(mesh, kind, width);
   const y = 1.06;
   if (kind === "cap") {
     shell(mesh, "y", [[-.012, y, 0, .2, width * 1.04], [-.012, y + .07, 0, .2, width * 1.06], [-.02, y + .1, 0, .17, width * .9]],

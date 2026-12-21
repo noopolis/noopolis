@@ -1,6 +1,8 @@
 // Variant 1C Scrubber-First Jump Deck + Now Card: expanded timeline drawer under the 3D world.
 import * as React from "react";
-import type { SessionInput } from "../../simulation/live/index.ts";
+import { ChipButton, Icon } from "@noopolis/ui/react";
+import { useTechnicalDetails } from "../shared/index.ts";
+import { sessionLength, type SessionInput } from "../../simulation/live/index.ts";
 import {
   TIME_JUMP_PRESETS,
   formatSpeedOption,
@@ -12,13 +14,12 @@ import { speedLabel } from "./live-speed-meter.ts";
 import {
   bucketAtMinute,
   estimateJumpSeconds,
-  fidelityBadgeLabel,
   formatTimeAt,
   nearestEventAt,
   weatherLabelAt,
   type TimelineSnapshot,
 } from "./timeline-history.ts";
-import { TimelineTracks } from "./TimelineTracks.tsx";
+import { TimelineTracks, type TrackReadouts } from "./TimelineTracks.tsx";
 
 export interface TimelineDrawerProps {
   snapshot: TimelineSnapshot;
@@ -61,10 +62,34 @@ export function TimelineDrawer({
 }: TimelineDrawerProps): React.JSX.Element {
   const [inspectMinute, setInspectMinute] = React.useState<number | null>(null);
   const [jumpTarget, setJumpTarget] = React.useState<number | null>(null);
+  const technical = useTechnicalDetails();
+  // The map dock sits above the drawer in its own corner: it reads the drawer's height from the panel.
+  const drawer = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const el = drawer.current, panel = el?.closest<HTMLElement>(".map-panel");
+    if (!el || !panel) return;
+    const write = (): void => panel.style.setProperty("--timeline-drawer-height", el.offsetHeight + "px");
+    write();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
+    observer?.observe(el);
+    return () => { observer?.disconnect(); panel.style.removeProperty("--timeline-drawer-height"); };
+  }, []);
 
   React.useEffect(() => {
     if (seeking) setInspectMinute(null);
   }, [seeking]);
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      if (event.target instanceof Element && event.target.closest("dialog, [data-escape-local]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCollapse();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [onCollapse]);
 
   const displayMinute = inspectMinute ?? replayMinute ?? snapshot.currentMinute;
   const defaultTarget = React.useMemo(() => {
@@ -79,7 +104,7 @@ export function TimelineDrawer({
     currentTick,
     currentMinute: snapshot.currentMinute,
     minutesPerTick: input.minutesPerTick,
-    maxTicks: input.settings.ticks,
+    maxTicks: sessionLength(input.settings) ?? Infinity,
   });
   const deltaTicks = jumpPlan.restart ? jumpPlan.tick : Math.max(0, jumpPlan.tick - currentTick);
   const jumpEstSec = estimateJumpSeconds(deltaTicks, supportsCoarseSeek);
@@ -102,8 +127,13 @@ export function TimelineDrawer({
     setInspectMinute(null);
     onSeekToMinute(minute);
   };
-  // Letting go in the past replays it from the recording; ahead of now it stays a target for Jump.
-  const handleDrop = (minute: number): void => { if (minute <= snapshot.horizonMinute) triggerJump(minute); };
+  // Letting go in the past replays it from the recording, so it is no target for Jump; ahead of now it stays one.
+  const handleDrop = (minute: number): void => {
+    if (minute > snapshot.horizonMinute) return;
+    setJumpTarget(null);
+    setInspectMinute(null);
+    onSeekToMinute(minute);
+  };
 
   const peopleParts: string[] = [];
   if (people.hasProfileSplit) {
@@ -125,8 +155,19 @@ export function TimelineDrawer({
       ? `${vehicles.transit} transit · ${vehicles.cars} cars`
       : `${vehicles.transit} transit`;
 
+  // One value per track, beside it: one line each, so the column never jumps as the numbers change.
+  const readouts: TrackReadouts = {
+    at: { icon: "clock", value: formatTimeAt(displayMinute), unit: replayMinute !== undefined ? "replay" : inspectMinute !== null ? "inspecting" : "now", detail: "Values at the playhead" },
+    events: nearEvent
+      ? { icon: "alert", value: formatTimeAt(nearEvent.minute), unit: nearEvent.title, detail: `${nearEvent.title}: ${nearEvent.detail}`, active: Math.abs(nearEvent.minute - displayMinute) <= 15 }
+      : { icon: "alert", value: "None", unit: "yet", detail: "Closures, weather shifts and encounters appear here" },
+    weather: { icon: weatherInfo.icon, value: weatherInfo.temp ?? weatherInfo.label, unit: weatherInfo.temp ? weatherInfo.label : undefined, detail: weatherInfo.detail, active: weatherInfo.icon === "sun" },
+    people: { icon: "footsteps", value: String(people.total), unit: "moving", detail: peopleSub, active: people.total > 0 },
+    vehicles: { icon: vehicles.cars > vehicles.transit ? "car" : "bus", value: String(vehicles.total), unit: vehicles.cars > 0 ? `${vehicles.transit} transit · ${vehicles.cars} cars` : "transit", detail: vehiclesSub, active: vehicles.total > 0 },
+  };
+
   return (
-    <section className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
+    <section ref={drawer} className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
       <div className="tl-jump-deck">
         <div className="tl-deck-left">
           <button
@@ -142,116 +183,72 @@ export function TimelineDrawer({
             {segments.map((rate) => {
               const active = rate === speed, limited = active && runningSpeed !== undefined;
               return (
-                <button
+                <ChipButton
                   key={rate}
-                  type="button"
                   role="radio"
                   aria-checked={active}
                   aria-label={active ? speedLabel(rate, runningSpeed) : formatSpeedOption(rate)}
-                  className={"tl-speed-btn" + (active ? " is-active" : "") + (limited ? " is-limited" : "")}
+                  selected={active}
+                  className={limited ? "is-limited" : undefined}
                   onClick={() => onSpeedChange(rate)}
                 >
                   {limited ? `${runningSpeed}×` : formatSpeedShort(rate)}
-                </button>
+                </ChipButton>
               );
             })}
           </div>
           {(inspectMinute !== null || replayMinute !== undefined) && !seeking && (
-            <button type="button" className="tl-live-return" onClick={() => { setInspectMinute(null); if (replayMinute !== undefined) onBackToLive?.(); }}>
+            <ChipButton tone="green" onClick={() => { setInspectMinute(null); if (replayMinute !== undefined) onBackToLive?.(); }}>
               Back to live ({formatTimeAt(snapshot.currentMinute)})
-            </button>
+            </ChipButton>
           )}
         </div>
 
         <div className="tl-jump-actions">
           {TIME_JUMP_PRESETS.map((preset) => (
-            <button
+            <ChipButton
               key={preset.label}
-              type="button"
-              className={"tl-jump-preset" + (activeTarget === preset.minute ? " is-selected" : "")}
+              selected={activeTarget === preset.minute}
               title={preset.title}
               disabled={seeking}
               onClick={() => triggerJump(preset.minute)}
             >
               {preset.label}
-            </button>
+            </ChipButton>
           ))}
           {seeking ? (
-            <button type="button" className="tl-jump-cta is-jumping" onClick={onCancelSeek}>
+            <ChipButton tone="gold" className="is-jumping" onClick={onCancelSeek}>
               {seekingLabel || "Jumping…"} · Stop here
-            </button>
+            </ChipButton>
           ) : (
-            <button
-              type="button"
-              className="tl-jump-cta"
-              onClick={() => triggerJump(activeTarget)}
-            >
-              Jump to {formatTimeAt(activeTarget)} ({supportsCoarseSeek ? "coarse" : "step"} · ~{jumpEstSec.toFixed(1)}s)
-            </button>
+            // A time picked on the rail, not one of the chips, jumps from here.
+            jumpTarget !== null && !TIME_JUMP_PRESETS.some((preset) => preset.minute === jumpTarget) && (
+              <ChipButton tone="gold" title={"Takes about " + Math.max(1, Math.round(jumpEstSec)) + " s"} onClick={() => triggerJump(activeTarget)}>
+                Jump to {formatTimeAt(activeTarget)}{technical ? ` (${supportsCoarseSeek ? "coarse" : "step"} · ~${jumpEstSec.toFixed(1)}s)` : ""}
+              </ChipButton>
+            )
           )}
           <button
             type="button"
             className="tl-btn-collapse"
             aria-label="Collapse timeline"
+            title="Collapse timeline"
             onClick={onCollapse}
           >
-            Collapse
+            <Icon name="collapse" />
           </button>
         </div>
       </div>
 
-      <div className="tl-lower-grid">
-        <TimelineTracks
-          snapshot={snapshot}
-          displayMinute={displayMinute}
-          jumpTargetMinute={activeTarget}
-          jumpEstimateSec={jumpEstSec}
-          seeking={seeking}
-          onScrub={handleScrub}
-          onDrop={handleDrop}
-        />
-
-        <aside className="tl-now-card" aria-label="Readout at playhead">
-          <div className="tl-now-head">
-            <span className="tl-now-title">At {formatTimeAt(displayMinute)}</span>
-            <span className={"tl-now-fid" + (fidelity !== "full" ? " is-coarse" : "")}>
-              {fidelityBadgeLabel(fidelity)}
-            </span>
-          </div>
-
-          <div className="tl-now-grid">
-            <div className="tl-now-tile">
-              <div className="tl-now-k">Weather</div>
-              <div className="tl-now-v">{weatherInfo.headline}</div>
-              <div className="tl-now-s">{weatherInfo.detail}</div>
-            </div>
-            <div className="tl-now-tile">
-              <div className="tl-now-k">Vehicles</div>
-              <div className="tl-now-v">{vehicles.total} moving</div>
-              <div className="tl-now-s">{vehiclesSub}</div>
-            </div>
-            <div className="tl-now-tile tl-now-tile-wide">
-              <div className="tl-now-k">People travelling</div>
-              <div className="tl-now-v">{people.total} moving across city</div>
-              <div className="tl-now-s">{peopleSub}</div>
-            </div>
-          </div>
-
-          <div className="tl-now-event">
-            {nearEvent ? (
-              <>
-                <strong>{formatTimeAt(nearEvent.minute)} · {nearEvent.title}</strong>
-                <span>{nearEvent.detail}</span>
-              </>
-            ) : (
-              <>
-                <strong>No world events yet</strong>
-                <span>Closures, weather shifts and encounters appear here</span>
-              </>
-            )}
-          </div>
-        </aside>
-      </div>
+      <TimelineTracks
+        snapshot={snapshot}
+        displayMinute={displayMinute}
+        jumpTargetMinute={activeTarget}
+        seeking={seeking}
+        onScrub={handleScrub}
+        onDrop={handleDrop}
+        readouts={readouts}
+      />
     </section>
   );
 }

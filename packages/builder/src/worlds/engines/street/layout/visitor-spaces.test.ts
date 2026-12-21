@@ -114,3 +114,14 @@ test("guest floors get ready in steps before anyone is placed; a full room offer
   assert.equal(built, 1, "placing the guests builds nothing more");
   assert.deepEqual([...need(room.extra)()], others.flatMap((passage) => rooms(passage).points()));
 });
+
+test("a guest whose floor is not worked out yet waits a frame, then stands where one placed at once would", () => {
+  const project = gridSociety(3, { layout: "metropolis" }), guest = need(project.people.find(p => !p.teamIds.includes("home-1")));
+  const city: StreetScene = metropolisScene(project), navigation = streetNavigation(city, project);
+  const deferred = streetLocator(city, project, navigation.resolve, true);
+  const waiting = deferred("home-1", guest.id);
+  assert.ok(waiting.offstage && waiting.pending, "an unplanned guest is not placed in the frame that asks");
+  assert.ok([...deferred.catchUp()].length > 1, "the floor is worked out over more than one step");
+  const later = stage(deferred("home-1", guest.id)), atOnce = stage(locator(city, project)("home-1", guest.id));
+  assert.deepEqual([later.at, later.guestPath, later.inside], [atOnce.at, atOnce.guestPath, atOnce.inside]);
+});

@@ -1,0 +1,11 @@
+/* A bordered box of rows, divided by hairlines. */
+.ds-card {
+  display: grid; min-width: 0; overflow: hidden;
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+}
+.ds-card > * + * { border-top: var(--border-width) solid var(--line-subtle); }
+.ds-card-note { margin: 0; padding: 10px var(--space-3); font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); }
+.ds-card .ui-switch-row { border: 0; border-radius: 0; background: transparent; padding: 10px var(--space-3); }
+.ds-card .ui-switch-row:hover:not(.is-disabled) { background: var(--surface-hover); }
+.ds-switches { display: grid; }
+.ds-switches > * + * { border-top: var(--border-width) solid var(--line-subtle); }

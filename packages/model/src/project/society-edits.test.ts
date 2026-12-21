@@ -112,5 +112,6 @@ test("the outline groups organizations with their teams and members, and counts 
   const works = sections[0]?.items[0];
   assert.deepEqual(works?.children.map((child) => child.id), ["press", "ann", "boss"]);
   assert.deepEqual(works?.children[0]?.children.map((child) => child.id), ["ben"]);
+  assert.equal(works?.detail, "3 agents", "an organization counts the agents in its own groups too");
   assert.equal(sections.find((section) => section.kind === "place")?.items[0]?.detail, "park in Lockside Works");
 });

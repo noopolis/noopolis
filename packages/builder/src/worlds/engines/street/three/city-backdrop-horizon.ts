@@ -2,13 +2,18 @@
 // countryside structures (villas, tombs, extra-mural roads, ports, vineyard rows and orchards) from a city's
 // baked MapHorizon heightfield so distant mountains, cultivated plains, rivers and ancient coastlines draw in
 // their real places with smooth normals and zero impact on city depth or shadow precision.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { HorizonDraw } from "../../../shared/three/index.ts";
 import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
-import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
+import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
+import { HAZE, surveyWeight, waterSurface } from "./city-horizon-fade.ts";
+import { riverVertices } from "./city-horizon-river.ts";
+import { buildHorizonStructuresInSteps } from "./city-backdrop-horizon-features.ts";
+import { buildPompeiiHorizonStructuresInSteps } from "./pompeii-hinterland-draw.ts";
 
 const PLAIN_LOW: Rgb = rgb("#889158");
 const PLAIN_DRY: Rgb = rgb("#a99b6d");
@@ -24,6 +29,7 @@ const ASH_LIGHT: Rgb = rgb("#aba194");
 const CLIFF: Rgb = rgb("#7a6c5a");
 const SEA_SHALLOW: Rgb = rgb("#3a7080");
 const SEA_DEEP: Rgb = rgb("#21495b");
+const SEA_HORIZON: Rgb = rgb("#6c95ab");
 const RIVER: Rgb = rgb("#3f7474");
 const SAND: Rgb = rgb("#b8a684");
 
@@ -114,25 +120,48 @@ function horizonStyleAt(
     return { color: mix(field, ROCK_TUFF, rocky), surface: surfaceOf(Surface.grass, 0) };
   }
   if (hasFeatures) return centuriatedColor(x, z, false);
-  return { color: mix(PLAIN_LOW, PLAIN_DRY, 0.25 + 0.6 * n), surface: surfaceOf(Surface.grass, 0) };
+  // Ease into foothill colours over several survey cells. A hard height threshold
+  // would turn individual posts into a visible staircase at the widest zoom.
+  const plain = mix(PLAIN_LOW, PLAIN_DRY, 0.25 + 0.6 * n);
+  const hills = mix(SCRUB, WOODS, 0.25 + 0.55 * n);
+  const land = mix(plain, hills, (h - 6) / 42);
+  return { color: mix(land, ROCK_TUFF, slope - 0.24), surface: surfaceOf(Surface.grass, 0) };
 }
 
-function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
+function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: number, z: number): number {
   const [x0, x1, z0, z1] = hz.bounds;
   const u = Math.max(0, Math.min(hz.cols - 1.0001, ((x - x0) / (x1 - x0)) * (hz.cols - 1)));
   const v = Math.max(0, Math.min(hz.rows - 1.0001, ((z - z0) / (z1 - z0)) * (hz.rows - 1)));
   const c0 = Math.floor(u), r0 = Math.floor(v), fx = u - c0, fz = v - r0;
   const i00 = r0 * hz.cols + c0;
-  const h00 = hz.heights[i00]!, h10 = hz.heights[i00 + 1]!;
-  const h01 = hz.heights[i00 + hz.cols]!, h11 = hz.heights[i00 + hz.cols + 1]!;
-  return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+  const h00 = heights[i00]!, h10 = heights[i00 + 1]!;
+  const h01 = heights[i00 + hz.cols]!, h11 = heights[i00 + hz.cols + 1]!;
+  if (Math.abs(h00 - h11) <= Math.abs(h10 - h01)) {
+    return fz >= fx
+      ? h00 + (h01 - h00) * fz + (h11 - h01) * fx
+      : h00 + (h10 - h00) * fx + (h11 - h10) * fz;
+  }
+  return fx + fz <= 1
+    ? h00 + (h10 - h00) * fx + (h01 - h00) * fz
+    : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
+const horizonCache = new WeakMap<CityMap, HorizonDraw>();
+
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
-export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
-  const hz: MapHorizon | undefined = map.horizon;
+export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | null {
+  return finishSteps(buildHorizonDrawInSteps(map, hz));
+}
+
+// A regional mesh can contain a quarter million vertices. Share the opening frame budget
+// with tile indexing instead of blocking the first draw on the whole survey.
+export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSteps<HorizonDraw | null> {
   if (!hz || hz.cols < 2 || hz.rows < 2) return null;
-  const { cols, rows, bounds, heights, biomes } = hz;
+  // A synthetic plain or a caller's alternate survey must never replace the map's own mesh.
+  const cached = hz === map.horizon && horizonCache.get(map);
+  if (cached) return cached;
+  const { cols, rows, bounds, biomes } = hz;
+  const heights = hz.heights.slice();
   const [x0, x1, z0, z1] = bounds;
   const [ml, mr, mn, mf] = map.bounds;
   const dx = (x1 - x0) / (cols - 1), dz = (z1 - z0) / (rows - 1);
@@ -141,9 +170,46 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
   let maxH = 1;
   for (let i = 0; i < heights.length; i++) if (heights[i]! > maxH) maxH = heights[i]!;
 
+  // Join the regional survey to the detailed city before computing normals. Sample
+  // once per post, not once for every triangle that shares it.
+  if (map.hasTerrain) {
+    for (let r = 0; r < rows; r++) {
+      if (r % 4 === 0) yield;
+      const z = z0 + r * dz, cz = Math.max(mn, Math.min(mf, z));
+      for (let c = 0; c < cols; c++) {
+        const x = x0 + c * dx, cx = Math.max(ml, Math.min(mr, x));
+        const distance = Math.hypot(x - cx, z - cz);
+        if (distance >= 90) continue;
+        const t = distance / 90, blend = t * t * (3 - 2 * t);
+        const h = map.groundOffset(cx, cz) - (distance < 2 ? .15 : 0);
+        const i = r * cols + c;
+        // Keep coarse triangles below the Forum terrace. Lower only posts whose entire
+        // triangle fan sits on the detailed map, preserving the join at the city edge.
+        const interior = map.city === "pompeii" && x - dx >= ml && x + dx <= mr && z - dz >= mn && z + dz <= mf;
+        heights[i] = interior ? Math.min(0, h) : h + (heights[i]! - h) * blend;
+      }
+    }
+  }
+
+  // Level the ground before the final two rows. A coastal survey meets
+  // its plain at sea level, even when the city uses a different datum.
+  const sea = biomes.indexOf(1);
+  const level = sea < 0 ? 0 : heights[sea]!;
+  const weights = new Float32Array(heights.length);
+  for (let r = 0; r < rows; r++) {
+    if (r % 4 === 0) yield;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const weight = surveyWeight(bounds, x0 + c * dx, z0 + r * dz);
+      weights[i] = weight;
+      heights[i] = level + (heights[i]! - level) * weight;
+    }
+  }
+
   // Smooth unit normals via central finite differences.
   const normals = new Float32Array(cols * rows * 3);
   for (let r = 0; r < rows; r++) {
+    if (r % 4 === 0) yield;
     const r0 = Math.max(0, r - 1), r1 = Math.min(rows - 1, r + 1);
     const spanZ = Math.max(1e-4, (r1 - r0) * dz);
     for (let c = 0; c < cols; c++) {
@@ -162,9 +228,11 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
 
   // Precompute per-grid-vertex colours and surface codes, feathering into the city's land colour at map.bounds.
   const landColor = groundPalette(map.city).land.color;
+  const spec = terrainColorSpec(map, landColor);
   const landSurface = surfaceOf(groundPalette(map.city).land.surface);
   const colors = new Float32Array(cols * rows * 4);
   for (let r = 0; r < rows; r++) {
+    if (r % 4 === 0) yield;
     const z = z0 + r * dz;
     for (let c = 0; c < cols; c++) {
       const x = x0 + c * dx;
@@ -174,17 +242,29 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
         || (c + 1 < cols && biomes[idx + 1] === 1)
         || (r > 0 && biomes[idx - cols] === 1)
         || (r + 1 < rows && biomes[idx + cols] === 1);
-      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biomes[idx]!, seaNear, hasFeatures);
+      // River cells mark the carved bed. Its precise banks are drawn separately.
+      const biome = hz.river && biomes[idx] === 2 ? 0 : biomes[idx]!;
+      const styled = horizonStyleAt(x, z, heights[idx]!, maxH, ny, biome, seaNear, hasFeatures);
       const ex = x < ml ? ml - x : x > mr ? x - mr : 0;
       const ez = z < mn ? mn - z : z > mf ? z - mf : 0;
       const edgeDist = Math.hypot(ex, ez);
       let color = styled.color;
-      let surface = styled.surface;
-      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
-        const t = edgeDist / 120;
+      // Ground shader uses a flat surface code per triangle; keep all non-water land on landSurface so coarse
+      // horizon quads never split diagonally into sawtooth teeth around the city or across fields.
+      let surface = biome === 1 || biome === 2 ? styled.surface : landSurface;
+      const edgeFade = hasFeatures ? 36 : 120;
+      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < edgeFade) {
+        const t = edgeDist / edgeFade;
         const blend = t * t * (3 - 2 * t);
-        color = mix(landColor, styled.color, blend);
-        if (edgeDist < 32) surface = landSurface;
+        const local = vertexTerrainColor(heights[idx]!, [normals[idx * 3]!, ny, normals[idx * 3 + 2]!], spec, landColor);
+        color = mix(local, styled.color, blend);
+      }
+      const weight = weights[idx]!;
+      if (weight < 1) {
+        // Fade open sea into coastal blue mist rather than olive-grey land haze so no grey sea-edge band appears.
+        color = mix(biomes[idx] === 1 ? SEA_HORIZON : HAZE, color, weight);
+        if (surface === Surface.water) surface = waterSurface(weight);
+        else if (weight < .2) surface = Surface.grass;
       }
       const o = idx * 4;
       colors[o] = color[0];
@@ -194,28 +274,18 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
-  // Keep the floor continuous under map.bounds so perspective-matched horizon views never reveal a seam.
-  const quadCount = (rows - 1) * (cols - 1);
-  const vertices = new Float32Array(quadCount * 6 * terrainGroundFloats);
+  // The perimeter already has one colour, normal and height. Extend
+  // that neutral plane only, with no land cover sampled outside the grid.
+  const limit = 50000;
+  const vertices = new Float32Array((rows + 1) * (cols + 1) * 6 * terrainGroundFloats);
   let at = 0;
   const push = (c: number, r: number): void => {
-    const idx = r * cols + c;
-    const x = x0 + c * dx, z = z0 + r * dz;
-    const cx = Math.max(ml, Math.min(mr, x));
-    const cz = Math.max(mn, Math.min(mf, z));
-    const edgeDist = Math.hypot(x - cx, z - cz);
-    let h = heights[idx]!;
-    if (map.hasTerrain && edgeDist < 90) {
-      const t = edgeDist / 90;
-      const s = t * t * (3 - 2 * t);
-      const cityH = map.groundOffset(cx, cz) - (edgeDist < 2 ? 0.15 : 0);
-      h = cityH + (h - cityH) * s;
-    }
-    const y = GROUND_Y + h;
+    const col = Math.min(cols - 1, Math.max(0, c)), row = Math.min(rows - 1, Math.max(0, r));
+    const idx = row * cols + col;
     const co = idx * 4, no = idx * 3;
-    vertices[at++] = x;
-    vertices[at++] = y;
-    vertices[at++] = z;
+    vertices[at++] = x0 + col * dx + (c - col) * limit;
+    vertices[at++] = GROUND_Y + heights[idx]!;
+    vertices[at++] = z0 + row * dz + (r - row) * limit;
     vertices[at++] = colors[co]!;
     vertices[at++] = colors[co + 1]!;
     vertices[at++] = colors[co + 2]!;
@@ -226,6 +296,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
   };
 
   for (let r = 0; r < rows - 1; r++) {
+    if (r % 4 === 0) yield;
     for (let c = 0; c < cols - 1; c++) {
       const h00 = heights[r * cols + c]!, h10 = heights[r * cols + c + 1]!;
       const h01 = heights[(r + 1) * cols + c]!, h11 = heights[(r + 1) * cols + c + 1]!;
@@ -239,9 +310,34 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
+  for (let r = -1; r < rows; r++) {
+    for (let c = -1; c < cols; c++) {
+      if (r >= 0 && r < rows - 1 && c >= 0 && c < cols - 1) continue;
+      push(c, r); push(c, r + 1); push(c + 1, r + 1);
+      push(c, r); push(c + 1, r + 1); push(c + 1, r);
+    }
+  }
+  yield;
+  const water = yield* riverVertices(hz, vertices, biomes.includes(2) ? RIVER : groundPalette(map.city).water.color);
+  const surface = water.length ? new Float32Array(at + water.length) : vertices;
+  if (water.length) {
+    surface.set(vertices);
+    surface.set(water, at);
+  }
+  yield;
+  const roadJoin = {
+    bounds: map.bounds,
+    ways: map.ways,
+    ...(map.hasTerrain && { groundOffset: map.groundOffset }),
+  };
+  const sampleH = (x: number, z: number): number => sampleTriangulatedHeight(hz, heights, x, z);
   const structures = hz.features
-    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(hz, x, z))
+    ? map.city === "pompeii"
+      ? yield* buildPompeiiHorizonStructuresInSteps(map, hz.features, sampleH, roadJoin)
+      : yield* buildHorizonStructuresInSteps(hz.features, sampleH, roadJoin)
     : undefined;
-  const reach = Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  return { vertices, ...(structures && structures.length > 0 && { structures }), reach };
+  const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
+  const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  if (hz === map.horizon) horizonCache.set(map, draw);
+  return draw;
 }

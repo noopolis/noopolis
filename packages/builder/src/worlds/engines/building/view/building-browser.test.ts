@@ -9,6 +9,7 @@ import type { Browser } from "playwright-core";
 import { buildingLayout } from "../../../shared/layout/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
+import { distFile } from "../../../../../scripts/dist-driver.ts";
 interface Open { software?: boolean; width?: number; place?: string; clock?: boolean }
 async function openProject(browser: Browser, s: Society, { software = false, width = 1440, place, clock = false }: Open = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -31,7 +32,7 @@ async function openProject(browser: Browser, s: Society, { software = false, wid
     },
     { software },
   );
-  const url = new URL("../../../../../dist/offline.html", import.meta.url);
+  const url = distFile("offline.html");
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", s.id);
   if (place) {
@@ -113,7 +114,7 @@ test(
       await page.getByRole("button", { name: "Floor plan", exact: true }).getAttribute("aria-pressed"),
       "true",
     );
-    await page.getByRole("button", { name: "Canvas", exact: true }).click();
+    await page.getByRole("button", { name: "Team graph", exact: true }).click();
     await page.locator(".viewport").waitFor();
     await page.getByRole("button", { name: "World", exact: true }).click();
     assert.equal(await page.locator(".building-pane").getAttribute("data-scene"), "summit");
@@ -233,7 +234,7 @@ test(
     const canvas = await page.locator("#orbit").elementHandle();
     await stairsUp.click();
     assert.equal(await canvas.evaluate((el) => el === document.querySelector("#orbit")), true);
-    assert.ok(await page.getByRole("button", { name: "Open Observer delegation", exact: true }).isVisible());
+    await page.getByRole("button", { name: "Open Observer delegation", exact: true }).waitFor({ state: "visible" });
     await choosePlace(page, "summit-venue");
     const pane = page.locator('.city-pane[data-city-scope="summit-venue"]');
     assert.equal(await pane.getByLabel("Building floor").inputValue(), "1");
@@ -241,7 +242,8 @@ test(
     assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
     await pane.getByRole("button", { name: "Go down one floor" }).click();
     assert.equal(await pane.getByLabel("Building floor").inputValue(), "0");
-    assert.ok((await pane.locator(".city-room").allTextContents()).includes("Plenary"));
+    // The control selects the floor before its cutaway finishes building. Its room labels arrive with the mesh.
+    await pane.locator(".city-room").filter({ hasText: /^Plenary$/ }).waitFor({ state: "attached" });
     assert.ok(await canvas.evaluate(el => el === document.querySelector("#orbit")));
     assert.deepEqual(failures, []);
   },

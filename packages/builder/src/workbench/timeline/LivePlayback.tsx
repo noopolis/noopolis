@@ -1,11 +1,10 @@
-// The live dock over the world: plays the design's session in a worker and hands each observed frame
-// (blended between ticks) to the world, with the activity log, transport lists and session settings.
+// The live dock plays the session in a worker and sends each observed frame to the world.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { checkWorldInput, frameTransition, loadEngine, openWorldWorker, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { mergeRoadChanges, type Society } from "@noopolis/model";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
 import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
@@ -13,59 +12,57 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer } from "../shared/index.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, resetProfileRun, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
+import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
-import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { useTransmissionBridge } from "./transmission-bridge.ts";
+import { useCivicSession } from "./civic-feed.ts";
+import { useMealFeed } from "./meal-feed.ts";
+import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
+import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
+import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
+import { useDebugSeek } from "./debug-seek.ts";
+import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
-
-// The world the dock draws into.
-function isLiveFrame(frame: object): frame is LiveFrame {
-  return typeof (frame as { tick?: unknown }).tick === "number";
-}
-
-export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
-
+export type { LiveView } from "./playback-paint.ts";
 export interface LivePlaybackProps {
   project: Society;
-  // A new live revision restarts the session.
-  revision: number;
-  // The element in the world pane the dock renders into.
-  target: HTMLElement | null;
+  revision: number; // Changing the revision restarts the session.
+  target: HTMLElement | null; // Dock mount in the world pane.
   handle: React.RefObject<LiveView | null>;
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
+  // Opens with the Run setup panel showing.
+  settingsOpen?: boolean;
 }
-
 type Frame = FrameReply["frame"];
-type Sampler = NonNullable<ReturnType<typeof frameTransition>>;
-interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame }
-
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
-  // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
-  // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
-  const world = useSteeredProject(project), { prepared, compiling } = usePreparedSession(world, revision);
+export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, settingsOpen }: LivePlaybackProps): React.JSX.Element | null {
+  // Compile on a worker while meshes mount. The dock stays busy until the input is ready.
+  const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
+  const restored = React.useRef(false), restartProject = React.useRef("");
+  const edits = React.useRef<ContinuationEdit[]>([]);
+  const lawHistory = React.useRef<LawEntry[]>([]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
-  const warm = useWarmWorker(project, worker);
+  const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
+  // The minute being jumped to (a session taking over mid-jump runs it again); the worker told to reset, until its next frame.
+  const seekingTo = React.useRef<number | null>(null), resetOn = React.useRef<Worker | null>(null);
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
   const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
     const jump = targetTickForTime({
       targetMinute: targetMin, startMinute: cur.settings.startMinute, currentTick: tick, currentMinute: curMin,
-      minutesPerTick: cur.minutesPerTick, maxTicks: cur.settings.ticks,
+      minutesPerTick: cur.minutesPerTick, maxTicks: sessionLength(cur.settings) ?? Infinity,
     });
     if (!jump.restart && jump.tick === tick) return;
     pending(true);
     setSeeking(true);
     clearSeekTimer();
     seekTargetText.current = timeText(targetMin);
+    seekingTo.current = targetMin;
     seekTimer.current = setTimeout(() => setSeekingLabel(`Jumping to ${seekTargetText.current}…`), 100);
     w.postMessage({ type: "seek", tick: jump.tick, restart: jump.restart, fidelity: "coarse", targetMinute: targetMin });
   };
@@ -74,22 +71,21 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     pendingSeek.current = null;
     worker.current.postMessage({ type: "cancel-seek" });
   };
-  const recorder = React.useRef<Worker | null>(null);
+  const recorder = React.useRef<Pick<Worker, "terminate"> | null>(null);
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
-  const playback = React.useRef<Playback>({}), sessionOf = React.useRef(""), resuming = React.useRef(false);
-  const handover = useCrowdHandover(prepared);
+  const playback = React.useRef<Playback>({}), sessionOf = React.useRef("");
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
-  const panelRef = React.useRef<HTMLElement | null>(null);
-  const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  useMindBridge(worker, project.id, output, prepared?.input);
-  const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
+  const panelRef = React.useRef<HTMLElement | null>(null), [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
+  useMindBridge(worker, project, output, prepared?.input);
+  const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion() && playsOnOpen(project.people.length));
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
-  const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
+  React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
+  const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>(() => (settingsOpen ? "settings" : ""));
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
   const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());
@@ -106,9 +102,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // A seek into the past plays the recording (read-only) while the live run waits; `shown` is what the dock shows.
   const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
     !data.frame.daylight && Number.isFinite(data.localMinute) ? { ...data.frame, localMinute: data.localMinute ?? 0 } : data.frame, input.settings.anchors), input.walkNodes, input.settings);
-  const replay = useLiveReplay(project.id, stepMs, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data);
-  const replayed = replay.view, shown = replayed?.output ?? output;
-  const showsRunning = replayed ? replayed.playing : running;
+  // One play state for both; at now the live run plays on from the frame the replay reached, settled, so nothing jumps back.
+  const replay = useLiveReplay(project.id, stepMs, running && visible, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data, () => { previousFrame.current = null; });
+  const replayed = replay.view, shown = replayed?.output ?? output; useTransmissionBridge(project, output, prepared?.input, worker, { at: replayed?.output.frame.tick, provisional: !!prepared?.crowdLater || handover.busy });
   // The speed the clock really runs at when the engine steps slower than chosen; the controls show it.
   const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
   React.useEffect(() => { meter.current.reset(); setRunningSpeed(undefined); }, [speed, running]);
@@ -124,8 +120,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const changeRoad = (event: Event): void => {
       if (!(event instanceof CustomEvent)) return;
       const detail: unknown = event.detail;
-      if (typeof detail === "object" && detail !== null && "id" in detail && "closed" in detail)
-        worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
+      if (typeof detail !== "object" || detail === null || !("id" in detail) || !("closed" in detail)) return;
+      replay.backToLive();
+      worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
     };
     const onCancelSeek = (): void => { cancelSeek(); };
     panelEl.addEventListener("noopolis-road-change", changeRoad);
@@ -137,23 +134,19 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
-  const s = prepared?.input?.settings;
-  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || s?.trafficRoad || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
-    ? {
-      driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [],
-      places: s.trafficPlaces ?? {}, ...(s.trafficRoad ? { road: s.trafficRoad } : {}),
-    } : undefined, [s]);
+  const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
-    if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
+    if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
-    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame;
-    handle.current?.setLiveFrame({ ...base, ...preview, rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
+    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
+    const drawn = { ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current };
+    publishViewFrame(project.id, drawn, animate);
+    handle.current?.setLiveFrame(drawn, animate);
   }
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
-  // Each agent's mind wakes while the session plays and holds still while it is paused.
-  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive);
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed, !!output && restored.current, output?.frame.tick);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -173,29 +166,37 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     return () => { delete panelEl.dataset["composedMode"]; delete panelEl.dataset["composedTick"]; };
   }, [composedMode, target]);
   React.useEffect(() => {
-    const upgrade = handover.take(sessionOf.current === project.id);
-    // An edit to the same project reopens the run at its tick, keeping the frame, log and timeline in view meanwhile.
-    const resume = sessionOf.current === project.id && prepared?.input && !upgrade ? frameRef.current?.tick ?? 0 : 0;
-    sessionOf.current = project.id; resuming.current = resume > 0;
-    if (!resume && !upgrade) {
+    // An edit to the same project, or its crowd coming in, hands the run over at its tick: the world playing keeps
+    // playing, its frame, log and timeline in view, while the new session catches up on its own worker.
+    const restart = restartProject.current === project.id && !!prepared?.input;
+    if (restart) { restartProject.current = ""; restored.current = false; edits.current = []; lawHistory.current = []; }
+    const upgrade = handover.take(!restart && sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
+    sessionOf.current = project.id;
+    if (!upgrade) {
       setOutput(null); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {}; replay.reset();
       timelineHistory.current.reset(prepared?.input?.settings.startMinute ?? 0);
       setTimelineSnap(timelineHistory.current.snapshot());
     }
     setError(""); roads.current = { edits: [], preview: null };
     setSeeking(false);
-    const input = prepared?.input;
     if (!prepared) return;
-    if (!input) { handle.current?.setLiveFrame(null); return; }
+    const { input } = prepared;
+    if (!input) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null); return; }
+    const source = checkpointSource(prepared.key).catch(() => undefined), recording = globalThis.crypto?.randomUUID?.();
     let engine: Worker | null = null, next: Worker | null = null, open = true;
     if (!upgrade) pending(true);
-    // The engines arrive in their own chunk; nothing above the dock waits for them.
-    const engines = trackLayer("simulation");
-    const start = (opened: Worker, handed?: MessageEvent): void => {
+    // The engines arrive in their own chunk; nothing above the dock waits for them, nor for a session catching up.
+    const engines = upgrade ? () => {} : trackLayer("simulation");
+    const start = (opened: Worker, handed?: MessageEvent, checkpoint?: SessionCheckpoint): void => {
       engine = opened;
       worker.current = opened;
-      const receive = (event: MessageEvent): void => {
+      const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
+        if (data.type === "applied-acts") return;
+        if (resetOn.current === opened && (data.type === "seek-progress" || (data.type === "frame" && data.sought))) return; // a reset's leftover jump
+        if (data.type === "frame" && resetOn.current === opened) resetOn.current = null;
+        // A seek sends a structured clone of this worker's fixed input roads. Reuse the same table as ordinary frames.
+        if (sessionTraffic && (data.type === "frame" || data.type === "seek-progress") && data.frame?.traffic) data.frame.traffic = sessionTraffic;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
@@ -210,7 +211,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           persist(false, { keepPlaying: true });
           return;
         }
-        if (resuming.current && (data.type === "seek-progress" || (data.type === "frame" && !data.sought))) return;
         if (data.type === "seek-progress") {
           const at = data.localMinute !== undefined ? ` (${timeText(data.localMinute)})` : "";
           setSeekingLabel(`Jumping to ${seekTargetText.current}${at}…`);
@@ -219,13 +219,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
               ? { ...data.frame, localMinute: data.localMinute ?? 0 }
               : data.frame, input.walkNodes, input.settings);
             setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
-            show(coarseFrame);
+            show(coarseFrame, true); // drawn on the next frame, not in this message: jump frames come faster than frames
           }
           return;
         }
         pending(false);
-        resuming.current = false;
-        setSeeking(false);
+        setSeeking(false); seekingTo.current = null;
         clearSeekTimer();
         setSeekingLabel("");
         engines();
@@ -236,15 +235,30 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         data.frame = readyFrame(data, input);
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
-        if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
-        const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
+        if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
+        const prior = resetLog ? [] : lawHistory.current;
+        const passed = newLawEntries(prior, frameLaws(design, data, input));
         const time = frameTime(data, input);
-        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time))];
-        setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
-        setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
-        setTimelineSnap(timelineHistory.current.record(data.frame, data.localMinute, data.events, input));
-        recordLiveFrame(data, design, input);
-        replay.record(data, lines);
+        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
+        if (design.civics?.hearing) lines.sort((a, b) => a.tick - b.tick);
+        if (checkpoint) {
+          restored.current = true;
+          timelineHistory.current.restore(checkpoint.timeline, checkpoint.tick, checkpoint.loop);
+          replay.restore(checkpoint.log, tick);
+          lawHistory.current = newLawEntries([], checkpoint.laws);
+        } else {
+          replay.record(data, lines);
+          lawHistory.current = [...prior, ...passed].slice(-1000);
+        }
+        const timeline = checkpoint?.timeline ?? timelineHistory.current.record(data.frame, data.localMinute, data.events, input);
+        setTimelineSnap(timeline);
+        setEntries(keepFeed(replay.log()));
+        setLaws(lawHistory.current);
+        if (!checkpoint) recordLiveFrame(data, design, input);
+        edits.current = checkpoint?.edits ?? continuationEdits(resetLog || handedOver ? [] : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
+        if (!checkpoint) void saveCheckpoint(design.id, { tick, recording, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log() }, prevTick, lines, source)
+          .catch(() => setSeekingLabel("Session could not be saved in this browser."));
+        checkpoint = undefined;
         setOutput(data);
         if (pendingSeek.current !== null) {
           const queued = pendingSeek.current;
@@ -254,19 +268,31 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       };
       opened.onmessage = receive;
       opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
-      if (handed) { replay.connect(opened); return receive(handed); }
+      if (handed) { replay.connect(opened, false, recording); return receive(handed, true); }
+      if (checkpoint) {
+        const saved = checkpointFrame(checkpoint, source, replay.recorded, data => { if (open && composedWorld.get().mode === "idle") show(readyFrame(data, input)); }).catch(() => null);
+        resumeWorld(opened, checkpoint, (event) => {
+          replay.connect(opened, true, recording);
+          void saved.then(async (row) => {
+            if (!open) return;
+            if (row?.frame.tick === event.data.frame.tick) Object.assign(event.data, row);
+            await resumeProfiles(projectRef.current, event.data, input);
+          }).finally(() => { if (open) { opened.onmessage = receive; receive(event, true); } }).catch(() => {});
+        }, (message) => { pending(false); setError(message); });
+      } else replay.connect(opened, false, recording);
       opened.postMessage({ type: "open", input });
-      replay.connect(opened);
-      if (resume) opened.postMessage({ type: "seek", tick: resume, fidelity: "coarse" });
     };
     if (upgrade) {
-      // The whole session takes over at the next tick, the same state as if it had played from the start.
+      // The new session takes over once caught up, the same state as if it had played from the start.
       engine = worker.current = upgrade;
-      next = handover.open(upgrade, input, (frameRef.current?.tick ?? 0) + 1, (opened, frame) => { next = null; start(opened, frame); });
-    } else loadEngine().then(() => {
+      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden }),
+        (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current);
+      warm.current = null;
+    } else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
       try {
-        start(warm.current ?? openWorldWorker());
+        if (checkpoint && prepared.crowdLater) return;
+        start(warm.current ?? openWorldWorker(), undefined, checkpoint);
         warm.current = null;
       }
       catch (err) { pending(false); setError(messageOf(err)); }
@@ -278,59 +304,33 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       pendingSeek.current = null;
       engines();
       next?.terminate();
-      if (engine && prepared.crowdLater) handover.keep(engine);
-      else engine?.terminate();
+      if (engine) handover.keep(engine);
       worker.current = null; recorder.current?.terminate(); recorder.current = null;
     };
   }, [prepared?.key, !prepared, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
-  React.useLayoutEffect(() => {
-    if (!target || !shown || !visible || composedActive) return;
-    const state = playback.current;
-    if (state.frame !== shown.frame) {
-      state.frame = shown.frame;
-      state.fraction = 0;
-      state.blend = !reducedMotion() && frameTransition(replayed ? replayed.previous : previousFrame.current, shown.frame,
-        !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
-    } else if (!showsRunning && state.shown) {
-      show(state.shown);
-      return;
-    }
-    const blend = state.blend;
-    if (!showsRunning || !blend || (state.fraction ?? 0) >= 1) {
-      state.shown = shown.frame;
-      state.fraction = 1;
-      show(shown.frame);
-      return;
-    }
-    let raf = 0, drawn = -Infinity;
-    const start = performance.now() - (state.fraction ?? 0) * stepMs;
-    const paint = (now: number): void => {
-      const part = Math.min(1, (now - start) / stepMs);
-      if (part >= 1 || now - drawn >= 16) {
-        state.fraction = part;
-        state.shown = blend(part);
-        show(state.shown, true);
-        drawn = now;
-      }
-      if (part < 1) raf = requestAnimationFrame(paint);
-    };
-    raf = requestAnimationFrame(paint);
-    return () => cancelAnimationFrame(raf);
-  }, [target, shown, showsRunning, stepMs, handle, visible, composedActive]);
+  useDebugSeek(worker, busy, !stepping && !compiling && !handover.busy, setRunning, commandRef, playback, output);
+  usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
-    if (busy.current || !worker.current) return;
+    if (!worker.current || (busy.current && type !== "restart")) return;
+    // A reset outranks a running jump or step: the worker drops the jump, and no queued or carried one runs after it.
+    if (type === "restart") { pendingSeek.current = seekingTo.current = null; resetOn.current = worker.current; clearSeekTimer(); setSeekingLabel(""); setSeeking(false); }
+    if (type === "step" && handover.step(frameRef.current?.tick ?? 0)) return;
     pending(true);
     stepSentAt.current = type === "step" ? performance.now() : 0;
     worker.current.postMessage({ type });
   }
   commandRef.current = command;
-  function seekToMinute(targetMinute: number): void {
+  const seekRef = React.useRef(seekToMinute);
+  seekRef.current = seekToMinute;
+  useTourSeek(seekRef);
+  // `ahead` jumps the live clock forward to that minute even when it has already passed today.
+  function seekToMinute(targetMinute: number, ahead = false): void {
     if (!worker.current || !prepared?.input || !output) return;
     const liveMinute = output.localMinute ?? prepared.input.settings.startMinute + output.simTime / 60;
-    if (replay.seekPast(targetMinute, output.frame.tick, liveMinute, prepared.input.minutesPerTick)) return;
+    if (!ahead && replay.seekPast(targetMinute, output.frame.tick, liveMinute, prepared.input.minutesPerTick)) return;
     replay.backToLive();
     if (busy.current) { pendingSeek.current = targetMinute; return; }
     dispatchSeek(worker.current, prepared.input, output.frame.tick, liveMinute, targetMinute);
@@ -338,17 +338,18 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error || composedActive || replayed) return;
     if (output.done) {
-      if (!busy.current) setRunning(false);
-      return;
+      if (busy.current) return;
+      if (!output.frame.scene || reducedMotion()) return setRunning(false);
+      const stop = setTimeout(() => setRunning(false), stepMs);
+      return () => clearTimeout(stop);
     }
-    if (handover.holdAt !== null && output.frame.tick >= handover.holdAt) return;
     // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
     const clock = setTimeout(() => command("step"), delay);
     return () => clearTimeout(clock);
-  }, [target, running, output, stepMs, error, visible, composedActive, !replayed, handover.holdAt]);
+  }, [target, running, output, stepMs, error, visible, composedActive, !replayed]);
   React.useEffect(() => {
     if (!view) return;
     heading.current?.focus({ preventScroll: true });
@@ -363,14 +364,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     (panel === "settings" ? settingsTrigger : trigger).current?.focus();
     setPanel("");
   }
-  function downloadRun(): void {
-    if (recorder.current || prepared?.crowdLater) return;
-    setRecording(true);
-    recorder.current = startSessionRecording(project.id, prepared?.input, roads.current.edits, setError, () => {
-      recorder.current = null;
-      setRecording(false);
-    }, () => mindRunFiles(project.id));
-  }
+  const downloadRun = useRunDownload(project.id, { prepared, tick: output?.frame.tick ?? 0, edits: () => roads.current.edits, worker, recorder, recording, setRecording, setError });
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;
   const failure = prepared?.error || error;
@@ -381,27 +375,27 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // Skins from before clocks read the hour off a sundial; the dial is looks only.
   const face = skins.resolve(project).artSet === "roman" ? "sundial" : "dial";
   async function save(next: Society): Promise<void> {
-    const { input: checked, error: invalid } = await inputFor(next);
+    const { input: checked, error: invalid, key } = await inputFor(next);
     if (invalid) throw Error(invalid);
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);
+    if (key === prepared?.key) command("restart");
+    else restartProject.current = project.id;
     persist(applySessionEdits(project, next));
     setRunning(true);
   }
   const drawerHost = target.closest<HTMLElement>(".map-panel") ?? target;
   const toggleRun = (): void => {
-    if (replayed) { replay.togglePlay(); return; }
     autoPausedByEdit.current = false;
-    if (!running && output?.done) command("restart");
+    if (!running && output?.done && !replayed) command("restart");
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
-      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
+    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={running && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} timeline={timelineSnap} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onSeekToMinute={(m) => seekToMinute(m)} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
+      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={replayed ? laws.filter(law => law.tick <= replayed.tick) : laws} minds={replayed ? { ...minds, lines: minds.lines.filter(line => (line.tick ?? 0) <= replayed.tick) } : minds} headingRef={heading} seekingLabel={seekingLabel} jumpNote={replay.unrecorded} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => { resetProfileRun(project.id); replay.reset(); command("restart"); }} onDownload={downloadRun} onSaveSettings={save} scan={replay.scan} close={close} />}
     </LiveStripDock>, target)}
-    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={showsRunning} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
-    {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} playing={replayed.playing} onTogglePlay={replay.togglePlay} onBackToLive={replay.backToLive} />, drawerHost)}
+    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
+    {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}
   </>;
 }
-
 type FrameRoadEdits = ReturnType<typeof mergeRoadChanges>;

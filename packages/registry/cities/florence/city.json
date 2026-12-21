@@ -96,6 +96,7 @@
       "what": "A 19th-century Umbertine palazzina: regular apartments off a pietra serena stair"
     }
   ],
+  "air": {"visibilityKm": 16, "angstrom": 1.3, "albedo": 0.88, "mixingM": 900, "glow": "#e0a060", "glowLevel": 0.5},
   "landmarks": {
     "duomo": "florence/duomo",
     "campanile": "florence/campanile",

@@ -5,7 +5,7 @@
 // wrapped in Willi Neubert's colorful enamel-tile frieze ("Die Presse als Organisator").
 // Inside: Pressecafe & print staging bay on floor 0, open-plan Redaktionssaal (Central Newsroom) with
 // horseshoe editor's desk and breaking-news wire board on floor 1, layout studio & Pressearchiv above.
-import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, type CitySolids, inFootprint, orientedBox, bodyScale } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -171,7 +171,7 @@ export function drawPressehaus(m: CitySolids, _map: CityMap, b: MapBuilding): nu
 // either side of the walk with the chief editor's horseshoe desk and the wire screens at its middle, and above it the
 // layout light tables and the archive's cabinets. Furniture is at the building's interior scale (`k` units a metre).
 function pressehausFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { layout } = frame, k = layout.scale;
+  const { layout } = frame, k = bodyScale(layout);
   const [z0, z1] = layout.hall;
   const mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
   const [x0, x1] = layout.hallRun;

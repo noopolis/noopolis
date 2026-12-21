@@ -61,7 +61,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, offline: true });
+  // Shorter viewports hide the minimap while the interior controls are open.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 920 }, offline: true });
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   t.onTestFinished(async () => { await page.close(); assert.deepEqual(errors, []); });
@@ -76,9 +77,13 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
-  // The map dock holds the minimap, Layers, Street plan, fit, zoom and the map credit in the bottom-left corner,
-  // clear of every other panel: fit, zoom and camera mode lie over the minimap's top edge, the credit over its
-  // bottom edge, and Street plan and Layers below it. The gesture hint sits alone at the bottom center.
+  // The V33 map dock: the minimap in the bottom-left corner with the map credit across its top, clear of other
+  // panels. Hovering it opens the full credit, Layers with Street plan, and fit, zoom and camera, stacked above it.
+  await page.locator(".map-dock").hover();
+  await page.locator(".map-dock .map-dock-camera").evaluate((el) => new Promise<void>((done) => {
+    const wait = (): void => { if (getComputedStyle(el).opacity === "1") done(); else requestAnimationFrame(wait); };
+    wait();
+  }));
   const dockCheck = await page.evaluate(() => {
     const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
     const dock = document.querySelector(".map-dock")!;
@@ -86,37 +91,42 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
     const overlaps = (a: DOMRect, b: DOMRect): boolean =>
       !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
     const docked = [".city-minimap", "[data-map-layers-trigger]", "[data-city-plan]", '[data-action="fit"][aria-label]',
-      '[data-action="zoom-in"]', "[data-zoom]", ".orbit-tools", ".map-credit"].filter((sel) => !dock.querySelector(sel));
-    const collisions = [".live-strip", ".world-hud", ".gesture-hint", ".add-wrap"].filter((sel) => {
+      '[data-action="zoom-in"]', "[data-zoom]", ".orbit-tools", ".first-person", ".map-credit", ".v33-osm-credit"]
+      .filter((sel) => !dock.querySelector(sel));
+    const collisions = [".live-strip", ".world-hud", ".gesture-hint", ".add-wrap", ".v33-tools-bar"].filter((sel) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
       return r && r.width > 0 && r.height > 0 && overlaps(dockRect, r);
     });
     const credit = document.querySelector(".map-credit")!.getBoundingClientRect();
+    const osm = dock.querySelector(".v33-osm-credit")!.getBoundingClientRect();
     const map = document.querySelector(".city-minimap-stage")!.getBoundingClientRect();
     const camera = document.querySelector(".map-dock-camera")!.getBoundingClientRect();
     const layers = document.querySelector(".map-dock .view-layers")!.getBoundingClientRect();
-    const inside = (r: DOMRect): boolean => r.left >= map.left && r.right <= map.right && r.top >= map.top && r.bottom <= map.bottom;
+    const fpv = dock.querySelector(".map-dock-camera .first-person")!.getBoundingClientRect();
     const hint = document.querySelector(".gesture-hint")!.getBoundingClientRect();
+    const shown = (r: DOMRect): boolean => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".map-dock") === dock;
     return {
       isLeft: dockRect.left < paneRect.left + paneRect.width * 0.35,
       isBottom: dockRect.bottom > paneRect.top + paneRect.height * 0.9,
       docked, collisions,
-      overlaid: inside(camera) && camera.top - map.top < 8 && inside(credit) && map.bottom - credit.bottom < 4,
-      layersBelow: layers.top >= map.bottom,
-      creditShown: document.elementFromPoint(credit.x + credit.width / 2, credit.y + credit.height / 2)?.closest(".map-dock") === dock,
+      // Bottom up: the minimap (its credit across the top), the layers, the camera row, the full credit.
+      inOrder: osm.top >= map.top && osm.bottom <= map.bottom && layers.bottom <= map.top && camera.bottom <= layers.top &&
+        credit.bottom <= camera.top && [credit, layers, camera].every((r) => r.left >= dockRect.left),
+      creditShown: shown(osm) && shown(credit),
+      fpvFits: fpv.width > 0 && fpv.left >= camera.left && fpv.right <= camera.right,
       hintCenter: Math.round(hint.left + hint.width / 2 - (paneRect.left + paneRect.width / 2)),
-      hintBottom: Math.round(paneRect.bottom - hint.bottom) === Math.round(paneRect.bottom - dockRect.bottom),
+      hintTop: hint.top < paneRect.top + 80,
     };
   });
   assert.equal(dockCheck.isLeft, true, "the map dock must sit on the left side of the world view");
   assert.equal(dockCheck.isBottom, true, "the map dock must sit at the bottom of the world view");
-  assert.deepEqual(dockCheck.docked, [], "the minimap, layers, street plan, fit, zoom, camera and credit sit in the map dock");
+  assert.deepEqual(dockCheck.docked, [], "the minimap, layers, street plan, fit, zoom, camera and credits sit in the map dock");
   assert.deepEqual(dockCheck.collisions, [], "the map dock must not overlap other HUD controls");
-  assert.equal(dockCheck.creditShown, true, "nothing covers the map credit");
-  assert.equal(dockCheck.overlaid, true, "the camera row lies along the minimap's top and the credit along its bottom");
-  assert.equal(dockCheck.layersBelow, true, "Street plan and Layers sit below the minimap");
-  assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered, off by " + dockCheck.hintCenter);
-  assert.equal(dockCheck.hintBottom, true, "the gesture hint shares the dock's baseline");
+  assert.equal(dockCheck.creditShown, true, "nothing covers the map credits");
+  assert.equal(dockCheck.inOrder, true, "the layers, camera and credit stack above the minimap");
+  assert.equal(dockCheck.fpvFits, true, "the first-person control fits the camera row");
+  assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centred over the world, off by " + dockCheck.hintCenter);
+  assert.equal(dockCheck.hintTop, true, "the gesture hint sits at the top of the world");
 
   // The Layers popover opens beside the dock and its Transit and Activity heatmaps still switch on.
   await page.getByRole("button", { name: "Map layers", exact: true }).click();
@@ -160,8 +170,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   assert.ok(minMidScale < endScale * 0.85, `expected zoom-out dip below end scale (${minMidScale} vs ${endScale})`);
   assert.equal(await page.locator(".city-minimap").getAttribute("data-minimap-following"), "true");
 
-  // 2. Open Settings via the sidebar cogwheel, switch to Cut, verify persistence across reload.
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  // 2. Open Settings from the top bar, switch to Cut, verify persistence across reload.
+  await page.getByRole("button", { name: "App settings", exact: true }).click();
   const dialog = page.locator("dialog[open]");
   await dialog.getByRole("heading", { name: "Settings" }).waitFor();
   await dialog.getByRole("radio", { name: "Cut" }).click();
@@ -171,7 +181,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.reload();
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor();
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "App settings", exact: true }).click();
   await dialog.getByRole("heading", { name: "Settings" }).waitFor();
   assert.equal(await dialog.getByRole("radio", { name: "Cut" }).getAttribute("aria-checked"), "true");
   await dialog.getByRole("button", { name: "Done" }).click();
@@ -191,7 +201,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   const beforeClick = await pane.getAttribute("data-camera");
   const minimapBox = await page.locator(".city-minimap-stage").boundingBox();
   assert.ok(minimapBox);
-  await page.mouse.click(minimapBox.x + minimapBox.width * 0.78, minimapBox.y + minimapBox.height * 0.25);
+  // Below the V33 credit that runs across the minimap's top.
+  await page.mouse.click(minimapBox.x + minimapBox.width * 0.78, minimapBox.y + minimapBox.height * 0.6);
   await page.waitForFunction((prev) => {
     const el = document.querySelector<HTMLElement>(".orbit-pane");
     return !el?.dataset["cameraTransition"] && el?.dataset["camera"] !== prev;

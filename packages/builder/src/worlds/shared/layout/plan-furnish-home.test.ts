@@ -33,3 +33,16 @@ test("narrow two-person bedrooms narrow the double bed against the far wall so b
         assert.ok(Math.abs(x!) <= w / 2 + 1e-6, `${w}x${d}: furniture stays inside walls (${x!.toFixed(2)} > ${(w / 2).toFixed(2)})`);
   }
 });
+
+test("a double bed keeps partners close on one mattress with two pillows", () => {
+  const place: InteriorPlace = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
+  const room: PlanRoom = { type: "bedroom", name: "Bedroom", people: [sleeper("ada"), sleeper("bo")] };
+  const m = citySolids();
+  const result = furnishHome({ m, w: 4, d: 4, back: -2, front: 1 }, place, room, { index: 0, i: 0, width: 4, depth: 4, front: 1 });
+  const [a, b] = result!.beds!;
+  assert.ok(a && b);
+  assert.ok(b.at[0] - a.at[0] < .8, "pair within arm's reach");
+  assert.equal(a.cover.id, b.cover.id);
+  assert.ok(a.cover.width > 1.8);
+  assert.ok(Math.abs((a.at[0] - a.cover.offset) - (b.at[0] - b.cover.offset)) < 1e-8);
+});

@@ -2,6 +2,7 @@
 // into a fresh profile's cache: a Transformers.js model found on the Hugging Face Hub, a WebLLM model from its
 // catalog), give it to an LLM agent, and let the agent decide while the city clock runs. The agent must walk to the
 // place it chose. It needs the network and a GPU, so it runs only with NOOPOLIS_BROWSER_MODEL=1 (or the engine name).
+import { benchmarkTimer } from "./benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,17 +39,18 @@ for (const source of ENGINES) {
       await page.getByRole("button", { name: "Find a place" }).click();
       await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
       await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-      await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
+      await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
     };
     await openProfile();
-    await page.getByRole("tab", { name: "LLM agent" }).click();
+    await page.getByRole("tab", { name: "AI model" }).click();
     await page.getByRole("combobox", { name: "Model", exact: true }).selectOption(source.provider + "/" + source.model);
     await page.reload();
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
     await openProfile();
+    await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
     // The mind wakes on its own while the session plays; its lines show in the clock panel's feed.
     const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-    const started = Date.now();
+    const timer = benchmarkTimer();
     await page.getByRole("button", { name: "Show session activity" }).click();
     // The agent's walk is its own decision: the activity line names the place, and the body heads there.
     const walk = page.locator("[data-mind-lines] li", { hasText: thinker.name }).filter({ hasText: "walks to " });
@@ -61,11 +63,11 @@ for (const source of ENGINES) {
     assert.ok(chosen, acted);
     // Polled every frame from the moment the line shows, so a short walk is still seen under way.
     const heading = await page.waitForFunction((place) => {
-      const text = document.querySelector("#inspector [data-mind-now] b")?.textContent ?? "";
+      const text = document.querySelector<HTMLElement>("#inspector [data-mind-now]")?.dataset["now"] ?? "";
       return text === "Walking to " + place || text === "At " + place ? text : false;
-    }, chosen, { timeout: 60_000 }).then((found) => found.jsonValue(), async () => page.locator("#inspector [data-mind-now] b").innerText());
+    }, chosen, { timeout: 60_000 }).then((found) => found.jsonValue(), async () => await page.locator("#inspector [data-mind-now]").getAttribute("data-now") ?? "");
     const after = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-    const result = { engine: source.engine, model: source.model, acted, chosen, heading, ticks: [before, after], seconds: Math.round((Date.now() - started) / 1000) };
+    const result = { engine: source.engine, model: source.model, acted, chosen, heading, ticks: [before, after], seconds: timer && Math.round(timer() / 1000) };
     await writeFile(shot("browser-model-" + source.engine + ".json"), JSON.stringify(result, null, 2));
     await walk.first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: shot("browser-model-" + source.engine + "-walk-1280.png"), animations: "disabled" });

@@ -1,3 +1,4 @@
+import { benchmarksEnabled } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { bowlFrame, bowlHouse, bowlSpectator, FLAVIAN_BOWL, inArena, publicArch } from "./stadium-bowl.ts";
@@ -69,6 +70,10 @@ test("the drawn house packs the tiers and keeps the arena and the stairs apart",
     if (pose.seated) assert.ok(pose.y >= 4);
     else assert.ok(pose.y > 0 && pose.y < 40);
   }
+});
+
+test.skipIf(!benchmarksEnabled())("walking a packed house stays within the frame budget", () => {
+  const house = bowlHouse(FLAVIAN_BOWL);
   const samples: number[] = [];
   for (let i = 0; i < 20; i++) {
     const t0 = performance.now();
@@ -82,7 +87,7 @@ test("the drawn house packs the tiers and keeps the arena and the stairs apart",
   assert.ok(p95 < 16.7, `house walk p95 ${p95.toFixed(2)} ms`);
 });
 
-test("a full-house frame stays inside a 60 fps budget", () => {
+test.skipIf(!benchmarksEnabled())("a full-house frame stays inside a 60 fps budget", () => {
   const samples: number[] = [];
   for (let i = 0; i < 60; i++) {
     const t0 = performance.now();

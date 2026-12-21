@@ -12,19 +12,24 @@
 // fewer than two rooms a floor, or that no typology takes, keeps the plain flats (city-map-rooms.ts).
 import { CITY_UNIT, insideRing, type CityTypology } from "@noopolis/model";
 import { orientedBox, ringArea } from "../../../shared/layout/index.ts";
-import type { FootprintGrid } from "../../../shared/layout/index.ts";
+import type { FootprintGrid, FootprintInput } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
+import { patioHome } from "./buenos-aires-homes.ts";
 import type { City } from "./city-registry.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 export interface HomePlan {
   // The typology's id: the skin dresses its interior by it.
   type: string;
+  rows?: 1;
+  fixtures?: FootprintInput<StreetRoom>["fixtures"];
   // The rooms each floor must have, in the order they take cells; `spare` fills the cells they leave.
   floors: StreetRoom[][];
   spare(floor: number, slot: number): StreetRoom;
   storeys?: number;
+  // The floor the household lives on, when a flat up the stair holds it.
+  storey?: number;
   what: string;
 }
 
@@ -38,10 +43,10 @@ function holds(city: City, { when }: CityTypology, b: MapBuilding): boolean {
   if (when.builtFrom !== undefined && !(year && year >= when.builtFrom)) return false;
   if (when.builtBefore !== undefined && !(year && year < when.builtBefore)) return false;
   if (when.uses && !when.uses.includes(b.use)) return false;
-  if (when.districts && !city.areas.some((area) => when.districts!.includes(area.id) && insideRing(b.centre, area.ring))) return false;
   if (when.hasCourtyard !== undefined && when.hasCourtyard !== (b.rings.length > 1)) return false;
   if (when.minHeight !== undefined && !((b.top - b.base) * CITY_UNIT >= when.minHeight)) return false;
   if (when.maxHeight !== undefined && !((b.top - b.base) * CITY_UNIT <= when.maxHeight)) return false;
+  if (when.districts && !city.areas.some((area) => when.districts!.includes(area.id) && insideRing(b.centre, area.ring))) return false;
   if (when.minArea !== undefined || when.maxArea !== undefined) {
     const areaSqm = ringArea(b.rings[0] ?? []) * CITY_UNIT * CITY_UNIT;
     if (when.minArea !== undefined && !(areaSqm >= when.minArea)) return false;
@@ -65,7 +70,7 @@ export const typologyOf = (city: City, b: MapBuilding): CityTypology | undefined
 export function homeTypology(city: City, b: MapBuilding, grid: FootprintGrid): CityTypology | undefined {
   const typology = typologyOf(city, b);
   if (!typology) return undefined;
-  if (typology.program === "courtyard-house") return typology;
+  if (typology.program === "courtyard-house" || (grid.cells >= 2 && ["casa-chorizo", "conventillo", "propiedad-horizontal"].includes(typology.id))) return typology;
   return grid.cells >= 2 && grid.storeys >= 2 ? typology : undefined;
 }
 
@@ -75,11 +80,29 @@ const showerRoom = (): StreetRoom => dressed(room("bath", "Shower room"), { clos
 const isBedroom = (r: StreetRoom): boolean => r.type === "bedroom" && r.people.length > 0;
 
 /** The floors of a home on the map: its type's rooms, with the household's own bedrooms (rooms with people) where a
- * home of its type keeps them. Undefined where the building keeps the plain flats. */
-export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[] = []): HomePlan | undefined {
+ * home of its type keeps them, from the storey it lives on up. Undefined where the building keeps the plain flats. */
+export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[] = [], storey = 0): HomePlan | undefined {
+  const plan = typologyPlan(city, b, grid, household);
+  return plan && storey > 0 ? raised(plan, storey) : plan;
+}
+
+// A household up the stair: its floors (the first, and those above holding its bedrooms) move up to its storey and the
+// neighbours' flats fill the floors below, as far as the building stands.
+function raised(plan: HomePlan, storey: number): HomePlan {
+  const floors = plan.floors;
+  let own = 1;
+  while (own < floors.length && floors[own]!.some(isBedroom)) own++;
+  const at = Math.min(storey, floors.length - own);
+  if (at <= 0) return plan;
+  return { ...plan, storey: at, floors: [...floors.slice(own, own + at), ...floors.slice(0, own), ...floors.slice(own + at)] };
+}
+
+function typologyPlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[]): HomePlan | undefined {
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);
+  const local = patioHome(typology, grid, bedrooms, b.index);
+  if (local) return local;
   if (typology.id === "gruenderzeit-altbau") return altbauFlats(typology, grid, b.index, bedrooms);
   if (typology.id === "plattenbau-wbs70") return plattenbauFlats(typology, grid, b.index, bedrooms);
   if (typology.id === "postwar-infill") return infillFlats(typology, grid, bedrooms);
@@ -324,13 +347,15 @@ function insulaHome(typology: CityTypology, { storeys, cells }: FootprintGrid, b
   const ground: StreetRoom[] = [room("storage", "Taberna"), room("storage", "Thermopolium")];
   if (cap >= 3) ground.push(room("living", "Vestibulum"));
   floors.push(ground);
-  const cenaculum = (own: readonly StreetRoom[]): StreetRoom[] => {
-    const rooms: StreetRoom[] = [dressed(room("living", "Cenaculum"), { set: "front" })];
+  const cenaculum = (floor: number, own: readonly StreetRoom[]): StreetRoom[] => {
+    const livingName = floor === 1 ? "Triclinium" : "Cenaculum";
+    const rooms: StreetRoom[] = [dressed(room("living", livingName), { set: floor === 1 ? "dining" : "front" })];
     if (cap >= 3) rooms.push(dressed(room("kitchen", "Focus"), { set: "galley" }));
-    rooms.push(...(own.length ? own : [room("bedroom", "Cubiculum")]));
+    const renamed = own.map((r) => (r.name === "Bedroom" ? { ...r, name: "Cubiculum" } : r));
+    rooms.push(...(renamed.length ? renamed : [room("bedroom", "Cubiculum")]));
     return rooms;
   };
-  for (let f = 1; f < storeys; f++) floors.push(cenaculum(rest.splice(0, Math.max(1, cap - (cap >= 3 ? 2 : 1)))));
+  for (let f = 1; f < storeys; f++) floors.push(cenaculum(f, rest.splice(0, Math.max(1, cap - (cap >= 3 ? 2 : 1)))));
   if (rest.length) floors.at(-1)!.push(...rest);
   return {
     type: typology.id, floors, what: typology.what ?? "A multi-storey brick insula: ground tabernae with stacked cenacula apartments above",

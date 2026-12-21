@@ -209,7 +209,8 @@ export function applyFrontage<P extends FrontPose>(
     const near = open && mapWindows ? windowsNear(site, mapWindows, claimed) : [];
     const windows = open ? (near.length ? near : spotsFor(site, frontage).windows) : [];
     const extras = frontage.terrace ? [] : here.filter((agent) => !memberIds.has(agent.id));
-    const windowPeople = (staff.length ? [...staff, ...extras] : here).slice(0, windows.length);
+    // Only the staff stand in the map's own windows; visitors stay inside.
+    const windowPeople = (near.length ? staff : staff.length ? [...staff, ...extras] : here).slice(0, windows.length);
     windows.forEach((spot, i) => {
       const person = windowPeople[i];
       if (!person) return;
@@ -224,7 +225,7 @@ export function applyFrontage<P extends FrontPose>(
     if (!spot || !agent) return pose;
     return { ...pose, at: [...spot.at], heading: spot.heading, inside: undefined, offstage: false, moving: false,
       mode: "walk", posture: spot.posture ?? "standing",
-      ...(spot.id?.startsWith("win.") ? { scale: 0.62 } : {}),
+      ...(spot.id?.startsWith("win.") ? { scale: 0.62, window: spot.id } : {}),
       ...(spot.glow ? { glow: spot.glow, roomLight: 1 } : {}) };
   });
 }

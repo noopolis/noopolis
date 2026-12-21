@@ -2,11 +2,13 @@
 // The markup is drawn once per scene; the canvas controller moves, selects and connects nodes on it.
 import * as React from "react";
 import { buildCanvasScene, entity, type CanvasScene, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action } from "../../ui/components.ts";
-import type { ViewState } from "../shared/index.ts";
+import { count } from "@noopolis/ui";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
+import type { InspectNode, ViewState } from "../shared/index.ts";
 import { mountCanvas, type CanvasActions, type CanvasGraph } from "./canvas.ts";
 import { CastStrip, MapContent, type CanvasMarkupView } from "./CanvasContent.tsx";
+import { TeamOverview } from "./TeamOverview.tsx";
+import { teamOverview } from "./team-overview.ts";
 
 export interface CanvasPaneProps {
   project: Society;
@@ -15,15 +17,29 @@ export interface CanvasPaneProps {
   revision: number;
   actions: CanvasActions;
   onGraph(graph: CanvasGraph | null): void;
+  // The app's selection, which the world beside the graph shows in Split.
+  inspect?: InspectNode | undefined;
 }
 
-// A new revision or another opened group draws a fresh canvas.
+// Projects whose root shows the full group editor instead of the overview, for this page's life: the deck mounts
+// the pane afresh on every view change, so the choice cannot live in its state.
+const allGroups = new Set<string>();
+
+// A new revision or another opened group draws a fresh canvas. At the society root the V33 overview comes first.
 export function CanvasPane(props: CanvasPaneProps): React.JSX.Element {
-  return <CanvasMount key={props.revision + "/" + props.ui.focus} {...props} />;
+  const { project, ui, revision } = props;
+  const [, redraw] = React.useState(0);
+  const root = !ui.focus || ui.focus === project.id;
+  const model = React.useMemo(() => (root ? teamOverview(project) : null), [project, root, revision]);
+  const toggle = (on: boolean): void => { if (on) allGroups.add(project.id); else allGroups.delete(project.id); redraw((n) => n + 1); };
+  if (model && !allGroups.has(project.id))
+    return <TeamOverview key={revision} project={project} model={model} selected={ui.selected} split={ui.view === "split"} onGraph={props.onGraph} onAllGroups={() => toggle(true)}
+      onChoose={props.inspect && ((id) => props.inspect?.(id, false, false, true))} />;
+  return <CanvasMount key={revision + "/" + ui.focus} {...props} onOverview={model ? () => toggle(false) : undefined} />;
 }
 
 
-function CanvasMount({ project: s, ui, actions, onGraph }: CanvasPaneProps): React.JSX.Element {
+function CanvasMount({ project: s, ui, actions, onGraph, onOverview }: CanvasPaneProps & { onOverview: (() => void) | undefined }): React.JSX.Element {
   const [scene] = React.useState(() => buildCanvasScene(s, ui.focus));
   const [view] = React.useState(() => ({ selected: ui.selected, tool: ui.tool, page: ui.page, focus: ui.focus }));
   const [ports, setPorts] = React.useState(0);
@@ -66,7 +82,7 @@ function CanvasMount({ project: s, ui, actions, onGraph }: CanvasPaneProps): Rea
     shown.current = { selected: ui.selected, tool: ui.tool };
   });
   // The markup stays as drawn; only an overview layout that moves the ports draws it again.
-  return React.useMemo(() => <CanvasMarkup society={s} view={view} scene={scene} stage={stage} ports={ports} />,
+  return React.useMemo(() => <CanvasMarkup society={s} view={view} scene={scene} stage={stage} ports={ports} onOverview={onOverview} />,
     [s, view, scene, ports]);
 }
 
@@ -76,9 +92,10 @@ interface CanvasMarkupProps {
   scene: CanvasScene;
   stage: React.RefObject<HTMLDivElement>;
   ports: number;
+  onOverview: (() => void) | undefined;
 }
 
-function CanvasMarkup({ society: s, view, scene, stage }: CanvasMarkupProps): React.JSX.Element {
+function CanvasMarkup({ society: s, view, scene, stage, onOverview }: CanvasMarkupProps): React.JSX.Element {
   const focus = entity(s, view.focus) || s;
   const parentId = focus !== s && "parentId" in focus && typeof focus.parentId === "string" ? focus.parentId : null;
   const parent = entity(s, parentId) || s;
@@ -91,11 +108,13 @@ function CanvasMarkup({ society: s, view, scene, stage }: CanvasMarkupProps): Re
     <div className="map-stage" ref={stage}><div className="stage-tools">
       <Action action="tool" label="Select and move nodes" icon="pointer" className={view.tool === "select" ? "on" : ""} id="select" only canvas />
       <Action action="tool" label="Pan canvas" icon="hand" className={view.tool === "pan" ? "on" : ""} id="pan" only canvas /><i />
-      <Action action="fit" label="Fit view" icon="fit" only canvas /></div>
-      <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>
+      <Action action="fit" label="Fit view" icon="fit" only canvas />
+      {onOverview && <><i /><button type="button" className="icon-btn" aria-label="Back to overview" title="Back to overview" onClick={onOverview}>
+        <CanvasIcon name="nodes" /></button></>}</div>
+      <div className="add-wrap"><Action action="shelf" label="Add" icon="plus" className="button coral-action" canvas /></div>
       <MapContent society={s} view={view} scene={scene} />
       <div className="stage-bottom"><div className="canvas-tools"><Action action="zoom-out" label="Zoom out" icon="minus" only canvas />
         <button data-action="fit" data-zoom="" title="Fit view">100%</button><Action action="zoom-in" label="Zoom in" icon="plus" only canvas /></div>
-        <span className="gesture-hint">Drag a port to connect<i />Scroll to zoom</span></div></div>
+        <span className="gesture-hint">Drag from a dot to connect<i />Scroll to zoom</span></div></div>
     <CastStrip society={s} view={view} /></>;
 }

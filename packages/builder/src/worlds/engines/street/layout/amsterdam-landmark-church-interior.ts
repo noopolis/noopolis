@@ -3,7 +3,7 @@
 // facing the pulpit, the organ on its gallery against the west wall, and at the Oude Kerk the screened choir at the
 // east end, at the Westerkerk Rembrandt's memorial. Fixtures in the plan frame about its origin, heights above the
 // floor, as footprint-floor.ts draws them.
-import { citySolids, type CitySolids, inFootprint, toPlan } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, inFootprint, placeFixture, toPlan } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -82,6 +82,8 @@ export function churchFixtures(frame: PlaceFrame, spec: ChurchInterior): FloorFi
     for (const [z = 0, length = 0] of seats) {
       const zz = mid + side * z;
       if (length < .3 || !inside(x, zz)) continue;
+      if (placeFixture(m, "pew", [x, FLOOR, zz], east > 0 ? 0 : Math.PI,
+        { scale: [length / 2, .5, .625], colors: { wood: look.bench, "wood-dark": look.oak } })) continue;
       m.box(x, FLOOR, zz, .3, .22, length, look.bench);
       m.box(x - east * .14, FLOOR + .22, zz, .05, .25, length, look.bench);
     }
@@ -138,6 +140,8 @@ function organCase(m: CitySolids, [x, z]: Point2, east: number, width: number, t
     [-.5, width * .1, top * .72], [.5, width * .1, top * .72]];
   for (const [offset, w, h] of towers) {
     const tz = z + offset * width;
+    if (placeFixture(m, "organ", [x + east * .3, gallery + .25, tz], east > 0 ? 0 : Math.PI,
+      { scale: [w, (h - gallery - .13) / 2, .825], colors: { wood: look.oak, steel: look.pipes, brass: look.gold } })) continue;
     m.box(x + east * .3, gallery + .25, tz, .6, h - gallery - .25, w, look.oak);
     for (let k = 0; k < 4; k++) m.box(face - east * .3, gallery + .45, tz + (k - 1.5) * w / 4.5, .05, (h - gallery) * (.55 + .08 * (k % 2)), w / 6, look.pipes);
     m.box(x + east * .3, h, tz, .66, .12, w + .1, look.gold);

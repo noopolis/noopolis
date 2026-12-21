@@ -6,7 +6,7 @@ import { DIRECT_BUILDING_KINDS, placeCityBuilding } from "../../../../simulation
 import { streetMesh } from "./city-blocks.ts";
 import { streetLettering } from "../three/street-drawing.ts";
 import {
-  interiorMesh, cityLayout, floorPlan, EVERYDAY_VENUE_USES, isVisitorVenueUse, VENUE_EXTERIOR_STYLES, VENUE_SIGN_FINISHES, venueFloorColor, venueRoomSpec,
+  interiorMesh, cityLayout, floorPlan, EVERYDAY_VENUE_USES, isVisitorVenueUse, VENUE_EXTERIOR_STYLES, VENUE_SIGN_FINISHES, venueFloorColor, venueProgram,
 } from "../../../shared/layout/index.ts";
 import type { InteriorPlace } from "../../../shared/layout/index.ts";
 
@@ -14,11 +14,11 @@ test("everyday city venues declare building uses, open hours, signage, exterior 
   for (const use of EVERYDAY_VENUE_USES) {
     assert.ok(Object.hasOwn(BUILDING_USES, use), "missing BUILDING_USES entry for " + use);
     assert.ok(isVisitorVenueUse(use));
-    const spec = venueRoomSpec(use);
-    assert.ok(spec, "missing room spec for " + use);
+    const spec = venueProgram(use);
+    assert.ok(spec, "missing room program for " + use);
     assert.ok(VENUE_SIGN_FINISHES[use], "missing sign finish for " + use);
     assert.ok(VENUE_EXTERIOR_STYLES[use], "missing exterior style for " + use);
-    assert.ok(venueFloorColor(spec[0]), "missing floor color for " + use);
+    for (const [type] of spec.rooms) assert.ok(venueFloorColor(type), "missing floor color for " + use + " " + type);
     const purpose = placePurpose({ use });
     assert.ok(purpose.needs.length > 0 && purpose.hours.length === 2);
   }
@@ -57,7 +57,7 @@ test("every everyday venue generates interior furnishings, staff seats, facade d
     assert.ok(place, "missing laid-out place for " + use);
     const plan = floorPlan(place, []);
     assert.equal(plan.rooms.length, 2);
-    assert.equal(plan.rooms[0]?.type, use);
+    assert.equal(plan.rooms[0]?.type, venueProgram(use)?.rooms[0]?.[0]);
 
     const interior = interiorMesh(place as unknown as InteriorPlace, 0);
     assert.ok(interior.mesh.faces.length > 20, "expected interior geometry for " + use);

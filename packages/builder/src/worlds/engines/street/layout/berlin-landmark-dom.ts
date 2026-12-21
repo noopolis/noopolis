@@ -2,7 +2,7 @@
 // green copper central dome and gilded lantern (98m), four symmetrical corner cupola towers, Lustgarten portico,
 // and a three-level interior with the Hohenzollerngruft crypt, Predigtkirche nave and Empore gallery.
 import {
-  citySolids, illuminated, type CitySolids, earClip, keyhole, orientedBox, ringArea,
+  citySolids, fitFixture, illuminated, type CitySolids, earClip, keyhole, orientedBox, ringArea,
 } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, centreOf, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, walls } from "./amsterdam-landmark-kit.ts";
@@ -200,11 +200,15 @@ export function berlinerDomFixturesFull(frame: PlaceFrame): FloorFixtures[] {
     const px = midX + p * 0.95;
     for (const side of [-1, 1]) {
       const pz = midZ + side * 1.6;
-      if (insidePlan(frame, px, pz, 0.4)) nave.box(px, FLOOR_Y, pz, 0.38, 0.44, Math.min(2.2, (z1 - z0) * 0.22), P.oak);
+      if (!insidePlan(frame, px, pz, .4)) continue;
+      const length = Math.min(2.2, (z1 - z0) * .22);
+      if (!fitFixture(nave, "pew", px, FLOOR_Y, pz, length, .92, .38, east > 0 ? 0 : Math.PI, { wood: P.oak }))
+        nave.box(px, FLOOR_Y, pz, .38, .44, length, P.oak);
     }
   }
   const organX = westEnd + east * 0.9;
-  if (insidePlan(frame, organX, midZ, 0.6)) {
+  if (insidePlan(frame, organX, midZ, .6) && !fitFixture(nave, "organ", organX, FLOOR_Y, midZ,
+    Math.min(4.4, spanZ * .45), 3.05, .95, east > 0 ? 0 : Math.PI, { wood: P.oak, brass: P.gold })) {
     nave.box(organX, FLOOR_Y, midZ, 0.95, 2.9, Math.min(4.4, spanZ * 0.45), P.oak);
     for (let k = -2; k <= 2; k++) nave.box(organX + east * 0.5, FLOOR_Y + 1.2, midZ + k * 0.55, 0.08, 1.85, 0.18, P.gold);
   }

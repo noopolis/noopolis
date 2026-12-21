@@ -68,7 +68,11 @@ test("canceling the phone finder preserves the Library preview, its camera and l
   const preview = page.getByRole("dialog", { name: "Metropolis", exact: true });
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
   const before = await saved();
-  const camera = preview.locator("[data-zoom]"), zoom = await camera.innerText();
+  const camera = preview.locator("[data-zoom]");
+  await camera.filter({ hasText: /\d/ }).waitFor();
+  const shownZoom = await camera.innerText();
+  const zoom = await camera.getAttribute("data-zoom-level");
+  assert.ok(Number(zoom) > 0);
   const finder = await openPlaceFinder(preview);
   await finder.getByRole("button", { name: "Neighborhoods" }).tap();
   const input = finder.getByRole("combobox");
@@ -81,7 +85,8 @@ test("canceling the phone finder preserves the Library preview, its camera and l
   await input.press("Escape");
   assert.ok(await preview.isVisible());
   assert.equal(await finder.isVisible(), false);
-  assert.equal(await camera.innerText(), zoom);
+  assert.equal(await camera.innerText(), shownZoom);
+  assert.equal(await camera.getAttribute("data-zoom-level"), zoom);
   assert.ok(await preview.getByRole("button", { name: "Find a place" }).evaluate(el => el === document.activeElement));
   assert.equal(await saved(), before);
 });

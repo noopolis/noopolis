@@ -145,7 +145,7 @@
   "characters": {
     "roles": {
       "civilian": {
-        "outfit": "tunic"
+        "outfit": "tunica-citizen"
       },
       "police": {
         "outfit": "vigiles-kit"
@@ -160,15 +160,16 @@
     "places": {
       "city-hall": "toga-praetexta",
       "courthouse": "magistrate-toga",
-      "temple": "toga",
-      "baths": "tunic",
-      "stadium": "worker-cloak"
+      "temple": "sacerdos-linen",
+      "baths": "tunica-opifex",
+      "stadium": "tunica-opifex"
     },
     "variety": [
-      "tunic",
-      "stola-palla",
-      "worker-cloak",
-      "toga"
-    ]
+      "tunica-poor",
+      "tunica-citizen",
+      "tunica-opifex",
+      "tunica-servus"
+    ],
+    "period": "roman-ad79"
   }
 }

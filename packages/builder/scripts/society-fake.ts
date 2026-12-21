@@ -7,8 +7,6 @@ import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
 import { lastUserText, type SocietyModule, type StreamFn } from "./society-payload.ts";
 
-export const NETWORK = "local";
-export const roomOf = (a: string, b: string): string => [a, b].sort().join("--");
 const firstName = (name: string): string => name.split(" ")[0] ?? name;
 const field = (text: string, name: string): string => new RegExp("^" + name + ": (.*)$", "m").exec(text)?.[1] ?? "";
 
@@ -22,21 +20,48 @@ export function narratorLine(prompt: string): string {
   return "At " + field(prompt, "Time") + " " + firstName(who) + " " + going + ".";
 }
 
+const LINES = ["Morning, the kettle is on", "Mate please, the yerba is fresh", "Class at nine, keep the music down", "Fine, I will fix the mixer quietly",
+  "Lunch at one then, milanesas", "Deal, and we clap at nine tonight", "Nico called again, by the way", "Then tell me what he wanted"];
+/** An inner part's advice, or the person's FOLLOW and SAY after its council: the line is the next of LINES. */
+export function councilLine(prompt: string): string | undefined {
+  const parts = /\n\nYour inner voices:\n(\w+)/.exec(prompt);
+  if (parts) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[(/What was said so far:\n([\s\S]*?)\n\n/.exec(prompt)?.[1]?.split("\n").length ?? 0) % LINES.length];
+  return /\n\n\w+:$/.test(prompt) && !/^Time: /m.test(prompt) ? "Keep it kind." : undefined;
+}
+
 /** The first network a wake's Reach line names, if any. */
 export function reached(wake: string): string | undefined {
   const line = /^Reach: (.*)$/m.exec(wake)?.[1] ?? "none";
   return line === "none" ? undefined : line.split(",")[0]?.replace(/\.$/, "").replace(/\s*\(.*\)$/, "").trim();
 }
 
-/** The steps of a "Script:" in an agent's instructions. */
+// The JSON object `text` starts with, ignoring what follows it.
+function leadingObject(text: string): string {
+  let depth = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return text.slice(0, i + 1);
+  }
+  return text;
+}
+
+/** The steps of a "Script:" in an agent's brief. The brief goes on after the script, on the same line too. */
 export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
-  const script = /Script:\s*(.*)$/s.exec(brief ?? "")?.[1] ?? "";
-  return script.split(" | ").map((step) => step.trim()).filter(Boolean).map((step) => {
-    const space = step.indexOf(" ");
-    const name = space < 0 ? step : step.slice(0, space);
-    const args: unknown = space < 0 ? {} : JSON.parse(step.slice(space + 1));
-    return { name, arguments: args && typeof args === "object" ? args : {} };
-  });
+  const script = /Script:[ \t]*([\s\S]*?)(?:\r?\n[ \t]*\r?\n|$)/u.exec(brief ?? "")?.[1] ?? "";
+  const steps: { name: string; arguments: object }[] = [];
+  for (let rest = script.trim(); /^[a-z_]+(\s+\{|\s*(\||$))/.test(rest);) {
+    const name = /^[a-z_]+/.exec(rest)![0], after = rest.slice(name.length).trimStart();
+    const json = after.startsWith("{") ? leadingObject(after) : "";
+    const args: unknown = json ? JSON.parse(json) : {};
+    steps.push({ name, arguments: args && typeof args === "object" ? args : {} });
+    const tail = after.slice(json.length).trimStart();
+    if (!tail.startsWith("|")) break;
+    rest = tail.slice(1).trimStart();
+  }
+  return steps;
 }
 
 /** A verb's answer that means it did not happen, so a script tries the step again. */
@@ -87,7 +112,7 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
     turn += 1;
     const call = (name: string, args: object) => [{ type: "toolCall", id: name + "-" + turn, name, arguments: args }];
     let content: unknown[];
-    if (!spec) content = [{ type: "text", text: narratorLine(lastUserText(context)) }];
+    if (!spec) content = [{ type: "text", text: councilLine(lastUserText(context)) ?? narratorLine(lastUserText(context)) }];
     else if (turn === 1 && peer) content = call("say", { to: "@" + firstName(peer.name).toLowerCase(), text: "Hi " + firstName(peer.name) + ", meet me at " + (market?.name ?? "the market") + "?" });
     else if (turn === 2 && peer) content = call("memory_register", registerArgs("Asked " + peer.name + " to meet at " + (market?.name ?? "the market") + "."));
     else if (turn === 3 && market && !network) content = call("go", { to: market.name });

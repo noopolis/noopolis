@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { stat } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { LandingShot } from "./landing-shots.ts";
@@ -36,10 +36,27 @@ export async function encodeFlyover(
     if ((await stat(mp4Path)).size <= MAX_VIDEO_BYTES) break;
     h264Crf += 2;
   }
+  if ((await stat(mp4Path)).size > MAX_VIDEO_BYTES) await encodeH264ToBudget(pattern, mp4Path, shot);
 
   const [webmStat, mp4Stat] = await Promise.all([stat(webmPath), stat(mp4Path)]);
   if (webmStat.size > MAX_VIDEO_BYTES || mp4Stat.size > MAX_VIDEO_BYTES) {
     throw Error(`${shot.id} still exceeds the video size limit after encoding.`);
   }
   return { webmBytes: webmStat.size, mp4Bytes: mp4Stat.size };
+}
+
+/**
+ * A camera that orbits changes every pixel of every frame, which no constant quality fits under the budget. Two
+ * passes at the bitrate the budget allows land under it whatever the motion.
+ */
+async function encodeH264ToBudget(pattern: string, mp4Path: string, shot: LandingShot): Promise<void> {
+  const kbps = Math.floor((MAX_VIDEO_BYTES * 0.93 * 8) / shot.durationSec / 1000);
+  const passLog = `${mp4Path}.pass`;
+  const common = [
+    "-y", "-framerate", String(shot.fps), "-i", pattern, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-profile:v", "high",
+    "-level", "4.1", "-b:v", `${kbps}k`, "-preset", "slow", "-g", String(shot.fps * 2), "-passlogfile", passLog, "-an",
+  ];
+  await execFileAsync("ffmpeg", [...common, "-pass", "1", "-f", "mp4", "/dev/null"]);
+  await execFileAsync("ffmpeg", [...common, "-pass", "2", "-movflags", "+faststart", mp4Path]);
+  await Promise.all([`${passLog}-0.log`, `${passLog}-0.log.mbtree`].map(file => rm(file, { force: true })));
 }

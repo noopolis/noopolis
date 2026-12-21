@@ -15,6 +15,12 @@ export interface EyeProjection {
   focal: number;
   near: number;
   far: number;
+  /** A first-person shot keeps detail resident around this destination, including on approach. */
+  walkingTo?: Vec3;
+  /** Physical viewpoint for haze while the lens moves back to match the parallel map. */
+  airEye?: Vec3;
+  /** The person looking through this eye, omitted from the drawing. */
+  viewer?: string;
 }
 
 export interface AxisView {
@@ -43,6 +49,8 @@ export interface SceneCamera extends AxisView {
   // The scale at zoom 1, and the point the pan is measured from.
   fit: number;
   center: Point;
+  // Pan limits follow an explicit focus. An overview frames the skyline but still pans over the ground.
+  panPlaneY?: number;
   project(point: Point): ScreenPoint;
 }
 
@@ -64,28 +72,53 @@ export function sceneCamera(bounds: Bounds, height: number, u: CameraPose, w: nu
   const fit = Math.min((w * (w < 500 ? 0.96 : 0.94)) / Math.max(0.1, span(home.right)), (h * 0.92) / Math.max(0.1, span(home.down)));
   const scale = fit * u.zoom, a = axes(yaw, tilt), center: Point = pivot || [(l + r) / 2, height * 0.43, (b + t) / 2];
   const ox = w / 2 - dot(center, a.right) * scale + u.orbitPan.x, oy = h / 2 - dot(center, a.down) * scale + u.orbitPan.y;
-  return projected({ ...a, scale, fit, center, ox, oy, w, h });
+  return projected({ ...a, scale, fit, center, panPlaneY: pivot?.[1] ?? 0, ox, oy, w, h });
+}
+
+/** Turn a parallel view about an on-screen subject without moving it in the frame. */
+export function orbitAbout(view: SceneCamera, pivot: Point, turn: number, rise: number, zoom = 1, shiftX = 0, shiftY = 0): SceneCamera {
+  if (!turn && !rise && zoom === 1 && !shiftX && !shiftY) return view;
+  const a = axes(Math.atan2(view.front[0], view.front[2]) + turn, Math.min(Math.PI / 2, Math.asin(view.front[1]) + rise));
+  const { x, y } = view.project(pivot), scale = view.scale * zoom;
+  return projected({ ...view, ...a, scale, ox: x + shiftX - dot(pivot, a.right) * scale, oy: y + shiftY - dot(pivot, a.down) * scale });
 }
 
 // The locked capture views use a camera at an actual point in the world.
-export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number): SceneCamera {
+export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number, far = 240, near = 0.08): SceneCamera {
   const basis = axes(yaw, tilt);
   const focal = h / (2 * Math.tan(fov * Math.PI / 360));
-  const perspective = { eye, focal, near: 0.08, far: 240 };
-  const scale = focal / 18;
+  const perspective = { eye, focal, near, far };
+  const scale = focal / 18, view = { ...basis, perspective, w, h };
   return { ...basis, perspective, w, h, ox: w / 2, oy: h / 2, scale, fit: scale, center: eye,
-    project(point) {
-      const depth = dot(eye, basis.front) - dot(point, basis.front);
-      if (depth < perspective.near || depth > perspective.far) return { x: Infinity, y: Infinity, depth: -Infinity };
-      return { x: w / 2 + (dot(point, basis.right) - dot(eye, basis.right)) * focal / depth,
-        y: h / 2 + (dot(point, basis.down) - dot(eye, basis.down)) * focal / depth, depth: -depth };
-    },
+    project: (point) => projectEye(view, point[0] ?? 0, point[1] ?? 0, point[2] ?? 0, { x: 0, y: 0, depth: 0 }),
   };
+}
+
+type EyeView = Pick<SceneCamera, "right" | "down" | "front" | "w" | "h"> & { perspective: EyeProjection };
+
+/** A perspective camera's projection of (x, y, z) written into `out`, as its `project` gives it, with nothing allocated:
+ * for callers that project thousands of points a frame. Off the near and far planes it is x = y = Infinity. */
+export function projectEye(view: EyeView, x: number, y: number, z: number, out: ScreenPoint): ScreenPoint {
+  const { eye, focal, near, far } = view.perspective, { right, down, front } = view;
+  const ex = eye[0] ?? 0, ey = eye[1] ?? 0, ez = eye[2] ?? 0;
+  const depth = (ex - x) * (front[0] ?? 0) + (ey - y) * (front[1] ?? 0) + (ez - z) * (front[2] ?? 0);
+  if (depth < near || depth > far) { out.x = Infinity; out.y = Infinity; out.depth = -Infinity; return out; }
+  const k = focal / depth;
+  out.x = view.w / 2 + ((x - ex) * (right[0] ?? 0) + (y - ey) * (right[1] ?? 0) + (z - ez) * (right[2] ?? 0)) * k;
+  out.y = view.h / 2 + ((x - ex) * (down[0] ?? 0) + (y - ey) * (down[1] ?? 0) + (z - ez) * (down[2] ?? 0)) * k;
+  out.depth = -depth;
+  return out;
 }
 
 /** A camera's projection as text (scale, origin, screen axes), for checks that the framing never changed. */
 export const cameraKey = ({ w, h, scale, ox, oy, right, down, perspective }: SceneCamera): string =>
   [w, h, scale, ox, oy, ...right, ...down, ...(perspective ? [...perspective.eye, perspective.focal] : [])].map((n) => (Math.abs(n) < 5e-7 ? 0 : n).toFixed(6)).join(" ");
+
+/** The plan direction the lens points along (its look direction flattened onto the ground), as text; "0 0" for a lens looking straight down. */
+export const lensKey = ({ front }: Pick<SceneCamera, "front">): string => {
+  const hx = -(front[0] ?? 0), hz = -(front[2] ?? 0), n = Math.hypot(hx, hz);
+  return n < 1e-6 ? "0 0" : `${(hx / n).toFixed(5)} ${(hz / n).toFixed(5)}`;
+};
 
 function projected(view: Omit<SceneCamera, "project">): SceneCamera {
   const { ox, oy, scale, right, down, front } = view;

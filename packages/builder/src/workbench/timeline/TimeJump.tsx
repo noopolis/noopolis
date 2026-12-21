@@ -1,5 +1,5 @@
-// The clock's jump control: the current time as a chip in the speed row. It opens a small picker (an hour grid,
-// quarter hours and an exact time field) whose Jump button seeks the session there.
+// The clock's jump control: the current time as a chip in the speed row. It opens a small picker: an hour or a quarter
+// hour jumps there in one press, and an exact time field jumps with its Jump button.
 import * as React from "react";
 import { timeText } from "./live-log.ts";
 import { parseTimeInput } from "./live-speed.ts";
@@ -32,7 +32,7 @@ export function TimeJump({ minute, seekingLabel, onSeek }: TimeJumpProps): React
     if (!open) setDraft(minute !== undefined ? timeText(Math.floor(minute)) : "12:00");
     setOpen(!open);
   };
-  const set = (h: number, m: number): void => setDraft(two(h) + ":" + two(m));
+  const jump = (h: number, m: number): void => { onSeek(h * 60 + m); close(); };
   return (
     <div className="activity-time-jump" ref={root} data-escape-local onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); close(); } }}>
       <button
@@ -71,14 +71,14 @@ export function TimeJump({ minute, seekingLabel, onSeek }: TimeJumpProps): React
           />
           <div className="activity-hour-grid" role="group" aria-label="Hour">
             {HOURS.map((h) => (
-              <button key={h} type="button" aria-pressed={h === hour} aria-label={"Hour " + two(h)} onClick={() => set(h, quarter < 0 ? 0 : quarter)}>
+              <button key={h} type="button" aria-pressed={h === hour} aria-label={"Jump to " + two(h) + ":00"} onClick={() => jump(h, 0)}>
                 {two(h)}
               </button>
             ))}
           </div>
           <div className="activity-quarter-row" role="group" aria-label="Minute">
             {QUARTERS.map((m) => (
-              <button key={m} type="button" aria-pressed={m === quarter} aria-label={"Minute " + two(m)} onClick={() => set(hour < 0 ? 12 : hour, m)}>
+              <button key={m} type="button" aria-pressed={m === quarter} aria-label={"Jump to " + two(hour < 0 ? 12 : hour) + ":" + two(m)} onClick={() => jump(hour < 0 ? 12 : hour, m)}>
                 :{two(m)}
               </button>
             ))}

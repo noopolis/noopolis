@@ -49,10 +49,10 @@ test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts"
   const secondsPerTick = must(sessionInput(files).minutesPerTick, "tick duration") * 60;
   const { decisions } = JSON.parse(textFile(files, "browser-agents.json")) as { decisions: Decision[] };
   assert.deepEqual(decisions.filter((d) => d.id.startsWith("civic.")).map((d) => [d.id, d.agent, d.tick * secondsPerTick]),
-    [["civic.grain-dole", "toga-08", 60], ["civic.light-scale", "curator-07", 150], ["civic.carts-at-night", "toga-08", 240]]);
+    [["civic.grain-dole", "toga-08", 60], ["civic.light-scale", "curator-07", 180], ["civic.carts-at-night", "toga-08", 240]]);
   const laws = await playedLaws(rome, 240 / secondsPerTick);
   assert.deepEqual(laws.map(([tick, id, version]) => [tick * secondsPerTick, id, version]),
-    [[60, "grain-dole", 1], [150, "light-scale", 1], [240, "carts-at-night", 2]]);
+    [[60, "grain-dole", 1], [180, "light-scale", 1], [240, "carts-at-night", 2]]);
 });
 
 test("the Municipal Council sits in City Hall; Amsterdam has no government", { timeout: 120_000 }, async () => {
@@ -63,7 +63,7 @@ test("the Municipal Council sits in City Hall; Amsterdam has no government", { t
   assert.ok(mayor.teamIds.includes("city-hall"));
   assert.equal(metro.people.filter((p) => p.civicRole === "police" && p.teamIds.includes("police-station")).length, 1);
   assert.deepEqual(civics.rulebook.rules.map((r) => r.id), ["quiet-hours", "cycle-lane-clearance", "sidewalk-seating"]);
-  assert.deepEqual(await playedLaws(metro, 48), [[24, "park-care", 1], [48, "cycle-lane-report", 1]]);
+  assert.deepEqual(await playedLaws(metro, 51), [[27, "park-care", 1], [51, "cycle-lane-report", 1]]);
   const amsterdam = registryWorld("society/amsterdam");
   assert.equal(amsterdam.civics, undefined);
   assert.ok(amsterdam.people.every((p) => p.civicRole === undefined));

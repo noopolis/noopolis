@@ -49,3 +49,18 @@ test("a grid front and a mapped front both yield one spot per person", () => {
   assert.equal(framed.length, 2);
   assert.ok(framed.every((spot) => spot.at[1] > 0.5));
 });
+
+test("only staff take the map's own windows, each marked with its window", () => {
+  const agents = [
+    { id: "host", moving: false, place: "bar" },
+    { id: "guest", moving: false, place: "bar" },
+  ];
+  const poses = agents.map((agent) => ({ id: agent.id, inside: { id: "bar" }, offstage: false }));
+  const windows = [{ id: "win.1.0.0", at: [1, 0.4, 0] as [number, number, number], heading: 0 },
+    { id: "win.1.1.0", at: [2, 0.4, 0] as [number, number, number], heading: 0 }];
+  const claimed = new Set<string>();
+  const night = applyFrontage(poses, agents, places, 22 * 60, { rain: 0, temperature: 20 }, true, windows, claimed);
+  assert.equal((night.find((pose) => pose.id === "host") as { window?: string }).window, "win.1.0.0");
+  assert.ok(night.find((pose) => pose.id === "guest")?.inside, "a visitor stays inside");
+  assert.deepEqual([...claimed], ["win.1.0.0"]);
+});

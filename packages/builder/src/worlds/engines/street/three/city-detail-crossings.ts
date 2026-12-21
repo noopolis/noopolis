@@ -2,6 +2,7 @@
 // the junction's mouths (city-junction-cores.ts): a zebra square across the arm it stands on, just past the kerb
 // returns and between the kerbs; signals a stop line across the lanes coming in on each arm they govern, behind the
 // arm's crossing, with a signal head on the kerb beside it. Away from junctions both stand where they are mapped.
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -10,6 +11,7 @@ import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdr
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { beam, block } from "./city-detail-parts.ts";
+import { streetProp } from "./street-kit.ts";
 import { SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { insideRing, type CoreArm, type JunctionCore } from "./city-junction-cores.ts";
@@ -128,6 +130,7 @@ function approachLanes(city: string, frame: CrossingFrame, u: number): [number, 
 
 /** A zebra across the road, or raised stepping stones for historical skins. */
 export function drawCrossing(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPalette): void {
+  if (streetSurvey(index.map)) return;
   const city = index.map.city, frame = crossingFrame(index, at, halfLength(d));
   if (!frame) return;
   const { centre: [cx, cz], along: [dx, dz], half, halfLen } = frame, yaw = Math.atan2(dz, dx);
@@ -221,6 +224,7 @@ function signalHead(sink: BackdropSink, frame: CrossingFrame, u: number, side: 1
   const { centre: [cx, cz], along: [dx, dz], half } = frame, yaw = Math.atan2(dz, dx), red = seed % 2 === 0;
   const pole = d.style === "tokyo" ? d.signalPole : SIGNAL_POLE, head = d.style === "tokyo" ? d.signalHead : SIGNAL_HEAD;
   const w = side * (half + 0.22), x = cx + dx * u - dz * w, z = cz + dz * u + dx * w, top = WALK_Y + 1.15;
+  if (streetProp(sink, red ? "red-signal" : "green-signal", x, WALK_Y, z, yaw + side * Math.PI / 2)) return;
   beam(sink, [x, WALK_Y, z], [x, top + 0.32, z], 0.04, pole);
   if (d.style === "tokyo") {
     // Horizontal Japanese 3-lens shingo head on a cantilever arm over the carriageway.

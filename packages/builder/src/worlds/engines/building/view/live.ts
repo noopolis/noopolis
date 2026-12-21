@@ -1,6 +1,7 @@
 // The building engine's live adapter: where its rooms are, which seated figures a live agent
 // replaces, and where the weather has to stay outside.
-import { bodyLookResolver, sceneArchitecture, type Society } from "@noopolis/model";
+import { sceneArchitecture, type Society, ageGroup } from "@noopolis/model";
+import { liveBodyLooks } from "../../../core/index.ts";
 import { buildingLocator, atSeat, createCityWeather } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import type { AgentPose, BuildingLayout } from "../../../shared/layout/index.ts";
@@ -16,8 +17,8 @@ interface DrawnScene extends WeatherScene {
 type Weather = (frame: unknown, camera: unknown) => unknown;
 
 export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, project: Society) {
-  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project), looks = bodyLookResolver(project);
-  const children = new Set(project.people.filter((p) => p.householdRole === "child").map((p) => p.id));
+  const layer: LiveLayer = liveLayer(canvas, project), architecture = sceneArchitecture(project), looks = liveBodyLooks(project);
+  const children = new Set(project.people.filter((p) => ageGroup(p) === "child").map((p) => p.id));
   let shifts = new Map<number, [number, number]>(), scene: DrawnScene | undefined, weather: Weather | undefined,
     weatherLayout: string | undefined, poses: AgentPose[] = [];
   const locate = buildingLocator(b, project, b.summit ? (floor: number) => shifts.get(floor) || [0, 0] : undefined);
@@ -30,7 +31,7 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
       const layout = scene.layout || "building";
       if (weatherLayout !== layout || !weather) {
         weatherLayout = layout;
-        weather = createCityWeather({ ...buildingWeatherSurface(b, scene), seed: project.id }) as Weather;
+        weather = createCityWeather({ ...buildingWeatherSurface(b, scene), seed: project.id, keep: project.id + "/" + layout }) as Weather;
       }
       return weather(layer.frame, camera);
     },
@@ -58,7 +59,8 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
       for (const pose of poses) {
         if (pose.offstage || atSeat(pose)) continue;
         const alpha = !pose.inside || b.summit ? 1 : 1 - Math.min(1, Math.abs(position - pose.inside.floor) * 1.6);
-        if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha });
+        // Every walker of a building is indoors, where an umbrella stays furled.
+        if (alpha > .02) walkers.push({ ...pose, mode: "walk", child: children.has(pose.id), alpha, inside: pose.inside ?? true });
       }
       const traffic = trafficInstances(walkers, architecture, {}, undefined, looks);
       layer.paint({ worldAgents: traffic.length }, []);

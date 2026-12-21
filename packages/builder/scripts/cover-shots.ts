@@ -131,6 +131,15 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { anchor: [-4, 0, -23], yaw: 0.6, tilt: 0.45, zoom: 4 },
   },
   {
+    id: "society-buenos-aires-almagro",
+    ref: "society/buenos-aires-almagro",
+    seed: 42,
+    targetTime: "09:30",
+    speed: 12,
+    settleTicks: 6,
+    camera: { anchor: [73, 0, -102], yaw: 0.9, tilt: 0.4, zoom: 10 },
+  },
+  {
     id: "society-amsterdam-ndsm",
     ref: "society/amsterdam-ndsm",
     seed: 42,
@@ -138,6 +147,36 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     speed: 12,
     settleTicks: 6,
     camera: { anchor: [-75, 0, -20], yaw: 2.0, tilt: 0.3, zoom: 10 },
+  },
+  // Scenes: the place the cast shares, opened on the floor where they meet.
+  {
+    id: "society-scene-brewed-awakening",
+    ref: "society/scene-brewed-awakening",
+    seed: 42,
+    targetTime: "08:50",
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
+  },
+  {
+    // The morning conference on the newsroom floor of the Leipziger Straße tower, the board over the street behind it.
+    id: "society-scene-clank-and-slop",
+    ref: "society/scene-clank-and-slop",
+    seed: 42,
+    targetTime: "09:50",
+    camera: { floor: { place: "clank-and-slop", index: 1 }, anchor: [-13, 2.4, 385], zoom: 2.1, tilt: 0.55 },
+  },
+  {
+    id: "society-scene-office-day",
+    ref: "society/scene-office-day",
+    seed: 42,
+    targetTime: "09:10",
+    camera: { floor: { place: "slipway-office", index: 0 }, zoom: 1.4, tilt: 0.5 },
+  },
+  {
+    id: "society-scene-covid-couple",
+    ref: "society/scene-covid-couple",
+    seed: 42,
+    targetTime: "09:10",
+    camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: 1.6, tilt: 0.5 },
   },
 
   {
@@ -200,12 +239,6 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     ref: "organization/amsterdam-assembly",
     seed: 42,
     camera: { floor: { place: "amsterdam-assembly", index: 1 }, anchor: [228, 5, 262], zoom: 1.8, tilt: 0.45 },
-  },
-  {
-    id: "society-press-shift",
-    ref: "organization/press-shift",
-    seed: 42,
-    camera: { floor: { place: "desk", index: 1 }, zoom: 1.8, tilt: 0.42 },
   },
   {
     id: "society-evian-newsroom",
@@ -279,7 +312,7 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     id: "preset-brewed-awakening",
     ref: "team/brewed-awakening",
     seed: 42,
-    camera: { floor: { place: "brewed-awakening", index: 0 }, zoom: 1.6, tilt: 0.5 },
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
   },
   {
     id: "preset-luna-mind",

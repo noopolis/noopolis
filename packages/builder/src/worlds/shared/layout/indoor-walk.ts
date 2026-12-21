@@ -1,78 +1,26 @@
 import type { Point3, Pose4 } from "../../core/index.ts";
+import { projectHomePlace } from "./home-place.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
-import { liftStep, type WalkLift } from "./vertical-links.ts";
+import { liftStep } from "./vertical-links.ts";
+import { stepped } from "./stair-steps.ts";
+import type {
+  Bounds4, GuestPlace, IndoorRoute, IndoorRouter, LocalFloor, LocalPassage, LocalStairs, SeatSpot, SeatedFloor,
+  StairAisle, WalkFloor, WalkLeg, WalkNode, WalkPassage, WalkPoint, WalkPose,
+} from "./indoor-walk-types.ts";
 
-// Clearance between two adult robot bodies, scaled with the drawn world.
+export type {
+  Bounds4, GuestPlace, IndoorRoute, IndoorRouter, LocalFloor, LocalPassage, LocalStairs, Pose4, SeatSpot, SeatedFloor,
+  StairAisle, WalkFloor, WalkLeg, WalkNode, WalkPassage, WalkPoint, WalkPose,
+};
 export const pedestrianDiameter = .65;
 
-// Left, right, back and front edges on the ground plane.
-export type Bounds4 = [number, number, number, number];
-export type { Pose4 };
-
-// A door out of a room, the room's floor area, the spot where guests gather (x, z and a depth), and how far in from
-// the door the clear strip runs that a seat's aisle meets (by default 15% of the room's depth).
-export interface LocalPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined }
-export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
-export interface LocalFloor {
-  hallZ: number;
-  aisle?: Bounds4 | undefined;
-  passages: LocalPassage[];
-  stairs?: LocalStairs | undefined;
-  lifts?: WalkLift[] | undefined;
+/** The passage of the plan's room `room` on a floor: by the room index it carries, else (a floor in plan order) by
+ * its place in the list. */
+export function passageOf<P extends { room?: number | undefined }>(floor: { passages: readonly P[] }, room: number): P | undefined {
+  return floor.passages.some((passage) => passage.room !== undefined) ? floor.passages.find((passage) => passage.room === room)
+    : floor.passages[room];
 }
-export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number }
-export interface StairAisle { left: number; right: number; z: number }
-export interface WalkFloor {
-  index: number;
-  base: number;
-  sy: number;
-  stairAisle: StairAisle | undefined;
-  hallZ: number;
-  aisle: Bounds4 | undefined;
-  passages: WalkPassage[];
-  stairs: LocalStairs | undefined;
-  lifts?: WalkLift[] | undefined;
-  // A floor laid out in its building's plan frame rather than in the world.
-  frame?: PlaceFrame | undefined;
-}
-export interface SeatSpot { at: Point3; aisleX?: number | undefined }
-export interface SeatedFloor extends WalkFloor { seats: SeatSpot[] }
-
-// A place a walker starts from or heads to.
-export interface WalkPoint {
-  at: Point3;
-  inside?: { floor?: number | undefined } | null | undefined;
-  aisleX?: number | undefined;
-  guestPath?: Point3[] | undefined;
-}
-export interface WalkNode { at: Point3; floor: number; scale: number; surface: string; facadeOpening?: Point3; opening?: Point3 }
-export interface WalkLeg {
-  a: WalkNode;
-  b: WalkNode;
-  span: number;
-  heading: number;
-  start: number;
-  rideSeconds?: number | undefined;
-  capacity?: number | undefined;
-  liftId?: string | undefined;
-  liftStops?: readonly { floor: number; at: Point3; rideSeconds: number }[] | undefined;
-}
-export interface WalkPose {
-  at: Point3;
-  mode: "walk";
-  heading: number;
-  stride: number;
-  scale: number;
-  surface?: string | undefined;
-  inside: { id: string; floor: number };
-}
-export interface IndoorRoute {
-  (progress: number, streetScale?: number): WalkPose;
-  legs: WalkLeg[];
-  observed(at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined;
-}
-export type IndoorRouter = (from?: WalkPoint, to?: WalkPoint) => IndoorRoute;
 
 const distance = (a: Point3, b: Point3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -98,26 +46,50 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather, apron }): WalkPassage => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests, homePlaces, room, staffOnly }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
       return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }),
-        ...(apron !== undefined && { apron }) };
+        ...(homePlaces?.length && { homePlaces: homePlaces.map(p => projectHomePlace(p, project)) }),
+        ...(apron !== undefined && { apron }), ...(guests && { guests: guests.map((guest) => ({ ...guest, at: project(guest.at) })) }),
+        ...(room !== undefined && { room }), ...(staffOnly && { staffOnly }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
-      foot: project(local.stairs.foot), top: project(local.stairs.top) },
+      foot: project(local.stairs.foot), top: project(local.stairs.top),
+      ...(local.stairs.path && { path: local.stairs.path.map((step) => ({ ...step, at: project(step.at) })) }) },
     ...(local.lifts?.length && { lifts: local.lifts.map((lift) => ({ ...lift, at: project(lift.at) })) }),
   };
 }
 
 function toHall(point: WalkPoint, floor: WalkFloor, outside: boolean): { nodes: WalkNode[]; room: WalkPassage | undefined; roomNodes: number } {
-  const { at, aisleX } = point, [x, , z] = at;
-  const side = Math.sign(z - floor.hallZ);
-  const room = floor.passages.find(({ door, bounds: [l, r, n, f] }) => x >= l - .00001 && x <= r + .00001 &&
-    (outside ? side * (door[2] - floor.hallZ) > 0 : z >= n && z <= f));
+  const { at: origin } = point;
+  const window = !outside && floor.passages.some(p => p.balconies) ? floor.passages.flatMap(p => p.balconies ?? [])
+    .find(p => p.balcony && distance(p.balcony.at, origin) < .001) : undefined;
+  const baseAt = window?.at ?? point.approach ?? origin;
+  const side = Math.sign(baseAt[2] - floor.hallZ);
+  const room = floor.passages.find(({ door, bounds: [l, r, n, f] }) => baseAt[0] >= l - .00001 && baseAt[0] <= r + .00001 &&
+    (outside ? side * (door[2] - floor.hallZ) > 0 : baseAt[2] >= n && baseAt[2] <= f));
+  // Spots with furniture-clear approach waypoints step out onto a clear aisle before heading for the door.
+  const spot = !outside && !window && !point.approach ? room?.homePlaces?.find(p =>
+    p.approach?.length && Math.hypot(p.at[0] - origin[0], p.at[2] - origin[2]) < .001) : undefined;
+  const approach = spot?.approach ?? [];
+  const at = approach.length ? approach.at(-1)! : baseAt, [x, , z] = at;
+  const aisleX = approach.length ? spot!.aisleX : point.aisleX;
   const nodes: WalkNode[] = [];
   const add = (at: Point3, surface: string, scale = floor.sy) => nodes.push({ at, floor: floor.index, scale, surface });
-  add(at, outside ? "threshold" : "room", outside ? Infinity : floor.sy);
-  let roomNodes = 1;
+  add(origin, outside ? "threshold" : "room", outside ? Infinity : floor.sy);
+  if (window?.balcony) add(window.balcony.door, "threshold");
+  if (approach.length) for (const wp of approach) add([wp[0], floor.base, wp[2]], "aisle");
+  else if (at !== origin) add(at, "aisle");
+  if (room?.via && !outside) {
+    const [dx, , dz] = room.door, dir = (room.via.bounds[0] + room.via.bounds[1]) / 2 < dx ? -1 : 1;
+    const entry: Point3 = [dx + dir * .5 * floor.sy, floor.base, dz];
+    add([x, floor.base, dz], "aisle");
+    add(room.door, "doorway");
+    nodes.at(-1)!.opening = room.door;
+    const through = toHall({ at: entry, aisleX: entry[0] }, floor, false);
+    return { ...through, nodes: [...nodes, ...through.nodes], roomNodes: nodes.length + through.roomNodes };
+  }
+  let roomNodes = nodes.length;
   if (room) {
     const [l, r, n, f] = room.bounds;
     if (outside) {
@@ -205,7 +177,7 @@ function framed(inner: (entrance: Point3) => IndoorRouter, entrance: Point3, fra
   const inPlan = (point: WalkPoint | undefined): WalkPoint | undefined => {
     if (!point) return point;
     let planned = points.get(point);
-    if (!planned) points.set(point, planned = { ...point, at: pin(point.at) });
+    if (!planned) points.set(point, planned = { ...point, at: pin(point.at), approach: point.approach && pin(point.approach) });
     return planned;
   };
   const world = (at: Point3): Point3 => pinned.get(at) ?? toWorld(frame, at);
@@ -258,11 +230,17 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
     if (first === last && distance(start.at, end.at) < .00001) nodes = [depart.nodes[0]!];
     else if (first === last && depart.room && depart.room === arrive.room) {
       if (start !== street && end !== street) {
-        // Follow each occupant's clear aisle to their nearest shared waypoint.
-        // A diagonal between two occupied desk rows can cross a seated member.
-        let i = depart.nodes.length - 2, j = arrive.nodes.length - 2;
+        // Stay inside the room's clear aisles without detouring out to the hall doorway.
+        let i = depart.roomNodes - 1, j = arrive.roomNodes - 1;
         while (i > 0 && j > 0 && distance(depart.nodes[i - 1]!.at, arrive.nodes[j - 1]!.at) < .00001) { i--; j--; }
-        nodes = [...depart.nodes.slice(0, i + 1), ...arrive.nodes.slice(0, j).reverse()];
+        const shared = distance(depart.nodes[i]!.at, arrive.nodes[j]!.at) < .00001;
+        // Skip backtracking to a shared apron tip when both approaches already lie on the same aisle line.
+        const aligned = shared && i > 0 && j > 0 && (
+          (Math.abs(depart.nodes[i - 1]!.at[0] - depart.nodes[i]!.at[0]) < 1e-4 && Math.abs(arrive.nodes[j - 1]!.at[0] - depart.nodes[i]!.at[0]) < 1e-4) ||
+          (Math.abs(depart.nodes[i - 1]!.at[2] - depart.nodes[i]!.at[2]) < 1e-4 && Math.abs(arrive.nodes[j - 1]!.at[2] - depart.nodes[i]!.at[2]) < 1e-4)
+        );
+        if (aligned) { i--; j--; }
+        nodes = [...depart.nodes.slice(0, i + 1), ...arrive.nodes.slice(0, shared && !aligned ? j : j + 1).reverse()];
       } else nodes = [...depart.nodes.slice(0, depart.roomNodes), ...arrive.nodes.slice(0, arrive.roomNodes).reverse()];
     } else {
       function connect(next: WalkNode): void {
@@ -299,13 +277,14 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
         const upper = readFloor(lower.index + 1);
         const base = (p: Point3, floor: WalkFloor): Point3 => [p[0], floor.base, p[2]];
         // The displayed treads mark the stair footprint. The actual rise is the distance between decks.
-        const up: [WalkNode, WalkNode] = [
-          { at: base(lower.stairs!.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
-          { at: base(upper.stairs!.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" },
-        ];
-        const [enter, leave] = (first < last ? up : up.reverse()) as [WalkNode, WalkNode];
-        connect(enter);
-        nodes.push(leave);
+        // A stairwell's flights climb tread by tread; the last of them reaches the floor above.
+        const flight = (lower.stairs!.path ?? []).map((step, i, all): WalkNode => ({ at: step.at, riser: step.riser, surface: "flight",
+          ...(i === all.length - 1 ? { floor: upper.index, scale: upper.sy } : { floor: lower.index, scale: lower.sy }) }));
+        const up: WalkNode[] = [{ at: base(lower.stairs!.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
+          ...flight, { at: base(upper.stairs!.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" }];
+        const [enter, ...onward] = first < last ? up : up.reverse();
+        connect(enter!);
+        nodes.push(...onward);
         f += direction;
       }
       const [entrance, ...room] = arrive.nodes.reverse();
@@ -334,7 +313,10 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
       const t = clamp((stride - leg.start) / span, 0, 1), near = t < .5 ? a : b;
       const inLift = a.surface === "lift" && b.surface === "lift";
       const fromScale = Math.min(streetScale, a.scale), toScale = Math.min(streetScale, b.scale);
-      return { at: lerp(a.at, b.at, t), mode: "walk", heading, stride,
+      const at = lerp(a.at, b.at, t), rise = b.at[1] - a.at[1];
+      // Up or down a flight the walker stands on each tread in turn and steps over each riser.
+      if (a.riser && b.riser && Math.abs(rise) > a.riser / 2) at[1] = a.at[1] + Math.sign(rise) * a.riser * stepped(t * Math.round(Math.abs(rise) / a.riser));
+      return { at, mode: "walk", heading, stride,
         scale: fromScale + (toScale - fromScale) * t, surface: near.surface,
         inside: { id: building.id, floor: inLift ? Math.max(a.floor, b.floor) : near.floor } };
     };

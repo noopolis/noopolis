@@ -5,8 +5,12 @@
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
+import { areasOn } from "./city-map-area.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { partsOutline } from "./city-map-parts-outline.ts";
 import { cityById } from "./city-registry.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
 
@@ -38,12 +42,21 @@ const unnamed = new WeakMap<CityMap, ReadonlyMap<number, MapLandmark>>();
 function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
   let found = unnamed.get(map);
   if (found) return found;
-  const city = cityById(map.city), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
+  // Only the areas this map holds count: a district left out of the map must not turn the ordinary block under its
+  // point into one of its landmarks.
+  const city = cityById(map.city), areas = areasOn(city, map), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
-    const feature = city.areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
+    const feature = areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
     if (!feature || !landmark || names.has(feature.name)) continue;
-    const b = map.buildings.find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
+    const match = (b: MapBuilding) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings);
+    const b = map.buildingsNear(...feature.at).find(match) ?? map.buildings.find(match);
     if (b) byIndex.set(b.index, landmark);
+  }
+  if (map.city === "pompeii") {
+    const watchAt = forumPoint(-31.4, -62.9);
+    const watch = map.buildings.find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(watchAt, b.rings));
+    const watchLm = landmarkBuilders["pompeii/forum-watch"];
+    if (watch && watchLm) byIndex.set(watch.index, watchLm);
   }
   unnamed.set(map, found = byIndex);
   return found;
@@ -54,6 +67,21 @@ function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
 export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandmark | undefined =>
   !b || b.hidden || b.partOf !== undefined ? undefined
   : b.name ? cityLandmarks(map.city).get(b.name) : unnamedLandmarks(map).get(b.index);
+
+/** The outline a landmark's floors stand on: the union of its parts on the ground when its walls are their masses,
+ *  else its mapped outline. */
+export function landmarkRings(map: CityMap, b: MapBuilding, landmark: MapLandmark): readonly (readonly Point2[])[] {
+  const custom = landmark.rings?.(map, b);
+  if (custom?.length) return custom;
+  if (!landmark.onParts || !b.parts?.length) return b.rings;
+  let rings = unions.get(b);
+  if (!rings) {
+    const ground = b.parts.map((i) => map.buildings[i]).filter((p): p is MapBuilding => !!p && !p.hidden && p.base < .3);
+    unions.set(b, rings = partsOutline(ground.map((p) => p.rings)) ?? b.rings);
+  }
+  return rings;
+}
+const unions = new WeakMap<MapBuilding, readonly (readonly Point2[])[]>();
 
 /** True when any landmark builder registered for `city` declares dynamic night effects. */
 export function hasLandmarkNightEffects(city: string): boolean {

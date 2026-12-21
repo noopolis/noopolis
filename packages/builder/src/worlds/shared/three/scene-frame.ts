@@ -4,7 +4,9 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
-import type { BodyGait, Palette, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
+import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { TreeFrame } from "./tree-field.ts";
+import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -14,32 +16,49 @@ export type Span = readonly [number, number];
 
 // One robot or walker: its model drawn at a place, size, heading, stride, paint and breathing.
 export interface BodyInstance {
+  cabin?: boolean | undefined;
   shape: Vertices;
-  at: Vec3;
+  // Place, heading (cos and sin), paint and squash: the first three, two, three and three numbers are read.
+  at: readonly number[];
   scale: number;
-  // cos and sin of the heading.
-  turn: readonly [number, number];
+  turn: readonly number[];
   step: number;
-  ink: Vec3;
-  roomLight?: number;
-  deformation: Vec3 | null;
+  ink: readonly number[];
+  roomLight?: number | undefined;
+  deformation: readonly number[] | null;
   // The look's gait (body-gait.ts); the robot walk when unset.
   gait?: BodyGait | undefined;
   // The look's own colours, eight packed 24-bit integers (look-kit.ts); unset for robots and vehicles.
   palette?: Palette | undefined;
+  // An idle look model's own frame (scale, dx, dy, leg height; body-idle-pose.ts); the model's own when unset.
+  frame?: readonly number[] | undefined;
+  // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
+  normals?: Float32Array | undefined;
+  surface?: Float32Array | undefined;
+  triangleIndices?: Uint16Array | Uint32Array | undefined;
+  // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
+  bones?: Float32Array | undefined;
+  pose?: Float32Array | undefined;
+  // A person who wears an authored character, drawn as it once it is in (person-glb-layer.ts).
+  character?: PersonCharacterDraw | undefined;
 }
 
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.
 export interface LayerDraw {
   vertices: Vertices;
+  cutHeight?: number;
   spans: readonly Span[];
+  // Off-screen spans of the same model that still cast sun shadows into the camera view.
+  shadowSpans?: readonly Span[];
   alpha: number;
   bodies: readonly BodyInstance[];
+  indoor?: boolean;
 }
 
 export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
+  indoor?: boolean;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
@@ -78,10 +97,16 @@ export interface Atmosphere {
 }
 
 export interface SceneLighting {
+  // Two nearest light bars. Each has xyz, inverse radius squared, RGB and a spare channel.
+  beacons?: Float32Array;
   gain: Vec3;
   glow: number;
   sun?: SunLight | undefined;
   moon?: MoonLight | undefined;
+  // The day of the year it lights (1 to 366), which the trees' leaves follow.
+  day?: number | undefined;
+  // The sky behind the scene and the city's air (sky-light.ts), with a real sun.
+  sky?: SkyLight | undefined;
 }
 
 // A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix
@@ -90,6 +115,8 @@ export interface TitleDraw {
   letters: Vertices;
   accent: Vertices | null;
   matrix: readonly number[];
+  // Below 1 the title blends over what is drawn (it is fading in or out).
+  alpha?: number | undefined;
 }
 
 // District names over the city and the outline of the hovered district: a wash blended at `alpha`, then
@@ -102,6 +129,9 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  // A tile crossfading between levels of detail draws this lodFade share of its pixels (map-tiles-fade.ts).
+  fade?: number | undefined;
+  sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
 }
@@ -114,17 +144,50 @@ export interface HorizonDraw {
   readonly reach: number;
 }
 
+// Roman, Attic and Pompeian materials share one texture.
+export type AncientMaterial = 1 | 2 | 3;
+
 // The backdrop's tiles in view, those dropped since the last frame, and the buildings drawn as ghosts after the
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
   tiles: readonly TileDraw[];
+  shadowTiles?: readonly TileDraw[];
   // The map's baked night light, once there is one.
   light?: LightMap | null;
   released: readonly MapTile[];
   ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
   hasTerrain?: boolean;
+  sunken?: SunkenWater;
   facadeMode?: number;
+  ancientMaterial?: AncientMaterial;
+  streetSurface?: StreetSurface;
+  // The windows standing open this frame, whose panes the facade shader leaves out.
+  openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
+  // The trees it draws as instances this frame (tree-field.ts).
+  trees?: TreeFrame | null;
+  paintings?: PaintingAtlasSpec;
+  // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
+  hidden?: ReadonlySet<number>;
+}
+
+// Modern street finishes and the plane reflecting the mapped facades.
+export interface StreetSurface {
+  readonly waterY: number;
+  readonly waterLayer: number;
+  readonly quayGreen: number;
+  readonly dutchBrick: boolean;
+}
+
+/** Windows standing open (someone leaning out): a square grid of `size` cells `cell` wide from `origin` (x, z), each
+ * cell's four bytes one bit a storey (bit k - 1 for storey k, up to 32), set where an opened pane lies. `key` names it. */
+export interface OpenWindows { key: string; origin: readonly [number, number]; cell: number; size: number; bits: Uint8Array }
+
+// Water lying below the street (a flat map's canals under their quays): its ground layer, and how far up it lifts to
+// open at street level.
+export interface SunkenWater {
+  readonly layer: number;
+  readonly lift: number;
 }
 
 // Stencil mask cutting a hole in the map's ground for an underground cutaway: `cavity` opens the hole
@@ -132,6 +195,13 @@ export interface BackdropDraw {
 export interface GroundCut {
   cavity: Vertices;
   cap?: Vertices | null | undefined;
+}
+
+// What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
+// each (x, z and the way it heads, x and z), whose wakes it draws.
+export interface WaterFrame {
+  readonly clock: number;
+  readonly wakes: Float32Array;
 }
 
 export interface SceneFrame {
@@ -150,4 +220,5 @@ export interface SceneFrame {
   dots?: DotDraw | null | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
+  water?: WaterFrame | null | undefined;
 }

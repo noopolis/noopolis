@@ -9,8 +9,8 @@ import {
   projectGitScaffold,
   referencedWorldProjectPaths,
   stripWorldSidecars,
-  validateSociety,
-  FORMAT,
+  readDesign,
+  writeDesign,
 } from "@noopolis/model";
 import type { Person, ProjectFiles, Society } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
@@ -24,14 +24,25 @@ export interface MemoryNotes { scope: string; source: string; sections: { headin
 const isSection = (value: unknown): value is { heading: string; text: string } =>
   !!value && typeof value === "object" && "heading" in value && typeof value.heading === "string" && "text" in value && typeof value.text === "string";
 
+// The browser writes a download from its blob URL after the click returns, and a run of gigabytes takes it minutes:
+// revoking the URL sooner cancels the download. The last one's URL lives until the next download or ten minutes.
+let saving: { url: string; timer: ReturnType<typeof setTimeout> } | undefined;
+const releaseSaving = (): void => {
+  if (!saving) return;
+  clearTimeout(saving.timer);
+  URL.revokeObjectURL(saving.url);
+  saving = undefined;
+};
+
 export function saveDownload(filename: string, data: BlobPart, type: string): void {
+  releaseSaving();
   const blob = new Blob([data], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  saving = { url, timer: setTimeout(releaseSaving, 10 * 60_000) };
 }
 
 export function downloadZip(filename: string, files: Readonly<ProjectFiles>): void {
@@ -50,7 +61,7 @@ const liveSession = (files: ProjectFiles): string | undefined => {
   const settings = files["live-session.json"];
   return typeof settings === "string" ? settings : undefined;
 };
-const designDocument = (society: Society): string => JSON.stringify({ format: FORMAT, society }, null, 2) + "\n";
+const designDocument = writeDesign;
 export function designFiles(society: Society): ProjectFiles {
   const files = projectFiles(society);
   // A simulation of mechanical NPCs has no root Spawnfile; its checks read the organization its preview seats.
@@ -91,14 +102,7 @@ export async function openDesign(file: File): Promise<Society> {
       throw new Error("Choose a Noopolis design ZIP. Open other Spawnfile projects with the folder launcher.");
     raw = strFromU8(files["noopolis.json"]);
   } else raw = await file.text();
-  let data: { format?: unknown; society?: unknown } | null;
-  try {
-    data = JSON.parse(raw) as { format?: unknown; society?: unknown } | null;
-  } catch {
-    throw new Error("The design must contain valid JSON.");
-  }
-  if (data?.format !== FORMAT) throw new Error("Choose a Noopolis design or an exported project ZIP.");
-  const society = validateSociety(data.society);
+  const society = readDesign(raw);
   if (zipped && society.worldFiles) {
     const referenced = referencedWorldProjectPaths(society.worldFiles);
     const missing = new Set<string>();

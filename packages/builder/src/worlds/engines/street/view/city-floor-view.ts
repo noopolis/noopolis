@@ -1,13 +1,14 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/index.ts";
+import { cutawayAmount, forgetClosed, type cutawayBuilder } from "../../../shared/three/index.ts";
 import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
 import {
   floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
 } from "../../../shared/layout/index.ts";
 import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
-import { drawIcons } from "../../../../ui/index.ts";
-import type { StreetBuilding } from "../layout/street-scene.ts";
+import { floorLining } from "../three/city-floor-lining.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // The mesh builder numbers a floor's stairs, though the walking layout does not name the index.
@@ -97,10 +98,12 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
   ghostIds?: ReadonlySet<string>;
 };
 
-export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, draw: () => void, signal: AbortSignal,
-  onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void) {
-  const cut = cutawayBuilder(street),
-    outlines = cityWallContours(space);
+export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnType<typeof cutawayBuilder>, city: StreetScene, draw: () => void, signal: AbortSignal,
+  onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
+  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false,
+  prepareFloor?: (mesh: CutLayer["mesh"]) => boolean) {
+  const closing = forgetClosed(cut.forget);
+  const outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
   // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
   let last: ReturnType<typeof opened> | null = null, again = 0, waiting = false, drawnAt = 0;
@@ -120,7 +123,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     signal,
     draw,
     change(index) {
-      if (!place) return;
+      if (!place || fixed(place)) return;
       state.cityTarget = place.id;
       state.cityFloorPlace = place.id;
       state.cityFloor = index;
@@ -143,9 +146,19 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   const closeLabel = document.createElement("span");
   closeLabel.textContent = "Close interior";
   closeButton.append(iconNode("x"), closeLabel);
+  // An opened building of the city's map that no place stands in yet takes a new group: the app's add form opens with
+  // this building chosen (data-action new-team, its target the building's id).
+  const placeButton = document.createElement("button");
+  placeButton.type = "button";
+  placeButton.className = "street-interior-close street-interior-place";
+  placeButton.dataset["action"] = "new-team";
+  placeButton.hidden = true;
+  const placeLabel = document.createElement("span");
+  placeLabel.textContent = "Move a group in here";
+  placeButton.append(iconNode("plus"), placeLabel);
   if (onClose) {
-    (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(closeButton);
-    drawIcons(closeButton);
+    (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(placeButton, closeButton);
+    signal.addEventListener("abort", () => placeButton.remove(), { once: true });
     closeButton.addEventListener("click", () => onClose(), { signal });
     signal.addEventListener("abort", () => closeButton.remove(), { once: true });
   }
@@ -172,28 +185,44 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     const amount = forceOpen && target && target.kind !== "park" ? Math.max(baseAmount, 1) : baseAmount;
     const visible = amount > 0.72;
     // A building that is not opening has no floors to step through yet: its floors are planned once it opens.
-    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible, false, target?.frame?.levelNames);
-    const showClose = !!onClose && !!target && visible;
+    // A floor the world is locked on shows no way off it: no stepper, stairs or closing.
+    const held = fixed(target);
+    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible && !held, false, target?.frame?.levelNames);
+    const showClose = !!onClose && !!target && visible && !held;
     if (closeButton.hidden === showClose) closeButton.hidden = !showClose;
+    const free = showClose && /^map\/\d+$/.test(target.id);
+    if (placeButton.hidden === free) placeButton.hidden = !free;
+    if (free && placeButton.dataset["target"] !== target.id) placeButton.dataset["target"] = target.id;
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
+    // Follow can orbit away from the controls to clear a street. Cut the walls facing the drawn camera.
+    const yaw = agent && !camera.perspective ? Math.atan2(camera.front[0], camera.front[2]) : state.yaw;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
-      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan);
+      .filter((i) => i >= 0 && i < count), yaw, state.cityPlan, camera.scale, prepareFloor);
     if (waiting) drawAgain();
+    closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
       outlines(camera, []);
       if (labels) labels.style.opacity = "1";
       return last = null;
     }
-    if (!waiting || !last) last = opened(target, amount, agent);
-    outlines(camera, last.walls);
+    if (!waiting || !last) last = opened(target, amount, agent, yaw);
+    const inside = camera.perspective?.walkingTo && camera.perspective.eye[1]! <= last.inside.ceiling;
+    outlines(camera, inside ? [] : last.walls);
+    // Keep the front walls and roof around an eye inside the cutaway. Leave the floor mesh and its hidden seats intact.
+    if (inside) {
+      const layers = last.layers.map(part => part.floor === undefined ? { ...part, alpha: 1 } : part);
+      const lining = city.mapCity && floorLining(last.inside, cityMapFor(city.mapCity, city.mapArea));
+      if (lining) layers.push({ mesh: lining, alpha: 1, indoor: true });
+      return { ...last, layers };
+    }
     if (labels) labels.style.opacity = String(nav.labelOpacity);
     return last;
   }
   // The open building's floors at the navigation's position, blended between two while it moves.
-  function opened(target: StreetBuilding, amount: number, agent: readonly [number, number, number] | undefined) {
+  function opened(target: StreetBuilding, amount: number, agent: readonly [number, number, number] | undefined, yaw: number) {
     const read = (i: number): ReadFloor => {
-      const floor = cut(target, i, amount, state.yaw, state.cityPlan);
+      const floor = cut(target, i, amount, yaw, state.cityPlan);
       if (!floor) throw new Error("No floor " + i + " in " + target.id);
       return { ...floor, stairs: numbered(floor.stairs) };
     };
@@ -209,5 +238,9 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       focus: amount > GHOSTS_FROM ? focusOf(target, focusFloor, agent) : null,
     };
   }
-  return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
+  return {
+    cameraFloor, drawFloor,
+    landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2]),
+    open: (id: unknown) => !fixed(place) && nav.open(id),
+  };
 }

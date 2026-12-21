@@ -1,0 +1,290 @@
+/* V33 Slice 3: Build configurator tiles in the Build dock, and the World builder as a V33 docked sheet with a live
+   preview card. All colours, font sizes and font weights resolve through @noopolis/ui tokens. */
+
+/* Build mode (V33 build.jpg): while Build is open the Find, Build and Measure bar gives its place to the Building
+   bar, and the Add shelf hangs from it with the six illustrated categories. Measures from Design-Board v31-build.css
+   and v33.css: a 380px shelf, 10px padding, 2 columns 7px apart, 65px pictures. */
+.v33-tools-host[data-v33-open-tool="build"] .v33-tools-bar { visibility: hidden; opacity: 0; pointer-events: none; }
+.v33-tools-host[data-v33-open-tool="build"] .v33-tool-btn[aria-expanded="true"]::after { display: none; }
+.v33-dock-panel.v33-tool-dock-build {
+  width: auto !important; max-width: calc(100vw - 2 * var(--space-3));
+  margin-top: calc(-1 * var(--v33-build-lift, 0px));
+  overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none;
+  pointer-events: none;
+}
+.v33-build { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; color: var(--v33-ink); pointer-events: none; }
+.v33-build small { display: block; color: var(--v33-muted); font-size: var(--text-label); font-weight: var(--weight-medium); line-height: 1.3; }
+.v33-build-mode, .v33-build-shelf {
+  border: 1px solid var(--v33-line); background: var(--v33-panel); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  pointer-events: auto;
+}
+.v33-build-mode {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-md);
+  font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight);
+}
+.v33-build-state { display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); }
+.v33-build-state > .icon { width: 18px; height: 18px; color: var(--v33-tool-build); }
+.v33-build-state small { font-size: var(--text-sm); line-height: 1.25; }
+.v33-build-done {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding-inline: var(--space-3);
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-accent); color: var(--v33-accent-ink);
+  font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-build-done .icon { width: 18px; height: 18px; }
+.v33-build-done:focus-visible, .v33-build-tile:focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+.v33-build-shelf {
+  display: grid; gap: 6px; width: 380px; max-width: 100%; min-height: 0; overflow: auto; padding: 10px;
+  border-top: 2px solid var(--v33-attach-border); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-lg) var(--radius-lg);
+}
+.v33-build-head { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--v33-line); }
+.v33-build-head strong { font-size: var(--text-lg); font-weight: var(--weight-heavy); line-height: 1.3; }
+.v33-build-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.v33-build-tile {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-1);
+  overflow: hidden; padding: 0 0 7px; border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--v33-raised); color: var(--v33-ink); text-align: left; cursor: pointer;
+  font-size: var(--text-md); font-weight: var(--weight-strong); line-height: 1.3;
+}
+.v33-build-tile:hover { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.v33-build-photo {
+  grid-column: 1 / -1; height: 65px; background: center / cover no-repeat;
+  mask-image: linear-gradient(black 80%, transparent);
+}
+.v33-build-tile[data-build-category="office"] .v33-build-photo { background-image: url("../src/assets/build-third.webp"); background-size: 170%; background-position: 0 29%; }
+.v33-build-tile[data-build-category="home"] .v33-build-photo { background-image: url("../src/assets/build-home-de-vries.webp"); }
+.v33-build-tile[data-build-category="shop"] .v33-build-photo { background-image: url("../src/assets/build-herengracht-bank.webp"); background-size: 140%; background-position: 55% 52%; }
+.v33-build-tile[data-build-category="person"] .v33-build-photo { background-image: url("../src/assets/build-third.webp"); background-size: 230%; background-position: 73% 98%; }
+.v33-build-tile[data-build-category="government"] .v33-build-photo { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-build-tile[data-build-category="systems"] .v33-build-photo { background-image: url("../src/assets/build-sky.webp"); }
+.v33-build-photo svg { display: block; width: 100%; height: 100%; background: var(--v33-photo-veil); }
+.v33-build-photo path { fill: var(--v33-system-fill); stroke: var(--v33-system-line); stroke-width: 2; }
+.v33-build-photo circle { fill: var(--v33-system-node); stroke: var(--v33-system-node-ring); stroke-width: 2; }
+.v33-build-copy { min-width: 0; padding-left: var(--space-3); }
+.v33-build-copy b { display: block; font-weight: var(--weight-strong); }
+.v33-build-copy small { font-size: var(--text-sm); }
+.v33-build-tile > .icon { width: 18px; height: 18px; margin-right: var(--space-3); color: var(--v33-accent); }
+
+/* World builder as a V33 docked sheet. */
+.inspector.world-builder-drawer.v33-builder-sheet {
+  background: var(--v33-sheet);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--v33-shadow);
+  backdrop-filter: var(--glass-blur);
+}
+.v33-builder-sheet .ds-panel-head { border-bottom: 1px solid var(--v33-line); background: transparent; }
+.v33-builder-sheet .wb-tabs { border-bottom: 1px solid var(--v33-line); background: transparent; }
+.v33-builder-sheet .wb-tabs button.current { color: var(--v33-accent); border-bottom-color: var(--v33-accent); }
+.v33-builder-sheet .wb-scroll { display: grid; align-content: start; gap: var(--space-3); }
+.v33-builder-sheet .wb-section > .activity-section-head .activity-section-title { color: var(--ink-soft); }
+.v33-builder-sheet .wb-foot { border-top: 1px solid var(--v33-line); }
+
+/* Live preview card above every section. */
+.wb-preview {
+  display: grid; gap: var(--space-2); padding: var(--space-3);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: linear-gradient(115deg, var(--v33-pulse-start), var(--v33-pulse-end));
+}
+.wb-preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.wb-preview-title { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.wb-preview-head small { font-size: var(--text-sm); color: var(--ink-soft); }
+.wb-preview[data-pending]:not([data-pending="0"]) .wb-preview-head small { color: var(--v33-accent); font-weight: var(--weight-medium); }
+.wb-preview .stat-tile { background: var(--v33-well); border-color: var(--v33-line); }
+.wb-preview .stat-tile dd { display: flex; align-items: baseline; gap: var(--space-1); }
+.wb-delta {
+  padding: 0 5px; border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: var(--weight-strong);
+  background: var(--v33-tile-green-bg); color: var(--v33-tile-green-ink);
+}
+.wb-delta[data-sign="down"] { background: var(--v33-tile-amber-bg); color: var(--v33-tile-amber-ink); }
+.wb-section-card {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well);
+}
+.wb-section-card > i {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; font-style: normal;
+  border-radius: var(--radius-sm); background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink);
+}
+.wb-section-card[data-section="transit"] > i,
+.wb-section-card[data-section="places"] > i { background: var(--v33-tile-amber-bg); color: var(--v33-tile-amber-ink); }
+.wb-section-card[data-section="routines"] > i { background: var(--v33-tile-green-bg); color: var(--v33-tile-green-ink); }
+.wb-section-card > i .icon { width: 17px; height: 17px; }
+.wb-section-card > span { display: grid; gap: 1px; min-width: 0; }
+.wb-section-card b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.wb-section-card small { font-size: var(--text-sm); color: var(--text-muted); }
+
+@media (max-width: 600px) {
+  .v33-dock-panel.v33-tool-dock-build { left: var(--space-2) !important; max-width: calc(100vw - var(--space-4)); }
+  .v33-build-mode { width: calc(49vw - var(--space-3)); justify-content: space-between; box-sizing: border-box; font-size: var(--text-label); }
+  .v33-build-state { gap: var(--space-1); padding-inline: var(--space-1); }
+  .v33-build-done { padding-inline: var(--space-2); }
+  .v33-build-done .icon { display: none; }
+  .v33-build-shelf { width: calc(100vw - var(--space-4)); padding: var(--space-2); }
+  .v33-build-head { padding: 0 var(--space-1) var(--space-2); }
+  .v33-build-tile { display: flex; align-items: center; justify-content: flex-start; gap: 0; padding: 0; }
+  .v33-build-photo { flex: none; width: 65px; height: 65px; mask-image: linear-gradient(90deg, black 75%, transparent); }
+  .v33-build-copy { padding-left: var(--space-1); font-size: var(--text-label); }
+  .v33-build-tile > .icon { display: none; }
+  .wb-preview { padding: var(--space-2); }
+}
+
+/* Building pauses playback. Where the World builder leaves too little room for the playback bar beside the map
+   controls, the bar steps aside until the builder closes, as it already does below 900px. */
+@media (max-width: 1180px) {
+  .shell.world-builder-open [data-pane="world"] .live-mount { display: none; }
+}
+
+/* V33 Build flows (Design-Board v33-desktop-addperson, addhome, addshop): step bar, picture presets, copy or blank,
+   kind cards and the blue call to action. */
+.inspector.v33-sheet[data-v33-flow] .ds-panel-content { display: flex; flex-direction: column; gap: 7px; padding: var(--space-3) var(--space-4); }
+.inspector.v33-sheet[data-v33-flow] .ds-panel-foot { display: flex; justify-content: flex-end; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--v33-line); }
+.v33-steps { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.v33-steps button {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 34px; padding: 0 var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-sheet-well);
+  color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-semi); cursor: pointer;
+}
+.v33-steps button:disabled { cursor: default; color: var(--v33-ink); }
+.v33-steps button[aria-current="step"] { border-color: var(--v33-selected-ring); background: var(--v33-selected); }
+.v33-steps i {
+  display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: var(--radius-pill);
+  background: var(--v33-raised); font-size: var(--text-sm); font-style: normal;
+}
+.v33-steps button[aria-current="step"] i { background: var(--v33-accent); color: var(--v33-accent-ink); }
+.v33-flow-steps-row { padding: var(--space-3) var(--space-4) 0; }
+.v33-flow-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-1); }
+.v33-flow-label b { font-size: var(--text-label); font-weight: var(--weight-strong); color: var(--v33-ink); }
+.v33-flow-label small { font-size: var(--text-sm); font-weight: var(--weight-book); color: var(--v33-sheet-muted); }
+
+.v33-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-preset-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 58px auto; justify-items: stretch; align-content: start;
+  overflow: hidden; height: auto; padding: 0; text-align: left;
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: var(--v33-sheet-well); color: var(--v33-ink); cursor: pointer;
+}
+.v33-preset-card:hover { border-color: var(--v33-selected-ring); }
+.v33-preset-card[aria-pressed="true"] { border-color: var(--v33-accent); background: var(--v33-selected); }
+.v33-preset-art {
+  position: relative; display: block; height: 58px; background-color: var(--v33-raised);
+  background-position: var(--art-pos, center); background-size: var(--art-size, cover); background-repeat: no-repeat;
+}
+.v33-preset-art[data-art="home"] { background-image: url("../src/assets/build-home-de-vries.webp"); }
+.v33-preset-art[data-art="third"] { background-image: url("../src/assets/build-third.webp"); }
+.v33-preset-art[data-art="walk"] { background-image: url("../src/assets/build-walk.webp"); }
+.v33-preset-art[data-art="pivot"] { background-image: url("../src/assets/build-pivot.webp"); }
+.v33-preset-art[data-art="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); }
+.v33-preset-art[data-art="stadhuis"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-preset-art[data-art="lobby"] { background-image: url("../src/assets/place-lobby.webp"); }
+.v33-preset-face { position: absolute; left: var(--space-2); bottom: 6px; width: 26px; height: 26px; border-radius: var(--radius-pill); overflow: hidden; box-shadow: 0 0 0 2px var(--v33-sheet-well); }
+.v33-preset-face .portrait, .v33-face .portrait, .v33-mini-card i .portrait { width: 100%; height: 100%; border-radius: var(--radius-pill); }
+.v33-preset-art em {
+  position: absolute; left: var(--space-2); bottom: 6px; padding: 2px 6px; border-radius: var(--radius-xs);
+  background: var(--v33-photo-veil); color: var(--v33-photo-ink); font-size: var(--text-sm); font-weight: var(--weight-strong); font-style: normal;
+}
+.v33-preset-copy { display: grid; gap: 0; justify-items: start; padding: 3px var(--space-2) 5px; min-width: 0; line-height: var(--leading-tight); }
+.v33-preset-copy b, .v33-mini-card b { font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-preset-copy small, .v33-mini-card small { font-size: var(--text-sm); font-weight: var(--weight-book); color: var(--v33-sheet-muted); }
+
+.v33-start-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-mini-card {
+  display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 52px; padding: 0 var(--space-2); text-align: left;
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: var(--v33-sheet-well); color: var(--v33-ink); cursor: pointer;
+}
+.v33-mini-card:hover { border-color: var(--v33-selected-ring); }
+.v33-mini-card > span { display: grid; min-width: 0; }
+.v33-mini-card i {
+  display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: var(--radius-pill);
+  background: var(--v33-raised); color: var(--v33-sheet-muted); font-style: normal; overflow: hidden;
+}
+.v33-mini-card.is-blank { border-style: dashed; background: transparent; }
+.v33-mini-card.is-blank i { border: 1px dashed var(--v33-sheet-muted); background: transparent; }
+.v33-mini-card i .icon { width: 15px; height: 15px; }
+
+.inspector.v33-sheet[data-v33-flow] .ds-panel-foot > .v33-flow-cta { width: auto; }
+.v33-flow-cta {
+  display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4);
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-accent); color: var(--v33-accent-ink);
+  font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-flow-cta:hover { opacity: 0.92; }
+.v33-flow-cta .icon { width: 15px; height: 15px; }
+.v33-flow-ghost {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: transparent; color: var(--v33-ink);
+  font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-flow-ghost .icon { width: 15px; height: 15px; }
+
+.v33-picked { display: flex; align-items: center; gap: var(--space-2); min-height: 52px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: var(--v33-sheet-well); }
+.v33-picked.is-large { min-height: 84px; }
+.v33-picked > span { display: grid; flex: 1 1 auto; min-width: 0; }
+.v33-picked b { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--v33-ink); }
+.v33-picked.is-large b { font-size: var(--text-lg); }
+.v33-picked small { font-size: var(--text-sm); color: var(--v33-sheet-muted); }
+.v33-face { flex: none; width: 30px; height: 30px; border-radius: var(--radius-pill); overflow: hidden; }
+.v33-picked.is-large .v33-face { width: 48px; height: 48px; }
+.v33-kind-pill {
+  flex: none; padding: 2px var(--space-2); border-radius: var(--radius-xs); border: 1px solid var(--v33-selected-ring);
+  background: var(--v33-selected); color: var(--v33-accent); font-size: var(--text-sm); font-weight: var(--weight-strong); font-style: normal;
+}
+.v33-kind-pill.is-mechanical { border-color: var(--v33-sheet-stroke); background: var(--v33-raised); color: var(--v33-ink); }
+.v33-kind-card {
+  display: grid; gap: var(--space-2); padding: var(--space-3); text-align: left;
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-md); background: var(--v33-sheet-well); color: var(--v33-ink); cursor: pointer;
+}
+.v33-kind-card[aria-pressed="true"] { border-color: var(--v33-accent); background: var(--v33-selected); }
+.v33-kind-head { display: flex; align-items: center; gap: var(--space-2); }
+.v33-kind-head > span { display: grid; flex: 1 1 auto; }
+.v33-kind-head b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-kind-head small { font-size: var(--text-label); color: var(--v33-sheet-muted); }
+.v33-kind-head > i {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm);
+  background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); font-style: normal;
+}
+.v33-kind-card[data-kind="mechanical"] .v33-kind-head > i { background: var(--v33-tile-amber-bg); color: var(--v33-tile-amber-ink); }
+.v33-kind-head .icon { width: 15px; height: 15px; }
+.v33-kind-card p { margin: 0; font-size: var(--text-label); line-height: var(--leading-normal); color: var(--v33-ink); }
+.v33-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.v33-tags span { padding: 2px var(--space-2); border-radius: var(--radius-xs); background: var(--v33-raised); font-size: var(--text-sm); font-weight: var(--weight-strong); }
+.v33-flow-note { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); font-size: var(--text-sm); color: var(--v33-sheet-muted); }
+.v33-flow-note .icon { flex: none; width: 15px; height: 15px; }
+.v33-flow-search { display: flex; align-items: center; gap: var(--space-2); height: 38px; padding: 0 var(--space-3);
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: var(--v33-sheet-well); color: var(--v33-sheet-muted); }
+.v33-flow-search input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--v33-ink); font-size: var(--text-label); }
+.v33-flow-search .icon { width: 15px; height: 15px; }
+.v33-flow-roster { display: grid; gap: 6px; }
+.v33-flow-roster .v33-row { min-height: 48px; }
+.v33-sheet-foot-split .v33-flow-cta, .v33-sheet-foot-split .v33-flow-ghost { flex: none; width: auto; }
+.v33-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.v33-field {
+  display: grid; align-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 5px var(--space-2);
+  border: 1px solid var(--v33-sheet-stroke); border-radius: var(--radius-sm); background: var(--v33-sheet-well);
+}
+.v33-field.is-wide { grid-column: 1 / -1; }
+.v33-field > small { font-size: var(--text-sm); font-weight: var(--weight-book); color: var(--v33-sheet-muted); }
+.v33-field > b, .v33-field input, .v33-field textarea, .v33-field select {
+  min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; color: var(--v33-ink);
+  height: 18px; min-height: 0; font-size: var(--text-label); font-weight: var(--weight-strong); line-height: 18px; resize: none;
+  overflow: hidden; box-shadow: none; outline: none;
+}
+.v33-field:focus-within { border-color: var(--v33-accent); }
+
+/* Add a system (Design-Board v33 addsystem): each card names its kind over its title; the two packages sit as tiles. */
+.v33-add-system .v33-sys-card em { color: var(--v33-accent); font-size: var(--text-sm); font-style: normal; font-weight: var(--weight-semi); }
+.v33-add-system-packages { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.v33-add-system .v33-add-system-packages .v33-sys-field { flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-2) var(--space-3); text-align: left; }
+.v33-add-system .v33-add-system-packages .v33-sys-field small { color: var(--v33-accent); white-space: normal; font-weight: var(--weight-semi); }
+.v33-add-system .v33-add-system-packages .v33-sys-field b { margin-left: 0; text-align: left; font-weight: var(--weight-medium); }
+
+/* New resident Configure: the picked strip and six section tabs stay pinned; each section's editor scrolls below. */
+.v33-resident-head { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3) 0; }
+.v33-resident-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--v33-sheet-stroke); overflow-x: auto; }
+.v33-resident-tabs > button {
+  flex: 1 0 auto; min-height: 36px; padding: 0 var(--space-2); border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--v33-sheet-muted); font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-resident-tabs > button[aria-selected="true"] { color: var(--v33-ink); border-bottom-color: var(--v33-selected-ring); }
+.v33-resident-panel { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.v33-resident-panel > .ds-panel-body, .v33-resident-panel > .ds-panel-body > .ds-panel-scroll { flex: 0 1 auto; min-height: 0; }

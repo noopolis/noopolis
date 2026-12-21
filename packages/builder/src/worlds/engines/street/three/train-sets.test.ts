@@ -4,7 +4,7 @@ import type { CityMesh } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/city-map-levels.ts";
 import { carKind, carPivots, doorPositions, trainCarMesh } from "./train-car-mesh.ts";
-import { carLength, CONTACT_WIRE, LOADING_GAUGE, setLength, TRAIN_SETS } from "./train-sets.ts";
+import { carCount, carLength, CONTACT_WIRE, LOADING_GAUGE, setLength, TRAIN_SETS } from "./train-sets.ts";
 
 // A mesh's extent along each axis, in metres: [min, max] of x, y and z.
 type Span = [number, number];
@@ -60,6 +60,14 @@ describe("train sets", () => {
     expect(setLength(TRAIN_SETS["ratp-mi09"])).toBeCloseTo(112, 1);
   });
 
+  it("run the Berlin S-Bahn as a full Vollzug: two Halbzuege of four cars, cab to cab in the middle", () => {
+    const set = TRAIN_SETS["sbahn-br481"];
+    expect(carCount(set)).toBe(8);
+    expect(setLength(set)).toBeCloseTo(147.2, 1);
+    const roles = Array.from({ length: carCount(set) }, (_, i) => carKind(set, i).role);
+    expect(roles).toEqual(["lead", "middle", "middle", "tail", "lead", "middle", "middle", "tail"]);
+  });
+
   it("are drawn on the map's scale, where a unit is 2.4 m and the platforms stand 76 cm over the rails", () => {
     expect(CITY_UNIT).toBe(2.4);
     expect((RAILWAY_PLATFORM_Y - TRACK_Y) * CITY_UNIT).toBeCloseTo(.76, 1);
@@ -73,7 +81,7 @@ describe("train sets", () => {
   it("build every car to its length and within the loading gauge, wheels on the rails", () => {
     for (const model of trainModels) {
       const set = TRAIN_SETS[model];
-      for (let index = 0; index < set.cars; index++) {
+      for (let index = 0; index < carCount(set); index++) {
         const { role, raised } = carKind(set, index), length = carLength(set, index);
         // The pantograph folded: a raised one reaches over the gauge to the wire.
         const mesh = trainCarMesh(model, role, raised ? "down" : undefined), [, y, z] = extent(mesh);

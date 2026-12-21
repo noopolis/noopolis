@@ -24,6 +24,10 @@ export const BUILDING_USES: Record<string, string> = {
   gym: "Gym",
   clinic: "Clinic",
   grocery: "Grocery",
+  bakery: "Bakery",
+  bar: "Bar",
+  pharmacy: "Pharmacy",
+  "community-centre": "Community centre",
   // The civic places new to this list take their catalog label; hospital, library and archive keep theirs above.
   ...Object.fromEntries(civicPlaceKindIds.filter((id) => !["hospital", "library", "archive"].includes(id))
     .map((id) => [id, civicPlaces[id].label])),
@@ -32,7 +36,10 @@ export const BUILDING_USES: Record<string, string> = {
 export const CANVAS_LIMIT = 100000;
 export const GROUP_TYPES = ["Team", "Organization", "Household", "Circle", "Mind"];
 export const TRAVEL_MODES = ["Walk", "Bicycle", "Bus", "Train", "Tram", "Car", "Horse", "Cart", "Boat", "Other"];
-export const RELATIONS = ["Consults", "Mentors", "Reports to", "Trusts", "Works with", "Is family of", "Is partnered with", "Cares for"];
+// The ties people make most, offered as one-click buttons, then the rest a tie can be.
+export const COMMON_RELATIONS = ["Manages", "Reports to", "Works with", "Friend", "Family", "Partner", "Rival"];
+export const RELATIONS = [...COMMON_RELATIONS, "Mentors", "Consults", "Trusts", "Cares for", "Is friends with", "Is family of",
+  "Is partnered with", "Is parent of", "Is child of", "Is sibling of"];
 export const STORAGE = "noopolis.societies.v1";
 export const FORMAT = "noopolis.design.v1";
 

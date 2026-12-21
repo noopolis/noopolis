@@ -2,6 +2,7 @@
 // Simfile actors/cohorts/goals/rules/generators, person.schedule, civics laws and road changes.
 import {
   isHousehold,
+  livesAt,
   minuteOf,
   nativeWorld,
   projectPopulation,
@@ -9,6 +10,9 @@ import {
   resolvePopulationGroups,
   ruleSentence,
   tickMinutes,
+  tripsOf,
+  meetingLegs,
+  worksAt,
   type CivicRule,
   type DurationSpread,
   type LawChange,
@@ -89,7 +93,6 @@ export interface ExtractedRoutineSources {
   resolvePlace(raw: string | undefined): ResolvedPlaceInfo | undefined;
 }
 
-const WORK_EXCLUDE_TYPES = new Set(["Circle", "Household"]);
 
 function tripSpecialKind(trip: Trip): RoutineSpecialEventKind | undefined {
   const id = trip.id.toLowerCase();
@@ -272,9 +275,9 @@ export function extractRoutineSources(
   const baseDateIso = baseDateOverride ?? (world?.clock ? strProp(world.clock, "start_date") : undefined) ?? DEFAULT_BASE_DATE;
   const resolvePlace = buildPlaceResolver(society, session);
 
-  const memberTeams = person.teamIds.map((id) => society.teams.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
-  const homeTeam = memberTeams.find((t) => isHousehold(t));
-  const workTeam = memberTeams.find((t) => !isHousehold(t) && !WORK_EXCLUDE_TYPES.has(t.groupType ?? "") && t.mapSymbol !== "district");
+  // Where the profile says the person lives and works (the model's whereabouts), which its derived day follows.
+  const homeTeam = livesAt(society, person);
+  const workTeam = worksAt(society, person);
   const homePlace = homeTeam ? resolvePlace(homeTeam.id) : undefined;
   const workPlace = workTeam ? resolvePlace(workTeam.id) : undefined;
 
@@ -283,8 +286,12 @@ export function extractRoutineSources(
   const personKind: "named" | "promoted" | "crowd" = promotedFrom ? "promoted" : isCrowdFlag ? "crowd" : "named";
   const { leaf, origin, cohortHint } = findPopulationLeaf(society, person);
 
+  const rawShift = readProp(person, "shift") ?? readProp(person, "workHours");
+  // A named person with no other routine shows the day its home and workplace give it, as the live session plays it.
+  const otherRoutine = personKind !== "named" || !!leaf || Array.isArray(rawShift) || !!(world?.places || world?.presence || world?.routes || world?.actors);
   const trips: ParsedTripSource[] = [], specialEvents: RoutineSpecialEvent[] = [];
-  for (const trip of person.trips ?? []) {
+  // A group's weekly meeting shows on its days, as the live session plays it (group-meetings.ts).
+  for (const trip of [...(otherRoutine ? person.trips ?? [] : tripsOf(society, person)), ...meetingLegs(society, person)]) {
     const dep = parseClockSafe(trip.departure) ?? minuteOf(trip.departure);
     const arr = Math.min(1440, dep + Math.max(1, Math.round(trip.minutes)));
     const fallback = (id: string): ResolvedPlaceInfo => ({ placeId: id, placeName: id, isHome: false, isWork: false, isSchool: false, isFood: false, isClinic: false, isLeisure: false, isWeekendVenue: false });
@@ -303,7 +310,6 @@ export function extractRoutineSources(
     }
   }
 
-  const rawShift = readProp(person, "shift") ?? readProp(person, "workHours");
   if (!trips.length && Array.isArray(rawShift) && rawShift.length === 2 && workPlace) {
     const start = parseClockSafe(rawShift[0]), end = parseClockSafe(rawShift[1]);
     if (start !== undefined && end !== undefined && end > start) {
@@ -345,7 +351,7 @@ export function extractRoutineSources(
     const rules = society.civics.rulebook.rules;
     for (const change of society.civics.agenda) {
       if (!lawAffectsPerson(change, rules, person)) continue;
-      const { dayIndex, minute } = tickToDayMinute(change.tick, startMinute, minutesPerTick);
+      const dayIndex = change.day, minute = minuteOf(change.time);
       const { title, detail } = describeLawChange(change, rules, society);
       const seat = society.civics.government ? resolvePlace(society.civics.government.seat) : undefined;
       specialEvents.push({ id: `law-${change.id}`, kind: "law", title, detail, dayIndex, startMinute: minute, placeId: seat?.placeId, placeName: seat?.placeName, placeTargetId: seat?.placeTargetId, source: "civics" });

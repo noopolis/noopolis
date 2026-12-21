@@ -8,6 +8,10 @@ export interface UserPreferences {
   cameraTransition: CameraTransition | null;
   // Show the city overview minimap in real-map worlds.
   showMinimap: boolean;
+  // Show simulation internals (ticks, file names, engine names) in the session and timeline panels.
+  showTechnical: boolean;
+  // Show the names over agents and other named bodies in every world.
+  showNames: boolean;
 }
 
 export interface PreferenceStorage {
@@ -22,6 +26,8 @@ export const PREFERENCES_EVENT = "noopolis:preferences";
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = Object.freeze({
   cameraTransition: null,
   showMinimap: true,
+  showTechnical: false,
+  showNames: true,
 });
 
 const isCameraTransition = (value: unknown): value is CameraTransition => value === "fly" || value === "cut";
@@ -35,6 +41,8 @@ function parsePreferences(raw: string | null): UserPreferences {
     return {
       cameraTransition: isCameraTransition(record.cameraTransition) ? record.cameraTransition : null,
       showMinimap: typeof record.showMinimap === "boolean" ? record.showMinimap : DEFAULT_PREFERENCES.showMinimap,
+      showTechnical: record.showTechnical === true,
+      showNames: typeof record.showNames === "boolean" ? record.showNames : DEFAULT_PREFERENCES.showNames,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -105,6 +113,8 @@ export function updatePreferences(patch: Partial<UserPreferences>): UserPreferen
       ? current.cameraTransition
       : (isCameraTransition(patch.cameraTransition) ? patch.cameraTransition : null),
     showMinimap: typeof patch.showMinimap === "boolean" ? patch.showMinimap : current.showMinimap,
+    showTechnical: typeof patch.showTechnical === "boolean" ? patch.showTechnical : current.showTechnical,
+    showNames: typeof patch.showNames === "boolean" ? patch.showNames : current.showNames,
   };
   if (!writeRaw(next)) memoryFallback = { ...next };
   else memoryFallback = null;

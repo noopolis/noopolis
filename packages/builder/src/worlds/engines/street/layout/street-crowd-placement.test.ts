@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
-import type { StreetEdge } from "../../../shared/layout/index.ts";
+import { eyeCamera, projectEye, visibleGroundBounds, visibleGroundEdges, type StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 
 function edge(ax: number, az: number, bx: number, bz: number): StreetEdge {
@@ -155,4 +155,47 @@ describe("view-only crowd placement", () => {
       assert.doesNotMatch(specifier, /(simulation|three|view|workbench|app)/u, `must stay pure layout: ${specifier}`);
     }
   });
+
+  it("skips the paths and walkers beside the ground a real eye sees, and keeps every one on its canvas", () => {
+    const edges: StreetEdge[] = [];
+    for (let k = 0; k <= 400; k += 20) edges.push(edge(k, 0, k, 400), edge(0, k, 400, k));
+    const index = buildCrowdWalkIndex(edges, []);
+    const camera = eyeCamera([200, 1.6, 380], 0, .12, 60, 1280, 800);
+    const run = (view: boolean): Map<string, [number, number]> => {
+      const out = new Map<string, [number, number]>();
+      placeVisibleCrowd({
+        index, bounds: visibleGroundBounds(camera, .33, 12), ...(view && { view: visibleGroundEdges(camera, .33, 12) }),
+        crowd: { at: {}, travelling: 6000 }, recordedMoving: 0, seed: "eye", renderTick: 3, residentScale: .7, maxTotal: 1e6,
+        emit: (at, _g, id) => out.set(id, [at[0]!, at[2]!]),
+      });
+      return out;
+    };
+    const all = run(false), kept = run(true), screen = { x: 0, y: 0, depth: 0 };
+    const onCanvas = [...all].filter(([, [x, z]]) => {
+      const p = projectEye({ ...camera, perspective: camera.perspective! }, x, .33, z, screen);
+      return p.x >= 0 && p.x <= 1280 && p.y >= 0 && p.y <= 800;
+    });
+    assert.ok(onCanvas.length > 50, onCanvas.length + " walkers on the canvas");
+    assert.ok(kept.size < all.size * .75, kept.size + " placed of " + all.size + " in the box round the view");
+    for (const [id, at] of onCanvas) assert.deepEqual(kept.get(id), at, id + " is on the canvas");
+  });
+});
+
+it("a promenade has lingering groups, strollers and joggers without losing anyone on pause or replay", () => {
+  const index = buildCrowdWalkIndex([{ ...edge(0, 0, 600, 0), surface: "pavement" }], []);
+  function frame(renderTick: number) {
+    const people = new Map<string, { stride: number; x: number; moving: boolean }>();
+    placeVisibleCrowd({ index, bounds: [-1, 601, -3, 3], crowd: { at: {}, travelling: 160 }, recordedMoving: 0,
+      seed: "promenade", renderTick, residentScale: 1,
+      emit: (p, _color, id, moving) => people.set(id, { x: p[0]!, stride: p[4]!, moving }) });
+    return people;
+  }
+  const a = frame(8), b = frame(8.1);
+  assert.equal(a.size, 160);
+  assert.deepEqual(frame(8), a);
+  const stayed = [...a].filter(([id, p]) => !p.moving && !b.get(id)!.moving);
+  assert.ok(stayed.length > 10);
+  for (const [id, p] of stayed) assert.deepEqual(b.get(id), p);
+  const steps = [...a].filter(([id, p]) => p.moving && b.get(id)!.moving).map(([id, p]) => b.get(id)!.stride - p.stride);
+  assert.ok(Math.max(...steps) > 1.8 * Math.min(...steps));
 });

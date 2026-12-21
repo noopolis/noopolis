@@ -8,12 +8,22 @@ import type { VerticalLink } from "./vertical-links.ts";
 
 // What a floor holds besides its rooms (a station's platforms and tracks, the stairs up to them): faces and labels
 // about the plan origin, heights above the floor.
-export interface FloorFixtures { faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
+export interface FloorFixtures {
+  balconies?: { door: Point2; out: Point2; depth: number; y: number }[];
+  // True when `faces` and `labels` supply the entire floor architecture (e.g. surveyed Roman house plans),
+  // replacing generic footprint slabs, partition walls, and kit furniture in the cutaway.
+  replacesFloor?: boolean;
+  // Optional lazy face supplier built only when a cutaway opens, avoiding startup mesh work for live anchors.
+  cutawayFaces?: () => MeshFace[];
+  faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
 export interface FootprintLayout {
-  // World units per interior metre: the size of furniture and people inside, the same in every room.
+  // World units per interior metre the floor is planned at: its rooms, hall and walls, the same in every room.
   scale: number;
+  // World units per interior metre of what stands in the rooms when it differs from the plan's: furniture, stairs and
+  // people (a real map's true metre), so the rooms keep their plan while the bodies in them keep their size.
+  body?: number;
   // The width and depth a room is cut to, in interior metres.
   room: [number, number];
   // How many columns of rooms each band (behind the hall, then before it) is cut into; without them each room is one
@@ -57,7 +67,20 @@ export interface UndergroundCutSpec {
   readonly entrances: readonly Point2[];
 }
 
+// A hall open through several storeys (a parliament's chamber, an atrium, a light well): its plan rectangle about the
+// origin (left, right, back, front), the floor it stands on and the highest floor it opens through. The floors above
+// its own leave the rectangle open, look down onto what stands in it and walk round its rim.
+export interface OpenWell {
+  rect: readonly [number, number, number, number];
+  from: number;
+  to: number;
+  // The colours of its own floor seen from above and of the rail round its rim.
+  floor?: string | undefined;
+  rail?: string | undefined;
+}
+
 export interface PlaceFrame {
+  stairHall?: Point2[];
   // The plan origin in the world, and the world heading of the plan's +x axis.
   x: number;
   z: number;
@@ -75,10 +98,20 @@ export interface PlaceFrame {
   levelNames?: readonly string[] | undefined;
   // Present when this place extends below ground and cuts the map surface open.
   underground?: UndergroundCutSpec | undefined;
+  // Halls open through several storeys.
+  wells?: readonly OpenWell[] | undefined;
+  // Floors laid out open: their rooms share one space, with no walls between them (a café round a tower's core).
+  openFloors?: readonly number[] | undefined;
+  // When true, suppresses generic cutaway outer wall stubs (used by landmarks drawing their own doorway-split walls).
+  noStubs?: boolean | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).
   guestFloor?: number | undefined;
+  // The middle of each window column its facade draws (the street's city-map-places.ts windowColumns).
+  windows?: readonly Point2[] | undefined;
+  // Outer walls shared with the next flat, where no window opens: a flat planned in part of a larger building.
+  party?: readonly (readonly [Point2, Point2])[] | undefined;
   layout: FootprintLayout;
   // Fixtures by floor.
   fixtures?: FloorFixtures[] | undefined;
@@ -114,3 +147,6 @@ export function frameBox(frame: PlaceFrame): [number, number, number, number] {
   }
   return box;
 }
+
+/** World units per interior metre of a floor's furniture, stairs and people. */
+export const bodyScale = (layout: Pick<FootprintLayout, "scale" | "body">): number => layout.body ?? layout.scale;

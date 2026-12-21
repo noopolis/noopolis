@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { stringify } from "yaml";
 import type { Society } from "@noopolis/model";
-import { registryWorld } from "../catalog/index.ts";
 import { projectFiles } from "../export/index.ts";
 import type { FrameVehicle, SimEvent, SimSample } from "../live/live-types.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 
 export interface Observation { sample: SimSample; events: SimEvent[]; vehicles?: FrameVehicle[] }
@@ -20,7 +20,7 @@ export function found<T>(item: T | null | undefined): T {
 }
 
 export function crossingFiles(blocked = false) {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   const trip = (id: string, origin: string, target: string, driver: string, start: number[], finish: number[]) => ({
     from: origin, to: target, mode: "car", direction: "one_way", travel_ticks: 2,
     clearance: { [driver]: blocked && driver === "mara" ? { blocked: true } : {
@@ -46,7 +46,7 @@ export function crossingFiles(blocked = false) {
 }
 
 export function serviceFiles() {
-  const project: Society = registryWorld("organization/press-shift");
+  const project: Society = pressShiftWorld();
   const stops = ["north", "east", "south", "west"].map((id, index) => ({
     id, dwell_ticks: 1, travel_ticks: 2,
     path: [0, .5, 1].map(p => {

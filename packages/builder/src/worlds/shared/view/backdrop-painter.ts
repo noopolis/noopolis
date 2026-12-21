@@ -1,15 +1,26 @@
 // The real map around a scene, frame by frame: the backdrop's tiles in view (map-tiles.ts), each drawn around the
 // buildings left out of it, which are the one the cutaway opens and those standing in front of its open floor. Those
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
-// the old one back so the renderer frees it.
-import type { AxisView } from "../layout/index.ts";
-import type { Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { MapTiles, type MapTile, type TileStats } from "../three/index.ts";
+// the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
+// (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
+// planted once its tiles in view are built, and count as pending until then.
+import { frameWork } from "../../core/index.ts";
+import type { AxisView, Vec3 } from "../layout/index.ts";
+import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
+import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+
+// The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
+const DEFAULT_DAY = 106;
+// Milliseconds a tile takes to crossfade into a finer or coarser one as the zoom changes.
+const LOD_FADE = 250;
 
 export interface BackdropPainter {
-  // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view).
-  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null): BackdropDraw | null;
+  // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
+  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
+    day?: number, glow?: number, sun?: Vec3): BackdropDraw | null;
   stats(): TileStats | null;
+  // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
+  hidden(): ReadonlySet<number>;
   clear(): void;
 }
 
@@ -28,19 +39,32 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
 
 export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
-  let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
+  let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
+  let idle: number | undefined;
+  // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
+  let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
-    frame(backdrop, view, show, opened, focus) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun) {
       if (source !== backdrop) {
+        trees = picked = null;
+        plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles);
+        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE });
         ghostKey = askedKey = "";
         lines = null;
       }
       shown = show;
-      const drawn = tiles && show ? tiles.frame(view) : null, gone = [...released, ...drawn?.released ?? []];
+      const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms, sun)) : null, gone = [...released, ...drawn?.released ?? []];
+      if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
+      if (show && stream?.pending && typeof requestIdleCallback === "function") {
+        idle = requestIdleCallback(deadline => {
+          idle = undefined;
+          const until = performance.now() + Math.min(6, deadline.timeRemaining() - 2);
+          stream.resumeBuild(() => performance.now() >= until);
+        });
+      }
       released.length = 0;
       if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
       const inside = opened ? backdrop.buildingsOf(opened) : [];
@@ -53,15 +77,39 @@ export function backdropPainter(): BackdropPainter {
         asked = focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : [];
       }
       const ghosts = new Set(asked);
-      const hidden = new Set([...inside, ...ghosts]), draws: TileDraw[] = [], faint: TileDraw[] = [];
+      const hidden = new Set([...inside, ...ghosts]); left = hidden;
+      const draws: TileDraw[] = [], faint: TileDraw[] = [];
+      const cuts = new Map<number, number>();
+      for (const { building, height } of sections ?? []) if (typeof building.key === "number") {
+        for (const part of building.whole?.parts ?? [{ key: building.key, floor: building.floor }]) {
+          hidden.add(part.key);
+          if (height >= part.floor) cuts.set(part.key, height);
+        }
+      }
       for (const tile of drawn.tiles) {
+        const fade = drawn.fades?.get(tile);
         if (!hidden.size || !tile.spans) {
-          draws.push({ tile, flats: [], facades: [] });
+          draws.push({ tile, flats: [], facades: [], ...(fade !== undefined && { fade }) });
           continue;
         }
-        draws.push({ tile, ...spansIn(tile, hidden) });
+        const sections: NonNullable<TileDraw["sections"]> = [];
+        for (const [id, height] of cuts) {
+          const span = tile.spans.get(id);
+          if (span) sections.push({ height, span });
+        }
+        draws.push({ tile, ...spansIn(tile, hidden), sections, ...(fade !== undefined && { fade }) });
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
+      }
+      if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
+        trees = backdrop.trees?.() ?? null;
+        plant = null;
+      }
+      if (trees) {
+        // A tree's span in the tiles is keyed -(index + 1).
+        const hiddenTrees = new Set<number>();
+        for (const id of hidden) if (id < 0) hiddenTrees.add(-id - 1);
+        picked = pickTrees(trees, view, hiddenTrees, day, picked);
       }
       const key = [...ghosts].join(",");
       if (key !== ghostKey) {
@@ -69,18 +117,27 @@ export function backdropPainter(): BackdropPainter {
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
       return {
+        ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, hidden) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
-        light: backdrop.light?.() ?? null,
+        light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
+        ...(backdrop.sunken && { sunken: backdrop.sunken }),
+        ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
+        ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
+        ...(backdrop.paintings && { paintings: backdrop.paintings }),
+        ...(hidden.size && { hidden }),
+        ...(picked && { trees: picked }),
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
-    stats: () => tiles && (shown ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
+    hidden: () => left,
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
+      if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
-      tiles = source = null;
+      tiles = source = trees = picked = plant = null;
     },
   };
 }

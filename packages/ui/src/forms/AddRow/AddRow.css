@@ -1,0 +1,7 @@
+/* A picker and a + button on one line. The pickers share the width and stay compact; the button is an icon. */
+.ds-add-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3); }
+.ds-add-row > select { flex: 1 1 0; min-width: 0; min-height: var(--control-sm); }
+.ds-add-row > select + select { flex: 0 1 9rem; }
+.ds-add-row > .ds-add-row-btn { flex: none; display: grid; place-items: center; width: var(--control-sm); height: var(--control-sm); padding: 0; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-sm); }
+.ds-add-row > .ds-add-row-btn:not(:disabled) { border-color: var(--line-control); color: var(--text-strong); background: var(--surface-raised); cursor: pointer; }
+.ds-add-row > .ds-add-row-btn:disabled { opacity: .42; cursor: not-allowed; }

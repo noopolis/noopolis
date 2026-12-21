@@ -1,11 +1,12 @@
 // Single-draw-call instanced far-walker dots with constant CSS pixel size, CVD-safe group colours
-// and non-colour shape/ring cues. Warmed asynchronously during mount so the first frame never stalls.
+// and non-colour shape/ring cues; and, for a real eye, far figures sized by depth in their body's own colour and light. Warmed asynchronously during mount so the first frame never stalls.
 import {
   CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer,
   InterleavedBufferAttribute, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
   SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
+import type { Occlusion } from "./occlusion.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
 import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/index.ts";
 
@@ -14,8 +15,8 @@ attribute vec4 dotPosSize;
 attribute vec4 dotColorAlpha;
 attribute vec2 dotShapeRing;
 uniform mat4 projectionMatrix;
-uniform mat4 viewMatrix;
 uniform vec2 viewportCss;
+uniform vec3 viewFront;
 varying vec2 vLocalPx;
 varying float vRadiusPx;
 varying vec3 vColor;
@@ -24,14 +25,9 @@ varying vec2 vShapeRing;
 void main(){
   float r=dotPosSize.w*0.5;
   float pad=r+1.25;
-  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz,1.0);
-  vec2 px=corner*pad*2.0/max(viewportCss,vec2(1.0));
-  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-  vec3 look=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-  float wppX=clip.w/max(abs(projectionMatrix[0][0]),0.0001);
-  float wppY=clip.w/max(abs(projectionMatrix[1][1]),0.0001);
-  vec3 world=dotPosSize.xyz+right*px.x*wppX+vec3(0.0,px.y*wppY,0.0)-look*0.04;
-  gl_Position=projectionMatrix*vec4(world,1.0);
+  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz+viewFront*0.04,1.0);
+  vec2 ndc=corner*pad*2.0/max(viewportCss,vec2(1.0));
+  gl_Position=clip.w>0.0?vec4(clip.xy+ndc*clip.w,clip.z,clip.w):vec4(2.0,2.0,2.0,1.0);
   vLocalPx=corner*pad;
   vRadiusPx=r;
   vColor=dotColorAlpha.rgb;
@@ -65,7 +61,13 @@ void main(){
   float shape = vShapeRing.x;
   float r = vRadiusPx;
   float d;
-  if (shape >= ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}) {
+  if (vShapeRing.y > 1.5) {
+    // A far figure: a body a third as wide as it is tall, feet at the bottom of the box, and a head.
+    vec2 p = vLocalPx;
+    vec2 q = abs(p - vec2(0.0, -r * 0.28)) - vec2(r * 0.22, r * 0.58);
+    float trunk = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r * 0.12;
+    d = min(trunk, length(p - vec2(0.0, r * 0.68)) - r * 0.26);
+  } else if (shape >= ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}) {
     vec2 p = vLocalPx;
     float head = length(p - vec2(0.0, r * 0.68)) - r * 0.41;
     vec2 body = vec2(p.x, (p.y + r * 0.36) * 1.10);
@@ -80,7 +82,10 @@ void main(){
   vec3 fill = vColor * tint;
   vec3 darkRim = vec3(0.06, 0.08, 0.12);
   vec3 rgb;
-  if (vShapeRing.y > 0.5) {
+  if (vShapeRing.y > 1.5) {
+    // Lit as the bodies near it are on average: their sides and limbs fall darker than their enamel.
+    rgb = vColor * daylightGain * 0.72;
+  } else if (vShapeRing.y > 0.5) {
     vec3 ring = vec3(0.97, 0.96, 0.93);
     float coreMix = 1.0 - smoothstep(-0.65, -0.25, d);
     float ringMix = 1.0 - smoothstep(0.10, 0.45, d);
@@ -113,6 +118,7 @@ export class DotDraws {
       fragmentShader: dotFragmentShader,
       uniforms: {
         viewportCss: { value: [1, 1] },
+        viewFront: { value: [0, 0, 1] },
         daylightGain: { value: [1, 1, 1] },
       },
       side: DoubleSide,
@@ -138,8 +144,8 @@ export class DotDraws {
   }
 
   /** Uploads `dots` into the single instanced buffer and returns the mesh for rendering. */
-  prepare(dots: DotDraw, view: AxisView, reach: number, lighting: SceneLighting): Mesh | null {
-    const count = dots.count;
+  prepare(dots: DotDraw, view: AxisView, reach: number, lighting: SceneLighting, test?: Occlusion | null): Mesh | null {
+    let count = dots.count;
     if (count <= 0) return null;
     if (count > this.capacity) {
       this.capacity = 2 ** Math.ceil(Math.log2(Math.max(INITIAL_CAPACITY, count)));
@@ -148,14 +154,36 @@ export class DotDraws {
       this.geometry = makeGeometry(this.stream);
       this.mesh.geometry = this.geometry;
     }
-    const floats = count * DOT_INSTANCE_FLOATS;
-    (this.stream.array as Float32Array).set(dots.data.subarray(0, floats), 0);
+    const data = this.stream.array, step = DOT_INSTANCE_FLOATS;
+    if (test) {
+      // The quad expands in clip space along view.right and view.down, shifted 0.04 toward the viewer.
+      const p = view.perspective, scale = Math.max(p?.focal ?? view.scale, 1e-6);
+      const r = view.right, d = view.down, f = view.front, src = dots.data;
+      const ax = Math.abs(r[0]) + Math.abs(d[0]);
+      const ay = Math.abs(r[1]) + Math.abs(d[1]);
+      const az = Math.abs(r[2]) + Math.abs(d[2]);
+      const fx = f[0] * 0.04, fy = f[1] * 0.04, fz = f[2] * 0.04;
+      count = 0;
+      for (let i = 0; i < dots.count * step; i += step) {
+        const x = src[i]! + fx, y = src[i + 1]! + fy, z = src[i + 2]! + fz;
+        const w = p ? (p.eye[0]! - x) * f[0] + (p.eye[1]! - y) * f[1] + (p.eye[2]! - z) * f[2] : 1;
+        if (p && w <= 0) continue;
+        const radius = (Math.abs(w) + 0.01) * (src[i + 3]! * 0.5 + 1.25) / scale;
+        if (test.box(x, y, z, radius * ax, radius * ay, radius * az)) continue;
+        for (let j = 0; j < step; j++) data[count * step + j] = src[i + j]!;
+        count++;
+      }
+      if (!count) return null;
+    } else data.set(dots.data.subarray(0, count * step), 0);
+    const floats = count * step;
     this.stream.clearUpdateRanges();
     this.stream.addUpdateRange(0, floats);
     this.stream.needsUpdate = true;
     this.geometry.instanceCount = count;
     const viewport = this.material.uniforms["viewportCss"];
     if (viewport) viewport.value = [view.w, view.h];
+    const viewFront = this.material.uniforms["viewFront"];
+    if (viewFront) viewFront.value = [...view.front];
     void reach;
     const gain = this.material.uniforms["daylightGain"];
     if (gain) gain.value = [...lighting.gain];

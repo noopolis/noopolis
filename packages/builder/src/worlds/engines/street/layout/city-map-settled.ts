@@ -4,11 +4,31 @@
 // every page and worker that opens the city; a map it was not worked out from is settled as it decodes.
 import type { MapBuilding } from "./city-map-buildings.ts";
 import type { CityMapFile } from "./city-map-format.ts";
+import type { CityRoofsFile } from "./city-map-roof-model.ts";
 import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
+// Plot bounds to address, local origin, frontage angle, shops, domus/reconstruction flags, space rings in cm,
+// and pre-baked compact plan fields (k=planKind, u=room role chars, d=flat cm doors, h=hole index pairs, c=cm courts).
+export interface HousePlotRow {
+  id: string;
+  cx: number;
+  cz: number;
+  degrees: number;
+  shops: boolean;
+  domus?: boolean;
+  reconstructed?: boolean;
+  spaces: Record<string, number[]>;
+  k?: string;
+  u?: string;
+  d?: number[];
+  h?: number[];
+  c?: number[];
+}
+export type HousePlots = Record<string, HousePlotRow>;
+
 /** A city's baked files: the map, what settling its buildings changes, and optional baked transit/traffic plans. */
-export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile }
+export interface CityMapFiles { map: CityMapFile; settled: SettledMap; transit?: CityTransitFile; traffic?: BakedCityTrafficFile; roofs?: CityRoofsFile; houses?: HousePlots }
 
 // The fields settling changes, each as it ends up (null: removed).
 const FIELDS = ["rings", "box", "centre", "base", "hidden", "outline", "parts", "partOf"] as const;
@@ -23,14 +43,23 @@ export interface SettledMap {
 }
 
 
+export type BuildingSnapshot = { [K in Field]?: MapBuilding[K] | undefined };
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
+  return true;
+}
+
 /** The changes from the buildings as decoded (`before`) to the same buildings settled (`after`). */
-export function settledChanges(before: readonly MapBuilding[], after: readonly MapBuilding[], ringData: number): SettledMap {
+export function settledChanges(before: readonly BuildingSnapshot[], after: readonly MapBuilding[], ringData: number): SettledMap {
   const changes: SettledBuilding[] = [];
   after.forEach((building, index) => {
     const was = before[index];
     const change: SettledBuilding = { index };
     for (const field of FIELDS)
-      if (JSON.stringify(was?.[field]) !== JSON.stringify(building[field])) Object.assign(change, { [field]: building[field] ?? null });
+      if (!sameValue(was?.[field], building[field])) Object.assign(change, { [field]: building[field] ?? null });
     if (Object.keys(change).length > 1) changes.push(change);
   });
   return { buildings: after.length, ringData, changes };

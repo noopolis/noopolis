@@ -3,14 +3,14 @@
 // and Save as template. Every agent gets the same eight verbs; the bundles decide what they reach here.
 import * as React from "react";
 import {
-  bundleById, checkBundles, defaultBundles, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
+  bundleById, checkBundles, defaultBundles, installedPackages, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
 } from "@noopolis/model";
-import { Action, Icon } from "../../ui/components.ts";
+import { Action, AddRow, Card, Icon, Note, Row, Section } from "@noopolis/ui/react";
 import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { editProject } from "../shared/index.ts";
 import { AgentItems } from "./AgentItems.tsx";
 import { BundleParams } from "./BundleParams.tsx";
-import { Card, Section } from "./kit.tsx";
+import { PlaceMoney } from "./PlaceMoney.tsx";
 
 const isPerson = (n: GraphNode): boolean => "teamIds" in n;
 const isPlace = (s: Society, n: GraphNode): n is Team => s.teams.some((t) => t.id === n.id) && n.id !== s.rootGroupId && (n as Team).groupType !== "Circle";
@@ -27,7 +27,7 @@ function editBundles(teamId: string, change: (bundles: AttachedBundle[]) => Atta
   });
 }
 
-function AddPicker({ team, templates }: { team: Team; templates: ReturnType<typeof placeTemplates> }): React.JSX.Element {
+function AddPicker({ team, templates, packages }: { team: Team; templates: ReturnType<typeof placeTemplates>; packages: readonly string[] }): React.JSX.Element {
   const attached = new Set((team.bundles ?? []).map((entry) => entry.bundle));
   const [choice, setChoice] = React.useState("");
   const add = (): void => {
@@ -41,20 +41,21 @@ function AddPicker({ team, templates }: { team: Team; templates: ReturnType<type
     setChoice("");
   };
   return (
-    <div className="bundle-add">
-      <select className="insp-inline" aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
-        <option value="">Add from the library...</option>
-        <optgroup label="Bundles">
-          {offeredBundles("place").filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
-        </optgroup>
-        {templates.length > 0 && (
-          <optgroup label="My templates">
-            {templates.map((template) => <option key={template.id} value={"template:" + template.id}>{template.name}</option>)}
+    <Card>
+      <AddRow addLabel="Add bundle" canAdd={Boolean(choice)} onAdd={add}>
+        <select aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
+          <option value="">Add from the library...</option>
+          <optgroup label="Bundles">
+            {offeredBundles("place", packages).filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
           </optgroup>
-        )}
-      </select>
-      <button type="button" className="button ink" disabled={!choice} onClick={add}><Icon name="plus" />Add</button>
-    </div>
+          {templates.length > 0 && (
+            <optgroup label="My templates">
+              {templates.map((template) => <option key={template.id} value={"template:" + template.id}>{template.name}</option>)}
+            </optgroup>
+          )}
+        </select>
+      </AddRow>
+    </Card>
   );
 }
 
@@ -65,12 +66,14 @@ function WakePreview({ s, team }: { s: Society; team: Team }): React.JSX.Element
   return (
     <Section title="What an agent sees here" label="What an agent sees here">
       <Card>
-        <select className="insp-inline" aria-label="Sample agent" value={sample} onChange={(event) => setSample(event.target.value)}>
-          {s.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select>
+        <Row label="Sample agent">
+          <select className="ds-inline" aria-label="Sample agent" value={sample} onChange={(event) => setSample(event.target.value)}>
+            {s.people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select>
+        </Row>
         <pre className="bundle-wake" aria-label="Wake preview">{previewWake(s, team, person)}</pre>
       </Card>
-      <p className="insp-note">The wake {person?.name ?? "an agent"} reads standing at the first spot here. Its headings never change; read, say, go, leave, wait, use, hand and take act on what it lists.</p>
+      <Note>The wake {person?.name ?? "an agent"} reads standing at the first spot here. Its headings never change; read, say, go, leave, wait, use, hand and take act on what it lists.</Note>
     </Section>
   );
 }
@@ -81,28 +84,28 @@ function PlaceBundles({ s, team, data }: { s: Society; team: Team; data: Library
   const recipes = recipesFor(s, team);
   return (
     <>
-      <Section title="Bundles" label="Bundles" className="bundles-panel"
-        action={<Action action="save-place-template" id={team.id} label="Save as template" icon="plus" className="insp-link" />}>
-        <p className="insp-note">What this place gives the agents in it: its space, rules, spots, things they can use and networks they reach.{team.bundles?.length ? "" : " It has none yet, so it runs as a plain room."}</p>
+      <PlaceMoney s={s} team={team} />
+      <Section title="Bundles" label="Bundles"
+        action={<Action action="save-place-template" id={team.id} label="Save as template" icon="plus" className="ds-link" />}>
+        <Note>What this place gives the agents in it: its space, rules, spots, things they can use and networks they reach.{team.bundles?.length ? "" : " It has none yet, so it runs as a plain room."}</Note>
         {bundles.map((entry, index) => {
           const bundle = bundleById(entry.bundle);
+          const name = bundle?.name ?? entry.bundle;
           return (
             <Card key={entry.bundle + index} className="bundle-card">
-              <div className="bundle-card-head">
-                <b>{bundle?.name ?? entry.bundle}</b>
-                <button type="button" className="insp-link" aria-label={"Remove " + (bundle?.name ?? entry.bundle)}
-                  onClick={() => editBundles(team.id, (list) => list.filter((_, i) => i !== index), (bundle?.name ?? entry.bundle) + " removed from " + team.name + ".")}>
+              <Row label={name} hint={bundle?.description}>
+                <button type="button" className="icon-btn" aria-label={"Remove " + name} title={"Remove " + name}
+                  onClick={() => editBundles(team.id, (list) => list.filter((_, i) => i !== index), name + " removed from " + team.name + ".")}>
                   <Icon name="x" />
                 </button>
-              </div>
-              {bundle && <p className="insp-note">{bundle.description}</p>}
+              </Row>
               {bundle && <BundleParams bundle={bundle} attached={entry} people={s.people} recipes={recipes}
                 onChange={(params: Record<string, ParamValue>) => editBundles(team.id, (list) => list.map((item, i) => (i === index ? { ...item, params } : item)))} />}
             </Card>
           );
         })}
-        {problems.length > 0 && <ul className="bundle-problems" aria-label="Bundle checks">{problems.map((problem, i) => <li key={i}>{problem.message}</li>)}</ul>}
-        <AddPicker team={team} templates={placeTemplates(data)} />
+        {problems.length > 0 && <div role="group" aria-label="Bundle checks">{problems.map((problem, i) => <Note key={i} error>{problem.message}</Note>)}</div>}
+        <AddPicker team={team} templates={placeTemplates(data)} packages={installedPackages(s)} />
       </Section>
       <WakePreview s={s} team={team} />
     </>
@@ -115,5 +118,5 @@ export function BundlesPanel({ s, n, data }: { s: Society; n: GraphNode; data: L
     return person ? <AgentItems s={s} person={person} /> : null;
   }
   if (isPlace(s, n)) return <PlaceBundles s={s} team={n} data={data} />;
-  return <p className="insp-note">Bundles go on places: a home, a shop, an office. Agents carry items, such as a phone, in their own Tools tab.</p>;
+  return <Note>Bundles go on places: a home, a shop, an office. Agents carry items, such as a phone, in their own Tools tab.</Note>;
 }

@@ -1,0 +1,155 @@
+/* V33 Slice 2: Phone Ergonomics (390x844) for World view, compact collapsible HUD strip,
+   inline cutaway floor controls, and V33 bottom-docked Inspector / Civic sheets.
+   All colours, font sizes, and font weights resolve strictly through @noopolis/ui tokens. */
+
+.v33-hud-expand { display: none; }
+
+@media (max-width: 620px) {
+  /* Full-bleed 3D world canvas so the city or interior stays generously visible above the playback bar. */
+  .map-panel:has(.v33-tools-host) .orbit-pane {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .map-panel:has(.v33-tools-host) .orbit-pane > .orbit-space {
+    position: absolute;
+    inset: 0;
+    margin-bottom: 0;
+  }
+
+  /* Compact V33 floating HUD strip directly below the Find | Build | Measure bar (zero overlap). */
+  .map-panel:has(.v33-tools-host) .orbit-pane > .world-hud {
+    position: absolute;
+    top: 50px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    margin: 0;
+    padding: 6px 10px;
+    gap: 5px;
+    border-radius: var(--radius-md);
+    background: var(--v33-panel);
+    border: 1px solid var(--v33-line);
+    box-shadow: var(--v33-shadow);
+    z-index: 10;
+    max-height: calc(100% - 170px);
+    overflow-y: auto;
+  }
+
+  .map-panel:has(.v33-tools-host) .world-hud .world-card .title-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+  }
+  .map-panel:has(.v33-tools-host) .world-hud .world-card .canvas-heading {
+    font-size: var(--text-md);
+    -webkit-line-clamp: 1;
+  }
+  .v33-hud-expand {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--v33-line);
+    border-radius: var(--radius-sm);
+    background: var(--soft);
+    color: var(--ink-strong);
+    cursor: pointer;
+  }
+  .v33-hud-expand .icon { width: 14px; height: 14px; transition: transform .15s; }
+  .v33-hud-expand[aria-expanded="true"] { background: var(--v33-selected); border-color: var(--v33-selected-ring); }
+  .v33-hud-expand[aria-expanded="true"] .icon { transform: rotate(180deg); color: var(--v33-accent); }
+
+  /* Default collapsed phone state: tuck bulky overview chrome into the expandable drawer so the 3D world breathes. */
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) > .orbit-path,
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) .world-card > p,
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) .world-kpis-block,
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) > .world-hud-actions,
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) > .city-toolbar,
+  .map-panel:has(.v33-tools-host) .world-hud:not([data-phone-expanded="true"]) .world-hud-settings-btn {
+    display: none;
+  }
+
+  /* When inside a building on phone, keep Floor stepper + Close interior on one crisp horizontal row. */
+  .map-panel:has(.v33-tools-host) .world-hud .world-hud-footer {
+    flex-flow: row nowrap;
+    align-items: center;
+    padding-top: 4px;
+    gap: 6px;
+  }
+  .map-panel:has(.v33-tools-host) .world-hud .floor-stepper {
+    flex: 1 1 auto;
+    height: 30px;
+  }
+  .map-panel:has(.v33-tools-host) .world-hud .street-interior-close {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+  .map-panel:has(.v33-tools-host) .world-hud .street-interior-close span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Keep the bottom map dock compact while preserving full ODbL attribution and camera controls. */
+  .map-panel:has(.v33-tools-host) .map-dock {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .map-panel:has(.v33-tools-host) .map-dock .map-credit {
+    line-height: var(--leading-tight);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* V33 Bottom Docked Inspector / Civic Sheet on phone: above tools bar (z-index 26), leaving the 3D world visible above. */
+  .shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount,
+  .shell.inspect-open[data-page="map"] .map-stage .add-wrap {
+    right: 8px;
+  }
+  .show-mobile-inspector .inspector.v33-sheet {
+    display: flex;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 48px;
+    width: auto;
+    height: min(56dvh, 460px);
+    max-height: calc(100dvh - 154px);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--v33-dock-up-shadow);
+    z-index: 26;
+  }
+  .inspector.v33-sheet .v33-sheet-handle {
+    display: block;
+    align-self: center;
+    width: 38px;
+    height: 4px;
+    margin: 7px 0 0;
+    border-radius: var(--radius-pill);
+    background: var(--v33-line);
+    flex: none;
+  }
+  .inspector.v33-sheet .v33-sheet-head {
+    padding: var(--space-2) var(--space-3);
+  }
+  .inspector.v33-sheet .v33-row {
+    min-height: 48px;
+    padding: var(--space-2);
+  }
+  .inspector.v33-sheet .v33-pulse {
+    padding: var(--space-2) var(--space-3);
+  }
+  .inspector.v33-sheet .v33-fpv-btn span { display: none; }
+}

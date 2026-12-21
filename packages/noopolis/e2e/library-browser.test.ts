@@ -8,7 +8,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import type { AddressInfo } from "node:net";
 import { startNoopolis } from "../server/server.ts";
 import type { Person, Society } from "@noopolis/model";
-import { closed, driver, launch } from "./browser.ts";
+import { closed, driver, exportProjectZip, launch } from "./browser.ts";
 import { FORMAT, STORAGE, teamFields } from "@noopolis/model";
 import { blankProject } from "@noopolis/builder/presets";
 
@@ -67,6 +67,11 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const library = () => page.getByRole("link", { name: "Library", exact: true }).click();
+  // A project page reaches the Library through the project menu.
+  const projectLibrary = async () => {
+    await page.locator(".v33-project-trigger").click();
+    await page.getByRole("menuitem", { name: /^Library/ }).click();
+  };
   const btn = (name: string) => page.getByRole("button", { name, exact: true });
   const article = (name: string) => page.getByRole("article", { name, exact: true });
   const snapshot = (): Promise<Workspace> => page.evaluate(read, STORAGE as string);
@@ -79,13 +84,12 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const visibleHeaders = () => page.locator("header:visible").evaluateAll((els) => els.map((el) => el.className));
 
   await page.goto(url);
+  // V33 Home has no sidebar; its Library link opens the Library, which brings the workspace sidebar back.
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  const projectsSidebar = await sidebar.elementHandle();
-  const projectsBounds = await sidebar.boundingBox();
+  await page.getByRole("link", { name: "Library", exact: true }).waitFor();
+  assert.equal(await page.locator("aside:visible").count(), 0);
   await library();
   await sidebar.getByRole("navigation", { name: "Library categories" }).waitFor();
-  assert.ok(await projectsSidebar?.evaluate((node) => node === document.querySelector("aside")));
-  assert.deepEqual(await sidebar.boundingBox(), projectsBounds);
   assert.equal(await page.locator("aside:visible").count(), 1);
   assert.deepEqual(await visibleHeaders(), ["topbar", "library-page-head"]);
   const header = page.getByRole("banner");
@@ -119,7 +123,7 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   await article(org.name).getByRole("button", { name: "Create organization" }).click();
   await page.locator(".project-nameplate").getByText(org.name).waitFor();
   assert.deepEqual(urls.slice(2), ["/releases/desk.json"]);
-  await library();
+  await projectLibrary();
   assert.equal(await page.locator("aside:visible").count(), 1);
   assert.deepEqual(await visibleHeaders(), ["topbar", "library-page-head"]);
   assert.equal(await sidebar.getByRole("link", { name: "Project canvas" }).isVisible(), true);
@@ -132,8 +136,10 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   await profileEditor.getByRole("button", { name: "Cancel" }).click();
   assert.equal((await snapshot()).savedAgents.length, 0);
   await page.getByLabel("Add inside").selectOption("night");
-  await article("Relay").getByRole("button", { name: "Add to canvas" }).click();
+  await article("Relay").getByRole("button", { name: "Add", exact: true }).click();
   await page.waitForURL((u) => u.pathname === "/canvas");
+  // The V33 person sheet keeps saving with the agent's configuration.
+  await page.getByRole("button", { name: /^Configure / }).click();
   await btn("Save agent to My library").click();
   const first = entry(entry((await snapshot()).societies).people);
   assert.notEqual(first.id, "relay");
@@ -144,7 +150,9 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   urls = [];
   delete files["/releases/relay.json"];
   await page.reload();
-  await btn("Add node").click();
+  // V33 adds to the world from Find's Add to world.
+  await page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true }).click();
+  await page.getByRole("button", { name: "Add to world", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search components" }).fill("Relay");
   const paletteItem = page.locator(".palette-entry").filter({ hasText: "Signal studio" }).filter({ hasText: "Relay" });
   assert.equal(await paletteItem.getAttribute("draggable"), "true");
@@ -152,15 +160,13 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   await page.waitForFunction((key: string) => (JSON.parse(localStorage.getItem(key) ?? "null") as Workspace).societies[0]?.people.length === 2, STORAGE as string);
   assert.equal(new Set(entry((await snapshot()).societies).people.map((a) => a.id)).size, 2);
   assert.deepEqual(urls, []);
-  const zip = page.waitForEvent("download");
-  await btn("Export").click();
-  const folder = unzipSync(await readFile(await (await zip).path()));
+  const folder = unzipSync(await readFile(await exportProjectZip(page)));
   assert.equal(strFromU8(folder["agents/" + first.id + "/AGENTS.md"] ?? new Uint8Array()), prompt);
 
   // The project menu left the top bar; the inspector opens the agent's organization and saves it.
-  await page.locator("#inspector").getByRole("button", { name: new RegExp("^" + org.name) }).click();
+  await page.locator("#inspector").getByRole("button", { name: "Work: " + org.name, exact: true }).click();
   await btn("Save organization to My library").click();
-  await library();
+  await projectLibrary();
   await chooseSource("My library");
   const download = page.waitForEvent("download");
   await btn("Export library").click();

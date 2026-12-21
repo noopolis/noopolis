@@ -60,7 +60,19 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
     progress = 1,
     all = false,
     frame = 0,
-    enabled = false;
+    enabled = false,
+    levelNames: readonly string[] | undefined;
+  const floorOptions = (): HTMLOptionElement[] =>
+    Array.from({ length: count }, (_, i) => new Option(levelNames?.[i] || "Floor " + (i + 1) + " / " + count, String(i)));
+  const syncLandingSelect = (select: HTMLSelectElement): void => {
+    const key = (scope ?? "") + ":" + count + ":" + (levelNames?.join("|") ?? "");
+    if (select.dataset["floors"] !== key) {
+      select.dataset["floors"] = key;
+      select.replaceChildren(...floorOptions());
+    }
+    const next = String(target);
+    if (select.value !== next) select.value = next;
+  };
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   function stop(): void {
     cancelAnimationFrame(frame);
@@ -74,20 +86,20 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
     if (center.value !== label) center.value = label;
     const position = String(value);
     if (pane.dataset["floorPosition"] !== position) pane.dataset["floorPosition"] = position;
+    if (!overview) {
+      for (const select of markers.querySelectorAll<HTMLSelectElement>("select")) syncLandingSelect(select);
+    }
   }
   function sync(id: string, level: number, total: number, visible = true, showAll = false, names?: readonly string[]): void {
-    if (scope !== id || count !== total) {
+    if (scope !== id || count !== total || levelNames !== names) {
       stop();
       scope = id;
       count = total;
+      levelNames = names;
       target = value = level;
       progress = 1;
       all = showAll;
-      if (!overview) {
-        center.replaceChildren(
-          ...Array.from({ length: count }, (_, i) => new Option(names?.[i] || "Floor " + (i + 1) + " / " + count, String(i))),
-        );
-      }
+      if (!overview) center.replaceChildren(...floorOptions());
     } else if (level !== target || all !== showAll) {
       stop();
       target = value = level;
@@ -148,12 +160,33 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
     { signal },
   );
   markers.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.target instanceof Element && e.target.closest("select, button")) e.stopPropagation();
+    },
+    { signal },
+  );
+  markers.addEventListener(
     "click",
     (e) => {
+      if (e.target instanceof Element && e.target.closest("select")) {
+        e.stopPropagation();
+        return;
+      }
       const b = stepButton(e);
       if (b) {
         e.stopPropagation();
         request(Number(b.parentElement?.dataset["level"]) + Number(b.dataset["step"]));
+      }
+    },
+    { signal },
+  );
+  markers.addEventListener(
+    "change",
+    (e) => {
+      if (e.target instanceof HTMLSelectElement) {
+        e.stopPropagation();
+        request(Number(e.target.value));
       }
     },
     { signal },
@@ -167,25 +200,40 @@ export function floorNavigation<V extends FloorVisit = FloorVisit>(pane: HTMLEle
       if (!(marker instanceof HTMLElement)) {
         marker = document.createElement("span");
         marker.className = "floor-landing";
-        marker.append(button(-1, true), button(1, true));
+        if (overview) {
+          marker.append(button(-1, true), button(1, true));
+        } else {
+          const picker = document.createElement("select");
+          picker.setAttribute("aria-label", "Building floor");
+          syncLandingSelect(picker);
+          marker.append(button(-1, true), picker, button(1, true));
+        }
         markers.append(marker);
       }
       if (!(marker instanceof HTMLElement)) continue;
       marker.dataset["level"] = String(stair.index);
+      const picker = marker.querySelector<HTMLSelectElement>("select");
+      if (picker) syncLandingSelect(picker);
       if (marker.firstElementChild instanceof HTMLElement) marker.firstElementChild.hidden = stair.index <= 0;
       if (marker.lastElementChild instanceof HTMLElement) marker.lastElementChild.hidden = stair.index >= count - 1;
-      const at = camera.project(stair.at);
-      marker.hidden = at.x < 14 || at.x > camera.w - 14 || at.y < 12 || at.y > camera.h - 12;
-      if (marker.hidden) continue;
+      const raw = camera.project(stair.at);
+      // When zoomed in closely inside a multi-floor interior, keep the building's floor control reachable near the
+      // visible edge of the building (clear of the top toolbar and bottom playback bar) instead of hiding it off-screen.
+      const offscreen = raw.x < 14 || raw.x > camera.w - 14 || raw.y < 12 || raw.y > camera.h - 12;
+      const minX = camera.w > 620 ? 290 : 120;
+      const maxY = camera.w > 620 ? Math.max(132, camera.h - 176) : Math.max(132, camera.h - 120);
+      const at = offscreen
+        ? { x: clamp(raw.x, minX, Math.max(minX, camera.w - 180)), y: clamp(raw.y, 132, maxY) }
+        : raw;
+      marker.hidden = false;
       placeLabel(marker, at, camera, occupied, { anchor: 1, landing: true });
       if (marker.hidden) continue;
       const box = occupied.at(-1);
       if (!box) continue;
-      const { x, y, w, h } = box;
-      const sx = clamp(at.x - x, 0, w),
-        sy = clamp(at.y - y, 0, h);
-      const dx = at.x - x - sx,
-        dy = at.y - y - sy;
+      const sx = clamp(at.x - box.x, 0, box.w),
+        sy = clamp(at.y - box.y, 0, box.h);
+      const dx = offscreen ? 0 : at.x - box.x - sx,
+        dy = offscreen ? 0 : at.y - box.y - sy;
       marker.style.setProperty("--stem-x", sx + "px");
       marker.style.setProperty("--stem-y", sy + "px");
       marker.style.setProperty("--stem-length", Math.hypot(dx, dy) + "px");

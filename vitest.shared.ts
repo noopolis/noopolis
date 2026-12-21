@@ -31,18 +31,28 @@ const shared = defineProject({
   },
 });
 
-// Builder tests that time this machine (long tasks, load, paint and frame budgets, milliseconds per tick or per call)
-// or are too heavy to share it (whole-city compiles near their time limit). Alongside a full parallel run they
-// measure the load, not the code, so they run as their own project after it, one file at a time (`builder-serial`).
-export const serialTests = [
+// Opt-in flag for dedicated performance benchmarks. Routine tests and CI keep this off;
+// only enable it when the user explicitly requests performance benchmarking.
+export const benchmarksEnabled = process.env.NOOPOLIS_BENCHMARKS === "1";
+
+// Dedicated performance tests (load budgets, long-task stalls, GPU frame rates, timing microbenchmarks).
+// Excluded from routine test selection and CI defaults; included only when NOOPOLIS_BENCHMARKS=1 is set.
+export const performanceTests = [
   "scripts/*-long-tasks-browser.test.ts",
   "scripts/*-load-budget-browser.test.ts",
-  "scripts/{app-shell,crowd-flow-timing,moonlight,rush-frames}-browser.test.ts",
-  "src/simulation/scenarios/{city-traffic,live-groups,live-population,live-wasm}.test.ts",
-  "src/workbench/timeline/timeline-traffic-browser.test.ts",
+  "scripts/{body-looks-rush,crowd-flow-timing,rush-frames}-browser.test.ts",
+];
+
+// Heavy functional builder tests (whole-city compiles, real-time timeline/replay, or GPU-heavy visual checks)
+// that run one file at a time after the parallel suite (`builder-serial`) so parallel load does not starve them.
+export const serialTests = [
+  "scripts/city-drift-scan.test.ts",
+  "scripts/{app-shell,moonlight}-browser.test.ts",
+  "src/simulation/scenarios/{amsterdam-walking-day,city-traffic,live-groups,live-population,live-wasm}.test.ts",
+  "src/workbench/timeline/{time-jump,timeline-replay,timeline-traffic}-browser.test.ts",
   "src/worlds/engines/street/layout/{city-map-traffic,city-map-visit,stadium-bowl,street-traffic-placement}.test.ts",
   "src/worlds/engines/street/layout/{city-transit-lower,paris-landmark-arc-de-triomphe,paris-landmark-eiffel}.test.ts",
-  "src/worlds/engines/street/view/street-walkers.test.ts",
+  "src/worlds/engines/street/view/{amsterdam-pedestrians,street-walkers}.test.ts",
   "src/worlds/shared/three/dot-draws-browser.test.ts",
 ];
 

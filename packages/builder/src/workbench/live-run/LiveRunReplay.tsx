@@ -51,7 +51,7 @@ export function LiveRunReplay({ refreshKey }: { refreshKey: string }): React.JSX
       )}
       {replay && (
         <div className="lr-replay-controls">
-          <button type="button" className="lr-action-btn" onClick={toggleReplayPlaying}>
+          <button type="button" className="button outline" onClick={toggleReplayPlaying}>
             {replay.playing ? "Pause" : "Play"}
           </button>
           <input

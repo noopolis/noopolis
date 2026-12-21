@@ -70,15 +70,30 @@ function splinePose(keyframes: readonly CameraKeyframe[], rawT: number): CameraS
     ? catmullRom(k0.anchor[2], k1.anchor[2], k2.anchor[2], k3.anchor[2], u)
     : lerp(k1.anchor[2], k2.anchor[2], u);
 
+  if (keyframes.length < 3) {
+    return { anchor: [ax, ay, az], yaw: lerpAngle(k1.yaw, k2.yaw, u), tilt: lerp(k1.tilt, k2.tilt, u), zoom: k1.zoom * (k2.zoom / k1.zoom) ** u };
+  }
+  // Yaw, tilt and zoom (on a log scale) follow the same spline, so the turn never kinks at a keyframe.
+  const near = (from: number, to: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const y1 = k1.yaw, y0 = near(y1, k0.yaw), y2 = near(y1, k2.yaw), y3 = near(y2, k3.yaw);
   return {
     anchor: [ax, ay, az],
-    yaw: lerpAngle(k1.yaw, k2.yaw, u),
-    tilt: lerp(k1.tilt, k2.tilt, u),
-    zoom: k1.zoom * (k2.zoom / k1.zoom) ** u,
+    yaw: catmullRom(y0, y1, y2, y3, u),
+    tilt: catmullRom(k0.tilt, k1.tilt, k2.tilt, k3.tilt, u),
+    zoom: Math.exp(catmullRom(Math.log(k0.zoom), Math.log(k1.zoom), Math.log(k2.zoom), Math.log(k3.zoom), u)),
   };
 }
 
-// A distance lookup keeps each output frame moving at a steady world-space speed.
+// The share of top speed a shot keeps at its first and last frame: it eases out of the cut before and settles
+// into the dissolve after, without ever standing still, as a crane or drone move does.
+const EDGE_SPEED = 0.3;
+/** The share of the path covered at time t in [0, 1]: speed rises as a half sine from EDGE_SPEED to 1 and back. */
+export function easedTravel(t: number): number {
+  const u = clamp01(t), a = EDGE_SPEED;
+  return (a * u + (1 - a) * (1 - Math.cos(Math.PI * u)) / Math.PI) / (a + 2 * (1 - a) / Math.PI);
+}
+
+// A distance lookup keeps the camera's world-space speed on the eased profile, whatever the keyframe spacing.
 export function cameraPath(keyframes: readonly CameraKeyframe[]): (t: number) => CameraSample {
   const count = 512;
   const distances = [0];
@@ -89,8 +104,8 @@ export function cameraPath(keyframes: readonly CameraKeyframe[]): (t: number) =>
     prev = next;
   }
   return (t) => {
-    if (t <= 0 || t >= 1 || distances[count] === 0) return splinePose(keyframes, t);
-    const target = t * distances[count]!;
+    if (t <= 0 || t >= 1 || distances[count] === 0) return splinePose(keyframes, easedTravel(t));
+    const target = easedTravel(t) * distances[count]!;
     let low = 0, high = count;
     while (high - low > 1) {
       const mid = (low + high) >>> 1;

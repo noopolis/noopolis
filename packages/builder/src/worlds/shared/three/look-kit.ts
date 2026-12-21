@@ -2,8 +2,10 @@
 // Every model faces +X with its feet on y = 0 in the normalised frame of its gait (body-gait.ts). A part painted
 // `tinted` takes the instance's paint; a part painted with a slot marker takes one of the body's own colours
 // (look-palette.ts), so one shared model draws a crowd of different people, coats and breeds.
+import { startBodyPart } from "./body-build-budget.ts";
 import { cityMesh, illuminated, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
 import { finishTintedMesh, instanceEnamel, shell, type Section } from "./robot-body-geometry.ts";
+import { smoothLookMesh } from "./look-smooth.ts";
 import { markedSlot, packRgb, slotMarker, type BodyGait, type Palette } from "../layout/index.ts";
 
 export const tinted = instanceEnamel;
@@ -18,6 +20,54 @@ export const [skin, hair, lower, accent, sleeve, shin, shoes, trim] = slot as [s
 export type LookDraw = (m: MeshSink, near: boolean) => void;
 
 const models = new Map<string, CityMesh>();
+
+// Close-up (smooth) parts are heavy: a person seen up close holds megabytes, and a long walk through a city meets
+// thousands. Past `detailCap` triangle corners of them, the cache lets them all go at once; each look builds its
+// close-up parts again the next time it is seen close, within the frames' build budget. A look keeps what it built
+// only through a memo the cache holds (`heldMemo`), so letting go frees them.
+const detailCap = 1_200_000;
+const maxDetailMemos = 256;
+let detailCorners = 0;
+const detailKeys = new Set<string>(), memos = new Set<object>();
+
+/** A look's memo of its close-up parts: the same object until the cache lets close-up parts go, then a fresh one. */
+export function heldMemo<T extends object>(ref: { memo?: WeakRef<T> }, make: () => T): T {
+  let memo = ref.memo?.deref();
+  if (!memo || !memos.has(memo)) {
+    // Shared mesh parts can stay below the corner cap while thousands of individual appearance records accumulate.
+    if (memos.size >= maxDetailMemos) memos.delete(memos.values().next().value!);
+    memos.add(memo = make());
+    ref.memo = new WeakRef(memo);
+  }
+  return memo;
+}
+
+function letDetailGo(): void {
+  for (const key of detailKeys) models.delete(key);
+  detailKeys.clear();
+  memos.clear();
+  detailCorners = 0;
+}
+
+// Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
+// bodies gives them a budget (`withinBuildBudget`); once one part is built and the budget's time is up, a part not
+// yet built is refused instead, and the frame draws that body plainer until a later frame builds it.
+export interface BuildBudget { until: number; built: boolean }
+let budget: BuildBudget | undefined;
+const pending = new Error("look part pending");
+
+/** A budget of `ms` milliseconds from now for one frame's new look parts. */
+export const buildBudget = (ms: number): BuildBudget => ({ until: performance.now() + ms, built: false });
+
+/** Runs `draw` with new look parts built within `frame`'s budget; undefined if a part was refused. */
+export function withinBuildBudget<T>(frame: BuildBudget, draw: () => T): T | undefined {
+  const outer = budget;
+  budget = frame;
+  try { return draw(); } catch (error) {
+    if (error === pending) return undefined;
+    throw error;
+  } finally { budget = outer; }
+}
 
 /** A finished look model: instance paint and palette slots marked for the painters, with its reach and gait. */
 export function finishLookMesh(sink: CityMesh, gait: BodyGait, reach?: number): CityMesh {
@@ -35,21 +85,31 @@ export function finishLookMesh(sink: CityMesh, gait: BodyGait, reach?: number): 
   return mesh;
 }
 
-/** The cached model of a look part, drawn once and shared by every body that wears it. */
-export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh {
+/** The cached model of a look part, drawn once and shared by every body that wears it; `smooth` (close up) gives it
+ * smooth normals and light (look-smooth.ts). */
+export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth = false): CityMesh {
   let mesh = models.get(key);
   if (!mesh) {
+    if (budget?.built && performance.now() > budget.until) throw pending;
+    if (smooth && detailCorners > detailCap) letDetailGo();
+    startBodyPart();
     const sink = cityMesh();
     draw(sink);
     mesh = finishLookMesh(sink, gait);
+    if (smooth) {
+      smoothLookMesh(mesh);
+      detailKeys.add(key);
+      detailCorners += mesh.vertexCount;
+    }
     models.set(key, mesh);
+    if (budget) budget.built = true;
   }
   return mesh;
 }
 
-/** The cached model of a look variant at one level of detail, with its gait for the shader. */
+/** The cached model of a look variant at one level of detail, with its gait for the shader; smooth close up. */
 export const lookMesh = (key: string, near: boolean, gait: BodyGait, draw: LookDraw): CityMesh =>
-  lookPart(key + (near ? "/near" : "/mid"), gait, (m) => draw(m, near));
+  lookPart(key + (near ? "/near" : "/mid"), gait, (m) => draw(m, near), near);
 
 /** A rounded lump centred at x, y, z with radii along x, y and z. */
 export function ball(m: MeshSink, x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Material, sides = 8): void {

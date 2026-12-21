@@ -1,0 +1,24 @@
+{"format":"noopolis.design.v1","society":{
+  "id": "morning-market", "worldLayout": "berlin", "worldFocus": {"place":"grocer"},
+  "liveSession": {"date":"2026-12-11","startMinute":538,"simSecondsPerTick":60,"ticks":7},
+  "teams": [{"id":"grocer","groupType":"Organization","buildingUse":"grocery"}],
+  "people": [{"id":"ana","role":"Cashier","teamIds":["grocer"],"stationary":true},
+    {"id":"ben","role":"Cashier","teamIds":["grocer"],"stationary":true}],
+  "dynamics": {
+    "stocks": {"bread":4,"sold":0,"stockouts":0},
+    "queues": {"line":{"at":"grocer"}},
+    "sources": {
+      "door":{"people":"line","perHour":{"08:00":180,"09:00":60,"09:04":0}},
+      "van":{"items":"bread","at":["09:02"],"batch":8}
+    },
+    "rules": [
+      {"when":"tick","then":{"from":"line","to":"exit","max":2,"take":"bread","give":"sold"}},
+      {"when":{"bread":0},"then":{"add":"stockouts"}}
+    ],
+    "probes": {
+      "empty":{"when":{"bread":0},"atLeast":3},
+      "rush":{"when":{"line":{"above":3}},"atLeast":1},
+      "served":{"when":{"sold":10},"atEnd":true}
+    }
+  }
+}}

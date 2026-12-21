@@ -16,6 +16,8 @@ export interface WakeNews {
   messages: number;
   /** The line that named the agent, as heard. */
   called?: string | undefined;
+  /** What happened to its money since it last woke: "Brewed paid your wage of 60." */
+  notes?: string[] | undefined;
 }
 
 export interface WakeInput {
@@ -38,6 +40,10 @@ export interface WakeInput {
   /** Whether `leave` steps out (to the street, off a vehicle). */
   leaveTo?: string | undefined;
   waiting?: string | undefined;
+  /** What it wears, while the Clothing package is installed: "a sweater, trousers and boots". */
+  wearing?: string | undefined;
+  /** How the weather feels in those clothes outdoors: "You feel cold and wet." */
+  feel?: string | undefined;
 }
 
 const plural = (n: number, one: string, many = one + "s"): string => n + " " + (n === 1 ? one : many);
@@ -56,12 +62,19 @@ export function personEntry(person: WakePerson, here: string | undefined): strin
 export function thingEntry(thing: ThingSetup, mayStaff: boolean): string {
   const open = thing.actions.filter((action) => action.who === "anyone" || mayStaff);
   const staffOnly = thing.actions.length > 0 && thing.actions.every((action) => action.who === "staff");
-  const actions = open.map((action) => action.name + (action.needs.length ? " (" + action.needs.map((need) => need.label + " " + need.count).join(", ") + ")" : ""));
+  const actions = open.map((action) => {
+    const needs = [...action.needs.map((need) => need.label + " " + need.count), ...(action.shows ?? []).map((shown) => "show " + shown.label),
+      ...(typeof action.moves?.sum === "number" ? ["pays " + action.moves.sum] : [])];
+    return action.name + (needs.length ? " (" + needs.join(", ") + ")" : "");
+  });
   return thing.label + (thing.at ? " at the " + thing.at : "") + (staffOnly ? " (staff only)" : "") + (actions.length ? ": " + actions.join(" or ") : "");
 }
 
-/** A held item in the Holding line, with what it can do: "flat white (drink)". */
-export const heldEntry = (item: Item): string => itemText(item) + (item.use ? " (" + item.use + ")" : "");
+/** A held item in the Holding line, with what it can do: "flat white (drink)", "phone (check balance or ...)". */
+export const heldEntry = (item: Item, actions: readonly string[] = []): string => {
+  const can = [...(item.use ? [item.use] : []), ...actions];
+  return itemText(item) + (can.length ? " (" + can.join(" or ") + ")" : "");
+};
 
 /** The wake's values, the shape of Daimon's `WorldWake` (daimon.world-verbs.v1): Daimon prints them in a mind run. */
 export interface WakeParts {
@@ -83,7 +96,7 @@ function newsEntries(news: WakeNews): string[] {
     ...news.posts.filter((post) => post.count > 0).map((post) => plural(post.count, "post") + " on " + post.network),
     ...(news.messages ? [plural(news.messages, "message") + " to your phone"] : []),
   ];
-  return [...(news.called ? [news.called] : []), ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
+  return [...(news.called ? [news.called] : []), ...news.notes ?? [], ...(parts.length ? [parts.join(", ") + ". Use read."] : [])];
 }
 
 /** What a wake shows, before it is printed. Exits name what `go` and `leave` reach: "the street (leave)", "counter (here)", "Bus line (board)". */
@@ -93,7 +106,8 @@ export function wakeParts(input: WakeInput): WakeParts {
     : input.walkingTo ? "You are on your way to " + input.walkingTo + "." : "You are outside.";
   return {
     time: input.time,
-    where: where + (input.waiting ? " You are waiting for " + input.waiting + "." : ""),
+    where: where + (input.waiting ? " You are waiting for " + input.waiting + "." : "")
+      + (input.wearing ? " You wear " + input.wearing + "." : "") + (input.feel ? " " + input.feel : ""),
     rules: input.rules.trim() ? [input.rules.trim()] : [],
     people: input.people.map((person) => personEntry(person, input.spot)),
     things: input.things,

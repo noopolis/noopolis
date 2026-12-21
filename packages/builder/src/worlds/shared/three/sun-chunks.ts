@@ -25,14 +25,35 @@ uniform vec3 moonColor;
 uniform float moonShadowStrength;
 in highp vec4 sunShadowCoord;
 
+// A shader that lights a curved surface by smooth normals raises the bias, so the surface does not shadow itself in
+// bands, and softens what falls on it, so the shadow map's texels do not show as steps on a close-up body.
+float sunBiasScale=1.0;
+float sunShadowSoft=0.0;
+bool sunSmoothGround=false;
 float sunShadowAt(float ndl){
   if(sunShadowParams.x<0.5)return 1.0;
   highp vec3 sc=sunShadowCoord.xyz*0.5+0.5;
   if(sc.x<=0.002||sc.x>=0.998||sc.y<=0.002||sc.y>=0.998||sc.z<=0.0||sc.z>=1.0)return 1.0;
-  highp float bias=sunShadowParams.w*(0.45+1.4*(1.0-clamp(ndl,0.0,1.0)));
+  highp float bias=sunShadowParams.w*sunBiasScale*(0.45+1.4*(1.0-clamp(ndl,0.0,1.0)));
   highp float ref=sc.z-bias;
   if(sunShadowParams.z<0.5){
-    return ref>texture(sunShadowMap,sc.xy).r?0.0:1.0;
+    return mix(ref>texture(sunShadowMap,sc.xy).r?0.0:1.0,1.0,sunShadowSoft);
+  }
+  if(sunSmoothGround){
+    // Integrate a quadratic tent across three texels per axis. The weights move continuously
+    // through the texel centres, instead of moving a hard shadow in steps of a whole texel.
+    vec2 uv=sc.xy/sunShadowParams.y;
+    ivec2 centre=ivec2(floor(uv));
+    vec2 f=fract(uv);
+    vec2 left=.5*(1.-f)*(1.-f), right=.5*f*f;
+    vec3 wx=vec3(left.x,1.-left.x-right.x,right.x);
+    vec3 wy=vec3(left.y,1.-left.y-right.y,right.y);
+    float sum=0.;
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+      float depth=texelFetch(sunShadowMap,centre+ivec2(i-1,j-1),0).r;
+      sum+=wx[i]*wy[j]*step(ref,depth);
+    }
+    return sum;
   }
   highp float t=sunShadowParams.y*1.25;
   float vis=0.0;
@@ -40,7 +61,7 @@ float sunShadowAt(float ndl){
   vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t,-0.354*t)).r?0.0:0.25;
   vis+=ref>texture(sunShadowMap,sc.xy+vec2(-0.354*t, 0.707*t)).r?0.0:0.25;
   vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t, 0.707*t)).r?0.0:0.25;
-  return vis;
+  return mix(vis,1.0,sunShadowSoft);
 }
 
 vec3 sunToneGrade(vec3 c){
@@ -88,9 +109,9 @@ vec3 waterSunReflection(vec3 baseLit,float waveDx,float waveDz,vec2 away,float t
   vec3 Nw=normalize(vec3(waveDx*0.24,1.0,waveDz*0.24));
   float ndv=max(dot(Nw,V),0.0);
   float fresnel=pow(1.0-ndv,3.0);
-  // Subtle sky reflection on water, tinted warm at golden hour and cobalt at blue hour.
+  // The sky the water mirrors is laid on by waterMirror (water-chunks.ts); golden and blue hours warm or cool it a little more.
   vec3 reflectedSky=mix(sunSkyTint,sunAmbient,0.35);
-  vec3 outCol=mix(baseLit,reflectedSky,fresnel*(0.24+0.18*sunGrade.y+0.14*sunGrade.z));
+  vec3 outCol=mix(baseLit,reflectedSky,fresnel*(0.06+0.18*sunGrade.y+0.14*sunGrade.z));
   // Low-sun specular glitter path across rippled water, masked by building shadows on the water.
   if(sunDir.y>0.005&&sunGrade.x>0.005){
     vec3 H=normalize(V+sunDir);

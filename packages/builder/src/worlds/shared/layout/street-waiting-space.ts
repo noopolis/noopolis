@@ -42,7 +42,14 @@ interface Candidate { from: Point3; at: Point3; x: number; z: number; cost: numb
 interface Cell { i: number; j: number; at: Point3; previous: Cell | null }
 
 const standing = new Set(["sidewalk", "pavement", "footpath", "courtyard", "park-path", "regional-road"]);
-const ground = new WeakMap<WaitingCity, SurfaceIndex>();
+interface CachedGround { readonly bounds: Bounds; readonly length: number; readonly index: SurfaceIndex }
+const ground = new WeakMap<object, CachedGround>();
+const sameBounds = (a: Bounds, b: Bounds): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+
+/** Reuse a city surface index already built in steps (such as weather preparation) so waiting bays never re-index synchronously. */
+export function shareWaitingSurface(city: Pick<WaitingCity, "bounds" | "mesh">, index: SurfaceIndex): void {
+  ground.set(city.mesh, { bounds: city.bounds, length: city.mesh.faces.length, index });
+}
 const groundBuildings = new WeakMap<WaitingCity, readonly WaitingBuilding[]>();
 const publicPaths = new WeakMap<StreetGraph, StreetGraph>();
 const clearAisles = new WeakMap<WaitingCity, ParkingObstacles>();
@@ -108,8 +115,12 @@ function footways(walk: StreetGraph): StreetGraph {
 // An awning can cover a walking surface. Inspect the floor and the clearance
 // around a body underneath it, including benches, railings and ticket stands.
 function waitingGround(city: WaitingCity, scale: number): (x: number, y: number, z: number) => Point3 | undefined {
-  let index = ground.get(city);
-  if (!index) ground.set(city, index = citySurfaceIndex(city.bounds, city.mesh.faces));
+  const cached = ground.get(city.mesh);
+  let index = cached && cached.length === city.mesh.faces.length && sameBounds(cached.bounds, city.bounds) ? cached.index : undefined;
+  if (!index) {
+    index = citySurfaceIndex(city.bounds, city.mesh.faces);
+    ground.set(city.mesh, { bounds: city.bounds, length: city.mesh.faces.length, index });
+  }
   let buildings = groundBuildings.get(city);
   if (!buildings) groundBuildings.set(city, buildings = [...(city.buildings?.values() || [])].filter(b => !b.stay && b.shell));
   const surface = index;
@@ -136,7 +147,7 @@ const BAY_SHELLS = [24, 80, 240, Infinity] as const;
 
 export function* publicWaitingBays(city: WaitingCity, near: Point3): Generator<Point3[], void, undefined> {
   const scale = city.residentScale ?? 1, pitch = .88 * scale, floor = waitingGround(city, scale);
-  const surface = ground.get(city)!, pad = pitch + .2 * scale;
+  const surface = ground.get(city.mesh)!.index, pad = pitch + .2 * scale;
   const network = footways(city.streetPaths.walk), paths = network.paths(near);
   const edges = network.edges, visited = new Uint8Array(edges.length);
   let deferred: Candidate[] = [];

@@ -8,6 +8,8 @@ import { hashOf, wallLight, type BackdropSink, type Point3, type Rgb } from "./c
 export const seedAt = (x: number, z: number, salt = 0): number =>
   hashOf(Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663) ^ salt);
 
+export const sodiumLamp = (east: number, south: number): boolean => seedAt(east, south) % 7 === 0;
+
 // A colour a few percent lighter or darker by a seed.
 export function jitter([r, g, b]: Rgb, seed: number, amount = 0.06): Rgb {
   const f = 1 + ((seed % 1024) / 1023 - 0.5) * 2 * amount;
@@ -25,7 +27,8 @@ export function block(sink: BackdropSink, x: number, y: number, z: number, w: nu
     const [a0, b0] = corners[i]!, [a1, b1] = corners[(i + 1) % 4]!;
     const na = (b1 - b0), nb = -(a1 - a0), length = Math.hypot(na, nb) || 1;
     const nx = (c * na - s * nb) / length, nz = (s * na + c * nb) / length;
-    sink.quad(at(a0, b0, y), at(a1, b1, y), at(a1, b1, top), at(a0, b0, top), color, wallLight(nx, nz));
+    // Self-lit glass encodes its emission mode in the blue channel.
+    sink.quad(at(a0, b0, y), at(a1, b1, y), at(a1, b1, top), at(a0, b0, top), color, color[2] < 0 ? 1 : wallLight(nx, nz));
   }
 }
 
@@ -67,12 +70,13 @@ export function stripPiece(sink: BackdropSink, left: readonly Point2[], right: r
   sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], color);
 }
 
-// An upright face along segment i of one edge line, from y0 up to y1.
-export function edgeFace(sink: BackdropSink, edge: readonly Point2[], i: number, y0: number, y1: number, color: Rgb): void {
+// An upright face along segment i of one edge line, from y0 up to y1 (with optional sloped end heights for terrain).
+export function edgeFace(sink: BackdropSink, edge: readonly Point2[], i: number, y0: number, y1: number, color: Rgb,
+  endY0 = y0, endY1 = y1): void {
   const a = edge[i], b = edge[i + 1];
   if (!a || !b) return;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
-  sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], color,
+  sink.quad([a[0], y0, a[1]], [b[0], endY0, b[1]], [b[0], endY1, b[1]], [a[0], y1, a[1]], color,
     wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
 }
 
@@ -97,7 +101,7 @@ export function* spots(at: readonly number[], i: number, every: number, phase = 
 // Faces built by the street art (lanterns, bicycles), a lamp's glass keeping its emissive flag in a negative blue.
 export function appendFaces(sink: BackdropSink, faces: readonly MeshFace[]): void {
   for (const { points, paint } of faces) {
-    const [r, g, b] = paint.rgb, color: Rgb = [r, g, paint.emissive ? -1 - b : b], first = points[0];
+    const [r, g, b] = paint.rgb, color: Rgb = [r, g, paint.selfLit ? -3 - b : paint.emissive ? -1 - b : b], first = points[0];
     if (!first) continue;
     for (let i = 1; i + 1 < points.length; i++)
       for (const p of [first, points[i]!, points[i + 1]!]) sink.vertex(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0, color, 1);

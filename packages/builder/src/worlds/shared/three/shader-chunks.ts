@@ -1,9 +1,15 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { bodyGaitShader, lamplight, solidAlpha } from "../layout/index.ts";
+import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader, ancientFinishId } from "../layout/index.ts";
+import { FINISH_OFFSET } from "./ancient-ink.ts";
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
+import { ancientUniforms } from "./ancient-ground-chunks.ts";
+import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
+import { roomLightChunk } from "./room-light-chunks.ts";
+import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -32,11 +38,64 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   return p;
 }`;
 
-// Per-instance attributes of a moving body (24 floats) and the transform from its model to the world: place and
-// size, heading and stride, paint, room light, breathing, the look's gait (body-gait.ts) and its own palette
-// (eight colours packed as 24-bit integers: a person's skin, hair, clothes and shoes; look-kit.ts).
+// Model-space motion of any body: an idle look's packed signals (body-idle-pose.ts) or the robot's own breath and
+// gestures, before its walk. `f` is the idle look model's own frame.
+export const bodyMotionShader = `${robotMotionShader}
+${bodyIdleShader}
+vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){
+  return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d);
+}`;
+
+// A tree (itemRoom 8, engines/street/three/city-tree-field.ts): its unit-tall model widened by the deformation's x,
+// its trunk stretched by y from the model's fork at z (the crown keeps the rest of the height), its top leaning by the
+// gait's two floats, units across per unit up.
+// Use the playback clock shared with ripples. Reduced motion holds it at zero.
+export const treePointShader = `uniform float treeClock;
+vec3 treePoint(vec3 p,vec3 d,vec2 lean){
+  float ty=d.z*d.y;
+  p.y=p.y<d.z ? p.y*d.y : ty+(p.y-d.z)*(1.-ty)/max(1.-d.z,.001);
+  float crown=smoothstep(ty*.8,ty+.18,p.y);
+  p.xz*=d.x*mix(1.,itemIdle.x,crown);
+  p.xz+=lean*p.y;
+  float phase=dot(itemAtScale.xz,vec2(.21,.17));
+  float wave=.008*sin(treeClock*1.52+phase)+.003*sin(treeClock*3.1+phase+p.x*6.);
+  vec2 turn=itemTurnStep.xy;
+  p.xz+=vec2(turn.x+.38*turn.y,.38*turn.x-turn.y)*wave*p.y*p.y;
+  return p;
+}`;
+
+// The transform from a moving item's model to the world, shared by the scene and the sun's shadow pass: a tree bends
+// and leans, a rigged vehicle part turns and tilts (vehicle-rig.ts), a body moves by its idle signals and its gait.
+export const trafficWorldPointShader = `${bodyMotionShader}
+#ifndef UNSKINNED
+${bodySkinShader}
+#endif
+${bodyGaitShader}
+${treePointShader}
+${vehicleRigShader}
+vec3 worldPoint(vec3 p) {
+  if(itemRoom>15.5){
+    p.x*=itemDeformation.x;
+    p.y=p.y*itemGait.x+dot(p.xz,itemDeformation.yz);
+  } else if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
+  else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
+#ifndef UNSKINNED
+  else if(itemPose!=0.) p=bodySkinPoint(p);
+#endif
+  else {
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
+  }
+  vec2 t=itemTurnStep.xy;
+  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
+}`;
+
+// Per-instance attributes of a moving body (28 floats) and the transform from its model to the world: place and
+// size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing or idle signals,
+// the look's gait (body-gait.ts), its own palette (eight colours packed as 24-bit integers: a person's skin, hair,
+// clothes and shoes; look-kit.ts) and its model's idle frame (body-idle-pose.ts).
 // The identity transforms are also used for the street and building assets.
-export const trafficInstanceFloats = 24;
+export const trafficInstanceFloats = 28;
 export const trafficAttributes = `
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
@@ -46,23 +105,24 @@ in vec3 itemDeformation;
 in vec2 itemGait;
 in vec4 itemPaletteA;
 in vec4 itemPaletteB;
+in vec4 itemIdle;
+#ifdef STATIC_EXTERIOR
+const bool trafficPass=false;
+#else
 uniform bool trafficPass;
-${robotMotionShader}
-${bodyGaitShader}
-vec3 worldPoint(vec3 p) {
-  p=robotMotionPoint(p,itemDeformation);
-  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
-  vec2 t=itemTurnStep.xy;
-  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
-}`;
+#endif
+${trafficWorldPointShader}`;
 
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
-// slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour).
+// slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour). On a model a negative green is a
+// view out through glazing (city-solids.ts outlook), lit by the sky outside (lamp flag 3).
 // Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
 out vec3 inkBase;
+out vec4 leafPoint;
 flat out float lampFlag;
 flat out vec3 roomLampDir;
+${roofCoverInk}
 vec3 paletteRgb(float slot) {
   float k=floor(slot+.5);
   float v=k<4.5?(k<2.5?(k<1.5?itemPaletteA.x:itemPaletteA.y):(k<3.5?itemPaletteA.z:itemPaletteA.w))
@@ -70,12 +130,44 @@ vec3 paletteRgb(float slot) {
   return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
 }
 void sceneInk(vec3 color) {
+  roofCover=roofInk(color);
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
-  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g):vec3(color.rg,blue);
+  bool view=!trafficPass && color.g<0.;
+  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g)
+    :vec3(color.r,view?-1.-color.g:color.g,blue);
+  // An idle look's own lights burn brighter and dimmer with its light signal.
+  if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
-  lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
-  roomLampDir=trafficPass && itemRoom>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
+  bool leaf=trafficPass && itemRoom>7.5 && itemRoom<15.5 && color.b>.5;
+  leafPoint=leaf ? vec4(position*itemAtScale.w,itemIdle.x) : vec4(0.);
+  lampFlag=leaf?-1.:view?3.:ownGlow?2.:(color.b<0.?1.:0.);
+  roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
+}`;
+
+// A backdrop tile crossfading between levels of detail (map-tiles-fade.ts) keeps a share of each 4 by 4 pixel block:
+// lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
+export const lodFadeChunk = `uniform float lodFade;
+const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+bool lodHidden(float share){
+  if(share>=1.) return false;
+  ivec2 p=ivec2(gl_FragCoord.xy)&3;
+  float d=(LOD_ORDER[p.y*4+p.x]+.5)/16.;
+  return share>=0. ? d>=share : d<1.+share;
+}
+bool lodHidden(){return lodHidden(lodFade);}`;
+
+// Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
+// a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
+// storeys above would cast over the whole room. Needs the sun and daylight uniforms.
+const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
+  vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
+  float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
+  vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));
+  float facing=.74+.26*clamp(dot(N,window)*.5+.5,0.,1.), sky=.9+.1*N.y;
+  vec3 daylight=vec3(1.05,.98,.89)*(.4+.66*day)*facing*sky;
+  vec3 lamps=ancient ? vec3(.42,.33,.26)*(.58+.18*clamp(N.y,0.,1.)) : vec3(1.,.8,.6)*(.62+.18*clamp(N.y,0.,1.));
+  return mix(daylight,lamps,clamp(nightGlow,0.,1.));
 }`;
 
 // Pass 0 draws models at an opacity, lit by directional sun with cast shadows and after dusk by baked lamps;
@@ -83,8 +175,25 @@ void sceneInk(vec3 color) {
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
 flat in float lampFlag;
-flat in vec3 roomLampDir;
 in vec3 lightPoint;
+#ifdef STATIC_EXTERIOR
+// Solid tiles have no body transforms, room lights, leaf motion or weather coverage.
+const vec3 roomLampDir=vec3(0.),smoothNormal=vec3(0.);
+const float smoothLit=0.,indoorLit=0.,isTraffic=0.,coverage=1.;
+const int atmospherePass=0;
+#else
+in vec4 leafPoint;
+flat in vec3 roomLampDir;
+in vec3 smoothNormal;
+flat in float smoothLit;
+flat in float indoorLit;
+flat in float isTraffic;
+uniform int atmospherePass;
+in float coverage;
+#endif
+uniform vec2 viewAway;
+uniform float viewTilt;
+uniform float cutHeight;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float sunReceive;
@@ -92,46 +201,156 @@ ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
 uniform float opacity;
-uniform int atmospherePass;
-in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
+${indoorChunk}
+${roomLightChunk}
+${lodFadeChunk}
+#ifndef AUTHORED_SURFACE
+${roofCoverChunk}
+#ifndef MODERN_ONLY
+${ancientUniforms}
+${ancientSurfaceChunk}
+float hash(vec2 p){return roofHash(p);}
+${ancientFinishChunk}
+#endif
+#endif
 void main(){
+  if (lightPoint.y > cutHeight) discard;
+#ifdef INSTANCE_FADE
+  if(lodHidden(coverage)) discard;
+#else
+  if(lodHidden()) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){
     fragColor=vec4(skyTint(inkBase),atmospherePass==2 ? coverage : opacity);
     return;
   }
-  vec3 rawN=cross(dFdx(lightPoint),dFdy(lightPoint));
+  vec3 rawN=cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.);
   float lenN=length(rawN);
   vec3 N=lenN>1e-6 ? rawN/lenN : vec3(0.,1.,0.);
+  // A smooth normal turns to the side the face shows, whatever way its model winds.
+  if(smoothLit>0.5 && length(smoothNormal)>1e-6){
+    vec3 s=normalize(smoothNormal);
+    N=dot(s,N)<0. ? -s : s;
+  }
   float shadowVis=1.;
-  vec3 shaded=sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
+  if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
+#ifndef AUTHORED_SURFACE
+  float finish=roofCover-${FINISH_OFFSET}.;
+  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+#ifndef MODERN_ONLY
+  if(ancientMaterial>.5 && finish>.5) {
+    vec3 n=abs(N);
+    vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
+    ink=faceFinish(ink,finish,uv,length(fwidth(uv)));
+    if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
+  }
+  if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
+#endif
+#else
+  vec3 ink=inkBase;
+#endif
+#if !defined(AUTHORED_SURFACE) && !defined(MODERN_ONLY)
+  bool ancientIndoor=ancientMaterial>.5;
+#else
+  bool ancientIndoor=false;
+#endif
+  bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
+  vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
+    : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
-  vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
-  if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
-  if(lampFlag<0.5 && roomLampDir.y>0.1){
-    float ndl=clamp(dot(N,roomLampDir),0.,1.);
+  // A lamp in a lit room glows a little by day too; glazing never does.
+  vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
+  if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
+  if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
+    c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // A figure in a red-light window (lamp-lit and inside): the soft warm light of the room's lamp from above, wrapped
+    // round her so skin reads as skin, and the red neon of the frame in front, rising toward the glass.
+    vec3 lamp=normalize(roomLampDir+vec3(0.,.9,0.)),neon=normalize(vec3(roomLampDir.x,-.15,roomLampDir.z));
+    float key=clamp(dot(N,lamp)*.5+.5,0.,1.),front=clamp(dot(N,neon)*.5+.5,0.,1.);
+    c=ink*(vec3(.68,.45,.39)*(.18+.6*key*key)+vec3(.5,.08,.11)*front*front*.45+vec3(.04,.02,.05));
+  }else if(lampFlag<0.5 && roomLampDir.y>0.1){
+    // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
+    float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
     vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
     c=shaded*warm+vec3(.28,.05,.06)*ndl;
+  }else if(lampFlag>1.5 && lampFlag<2.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // White and neon fabric under the window's black light glows its own colour, its folds still showing.
+    c=mix(shaded,emit*(.62+.38*clamp(dot(N,normalize(roomLampDir+vec3(0.,.5,0.)))*.5+.5,0.,1.)),nightGlow);
   }
+  // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
+  // A window figure has the neon in front instead.
+  if(smoothLit>0.5 && lampFlag<0.5 && !(roomLampDir.y>0.1 && indoorLit>0.5)){
+    vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+    vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V,ancientIndoor)*.22
+      : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.));
+    c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
+  }
+#ifndef STATIC_EXTERIOR
+  if(lampFlag<-.5){
+    // Break the near sprays into leaf-sized flecks in the model's frame.
+    // Fade before they become subpixel to keep a moving canopy stable.
+    vec3 q=leafPoint.xyz*vec3(16.,22.,16.);
+    float detail=1.-smoothstep(.24,1.05,length(fwidth(q)));
+    vec3 h=fract(floor(q)*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    float noise=fract((h.x+h.y)*h.z);
+    if(noise<(1.18-leafPoint.w)*detail) discard;
+    c*=1.+detail*(noise-.51)*.65;
+  }
+#endif
+#ifdef AUTHORED_SURFACE
+  vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  c=surfaceColour(c,N,lightPoint,direction,nightGlow);
+#endif
   fragColor=vec4(skyTint(c),opacity);
 }`;
 
-// The sky over a lit surface: moving cloud shadows (red of a texture on the ground, cast along the sun), wet darkening
-// near the ground where it is wet (green) and haze that thickens with distance from the camera. By night (skyShade.z)
-// the sky only lightens, as the clouds do: a lit window or lamp keeps its colour through haze and over wet walls.
-// `glsl3` picks in/out and texture().
-// With the uniforms at zero the colour passes through unchanged.
+// Sky over a lit surface: cloud shadows (red), wet darkening (green), and horizon air or haze.
+// With skyAir.z > 0 it fades toward the sky table and low deck; by night (skyShade.z) it only lightens.
 export function skyVertexChunk(glsl3: boolean): string {
   return `uniform vec4 skyShadowFrame;
 uniform vec3 skyShadowSlope;
 uniform vec4 skyHazeAxis;
 ${glsl3 ? "out" : "varying"} vec4 skyCoord;
+${glsl3 ? "out" : "varying"} vec3 skyWorld;
 void skyVertex(vec3 p){
   vec2 q=p.xz-skyShadowSlope.xy*(p.y-skyShadowSlope.z);
   skyCoord=vec4((q-skyShadowFrame.xy)*skyShadowFrame.zw,dot(skyHazeAxis.xyz,p)+skyHazeAxis.w,p.y-skyShadowSlope.z);
+  skyWorld=p;
+}`;
+}
+
+// The sky's colour along a direction, from its table: bearing from the sun across, elevation (as its square root) up.
+export function skyLookupChunk(glsl3: boolean): string {
+  return `uniform sampler2D skyTable;
+uniform vec4 skySun;
+vec3 skyLookup(vec3 d){
+  float v=sqrt(asin(clamp(d.y,0.,1.))/1.5707963);
+  vec2 h=d.xz/max(length(d.xz),1e-5),s=skySun.xz/max(length(skySun.xz),1e-5);
+  float u=acos(clamp(dot(h,s),-1.,1.))/3.1415927;
+  return ${glsl3 ? "texture" : "texture2D"}(skyTable,vec2((u*${SKY_COLS - 1}.+.5)/${SKY_COLS}.,(v*${SKY_ROWS - 1}.+.5)/${SKY_ROWS}.)).rgb;
+}`;
+}
+
+// What a low deck hides of a point p seen from the eye e: the share of the light lost along the stretch of the ray that
+// runs inside the deck (base x, top y, extinction per unit z). Seen from over its top the deck veils what lies under
+// it at most w and what stands inside it a little more, so the city still reads through it from a tour's height.
+// A function, not a constant: shaders built at module load (sceneFragmentShader) reach it before this line runs.
+export function skyDeckChunk(): string {
+  return `uniform vec4 skyDeck;
+uniform vec4 skyDeckBelow;
+uniform vec4 skyDeckAbove;
+float deckHidden(vec3 p,vec3 e,bool above){
+  float lo=min(p.y,e.y),hi=max(p.y,e.y),dy=hi-lo;
+  float inside=max(0.,min(hi,skyDeck.y)-max(lo,skyDeck.x));
+  float run=dy>1e-3 ? inside*distance(p,e)/dy : (p.y>skyDeck.x && p.y<skyDeck.y ? distance(p,e) : 0.);
+  float hidden=1.-exp(-skyDeck.z*run);
+  return above ? min(hidden,mix(skyDeck.w,min(.97,skyDeck.w+.22),smoothstep(skyDeck.x,mix(skyDeck.x,skyDeck.y,.25),p.y))) : hidden;
 }`;
 }
 
@@ -139,7 +358,14 @@ export function skyFragmentChunk(glsl3: boolean): string {
   return `uniform sampler2D skyShadow;
 uniform vec4 skyHaze;
 uniform vec3 skyShade;
+uniform vec4 skyAir;
+uniform vec3 skyMirror;
+uniform vec4 skyEye;
+uniform vec3 skyFront;
 ${glsl3 ? "in" : "varying"} vec4 skyCoord;
+${glsl3 ? "in" : "varying"} vec3 skyWorld;
+${skyLookupChunk(glsl3)}
+${skyDeckChunk()}
 vec3 skyTint(vec3 c){
   vec3 own=c;
   if(skyShade.x+skyShade.y>0.){
@@ -147,9 +373,24 @@ vec3 skyTint(vec3 c){
     float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
     vec2 s=${glsl3 ? "texture" : "texture2D"}(skyShadow,clamp(uv,0.,1.)).rg;
     c*=1.-skyShade.x*inside*s.r;
-    c*=1.-skyShade.y*s.g*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
+    float wet=skyShade.y*s.g*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
+    c*=1.-wet;
+    // Wet ground and walls mirror a little of the sky over them.
+    c+=skyAir.w*wet*skyMirror;
   }
-  vec3 hazed=mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
+  vec3 hazed;
+  if(skyAir.z>0.){
+    bool eye=skyEye.w>.5;
+    vec3 away=eye ? skyWorld-skyEye.xyz : -skyFront;
+    float dist=eye ? length(away) : max(skyCoord.z,0.);
+    float fade=1.-exp(-skyAir.x*dist);
+    hazed=mix(c,skyLookup(vec3(away.x,0.,away.z)),eye ? fade : min(fade,skyAir.y));
+    if(skyDeck.z>0.){
+      vec3 e=eye ? skyEye.xyz : skyWorld+skyFront*1e4;
+      bool above=!eye || e.y>skyDeck.y;
+      hazed=mix(hazed,above ? skyDeckAbove.rgb : skyDeckBelow.rgb,deckHidden(skyWorld,e,above));
+    }
+  } else hazed=mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
   return mix(hazed,max(own,hazed),skyShade.z);
 }`;
 }

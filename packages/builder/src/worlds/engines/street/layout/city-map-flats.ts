@@ -1,0 +1,70 @@
+import type { Society } from "@noopolis/model";
+import { cityPlaces, type FootprintGrid } from "../../../shared/layout/index.ts";
+import type { MapBuilding } from "./city-map-data.ts";
+import { homeSite } from "./city-map-home-shape.ts";
+import { homePlan } from "./city-map-homes.ts";
+import type { MapSite } from "./city-map-sites.ts";
+import type { City } from "./city-registry.ts";
+import type { StreetPlan, StreetRoom } from "./street-scene.ts";
+
+export interface Flat { place: MapSite["place"]; floor: number }
+
+// Only explicit floor addresses share a shell. A manually moved home stands on its own.
+export function mapHouseholds(project: Society, city: City) {
+  const { places, districts } = cityPlaces(project);
+  const primary = new Map<string, string>(), flats = new Map<string, Flat[]>();
+  for (const [id, place] of places) {
+    const address = city.definition.anchors[id];
+    if (!address || !("at" in address) || address.storey === undefined || !homeSite(place)
+      || place.group?.mapBuilding !== undefined || place.group?.mapAt) continue;
+    const key = address.at.join(",");
+    const first = primary.get(key);
+    if (!first) { primary.set(key, id); continue; }
+    const others = flats.get(first) ?? [];
+    if (address.storey === city.definition.anchors[first]?.storey || others.some(f => f.floor === address.storey)) continue;
+    others.push({ place, floor: address.storey });
+    flats.set(first, others);
+    places.delete(id);
+  }
+  return { places, districts, flats };
+}
+
+function assignFlatBedrooms(level: StreetRoom[], own: readonly StreetRoom[]): void {
+  const beds = level.filter((r) => r.type === "bedroom");
+  // Ensure even a compact flat has a bedroom on its own floor so residents never drop or spill elsewhere.
+  if (!beds.length && own.length) {
+    const created: StreetRoom = { ...own[0]!, people: [] };
+    level.push(created);
+    beds.push(created);
+  }
+  // A compact flat shares its last bedroom instead of spilling into the next household.
+  for (const [i, room] of own.entries()) {
+    const bed = beds[Math.min(i, beds.length - 1)];
+    if (!bed) continue;
+    if (i < beds.length) {
+      const keepName = bed.name;
+      Object.assign(bed, room, { name: keepName || room.name, people: [...room.people] });
+    } else {
+      bed.people.push(...room.people);
+    }
+  }
+}
+
+export function sharedHome(city: City, building: MapBuilding, grid: FootprintGrid, rooms: StreetRoom[], id: string, flats: Flat[] = []) {
+  const primaryStorey = city.definition.anchors[id]?.storey;
+  const primaryRooms = flats.length ? [] : rooms;
+  const home = homePlan(city, building, grid, primaryRooms, primaryStorey);
+  if (!home) return;
+  if (flats.length) {
+    const ownFloor = Math.min(primaryStorey ?? 0, home.floors.length - 1);
+    const primaryBeds = rooms.filter((r) => r.type === "bedroom" && r.people.length > 0);
+    if (home.floors[ownFloor]) assignFlatBedrooms(home.floors[ownFloor]!, primaryBeds);
+    home.storey = ownFloor;
+  }
+  for (const { place, floor } of flats) {
+    const own = (place.plan as StreetPlan).floors.flat().filter((r) => r.type === "bedroom" && r.people.length > 0);
+    const level = home.floors[floor];
+    if (level) assignFlatBedrooms(level, own);
+  }
+  return home;
+}

@@ -1,0 +1,22 @@
+/* The one text field look, matching the select. Zero specificity, so a screen's own class (an inline edit, a search
+   bar) always wins; a bare input anywhere still looks like part of the app. Text size comes from where it sits. */
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"],
+  input[type="number"], input[type="password"], input[type="tel"], textarea) {
+  min-width: 0; min-height: var(--control-md); padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-sm);
+  background: var(--surface-base); color: var(--text-strong);
+  transition: border-color .12s, background-color .12s;
+}
+:where(textarea) { padding: var(--space-2) var(--space-3); line-height: 1.4; }
+/* Text areas grow with what is typed, up to half the screen, then scroll; no resize grip. */
+:where(textarea) { resize: none; field-sizing: content; max-block-size: 50dvh; }
+/* Number fields step with the keyboard or the stepper around them (NumberInput), never the browser's spinner. */
+:where(input[type="number"]) { appearance: textfield; font-variant-numeric: tabular-nums; }
+:where(input[type="number"])::-webkit-inner-spin-button, :where(input[type="number"])::-webkit-outer-spin-button { appearance: none; margin: 0; }
+:where(input, textarea)::placeholder { color: var(--text-faint); }
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"],
+  input[type="number"], input[type="password"], input[type="tel"], textarea):hover { border-color: var(--line-control); }
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"],
+  input[type="number"], input[type="password"], input[type="tel"], textarea):focus-visible {
+  border-color: var(--accent-line); outline: none; background: var(--surface-raised);
+}

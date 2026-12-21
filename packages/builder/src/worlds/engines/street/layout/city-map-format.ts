@@ -11,6 +11,8 @@ export const MAP_ATTRIBUTION = "Map data © OpenStreetMap contributors (ODbL)";
 // What a building is used for, which picks its look. Order is the file format.
 export const BUILDING_USES = ["house", "shop", "church", "civic", "works", "houseboat", "station", "ruin"] as const;
 export type BuildingUse = typeof BUILDING_USES[number];
+export const BUILDING_STATUSES = ["excavated", "attested_fur", "reconstructed", "guessed"] as const;
+export type BuildingStatus = typeof BUILDING_STATUSES[number];
 export const ROOF_SHAPES = ["unknown", "flat", "gabled", "hipped", "pyramidal", "skillion", "dome", "mansard", "gambrel", "round"] as const;
 export type RoofShape = typeof ROOF_SHAPES[number];
 // Land that is not water and not a building. Order is the file format and the draw order (later on top).
@@ -35,9 +37,20 @@ export type BarrierKind = typeof BARRIER_KINDS[number];
 export const WAY_BRIDGE = 1, WAY_TUNNEL = 2, WAY_ONEWAY = 4, WAY_AREA = 8, WAY_PASSAGE = 16, WAY_SIDING = 32,
   WAY_SIDEWALK_LEFT = 64, WAY_SIDEWALK_RIGHT = 128, WAY_CYCLE_LANE = 256;
 
+// Sparse bridge data by baked way index. Pier rings use the same encoding as ways.
+export interface BridgeSpan {
+  surface?: string; overhead?: "single" | "double"; structure?: string; movable?: string; name?: string;
+  // Width from the deck polygon in scene units, where the way has no explicit measurement.
+  width?: number; festoon?: true;
+  // Portal placement across the whole bridge, including any sidewalk beside a mapped bike lane.
+  edges?: number[]; paint?: "iron" | "yellow" | "split"; bowstring?: true;
+}
+export interface BridgeData { ways: Record<number, BridgeSpan>; hidden: number[]; piers: Record<number, number[]> }
+
 /** The file. Every coordinate list is a delta-coded run of quantised x, z pairs; `rings` lists hold one run per
  *  ring with its point count first. */
 export interface CityMapFile {
+  bridges?: BridgeData;
   version: number;
   attribution: string;
   unit: number;
@@ -45,6 +58,12 @@ export interface CityMapFile {
   // The clipped area, one ring, and its box [left, right, near, far].
   outline: number[];
   bounds: number[];
+  // The box the city covered before a district was added past it: the sky and weather keep to it.
+  core?: number[];
+  // The box the city covered before its last district was added past it: that district's areas are left out of a map that stops there.
+  inner?: number[];
+  // Optional named district stages baked into this map (omitted when hidden so older maps stay byte-identical).
+  districts?: string[];
   names: string[];
   buildings: {
     // Per building: ring count, then each ring (outer first) as count, x0, z0, dx, dz...
@@ -60,6 +79,8 @@ export interface CityMapFile {
     // Outlines drawn by their parts instead of themselves, and [part, outline] pairs.
     outline: number[];
     partOf: number[];
+    // Optional provenance status per building: index into BUILDING_STATUSES (-1 when unlabelled/filler).
+    status?: number[];
   };
   water: { rings: number[] };
   cover: { kind: number[]; name: number[]; rings: number[] };
@@ -70,6 +91,10 @@ export interface CityMapFile {
   rails: { kind: number[]; flags: number[]; points: number[] };
   // Quantised x, z per tree, delta-coded as one run.
   trees: number[];
+  // From the city's open tree register (scripts/city-map-bake-trees.ts), one character per tree in the order of `trees`:
+  // its kind, an index into `names` (city-tree-species.ts TREE_KINDS), and its height in whole metres (0 when unknown),
+  // each written as one character (treeCode, treeCodes).
+  treeSpecies?: { names: string[]; kind: string; height: string };
   stops: { kind: number[]; name: number[]; points: number[] };
   // Quantised x, z per item, one run.
   furniture: { kind: number[]; points: number[] };
@@ -100,6 +125,8 @@ export interface CityHorizonFile {
   heights: number[];
   // RLE pairs [value, count, ...]: 0=plain, 1=sea, 2=river, 3=foothill/vineyard, 4=forest/scrub, 5=rock/ash, 6=cliff.
   biomes: number[];
+  // Surveyed or reconstructed river polygon, one encoded run, draped over the regional heightfield.
+  river?: number[];
   // Optional rural/suburban countryside features (roads, centuriated parcels, villas, tombs, port, orchards).
   features?: CityHorizonFeaturesFile;
 }
@@ -177,6 +204,13 @@ export function decodeHorizon(file: CityHorizonFile): { heights: Float32Array; b
 }
 
 /** Delta-codes points (in units) into quantised integers, appending to `out`. */
+// The first character of a tree column (treeSpecies): numbers up to 40 stay plain ASCII digits and letters.
+const TREE_CODE = 48;
+/** A tree column written one character per number. */
+export const treeCode = (values: readonly number[]): string => String.fromCharCode(...values.map((v) => TREE_CODE + v));
+/** A tree column read back. */
+export const treeCodes = (column: string): number[] => Array.from(column, (c) => c.charCodeAt(0) - TREE_CODE);
+
 export function encodeRun(points: readonly (readonly [number, number])[], out: number[]): void {
   let px = 0, pz = 0;
   out.push(points.length);

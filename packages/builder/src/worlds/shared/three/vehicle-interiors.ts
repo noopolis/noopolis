@@ -15,6 +15,8 @@ import {
 } from "./metro-vehicles.ts";
 import { openRatpBus, openRatpMetro, ratpBusCanopy, ratpMetroCanopy } from "./paris-vehicles.ts";
 import { jrCommuterCanopy, openJrCommuterCar, type TokyoTrainModel } from "./tokyo-vehicles.ts";
+import { busSeatPlaces, cityBus, cityBusCanopy } from "./city-buses.ts";
+import type { RoadVehicleStyle } from "@noopolis/model";
 
 export type EnclosedVehicleModel =
   | "car" | "bus" | "tram" | "train" | "at-bus" | "at-minibus" | "sirio-tram"
@@ -86,8 +88,15 @@ export function isTransitModel(model: string): boolean {
   return model !== "car" && isEnclosedVehicle(model);
 }
 
-export function vehicleSeats(model: string): readonly VehicleSeat[] | undefined {
-  return isEnclosedVehicle(model) ? seatsByModel[model] : undefined;
+const citySeats = new WeakMap<RoadVehicleStyle, readonly VehicleSeat[]>();
+
+/** The seats of a vehicle model; a city bus seats its riders as the city's buses are built (city-buses.ts). */
+export function vehicleSeats(model: string, roadVehicles?: RoadVehicleStyle): readonly VehicleSeat[] | undefined {
+  if (model !== "bus" || !roadVehicles?.bus) return isEnclosedVehicle(model) ? seatsByModel[model] : undefined;
+  const key = roadVehicles;
+  let seats = citySeats.get(key);
+  if (!seats) citySeats.set(key, seats = busSeatPlaces(roadVehicles).map((p): VehicleSeat => ({ ...p, scale: 1, posture: "seated" })));
+  return seats;
 }
 
 // World position of a seated rider, matching trafficPoint's rotation convention.
@@ -137,6 +146,8 @@ function carCanopy(m: MeshSink): void {
 }
 
 // Open-cabin bus: side skirts, interior floor, rows of seats, thin mullions and roof frame.
+// The small bus of the grid worlds, whose bus bays are sized for it; cities that style their buses draw them at
+// their real size (city-buses.ts).
 export function openBus(m: MeshSink): void {
   const length = 4.18, width = 1.12, half = length / 2;
   m.box(0, .13, 0, length - .16, .30, width - .12, tyres);
@@ -160,7 +171,6 @@ export function openBus(m: MeshSink): void {
   m.box(half + .002, 1.02, 0, .042, .12, width * .58, illuminated("#eabe73"));
   for (const seat of busSeats) interiorSeat(m, seat.x, seat.y, seat.z, .28);
 }
-
 function busCanopy(m: MeshSink): void {
   const length = 4.18, width = 1.12;
   for (const side of [-1, 1]) m.box(0, .70, side * (width / 2 - .02), length - .14, .49, .025, glass);
@@ -222,8 +232,9 @@ function railcarCanopy(m: MeshSink, train: boolean): void {
 
 export { openAtBus, openAtMinibus, openDoubleDeckerBus, openSBahnCar, openSirioTram, openYellowTram };
 
-export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode: string, body: Material): void {
+export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode: string, body: Material, roadVehicles?: RoadVehicleStyle): void {
   if (model === "car") openCar(m, body);
+  else if (model === "bus" && roadVehicles?.bus) cityBus(m, roadVehicles, false, 0, true);
   else if (model === "bus") openBus(m);
   else if (model === "at-bus") openAtBus(m);
   else if (model === "at-minibus") openAtMinibus(m);
@@ -239,13 +250,14 @@ export function buildOpenVehicle(model: EnclosedVehicleModel, m: MeshSink, mode:
   else openRailcar(m, model === "train" && (mode === "train" || mode === "rail" || mode === "subway"));
 }
 
-export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string): CityMesh {
+export function vehicleCanopyMesh(model: EnclosedVehicleModel, mode: string, roadVehicles?: RoadVehicleStyle): CityMesh {
   const train = mode === "train" || mode === "rail" || mode === "subway";
-  const key = model === "tram" || model === "train" ? (train ? "train" : "tram") : model;
+  const key = model === "tram" || model === "train" ? (train ? "train" : "tram") : model === "bus" ? "bus/" + (roadVehicles?.bus?.form ?? "") : model;
   let mesh = canopyCache.get(key);
   if (!mesh) {
     const sink = cityMesh();
     if (model === "car") carCanopy(sink);
+    else if (model === "bus" && roadVehicles?.bus) cityBusCanopy(sink, roadVehicles);
     else if (model === "bus") busCanopy(sink);
     else if (model === "at-bus") atBusCanopy(sink);
     else if (model === "at-minibus") atMinibusCanopy(sink);

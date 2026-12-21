@@ -96,6 +96,32 @@ test("weekday vs weekend: Kemal Yilmaz in Berlin gets a full weekday timeline an
   assert.equal(sat6?.pattern, "weekend");
 });
 
+test("someone in a team inside their workplace is on plan there", () => {
+  const society = makeSociety();
+  society.teams.push({ id: "desk-a", name: "Dispatch desk", parentId: "office-a", color: "coral", description: "", mode: "peer", dynamics: "", groupType: "Team" });
+  const ada = makePerson({ teamIds: ["home-a", "desk-a"], work: "office-a" });
+  society.people.push(ada);
+  const session: RoutineSessionSnapshot = {
+    projectId: society.id, live: true, tick: 300, startMinute: 420, minutesPerTick: 1, currentMinute: 660, currentDayIndex: 0,
+    agent: { id: ada.id, place: "desk-a" }, events: [], laws: [], placeLabels: {},
+  };
+  const cal = buildRoutineCalendar(society, ada, session);
+  assert.equal(cal.comparison.plannedBlock?.placeId, "office-a");
+  assert.equal(cal.comparison.status, "on-plan");
+});
+
+test("a group's weekly meeting shows on its day: a resident with no job goes to the Saturday club", () => {
+  const lea = makePerson({ id: "lea", name: "Lea Schneider", teamIds: ["home-a", "circle"] });
+  const society = makeSociety({ people: [lea] });
+  society.teams.push({ id: "circle", name: "Neighbours' Circle", parentId: null, color: "teal", description: "", mode: "peer", dynamics: "", groupType: "Circle",
+    meets: { place: "cafe-a", days: ["sat"], time: "10:00", minutes: 90 } });
+  const cal = buildRoutineCalendar(society, lea, null, { baseDateIso: "2026-06-01" });
+  const saturday = cal.dayFor(5), friday = cal.dayFor(4);
+  assert.equal(saturday.weekday, "sat");
+  assert.equal(saturday.blocks.some((b) => b.title === "Meeting" && b.placeId === "cafe-a" && b.startMinute === 600), true);
+  assert.equal(friday.blocks.some((b) => b.placeId === "cafe-a"), false);
+});
+
 test("a goal with days appears only on its matching weekdays in both day and month views", () => {
   const person = makePerson({
     id: "promoted-bartender",
@@ -171,7 +197,7 @@ test("an event on one date appears only on that date alongside meetings, laws an
       rulebook: { name: "City Code", rules: [] },
       agenda: [
         {
-          kind: "enact", id: "curfew-1", tick: 60, by: "ada",
+          kind: "enact", id: "curfew-1", day: 0, time: "08:30", by: "ada",
           rule: { id: "curfew", title: "Evening curfew", attributes: ["civilian"], deontic: "must", aim: "stay indoors after 22:00", conditions: "", orElse: "" },
         },
       ],

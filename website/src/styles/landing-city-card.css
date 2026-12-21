@@ -1,0 +1,44 @@
+/* The landing slideshow's city title card. */
+/* The city title: it rises in as a city dissolves in, holds while the camera settles, then clears the view. */
+.city-card {
+  position: absolute;
+  z-index: 9;
+  top: clamp(76px, 10vh, 112px);
+  left: clamp(18px, 3.4vw, 44px);
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+  opacity: 0;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+}
+.city-card.is-showing { animation: city-card 5.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.city-card-kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.city-card-name {
+  font-size: clamp(2.1rem, 4.6vw, 3.6rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+.city-card-place { font-size: clamp(0.92rem, 1.3vw, 1.1rem); font-weight: 500; color: var(--ink); }
+
+@keyframes city-card {
+  0%, 12% { opacity: 0; transform: translate3d(0, 10px, 0); }
+  26% { opacity: 1; transform: translate3d(0, 0, 0); }
+  80% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -6px, 0); }
+}
+
+@media (max-width: 520px) {
+  .city-card { top: 64px; left: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city-card.is-showing { animation: none; opacity: 1; }
+}

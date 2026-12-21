@@ -9,7 +9,9 @@
     "build": "vite build --configLoader native",
     "preview": "vite preview",
     "prepack": "cd ../.. && pnpm generate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gallery": "vite --configLoader native --config gallery/vite.config.ts",
+    "rumor:batch": "node --conditions=noopolis-source scripts/rumor-batch.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -17,6 +19,7 @@
     "@mlc-ai/web-llm": "0.2.89",
     "@noopolis/model": "workspace:*",
     "@noopolis/registry": "workspace:*",
+    "@noopolis/ui": "workspace:*",
     "fflate": "0.8.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -34,6 +37,7 @@
     "@vitejs/plugin-react": "4.7.0",
     "axe-core": "4.10.3",
     "esbuild": "0.28.2",
+    "meshoptimizer": "1.1.1",
     "pixelmatch": "7.1.0",
     "playwright-core": "1.65.1",
     "pngjs": "7.0.0",
@@ -81,9 +85,18 @@
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",
+    "#picks": "./scripts/marketplace-picks.js",
     "#city-maps": {
       "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
       "default": "./src/worlds/engines/street/layout/city-maps-node.ts"
+    },
+    "#body-models": {
+      "browser": "./src/worlds/shared/three/body-files-browser.ts",
+      "default": "./src/worlds/shared/three/body-files-node.ts"
+    },
+    "#person-characters": {
+      "browser": "./src/worlds/shared/three/person-files-browser.ts",
+      "default": "./src/worlds/shared/three/person-files-node.ts"
     },
     "#engine-payload": {
       "browser": "./src/simulation/live/engine-payload-browser.ts",

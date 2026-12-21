@@ -29,7 +29,9 @@ export function citySurfaceIndex<F extends SurfaceFace>(bounds: Bounds, faces: r
 export function* citySurfaceIndexInSteps<F extends SurfaceFace>(bounds: Bounds, faces: readonly F[],
   isPavement: (face: F, top: number) => boolean = () => false): Generator<void, SurfaceIndex, void> {
   const [left = 0, right = 0, back = 0, front = 0] = bounds;
-  const cell = Math.max(2, (right - left) / 64, (front - back) / 64);
+  // At most 64 cells a side, none under half a unit: inside a furnished room every unit holds hundreds of triangles,
+  // and a sample tries each one in its cell.
+  const cell = Math.max(.5, (right - left) / 64, (front - back) / 64);
   const columns = 1 + Math.floor((right - left) / cell);
   const rows = 1 + Math.floor((front - back) / cell);
   const bins = new Array<Triangle[] | undefined>(columns * rows);

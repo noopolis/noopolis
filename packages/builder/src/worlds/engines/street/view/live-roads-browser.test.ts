@@ -149,7 +149,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   }
   const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
   await run("preview/play.mjs", "--verify", "--record", "--acts");
-  assert.deepEqual(await readFile(path.join(dir, "session.jsonl")), recording);
+  assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), recording.toString("utf8"));
   const { NOOPOLIS_LIVE_SPAWNFILE: spawn, NOOPOLIS_LIVE_SIMFILE: sim } = process.env;
   if (spawn && sim) {
     await run(spawn, "compile", ".", "--out", "cast");
@@ -159,8 +159,11 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
     assert.deepEqual(telemetry.samples, rows.map(row => row.sample));
   }
   await page.reload();
+  await page.locator('.orbit-pane[data-live-tick="' + held + '"]').waitFor();
   await button("Show session activity").click();
-  await page.getByRole("radio", { name: /^10×/ }).click();
+  await button("Reset session").click();
+  await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radio", { name: /^10×/ }).click();
   await button("Close session panel").click();
   // At speed 10 a tick shows for under a second, about one Playwright polling interval on a slow runner, so record
   // every tick and closure the pane shows instead of sampling them.

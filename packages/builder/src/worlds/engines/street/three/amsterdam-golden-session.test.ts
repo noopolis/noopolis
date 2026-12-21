@@ -7,6 +7,7 @@ import { prepareSession } from "../../../../simulation/live/index.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real baked GVB transit lines (13 lines, 37 transfer hubs), resident travel traits,
   // goal actors with personal indoor standing spots, and removal of synthetic district stop/track furniture.
   // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
@@ -27,9 +28,23 @@ const GOLDEN: Golden = {
   // who start parked in the city lots fill half of each lot, leaving the rest to cross-town drivers. Walk chords
   // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
   // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
-  // who leave by train.
-  sessionBytes: 2495639,
-  session: "36b1f64358172f77",
+  // who leave by train. Places furnished as their own kind seat their staff and lay out their guests' places.
+  // The centre requests v1 member observations. Retail and bank staff have workplaces, and local errands
+  // use mapped shops. Broader shopping hours and staggered arrivals match four weekday morning counters.
+  // Local errands use multiple doors, two-way demand and shorter departure windows.
+  // Six weekday counters and the walking time budget now govern errands and departures.
+  // Café fixtures use their measured dimensions in metres.
+  // Retaken with the bridge piers and building drift fixes in the map.
+  // The actual doorway is single file, while the approach has room to queue.
+  // The regional rail destination has its own off-map pose, reachable by train.
+  // Habitual rail passengers change at their declared station on each cross-boundary trip.
+  // Untimed connecting trips reach the station ahead of the first appointment in the window.
+  // Sleeping partners no longer schedule conversation.
+  // Grouped walkers take turns at short crossings. The navigation sidecar now includes their alternating discs.
+  // Bulletins reach crowd homes, listed in the settings (c2a616122), and each resident's opening wake is read from
+  // their own day and id rather than their order (9123cac0b). Walk node heights stay out of the session's identity.
+  sessionBytes: 2662457,
+  session: "d8baf10a9f5d2ac3",
 };
 
 describe("Amsterdam golden: session", () => {

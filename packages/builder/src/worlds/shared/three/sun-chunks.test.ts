@@ -31,6 +31,8 @@ describe("sun GLSL3 shader chunks", () => {
     assert.ok(sceneInkShader.includes("flat out float lampFlag"), "passes flat lampFlag to fragment");
     assert.ok(sceneFragmentShader.includes("flat in float lampFlag"), "reads flat lampFlag in fragment");
     assert.ok(sceneFragmentShader.includes("inkBase*1.15"), "emits self-colored beacon glow at night");
-    assert.ok(sceneFragmentShader.includes("sunShade(inkBase,N,false,shadowVis)"), "applies directional sun shading");
+    // Roofs lay their cover over the base colour first (roof-cover-chunks.ts); the sun shades the result.
+    assert.ok(sceneFragmentShader.includes("roofSurface(inkBase,"), "lays roof covers over the base colour");
+    assert.ok(sceneFragmentShader.includes("sunShade(ink,N,false,shadowVis)"), "applies directional sun shading");
   });
 });

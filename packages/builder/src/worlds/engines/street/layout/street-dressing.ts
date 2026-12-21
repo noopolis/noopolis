@@ -8,7 +8,14 @@ import type { StreetBuilding } from "./street-scene.ts";
 // One line on a station board, in the shelter's own metres.
 export interface BoardLine { y: number; z: number; width: number; height: number; depth: number; reverse: boolean; face: Material }
 
+export function streetFamily(city?: string): "amsterdam" | "berlin" | "almagro" | undefined {
+  if (city === "amsterdam" || city === "berlin") return city;
+  if (city === "buenos-aires" || city === "buenos-aires-almagro") return "almagro";
+  return undefined;
+}
+
 export interface StreetDressing {
+  furnitureCity?: ReturnType<typeof streetFamily>;
   roofName(solids: CitySolids, place: StreetBuilding): void;
   parkName(solids: CitySolids, place: StreetBuilding, canopy: number): void;
   boardName(sink: MeshSink, name: string, line: BoardLine): void;

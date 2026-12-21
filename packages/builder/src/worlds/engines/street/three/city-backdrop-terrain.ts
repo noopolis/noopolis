@@ -1,11 +1,14 @@
 // 3D terrain mesh, subdivided cover polygons, arched bridge heights and hillside retaining substructures
 // for real-city maps that carry DEM elevation data (map.hasTerrain === true). Flat cities never invoke these.
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
+import { areasOn } from "../layout/city-map-area.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf, FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { Look } from "./city-ground-layers.ts";
@@ -13,6 +16,14 @@ import type { Look } from "./city-ground-layers.ts";
 const PLINTH_STONE: Rgb = rgb("#9d917e");
 const BASE_STEP = 6;
 const COVER_STEP = 6;
+const RIVERBED_DROP = 1.4;
+
+function inMapWater(map: CityMap, x: number, z: number): boolean {
+  for (const rings of map.water) {
+    if (inFootprint([x, z], rings)) return true;
+  }
+  return false;
+}
 
 interface TerrainColors {
   base: Rgb;
@@ -33,7 +44,7 @@ const smooth01 = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
+export function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
   const style = findCityById(map.city)?.definition.terrain?.style;
   if (!style) return null;
   return {
@@ -45,7 +56,7 @@ function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
   };
 }
 
-function vertexTerrainColor(h: number, n: readonly [number, number, number], spec: TerrainColors | null, fallback: Rgb): Rgb {
+export function vertexTerrainColor(h: number, n: readonly [number, number, number], spec: TerrainColors | null, fallback: Rgb): Rgb {
   if (!spec) return fallback;
   const elevT = smooth01((h / spec.maxOffset - 0.12) / 0.58);
   const baseCol = lerpRgb(spec.base, spec.mid, elevT);
@@ -88,6 +99,11 @@ function lerpVertex(a: SampledVertex, b: SampledVertex, t: number): SampledVerte
  * with edge-snapped transitions so adjacent resolutions join seamlessly without T-junction cracks.
  */
 export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP): void {
+  finishSteps(drawTerrainLandInSteps(sink, layer, map, box, look, step));
+}
+
+/** Adaptive smooth-shaded terrain land mesh built across yielded row bands so ground tiles respect frame slices. */
+export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP): WorkSteps<void> {
   const [bl, br, bn, bf] = map.bounds;
   const l = Math.max(bl, box[0]), r = Math.min(br, box[1]);
   const n = Math.max(bn, box[2]), f = Math.min(bf, box[3]);
@@ -98,19 +114,30 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
   const surface = surfaceOf(look.surface);
   const colorSpec = terrainColorSpec(map, look.color);
   const city = findCityById(map.city);
-  const landmarks = (city?.areas ?? []).filter((a) => a.role === "landmark").map((a) => a.at);
+  const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
-  const wantFine = (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0;
+  const hasWater = map.water.length > 0;
+  const wantFine = (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
 
-  // Choose refinement level per base cell: 0 = 1x1, 1 = 2x2 (near landmarks/plateaus), 2 = 4x4 (across cliff rims).
+  // Choose refinement level per base cell: 0 = 1x1, 1 = 2x2 (near landmarks/plateaus), 2 = 4x4 (across cliff rims & riverbanks).
   const levels = new Uint8Array(cols * rows);
   if (wantFine) {
     const lmReach = 28;
     for (let row = 0; row < rows; row++) {
-      const cz = n + (row + 0.5) * dz;
+      const z0 = n + row * dz, cz = z0 + 0.5 * dz;
       for (let col = 0; col < cols; col++) {
-        const cx = l + (col + 0.5) * dx;
+        const x0 = l + col * dx, cx = x0 + 0.5 * dx;
         let lvl = 0;
+        if (hasWater) {
+          const w00 = inMapWater(map, x0, z0);
+          const w10 = inMapWater(map, x0 + dx, z0);
+          const w01 = inMapWater(map, x0, z0 + dz);
+          const w11 = inMapWater(map, x0 + dx, z0 + dz);
+          const wc = inMapWater(map, cx, cz);
+          const anyWet = w00 || w10 || w01 || w11 || wc;
+          const allWet = w00 && w10 && w01 && w11 && wc;
+          if (anyWet && !allWet) lvl = 2;
+        }
         for (const p of plateaus) {
           const pad = p.cliffWidth + Math.max(dx, dz) * 1.5;
           if (cx < p.box[0] - pad || cx > p.box[1] + pad || cz < p.box[2] - pad || cz > p.box[3] + pad) continue;
@@ -147,18 +174,21 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
   }
 
   const sample = (x: number, z: number): SampledVertex => {
-    const h = map.groundOffset(x, z);
-    const normal = map.groundNormal(x, z);
-    return { x, y: GROUND_Y + h, z, color: vertexTerrainColor(h, normal, colorSpec, look.color), normal };
+    const wet = hasWater && inMapWater(map, x, z);
+    const h = wet ? -RIVERBED_DROP : map.groundOffset(x, z);
+    const normal = wet ? ([0, 1, 0] as const) : map.groundNormal(x, z);
+    return { x, y: GROUND_Y + h, z, color: vertexTerrainColor(Math.max(0, h), normal, colorSpec, look.color), normal };
   };
 
   // Pre-sample base grid corners once so shared vertices are never evaluated twice.
   const baseW = cols + 1;
   const baseVerts: SampledVertex[] = new Array(baseW * (rows + 1));
   for (let row = 0; row <= rows; row++) {
+    if (row > 0 && row % 8 === 0) yield;
     const z = n + row * dz;
     for (let col = 0; col <= cols; col++) baseVerts[row * baseW + col] = sample(l + col * dx, z);
   }
+  yield;
 
   const emitTri = (a: SampledVertex, b: SampledVertex, c: SampledVertex): void => {
     sink.vertex(layer, a.x, a.y, a.z, a.color, surface, a.normal);
@@ -171,6 +201,7 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
   };
 
   for (let row = 0; row < rows; row++) {
+    if (row > 0 && row % 8 === 0) yield;
     for (let col = 0; col < cols; col++) {
       const idx = row * cols + col;
       const lvl = levels[idx]!;
@@ -236,15 +267,17 @@ export function drawTerrainFallbackLand(sink: BackdropSink, map: CityMap, color:
   const cols = Math.max(1, Math.ceil((r - l) / step));
   const rows = Math.max(1, Math.ceil((f - n) / step));
   const dx = (r - l) / cols, dz = (f - n) / rows;
+  const hasWater = map.water.length > 0;
+  const landY = (x: number, z: number): number => GROUND_Y + (hasWater && inMapWater(map, x, z) ? -RIVERBED_DROP : map.groundOffset(x, z));
   for (let row = 0; row < rows; row++) {
     const z0 = n + row * dz, z1 = n + (row + 1) * dz;
     for (let col = 0; col < cols; col++) {
       const x0 = l + col * dx, x1 = l + (col + 1) * dx;
       sink.quad(
-        [x0, GROUND_Y + map.groundOffset(x0, z0), z0],
-        [x1, GROUND_Y + map.groundOffset(x1, z0), z0],
-        [x1, GROUND_Y + map.groundOffset(x1, z1), z1],
-        [x0, GROUND_Y + map.groundOffset(x0, z1), z1],
+        [x0, landY(x0, z0), z0],
+        [x1, landY(x1, z0), z0],
+        [x1, landY(x1, z1), z1],
+        [x0, landY(x0, z1), z1],
         color,
       );
     }
@@ -286,7 +319,7 @@ export function drawBuildingPlinth(
   color: Rgb = PLINTH_STONE,
 ): void {
   if (!map.hasTerrain) return;
-  const bury = 0.7 / CITY_UNIT;
+  const bury = 0.7 / CITY_UNIT, finish = ancientFinishes(map.city)?.foundation;
   const outer = rings[0];
   if (!outer || outer.length < 3) return;
   for (let i = 0; i < outer.length; i++) {
@@ -302,7 +335,8 @@ export function drawBuildingPlinth(
       const loA = Math.min(ga, floor), loB = Math.min(gb, floor);
       const shade = 0.88 * wallLight(dz / len, -dx / len);
       const code = packFacade({ seed, style: FacadeStyle.blank, red: false, bay: 1, shade });
-      const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade, 0, 0, floor - Math.min(loA, loB), code);
+      const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade,
+        finish ? Math.hypot(p[0] - start[0], p[1] - start[1]) : 0, finish ? y - floor : 0, floor - Math.min(loA, loB), code, finish);
       v(a, loA); v(b, loB); v(b, floor);
       v(a, loA); v(b, floor); v(a, floor);
     }

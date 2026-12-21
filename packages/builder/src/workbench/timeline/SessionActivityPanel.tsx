@@ -1,22 +1,25 @@
-// The clock's panel, grown upward from the clock inside the dock. Three views share it: Session activity (a header,
+// The clock's panel, grown upward from the clock inside the dock. Four views share it: Session activity (a header,
 // one row of play, speed and the jump-to-time chip, then the Feed, People, Transit, Weather and Systems tabs),
-// Session settings and the Law history.
+// Session settings, the Law history and the Events console (every recorded event, filterable, ./events/).
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
-import { Icon } from "../../ui/components.ts";
-import type { IconName } from "../../ui/index.ts";
-import { confirmChange } from "../shared/index.ts";
+import { Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import type { IconName } from "@noopolis/ui";
+import { confirmChange, useTechnicalDetails } from "../shared/index.ts";
 import { LawPanel, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
-import { timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import { dayCaption, tickCaption, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import type { MindRun } from "./mind-run.ts";
 import type { ClockView } from "./LiveStripDock.tsx";
 import { SessionFeedTab, SessionPeopleTab, SessionTransitTab, SessionWeatherTab } from "./SessionActivityTabs.tsx";
+import type { SystemsPage } from "./systems-model.ts";
 import { SessionSystemsTab } from "./SessionSystemsTab.tsx";
 import { TimeJump } from "./TimeJump.tsx";
+import { EventsConsole } from "./events/index.ts";
+import type { ScannedTick } from "../../simulation/live/index.ts";
 
 export type SessionActivityTab = "feed" | "people" | "transit" | "weather" | "systems";
 
@@ -24,6 +27,8 @@ export interface SessionActivitySavedState {
   tab: SessionActivityTab;
   scrollByTab: Partial<Record<SessionActivityTab, number>>;
   vehicleSearch: string;
+  /** The Systems tab's page, so Apply and restart (which remounts the panel) returns to where the settings were. */
+  systemsPage?: SystemsPage;
 }
 
 const tabs: readonly [SessionActivityTab, string][] = [
@@ -34,6 +39,7 @@ const heads: Readonly<Record<ClockView, { title: string; icon: IconName }>> = {
   activity: { title: "Session activity", icon: "clock" },
   settings: { title: "Session settings", icon: "settings" },
   laws: { title: "Law history", icon: "book" },
+  events: { title: "Events", icon: "timeline" },
 };
 
 export interface SessionActivityPanelProps {
@@ -55,6 +61,8 @@ export interface SessionActivityPanelProps {
   minds: MindRun;
   headingRef: React.RefObject<HTMLHeadingElement>;
   seekingLabel?: string;
+  /** Why the last past moment picked could not be shown, else empty. */
+  jumpNote?: string;
   savedState?: React.RefObject<SessionActivitySavedState>;
   onToggleRun(): void;
   onSpeedChange(next: number): void;
@@ -62,6 +70,8 @@ export interface SessionActivityPanelProps {
   onRestart(): void;
   onDownload(): void;
   onSaveSettings(next: Society): Promise<void>;
+  /** Recorded ticks after `tick`, for the Events console. */
+  scan(tick: number, max: number): Promise<ScannedTick[]>;
   close(): void;
 }
 
@@ -69,24 +79,19 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   const { view, project, input, output, failure, minute, headingRef, savedState, onRestart, close } = props;
   const [tab, setTab] = React.useState<SessionActivityTab>(() => savedState?.current?.tab ?? "feed");
   const head = heads[view];
+  const technical = useTechnicalDetails();
   const subtitle = failure ? "Session issue"
     : view === "settings" ? "Applying restarts the session"
-      : output && input ? [minute !== undefined ? timeText(minute) : "", `Tick ${output.frame.tick + 1} of ${input.settings.ticks}`].filter(Boolean).join(" · ")
+      : view === "events" ? "Everything the session recorded"
+      : output && input ? [minute !== undefined ? timeText(minute) : "",
+        technical ? tickCaption(output.frame.tick, input.settings) : dayCaption(output.frame.tick, input)].filter(Boolean).join(" · ")
         : "Opening session…";
   const reset = (): void => {
-    confirmChange("Reset session?", "The session goes back to its first tick. Its progress so far will be lost.", "Reset session", onRestart);
+    confirmChange("Reset session?", "The session goes back to its start. Its progress so far will be lost.", "Reset session", onRestart);
   };
   return (
     <section className="live-panel" role="region" aria-label={head.title} data-view={view} data-tab={view === "activity" ? tab : undefined}>
-      <header className="inspect-bar live-panel-head">
-        <div className="inspect-who">
-          <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name={head.icon} /></span>
-          <div className="inspect-titles">
-            <h2 tabIndex={-1} ref={headingRef} className="t-clip">{head.title}</h2>
-            <p className="t-clip">{subtitle}</p>
-          </div>
-        </div>
-        <div className="inspect-actions">
+      <PanelHeader className="live-panel-head" title={head.title} subtitle={subtitle} icon={head.icon} titleRef={headingRef}>
           {view === "activity" && output && input && (
             <button type="button" className="icon-btn activity-reset-btn" aria-label="Reset session" title="Reset session" onClick={reset}>
               <Icon name="reset" />
@@ -95,8 +100,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
           <button type="button" className="icon-btn" aria-label="Close session panel" title="Close" onClick={close}>
             <Icon name="x" />
           </button>
-        </div>
-      </header>
+      </PanelHeader>
       {view === "activity" && <ActivityView {...props} activeTab={tab} onTab={setTab} />}
       {view === "settings" && (
         <div className="activity-scroll live-form">
@@ -104,6 +108,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
           {input && <LiveSettings project={project} input={input} onSave={props.onSaveSettings} close={close} />}
         </div>
       )}
+      {view === "events" && <EventsConsole project={project} input={input} tick={output?.frame.tick} scan={props.scan} onSeekToMinute={props.onSeekToMinute} />}
       {view === "laws" && (
         <div className="activity-scroll live-form">
           {failure && <p className="activity-alert" role="alert">{failure}</p>}
@@ -116,7 +121,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
 
 function ActivityView({
   project, input, output, target, failure, running, speed, runningSpeed, recording, weather, minute, entries, minds,
-  seekingLabel, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onSaveSettings,
+  seekingLabel, jumpNote, savedState, activeTab, onTab, onToggleRun, onSpeedChange, onSeekToMinute, onDownload, onSaveSettings,
 }: SessionActivityPanelProps & { activeTab: SessionActivityTab; onTab(next: SessionActivityTab): void }): React.JSX.Element {
   const [vehicleSearch, setVehicleSearchState] = React.useState(() => savedState?.current?.vehicleSearch ?? "");
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -159,15 +164,9 @@ function ActivityView({
         <TimeJump minute={minute} seekingLabel={seekingLabel} onSeek={onSeekToMinute} />
       </div>
     )}
-    {seekingLabel && <p className="activity-seeking-status" role="status" aria-live="polite">{seekingLabel}</p>}
+    {(seekingLabel || jumpNote) && <p className="activity-seeking-status" role="status" aria-live="polite">{seekingLabel || jumpNote}</p>}
     {output && input && (
-      <div className="tabs activity-tabs" role="tablist" aria-label="Session sections">
-        {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "current" : ""} onClick={() => setActiveTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <PanelTabs className="activity-tabs" tabs={tabs.map(([id, label]) => ({ id, label }))} current={activeTab} label="Session sections" onPick={setActiveTab} />
     )}
     <div ref={scrollRef} className="activity-scroll"
       onScroll={(event) => { if (savedState?.current) savedState.current.scrollByTab[activeTab] = event.currentTarget.scrollTop; }}>
@@ -179,7 +178,7 @@ function ActivityView({
         {activeTab === "weather" && <SessionWeatherTab project={project} output={output} weather={weather} minute={minute} />}
         {activeTab === "systems" && (
           <SessionSystemsTab project={project} input={input} output={output} running={running} speed={speed} runningSpeed={runningSpeed}
-            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} />
+            weather={weather} recording={recording} onSaveSettings={onSaveSettings} onDownload={onDownload} saved={savedState} />
         )}
       </>}
     </div>

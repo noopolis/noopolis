@@ -1,9 +1,14 @@
 // Pure walk-graph polyline indexing and nearest-corridor lookup for deterministic crowd placement
 // and group-formation containment. No simulation, runtime, ledger, DOM or three.js imports.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts";
+import { insideRing } from "@noopolis/model";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
+import type { Point2 } from "./street-path-types.ts";
+import { districtKey } from "./street-crowd-keys.ts";
 
 export interface CrowdSnapshot {
+  readonly detail?: import("@noopolis/model").PopulationDay;
   readonly at: Readonly<Record<string, number>>;
   readonly travelling: number;
   readonly groups?: number | undefined;
@@ -19,6 +24,9 @@ export interface CrowdGroupBand {
 
 export interface WalkPolyline {
   readonly index: number;
+  /** A district's polyline: its random stream and walker ids come from this key (district id and geometry), never from its list position. */
+  readonly key?: string | undefined;
+  readonly seed?: number | undefined;
   readonly points: Float32Array;
   readonly cumLen: Float32Array;
   readonly length: number;
@@ -37,10 +45,15 @@ export interface CrowdPlaceArea {
   readonly z: number;
   readonly halfW: number;
   readonly halfD: number;
+  // Mapped resting places on the square, clear of its doorway.
+  readonly rest?: readonly (readonly [number, number, number])[];
   // A flight of steps in the square: people further along this ground direction stand higher, on the treads.
   readonly step?: { readonly x: number; readonly z: number; readonly height: number };
   // Authored treads inside this square. A share of the standing crowd uses these instead of the plaza knots.
+  readonly benches?: readonly { x: number; y: number; z: number; heading: number }[];
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
+  readonly ring?: readonly Point2[];
 }
 
 export interface CrowdWalkIndex {
@@ -51,6 +64,22 @@ export interface CrowdWalkIndex {
   readonly groupBands?: readonly CrowdGroupBand[] | undefined;
   /** The polyline each walk edge belongs to, by `walkPairKey` of its ends. */
   readonly edgePolylines?: ReadonlyMap<string, number> | undefined;
+  /** Set when districts keep their own crowd: the first `coreCount` polylines are the rest of the city, then each district's in turn. */
+  readonly districts?: CrowdDistrictParts | undefined;
+}
+
+/** A district that keeps its own crowd: a ring in scene units. */
+export interface CrowdDistrict {
+  readonly id: string;
+  readonly ring: readonly (readonly [x: number, z: number])[];
+}
+
+export interface CrowdDistrictParts {
+  readonly coreCount: number;
+  /** Each district's polylines are `first` up to `end`; its weight is the sum of theirs. */
+  readonly parts: readonly { readonly id: string; readonly first: number; readonly end: number; readonly weight: number }[];
+  /** The district each outdoor place stands in, by its place index: -1 for the rest of the city. */
+  readonly placeDistrict: readonly number[];
 }
 
 export interface CorridorBounds {
@@ -99,22 +128,17 @@ export function crowdHalfWidth(surface: string | undefined): number {
   return 0.2;
 }
 
-/**
- * Indexes a street walk graph into merged polylines and outdoor gathering areas for fast
- * frustum-culled crowd placement and group-formation containment. Built lazily once per scene.
- */
-export function buildCrowdWalkIndex(
-  edges: readonly StreetEdge[],
-  outdoorPlaces: readonly CrowdPlaceArea[],
-  groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
-  groupBands?: readonly CrowdGroupBand[],
-  activity: readonly (readonly number[])[] = [],
-): CrowdWalkIndex {
+interface TracedGroup { polylines: WalkPolyline[]; totalWeight: number; pairs: Map<string, number> }
+
+// Merges one group of walk edges into polylines numbered from `first`. A district's polylines are keyed by its id and their
+// own geometry, so no other district's edges ever number or seed them.
+function* traceGroupSteps(edges: readonly StreetEdge[], activity: readonly (readonly number[])[], first: number, district?: string): WorkSteps<TracedGroup> {
   const seen = new Set<string>();
   const unique: ChainEdge[] = [];
   const adj = new Map<string, number[]>();
 
-  for (const edge of edges) {
+  for (const [i, edge] of edges.entries()) {
+    if (i && i % 256 === 0) yield;
     if (edge.length < 1e-4 || edge.transfer || (edge.surface && SKIP_CROWD_SURFACES.has(edge.surface))) continue;
     const ak = ptKey(edge.from), bk = ptKey(edge.to);
     if (ak === bk) continue;
@@ -142,8 +166,9 @@ export function buildCrowdWalkIndex(
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) busy.add(`${cx + dx}/${cz + dz}`);
   }
 
-  const edgePolylines = new Map<string, number>();
-  const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number, pairs: readonly string[]): void => {
+  const pairs = new Map<string, number>();
+  const keys = new Set<string>();
+  const pushPolyline = (pts: (readonly [number, number, number])[], halfWidth: number, chain: readonly string[]): void => {
     if (pts.length < 2) return;
     const points = new Float32Array(pts.length * 3);
     const cumLen = new Float32Array(pts.length);
@@ -167,25 +192,26 @@ export function buildCrowdWalkIndex(
     const midX = Math.floor((minX + maxX) / (2 * cellSize)), midZ = Math.floor((minZ + maxZ) / (2 * cellSize));
     const nearDestination = busy.has(`${midX}/${midZ}`);
     const weight = dist * (nearDestination ? 2.8 : 1) * (activity.length && halfWidth >= 0.55 ? 1.4 : 1);
-    for (const pair of pairs) edgePolylines.set(pair, polylines.length);
-    polylines.push({ index: polylines.length, points, cumLen, length: dist, weight, halfWidth, minX, maxX, minZ, maxZ });
+    for (const pair of chain) pairs.set(pair, first + polylines.length);
+    const keyed = district === undefined ? undefined : districtKey(district, pts, keys);
+    polylines.push({ index: first + polylines.length, ...(keyed && { key: keyed.key, seed: keyed.seed }), points, cumLen, length: dist, weight, halfWidth, minX, maxX, minZ, maxZ });
     totalWeight += weight;
   };
 
   const traceFrom = (startEdgeIdx: number, startAtA: boolean): void => {
-    const first = unique[startEdgeIdx]!;
-    first.used = true;
-    const pts: (readonly [number, number, number])[] = startAtA ? [first.a, first.b] : [first.b, first.a];
-    const pairs = [pairOf(first.aKey, first.bKey)];
-    let curKey = startAtA ? first.bKey : first.aKey;
+    const start = unique[startEdgeIdx]!;
+    start.used = true;
+    const pts: (readonly [number, number, number])[] = startAtA ? [start.a, start.b] : [start.b, start.a];
+    const chain = [pairOf(start.aKey, start.bKey)];
+    let curKey = startAtA ? start.bKey : start.aKey;
     while (true) {
       const nextList = adj.get(curKey);
       if (!nextList || nextList.length !== 2) break;
-      const nextIdx = nextList.find((idx) => !unique[idx]!.used && unique[idx]!.halfWidth === first.halfWidth);
+      const nextIdx = nextList.find((idx) => !unique[idx]!.used && unique[idx]!.halfWidth === start.halfWidth);
       if (nextIdx === undefined) break;
       const next = unique[nextIdx]!;
       next.used = true;
-      pairs.push(pairOf(next.aKey, next.bKey));
+      chain.push(pairOf(next.aKey, next.bKey));
       if (next.aKey === curKey) {
         pts.push(next.b);
         curKey = next.bKey;
@@ -194,11 +220,12 @@ export function buildCrowdWalkIndex(
         curKey = next.aKey;
       }
     }
-    pushPolyline(pts, first.halfWidth, pairs);
+    pushPolyline(pts, start.halfWidth, chain);
   };
 
   // Trace open chains from junctions (degree != 2) first, then remaining closed loops.
   for (let i = 0; i < unique.length; i++) {
+    if (i && i % 256 === 0) yield;
     const edge = unique[i]!;
     if (edge.used) continue;
     const degA = adj.get(edge.aKey)?.length ?? 0;
@@ -207,17 +234,61 @@ export function buildCrowdWalkIndex(
     else if (degB !== 2) traceFrom(i, false);
   }
   for (let i = 0; i < unique.length; i++) {
+    if (i && i % 256 === 0) yield;
     if (!unique[i]!.used) traceFrom(i, true);
   }
+  return { polylines, totalWeight, pairs };
+}
 
-  return {
-    polylines,
-    totalWeight,
-    outdoorPlaces,
-    groupCycle: groupCycle.length ? groupCycle : DEFAULT_GROUP_CYCLE,
-    ...(groupBands?.length ? { groupBands } : {}),
-    edgePolylines,
-  };
+/**
+ * Indexes a street walk graph into merged polylines and outdoor gathering areas for fast
+ * frustum-culled crowd placement and group-formation containment. Built lazily once per scene.
+ * With `districts`, each district's edges, busy squares and polylines are indexed apart from the rest of the city's
+ * (the "core"), so nothing in one can number, weigh or seed another's.
+ */
+export function buildCrowdWalkIndex(
+  edges: readonly StreetEdge[],
+  outdoorPlaces: readonly CrowdPlaceArea[],
+  groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
+  groupBands?: readonly CrowdGroupBand[],
+  activity: readonly (readonly number[])[] = [],
+  districts: readonly CrowdDistrict[] = [],
+): CrowdWalkIndex {
+  return finishSteps(crowdWalkIndexSteps(edges, outdoorPlaces, groupCycle, groupBands, activity, districts));
+}
+
+export function* crowdWalkIndexSteps(
+  edges: readonly StreetEdge[],
+  outdoorPlaces: readonly CrowdPlaceArea[],
+  groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
+  groupBands?: readonly CrowdGroupBand[],
+  activity: readonly (readonly number[])[] = [],
+  districts: readonly CrowdDistrict[] = [],
+): WorkSteps<CrowdWalkIndex> {
+  const base = { outdoorPlaces, groupCycle: groupCycle.length ? groupCycle : DEFAULT_GROUP_CYCLE, ...(groupBands?.length ? { groupBands } : {}) };
+  if (!districts.length) {
+    const all = yield* traceGroupSteps(edges, activity, 0);
+    return { polylines: all.polylines, totalWeight: all.totalWeight, ...base, edgePolylines: all.pairs };
+  }
+  // The district a ground point stands in (the first whose ring holds it), or -1 for the rest of the city.
+  const within = (x: number, z: number): number => districts.findIndex((d) => insideRing([x, z], d.ring));
+  const edgeGroups: StreetEdge[][] = [[], ...districts.map(() => [])];
+  for (const edge of edges) edgeGroups[1 + within((edge.from[0] + edge.to[0]) / 2, (edge.from[2] + edge.to[2]) / 2)]!.push(edge);
+  const activityGroups: (readonly number[])[][] = [[], ...districts.map(() => [])];
+  for (const point of activity) activityGroups[1 + within(point[0] ?? 0, point[2] ?? 0)]!.push(point);
+  const core = yield* traceGroupSteps(edgeGroups[0]!, activityGroups[0]!, 0);
+  const polylines = [...core.polylines], pairs = new Map(core.pairs);
+  const parts: { readonly id: string; readonly first: number; readonly end: number; readonly weight: number }[] = [];
+  for (let i = 0; i < districts.length; i++) {
+    const d = districts[i]!;
+    const traced = yield* traceGroupSteps(edgeGroups[1 + i]!, activityGroups[1 + i]!, polylines.length, d.id);
+    const first = polylines.length;
+    polylines.push(...traced.polylines);
+    for (const [pair, at] of traced.pairs) pairs.set(pair, at);
+    parts.push({ id: d.id, first, end: polylines.length, weight: traced.totalWeight });
+  }
+  const placeDistrict = outdoorPlaces.map((a) => within(a.x, a.z));
+  return { polylines, totalWeight: core.totalWeight, ...base, edgePolylines: pairs, districts: { coreCount: core.polylines.length, parts, placeDistrict } };
 }
 
 /** Finds the nearest walkable corridor segment around `(x, z)` so group formations stay inside its bounds. */

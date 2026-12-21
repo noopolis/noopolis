@@ -1,11 +1,12 @@
 // Compiles a project's population rules into Simfile 0.2 cohorts, policies, access sets and route planner
 // instruments, and binds each used place's `at` node on the pedestrian navigation graph.
 import {
-  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
-  type PopulationPlace, type Society,
+  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
+  type AnchorSpec, type PopulationPlace, type Society,
 } from "@noopolis/model";
-import { bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
+import { walkingDemand } from "./walking-demand.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
@@ -63,36 +64,6 @@ function nearObserver(x: number, z: number, avoid: readonly (readonly [number, n
   return false;
 }
 
-/** Map-edge rail portals can sit away from the main walk component; snap them to the nearest pedestrian node. */
-function bindPortalWalkNodes(
-  world: LiveWorld,
-  usedPlaces: readonly string[],
-  bakedById: ReadonlyMap<string, BakedPopulationPlace>,
-): void {
-  const nodes = world.navigation && Array.isArray(world.navigation.nodes) ? (world.navigation.nodes as number[][]) : undefined;
-  if (!nodes?.length) return;
-  for (const placeId of usedPlaces) {
-    if (!placeId.startsWith("map-portal-")) continue;
-    const place = world.places?.[placeId];
-    if (!place || place.at !== undefined) continue;
-    const baked = bakedById.get(placeId);
-    const target = baked?.at;
-    if (!target || target.length < 3) continue;
-    let bestIdx: number | undefined;
-    let bestDist = Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const pose = nodes[i];
-      if (!pose || pose.length < 3) continue;
-      const dist = Math.hypot(pose[0]! - target[0]!, pose[2]! - target[2]!);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
-    if (bestIdx !== undefined) place.at = bestIdx;
-  }
-}
-
 function bindPlaceWalkNodes(
   world: LiveWorld,
   session: SessionSettings,
@@ -130,8 +101,11 @@ function bindPlaceWalkNodes(
     let bestDist = Infinity;
     let fallbackNode: number | undefined;
     let fallbackDist = Infinity;
+    // Several actual front doors can lead to the same sidewalk node. Forcing unique nodes
+    // pushes adjacent addresses onto side streets or across the canal.
+    const address = baked && placeId.startsWith("osm-building-");
     for (const nodeIdx of component) {
-      if (used.has(nodeIdx)) continue;
+      if ((session.flowDetail !== "v1" || !address) && used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
       const px = pose[0] ?? 0, py = pose[1] ?? 0, pz = pose[2] ?? 0;
@@ -141,7 +115,7 @@ function bindPlaceWalkNodes(
         fallbackDist = d2;
         fallbackNode = nodeIdx;
       }
-      if (baked && nearObserver(px, pz, avoidObservers)) continue;
+      if (baked && !address && nearObserver(px, pz, avoidObservers)) continue;
       if (d2 < bestDist) {
         bestDist = d2;
         bestNode = nodeIdx;
@@ -238,6 +212,17 @@ function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: Liv
   return { places, aliases };
 }
 
+export const observesPopulation = (preset: string | undefined, map: string | undefined): boolean =>
+  preset === "population/amsterdam-centre" && map === "amsterdam";
+
+// A numbered OSM building belongs to one map. On relocation keep venues that move with the society and let
+// the host choose other addresses by affordance. Project-specific choices are applied after the preset.
+function relocatedAnchor(anchor: AnchorSpec, venues: ReadonlySet<string>): AnchorSpec {
+  if (!anchor.places) return anchor;
+  const places = anchor.places.filter(id => venues.has(id));
+  return { ...anchor, places: places.length ? places : undefined };
+}
+
 /** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
 export function installPopulationCohorts(
   project: Society,
@@ -245,9 +230,18 @@ export function installPopulationCohorts(
   session: SessionSettings,
   getStreets: LiveStreetsReader,
 ): ReadonlyMap<string, string> | undefined {
-  const settings = projectPopulation(project, populations.preset);
-  if (!settings) return;
+  if (!project.population && !project.populationSettings) return;
   const streets = getStreets();
+  const settings = projectPopulation(project, (slug, version) => {
+    const preset = populations.preset(slug, version);
+    if (!preset?.groups || slug !== "amsterdam-centre" || streets?.city.mapCity === "amsterdam") return preset;
+    const venues = new Set([...project.teams, ...(project.outdoorPlaces ?? [])].map(place => place.id));
+    return { ...preset, groups: preset.groups.map(group => ({ ...group,
+      ...(group.home && { home: relocatedAnchor(group.home, venues) }), ...(group.work && { work: relocatedAnchor(group.work, venues) }),
+    })) };
+  });
+  if (!settings) return;
+  if (observesPopulation(project.population, streets?.city.mapCity)) session.flowDetail = "v1";
   const observers = observerPoints(world);
   const baked = bakedPopulationPlaces(
     streets?.city.mapCity,
@@ -258,6 +252,11 @@ export function installPopulationCohorts(
   );
   const { places: bakedById, aliases } = reuseTransitGateways(baked, world, session);
   const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));
+  const leaves = resolvePopulationGroups(settings);
+  const named = new Set(leaves.flatMap(leaf => [...leaf.home?.places ?? [], ...leaf.work?.places ?? []]));
+  const assignedPlaces = baked.length ? societyPlaces(project).filter(p => named.has(p.id) && !outdoorIds.has(p.id)) : [];
+  const addresses = populationAddresses(streets?.city.mapCity, named, project.mapArea);
+  assignedPlaces.push(...addresses);
   const basePlaces: PopulationPlace[] = baked.length
     ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...bakedById.values()]
     : societyPlaces(project);
@@ -279,8 +278,10 @@ export function installPopulationCohorts(
   if (!places.length) return;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
-  const transitNetwork = resolveCityTransit(project);
-  const boards = railBoardPlaces(project.population, settings, transitNetwork);
+  const network = resolveCityTransit(project);
+  const transitNetwork = network && { ...network, lines: network.lines.filter(line => world.services?.[`line-${line.id}`]) };
+  const connections = installRailOriginRoutes(world, mergedPopulationSettings(project.population, settings), transitNetwork);
+  const boards = railBoardPlaces(project.population, settings, transitNetwork, connections);
   for (const board of boards) {
     const portal = board.origin.portal;
     const kind = `portal-${portal}`;
@@ -297,7 +298,7 @@ export function installPopulationCohorts(
   const compiled = compilePopulation({
     settings,
     places,
-    railBoardPlaces: boards,
+    railBoardPlaces: boards, assignedPlaces,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
     startMinute: session.startMinute,
@@ -305,13 +306,28 @@ export function installPopulationCohorts(
     staggerWakeMinutes: 20,
   });
   if (!compiled.memberCount) return;
+  for (const address of addresses) bakedById.set(address.id, address);
+  if (session.flowDetail) {
+    const ids = leaves.map(leaf => leaf.id).sort((a, b) => b.length - a.length);
+    session.populationDay = {
+      seed: settings.seed ?? world.clock.seed ?? project.id,
+      roles: Object.fromEntries(Object.keys(compiled.cohorts).map(group => [group, ids.find(id => group === id || group.startsWith(id + "-")) ?? group])),
+      purposes: Object.fromEntries(leaves.filter(leaf => leaf.work).map(leaf => [leaf.id, leaf.work!.affordance])),
+      uses: Object.fromEntries([...places, ...assignedPlaces].map(p => [p.id, p.use ?? p.kind ?? "place"])),
+      offset: 0,
+    };
+  }
 
   const teamNames = new Map(project.teams.map((t) => [t.id, t.name]));
   const outdoorNames = new Map((project.outdoorPlaces ?? []).map((p) => [p.id, p.name]));
   world.places ??= {};
   for (const board of boards) {
     const id = `map-portal-${board.origin.portal}`;
-    world.places[id] ??= { label: board.origin.portal };
+    const place = world.places[id] ??= { label: board.origin.portal };
+    // This is the end of a train ride outside the city. Keep its exact position
+    // without connecting it to a sidewalk that lets commuters walk off the map.
+    if (place.at === undefined && world.navigation)
+      place.at = world.navigation.nodes.push([...board.at, 0]) - 1;
   }
   for (const placeId of compiled.usedPlaces) {
     if (!world.places[placeId]) {
@@ -329,7 +345,6 @@ export function installPopulationCohorts(
     ...transitEndpointPlaces(world),
   ])].sort();
   bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers);
-  bindPortalWalkNodes(world, bindPlaces, bakedById);
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };
@@ -337,15 +352,24 @@ export function installPopulationCohorts(
   if (Object.keys(compiled.policies).length) world.policies = { ...world.policies, ...compiled.policies };
   world.cohorts = { ...world.cohorts, ...compiled.cohorts };
   if (compiled.crowdGroups?.length) session.crowdGroups = compiled.crowdGroups;
+  // Where City TV reaches the crowd: the homes its cohorts start from, never a transit gateway or parking they enter by.
+  const homes = new Set([...places, ...assignedPlaces].filter((p) => p.isHome).map((p) => p.id));
+  const crowdHomes = [...new Set(Object.values(compiled.cohorts).flatMap((c) => {
+    const home = c.anchors?.["home"] ?? [];
+    return Array.isArray(home) ? home : Object.keys(home);
+  }))].filter((id) => homes.has(id)).sort();
+  if (crowdHomes.length) session.crowdHomes = crowdHomes;
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;
+    if (session.populationDay && settings.walkingDay) {
+      world.navigation["flow_demand"] = walkingDemand(settings.walkingDay, world.navigation, session.populationDay.roles, compiled.memberCount);
+    }
     if (compiled.outings.length && world.navigation.flow_groups) world.navigation.outings = compiled.outings;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {
       world.navigation.detail_radius = round3(spacing * 3);
     }
   }
-  installRailOriginRoutes(world, mergedPopulationSettings(project.population, settings), transitNetwork);
   return aliases;
 }

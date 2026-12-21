@@ -9,10 +9,12 @@ import { partsIn } from "./footprint-parts.ts";
 import type { FloorWalls } from "./footprint-walls.ts";
 import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
 import type { PlaceFrame } from "./place-frame.ts";
+import { tint } from "./furniture-detail.ts";
 
-// Room types laid in wide planks.
-const PLANKED = new Set(["living", "bedroom", "attic"]);
-const TILE = .5, PLANK = .42, SEAM = .025, LEAF = "#6f4b33", HATCH = "#2f4a3a";
+// Room types laid in planks, and those laid in tiles (as are the rooms asking for a kitchen's set).
+const PLANKED = new Set(["living", "apartment", "bedroom", "attic"]), TILED = new Set(["kitchen", "bath", "wc"]);
+const KITCHENS = new Set(["diner", "galley", "souterrain"]);
+const TILE = .5, PLANK = .42, BOARD = 1.25, FLOOR_TILE = .33, SEAM = .025, LEAF = "#6f4b33", HATCH = "#2f4a3a";
 
 /** The hall paved as a chequerboard of the finish's two stones, square by square inside the footprint. */
 export function chequerHall(m: MeshSink, frame: PlaceFrame, [light, dark]: readonly [string, string], y: number): void {
@@ -25,9 +27,39 @@ export function chequerHall(m: MeshSink, frame: PlaceFrame, [light, dark]: reado
   }
 }
 
-/** Seams of wide planks running along the plan's length across a room's clear rectangle, for a planked room. */
+/** A room's floor up close: wide planks for a planked room, their seams along the plan's length, the boards' ends
+ * staggered row by row and every other board a shade apart; tiles and their grout for a kitchen, bath or WC. */
 export function plankSeams(m: MeshSink, room: PlanRoom, rect: Rect, k: number, y: number, finish: InteriorFinish | undefined): void {
-  if (finish?.planks && PLANKED.has(room.type ?? "")) seams(m, rect, k, y, finish.planks);
+  const type = room.type ?? "", floor = finish?.floors?.[type];
+  if (TILED.has(type) || KITCHENS.has(room.set ?? "")) { grout(m, rect, k, y, floor ? tint(floor, .82) : "#b9b2a4"); return; }
+  if (!finish?.planks || !PLANKED.has(type)) return;
+  if (floor) boards(m, rect, k, y - .001 * k, tint(floor, .92));
+  seams(m, rect, k, y, finish.planks);
+  ends(m, rect, k, y, finish.planks);
+}
+
+// Every other row of boards a shade darker, as real planks never match.
+function boards(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, shade: string): void {
+  const step = PLANK * k;
+  for (let z = n + step, row = 1; z < f - 1e-6; z += step, row++)
+    if (row % 2) m.face([[l, y, z], [r, y, z], [r, y, Math.min(f, z + step)], [l, y, Math.min(f, z + step)]], shade);
+}
+
+// The boards' butt ends, staggered row by row.
+function ends(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, seam: string): void {
+  const step = PLANK * k, length = BOARD * k, half = SEAM * k / 2;
+  for (let z = n, row = 0; z < f - step / 2; z += step, row++) {
+    const z1 = Math.min(f, z + step);
+    for (let x = l + length * ((row * .38) % 1); x < r - .05 * k; x += length)
+      if (x > l + .05 * k) m.face([[x - half, y, z], [x + half, y, z], [x + half, y, z1], [x - half, y, z1]], seam);
+  }
+}
+
+// Floor tiles' grout lines both ways across a room.
+function grout(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, line: string): void {
+  const step = FLOOR_TILE * k, half = .008 * k;
+  for (let x = l + step; x < r - step / 3; x += step) m.face([[x - half, y, n], [x + half, y, n], [x + half, y, f], [x - half, y, f]], line);
+  for (let z = n + step; z < f - step / 3; z += step) m.face([[l, y, z - half], [r, y, z - half], [r, y, z + half], [l, y, z + half]], line);
 }
 
 /** The hall of an upper floor in boards: its floor and their seams, inside the footprint. */

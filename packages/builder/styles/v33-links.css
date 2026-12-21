@@ -1,0 +1,93 @@
+/* V33 Linked simulations sheet (Design-Board v33 buildbridge, buildbridgedone): the route chips, segmented choices,
+   locked separation switches, the update card and the active link's rows, inside the Systems panel frame. */
+.v33-link-sheet .v33-sys-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.v33-link-route {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md); background: var(--v33-well); font-size: var(--text-label); font-weight: var(--weight-strong);
+}
+.v33-link-route > :is(span, select) { min-width: 0; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v33-link-route > :last-child { margin-left: auto; }
+.v33-link-route > i { flex: none; margin-inline: auto; color: var(--v33-muted, var(--ink-muted)); font-style: normal; }
+.v33-link-route > select { min-height: 28px; border: 1px solid var(--v33-line); color: inherit; font: inherit; cursor: pointer; }
+.v33-link-field { display: grid; gap: var(--space-2); min-width: 0; }
+.v33-link-field > small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); color: var(--v33-ink, var(--ink-strong)); font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-link-field > small > span { color: var(--v33-muted, var(--ink-muted)); font-weight: var(--weight-medium); }
+.v33-link-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-link-segment { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-well); }
+.v33-link-segment button {
+  flex: 1; min-width: 0; min-height: 40px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; font-size: var(--text-label); font-weight: var(--weight-medium);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.v33-link-segment button[aria-pressed="true"] { background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); font-weight: var(--weight-strong); }
+.v33-link-segment button:disabled { cursor: default; color: var(--v33-muted, var(--ink-muted)); }
+.v33-link-toggle, .v33-link-row {
+  display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md); background: var(--soft);
+}
+.v33-link-toggle > span, .v33-link-row > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v33-link-toggle b, .v33-link-row b { font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-link-toggle input { width: 36px; height: 20px; flex: none; margin: 0; accent-color: var(--v33-accent); }
+.v33-link-row > .icon, .v33-link-status > .icon { width: 16px; height: 16px; flex: none; color: var(--v33-tile-green-ink); }
+.v33-link-update {
+  display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md); background: var(--v33-well);
+}
+.v33-link-update > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.v33-link-update em { color: var(--v33-accent); font-size: var(--text-sm); font-style: normal; font-weight: var(--weight-strong); text-transform: uppercase; }
+.v33-link-update b { font-size: var(--text-label); font-weight: var(--weight-strong); }
+.v33-link-update > strong { flex: none; font-size: var(--text-sheet); font-weight: var(--weight-strong); }
+.v33-link-status {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-tile-green-ink);
+  border-radius: var(--radius-md); background: var(--v33-tile-green-bg); font-size: var(--text-label); font-weight: var(--weight-strong);
+}
+.v33-link-status > span, .v33-link-update :is(em, small, b) { min-width: 0; overflow-wrap: anywhere; }
+.v33-link-status[data-link-state="paused"] { border-color: var(--v33-line); background: var(--soft); }
+.v33-link-status[data-link-state="paused"] > .icon { color: var(--v33-muted, var(--ink-muted)); }
+.v33-link-problem { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--error-line); border-radius: var(--radius-md); background: var(--error-surface); font-size: var(--text-label); }
+.v33-link-empty { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }
+/* The sheet's actions stay in reach while its body scrolls, as on the board's phone sheet. */
+.v33-link-sheet footer {
+  position: sticky; bottom: calc(-1 * var(--space-4)); display: flex; flex-direction: row-reverse; gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4) var(--space-4); background: var(--v33-sheet, var(--surface-panel));
+}
+.v33-link-sheet footer > button { flex: 1; }
+.v33-link-sheet footer[data-end] > button { flex: none; padding-inline: var(--space-4); }
+.v33-link-activate {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; border: 0;
+  border-radius: var(--radius-md); background: var(--v33-cta-bg); color: var(--v33-cta-ink); font: inherit;
+  font-size: var(--text-md); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-link-activate:disabled { cursor: default; opacity: .6; }
+.v33-link-activate .icon { width: 16px; height: 16px; }
+
+/* V33 Linked worlds panel (Design-Board v33 bridge): the three steps between sender and receiver, and the note. */
+.v33-bridge-steps { display: flex; align-items: center; gap: var(--space-2); }
+.v33-bridge-steps > .icon { width: 14px; height: 14px; flex: none; color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-step {
+  flex: 1; min-width: 0; min-height: 59px; display: grid; place-items: center; gap: 2px; padding: var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); color: inherit;
+  font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer;
+}
+.v33-bridge-step:hover:not(:disabled) { background: var(--soft-hover); }
+.v33-bridge-step:disabled { cursor: default; color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-step .icon { width: 18px; height: 18px; color: var(--v33-accent); }
+.v33-bridge-step:disabled .icon { color: var(--v33-muted, var(--ink-muted)); }
+.v33-bridge-note { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }
+
+/* The paired choices stack when two would not fit side by side. */
+@media (max-width: 360px) {
+  .v33-link-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A world pane too narrow for the tools and the sheet side by side (Split on tablets) opens the sheet under the tools
+   row (Find, Build and Measure, or the Building bar, however many rows it wraps to), so each stays in reach. Phones keep it above the bar. The
+   space under the row holds one panel: a tool opened from the row takes it while the sheet waits, and in build mode the
+   sheet, a step of Build, takes it over the Build tiles. */
+@media (min-width: 701px) {
+  @container (max-width: 819px) {
+    .v33-link-sheet { --link-under-tools: calc(var(--link-tools-bottom, calc(var(--w33-edge, 16px) + 54px)) + var(--space-2)); top: var(--link-under-tools); max-height: calc(100% - 104px - var(--link-under-tools) + var(--w33-edge, 16px)); }
+    .map-panel:has(.v33-tool-dock):not(:has(.v33-building-bar)) .v33-link-sheet { visibility: hidden; }
+    .map-panel:has(.v33-building-bar):has(.v33-link-sheet) .v33-tool-dock { visibility: hidden; }
+  }
+}

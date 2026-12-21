@@ -1,10 +1,11 @@
 import type { Society } from "@noopolis/model";
 import { nativeWorld } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
-import { citySurfaceIndex } from "./city-surfaces.ts";
+import { citySurfaceIndexInSteps } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";
-import type { SeatedFloor, WalkPassage } from "./indoor-walk.ts";
+import type { GuestPlace, SeatedFloor, WalkPassage } from "./indoor-walk.ts";
+import { CHAIR_OUT, TABLE_RADIUS } from "./plan-furnish-cafe.ts";
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { Point3 } from "./street-turns.ts";
 import { moveAgents, walkRules } from "./street-walk-routes.ts";
@@ -20,10 +21,13 @@ export interface VisitorArea<S extends object> {
   extra?(): Iterable<S>;
   // The heavy part of points() in steps, run before the first frame so booking guests stays short.
   ready?(): WorkSteps<void>;
+  // Whether ready() has run, so points() is cheap.
+  isReady?(): boolean;
   outside?(id: string): S | undefined;
 }
-// A standing place in a furnished room and the walk from the door to it.
-export interface RoomSpot { at: Point3; guestPath: Point3[] }
+// A standing place in a furnished room and the walk from the door to it; at a venue's guest place, the way the guest
+// faces and whether they sit there, and at a table the walk to where one who serves it stands.
+export interface RoomSpot { at: Point3; guestPath: Point3[]; heading?: number; sits?: true; servePath?: Point3[] }
 // A standing place off the public footway.
 export interface OutsideSpot { at: Point3; parkPath: StreetEdge[]; outside: true }
 // A city with stops, parks and footways to stand beside.
@@ -169,6 +173,25 @@ export function outsideVisitorSpaces(city: VisitorCity): (door: Point3, entrance
 // regular pentagon angles from the back of the table toward the door so earlier
 // visitors never block deeper lanes and any 2..5 members stay over 60 deg apart.
 const councilArc = [0, -2, 2, -4, 4];
+// How far from the middle of a guest's lane the furniture stays where the room allows, in metres: a runner carrying a
+// tray walks it without brushing a chair (an aisle of 84 cm).
+const TRAY_REACH = .42;
+// The top of the floor a landmark lays over its slab (a nave's flags, the Sphere's terrazzo), in world units: it is
+// walked on, not stood in the way of, at any interior scale.
+const RAISED_FLOOR = .136;
+
+// Where one who serves a seated guest stands: the tray lane's node at the open side of the table before the guest
+// (clear of its top, within a lane step), the one nearest the door, so a runner comes and goes by the room's side.
+function servingNode(wide: readonly GridNode[], guest: GuestPlace, sy: number): GridNode | undefined {
+  const h = guest.heading, mx = guest.at[0] + Math.cos(h) * CHAIR_OUT * sy, mz = guest.at[2] + Math.sin(h) * CHAIR_OUT * sy;
+  const reach = (TABLE_RADIUS + TRAY_REACH + .3) * sy, gap = (node: GridNode): number => Math.hypot(node.at[0] - mx, node.at[2] - mz);
+  let best: GridNode | undefined;
+  for (const node of wide) {
+    if (gap(node) > reach) continue;
+    if (!best || node.depth < best.depth || (node.depth === best.depth && gap(node) < gap(best))) best = node;
+  }
+  return best;
+}
 
 function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
   sy: number, entry: Point3): GridNode | undefined {
@@ -205,48 +228,88 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       Math.min(...limits.map(b => b[2])), Math.max(...limits.map(b => b[3]))];
     const faces = yield* geometry();
     yield;
-    return prepared ??= { surface: citySurfaceIndex(bounds, faces), exits: seatExitLanes(floor) };
+    const surface = yield* citySurfaceIndexInSteps(bounds, faces);
+    return prepared ??= { surface, exits: seatExitLanes(floor) };
   }
   function prepare(passage: WalkPassage): RoomSpot[] {
     const { surface, exits } = finishSteps(surfaceSteps());
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
-    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
-    const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
+    const unit = (passage.guests?.[0]?.unit ?? 1) * sy;
+    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * unit, radius = .23 * unit, kerb = Math.max(.23 * sy, RAISED_FLOOR + .01);
+    const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * unit)];
     const seatR2 = (.7 * sy) ** 2;
     const gap2 = (ax: number, az: number, bx: number, bz: number): number => {
       const dx = ax - bx, dz = az - bz;
       return dx * dx + dz * dz;
     };
-    function clear(at: Point3): boolean {
+    // A spot a body of `reach` (from its middle) stands on clear of the walls, the staff and the furniture.
+    function clear(at: Point3, reach: number): boolean {
       const [x, , z] = at;
-      if (x < left + radius || x > right - radius || z < back + radius || z > front - radius) return false;
+      if (x < left + reach || x > right - reach || z < back + reach || z > front - reach) return false;
       for (let i = 0; i < seats.length; i++) {
         const s = seats[i]!.at;
         if (gap2(s[0], s[2], x, z) < seatR2) return false;
       }
-      for (const dx of [-radius, 0, radius]) for (const dz of [-radius, 0, radius]) {
-        const y = surface.sample(x + dx, z + dz, false, base + 1.5 * sy);
-        if (y < base - .08 * sy || y > base + .23 * sy) return false;
+      // Anything up to a storey high stands in the way: ovens, wardrobes and shelving as much as tables.
+      const offsets = reach > radius ? [-reach, -reach / 2, 0, reach / 2, reach] : [-reach, 0, reach];
+      for (const dx of offsets) for (const dz of offsets) {
+        const y = surface.sample(x + dx, z + dz, false, base + 2.2 * sy);
+        if (y < base - .08 * sy || y > base + kerb) return false;
       }
       return true;
     }
     const cellKey = (x: number, z: number): number => ((x + 0x4000) * 0x8000) + (z + 0x4000);
-    const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
-    const queue: GridNode[] = [root], seen = new Set<number>([cellKey(0, 0)]);
-    const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
-    for (const node of queue) {
-      for (const [dx, dz] of moves) {
-        const x = node.x + dx, z = node.z + dz, key = cellKey(x, z);
-        if (z < 0 || seen.has(key)) continue;
-        const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
-        if (!clear(at)) { seen.add(key); continue; }
-        const half: Point3 = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
-        if (!clear(half)) continue;
-        seen.add(key);
-        node.branches++;
-        queue.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
+    // The lanes from the door a body of `reach` walks, as a tree of grid nodes in the order they are reached.
+    const lanes = (reach: number): GridNode[] => {
+      const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
+      const found: GridNode[] = [root], seen = new Set<number>([cellKey(0, 0)]);
+      const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+      for (const node of found) {
+        for (const [dx, dz] of moves) {
+          const x = node.x + dx, z = node.z + dz, key = cellKey(x, z);
+          if (z < 0 || seen.has(key)) continue;
+          const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
+          if (!clear(at, reach)) { seen.add(key); continue; }
+          const half: Point3 = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
+          if (!clear(half, reach)) continue;
+          seen.add(key);
+          node.branches++;
+          found.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
+        }
       }
-    }
+      return found;
+    };
+    const queue = lanes(radius);
+    // The walk from the door to a node, along the lanes, its straight runs merged.
+    const lane = (node: GridNode): Point3[] => {
+      const path: Point3[] = [];
+      for (let n: GridNode | undefined = node; n; n = n.prev) path.push(n.at);
+      const waypoints: Point3[] = [passage.door];
+      for (const p of path.reverse()) {
+        const a = waypoints.at(-2), b = waypoints.at(-1);
+        if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
+        waypoints.push(p);
+      }
+      return waypoints;
+    };
+    // A venue lays out where its guests go: each is reached from the lane node nearest it, along a lane as wide as
+    // one who serves with a tray needs where the room leaves one, else along the narrow lane a guest squeezes down.
+    let wide: GridNode[] | undefined;
+    if (passage.guests?.length) return passage.guests.flatMap((guest): RoomSpot[] => {
+      let best: GridNode | undefined;
+      for (const nodes of [wide ??= lanes(TRAY_REACH * unit), queue]) {
+        let gap = (1.1 * sy) ** 2;
+        for (const node of nodes) {
+          const d = gap2(node.at[0], node.at[2], guest.at[0], guest.at[2]);
+          if (d < gap) { gap = d; best = node; }
+        }
+        if (best) break;
+      }
+      if (!best) return [];
+      const serve = guest.seated ? servingNode(wide, guest, unit) : undefined;
+      return [{ at: guest.at, guestPath: [...lane(best), [guest.at[0], base, guest.at[2]]], heading: guest.heading,
+        ...(guest.seated && { sits: true as const }), ...(serve && { servePath: lane(serve) }) }];
+    });
     const spots: RoomSpot[] = [];
     const clearance = .8 * sy, clearance2 = clearance * clearance, invClear = 1 / clearance;
     const laneGrid = new Map<number, Point3[]>(), spotGrid = new Map<number, Point3[]>();
@@ -278,20 +341,10 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         const t = Math.max(0, Math.min(1, ((node.at[0] - a[0]) * dx + (node.at[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
         if (gap2(node.at[0], node.at[2], a[0] + t * dx, a[2] + t * dz) < clearance2) return;
       }
-      const path: Point3[] = [];
-      for (let n: GridNode | undefined = node; n; n = n.prev) {
-        if (nearGrid(spotGrid, n.at)) return;
-        path.push(n.at);
-      }
-      for (let i = 1; i < path.length; i++) addToGrid(laneGrid, path[i]!);
-      const waypoints: Point3[] = [passage.door];
-      for (const p of path.reverse()) {
-        const a = waypoints.at(-2), b = waypoints.at(-1);
-        if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
-        waypoints.push(p);
-      }
+      for (let n: GridNode | undefined = node; n; n = n.prev) if (nearGrid(spotGrid, n.at)) return;
+      for (let n = node.prev; n; n = n.prev) addToGrid(laneGrid, n.at);
       addToGrid(spotGrid, node.at);
-      spots.push({ at: node.at, guestPath: waypoints });
+      spots.push({ at: node.at, guestPath: lane(node) });
     };
     if (passage.gather) {
       const [gx, gz, r] = passage.gather;
@@ -307,13 +360,28 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
     }
     return spots;
   }
+  const laid = new Map<WalkPassage, RoomSpot[]>();
+  const spotsOf = (passage: WalkPassage): RoomSpot[] => {
+    let spots = laid.get(passage);
+    if (!spots) laid.set(passage, spots = prepare(passage));
+    return spots;
+  };
+  // A guest takes a free seat on the floor (a cafe's tables beyond its counter) before standing at a counter or a bar.
+  const seatsFirst = (passage: WalkPassage): RoomSpot[] => {
+    const own = spotsOf(passage);
+    if (!passage.guests?.length) return own;
+    const elsewhere = passages.filter((other) => other !== passage && !other.staffOnly && other.guests?.some((guest) => guest.seated));
+    return [...own.filter((spot) => spot.sits), ...elsewhere.flatMap((other) => spotsOf(other).filter((spot) => spot.sits)),
+      ...own.filter((spot) => !spot.sits)];
+  };
   function room(passage: WalkPassage): VisitorArea<RoomSpot> {
     let area = rooms.get(passage);
     if (!area) {
       let points: RoomSpot[] | undefined;
-      area = { scope: floor, points: () => points ??= prepare(passage),
-        *extra() { for (const other of passages) if (other !== passage) yield* room(other).points(); },
-        *ready() { yield* surfaceSteps(); } };
+      area = { scope: floor, points: () => points ??= seatsFirst(passage),
+        // A full room offers the floor's other rooms, never a back room only staff use.
+        *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* spotsOf(other); },
+        *ready() { yield* surfaceSteps(); }, isReady: () => prepared !== undefined };
       rooms.set(passage, area);
     }
     return area;

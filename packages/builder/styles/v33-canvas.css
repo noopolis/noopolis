@@ -1,0 +1,329 @@
+/* V33 Slice 4: the Team graph canvas, its Add palette and the Split view on the same surfaces as the World view:
+   panel fills, hairline borders, selected fill and ring, docked sheet. Nodes, wires and group colours stay as they
+   are, so a group reads the same in every view. Tokens only. */
+
+/* Floating canvas controls wear the world tools bar's panel. */
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) {
+  gap: 2px; padding: var(--space-1); border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--v33-panel); box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow); backdrop-filter: var(--glass-blur);
+}
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) .icon-btn {
+  width: 32px; height: 32px; padding: 7px; border-radius: var(--radius-sm); color: var(--ink-strong);
+}
+.editor-deck [data-pane="canvas"] :is(.stage-tools, .canvas-tools) .icon-btn:hover { background: var(--soft); }
+.editor-deck [data-pane="canvas"] .stage-tools .on { background: var(--v33-selected); color: var(--ink-strong); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.editor-deck [data-pane="canvas"] .stage-tools i { background: var(--v33-line); }
+.editor-deck [data-pane="canvas"] .canvas-tools [data-zoom] {
+  min-width: 48px; height: 32px; border-radius: var(--radius-sm); color: var(--ink-strong); font-size: var(--text-sm); font-weight: var(--weight-strong);
+}
+.editor-deck [data-pane="canvas"] .canvas-tools [data-zoom]:hover { background: var(--soft); }
+.editor-deck [data-pane="canvas"] .gesture-hint {
+  padding: var(--space-1) var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-pill);
+  background: var(--v33-panel); color: var(--text-muted); font-size: var(--text-sm); backdrop-filter: var(--glass-blur);
+}
+.editor-deck [data-pane="canvas"] .gesture-hint i { background: var(--text-muted); }
+
+/* The opened group's header and the agents strip are the world's top and bottom chrome. */
+.editor-deck [data-pane="canvas"] > .map-title { background: var(--v33-header); border-bottom: 1px solid var(--v33-line); }
+.editor-deck [data-pane="canvas"] > .map-title .canvas-heading { color: var(--ink-strong); }
+.editor-deck [data-pane="canvas"] > .map-title p { color: var(--text-muted); }
+.editor-deck [data-pane="canvas"] > .cast-strip { background: var(--v33-header); border-top: 1px solid var(--v33-line); }
+.editor-deck [data-pane="canvas"] > .cast-strip .cast-caption small { background: var(--v33-raised); color: var(--ink-strong); }
+.editor-deck [data-pane="canvas"] > .cast-strip .cast-btn:hover { box-shadow: 0 0 0 2px var(--v33-selected-ring); }
+
+/* Split: one seam in the V33 line colour with the accent on the joint, so both panes read as one app. */
+.editor-deck[data-view="split"] [data-pane="canvas"] { border-left: 1px solid var(--v33-line); box-shadow: inset 1px 0 var(--v33-highlight-top); }
+.editor-deck[data-view="split"] [data-pane="canvas"] > .map-title { box-shadow: inset 2px 0 var(--v33-attach-border); }
+@media (max-width: 715px) {
+  .editor-deck[data-view="split"] [data-pane="canvas"] { border-left: 0; border-top: 1px solid var(--v33-line); box-shadow: none; }
+}
+
+/* The Add palette docks as a V33 sheet. */
+.shell .inspector.component-palette {
+  border: 1px solid var(--v33-line); border-radius: var(--radius-lg); background: var(--v33-sheet);
+  box-shadow: var(--v33-shadow); backdrop-filter: var(--glass-blur);
+}
+.component-palette .palette-head { border-bottom: 1px solid var(--v33-line); background: transparent; }
+.component-palette .palette-body { border-top-color: var(--v33-line); }
+.component-palette .ds-rail { border-right-color: var(--v33-line); }
+.component-palette .ds-rail button.current { color: var(--ink-strong); background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.component-palette .palette-search { border-color: var(--v33-line); background: var(--v33-well); }
+.component-palette .palette-search:focus-within { border-color: var(--v33-attach-border); }
+.component-palette .palette-target .ui-dropdown-trigger { border-color: var(--v33-line); background: var(--v33-raised); }
+.component-palette .palette-kinds { background: var(--v33-sheet); }
+.component-palette .palette-kinds button[aria-pressed="true"] { color: var(--ink-strong); background: var(--v33-selected); box-shadow: inset 0 0 0 1px var(--v33-selected-ring); }
+.component-palette .palette-entry { border: 1px solid transparent; border-radius: var(--radius-md); }
+.component-palette .palette-entry:hover, .component-palette .palette-entry:focus-visible { border-color: var(--v33-line); background: var(--soft-hover); }
+.component-palette .palette-entry .dock-card-art { border-radius: var(--radius-sm); }
+.component-palette .palette-entry.icon-art .dock-card-art { background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); }
+
+/* A group's kind label keeps its group colour at full strength, so it reads at WCAG AA on light group fills too. */
+.editor-deck [data-pane="canvas"] .group-title small { opacity: 1; }
+
+/* V33 Team graph overview at the society root (workbench/editor/TeamOverview.tsx): featured places, the society hub
+   and its first household on a dotted field, tied by curves. The sizes follow the Design Board per pane: wide (desktop
+   Team graph), mid (desktop Split), narrow (tablet Split), tall (tablet portrait Team graph), tall narrow (its Split)
+   and phone. Touch screens keep the wide sizes with a shorter rhythm and 44 px controls. */
+.editor-deck [data-pane="canvas"]:has(> .v33-graph), .editor-deck [data-pane="canvas"]:has(> .graph-dock) { position: relative; overflow: hidden; }
+.shell[data-page="map"] .editor-deck [data-pane="canvas"]:has(> .cast-strip) > .graph-dock .live-mount { bottom: calc(var(--w33-edge) + 43px); }
+/* With the world hidden the playback dock docks over the graph; its host wears the world pane's hook (EditorSurface). */
+.graph-dock { display: contents; }
+/* The world tools join the Team graph overview only; the full group editor keeps its own tools and title row. */
+.editor-deck [data-pane="canvas"]:not(:has(> .v33-graph)) > .v33-tools-host { display: none; }
+.v33-graph { position: absolute; inset: 0; overflow: hidden; container-type: size; --g-sheet-w: 422px; --g-sheet-edge: 17px; }
+/* The graph's own area: it gives way to the side sheet, so the graph sizes to what is left. */
+.v33g-area { position: absolute; inset: 0; container-type: size; }
+.v33-graph[data-sheet-kind] > .v33g-area { right: calc(var(--g-sheet-w) + var(--g-sheet-edge) + 1px); }
+.v33g-body {
+  --g-top: 127px; --g-card-w: 256px; --g-card-h: 138px; --g-card-gap: 64px; --g-art: 72px;
+  --g-hub-gap: 80px; --g-hub-w: 232px; --g-hub-h: 65px; --g-home-gap: 53px; --g-home-w: 720px; --g-head-w: 320px; --g-head-h: 48px;
+  --g-members-top: 93px; --g-member-w: 208px; --g-member-h: 66px; --g-member-gap: 23px; --g-tool-h: 36px; --g-bottom: 95px;
+  position: absolute; inset: 0;
+  background: radial-gradient(circle, var(--v33-line) 1px, transparent 1.5px) 0 0 / 24px 24px, var(--canvas-bg, var(--surface-base));
+}
+.v33g-scroll { position: absolute; inset: 0; display: flex; justify-content: center; padding-top: var(--g-top); }
+.v33g-stage {
+  position: relative; display: flex; flex-direction: column; align-items: center; height: max-content;
+  transform: scale(var(--v33g-scale, 1)); transform-origin: top center;
+}
+.v33g-ties { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.v33g-ties path { fill: none; stroke: var(--v33-tile-green-ink); stroke-width: 1.5; opacity: 0.8; }
+.v33g-ties path[data-tone="home"] { stroke: var(--group-gold); }
+.v33g-port {
+  position: absolute; left: 50%; width: 8px; height: 8px; margin-left: -4px; border: 1.5px solid var(--v33-tile-green-ink);
+  border-radius: 50%; background: var(--v33-well); z-index: 2; pointer-events: none;
+}
+.v33g-places { display: flex; gap: var(--g-card-gap); }
+.v33g-place {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: var(--g-card-w); height: var(--g-card-h);
+  padding: 0; overflow: visible; border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-panel);
+  color: var(--v33-ink); text-align: center;
+}
+.v33g-place .v33g-port { bottom: -4px; }
+.v33g-art {
+  display: block; align-self: stretch; height: var(--g-art); flex: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-bottom: 1px solid var(--v33-line); background: var(--v33-raised) url("../src/assets/build-third.webp") 50% 40% / cover no-repeat;
+}
+.v33g-art[data-art="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); background-position: 50% 52%; }
+.v33g-art[data-art="hall"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33g-place-text { display: grid; flex: 1; align-content: center; gap: 2px; padding: 0 var(--space-2) 4px; line-height: 1.35; }
+.v33g-place-text b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33g-place-text b svg { width: 16px; height: 16px; flex: none; color: var(--v33-tile-green-ink); }
+.v33g-place-text small, .v33g-hub small, .v33g-member small { color: var(--v33-muted); font-size: var(--text-label); }
+.v33g-hub { position: relative; width: var(--g-hub-w); height: var(--g-hub-h); margin-top: var(--g-hub-gap); }
+.v33g-hub [data-tie="hub-in"] { top: -4px; }
+.v33g-hub [data-tie="hub-out"] { bottom: -4px; border-color: var(--group-gold); }
+.v33g-hub-main {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; height: 100%; padding: 0 48px 0 var(--space-4);
+  border: 1px solid var(--v33-system-line); border-radius: var(--radius-sm); background: var(--v33-join);
+  box-shadow: 0 0 0 1px var(--v33-system-node-ring); color: var(--v33-ink); text-align: left;
+}
+.v33g-hub-main svg { width: 22px; height: 22px; flex: none; }
+.v33g-hub-main span, .v33g-member span { display: grid; gap: 2px; }
+.v33g-hub-main b { font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33g-hub-open {
+  position: absolute; top: 50%; right: var(--space-2); width: 32px; height: 32px; margin-top: -16px; padding: 8px;
+  border: 0; border-radius: var(--radius-xs); background: none; color: var(--v33-ink);
+}
+.v33g-hub-open svg { width: 16px; height: 16px; }
+.v33g-home {
+  position: relative; display: flex; flex-direction: column; align-items: center; width: var(--g-home-w); margin-top: var(--g-home-gap);
+  padding-bottom: 17px; border: 1px solid var(--group-gold-border); border-radius: var(--radius-md); background: var(--group-gold-fill);
+}
+.v33g-home .v33g-port { border-color: var(--group-gold); }
+.v33g-home [data-tie="home-in"] { top: -4px; }
+.v33g-home .v33g-fork { top: calc(var(--g-head-h) - 3px); }
+/* The head is one row the width of the board's: the name fills it and View members sits over its end, two buttons. */
+.v33g-home-head { --g-open-w: 125px; position: relative; display: flex; align-items: stretch; width: var(--g-head-w); height: var(--g-head-h); }
+.v33g-home-name, .v33g-home-open {
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
+  background: none; white-space: nowrap;
+}
+.v33g-home-name {
+  flex: 1; min-width: 0; overflow: hidden; justify-content: center; padding-right: calc(var(--g-open-w) - var(--space-2)); color: var(--group-gold); font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+.v33g-home-open { position: absolute; top: 0; right: 0; bottom: 0; width: var(--g-open-w); z-index: 1; }
+.v33g-home-name svg { width: 18px; height: 18px; }
+.v33g-home-open { gap: 10px; color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.v33g-home-open svg { width: 14px; height: 14px; }
+.v33g-home-name.chosen { box-shadow: inset 0 0 0 2px var(--v33-selected-ring); }
+.v33g-home-head:has(> .chosen) { width: calc(var(--g-head-w) - 22px); }
+.v33g-members { display: flex; gap: var(--g-member-gap); margin-top: calc(var(--g-members-top) - var(--g-head-h)); }
+.v33g-member {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
+  width: var(--g-member-w); height: var(--g-member-h); padding: 0 var(--space-1); border: 1px solid var(--v33-line); border-radius: var(--radius-sm);
+  background: var(--v33-panel); color: var(--v33-ink); text-align: center;
+}
+.v33g-member span { gap: 0; }
+.v33g-member [data-tie="member"] { top: -4px; }
+.v33g-member .avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; }
+.v33g-member b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+:is(.v33g-place, .v33g-member, .v33g-hub-main, .v33g-hub-open, .v33g-home-name, .v33g-home-open):hover { background-color: var(--soft-hover); }
+:is(.v33g-place, .v33g-member, .v33g-hub-main).chosen { border-color: var(--v33-system-line); background-color: var(--v33-selected); box-shadow: 0 0 0 2px var(--v33-selected-ring); }
+.v33g-bottom {
+  position: absolute; left: 16px; right: 16px; bottom: var(--g-bottom); display: flex; align-items: center; justify-content: space-between;
+  pointer-events: none;
+}
+.v33g-zoom {
+  display: flex; align-items: center; height: var(--g-tool-h); pointer-events: auto;
+  border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-panel);
+}
+.v33g-zoom button { width: 36px; height: 100%; padding: 9px; border: 0; border-radius: var(--radius-xs); background: none; color: var(--v33-ink); }
+.v33g-zoom button:last-child { width: 44px; padding: 9px 12px; }
+.v33g-zoom button:hover { background: var(--soft); }
+.v33g-zoom output { min-width: 48px; color: var(--v33-ink); font-size: var(--text-label); font-weight: var(--weight-medium); text-align: center; }
+.v33g-zoom i { width: 1px; height: 100%; background: var(--v33-line); }
+.v33g-hint { color: var(--v33-muted); font-size: var(--text-label); }
+
+/* Wide panes: the members read across, the place icon sits before its name. */
+@container (min-width: 880px) {
+  .v33g-member { flex-direction: row; justify-content: flex-start; gap: var(--space-3); padding: 0 var(--space-4) 0 37px; text-align: left; }
+  .v33g-member span { gap: 2px; }
+}
+/* Desktop Split. */
+@container (min-width: 640px) and (max-width: 879px) and (max-height: 999px) {
+  .v33g-body { --g-top: 100px; --g-card-w: 216px; --g-card-h: 156px; --g-card-gap: 13px; --g-home-w: 688px; --g-members-top: 94px;
+    --g-member-w: 199px; --g-member-h: 101px; --g-member-gap: 22px; }
+  .v33g-place-text b svg { display: none; }
+  .v33g-place-text { gap: var(--space-3); }
+}
+/* Tablet landscape Split. */
+@container (min-width: 420px) and (max-width: 639px) and (max-height: 999px) {
+  .v33g-body { --g-top: 90px; --g-card-w: 177px; --g-card-h: 156px; --g-card-gap: 11px; --g-hub-gap: 61px; --g-home-gap: 40px;
+    --g-home-w: 553px; --g-members-top: 82px; --g-member-w: 162px; --g-member-h: 101px; --g-member-gap: 18px; }
+  .v33g-place-text b svg { display: none; }
+  .v33g-place-text { gap: var(--space-3); }
+}
+/* Tablet portrait Team graph, and its Split. */
+@container (min-width: 560px) and (min-height: 1000px) {
+  .v33g-body { --g-top: 117px; --g-card-w: 251px; --g-card-h: 218px; --g-card-gap: 16px; --g-art: 149px; --g-hub-gap: 148px; --g-hub-w: 248px;
+    --g-hub-h: 73px; --g-home-gap: 97px; --g-home-w: 718px; --g-head-h: 60px; --g-members-top: 145px; --g-member-h: 130px; }
+}
+@container (max-width: 559px) and (min-height: 1000px) {
+  .v33g-body { --g-top: 113px; --g-card-w: 121px; --g-card-h: 236px; --g-card-gap: 7px; --g-art: 149px; --g-hub-gap: 148px; --g-hub-w: 248px;
+    --g-hub-h: 73px; --g-home-gap: 97px; --g-home-w: 400px; --g-head-w: 302px; --g-head-h: 60px; --g-members-top: 144px;
+    --g-member-w: 118px; --g-member-h: 125px; --g-member-gap: 7px; }
+  .v33g-place-text b svg { display: none; }
+  .v33g-place-text b { font-size: var(--text-label); }
+  /* The head keeps the phone's type so the name and View members fit its 302 px row. */
+  .v33g-home-head { --g-open-w: 117px; }
+  .v33g-home-name { font-size: var(--text-md); }
+  .v33g-home-open { font-size: var(--text-sm); }
+}
+/* Phones. */
+@container (max-width: 419px) and (max-height: 999px) {
+  .v33g-body { --g-top: 100px; --g-card-w: 117px; --g-card-h: 128px; --g-card-gap: 7px; --g-art: 64px; --g-hub-gap: 48px; --g-hub-h: 57px;
+    --g-home-gap: 32px; --g-home-w: 366px; --g-head-w: 302px; --g-members-top: 75px; --g-member-w: 114px; --g-member-h: 89px;
+    --g-member-gap: 7px; --g-bottom: 111px; }
+  .v33g-place-text { gap: 2px; }
+  .v33g-place-text b { font-size: var(--text-sm); }
+  .v33g-place-text b svg { display: none; }
+  .v33g-home-head { --g-open-w: 117px; }
+  .v33g-home-name { font-size: var(--text-md); }
+  .v33g-home-open { font-size: var(--text-sm); }
+  .v33g-member .avatar { width: 32px; height: 32px; }
+}
+@media (pointer: coarse) {
+  .v33g-body { --g-tool-h: 44px; }
+}
+@container (min-width: 880px) and (max-height: 999px) {
+  @media (pointer: coarse) {
+    .v33g-body { --g-top: 117px; --g-hub-gap: 60px; --g-home-gap: 40px; --g-members-top: 82px; --g-bottom: 93px; }
+  }
+}
+
+/* A short pane (the phone Split) shows the household alone, as the board does. */
+@container (max-height: 320px) {
+  .v33g-body { --g-top: 15px; --g-home-gap: 0px; }
+  .v33g-places, .v33g-hub, .v33g-home [data-tie="home-in"], .v33g-bottom { display: none; }
+}
+
+/* Phone Split with the Team graph overview (board v33-mobile-split): the world fills the deck under the tools row, the
+   household sits in a band over its lower part and the playback bar and the map credit stay at the foot, over both. The
+   band keeps the board's height and the world takes what is left. The full group editor keeps the stacked panes. */
+@media (max-width: 600px) {
+  .shell[data-page="map"] .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 214px 102px;
+  }
+  .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) [data-pane="world"] { grid-row: 1 / -1; grid-column: 1; }
+  .editor-deck[data-view="split"] [data-pane="canvas"]:has(> .v33-graph) { grid-row: 2; grid-column: 1; z-index: 1; border-top: 1px solid var(--v33-line); }
+  .editor-deck[data-view="split"]:has([data-pane="canvas"] > .v33-graph) .traffic-legend-card { display: none; }
+}
+/* Phones: the full group editor's zoom row rises above the playback bar that docks over the graph. */
+@media (max-width: 600px) {
+  .editor-deck [data-pane="canvas"]:has(> .graph-dock) .map-stage .stage-bottom:has(.canvas-tools) { bottom: 82px; }
+}
+
+/* The side sheet (board graphnode, graphplace, graphcity and the place sheets). */
+.v33g-sheet {
+  position: absolute; top: 16px; right: var(--g-sheet-edge); z-index: 3; display: flex; flex-direction: column; width: var(--g-sheet-w);
+  max-height: calc(100% - 32px); overflow: auto; border: 1px solid var(--v33-line); border-radius: var(--radius-md);
+  background: var(--v33-panel); box-shadow: var(--v33-sheet-shadow); color: var(--v33-ink);
+}
+.v33g-sheet header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 61px; padding: 8px 8px 8px var(--space-4);
+  border-bottom: 1px solid var(--v33-line); }
+.v33g-sheet h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33g-sheet header p { margin: 2px 0 0; color: var(--v33-muted); font-size: var(--text-label); }
+.v33g-sheet-close {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--v33-ink);
+}
+.v33g-sheet-close svg { width: 18px; height: 18px; }
+.v33g-sheet-art {
+  display: block; height: 113px; flex: none; border-bottom: 1px solid var(--v33-line);
+  background: var(--v33-raised) url("../src/assets/build-third.webp") 50% 45% / cover no-repeat;
+}
+.v33g-sheet-art[data-art="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); }
+.v33g-sheet-art[data-art="hall"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33g-sheet-art[data-art="home"] { background-image: url("../src/assets/build-home-de-vries.webp"); }
+.v33g-sheet-art[data-art="city"] { background-image: url("../src/assets/build-sky.webp"); }
+.v33g-sheet ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.v33g-sheet li { border-bottom: 1px solid var(--v33-line); }
+.v33g-sheet-row {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 73px; padding: 0 var(--space-4); border: 0;
+  background: none; color: var(--v33-ink); text-align: left;
+}
+.v33g-sheet-row > svg { width: 20px; height: 20px; flex: none; color: var(--v33-tile-green-ink); }
+.v33g-sheet-row > svg:last-child { width: 16px; height: 16px; margin-left: auto; color: var(--v33-muted); }
+.v33g-sheet-row span { display: grid; gap: 2px; }
+.v33g-sheet-row b { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33g-sheet-row small { color: var(--v33-muted); font-size: var(--text-label); }
+button.v33g-sheet-row:hover, .v33g-sheet-close:hover { background-color: var(--soft-hover); }
+.v33g-sheet footer { display: flex; justify-content: flex-end; padding: var(--space-4); }
+.v33g-sheet-world {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); width: 151px; height: 36px;
+  border: 0; border-radius: var(--radius-sm); background: var(--v33-accent); color: var(--v33-accent-ink);
+  font-size: var(--text-label); font-weight: var(--weight-strong);
+}
+.v33g-sheet-world svg { width: 16px; height: 16px; }
+@media (pointer: coarse) { .v33g-sheet-world { height: 44px; } }
+@container (max-width: 899px) { .v33g-area, .v33g-sheet { --g-sheet-w: 398px; } }
+/* Phones: the sheet takes the lower part of the pane and the graph keeps a band above it, the household for a
+   person or a home, the places and the city for a place or the city. */
+@container (max-width: 419px) {
+  .v33g-area, .v33g-sheet { --g-sheet-edge: 13px; }
+  .v33-graph[data-sheet-kind] > .v33g-area { right: 0; bottom: auto; height: 279px; }
+  .v33g-sheet { top: 279px; left: var(--g-sheet-edge); width: auto; max-height: calc(100% - 279px - 111px); }
+  .v33g-sheet header { min-height: 52px; }
+  .v33g-sheet-art { height: 85px; }
+  .v33g-sheet-row { min-height: 48px; }
+  .v33g-sheet-row span { display: flex; align-items: baseline; gap: var(--space-2); }
+  .v33g-sheet footer { padding: 10px 12px 12px; }
+  .v33-graph[data-sheet-kind="person"] .v33g-sheet-row { min-height: 72px; }
+  .v33-graph[data-sheet-kind="person"] .v33g-sheet-row span { display: grid; }
+}
+@container (max-height: 320px) {
+  .v33-graph[data-sheet-kind] .v33g-body { --g-top: 55px; --g-members-top: 66px; }
+  .v33-graph:is([data-sheet-kind="city"], [data-sheet-kind="place"]) .v33g-body { --g-top: 29px; --g-hub-gap: 35px; }
+  .v33-graph:is([data-sheet-kind="city"], [data-sheet-kind="place"])  .v33g-places { display: flex; }
+  .v33-graph:is([data-sheet-kind="city"], [data-sheet-kind="place"]) .v33g-hub { display: block; }
+  .v33-graph:is([data-sheet-kind="city"], [data-sheet-kind="place"]) .v33g-home { display: none; }
+}
+/* Touch tablets in landscape with a sheet open: the graph keeps the board's rhythm in the narrower area. */
+@container (min-width: 700px) and (max-width: 879px) and (max-height: 999px) {
+  @media (pointer: coarse) {
+    .v33g-body { --g-top: 90px; --g-card-w: 226px; --g-card-h: 156px; --g-card-gap: 15px; --g-hub-gap: 61px; --g-home-gap: 40px;
+      --g-members-top: 82px; --g-member-w: 208px; --g-member-h: 101px; --g-member-gap: 23px; }
+  }
+}

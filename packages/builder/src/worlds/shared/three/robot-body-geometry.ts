@@ -41,7 +41,8 @@ export function ringPoints(sides: number, exponent = 1): Pair[] {
   return points;
 }
 
-function surfaceLight(a: Point, b: Point, c: Point): number {
+/** The light a face bakes in from three of its corners, by the way it faces. */
+export function surfaceLight(a: Point, b: Point, c: Point): number {
   const [ax = 0, ay = 0, az = 0] = a, [bx = 0, by = 0, bz = 0] = b, [cx = 0, cy = 0, cz = 0] = c;
   const u = [bx - ax, by - ay, bz - az] as const;
   const v = [cx - ax, cy - ay, cz - az] as const;
@@ -53,9 +54,9 @@ function surfaceLight(a: Point, b: Point, c: Point): number {
 }
 
 // Each section gives a centre in metres followed by its two radii. Y shells
-// use X/Z radii, and X shells use Z/Y radii. The robot faces local +X.
+// use X/Z radii, and X shells use Z/Y radii. The robot faces local +X. `shade` darkens (below 1) or lightens it.
 export function shell(mesh: MeshSink, axis: "x" | "y", sections: readonly Section[], paint: Material, sides = 10,
-  exponent = .77): void {
+  exponent = .77, shade = 1): void {
   const unit = ringPoints(sides, exponent);
   const layers = sections.map(([x, y, z, a, b]) => unit.map(([u, v]): Point =>
     axis === "y" ? [x + u * a, y, z + v * b] : [x, y + v * b, z + u * a]));
@@ -64,12 +65,12 @@ export function shell(mesh: MeshSink, axis: "x" | "y", sections: readonly Sectio
     for (let j = 0; j < sides; j++) {
       const k = (j + 1) % sides;
       const [sj = [], sk = [], ek = [], ej = []] = [start[j], start[k], end[k], end[j]];
-      mesh.face([sj, sk, ek, ej], paint, surfaceLight(sj, sk, ek));
+      mesh.face([sj, sk, ek, ej], paint, surfaceLight(sj, sk, ek) * shade);
     }
   }
   const first = layers[0], last = layers.at(-1);
-  if (first) mesh.face(first, paint, .70);
-  if (last) mesh.face(last, paint, axis === "y" ? 1.04 : .97);
+  if (first) mesh.face(first, paint, .70 * shade);
+  if (last) mesh.face(last, paint, (axis === "y" ? 1.04 : .97) * shade);
 }
 
 export function panel(mesh: MeshSink, x: number, y: number, z: number, width: number, height: number, paint: Material): void {

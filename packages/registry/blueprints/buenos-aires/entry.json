@@ -1,0 +1,15 @@
+{
+  "kind": "blueprint",
+  "slug": "buenos-aires",
+  "name": "Buenos Aires",
+  "description": "Modern city looks on the real map of the whole of Buenos Aires, from Puerto Madero and the Microcentro to Palermo, La Boca and Mataderos, with its colectivo buses.",
+  "version": "0.1.0",
+  "order": 31,
+  "tags": [
+    "street",
+    "south-american"
+  ],
+  "layout": "layout/buenos-aires",
+  "skin": "skin/city",
+  "behavior": "behavior/modern-city"
+}

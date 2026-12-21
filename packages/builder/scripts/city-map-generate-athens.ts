@@ -1,7 +1,8 @@
-// Deterministic map generator for Classical Athens (c. 400 BC) from open historical sources
-// (ASCSA Athenian Agora plans, YSMA Acropolis studies, Travlos topography, DAI Kerameikos, Pleiades/WGS84).
+// Deterministic map generator for Classical Athens (c. 400 BC) from open historical sources; the measured lines
+// (walls, Eridanos, Panathenaic Way, Mint) are in athens-geography.ts, sources in docs/cities/athens/topography.md.
 // Writes packages/registry/cities/athens/map.json and settles it into settled.json.
-//   node --conditions=noopolis-source packages/builder/scripts/athens-map-generate.ts
+//   node --conditions=noopolis-source packages/builder/scripts/city-map-generate-athens.ts
+import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition, projectAreas } from "@noopolis/model";
 import {
@@ -12,17 +13,21 @@ import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
 import {
   addFortificationLine, boxOfRing, buildAthensTerrain, holeRing, m2u, makeRng, polyRing, populateCourtyardQuarters,
-  rectRing, ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawDemGrid, type RawWay,
+  rectRing, ringHitsBuildings, ringHitsWays, type QuarterSpec, type RawBuilding, type RawWay,
 } from "./city-map-blocks-athens.ts";
-
+import {
+  ERIDANOS_COURSE, FOOTPRINT_BEARING, KOILE_ROAD, MINT, PANATHENAIC_WAY_AGORA, PANATHENAIC_WAY_SOUTH, PIRAIC_GATE,
+  STOA_ZEUS, WALL_COURSE, stoaZeusFootprint, yawOfBearing, type LatLon,
+} from "./athens-geography.ts";
+import { athensDemGrid, bareSurface, openGroundMask, type OpenGround, type RawSurface } from "./athens-terrain.ts";
 const dir = new URL("../../registry/cities/athens/", import.meta.url);
 const cityDef = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", dir), "utf8")), "athens");
 const projection = cityProjection(cityDef.map.origin);
 const areas = projectAreas(parseCityAreas(JSON.parse(await readFile(new URL("areas.geo.json", dir), "utf8"))), projection);
 const extent = areas.find((a) => a.role === "extent")!.ring;
 const pt = (lat: number, lon: number): Point2 => projection.point([lat, lon]);
+const line = (points: readonly LatLon[]): Point2[] => points.map(([lat, lon]) => pt(lat, lon));
 const lmAt = (id: string): Point2 => areas.find((a) => a.role === "landmark" && a.id === id)!.at;
-
 const buildings: RawBuilding[] = [];
 const water: Point2[][][] = [];
 const canals: { name?: string; points: Point2[] }[] = [];
@@ -32,11 +37,8 @@ const trees: Point2[] = [];
 const furniture: { kind: FurnitureKind; at: Point2 }[] = [];
 const barriers: { kind: "wall" | "fence" | "kerb" | "railing"; points: Point2[] }[] = [];
 
-// 1. Eridanos stream channel from NE through north Agora out through the Sacred Gate in Kerameikos.
-const eridanosLine: Point2[] = [
-  pt(37.9776, 23.7302), pt(37.9772, 23.7276), pt(37.9768, 23.7248), pt(37.9768, 23.7224),
-  pt(37.9774, 23.7206), pt(37.97815, 23.7186), pt(37.9784, 23.7164), pt(37.9785, 23.7155),
-];
+// 1. Eridanos stream channel from the east wall past Monastiraki, north of the Agora, out through the Sacred Gate.
+const eridanosLine = line(ERIDANOS_COURSE);
 canals.push({ name: "Eridanos", points: eridanosLine });
 {
   const left: Point2[] = [], right: Point2[] = [], hw = m2u(3.2);
@@ -56,7 +58,6 @@ const agoraSquare: Point2[] = [
   pt(37.97625, 23.72215), pt(37.97625, 23.72435), pt(37.9743, 23.72435), pt(37.9743, 23.72215),
 ];
 cover.push({ kind: "square", name: "Athenian Agora", rings: [ringArea(agoraSquare) >= 0 ? agoraSquare : agoraSquare.reverse()] });
-
 const hillGreens: readonly [Point2, number, number, number, CoverKind][] = [
   [pt(37.9715, 23.7263), m2u(175), m2u(96), -0.08, "trees"],
   [pt(37.9724, 23.7234), m2u(72), m2u(48), -0.15, "grass"],
@@ -73,22 +74,21 @@ const J = {
   dromosOut: pt(37.9797, 23.7178),
   dipylon: pt(37.9786, 23.719),
   kerameikosMid: pt(37.9776, 23.7202),
-  agoraNW: pt(37.9762, 23.7222),
+  agoraNW: pt(37.97633, 23.72228), // between the Royal Stoa and the Stoa Poikile, where the Way entered the square
+  agoraNorthWay: pt(37.97615, 23.72276), // on the Panathenaic Way south of the Stoa Poikile
   agoraNorth: pt(37.9762, 23.7232),
-  agoraCenter: pt(37.97525, 23.7231),
   agoraSW: pt(37.97445, 23.72225),
-  agoraSE: pt(37.9744, 23.72415),
-  panathSlope: pt(37.9733, 23.7244),
+  agoraSE: pt(37.9744, 23.72425),
+  panathSlope: pt(...PANATHENAIC_WAY_SOUTH[1]!),
   acropolisFoot: pt(37.97185, 23.72465),
   sacredOut: pt(37.9788, 23.7162),
-  sacredGate: pt(37.97815, 23.7186),
+  sacredGate: pt(37.97818, 23.7184),
   sacredJoin: pt(37.9776, 23.7195),
   kolonosWest: pt(37.9756, 23.72185),
   marbleNorth: pt(37.9736, 23.7218),
   marbleMid: pt(37.9726, 23.7212),
   pnyxFoot: pt(37.9721, 23.7202),
-  peiraicGate: pt(37.9737, 23.7174),
-  longWallsOut: pt(37.9722, 23.7156),
+  peiraicGate: pt(...PIRAIC_GATE),
   kydNorth: pt(37.976, 23.7262),
   kydEast: pt(37.9744, 23.7278),
   tripodsNorth: pt(37.9732, 23.7288),
@@ -100,24 +100,24 @@ const J = {
   northKyd: pt(37.9772, 23.7246),
   acharnianOut: pt(37.9796, 23.7254),
 };
-
 const addWay = (kind: RawWay["kind"], name: string | undefined, widthM: number, points: Point2[], bridge = false): void => {
   ways.push({ kind, ...(name && { name }), widthM, ...(bridge && { bridge }), points });
 };
 
 // Panathenaic Way (principal processional spine from Dipylon through Agora to Acropolis western ramp).
-addWay("main", "Panathenaic Way", 10, [J.dromosOut, J.dipylon, J.kerameikosMid, J.agoraNW, J.agoraCenter, J.agoraSE, J.panathSlope, J.acropolisFoot]);
-// Sacred Way through Sacred Gate into Kerameikos.
-addWay("main", "Sacred Way", 7, [J.sacredOut, J.sacredGate, J.sacredJoin, J.kerameikosMid]);
+addWay("main", "Panathenaic Way", 10, [J.dromosOut, J.dipylon, J.kerameikosMid, J.agoraNW, J.agoraNorthWay, ...line(PANATHENAIC_WAY_AGORA),
+  J.agoraSE, pt(...PANATHENAIC_WAY_SOUTH[0]!), J.panathSlope, J.acropolisFoot]);
+addWay("main", "Sacred Way", 7, [J.sacredOut, J.sacredGate, J.sacredJoin, J.kerameikosMid]); // through the Sacred Gate
 // West Agora & Kolonos street.
-addWay("street", "West Agora Street", 6.2, [J.agoraNW, J.kolonosWest, J.agoraSW]);
-addWay("footway", "Kolonos Ascent", 3.6, [J.kolonosWest, pt(37.9756, 23.72155)]);
+addWay("street", "West Agora Street", 6.2, [J.agoraNW, pt(37.97625, 23.72195), J.kolonosWest, pt(37.97487, 23.72222), J.agoraSW]);
+addWay("footway", "Kolonos Ascent", 3.6, [J.kolonosWest, pt(37.9756, 23.72164)]); // to the temple's east steps
 // North & South Agora perimeters.
-addWay("street", "North Agora Street", 6.0, [J.agoraNW, J.agoraNorth, J.kydNorth]);
+addWay("street", "North Agora Street", 6.0, [J.agoraNorthWay, J.agoraNorth, J.kydNorth]);
 addWay("street", "South Agora Street", 6.2, [J.agoraSW, J.agoraSE, J.kydEast]);
-// Street of the Marble Workers & Peiraic road toward the Long Walls.
+// Street of the Marble Workers on into Koile, and the Peiraic road out through the Piraic Gate.
 addWay("main", "Street of the Marble Workers", 6.5, [J.agoraSW, J.marbleNorth, J.marbleMid, J.kollytosWest]);
-addWay("main", "Peiraic Road", 6.8, [J.marbleNorth, pt(37.9738, 23.7196), J.peiraicGate, J.longWallsOut]);
+addWay("main", "Peiraic Road", 6.8, [J.marbleNorth, pt(37.9746, 23.7204), pt(37.97523, 23.71836), J.peiraicGate, pt(37.97598, 23.7154)]);
+addWay("street", "Koile Road", 5.2, [J.kollytosWest, ...line(KOILE_ROAD)]);
 // Pnyx Assembly Way & Areopagus Ascent.
 addWay("pedestrian", "Pnyx Way", 5.2, [J.marbleMid, J.pnyxFoot, pt(37.97185, 23.7198)]);
 addWay("footway", "Areopagus Ascent", 3.4, [J.panathSlope, pt(37.97265, 23.7236), J.marbleMid]);
@@ -175,10 +175,11 @@ addLandmark("Theatre of Dionysos", lmAt("theatre-dionysos"), 62, 52, 11.5, "civi
 addLandmark("Odeion of Pericles", lmAt("odeion-pericles"), 54, 52, 13.5, "civic", "pyramidal", 0.04);
 
 // Agora & Kolonos Agoraios monuments (c. 400 BC phase only).
-addLandmark("Temple of Hephaistos", lmAt("hephaisteion"), 31.8, 13.7, 13.8, "church", "gabled", -0.08);
-addLandmark("Royal Stoa", lmAt("royal-stoa"), 18.0, 9.2, 7.6, "civic", "gabled", Math.PI / 2 - 0.08);
-addLandmark("Stoa of Zeus Eleutherios", lmAt("stoa-zeus"), 44.0, 15.6, 8.8, "civic", "gabled", Math.PI / 2 - 0.06);
-addLandmark("New Bouleuterion", lmAt("new-bouleuterion"), 22.5, 17.5, 10.2, "civic", "gabled", 0.04);
+addLandmark("Temple of Hephaistos", lmAt("hephaisteion"), 31.8, 13.7, 13.8, "church", "gabled", yawOfBearing(FOOTPRINT_BEARING.hephaisteion));
+addLandmark("Royal Stoa", lmAt("royal-stoa"), 18.0, 9.2, 7.6, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.royalStoa));
+const zeusRing = stoaZeusFootprint(pt, m2u);
+addLandmark("Stoa of Zeus Eleutherios", lmAt("stoa-zeus"), STOA_ZEUS.lengthM, STOA_ZEUS.mainDepthM + STOA_ZEUS.wingProjectionM, 7.8, "civic", "gabled", yawOfBearing(STOA_ZEUS.bearing), 0, [ringArea(zeusRing) >= 0 ? zeusRing : zeusRing.reverse()]);
+addLandmark("New Bouleuterion", lmAt("new-bouleuterion"), 22.5, 17.5, 10.2, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.bouleuterion));
 addLandmark("Tholos", lmAt("tholos"), 18.0, 18.0, 10.8, "civic", "round", 0, 0,
   [polyRing(lmAt("tholos")[0], lmAt("tholos")[1], m2u(9.1), m2u(9.1), 16)]);
 addLandmark("Stoa Poikile", lmAt("stoa-poikile"), 46.0, 12.6, 8.8, "civic", "gabled", -0.14);
@@ -188,8 +189,8 @@ addLandmark("Southeast Fountain House", lmAt("enneakrounos"), 18.2, 9.4, 7.0, "c
 // Agora civic & sacred monuments (Heliaia open-air lawcourt, Mint, Altar of the Twelve Gods, Eponymous Heroes).
 const heliaiaAt = lmAt("heliaia");
 buildings.push({ name: "Heliaia", rings: [rectRing(heliaiaAt[0], heliaiaAt[1], m2u(26), m2u(22), 0.05)], use: "civic", roof: "flat", heightM: 5.4 });
-const mintAt = pt(37.97405, 23.72455);
-buildings.push({ name: "Athenian Mint", rings: [rectRing(mintAt[0], mintAt[1], m2u(24), m2u(20), 0.04), holeRing(mintAt[0], mintAt[1], m2u(12), m2u(10), 0.04)], use: "works", roof: "hipped", heightM: 6.8 });
+const mintAt = pt(...MINT.at), mintW = m2u(MINT.eastWestM), mintD = m2u(MINT.northSouthM);
+buildings.push({ name: "Athenian Mint", rings: [rectRing(mintAt[0], mintAt[1], mintW, mintD, 0.04), holeRing(mintAt[0], mintAt[1], mintW * 0.5, mintD * 0.5, 0.04)], use: "works", roof: "hipped", heightM: 6.8 });
 const altar12 = lmAt("altar-twelve-gods");
 buildings.push({ name: "Altar of the Twelve Gods", rings: [rectRing(altar12[0], altar12[1], m2u(10.2), m2u(9.6), -0.05)], use: "church", roof: "flat", heightM: 3.2 });
 const eponymous = pt(37.97505, 23.72245);
@@ -231,18 +232,11 @@ for (const [name, at, wM, dM, yaw] of namedWorkshops) {
   });
 }
 
-// 5. Themistoclean Wall circuit & twin Long Walls branching SW toward Piraeus.
-const wallCircuit: Point2[] = [
-  pt(37.9788, 23.7196), pt(37.9792, 23.7224), pt(37.9791, 23.7254), pt(37.9786, 23.7286),
-  pt(37.9768, 23.7308), pt(37.9738, 23.7312), pt(37.9708, 23.7308), pt(37.9686, 23.729),
-  pt(37.9681, 23.7254), pt(37.9685, 23.7214), pt(37.9704, 23.7186), pt(37.9724, 23.7174),
-  pt(37.9746, 23.7172), pt(37.9768, 23.7176), pt(37.978, 23.7184),
-];
-addFortificationLine(buildings, wallCircuit, ways, { towerEvery: 22 });
-// Twin Long Walls (North & South Long Wall departure toward Piraeus).
-addFortificationLine(buildings, [pt(37.9728, 23.7174), pt(37.971, 23.7156)], ways, { towerEvery: 16, wallH: 8.2 });
-addFortificationLine(buildings, [pt(37.9712, 23.7182), pt(37.9693, 23.7156)], ways, { towerEvery: 16, wallH: 8.2 });
-barriers.push({ kind: "wall", points: wallCircuit });
+// 5. The Themistoklean wall where it crosses the map: north-west only (Theocharaki 2011). The Long Walls met it
+// west of the map, and its south and east stretches lie outside the map.
+const wallCourse = line(WALL_COURSE);
+addFortificationLine(buildings, wallCourse, ways, { towerEvery: 22 });
+barriers.push({ kind: "wall", points: wallCourse });
 
 // 6. Residential blocks of Classical Athenian courtyard houses (oikoi) & workshops (ergasteria).
 const rng = makeRng(400_0403);
@@ -328,6 +322,7 @@ for (const p of [pt(37.9756, 23.7225), pt(37.975, 23.7225), pt(37.9745, 23.7232)
   furniture.push({ kind: "bench", at: p });
 
 // 9. Encode into CityMapFile v2 format.
+const ATTRIBUTION = "Classical Athens (c. 400 BC) terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved; walls after Theocharaki 2011, ASCSA Agora Excavations, YSMA Acropolis Studies, DAI Kerameikos & OpenStreetMap contributors (ODbL)";
 const names: string[] = [];
 const nameId = (text?: string): number => {
   if (!text) return -1;
@@ -339,7 +334,10 @@ const nameId = (text?: string): number => {
 
 const rawBounds = boxOfRing(extent).map((v) => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM);
 const bounds: [number, number, number, number] = [rawBounds[0]!, rawBounds[1]!, rawBounds[2]!, rawBounds[3]!];
-const demRaw = JSON.parse(await readFile(new URL("./athens-copernicus-dem.json", import.meta.url), "utf8")) as RawDemGrid;
+const surface = JSON.parse(await readFile(new URL("./athens-copernicus-30m.json", import.meta.url), "utf8")) as RawSurface;
+const openGround = JSON.parse(await readFile(new URL("./athens-open-ground.json", import.meta.url), "utf8")) as OpenGround;
+const bare = bareSurface(surface, openGroundMask(surface, openGround, projection.project, CITY_UNIT));
+const demRaw = athensDemGrid(bare, surface, bounds, projection.unproject);
 const terrain = buildAthensTerrain(demRaw, bounds, cityDef.terrain?.plateaus ?? [], (ll) => projection.point(ll));
 
 const bRings: number[] = [], bUse: number[] = [], bRoof: number[] = [], bHeight: number[] = [], bBase: number[] = [], bYear: number[] = [], bNamed: number[] = [];
@@ -378,13 +376,14 @@ encodeRun(extent, outlinePts);
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
-  attribution: "Classical Athens (c. 400 BC) topography from Copernicus DEM GLO-30 (30 m), ASCSA Agora Excavations, YSMA Acropolis Studies, Travlos, DAI Kerameikos & Pleiades/WGS84",
+  attribution: ATTRIBUTION,
   unit: CITY_UNIT, origin: cityDef.map.origin, outline: outlinePts, bounds, names,
   buildings: { rings: bRings, use: bUse, roof: bRoof, height: bHeight, base: bBase, year: bYear, named: bNamed, outline: [], partOf: [] },
   water: { rings: wRings }, cover: { kind: cKind, name: cName, rings: cRings }, canals: { name: canalName, points: canalPts },
   ways: { kind: wayKind, flags: wayFlags, layer: wayLayer, name: wayName, width: wayWidth, lanes: wayLanes, points: wayPts },
   rails: { kind: [], flags: [], points: [] }, trees: treePts, stops: { kind: [], name: [], points: [] },
   furniture: { kind: fKind, points: fPts }, barriers: { kind: barKind, points: barPts },
+  horizon: await countryside("athens", 44),
   terrain: terrain.encoded,
 };
 

@@ -1,8 +1,10 @@
 // Precomputes each real city's road traffic plan (packages/registry/cities/<id>/traffic.json)
 // from its baked map, settlement, and reference transit stop obstacles so browser sessions skip
 // building the road graph at cold load.
+// The reference society is society/<id>, else the first society laid out on the city's layout (Almagro's scenes).
 //   node --conditions=noopolis-source packages/builder/scripts/city-traffic-bake.ts [id|all]
 import { writeFile } from "node:fs/promises";
+import { registryEntries } from "#registry";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
@@ -19,7 +21,10 @@ for (const id of targets) {
   const t0 = performance.now();
   const city = cityById(id);
   const map = cityMap(id);
-  const project = validateSociety(registryDocument(`society/${id}`));
+  const own = registryEntries.find((e) => e.kind === "society" && e.slug === id)
+    ?? registryEntries.find((e) => e.kind === "society" && e.layout === "layout/" + city.definition.layout);
+  if (!own) throw Error(`No society runs on ${id}'s layout.`);
+  const project = validateSociety(registryDocument(`society/${own.slug}`));
   const scene = cityMapScene(project);
   const stops = collectCityStopObstacles(scene);
   const scale = scene.residentScale ?? 0.7;

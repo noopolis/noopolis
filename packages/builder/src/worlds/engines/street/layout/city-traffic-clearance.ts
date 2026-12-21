@@ -1,5 +1,6 @@
 // Swept-lane, parking-spot, and signal-pole clearance checks against buildings, placed transit stops,
 // waiting riders, water polygons, and rails using the shared StopClearanceIndex. Pure layout geometry.
+import { metres, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 import { insideRing } from "@noopolis/model";
 import { RAIL_BALLAST_HALF, TRAM_BED_HALF } from "./city-map-way-width.ts";
 import { stopClearanceIndex, type StopClearanceIndex } from "./city-stop-clearance.ts";
@@ -29,8 +30,8 @@ function pointHitsRail(clearance: StopClearanceIndex, x: number, z: number, kind
 
 /** Lateral lane shift matching `laneOffsetXZ` (`0.56 * scale`, right on right-hand drive, left on left-hand drive). */
 export const TRAFFIC_LANE_OFFSET_M = 0.56;
-/** Maximum road vehicle half-width in model metres (delivery van `1.10 / 2 = 0.55`). */
-export const TRAFFIC_VEHICLE_HALF_WIDTH_M = 0.55;
+/** Maximum road vehicle half-width in model units: the drawn delivery van's (vehicle-sizes.ts). */
+export const TRAFFIC_VEHICLE_HALF_WIDTH_M = metres(VEHICLE_SIZES.van.width) / 2;
 
 function dist2PointToSeg(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax, dz = bz - az;

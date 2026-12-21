@@ -169,6 +169,7 @@
       "tactile": "#e0d6b8"
     }
   },
+  "air": {"visibilityKm": 25, "angstrom": 0.8, "albedo": 0.95, "mixingM": 1300, "glow": "#dba474", "glowLevel": 0.55},
   "landmarks": {
     "trump-doral": "doral/clubhouse",
     "legends-ballroom": "doral/ballroom",

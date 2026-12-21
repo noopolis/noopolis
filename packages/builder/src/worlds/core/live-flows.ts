@@ -1,3 +1,4 @@
+import type { PopulationDay } from "@noopolis/model";
 // Flow, per-link load, temporal fidelity, and coarse-jump progress normalization for live frames.
 
 /** Values per ridden cycle link and vehicle: from x, from z, to x, to z, riders, offset, held at the end (1/0), bridge (1/0), vehicle slot. */
@@ -35,6 +36,7 @@ export interface LiveSeekState {
 }
 
 export interface LiveCrowdSample {
+  detail?: PopulationDay;
   at: Record<string, number>;
   travelling: number;
   groups?: number | undefined;
@@ -101,6 +103,23 @@ export function normalizeFidelity(raw: unknown): LiveFidelity | undefined {
   return raw === "full" || raw === "coarse" || raw === "summary" ? raw : undefined;
 }
 
+const verified = new WeakSet<object>();
+function isPopulationDay(raw: unknown): raw is PopulationDay {
+  if (!raw || typeof raw !== "object") return false;
+  if (verified.has(raw)) return true;
+  const day = raw as Partial<PopulationDay>;
+  const strings = (row: unknown) => row && typeof row === "object" && Object.values(row).every(v => typeof v === "string");
+  if (day.version !== 1 || !Array.isArray(day.places) || !strings(day.places) || !strings(day.stays)
+    || !day.bindings || !Object.values(day.bindings).every(strings) || !Array.isArray(day.walks)
+    || !day.walks.every(w => w && text(w.to) && text(w.start) && Array.isArray(w.members) && w.members.every(text)
+      && Array.isArray(w.path) && w.path.length >= 4 && w.path.length % 2 === 0 && w.path.every(num)
+      && Array.isArray(w.approach) && w.approach.length % 2 === 0 && w.approach.every(num))) return false;
+  if (day.clock && (!num(day.clock.minute) || typeof day.clock.seed !== "string" || !strings(day.clock.roles)
+    || (day.clock.purposes !== undefined && !strings(day.clock.purposes)) || !strings(day.clock.uses))) return false;
+  verified.add(raw);
+  return true;
+}
+
 export function normalizeCrowdSample(raw: unknown): LiveCrowdSample | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const rec = raw as Readonly<Record<string, unknown>>;
@@ -112,6 +131,7 @@ export function normalizeCrowdSample(raw: unknown): LiveCrowdSample | undefined 
   return {
     at: Object.fromEntries(Object.entries(atRaw).filter((entry): entry is [string, number] => num(entry[1]))),
     travelling: rec["travelling"],
+    ...(isPopulationDay(rec["detail"]) && { detail: rec["detail"] }),
     ...(num(rec["groups"]) ? { groups: Math.max(0, Math.round(rec["groups"])) } : {}),
     ...(byCohort ? { byCohort } : {}),
     ...(byProfile ? { byProfile } : {}),

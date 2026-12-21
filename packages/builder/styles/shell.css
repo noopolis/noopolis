@@ -27,7 +27,7 @@
 .skeleton-text.short { width: 45%; }
 /* Where the playback dock lands (world-hud-docks.css .live-mount), so it does not jump when the app takes over. */
 .skeleton-dock {
-  position: absolute; right: var(--space-5); bottom: var(--space-5);
+  position: absolute; right: var(--float-inset); bottom: var(--float-inset);
   display: flex; align-items: center; gap: var(--space-3);
   width: 336px; height: 58px; padding: var(--space-2); border-radius: var(--radius-lg);
   background: var(--glass-strong); border: 1px solid var(--glass-line);

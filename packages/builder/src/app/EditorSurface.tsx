@@ -1,11 +1,14 @@
-// The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world.
+// The editor deck: the world pane, the canvas pane or both side by side, with the live dock over the world, or over
+// the Team graph when the world is hidden, so the clock and the Find, Build and Measure tools stay in reach in every view.
 // Each pane owns its camera, listeners and resize observer; opening the inspector or adding the second
 // view keeps the first pane mounted.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
+import { CanvasPane, overviewFrame, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
+import type { WorldDebug } from "../worlds/contract/index.ts";
 import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
-import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
+import { WorldPane, WorldToolsDock, type WorldMount } from "../workbench/world-pane/index.ts";
+import { RumorOverlay, rumorOptions } from "../workbench/rumor/index.ts";
 import { LivePlayback } from "../workbench/timeline/index.ts";
 
 type Pane = "world" | "canvas";
@@ -22,6 +25,8 @@ export interface EditorHandle {
   visitPlace(id: string): boolean;
   zoom(step: number, pane?: Pane): void;
   fit(pane?: Pane): void;
+  // The world's debug view (`?debug`), once the engine is in.
+  debug(): WorldDebug | null;
 }
 
 // The app actions the panes call.
@@ -58,13 +63,18 @@ let decks = 0;
 export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount, overlay }: EditorSurfaceProps): React.JSX.Element {
   const deck = React.useMemo(() => String(++decks), [project, ui, inspect, tools, onMount]);
   const panes = React.useRef<{ canvas: CanvasGraph | null; world: WorldMount | null; frame: object | null }>({ canvas: null, world: null, frame: null });
+  const host = React.useRef<HTMLElement | null>(null);
+  const [liveMount, setLiveMount] = React.useState<HTMLElement | null>(null);
+  const attachDock = React.useCallback((element: HTMLDivElement | null) => { host.current = element; setLiveMount(element); }, []);
+  const previousProject = React.useRef(project.id);
   const handle = React.useRef<EditorHandle | null>(null);
   const editor = React.useMemo((): EditorHandle => {
-    panes.current = { canvas: null, world: null, frame: null };
+    panes.current = { canvas: null, world: null, frame: previousProject.current === project.id ? panes.current.frame : null };
+    previousProject.current = project.id;
     const target = (pane?: Pane): Pane => pane || (ui.view === "map" ? "canvas" : "world");
     return {
       project,
-      liveMount: () => panes.current.world?.liveMount ?? null,
+      liveMount: () => host.current,
       setLiveFrame: (frame, animate) => {
         panes.current.frame = frame;
         recordSessionFrame(project, frame);
@@ -78,6 +88,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       follow: (id) => panes.current.world?.graph.follow(id) ?? false,
       followAgent: (id, name) => panes.current.world?.graph.followAgent(id, name) ?? false,
       visitPlace: (id) => panes.current.world?.graph.visitPlace(id) ?? false,
+      debug: () => panes.current.world?.graph.debug() ?? null,
       zoom: (step, pane) => {
         if (target(pane) === "canvas") panes.current.canvas?.zoom(step);
         else panes.current.world?.graph.zoom(step);
@@ -88,7 +99,6 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       },
     };
   }, [deck]);
-  const [liveMount, setLiveMount] = React.useState<HTMLElement | null>(null);
   const onCanvas = React.useCallback((graph: CanvasGraph | null) => { panes.current.canvas = graph; }, []);
   const onWorld = React.useCallback((mount: WorldMount | null) => {
     panes.current.world = mount;
@@ -102,17 +112,23 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       onMount(null);
     };
   }, [editor, onMount]);
-  React.useLayoutEffect(() => setLiveMount(editor.liveMount()));
   const worldHidden = hidden(ui.view, "world"), canvasHidden = hidden(ui.view, "canvas");
+  const rumor = React.useMemo(() => rumorOptions(location.search), []);
+  // In Split the world frames what the Team graph overview beside it shows.
+  const frame = React.useMemo(() => overviewFrame(project), [project, revision]);
   return <>
     <div className="editor-deck" data-view={ui.view}>
       <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
+        {!worldHidden && <div className="live-mount" ref={attachDock} />}
         {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
-          actions={tools} onMount={onWorld} />}
+          actions={tools} onMount={onWorld} frame={ui.view === "split" ? frame : undefined} />}
         {!worldHidden && overlay}
+        {!worldHidden && rumor && <RumorOverlay options={rumor} />}
       </section>
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
-        {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}
+        {!canvasHidden && worldHidden && <div className="graph-dock" data-pane="world"><div className="live-mount" ref={attachDock} /></div>}
+        {!canvasHidden && worldHidden && <WorldToolsDock project={project} ui={ui} />}
+        {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} inspect={inspect} />}
         {!canvasHidden && worldHidden && overlay}
       </section>
     </div>
@@ -124,6 +140,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       target={liveMount}
       persist={tools.persistLive}
       activityOpen={!!ui.sessionActivityOpen}
+      settingsOpen={!!ui.sessionSettingsOpen}
       onActivityChange={tools.setSessionActivity}
     />
   </>;

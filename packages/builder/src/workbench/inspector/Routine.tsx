@@ -1,14 +1,14 @@
 // An agent's Routine tab (Day timeline + Month calendar + Special events + Crowd goals) and the trip form.
 import * as React from "react";
-import { TRAVEL_MODES, uid, validTrip, type Person, type Society, type Trip } from "@noopolis/model";
-import { Action, Field, Icon, SegmentedTabs, type TabOption } from "../../ui/components.ts";
-import { Kicker, confirmChange, modal, textValue } from "../shared/index.ts";
+import type { Person, Society } from "@noopolis/model";
+import { Action, Card, Chip, Empty, Icon, LinkButton, Note, PanelBody, Row, Section, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import { subscribeAgentPov } from "./agent-pov.ts";
 import { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 import { getRoutineSessionSnapshot } from "./routine-session.ts";
-import { RoutineDayView } from "./RoutineDayView.tsx";
-import { TabFrame } from "./kit.tsx";
-import { RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
+import { RoutineDayView, RoutineLiveCard } from "./RoutineDayView.tsx";
+import { TripEditor } from "./TripEditor.tsx";
+import { useTripEditing } from "./trip-editor.ts";
+import { RoutineLegend, RoutineMonthBar, RoutineMonthView } from "./RoutineMonthView.tsx";
 import type { RoutineWeekday } from "./routine-calendar-types.ts";
 
 type CalendarView = "day" | "month";
@@ -68,57 +68,47 @@ export function Routine({ society, person }: { society: Society; person: Person 
     setView("day");
   }
 
-  const addTrip = <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />;
+  const editing = useTripEditing(person.id);
+  const editor = editing && <TripEditor key={person.id + "/" + (editing.tripId ?? "new")} society={society} person={person} tripId={editing.tripId} />;
+  const addTrip = model.editableTrips && !editing
+    ? <Action action="new-trip" label="Add daily trip" icon="plus" className="button outline routine-add-btn" id={person.id} canvas />
+    : undefined;
 
   if (model.mode === "goals-only") {
     return (
-      <TabFrame label="Routine" foot={model.editableTrips ? addTrip : undefined}>
-      <section className="routine-panel routine-goals-only" aria-label="Agent goals">
-        <div className="routine-header">
-          <Kicker>{model.personKind === "crowd" ? "Crowd member goals" : "Goals"}</Kicker>
-          {model.originLabel && <span className="routine-origin-chip">{model.originLabel}</span>}
-        </div>
-        <p className="routine-empty-note">
+      <PanelBody label="Routine" foot={addTrip}>
+      {editor}
+      <Section title={model.personKind === "crowd" ? "Crowd member goals" : "Goals"} label="Agent goals"
+        action={model.originLabel ? <Chip tone="brand">{model.originLabel}</Chip> : undefined}>
+        <Note>
           {model.personKind === "crowd"
             ? "This crowd member has no routine schedule yet. Active goals are shown below."
             : "No daily trips or routine activities yet. Active goals are shown below."}
-        </p>
+        </Note>
         {model.goals.length > 0 ? (
-          <ul className="routine-goals-list" role="list">
-            {model.goals.map((goal) => (
-              <li key={goal.id} className="routine-goal-card">
-                <div className="routine-goal-top">
-                  <Icon name="target" />
-                  <strong>{goal.title}</strong>
-                </div>
-                {(goal.timeLabel || goal.daysLabel) && (
-                  <p className="routine-goal-meta routine-mono">
-                    {[goal.timeLabel, goal.daysLabel].filter(Boolean).join(" · ")}
-                  </p>
-                )}
-                {goal.placeName && goal.placeTargetId ? (
-                  <button
-                    type="button"
-                    className="routine-place-btn"
-                    data-action="focus"
-                    data-id={goal.placeTargetId}
-                    aria-label={`Navigate to ${goal.placeName}`}
-                  >
-                    <Icon name="compass" />
-                    <span className="t-clip" title={goal.placeName}>{goal.placeName}</span>
-                    <Icon name="right" />
-                  </button>
-                ) : goal.detail ? (
-                  <p className="routine-goal-detail">{goal.detail}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <Card>
+            {model.goals.map((goal) => {
+              const when = [goal.timeLabel, goal.daysLabel].filter(Boolean).join(" · ");
+              const place = goal.placeName && goal.placeTargetId;
+              return (
+                <Row key={goal.id} label={goal.title} hint={place ? undefined : goal.detail || undefined}>
+                  <span className="insp-chips">
+                    {when && <span>{when}</span>}
+                    {place && (
+                      <LinkButton icon="compass" data-action="focus" data-id={goal.placeTargetId} aria-label={`Navigate to ${goal.placeName}`}>
+                        <span className="t-clip" title={goal.placeName}>{goal.placeName}</span>
+                      </LinkButton>
+                    )}
+                  </span>
+                </Row>
+              );
+            })}
+          </Card>
         ) : (
-          <p className="routine-empty-note">No goals recorded.</p>
+          <Empty icon="target">No goals recorded.</Empty>
         )}
-      </section>
-      </TabFrame>
+      </Section>
+      </PanelBody>
     );
   }
 
@@ -132,7 +122,7 @@ export function Routine({ society, person }: { society: Society; person: Person 
           label="Routine view"
           className="routine-view-tabs"
         />
-        {model.originLabel && <span className="routine-origin-chip">{model.originLabel}</span>}
+        {model.originLabel && <Chip tone="brand">{model.originLabel}</Chip>}
       </div>
       {view === "day" ? (
         <div className="routine-day-nav">
@@ -155,11 +145,14 @@ export function Routine({ society, person }: { society: Society; person: Person 
           </button>
         </div>
       ) : monthData && <RoutineMonthBar label={monthData.label} onShiftMonth={shiftMonth} />}
+      {view === "day" && activeDay.isToday && <RoutineLiveCard comparison={model.comparison} currentMinute={model.currentMinute} />}
+      {view === "month" && monthData && <RoutineLegend />}
     </div>
   );
 
   return (
-    <TabFrame label="Routine" head={head} foot={model.editableTrips ? addTrip : undefined}>
+    <PanelBody label="Routine" head={head} foot={addTrip}>
+      {editor}
       <section className="routine-panel" data-view={view} aria-label="Routine calendar">
         {view === "day" && (
           <RoutineDayView day={activeDay} comparison={model.comparison} currentMinute={model.currentMinute} editableTrips={model.editableTrips} />
@@ -168,53 +161,6 @@ export function Routine({ society, person }: { society: Society; person: Person 
           <RoutineMonthView month={monthData} selectedDayIndex={activeDayIndex} onSelectDay={handleSelectMonthDay} onOpenDay={handleOpenDay} />
         )}
       </section>
-    </TabFrame>
-  );
-}
-export function tripForm(p: Person, trip: Trip | null | undefined, persist: () => void): void {
-  const modes = [...new Set([...TRAVEL_MODES, trip?.mode].filter((m): m is string => !!m))];
-  const plain = { maxLength: null };
-  modal(
-    trip ? "Edit daily trip" : "New daily trip",
-    <>
-      <Field title="From" name="from" value={trip?.from || ""} required maxLength={120} />
-      <Field title="To" name="to" value={trip?.to || ""} required maxLength={120} />
-      <div className="trip-fields">
-        <Field title="Departure" name="departure" value={trip?.departure || "18:00"} type="time" required {...plain} />
-        <Field title="Travel minutes" name="minutes" value={trip?.minutes ?? 120} type="number" min="1" max="1440" required {...plain} />
-      </div>
-      <label className="field">
-        <span>Transport</span>
-        <select name="mode" aria-label="Transport" defaultValue={trip?.mode || "Walk"}>
-          {modes.map((m) => <option key={m}>{m}</option>)}
-        </select>
-      </label>
-      <Field title="Travel group (optional)" name="party" value={trip?.party || ""} placeholder="Shared name for people leaving together" {...plain} />
-      <Field title="Media along the way, separated by commas" name="channels" value={(trip?.channels || []).join(", ")}
-        placeholder="Public notices, word of mouth" {...plain} />
-    </>,
-    trip ? "Save trip" : "Add trip",
-    (f) => {
-      const party = textValue(f, "party");
-      const entry: Trip = {
-        id: trip?.id || uid("trip"),
-        from: textValue(f, "from"),
-        to: textValue(f, "to"),
-        departure: textValue(f, "departure"),
-        minutes: Number(textValue(f, "minutes")),
-        mode: textValue(f, "mode"),
-        ...(party ? { party } : {}),
-        channels: [...new Set(textValue(f, "channels").split(",").map((v) => v.trim()).filter(Boolean))],
-      };
-      if (!validTrip(entry)) throw new Error("Enter locations, a departure time and a duration between 1 and 1440 minutes.");
-      p.trips = trip ? (p.trips || []).map((t) => (t.id === trip.id ? entry : t)) : [...(p.trips || []), entry];
-      persist();
-    },
-    trip
-      ? () => confirmChange("Remove daily trip?", "This journey will be removed from the character's routine.", "Remove trip", () => {
-        p.trips = (p.trips || []).filter((t) => t.id !== trip.id);
-        persist();
-      })
-      : null,
+    </PanelBody>
   );
 }

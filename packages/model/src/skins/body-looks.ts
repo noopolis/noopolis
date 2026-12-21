@@ -9,14 +9,14 @@ export const bodyFamilyIds = ["robots", "people", "dogs", "cats", "animals"] as 
 export type BodyFamilyId = (typeof bodyFamilyIds)[number];
 
 // How a body moves, as the Library describes it. Engines map each to their own animation.
-export const bodyMotionIds = ["walks", "strides", "trots", "hovers", "glides", "rolls", "scuttles", "hops", "waddles", "clanks"] as const;
+export const bodyMotionIds = ["walks", "strides", "trots", "hovers", "glides", "rolls", "scuttles", "hops", "waddles", "clanks", "works"] as const;
 export type BodyMotion = (typeof bodyMotionIds)[number];
 
 export const bodyLookIds = [
   // Today's robot, the default everywhere.
   "robot",
   // More robots, all original designs.
-  "coffee-bot", "robot-dog", "vacuum-bot", "delivery-bot", "drone", "android", "tin-bot", "hexapod", "patrol-bot",
+  "coffee-bot", "counter-bot", "robot-dog", "vacuum-bot", "delivery-bot", "drone", "android", "tin-bot", "hexapod", "patrol-bot",
   // People of every age, build, skin tone and dress, with simple faces.
   "person",
   // Pets.
@@ -32,13 +32,14 @@ export interface BodyLook {
   readonly family: BodyFamilyId;
   readonly motion: BodyMotion;
   readonly description: string;
-  // How common it is within its family when a mix names the whole family (1 unless set).
+  // How common it is within its family when a mix names the whole family (1 unless set; 0 only when chosen by hand).
   readonly weight?: number;
 }
 
 export const bodyLooks: readonly BodyLook[] = [
   { id: "robot", name: "Classic robot", family: "robots", motion: "walks", description: "Today's Noopolis robot: a boxy body, a helmet head and a lit face screen. The default look of every world." },
   { id: "coffee-bot", name: "Coffee machine robot", family: "robots", motion: "glides", description: "An espresso machine on a wheeled base, with a cup tray, two small arms and a steaming spout." },
+  { id: "counter-bot", name: "Counter barista robot", family: "robots", motion: "works", weight: 0, description: "A barista robot built into a cafe counter: a fixed column with a sensor head and two jointed arms that grind, tamp, pull shots, steam milk and set cups on the pass. It never walks; only its arms and head move." },
   { id: "robot-dog", name: "Robot dog", family: "robots", motion: "trots", description: "A four-legged walking robot with a sensor head, jointed legs and a lit spine." },
   { id: "vacuum-bot", name: "Vacuum robot", family: "robots", motion: "glides", description: "A low round cleaning robot with a bumper, a sensor turret and spinning side brushes." },
   { id: "delivery-bot", name: "Delivery robot", family: "robots", motion: "rolls", description: "A six-wheeled sidewalk courier with a cargo lid and a tall flag." },

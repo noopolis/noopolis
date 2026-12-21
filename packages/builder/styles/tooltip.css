@@ -2,7 +2,7 @@
 .ui-tip {
   position: fixed; inset: auto; margin: 0; max-width: min(280px, calc(100vw - 16px)); padding: 5px 8px;
   border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--glass-strong);
-  box-shadow: var(--glass-shadow); backdrop-filter: blur(12px); color: var(--ink-strong); font: var(--weight-medium) var(--text-xs) / 1.35 var(--sans, sans-serif);
+  box-shadow: var(--glass-shadow); backdrop-filter: blur(12px); color: var(--ink-strong); font: var(--weight-medium) var(--text-sm) / 1.35 var(--sans, sans-serif);
   pointer-events: none; overflow-wrap: anywhere; animation: ui-tip-in .12s ease-out;
 }
 @keyframes ui-tip-in { from { opacity: 0; transform: translateY(2px); } }

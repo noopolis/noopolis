@@ -108,7 +108,7 @@ export function withComposedWorld(
 ): ProjectFiles {
   const text = files.Simfile;
   const source = typeof text === "string" ? stripComposedWorld(text) : undefined;
-  if (source === undefined || !members?.length) return files;
+  if (society.dynamics || source === undefined || !members?.length) return files;
   let simfile: unknown;
   try {
     simfile = parse(source);

@@ -20,7 +20,7 @@ function workerPair(cache?: CompileCache): { compile(project: Society): Promise<
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
   const waiting = new Map<number, (prepared: PreparedInput) => void>();
-  page.on("message", (data: CompileReply) => { if (data.type === "compiled") waiting.get(data.id)?.(data.prepared); });
+  page.on("message", (data: CompileReply) => { if (data.type === "compiled") { waiting.get(data.id)?.(data.prepared); waiting.delete(data.id); } });
   let next = 0;
   return {
     compile: (project) => new Promise((done) => {
@@ -34,9 +34,10 @@ function workerPair(cache?: CompileCache): { compile(project: Society): Promise<
 
 test("a worker's session input is byte-identical to the page's for every registry project, fresh and cached", async () => {
   const kept = new Map<string, PreparedInput>();
+  let hits = 0;
   const cache: CompileCache = {
     key: async (project) => JSON.stringify(project),
-    get: async (key) => kept.get(key) ?? null,
+    get: async (key) => { const found = kept.get(key); if (found) hits++; return found ?? null; },
     put: async (key, prepared) => { kept.set(key, structuredClone(prepared)); },
   };
   const worker = workerPair(cache);
@@ -45,9 +46,11 @@ test("a worker's session input is byte-identical to the page's for every registr
       const project = validateSociety(registryDocument(ref));
       const page = JSON.stringify(prepareSession(project));
       assert.equal(JSON.stringify(await worker.compile(project)), page, ref + " compiled on the worker");
+      const before = hits;
       assert.equal(JSON.stringify(await worker.compile(project)), page, ref + " from the cache");
+      assert.equal(hits, before + 1, ref + " reused its compiled input");
+      kept.clear();
     }
-    assert.ok(kept.size > 0, "the worker kept compiled inputs");
   } finally { worker.close(); }
 }, 300_000);
 
@@ -96,7 +99,7 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
   let id = 0;
-  const ask = (project: Society, early: boolean): Promise<PreparedInput> => new Promise((done) => {
+  const ask = (project: Society, early: boolean | "if-needed"): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
     const take = (data: CompileReply): void => {
       if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
@@ -107,11 +110,18 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   try {
     const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
     const whole = prepareSession(project), without = prepareSession(project, false);
-    assert.ok(whole.input?.world.includes("cohorts") && !without.input?.world.includes("cohorts"), "only the whole session places the crowd");
+    assert.equal(whole.error, undefined);
+    assert.equal(without.error, undefined);
+    const traffic = ["city-taxis", "delivery-vans"];
+    assert.deepEqual(without.input?.cohortIds, traffic, "only the city's vehicle cohorts run before the population arrives");
+    const cohorts = whole.input?.cohortIds ?? [];
+    for (const id of traffic) assert.ok(cohorts.includes(id));
+    for (const id of ["ferry-commuters", "wharf-visitors"]) assert.ok(cohorts.some(name => name === id || name.startsWith(id + "-")), id);
     assert.equal(without.crowdLater, true);
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
     assert.equal(kept.size, 2);
+    assert.equal(JSON.stringify(await ask(project, "if-needed")), JSON.stringify(whole), "a returning visitor gets the whole cached session first");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
   } finally { page.close(); worker.close(); }

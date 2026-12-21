@@ -73,6 +73,20 @@ for (const city of CITIES) {
       const start = world.cohorts?.["canal-commuters-planner"]?.anchors?.home;
       // Canal commuters come in on NS trains from the west (their railOrigin), so they set out from its rail portal.
       assert.deepEqual(start, ["map-portal-west-rail"], "commuters start at their rail origin's portal");
+      const portal = "map-portal-west-rail", node = world.places?.[portal]?.at;
+      assert.ok(typeof node === "number" && Array.isArray(world.navigation?.nodes));
+      assert.ok(world.navigation.nodes[node], "the regional rail destination has a pose");
+      assert.ok(world.navigation.links?.every(([from, to]) => from !== node && to !== node),
+        "a city sidewalk cannot lead directly to an off-map train destination");
+      for (const [from, to] of [[portal, "hub-centraal-station"], ["hub-centraal-station", portal]]) {
+        assert.ok(Object.values(world.routes ?? {}).some(route =>
+          route.from === from && route.to === to && route.mode === "train" && route.ride), "NS connects the portal to Centraal in both directions");
+      }
+      const visitor = world.cohorts?.["independent-visitors-habit"];
+      assert.deepEqual(visitor?.goals?.map(g => typeof g.at === "object" ? "venue" : g.at),
+        ["home", "hub-centraal-station", "venue", "venue", "hub-centraal-station", "home"]);
+      const resident = world.cohorts?.["outbound-rail-habit"];
+      assert.deepEqual(resident?.goals?.map(g => g.at), ["home", "hub-centraal-station", "work", "hub-centraal-station", "home"]);
       assert.ok(!placeIds.some((id) => id.startsWith("map-gate-") && world.places?.[id]?.label === "Rembrandtplein"),
         "the same stop has no separate gateway to walk to");
       assert.ok(Object.values(world.routes ?? {}).some((route) => route.from === "hub-rembrandtplein" && route.ride),
@@ -104,6 +118,9 @@ for (const city of CITIES) {
     assert.deepEqual(session.warnings, []);
 
     const opening = session.step();
+    const detailed = city.preset === "population/amsterdam-centre";
+    assert.equal(opening.sample.crowd?.detail?.version, detailed ? 1 : undefined, city.name + " crowd protocol");
+    assert.equal(opening.events.some(e => e.kind === "population.decisions"), detailed, city.name + " decision events");
     const rushStart = Math.max(1, tickAt0800 - Math.round(5 / minutesPerTick));
     assert.ok(session.seekCoarse, "the browser supports jumping to rush hour");
     session.seekCoarse(rushStart);

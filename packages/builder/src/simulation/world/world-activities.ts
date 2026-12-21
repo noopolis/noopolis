@@ -1,5 +1,5 @@
 import { cityLayout } from "../../worlds/contract/index.ts";
-import { transportCity, isHousehold, minuteOf, type Person, type Society, type Team, type Trip } from "@noopolis/model";
+import { transportCity, isHousehold, minuteOf, type Person, type Society, type Team, type Trip, isMinor } from "@noopolis/model";
 import { pruneWorldActivities, readActivityRecords } from "./world-activities-records.ts";
 import { sameFields } from "./world-population-records.ts";
 import {
@@ -64,7 +64,7 @@ function households(project: Society): Household[] {
   for (const person of project.people) {
     const entry = homes.get(person.teamIds[0] ?? "");
     if (entry && routine(person) && person.trips[0].from === entry.home.id)
-      entry[person.householdRole === "child" ? "children" : "adults"].push(person);
+      entry[isMinor(person) ? "children" : "adults"].push(person);
   }
   return [...homes.values()];
 }
@@ -106,7 +106,7 @@ function teachAtHome({ adults, children }: Household, { schools }: Places): void
 
 function parkBreak(person: RoutinePerson, index: number, { parks, district }: Places): void {
   const work = person.trips[0].to;
-  if (index % 2 || person.householdRole === "child" || person.trips.length !== 2) return;
+  if (index % 2 || isMinor(person) || person.trips.length !== 2) return;
   const park = parks.find(p => p.district === district.get(work)) || parks[0];
   if (!park) return;
   const out = 720 + (index % 3) * 10;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityHome, homeOrbit, isometric, projectOrbit } from "@noopolis/model";
 import { sceneCamera, screenToPlane } from "../../../shared/layout/index.ts";
-import { pivotStreetCenter } from "./street-pivot.ts";
+import { pivotForOrbit, pivotStreetCenter } from "./street-pivot.ts";
 import type { StreetUi } from "./street-view-types.ts";
 import { OrbitCamera, orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/index.ts";
 
@@ -122,4 +122,17 @@ test("OrbitCamera floor pivot helper keeps panned floor center fixed during orbi
     assert.ok(Math.abs(afterPx.x - view.width / 2) < 1e-5);
     assert.ok(Math.abs(afterPx.y - view.height / 2) < 1e-5);
   }
+});
+
+test("an open place stays fixed through a turn when the selection still names the city", () => {
+  const ui: StreetUi = { focus: "church", selected: "city", yaw: .6, tilt: .6, zoom: 1.45, orbitPan: { x: 22, y: -12 } };
+  const floor = [143, .35, -58], frame = [147, 11, -58];
+  const view = () => sceneCamera([120, 174, -84, -32], 20, ui, 1080, 720, false, ui.cityAnchor ?? frame);
+  const before = view().project(floor);
+  const sources = { agentAt: () => undefined, placeAt: () => undefined, focus: floor };
+  pivotForOrbit(view(), ui, .35, sources);
+  ui.yaw += 1.5;
+  ui.tilt = .14;
+  const after = view().project(floor);
+  assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1e-6);
 });

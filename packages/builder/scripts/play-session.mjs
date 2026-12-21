@@ -1,5 +1,5 @@
 // @ts-check
-import { readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash, randomUUID } from "node:crypto";
@@ -16,10 +16,10 @@ import { pedestrianVerifier, terminalVerifier, verifyClearance } from "./verify-
  * @typedef {{ sample: TickSample, frame: { weather?: Record<string, unknown> }, events: import("./verify-clearance.mjs").WorldEvent[],
  *   messages: { status: string }[], actions: unknown[], done: boolean }} Step
  * @typedef {{ tick: number, section: string, closed: boolean }} RoadChange
- * @typedef {{ settings: { ticks: number }, seed: unknown, terminals?: Parameters<typeof terminalVerifier>[0],
+ * @typedef {{ settings: { ticks: number }, inputTape?: unknown[], seed: unknown, terminals?: Parameters<typeof terminalVerifier>[0],
  *   pedestrianClearance?: Parameters<typeof pedestrianVerifier>[0], bodySizes?: Parameters<typeof verifyClearance>[1],
  *   roadChanges?: RoadChange[], roadSections?: string[], places: Record<string, unknown> }} SessionInput
- * @typedef {{ step(): Step, organization?: { agentIds: string[] } }} Session
+ * @typedef {{ step(): Step, sceneRecord?(): {path: string, chunks: string[]}[], organization?: { agentIds: string[] } }} Session
  */
 const { createSession, sessionInput, recordedTick, referencedWorldFiles } = /** @type {{ createSession(input: SessionInput): Session,
   sessionInput(files: Record<string, string>): SessionInput, recordedTick(step: Step): string,
@@ -64,9 +64,9 @@ async function publishWeather(step) {
   try { await writeFile(temp, JSON.stringify(reading) + "\n", { flag: "wx" }); await rename(temp, target); }
   finally { await rm(temp, { force: true }); }
 }
-/** @param {boolean} record */
-async function run(record) {
-  const session = createSession(input), hash = createHash("sha256");
+/** @param {boolean} record @param {unknown[]} [inputTape] */
+async function run(record, inputTape) {
+  const session = createSession(inputTape ? { ...input, inputTape } : input), hash = createHash("sha256");
   const verifyTerminals = terminalVerifier(input.terminals);
   const verifyPedestrians = pedestrianVerifier(input.pedestrianClearance);
   /** @type {string[]} */
@@ -122,10 +122,32 @@ async function run(record) {
   }
   if (!last) throw Error("The session has no ticks.");
   if (record && argv.includes("--record") && last.frame.weather && !argv.includes("--pace")) await publishWeather(last);
-  return { digest: hash.digest("hex"), delivered, refused, last: last.sample, acts, lines };
+  const archive = Object.fromEntries((session.sceneRecord?.() ?? []).map(f => [f.path, f.chunks.join("")]));
+  return { archive, digest: hash.digest("hex"), delivered, refused, last: last.sample, acts, lines };
 }
 const result = await run(true);
-if (argv.includes("--verify")) deepStrictEqual((await run(false)).digest, result.digest);
+const scene = "scene-run", tape = "world-input/inputs.json";
+const captured = result.archive[tape];
+const saved = captured && (await readdir(root)).includes(scene);
+if (argv.includes("--verify")) {
+  const replay = await run(false, captured ? JSON.parse(saved ? await read(scene + "/" + tape) : captured) : undefined);
+  deepStrictEqual(replay.digest, result.digest);
+  deepStrictEqual(replay.archive, result.archive, "The replay changed the sealed scene.");
+}
+if (captured && (argv.includes("--verify") || argv.includes("--record"))) {
+  if (!saved && argv.includes("--record")) await mkdir(path.join(root, scene));
+  for (const [name, data] of Object.entries(result.archive)) {
+    if (name.split("/").some(part => !/^[a-zA-Z0-9._-]+$/u.test(part) || part === "." || part === ".."))
+      throw Error("Invalid scene file name.");
+    const file = scene + "/" + name;
+    if (saved) {
+      if (await read(file) !== data) throw Error("Recorded file differs from replay at " + name);
+    } else if (argv.includes("--record")) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), data, { flag: "wx" });
+    }
+  }
+}
 if (argv.includes("--record")) await writeFile(path.join(root, "session.jsonl"), result.lines.join(""));
 if (argv.includes("--acts")) await writeFile(path.join(root, "session-acts.json"), JSON.stringify(result.acts, null, 2) + "\n");
 console.log(JSON.stringify({ world: settings.world, seed: input.seed, ticks: settings.ticks, messages: result.delivered,

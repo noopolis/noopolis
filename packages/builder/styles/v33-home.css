@@ -1,0 +1,210 @@
+/* V33 new simulation setup (Design-Board v33-home.jsx and v33.css): full-width creation flow with no sidebar, one
+   centred column, kind picture cards, the three-step line and the setup card. Scoped to data-home-mode="create" so the
+   original landing and About keep their left sidebar and scene loop. */
+.browse-shell[data-page="home"][data-home-mode="create"] {
+  --text-v33h-hero: 46px; --text-v33h-brand: 19px; --text-v33h-name: 17px; --text-v33h-cta: 15px; --text-v33h-small: 13px;
+  /* The board's header: 10 px above and below a 44 px button, then its 1 px rule. */
+  --v33h-header: 65px;
+  grid-template: var(--v33h-header) minmax(0, 1fr) / minmax(0, 1fr);
+  background: var(--v33-home-page); color: var(--v33-home-ink);
+}
+.browse-shell[data-page="home"][data-home-mode="create"] > .workspace-sidebar { display: none; }
+.browse-shell[data-page="home"][data-home-mode="create"] > .work-area {
+  grid-column: 1; grid-row: 2; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
+}
+.browse-shell[data-page="home"][data-home-mode="create"] .welcome-canvas.v33h-page {
+  height: auto; min-height: 100%; overflow: visible;
+}
+.browse-shell[data-page="home"][data-home-mode="create"] > .topbar {
+  padding: 0 4%; gap: var(--space-3); border-bottom: 1px solid var(--v33-home-line); background: var(--v33-home-page); box-shadow: none;
+  backdrop-filter: none;
+}
+.browse-shell[data-page="home"][data-home-mode="create"] .brand { gap: 10px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand::before { width: 30px; height: 30px; }
+/* The logo link is 44px tall for touch; the bar centres it, so nothing moves. */
+.browse-shell[data-page="home"][data-home-mode="create"] .brand { min-height: 44px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
+.browse-shell[data-page="home"][data-home-mode="create"] .brand b { font-size: var(--text-v33h-brand); font-weight: var(--weight-heavy); letter-spacing: 0; }
+
+/* Buttons: the design's well, hairline and 10 px corners. */
+:is(.v33h-page, .topbar) :where(.v33h-return, .v33h-quiet, .v33h-back, .v33h-row, .v33h-kind > button, .v33h-cta, .v33h-card) {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 44px; box-sizing: border-box;
+  padding: var(--space-2) 11px; border: 1px solid var(--v33-home-line); border-radius: 10px; background: var(--v33-home-well);
+  color: var(--v33-home-ink); font-size: var(--text-md); font-weight: var(--weight-strong); line-height: 1.32; text-decoration: none;
+  cursor: pointer;
+}
+:is(.v33h-page, .topbar) :where(.v33h-return, .v33h-quiet, .v33h-back, .v33h-row, .v33h-kind > button, .v33h-card):hover { border-color: var(--v33-home-pressed-line); }
+:is(.v33h-page, .topbar) :is(button, a):focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
+.topbar .v33h-return { margin-left: auto; white-space: nowrap; }
+.v33h-return .icon, .v33h-card > .icon { width: 18px; height: 18px; flex: none; }
+
+/* The column. */
+.v33h-page { height: auto; min-height: 100%; }
+.v33h-article { width: min(92%, 1060px); margin: clamp(20px, 4vh, 58px) auto; font-size: var(--text-md); line-height: 1.32; text-align: left; }
+.v33h-article small { display: block; color: var(--v33-home-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.35; }
+.v33h-back { width: fit-content; }
+
+/* Titles and primary action. */
+.v33h-title { margin: 14px 0; font-size: var(--text-v33h-hero); font-weight: var(--weight-strong); line-height: 1.05; letter-spacing: -1.6px; }
+.v33h-summary { max-width: 385px; margin: var(--space-4) 0; color: var(--v33-home-lead); font-size: var(--text-lg); line-height: 1.32; }
+.v33h-article .v33h-cta { width: fit-content; padding: 10px 20px; border-color: transparent; background: var(--v33-home-cta); color: var(--v33-home-cta-ink); font-size: var(--text-v33h-cta); }
+.v33h-cta .icon { width: 12px; height: 12px; stroke-width: 2.6; }
+
+/* Headings and card grids. */
+.v33h-heading { display: flex; align-items: center; gap: var(--space-2); margin: 22px 0 var(--space-3); }
+.v33h-heading > :first-child { flex: 1 1 auto; }
+.v33h-heading h2, .v33h-h2 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-strong); }
+/* The board's library heading sits a little lower than the home's, under the Back row. */
+.v33h-library > .v33h-h2 { margin: 26px 0 var(--space-3); }
+.v33h-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.v33h-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.v33h-cards > * { position: relative; min-width: 0; }
+.v33h-article .v33h-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-content: stretch; gap: 0;
+  width: 100%; height: 100%; padding: 0 0 var(--space-3); overflow: hidden; text-align: left;
+}
+.v33h-card[aria-current="true"] { border-color: var(--v33-home-pressed-line); }
+.v33h-art {
+  grid-column: 1 / -1; display: block; height: 132px; margin-bottom: var(--space-3); overflow: hidden;
+  background: var(--v33-home-field) center / cover no-repeat;
+}
+.v33h-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.v33h-art[data-art="team"] { background-image: url("../src/assets/home/team.webp"); }
+.v33h-art[data-art="organization"] { background-image: url("../src/assets/home/organization.webp"); }
+.v33h-art[data-art="society"] { background-image: url("../src/assets/home/sky.webp"); }
+.v33h-art[data-art="study"] { background-image: url("../src/assets/home/study.webp"); }
+.v33h-card-text { display: grid; min-width: 0; padding: 1px 14px; }
+.v33h-card-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.v33h-card > .icon { margin-right: 14px; }
+.v33h-links { display: flex; gap: 5px; max-width: 390px; margin-top: 14px; }
+.v33h-links > * { flex: 1; font-size: var(--text-v33h-small); }
+.v33h-footer { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-4); margin-top: var(--space-10); color: var(--v33-home-muted); font-size: var(--text-sm); }
+/* Each footer item is a 44px target; the negative margins keep the row where its text alone would sit. */
+.v33h-page .v33h-footer > :is(a, button) {
+  display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; margin-block: -12px; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit;
+}
+.v33h-page .v33h-footer > :is(a, button):hover { color: var(--v33-home-ink); }
+
+/* Project library. */
+.v33h-tools { display: flex; flex: 1 1 auto; flex-wrap: wrap; justify-content: end; gap: 5px; min-width: 0; }
+.v33h-search {
+  min-height: 44px; box-sizing: border-box; padding: 0 var(--space-3); border: 1px solid var(--v33-home-line); border-radius: 10px;
+  background: var(--v33-home-field); color: var(--v33-home-ink); font-size: var(--text-md);
+}
+.v33h-page .v33h-trash { position: absolute; top: var(--space-2); right: var(--space-2); border: 1px solid var(--v33-home-line); border-radius: var(--radius-sm);
+  background: var(--v33-home-page); color: var(--v33-home-ink); }
+.v33h-trash:hover, .v33h-trash:focus-visible { border-color: var(--error-line); }
+/* The 30px button takes touches across 44px, centred on it. */
+.v33h-trash::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.v33h-empty { grid-column: 1 / -1; padding: var(--space-6); border: 1px dashed var(--v33-home-line); border-radius: 10px; color: var(--v33-home-muted); }
+
+/* The three steps. */
+.v33h-steps { display: flex; gap: 14px; margin: 32px 0 20px; padding: 0; list-style: none; color: var(--v33-home-muted); }
+.v33h-steps li { flex: 1; padding-top: 10px; border-top: 4px solid var(--v33-home-step); }
+.v33h-steps .lit { border-color: var(--v33-home-accent); color: var(--v33-home-accent); }
+
+/* Setup card: the selected world's preview anchors the left column; the form sits cleanly beside it. */
+.v33h-article #blank-project.v33h-setup {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 20px; padding: 18px;
+  border-radius: 16px; background: var(--v33-home-well);
+}
+.v33h-preview { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.v33h-setup-art { height: 340px; overflow: hidden; border-radius: 12px; background: var(--v33-home-field); }
+.v33h-setup-art > *, .v33h-setup-art .v33h-art { display: block; width: 100%; height: 100%; margin: 0; }
+.v33h-setup-art img { width: 100%; height: 100%; object-fit: cover; }
+.v33h-preview-facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-3);
+  border: 1px solid var(--v33-home-line); border-radius: 10px; background: var(--v33-home-field);
+}
+.v33h-preview-facts > div { min-width: 0; }
+.v33h-preview-facts dt { color: var(--v33-home-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.v33h-preview-facts dd {
+  margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--v33-home-ink); font-size: var(--text-md); font-weight: var(--weight-strong);
+}
+.v33h-worlds-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.v33h-setup-body { min-width: 0; }
+.v33h-name-field { display: grid; gap: 6px; }
+.v33h-setup-body > small { margin-bottom: 6px; }
+.v33h-name {
+  display: block; width: 100%; height: 44px; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--v33-home-field-line); border-radius: 9px;
+  background: var(--v33-home-field); color: var(--v33-home-ink); font-size: var(--text-v33h-name); font-weight: var(--weight-strong);
+}
+.v33h-name::placeholder { color: var(--v33-home-ink); opacity: 1; }
+/* The pencil sits right after the name: an invisible copy of the name holds its width. */
+.v33h-name-edit { position: relative; display: block; }
+.v33h-name-pencil {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding: 0 11px; overflow: hidden;
+  font-size: var(--text-v33h-name); font-weight: var(--weight-strong); white-space: pre; pointer-events: none;
+}
+.v33h-name-pencil > span { visibility: hidden; }
+.v33h-name-pencil > .icon { flex: none; width: 14px; height: 14px; color: var(--v33-home-ink); }
+.v33h-name:focus { outline: none; }
+.v33h-name:focus-visible { outline: 2px solid var(--v33-home-accent); outline-offset: 2px; }
+.v33h-title:focus { outline: none; }
+.v33h-kind { display: flex; gap: 5px; max-width: 390px; margin-top: 14px; }
+.v33h-kind > button { flex: 1; padding: 5px; font-size: var(--text-v33h-small); }
+.v33h-kind > button[aria-pressed="true"] { border-color: var(--v33-home-pressed-line); background: var(--v33-home-pressed); color: var(--v33-home-accent); }
+.v33h-setup-body > .v33h-row, .v33h-setup-body > .v33h-cta { width: 100%; margin-top: 9px; }
+.v33h-article .v33h-setup-body > .v33h-cta { width: 100%; }
+.v33h-panel { margin-top: 14px; padding: 18px; border-radius: 16px; background: var(--v33-home-well); }
+.v33h-panel[hidden] { display: none; }
+.v33h-session p { margin: 0; color: var(--v33-home-lead); }
+.v33h-chooser .starter-tabs { display: flex; gap: 5px; margin: var(--space-4) 0; }
+
+@media (max-width: 760px) {
+  .v33h-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .v33h-article #blank-project.v33h-setup { display: block; padding: var(--space-3); }
+  .v33h-preview { margin-bottom: var(--space-3); }
+  .v33h-setup-art { height: 200px; }
+  .v33h-kind { max-width: none; }
+}
+@media (max-width: 600px) {
+  .browse-shell[data-page="home"][data-home-mode="create"] { --v33h-header: 57px; --text-v33h-hero: 31px; --text-v33h-brand: 16px; }
+  .browse-shell[data-page="home"][data-home-mode="create"] > .topbar { padding: 0 12px; }
+  .topbar .v33h-return { font-size: var(--text-sm); }
+  .v33h-article { margin: 14px auto; }
+  .v33h-heading h2, .v33h-h2, .v33h-library > .v33h-h2 { margin-block: 9px; font-size: var(--text-v33h-name); }
+  .v33h-heading { margin: 9px 0; }
+  .v33h-library > .v33h-h2 { margin-top: 12px; }
+  .v33h-cards { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .v33h-article .v33h-card { grid-template-columns: 86px minmax(0, 1fr) auto; padding: 0; }
+  .v33h-art { grid-column: 1; height: 74px; margin: 0; }
+  .v33h-card-text { padding: 3px var(--space-3); }
+  .v33h-setup-art { height: 156px; }
+  .v33h-preview-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-2); }
+  .v33h-steps { margin: var(--space-4) 0; font-size: var(--text-sm); }
+  .v33h-top { flex-wrap: nowrap; }
+  .v33h-top > .v33h-back { flex: none; }
+  /* The search takes what Back and Import leave; a Reopen folder button moves to a second line rather than squeeze it. */
+  .v33h-search { width: 0; flex: 1 1 88px; min-width: 88px; }
+  .v33h-tools > .v33h-quiet { flex: none; font-size: var(--text-sm); }
+  /* Delete sits on the picture, clear of the title and the chevron. */
+  .v33h-page .v33h-trash { top: 7px; right: auto; left: 7px; }
+  /* Four footer items a line, spread evenly; the rows stay 44 px targets that never overlap. */
+  .v33h-footer { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; }
+}
+
+/* The choosers behind the setup buttons and the presets page. */
+.form-hint { color: var(--muted); font-size: var(--text-md); line-height: 1.5; }
+.v33h-panel .new-simulation { display: grid; gap: var(--space-3); }
+.v33h-panel .ui-cover-search > input { border-color: var(--v33-home-line); background: var(--v33-home-field); }
+.v33h-panel .ui-cover-tile { border-color: var(--v33-home-line); background: var(--v33-home-well); }
+.v33h-panel .ui-cover-tile.is-active {
+  border-color: var(--v33-home-accent); background: var(--v33-home-pressed);
+  box-shadow: 0 0 0 2px var(--v33-home-accent);
+}
+.v33h-panel .ui-cover-group-label { color: var(--v33-home-accent); font-weight: var(--weight-strong); }
+.new-simulation-start { flex-wrap: wrap; }
+.new-simulation-area { display: flex; align-items: center; gap: var(--space-2); color: var(--v33-home-muted); font-size: var(--text-sm); }
+.new-simulation-area > select { min-height: var(--control-md); max-width: 28ch; }
+.empty-town-art { background: var(--welcome-cards-start-card-paper) url("../public/covers/skin-city.avif") center / cover no-repeat; }
+.starter-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: var(--space-4) 0 var(--space-3); }
+.starter-tabs button { min-height: 36px; padding: 5px var(--space-3); border: 1px solid var(--v33-home-line); border-radius: 10px; background: var(--v33-home-well);
+  color: var(--v33-home-ink); font-size: var(--text-v33h-small); font-weight: var(--weight-strong); }
+.starter-tabs [aria-pressed="true"] { border-color: var(--v33-home-pressed-line); background: var(--v33-home-pressed); color: var(--v33-home-accent); }
+.starter-presets { display: grid; gap: var(--space-3); }
+.starter-symbol { display: grid; place-items: center; flex: none; width: 30px; height: 32px; border-radius: 7px; background: var(--surface-hover); color: var(--v33-home-accent); }

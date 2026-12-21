@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { cityById, cityIds } from "../layout/city-registry.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../layout/city-map-data.ts";
-import { Surface, groundFloats } from "../../../shared/three/index.ts";
+import { Surface, groundFloats, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
+import { junctionCores } from "./city-junction-cores.ts";
 import { DetailIndex } from "./city-detail-index.ts";
+import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawGround } from "./city-ground.ts";
 import { coverLookup, junctionsOf } from "./city-ground-ways.ts";
 
@@ -40,6 +44,17 @@ function surfaceAt({ ground: data }: { ground: Float32Array }, x: number, z: num
   return found;
 }
 
+it.each(cityIds())("selects the local modern finish and waterline for %s", (city) => {
+  const surface = cityBackdrop({ ...mapOf([]), city }, new Set()).streetSurface;
+  if (cityById(city).definition.era === "ancient") return expect(surface).toBeUndefined();
+  const palette = groundPalette(city);
+  expect(surface).toEqual({
+    waterY: waterLevel(city), waterLayer: Layer.water, quayGreen: palette.quayShadow.color[1],
+    dutchBrick: city === "amsterdam" || city === "amsterdam-ndsm",
+  });
+  expect(palette.quayShadow.color[1]).not.toBe(palette.water.color[1]);
+});
+
 describe("the Amsterdam ground", () => {
   it("lets a side street cut through the sidewalk it meets and runs the kerb on round the corner", () => {
     const drawn = ground(mapOf([street([[-20, 0], [20, 0]]), street([[0, 0], [0, 20]])]));
@@ -73,11 +88,22 @@ describe("the Amsterdam ground", () => {
     const backdrop = cityBackdrop(real, new Set());
     while (!backdrop.tiles.prepare!()) { /* index the map */ }
     const level = backdrop.tiles.levels[0]!, columns = Math.ceil(backdrop.tiles.width / level.size);
-    let tiles = 0;
+    let tiles = 0, checkedSteppedTile = false;
     for (let key = 0; key < columns * Math.ceil(backdrop.tiles.depth / level.size); key += 3) {
       const column = key % columns, row = Math.floor(key / columns), box = level.box(column, row);
       if (!box) continue;
       const { ground: data = new Float32Array(), layers = [] } = level.build(column, row);
+      if (!checkedSteppedTile && data.length > 10_000) {
+        const steps = level.buildInSteps!(column, row);
+        let result = steps.next(), pauses = 0;
+        while (!result.done) { pauses++; result = steps.next(); }
+        if (pauses > 1) {
+          expect(result.value.layers).toEqual(layers);
+          expect(result.value.ground?.length).toBe(data.length);
+          expect(result.value.ground?.every((v, i) => v === data[i])).toBe(true);
+          checkedSteppedTile = true;
+        }
+      }
       expect(data.length % (3 * groundFloats)).toBe(0);
       expect(layers.at(-1)).toBe(data.length / groundFloats);
       for (let i = 1; i < layers.length; i++) expect(layers[i]!).toBeGreaterThanOrEqual(layers[i - 1]!);
@@ -88,5 +114,37 @@ describe("the Amsterdam ground", () => {
       tiles++;
     }
     expect(tiles).toBeGreaterThan(5);
+    expect(checkedSteppedTile).toBe(true);
   });
+});
+
+it("leaves Pompeian cart paths open through the raised sidewalks at a four-way crossing", () => {
+  const ways = [street([[-8, 0], [0, 0], [8, 0]]), street([[0, -8], [0, 0], [0, 8]])];
+  const map = { ...mapOf(ways), city: "pompeii" }, palette = groundPalette(map.city);
+  const index = new DetailIndex(map), junctions = junctionsOf(ways, palette, map.city);
+  index.junctionCores = junctionCores(junctions, .75);
+  const { ground: vertices, layers } = drawGround(map, index, {
+    outline: false, water: [], cover: [], ways: [0, 1], rails: [], junctions, trees: [],
+  }, () => undefined);
+  // Only test the elevated geometry. Looking at the last triangle hides overlaid sidewalks.
+  const raised = { ground: vertices.slice(layers[Layer.sidewalk]! * groundFloats, layers[Layer.minor]! * groundFloats) };
+  for (const a of [-1.6, -1.1, 1.1, 1.6]) {
+    expect(surfaceAt(raised, .28, a)).toBeNull();
+    expect(surfaceAt(raised, a, -.28)).toBeNull();
+  }
+  expect(surfaceAt(raised, 4, 1.38)).toBe(Surface.slabs);
+  expect(surfaceAt(raised, 4, 1.08)).toBe(Surface.kerb);
+});
+
+it("leaves the Tiber open where the water polygon closes outside the city", () => {
+  const map = cityMap("rome"), [l, r, n, f] = map.bounds;
+  const { ground, layers } = drawGround(map, new DetailIndex(map), {
+    outline: false, water: [0], cover: [], ways: [], rails: [], junctions: [], trees: [],
+  }, coverLookup(map.cover));
+  const start = layers[Layer.quay]!, end = layers[Layer.quay + 1]!;
+  expect(end).toBeGreaterThan(start);
+  for (let i = start; i < end; i++) {
+    const x = ground[i * terrainGroundFloats]!, z = ground[i * terrainGroundFloats + 2]!;
+    expect(x >= l - 1 && x <= r + 1 && z >= n - 1 && z <= f + 1).toBe(true);
+  }
 });

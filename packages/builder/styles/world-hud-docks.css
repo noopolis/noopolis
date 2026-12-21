@@ -2,7 +2,7 @@
 .orbit-pane > .street-edit-status { left: 252px; bottom: 84px; border: 0; border-radius: 10px; background: var(--world-hud-street-edit-status-fill); backdrop-filter: blur(14px); }
 
 /* Playback dock: fixed width; play, the sky dial beside the clock, then session settings. */
-.editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--space-5); bottom: var(--space-5); max-width: calc(100% - 40px); }
+.editor-deck [data-pane="world"] .live-mount { top: auto; right: var(--float-inset); bottom: var(--float-inset); max-width: calc(100% - 2 * var(--float-inset)); }
 .editor-deck [data-pane="world"] .live-strip {
   display: flex; align-items: center; gap: 4px;
   width: max-content; max-width: 100%; min-height: 56px; padding: var(--space-2); border-radius: var(--radius-lg); overflow: visible;
@@ -21,15 +21,15 @@
 }
 .live-strip .sky-dial { flex: none; border-radius: 50%; }
 .live-strip .sky-dial-pending { width: 36px; height: 36px; background: var(--soft); }
-.live-strip .live-clock { display: grid; min-width: 0; text-align: left; }
+.live-strip .live-clock-readout { display: grid; min-width: 0; text-align: left; }
 /* The clock column keeps one width while its time and sky text change, so the dock's buttons never move. */
-.editor-deck [data-pane="world"] .live-strip .live-clock { width: 112px; }
+.editor-deck [data-pane="world"] .live-strip .live-clock-readout { width: 112px; }
 .live-strip .live-time {
   display: flex; align-items: center; gap: var(--space-1); color: var(--ink-strong);
   font-size: var(--text-lg); font-weight: var(--weight-strong); line-height: var(--leading-tight); font-variant-numeric: tabular-nums;
 }
 .editor-deck [data-pane="world"] .live-strip .live-sky {
-  color: var(--ink-dim); font-size: var(--text-xs); font-weight: var(--weight-medium); line-height: var(--leading-tight);
+  color: var(--ink-dim); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: var(--leading-tight);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .editor-deck [data-pane="world"] .live-strip [aria-label="Edit live session"],
@@ -66,12 +66,12 @@
   }
   .orbit-pane > .orbit-space { position: relative; inset: auto; flex: 1; min-height: 0; margin-bottom: 58px; }
   .world-hud-footer { padding-top: 6px; gap: 6px; }
-  .world-card .canvas-heading { font-size: var(--text-label); }
+  .world-card .canvas-heading { font-size: var(--text-md); }
   .world-card > p { display: inline; margin: 0 0 0 6px; }
   .world-card .title-line { display: inline-flex; }
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
-  .world-kpis b { font-size: var(--text-label); }
+  .world-kpis b { font-size: var(--text-md); }
   .world-kpis small, .world-kpis-foot { display: none; }
   .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
   /* Intervene opens over the render, so the render never resizes under the pointer. */
@@ -122,12 +122,12 @@
 @media (max-height: 520px) {
   .world-hud { gap: 6px; padding: 8px; top: 8px; }
   .world-hud-footer { padding-top: 6px; gap: 4px; }
-  .world-card .canvas-heading { font-size: var(--text-label); }
+  .world-card .canvas-heading { font-size: var(--text-md); }
   .world-card > p { display: inline; margin: 0 0 0 6px; }
   .world-card .title-line { display: inline-flex; }
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
-  .world-kpis b { font-size: var(--text-label); }
+  .world-kpis b { font-size: var(--text-md); }
   .world-kpis small, .world-kpis-foot { display: none; }
   .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
   /* Intervene actions sit side by side, without their hints. */
@@ -139,14 +139,14 @@
 @container (max-width: 620px) {
   .editor-deck [data-pane="world"] .live-mount { bottom: 64px; right: 8px; }
   .editor-deck [data-pane="world"] .live-strip { width: max-content; max-width: 100%; min-height: 44px; padding: var(--space-1); }
-  .editor-deck [data-pane="world"] .live-strip .live-timeline-toggle { width: 58px; height: 30px; font-size: var(--text-xs); }
   .editor-deck [data-pane="world"] .live-strip .live-play { width: 36px; height: 36px; }
   .editor-deck [data-pane="world"] .live-strip [aria-label="Show session activity"] { height: 36px; }
   .live-strip .sky-dial { width: 28px; height: 28px; }
   .live-strip .live-time { font-size: var(--text-md); }
 }
-/* The toolbox never reaches the camera row; very short screens drop the live figures. */
-.world-hud { max-height: calc(100% - 80px); overflow-y: auto; scrollbar-width: none; }
+/* The toolbox stops above the map controls (their height is --map-dock-clearance, kept by dock-clearance.ts) and
+   scrolls inside; very short screens drop the live figures. */
+.world-hud { max-height: calc(100% - 24px - var(--map-dock-clearance, 56px)); overflow-y: auto; scrollbar-width: thin; }
 @media (max-height: 420px) {
   .world-kpis-block { display: none; }
 }

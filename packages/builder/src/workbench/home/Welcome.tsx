@@ -1,14 +1,16 @@
-// The Projects page canvas: the welcome choices, or the chooser (StartProject.tsx) once one is picked.
+// The Projects page canvas: the original welcome landing over the scene loop (banner, always-visible Our picks with
+// original captions, New simulation, mobile Open saved, ecosystem footer) and, once New simulation starts, the V33
+// creation steps (what are you building, configure, review) and choosers from the workbench chunk.
 import * as React from "react";
-import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "../../ui/components.ts";
-import type { ViewState } from "../shared/index.ts";
+import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
+import { coverUrl, type ViewState } from "../shared/index.ts";
+import { Back, HomeCard, KindArt, setupKinds, setupOf, Steps } from "./home-parts.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
+// One way to start: opens step 1 of the V33 new simulation flow (choose a world, configure, review).
 const starts = [
-  ["society", "New society", "Build a city of households and organizations."],
-  ["organization", "New organization", "Design teams, agents and how they work together."],
-  ["presets", "Use a preset", "Start with a newsroom, a summit or a whole neighborhood."],
+  ["new", "New simulation", "Start with an empty town, or pick a real city or a ready-made simulation."],
 ] as const;
 
 const ecosystem = {
@@ -31,13 +33,37 @@ function EcosystemFooter(): React.JSX.Element {
   );
 }
 
-function StartChoices(): React.JSX.Element {
+// Our picks: the stories we open first, always visible on landing with their original captions.
+function OurPicks(): React.JSX.Element {
+  return (
+    <section className="our-picks" aria-labelledby="our-picks-heading">
+      <h2 id="our-picks-heading">Our picks</h2>
+      <div className="our-picks-grid">
+        {homePicks().map((pick) => (
+          <PresetCard
+            key={pick.id}
+            as="button"
+            className="pick-card"
+            dataAction="start-template"
+            dataId={pick.id}
+            cover={<span className="world-cover is-capture"><img src={coverUrl(pick.id)} alt="" decoding="async" draggable={false} /></span>}
+            title={pick.name}
+            headerEnd={<Icon name="right" />}
+            description={pick.line}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
   return (
     <>
       <header className="canvas-greeting">
         <h1>Welcome to Noopolis</h1>
         <p>
-          Design teams and cities of AI agents visually, preview how they interact, and export ready-to-run{" "}
+          Design teams and cities of AI agents visually, watch their day, and export ready-to-run{" "}
           <a
             href={ecosystem.Spawnfile}
             target="_blank"
@@ -58,48 +84,48 @@ function StartChoices(): React.JSX.Element {
           (shared world) projects.
         </p>
       </header>
+      <OurPicks />
       <div className="welcome-tools" role="group" aria-label="Start a project">
         {starts.map(([id, label, detail]) => (
-          <button
-            type="button"
-            key={id}
-            className={"welcome-action start-card " + id}
-            aria-label={label}
-            data-action="starter"
-            data-id={id}
-            aria-controls="starter-content"
-          >
-            <span className="start-art" aria-hidden="true" />
-            <span className="start-copy">
-              <strong>
-                {label}
-                <Icon name="right" />
-              </strong>
-              <small>{detail}</small>
-            </span>
+          <button key={id} type="button" className="start-row society" aria-label={label} data-action="starter" data-id={id}
+            aria-controls="starter-content">
+            <span className="start-row-mark"><Icon name="plus" /></span>
+            <strong>{label}</strong>
+            <span className="start-row-detail">{detail}</span>
+            <Icon name="right" />
           </button>
         ))}
-      </div>
-      <div className="welcome-secondary">
-        <Action action="start-template" id="society-press-shift" label="Play the newsroom" icon="globe" className="welcome-action" />
-        <Action action="start-template" id="society-amsterdam" label="Explore Amsterdam" icon="map" className="welcome-action" />
-        <Action
-          action="starter"
-          id="saved"
-          label="Open saved"
-          icon="open"
-          className="welcome-action"
-          aria-controls="saved-projects"
-        />
+        {saved && (
+          <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
+        )}
       </div>
       <EcosystemFooter />
     </>
   );
 }
 
-/** Whether the Projects page shows the chooser: a blank project form, the presets or the folder panel. */
+// Step 1 of a new simulation: Team, Organization or Society.
+function ChooseKind(): React.JSX.Element {
+  return (
+    <>
+      <Back to="welcome" />
+      <Steps at={0} />
+      <h1 id="starter-title" className="v33h-title" tabIndex={-1}>What are you building?</h1>
+      <div className="v33h-cards v33h-kinds">
+        {setupKinds.map((kind) => (
+          <HomeCard key={kind.id} data-action="starter" data-id={kind.id} art={<KindArt kind={kind.id} />} title={kind.name} line={kind.line} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Whether the Projects page shows a chooser from the workbench chunk: a setup step, the presets or the folder panel. */
 export const choosingStart = (ui: Pick<ViewState, "start">): boolean =>
-  isProjectKind(ui.start) || ui.start === "presets" || ui.start === "folder";
+  isProjectKind(ui.start) || !!setupOf(ui.start) || ui.start === "presets" || ui.start === "folder";
+
+/** Whether the Projects page is in the V33 creation flow (step 1 kind picker, configure, review, presets or folder). */
+export const isCreating = (ui: Pick<ViewState, "start">): boolean => ui.start === "new" || choosingStart(ui);
 
 export interface WelcomeProps {
   data: LibraryWorkspace;
@@ -110,11 +136,20 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
-  const choosing = choosingStart(ui);
+  if (isCreating(ui)) {
+    const view = choosingStart(ui) ? "setup" : "new";
+    return (
+      <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
+        <div id="starter-content" className="v33h-article" data-view={view}>
+          {view === "setup" ? starter?.({ data, ui, onCreate }) : <ChooseKind />}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
-      <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
-        {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices />}
+      <div id="starter-content" className="welcome-center">
+        <StartChoices saved={data.societies.length > 0} />
       </div>
     </section>
   );

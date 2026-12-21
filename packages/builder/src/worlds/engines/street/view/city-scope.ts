@@ -1,5 +1,5 @@
 import { civicStyles } from "@noopolis/model";
-import { count } from "../../../../ui/index.ts";
+import { count } from "@noopolis/ui";
 
 const noun: Readonly<Record<string, string>> = { house: "home", school: "school", office: "workplace", park: "park" };
 

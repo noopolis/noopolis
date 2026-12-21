@@ -2,7 +2,8 @@
 // each street lamp lays a warm pool round its foot in the first channel, and each red-light window spills red onto
 // the street in front of it in the second. The ground, the walls and everything standing in the street sample it by
 // their position after dusk. The third and fourth channels mark where the lamp heads and the red windows themselves
-// stand, a point each, which the water mirrors (ground-shader.ts).
+// stand, a point each, which the water mirrors (ground-shader.ts), with the lit windows over the quays of a city whose
+// canals lie below its streets among the lamp heads.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityById } from "../layout/city-registry.ts";
@@ -10,40 +11,56 @@ import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
+import { sodiumLamp } from "./city-detail-parts.ts";
+import { byCaminito } from "./city-caminito.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
+import { quayEdges } from "./city-quay-walls.ts";
 
 // Units per texel, maximum texture side (keeps GPU lightmap uploads under ~20 MB on wide maps), and each light's reach/strength.
 export const LIGHT_TEXEL = 0.7;
 const MAX_LIGHT_DIM = 2624;
 const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
-const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
+const RED_REACH = 1.5, RED_PEAK = 58, RED_OUT = 0.45, RED_STEP = 0.6;
 // The lamp heads (the lantern's globe, city-detail-furniture.ts) and the ground-floor red windows
 // (facade-shader.ts) over the ground, a red source every so often along a red front, and each source's strength and
 // reach: some two and a half texels across, so the texture's filtering keeps its peak wherever it falls on the grid.
 export const LAMP_HEAD = 1.5, RED_WINDOW = 0.85;
 const RED_SOURCE_STEP = 1.3, LAMP_SOURCE = 255, RED_SOURCE = 170, SOURCE_REACH = 0.8;
+// The lit windows of the houses over a quay, which its water mirrors: a source every so often along the quay, some of
+// them lit, dimmer and wider than a lamp head, where a house stands within BEHIND of the water.
+const WINDOW_STEP = 1.4, WINDOW_SOURCE = 190, WINDOW_REACH = 1.3, WINDOWS_LIT = 0.42, BEHIND = 7;
 
 /** The baked light of the map's lamps and of the red-light fronts, yielded in small chunks so large maps never stall a frame. */
 export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): Generator<void, LightMap> {
   const [l, r, n, f] = map.bounds;
-  const texel = Math.max(LIGHT_TEXEL, (r - l) / (MAX_LIGHT_DIM - 1), (f - n) / (MAX_LIGHT_DIM - 1));
+  // The texel is sized for the box the city covered before a district was added, so a late district never coarsens
+  // the light of the streets that were already there.
+  const [cl, cr, cn, cf] = map.core ?? map.bounds;
+  const texel = Math.max(LIGHT_TEXEL, (cr - cl) / (MAX_LIGHT_DIM - 1), (cf - cn) / (MAX_LIGHT_DIM - 1));
   const width = Math.max(1, Math.ceil((r - l) / texel) + 1), height = Math.max(1, Math.ceil((f - n) / texel) + 1);
   const data = new Uint8Array(width * height * 4);
   yield;
   // A smooth round splat, added and held at full.
   const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
     const cx = (x - l) / texel, cz = (z - n) / texel, radius = reach / texel;
-    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= Math.min(height - 1, Math.floor(cz + radius)); j++)
-      for (let i = Math.max(0, Math.ceil(cx - radius)); i <= Math.min(width - 1, Math.floor(cx + radius)); i++) {
-        const d = ((i - cx) ** 2 + (j - cz) ** 2) / (radius * radius);
+    const left = Math.max(0, Math.ceil(cx - radius)), right = Math.min(width - 1, Math.floor(cx + radius));
+    const bottom = Math.min(height - 1, Math.floor(cz + radius)), radius2 = radius * radius;
+    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= bottom; j++) {
+      const dz2 = (j - cz) ** 2;
+      for (let i = left; i <= right; i++) {
+        const d = ((i - cx) ** 2 + dz2) / radius2;
         if (d >= 1) continue;
         const at = (j * width + i) * 4 + channel;
         data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
       }
+    }
   };
   let ops = 0;
+  const mixedLamps = cityStreetscape(map.city)?.portenoPavement;
   for (const item of map.furniture) {
     if (item.kind !== "lamp") continue;
-    splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
+    const led = mixedLamps && !sodiumLamp(...item.at) && !byCaminito(map, item.at);
+    splat(item.at[0], item.at[1], led ? 4.1 : LAMP_REACH, LAMP_PEAK, led ? 1 : 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
     if (++ops % 80 === 0) yield;
   }
@@ -115,6 +132,18 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
     }
   }
+  // Where the canals lie below the quays, the lit windows of the houses along them shine back from the water.
+  let quays = 0;
+  for (const [a, b, nx, nz] of quayEdges(map, map.water)) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(length / WINDOW_STEP));
+    const mx = (a[0] + b[0]) / 2 - nx * BEHIND / 2, mz = (a[1] + b[1]) / 2 - nz * BEHIND / 2;
+    if (map.buildingsNear(mx, mz, BEHIND / 2).length)
+      for (let k = 0; k < steps; k++) {
+        const t = (k + 0.5) / steps, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+        if (lit(x, z) < WINDOWS_LIT) splat(x, z, WINDOW_REACH, WINDOW_SOURCE, 2);
+      }
+    if (++quays % 200 === 0) yield;
+  }
   const nightCfg = (() => {
     try { return cityById(map.city).definition.night; } catch { return undefined; }
   })();
@@ -124,12 +153,20 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const accent: readonly [number, number, number] | undefined = nightCfg?.accent
     ?? (florence ? [0.95, 0.68, 0.22]
       : map.city === "paris" ? [0.95, 0.68, 0.30]
-      : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined);
+      : map.city === "berlin" ? [1.0, 0.80, 0.44]
+      // De Wallen's tubes are a plain deep red, not pink: the spill on the paving reads red.
+      : map.city === "amsterdam" ? [0.95, 0.1, 0.09] : undefined);
   return {
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
-    sources: [LAMP_HEAD, RED_WINDOW],
+    sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
   };
+}
+
+// A steady fraction in [0, 1) for a point, the same every bake.
+function lit(x: number, z: number): number {
+  const h = Math.sin(Math.round(x * 8) * 12.9898 + Math.round(z * 8) * 78.233) * 43758.5453;
+  return h - Math.floor(h);
 }
 
 /** The baked light of the map's lamps and of the red-light fronts (building index to outline edge indices). */

@@ -12,6 +12,7 @@ import { doralLandmarks } from "./doral-landmark-builders.ts";
 import { newYorkLandmarks } from "./new-york-landmark-builders.ts";
 import { amsterdamNdsmLandmarks } from "./amsterdam-ndsm-landmarks.ts";
 import { berlinZehlendorfLandmarks } from "./berlin-zehlendorf-landmarks.ts";
+import { buenosAiresLandmarks } from "./buenos-aires-landmark-builders.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 
 export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = {
@@ -28,4 +29,5 @@ export const landmarkBuilders: Readonly<Record<string, MapLandmark>> = {
   ...newYorkLandmarks,
   ...amsterdamNdsmLandmarks,
   ...berlinZehlendorfLandmarks,
+  ...buenosAiresLandmarks,
 };

@@ -124,7 +124,7 @@ export function evaluateAgentUtility(needs: UtilityNeedsInput, ctx: UtilityConte
     });
   }
 
-  const goalText = ctx.goal || ctx.role || "Carry out assigned role";
+  const goalText = ctx.goal || (ctx.role ? "Do their work as " + ctx.role : "Get through the day");
   const goalScore = clamp(round1(54 + (needs.mood - 50) * 0.14 + (needs.energy - 50) * 0.1));
   candidates.push({
     id: "pursue_goal",

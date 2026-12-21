@@ -10,7 +10,7 @@ type Span = [number, number];
 // A line of constant x (axis 0) or z (axis 1), its walls and their height, and the doors in it.
 interface Line { axis: 0 | 1; at: number; spans: Span[]; gaps: Span[]; height: number }
 
-const WALL = "#e4d8bd", THICK = .05, SIDE = .04;
+const WALL = "#e4d8bd", SKIRTING = "#a8946f", THICK = .05, SIDE = .04;
 
 // Sorted, joined intervals.
 function union(spans: readonly Span[]): Span[] {
@@ -74,6 +74,12 @@ export class FloorWalls {
         const mid = (a + b) / 2;
         if (axis === 0) m.box(at, this.bottom, mid, THICK, height - this.bottom, b - a, WALL);
         else m.box(mid, this.bottom, at, b - a, height - this.bottom, THICK, WALL);
+        // A skirting board along the foot of the wall on both sides.
+        const k = this.bottom / .12, skirt = .1 * k, out = THICK / 2 + .006;
+        if (height - this.bottom > skirt * 2) for (const s of [-1, 1]) {
+          if (axis === 0) m.box(at + s * out, this.bottom, mid, .012, skirt, b - a, SKIRTING);
+          else m.box(mid, this.bottom, at + s * out, b - a, skirt, .012, SKIRTING);
+        }
         this.drawn.push(axis === 0 ? { a: [at, height, a], b: [at, height, b] } : { a: [a, height, at], b: [b, height, at] });
       }
     }

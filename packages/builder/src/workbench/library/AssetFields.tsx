@@ -1,7 +1,7 @@
 // The fields of the Library preset form: a voice or memory preset, its name and Markdown text.
 import * as React from "react";
 import type { LibraryAsset } from "@noopolis/model";
-import { Field } from "../../ui/components.ts";
+import { Field } from "@noopolis/ui/react";
 
 export interface AssetFieldsProps {
   kind: string;

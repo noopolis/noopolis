@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, test } from "vitest";
-import { BufferGeometry, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { afterEach, describe, test, vi } from "vitest";
+import { BufferGeometry, InstancedBufferGeometry, RawShaderMaterial, Texture, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { pinQuality } from "../../core/index.ts";
-import { screenToPlane, type AxisView, cityLighting, dayOfYear } from "../layout/index.ts";
+import { eyeCamera, screenToPlane, type AxisView, cityLighting, dayOfYear } from "../layout/index.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
+import { TreeLayer } from "./tree-material.ts";
+import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
+import { trafficInstanceFloats } from "./shader-chunks.ts";
+import { InstanceOcclusion } from "./instance-occlusion.ts";
+import { Occlusion } from "./occlusion.ts";
+
+vi.mock("./tree-atlas.ts", () => ({ loadTreeAtlas: async () => new Texture() }));
 
 interface StubRenderer {
   renderer: WebGLRenderer;
@@ -72,6 +79,68 @@ afterEach(() => {
 });
 
 describe("SunShadowPass", () => {
+  test("a tree hidden from the camera still casts its cutout shadow and reappears on reveal", () => {
+    pinQuality("high");
+    const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+    const material = new RawShaderMaterial(), layer = new TreeLayer(material);
+    const visibility = new InstanceOcclusion(), view = eyeCamera([0, 2, 0], 0, 0, 70, 800, 450);
+    layer.visibility = visibility;
+    const instances = new Float32Array(trafficInstanceFloats);
+    instances.set([0, 2, -10, 1, 1, 0, .6, 0, 0, 0, 8, 1, 1, .3]);
+    instances[24] = 1;
+    const frame: TreeFrame = {
+      source: { cells: [], count: 1, stride: trafficInstanceFloats, model: () => TREE_CARD, instances: () => instances },
+      day: 190, instances, fading: false, groups: [{ model: TREE_CARD, trees: new Int32Array([0]) }],
+    };
+    for (const hidden of [true, false]) {
+      visibility.active = new Occlusion();
+      visibility.active.begin(view, 100);
+      if (hidden) visibility.active.wall(new Float32Array([-4, -5, 0, 5, 4, -5, 0, 5]), 0);
+      const casters: ShadowCaster[] = [];
+      let draws = 0;
+      layer.emit(stub.renderer, frame, () => { draws++; }, casters);
+      assert.equal(draws, hidden ? 0 : 1);
+      assert.equal(casters.length, 1);
+      const geometry = casters[0]!.geometry;
+      assert.ok(geometry instanceof InstancedBufferGeometry);
+      assert.equal(geometry.instanceCount, 1);
+      pass.render(clearDawnSun(), view, 100, casters, String(hidden));
+      const caster = stub.lastScene!.children[0] as Mesh;
+      assert.equal(caster.material, layer.depth);
+      assert.ok(caster.visible);
+      visibility.afterShadows();
+      assert.equal(geometry.instanceCount, draws);
+    }
+    layer.dispose();
+    material.dispose();
+    pass.dispose();
+  });
+
+  test("only drops casters wholly outside the light, then restores them on reentry", () => {
+    pinQuality("high");
+    const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+    const bounds = { x: 10000, y: 1, z: 0, dx: 1, dy: 1, dz: 1 };
+    const casters = [{ ...makeCaster(), bounds }, { ...makeCaster(), bounds: { ...bounds, dx: 10001 } }, makeCaster(true)];
+    pass.render(clearDawnSun(), makeView(), 400, casters, "away");
+    assert.deepEqual(stub.lastScene!.children.map(mesh => mesh.visible), [false, true, true]);
+    bounds.x = 0;
+    pass.render(clearDawnSun(), makeView(), 400, casters, "home");
+    assert.deepEqual(stub.lastScene!.children.map(mesh => mesh.visible), [true, true, true]);
+    pass.dispose();
+  });
+
+  test("a street view looking above the horizon keeps the nearby paving and galleries in the shadow map", () => {
+    pinQuality("high");
+    const pass = new SunShadowPass(makeStubRenderer().renderer);
+    const view = eyeCamera([2220.8, 1.25, 1447], -1.79, -.08, 60, 1280, 800);
+    pass.render(clearDawnSun(), view, 4000, [makeCaster()], "caminito");
+    for (const x of [2221, 2231, 2242]) for (const y of [0, 3]) for (const z of [1447, 1452]) {
+      const clip = new Vector4(x, y, z, 1).applyMatrix4(pass.uniforms.sunLightMatrix.value);
+      assert.ok(Math.max(Math.abs(clip.x), Math.abs(clip.y), Math.abs(clip.z)) < 1);
+    }
+    pass.dispose();
+  });
+
   test("scales shadow map size, PCF mode and close-up traffic casters by quality tier", () => {
     const sun = clearDawnSun();
     const closeView = makeView(8); // across = 160 <= 320
@@ -187,14 +256,22 @@ describe("SunShadowPass", () => {
     pass.render(sun, view, 200, [b1, robot], "sig-inst", false);
     assert.equal(stub.renders, 4);
 
+    // Still instanced casters (trees) take the instanced material but are cached like static ones.
+    const trees = { ...makeCaster(true), still: true };
+    pass.render(sun, view, 200, [b1, trees], "sig-trees", false);
+    assert.equal(stub.renders, 5);
+    assert.equal((stub.lastScene?.children[1] as Mesh).material, instancedMat);
+    pass.render(sun, view, 200, [b1, trees], "sig-trees", false);
+    assert.equal(stub.renders, 5);
+
     // Legacy mode (no sun) and dark night (shadowStrength 0) disable shadow sampling without rendering.
     pass.render(undefined, view, 200, [b1], "sig-1");
     assert.equal(pass.uniforms.sunShadowParams.value[0], -1);
-    assert.equal(stub.renders, 4);
+    assert.equal(stub.renders, 5);
 
     pass.render({ ...sun, shadowStrength: 0 }, view, 200, [b1], "sig-1");
     assert.equal(pass.uniforms.sunShadowParams.value[0], 0);
-    assert.equal(stub.renders, 4);
+    assert.equal(stub.renders, 5);
 
     pass.dispose();
   });

@@ -1,35 +1,39 @@
-// A red-lit room behind each open window: back wall, floor, sides, and a glass pane set in the opening.
-import { roomsOn } from "../layout/red-window-figures.ts";
-import type { MapBuilding } from "../layout/city-map-data.ts";
+// The shell of each red-light window room (layout/city-map-window-rooms.ts) in the house tiles: back wall, floor,
+// ceiling and sides glowing red behind the door the facade shader opens, and, where the curtain is drawn, the curtain
+// across the glass with a dim light behind it. The furniture is near detail (red-room-furniture.ts).
+import type { WindowRoom } from "../layout/city-map-window-rooms.ts";
 import type { BackdropSink, Point3, Rgb } from "./city-backdrop-sink.ts";
+import { ROOM_CEILING, ROOM_DEPTH, ROOM_SPARE, roomPoint, twoSided } from "./red-room-frame.ts";
 
-const BACK: Rgb = [0.92, 0.1, -3.04];
-const FLOOR: Rgb = [0.62, 0.07, -3.06];
-const SIDE: Rgb = [0.48, 0.06, -3.08];
-const FRAME: Rgb = [0.22, 0.05, 0.06];
+// Colours that glow in their own light by night (a blue of -3 - b, shader-chunks.ts). The tubes at the head light the
+// room from above: a deep red that is brightest under the ceiling and falls off toward the floor, darkest at the foot.
+const UPPER: Rgb = [0.46, 0.11, -3.14], LOWER: Rgb = [0.2, 0.035, -3.05];
+const FLOOR: Rgb = [0.17, 0.03, -3.04], CEILING: Rgb = [0.56, 0.15, -3.17];
+const DIM: Rgb = [0.22, 0.04, -3.04];
+const DRAWN: Rgb = [0.4, 0.07, -3.08];
 
-function add(p: Point3, nx: number, nz: number, ax: number, az: number, depth: number, side: number, y: number): Point3 {
-  return [p[0] - nx * depth + ax * side, y, p[2] - nz * depth + az * side];
+// A wall from its top edge (a, b) down to its foot (c, d), its colour running from `upper` to `lower`.
+function fading(sink: BackdropSink, [a, b, c, d]: readonly [Point3, Point3, Point3, Point3], upper: Rgb, lower: Rgb): void {
+  for (const [p, color] of [[a, upper], [b, upper], [c, lower], [a, upper], [c, lower], [d, lower]] as const) sink.vertex(p[0], p[1], p[2], color, 1);
 }
 
-/** Interior of one lit window, inset from the facade so the figure stands behind the glass. */
-export function layRedRooms(sink: BackdropSink, building: MapBuilding, edges: ReadonlySet<number> | undefined): void {
-  if (!edges) return;
-  for (const room of roomsOn(building, edges)) {
-    const p: Point3 = [room.x, 0, room.z];
-    const { nx, nz, ax, az, sill, head, half } = room;
-    const depth = 0.7;
-    const w = half + 0.2;
-    const q = (d: number, s: number, y: number): Point3 => add(p, nx, nz, ax, az, d, s, y);
-    const lo = sill - 0.35, hi = head + 0.45;
-    sink.quad(q(depth, -w, hi), q(depth, w, hi), q(depth, w, lo), q(depth, -w, lo), BACK, 1);
-    sink.quad(q(0.02, -w, sill), q(depth, -w, sill), q(depth, w, sill), q(0.02, w, sill), FLOOR, 1);
-    sink.quad(q(0.02, -w, hi), q(depth, -w, hi), q(depth, -w, lo), q(0.02, -w, lo), SIDE, 1);
-    sink.quad(q(0.02, w, lo), q(depth, w, lo), q(depth, w, hi), q(0.02, w, hi), SIDE, 1);
-    const lip = 0.045;
-    sink.quad(q(0.02, -half, sill), q(0.02, half, sill), q(0.02, half, sill + lip), q(0.02, -half, sill + lip), FRAME, 1);
-    sink.quad(q(0.02, -half, head - lip), q(0.02, half, head - lip), q(0.02, half, head), q(0.02, -half, head), FRAME, 1);
-    sink.quad(q(0.02, -half, sill), q(0.02, -half + lip, sill), q(0.02, -half + lip, head), q(0.02, -half, head), FRAME, 1);
-    sink.quad(q(0.02, half - lip, head), q(0.02, half, head), q(0.02, half, sill), q(0.02, half - lip, sill), FRAME, 1);
+/** The rooms of one building, set behind their doors so a figure stands inside the glass. */
+export function layRedRooms(sink: BackdropSink, rooms: readonly WindowRoom[]): void {
+  for (const room of rooms) {
+    const q = roomPoint(room), { sill, head, half, drawn } = room, w = half + ROOM_SPARE, top = head + ROOM_CEILING, d = ROOM_DEPTH;
+    const [upper, lower] = drawn ? [DIM, DIM] : [UPPER, LOWER];
+    fading(sink, [q(d, -w, top), q(d, w, top), q(d, w, sill), q(d, -w, sill)], upper, lower);
+    fading(sink, [q(0.02, -w, top), q(d, -w, top), q(d, -w, sill), q(0.02, -w, sill)], upper, lower);
+    fading(sink, [q(d, w, top), q(0.02, w, top), q(0.02, w, sill), q(d, w, sill)], upper, lower);
+    sink.quad(q(0.02, -w, sill), q(d, -w, sill), q(d, w, sill), q(0.02, w, sill), drawn ? DIM : FLOOR, 1);
+    sink.quad(q(0.02, w, top), q(d, w, top), q(d, -w, top), q(0.02, -w, top), drawn ? DIM : CEILING, 1);
+    if (!drawn) continue;
+    // The drawn curtain in folds just behind the glass, lit from behind.
+    const folds = 6;
+    for (let i = 0; i < folds; i++) {
+      const s0 = -half + (2 * half * i) / folds, s1 = -half + (2 * half * (i + 1)) / folds, depth = i % 2 ? 0.07 : 0.1;
+      const tone: Rgb = i % 2 ? DRAWN : [DRAWN[0] * 0.9, DRAWN[1] * 0.9, DRAWN[2]];
+      twoSided(sink, q(depth, s0, sill), q(depth, s1, sill), q(depth, s1, head), q(depth, s0, head), tone);
+    }
   }
 }

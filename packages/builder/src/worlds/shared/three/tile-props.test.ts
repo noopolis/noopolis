@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { MapTile } from "./map-tiles.ts";
+import { TileProps } from "./tile-props.ts";
+import type { TileProp } from "./map-tiles-view.ts";
+import type { AxisView } from "../layout/index.ts";
+
+test("a repeated prop uses one instanced draw, changes detail and releases the previous geometry", () => {
+  const prop: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: .5, yaw: .2 };
+  const tiles = [1, 2].map(column => ({
+    tile: new MapTile(1, column, 0, { flats: new Float32Array(), props: [prop, prop] }), flats: [], facades: [],
+  }));
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 8, ox: 100, oy: 100, w: 200, h: 200 };
+  const draws = new TileProps();
+  const far = draws.visible(tiles, view);
+  assert.equal(far.length, 1);
+  assert.equal(far[0]!.instanceCount, 4);
+  assert.equal(far[0]!.getAttribute("position").count, 3);
+  assert.equal(draws.visible(tiles, view), far);
+  let disposed = 0;
+  far[0]!.addEventListener("dispose", () => disposed++);
+  const near = draws.visible(tiles, { ...view, scale: 50 });
+  assert.equal(disposed, 1);
+  assert.equal(near[0]!.getAttribute("position").count, 9);
+  const transform = near[0]!.getAttribute("itemDeformation");
+  assert.equal(transform.getX(0), 1);
+  assert.equal(transform.getY(0), 1);
+  assert.equal(transform.getZ(0), 0, "treePoint must leave the entire pole above its fork at ground level");
+  assert.equal(near[0]!.getAttribute("itemIdle").getX(0), 1, "treePoint must keep a prop's width over its whole height");
+  const generation = draws.generation;
+  for (const x of [1, 1.5, 2]) {
+    const perspective = { eye: [x, 2, 4], focal: 140, near: .1, far: 100 };
+    assert.equal(draws.visible(tiles, { ...view, perspective }), near);
+    assert.equal(draws.generation, generation);
+  }
+  near[0]!.addEventListener("dispose", () => disposed++);
+  const perspective = { eye: [8, 2, 4], focal: 140, near: .1, far: 100 };
+  assert.equal(draws.visible(tiles, { ...view, perspective })[0]!.getAttribute("position").count, 3);
+  draws.dispose();
+  assert.equal(disposed, 2);
+});
+
+test("rigid stone instances carry their length and ground gradient separately from wind-blown trees", () => {
+  const prop: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: .5, yaw: .2,
+    masonry: { length: 1.25, heightScale: .75, riseX: .125, riseZ: -.25 } };
+  const draws = new TileProps();
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 12, ox: 0, oy: 0, w: 200, h: 200 };
+  const [stone] = draws.visible(tiles, view);
+  assert.equal(stone!.getAttribute("itemRoom").getX(0), 16);
+  assert.equal(stone!.getAttribute("itemGait").getX(0), .75);
+  const transform = stone!.getAttribute("itemDeformation");
+  assert.deepEqual([transform.getX(0), transform.getY(0), transform.getZ(0)], [1.25, .125, -.25]);
+  assert.equal(draws.visible(tiles, { ...view, scale: 6 }).length, 0);
+  assert.equal(draws.visible(tiles, view).length, 1);
+  const city = { eye: [1, 140, 3], focal: 960, near: .1, far: 1000 };
+  assert.equal(draws.visible(tiles, { ...view, perspective: city }).length, 0);
+  assert.equal(draws.visible(tiles, { ...view, perspective: { ...city, eye: [1, 28, 3] } }).length, 1);
+  draws.dispose();
+});
+
+test("building-owned props hide when their building opens and keepFar masonry stays visible afar", () => {
+  const statue: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: 1, yaw: 0,
+    building: 42, masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1, keepFar: true } };
+  const draws = new TileProps();
+  const tiles = [{ tile: new MapTile(2, 0, 0, { flats: new Float32Array(), props: [statue] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 4, ox: 0, oy: 0, w: 200, h: 200 };
+  assert.equal(draws.visible(tiles, view).length, 1, "keepFar masonry stays drawn at city scale");
+  assert.equal(draws.visible(tiles, view, new Set([42])).length, 0, "opened cutaway hides its building props");
+  assert.equal(draws.visible(tiles, view, new Set([99])).length, 1, "unrelated hidden buildings keep props visible");
+  draws.dispose();
+});

@@ -1,5 +1,7 @@
-// Right-hand frosted-glass World builder drawer: population, transit, places and routines
-// edited directly over the live 3D simulation without blocking the canvas.
+// Right-hand V33 World builder sheet: population, transit, places and routines edited directly over the live 3D
+// simulation without blocking the canvas, under a live preview of what applying the draft changes. Opened from Add a
+// system's Public transport or Population, it is a sheet of build mode: the Building bar and the playback lock stay, and
+// Back returns to Add a system.
 import * as React from "react";
 import { validateSociety, type CivicPlaceKind, type Society } from "@noopolis/model";
 import { projectFiles } from "../../simulation/export/index.ts";
@@ -8,19 +10,23 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Icon } from "../../ui/components.ts";
-import { worldActionTone } from "../../ui/index.ts";
+import { Card, Icon, NumberInput, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
-import type { ServicePatch } from "../shared/index.ts";
+import { buildingMode, holdBuilding, useBuildSurface, type ServicePatch } from "../shared/index.ts";
+import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { WorldCivicPlaces } from "./WorldCivicPlaces.tsx";
 import { WorldPlacement } from "./WorldPlacement.tsx";
 import { WorldDailyLife } from "./WorldDailyLife.tsx";
 import { WorldTransportFields } from "./WorldTransportFields.tsx";
+import { WorldBuilderPreview, type BuilderSection } from "./WorldBuilderPreview.tsx";
 
 // Saves the checked draft as the project.
 export type PersistDraft = (markDirty: boolean, draft: Society) => void;
 
-type BuilderTab = "population" | "transit" | "places" | "routines";
+type BuilderTab = BuilderSection;
+const isBuilderTab = (value: string | undefined): value is BuilderTab =>
+  value === "population" || value === "transit" || value === "places" || value === "routines";
 
 type Attempt<T> = { value: T; error?: undefined } | { value?: undefined; error: string };
 function attempt<T>(operation: () => T): Attempt<T> {
@@ -33,20 +39,36 @@ function CountField({ label, value, change, min, max }: CountFieldProps): React.
   return (
     <label className="field">
       <span>{label}</span>
-      <input type="number" step="1" min={min} max={max} required value={String(value)}
+      <NumberInput step="1" min={min} max={max} required value={String(value)}
         onChange={(event) => change(event.target.value)} />
     </label>
   );
 }
 
-export interface WorldBuilderDrawerProps { project: Society; persist: PersistDraft; close(): void }
+export interface WorldBuilderDrawerProps {
+  project: Society;
+  persist: PersistDraft;
+  /** The section a Build category asked for: population, transit, places or routines. */
+  tab?: string | undefined;
+  close(): void;
+}
 
-export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDrawerProps): React.JSX.Element {
+export function WorldBuilderDrawer({ project, persist, tab, close }: WorldBuilderDrawerProps): React.JSX.Element {
   const operation = React.useRef<AbortController | null>(null);
+  // Build mode only when Add a system opened it; the standalone editor stays as it was.
+  const [fromBuild] = React.useState(() => buildingMode() === "systems");
+  useBuildSurface(fromBuild, close);
+  const back = (): void => {
+    const release = holdBuilding();
+    close();
+    window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT));
+    requestAnimationFrame(() => requestAnimationFrame(release));
+  };
   const current = React.useRef(project);
   current.current = project;
 
-  const [activeTab, setActiveTab] = React.useState<BuilderTab>("population");
+  const [activeTab, setActiveTab] = React.useState<BuilderTab>(isBuilderTab(tab) ? tab : "population");
+  React.useEffect(() => { if (isBuilderTab(tab)) setActiveTab(tab); }, [tab]);
   const [counts, setCounts] = React.useState<WorldTotals>({});
   const [transport, setTransport] = React.useState<ServicePatch>({});
   const [facilities, setFacilities] = React.useState<FacilityChoices>({});
@@ -93,9 +115,15 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
     .map(([n, noun]) => n + " generated " + noun + (n === 1 ? "" : "s"))
     .join(" and ");
 
-  const hasChanges =
-    Object.keys(counts).length > 0 || Object.keys(transport).length > 0 || Object.keys(facilities).length > 0 ||
-    Object.keys(activities).length > 0 || fillExisting || civic.length > 0;
+  const pending = Object.keys(counts).length + Object.keys(transport).length + Object.keys(facilities).length +
+    Object.keys(activities).length + (fillExisting ? 1 : 0) + civic.length;
+  const hasChanges = pending > 0;
+  const tripsBefore = React.useMemo(() => project.people.reduce((sum, person) => sum + (person.trips?.length || 0), 0), [project]);
+  const stats = [
+    ...(totals.supportsHouses ? [{ label: totals.houses === 1 ? "House" : "Houses", value: totals.houses, before: initial.houses }] : []),
+    { label: totals.agents === 1 ? "Agent" : "Agents", value: totals.agents, before: initial.agents },
+    { label: "Trips", value: journeys, before: tripsBefore },
+  ];
 
   const availableTabs: readonly (readonly [BuilderTab, string])[] = [
     ["population", "Population"],
@@ -105,17 +133,6 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   ];
   const visibleTab = availableTabs.some(([id]) => id === activeTab) ? activeTab : "population";
 
-  React.useEffect(() => {
-    window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab-active", { detail: { tab: visibleTab } }));
-  }, [visibleTab]);
-  React.useEffect(() => {
-    const onTab = (event: Event): void => {
-      const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;
-      if (tab === "population" || tab === "transit" || tab === "places" || tab === "routines") setActiveTab(tab);
-    };
-    window.addEventListener("noopolis:world-builder-tab", onTab);
-    return () => window.removeEventListener("noopolis:world-builder-tab", onTab);
-  }, []);
 
   React.useEffect(() => () => {
     operation.current?.abort();
@@ -189,45 +206,28 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   }
 
   return (
-    <aside className="inspector world-builder-drawer" role="region" aria-labelledby="world-builder-title"
+    <aside className="inspector world-builder-drawer v33-builder-sheet" role="region" aria-labelledby="world-builder-title"
       onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
       <form className="wb-form" onSubmit={save}>
-        <header className="inspect-bar">
-          <div className="inspect-who">
-            <span className="inspect-avatar inspect-avatar-glyph" aria-hidden="true"><Icon name="globe" /></span>
-            <div className="inspect-titles">
-              <h2 id="world-builder-title" className="t-clip">World builder</h2>
-              <p className="t-clip">{project.name}</p>
-            </div>
-          </div>
-          <div className="inspect-actions">
-            <button type="button" className="icon-btn" aria-label="Close world builder" title="Close world builder" onClick={close}>
-              <Icon name="x" />
+        <PanelHeader title="World builder" subtitle={project.name} icon="globe" titleId="world-builder-title">
+          {fromBuild && (
+            <button type="button" className="icon-btn" aria-label="Back to Add a system" title="Back to Add a system" onClick={back}>
+              <Icon name="left" />
             </button>
-          </div>
-        </header>
+          )}
+          <button type="button" className="icon-btn" aria-label="Close world builder" title="Close world builder" onClick={close}>
+            <Icon name="x" />
+          </button>
+        </PanelHeader>
 
-        <nav className="tabs wb-tabs" role="tablist" aria-label="World builder sections">
-          {availableTabs.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={visibleTab === id}
-              className={visibleTab === id ? "current" : ""} onClick={() => setActiveTab(id)}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        <PanelTabs className="wb-tabs" tabs={availableTabs.map(([id, label]) => ({ id, label }))} current={visibleTab} label="World builder sections"
+          onPick={setActiveTab} />
 
         <div className="wb-scroll">
+          <WorldBuilderPreview section={visibleTab} stats={stats} pending={pending} />
           <div className="wb-tab-body">
             {visibleTab === "population" && (
               <>
-                <dl className="activity-summary-strip wb-summary-strip" aria-live="polite">
-                  {totals.supportsHouses && (
-                    <div className="stat-tile"><dt>{totals.houses === 1 ? "House" : "Houses"}</dt><dd>{totals.houses}</dd></div>
-                  )}
-                  <div className="stat-tile"><dt>{totals.agents === 1 ? "Agent" : "Agents"}</dt><dd>{totals.agents}</dd></div>
-                  <div className="stat-tile"><dt>Trips</dt><dd>{journeys}</dd></div>
-                </dl>
-
                 <section className="wb-section" aria-label="Population counts">
                   <div className="activity-section-head"><h3 className="t-caption activity-section-title">Size</h3></div>
                   <div className="builder-counts">
@@ -279,12 +279,12 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
                 {eligible > 0 && (
                   <section className="wb-section" aria-label="Additional routines">
                     <div className="activity-section-head"><h3 className="t-caption activity-section-title">Unscheduled residents</h3></div>
-                    <div className="wb-option-card">
+                    <Card><div className="wb-option-body">
                       <label className="wb-check-row">
                         <input type="checkbox" checked={fillExisting} onChange={(e) => { setIssue(""); setFillExisting(e.target.checked); }} />
                         <span>Add daily routines for {eligible} {eligible === 1 ? "agent" : "agents"} without trips</span>
                       </label>
-                    </div>
+                    </div></Card>
                   </section>
                 )}
               </>

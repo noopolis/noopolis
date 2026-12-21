@@ -3,7 +3,7 @@
 import { STORAGE, homeOrbit, focusSkin, type Society } from "@noopolis/model";
 import { cityLayout, skins } from "../worlds/contract/index.ts";
 import {
-  documentPage, initialView, type BuilderPage, type CanvasView, type MemoryPacket, type ProjectView, type ViewState,
+  documentPage, initialView, readMoment, type BuilderPage, type CanvasView, type MemoryPacket, type ProjectView, type ViewState,
 } from "../workbench/shared/index.ts";
 
 export const canvasViews: Record<string, CanvasView> = {
@@ -15,6 +15,20 @@ export const canvasViews: Record<string, CanvasView> = {
   ...Object.fromEntries(skins.all.map((skin): [string, CanvasView] => ["#" + skin.id, "3d"])),
 };
 const prefix = "noopolis.view.v2.";
+const NEW_OFFER = "noopolis.new-offer";
+
+/** Marks a freshly created project so its optional start choice card offers once across SPA or file:// page loads. */
+export function markNewOffer(id: string): void {
+  try { sessionStorage.setItem(NEW_OFFER, id); } catch { /* session storage is optional */ }
+}
+
+function takeNewOffer(id: string): boolean {
+  try {
+    if (sessionStorage.getItem(NEW_OFFER) !== id) return false;
+    sessionStorage.removeItem(NEW_OFFER);
+    return true;
+  } catch { return false; }
+}
 const fields = [
   "focus",
   "selected",
@@ -78,17 +92,17 @@ const readView = (id: string): StoredView | null => {
   return stored && typeof stored === "object" ? (stored as StoredView) : null;
 };
 
-const HOME_STARTS = new Set(["society", "organization", "team", "presets", "folder", "saved"]);
+const HOME_STARTS = new Set(["new", "society", "organization", "team", "society-review", "organization-review", "team-review", "presets", "folder", "saved", "projects"]);
 
 export function newState(s: Society | null | undefined, page: BuilderPage = documentPage(new URL(location.href))): PageView {
   if (page === "home" || page === "about" || !s) {
     const requested = page === "home" ? new URL(location.href).searchParams.get("start") : null;
     const start = requested && HOME_STARTS.has(requested)
-      ? requested
+      ? (requested === "projects" ? "saved" : requested)
       : page === "home" && location.hash === "#saved-projects"
         ? "saved"
         : "welcome";
-    return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
+    return { page, societyId: s?.id, start, starterType: "picks", navOpen: false, dirty: false };
   }
   const stored = readView(s.id);
   const address = new URL(location.href).searchParams.get("place");
@@ -128,12 +142,18 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
   if (stored && stored.canvasLayout !== 2) Object.assign(state, { canvasLayout: 2, autoFit: true });
   const openWorldBuilder = page === "map" && new URL(location.href).searchParams.get("builder") === "world";
   const openPalette = !openWorldBuilder && page === "map" && new URL(location.href).searchParams.get("add") === "1";
+  // The home's World settings and Session settings links open the project with its outline or its run setup.
+  const panel = page === "map" ? new URL(location.href).searchParams.get("panel") : null;
   const view = page === "map" && canvasViews[location.hash];
   const place = page === "map" && new URL(location.href).searchParams.get("place");
   const linkedPlace = place && (place === s.id || s.teams.some((t) => t.id === place)) && place !== state.focus;
+  // A saved What changed? moment opens with its person selected; the person sheet opens their evidence.
+  const moment = page === "map" ? readMoment(location.href) : null;
+  const momentPerson = moment && s.people.some((p) => p.id === moment.person) ? moment.person : null;
   return {
     ...state,
     page,
+    ...(page === "map" && takeNewOffer(s.id) ? { cityTourOffer: true } : {}),
     ...(view ? { view } : {}),
     ...(linkedPlace
       ? {
@@ -152,12 +172,17 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
           orbitPan: { x: 0, y: 0 },
         }
       : {}),
+    ...(panel === "outline" ? { outline: true } : {}),
+    sessionSettingsOpen: panel === "session",
     shelf: openPalette,
-    inspectorOpen: page === "library" || openWorldBuilder ? false : !!state.inspectorOpen,
+    ...(momentPerson ? { selected: momentPerson } : {}),
+    inspectorOpen: page === "library" || openWorldBuilder ? false : !!momentPerson || !!state.inspectorOpen,
     sessionActivityOpen: false,
     worldBuilderOpen: openWorldBuilder,
     liveRunOpen: false,
-    mobileInspector: false,
+    chatOpen: null,
+    // Narrow screens show the sheet only when asked; a saved moment asks.
+    mobileInspector: !!momentPerson,
     pendingPort: null,
     navOpen: false,
     dirty: false,

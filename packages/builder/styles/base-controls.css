@@ -39,7 +39,7 @@ summary:focus-visible {
 }
 b,
 strong {
-  font-weight: 640;
+  font-weight: var(--weight-strong);
 }
 .icon {
   display: inline-block;
@@ -63,8 +63,8 @@ strong {
   min-height: 34px;
   padding: 7px 12px;
   border-radius: 7px;
-  font-weight: 640;
-  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-md);
   white-space: nowrap;
   transition: background-color 0.14s, border-color 0.14s, color 0.14s;
 }
@@ -93,14 +93,6 @@ strong {
 .button.ink:hover,
 .button.coral-action:hover {
   background: var(--accent-hover);
-}
-.kicker {
-  color: var(--muted);
-  font-size: var(--text-label);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-weight: 720;
-  line-height: 1.4;
 }
 .blue {
   --hue: var(--group-blue);
@@ -146,7 +138,7 @@ strong {
   place-items: center;
   background: var(--icon-bg, var(--base-initials-fill));
   color: var(--hue, var(--lime));
-  font-weight: 650;
+  font-weight: var(--weight-strong);
 }
 .avatar {
   display: block;
@@ -160,3 +152,21 @@ hr {
   border-top: 1px solid var(--line);
   margin: 6px 0;
 }
+.button.danger {
+  border: 1px solid var(--error-line);
+  background: var(--error-surface);
+  color: var(--negative);
+}
+.button.danger:hover:not(:disabled) { border-color: var(--negative); }
+
+/* Every disclosure opens with one chevron that turns, never the browser's triangle. Zero specificity, so a
+   summary laid out by its own screen keeps its layout and only gains the chevron. */
+:where(summary) { display: flex; align-items: center; gap: var(--space-2); list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; flex: none; width: 6px; height: 6px; margin-inline: 2px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform .12s ease; opacity: .7;
+}
+details[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }

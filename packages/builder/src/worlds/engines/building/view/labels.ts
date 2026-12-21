@@ -2,7 +2,7 @@
 // agents. They are buttons over the canvas, placed each frame so none overlap, the most important first.
 import type { Society } from "@noopolis/model";
 import type { BuildingLayout, BuildingRoom, Point, SceneCamera } from "../../../shared/layout/index.ts";
-import { placeLabel } from "../../../shared/view/index.ts";
+import { namesShown, placeLabel } from "../../../shared/view/index.ts";
 import type { BuildingScene } from "./scene-types.ts";
 
 // A placed label's box in canvas pixels.
@@ -21,11 +21,6 @@ interface Node {
   short?: string;
   roomData?: BuildingRoom;
 }
-interface LabelOptions { person?: boolean; room?: boolean; anchor?: number; landing?: boolean }
-
-const place: (el: HTMLElement, point: { x: number; y: number }, view: SceneCamera, occupied: Occupied[], options: LabelOptions) => void =
-  placeLabel;
-
 function button(id: string, className: string, title: string): HTMLButtonElement {
   const el = document.createElement("button");
   el.type = "button";
@@ -102,9 +97,12 @@ export function buildingLabels(layer: HTMLElement, s: Society, u: LabelUi, b: Bu
       if (b.summit && room && room.depth > 1 && room.path[0] !== focus?.path[0] && cam.scale * b.rw < 145 + (room.depth - 2) * 70) continue;
       if (p.x < 3 || p.x > cam.w - 3 || p.y < 3 || p.y > cam.h - 3) continue;
       // A live agent away from this desk is drawn where it is now.
-      if (n.person && n.id && away?.has(n.id)) continue;
+      if (n.person && ((n.id && away?.has(n.id)) || !namesShown())) continue;
       if (n.person && !(n.room === focus?.key || n.id === u.selected || cam.scale > 25 || (s.people.length <= 5 && cam.scale > 15))) continue;
-      place(el, p, cam, accepted, { person: !!n.person, room: !n.person && !!n.id, anchor: n.person ? 0.94 : 0.52 });
+      placeLabel(el, p, cam, accepted, {
+        person: !!n.person, room: !n.person && !!n.id, anchor: n.person ? 0.94 : 0.52,
+        focusedSeat: !!n.person && n.room === focus?.key,
+      });
     }
     return accepted;
   };

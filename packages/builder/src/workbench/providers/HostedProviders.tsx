@@ -1,7 +1,7 @@
 // Hosted providers: paste a key, test it with one cheap request, and tick the chat and embedding models agents
 // may use. Runs reach these through Daimon's own provider catalog.
 import * as React from "react";
-import { SettingsRow, SettingsSection } from "../../ui/components.ts";
+import { SettingsRow, SettingsSection } from "@noopolis/ui/react";
 import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
 import { HOSTED, hostedModels, testKey, type HostedProvider, type TestResult } from "./hosted-catalog.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";
@@ -23,11 +23,16 @@ function Hosted({ provider, entry }: { provider: HostedProvider; entry: Provider
     setTest("testing");
     setTest(await testKey(provider, key.trim()));
   }
-  const status = entry?.key ? (entry.models.length ? entry.models.length + " available" : "Key saved, no models ticked") : "No key";
+  const connected = !!entry?.key;
+  const status = connected
+    ? "Connected · " + (entry.models.length ? entry.models.length + " available" : "Key saved, no models ticked")
+    : "Not connected · Add a key to use its models";
+  const cta = open ? "Close" : connected ? "Manage" : "Add key";
   return (
-    <SettingsRow label={provider.label} description={status} attributes={{ "data-hosted": provider.id, "data-has-key": !!entry?.key }} className="providers-provider"
-      control={<button type="button" className="button quiet providers-toggle" aria-expanded={open} aria-label={(open ? "Close " : "Set up ") + provider.label}
-        onClick={() => setOpen((was) => !was)}>{open ? "Close" : entry?.key ? "Edit" : "Set up"}</button>}>
+    <SettingsRow label={provider.label} description={status} attributes={{ "data-hosted": provider.id, "data-has-key": connected }}
+      className={"providers-provider v33-host-card" + (connected ? " is-connected" : "")}
+      control={<button type="button" className={"button providers-toggle " + (connected || open ? "quiet" : "outline v33-host-add")} aria-expanded={open}
+        aria-label={cta + " " + provider.label} onClick={() => setOpen((was) => !was)}>{cta}</button>}>
       {open && (
         <>
           <form className="providers-search" onSubmit={(event) => { event.preventDefault(); save(key); }}>
@@ -49,8 +54,11 @@ function Hosted({ provider, entry }: { provider: HostedProvider; entry: Provider
 }
 
 export function HostedProviders({ state }: { state: ProvidersState }): React.JSX.Element {
+  const connected = HOSTED.filter((provider) => state.providers.some((entry) => entry.id === provider.id && entry.key)).length;
   return (
-    <SettingsSection title="Hosted providers" description="Each key goes only to its own provider, straight from this browser. Keys are never exported or logged; a project keeps only each agent's model id.">
+    <SettingsSection title="Hosted providers" className="v33-hosted"
+      actions={<span className="v33-ready-chip" data-connected={connected > 0}>{connected} connected</span>}
+      description="Each key goes only to its own provider, straight from this browser. Keys are never exported or logged; a project keeps only each agent's model id.">
       {HOSTED.map((provider) => <Hosted key={provider.id} provider={provider} entry={state.providers.find((entry) => entry.id === provider.id)} />)}
     </SettingsSection>
   );

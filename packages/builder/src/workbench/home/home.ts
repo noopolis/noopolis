@@ -1,37 +1,38 @@
-// Projects page actions: switching the starter panel and focusing its first control.
+// Projects page actions: switching the starter panel and focusing its first control or, on a setup step, its title.
 import { isProjectKind } from "../../simulation/catalog/index.ts";
 import type { ViewState } from "../shared/index.ts";
+import { setupOf } from "./home-parts.tsx";
 
-// Opens a starter panel (welcome, saved, presets, folder or a blank project kind) and focuses its first control.
+// Opens a Projects page view (welcome, saved, a new simulation step, presets or folder) and focuses its first control.
 export function showStarter(id: string, ui: ViewState, render: () => void, app: ParentNode): void {
   const previous = ui.start;
+  const next = id === "projects" ? "saved" : id;
   const url = new URL(location.href);
   let urlChanged = false;
-  if (url.hash === "#saved-projects" && id !== "saved") {
+  if (url.hash === "#saved-projects" && next !== "saved") {
     url.hash = "";
     urlChanged = true;
   }
-  if (url.searchParams.has("start") && url.searchParams.get("start") !== id) {
+  if (url.searchParams.has("start") && url.searchParams.get("start") !== next) {
     url.searchParams.delete("start");
     urlChanged = true;
   }
   if (urlChanged) history.replaceState(history.state, "", url);
-  if (id === "presets" && isProjectKind(previous)) ui.starterType = previous;
-  ui.start = id;
+  if (next === "presets" && isProjectKind(previous)) ui.starterType = previous;
+  ui.start = next;
   ui.navOpen = false;
   render();
-  const target =
-    id === "saved"
-      ? "#saved-search"
-      : id === "presets"
-        ? ".starter-tabs [aria-pressed=true]"
-        : id === "folder"
-          ? "#open-folder-panel button"
-          : id === "welcome"
-            ? `[data-action="starter"][data-id="${previous}"]`
-            : "#blank-project [name=name]";
+  app.querySelector<HTMLElement>(".work-area")?.scrollTo({ top: 0, left: 0 });
+  const targets: Record<string, string> = {
+    saved: "#saved-search, .saved-projects .projects-search-btn, .saved-projects .recent-project",
+    new: ".v33h-kinds .v33h-card",
+    presets: ".starter-tabs [aria-pressed=true]",
+    folder: "#open-folder-panel button",
+    welcome: `[data-action="starter"][data-id="${previous}"]`,
+  };
+  const target = targets[next] ?? (setupOf(next)?.step === "review" ? ".v33h-primary" : "#starter-title");
   const el =
     [...app.querySelectorAll<HTMLElement>(target)].find((node) => node.getClientRects().length) ||
-    app.querySelector<HTMLElement>(".welcome-tools button");
+    app.querySelector<HTMLElement>(".welcome-tools button, .v33h-cta");
   el?.focus({ preventScroll: true });
 }

@@ -147,6 +147,7 @@
       "tactile": "#e4dcce"
     }
   },
+  "air": {"visibilityKm": 24, "angstrom": 1.3, "albedo": 0.9, "mixingM": 1100, "glow": "#d6955c", "glowLevel": 0.45},
   "landmarks": {
     "johanneskirche": "berlin-zehlendorf/johanneskirche",
     "haus-am-waldsee": "berlin-zehlendorf/haus-am-waldsee"

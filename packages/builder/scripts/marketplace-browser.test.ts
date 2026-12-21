@@ -23,7 +23,7 @@ async function checkout(t: TestContext): Promise<string> {
   t.onTestFinished(() => rm(base, { recursive: true, force: true }));
   // The build embeds the CLI's export harness files, so the copy carries them as data. It bundles the mind worker
   // from scripts/, whose tsconfig extends the base config and references the model, builder and repo scripts ones.
-  const parts = ["package.json", "tsconfig.base.json", "scripts/tsconfig.json", "packages/model/tsconfig.json", "packages/registry", "packages/noopolis/exports",
+  const parts = ["package.json", "tsconfig.base.json", "scripts/tsconfig.json", "packages/model/tsconfig.json", "packages/ui/tsconfig.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "tsconfig.json", "index.html", "vite.config.ts", "public", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true });
@@ -102,7 +102,7 @@ test(
     await page.getByRole("link", { name: "Library", exact: true }).click();
     await page
       .getByRole("article", { name: "signal-desk" })
-      .getByRole("button", { name: "Add to canvas" })
+      .getByRole("button", { name: "Add", exact: true })
       .click();
     await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
     const nested = (await saved()).societies[0];

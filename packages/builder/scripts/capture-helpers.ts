@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 
 export const CAPTURE_CSS = `
 .topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock,
-.stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap,
+.stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-dock, .gesture-hint,
 .map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog,
 .city-district, .city-building, .city-landmark {
   display: none !important;
@@ -53,6 +53,8 @@ export interface OpenCaptureOptions {
   readonly look?: string;
   readonly capture?: string;
   readonly readyTimeoutMs?: number;
+  // More page address parameters, such as an overlay's.
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 export interface LiveCaptureStats {
@@ -102,6 +104,8 @@ export async function readCaptureStats(page: Page): Promise<LiveCaptureStats> {
 export async function jumpToClockTime(page: Page, targetTime: string): Promise<void> {
   const activityBtn = page.getByRole("button", { name: "Show session activity" });
   await activityBtn.click();
+  // The panel shows the time as a chip; the field opens when it is clicked.
+  await page.locator(".activity-time-chip").click();
   const timeInput = page.locator(".activity-time-input");
   await timeInput.waitFor({ timeout: 15000 });
   await timeInput.fill(targetTime);
@@ -142,7 +146,7 @@ export async function openWorldForCapture(
 ): Promise<void> {
   const {
     camera, targetTime, settleTicks = 0, waitRenderFrames = 30,
-    waitLiveTick = Boolean(targetTime || settleTicks > 0), look, capture, readyTimeoutMs = 60_000,
+    waitLiveTick = Boolean(targetTime || settleTicks > 0), look, capture, readyTimeoutMs = 60_000, params: extra = {},
   } = options;
   const viewKey = "noopolis.view.v2." + project.id;
   const viewState: Record<string, unknown> = {
@@ -172,6 +176,7 @@ export async function openWorldForCapture(
   const params = new URLSearchParams({ project: project.id, quality: "high" });
   if (look) params.set("look", look);
   if (capture) params.set("capture", capture);
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
   const url = `${origin}canvas/?${params}#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick
@@ -203,6 +208,10 @@ export async function openWorldForCapture(
   await waitFrames(page, waitRenderFrames);
 }
 
+// A landing page paints its first poster and preloads the next before any video: two posters and the page's own
+// ~70 KB stay within its 300 KB first view.
+const POSTER_MAX_BYTES = 110_000;
+
 export async function encodeStillAvifAndWebp(
   pngPath: string,
   outDir: string,
@@ -210,7 +219,7 @@ export async function encodeStillAvifAndWebp(
 ): Promise<{ avifBytes: number; webpBytes: number }> {
   const avifPath = path.join(outDir, `${id}.avif`);
   const webpPath = path.join(outDir, `${id}.webp`);
-  await execFileAsync("avifenc", ["--min", "28", "--max", "40", "--speed", "6", "--yuv", "420", pngPath, avifPath]);
+  await encodeCoverAvif(pngPath, avifPath, POSTER_MAX_BYTES, 28);
   await execFileAsync("cwebp", ["-q", "78", "-m", "6", pngPath, "-o", webpPath]);
   const [avifStat, webpStat] = await Promise.all([stat(avifPath), stat(webpPath)]);
   return { avifBytes: avifStat.size, webpBytes: webpStat.size };
@@ -221,9 +230,10 @@ export async function encodeCoverAvif(
   pngPath: string,
   outPath: string,
   maxBytes = 40_000,
+  startQ = 22,
 ): Promise<{ bytes: number; maxQ: number }> {
-  let minQ = 22;
-  let maxQ = 34;
+  let minQ = startQ;
+  let maxQ = startQ + 12;
   for (let attempt = 0; attempt < 6; attempt++) {
     await execFileAsync("avifenc", ["--min", String(minQ), "--max", String(maxQ), "--speed", "6", "--yuv", "420", pngPath, outPath]);
     const size = (await stat(outPath)).size;

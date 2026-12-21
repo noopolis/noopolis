@@ -9,6 +9,9 @@ import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
 import { sessionDownload } from "../../../scripts/session-download-driver.ts";
+import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
+import { emptyWorkspace } from "@noopolis/model";
+import { pressShiftProject } from "../catalog/press-shift-test-support.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -32,8 +35,11 @@ test("offline World plays, records, edits and ends the same project that it down
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
   await page.clock.install();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  await button("Play the newsroom").click();
+  // Press shift, the two-agent Amsterdam newsroom, as the Library made it, saved and opened in the World. The tick fields
+  // show with technical details on (Settings > General).
+  const design = pressShiftProject(), url = new URL("../../../dist/offline.html", import.meta.url);
+  url.search = new URLSearchParams({ page: "canvas", project: design.id }).toString();
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: design.id, societies: [design] }, {}, technicalDetails);
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick) >= 1);
   // The world pane draws the frame after the dock shows its tick.
@@ -69,7 +75,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.equal(rows[8]?.sample.variables.printed, 1);
   assert.equal(rows[9]?.messages[0]?.text, "Rain at the desk. Keep the bundles under cover.");
   await exec(process.execPath, ["preview/play.mjs", "--verify", "--record", "--acts"], { cwd: project });
-  assert.deepEqual(await readFile(path.join(project, "session.jsonl")), browserRows);
+  assert.equal(await readFile(path.join(project, "session.jsonl"), "utf8"), browserRows.toString("utf8"));
   await exec(process.execPath, ["--test", "checks/project.test.mjs"], { cwd: project });
   if (process.env.NOOPOLIS_LIVE_SPAWNFILE && process.env.NOOPOLIS_LIVE_SIMFILE) {
     const native = await mkdtemp(path.join(dir, "native-"));
@@ -81,7 +87,7 @@ test("offline World plays, records, edits and ends the same project that it down
     const ledger = (await readFile(path.join(out, "ledger.jsonl"), "utf8")).trim().split("\n").map(s => JSON.parse(s) as unknown);
     assert.deepEqual(ledger, rows.flatMap(row => row.events));
   }
-  await page.getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
   await button("Close session panel").click();
   // At 60x a 15 s tick comes every 250 ms, faster than a loaded runner can see the rain (ticks 8 to 11) and
   // click Pause.
@@ -109,7 +115,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.ok(editedRows.every(r => r.sample.variables.printed === 0 && r.sample.variables.weather_rain === 0));
   assert.notDeepEqual(await picture(), storm);
   await button("Edit live session").click();
-  await page.getByLabel("Session ticks").fill("4");
+  await page.getByLabel("Stop after (ticks)").fill("4");
   await button("Apply and restart").click();
   await page.getByRole("region", { name: "Session settings" }).waitFor({ state: "hidden" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
@@ -118,7 +124,7 @@ test("offline World plays, records, edits and ends the same project that it down
   assert.equal(await dock.getAttribute("data-live-tick"), "3");
   await page.reload();
   await button("Edit live session").click();
-  assert.equal(await page.getByLabel("Session ticks").inputValue(), "4");
+  assert.equal(await page.getByLabel("Stop after (ticks)").inputValue(), "4");
   const mode = page.getByLabel("Agent decisions", { exact: true });
   const actionChance = page.getByLabel("Chance of taking each scripted action (%)");
   await mode.selectOption("weighted");

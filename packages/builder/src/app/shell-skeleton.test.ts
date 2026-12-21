@@ -6,14 +6,19 @@ import { shellSkeleton, type ShellPage } from "./shell-skeleton.ts";
 
 const pages: ShellPage[] = ["home", "library", "about", "map", "agents"];
 
-test("every page's static shell has the full chrome and no loading message", () => {
+test("every page's static shell has the full chrome and the Projects shell names the pending work", () => {
   for (const page of pages) {
     const html = renderToStaticMarkup(shellSkeleton(page));
     assert.match(html, /data-shell="static"/, page);
-    assert.match(html, /class="topbar"/, page);
+    assert.match(html, page === "map" || page === "agents" ? /class="topbar v33-topbar"/ : /class="topbar"/, page);
     assert.match(html, /class="work-area"/, page);
-    assert.match(html, page === "map" || page === "agents" ? /class="rail"/ : /class="workspace-sidebar"/, page);
-    assert.doesNotMatch(html, /loading|opening|please wait/i, page);
+    assert.match(html, page === "agents" ? /class="rail"/ : page === "map" ? /class="v33-crumbs"/ : /class="workspace-sidebar"/, page);
+    if (page === "map") {
+      assert.doesNotMatch(html, /class="rail"|class="brand"|>Canvas<|>GitHub</, "the World shell paints no legacy chrome");
+      assert.match(html, />Team graph</);
+    }
+    if (page === "home") assert.match(html, /role="status">Loading projects/);
+    else assert.doesNotMatch(html, /loading|opening|please wait/i, page);
   }
 });
 

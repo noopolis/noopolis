@@ -8,7 +8,7 @@
 .tie-face .avatar, .tie-face .insp-glyph { width: 32px; height: 32px; }
 .tie-main { display: grid; gap: 1px; min-width: 0; }
 .tie-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.tie-line b { flex: 1; min-width: 0; font-size: var(--text-label); font-weight: var(--weight-strong); color: var(--text-strong); }
+.tie-line b { flex: 1; min-width: 0; font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); }
 .tie-sub { font-size: var(--text-sm); color: var(--text-muted); }
 .tie-dir { flex: none; color: var(--text-faint); }
 .tie-kind {
@@ -17,9 +17,15 @@
   color: var(--text-muted); font-size: var(--text-sm);
 }
 .tie-kind:hover, .tie-kind:focus { border-color: var(--line-subtle); background-color: var(--well); color: var(--text-strong); outline: none; }
-.tie-note { margin: 2px 0 0; font-size: var(--text-xs); color: var(--text-faint); line-height: var(--leading-normal); overflow-wrap: anywhere;
+.tie-note { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-faint); line-height: var(--leading-normal); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tie-actions { display: flex; align-items: center; }
+/* A household's ties at home: each pair on one line, its kind one press away. */
+.home-ties { list-style: none; margin: 0; padding: 0; display: grid; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel); }
+.home-tie { display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 4px var(--space-2) 4px var(--space-3); }
+.home-tie + .home-tie { border-top: var(--border-width) solid var(--line-subtle); }
+.home-tie-who { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--text-strong); }
+.home-tie-kinds { display: flex; flex: none; gap: var(--space-1); }
 .tie-strength { display: inline-flex; flex: none; }
 .tie-strength button { width: 12px; height: 16px; padding: 0; display: grid; place-items: center; }
 .tie-strength button::before {
@@ -28,19 +34,14 @@
 }
 .tie-strength button.is-on::before { border-color: var(--brand); background: var(--brand); }
 .tie-strength button:hover::before { border-color: var(--text-strong); }
-.tie-add { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 6px; }
-.tie-add select { min-height: 34px; min-width: 0; font-size: var(--text-sm); background-color: var(--well); }
-.tie-add .button { display: inline-flex; align-items: center; gap: var(--space-1); }
-.tie-add .button .icon { width: 12px; height: 12px; }
-.tie-add .button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Mind: where the agent is, then its body, the exported agent and what its mind did in this browser. */
 .mind-now {
   display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
 }
-.mind-now b { flex: 1; min-width: 0; font-size: var(--text-label); font-weight: var(--weight-strong); color: var(--text-strong); }
-.mind-now time { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-faint); }
+.mind-now b { flex: 1; min-width: 0; font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); }
+.mind-now time { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-now-dot { width: 8px; height: 8px; flex: none; border-radius: var(--radius-pill); background: var(--text-faint); }
 .mind-now[data-state="at"] .mind-now-dot { background: var(--positive); }
 .mind-now[data-state="moving"] .mind-now-dot { background: var(--info); }
@@ -48,7 +49,7 @@
 .mind-now-bar i { display: block; height: 100%; background: var(--info); }
 
 .mind-contacts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.mind-contacts li:has(.insp-empty) { flex: 1; }
+.mind-contacts li:has(.ds-empty) { flex: 1; }
 .mind-contact {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill);
   border: var(--border-width) solid var(--line-subtle); background: var(--surface-panel); font-size: var(--text-sm); color: var(--text-strong);
@@ -64,18 +65,27 @@
 .mind-message { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .mind-message + .mind-message, .mind-memory + .mind-memory { border-top: var(--border-width) solid var(--line-subtle); }
 .mind-message .avatar, .insp-initial { width: 24px; height: 24px; }
-.insp-initial { display: grid; place-items: center; background: var(--surface-raised); color: var(--text-muted); font-size: var(--text-xs); font-weight: var(--weight-strong); }
+.insp-initial { display: grid; place-items: center; background: var(--surface-raised); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .mind-message-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .mind-message-head b { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); }
-.mind-message-head small { font-family: var(--mono); font-size: var(--text-xs); color: var(--text-faint); }
+.mind-message-head small { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
+.mind-message-head time { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-message p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.mind-decision .mind-message-head b { white-space: normal; }
+.mind-saw { margin-top: 4px; }
+.mind-saw summary { width: max-content; font-size: var(--text-sm); color: var(--text-faint); cursor: pointer; }
+.mind-saw summary:hover, .mind-saw[open] summary { color: var(--text-muted); }
+.mind-saw pre {
+  margin: 4px 0 0; padding: var(--space-2); max-height: 220px; overflow: auto; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--text-muted); font: var(--text-sm) / var(--leading-normal) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 .mind-add {
   display: flex; align-items: center; gap: var(--space-1); padding: 3px; border: var(--border-width) solid var(--line-subtle);
   border-radius: var(--radius-sm); background: var(--well);
 }
 .mind-add:focus-within { border-color: var(--accent-line); }
-.mind-add input { flex: 1; min-width: 0; height: 30px; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--text-strong); font: inherit; font-size: var(--text-label); }
+.mind-add input { flex: 1; min-width: 0; height: 30px; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--text-strong); font: inherit; font-size: var(--text-md); }
 .mind-add input:focus { outline: none; }
 .mind-add input::placeholder { color: var(--text-faint); }
 .mind-add .button { min-height: 30px; padding: 4px 10px; display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -88,3 +98,73 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .mind-memory .icon-btn { width: 26px; height: 26px; padding: 6px; }
+
+.said-lines {
+  list-style: none; margin: 0; padding: 0; display: grid; max-height: 248px; overflow-y: auto; scrollbar-width: thin;
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+}
+.said-line { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; padding: var(--space-2) var(--space-3); }
+.said-lines.is-deeds .said-line { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); align-items: baseline; }
+.said-lines.is-deeds .said-line small { grid-column: 2; }
+.said-line + .said-line { border-top: var(--border-width) solid var(--line-subtle); }
+.said-line p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.said-line small { font-size: var(--text-sm); color: var(--text-faint); }
+.said-by { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); }
+.said-by.is-self { color: var(--brand); }
+.said-line.is-opened { background: var(--surface-raised); box-shadow: inset 3px 0 0 var(--focus-ring); }
+
+/* One memory list: each marked starting or learned, a secret marked too, edited in place. */
+.mind-memory-body { display: grid; gap: 2px; min-width: 0; }
+.mind-memory-tags { display: flex; gap: var(--space-1); }
+.mind-memory-tag { font-size: var(--text-sm); color: var(--text-faint); }
+.mind-memory-tag.secret { color: var(--warning); }
+.mind-memory[data-memory-kind="starting"] .mind-memory-tag:first-child { color: var(--text-muted); }
+.mind-memory-buttons { display: flex; }
+.mind-memory-edit { display: grid; gap: var(--space-1); }
+.mind-memory-edit textarea {
+  width: 100%; min-height: 64px; padding: var(--space-1) var(--space-2); border: var(--border-width) solid var(--accent-line);
+  border-radius: var(--radius-sm); background: var(--well); color: var(--text-strong); font: inherit; font-size: var(--text-sm); resize: vertical;
+}
+.mind-memory-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
+/* Adding a tie: who, then one press on its kind; any other kind is typed in the row below. */
+.add-tie { display: grid; gap: var(--space-2); }
+.add-tie > select { width: 100%; min-height: var(--control-sm); }
+.tie-kinds { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ds-panel-foot .tie-kinds > .ds-chip { width: auto; }
+.ds-panel-foot .add-tie .ds-add-row-btn { width: var(--control-sm); }
+.add-tie .ds-add-row { padding: 0; }
+.add-tie .ds-add-row > input { flex: 1 1 0; min-width: 0; min-height: var(--control-sm); font-size: var(--text-sm); }
+/* The Mind tab's model, when none is set up yet: the offer to set one up spans the card. */
+.mind-model-empty { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.inner-parts, .inner-councils, .inner-councils ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.inner-part { display: grid; gap: var(--space-1); }
+.inner-part-head { display: flex; align-items: center; gap: var(--space-1); }
+.inner-part-head input { flex: 1; min-width: 0; font-weight: var(--weight-strong); }
+.inner-councils:has(.inner-council) { max-height: 360px; overflow-y: auto; scrollbar-width: thin; }
+.inner-council { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel); }
+.inner-council p, .inner-push { margin: 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.inner-push b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.inner-push[data-winner] { padding-left: var(--space-2); border-left: 2px solid var(--accent-line); }
+.inner-council-heard { font-style: italic; }
+.inner-council-said { display: flex; gap: var(--space-1); align-items: baseline; color: var(--text-strong); }
+.inner-council-note { font-style: italic; }
+/* A line opens what was behind it in place: the prompt, the parts' votes, the raw reply. */
+.said-line-open {
+  padding: 0; border: 0; background: none; color: var(--text-faint); font: inherit; font-size: var(--text-sm); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.said-line-open:hover, .said-line-open:focus-visible { color: var(--text-strong); }
+.line-prompt { display: grid; gap: var(--space-2); }
+.line-prompt-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); }
+.line-prompt-said { display: grid; gap: 2px; }
+.line-prompt-said p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.line-prompt-said b { font-size: var(--text-sm); color: var(--text-muted); }
+.line-prompt-said small { font-size: var(--text-sm); color: var(--text-faint); }
+.line-prompt-votes, .line-prompt-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.line-prompt-block { display: grid; gap: var(--space-2); }
+.line-prompt-text { display: grid; gap: 2px; }
+.line-prompt-text small { font-size: var(--text-sm); color: var(--text-faint); }
+.line-prompt-text pre {
+  margin: 0; padding: var(--space-2); max-height: 320px; overflow: auto; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--text-muted); font: var(--text-sm) / var(--leading-normal) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}

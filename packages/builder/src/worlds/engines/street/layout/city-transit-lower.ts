@@ -2,14 +2,16 @@
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
-import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
+import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
+import { waterLevel } from "./city-canal-level.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
   buildCourse, hubLineCounts, isDenseTransitNetwork, offsetPolyline, resolveCityTransit, routedHubIds, routedStopIndices,
-  sliceLineSegments, stitchCircuitPaths, type ResolvedTransitLine, type ResolvedTransitNetwork,
+  sliceLineSegments, type ResolvedTransitLine, type ResolvedTransitNetwork,
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
+import { stitchCircuitPaths, validTransitCircuit } from "./city-transit-stitch.ts";
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -37,6 +39,7 @@ interface LowerWorld {
 }
 
 interface LowerSession {
+  warnings?: string[];
   transitLines?: Record<string, SessionTransitLineMeta> | undefined;
   transitHubs?: Record<string, SessionTransitHubMeta> | undefined;
   transitStopLabels?: Record<string, Record<string, string>> | undefined;
@@ -57,11 +60,11 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
 const platformSeconds = (mode: string): number => (mode === "train" || mode === "subway" ? STATION_ACCESS_SECONDS : 0);
 
-function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
+function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, city: string, bakedUndergroundY?: number): number {
   if (line.underground) return bakedUndergroundY ?? (SUBWAY_Y - undergroundIndex * 2.2);
   if (line.mode === "train" || line.mode === "subway") return TRACK_Y;
   if (line.mode === "tram") return RAIL_Y;
-  if (line.mode === "ferry") return WATER_Y;
+  if (line.mode === "ferry") return waterLevel(city);
   return ROAD_Y;
 }
 
@@ -128,7 +131,7 @@ function stopAfterTicks(stops: readonly LowerServiceStop[], first: number, ticks
 }
 
 interface BuiltLine {
-  line: ResolvedTransitLine;
+  edgeStops: Set<string>;
   serviceId: string;
   stops: LowerServiceStop[];
   targetFleet: number;
@@ -150,6 +153,24 @@ function overlapsAny(at: number[], radius: number, placed: readonly PlacedBody[]
   return false;
 }
 
+function placeVehicle(item: BuiltLine, round: number, placed: PlacedBody[], bodies: Record<string, unknown>): boolean {
+  const radius = Math.hypot((item.bodySize[0] ?? 1) / 2, (item.bodySize[2] ?? 1) / 2);
+  const realOffset = item.stops.findIndex((s) => !item.edgeStops.has(s.id));
+  const first = Math.max(0, realOffset);
+  const preferred = (stopAfterTicks(item.stops, first, (round * loopTicks(item.stops)) / item.targetFleet) + item.stagger) % item.stops.length;
+  for (let offset = 0; offset < item.stops.length; offset++) {
+    const stop = item.stops[(preferred + offset) % item.stops.length]!;
+    const at = stop.path[0]!.slice(1);
+    if (overlapsAny(at, radius, placed)) continue;
+    placed.push({ at, radius });
+    bodies[`${item.serviceId}/${round + 1}`] = {
+      at, size: item.bodySize, service: { line: item.serviceId, start: stop.id },
+    };
+    return true;
+  }
+  return false;
+}
+
 /**
  * Installs real-city public transport lines from baked OSM transit data onto `world` and `session`.
  * Returns true when real city lines were installed, false when the project should use legacy transit.
@@ -162,7 +183,13 @@ export function installCityTransitLines(
   tickMinutes: number,
 ): boolean {
   const network = resolveCityTransit(project);
-  if (!network || !network.lines.length) return false;
+  const note = "Some transit lines are unavailable for this run.";
+  const warn = (): void => {
+    const warnings = session.warnings ??= [];
+    if (!warnings.includes(note)) warnings.push(note);
+  };
+  if (network?.skippedLines) warn();
+  if (!network?.lines.length) return false;
   const navNodes = Array.isArray(world.navigation?.nodes) ? (world.navigation.nodes as number[][]) : undefined;
   const navLinks = world.navigation?.links;
   const ferries = network.lines.filter((line) => line.mode === "ferry").map((line) => line.stops.map((stop) => stop.at));
@@ -196,6 +223,7 @@ export function installCityTransitLines(
   const tickSeconds = Math.max(1, tickMinutes * 60);
   const corridorCount = new Map<string, number>();
   const built: BuiltLine[] = [];
+  const placed: PlacedBody[] = [];
   const laneOffset = 1.05 * residentScale;
   const map = cityMapFor(network.cityId, project.mapArea);
   const placedReal = resolveRealTransitStops(map, network, residentScale);
@@ -208,7 +236,7 @@ export function installCityTransitLines(
     const hasLayers = Boolean(line.layers?.length);
     const bakedUnderY = line.underground ? undergroundLineElevation(network.stations, line.id) : undefined;
     const underSlot = line.underground || hasLayers ? undergroundIndex++ : 0;
-    const y = elevationOf(line, underSlot, bakedUnderY);
+    const y = elevationOf(line, underSlot, network.cityId, bakedUnderY);
     const viaduct = viaductProfile(network.cityId, line, y, SUBWAY_Y - underSlot * 2.2);
     const heightAt = viaduct ? viaduct.heightAt : y;
     const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;
@@ -262,7 +290,7 @@ export function installCityTransitLines(
       });
     }
 
-    stitchCircuitPaths(circuit.map((entry) => entry.path));
+    stitchCircuitPaths(circuit.map((entry) => entry.path), line.mode === "train" || line.mode === "subway");
 
     const runningTicks = circuit.reduce((sum, s) => sum + s.dwellTicks + s.travelTicks, 0);
     // The fleet runs the line at its declared peak headway, at most one vehicle a stop: the planner's
@@ -281,21 +309,30 @@ export function installCityTransitLines(
     const stops: LowerServiceStop[] = circuit.map((entry) => ({
       id: entry.stopId, dwell_ticks: entry.dwellTicks, travel_ticks: entry.travelTicks, path: entry.path,
     }));
-    world.services[serviceId] = { mode: line.mode, terminal: stops[0]!.id, capacity: line.capacity, stops };
+    if (!validTransitCircuit(stops)) {
+      warn();
+      continue;
+    }
 
     // A corridor runs between a line's first and last hubs on the map: lines that differ only in where they leave
     // the map share one, so their bodies start staggered instead of reaching the same platforms together.
     const mapped = line.hubIds.filter((_, i) => !line.stops[i]!.edge);
     const corridorKey = `${line.mode}:${mapped[0] ?? line.hubIds[0]}:${mapped.at(-1) ?? line.hubIds[k - 1]}`;
     const stagger = corridorCount.get(corridorKey) ?? 0;
+    const edgeIds = circuit.filter(entry => entry.edge).map(entry => entry.stopId);
+    const item = { edgeStops: new Set(edgeIds), serviceId, stops, targetFleet, bodySize: sizeForMode(line.mode, residentScale, line.underground), stagger };
+    if (!placeVehicle(item, 0, placed, world.bodies)) {
+      warn();
+      continue;
+    }
     corridorCount.set(corridorKey, stagger + 1);
-    built.push({ line, serviceId, stops, targetFleet, bodySize: sizeForMode(line.mode, residentScale, line.underground), stagger });
+    built.push(item);
+    world.services[serviceId] = { mode: line.mode, terminal: stops[0]!.id, capacity: line.capacity, stops };
 
     session.transitLines[serviceId] = {
       id: line.id, ref: line.ref, name: line.name, mode: line.mode, colour: line.colour,
       vehicleModel: line.vehicleModel, capacity: line.capacity, ...(line.underground ? { underground: true } : {}),
     };
-    const edgeIds = circuit.filter((entry) => entry.edge).map((entry) => entry.stopId);
     if (edgeIds.length) (session.transitEdgeStops ??= {})[serviceId] = edgeIds;
     const labels: Record<string, string> = {};
     const poses: Record<string, [number, number, number]> = {};
@@ -340,33 +377,13 @@ export function installCityTransitLines(
     emitHalf([...Array.from({ length: k - 1 }, (_, i) => k - 1 + i), 0], "r");
   }
 
-  // Place initial fleet vehicles in rounds (1st vehicle per line, then 2nd, etc.) so shared corridors
-  // never spawn overlapping bodies at t = 0 and every line gets at least one vehicle.
-  const placed: PlacedBody[] = [];
-  const counts = new Map<string, number>();
-  const maxRound = Math.max(1, ...built.map((b) => b.targetFleet));
-  for (let round = 0; round < maxRound; round++) {
+  // Subsequent fleet rounds share whatever platforms the first vehicles left free.
+  const maxRound = Math.max(0, ...built.map(item => item.targetFleet));
+  for (let round = 1; round < maxRound; round++) {
     for (const item of built) {
-      if (round >= item.targetFleet) continue;
-      const radius = Math.hypot((item.bodySize[0] ?? 1) / 2, (item.bodySize[2] ?? 1) / 2);
-      const edgeSet = new Set(session.transitEdgeStops?.[item.serviceId] ?? []);
-      const realOffset = item.stops.findIndex((s) => !edgeSet.has(s.id));
-      const first = Math.max(0, realOffset);
-      const preferred = (stopAfterTicks(item.stops, first, (round * loopTicks(item.stops)) / item.targetFleet) + item.stagger) % item.stops.length;
-      for (let offset = 0; offset < item.stops.length; offset++) {
-        const stop = item.stops[(preferred + offset) % item.stops.length]!;
-        const at = stop.path[0]!.slice(1);
-        if (overlapsAny(at, radius, placed)) continue;
-        const n = (counts.get(item.serviceId) ?? 0) + 1;
-        counts.set(item.serviceId, n);
-        placed.push({ at, radius });
-        world.bodies[`${item.serviceId}/${n}`] = {
-          at, size: item.bodySize, service: { line: item.serviceId, start: stop.id },
-        };
-        break;
-      }
+      if (round < item.targetFleet) placeVehicle(item, round, placed, world.bodies);
     }
   }
 
-  return true;
+  return built.length > 0;
 }

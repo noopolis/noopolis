@@ -1,12 +1,15 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, liveSummary, normalizeLiveFrame } from "../../core/index.ts";
+import { crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, speechAt, type SpeechPose } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
-import type { LiveDaylight, LiveWeather, NormalizedLiveFrame } from "../../core/index.ts";
-import type { AgentPose, Located, Point3 } from "../layout/index.ts";
+import type { FaceExpression, LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
+import type { AgentPose, Located, PhoneScreen, Point3 } from "../layout/index.ts";
+import { idleSeconds } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
+import { shownLines } from "./city-speech-lines.ts";
+import { namesShown } from "./names-shown.ts";
 import { renderRatio } from "../three/index.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
@@ -41,7 +44,10 @@ export interface LiveLayer {
   readonly lighting: CityLight;
   // The daylight the session opens with, which lights the world until its first frame.
   readonly opening: LiveDaylight | undefined;
-  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean } | null;
+  // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
+  // `idle` is the idle bodies' clock in seconds (body-idle.ts idleSeconds).
+  readonly motion: { tick: number; idle: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
+    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression; phone?: ((id: string) => PhoneScreen | undefined) | undefined } | null;
   dispose(): void;
 }
 
@@ -106,7 +112,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
   const pane = space.closest<HTMLElement>(".orbit-pane") || space.parentElement || space;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
   const stage = pane.closest<HTMLElement>(".map-stage");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)"), dressed = liveWorn(project);
   let lighting = neutralLight;
   // Before the first live frame the world is lit as the session will open: its frame then changes nothing.
   const opening = openingDaylight(project);
@@ -129,6 +135,19 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     status: HTMLParagraphElement | null = null,
     kpis: ReturnType<typeof worldKpiPanel> | null = null,
     font = "", hasInk = false;
+  function setCount(name: string, value: number | undefined): void {
+    const next = value === undefined ? undefined : String(value);
+    if (pane.dataset[name] === next) return;
+    if (next === undefined) delete pane.dataset[name];
+    else pane.dataset[name] = next;
+  }
+  function updateCrowd(crowd: ReturnType<typeof crowdCounts>): void {
+    setCount("crowdTotal", crowd?.total);
+    setCount("crowdMoving", crowd?.moving);
+    setCount("crowdRiding", crowd?.riding);
+    setCount("crowdGroups", crowd?.groups);
+    setCount("crowdDriving", crowd?.driving);
+  }
   function clear(): void {
     updateLighting(opening);
     surface?.remove();
@@ -139,10 +158,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     delete pane.dataset["live"];
     delete pane.dataset["liveTick"];
     delete pane.dataset["liveAgents"];
-    delete pane.dataset["crowdTotal"];
-    delete pane.dataset["crowdMoving"];
-    delete pane.dataset["crowdRiding"];
-    delete pane.dataset["crowdGroups"];
+    updateCrowd(null);
   }
   function set(next: unknown): void {
     frame = normalizeLiveFrame(next);
@@ -158,28 +174,13 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     const kind = frame.weather ? "weather" : "agents";
     if (pane.dataset["live"] !== kind) pane.dataset["live"] = kind;
     if (pane.dataset["liveTick"] !== String(frame.tick)) pane.dataset["liveTick"] = String(frame.tick);
-    const crowd = crowdCounts(frame);
-    if (crowd) {
-      if (pane.dataset["crowdTotal"] !== String(crowd.total)) pane.dataset["crowdTotal"] = String(crowd.total);
-      if (pane.dataset["crowdMoving"] !== String(crowd.moving)) pane.dataset["crowdMoving"] = String(crowd.moving);
-      if (pane.dataset["crowdRiding"] !== String(crowd.riding)) pane.dataset["crowdRiding"] = String(crowd.riding);
-      if (crowd.groups !== undefined) {
-        if (pane.dataset["crowdGroups"] !== String(crowd.groups)) pane.dataset["crowdGroups"] = String(crowd.groups);
-      } else {
-        delete pane.dataset["crowdGroups"];
-      }
-    } else {
-      delete pane.dataset["crowdTotal"];
-      delete pane.dataset["crowdMoving"];
-      delete pane.dataset["crowdRiding"];
-      delete pane.dataset["crowdGroups"];
-    }
+    updateCrowd(crowdCounts(frame));
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
     // The world toolbox shows the same run at a glance, with each figure's hourly trend.
     const card = pane.querySelector(".world-card");
     if (card) {
-      kpis ??= worldKpiPanel();
+      kpis ??= worldKpiPanel(!!card.querySelector('[data-pending-hud="kpis"] .world-kpis-crowd'));
       if (!kpis.element.isConnected) {
         // The figures replace their stand-in (workbench/world-pane) in the same frame, at the same size.
         card.querySelector('[data-pending-hud="kpis"]')?.remove();
@@ -239,7 +240,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       });
     }
     drawn.sort((a, b) => a.depth - b.depth);
-    const labelled = drawn.length <= 8;
+    const labelled = drawn.length <= 8 && namesShown();
     for (const sprite of drawn) {
       if (labelled && sprite.size >= 20) sprite.name = names.get(sprite.id);
       paintAvatar(ctx, sprite);
@@ -254,7 +255,18 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     get frame() { return frame; },
     get lighting() { return lighting; },
     opening,
-    get motion() { return frame && { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches }; },
+    get motion() {
+      if (!frame) return null;
+      const worn = dressed(frame), now = performance.now(), sentiments = frame.sentiments;
+      // A speaker's mouth moves while their line is up (still, with reduced motion); otherwise the face shows the mood.
+      const speech = new Map<string, SpeechPose>();
+      if (!reduced.matches) for (const line of shownLines(now)) {
+        if (!line.note && line.until > now) speech.set(line.agent, speechAt(line, now));
+      }
+      const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, speech.has(id), now);
+      const idle = idleSeconds(frame.renderTick, frame.tickSeconds, frame.playbackSecondsPerTick);
+      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face, speech };
+    },
     dispose() {
       clear();
       updateLighting(null);

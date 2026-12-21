@@ -17,6 +17,8 @@ packages/registry/cities/<id>/
   map.json          the baked OpenStreetMap extract, written by the bake; never edited by hand
   settled.json      what settling the map's overlapping buildings changes, written by the bake
   transit.json      optional baked real public transport lines and ordered stops, written by the transit bake
+  roofs.json        optional baked roof shapes from the city's 3D building model, written by the bake (map.roofModel)
+  README.md         optional: the city's sources and the credits their licences ask for
 ```
 
 Cities sit beside the registry's entry kinds but are not Library entries: a city is reached through its layout.
@@ -73,6 +75,28 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   takes the convex hull of the named waterways and the extra points, grown by `grow` units (Amsterdam's
   Singelgracht ring closed along the IJ).
 - `map.maxBytes`: the bake's size budget, checked by the verifier.
+- `map.treeRegister` (optional): the city's open tree register (`url`, and the `attribution` its licence asks for).
+  `format` is `dso` (a DSO REST endpoint, Amsterdam's, the default) or `wfs` (an OGC WFS with GeoJSON output, read
+  `layers` by layer: Berlin's Baumbestand, its street and park trees). The bake then takes every register tree inside
+  the outline with its species and height (the metres a WFS gives, else the height class), keeps the mapped trees the
+  register lacks, and the view draws each tree as its species (`city-tree-*.ts`). The verifier checks the credit.
+- `map.roofModel` (optional): the city's 3D building model with real roof shapes (`source: "3dbag"`, the Dutch 3D
+  BAG; `tiles`, its tile index; `idTag`, the OpenStreetMap tag naming each building's id in it, `ref:bag`; and the
+  `attribution` its licence asks for). The bake matches each building by that tag, else by footprint overlap, fits a
+  few roof planes to the model's LoD2.2 roof faces (`city-roofs-fit.ts`: one piece over the footprint, or pieces over
+  convex hulls of the faces for wings, dormers and set-backs, never joined so as to stand over a real face) and writes
+  them compactly to `roofs.json`, which loads beside the map. The view draws each such building with its real roof at
+  every level of detail (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from
+  afar; the others keep their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest
+  real roof corner, so no roof sinks into the ground. Each real roof is laid by its pitch and its house
+  (`three/city-roof-covers.ts`): red or glazed black pantiles or slate on pitched slopes, slate on a mansard's sides,
+  zinc on low slopes and bitumen on flat ones, each house a little off its neighbour's colour. The scene shader draws
+  the courses from the plane each vertex carries (`shared/three/roof-cover-chunks.ts`), fading them out with
+  distance. The street detail adds caps on the ridges (`layout/city-map-roof-ridges.ts`) and an overhang, fascia and
+  gutter on open eaves (`three/city-roof-trim.ts`, `three/city-roof-eaves.ts`); a party wall follows the roof lines on both its sides, so where neighbours step it
+  closes the gap (`three/city-backdrop-roof-line.ts`, `three/city-roof-joins.test.ts`). Close up, a dated house whose roof turns a gable end to a road wears the period gable
+  of its year (step, spout, neck or bell; `layout/city-gable-shapes.ts`), a hoisting beam and a chimney
+  (`three/city-canal-gables.ts`). The verifier checks the share of real roofs and the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
@@ -88,6 +112,16 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   matches none keeps the plain flats. The finishes are the skin's, by typology id (`layout/city-home-finishes.ts`).
 - `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
   `areas.geo.json` is the mapped name the builder is found by.
+- `streetscape` (optional): street-level dressing by flag. Besides the Tokyo, classical and Rio de la Plata sets,
+  `altbauFronts` gives house and shop fronts Gruenderzeit stucco (window surrounds, hoods, string courses, a
+  rusticated ground floor), Altbau balconies and a main cornice, and Plattenbau slabs their loggia stacks;
+  `litfassColumns` stands advertising columns on street corners and `metroEntrances` a U-Bahn entrance on the
+  pavement either side of the street over each mapped metro station. `monuments` places what the map holds as no
+  building (Berlin's Neptunbrunnen) by `id`, `at` (latitude, longitude) and `builder` (`layout/city-monument-builders.ts`),
+  drawn on the street detail tiles.
+- `canals.quayDropM`: how far, in metres, the canal water lies below the street (Amsterdam: 2). The view sinks the
+  water by it behind brick quay walls with a stone coping, lifts the bridges on arches over it, floats the houseboats
+  on it and sails boats along the canals. Omitted, the water lies flush with the street.
 - `transport`: `lines` lists the city's real baked public transport lines (mode, name, colour, headway by time of day,
   vehicle model and capacity) synced from `transit.json` and lowered to ridable Simfile 0.2 services with real stops,
   timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Each line runs the vehicles
@@ -125,6 +159,10 @@ settles in the area of its id, and a transplanted society is laid out inside one
 node packages/builder/scripts/city-map-fetch.ts <id>     # Overpass into .local/osm/<id>/ (once)
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>     # writes map.json, settled.json
 node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
+node --conditions=noopolis-source packages/builder/scripts/city-trees-fetch.ts <id>      # the tree register into .local/trees/<id>/ (once)
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake-trees.ts <id>  # its trees into map.json (city-map-bake.ts runs it too)
+node --conditions=noopolis-source packages/builder/scripts/city-roofs-fetch.ts <id>     # 3D BAG tiles and OSM ids into .local/3dbag/<id>/ (once)
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake-roofs.ts <id>  # writes roofs.json (city-map-bake.ts runs it too)
 node packages/builder/scripts/city-transit-fetch.ts <id> # Overpass OSM route relations into .local/osm/<id>/transit.json
 node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id> # writes transit.json and syncs transport.lines
 pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
@@ -135,7 +173,36 @@ with references) or `[run]` (the city's `<id>-load-budget-browser.test.ts` and `
 which `--browser` runs against the static build). It exits 1 on any failure; `city-verify.test.ts` holds Amsterdam
 to it.
 
-The app never calls OpenStreetMap. Keep the ODbL credit (`attribution` in the baked file) shown over the view.
+The app never calls OpenStreetMap, a tree register or the 3D BAG. Keep the ODbL credit, the 3D BAG's and the register's credit (`attribution` in
+the baked file) shown over the view.
+
+### Detecting building drift in Amsterdam
+
+Run `pnpm city:drift` after fetching the survey tiles and building the builder. The command writes
+`ranked.csv`, `summary.json`, and `index.html` with headless views of the first 50 to
+`.local/building-drift/`. An optional first argument sets the directory. Use `--only=0,1,11352` for
+a pilot, `--extra=123,456` to capture the same buildings on a later run, or `--no-shots` for measurements only.
+
+Each row represents one rendered house tile span or station vault. Landmarks drawn as one model get
+one row. Outlines, hidden duplicates and parts replaced by a landmark have no separate geometry.
+Coordinates are WGS84. The map index identifies the building even without a matched way or survey.
+OSM way ids come from the cached tagged outlines. A part uses its parent's survey, excluding samples
+under a higher roof of the same building. The bake and
+detector share registration and matching. The detector measures the original LoD2.2 triangles.
+
+- Compare the highest roof hits on a grid inside the settled OSM rings. Report mean absolute error
+  above 0.6 m and uncovered or excess area above 0.5% of the footprint. A blank mean means no
+  common samples. Fitted roof trim and street decorations are outside the house mesh.
+- Sample the wall triangles about every 38 cm. Allow 15 cm of vertical mismatch, accounting for
+  material hidden by neighbours. Check facade coordinates, backing across window and door bays,
+  shopfronts and the mapped red doors. Custom landmarks and open station vaults have no facade shader.
+- Check zero-area triangles and adapt [val3dity shell checks](https://github.com/tudelft3d/val3dity/blob/main/docs/errors.rst)
+  302, 303 and 307 to surfaces with open bottoms. Flag edges with more than two faces, wrong winding
+  and exposed internal roof steps longer than 25 cm. This is a sampled audit, not a solid certification.
+
+Each count is the number of affected rows. A row can fail several checks. The nightly drift test
+checks every class against the recorded baseline. With no survey cache it checks a digest of sampled
+roof heights instead of the survey error. Run the full comparison before accepting changed heights.
 
 ## General rules
 
@@ -149,6 +216,41 @@ What the street engine does for every city, from `layout/city-map-*.ts`:
 - A home's floors follow its footprint and the first matching typology; other places plan their rooms over the
   footprint's storeys; a landmark with a builder lays its floors out by its own program.
 - The backdrop draws every other building, water, land cover and trees in tiles with levels of detail.
+
+## Paged cities
+
+A city too large for one map (Buenos Aires, 203 km²) sets `map.pages` in `city.json`
+(`{ "size": 384, "maxBytes": ..., "overviewBytes": ... }`). It is baked as square pages and one overview instead of
+`map.json`:
+
+- `pages/<column>-<row>.json`: each page a whole map file with its settlement (`{ map, settled }`), baked by the same
+  rules as any map over its square of `size` units (922 m), counted from the extent's near left corner snapped down
+  to the size, so every backdrop tile falls in one page. Pages thin sidewalks, trees and furniture as a dense city
+  must (`dense` in `city-map-bake-core.ts`).
+- Settling runs over the whole city at once (`city-map-settle-pages.ts`), so buildings either side of a page edge are
+  settled against each other, and each page keeps the changes to its own buildings.
+- `overview.json`: the whole city from afar. Each block of the city's blocks survey (`map.imports` kind `blocks`) is
+  one mass at the median height of its built ground; every building of 36 m and more stands on its own; water,
+  parks, avenues and rails are thinned to what reads from a kilometre up.
+
+A world is laid out on its working map: the pages under the society's `mapArea`, else under the areas its districts
+are named for, else under the area where visitors arrive, at most 36, joined into one map (`city-paged.ts`,
+`city-map-merge.ts`). `crop` is ignored. The view draws the whole city around it (`three/city-paged-backdrop.ts`):
+the overview up to 0.9 pixels per unit, and nearer each page by its own backdrop, loaded when a tile of it comes into
+view, indexed a step a frame and dropped past 24 pages; the overview stands in while a page loads. The view zooms
+out to the whole city (`Backdrop.extent`).
+
+A city can borrow another's landmark builders and landmark areas with `landmarksFrom` (Buenos Aires takes
+Almagro's), and a layout can be `partOf` a larger one: New simulation then offers the whole city, with what runs on
+the part among its starts, and lets an empty simulation start in one of its districts.
+
+```sh
+node packages/builder/scripts/city-map-fetch.ts <id>
+node --conditions=noopolis-source packages/builder/scripts/city-map-import.ts <id>    # open data, split by fetch box
+node --max-old-space-size=16000 --conditions=noopolis-source packages/builder/scripts/city-map-bake-pages.ts <id> [column-row ...]
+node --max-old-space-size=24000 --conditions=noopolis-source packages/builder/scripts/city-map-settle-pages.ts <id>  # the whole city at once
+node --conditions=noopolis-source packages/builder/scripts/city-map-overview.ts <id>
+```
 
 ## Moving a society to another area
 

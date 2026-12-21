@@ -19,7 +19,7 @@ type Named = Window & { nameOfThisDocument?: string };
 // rebuild the payload as it starts, and restart in the middle of the first page load.
 async function checkout(): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
-  const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
+  const parts = ["package.json", "tsconfig.base.json", "packages/ui/tsconfig.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
@@ -59,15 +59,20 @@ test("Vite runs the React source before a build, keeps browser history and refre
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
   assert.equal(rejected.status, 401);
   await page.goto(origin);
-  await page.getByRole("button", { name: /^New organization/ }).click();
+  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("button", { name: /^Organization / }).click();
   await page.locator('#blank-project [name="name"]').fill("Night shift");
-  await page.getByRole("button", { name: "Create organization" }).click();
+  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+  await page.getByRole("button", { name: "Review setup ›" }).click();
+  await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
   await page.getByRole("button", { name: "Save to folder" }).click();
   await page.waitForFunction(() => !document.querySelector(".save-button.pending"));
   assert.equal((await loadWorkspace(folder)).view.society?.name, "Night shift");
   assert.equal(new URL(page.url()).pathname, "/canvas");
   const documentId = await page.evaluate(() => (window as Named).nameOfThisDocument = crypto.randomUUID());
-  await page.getByRole("link", { name: "Agents", exact: true }).click();
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Agents/ }).click();
   await page.getByRole("heading", { name: "Agents", exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/agents");
   const filter = page.getByRole("textbox", { name: "Find an agent or role" });

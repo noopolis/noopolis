@@ -4,8 +4,7 @@
 // Inside: curved white-marble Amstelfoyer at river level, horseshoe Raadzaal (Council Chamber) with
 // acoustic timber slats and public lectern on floor 1, and committee rooms / press gallery above.
 import {
-  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea,
-} from "../../../shared/layout/index.ts";
+  citySolids, illuminated, type CitySolids, inFootprint, orientedBox, ringArea, bodyScale } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, lathe, onEdge, opening, pilaster, walls } from "./amsterdam-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -187,7 +186,7 @@ function stoperaFixtures(frame: PlaceFrame): FloorFixtures[] {
 
   // Floor 1: the hearing circle in the upper foyer, where citizens address the council's committees: tiers of oak
   // seats in a horseshoe round the speakers' lectern, facing the chair's dais. Seats at the interior scale.
-  const f1 = citySolids(), k = layout.scale;
+  const f1 = citySolids(), k = bodyScale(layout);
   const rOuter = Math.min(spanZ * 0.46, spanX * 0.3), rInner = rOuter * 0.45;
   const daisX = cx - rOuter * 0.95;
   if (inside(cx, mid)) f1.oval(cx, FLOOR_Y + 0.006, mid, rOuter + 0.4 * k, rOuter + 0.4 * k, L.finish.floors!["council"]!, 32);

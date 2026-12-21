@@ -1,4 +1,4 @@
-import { minuteOf, type Person, type Relation, type Team, type Trip } from "@noopolis/model";
+import { minuteOf, type Person, type Relation, type Team, type Trip, isMinor } from "@noopolis/model";
 import { clock } from "./world-types.ts";
 
 // Leisure plugs: meals at a restaurant and afternoons at the mall. Each outing is a
@@ -55,7 +55,7 @@ export function lunchWithColleagues(people: Person[], venues: LeisureVenues, dis
   const byWork = new Map<string, { person: Person; trips: Trip[] }[]>();
   for (const person of people) {
     const trips = person.trips ?? [], [out, back] = trips;
-    if (!out || !back || person.householdRole === "child" || trips.length !== 2 || out.id !== "out" || back.from !== out.to) continue;
+    if (!out || !back || isMinor(person) || trips.length !== 2 || out.id !== "out" || back.from !== out.to) continue;
     if (minuteOf(out.departure) > 660 || minuteOf(back.departure) < 840) continue;
     const staff = byWork.get(out.to) ?? [];
     staff.push({ person, trips });
@@ -94,7 +94,7 @@ export function mallAfternoons(households: Residents[], venues: LeisureVenues): 
   households.forEach((household, i) => {
     // Small waves across the afternoon keep the mall doors from filling both ways at once.
     const { home, members } = household, address = homeOf(household), leave = 810 + (i % 8) * 20;
-    const strollers = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
+    const strollers = members.filter(person => !isMinor(person) && atHomeBy(person, address, leave));
     for (const person of strollers) person.trips = [...(person.trips || []),
       walk("to-mall", address, mall, clock(leave), 20, home.id + "-mall"),
       walk("home-from-mall", mall, address, clock(leave + 90), 20, home.id + "-mall")];
@@ -111,7 +111,7 @@ export function gymWorkouts(households: Residents[], venues: LeisureVenues, dist
     const { home, members } = household, address = homeOf(household);
     const gym = nearestIn(venues.gyms, householdDistrict(home, district));
     if (!gym) return;
-    const adults = members.filter(person => person.householdRole !== "child");
+    const adults = members.filter(person => !isMinor(person));
     if (!adults.length) return;
     const early = adults.find(person => {
       const first = person.trips?.[0];
@@ -143,7 +143,7 @@ export function clinicCheckups(households: Residents[], venues: LeisureVenues, d
     const { home, members } = household, address = homeOf(household);
     const clinic = nearestIn(venues.clinics, householdDistrict(home, district));
     if (!clinic) return;
-    const adult = members.find(person => person.householdRole !== "child");
+    const adult = members.find(person => !isMinor(person));
     if (!adult) return;
     const trips = adult.trips ?? [], [out, back] = trips;
     const leave = 615 + (i % 3) * 15;
@@ -168,7 +168,7 @@ export function cafeVisits(households: Residents[], venues: LeisureVenues, distr
     const cafe = nearestIn(venues.cafes, householdDistrict(home, district));
     if (!cafe) return;
     const leave = 1060 + (i % 3) * 10;
-    const guests = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave)).slice(0, 2);
+    const guests = members.filter(person => !isMinor(person) && atHomeBy(person, address, leave)).slice(0, 2);
     for (const person of guests) person.trips = [...(person.trips || []),
       walk("cafe-visit", address, cafe, clock(leave), 10, home.id + "-cafe"),
       walk("home-from-cafe", cafe, address, clock(leave + 35), 10, home.id + "-cafe")];
@@ -183,7 +183,7 @@ export function groceryErrands(households: Residents[], venues: LeisureVenues, d
     const grocery = nearestIn(venues.groceries, householdDistrict(home, district));
     if (!grocery) return;
     const leave = 1070 + (i % 4) * 10;
-    const shopper = members.find(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
+    const shopper = members.find(person => !isMinor(person) && atHomeBy(person, address, leave));
     if (!shopper) return;
     shopper.trips = [...(shopper.trips || []),
       walk("grocery-run", address, grocery, clock(leave), 10, home.id + "-grocery"),
@@ -199,7 +199,7 @@ export function cinemaEvenings(households: Residents[], venues: LeisureVenues, d
     const cinema = nearestIn(venues.cinemas, householdDistrict(home, district));
     if (!cinema) return;
     const leave = 1170 + (i % 3) * 15;
-    const moviegoers = members.filter(person => person.householdRole !== "child" && atHomeBy(person, address, leave));
+    const moviegoers = members.filter(person => !isMinor(person) && atHomeBy(person, address, leave));
     if (!moviegoers.length) return;
     for (const person of moviegoers) person.trips = [...(person.trips || []),
       walk("cinema-outing", address, cinema, clock(leave), 10, home.id + "-cinema"),
@@ -234,7 +234,7 @@ export function neighborVisits(
     const windows = slot % 2 === 0 ? [afternoon, evening] : [evening, afternoon];
     for (const { leave, stay } of windows) {
       if (!hostHome.members.some(member => atHomeBy(member, hostAddress, leave))) continue;
-      const adults = guestHome.members.filter(member => member.householdRole !== "child" && atHomeBy(member, from, leave));
+      const adults = guestHome.members.filter(member => !isMinor(member) && atHomeBy(member, from, leave));
       if (!adults.length) continue;
       const lead = leadId ? adults.find(member => member.id === leadId) : undefined;
       const visitors = lead ? [lead, ...adults.filter(member => member.id !== lead.id)].slice(0, 2) : adults.slice(0, 2);

@@ -2,7 +2,7 @@
 // buttons over the three.js drawing and hands live frames to the sprite overlay.
 import { orbitScope, projectCamera, type OrbitNode, type OrbitScope, type Society } from "@noopolis/model";
 import type { WorldActions, WorldInspect, WorldUi, WorldView } from "../../../core/index.ts";
-import { drawIcons } from "../../../../ui/index.ts";
+import { drawIcons } from "@noopolis/ui";
 import { bindOrbitInput, cameraFlight, drawRobotAvatars } from "../../../shared/view/index.ts";
 import { orbitFloorPivot, panForOrbitPivot } from "../../../shared/three/index.ts";
 import { orbitLayout, type OrbitLayoutResult } from "../layout/orbit-layout.ts";

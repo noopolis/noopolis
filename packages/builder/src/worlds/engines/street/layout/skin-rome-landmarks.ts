@@ -1,8 +1,38 @@
 // Material palettes and interior finishes for Imperial Rome's AD 320 bespoke landmarks.
-// Travertine (Colosseum, Basilica Julia, Theatre of Marcellus), Luna/Proconnesian marble (temples, Basilica Ulpia),
-// opus latericium Roman brick (Curia Julia, Basilica of Maxentius, Baths of Trajan, Palatine, Arcus Neroniani),
-// and peperino tuff (Tabularium, Forum of Augustus firewall).
+// Travertine (Colosseum, Basilica Julia, Theatre of Marcellus), Luna/Pentelic/Proconnesian marble (temples, Basilica Ulpia),
+// opus latericium brick and ashlar-scored lime stucco (Curia Julia, Basilica of Maxentius, Baths of Trajan, Palatine, Arcus Neroniani),
+// peperino tuff (Tabularium, Forum of Augustus firewall), and imported imperial stones (porphyry, granite, giallo antico).
 import type { InteriorFinish } from "../../../shared/layout/index.ts";
+
+/** Named architectural stones, metals, and polychromy pigments attested in AD 320 Rome. */
+export const ROME_STONES = {
+  /** Warm cream lime stucco scored to imitate ashlar marble masonry (Curia Julia, Basilica Nova, Baths of Trajan). */
+  stucco: "#e9e0d0",
+  /** Slightly shaded stucco shadow / rusticated course tone. */
+  stuccoShade: "#d7cbb7",
+  /** Egyptian Mons Porphyrites imperial purple-red porphyry (Constantinian porch, opus sectile). */
+  porphyry: "#6e323a",
+  /** Egyptian Mons Claudianus grey granite (Temple of Saturn front, Basilica Ulpia, Temple of Venus and Roma). */
+  greyGranite: "#7d7a74",
+  /** Egyptian Aswan pink granite (Temple of Saturn flanks, Flaminio Obelisk of Augustus). */
+  pinkGranite: "#a97b6d",
+  /** Numidian giallo antico golden-yellow marble (Basilica Ulpia facade, Basilica Aemilia). */
+  gialloAntico: "#d8b266",
+  /** Phrygian pavonazzetto warm veined marble accent. */
+  pavonazzetto: "#dcd2cc",
+  /** Patinated / dark cast Roman bronze (Curia Julia doors, monumental temple portals). */
+  bronze: "#5a624f",
+  /** Gilded bronze roof tiles, quadrigae, clipei, and imperial statues. */
+  giltBronze: "#d9a73e",
+  /** Sun-bleached linen canvas for the Colosseum velarium awning. */
+  velarium: "#f0e8d6",
+  /** Pompeian red interior/soffit plaster and pediment polychromy accent. */
+  pompeianRed: "#943a2e",
+  /** Warm ochre polychromy for recessed tympana and frieze backgrounds. */
+  tympanumOchre: "#c49b6c",
+  /** Weathered Roman lead/slate roof sheathing (auxiliary vaults). */
+  leadRoof: "#7a7e80",
+} as const;
 
 export interface RomeLandmarkLook {
   wall: string;

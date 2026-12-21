@@ -13,6 +13,8 @@
   --glass-hover: rgba(28, 31, 41, 0.78);
   --glass-line: rgba(255, 255, 255, 0.16);
   --glass-line-hover: rgba(255, 255, 255, 0.30);
+  /* One city dissolves into the next over this long; the slideshow script reads it too. */
+  --dissolve: 1.6s;
   --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -60,7 +62,7 @@ body {
   inset: 0;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.9s;
+  transition: opacity var(--dissolve) cubic-bezier(0.45, 0, 0.55, 1), visibility 0s linear var(--dissolve);
   will-change: opacity;
 }
 
@@ -68,7 +70,7 @@ body {
   opacity: 1;
   visibility: visible;
   z-index: 2;
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  transition: opacity var(--dissolve) cubic-bezier(0.45, 0, 0.55, 1), visibility 0s;
 }
 
 .slide.is-leaving { opacity: 0; visibility: visible; z-index: 1; }

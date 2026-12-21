@@ -1,131 +1,124 @@
-// One standing figure for each ground-floor window that the facade shader lights red.
-// The figure stands inside the room, behind the glass. Nothing here names a city.
-import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { GROUND_Y } from "./city-map-levels.ts";
-import { nightWindowFronts, redRoomEdge } from "./city-map-night-windows.ts";
-import { ringArea } from "../../../shared/layout/index.ts";
+// The person in each open red-light window (city-map-window-rooms.ts): an adult woman in a plain bra and
+// briefs, in her small room after dusk: in the doorway, leaning on the frame, on the stool with her
+// phone, at the mirror, tapping the glass or talking through the half-open door. A room with its curtain drawn shows no one. Nothing names a city.
+import { SKIN_TONES, type HairColorId, type HairStyleId, type SkinToneId } from "@noopolis/model";
+import type { CityMap } from "./city-map-data.ts";
+import { windowRooms, type WindowPose, type WindowRoom } from "./city-map-window-rooms.ts";
+import { liveNoise, type DressedFigure, type WindowOutfit } from "../../../core/index.ts";
 import type { Point3 } from "../../../shared/layout/index.ts";
 
-export interface WindowFigure { id: string; at: Point3; heading: number }
-
-export interface RedRoom {
-  id: string;
-  at: Point3;
-  heading: number;
-  x: number;
-  z: number;
-  nx: number;
-  nz: number;
-  ax: number;
-  az: number;
-  sill: number;
-  head: number;
-  half: number;
-}
+export interface WindowFigure { id: string; at: Point3; heading: number; room: WindowRoom }
 
 export interface NightPose { id: string; at: number[]; heading: number; mode: string; posture: string; moving: boolean; offstage: boolean; scale?: number; [detail: string]: unknown }
 
-/** Crowd figures for the red windows that named staff did not take. */
-export function crowdWindowPoses(figures: readonly WindowFigure[], claimed: ReadonlySet<string>, minute: number | undefined): NightPose[] {
-  if (minute === undefined) return [];
-  const now = ((minute % 1440) + 1440) % 1440;
-  const open = now >= 19 * 60 || now < 3 * 60;
-  if (!open) return [];
-  const poses: NightPose[] = [];
-  for (const figure of figures) {
-    if (claimed.has(figure.id)) continue;
-    poses.push({ id: figure.id, at: [...figure.at], heading: figure.heading, mode: "walk", posture: "standing", moving: false, offstage: false, scale: 0.62, roomLight: 1 });
+// The figures' size, as every window figure (frontage-spots.ts), and how far behind the glass they stand.
+export const WINDOW_FIGURE_SCALE = 0.66;
+const SCALE = WINDOW_FIGURE_SCALE, INSET = 0.36, STOOL_INSET = 0.5;
+// Which way along the wall (+a) is her body's right (+Z), when she faces the street.
+const LEAN_SIDE = 1;
+// Lit by the room's own lamp and inside (traffic-models.ts): the window's soft light, not the street's.
+const LIT_INSIDE = 5;
+// Keep the room's existing colour distribution and black-light response.
+const FABRICS: readonly (readonly [colour: string, glow: boolean, weight: number])[] = [
+  ["#17151a", false, 12], ["#f2f1ee", true, 6], ["#f2b6c8", false, 1], ["#c9b6ee", true, 1],
+  ["#a9cdef", false, 1], ["#ff4fae", true, 2], ["#a6ff4a", true, 2], ["#f1ff4a", true, 1],
+  ["#4ae2ff", true, 1], ["#ff8a3a", false, 3],
+];
+const SHOES: readonly (readonly [string, number])[] = [["#141215", 5], ["#f2f1ee", 3], ["#e8e1dc", 2], ["#ff4fae", 1]];
+const LIPS: readonly string[] = ["#a8283a", "#c2506a", "#8c3040", "#b9665e", "#d0486e"];
+const HAIR: readonly (readonly [HairStyleId, number])[] = [["long", 8], ["curly", 2], ["ponytail", 1], ["braids", 1], ["afro", 1]];
+const HAIR_TONES: readonly (readonly [HairColorId, number])[] = [["black", 3], ["dark brown", 3], ["brown", 2], ["light brown", 1],
+  ["blonde", 2], ["light blonde", 2], ["auburn", 1], ["red", 1]];
+const SKINS = Object.keys(SKIN_TONES) as SkinToneId[];
+const REST: Record<WindowPose, { kind: "stand" | "chair"; act: string }> = {
+  doorway: { kind: "stand", act: "doorway" }, lean: { kind: "stand", act: "lean" }, phone: { kind: "stand", act: "scroll" },
+  stool: { kind: "chair", act: "scroll" }, mirror: { kind: "stand", act: "mirror" }, knock: { kind: "stand", act: "knock" },
+  chat: { kind: "stand", act: "chat" }, curtain: { kind: "stand", act: "curtain" },
+};
+
+function unit(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
+}
+const pick = <T>(list: readonly T[], id: string, salt: string): T => list[Math.floor(unit(id + salt) * list.length)]!;
+// A row of a table, as likely as its weight (its last number).
+function weighted<R extends readonly unknown[]>(list: readonly R[], id: string, salt: string): R {
+  const weight = (row: R): number => row[row.length - 1] as number;
+  let roll = unit(id + salt) * list.reduce((sum, row) => sum + weight(row), 0);
+  for (const row of list) if ((roll -= weight(row)) < 0) return row;
+  return list[0]!;
+}
+
+/** The body and clothes of a window's figure, seeded by its id: an adult woman of 21 to 45 of any skin tone, her hair long
+ * and styled, made up, in plain colours and high heels. */
+export function windowDress(id: string): DressedFigure {
+  const [set, glow] = weighted(FABRICS, id, ":set");
+  const years = 21 + Math.floor(unit(id + ":years") * 25);
+  const outfit: WindowOutfit = { set, glow, shoes: weighted(SHOES, id, ":shoes")[0], lips: pick(LIPS, id, ":lips"),
+    full: unit(id + ":full") < 0.35 };
+  const picks = { hair: weighted(HAIR, id, ":hair")[0], hairColor: weighted(HAIR_TONES, id, ":tone")[0],
+    skin: pick(SKINS, id, ":skin"), topCut: "fitted" as const };
+  return {
+    profile: { presents: "woman", years, picks, key: "window;" + id },
+    clothes: { top: "bra", legs: "briefs" },
+    outfit,
+  };
+}
+
+// Where she stands in her room for each pose: how far behind the glass, how far along the wall (+a), and how far she
+// turns from the street toward +a. Leaning, she stands by the frame on the side her lean takes (body-acting.ts).
+function standing(room: WindowRoom): { depth: number; side: number; turn: number } {
+  const lean = liveNoise(room.id, "body-acting-side") < 0.5 ? -1 : 1;
+  switch (room.pose) {
+    case "stool": return { depth: STOOL_INSET, side: 0, turn: 0 };
+    // By the jamb her hand rests on.
+    case "doorway": return { depth: 0.22, side: LEAN_SIDE * lean * (room.half - 0.24), turn: 0 };
+    case "lean": return { depth: 0.28, side: LEAN_SIDE * lean * (room.half - 0.3), turn: 0 };
+    case "knock": return { depth: 0.17, side: 0, turn: 0 };
+    case "mirror": return { depth: 0.3, side: 0, turn: 0 };
+    // By the door left ajar on the +a side, turned to it.
+    case "chat": return { depth: 0.2, side: room.half - 0.32, turn: 0.4 };
+    default: return { depth: INSET, side: 0, turn: 0 };
   }
-  return poses;
-}
-
-const HOUSE = 1, SHOP = 2, BLOCK = 3;
-const BAY: Partial<Record<number, number>> = { [HOUSE]: 1, [SHOP]: 1.05, [BLOCK]: 1.25 };
-const SMALL_HOUSE = 140;
-
-function hashOf(n: number): number {
-  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-function facadeStyle(building: MapBuilding): number | undefined {
-  switch (building.use) {
-    case "shop": return SHOP;
-    case "house": return building.year && building.year >= 1950 ? BLOCK : HOUSE;
-    case "houseboat":
-    case "church":
-    case "works":
-    case "ruin": return undefined;
-    default: return BLOCK;
-  }
-}
-
-// The facade shader's rand, so a column it draws as a door stays empty.
-function shaderRand(a: number, b: number, c: number): number {
-  const x = Math.max(0, a) >>> 0, y = Math.max(0, b + 64) >>> 0, z = Math.max(0, c + 16) >>> 0;
-  let h = (Math.imul(x, 747796405) + Math.imul(y, 2891336453) + Math.imul(z, 277803737)) >>> 0;
-  h ^= h >>> 16; h = Math.imul(h, 2246822519) >>> 0;
-  h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0;
-  h ^= h >>> 16;
-  return (h & 65535) / 65535;
-}
-
-function pane(style: number): { lo: number; hi: number } | undefined {
-  if (style === HOUSE) return { lo: 0.5, hi: 1.4 };
-  if (style === SHOP) return { lo: 0.16, hi: 1.38 };
-  if (style === BLOCK) return { lo: 0.4, hi: 1.3 };
-  return undefined;
 }
 
 const cache = new WeakMap<CityMap, WindowFigure[]>();
 
-/** Every red ground-floor window on the map, cached on the map. */
+/** The place of the figure in every open window room on the map, cached on the map. */
 export function redWindowFigures(map: CityMap): WindowFigure[] {
   const hit = cache.get(map);
   if (hit) return hit;
-  const fronts = nightWindowFronts(map);
-  const figures: WindowFigure[] = [];
-  for (const building of map.buildings) {
-    const edges = fronts.get(building.index);
-    if (!edges || building.outline || building.hidden) continue;
-    figures.push(...roomsOn(building, edges).map((room) => ({ id: room.id, at: room.at, heading: room.heading })));
-  }
+  const figures = windowRooms(map).filter((room) => !room.drawn).map((room): WindowFigure => {
+    const { depth, side, turn } = standing(room), { x, z, nx, nz, ax, az } = room;
+    // Facing the street, turned `turn` toward the wall's +a side (to the mirror, or to the door left ajar).
+    const fx = nx * Math.cos(turn) + ax * Math.sin(turn), fz = nz * Math.cos(turn) + az * Math.sin(turn);
+    return { id: room.id, at: [x - nx * depth + ax * side, room.sill, z - nz * depth + az * side], heading: Math.atan2(fz, fx), room };
+  });
   cache.set(map, figures);
   return figures;
 }
 
-export function roomsOn(building: MapBuilding, edges: ReadonlySet<number>): RedRoom[] {
-  const style = facadeStyle(building);
-  if (style === undefined) return [];
-  const glass = pane(style);
-  const target = BAY[style];
-  const ring = building.rings[0] ?? [];
-  if (!glass || !target || ring.length < 3) return [];
-  const area = Math.abs(ringArea(ring));
-  const bayTarget = style === HOUSE && area >= SMALL_HOUSE ? 1.25 : target;
-  const edge = redRoomEdge(ring, edges);
-  const a = edge === undefined ? undefined : ring[edge];
-  const b = edge === undefined ? undefined : ring[(edge + 1) % ring.length];
-  if (edge === undefined || !a || !b) return [];
-  const seed = hashOf(building.index) & 511;
-  const floor = GROUND_Y + building.base;
-  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-  if (length < 0.7 || style !== HOUSE) return [];
-  const count = Math.max(1, Math.round(length / bayTarget));
-  const door = shaderRand(seed, 0, 91) < 0.28;
-  const col = door && count > 1 ? 1 : 0;
-  if (door && count === 1) return [];
-  const bay = length / count;
-  const nx = dz / length, nz = -dx / length;
-  const t = (col + 0.5) * bay / length;
-  const x = a[0] + dx * t, z = a[1] + dz * t;
-  const y = floor + glass.lo + 0.02;
-  return [{
-    id: "win." + building.index + "." + edge + "." + col,
-    at: [x - nx * 0.36, y, z - nz * 0.36],
-    heading: Math.atan2(nz, nx),
-    x, z, nx, nz, ax: dx / length, az: dz / length,
-    sill: y, head: floor + glass.hi - 0.06, half: Math.min(0.34, bay * 0.32),
-  }];
+/** Crowd figures for the open windows that named staff did not take, from 19:00 to 03:00. */
+export function crowdWindowPoses(figures: readonly WindowFigure[], claimed: ReadonlySet<string>, minute: number | undefined): NightPose[] {
+  if (minute === undefined) return [];
+  const now = ((minute % 1440) + 1440) % 1440;
+  if (now < 19 * 60 && now >= 3 * 60) return [];
+  return figures.filter((figure) => !claimed.has(figure.id)).map(windowFigurePose);
+}
+
+/** Staff posted at a map window (frontage-spots.ts) wear, act and are lit as its figure would be. */
+export function staffAtWindows<P extends { id: string; [detail: string]: unknown }>(poses: P[], figures: readonly WindowFigure[]): P[] {
+  return poses.map((pose) => {
+    const figure = typeof pose["window"] === "string" ? figures.find((f) => f.id === pose["window"]) : undefined;
+    return figure ? { ...pose, ...windowFigurePose(figure), id: pose.id } : pose;
+  });
+}
+
+/** The pose of the woman in a window, dressed, posed and lit as that window's: the crowd's, or named staff posted there. */
+export function windowFigurePose({ id, at, heading, room }: WindowFigure): NightPose {
+  const rest = REST[room.pose];
+  return { id, at: [...at], heading, mode: "walk", posture: room.pose === "stool" ? "seated" : "standing", moving: false, offstage: false,
+    scale: SCALE, dressed: windowDress(id), roomLight: LIT_INSIDE, ...(rest && { rest }) };
 }

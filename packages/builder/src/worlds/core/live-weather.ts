@@ -1,5 +1,5 @@
 // The weather a live frame carries: the six levels every forecast writes, and what a climate adds (fog, gusts, cover
-// and deck, temperature, humidity, rain rates, a front and shower cells), kept only where they are well formed.
+// and deck, temperature, humidity, rain rates, a front and shower cells) or a forecast states (ceiling, visibility, haze), kept only where they are well formed.
 import type { WeatherCell, WeatherReading } from "@noopolis/model";
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -8,8 +8,8 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 const unit = (n: unknown): number => (num(n) ? Math.max(0, Math.min(1, n)) : 0);
 const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 
-const levels = ["fog", "gust", "cover", "deck", "humidity"] as const;
-const rates = ["precip", "drizzle"] as const;
+const levels = ["fog", "gust", "cover", "deck", "humidity", "haze"] as const;
+const rates = ["precip", "drizzle", "ceiling", "visibility"] as const;
 
 export function liveWeather(w: Fields): WeatherReading {
   const out: WeatherReading = {

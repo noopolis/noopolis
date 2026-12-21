@@ -1,0 +1,93 @@
+import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
+import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
+import { WATER_Y } from "../layout/city-map-levels.ts";
+import { findCityById } from "../layout/city-registry.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
+import { streetFamily } from "../layout/street-dressing.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
+import { createStreetWalkers } from "./street-walkers.ts";
+import { streetLive } from "./street-live.ts";
+import { followFraming } from "./street-follow-framing.ts";
+import { streetFocus } from "./street-focus-lock.ts";
+import { streetMapVisits } from "./street-map-visits.ts";
+import { floorCamera } from "./street-view-adapters.ts";
+import type { StreetUi } from "./street-view-types.ts";
+
+// Only layouts and art sets that furnish their streets use these models.
+export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined =>
+  streetFamily(layout) || streetFamily(artSet) ? preloadStreetKit() : undefined;
+
+// Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.
+export const openingPortraitZoom = (w: number, h: number): number =>
+  w <= 0 || h <= w * 1.15 ? 1 : Math.min(2.8, Math.max(1.4, (h / w) * 1.25));
+
+// Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
+// The first draw uses these same cutaway and body models, including its camera's choice of detail.
+function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
+  const framePeople = followFraming(city.buildings, city.mesh.backdrop, space);
+  const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
+  const { opens, building, floor } = streetFocus(project, ui, city.buildings);
+  let openingMesh;
+  if (opens && building && building.kind !== "park") {
+    const camera = floorCamera(building, floor, placeBounds(building), building.shell.base + building.shell.height + 1.8,
+      ui, space.clientWidth, space.clientHeight, null);
+    while (!cut.ready(building, [floor], ui.yaw, ui.cityPlan, camera.scale)) yield;
+    yield;
+    const overlay = cut(building, floor, 1, ui.yaw, ui.cityPlan);
+    openingMesh = overlay?.mesh;
+    const floors = overlay?.layers.filter(layer => layer.alpha > 0 && (layer.floor === undefined || layer.floor === floor)).map(layer => layer.mesh) ?? [];
+    const crown = bodyCrowns([], floors, city.mesh.looks, undefined, camera);
+    for (const mesh of floors) for (const body of mesh.robotBodies) {
+      crown(body.id);
+      yield;
+    }
+    const bodies = robotBodyFrame(camera, city.mesh, overlay, undefined, qualityProfile().detailedRobots, building.id);
+    for (const section of bodies.layers.values()) {
+      for (const { mesh } of section.parts) while (!mesh.deriveVertices(750)) yield;
+      yield;
+    }
+  }
+  return { cut, visits, framePeople, openingMesh };
+}
+
+function warmHintsFor(project: Society): WarmHints | undefined {
+  const skin = sceneLayout(project);
+  const city = findCityById(skin);
+  if (!city) return undefined;
+  const terrain = Boolean(city.definition.terrain);
+  const sunken = !terrain && waterLevel(skin) < WATER_Y;
+  const ancientProfile = ancientFinishes(skin)?.profile ?? 0;
+  const classical = cityStreetscape(skin)?.buildingDressing === "classical-masonry";
+  const ancient = ancientProfile > 0 && classical ? true : ancientProfile === 0 && !classical ? false : undefined;
+  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false };
+}
+
+// Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
+export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
+  project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
+  const painter = scenePainter(canvas);
+  let playback: ReturnType<typeof streetLive> | undefined, ready = false;
+  try {
+    yield;
+    painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
+    const warm = painter.warm(warmHintsFor(project));
+    if (layoutReady) yield layoutReady;
+    const city = yield* scene;
+    const navigation = streetNavigation(city, project);
+    openingDaylight(project);
+    yield;
+    playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
+    yield;
+    const floor = yield* openingFloor(city, project, ui, space);
+    yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
+    ready = true;
+    return { ...floor, city, navigation, playback, painter };
+  } finally {
+    if (!ready) { playback?.dispose(); painter.dispose(); }
+  }
+}

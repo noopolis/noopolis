@@ -1,12 +1,15 @@
-import { cityMesh } from "./city-mesh.ts";
+import { cityMesh, largeFloorFaces } from "./city-mesh.ts";
 import type { CityMesh, MeshOwner } from "./city-mesh.ts";
 import type {
-  AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame,
+  AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame, KitDetail,
 } from "../layout/index.ts";
 import {
-  floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, inFootprint, wallEdges, frameBox, fromOrigin, toPlan, toWorld,
+  floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, wallEdges, frameBox, fromOrigin, toWorld,
+  interiorKitVersion, useKitDetail,
 } from "../layout/index.ts";
-import type { WorkSteps } from "../../core/index.ts";
+import { placedPieces, placing } from "./city-cutaway-placing.ts";
+import { requestInteriorKit } from "./interior-kit-files.ts";
+import { finishSteps, type WorkSteps } from "../../core/index.ts";
 
 export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
   camera: AxisView, streetScale = 0): number {
@@ -99,44 +102,16 @@ function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2, minD
   return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > minDot;
 }
 
-// Where a face of the building's own solids stands: a roof or other flat face, a wall inside the footprint (between
-// the parts of a building mapped in parts), an exterior protrusion outside the footprint ring (such as a bridge leg
-// or portico), or an outer wall and the way its outside faces in the plan.
-type Placing =
-  | { kind: "flat" }
-  | { kind: "inner" | "outer"; normal: Point2 }
-  | { kind: "protruding"; normal: Point2; center: Point2 };
-function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
-  const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
-  let nx = 0, ny = 0, nz = 0;
-  plan.forEach((a, i) => {
-    const b = plan[(i + 1) % plan.length]!;
-    nx += (a[1]! - b[1]!) * (a[2]! + b[2]!);
-    ny += (a[2]! - b[2]!) * (a[0]! + b[0]!);
-    nz += (a[0]! - b[0]!) * (a[1]! + b[1]!);
-  });
-  const flat = Math.hypot(nx, nz);
-  if (flat < 1e-9 || Math.abs(ny) > flat) return { kind: "flat" };
-  const cx = plan.reduce((sum, p) => sum + p[0]!, 0) / plan.length, cz = plan.reduce((sum, p) => sum + p[2]!, 0) / plan.length;
-  const ahead = inFootprint([cx + nx / flat * .1, cz + nz / flat * .1], frame.rings), behind = inFootprint([cx - nx / flat * .1, cz - nz / flat * .1], frame.rings);
-  if (ahead && behind) {
-    // Orient inner-shaft normals outward from the plan centre so camera-facing shaft walls can peel open.
-    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
-    return { kind: "inner", normal: [out * nx / flat, out * nz / flat] };
-  }
-  if (!ahead && !behind) {
-    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
-    return { kind: "protruding", normal: [out * nx / flat, out * nz / flat], center: [cx, cz] };
-  }
-  const out = ahead ? -1 : 1;
-  return { kind: "outer", normal: [out * nx / flat, out * nz / flat] };
-}
-
 // How high the walls of an opened floor stand at most: a storey and a half, so a tall floor (a church's nave) shows
 // its floor and furniture over the walls behind it.
 const WALL_CAP = 2.2;
+// How far in front of a building's middle a wall stands to count as on the camera's side.
+const FRONT_HALF = .05;
 
-function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): Section {
+// A landmark's shell has thousands of faces: the cut goes through them a few hundred a step.
+const SECTION_FACES = 400;
+
+function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): WorkSteps<Section> {
   const { shell, x, z, frame } = place,
     { base, ceiling } = floor,
     { frontX, frontZ, toward } = facing;
@@ -147,13 +122,22 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
     halfD = shell.depth / 2,
     sill = base + 0.12 * floor.sy;
   const underground = frame?.underground;
+  const custom = frame?.fixtures?.[floor.index];
+  const customFloor = !!custom?.replacesFloor;
   const walls = frame
     ? underground
       ? { perimeter: [], contours: [] }
-      : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
+      : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), customFloor ? [] : floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   const cutBottom = base - 0.55;
+  const clearPanes = frame?.fixtures?.[floor.index]?.balconies?.length;
+  let cut = 0;
   for (const face of owner.faces) {
+    if (++cut % SECTION_FACES === 0) yield;
+    if (clearPanes && face.figure?.startsWith("glass:") && face.points.every(p => coord(p, 1) > base && coord(p, 1) < ceiling)) {
+      roof.surface(face.points, face.paint, place.id);
+      continue;
+    }
     if (frame && underground) {
       // Underground station shell: clip earth walls cleanly at this level's cut depth, peel camera-facing earth walls
       // down to the cut floor, and keep far earth strata walls, utilities and concrete trims visible up to street level.
@@ -187,37 +171,58 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
     if (wall.length < 3) continue;
     if (frame) {
       // The roofs of lower parts, the walls between parts and every wall above the cap lift away with the ceiling.
-      const at = placing(frame, wall), cap = Math.min(ceiling, base + WALL_CAP);
-      if (at.kind === "flat" || at.kind === "inner") {
-        const [low, high] = splitAt(wall, sill);
-        if (low.length >= 3) {
-          // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
-          const peelShaft = at.kind === "inner" && !!frame.lifts?.length && !!toward && facesToward(frame, at.normal, toward);
-          if (peelShaft) front.surface(low, face.paint, place.id);
-          else open.surface(low, face.paint, place.id);
+      const cap = Math.min(ceiling, base + WALL_CAP);
+      for (const { points: piece, at } of placedPieces(frame, face.points, wall)) {
+        if (at.kind === "flat" || at.kind === "inner") {
+          const [low, high] = splitAt(piece, sill);
+          if (low.length >= 3) {
+            // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
+            const peelShaft = at.kind === "inner" && !!frame.lifts?.length && !!toward && facesToward(frame, at.normal, toward);
+            if (peelShaft) front.surface(low, face.paint, place.id);
+            else open.surface(low, face.paint, place.id);
+          }
+          if (high.length >= 3) roof.surface(high, face.paint, place.id);
+          continue;
         }
-        if (high.length >= 3) roof.surface(high, face.paint, place.id);
-        continue;
+        const near = !!toward && (
+          facesToward(frame, at.normal, toward) ||
+          (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
+        );
+        const [lower, upper] = splitAt(piece, near ? sill : cap);
+        if (lower.length >= 3) open.surface(lower, face.paint, place.id);
+        if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
       }
-      const near = !!toward && (
-        facesToward(frame, at.normal, toward) ||
-        (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
-      );
-      const [lower, upper] = splitAt(wall, near ? sill : cap);
-      if (lower.length >= 3) open.surface(lower, face.paint, place.id);
-      if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
       continue;
     }
-    const near = (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= halfW - 0.16)) ||
-      (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= halfD - 0.16));
+    // The camera's side of the building opens down to the sill: its front wall, and anything standing wholly in its
+    // front half, such as the facade of a civic building set back inside its lot, which would hide the room.
+    const near = (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= Math.min(halfW - 0.16, FRONT_HALF))) ||
+      (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= Math.min(halfD - 0.16, FRONT_HALF)));
     if (near) {
       const [lower, upper] = splitAt(wall, sill);
       if (lower.length >= 3) open.surface(lower, face.paint, place.id);
       if (upper.length >= 3) front.surface(upper, face.paint, place.id);
     } else open.surface(wall, face.paint, place.id);
   }
-  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
-  open.robotBodies.push(...floor.robotBodies);
+  let inside = floor;
+  if (customFloor && frame && custom) {
+    const customBase = frame.levels[floor.index] ?? base;
+    const into = (p: readonly number[]): Point3 => toWorld(frame, [frame.x + (p[0] ?? 0), customBase + (p[1] ?? 0), frame.z + (p[2] ?? 0)]);
+    const customFaces = custom.cutawayFaces ? custom.cutawayFaces() : custom.faces;
+    for (let i = 0; i < customFaces.length; i++) {
+      if (i && i % SECTION_FACES === 0) yield;
+      const f = customFaces[i]!;
+      open.surface(f.points.map(into), f.paint, f.owner ?? place.id, f.figure, f.shade);
+    }
+    inside = {
+      ...floor,
+      fixtures: [],
+      labels: custom.labels.map((label) => ({ name: label.name, at: into(label.at) })),
+    };
+  } else {
+    for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure, f.shade);
+    open.robotBodies.push(...floor.robotBodies);
+  }
   const groundCut = frame?.underground ? undergroundGroundCut(frame) : undefined;
   return {
     mesh: open,
@@ -229,11 +234,11 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
     id: place.id,
     first: shell.first,
     end: shell.end,
-    inside: floor,
+    inside,
   };
 }
 
-export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
+export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number; indoor?: boolean }
 
 // The solids of the buildings a cutaway can open, by id.
 export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefined } }
@@ -242,13 +247,30 @@ export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefine
 const FLOOR_SLICE_MS = 6, FACES_A_SLICE = 1500;
 
 export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now()) {
-  let building: CutawayPlace | undefined, sides: string | undefined;
+  let building: CutawayPlace | undefined, sides: string | undefined, kit = interiorKitVersion();
   const floors = new Map<number, FullWorldFloor>(),
-    models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>();
+    models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>(),
+    cutting = new Map<number, WorkSteps<Section>>();
+  let detail: KitDetail = "near";
+  const layout = <T>(build: () => T): T => {
+    const previous = useKitDetail(detail);
+    try { return build(); } finally { useKitDetail(previous); }
+  };
   const adopt = (place: CutawayPlace): void => {
+    // The interior kit's models load when a building first opens; floors laid out before they came in are laid out
+    // again (a slice a frame through `ready`, the floor drawn last staying on screen until then).
+    requestInteriorKit();
+    if (kit !== interiorKitVersion()) {
+      kit = interiorKitVersion();
+      floors.clear();
+      models.clear();
+      cutting.clear();
+      pending.clear();
+    }
     if (building === place) return;
     floors.clear();
     models.clear();
+    cutting.clear();
     pending.clear();
     building = place;
   };
@@ -258,6 +280,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     building = sides = undefined;
     floors.clear();
     models.clear();
+    cutting.clear();
     pending.clear();
   };
   const facingFor = (place: CutawayPlace, yaw: number, plan: boolean): ReturnType<typeof facingOf> => {
@@ -265,34 +288,60 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     adopt(place);
     if (sides !== facing.key) {
       models.clear();
+      cutting.clear();
       sides = facing.key;
     }
     return facing;
   };
+  const cutOf = (place: CutawayPlace, index: number, floor: FullWorldFloor, facing: ReturnType<typeof facingOf>): WorkSteps<Section> => {
+    let steps = cutting.get(index);
+    if (!steps) {
+      const owner = street.owners.get(place.id);
+      if (!owner) throw new Error("No street model for " + place.id);
+      cutting.set(index, steps = sectionInSteps(place, floor, owner, facing));
+    }
+    return steps;
+  };
   const modelOf = (place: CutawayPlace, index: number, floor: FullWorldFloor, facing: ReturnType<typeof facingOf>): Section => {
     let model = models.get(index);
     if (!model) {
-      const owner = street.owners.get(place.id);
-      if (!owner) throw new Error("No street model for " + place.id);
-      models.set(index, (model = section(place, floor, owner, facing)));
+      models.set(index, (model = finishSteps(cutOf(place, index, floor, facing))));
+      cutting.delete(index);
     }
     return model;
   };
   // Builds the floors a cut is about to read and their buffers, a time slice a call; true once they are all in.
-  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false): boolean => {
+  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false, pixelsPerUnit = Infinity,
+    prepareFloor?: (mesh: CityMesh) => boolean): boolean => {
+    // At room distance the far fixtures carry the same outline. Use their fine fittings only up close.
+    // Separate thresholds keep a small camera shift from repeatedly rebuilding the same floor.
+    const nextDetail = pixelsPerUnit >= (detail === "near" ? 30 : 36) ? "near" : "far";
+    if (detail !== nextDetail) { detail = nextDetail; building = undefined; }
+
     const facing = facingFor(place, yaw, plan), until = now() + FLOOR_SLICE_MS;
     for (const index of indices) {
       let floor = floors.get(index);
       if (!floor) {
         let steps = pending.get(index);
         if (!steps) pending.set(index, steps = floorInWorldInSteps(place, index));
-        for (let next = steps.next(); !floor; next = steps.next()) {
+        while (!floor) {
+          const next = layout(() => steps.next());
           if (next.done) { floors.set(index, floor = next.value); pending.delete(index); }
           else if (now() > until) return false;
         }
       }
+      if (!models.has(index)) {
+        const steps = cutOf(place, index, floor, facing);
+        for (let next = steps.next(); !models.has(index); next = steps.next()) {
+          if (next.done) { models.set(index, next.value); cutting.delete(index); }
+          else if (now() > until) return false;
+        }
+      }
       const { mesh, front, roof } = modelOf(place, index, floor, facing);
-      for (const part of [mesh, front, roof]) while (!part.deriveVertices(FACES_A_SLICE)) if (now() > until) return false;
+      const pack = !!prepareFloor && mesh.faces.length >= largeFloorFaces;
+      for (const part of [mesh, front, roof])
+        while (!part.deriveVertices(FACES_A_SLICE, pack && part === mesh)) if (now() > until) return false;
+      if (prepareFloor && !prepareFloor(mesh)) return false;
     }
     return true;
   };
@@ -300,13 +349,13 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     if (!place || amount <= 0) return null;
     const facing = facingFor(place, yaw, plan);
     let floor = floors.get(index);
-    if (!floor) floors.set(index, (floor = floorInWorld(place, index)));
+    if (!floor) floors.set(index, (floor = layout(() => floorInWorld(place, index))));
     const model = modelOf(place, index, floor, facing);
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),
       frontAlpha = Math.min(1, 2 * (1 - amount));
     const layers: CutLayer[] = [
-      { mesh: model.mesh, alpha: 1, floor: index },
+      { mesh: model.mesh, alpha: 1, floor: index, indoor: true },
       { mesh: model.front, alpha: frontAlpha },
       { mesh: model.roof, alpha: roofAlpha },
     ];

@@ -2,7 +2,8 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { finishInk, roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
+import type { AncientFinish, Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
 export type Point3 = readonly [number, number, number];
@@ -24,7 +25,7 @@ export const wallLight = (nx: number, nz: number): number => 0.79 + 0.09 * nz + 
 
 // A float array that doubles when full.
 class Floats {
-  private data: Float32Array;
+  data: Float32Array;
   private size = 0;
 
   constructor(capacity = 1 << 20) {
@@ -35,10 +36,10 @@ class Floats {
     return this.size;
   }
 
-  // Room for n more floats: the array to write and where to start.
-  room(n: number): [Float32Array, number] {
+  // Reserve contiguous space and return its offset in the current array.
+  reserve(n: number): number {
     if (this.size + n > this.data.length) {
-      let capacity = this.data.length * 2;
+      let capacity = Math.max(n, this.data.length * 2);
       while (this.size + n > capacity) capacity *= 2;
       const grown = new Float32Array(capacity);
       grown.set(this.data);
@@ -46,7 +47,12 @@ class Floats {
     }
     const at = this.size;
     this.size += n;
-    return [this.data, at];
+    return at;
+  }
+
+  room(n: number): [Float32Array, number] {
+    const offset = this.reserve(n);
+    return [this.data, offset];
   }
 
   // The floats written so far, as their own array.
@@ -57,12 +63,12 @@ class Floats {
 
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number): void {
-    const [d, i] = this.room(10);
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish): void {
+    const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
-    d[i + 3] = Math.min(1, r * light);
+    d[i + 3] = finishInk(Math.min(1, r * light), finish);
     d[i + 4] = Math.min(1, g * light);
     d[i + 5] = Math.min(1, b * light);
     d[i + 6] = along;
@@ -72,22 +78,37 @@ export class FacadeSink extends Floats {
   }
 }
 
+// Triangles sharing a ground vertex share its terrain normal. Keep these samples for this tile only.
+function tileNormals(sample: (x: number, z: number) => Point3): (x: number, z: number) => Point3 {
+  const columns = new Map<number, Map<number, Point3>>();
+  return (x, z) => {
+    let column = columns.get(x);
+    if (!column) columns.set(x, column = new Map());
+    let normal = column.get(z);
+    if (!normal) column.set(z, normal = sample(x, z));
+    return normal;
+  };
+}
+
 // Flat ground in layers drawn one after another (city-ground.ts): each piece names its layer, surface and the
 // angle its bricks run along; when `normalAt` is provided (DEM terrain maps), each vertex carries a smooth 3D
 // surface normal (10 floats) instead of 7 floats so terrain shades smoothly across triangles.
 export class GroundSink {
-  private readonly layers: Floats[];
+  private readonly layers: (Floats | undefined)[];
   private readonly normalAt: ((x: number, z: number) => readonly [number, number, number]) | undefined;
   private readonly stride: number;
+  private readonly capacity: number;
 
-  constructor(layers: number, capacity = 1 << 14, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
-    this.layers = Array.from({ length: layers }, () => new Floats(capacity));
-    this.normalAt = normalAt;
+  constructor(layers: number, capacity = 1 << 10, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
+    this.layers = new Array(layers);
+    this.capacity = capacity;
+    this.normalAt = normalAt && tileNormals(normalAt);
     this.stride = normalAt ? 10 : 7;
   }
 
   vertex(layer: number, x: number, y: number, z: number, [r, g, b]: Rgb, surface: number, normal?: readonly [number, number, number]): void {
-    const [d, i] = this.layers[layer]!.room(this.stride);
+    const buffer = this.layers[layer] ??= new Floats(this.capacity);
+    const i = buffer.reserve(this.stride), d = buffer.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
@@ -104,7 +125,9 @@ export class GroundSink {
   }
 
   triangle(layer: number, a: Point3, b: Point3, c: Point3, color: Rgb, surface: number): void {
-    for (const p of [a, b, c]) this.vertex(layer, p[0], p[1], p[2], color, surface);
+    this.vertex(layer, a[0], a[1], a[2], color, surface);
+    this.vertex(layer, b[0], b[1], b[2], color, surface);
+    this.vertex(layer, c[0], c[1], c[2], color, surface);
   }
 
   // Four corners in order around the quad.
@@ -120,11 +143,13 @@ export class GroundSink {
 
   // The layers one after another, and the vertex each starts at, then the end.
   result(): { ground: Float32Array; layers: number[] } {
-    const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + layer.floats, 0)), layers = [0];
+    const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + (layer?.floats ?? 0), 0)), layers = [0];
     let at = 0;
     for (const layer of this.layers) {
-      ground.set(layer.result(), at);
-      at += layer.floats;
+      if (layer) {
+        ground.set(layer.data.subarray(0, layer.floats), at);
+        at += layer.floats;
+      }
       layers.push(at / this.stride);
     }
     return { ground, layers };
@@ -132,14 +157,23 @@ export class GroundSink {
 }
 
 export class BackdropSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number): void {
-    const [d, i] = this.room(6);
+  readonly landmarks: { start: number; model: Float32Array }[] = [];
+  readonly props: TileProp[] = [];
+  readonly city: string;
+
+  constructor(capacity?: number, city = "") {
+    super(capacity);
+    this.city = city;
+  }
+
+  // A roof's vertex carries its cover and the way its plane lies (roof-cover-chunks.ts) in its colour.
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, lay?: RoofLay): void {
+    const i = this.reserve(6), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
-    d[i + 3] = Math.min(1, r * light);
-    d[i + 4] = Math.min(1, g * light);
-    d[i + 5] = Math.min(1, b * light);
+    if (lay?.cover) [d[i + 3], d[i + 4], d[i + 5]] = roofInk([r * light, g * light, b * light], lay);
+    else [d[i + 3], d[i + 4], d[i + 5]] = [Math.min(1, r * light), Math.min(1, g * light), Math.min(1, b * light)];
   }
 
   // Vertices already in this sink's six floats (a landmark's cached triangles), copied in whole.
@@ -148,21 +182,29 @@ export class BackdropSink extends Floats {
     d.set(vertices, i);
   }
 
-  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1): void {
-    this.vertex(a[0], a[1], a[2], color, light);
-    this.vertex(b[0], b[1], b[2], color, light);
-    this.vertex(c[0], c[1], c[2], color, light);
+  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    this.vertex(a[0], a[1], a[2], color, light, lay);
+    this.vertex(b[0], b[1], b[2], color, light, lay);
+    this.vertex(c[0], c[1], c[2], color, light, lay);
+  }
+
+  // A non-vertical face. Clipping can repeat a corner and earcut can leave a narrow
+  // ear that rounds to a line in the uploaded buffer. Neither has a footprint.
+  slope(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    const x = Math.fround(a[0]), z = Math.fround(a[2]);
+    const area = (Math.fround(b[0]) - x) * (Math.fround(c[2]) - z) - (Math.fround(c[0]) - x) * (Math.fround(b[2]) - z);
+    if (Math.abs(area) > 1e-8) this.triangle(a, b, c, color, light, lay);
   }
 
   // Four corners in order around the quad.
-  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1): void {
-    this.triangle(a, b, c, color, light);
-    this.triangle(a, c, d, color, light);
+  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    this.triangle(a, b, c, color, light, lay);
+    this.triangle(a, c, d, color, light, lay);
   }
 
   // A flat polygon at height y: the first ring is the outline, the others its holes.
   polygon(rings: readonly (readonly Point2[])[], y: number, color: Rgb, light = 1): void {
-    for (const [a, b, c] of triangulate(rings)) this.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, light);
+    for (const [a, b, c] of triangulate(rings)) this.slope([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, light);
   }
 }
 
@@ -172,11 +214,9 @@ export function triangulate(rings: readonly (readonly Point2[])[]): [Point2, Poi
   if (!outer || outer.length < 3) return [];
   const contour = outer.map(([x, z]) => new Vector2(x, z));
   const inner = holes.filter((hole) => hole.length >= 3).map((hole) => hole.map(([x, z]) => new Vector2(x, z)));
-  const points = [...contour, ...inner.flat()];
+  const faces = ShapeUtils.triangulateShape(contour, inner);
+  const points: Point2[] = [...contour, ...inner.flat()].map(p => [p.x, p.y]);
   const triangles: [Point2, Point2, Point2][] = [];
-  for (const [i = 0, j = 0, k = 0] of ShapeUtils.triangulateShape(contour, inner)) {
-    const a = points[i], b = points[j], c = points[k];
-    if (a && b && c) triangles.push([[a.x, a.y], [b.x, b.y], [c.x, c.y]]);
-  }
+  for (const [i = 0, j = 0, k = 0] of faces) triangles.push([points[i]!, points[j]!, points[k]!]);
   return triangles;
 }

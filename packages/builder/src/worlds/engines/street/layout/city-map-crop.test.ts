@@ -11,6 +11,7 @@ import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import { cityBackdrop } from "../three/city-backdrop.ts";
 import { clipLine, clipPolygonPieces } from "./city-map-clip.ts";
+import { blockCropArea, corridorCropRing } from "./city-map-block-crop.ts";
 import { cityMapFor, cropCityMap, croppedMapInfo } from "./city-map-crop.ts";
 import { cityMap } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
@@ -35,7 +36,7 @@ function distToRing(p: Point2, ring: readonly Point2[]): number {
 
 describe("generic city map cropping", () => {
   test("shared crop and clip modules contain no hardcoded city names", () => {
-    const files = ["./city-map-clip.ts", "./city-map-crop.ts", "./city-transit-crop.ts"];
+    const files = ["./city-map-clip.ts", "./city-map-crop.ts", "./city-map-block-crop.ts", "./city-transit-crop.ts"];
     for (const rel of files) {
       const src = readFileSync(new URL(rel, import.meta.url), "utf8");
       assert.doesNotMatch(src, /\b(amsterdam|berlin|paris|tokyo|florence|rome|athens|alexanderplatz)\b/i, rel);
@@ -252,5 +253,51 @@ describe("Alexanderplatz, Berlin cropped preset", () => {
         assert.ok(distToRing([x!, z!], outline) <= 1.2, `${train.id} stays inside area`);
       }
     }
+  });
+});
+
+describe("Almagro couple 1-block + Dia supermarket crop", () => {
+  test("corridorCropRing and blockCropArea wrap a start block, connecting corridor and end block", () => {
+    const ring = corridorCropRing([[0, 0], [100, 0], [200, 20]], { startPad: 40, endPad: 30, corridorHalfWidth: 15 });
+    assert.ok(ring.length >= 12);
+    for (const pt of [[0, 0], [100, 0], [200, 20]] as Point2[]) assert.ok(pointInRing(pt, ring));
+    assert.ok(!pointInRing([100, 40], ring), "outside corridor width");
+    const area = blockCropArea(cityById("buenos-aires-almagro"), [[-279.4, 317.4], [-3, 163], [164.6, 148.4]], { startPad: 56, endPad: 36, corridorHalfWidth: 18 });
+    assert.ok("polygon" in area && area.crop === true && area.polygon.length >= 12);
+  });
+
+  test("crops scene-covid-couple to Palacio Raggio's block, connecting street and Dia while keeping full Almagro intact", () => {
+    const project = validateSociety(registryDocument("society/scene-covid-couple"));
+    const full = cityMap("buenos-aires-almagro");
+    const map = cityMapFor("buenos-aires-almagro", project.mapArea);
+    const meta = croppedMapInfo(map);
+    assert.ok(meta?.cropped, "scene-covid-couple resolves to a cropped CityMap");
+    assert.equal(croppedMapInfo(full), undefined, "full buenos-aires-almagro stays uncropped");
+    assert.ok(full.buildings.length > 15_000, "full Almagro keeps all its buildings");
+    assert.ok(map.buildings.length < 120, `tight single-block Almagro has ${map.buildings.length} buildings`);
+
+    const layout = cityMapLayout(project);
+    for (const id of ["home-mara-julian", "home-sosa", "home-nico", "dia-market"]) {
+      assert.ok(layout.placed.some((p) => p.site.place.id === id), `${id} placed inside cropped area`);
+    }
+    const dia = layout.placed.find((p) => p.site.place.id === "dia-market")!;
+    const mara = layout.placed.find((p) => p.site.place.id === "home-mara-julian")!;
+    const diaDistM = Math.hypot(dia.entrance[0] - mara.entrance[0], dia.entrance[2] - mara.entrance[2]) * CITY_UNIT;
+    assert.ok(diaDistM > 5 && diaDistM < 80, `Dia supermarket sits right near Mara's building (${diaDistM.toFixed(1)} m)`);
+    for (const id of ["home-mara-julian", "home-sosa", "home-nico"]) {
+      const origin = layout.placed.find((p) => p.site.place.id === id)!;
+      assert.ok(layout.streetPaths.walk.paths(origin.entrance)?.to(dia.entrance)?.length, `walk route connects ${id} to dia-market`);
+    }
+    const backdrop = cityBackdrop(map, layout.skip);
+    while (backdrop.tiles.prepare && !backdrop.tiles.prepare());
+    let tiles = 0;
+    for (const level of backdrop.tiles.levels) {
+      for (let row = 0; row < Math.ceil(backdrop.tiles.depth / level.size); row++) {
+        for (let col = 0; col < Math.ceil(backdrop.tiles.width / level.size); col++) {
+          if (level.box(col, row)) tiles++;
+        }
+      }
+    }
+    assert.ok(tiles >= 1 && tiles < 30, `compact single-block Almagro backdrop tile count: ${tiles}`);
   });
 });

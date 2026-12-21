@@ -58,7 +58,7 @@ function setupFollow(poses: Map<string, ActorPose>) {
     detail: unknown;
     constructor(type: string, init?: { detail?: unknown }) { this.type = type; this.detail = init?.detail; }
   }
-  const doc = { createElement: (tag: string) => new StubElement(tag) };
+  const doc = { createElementNS: (_ns: string, tag: string) => new StubElement(tag), createElement: (tag: string) => new StubElement(tag) };
   const win = {
     addEventListener: (type: string, fn: (event: unknown) => void) => {
       const list = winListeners.get(type) ?? [];
@@ -275,6 +275,20 @@ test("orbiting while following an agent keeps the agent centered on screen and k
       assert.ok(Math.abs(projected.x - w / 2) < 1e-6 && Math.abs(projected.y - h / 2) < 1e-6,
         JSON.stringify({ yaw, tilt, projected }));
     }
+  } finally {
+    cleanup();
+  }
+});
+
+test("the follow chip names the person, never their id, whatever name the caller hands over", () => {
+  const { follow, stopButton, label, win, CustomEvent, cleanup } = setupFollow(new Map([["bob", { at: [20, 0, 14], scale: 1 }]]));
+  try {
+    follow.follow({ id: "bob", name: "bob", type: "agent" });
+    assert.equal(label.textContent, "Following Bob");
+    assert.equal(stopButton.getAttribute("aria-label"), "Stop following Bob");
+    follow.stop();
+    win.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: "bob" } }));
+    assert.equal(label.textContent, "Following Bob");
   } finally {
     cleanup();
   }

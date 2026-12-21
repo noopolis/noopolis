@@ -61,6 +61,13 @@ export function classicalCourtyardHouse(m: CitySolids, p: StreetBuilding, dressi
     axis: "z", wallPos: wallZ, out, along: doorX, y: doorY, width: 0.56, height: 1.0,
     style: "residential", leaf: DOOR_WOOD, frame: socle, threshold: socle, glass: SHUTTER_WOOD, lit: k % 3 === 0,
   });
+  // Apotropaic limestone herm pillar tucked beside the prothyron doorway, clear of the threshold.
+  const hermX = doorX + (doorX <= x ? 0.52 : -0.52);
+  if (Math.abs(hermX - x) < w * 0.44) {
+    m.box(hermX, y, wallZ + front * 0.14, 0.18, 0.08, 0.18, socle);
+    m.box(hermX, y + 0.08, wallZ + front * 0.14, 0.12, 0.52, 0.11, MARBLE[1]);
+    m.box(hermX, y + 0.60, wallZ + front * 0.14, 0.14, 0.14, 0.13, MARBLE[0]);
+  }
   for (const bx of [-0.26, 0.26]) {
     const wy = base + Math.min(h - 0.65, 1.35);
     if (wy > base + 0.2) {

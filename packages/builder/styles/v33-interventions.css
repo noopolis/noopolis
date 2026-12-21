@@ -1,0 +1,36 @@
+/* V33 Interventions pages (Design-Board v33 broadcast, message, schedule, chattime, queued, sentchat): a channel
+   switch, the bulletin over a city shot, the delivery timeline and the queue, inside the Systems panel. */
+.v33-iv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--v33-art-ground-deep); }
+.v33-iv-tabs button { min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; }
+.v33-iv-tabs button[aria-selected="true"] { background: var(--soft-hover); font-weight: var(--weight-strong); }
+.v33-iv-card { position: relative; display: grid; align-content: end; min-height: 168px; padding: var(--space-3); border-radius: var(--radius-md); overflow: hidden; background: var(--v33-art-ground) center / cover; }
+.v33-iv-card[data-shot="hall"] { background-image: url("../src/assets/build-stadhuis.webp"); }
+.v33-iv-card[data-shot="lobby"] { background-image: url("../src/assets/place-lobby.webp"); }
+.v33-iv-card > b { position: absolute; top: var(--space-2); left: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--v33-art-ground); color: var(--v33-tile-green-ink); font-size: var(--text-tag); font-weight: var(--weight-strong); }
+.v33-iv-card textarea { width: 100%; min-height: 64px; resize: vertical; padding: var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--v33-art-band); color: var(--v33-ink); font: inherit; font-size: var(--text-md); font-weight: var(--weight-strong); }
+.v33-iv-card[data-channel="tv"] textarea { background: var(--v33-art-ground); }
+.v33-iv-card textarea::placeholder { color: var(--v33-art-stand); }
+.v33-sys-field input { min-height: 32px; min-width: 0; max-width: 58%; margin-left: auto; padding: 0 var(--space-2); border: 1px solid var(--v33-line); border-radius: var(--radius-sm); background: var(--surface-panel); color: inherit; font: inherit; font-size: var(--text-label); text-align: right; }
+.v33-iv-go { display: inline-flex; align-items: center; justify-self: start; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--v33-ink); color: var(--v33-sheet, var(--surface-panel)); font: inherit; font-size: var(--text-label); font-weight: var(--weight-strong); cursor: pointer; }
+.v33-iv-go:disabled { cursor: default; opacity: .5; }
+.v33-iv-go .icon { width: 16px; height: 16px; }
+.v33-iv-slot { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 2px var(--space-3); padding: var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); }
+.v33-iv-slot > b, .v33-iv-slot > strong { font-size: var(--text-sheet); font-weight: var(--weight-strong); }
+.v33-iv-slot > p { grid-column: 1 / -1; margin: 0; font-size: var(--text-label); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.v33-iv-slot > small { grid-column: 1 / -1; }
+.v33-iv-slot > button { grid-column: 3; grid-row: 1; min-height: 36px; padding: 0 var(--space-3); }
+.v33-iv-line { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: var(--space-2) 0; list-style: none; text-align: center; font-size: var(--text-label); font-weight: var(--weight-strong); background: linear-gradient(var(--v33-tile-blue-ink), var(--v33-tile-blue-ink)) center 50% / 66% 1px no-repeat; }
+.v33-iv-line li { display: grid; justify-items: center; gap: var(--space-4); }
+.v33-iv-slot > .v33-iv-line { grid-column: 1 / -1; }
+.v33-iv-line b { color: var(--v33-tile-amber-ink); }
+.v33-iv-line li:nth-child(2) b { color: var(--v33-tile-blue-ink); }
+.v33-iv-line li[aria-current="step"] { color: var(--v33-tile-blue-ink); }
+.v33-iv-line li[aria-current="step"] b { text-decoration: underline 2px; text-underline-offset: 3px; }
+.v33-iv-line[data-phase="done"] b { color: var(--v33-muted, var(--ink-muted)); }
+.v33-iv-note { margin: 0; color: var(--v33-muted, var(--ink-muted)); font-size: var(--text-label); }
+.v33-iv-note[data-problem] { color: var(--v33-tile-amber-ink); }
+
+/* The resident's phone: the bulletins and messages that reached them, from the run's ledger. */
+.phone-bulletins { display: grid; gap: var(--space-1); width: 100%; margin: 0; padding: 0; list-style: none; }
+.phone-bulletins li { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft); font-size: var(--text-label); }
+.phone-bulletins small { color: var(--v33-muted, var(--ink-muted)); }

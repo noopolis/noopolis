@@ -1,0 +1,212 @@
+// Using a thing (TOOLS_DESIGN.md section 2, docs/banking.md): the one generic `use` every body goes through. An LLM
+// body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
+// entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
+import {
+  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, nextPaymentNumber, paymentId, removeItem, tillOf,
+  type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
+} from "@noopolis/model";
+import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import type { World, WorldPlace } from "./society-world.ts";
+
+/** Lines for the run log: "withdraws 20 at the cash machine". */
+export type Acted = (agent: string, text: string) => void;
+
+const shown = (labels: readonly { label: string }[]): string => labels.map((entry) => entry.label).join(", ");
+
+/** Carries out `said` ("withdraw 20") on the thing `thingName` names, here or held; returns what the agent is told. */
+export function useThing(world: World, agentId: string, thingName: string, said: string, acted: Acted): string {
+  const me = world.of(agentId);
+  const held = findItem(me.items, thingName);
+  if (held?.use) {
+    if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
+    me.items = removeItem(me.items, held.label, 1).items;
+    world.log("used", { agent: agentId, item: held.label, action: held.use });
+    acted(agentId, (held.use === "drink" ? "drinks" : "eats") + " the " + held.label);
+    return "You " + held.use + " the " + held.label + ".";
+  }
+  const carried = world.heldThings(agentId).find((thing) => thing.item === held);
+  if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);
+  const place = world.placeOf(agentId);
+  const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
+  const found = place?.setup.things.find((entry) => entry.label === thing);
+  if (!place || !found) return "There is no " + thingName + " here.";
+  return act(world, agentId, found, said, acted, true);
+}
+
+function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean): string {
+  const me = world.of(agentId);
+  const place = here ? world.placeOf(agentId) : undefined;
+  const match = matchAction(found.actions, said);
+  if (!match) return "The " + found.label + " can: " + found.actions.map((entry) => entry.name).join(", ") + ".";
+  const { action } = match;
+  if (place && action.who === "staff" && !world.isStaff(agentId, place)) return "Only staff use the " + found.label + ".";
+  if (found.at && (me.spot !== found.at || me.outside)) return "Go to the " + found.at + " to use the " + found.label + ".";
+  if (!hasNeeds(me.items, action.needs)) return "You need " + action.needs.map((need) => need.label + " " + need.count).join(", ") + " for that.";
+  if (action.shows && !hasNeeds(me.items, action.shows)) return "Show a " + shown(action.shows) + " to use the " + found.label + ".";
+  // A money action pays first; one that also gives (a counter's card sale) hands the item over in the same action.
+  let paid: string | undefined;
+  if (action.moves || action.tells) {
+    const done = bank(world, agentId, found, action, match, acted, place?.id);
+    if (!done.ok || !action.gives) return done.text;
+    paid = done.text + " ";
+  } else for (const need of action.needs) me.items = removeItem(me.items, need.label, need.count).items;
+  if (action.wears || action.takesOff) {
+    const done = world.dress(agentId, { wears: action.wears, takesOff: action.takesOff }, found.label);
+    if (/^You (put on|take off) /.test(done)) acted(agentId, done.replace(/^You put/, "puts").replace(/^You take/, "takes").replace(/\.$/, ""));
+    return done;
+  }
+  if (!action.gives) {
+    me.sitting = action.name === "sit";
+    world.log("used", { agent: agentId, thing: found.label, action: action.name });
+    acted(agentId, action.name + "s" + (me.spot ? " at the " + me.spot : ""));
+    return "You " + action.name + ".";
+  }
+  const item: Item = world.madeItem(action.gives, world.newId(action.gives.label));
+  world.log("used", { agent: agentId, thing: found.label, action: action.name, gives: item.label, takes: action.takes });
+  if (!paid) acted(agentId, action.name.split(" ")[0] + "s a " + item.label + " at the " + found.label);
+  if (!action.takes || !place) { world.addItem(agentId, item); return (paid ?? "") + "You now hold " + item.label + "."; }
+  world.making = [...world.making, { agent: agentId, place: place.id, spot: found.at ?? me.spot, item, ready: world.minute() + action.takes, action: action.name }];
+  return (paid ?? "") + "You start: " + action.name + ". It will be ready on the " + (found.at ?? "spot") + " in " + action.takes + " min.";
+}
+
+type Banked = { ok: boolean; text: string };
+const refused = (text: string): Banked => ({ ok: false, text });
+
+/** A money action: reads the account, or moves money between cash, the account, the card and the other side. */
+function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSetup, match: { amount?: number; person?: string }, acted: Acted, placeId?: string): Banked {
+  const me = world.of(agentId);
+  const account = world.accounts.get(agentId);
+  if (!account) return refused("You have no bank account here.");
+  if (action.tells) {
+    world.log("balance", { agent: agentId, thing: thing.label });
+    return { ok: true, text: balanceText(account) };
+  }
+  const move = action.moves;
+  if (!move) return refused("The " + thing.label + " does nothing with money.");
+  const sum = move.sum === "amount" ? match.amount : move.sum;
+  if (sum === undefined) return refused("Say how much: " + action.name.replace("{amount}", "20") + ".");
+  let party: string | undefined;
+  let other: Account | undefined;
+  if (move.to === "person") {
+    party = match.person ? world.who(match.person) : undefined;
+    if (!party || party === agentId) return refused("Nobody called " + (match.person ?? "that") + " to pay in this city.");
+    other = world.accounts.get(party);
+    if (!other) return refused(world.nameOf(party) + " has no bank account.");
+  } else if (move.to === "place") {
+    if (!placeId) return refused("Pay at a place that takes cards.");
+    party = tillOf(placeId);
+    other = world.accounts.get(party) ?? openAccount();
+  }
+  const done = moveMoney({ from: move.from, to: move.to, sum, max: move.max }, { items: me.items, account }, other, world.newId("cash"));
+  if (!done.ok) return refused(done.why);
+  me.items = action.needs.reduce((items, need) => removeItem(items, need.label, need.count).items, done.items);
+  if (done.account) world.accounts.set(agentId, done.account);
+  if (party && done.other) world.accounts.set(party, done.other);
+  const text = action.name.replace("{amount}", String(sum)).replace("{person}", party && move.to === "person" ? world.nameOf(party) : "");
+  const sold = move.to === "place" && placeId ? world.places.get(placeId) : undefined;
+  const item = sold && soldItem(sold, action);
+  const paid = sold && party ? settled(world, agentId, sold.id, party, move.from, item?.label) : undefined;
+  world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text, ...paid });
+  const how = move.from === "cash" ? " in cash" : " by " + move.from + " card";
+  // A sale names how it was paid and what the till holds after it, so the Feed shows the till at work.
+  acted(agentId, sold && party
+    ? "pays " + sum + how + (item ? " for the " + item.label : "") + " at " + sold.name + " (till " + (world.accounts.get(party)?.balance ?? sum) + ")"
+    : text + " at the " + thing.label);
+  if (move.to === "person" && party) world.notify(party, world.nameOf(agentId) + " sent you " + sum);
+  const place = placeId && move.to === "place" ? world.placeOf(agentId) : undefined;
+  for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + (move.from === "cash" ? " in cash" : " by card"));
+  return { ok: true, text: "Done: " + text + "." + (move.to === "cash" || move.from === "cash" ? " You hold cash " + (findItem(me.items, "cash")?.count ?? 0) + "." : "") };
+}
+
+/** A sale's payment fields (`noopolis.payment.v1`): its run-wide id, the place, what it bought and both sides after it. */
+function settled(world: World, buyer: string, place: string, till: string, from: string, item: string | undefined): PaymentFields {
+  const account = world.accounts.get(buyer), cash = findItem(world.of(buyer).items, CASH)?.count ?? 0;
+  return {
+    payment: paymentId(nextPaymentNumber(world.record)), place, ...(item && { item }), sellerBalance: world.accounts.get(till)?.balance ?? 0,
+    buyerBalance: from === "cash" ? cash : account?.balance ?? 0, ...(from === "credit" && { buyerOwed: account?.owed ?? 0 }),
+  };
+}
+
+/** Below this much cash, a mechanical body takes cash out at a machine it stands at. */
+export const LOW_CASH = 10;
+
+/** A mechanical body's bank errand: standing where a machine pays out cash and holding little, it takes some out. Fixed
+ * rules always take 20; seeded rules draw the sum from the run's seed, so a replay draws the same. */
+export function bankErrand(world: World, spec: AgentMindSpec, beat: number, seed: string, acted: Acted): string | undefined {
+  const place = world.placeOf(spec.id);
+  if (!place || !world.accounts.has(spec.id) || (findItem(world.of(spec.id).items, "cash")?.count ?? 0) >= LOW_CASH) return undefined;
+  for (const thing of place.setup.things) {
+    const action = thing.actions.find((entry) => entry.moves?.to === "cash" && entry.who === "anyone" && !entry.needs.length);
+    if (!action?.moves) continue;
+    const sum = spec.rules === "deterministic" ? 20 : AMOUNT_CHOICES[hash(seed + "/" + spec.id + "/bank/" + beat) % AMOUNT_CHOICES.length] ?? 20;
+    const said = action.name.replace("{amount}", String(sum));
+    const before = world.record.length;
+    const told = useThing(world, spec.id, thing.label, said, acted);
+    return world.record.length > before && world.record.at(-1)?.kind === "bank" ? told : undefined;
+  }
+  return undefined;
+}
+
+/** The item a card sale pays for: the one it hands over, else, at a counter whose staff make the order, the made item its
+ * name names ("pay for espresso by debit card" pays for what "make espresso" gives). */
+function soldItem(place: WorldPlace, action: ActionSetup): ItemSpec | undefined {
+  if (action.gives) return action.gives;
+  const made = place.setup.things.flatMap((thing) => thing.actions.flatMap((entry) => (entry.who === "staff" && entry.gives && action.name.includes(entry.gives.label) ? [entry.gives] : [])));
+  return made.sort((a, b) => b.label.length - a.label.length)[0];
+}
+
+/** Whether the agent already paid by card here since it last arrived: a body on rules buys once a visit. */
+function paidThisVisit(world: World, agentId: string): boolean {
+  for (let i = world.record.length - 1; i >= 0; i -= 1) {
+    const entry = world.record[i];
+    if (entry?.["agent"] !== agentId) continue;
+    if (entry.kind === "arrive") return false;
+    if (entry.kind === "bank" && entry["to"] === "place") return true;
+  }
+  return false;
+}
+
+/** A mechanical body's shop errand while Banking is installed: standing where a counter sells, it buys an item it does
+ * not hold yet with a card it holds or the cash it carries, as the counter's payment allows, once a visit and never where
+ * it works, through the same `useThing` as a model body. Fixed rules take the first such sale (the menu's order, card
+ * before cash, debit before credit) that goes through; seeded rules draw one from the
+ * run's seed. At a counter whose staff make the order, it steps up to the counter to pay; when no model body among the
+ * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee: staff built
+ * into the counter (stationary) make it there and staff who walk the room bring it over. */
+export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed: string, acted: Acted): string | undefined {
+  const place = world.placeOf(spec.id);
+  if (!place || !world.accounts.has(spec.id) || world.isStaff(spec.id, place) || paidThisVisit(world, spec.id)) return undefined;
+  const items = world.of(spec.id).items;
+  const card = { debit: DEBIT_CARD, credit: CREDIT_CARD } as const;
+  const thinking = place.setup.staff.some((id) => world.bodyOf(id) === "llm" && world.placeOf(id)?.id === place.id);
+  const sales = place.setup.things.flatMap((thing) => thing.actions.flatMap((action) => {
+    const from = action.moves?.from;
+    const item = soldItem(place, action);
+    const served = !action.gives && !thinking;
+    const sum = action.moves?.sum;
+    const pays = from === "cash" ? typeof sum === "number" && (findItem(items, CASH)?.count ?? 0) >= sum : (from === "debit" || from === "credit") && !!findItem(items, card[from]);
+    const fits = action.who === "anyone" && item && (action.gives || served) && !findItem(items, item.label) && pays;
+    return fits ? [{ thing: thing.label, at: thing.at, said: action.name, item, served }] : [];
+  }));
+  const drawn = sales[hash(seed + "/" + spec.id + "/shop/" + beat) % Math.max(1, sales.length)];
+  const tries = spec.rules === "deterministic" ? sales : drawn ? [drawn] : [];
+  const me = world.of(spec.id);
+  for (const sale of tries) {
+    const before = world.record.length, spot = me.spot;
+    if (sale.at) { me.spot = sale.at; me.outside = false; }
+    const told = useThing(world, spec.id, sale.thing, sale.said, acted);
+    if (!world.record.slice(before).some((entry) => entry.kind === "bank")) { me.spot = spot; continue; }
+    if (!sale.served) return told;
+    const item = world.madeItem(sale.item, world.newId(sale.item.label)), at = sale.at ?? sale.thing;
+    // The staff here make and bring it: one built into the counter makes it there, one who walks the room brings it.
+    const crew = place.setup.staff.filter((id) => world.placeOf(id)?.id === place.id);
+    const maker = crew.find((id) => world.fixed(id)), runner = crew.find((id) => !world.fixed(id));
+    world.addItem(spec.id, item);
+    world.log("served", { agent: spec.id, place: place.id, thing: sale.thing, item: item.label, ...(maker && { madeBy: maker }), ...(runner && { servedBy: runner }) });
+    if (maker) acted(maker, "makes the " + item.label + " for " + world.nameOf(spec.id) + " at the " + at);
+    if (runner) acted(runner, "brings " + world.nameOf(spec.id) + " the " + item.label);
+    acted(spec.id, runner ? "is brought the " + item.label + " by " + world.nameOf(runner) : "is handed the " + item.label + " at the " + at);
+    return told + " You now hold " + item.label + ".";
+  }
+  return undefined;
+}

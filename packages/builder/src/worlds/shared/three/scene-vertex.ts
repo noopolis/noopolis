@@ -1,0 +1,47 @@
+import { sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
+import { sunVertexChunk } from "./sun-chunks.ts";
+
+export const vertexShader = `precision highp float;
+in vec3 position;
+in vec3 color;
+in float particleAlpha;
+in vec3 normal;
+#ifdef AUTHORED_SURFACE
+in vec4 surface;
+out vec4 finish;
+#endif
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+out float coverage;
+out vec3 lightPoint;
+// A close-up body model brings smooth vertex normals (look-smooth.ts); everything else is lit flat, face by face.
+out vec3 smoothNormal;
+flat out float smoothLit;
+flat out float indoorLit;
+flat out float isTraffic;
+uniform float indoorPass;
+${trafficAttributes}
+${sceneInkShader}
+${skyVertexChunk(true)}
+${sunVertexChunk()}
+void main(){
+  vec3 local=trafficPass?worldPoint(position):position;
+  vec4 world4=modelMatrix*vec4(local,1.0);
+  vec3 world=world4.xyz;
+  skyVertex(world);
+  sunVertex(world);
+  lightPoint=world;
+  // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree, 16 street masonry.
+  bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
+  indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
+  // Rigid street stone uses the same mineral texture as the city. Spare the water and bronze.
+  isTraffic=trafficPass && (itemRoom<15.5 || color.b>color.r) ? 1. : 0.;
+  smoothLit=smoothed?1.:0.;
+  smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
+  coverage=particleAlpha;
+#ifdef AUTHORED_SURFACE
+  finish=surface;
+#endif
+  gl_Position=projectionMatrix*world4;
+  sceneInk(color);
+}`;

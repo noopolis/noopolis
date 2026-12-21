@@ -1,16 +1,16 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
-import { entity, isPerson, kind, repairLeads, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
-import { toggleTheme } from "../ui/index.ts";
+import { entity, isPerson, kind, repairLeads, restoreSociety, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { toggleTheme } from "@noopolis/ui";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
-import { changeAccess, createEditing, editPersonalTransport, editSimulation } from "../workbench/inspector/index.ts";
+import { changeAccess, createEditing, editPersonalTransport, editSimulation, placingOf } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
-import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
+import { closeWorldBuilder, moveInside, notifyWorldMode, openSidebar, openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
 import { fileAction } from "./file-actions.ts";
 import type { ProjectActions } from "./project-actions.ts";
@@ -18,7 +18,8 @@ import { saveView } from "./page-state.ts";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory"];
+const tabs: readonly string[] = ["about", "live", "look", "relations", "tools", "simulation", "routine", "memory", "memories", "talk", "phone", "place", "members",
+  "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 
@@ -42,14 +43,15 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
   };
   const edit = createEditing({ society: current, ui, persist, toast, open: (href) => openUrl(href) });
   // The sidebar's inline edits: apply the change to the open project, keep the selection valid, save and redraw.
-  setProjectEditor((change, { redraw = false }) => {
-    const s = current();
+  setProjectEditor(function edit(change, { redraw = false, undo = false }) {
+    const s = current(), before = undo ? structuredClone(s) : undefined;
     const note = change(s);
     repairLeads(s);
     if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
-    writeChanges(s, true, redraw);
+    const settled = writeChanges(s, true, redraw);
     render(!redraw);
-    if (note) toast(note);
+    const said = [note, settled].filter(Boolean).join(" ");
+    if (said) toast(said, before && (() => edit((society) => { restoreSociety(society, before); return "Undone."; }, { redraw: true })));
   });
 
   async function action(name: string, id = "", options: ActionOptions = {}): Promise<void> {
@@ -101,7 +103,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         render();
         break;
       case "outline":
-        ui.outline = !ui.outline;
+        ui.outline = !(ui.outline ?? !!current().dynamics);
         saveView(ui);
         render(true);
         break;
@@ -117,19 +119,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         if (!ui.folder || !hasLocalLauncher()) break;
         const open = !ui.liveRunOpen;
         if (open) {
-          const wasEditing = !!ui.worldBuilderOpen;
-          Object.assign(ui, {
-            shelf: false,
-            sessionActivityOpen: false,
-            inspectorOpen: false,
-            mobileInspector: false,
-            worldBuilderOpen: false,
-            liveRunOpen: true,
-          });
-          if (wasEditing) {
-            window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
-            window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
-          }
+          closeWorldBuilder(ui);
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: true, chatOpen: null });
         } else {
           ui.liveRunOpen = false;
         }
@@ -139,29 +130,35 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-mode":
       case "world-builder": {
         const open = name === "world-mode" ? id === "edit" : !ui.worldBuilderOpen;
-        if (open === !!ui.worldBuilderOpen) break;
+        if (open && options.tab) ui.worldBuilderTab = options.tab;
+        if (open === !!ui.worldBuilderOpen) {
+          if (open && options.tab) render(true);
+          break;
+        }
         if (open) {
           Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: false, worldBuilderOpen: true });
         } else {
           ui.worldBuilderOpen = false;
         }
-        window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: open ? "edit" : "live" } }));
-        window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: open ? "pause-for-edit" : "resume-from-edit" } }));
+        notifyWorldMode(open);
         render(true);
         break;
       }
+      // A place's chat window: the Chat control opens it for its group, again closes it. It shares the world's right side
+      // with the Live Run drawer and inspector sheet, so opening chat closes them.
+      case "chat": {
+        ui.chatOpen = id && ui.chatOpen !== id ? id : null;
+        if (ui.chatOpen) Object.assign(ui, { liveRunOpen: false, inspectorOpen: false, mobileInspector: false });
+        render(true);
+        break;
+      }
+      case "close-chat":
+        ui.chatOpen = null;
+        render(true);
+        break;
       case "close-inspector": {
-        const wasEditing = !!ui.worldBuilderOpen;
-        Object.assign(ui, {
-          inspectorOpen: false,
-          mobileInspector: false,
-          worldBuilderOpen: false,
-          liveRunOpen: false,
-        });
-        if (wasEditing) {
-          window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
-          window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
-        }
+        closeWorldBuilder(ui);
+        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, liveRunOpen: false, inside: null });
         render(!!ui.sessionActivityOpen);
         break;
       }
@@ -173,7 +170,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-package": {
         const project = current();
         (name === "world-package" ? installWorldPackage : removeTransportPackage)(project, id);
-        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false, sessionActivityOpen: false, worldBuilderOpen: false });
+        openSidebar(ui);
+        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", mobileInspector: true, sessionActivityOpen: false });
         persist();
         if (session.page === "library") navigate("map");
         break;
@@ -210,15 +208,28 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         const preset = projectTemplates(session.data).find((p) => p.id === id);
         if (!preset) throw Error("Choose a project preset.");
         const create = (template: typeof preset): void =>
-          openNew(projectFromTemplate(template, availableProjectName(session.data, template.name)));
+          openNew(projectFromTemplate(template, availableProjectName(session.data, options.name || template.name)));
         create(preset);
         break;
       }
+      case "government":
+        Object.assign(ui, { shelf: false, inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false,
+          liveRunOpen: false, governmentOpen: true, governmentStart: id || "start" });
+        if (session.page !== "map") navigate("map");
+        else render(true);
+        break;
+      case "close-government":
+        ui.governmentOpen = false;
+        render(true);
+        break;
       case "group-palette":
       case "shelf":
+        // A Build category opens the Add panel on its own tab, even when the panel is already open.
+        if (name === "shelf" && options.tab) Object.assign(ui, { paletteTab: options.tab, shelf: false });
         ui.sessionActivityOpen = false;
         ui.worldBuilderOpen = false;
         ui.liveRunOpen = false;
+        ui.governmentOpen = false;
         return togglePalette(name, id, options.assetTarget === undefined ? {} : { assetTarget: options.assetTarget }, ui, app, render);
       case "access": {
         const project = current(), agent = entity(project, ui.selected);
@@ -272,8 +283,20 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         select(ui.focus);
         break;
       }
+      case "choose-place": {
+        // A group's Place tab: start or stop choosing its building on the map.
+        const team = current().teams.find((group) => group.id === id);
+        ui.placing = ui.placing?.id === id || !team ? null : placingOf(current(), team);
+        render(true);
+        break;
+      }
       case "tab":
         if (isTab(id)) ui.tab = id;
+        render();
+        break;
+      case "inside":
+        if (id.startsWith("enter:")) select(id.slice(6), true);
+        moveInside(ui, id);
         render();
         break;
       case "view": {

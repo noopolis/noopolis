@@ -1,77 +1,59 @@
 import type { Posture } from "./city-solids.ts";
-import type { WalkFloor } from "./indoor-walk.ts";
-import type { Point3 } from "./interior-types.ts";
+import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts";
+import type { HomeAct } from "./home-acts.ts";
+import { stayHomeActivity, type StayActivity } from "./home-day.ts";
+import { passageOf, type WalkFloor } from "./indoor-walk.ts";
+import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
+import { ageGroup, bodyScaleOf, householdMeals, mealAt, type Person, type Society, type HomeMoment, type HouseholdMeals } from "@noopolis/model";
 
 // Household room-to-room routines mapped by local minute of the day.
 export type HousePhase = "sleep" | "kitchen" | "living" | "day";
-export type HouseRoomType = "bedroom" | "kitchen" | "living";
+// "cook": at the stove before dinner; "work": at the kitchen table on a laptop through the working day; the rest is the
+// day of someone who stays home (home-day.ts).
+export type HomeActivity = HousePhase | "bath" | "bedroom" | "cook" | "work" | StayActivity;
+export type HouseRoomType = "bedroom" | "kitchen" | "living" | "bath";
 
 export interface HouseRoutineSpot {
   at: Point3;
   heading: number;
   scale: number;
   inside: { id: string; floor: number };
+  aisleX?: number;
+  floorY: number;
+  balconyDoor?: { place: string; at: Point3 };
   posture: Posture;
+  cover?: BedCover;
   room: HouseRoomType;
+  // What the body rests on there, when the furniture says (home-place.ts).
+  rest?: RestTag | undefined;
 }
-
-interface RoomSlot {
-  dx: number;
-  dz: number;
-  heading: number;
-  posture: Posture;
-  seatTop?: number;
-}
-
-// Local room dimensions of a furnished house room in city-interiors.ts.
-const HOUSE_ROOM_WIDTH = 5.45;
-const HOUSE_ROOM_DEPTH = 4.9;
-const FLOOR_SLAB_TOP = 0.14;
-const CHILD_SCALE = 0.77;
 
 const SLEEP_START = 22 * 60 + 30;
 const SLEEP_END = 6 * 60 + 30;
-const MORNING_END = 7 * 60 + 45;
-const DINNER_START = 18 * 60 + 30;
-const DINNER_END = 20 * 60;
 
-// Kitchen: stove/sink cooking along the back counter and dining chairs around the table.
-const kitchenSlots: readonly RoomSlot[] = [
-  { dx: -1.55, dz: -0.58, heading: -Math.PI / 2, posture: "working" },
-  { dx: -0.83, dz: 0.92, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
-  { dx: 0.83, dz: 0.92, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
-  { dx: -0.10, dz: -0.58, heading: -Math.PI / 2, posture: "working" },
-  { dx: -1.55, dz: 0.48, heading: 0, posture: "standing" },
-  { dx: 1.55, dz: 0.48, heading: Math.PI, posture: "standing" },
-];
-
-// Living room: sofa cushions facing the coffee table, plus standing spots for family conversation.
-const livingSlots: readonly RoomSlot[] = [
-  { dx: -0.63, dz: -0.80, heading: Math.PI / 2, posture: "seated", seatTop: 0.72 },
-  { dx: 0.63, dz: -0.80, heading: Math.PI / 2, posture: "seated", seatTop: 0.72 },
-  { dx: -1.38, dz: 0.52, heading: -Math.PI / 4, posture: "standing" },
-  { dx: 1.38, dz: 0.52, heading: (-3 * Math.PI) / 4, posture: "standing" },
-  { dx: 0, dz: 1.38, heading: -Math.PI / 2, posture: "standing" },
-  { dx: -1.70, dz: -0.25, heading: 0, posture: "standing" },
-];
-
-const clamp = (value: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, value));
+// The meals a household keeps when its day gives none (home-meals.ts gives each household its own).
+const USUAL_MEALS: HouseholdMeals = {
+  breakfast: { kind: "breakfast", start: SLEEP_END, end: 7 * 60 + 45 },
+  dinner: { kind: "dinner", start: 18 * 60 + 30, end: 20 * 60 },
+};
 
 function normalizeMinute(minute: number): number {
   const wrapped = minute % 1440;
   return wrapped < 0 ? wrapped + 1440 : wrapped;
 }
 
-// Map local time of day to the household's current room phase.
-export function housePhase(minute: number | undefined): HousePhase {
+// Map local time of day to the household's current room phase: asleep, up and about in the living room before
+// breakfast, at the kitchen table for breakfast and dinner, in the living room after dinner.
+export function housePhase(minute: number | undefined, meals: HouseholdMeals = USUAL_MEALS): HousePhase {
   if (minute === undefined || !Number.isFinite(minute)) return "day";
   const m = normalizeMinute(minute);
-  if (m >= SLEEP_START || m < SLEEP_END) return "sleep";
-  if ((m >= SLEEP_END && m < MORNING_END) || (m >= DINNER_START && m < DINNER_END)) return "kitchen";
-  if (m >= DINNER_END && m < SLEEP_START) return "living";
+  if (m >= SLEEP_START || m < Math.min(SLEEP_END, meals.breakfast.start)) return "sleep";
+  if (mealAt(meals, m)) return "kitchen";
+  if (m < meals.breakfast.start) return "living";
+  if (m >= meals.dinner.end && m < SLEEP_START) return "living";
   return "day";
 }
 
@@ -79,65 +61,182 @@ export function isBedtime(minute: number | undefined): boolean {
   return housePhase(minute) === "sleep";
 }
 
-function findRoom(site: LocatedSite, type: "kitchen" | "living"): { floor: number; roomIndex: number } | undefined {
+// Minds use the same local clock and household order as the street locator, even when the frame
+// represents someone at home by the society id. A visitor does not inherit the hosts' sleep.
+export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+  const meals = householdMeals(project), own = new Map<string, string>();
+  const homes = new Map(project.teams.filter(t => meals.has(t.id))
+    .map(t => [t.id, { kind: "house", members: [] as Person[], moments: t.homeDay?.moments }]));
+  for (const person of project.people) for (const team of person.teamIds) {
+    const home = homes.get(team);
+    if (!home) continue;
+    home.members.push(person);
+    if (!own.has(person.id)) own.set(person.id, team);
+  }
+  return (id, place, minute) => {
+    const key = !place || place === project.id || place === project.rootGroupId && !homes.has(place) ? own.get(id) : place;
+    const home = key && homes.get(key);
+    if (!home || !home.members.some(person => person.id === id)) return false;
+    const activity = homeActivity(home, id, minute, meals.get(key), home.moments);
+    return activity === "sleep" || activity === "nap";
+  };
+}
+
+// The half hour before dinner one member cooks, the household taking turns by member.
+const COOK_LEAD = 35;
+// Working hours at home for the first member, while home: a morning and an afternoon at the kitchen table.
+const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 60], [13 * 60 + 30, 17 * 60 + 30]];
+
+// Someone with no trips stays home and lives a whole day there (home-day.ts). For the others, while home: a short wash
+// after breakfast, a rest on the bed before sleep, and time in the living room between meals. Members use the bathroom
+// in turn; one cooks before dinner and works at the kitchen table through the day whenever home.
+function rawHomeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+  moments: readonly HomeMoment[] = []): HomeActivity {
+  const index = site?.kind === "house" ? site.members.findIndex(person => person.id === id) : -1;
+  if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && !site.members[index]?.trips?.length)
+    return stayHomeActivity(site.members, index, minute, meals, moments);
+  const phase = housePhase(minute, meals);
+  // Residents with trips also get up in turn, before the household gathers for breakfast.
+  if (phase === "sleep" && index > 0 && minute !== undefined &&
+    normalizeMinute(minute) >= Math.min(SLEEP_END, meals.breakfast.start) - index * 3 && normalizeMinute(minute) < SLEEP_END)
+    return "living";
+  if (site?.kind !== "house" || minute === undefined || phase === "sleep" || phase === "kitchen") return phase;
+  if (index < 0) return phase;
+  const m = normalizeMinute(minute), wash = meals.breakfast.end + index * 8;
+  if (m >= meals.dinner.start - COOK_LEAD && m < meals.dinner.start && index === 0) return "cook";
+  if (index === 0 && WORK_HOURS.some(([from, to]) => m >= from && m < to) && !(m >= wash && m < wash + 16)) return "work";
+  if (m >= wash && m < wash + 8) return "bath";
+  if (m >= SLEEP_START - 12 || (m >= wash + 8 && m < wash + 16)) return "bedroom";
+  if (phase === "day") {
+    if (m >= 12 * 60 && m < 12 * 60 + 35) return "kitchen";
+    if (m >= 10 * 60 + 30) return "living";
+  }
+  return phase;
+}
+
+export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+  moments: readonly HomeMoment[] = []): HomeActivity {
+  const act = rawHomeActivity(site, id, minute, meals, moments);
+  if (act !== "bath" || site?.kind !== "house" || minute === undefined) return act;
+  const index = site.members.findIndex(person => person.id === id);
+  if (index <= 0) return act;
+  // Single-occupancy bathroom: if an earlier household member is already using it, take a useful alternate task.
+  for (let j = 0; j < index; j++) {
+    if (rawHomeActivity(site, site.members[j]!.id, minute, meals, moments) === "bath") {
+      return index % 2 === 0 ? "window" : "read";
+    }
+  }
+  return act;
+}
+
+/** The floors a household looks for a room on: its own first (the guests' floor of a flat up the stair), then the rest. */
+export function homeFloors(building: LocatedBuilding): number[] {
+  const own = building.frame?.guestFloor ?? 0;
+  return [own, ...building.plan.floors.map((_, index) => index).filter(index => index !== own)];
+}
+
+function findRoom(site: LocatedSite, type: HouseRoomType, personId: string): { floor: number; roomIndex: number } | undefined {
   const building = site.building;
-  const floorIndices = building.unitSites.length > 1
-    ? [site.floor]
-    : building.plan.floors.map((_, index) => index);
+  const floorIndices = building.unitSites.length > 1 ? [site.floor] : homeFloors(building);
   for (const floor of floorIndices) {
     const rooms = building.plan.floors[floor] ?? [];
-    const roomIndex = rooms.findIndex(room => room.type === type);
+    const roomIndex = rooms.findIndex(room => room.type === type &&
+      (type !== "bedroom" || (room.sleepers ?? room.people).some(p => p.id === personId)));
     if (roomIndex !== -1) return { floor, roomIndex };
   }
   return undefined;
 }
 
-// Place a household member at a furniture-aligned spot inside the house's kitchen or living room.
+// The shared rooms a household routine can use. Bedrooms are already covered by their assigned sleepers.
+export function sharedHomeFloors(site: LocatedSite): number[] {
+  const member = site.members[0];
+  if (!member || site.kind !== "house") return [];
+  return (["kitchen", "living", "bath"] as const).flatMap(type => {
+    const room = findRoom(site, type, member.id);
+    return room ? [room.floor] : [];
+  });
+}
+
+// Place a household member at a furniture-aligned spot inside the house's kitchen or living room: a seat by member, or
+// for `task` the stove or the fridge (a seat where the kitchen has neither), or their kitchen seat made a desk.
 export function houseRoomSpot(
   site: LocatedSite,
   personId: string,
-  roomType: "kitchen" | "living",
+  roomType: HouseRoomType,
   readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
+  task?: KitchenWork | "work",
+  act?: HomeAct,
 ): HouseRoutineSpot | undefined {
   if (site.kind !== "house") return undefined;
   const memberIndex = site.members.findIndex(member => member.id === personId);
   if (memberIndex === -1) return undefined;
-  const target = findRoom(site, roomType);
+  const target = findRoom(site, roomType, personId);
   if (!target) return undefined;
   const floor = readFloor(site.building, target.floor);
-  const passage = floor.passages[target.roomIndex];
+  const passage = passageOf(floor, target.roomIndex);
   if (!passage) return undefined;
-  const [left, right, back, front] = passage.bounds;
-  const width = right - left;
-  const depth = front - back;
-  if (width <= 0 || depth <= 0) return undefined;
+  const places = passage.homePlaces, seats = places?.filter(p => !p.use && !p.window);
+  const work = task && task !== "work" ? places?.find(p => p.use === task) : undefined;
+  const found = roomType === "bedroom" ? places?.find(p => p.resident === personId)
+    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex];
+  if (!found) return undefined;
+  const slot = task === "work" && found.rest ? { ...found, rest: { ...found.rest, kind: "desk" as const } } : found;
+  return spotOf(site, memberIndex, floor, target.floor, act ? withAct(slot, act) : slot, roomType);
+}
 
-  const slots = roomType === "kitchen" ? kitchenSlots : livingSlots;
-  const slot = slots[memberIndex % slots.length]!;
-  const overflow = Math.floor(memberIndex / slots.length);
-  const member = site.members[memberIndex];
-  const memberScale = member?.householdRole === "child" ? CHILD_SCALE : 1;
+// A place with what the hands do there: on its own furniture, else on a chair or on one's feet.
+const withAct = (place: HomePlace, act: HomeAct): HomePlace =>
+  ({ ...place, rest: { ...place.rest ?? { kind: place.posture === "seated" ? "chair" : "stand" }, act } });
 
-  const dx = slot.dx + (overflow ? (overflow % 2 ? 0.32 : -0.32) : 0);
-  const dz = slot.dz + (overflow ? 0.25 * overflow : 0);
-  const marginX = Math.min(0.35, width * 0.2);
-  const marginZ = Math.min(0.35, depth * 0.2);
-  const wx = clamp((left + right) / 2 + (dx / HOUSE_ROOM_WIDTH) * width, left + marginX, right - marginX);
-  const wz = clamp((back + front) / 2 + (dz / HOUSE_ROOM_DEPTH) * depth, back + marginZ, front - marginZ);
-  const localY = slot.posture === "seated" && slot.seatTop !== undefined
-    ? slot.seatTop - robotSeatHeight * memberScale
-    : FLOOR_SLAB_TOP;
-  const wy = floor.base + localY * floor.sy;
+// What is done out of an open window (home-poses.ts), and how much of the step in from the wall is left to the sill there.
+const OUT: ReadonlySet<HomeAct> = new Set(["applaud", "cheer", "pots"]), SILL = .3;
 
-  // A floor laid out in its building's plan turns the spot into the world.
-  const { frame } = floor;
+// A member's place at a home room's window (home-windows.ts), the household side by side: the living room's first.
+export function windowSpot(site: LocatedSite, personId: string, readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
+  act: HomeAct): HouseRoutineSpot | undefined {
+  const memberIndex = site.kind === "house" ? site.members.findIndex(member => member.id === personId) : -1;
+  if (memberIndex < 0) return undefined;
+  let availableIndex = memberIndex;
+  for (const roomType of ["living", "kitchen", "bedroom"] as const) {
+    const target = findRoom(site, roomType, personId);
+    if (!target) continue;
+    const floor = readFloor(site.building, target.floor);
+    const passage = passageOf(floor, target.roomIndex);
+    const windows = passage?.homePlaces?.filter(p => p.window) ?? [];
+    const balconies = OUT.has(act) ? passage?.balconies ?? [] : [];
+    const place = balconies[availableIndex] ?? windows[availableIndex - balconies.length];
+    if (!place) {
+      availableIndex -= balconies.length + windows.length;
+      continue;
+    }
+    if (place.balcony) return spotOf(site, memberIndex, floor, target.floor, {
+      ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail },
+    }, roomType);
+    // Out at the open window for the applause: a step up to the sill, to lean out over it.
+    const sill = place.rest?.sill;
+    if (!sill || !OUT.has(act)) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);
+    const step = sill * (1 - SILL), at: Point3 = [place.at[0] + Math.cos(place.heading) * step, place.at[1], place.at[2] + Math.sin(place.heading) * step];
+    return spotOf(site, memberIndex, floor, target.floor, { ...place, at, rest: { kind: "stand", act, sill: sill * SILL } }, roomType);
+  }
+  return undefined;
+}
+
+function spotOf(site: LocatedSite, memberIndex: number, floor: WalkFloor, floorIndex: number, slot: HomePlace, roomType: HouseRoomType): HouseRoutineSpot {
+  const member = site.members[memberIndex]!;
+  const at: Point3 = [...slot.at];
+  const size = bodyScaleOf(member);
+  if (slot.posture === "seated") at[1] -= robotSeatHeight * size * floor.sy;
+  const frame = floor.frame;
   return {
-    at: frame ? toWorld(frame, [wx, wy, wz]) : [wx, wy, wz],
+    at: frame ? toWorld(frame, at) : at,
     heading: frame ? headingToWorld(frame, slot.heading) : slot.heading,
-    scale: floor.sy,
-    inside: { id: site.building.id, floor: target.floor },
+    scale: floor.sy * (ageGroup(member) === "teen" ? size : 1),
+    aisleX: slot.aisleX, floorY: slot.balcony?.at[1] ?? floor.base,
+    ...(slot.balcony && { balconyDoor: { place: site.id, at: frame ? toWorld(frame, slot.balcony.door) : slot.balcony.door } }),
+    inside: { id: site.building.id, floor: floorIndex },
     posture: slot.posture,
     room: roomType,
+    ...(slot.rest && { rest: slot.rest }),
   };
 }
 
@@ -148,21 +247,50 @@ export function houseRoutineSpot(
   minute: number | undefined,
   readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
   bed: (household: string, personId: string) => PlacedBedSite | undefined,
+  meals?: HouseholdMeals,
+  moments?: readonly HomeMoment[],
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
-  const phase = housePhase(minute);
+  const phase = homeActivity(site, personId, minute, meals, moments);
   if (phase === "day") return undefined;
-  if (phase === "sleep") {
+  if (phase === "sleep" || phase === "nap") {
     const berth = bed(site.id, personId);
     if (!berth) return undefined;
     return {
-      at: berth.at,
+      at: berth.at, cover: berth.cover,
       heading: berth.heading,
-      scale: berth.scale,
+      scale: berth.scale, floorY: readFloor(site.building, berth.inside.floor).base,
       inside: berth.inside,
       posture: "sleeping",
       room: "bedroom",
+      rest: { kind: "bed" },
     };
   }
-  return houseRoomSpot(site, personId, phase, readFloor);
+  if (phase === "cook" || phase === "work")
+    return houseRoomSpot(site, personId, "kitchen", readFloor, phase === "cook" ? "stove" : "work") ?? houseRoomSpot(site, personId, "living", readFloor);
+  const stay = STAY[phase as StayActivity];
+  if (stay) {
+    const [room, task, act] = stay, seat = (r: HouseRoomType, a?: HomeAct) => houseRoomSpot(site, personId, r, readFloor, undefined, a);
+    if (room === "window") return windowSpot(site, personId, readFloor, act ?? "window") ?? seat("bedroom", act) ?? seat("living", act);
+    return houseRoomSpot(site, personId, room, readFloor, task, act) ?? seat(room, act) ?? seat("living", act);
+  }
+  return houseRoomSpot(site, personId, phase as HouseRoomType, readFloor, phase === "kitchen" ? kitchenWorkAt(site, personId, minute, meals) : undefined);
+}
+
+// Where each part of a stay-home day happens: the room (or a window), the kitchen work and what the hands do.
+const STAY: Partial<Record<StayActivity, readonly [HouseRoomType | "window", (KitchenWork | "work" | undefined)?, HomeAct?]>> = {
+  eat: ["kitchen"], stove: ["kitchen", "stove"], fridge: ["kitchen", "fridge"], sink: ["kitchen", "sink"], work: ["kitchen", "work"],
+  tinker: ["kitchen", undefined, "tinker"], read: ["bedroom", undefined, "read"], scroll: ["window", undefined, "scroll"],
+  call: ["window", undefined, "call"], applaud: ["window", undefined, "applaud"], window: ["window", undefined, "window"],
+  game: ["living", undefined, "game"], sofa: ["living", undefined, "scroll"], meme: ["living", undefined, "meme"],
+  laugh: ["living", undefined, "laugh"],
+};
+
+/** Who cooks as a meal starts: the first of the household at the stove for its first twelve minutes, the second at the
+ * fridge for its first three. */
+export function kitchenWorkAt(site: LocatedSite, personId: string, minute: number | undefined, meals = USUAL_MEALS): KitchenWork | undefined {
+  const meal = minute === undefined ? undefined : mealAt(meals, minute), index = site.members.findIndex((member) => member.id === personId);
+  if (!meal || minute === undefined) return undefined;
+  const into = normalizeMinute(minute) - meal.start;
+  return index === 0 && into < 12 ? "stove" : index === 1 && into < 3 ? "fridge" : undefined;
 }

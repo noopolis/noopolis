@@ -1,0 +1,230 @@
+/* V33 playback bar (Design Board V31 bar lane, V32 resting bar): the transport, the activity waveform up to now with
+   the day ahead dashed, Timeline, then Events and Run setup behind a rule. On a desktop it sits beside the minimap;
+   on touch screens it spans the pane with the minimap above it; on phones it is one compact row over the credit. */
+
+.editor-deck [data-pane="world"] { --clock-width: 632px; }
+.skeleton-dock {
+  width: var(--clock-width, 632px);
+  height: 62px;
+  box-sizing: border-box;
+  background: var(--v33-panel);
+  border-color: var(--v33-line);
+}
+.shell[data-page="map"] .skeleton-dock {
+  left: calc(2 * var(--w33-edge) + var(--w33-side)); right: var(--w33-edge); bottom: var(--w33-edge);
+  width: auto; padding: var(--space-2); border-radius: 16px;
+}
+.editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) { z-index: 16; }
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
+  top: auto;
+  left: calc(2 * var(--w33-edge) + var(--w33-side));
+  right: var(--w33-edge);
+  bottom: var(--w33-edge);
+  max-width: none;
+}
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock.v33-live-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: none;
+}
+.v33-play-glyph, .v33-bar-glyph { width: 18px; height: 18px; flex: none; display: block; }
+
+/* The bar. */
+.shell[data-page="map"] .live-strip.v33-live-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-lg);
+  background: var(--v33-panel);
+  box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  backdrop-filter: blur(16px);
+  color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-label) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.shell[data-page="map"] .live-strip.v33-live-strip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.shell[data-page="map"] .live-strip.v33-live-strip button:hover { background: var(--soft); }
+.v33-transport { display: flex; align-items: center; gap: var(--space-3); flex: none; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play {
+  width: 44px; padding: 0; border-radius: 50%; background: var(--v33-accent); color: var(--v33-accent-ink);
+}
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play:hover { background: var(--accent-hover); }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-play .v33-bar-glyph { width: 21px; height: 21px; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-clock { min-width: 0; width: 50px; padding: 0; justify-content: flex-start; }
+.shell[data-page="map"] .live-strip.v33-live-strip .live-clock:hover { background: none; }
+.shell[data-page="map"] .live-strip .live-clock :is(.sky-dial, .live-dot, .live-sky) { display: none; }
+.shell[data-page="map"] .live-strip .live-clock-readout { display: grid; gap: 1px; width: auto; text-align: left; }
+.shell[data-page="map"] .live-strip .live-clock .live-time {
+  display: block; font-size: var(--text-time); font-weight: var(--weight-strong); line-height: 1.1; letter-spacing: -.03em;
+}
+.shell[data-page="map"] .live-strip .live-run-state {
+  color: var(--w33-muted); font: var(--weight-book) var(--text-sm) / 1.2 var(--sans); white-space: nowrap;
+}
+
+/* Build mode: a lock in the play button's place, the run "Paused while building", no speed or panels (v31 bar). */
+.v33-build-lock { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--w33-muted); }
+.v33-build-lock svg { width: 22px; height: 22px; }
+.shell[data-page="map"] .live-dock[data-building] .live-strip.v33-live-strip .live-clock { width: auto; }
+.v33-live-utilities[hidden] { display: none; }
+/* Narrow screens step the bar aside for the World builder. Opened from Add a system, it is build mode: the bar
+   stays, with only its lock, state and clock, so the pause shows (the standalone builder still steps it aside). */
+@media (max-width: 1180px) {
+  .shell.world-builder-open [data-pane="world"] .live-mount:has(> .live-dock[data-building]) { display: block; }
+}
+
+/* One speed control; its menu opens upward. */
+.v33-speed-wrap { position: relative; flex: none; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--text-md); }
+.v33-speed-trigger .icon { width: 16px; height: 16px; color: var(--w33-muted); transform: rotate(180deg); }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger[aria-expanded="true"] { background: var(--v33-raised); }
+.v33-speed-trigger[aria-expanded="true"] .icon { transform: none; }
+.v33-speed-trigger.is-limited { font-style: italic; }
+.v33-speed-menu {
+  position: absolute;
+  bottom: calc(100% + var(--space-4));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: grid;
+  width: 100px;
+  padding: var(--space-1);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-well);
+  box-shadow: var(--v33-shadow);
+}
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-menu button { justify-content: space-between; font-size: var(--text-md); }
+.v33-speed-menu button[aria-checked="true"] { background: var(--v33-selected); }
+.v33-speed-menu .icon { width: 18px; height: 18px; color: var(--v33-accent); }
+
+/* The waveform: past bars up to the needle, the rest of the day dashed, then Timeline. */
+.v33-wave-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle {
+  flex: 1 1 auto; width: 100%; min-width: 0; gap: var(--space-1); padding: 0 var(--space-3) 0 var(--space-3);
+  border-radius: var(--radius-md); background: var(--v33-well);
+}
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle:hover { background: var(--v33-well); }
+/* The track never reflows as the day runs: the bars keep a fixed pitch from the start and scale in place, the needle
+   moves by a transform and the day ahead is clipped, so the bar shifts no layout. */
+.v33-wave-track {
+  position: relative; flex: 1 1 auto; min-width: 0; height: 44px; margin-right: var(--space-3);
+  overflow: clip; overflow-clip-margin: var(--space-2);
+}
+.v33-wave-past { position: absolute; inset: 0; display: flex; align-items: center; gap: 1.7px; }
+.v33-wave-bars { display: contents; }
+.v33-wave-bars i, .v33-wave-mini i {
+  flex: none; width: 2.5px; height: 16px; border-radius: 3px; transform: scaleY(calc((3 + 13 * var(--bar, .3)) / 16));
+  background: var(--v33-accent); opacity: calc(.36 + .4 * var(--bar, .3));
+}
+.v33-wave-needle { position: absolute; inset: 0; transform: translateX(calc(var(--now) * 100%)); pointer-events: none; }
+.v33-wave-needle::after,
+.v33-wave-needle::before { content: ""; position: absolute; left: -5px; top: 8px; width: 2px; height: 28px; border-radius: 4px; background: var(--w33-ink); }
+.v33-wave-needle::before { left: -8px; top: 7px; width: 8px; height: 6px; }
+.v33-wave-future {
+  position: absolute; left: 0; right: 0; top: 18px; height: 8px; clip-path: inset(0 0 0 calc(var(--now) * 100% + 2px));
+  background: repeating-linear-gradient(90deg, var(--v33-wave-future) 0 2px, transparent 2px 6px);
+}
+.v33-wave-mini { display: none; }
+.v33-wave-label { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; white-space: nowrap; }
+.v33-wave-chevron { width: 16px; height: 16px; color: var(--w33-muted); }
+
+/* Events and Run setup behind a rule. */
+.v33-live-utilities { position: relative; display: flex; align-items: center; flex: none; }
+.v33-live-utilities::before { content: ""; position: absolute; left: 0; height: 22px; border-left: 1px solid var(--v33-line); }
+.v33-live-utilities .icon, .v33-live-utilities .v33-bar-glyph { width: 18px; height: 18px; color: var(--v33-accent); }
+.v33-setup-short { display: none; }
+
+/* An open panel grows up from its own button and shares its surface. It is as tall as its content, up to the World
+   tools, and scrolls past that; the Events console takes the whole height for its list. */
+/* Only the panel and the bar take the pointer and blur what lies behind them; the rest of the pane stays live. */
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-mount:has(> .live-dock[data-open]) {
+  top: calc(2 * var(--w33-edge) + var(--w33-hit)); pointer-events: none;
+}
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] {
+  flex: 0 1 auto; justify-content: flex-end; background: none; border: 0; box-shadow: none; backdrop-filter: none; pointer-events: none;
+}
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open] > * { pointer-events: auto; }
+.shell[data-page="map"] .live-dock[data-open] > .live-strip { flex: none; }
+.shell[data-page="map"] .live-dock[data-open] > .live-panel:not([data-view="events"]) { flex: 0 1 auto; }
+.shell[data-page="map"] .live-dock[data-open] > .live-panel:not([data-view="events"]) .activity-scroll { flex: 0 1 auto; }
+.shell[data-page="map"] .editor-deck [data-pane="world"] .live-dock[data-open]:has(> .live-panel[data-view="events"]) { flex: 1 1 auto; }
+.shell[data-page="map"] .live-dock[data-open] > :not(.live-strip) {
+  align-self: flex-end;
+  width: min(440px, 100%);
+  border: 1px solid var(--v33-line);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(var(--v33-panel) calc(100% - 84px), var(--v33-join));
+  box-shadow: var(--v33-dock-up-shadow);
+}
+.shell[data-page="map"] .live-dock[data-open] .live-strip.v33-live-strip { border-top-right-radius: 0; }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button[aria-expanded="true"] {
+  position: relative; border-radius: 0 0 var(--radius-md) var(--radius-md); background: linear-gradient(var(--v33-join), var(--v33-join-fade));
+}
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button[aria-expanded="true"]::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--space-2) + 2px); background: var(--v33-join);
+}
+.v33-live-dock .live-panel .live-log li p { line-height: var(--leading-relaxed); }
+.v33-live-dock .feed-mention { display: inline-flex; align-items: center; min-height: 24px; }
+.timeline-drawer { background: var(--v33-panel); border-color: var(--v33-line); box-shadow: var(--v33-dock-up-shadow); }
+
+/* Touch screens: the bar spans the pane and the minimap sits above it. */
+@media (pointer: coarse) {
+  .shell[data-page="map"] :is(.editor-deck [data-pane="world"] .live-mount, .skeleton-dock) { left: var(--w33-edge); }
+}
+
+/* Phones: one compact row over the credit. */
+@media (max-width: 600px) {
+  .shell[data-page="map"] :is(.editor-deck [data-pane="world"] .live-mount, .skeleton-dock) { left: var(--w33-edge); right: var(--w33-edge); bottom: 44px; }
+  .shell[data-page="map"] .skeleton-dock { height: 54px; padding: var(--space-1); }
+  .shell[data-page="map"] .live-strip.v33-live-strip { gap: 0; padding: var(--space-1); }
+  .v33-transport { gap: 0; padding-right: 2px; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .live-play { margin-right: var(--space-1); }
+  .shell[data-page="map"] .live-strip.v33-live-strip .live-clock { width: 44px; }
+  .shell[data-page="map"] .live-strip .live-clock .live-time { font-size: var(--text-lg); }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { padding: 0; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-wave-toggle {
+    flex-direction: column; gap: 2px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-sm);
+  }
+  .v33-wave-track { display: none; }
+  .v33-wave-mini { position: relative; display: flex; align-items: center; justify-content: space-between; width: 72px; height: 16px; padding-right: var(--space-1); }
+  .v33-wave-mini i { width: 2px; height: 9px; transform: scaleY(calc((3 + 13 * var(--bar, .3)) / 16)); }
+  .v33-wave-mini::after { content: ""; position: absolute; right: 0; width: 2px; height: 18px; border-radius: 2px; background: var(--w33-ink); }
+  .v33-wave-label .v33-wave-chevron { display: none; }
+  .v33-live-utilities { margin-left: 2px; }
+  .v33-live-utilities::before { display: none; }
+  .shell[data-page="map"] .live-strip.v33-live-strip .v33-live-utilities button {
+    flex-direction: column; gap: var(--space-1); padding: 0; font-size: var(--text-sm);
+  }
+  .v33-live-utilities .icon, .v33-live-utilities .v33-bar-glyph { width: 16px; height: 16px; }
+  .v33-setup-long { display: none; }
+  .v33-setup-short { display: inline; }
+  .shell[data-page="map"] .live-dock[data-open] > :not(.live-strip) { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-deck [data-pane="world"] .live-strip button { transition: none; }
+}

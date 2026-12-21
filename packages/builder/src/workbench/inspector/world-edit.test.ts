@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { applyBlueprint, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, validateSociety, type Society } from "@noopolis/model";
+import { applyBlueprint, editDistrict, resolvedArtSet, resolvedLayout, resolvedSkin, sceneLayout, teamFields, validateSociety, type Society, type Team } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { streetDrawnProject } from "../../worlds/contract/index.ts";
-import { applyWorldEdit, districtWorldBlocked, saveGroup, type TeamEdit, type WorldEdit } from "./world-edit.ts";
+import { applyWorldEdit, districtWorldBlocked, type WorldEdit } from "./world-edit.ts";
 
 const ids = (s: Society): string[][] =>
   [s.people.map((p) => p.id), s.teams.map((t) => t.id), (s.outdoorPlaces ?? []).map((p) => p.id), s.people.flatMap((p) => p.teamIds)];
 const custom = (edit: Partial<WorldEdit>): WorldEdit => ({ blueprint: "", layout: "", skin: "", ...edit });
-const group = (id: string, parentId: string | null): TeamEdit =>
-  ({ id, name: id, description: "", parentId, color: "blue", mode: "swarm", dynamics: "", leadId: null });
+// A group added to the project, as the sidebar adds one.
+const group = (s: Society, id: string, fields: Partial<Team> = {}): Team => {
+  const team = { ...teamFields(id, id, null, "blue"), ...fields };
+  s.teams.push(team);
+  return team;
+};
 
 test("applying Amsterdam to small and full grid cities sets layout and skin together and keeps every resident and place", () => {
   for (const households of [6, 20]) {
@@ -37,31 +41,33 @@ test("the world fields edit one axis at a time: City skin on the Amsterdam layou
   assert.deepEqual([s.worldLayout, s.sceneRenderer, s.behavior], [undefined, undefined, undefined], "empty choices clear");
 });
 
-test("a new group keeps the layout chosen in its form", () => {
+test("a group keeps the world chosen in its Place tab", () => {
   const s = gridSociety(2);
-  const created = saveGroup(s, group("quay", null), null, custom({ layout: "amsterdam", skin: "berlin" }));
-  assert.equal(s.teams.at(-1), created);
+  const created = group(s, "quay");
+  applyWorldEdit(s, created, custom({ layout: "amsterdam", skin: "berlin" }));
   assert.deepEqual([created.worldLayout, created.sceneRenderer, resolvedLayout(s, created), resolvedArtSet(s, created)],
     ["amsterdam", "berlin", "amsterdam", "berlin"]);
-  const preset = saveGroup(s, group("quarter-6", null), null, custom({ blueprint: "amsterdam" }));
+  const preset = group(s, "quarter-6");
+  applyWorldEdit(s, preset, custom({ blueprint: "amsterdam" }));
   assert.deepEqual([preset.worldLayout, preset.sceneRenderer, preset.blueprint], ["amsterdam", "amsterdam", "amsterdam"]);
 });
 
-test("clearing a district override in the form clears it, and clearing the group's own layout does too", () => {
+test("clearing a district setting clears it, and clearing the group's own layout does too", () => {
   const s = gridSociety(2);
   delete s.districts;
-  const district = saveGroup(s, { ...group("harbor", null), mapSymbol: "district" }, null,
-    custom({ layout: "amsterdam", district: { layout: "metropolis", skin: "tokyo", behavior: "behavior/historical-rome" } }));
+  const district = group(s, "harbor", { mapSymbol: "district" });
+  applyWorldEdit(s, district, custom({ layout: "amsterdam" }));
+  editDistrict(s, district.id, { layout: "metropolis", skin: "tokyo", behavior: "behavior/historical-rome" });
   assert.deepEqual(s.districts, [{ id: "harbor", layout: "metropolis", skin: "tokyo", behavior: "behavior/historical-rome" }]);
-  const saved = saveGroup(s, { ...group("harbor", null), mapSymbol: "district" }, district,
-    custom({ district: { layout: "", skin: "", behavior: "" } }));
+  editDistrict(s, district.id, { layout: "", skin: "", behavior: "" });
+  applyWorldEdit(s, district, custom({}));
   assert.equal(s.districts, undefined, "an emptied district record is removed");
-  assert.equal(saved.worldLayout, undefined, "an empty layout choice clears the group's own layout");
-  assert.equal(resolvedLayout(s, saved), "city");
+  assert.equal(district.worldLayout, undefined, "an empty layout choice clears the group's own layout");
+  assert.equal(resolvedLayout(s, district), "city");
   validateSociety(s);
 });
 
-test("the society form lays a real-city world onto one of its areas, or back onto the whole map, and keeps a drawn one", () => {
+test("the project settings lay a real-city world onto one of its areas, or back onto the whole map, and keeps a drawn one", () => {
   const s = gridSociety(6);
   applyWorldEdit(s, s, custom({ blueprint: "amsterdam", mapArea: "jordaan" }));
   assert.deepEqual(s.mapArea, { area: "jordaan" });

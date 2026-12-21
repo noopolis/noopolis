@@ -6,7 +6,8 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded, type MapCover } from "../layout/city-map-data.ts";
 import { PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
-import type { StreetScene } from "../layout/street-scene.ts";
+import { drawScale, type StreetScene } from "../layout/street-scene.ts";
+import { fleetDoors } from "./street-transit-consists.ts";
 
 /** How many riders each way one stopped train draws at most. */
 export const MAX_PLATFORM_FLOW = 10;
@@ -18,7 +19,8 @@ const STEP_TICKS = 1.1, SPREAD_TICKS = 0.8, LEAD_TICKS = 0.6;
 export interface PlatformSide { readonly edge: number; readonly depth: number; readonly sign: 1 | -1 }
 
 type Platforms = readonly MapCover[];
-type FlowVehicle = TrafficPose & { alighting?: number; boarding?: number; dwellSince?: number; stop?: string };
+type FlowVehicle = TrafficPose & { alighting?: number; boarding?: number; dwellSince?: number; stop?: string;
+  platformRiders?: { alighting: readonly string[]; boarding: readonly string[] } };
 
 const onPlatform = (platforms: Platforms, x: number, z: number): boolean =>
   platforms.some(({ box: [l, r, n, f], rings }) => x >= l && x <= r && z >= n && z <= f && inFootprint([x, z], rings));
@@ -47,7 +49,8 @@ const fraction = (value: number): number => Math.min(1, Math.max(0, value));
  * only while it stands on the platform.
  */
 export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms: Platforms, renderTick: number,
-  scale: number, sides: Map<string, PlatformSide | null>, exit?: (x: number, z: number) => readonly number[] | undefined): StreetPose[] {
+  scale: number, sides: Map<string, PlatformSide | null>, exit?: (x: number, z: number) => readonly number[] | undefined,
+  doorsOf?: (vehicle: TrafficPose) => readonly number[] | undefined, recordedOnly = false): StreetPose[] {
   const walkers: StreetPose[] = [];
   if (!platforms.length) return walkers;
   for (const vehicle of vehicles) {
@@ -59,7 +62,8 @@ export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms:
     if (side === undefined) sides.set(key, side = platformSide(platforms, at[0]!, at[2]!, heading) ?? null);
     if (!side) continue;
     const dx = Math.cos(heading), dz = Math.sin(heading), nx = -dz * side.sign, nz = dx * side.sign;
-    const half = CAR_HALF_LENGTH * (vehicle.scale ?? scale), y = at[1]! + PLATFORM_OVER_TRACK;
+    const doors = doorsOf?.(vehicle), half = doors ? Math.max(...doors.map(Math.abs)) : CAR_HALF_LENGTH * (vehicle.scale ?? scale);
+    const y = at[1]! + PLATFORM_OVER_TRACK;
     const way = exit?.(at[0]!, at[2]!);
     const exitAlong = way ? Math.max(-half, Math.min(half, (way[0]! - at[0]!) * dx + (way[2]! - at[2]!) * dz)) : 0;
     // Riders off walk out nearer the edge; riders on wait further back, clear of them.
@@ -72,9 +76,10 @@ export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms:
     // Riders getting off cross from their door to the lane, then walk along it to the way out; riders getting on
     // wait in the lane across from a door and cross to it.
     const ride = (count: number, kind: "off" | "on"): void => {
-      const n = Math.min(MAX_PLATFORM_FLOW, Math.round(count));
+      const ids = (vehicle as FlowVehicle).platformRiders?.[kind === "off" ? "alighting" : "boarding"];
+      const n = Math.min(MAX_PLATFORM_FLOW, ids?.length ?? (recordedOnly ? 0 : Math.round(count)));
       for (let i = 0; i < n; i++) {
-        const door = ((i % 5) / 4 * 2 - 1) * half * 0.85, jitter = ((i * 7) % 5 - 2) * 0.18 * scale;
+        const door = doors ? doors[(i * 3) % doors.length]! : ((i % 5) / 4 * 2 - 1) * half * 0.85, jitter = ((i * 7) % 5 - 2) * 0.18 * scale;
         const p = fraction((t + LEAD_TICKS - (i / n) * SPREAD_TICKS) / STEP_TICKS);
         if (p >= 1 || (kind === "off" && p <= 0)) continue;
         const cross = kind === "off" ? fraction(p * 3) : 1 - p, run = kind === "off" ? fraction((p - 1 / 3) * 1.5) : 0;
@@ -82,7 +87,7 @@ export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms:
         const along = door + (target - door) * run, across = side.edge + 0.05 + (lanes[kind] - side.edge - 0.05) * cross;
         const facing = kind === "off" && cross >= 1 ? Math.atan2(dz, dx) + (target >= door ? 0 : Math.PI)
           : Math.atan2(nz, nx) + (kind === "off" ? 0 : Math.PI);
-        place(along, across, `${id}.${kind}.${i}`, facing, p > 0, i % 9 === 4);
+        place(along, across, ids?.[i] ?? `${id}.${kind}.${i}`, facing, p > 0, i % 9 === 4);
       }
     };
     ride(off, "off");
@@ -92,8 +97,8 @@ export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms:
 }
 
 /** Adds the riders stepping off and on stopped trains to a frame's walkers, once the city's map has loaded. */
-export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "transit" | "residentScale">):
-  (walkers: StreetPose[], vehicles: readonly TrafficPose[], renderTick: number) => StreetPose[] {
+export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "transit" | "residentScale" | "bodyScale">):
+  (walkers: StreetPose[], vehicles: readonly TrafficPose[], renderTick: number, recordedOnly: boolean) => StreetPose[] {
   let platforms: Platforms | undefined;
   const sides = new Map<string, PlatformSide | null>(), hubs = [...(city.transit?.hubs?.values() ?? [])];
   const exit = (x: number, z: number): readonly number[] | undefined => {
@@ -101,10 +106,13 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
     for (const { at } of hubs) { const d = Math.hypot(at[0]! - x, at[2]! - z); if (d < gap) { gap = d; best = at; } }
     return best;
   };
-  return (walkers, vehicles, renderTick) => {
+  return (walkers, vehicles, renderTick, recordedOnly) => {
     if (!vehicles.some((vehicle) => Number((vehicle as FlowVehicle).alighting ?? 0) + Number((vehicle as FlowVehicle).boarding ?? 0) > 0)) return walkers;
     if (!platforms && city.mapCity && cityMapLoaded(city.mapCity)) platforms = cityMapFor(city.mapCity, city.mapArea).cover.filter((c) => c.kind === "platform");
-    const flows = platformFlowWalkers(vehicles, platforms ?? [], renderTick, city.residentScale ?? 1, sides, exit);
-    return flows.length ? [...walkers, ...flows] : walkers;
+    const flows = platformFlowWalkers(vehicles, platforms ?? [], renderTick, drawScale(city), sides, exit,
+      (vehicle) => fleetDoors(vehicle, city.mapCity), recordedOnly);
+    if (!flows.length) return walkers;
+    const riders = new Set(flows.map(flow => flow.id));
+    return [...walkers.filter(walker => !riders.has(walker.id)), ...flows];
   };
 }

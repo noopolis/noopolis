@@ -17,10 +17,10 @@ test("trends report the real change over the elapsed window, up to an hour, acro
   assert.deepEqual(kpiTrend(history, "moving"), { change: 4, minutes: 20 });
   assert.equal(changeText(kpiTrend(history, "moving")), "+4");
   assert.equal(changeText(kpiTrend(history, "staying")), "−4");
-  assert.equal(windowText(kpiTrend(history, "moving")), "Change over the last 20 min");
+  assert.equal(windowText(kpiTrend(history, "moving")), "Last 20 min");
   for (let tick = 3; tick < 20; tick++) recordKpis(history, frame(tick, (tick - 2) * 10, 6));
   assert.equal(changeText(kpiTrend(history, "moving")), "±0", "an hour later the window only holds the steady part");
-  assert.equal(windowText(kpiTrend(history, "moving")), "Change over the last hour");
+  assert.equal(windowText(kpiTrend(history, "moving")), "Last hour");
 });
 
 test("a restart or a new loop begins a fresh trend", () => {
@@ -67,9 +67,9 @@ test("crowd counts stay separate from named agent KPIs and report total, moving 
   assert.deepEqual(frameKpis(sample), { moving: 1, staying: 1, vehicles: 1 });
   const counts = crowdCounts(sample);
   assert.deepEqual(counts, { total: 2000, moving: 573, riding: 41 });
-  assert.equal(crowdCaption(counts), "Crowd 2,000 · 573 on the move · 41 riding");
-  assert.equal(crowdCaption({ total: 5000, moving: 640, riding: 85, groups: 92 }), "Crowd 5,000 · 640 on the move · 85 riding · 92 groups");
-  assert.equal(crowdCaption({ total: 5000, moving: 14, riding: 0, groups: 1 }), "Crowd 5,000 · 14 on the move · 0 riding · 1 group");
+  assert.equal(crowdCaption(counts), "2,000 in the crowd · 573 on the move · 41 riding");
+  assert.equal(crowdCaption({ total: 5000, moving: 640, riding: 85, groups: 92 }), "5,000 in the crowd · 640 on the move · 85 riding · 92 groups");
+  assert.equal(crowdCaption({ total: 5000, moving: 14, riding: 0, groups: 1 }), "5,000 in the crowd · 14 on the move · 1 group");
   assert.equal(crowdCaption(null), "");
 });
 
@@ -84,5 +84,5 @@ test("crowd counts include driving total when traffic flow profiles are present"
   };
   const counts = crowdCounts(sample);
   assert.deepEqual(counts, { total: 500, moving: 100, riding: 0, driving: 18 });
-  assert.equal(crowdCaption(counts), "Crowd 500 · 100 on the move · 0 riding · 18 driving");
+  assert.equal(crowdCaption(counts), "500 in the crowd · 100 on the move · 18 driving");
 });

@@ -1,15 +1,15 @@
-// The inspector's Overview tab for groups and the society, and the Mind tab's recall packet.
+// The inspector's Overview tab for groups and the society, and the Memory tab's recall file.
 import * as React from "react";
-import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
-import { Action, CanvasIcon } from "../../ui/components.ts";
-import { Avatar, Kicker, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
+import { children, descendants, entity, jobOf, roomSummaries, staffHomeOf, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
+import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
+import { Avatar, closeOpenInterior, editProject, groupIcon, useOpenInterior, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
 const isTeam = (n: GraphNode): n is Team => "parentId" in n;
 
 function MemberRow({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
-  const subtitle = isPerson(n) ? n.role : isTeam(n) ? n.groupType : undefined;
+  const subtitle = isPerson(n) ? jobOf(s, n) : isTeam(n) ? n.groupType : undefined;
   return (
     <button className="member-row" data-action="select" data-id={n.id}>
       {isPerson(n) ? <Avatar society={s} agent={n} /> : (
@@ -49,7 +49,7 @@ function Room({ s, r }: { s: Society; r: Outlet }): React.JSX.Element {
   );
 }
 
-function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: FolderState | null | undefined }): React.JSX.Element | null {
+export function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: FolderState | null | undefined }): React.JSX.Element | null {
   const scope = descendants(s, n.id);
   const groups: (Society | Team)[] = [s, ...s.teams].filter((g) => n === s || scope.has(g.id));
   const authored: Outlet[] = groups.flatMap((g) => roomSummaries(g.networks, g.id));
@@ -67,6 +67,30 @@ function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folder: Fold
   );
 }
 
+// Which group this one is part of: the add form puts a group where it was added, and this moves it.
+function PartOf({ s, team }: { s: Society; team: Team }): React.JSX.Element | null {
+  if (team.id === s.rootGroupId) return null;
+  const inside = descendants(s, team.id);
+  const options = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id)
+    && (group.id === team.parentId || !staffHomeOf(s, group)))];
+  const move = (to: string): void => editProject((society) => {
+    const moved = society.teams.find((group) => group.id === team.id);
+    if (!moved) throw Error("This group is no longer in the project.");
+    moved.parentId = to || society.rootGroupId || null;
+    delete moved.position;
+    return "Moved " + moved.name + ".";
+  }, { redraw: true });
+  return (
+    <section className="part-of">
+      <label className="section-line"><Kicker>Part of</Kicker>
+        <select className="ds-inline" aria-label="Part of" value={team.parentId || s.rootGroupId || ""} onChange={(event) => move(event.currentTarget.value)}>
+          {options.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 export function Overview({ s, n, folder, showInterior = false }: { s: Society; n: GraphNode; folder: FolderState | null | undefined; showInterior?: boolean }): React.JSX.Element {
   const team = isTeam(n) ? n : null;
   const members = children(s, n.id);
@@ -76,7 +100,7 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
       {!isPerson(n) && n.description && <section><Kicker>Purpose</Kicker><p>{n.description}</p></section>}
       {team && (
         <section>
-          <Kicker>Group dynamics</Kicker><p>{team.dynamics || "Describe how this group works together."}</p>
+          <Kicker>Group dynamics</Kicker>{team.dynamics ? <p>{team.dynamics}</p> : <p className="form-note">Not described yet.</p>}
           <span className="mode-chip"><CanvasIcon name={team.leadId ? "map" : "people"} />{team.leadId ? "Led by " + lead?.name : "Peer-led"}</span>
         </section>
       )}
@@ -84,13 +108,13 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
       <Distribution s={s} n={n} folder={folder} />
       <section>
         <div className="section-line"><Kicker>Members</Kicker><Action action="new-person" label="Add member" icon="plus" id={n.id} only canvas /></div>
-        {members.length ? members.map((m) => <MemberRow key={m.id} s={s} n={m} />) : <p>No members yet.</p>}
+        {members.length ? members.map((m) => <MemberRow key={m.id} s={s} n={m} />)
+          : <Action action="new-person" label="Add the first person" icon="plus" className="button outline" id={n.id} canvas />}
       </section>
+      {team && <PartOf s={s} team={team} />}
       {team && (
         <>
-          {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && (
-            <Action action="visit-place" label="Show interior" icon="open" className="button outline" id={n.id} canvas />
-          )}
+          {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && <InteriorToggle id={n.id} />}
           <Action action="focus" label="Focus on group" icon="fit" className="button outline" id={n.id} canvas />
           <Action action="new-team" label="Add subgroup" icon="plus" className="button subtle" id={n.id} canvas />
         </>
@@ -99,24 +123,31 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
   );
 }
 
-// A prepared Mneme memory packet: what this agent could recall, opened from a file.
+// A saved recall file (a prepared Mneme memory packet): what this agent could recall, opened from a file.
 export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Element {
   const record = ui.memories.get(ui.societyId + "/" + n.id);
   return (
-    <section className="insp-section" aria-label="Recall packet">
-      <header className="insp-section-head">
-        <Kicker>Recall packet</Kicker>
-        <Action action="memory-file" label={record ? "Open another" : "Open packet"} icon="open" className="insp-link" id={n.id} canvas />
+    <section className="ds-section" aria-label="Recall file">
+      <header className="ds-section-head">
+        <Kicker>Recall file</Kicker>
+        <Action action="memory-file" label={record ? "Open another" : "Open a file"} icon="open" className="ds-link" id={n.id} canvas />
       </header>
       {record ? (
-        <div className="insp-card insp-packet">
+        <div className="ds-card insp-packet">
           <div className="memory-scope"><CanvasIcon name="memory" />{record.scope}</div>
-          <p className="insp-note">{record.source}</p>
+          <p className="ds-note">{record.source}</p>
           {record.sections.length ? record.sections.map((b, i) => (
             <article key={i} className="memory-entry"><b>{b.heading}</b><p>{b.text}</p></article>
-          )) : <p className="insp-note">No recalled sections.</p>}
+          )) : <p className="ds-note">No recalled sections.</p>}
         </div>
-      ) : <p className="insp-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
+      ) : <p className="ds-note">Open a saved recall file to see what {n.name} could remember from it.</p>}
     </section>
   );
+}
+
+// One interior control that matches the world pane: it closes the interior this place shows, or opens it.
+function InteriorToggle({ id }: { id: string }): React.JSX.Element {
+  return useOpenInterior() === id
+    ? <button type="button" className="button outline" onClick={closeOpenInterior}><CanvasIcon name="x" />Close interior</button>
+    : <Action action="visit-place" label="Show interior" icon="open" className="button outline" id={id} canvas />;
 }

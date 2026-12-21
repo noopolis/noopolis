@@ -1,12 +1,12 @@
 // An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
-// places and groups it belongs to. Long text opens the focused editor. Runtime settings live in the Mind tab.
+// places and groups it belongs to. Long text opens the focused editor. Its body is in the Look tab, its mind in Mind.
 import * as React from "react";
-import { dropNode, entity, isHousehold, isSimulation, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
-import { robotFaces } from "../../ui/index.ts";
-import { CanvasIcon, Icon } from "../../ui/components.ts";
+import { AGE_GROUPS, AGE_GROUP_LABELS, isStandInRole, jobOf, civicRoles, isAgeGroup, setAge, setAgeGroup, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, withAppearance, type Person, type Society, type Team } from "@noopolis/model";
+import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
-import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
-import { Card, DocRow, Empty, InlineText, Row, Section, TabFrame } from "./kit.tsx";
+import { Whereabouts } from "./Whereabouts.tsx";
+import { Portrait, confirmChange, editProject, robotFacesOf, groupIcon, openTextEditor } from "../shared/index.ts";
+import { RecentLines } from "./RecentLines.tsx";
 
 // Applies a change to this agent in the open project.
 // Names, faces, homes and groups are drawn on the map and canvas, so those edits redraw them.
@@ -17,8 +17,8 @@ const editAgent = (id: string, change: (person: Person, society: Society) => str
     return change(person, society);
   }, { redraw });
 
-function PortraitPicker({ person }: { person: Person }): React.JSX.Element | null {
-  if (robotFaces) return null;
+export function PortraitPicker({ society, person }: { society: Society; person: Person }): React.JSX.Element | null {
+  if (robotFacesOf(society)) return null;
   const current = portraitOf(person);
   return (
     <div className="insp-portraits" role="radiogroup" aria-label="Portrait">
@@ -27,7 +27,7 @@ function PortraitPicker({ person }: { person: Person }): React.JSX.Element | nul
         return (
           <button key={index} type="button" role="radio" aria-checked={index === current} aria-label={title} title={title}
             onClick={() => editAgent(person.id, (p) => { p.portrait = index; }, true)}>
-            <Portrait agent={{ id: "portrait-" + index, name: person.name || "Aa", portrait: index }} />
+            <Portrait agent={{ id: "portrait-" + index, name: person.name || "Aa", portrait: index }} society={society} />
           </button>
         );
       })}
@@ -35,7 +35,7 @@ function PortraitPicker({ person }: { person: Person }): React.JSX.Element | nul
   );
 }
 
-function Traits({ person }: { person: Person }): React.JSX.Element {
+export function TraitsEditor({ person }: { person: Person }): React.JSX.Element {
   const traits = traitsOf(person);
   const [draft, setDraft] = React.useState("");
   const save = (next: string[]): void => editAgent(person.id, (p) => { p.traits = [...new Set(next)]; });
@@ -61,7 +61,7 @@ function Traits({ person }: { person: Person }): React.JSX.Element {
 
 const placeLabel = (team: Team): string => (isHousehold(team) ? "Home" : team.groupType || "Team");
 
-function Memberships({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+export function Memberships({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const joined = person.teamIds.map((id) => entity(society, id)).filter((team): team is Team => !!team && "parentId" in team);
   const open = society.teams.filter((team) => !person.teamIds.includes(team.id));
   function change(next: string[]): void {
@@ -100,70 +100,118 @@ function Memberships({ society, person }: { society: Society; person: Person }):
   );
 }
 
-const prose = (person: Person, field: "goal" | "story" | "instructions", title: string, hint: string): void => {
+export const openPersonProse = (person: Person, field: "story" | "instructions", title: string, hint: string): void => {
   openTextEditor({
     title, subtitle: person.name, value: person[field], hint,
     onSave: (text) => editAgent(person.id, (p) => { p[field] = text.trim(); }),
   });
 };
 
-export function ProfileTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
-  const households = society.teams.some(isHousehold);
+// How they look, in plain words ("short black hair, a beard, a grey t-shirt"); the Look tab's picks win over it.
+export const openAppearanceDescription = (person: Person): void => {
+  openTextEditor({
+    title: "Appearance", subtitle: person.name, value: person.appearance?.description ?? "",
+    hint: "Hair, skin, glasses and clothes in plain words. The world dresses them to match; the Look tab's picks win.",
+    onSave: (text) => editAgent(person.id, (p) => {
+      const appearance = withAppearance(p.appearance, "description", text);
+      if (appearance) p.appearance = appearance;
+      else delete p.appearance;
+    }, true),
+  });
+};
+
+export function RemoveAgentButton({ person }: { person: Person }): React.JSX.Element {
   const remove = (): void => {
     confirmChange("Remove " + person.name + "?", "This removes the agent from every team in this society and removes their relationships.", "Remove",
       () => editProject((s) => {
         const node = s.people.find((p) => p.id === person.id);
         if (node) dropNode(s, node);
         return person.name + " removed.";
-      }, { redraw: true }));
+      }, { redraw: true, undo: true }));
   };
+  return <button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove agent</button>;
+}
+
+// The catalog role a person holds. Picking one gives a project without a civic order its starting one.
+function RolePicker({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const roles = civicRoles(society);
+  const workplace = new Set(workplaceRoles.map((role) => role.id));
+  const group = (inWorkplace: boolean) => roles.filter((role) => workplace.has(role.id) === inWorkplace);
+  const option = (role: CivicRole) => <option key={role.id} value={role.id}>{role.name}</option>;
   return (
-    <TabFrame label="Profile" foot={
-      <button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove agent</button>
-    }>
+    <select id="agent-role" className="ds-inline" aria-label="Role" value={person.civicRole && roles.some((r) => r.id === person.civicRole) ? person.civicRole : ""}
+      onChange={(event) => editAgent(person.id, (p, s) => {
+        const id = event.target.value;
+        if (id && !s.civics) s.civics = startingCivics(s);
+        if (id) p.civicRole = id;
+        else delete p.civicRole;
+      }, true)}>
+      <option value="">No role</option>
+      {group(true).length > 0 && <optgroup label="Work">{group(true).map(option)}</optgroup>}
+      {group(false).length > 0 && <optgroup label={workplace.size && group(true).length ? "City" : "Roles"}>{group(false).map(option)}</optgroup>}
+    </select>
+  );
+}
+
+export function IdentityCard({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  const households = society.teams.some(isHousehold);
+  return (
+    <Card>
+      <Row label="Name" htmlFor="agent-name">
+        <InlineText id="agent-name" label="Name" value={person.name} required
+          onCommit={(name) => editAgent(person.id, (p) => { p.name = name; }, true)} />
+      </Row>
+      <Row label="Job" htmlFor="agent-job">
+        <InlineText id="agent-job" label="Job" value={isStandInRole(person.role) ? "" : person.role}
+          placeholder={jobOf(society, person) || "Editor, baker, student…"}
+          onCommit={(role) => editAgent(person.id, (p) => { p.role = role; }, true)} />
+      </Row>
+      <Row label="Role" htmlFor="agent-role" hint="Their place in the city or the company: who they answer to and what they may do.">
+        <RolePicker society={society} person={person} />
+      </Row>
+      <Row label="Goal" htmlFor="agent-goal">
+        <InlineText id="agent-goal" label="Goal" multiline value={person.goal} placeholder="What they want, such as Open a bakery"
+          onCommit={(goal) => editAgent(person.id, (p) => { p.goal = goal; })} />
+      </Row>
+      {households && (
+        <Row label="Age group" htmlFor="agent-household" hint="A child or a teen goes to school; an adult goes to work.">
+          <select id="agent-household" className="ds-inline" aria-label="Age group" value={householdRole(person, society.relations)}
+            onChange={(event) => editAgent(person.id, (p) => { if (isAgeGroup(event.target.value)) setAgeGroup(p, event.target.value); }, true)}>
+            {AGE_GROUPS.map((group) => <option key={group} value={group}>{AGE_GROUP_LABELS[group]}</option>)}
+          </select>
+        </Row>
+      )}
+      {households && (
+        <Row label="Age" htmlFor="agent-age">
+          <InlineText id="agent-age" label="Age" value={person.age === undefined ? "" : String(person.age)} placeholder="Years, such as 14"
+            onCommit={(age) => editAgent(person.id, (p) => { setAge(p, age.trim() ? Number(age) : undefined); }, true)} />
+        </Row>
+      )}
+    </Card>
+  );
+}
+
+export function ProfileTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
+  return (
+    <PanelBody label="Profile" foot={<RemoveAgentButton person={person} />}>
+      <RecentLines society={society} person={person} />
       <Section title="Identity">
-        <Card>
-          <Row label={robotFaces ? "Call sign" : "Name"} htmlFor="agent-name">
-            <InlineText id="agent-name" label={robotFaces ? "Call sign or name" : "Full name"} value={person.name} required
-              onCommit={(name) => editAgent(person.id, (p) => { p.name = name; }, true)} />
-          </Row>
-          <Row label="Role" htmlFor="agent-role">
-            <InlineText id="agent-role" label="Role" value={person.role} placeholder="Lead editor, researcher…"
-              onCommit={(role) => editAgent(person.id, (p) => { p.role = role; }, true)} />
-          </Row>
-          {households && (
-            <Row label="Household" htmlFor="agent-household">
-              <select id="agent-household" className="insp-inline" aria-label="Household role" value={householdRole(person, society.relations)}
-                onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; }, true)}>
-                <option value="adult">Adult</option>
-                <option value="child">Child</option>
-              </select>
-            </Row>
-          )}
-          {isSimulation(society) && (
-            <Row label="Body" htmlFor="agent-body-look" hint="How this agent looks in the world. Looks only: it moves and acts the same.">
-              <span className="insp-body-look">
-                {person.bodyLook && <ModelPortrait art={{ kind: "look", look: person.bodyLook }} />}
-                <BodyLookPicker id="agent-body-look" value={person.bodyLook}
-                  onChange={(look) => editAgent(person.id, (p) => { if (look) p.bodyLook = look; else delete p.bodyLook; }, true)} />
-              </span>
-            </Row>
-          )}
-        </Card>
-        <PortraitPicker person={person} />
+        <IdentityCard society={society} person={person} />
+        <PortraitPicker society={society} person={person} />
       </Section>
-      <Section title="Personality"><Traits person={person} /></Section>
-      <Section title="Purpose">
+      {isSimulation(society) && <Section title="Home and work"><Whereabouts society={society} person={person} /></Section>}
+      <Section title="Personality"><TraitsEditor person={person} /></Section>
+      <Section title="Background">
         <Card className="insp-docs">
-          <DocRow title="Current goal" preview={person.goal} missing="No goal" hint="What this agent is working toward now."
-            onEdit={() => prose(person, "goal", "Current goal", "Written into the agent's AGENTS.md under Goal.")} />
-          <DocRow title="Storyline" preview={person.story} missing="No storyline" hint="Background and perspective."
-            onEdit={() => prose(person, "story", "Storyline", "Written into the agent's AGENTS.md under Story.")} />
-          <DocRow title="Operating instructions" preview={person.instructions} missing="No instructions" hint="Standing instructions for this agent."
-            onEdit={() => prose(person, "instructions", "Operating instructions", "Written into the agent's AGENTS.md under Instructions.")} />
+          <DocRow title="Story" preview={person.story} missing="No story yet" hint="Their background and how they see things."
+            onEdit={() => openPersonProse(person, "story", "Story", "Their background and how they see things. They read it before they act.")} />
+          <DocRow title="Appearance" preview={person.appearance?.description ?? ""} missing="Not described" hint="How they look and dress, in plain words."
+            onEdit={() => openAppearanceDescription(person)} />
+          <DocRow title="Standing instructions" preview={person.instructions} missing="No instructions" hint="What they always do or avoid."
+            onEdit={() => openPersonProse(person, "instructions", "Standing instructions", "What they always do or avoid. They read it before they act.")} />
         </Card>
       </Section>
       <Section title="Places and groups"><Memberships society={society} person={person} /></Section>
-    </TabFrame>
+    </PanelBody>
   );
 }

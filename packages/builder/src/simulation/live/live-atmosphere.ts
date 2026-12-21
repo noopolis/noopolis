@@ -4,7 +4,7 @@ import type { LiveDaylight, LiveFrame, LiveWeather } from "./live-types.ts";
 const wrap = (value: number, period: number): number => ((value % period) + period) % period;
 const blend = (a: number, b: number, amount: number): number => a + (b - a) * amount;
 const blendedKeys = ["cloud", "rain", "wet", "sun", "wind"] as const;
-const optionalKeys = ["fog", "gust", "cover", "deck", "humidity", "temperature", "precip", "drizzle"] as const;
+const optionalKeys = ["fog", "gust", "cover", "deck", "humidity", "temperature", "precip", "drizzle", "ceiling", "visibility", "haze"] as const;
 
 type Atmosphere = Pick<LiveFrame, "weather" | "daylight" | "simTime">;
 

@@ -39,3 +39,9 @@ test("the robot portrait uses the same identity after profile edits and across g
     assert.deepEqual(portraitOfPerson(member), portraitOfPerson(ada));
   }
 });
+
+test("an id's hardware is worked out once and handed back as the same parts", () => {
+  const first = robotHardware("crowd-walker.7"), again = robotHardware("crowd-walker.7");
+  assert.equal(again, first);
+  assert.deepEqual(robotHardware("crowd-walker.8") === first, false);
+});

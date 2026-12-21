@@ -103,7 +103,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.locator("#dialog").screenshot({ path: shot("providers-webllm-1280.png") });
 
   // A blocked endpoint explains CORS; the open one lists its models.
-  await page.getByRole("tab", { name: "Local and custom" }).click();
+  await page.getByRole("tab", { name: "Custom / Endpoint" }).click();
   await page.getByRole("button", { name: "Connect" }).click();
   await page.locator("[data-endpoint-error='cors']", { hasText: "OLLAMA_ORIGINS=\"*\" ollama serve" }).waitFor();
   await page.locator("#dialog").screenshot({ path: shot("providers-cors-1280.png") });
@@ -137,8 +137,8 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Find a place" }).click();
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
-  await page.getByRole("tab", { name: "LLM agent" }).click();
+  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
+  await page.getByRole("tab", { name: "AI model" }).click();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   const options = await picker.locator("option").allInnerTexts();
   assert.deepEqual(options, ["No model", "mock-chat · Mock", "claude-haiku-4-5 · Anthropic"]);
@@ -149,10 +149,11 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Find a place" }).click();
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
+  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   // The mind wakes on its own while the session plays: there is no run to start.
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
+  await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
   const now = page.locator("#inspector [data-mind-now]");
   await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
     throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator(".live-dock").getAttribute("data-mind-note"));

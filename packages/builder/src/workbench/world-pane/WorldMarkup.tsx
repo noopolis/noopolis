@@ -5,17 +5,10 @@ import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
-import { count } from "../../ui/index.ts";
-import { Action, CanvasIcon } from "../../ui/components.ts";
+import { count } from "@noopolis/ui";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins, streetOnMap } from "../../worlds/contract/index.ts";
-
-const editSections = [
-  ["population", "Population"],
-  ["transit", "Transit"],
-  ["places", "Places"],
-  ["routines", "Routines"],
-] as const;
 
 const placeBuildings = [
   ["house", "House"],
@@ -31,12 +24,14 @@ const placeBuildings = [
 // The HUD holds the group breadcrumb, the title card, follow chip, mode switch, toolbox, and the floor footer.
 // The map dock at the bottom left holds the minimap with fit, zoom and camera mode along its top and the map credit
 // along its bottom, then the map layers; the gesture hint sits alone at the bottom center.
-export function OrbitView({ card, actions, worldMode = "live" }: {
+export function OrbitView({ card, actions, path, worldMode = "live" }: {
   card: React.ReactNode;
   actions?: React.ReactNode;
+  path?: React.ReactNode;
   worldMode?: "live" | "edit";
 }): React.JSX.Element {
-  return <div className="orbit-pane"><div className="world-hud" data-world-mode={worldMode}><nav className="orbit-path" aria-label="Group path" hidden />{card}
+  return <div className="orbit-pane"><div className="world-hud" data-world-mode={worldMode}>
+    <nav className="orbit-path" aria-label="Group path" hidden={!path}>{path}</nav>{card}
     {actions}
     <div className="world-hud-footer" /></div>
     <div className="orbit-space" tabIndex={0} role="group" aria-label="3D hierarchy. Choose Pan or Orbit. Scroll to explore.">
@@ -55,8 +50,12 @@ export function OrbitView({ card, actions, worldMode = "live" }: {
         </div>
       </div></div>
       <div className="view-layers" role="group" aria-label="Show on the map" />
+      {/* V33 names the map's source over the minimap; the full credit (every source and licence) opens with the controls. */}
+      <a className="v33-osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
     </div>
-    <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div>;
+    <span className="gesture-hint"><span data-camera-drag="">Drag to pan</span><i /><span className="hint-mouse">Scroll to zoom</span>
+      <span className="hint-touch">Pinch to zoom</span><i className="hint-rest" /><span className="hint-mouse hint-rest" data-camera-hint="">⌘ / Alt + drag to orbit</span>
+      <span className="hint-touch">Twist to rotate</span></span></div>;
 }
 
 export interface WorldMarkupProps {
@@ -73,22 +72,42 @@ export interface WorldMarkupProps {
 const kpiLabels = ["Travelling", "In place", "Vehicles"];
 const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
   <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
-  {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding · – groups</p>}
-  <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
-    <button type="button" className="world-kpis-expand hud-chip" disabled tabIndex={-1}>Trends</button></div></div>;
+  {hasCrowd && <p className="world-kpis-crowd">– in the crowd</p>}
+  <div className="world-kpis-foot"><span>Just started</span>
+    <button type="button" className="world-kpis-expand ds-chip is-button" disabled tabIndex={-1}>Trends</button></div></div>;
 
 // The street engine's toolbox search before the engine arrives, where the engine puts it.
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
   <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
 
+// Under Add, once a society has a home and nobody has work yet: a workplace for them.
+function NextAddition({ society: s }: { society: Society }): React.JSX.Element | null {
+  const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
+  const home = groups.find((team) => team.groupType === "Household");
+  if (!(s.projectType === "society" || !s.projectType) || !home || groups.some((team) => team.groupType !== "Household")) return null;
+  return <div className="next-addition"><p><b>Next</b> Add a workplace, a shop, office or cafe where people spend their day.</p>
+    <Action action="new-team" data-target="type/Organization" label="Add a workplace" icon="plus" className="button quiet" canvas /></div>;
+}
+
 export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBuilderOpen, stage }: WorldMarkupProps): React.JSX.Element {
-  const focus = entity(s, focusId) || s;
+  // Stories open inside a place. Reserve the breadcrumb with its own labels so wrapping matches
+  // the street view, which replaces these stand-ins with the working trail when it mounts.
+  const place = s.worldFocus && s.teams.find((team) => team.id === s.worldFocus?.place);
+  const district = place && s.districts?.find((item) => item.id === (place.cityDistrict ?? place.parentId));
+  const area = district ?? (s.districts?.length === 1 ? s.districts[0] : undefined);
+  const path = place && <>
+    <button type="button" disabled data-pending-hud="path">{s.name}</button><CanvasIcon name="right" />
+    {area && <><button type="button" disabled>{area.name}</button><CanvasIcon name="right" /></>}
+    <span aria-current="page">{place.name}</span>
+  </>;
+  const focus = place || entity(s, focusId) || s;
   const live = !previewTitle && hasSession(s);
-  const card = <header className="map-title world-card">
-    {previewTitle && <><button type="button" className="skin-preview-back" data-action="close-preview" aria-label="Back to Library">
-      <CanvasIcon name="left" /><span>Library</span></button><strong className="skin-preview-title">{previewTitle}</strong></>}
+  const card = <header className="map-title world-card" data-expects-crowd={s.population || s.populationSettings ? true : undefined}>
     <div className="title-line">
       <h1 className="canvas-heading">{focus.name}</h1>
+      {/* The open place's chat window (WorldPane.tsx names the place and keeps it pressed while open). */}
+      {!previewTitle && <button type="button" className="icon-btn world-hud-chat-btn" data-action="chat" aria-pressed="false" hidden>
+        <CanvasIcon name="chat" /><span>Chat</span></button>}
       {!previewTitle && (
         <button
           type="button"
@@ -100,9 +119,20 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
           <CanvasIcon name="settings" />
         </button>
       )}
+      {!previewTitle && (
+        <button
+          type="button"
+          className="icon-btn v33-hud-expand"
+          aria-expanded="false"
+          aria-label="Toggle world overview details"
+          title="World overview and edit tools"
+        >
+          <CanvasIcon name="down" />
+        </button>
+      )}
     </div>
     <p>{[count(s.people.length, "agent"), count(s.teams.length, "group")].join(" · ")}</p>
-    {live && <PendingKpis hasCrowd={Boolean(s.population || s.populationSettings) || streetOnMap(s)} />}</header>;
+    {live && <PendingKpis hasCrowd={Boolean(s.population || s.populationSettings) || (s.people.length > 0 && streetOnMap(s))} />}</header>;
   const actions = !previewTitle ? <div className="world-hud-actions">
     <div className="world-hud-mode-switch" role="group" aria-label="World mode">
       <button
@@ -131,19 +161,6 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
         <span className="world-hud-paused-dot" aria-hidden="true" />
         <span>Simulation paused</span>
       </div>
-      <div className="world-hud-edit-tabs" role="group" aria-label="Edit world sections">
-        {editSections.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="world-hud-edit-tab"
-            data-wb-section={id}
-            aria-pressed={id === "population"}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       {skins.resolve(s).engine === "street" && (
         <div className="world-hud-place-section" aria-label="Place building">
           <span className="world-hud-place-label">Place building</span>
@@ -164,16 +181,15 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
     </div>
   </div> : null;
   return <>
-    {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}>
-      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add node" icon="plus" className="button coral-action" canvas /></div>}
+      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add" icon="plus" className="button coral-action" canvas />
+        <NextAddition society={s} /></div>}
       <OrbitView
+        path={path}
         card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}
         actions={actions}
         worldMode={worldBuilderOpen ? "edit" : "live"}
-      />
-      {!previewTitle && !s.teams.length && !s.people.length && <div className="empty-canvas"><h2>Build your society</h2>
-        <Action action="shelf" label="Place your first group" icon="plus" className="button outline" canvas /></div>}</div>
+      /></div>
   </>;
 }
 

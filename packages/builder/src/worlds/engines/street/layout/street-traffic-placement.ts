@@ -3,6 +3,7 @@
 // draws unrecorded cohort drivers strictly from `flows.byProfile`, emits real parked vehicles only
 // when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
 import { ROAD_Y } from "./city-map-levels.ts";
+import { metres, roadVehicleSize } from "../../../shared/layout/index.ts";
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
 import {
@@ -36,6 +37,8 @@ export interface RoadTrafficSnapshot {
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
   readonly seed?: string | undefined;
+  /** The clock's seconds per tick, which the flow vehicles' braking and launching are timed in. */
+  readonly tickSeconds?: number | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -75,9 +78,7 @@ const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
 
 /** Nominal world length of a drawn road vehicle at unit scale. */
 export function roadVehicleLength(mode: string | undefined, scale = 1): number {
-  if (mode === "van") return 2.86 * scale;
-  if (mode === "taxi") return 2.38 * scale;
-  return 2.34 * scale;
+  return metres(roadVehicleSize(mode).length) * scale;
 }
 
 /**
@@ -357,7 +358,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const flows = visibleFlowVehicles(
     view.routes, view.totalRouteLength, view.signals, view.driveSide,
     snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
-    acceptFlow,
+    acceptFlow, snapshot.tickSeconds,
   );
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];

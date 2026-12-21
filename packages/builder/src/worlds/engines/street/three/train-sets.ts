@@ -29,9 +29,13 @@ export interface TrainLivery {
 }
 
 export interface TrainSet {
-  model: TrainModel;
+  // The fleet's id: a skin's train model, or an urban fleet (transit-sets.ts).
+  model: string;
   name: string;
+  // Cars in one unit, and the units coupled into one train, each with its own two cabs (an S-Bahn Vollzug is two
+  // Halbzuege, cab to cab in the middle).
   cars: number;
+  units?: number;
   // Lengths of the driving cars and of the cars between them.
   cab: number;
   middle: number;
@@ -60,8 +64,14 @@ export interface TrainSet {
   pivot: number;
   wheelbase: number;
   wheel: number;
-  // The cars carrying a pantograph, counted from the leading cab.
+  // The cars carrying a pantograph, counted from the leading cab, and the contact wire's height over the rails when it
+  // is not the railway's (CONTACT_WIRE): a tram's street wire hangs lower.
   pantographs: readonly number[];
+  contact?: number;
+  // Each car's one door per side stands at its middle (a low-floor tram's modules) instead of `doorInset` from its end.
+  centreDoors?: boolean;
+  // The door leaves are drawn apart, to slide open at a stop (transit-sets.ts); the car itself shows the doorway.
+  leaves?: boolean;
   livery: TrainLivery;
 }
 
@@ -180,10 +190,10 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     livery: { body: "#eef0f2", skirt: "#33373a", roof: "#8d949c", glass: "#1a1d21", door: "#c8102e", band: "#1b1f24",
       foot: "#00aa91", mask: "#1b1f24", nose: "#eef0f2", brow: "#6ec4e8" },
   },
-  // S-Bahn Berlin BR 481/482 Halbzug: 73.6 m in four cars, 3.00 m wide, 3.59 m tall, ochre upper body, ruby-red lower
-  // band, dark charcoal cab mask and third-rail pickup (no pantographs).
+  // S-Bahn Berlin BR 481/482 Vollzug: two four-car Halbzuege, 147.2 m in eight cars, 3.00 m wide, 3.59 m tall, ochre
+  // upper body, ruby-red lower band, dark charcoal cab mask and third-rail pickup (no pantographs).
   "sbahn-br481": {
-    model: "sbahn-br481", name: "S-Bahn Berlin BR 481", cars: 4, cab: 18.4, middle: 18.4, width: 3.0, height: 3.59,
+    model: "sbahn-br481", name: "S-Bahn Berlin BR 481", cars: 4, units: 2, cab: 18.4, middle: 18.4, width: 3.0, height: 3.59,
     underside: .46, floor: 1.0, rows: [[1.52, 2.58]], pitch: 1.85, pillar: .22,
     doors: 2, doorInset: 3.2, doorWidth: 1.3, doorHeight: 1.95, nose: 1.4, form: "blunt", articulated: false, pivot: 2.4, wheelbase: 2.1, wheel: .41,
     pantographs: [],
@@ -263,7 +273,12 @@ export const CONTACT_WIRE = 5.5;
 export const LOADING_GAUGE = { height: 4.7, width: 3.45 } as const;
 
 /** A car's length over the couplers: the driving cars at the ends, the rest between. */
-export const carLength = (set: TrainSet, index: number): number => index === 0 || index === set.cars - 1 ? set.cab : set.middle;
+export const carLength = (set: TrainSet, index: number): number => {
+  const inUnit = index % set.cars;
+  return inUnit === 0 || inUnit === set.cars - 1 ? set.cab : set.middle;
+};
+/** Every car of the train, over all its coupled units. */
+export const carCount = (set: TrainSet): number => set.cars * (set.units ?? 1);
 
 /** A set's whole length over the couplers. */
-export const setLength = (set: TrainSet): number => 2 * set.cab + (set.cars - 2) * set.middle;
+export const setLength = (set: TrainSet): number => (set.units ?? 1) * (2 * set.cab + (set.cars - 2) * set.middle);

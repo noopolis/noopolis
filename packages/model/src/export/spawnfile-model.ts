@@ -1,4 +1,5 @@
 // The normalized design a Spawnfile export walks: teams with their members, children and relations.
+import type { GroupMeeting } from "../project/group-meeting-schema.ts";
 import type { Connection, GitResource, MemoryBinding, Network, Person, Relation, Trip } from "../project/schema.ts";
 
 export interface ExportRelation { id: string; from: string; to: string; type: string; note: string; strength?: number | undefined }
@@ -11,6 +12,7 @@ export interface ExportTeam {
   description: string;
   summary: string;
   dynamics: string;
+  meets?: GroupMeeting | undefined;
   prompt?: string | undefined;
   networks?: Network[] | undefined;
   memory?: MemoryBinding[] | undefined;
@@ -27,7 +29,7 @@ export type ExportPerson = Person & {
   toolNotes: string;
   relations: ExportRelation[];
 };
-export type ExportRoot = Omit<ExportTeam, "parentId" | "mode" | "leadId" | "summary" | "dynamics">;
+export type ExportRoot = Omit<ExportTeam, "parentId" | "mode" | "leadId" | "summary" | "dynamics" | "meets">;
 export interface ExportModel {
   root: ExportRoot;
   teams: Map<string, ExportTeam>;

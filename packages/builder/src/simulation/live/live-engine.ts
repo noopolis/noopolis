@@ -1,5 +1,7 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import { enginePayload, loadEnginePayload, type EnginePayload } from "#engine-payload";
+import { importSource } from "./module-script.ts";
+import { RIDE_EVENTS } from "./live-stop-flows.ts";
 import type { SessionInput } from "./live-types.ts";
 
 // In Node the payload is here at once. In the browser it is a lazy chunk: loadEngine() fetches it, and the
@@ -36,6 +38,8 @@ async function unpacked(base64: string): Promise<string> {
   return new Response(packed.body.pipeThrough(new DecompressionStream("gzip"))).text();
 }
 export const engineModule = (): string => engineSource() + payload().moduleFooter;
+/** The loaded engine as a module of its own, on this page or worker (a page opened from a file included). */
+export const importEngine = async <T>(): Promise<T> => await importSource(engineModule()) as T;
 
 const SEEK_WORKER_SHIM = `\n;(() => {
   if (self.__noopolisSeek === "v2") return;
@@ -108,27 +112,53 @@ const SEEK_WORKER_SHIM = `\n;(() => {
 })();\n`;
 
 // Sends each settled frame on to a session recording too, once the page hands the worker a port ({ type:
-// "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing.
-const RECORD_WORKER_SHIM = `\n;(() => {
+// "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing. The recording
+// keeps every event; the page's frames and jump progress leave out the riders' (RIDE_EVENTS), which only the worker
+// reads: a jump's progress held tens of megabytes of them, decoded on the page's main thread.
+export const RECORD_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
-  let record = null;
+  let record = null, at = -1, coarse = null, edits = [];
+  let lastFrame = null;
+  const rides = new Set(${JSON.stringify(RIDE_EVENTS)});
+  const forPage = (message) => message?.events?.some((e) => rides.has(e.kind))
+    ? { ...message, events: message.events.filter((e) => !rides.has(e.kind)) } : message;
   self.onmessage = (event) => {
     const data = event && event.data;
-    if (data && data.type === "record-to") { record = data.port; return; }
+    if (data && data.type === "record-to") {
+      record?.close();
+      record = data.port;
+      if (lastFrame && !data.resume) record.postMessage({ type: "add", tick: lastFrame });
+      return;
+    }
+    if (data?.type === "act") edits.push({ at, acts: data.acts });
+    if (data?.type === "seek" && data.fidelity === "coarse") coarse = data.restart ? 0 : at;
+    if (data?.type === "open" || data?.type === "restart" || data?.type === "loop") {
+      lastFrame = null; edits = []; at = -1; coarse = null;
+    }
     return orig.call(self, event);
   };
   self.postMessage = (message, transfer) => {
-    post(message, transfer);
-    if (!record || !message || message.type !== "frame") return;
+    if (message?.type !== "frame") {
+      if (message?.type === "seek-progress") at = message.tick;
+      return post(forPage(message), transfer);
+    }
+    at = message.frame.tick;
+    if (coarse !== null) { edits.push({ at: coarse, until: at }); coarse = null; }
+    const page = forPage(message);
+    post(edits.length ? { ...page, continuation: edits } : page, transfer);
+    edits = [];
     const { frame, simTime, localMinute, events, messages, actResults } = message;
-    record.postMessage({ type: "add", tick: { frame, simTime, localMinute, events, messages, actResults } });
+    lastFrame = { frame, simTime, localMinute, events, messages, actResults };
+    if (record) record.postMessage({ type: "add", tick: lastFrame });
   };
 })();\n`;
 
+/** The world worker's whole script: the engine, then its seek and recording shims. */
+export const worldWorkerSource = (): string => engineSource() + SEEK_WORKER_SHIM + RECORD_WORKER_SHIM;
 export function openWorldWorker(): Worker {
-  const url = URL.createObjectURL(new Blob([engineSource(), SEEK_WORKER_SHIM, RECORD_WORKER_SHIM], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([worldWorkerSource()], { type: "text/javascript" }));
   try { return new Worker(url, { name: "Noopolis world" }); }
   finally { URL.revokeObjectURL(url); }
 }

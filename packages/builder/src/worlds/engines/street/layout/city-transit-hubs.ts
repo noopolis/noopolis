@@ -4,7 +4,7 @@ import type { Society, TransitLineSpec } from "@noopolis/model";
 import { areaRing } from "./city-map-area.ts";
 import { mapAreaCropKey } from "./city-map-crop.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
-import { cityById, cityOfProject } from "./city-registry.ts";
+import { cityById, cityIds, cityOfProject } from "./city-registry.ts";
 import { clipTransitToArea } from "./city-transit-crop.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import type { DecodedTransitEntrance, DecodedTransitLine, DecodedTransitStop, DecodedUndergroundStation } from "./city-transit-format.ts";
@@ -26,6 +26,7 @@ export interface ResolvedTransitLine extends DecodedTransitLine {
 
 export interface ResolvedTransitNetwork {
   cityId: string;
+  skippedLines?: boolean;
   lines: ResolvedTransitLine[];
   hubs: TransitHub[];
   entrances?: DecodedTransitEntrance[] | undefined;
@@ -57,9 +58,11 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   const city = cityOfProject(project);
   if (!city) return undefined;
   const baked = cityTransit(city.id);
-  if (!baked?.lines.length) return undefined;
+  if (!baked) return city.definition.transport.lines?.length
+    ? { cityId: city.id, lines: [], hubs: [], skippedLines: true }
+    : undefined;
   const cropKey = mapAreaCropKey(project.mapArea);
-  const cacheKey = city.id + ":" + cropKey + ":" + declared.map((line) => line.id).join(",");
+  const cacheKey = city.id + ":" + cropKey + ":" + JSON.stringify(declared);
   const cached = resolvedCache.get(project);
   if (cached && cached.key === cacheKey && cached.baked === baked) return cached.result;
 
@@ -86,11 +89,23 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   }
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
-  const active = matched.length ? matched : baked.lines;
+  const hostLines = city.definition.transport.lines ?? [];
+  const usesHostLines = declared.every(spec => hostLines.some(line => line.id === spec.id && line.mode === spec.mode));
+  const relocated = !usesHostLines && cityIds().some(id => id !== city.id && declared.every(spec =>
+    cityById(id).definition.transport.lines?.some(other => other.id === spec.id && other.mode === spec.mode)));
+  const selected = relocated ? baked.lines : matched;
+  const ids = new Set<string>();
+  const active = selected.filter(line => {
+    if (ids.has(line.id) || !line.headway || ![line.speedKmh, line.dwellSeconds, line.headway.peak, line.capacity]
+      .every(value => Number.isFinite(value) && value > 0) || !Number.isInteger(line.capacity)) return false;
+    ids.add(line.id);
+    return true;
+  });
   const scoped = cropKey && project.mapArea
     ? clipTransitToArea(active, baked.entrances, areaRing(city, project.mapArea), baked.stations)
     : { lines: active, entrances: baked.entrances, stations: baked.stations };
   const result = groupStationHubs(city.id, scoped.lines, scoped.entrances, scoped.stations);
+  if (active.length < (relocated ? hostLines : declared).length) result.skippedLines = true;
   resolvedCache.set(project, { key: cacheKey, baked, result });
   return result;
 }
@@ -370,25 +385,4 @@ export function buildCourse(points: readonly Point2[], y: number | ((point: Poin
   rows[0]![0] = 0;
   rows[rows.length - 1]![0] = 1;
   return rows;
-}
-
-/** Stitches consecutive stop paths so every stop end pose matches the next stop start pose. */
-export function stitchCircuitPaths(paths: readonly number[][][]): void {
-  for (let i = 0; i < paths.length; i++) {
-    const cur = paths[i]!;
-    const next = paths[(i + 1) % paths.length]![0]!;
-    const last = cur.at(-1)!;
-    const headingDelta = Math.cos((last[4] ?? 0) - (next[4] ?? 0));
-    if (headingDelta < 0.9999 && cur.length >= 2) {
-      const prevProg = cur[cur.length - 2]![0]!;
-      const holdProg = prevProg < 0.99 ? 0.99 : round6((prevProg + 1) / 2);
-      if (holdProg > prevProg && holdProg < 1) {
-        cur.splice(cur.length - 1, 0, [holdProg, last[1]!, last[2]!, last[3]!, last[4]!]);
-      }
-    }
-    last[1] = next[1]!;
-    last[2] = next[2]!;
-    last[3] = next[3]!;
-    last[4] = next[4]!;
-  }
 }

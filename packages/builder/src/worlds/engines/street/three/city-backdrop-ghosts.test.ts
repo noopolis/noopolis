@@ -36,3 +36,17 @@ test("backdrop ghosts work a building's hull out once however many rooms the ope
   assert.ok(few > 4, `buildings in reach have their hulls worked out (${few})`);
   assert.ok(many < few * 1.5, `ten times the rooms cost far less than ten times the hulls (${few} then ${many})`);
 });
+
+test("a followed body clears the street tree whose crown stands between it and the camera, and only that one", () => {
+  const map = cityMap("amsterdam");
+  const backdrop = cityBackdrop(map, new Set());
+  while (backdrop.tiles.prepare?.() === false);
+  const i = Math.floor(map.trees.length / 2), [x, z] = map.trees[i]!;
+  const agent: [number, number, number] = [x, GROUND_Y + 0.5, z];
+  const camera = sceneCamera(map.bounds, 40, { yaw: 0.78, tilt: 0.95, zoom: 6, orbitPan: { x: 0, y: 0 } }, 1280, 800, false, agent);
+  const ghosts = backdrop.ghosts!({ ring: [], floor: GROUND_Y, agent }, camera, []);
+  assert.ok(ghosts.includes(-(i + 1)), "the tree over a tram it follows is drawn faint");
+  const far = map.trees.findIndex(([tx, tz]) => Math.hypot(tx - x, tz - z) > 40);
+  assert.ok(far >= 0 && !ghosts.includes(-(far + 1)), "a tree away from it stays as it is");
+  assert.equal(backdrop.ghosts!({ ring: [], floor: GROUND_Y }, camera, []).some(g => g < 0), false, "with nothing followed no tree clears");
+});

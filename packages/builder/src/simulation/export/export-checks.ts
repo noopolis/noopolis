@@ -1,16 +1,19 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import { checkPayload, loadCheckPayload, type CheckPayload } from "#check-payload";
+import type { Society } from "@noopolis/model";
 import { engineModule, engineLicense, engineVersions, loadEngine } from "../live/index.ts";
+import { loadStreetData } from "../../worlds/contract/index.ts";
 
-// In Node the payload is here at once; in the browser loadExportTools() fetches it with the engines first.
+// In Node the payload is here at once; in the browser loadExportTools(project) fetches it with the engines first.
 const checks = (): CheckPayload => {
   const loaded = checkPayload();
   if (!loaded) throw Error("The export checks have not loaded yet.");
   return loaded;
 };
-/** Resolves once everything an export writes is here (the checks and the simulation engines). */
-export async function loadExportTools(): Promise<void> {
-  await Promise.all([loadCheckPayload(), loadEngine()]);
+/** Resolves once everything an export of `project` writes is here: the checks, the simulation engines and its city's
+ *  map. Without the map a browser export would lay out the preview session without road traffic, unlike Node's. */
+export async function loadExportTools(project: Society): Promise<void> {
+  await Promise.all([loadCheckPayload(), loadEngine(), loadStreetData(project)]);
 }
 
 const inflate = (base64: string): string => strFromU8(gunzipSync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))));

@@ -27,7 +27,15 @@ export interface BuildRoutineCalendarOptions {
   baseDateIso?: string | undefined;
 }
 
+/** Whether `place` is `outer` or a group inside it: a team's room is part of the company's building. */
+function within(society: Society, place: string | undefined, outer: string | undefined): boolean {
+  const byId = new Map(society.teams.map((team) => [team.id, team.parentId]));
+  for (let at = place, hops = 0; at && hops < 64; at = byId.get(at) ?? undefined, hops++) if (at === outer) return true;
+  return false;
+}
+
 function buildLiveComparison(
+  society: Society,
   today: RoutineDaySchedule,
   session: RoutineSessionSnapshot | null,
   sources: ExtractedRoutineSources,
@@ -81,7 +89,7 @@ function buildLiveComparison(
     };
   }
   const lateHere = today.incidents.find((i) => i.incident === "late" && (!here || i.placeId === here.placeId));
-  const matchesPlan = Boolean(planned && here && (planned.placeId === here.placeId || (planned.kind === "sleep" && here.isHome) || (planned.kind === "home" && here.isHome)));
+  const matchesPlan = Boolean(planned && here && (within(society, here.placeId, planned.placeId) || (planned.kind === "sleep" && here.isHome) || (planned.kind === "home" && here.isHome)));
   const status = lateHere && matchesPlan ? "late" : matchesPlan ? "on-plan" : "off-plan";
   const statusLabel = lateHere && matchesPlan
     ? `Late${lateHere.minutesLate ? ` (+${lateHere.minutesLate}m)` : ""}`
@@ -165,7 +173,7 @@ export function buildRoutineCalendar(
   };
 
   const today = dayFor(currentDayIndex);
-  const comparison = buildLiveComparison(today, session, sources, currentMinute, currentDayIndex);
+  const comparison = buildLiveComparison(society, today, session, sources, currentMinute, currentDayIndex);
   const allRecorded = session ? Array.from({ length: currentDayIndex + 1 }, (_, d) => sessionEventsForDay(sources, session, d, sources.trips).events).flat() : [];
   const specialEvents = [...sources.specialEvents, ...allRecorded];
   const mode: "calendar" | "goals-only" = !sources.hasRoutine && (sources.personKind === "crowd" || sources.goalItems.length > 0) ? "goals-only" : "calendar";

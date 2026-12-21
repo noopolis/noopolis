@@ -1,0 +1,35 @@
+/* The tour film (city-film.ts): a dip through the canvas colour between shots, the title card while the clock jumps
+   to the story, and the family's group chat at the top right, clear of the story card and the dock. Only opacity and
+   transform animate, so nothing here lays the page out again while the world draws. */
+.orbit-pane .city-film-veil {
+  position: absolute; inset: 0; z-index: 7; pointer-events: none; background: var(--surface-base);
+  opacity: 0; transition: opacity 300ms ease; will-change: opacity;
+}
+.orbit-pane .city-film-veil[data-state="in"] { opacity: 1; }
+.orbit-pane .city-film-title {
+  position: absolute; z-index: 8; top: 42%; left: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  color: var(--ink-strong); font: var(--weight-strong) var(--text-display) / 1.2 var(--sans, sans-serif); letter-spacing: .02em;
+  opacity: 0; transition: opacity 600ms ease;
+}
+.orbit-pane .city-film-title[data-state="in"] { opacity: 1; }
+.city-film-title-note { margin-top: var(--space-2); color: var(--ink-dim); font: var(--weight-regular) var(--text-sm) / 1.4 var(--sans, sans-serif); text-align: center; }
+.orbit-pane .city-film-chat {
+  position: absolute; z-index: 8; top: 16px; right: 16px; display: grid; gap: var(--space-2); width: min(300px, calc(100% - 32px));
+  padding: var(--space-3); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg);
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 12px 32px var(--shadow-lg);
+  color: var(--ink-strong); font: var(--weight-regular) var(--text-sm) / 1.4 var(--sans, sans-serif);
+}
+.city-film-chat-title { font: var(--weight-strong) var(--text-md) / 1.3 var(--sans, sans-serif); }
+.city-film-chat-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.city-film-chat-status { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); }
+.tour-message {
+  display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-raised);
+  animation: city-story-in 400ms ease both;
+}
+.tour-message-from { color: var(--ink-dim); font: var(--weight-strong) var(--text-sm) / 1.2 var(--sans, sans-serif); }
+.tour-message-source { color: var(--ink-dim); font-size: var(--text-sm); }
+.tour-message-source:empty { display: none; }
+.tour-message-typing { color: var(--ink-dim); font-style: italic; }
+.tour-message-typing::after { content: "…"; }
+.city-film-chat[hidden], .city-film-veil[hidden], .city-film-title[hidden], .city-film-chat-status[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .tour-message { animation: none; } .orbit-pane .city-film-veil, .orbit-pane .city-film-title { transition: none; } }

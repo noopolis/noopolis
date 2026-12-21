@@ -1,6 +1,6 @@
 // Unified heatmap overlay + 0.6s coarse-to-full crossfade renderer for the street world engine.
 // Draws Traffic ribbons, Transit lines & stops, and Activity density on one 2D canvas aligned 1:1 with SceneCamera.project().
-import { readTheme, trafficHeatmapTones } from "../../../../ui/index.ts";
+import { readTheme, trafficHeatmapTones } from "@noopolis/ui";
 import type { NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficFilter } from "../../../shared/view/index.ts";
@@ -206,7 +206,11 @@ export function createStreetTrafficHeatmap(
     const anyLayer = layers.traffic || layers.transit || layers.activity;
     const visible = alpha > 0.01 && anyLayer && !!lastCamera;
     overlayCanvas.hidden = !visible;
-    chrome.setLegendVisible(layers);
+    chrome.setLegendVisible({
+      traffic: Boolean(ui.showTraffic),
+      transit: Boolean(ui.showTransit),
+      activity: Boolean(ui.showActivity),
+    });
     syncLayersDataset(layers);
     if (!visible || !lastCamera) {
       chrome.hideHotspots();

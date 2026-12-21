@@ -120,7 +120,8 @@ async function seen(page: Page, want: string[]): Promise<string[]> {
   return logged();
 }
 
-async function select(page: Page, id: string): Promise<void> {
+// A group's tools sit in its "How they work" tab, an agent's in its Tools tab.
+async function select(page: Page, id: string, tab = "Look"): Promise<void> {
   await page.evaluate((target) => {
     const button = document.createElement("button");
     button.dataset["action"] = "select";
@@ -129,7 +130,13 @@ async function select(page: Page, id: string): Promise<void> {
     button.click();
     button.remove();
   }, id);
-  await page.locator("#inspector").getByRole("button", { name: "Tools", exact: true }).click();
+  const inspector = page.locator("#inspector");
+  const section = inspector.getByRole("tab", { name: tab, exact: true });
+  if (await section.isVisible()) await section.click();
+  else {
+    await inspector.getByRole("button", { name: "More inspector sections" }).click();
+    await page.getByRole("menuitem", { name: tab, exact: true }).click();
+  }
 }
 
 test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {
@@ -181,13 +188,13 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   const { page, close } = await open(society, "canvas");
   t.onTestFinished(close);
   await page.locator(".viewport").waitFor({ timeout: 90000 });
-  await select(page, cafeId);
+  await select(page, cafeId, "How they work");
   const panel = page.locator("section[aria-label='Bundles']");
   await panel.waitFor();
   assert.equal(await panel.locator(".bundle-card").count(), 4);
   await page.locator("#inspector").screenshot({ path: shot("bundles-panel.png") });
   await panel.getByLabel("Add a bundle").selectOption("machine");
-  await panel.getByRole("button", { name: "Add", exact: true }).click();
+  await panel.getByRole("button", { name: "Add bundle", exact: true }).click();
   await panel.locator(".bundle-card").nth(4).waitFor();
   const preview = page.locator("pre[aria-label='Wake preview']");
   await preview.scrollIntoViewIfNeeded();
@@ -202,9 +209,9 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   const dev = society.people.find((person) => person.name === "Dev");
   assert.ok(dev);
   await select(page, dev.id);
-  await page.locator("ul[aria-label='Starting items']").waitFor();
-  await page.getByLabel("Add an item").selectOption("phone");
-  await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add", exact: true }).click();
-  await page.locator("ul[aria-label='Networks this agent reaches']").filter({ hasText: "Anywhere, with the phone" }).waitFor();
+  await page.locator("section[aria-label='Starting items']").waitFor();
+  await page.locator("section[aria-label='Starting items']").getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("menuitem", { name: "phone" }).click();
+  await page.locator("section[aria-label='Networks']").filter({ hasText: "Anywhere, with the phone" }).waitFor();
   await page.locator("#inspector").screenshot({ path: shot("agent-items.png") });
 });

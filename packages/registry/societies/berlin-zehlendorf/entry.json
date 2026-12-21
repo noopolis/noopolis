@@ -15,6 +15,7 @@
   "layout": "layout/berlin-zehlendorf",
   "behavior": "behavior/modern-city",
   "population": "population/berlin-zehlendorf",
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "generator": "berlin-zehlendorf"
   }

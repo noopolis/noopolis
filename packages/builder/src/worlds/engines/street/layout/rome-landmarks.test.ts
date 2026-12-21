@@ -15,12 +15,13 @@ import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
+import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 193 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 16);
+  assert.equal(entries.length, 193);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -33,7 +34,8 @@ test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and no
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    assert.ok(Number.isFinite(top) && top > building.base + 2, `${areaId} top=${top} base=${building.base}`);
+    const minRise = building.use === "ruin" ? 0.5 : 2;
+    assert.ok(Number.isFinite(top) && top > building.base + minRise, `${areaId} top=${top} base=${building.base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);
@@ -55,7 +57,7 @@ test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and no
   }
 });
 
-test("Rome map carries Copernicus DEM relief across the seven hills and valleys with elevated building bases", () => {
+test("Rome map carries the Lazio DTM relief across the seven hills and valleys with elevated building bases", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   assert.equal(map.hasTerrain, true, "Rome map has terrain grid");
@@ -83,7 +85,7 @@ test("Rome map carries Copernicus DEM relief across the seven hills and valleys 
   assert.ok(elevated > map.buildings.length * 0.9, `expected > 90% of buildings with non-zero baseM, got ${elevated}/${map.buildings.length}`);
 });
 
-test("all 16 Roman households resolve to their exact domus or insula typology and interiors", () => {
+test("all 34 Roman households resolve to their exact domus or insula typology and interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const homes = map.buildings.filter((b) => b.use === "house" && !b.outline && !b.hidden);
@@ -100,7 +102,7 @@ test("all 16 Roman households resolve to their exact domus or insula typology an
   const project = romeSociety();
   const layout = cityMapLayout(project);
   const homeSites = layout.placed.filter((p) => p.site.place.kind === "house");
-  assert.equal(homeSites.length, 16);
+  assert.equal(homeSites.length, 34);
   const byId = new Map(homeSites.map((p) => [p.site.place.id, p]));
   for (const hh of romeHouseholds) {
     const placed = byId.get(hh.id);
@@ -174,4 +176,85 @@ test("opened Rome buildings have authentic Roman interiors with zero modern moni
     }
   }
   assert.ok(checkedBuildings >= 25, `expected at least 25 framed Rome buildings, checked ${checkedBuildings}`);
+});
+
+test("AD 320 Rome landmarks preserve attested material distinctions, living-era features and bounded geometry cost", () => {
+  const city = cityById("rome");
+  const map = cityMap("rome");
+  const drawByArea = (areaId: string) => {
+    const area = city.areas.find((a) => a.id === areaId && a.role === "landmark");
+    assert.ok(area, `missing area ${areaId}`);
+    const building = map.buildings.find((b) => b.name === area.name && mapLandmark(map, b));
+    assert.ok(building, `missing building ${areaId}`);
+    const builder = landmarkBuilders[city.definition.landmarks[areaId]!];
+    assert.ok(builder, `missing builder for ${areaId}`);
+    const mesh = citySolids();
+    builder.draw(mesh, map, building);
+    return mesh;
+  };
+  // CitySolids bakes directional face lighting (typically 0.65..1.0) into face.paint.css, so match scaled RGB channels.
+  const hasMaterial = (mesh: ReturnType<typeof citySolids>, hex: string): boolean => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    const tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;
+    for (const face of mesh.faces) {
+      const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(face.paint.css);
+      if (!m) continue;
+      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+      const k = tr > 0 ? r / tr : tg > 0 ? g / tg : tb > 0 ? b / tb : 1;
+      if (k >= 0.55 && k <= 1.05 && Math.abs(r - tr * k) <= 2 && Math.abs(g - tg * k) <= 2 && Math.abs(b - tb * k) <= 2) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Curia Julia: ashlar-scored stucco upper walls and patinated bronze doors (not bare brick ruins).
+  const curia = drawByArea("curia-julia");
+  assert.ok(hasMaterial(curia, ROME_STONES.stucco), "Curia Julia should use cream ashlar-scored stucco");
+  assert.ok(hasMaterial(curia, ROME_STONES.bronze), "Curia Julia should use patinated bronze doors");
+
+  // Basilica of Maxentius: stuccoed ashlar exterior, Constantinian red porphyry porch, gilded bronze nave roof.
+  const maxentius = drawByArea("basilica-maxentius");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.stucco), "Basilica of Maxentius should use stuccoed exterior");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.porphyry), "Basilica of Maxentius should have Constantinian porphyry porch");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.giltBronze), "Basilica of Maxentius should have gilded bronze nave roof");
+
+  // Temple of Saturn: grey Mons Claudianus granite front columns and pink Aswan granite flank columns.
+  const saturn = drawByArea("temple-saturn");
+  assert.ok(hasMaterial(saturn, ROME_STONES.greyGranite), "Temple of Saturn should have grey granite front shafts");
+  assert.ok(hasMaterial(saturn, ROME_STONES.pinkGranite), "Temple of Saturn should have pink granite flank shafts");
+
+  // Colosseum: deployed cream linen velarium awning and Pompeian red interior porticus soffit.
+  const colosseum = drawByArea("colosseum");
+  assert.ok(hasMaterial(colosseum, ROME_STONES.velarium), "Colosseum should depict deployed linen velarium awning");
+  assert.ok(hasMaterial(colosseum, ROME_STONES.pompeianRed), "Colosseum should include Pompeian red porticus plaster");
+
+  // Basilica Ulpia: giallo antico Forum porches and gilded bronze roof.
+  const ulpia = drawByArea("basilica-ulpia");
+  assert.ok(hasMaterial(ulpia, ROME_STONES.gialloAntico), "Basilica Ulpia should have giallo antico Forum porches");
+  assert.ok(hasMaterial(ulpia, ROME_STONES.giltBronze), "Basilica Ulpia should have gilded bronze roof");
+
+  // Septizodium: three-storey Severan nymphaeum facade (not a plain block) with polychrome orders, water basin and central statue.
+  const septizodium = drawByArea("septizodium");
+  assert.ok(septizodium.faces.length > 500, `Septizodium should draw full architectural facade, got ${septizodium.faces.length} faces`);
+  assert.ok(hasMaterial(septizodium, ROME_STONES.greyGranite), "Septizodium should have grey granite first-tier columns");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.gialloAntico), "Septizodium should have giallo antico second-tier columns");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.stucco), "Septizodium should have stuccoed Palatine backing wall");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.giltBronze), "Septizodium should have central imperial statue");
+  assert.ok(hasMaterial(septizodium, ROME_BRICK_LOOK.water), "Septizodium should include front nymphaeum water basin");
+
+  // Guard total vertex budget across all 76 Rome landmarks (core 18 + 58 Campus Martius) so render/load costs stay bounded.
+  const coreIds = new Set([
+    "colosseum", "circus-maximus", "curia-julia", "basilica-julia", "basilica-aemilia", "basilica-maxentius",
+    "temple-saturn", "temple-jupiter", "tabularium", "basilica-ulpia", "temple-mars-ultor", "temple-venus-roma",
+    "palatine-palace", "baths-of-trajan", "theatre-marcellus", "arcus-neroniani", "colossus", "septizodium",
+  ]);
+  let coreVerts = 0, totalVerts = 0;
+  for (const areaId of Object.keys(city.definition.landmarks)) {
+    const v = drawByArea(areaId).vertexCount;
+    totalVerts += v;
+    if (coreIds.has(areaId)) coreVerts += v;
+  }
+  assert.ok(coreVerts < 300_000, `Core Rome landmark vertex budget exceeded: ${coreVerts}`);
+  assert.ok(totalVerts < 1_100_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
 });

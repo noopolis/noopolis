@@ -1,17 +1,20 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3, MoonLight, SunLight } from "../layout/index.ts";
-import type { Steps } from "../../core/index.ts";
+import { prepareStreetTexture } from "../three/index.ts";
+import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
+import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
-  GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
+  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
-import { atmosphereOrder, trafficVisible } from "../layout/index.ts";
+import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
+import { cullBaseSpans, intersectSpans } from "./base-cull.ts";
+import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
@@ -21,6 +24,7 @@ export interface PaintInput {
   mesh: SceneMesh;
   overlay?: Overlay;
   focus?: BackdropFocus | null | undefined;
+  sections?: readonly BuildingSection[] | undefined;
   ghostSpans?: readonly Span[] | undefined;
   traffic?: readonly TrafficItem[];
   dots?: DotDraw | null | undefined;
@@ -29,38 +33,55 @@ export interface PaintInput {
   selected?: string | null | undefined;
   motion?: unknown;
   districts?: DistrictScene | null | undefined;
+  // Windows standing open this frame (the facade shader leaves their panes out).
+  openWindows?: OpenWindows | null | undefined;
+  // Figures of the scene mesh left out this frame: the glass of a home's window standing open.
+  shut?: ReadonlySet<string> | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
   paint(input: PaintInput): boolean;
+  surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
-  warm(): Promise<void> | void;
+  warm(hints?: WarmHints): Promise<void> | void;
   // First uses a small batch of warmed programs, drawing nothing; true once all are ready.
   use(): boolean;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
+  // Stages a large furnished floor across draws before its first visible frame.
+  prepareFloor(mesh: SceneMesh): boolean;
+  // Uploads the ancient material tile and/or far horizon buffers ahead of the first paint.
+  warmAncient?(): void;
+  uploadHorizon?(horizon: HorizonDraw): void;
   // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
   // while any are).
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
+  // People the last paint drew as their authored characters; none without WebGL.
+  characters(): number;
+  // What each body posed at home was drawn doing in the last paint, by body id.
+  posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
 }
 
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
-interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean }
+interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
+  acts: Map<string, PosedBody> }
+/** A body drawn doing something at home: the act, its height on screen in CSS pixels, its place in the scene and the
+ *  way it faces there (x, z). */
+export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
-interface Software { draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
+interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
-  limit: number, selected: string | null | undefined, motion: unknown) => BodyFrame = robotBodyFrame;
+  limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
 
-const vec3 = ([x = 0, y = 0, z = 0]: Point): Vec3 => [x, y, z];
 
 // Subtracts excluded vertex ranges (holes) from a list of visible spans.
 function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
@@ -89,17 +110,25 @@ function isMoonLight(value: unknown): value is MoonLight {
   return !!value && typeof value === "object" && "direction" in value && "visible" in value && "illuminated" in value;
 }
 
+function isSkyLight(value: unknown): value is SkyLight {
+  return !!value && typeof value === "object" && "key" in value && "setup" in value && "tones" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
   if (!Array.isArray(gain) || typeof glow !== "number") return neutral;
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
+  const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
     glow,
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
+    ...(day !== undefined ? { day } : {}),
+    ...(sky ? { sky } : {}),
   };
 }
 
@@ -109,12 +138,22 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"]; sky: Atmosphere["sky"] };
     clear(): void } =
     atmosphereOrder();
-  const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>();
+  const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
+  let posed: ReadonlyMap<string, PosedBody> = new Map();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
-    if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
+    if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
     return array;
+  };
+  // A skinned model's bones, baked once from its rest vertices.
+  const bones = (mesh: SceneMesh): Float32Array | undefined => {
+    const skin = mesh.skin;
+    if (!skin) return undefined;
+    if (skin.buffer) return skin.buffer;
+    let baked = skins.get(mesh);
+    if (!baked) skins.set(mesh, (baked = bakeBones(vertices(mesh), skin.rest, skin.measures, skin.bone)));
+    return baked;
   };
   const extent = (mesh: SceneMesh): number => {
     let size = extents.get(mesh);
@@ -129,49 +168,75 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     }
     return size;
   };
-  const instances = (items: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyInstance[] =>
-    (items ?? []).filter((item) => onScreen(item, camera)).map((item) => ({
-      shape: vertices(item.mesh), at: vec3(item.at), scale: item.scale, turn: [item.turn[0] ?? 1, item.turn[1] ?? 0], step: item.step,
-      ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: item.deformation ? vec3(item.deformation) : null,
-      ...(item.mesh.gait && { gait: item.mesh.gait }), ...(item.palette && { palette: item.palette }),
-    }));
+  // The bodies on screen as the renderer draws them, one plain object each: a crowd's look parts are thousands a frame.
+  const instances = (items: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyInstance[] => {
+    const out: BodyInstance[] = [];
+    for (const item of items ?? []) {
+      if (!onScreen(item, camera)) continue;
+      const { mesh } = item, rig = item.rig && packRig(item.rig);
+      out.push({ shape: vertices(mesh), at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink, roomLight: item.roomLight,
+        deformation: rig?.deformation ?? item.deformation ?? null, gait: rig?.gait ?? mesh.gait, palette: item.palette, normals: mesh.normals,
+        frame: mesh.idleFrame, bones: mesh.skin && bones(mesh), pose: item.pose, surface: mesh.surfaceData, triangleIndices: mesh.triangleIndices,
+        cabin: item.cabin, character: item.character });
+    }
+    return out;
+  };
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
-      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity, ghosted = backdrop.hidden();
+      // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
+      const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
+      const lit = lightingOf(lighting);
+      const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
+      posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = mesh.vertices.length / 6, baseHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = mesh.vertices.length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
+      const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
+      const figures = sectionSpans.length ? [...mesh.figures.values()].flat() : [];
+      const cuts = sectionSpans.flatMap(({ building, height }) =>
+        subtractSpans([building.span!], figures).map(span => ({ span, height })));
+      const shadowSun = quality.shadows !== "none" && lit.sun && lit.sun.shadowStrength > .01 ? lit.sun.shadowDirection : undefined;
       let base: LayerDraw | null = null;
       if (!overlay?.replaceAll) {
-        const holes: Span[] = [];
+        const holes: Span[] = cuts.map(cut => cut.span);
         if (overlay && (overlay.end ?? count) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? count]);
         if (fadedSpans?.length) holes.push(...fadedSpans);
-        const kept = subtractSpans(spans(mesh, baseHidden, 0, count), holes);
-        base = { vertices: vertices(mesh), spans: kept, alpha: 1, bodies: instances(bodies.base?.parts, c) };
+        const rawSpans = spans(mesh, baseHidden, 0, count);
+        const culled = cullBaseSpans(mesh, c, count, shadowSun);
+        const kept = subtractSpans(intersectSpans(rawSpans, culled.visible), holes);
+        const shadowSpans = culled.shadow.length ? subtractSpans(intersectSpans(rawSpans, culled.shadow), holes) : undefined;
+        base = {
+          vertices: vertices(mesh), spans: kept, ...(shadowSpans?.length && { shadowSpans }),
+          alpha: 1, bodies: instances(bodies.base?.parts, c),
+        };
       }
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
       const layers: LayerDraw[] = [];
+      if (!overlay?.replaceAll) for (const { span, height } of cuts)
+        layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
       for (const part of overlay?.layers ?? []) {
-        const { mesh: model, alpha, first = 0, end = model.vertices.length / 6 } = part;
+        const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part);
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
-          bodies: instances(detail?.parts, c) });
+          bodies: instances(detail?.parts, c), ...(part.indoor && { indoor: true }) });
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
         const valid = fadedSpans.filter(([a, b]) => b > a);
@@ -180,7 +245,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
           alpha: districts.highlight.alpha },
-        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix,
+        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix, alpha: title.alpha,
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
       const groundCut = overlay?.groundCut
@@ -190,15 +255,20 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         }
         : null;
       const frame: SceneFrame = {
-        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus ?? overlay?.focus),
+        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
+        water: waterFrame(traffic, motion, c),
       };
+      if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
-      return bodies.idleVisible;
+      // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
+      return bodies.idleVisible || bodies.pending;
     },
+    surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,
     use: renderer.use,
@@ -206,12 +276,26 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       renderer.upload(vertices(mesh));
       extent(mesh);
     },
+    prepareFloor(mesh) {
+      if (mesh.faces.length < largeFloorFaces) return true;
+      if (!floats.has(mesh)) vertices(mesh);
+      else if (!extents.has(mesh)) extent(mesh);
+      else return renderer.uploadFloor(vertices(mesh));
+      return false;
+    },
+    warmAncient: renderer.warmAncient,
+    uploadHorizon: (horizon) => {
+      if (horizon.vertices.length >= terrainGroundFloats * 3) renderer.upload(horizon.vertices, true);
+      if (horizon.structures && horizon.structures.length >= 18) renderer.upload(horizon.structures);
+    },
     // A night light still going up counts as backdrop work in view.
     tiles: () => {
       const stats = backdrop.stats();
       return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
     },
     memory: renderer.memory,
+    characters: renderer.characters,
+    posed: () => posed,
     dispose() {
       backdrop.clear();
       order.clear();
@@ -220,26 +304,28 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   };
 }
 
-// The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
-// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them, then reading
-// their uniforms), then the vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
-export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
-  mesh: SceneMesh): Steps<ScenePainter> {
-  const painter = scenePainter(canvas);
-  let kept = false;
-  try {
+// Upload the finished scene while the graphics programs link. The street mount owns the painter
+// from the start of layout and disposes it if the mount is abandoned.
+export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | void, mesh: SceneMesh, floor?: SceneMesh): Steps<void> {
+  while (!mesh.deriveVertices(750)) yield;
+  if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
+  yield warm;
+  while (!painter.use()) yield;
+  yield;
+  painter.load(mesh);
+  if (mesh.backdrop?.ancientMaterial) {
     yield;
-    painter.prepare(...size());
-    yield painter.warm();
-    while (!painter.use()) yield;
-    yield;
-    painter.load(mesh);
-    yield;
-    kept = true;
-    return painter;
-  } finally {
-    if (!kept) painter.dispose();
+    painter.warmAncient?.();
   }
+  if (mesh.backdrop?.horizon) {
+    const horizon = mesh.backdrop.horizon();
+    if (horizon) {
+      yield;
+      painter.uploadHorizon?.(horizon);
+    }
+  }
+  if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
+  yield Promise.resolve();
 }
 
 function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
@@ -252,14 +338,18 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       const { camera, ratio, overlay, traffic, dots, lighting, atmosphere, selected, motion, districts } = input;
       const width = Math.round(camera.w * ratio), height = Math.round(camera.h * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots);
+      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots, input.sections);
     },
+    surfaceAt: (view, x, y) => painter?.surfaceAt(view, x, y) ?? null,
     prepare: () => {},
     warm: () => {},
     use: () => true,
     load: () => {},
+    prepareFloor: () => true,
     tiles: () => null,
     memory: () => null,
+    characters: () => 0,
+    posed: () => new Map(),
     dispose: () => painter?.dispose(),
   };
 }

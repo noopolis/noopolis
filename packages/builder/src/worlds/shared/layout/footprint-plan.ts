@@ -8,13 +8,15 @@ import { nominalRoom } from "./city-interiors.ts";
 import { bandsOf, fitFloor, NARROW, prepareFloorGrid } from "./footprint-cells.ts";
 import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
-import type { FloorFixtures, FootprintLayout, PlaceFrame } from "./place-frame.ts";
+import type { FloorFixtures, FootprintLayout, OpenWell, PlaceFrame } from "./place-frame.ts";
 import type { VerticalLink } from "./vertical-links.ts";
+import { STAIR_RUN } from "./stairwell.ts";
+import { interiorKitVersion } from "./interior-kit.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
 // scale and over the tallest furniture. A hall wide enough for the stairs and a passer-by, in interior metres.
 export const STOREY = 1.45, GROUND = 1.25;
-const HALL = 1.5, STAIR_SCALE = .88, DOOR_CLEAR = .3;
+const HALL = 1.5, DOOR_CLEAR = .3;
 
 export interface FootprintInput<R> {
   // The footprint in the world (outer ring counter-clockwise, then courtyards) and where its street door is.
@@ -23,8 +25,10 @@ export interface FootprintInput<R> {
   base: number;
   eave: number;
   kind: string;
-  // World units per interior metre: the size of the people outside, and so of the furniture and people inside.
+  // World units per interior metre the rooms are planned at: the street's scale.
   scale: number;
+  // World units per interior metre of the furniture and people inside, when they draw smaller than the plan.
+  body?: number;
   // The place's own floors, bottom first.
   floors: readonly (readonly R[])[];
   // A room the place leaves free: its floor and its place on that floor.
@@ -47,11 +51,43 @@ export interface FootprintInput<R> {
   ceilings?: readonly number[] | undefined;
   lifts?: readonly VerticalLink[] | undefined;
   guestFloor?: number | undefined;
+  // Halls open through several storeys, centred on a world point, half their length along the plan's x axis and half
+  // their width across it; and a name for each floor.
+  wells?: readonly (Omit<OpenWell, "rect"> & { centre: Point2; half: Point2 })[] | undefined;
+  levelNames?: readonly string[] | undefined;
+  // Floors whose rooms share one open space, with no walls between them.
+  openFloors?: readonly number[] | undefined;
+  // When true, suppresses generic cutaway outer wall stubs (used by landmarks drawing their own doorway-split walls).
+  noStubs?: boolean | undefined;
+  // The middle of each window column on its outer walls, in the world, so someone at a window stands at one.
+  windows?: readonly Point2[] | undefined;
+  // Stretches of the outline shared with the next flat, in the world: walls with no window in them.
+  stairHall?: readonly Point2[] | undefined;
+  party?: readonly (readonly [Point2, Point2])[] | undefined;
 }
 
+// What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells, floor names and
+// party walls.
+const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceFrame> => ({
+  ...(input.levels && { customLevels: true }),
+  ...(input.ceilings && { ceilings: input.ceilings }),
+  ...(input.lifts?.length && { lifts: input.lifts }),
+  ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  ...(input.windows?.length && { windows: input.windows.map(local) }),
+  ...(input.wells?.length && { wells: input.wells.map(({ centre, half: [hx, hz], ...well }): OpenWell => {
+    const [x, z] = local(centre);
+    return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };
+  }) }),
+  ...(input.levelNames && { levelNames: input.levelNames }),
+  ...(input.openFloors?.length && { openFloors: input.openFloors }),
+  ...(input.noStubs && { noStubs: true }),
+  ...(input.stairHall && { stairHall: input.stairHall.map(local) }),
+  ...(input.party?.length && { party: input.party.map(([a, b]): [Point2, Point2] => [local(a), local(b)]) }),
+});
+
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
-export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows" | "axis"
-  | "hall">;
+export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "body" | "storeys" | "rows" | "axis"
+  | "hall" | "stairHall">;
 
 /** How many storeys a building holds from its floor to its eave. */
 export const storeysOf = (base: number, eave: number): number =>
@@ -70,7 +106,7 @@ export function storeyLevels(base: number, eave: number, count: number): number[
   return Array.from({ length: count + 1 }, (_, i) => base + story * (i ? GROUND + i - 1 : 0));
 }
 
-interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number; hallZ?: number }
+interface Footing { origin: Point2; yaw: number; ring: Point2[]; door: Point2; width: number; hallZ?: number; local(p: Point2): Point2 }
 
 // The box of a ring along a given axis, as orientedBox gives it along the long side.
 function boxAlong(ring: readonly Point2[], [ax, az]: Point2): { u: Point2; v: Point2; lo: Point2; hi: Point2 } {
@@ -97,7 +133,7 @@ function footingOf(input: FootprintShape): Footing {
   };
   // The street door stands at the -x end, so the stairs climb at the far end of the hall.
   if (local(input.door)[0] > 0) yaw += Math.PI;
-  return { origin, yaw, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1],
+  return { origin, yaw, local, ring: keyhole(input.rings.map((r) => r.map(local))), door: local(input.door), width: hi[1] - lo[1],
     ...(input.hall && { hallZ: local(input.hall.through)[1] }) };
 }
 
@@ -117,12 +153,26 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
   for (let floor = floors.length; floor < storeys; floor++)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
   frame.levels.push(...(input.levels ?? storeyLevels(input.base, input.eave, floors.length)));
-  if (input.levels) frame.customLevels = true;
-  if (input.ceilings) frame.ceilings = input.ceilings;
-  if (input.lifts?.length) frame.lifts = input.lifts;
-  if (input.guestFloor !== undefined) frame.guestFloor = input.guestFloor;
-  if (input.fixtures) frame.fixtures = input.fixtures(frame, floors);
+  Object.assign(frame, framed(input, footing));
+  if (input.fixtures) attachFixtures(frame, floors, input.fixtures);
   return { frame, floors };
+}
+
+function attachFixtures<Room>(frame: PlaceFrame, floors: Room[][], build: (frame: PlaceFrame, floors: Room[][]) => FloorFixtures[]): void {
+  let version = -1, built: FloorFixtures[];
+  Object.defineProperty(frame, "fixtures", {
+    configurable: true, enumerable: true,
+    get() {
+      if (version !== interiorKitVersion()) {
+        built = build(frame, floors);
+        version = interiorKitVersion();
+      }
+      return built;
+    },
+    set(value: FloorFixtures[]) {
+      Object.defineProperty(frame, "fixtures", { value, enumerable: true, configurable: true, writable: true });
+    },
+  });
 }
 
 // A planned footprint as plain numbers, so a worker can plan it and the page take the plan as it is: its layout, its
@@ -166,11 +216,7 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
     return planned;
   }
   const plan = (): { frame: PlaceFrame; floors: R[][] } => planned ?? finishSteps(planSteps());
-  const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring],
-    ...(input.levels && { customLevels: true }),
-    ...(input.ceilings && { ceilings: input.ceilings }),
-    ...(input.lifts?.length && { lifts: input.lifts }),
-    ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  const frame: PlaceFrame = { x: footing.origin[0], z: footing.origin[1], yaw: footing.yaw, rings: [footing.ring], ...framed(input, footing),
     get levels() { return plan().frame.levels; }, get layout() { return plan().frame.layout; },
     get fixtures() { return plan().frame.fixtures; } };
   return {
@@ -189,21 +235,10 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       const room = (floor: number, slot: number): R => floor >= 0 ? input.floors[floor]![slot]! : input.spare(-1 - floor, slot);
       if (planned) return;
       const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
-      let builtFixtures: FloorFixtures[] | undefined;
       const made: PlaceFrame = {
-        x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout,
-        ...(input.levels && { customLevels: true }),
-        ...(input.ceilings && { ceilings: input.ceilings }),
-        ...(input.lifts?.length && { lifts: input.lifts }),
-        ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+        x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout, ...framed(input, footing),
       };
-      if (input.fixtures) {
-        const makeFixtures = input.fixtures;
-        Object.defineProperty(made, "fixtures", {
-          configurable: true, enumerable: true,
-          get: () => (builtFixtures ??= makeFixtures(made, floors)),
-        });
-      }
+      if (input.fixtures) attachFixtures(made, floors, input.fixtures);
       planned = { frame: made, floors };
     },
   };
@@ -230,7 +265,10 @@ function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Fo
   // The hall may stand in from the side; the rooms beside it must still be a room deep.
   const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
   const k = Math.min(scale, deepest / (NARROW + .05));
-  return { scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX: hallRun[1] - 1.1 * STAIR_SCALE * k };
+  // The stairwell's foot line: its flights and half landing take the hall's far end, or what a short hall leaves.
+  const stairX = input.stairHall ? hallRun[1] : Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
+  return { scale: k, ...(input.body !== undefined && { body: k * input.body / input.scale }), room: [rw, rd], rows,
+    hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
 }
 
 export interface FootprintGrid { storeys: number; rows: 1 | 2; cells: number }

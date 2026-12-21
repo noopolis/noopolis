@@ -4,11 +4,12 @@
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
 import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
+import { pointInRing } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
-export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting";
+export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting" | "smoking";
 
 export interface SquarePose {
   readonly id: string;
@@ -16,6 +17,7 @@ export interface SquarePose {
   readonly y: number;
   readonly z: number;
   readonly heading: number;
+  readonly dog?: boolean;
   readonly moving: boolean;
   readonly stride: number;
   readonly activity: SquareActivity;
@@ -73,6 +75,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
+      if (area.ring && !pointInRing([x, z], area.ring)) continue;
       if (blocked?.(x, z)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
@@ -219,6 +222,20 @@ function squarePlans(area: CrowdPlaceArea, ids: readonly string[], seed: string,
  */
 export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: string, renderTick: number, scale: number,
   memory?: SquareMemory, blocked?: (x: number, z: number) => boolean): SquarePose[] {
+  // Reserve actual bench positions before arranging the standing groups.
+  const seated = new Map<string, SquarePose>();
+  if (area.benches?.length) {
+    const guests = ids.filter(id => id.startsWith("crowd-at.")).sort();
+    for (const [i, bench] of area.benches.entries()) {
+      const id = guests[i];
+      if (id) seated.set(id, { ...bench, id, moving: false, stride: 0, activity: "sitting", groupSize: 1, dog: i === 0 });
+    }
+    if (seated.size) {
+      const others = squareLife({ ...area, benches: [] }, ids.filter(id => !seated.has(id)), seed, renderTick, scale, memory, blocked);
+      let next = 0;
+      return ids.map(id => seated.get(id) ?? others[next++]!);
+    }
+  }
   const planned = squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
   if (!planned) return [];
   const { slots, plans } = planned;
@@ -307,7 +324,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
       // Alone: look around the square, turning slowly from side to side.
       const sweep = Math.sin(TAU * (renderTick / (9 + 6 * liveNoise(seed, plan.id, "sweep")) + plan.angle));
       return { id: plan.id, x, y: yHere, z, heading: plan.angle + Math.PI + 1.1 * sweep, moving: false, stride: 0,
-        activity: onSeat ? "sitting" : "browsing", groupSize: 1 };
+        activity: onSeat ? "sitting" : plan.id.startsWith("crowd-at.") && liveNoise(seed, plan.id, "break") < .12 ? "smoking" : "browsing", groupSize: 1 };
     }
     // Together: one member talks at a time and the others turn to them.
     const talker = talkerOf(knotKey(plan.slot, plan), members);

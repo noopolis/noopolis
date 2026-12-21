@@ -1,0 +1,34 @@
+---
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+const [thirdParty, gnmLicense, procThreeLicense] = await Promise.all([
+  readFile(path.join(repoRoot, 'THIRD_PARTY.md'), 'utf8'),
+  readFile(path.join(repoRoot, 'docs/GNM-LICENSE.txt'), 'utf8'),
+  readFile(path.join(repoRoot, 'packages/builder/src/worlds/shared/three/trees/ProcThreeTree.LICENSE'), 'utf8'),
+]);
+---
+<StarlightPage frontmatter={{ title: 'Credits and third-party notices', description: 'Map data, 3D model, font, portrait and software credits for Noopolis.' }}>
+  <p>
+    Download the full plain-text notice bundle shipped with this site:
+    <a href="/third-party-notices.txt">/third-party-notices.txt</a>
+    (also at <a href="/builder/third-party-notices.txt">/builder/third-party-notices.txt</a>)
+    and the DM Sans font license at <a href="/builder/font-license.txt">/builder/font-license.txt</a>.
+  </p>
+
+  <h2>Summary</h2>
+  <pre style="white-space:pre-wrap;font-size:0.85rem;line-height:1.5;">{thirdParty.trim()}</pre>
+
+  <h2>Full license texts</h2>
+  <details>
+    <summary>Apache License 2.0 and Salvador Medina MIT notice (Google GNM Head v4, @huggingface/transformers, @mlc-ai/web-llm, Basis Universal)</summary>
+    <pre style="white-space:pre-wrap;font-size:0.8rem;line-height:1.45;">{gnmLicense.trim()}</pre>
+  </details>
+  <details>
+    <summary>MIT License (ProcThreeTree)</summary>
+    <pre style="white-space:pre-wrap;font-size:0.8rem;line-height:1.45;">{procThreeLicense.trim()}</pre>
+  </details>
+</StarlightPage>

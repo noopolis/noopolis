@@ -17,7 +17,7 @@ interface LiveStreetParts {
     mapCity?: string;
     districts?: Map<string, { bounds: readonly number[]; name?: string }>;
     residentScale?: number;
-    buildings?: Map<string, { entrance?: number[] | undefined; stay?: number[] | undefined; anchor?: number[] | undefined }>;
+    buildings?: Map<string, { entrance?: number[] | undefined; stay?: number[] | undefined; anchor?: number[] | undefined; frame?: { lifts?: readonly unknown[] | undefined } | undefined }>;
     streetPaths: {
       parking?: Map<string, ParkingSlot>;
       ports?: Map<string, { walk?: number[] }>;

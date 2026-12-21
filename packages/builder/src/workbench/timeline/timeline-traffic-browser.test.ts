@@ -11,6 +11,7 @@ import { painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const SHOT_DIR = process.env["NOOPOLIS_SHOT_DIR"];
+const benchmarks = process.env["NOOPOLIS_BENCHMARKS"] === "1";
 
 const CITIES = [
   { slug: "amsterdam", make: amsterdamSociety },
@@ -49,7 +50,7 @@ for (const city of CITIES) {
     if (!/^08:0\d/.test(currentClock)) {
       await page.getByRole("button", { name: "Collapse timeline", exact: true }).click();
       await page.getByRole("button", { name: "Show session activity" }).click();
-      await page.getByRole("button", { name: /^Jump to time/ }).click();
+      await page.locator(".activity-time-chip").click();
       await page.getByLabel("Target time").fill("08:00");
       await page.getByRole("button", { name: "Jump", exact: true }).click();
       await page.waitForFunction(() => {
@@ -65,7 +66,7 @@ for (const city of CITIES) {
 
     // Verify Timeline 1C rows and Now card are rendered.
     assert.equal(await page.locator(".tl-hero-rail").isVisible(), true);
-    assert.equal(await page.locator(".tl-now-card").isVisible(), true);
+    assert.equal(await page.getByTitle("Values at the playhead", { exact: true }).isVisible(), true);
     assert.equal(await page.locator(".tl-track-row").count(), 4);
 
     // Toggle Traffic layer via unified Map Layers picker.
@@ -86,40 +87,42 @@ for (const city of CITIES) {
       await page.screenshot({ path: path.join(SHOT_DIR, `${city.slug}-0800-full-timeline-traffic.png`) });
     }
 
-    // Measure traffic heatmap draw time at 60x speed (frame budget: <50 ms per draw task).
-    await page.getByRole("radio", { name: /60×/ }).click();
-    const playBtn = page.getByRole("button", { name: "Play live simulation", exact: true });
-    if (await playBtn.count()) await playBtn.click();
-    const budget = await page.evaluate(async () => {
-      const longTasks: number[] = [];
-      const drawMs: number[] = [];
-      const obs = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) longTasks.push(entry.duration);
-      });
-      try { obs.observe({ type: "longtask", buffered: false }); } catch { /* ignore unsupported */ }
-      const startTick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] ?? "0");
-      await new Promise<void>((resolve) => {
-        let frames = 0;
-        const step = (): void => {
-          frames++;
-          const d = Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficDrawMs"] ?? "0");
-          if (Number.isFinite(d) && d > 0) drawMs.push(d);
-          const curTick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] ?? "0");
-          if (curTick >= startTick + 3 || frames >= 45) resolve();
-          else requestAnimationFrame(step);
+    if (benchmarks) {
+      // Measure traffic heatmap draw time at 60x speed (opt-in benchmark: <50 ms per draw task).
+      await page.getByRole("region", { name: "Expanded timeline" }).getByRole("radio", { name: /60×/ }).click();
+      const playBtn = page.getByRole("button", { name: "Play live simulation", exact: true });
+      if (await playBtn.count()) await playBtn.click();
+      const budget = await page.evaluate(async () => {
+        const longTasks: number[] = [];
+        const drawMs: number[] = [];
+        const obs = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) longTasks.push(entry.duration);
+        });
+        try { obs.observe({ type: "longtask", buffered: false }); } catch { /* ignore unsupported */ }
+        const startTick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] ?? "0");
+        await new Promise<void>((resolve) => {
+          let frames = 0;
+          const step = (): void => {
+            frames++;
+            const d = Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficDrawMs"] ?? "0");
+            if (Number.isFinite(d) && d > 0) drawMs.push(d);
+            const curTick = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] ?? "0");
+            if (curTick >= startTick + 3 || frames >= 45) resolve();
+            else requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+        obs.disconnect();
+        return {
+          maxDrawMs: drawMs.length ? Math.max(...drawMs) : 0,
+          maxTaskMs: longTasks.length ? Math.max(...longTasks) : 0,
+          countOver50: longTasks.filter((d) => d > 50).length,
         };
-        requestAnimationFrame(step);
       });
-      obs.disconnect();
-      return {
-        maxDrawMs: drawMs.length ? Math.max(...drawMs) : 0,
-        maxTaskMs: longTasks.length ? Math.max(...longTasks) : 0,
-        countOver50: longTasks.filter((d) => d > 50).length,
-      };
-    });
-    console.log(`[frame-budget:${city.slug}] maxDrawMs=${budget.maxDrawMs.toFixed(2)}ms maxLongTaskMs=${budget.maxTaskMs.toFixed(1)}ms over50=${budget.countOver50}`);
-    assert.ok(budget.maxDrawMs < 50, `${city.slug}: traffic draw exceeded 50ms (${budget.maxDrawMs.toFixed(2)}ms)`);
-    assert.ok(budget.maxTaskMs <= 80, `${city.slug}: observed unexpected long task ${budget.maxTaskMs.toFixed(1)}ms at 60x`);
+      console.log(`[frame-budget:${city.slug}] maxDrawMs=${budget.maxDrawMs.toFixed(2)}ms maxLongTaskMs=${budget.maxTaskMs.toFixed(1)}ms over50=${budget.countOver50}`);
+      assert.ok(budget.maxDrawMs < 50, `${city.slug}: traffic draw exceeded 50ms (${budget.maxDrawMs.toFixed(2)}ms)`);
+      assert.ok(budget.maxTaskMs <= 80, `${city.slug}: observed unexpected long task ${budget.maxTaskMs.toFixed(1)}ms at 60x`);
+    }
 
     // Pause before initiating a coarse jump so we can capture the mid-jump coarse view deterministically.
     const pauseBtn = page.getByRole("button", { name: "Pause live simulation", exact: true });

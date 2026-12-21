@@ -1,27 +1,59 @@
-import { test } from "vitest";
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
-import { crowdWindowPoses, redWindowFigures } from "./red-window-figures.ts";
+import { windowRooms } from "./city-map-window-rooms.ts";
+import { crowdWindowPoses, redWindowFigures, staffAtWindows, windowDress } from "./red-window-figures.ts";
 
-test("Amsterdam's red windows are occupied at 22:00 and empty at 10:00", () => {
-  const figures = redWindowFigures(cityMap("amsterdam"));
-  const night = crowdWindowPoses(figures, new Set(), 22 * 60).length;
-  const morning = crowdWindowPoses(figures, new Set(), 10 * 60).length;
-  assert.ok(figures.length >= 200 && figures.length <= 320, "lit " + figures.length);
-  const inside = figures.filter((figure) => {
-    const building = cityMap("amsterdam").buildings.find((item) => figure.id.startsWith("win." + item.index + "."));
-    if (!building) return false;
-    const [, , edgeText] = figure.id.split(".");
-    const edge = Number(edgeText);
-    const ring = building.rings[0] ?? [];
-    const a = ring[edge], b = ring[(edge + 1) % ring.length];
-    if (!a || !b) return false;
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    const nx = dz / len, nz = -dx / len;
-    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    return (figure.at[0] - mx) * nx + (figure.at[2] - mz) * nz < -0.2;
+describe("redWindowFigures", () => {
+  const map = cityMap("amsterdam"), figures = redWindowFigures(map);
+
+  it("puts one figure in each open room, behind the glass, none behind a drawn curtain", () => {
+    expect(figures.length).toBe(windowRooms(map).filter((room) => !room.drawn).length);
+    for (const { at, room } of figures) {
+      expect(room.drawn).toBe(false);
+      expect((at[0] - room.x) * room.nx + (at[2] - room.z) * room.nz).toBeLessThan(-0.15);
+      expect(at[1]).toBe(room.sill);
+    }
   });
-  assert.equal(inside.length, figures.length);
-  assert.equal(night, figures.length);
-  assert.equal(morning, 0);
+
+  it("dresses, poses and lights staff posted at a window as that window's figure", () => {
+    const figure = figures[0]!, [staff, other] = staffAtWindows([{ id: "anna", window: figure.id }, { id: "bob" }], figures);
+    expect(staff).toMatchObject({ id: "anna", at: figure.at, heading: figure.heading, roomLight: 5, dressed: windowDress(figure.id) });
+    expect(other).toEqual({ id: "bob" });
+  });
+
+  it("fills the windows from 19:00 to 03:00 only, except those named staff took", () => {
+    expect(crowdWindowPoses(figures, new Set(), 22 * 60)).toHaveLength(figures.length);
+    expect(crowdWindowPoses(figures, new Set(), 2 * 60)).toHaveLength(figures.length);
+    expect(crowdWindowPoses(figures, new Set(), 10 * 60)).toHaveLength(0);
+    expect(crowdWindowPoses(figures, new Set([figures[0]!.id]), 22 * 60)).toHaveLength(figures.length - 1);
+  });
+
+  it("poses each by her room, each pose its own act, lit by the room's lamp", () => {
+    const acts = { doorway: "doorway", lean: "lean", phone: "scroll", stool: "scroll", mirror: "mirror", knock: "knock", chat: "chat", curtain: "curtain" };
+    for (const pose of crowdWindowPoses(figures, new Set(), 22 * 60)) {
+      const { room } = figures.find((figure) => figure.id === pose.id)!;
+      expect(pose.posture).toBe(room.pose === "stool" ? "seated" : "standing");
+      expect((pose["rest"] as { act?: string } | undefined)?.act).toBe(acts[room.pose]);
+      expect(pose["roomLight"]).toBe(5);
+    }
+  });
+
+  it("stands each figure inside her own room, behind the glass", () => {
+    for (const { at, room } of figures) {
+      const dx = at[0] - room.x, dz = at[2] - room.z, behind = -(dx * room.nx + dz * room.nz), along = dx * room.ax + dz * room.az;
+      expect(behind).toBeGreaterThan(0.1);
+      expect(Math.abs(along)).toBeLessThanOrEqual(room.half + 0.25);
+    }
+  });
+
+  it("dresses each as an adult woman in an opaque bra and briefs", () => {
+    for (const { id } of figures) {
+      const { profile, clothes } = windowDress(id);
+      expect(profile.presents).toBe("woman");
+      expect(profile.years).toBeGreaterThanOrEqual(21);
+      expect(profile.years).toBeLessThanOrEqual(45);
+      expect(clothes).toEqual({ top: "bra", legs: "briefs" });
+      expect(windowDress(id)).toEqual(windowDress(id));
+    }
+  });
 });

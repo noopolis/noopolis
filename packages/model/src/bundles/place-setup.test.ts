@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkBundles } from "./bundle-checks.ts";
 import { addItem, carriedNetworks, itemPresets, readItemRef, removeItem } from "./items.ts";
-import type { AttachedBundle } from "./bundle-schema.ts";
+import { bundleSchema, type AttachedBundle } from "./bundle-schema.ts";
 import { placeSetup } from "./place-setup.ts";
 import { offeredBundles, starterBundles } from "./starter-bundles.ts";
 
@@ -13,10 +13,13 @@ const cafe: AttachedBundle[] = [
 ];
 
 describe("bundles", () => {
-  it("lists the eight starters and offers only those a browser run carries out", () => {
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine"]);
+  it("lists the starters, the wardrobe and the banking bundles, and offers only those a browser run carries out", () => {
+    for (const bundle of starterBundles.values()) expect(bundleSchema.parse(bundle)).toEqual(bundle);
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
+      "wardrobe", "cash-machine", "payroll", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
+    expect(offeredBundles("place").map((b) => b.id)).not.toContain("wardrobe");
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
   });
 
@@ -24,7 +27,7 @@ describe("bundles", () => {
     const setup = placeSetup(cafe);
     expect(setup.space).toBe("room");
     expect(setup.quiet).toBe(1);
-    expect(setup.rules).toBe("No dogs. Say your order at the counter. Wait until staff call your @name. Do not order out of turn.");
+    expect(setup.rules).toBe("No dogs. Customers order in turn at the counter and wait for staff to call their name. Staff offer customers an item from the menu. To serve it, staff go to the counter, use the espresso machine to make the item, and call the customer to collect it.");
     expect(setup.spots).toEqual([
       { name: "door", outside: false }, { name: "counter", outside: false },
       { name: "table 1", outside: false }, { name: "table 2", outside: false }, { name: "terrace 1", outside: true },
@@ -34,6 +37,16 @@ describe("bundles", () => {
     expect(setup.networks).toEqual(["internet"]);
     const machine = setup.things.find((thing) => thing.label === "espresso machine");
     expect(machine?.actions).toEqual([{ name: "make flat white", who: "staff", takes: 1, needs: [], gives: { label: "flat white", kind: "goods", use: "drink" } }]);
+  });
+
+  it("gives a wardrobe a wear and a take off action per garment in its list", () => {
+    const wardrobe = placeSetup([{ bundle: "room-with-rules" }, { bundle: "wardrobe", params: { garments: ["coat", " umbrella ", ""] } }]).things.find((thing) => thing.label === "wardrobe");
+    expect(wardrobe?.actions).toEqual([
+      { name: "wear coat", who: "anyone", takes: 0, needs: [], wears: "coat" },
+      { name: "wear umbrella", who: "anyone", takes: 0, needs: [], wears: "umbrella" },
+      { name: "take off coat", who: "anyone", takes: 0, needs: [], takesOff: "coat" },
+      { name: "take off umbrella", who: "anyone", takes: 0, needs: [], takesOff: "umbrella" },
+    ]);
   });
 
   it("gives a vending machine a buy action that needs cash", () => {

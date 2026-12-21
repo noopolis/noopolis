@@ -1,4 +1,5 @@
 // Browser loader for the committed mind payload. The Node loader uses zlib; this uses the web decompressor.
+import { importSource } from "../src/simulation/live/index.ts";
 import payload from "./mind-payload.json" with { type: "json" };
 
 const bytes = (gzip: string): ArrayBuffer => {
@@ -11,11 +12,5 @@ const bytes = (gzip: string): ArrayBuffer => {
 
 export async function loadMindModule(): Promise<Record<string, unknown>> {
   const stream = new Blob([bytes(payload.gzip)]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const source = await new Response(stream).text();
-  const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-  try {
-    return await import(/* @vite-ignore */ url) as Record<string, unknown>;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  return importSource(await new Response(stream).text());
 }

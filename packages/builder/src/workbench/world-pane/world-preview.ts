@@ -2,7 +2,7 @@
 // ground and each building's box from the typed layout, in the calm skeleton tones of the shell. The engine
 // removes it when it draws its first frame.
 import type { Society } from "@noopolis/model";
-import { layoutPreviewTones } from "../../ui/index.ts";
+import { layoutPreviewTones } from "@noopolis/ui";
 import { skins, worldPreview, type PreviewPose, type PreviewTone } from "../../worlds/contract/index.ts";
 import type { ProjectView } from "../shared/index.ts";
 

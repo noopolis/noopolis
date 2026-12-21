@@ -21,7 +21,7 @@ import {
   type LiveRunMachineStats,
   type LiveRunStatus,
 } from "../../simulation/export/index.ts";
-import { Icon } from "../../ui/components.ts";
+import { Icon } from "@noopolis/ui/react";
 import { getSessionStats, subscribeSessionStats, type BrowserSessionStats } from "../shared/index.ts";
 import { LiveRunAgents } from "./LiveRunAgents.tsx";
 import { LiveRunReplay } from "./LiveRunReplay.tsx";
@@ -264,7 +264,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
             <>
               <button
                 type="button"
-                className="lr-action-btn primary"
+                className="button ink"
                 disabled={!isLocalTarget || isRunning || isBusy}
                 onClick={() => void handleRunControl("start")}
               >
@@ -272,7 +272,7 @@ export function LiveRunPanel({ project, onAgentSaved, close }: LiveRunPanelProps
               </button>
               <button
                 type="button"
-                className="lr-action-btn danger"
+                className="button danger"
                 disabled={!isLocalTarget || !isRunning || isBusy}
                 onClick={() => void handleRunControl("stop")}
               >

@@ -1,14 +1,7 @@
 name: CI
-# The check on every pull request: one job that installs once, then type-checks every workspace and runs the fast
-# test tier (vitest.fast.config.ts: no browser, no whole city) side by side, in under a minute. Main moves only by
-# fast-forward to a pull request head that already passed here, so pushes to main do not run it again. Browser tests,
-# golden renders, whole-city runs and speed budgets run nightly in full.yml, which reports and never blocks.
 on:
   pull_request:
   workflow_dispatch:
-# Jobs run on the self-hosted runner on the 4090 box (label localgpu), which costs no GitHub minutes. Its pnpm store
-# survives between runs, and so does node_modules (the clean step keeps it and the frozen install brings it to this
-# lockfile), so the install takes a second or two.
 permissions:
   contents: read
 concurrency:
@@ -16,38 +9,23 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: [self-hosted, localgpu]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-          clean: false
-      # Everything untracked goes except node_modules, which pnpm install --frozen-lockfile checks against the lockfile.
-      - run: git clean -ffdxq -e node_modules
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
       # Corepack installs the pnpm version pinned in package.json's packageManager field.
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      # Types and tests share no output, so they run at once; each one's log prints whole, then both must pass.
-      # The box has logged CPU machine check errors, and Node on it sometimes dies on a signal (exit 128 or more)
-      # with a V8 "unreachable code" crash. A command killed that way runs once more; an ordinary failure never does.
-      - name: Types and fast tests
-        run: |
-          again() {
-            "$@" && return 0 || rc=$?
-            [ "$rc" -ge 128 ] || return "$rc"
-            echo "::warning::'$*' crashed with exit $rc, running it once more"
-            "$@"
-          }
-          (again pnpm --filter @noopolis/model build && again pnpm typecheck) > "$RUNNER_TEMP/types.log" 2>&1 &
-          types=$!
-          again pnpm test:fast > "$RUNNER_TEMP/tests.log" 2>&1 && tests=0 || tests=$?
-          wait "$types" && typed=0 || typed=$?
-          echo "::group::Types (exit $typed)"; cat "$RUNNER_TEMP/types.log"; echo "::endgroup::"
-          echo "::group::Fast tests (exit $tests)"; cat "$RUNNER_TEMP/tests.log"; echo "::endgroup::"
-          [ "$typed" = 0 ] || echo "::error::Types failed (exit $typed)"
-          [ "$tests" = 0 ] || echo "::error::Fast tests failed (exit $tests)"
-          [ "$typed" = 0 ] && [ "$tests" = 0 ]
+      - run: pnpm --filter @noopolis/model build
+      - run: pnpm typecheck
+        if: strategy.job-index == 0
+      - run: pnpm test:fast --shard=${{ matrix.shard }}

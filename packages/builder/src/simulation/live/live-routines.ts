@@ -2,6 +2,7 @@ import { DEFAULT_STREET_LEAD_MINUTES, DEFAULT_STREET_TICK, isBuildingSkin, physi
 import { buildingLayout, buildingLocator, indoorWalkLength, tripIndoorFractions } from "../../worlds/contract/index.ts";
 import type { installStreetNavigation, installStreetService, installTransitServices } from "../../worlds/contract/index.ts";
 import type { Person, SimWorld, Society, Trip } from "@noopolis/model";
+import { digestText } from "./branch-trace.ts";
 import type { ClearanceWorld } from "./street-clearance.ts";
 import type { PopulationWorld } from "./world-population-presence.ts";
 import { installGroupRestGuards } from "./live-group-guards.ts";
@@ -25,6 +26,15 @@ const minutesOf = (time: string): number => {
 
 // Older downloads can have native body paths without the visual parking index.
 // Only restore a bay when the actual native positions and heading agree on it.
+/** A route's name from its key; two keys that hash alike would merge two routes, so that throws. */
+function routeName(routeKey: string, named: Map<string, string>): string {
+  const name = "c-" + digestText(routeKey).slice(0, 12);
+  const other = named.get(name);
+  if (other !== undefined && other !== routeKey) throw Error("Two routes share the name " + name + ".");
+  named.set(name, routeKey);
+  return name;
+}
+
 export function restoreParking(world: LiveWorld, session: SessionSettings, getStreets: LiveStreetsReader): void {
   const bodies = world.bodies;
   if (!bodies) return;
@@ -167,7 +177,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
     return { length: typeof routed?.length === "number" && Number.isFinite(routed.length) && routed.length > 0 ? routed.length : "unreachable" };
   };
   // Walkers sharing an indoor origin and destination share one route duration, matching street routes.
-  const measured: { person: Person; trip: PlannedTrip; mode: string; length?: number | "unreachable"; indoorKey?: string }[] = [];
+  const measured: { person: Person; trip: PlannedTrip; index: number; mode: string; length?: number | "unreachable"; indoorKey?: string }[] = [];
   const indoorMax = new Map<string, number>();
   for (const [person, trips] of journeys) {
     const aligned = namedGroups.alignedTrips.get(person.id);
@@ -184,13 +194,16 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
         indoorKey = JSON.stringify([trip.from, trip.to, mode]);
         indoorMax.set(indoorKey, Math.max(indoorMax.get(indoorKey) ?? 0, length));
       }
-      measured.push({ person, trip, mode, ...(length !== undefined && { length }), ...(indoorKey && { indoorKey }) });
+      measured.push({ person, trip, index: i, mode, ...(length !== undefined && { length }), ...(indoorKey && { indoorKey }) });
     }
   }
   const travel = new Map<string, string>();
   const departures = new Map<string, Departure>();
-  let end = 0, sequence = 0;
-  for (const { person, trip, mode, length: rawLength, indoorKey } of measured) {
+  // Names come from what they name, never from a count, so a trip added or dropped elsewhere renames nothing: a trip's
+  // decision is its walker's and its place in their day, a route the digest of where it goes, how long and by what.
+  const routeNames = new Map<string, string>();
+  let end = 0;
+  for (const { person, trip, index, mode, length: rawLength, indoorKey } of measured) {
     const length = indoorKey ? indoorMax.get(indoorKey) : rawLength;
     // An unreachable trip is reported and left out, never compiled as a timetable from its authored minutes.
     if (length === "unreachable") {
@@ -205,7 +218,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
       ? (timing?.hasLift ? Math.max(1, Math.round(timing.totalSeconds / stepSec)) : physicalTravelTicks(length, mode, stepSec, streetScale))
       : Math.max(1, Math.ceil(trip.minutes / step));
     const tick = Math.round(((minutesOf(trip.departure) - startMinute + 1440) % 1440) / step);
-    const key = "c" + ++sequence;
+    const key = "c-" + person.id + "-" + (index + 1);
     const privateVehicle = mode === "car" || mode === "cart" || mode === "bicycle";
     const routeKey = JSON.stringify([trip.from, trip.to, duration, mode, trip.party || null, !trip.party && privateVehicle ? person.id : null]);
     const reverseRoute = !trip.party && mode === "bicycle"
@@ -213,7 +226,7 @@ export function addRoutines(project: Society, world: LiveWorld, decisions: LiveD
         .map(delta => travel.get(JSON.stringify([trip.to, trip.from, duration + delta, mode, null, person.id])))
         .find((id): id is string => id !== undefined)
       : undefined;
-    const route = travel.get(routeKey) || reverseRoute || key;
+    const route = travel.get(routeKey) || reverseRoute || routeName(routeKey, routeNames);
     travel.set(routeKey, route);
     places[trip.from] ??= definition(trip.from);
     places[trip.to] ??= definition(trip.to);

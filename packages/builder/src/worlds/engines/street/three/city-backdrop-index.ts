@@ -5,8 +5,11 @@
 // hold what overhangs it. The near-camera detail keeps its own index over 48-unit tiles (city-detail-index.ts),
 // and the night light is baked once (city-backdrop-light.ts), as the last steps.
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
+import { boxOf as boundsOf } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { LightMap, TileBox } from "../../../shared/three/index.ts";
+import { houseboatPrism } from "../layout/city-canal-level.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
@@ -22,6 +25,7 @@ import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
+import { HULL_REACH } from "./city-houseboat-hull.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
@@ -41,9 +45,8 @@ const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly numbe
   else [box[0], box[1], box[2], box[3]] = [Math.min(box[0], l!), Math.max(box[1], r!), Math.min(box[2], n!), Math.max(box[3], f!)];
 };
 const boxOf = (points: readonly Point2[], pad = 0): Box => {
-  const box: Box = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const [x, z] of points) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], x), Math.max(box[1], x), Math.min(box[2], z), Math.max(box[3], z)];
-  return [box[0] - pad, box[1] + pad, box[2] - pad, box[3] + pad];
+  const [l, r, n, f] = boundsOf(points);
+  return [l - pad, r + pad, n - pad, f + pad];
 };
 const push = <K, T>(lists: Map<K, T[]>, key: K, item: T): void => {
   const list = lists.get(key);
@@ -65,6 +68,7 @@ export class BackdropIndex {
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
+  readonly houseTops = new Map<number, number>();
   readonly houseBoxes = new Map<number, Box>();
   // Each block's rings (outer and courtyard holes), by building index.
   readonly blockRings = new Map<number, Point2[][]>();
@@ -78,7 +82,7 @@ export class BackdropIndex {
   private readonly steps: Generator<void, void>;
   private done = false;
 
-  constructor(map: CityMap, skip: ReadonlySet<number>) {
+  constructor(map: CityMap, skip: ReadonlySet<number>, streamed = false) {
     this.map = map;
     this.blockSkip = skip;
     this.skip = skip;
@@ -87,7 +91,7 @@ export class BackdropIndex {
     const streetscape = cityStreetscape(map.city);
     // A landmark's model may rise over its mapped parts (a spire's vane), and dressed rooftops carry tanks/billboards.
     this.top = Math.max(cityLandmarkTop(map.city) + map.maxGroundOffset, map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (streetscape?.rooftopHeadroom ?? 0);
-    this.steps = this.work();
+    this.steps = this.work(streamed);
   }
 
   // One step of indexing; true once the index is whole.
@@ -133,13 +137,29 @@ export class BackdropIndex {
       b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n);
   }
 
+  // The trees standing in `box`, by their index in the map's list (a ghosted tree is `-(index + 1)` in a tile's spans).
+  treesIn([l, r, n, f]: TileBox): number[] {
+    const columns = Math.max(1, Math.ceil(this.width / HOUSE_TILE)), rows = Math.max(1, Math.ceil(this.depth / HOUSE_TILE));
+    const cell = (v: number, from: number, count: number): number => Math.min(count - 1, Math.max(0, Math.floor((v - from) / HOUSE_TILE)));
+    const out: number[] = [];
+    for (let row = cell(n, this.near, rows); row <= cell(f, this.near, rows); row++)
+      for (let column = cell(l, this.left, columns); column <= cell(r, this.left, columns); column++)
+        for (const i of this.trees.get(row * columns + column) ?? []) {
+          const [x, z] = this.map.trees[i]!;
+          if (x >= l && x <= r && z >= n && z <= f) out.push(i);
+        }
+    return out;
+  }
+
   // The land cover lying under a point.
   readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
 
-  private *work(): Generator<void, void> {
-    const { map } = this, overhangPad = cityStreetscape(map.city)?.overhangPad ?? 0;
+  private *work(streamed: boolean): Generator<void, void> {
+    const { map } = this, { overhangPad = 0, rooftopHeadroom = 0 } = cityStreetscape(map.city) ?? {};
     const expanded = new Set(this.skip);
-    for (const b of map.buildings) {
+    for (let i = 0; i < map.buildings.length; i++) {
+      if (i && i % CHUNK === 0) yield;
+      const b = map.buildings[i]!;
       if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
       const extra = mapLandmark(map, b)?.skip?.(map, b);
       if (extra) for (const idx of extra) expanded.add(idx);
@@ -157,7 +177,10 @@ export class BackdropIndex {
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
           const lm = whole && drawsLandmark(building, whole) ? mapLandmark(this.map, whole) : undefined;
           const [l, r, n, f] = lm && whole ? (lm.bounds?.(this.map, whole) ?? whole.box) : building.box;
-          const pad = lm ? 1.5 : overhangPad;
+          const pad = lm ? 1.5 : building.use === "houseboat" ? Math.max(overhangPad, HULL_REACH) : overhangPad;
+          const roof = building.use === "houseboat" ? houseboatPrism(building, map.city)[1]
+            : GROUND_Y + (lm ? this.top : Math.max(building.top, building.base + .4) + rooftopHeadroom);
+          this.houseTops.set(key, Math.max(this.houseTops.get(key) ?? 0, roof));
           grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {
@@ -249,7 +272,7 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
-    this.light = yield* bakeLightInSteps(map, this.red);
+    if (!streamed) this.light = yield* bakeLightInSteps(map, this.red);
   }
 }
 

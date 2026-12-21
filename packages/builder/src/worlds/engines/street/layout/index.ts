@@ -1,7 +1,9 @@
 // engines/street/layout/'s public surface for the other worlds folders.
+export { buildingPaint, buildingFinishes, type AncientPart } from "./ancient-finishes.ts";
 export * from "./city-cycle-audit.ts";
 export * from "./city-cycle-lower.ts";
 export * from "./city-personal-transport.ts";
+export * from "./city-map-block-crop.ts";
 export * from "./city-map-layout.ts";
 export * from "./city-map-levels.ts";
 export * from "./city-map-population.ts";
@@ -19,7 +21,9 @@ export * from "./street-paths.ts";
 export * from "./street-pedestrian-navigation.ts";
 export * from "./street-place-index.ts";
 export * from "./street-road-trail.ts";
+export * from "./place-frontage.ts";
 export * from "./street-scene.ts";
+export { mapSight } from "./street-shot-world.ts";
 export * from "./street-service.ts";
 export * from "./street-traffic-placement.ts";
 export * from "./street-transit-capacity.ts";
@@ -28,3 +32,8 @@ export * from "./street-transit-service.ts";
 export * from "./vehicle-inspection.ts";
 // Two files name a TransitHub; other folders get the real-city one.
 export type { TransitHub } from "./city-transit-hubs.ts";
+export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, placedBuilding, type BuildingChoice, type BuildingWant } from "./city-map-choices.ts";
+export { lensVector, lensYaw, type LensView } from "./camera-lens.ts";
+export { deskAim } from "./street-eye-pose.ts";
+export { cityLandmarkSites, type CityLandmarkSite } from "./pompeii-hinterland.ts";
+export { pompeiiStatueShots } from "./pompeii-statue-shots.ts";

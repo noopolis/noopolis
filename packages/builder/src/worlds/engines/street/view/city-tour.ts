@@ -164,6 +164,7 @@ export function cityTour({ pane, toolbar, state, bounds, places, camera, draw, a
   for (const ev of ["pointerdown", "wheel", "keydown", "click", "change", "dragstart"])
     panel.addEventListener(ev, interrupt, { capture: true, passive: true, signal });
   button.addEventListener("click", () => (active ? stop() : play()), { signal });
+  window.addEventListener("noopolis:start-tour", () => play(), { signal });
   document.addEventListener(
     "visibilitychange",
     () => {

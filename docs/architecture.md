@@ -40,8 +40,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   stale (`packages/builder/scripts/generated-files.ts`, `pnpm generate`).
 - Kinds: a society is a world with several organizations in it; an
   organization is one chain of command, with a Spawnfile `source/` or a default
-  world and skin it is usually shown in (the single newsrooms Press shift and
-  the G7 newsroom replay); a team is one group with no world; a skin is a
+  world and skin it is usually shown in (the G7 newsroom replay); a team is one group with no world; a skin is a
   costume; a behavior is how a world runs.
 - Entries reference each other as `kind/slug` (optionally `@version`). A
   composed world `includes` other entries and `overrides` fields of what it
@@ -92,7 +91,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   follow every pose and stride. The session never reads them.
 - Bodies wear looks (`skins/body-looks.ts`): today's robot, more robots, people, pets and city animals. A
   world picks a mix of shares (`bodyLooks`, looks or whole families) and a person may wear a look of their own
-  (`bodyLook`); without either everyone stays the robot. The mix is deterministic for the project id: named
+  (`bodyLook`); without either everyone stays the robot. A registry entry may declare the mix its world starts
+  with (`bodyLooks`): every real-city preset opens with people and a few robots. The mix is deterministic for the project id: named
   people split exactly by the shares, the crowd by a seeded hash of each member's id (`body-mix.ts`). Looks
   only: the session never reads them. Each look draws its own model at two levels of detail and moves by its
   own gait in the scene shader (`shared/layout/body-gait.ts`), so it works in every render look format.
@@ -272,8 +272,9 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
 - ESLint bans `any`, `@ts-nocheck`, raw HTML writes and JavaScript files in
   the builder source. The shrink-only lists that tracked the last JavaScript
   and raw HTML files emptied with the street port and were removed.
-- `pnpm verify` is the single pass/fail check, which the nightly Full verify
-  runs. Pull request CI runs its fast part: types and the fast test tier.
+- Nightly Full verify runs `pnpm verify --browser` with one build and one test pass.
+  Pull request CI checks types and runs the fast test tier. Use `pnpm test:focus`
+  for direct checks while editing and `pnpm verify:fast` for related fast tests.
 
 ## Model package (phase 2 of the rewrite)
 

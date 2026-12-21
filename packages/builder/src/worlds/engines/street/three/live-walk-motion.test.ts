@@ -70,3 +70,11 @@ test("a rider on a detour joins the curb queue only when physically near the sto
   assert.ok(near.at[0] >= 9.9 && near.at[2] > 0 && near.at[2] < 2);
   assert.deepEqual(busFootPose(nowhere, sidewalk, true, 1, 1, queue, [10, 0, 0, 0]).at, [10, 0, 2]);
 });
+
+test("a teen stands smaller than an adult and a child stands as a child", () => {
+  const standing = walker({ loop: 0, tick: 1, agents: [{ id: "stijn", place: "home" }] });
+  const size = (person: { householdRole?: string; age?: number }) => streetPose(standing, locate, router, person, 1);
+  const adult = size({ householdRole: "adult" }), teen = size({ age: 15 }), child = size({ householdRole: "child" });
+  assert.ok((teen.scale ?? 1) < (adult.scale ?? 1), "a teen's body is smaller");
+  assert.ok(child.child && !teen.child && !adult.child, "only a child takes a child's body");
+});

@@ -1,18 +1,22 @@
 // The street scenes the view draws: the layout's scenes lettered with their names, with vertex buffers.
 import { asMesh, drawSignLine, floatParkName, mountRoofName } from "../../../shared/three/index.ts";
 import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
-import { bodyLookResolver, societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
+import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
-import { skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
+import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
+import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
+import { pagedBackdrop } from "./city-paged-backdrop.ts";
+import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
+import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
-import type { StreetDressing } from "../layout/street-dressing.ts";
+import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
@@ -20,8 +24,11 @@ import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts"
 // A real-map scene also carries the map buildings one may look into, its train sheds, and landmark night effects.
 export type DrawnStreetScene = StreetScene<CityMesh> & {
   visits?: MapVisits;
+  panBounds?: StreetScene["bounds"];
   sheds?: TrafficItem[];
   landmarkEffects?: DrawnLandmarkEffect[];
+  // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
+  venueMeshes?: DrawnVenueMeshes;
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -42,10 +49,22 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   if (drawn.mapSkip && drawn.mapCity) {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
-    drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
-    drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
+    const city = drawn.mapCity, overview = cityOverview(city);
+    const backdrop = cityBackdrop(map, drawn.mapSkip, {
+      framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors,
+    });
+    if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
+    // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
+    else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
+    // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
+    drawn.mesh.backdrop = overview
+      ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
+      : backdrop;
+    drawn.visits = withPompeiiDomusVisits(map, mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city)), (b) => !!mapLandmark(map, b));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
+    const venues = collectVenueMeshes(map);
+    if (venues) drawn.venueMeshes = venues;
     if (hasLandmarkNightEffects(map.city)) {
       yield;
       const effects = yield* collectLandmarkNightEffectsInSteps(map);
@@ -96,6 +115,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
   function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
+      furnitureCity: streetFamily(kind) ?? streetFamily(architecture),
       ...(skin.houseType && { houseType: skin.houseType }),
       inventory, lineName, lineColor, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const teams = new Map(project.teams.map(team => [team.id, team]));
@@ -129,8 +149,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
-    const looks = bodyLookResolver(project);
-    if (looks) scene.mesh.looks = looks;
+    scene.mesh.looks = liveBodyLooks(project);
     return scene;
   }
   const model: DrawnSceneBuilder = (project, furniture, includeDistricts) => finishSteps(inSteps(project, furniture, includeDistricts));

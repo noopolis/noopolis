@@ -2,6 +2,7 @@ import { bundleById } from "../bundles/starter-bundles.ts";
 import { separateLocalRoomServers } from "./rooms.ts";
 import { commonArea, commonAreaGroup } from "./routine-places.ts";
 import { children, descendants, isPerson, kind } from "./model-schema.ts";
+import { pruneCameras } from "./cameras.ts";
 import type { GraphNode, Person, Relation, Society, Team } from "./schema.ts";
 export const copy = <T>(value: T): T => structuredClone(value);
 
@@ -49,6 +50,8 @@ const originalCast = [
 ];
 const castIndex = (p: Pick<Person, "id" | "name">): number => originalCast.findIndex(([id, name]) => id === p.id && name === p.name);
 export const portraitOf = (p: Pick<Person, "id" | "name" | "portrait">): number => (p.portrait !== undefined && Number.isInteger(p.portrait) ? p.portrait : castIndex(p));
+/** The photo face of a simulation's nth person: the nine faces in turn, so people side by side differ. */
+export const nthFace = (n: number): number => ((Math.round(n) % 9) + 9) % 9;
 export const traitsOf = (p: Pick<Person, "id" | "name" | "traits">): string[] => p.traits ?? originalCast[castIndex(p)]?.slice(2) ?? [];
 
 function member(id: string, name: string, role: string, teamIds: string[], story: string, goal: string): Person {
@@ -176,6 +179,7 @@ export const legacySocietySlugs: Readonly<Record<string, string>> = Object.freez
   "evening-edition": "new-york-times-square",
   "city-grid": "berlin-zehlendorf",
   "common-ground": "amsterdam-ndsm",
+  "press-shift": "scene-clank-and-slop",
 });
 
 export function prepareExample(s: Society): void {
@@ -194,6 +198,14 @@ export function prepareExample(s: Society): void {
 
 export function personColor(s: Society, p: Person): string {
   return s.teams.find((t) => p.teamIds[0] === t.id)?.color || "gold";
+}
+/** How many speaker colours the design tokens hold (`--speaker-1` to `--speaker-6`). */
+export const SPEAKER_COLORS = 6;
+/** The token a person is marked in when they talk, the same in the chat window, the speaking dot and the name tag:
+ * by their place in the design, so it stays theirs across views and reloads and the first six people never share one. */
+export function speakerColor(s: Society, id: string): string {
+  const at = s.people.findIndex((p) => p.id === id);
+  return "speaker-" + ((at < 0 ? [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) : at) % SPEAKER_COLORS + 1);
 }
 export function tone(s: Society, n: GraphNode): string {
   return typeof n.color === "string" && n.color || (isPerson(n) ? personColor(s, n) : "ink");
@@ -229,6 +241,10 @@ export function dropNode(s: Society, node: Team | Person): void {
       if (t.position?.space === "parent") delete t.position;
     }
     for (const p of s.people) {
+      // A home, workplace or trip at a place that is gone no longer holds: the person's day follows what is left.
+      if (p.home === node.id) delete p.home;
+      if (p.work === node.id) delete p.work;
+      if (p.trips?.some((trip) => trip.from === node.id || trip.to === node.id)) delete p.trips;
       if (!p.teamIds.includes(node.id)) continue;
       p.teamIds = p.teamIds.filter((id) => id !== node.id);
       if (p.toolContext === node.id) p.toolContext = "@none";
@@ -239,6 +255,7 @@ export function dropNode(s: Society, node: Team | Person): void {
     s.people = s.people.filter((p) => p.id !== node.id);
   } else throw new Error("Select a team or agent.");
   s.relations = s.relations.filter((r) => r.from !== node.id && r.to !== node.id);
+  pruneCameras(s);
   repairLeads(s);
 }
 

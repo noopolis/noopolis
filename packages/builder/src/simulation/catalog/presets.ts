@@ -5,9 +5,9 @@ import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
-import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
+import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, buenosAiresAlmagroSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
-import { applyDailyRoutines } from "../world/index.ts";
+import { applyDailyRoutines, installWorldPackage } from "../world/index.ts";
 import { evianReplay, evianG7Summit, evianTownSummit, doralG20Summit } from "../summit/index.ts";
 
 const registry: RegistrySource = { organizationExamples, registryEntries, registryProjects };
@@ -29,6 +29,7 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   athens: () => athensSociety(),
   berlin: () => berlinSociety(),
   "berlin-zehlendorf": () => berlinZehlendorfSociety(),
+  "buenos-aires-almagro": () => buenosAiresAlmagroSociety(),
   florence: () => florenceSociety(),
   "new-york": () => newYorkSociety(),
   paris: () => parisSociety(),
@@ -52,8 +53,8 @@ export const registryEntry = (ref: string): RegistryEntry => {
 type WorldEntry = SocietyEntry | (OrganizationEntry & { world: World });
 const hasWorld = (entry: RegistryEntry): entry is WorldEntry =>
   entry.kind === "society" || (entry.kind === "organization" && !!entry.world);
-const skinId = (entry: SocietyEntry | OrganizationEntry | TeamEntry): string => parseEntryRef(entry.skin).slug;
-const layoutId = (entry: SocietyEntry | OrganizationEntry | TeamEntry): string | undefined => entry.layout && parseEntryRef(entry.layout).slug;
+const skinId = (entry: Pick<SocietyEntry | OrganizationEntry | TeamEntry, "skin">): string => parseEntryRef(entry.skin).slug;
+const layoutId = (entry: Pick<SocietyEntry | OrganizationEntry | TeamEntry, "layout">): string | undefined => entry.layout && parseEntryRef(entry.layout).slug;
 function teamIn(design: Society | undefined, id: string | undefined, label: string): [Society, Team] {
   const team = design?.teams.find((t) => t.id === id);
   if (!design || !team) throw Error(label + " has no group " + id + ".");
@@ -160,21 +161,30 @@ export function registryWorld(ref: string): Society {
 // Built on first use, not as the page loads: each one generates its world and lays out its daily routines.
 let builtSocietyPresets: Template[] | undefined;
 
-/** The Library template of every registry entry that carries a world. */
-export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld).map((entry) => {
-  const s = registryWorld(entryRef(entry));
+/** What a world's Library template takes from its entry. */
+export type WorldPresetEntry = Pick<WorldEntry, "kind" | "slug" | "skin" | "layout" | "behavior" | "population" | "packages" | "bodyLooks">;
+
+/** A world as the Library offers it: its entry's skin, layout, behavior, population and packages, and its daily routines. */
+export function worldPreset(entry: WorldPresetEntry, s: Society): Template {
   setSkin(s, s, skinId(entry));
   const layout = layoutId(entry);
   if (layout) setLayout(s, s, layout);
   if (entry.behavior) s.behavior = entry.behavior;
   if (entry.population) s.population = entry.population;
+  // The entry's bodies, unless the world already dresses its own.
+  if (entry.bodyLooks) s.bodyLooks ??= structuredClone(entry.bodyLooks);
+  for (const id of entry.packages ?? []) installWorldPackage(s, id);
   s.projectType ??= "society";
   applyDailyRoutines(s);
   const template = captureTemplate(s, s, "society-" + entry.slug);
   // Where the Library lists it: an organization may carry a default world.
   template.libraryKind = entry.kind;
   return template;
-});
+}
+
+/** The Library template of every registry entry that carries a world. */
+export const societyPresets = (): Template[] => builtSocietyPresets ??= registry.registryEntries.filter(hasWorld)
+  .map((entry) => worldPreset(entry, registryWorld(entryRef(entry))));
 
 // A real place's name only sits on its real map: a preview on the generic City or Metropolis grid shows a neutral
 // sample instead of the skin's preview entry.

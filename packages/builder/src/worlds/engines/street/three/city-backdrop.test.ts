@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { wallPanels } from "./city-wall-panels-test-support.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../shared/three/index.ts";
 import type { Backdrop, TileData } from "../../../shared/three/index.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityBackdrop, skippedBuilding } from "./city-backdrop.ts";
 
 const none = new Set<number>();
@@ -70,9 +72,7 @@ describe("cityBackdrop", () => {
       for (let i = 0; i < facades.length; i += facadeFloats) {
         const [along = -1, up = -1, roof = -1, code = -1] = facades.subarray(i + 6, i + 10);
         const facade = unpackFacade(code);
-        // A blank piece of party wall may rise past its own roof line where the neighbour's roof crosses it.
-        const under = facade.style === FacadeStyle.blank || roof >= up - 1e-3;
-        if (along < -1e-3 || up < -1e-3 || !under || !Number.isInteger(code) || code >= 2 ** 24) bad++;
+        if (along < -1e-3 || up < -1e-3 || roof < up - 1e-3 || !Number.isInteger(code) || code >= 2 ** 24) bad++;
         if (packFacade(facade) !== code) bad++;
         styles.add(facade.style);
         if (facade.red) red++;
@@ -95,11 +95,55 @@ describe("cityBackdrop", () => {
     });
   });
 
+  it("keeps a houseboat's close fittings inside their tile and in the boat's cutaway span", () => {
+    const boat = map.buildings.find(b => b.use === "houseboat" && !skippedBuilding(b, none))!;
+    const detail = full.tiles.levels[3]!;
+    const column = Math.floor((boat.centre[0] - full.tiles.left) / detail.size);
+    const row = Math.floor((boat.centre[1] - full.tiles.near) / detail.size);
+    const [l, r, n, f] = detail.box(column, row)!;
+    const { flats, spans } = detail.build(column, row);
+    const [start, end] = spans!.get(boat.index)!;
+    expect(end).toBeGreaterThan(start);
+    for (let vertex = start; vertex < end; vertex++) {
+      const [x, y, z] = flats.subarray(vertex * 6, vertex * 6 + 3);
+      if (x! < l || x! > r || z! < n || z! > f || y! < detail.floor || y! > detail.ceiling)
+        throw new Error("houseboat fitting outside its tile");
+    }
+  });
+
   it("draws windows without adding vertices, and the far blocks with a fraction of the houses' walls and roofs", () => {
-    // Before facades the backdrop held 2,587,113 six-float vertices; windows must not add more than a tenth.
-    expect(vertexCount(ground) + vertexCount(houses)).toBeLessThan(2_587_113 * 1.1);
+    // Before facades the backdrop held 2,587,113 six-float vertices, and windows added under a tenth. Real roofs fitted
+    // close to the 3D BAG's faces (each wing, dormer and set-back, and the party walls that follow them) brought it to
+    // 4,099,419 with the frame time unchanged. Keeping the steps of large buildings' roofs (a hotel's, an office
+    // block's) brought it to 5,354,202, with the Amsterdam lag probe's p95 and long tasks as before on the 4090; hold it
+    // within a twentieth of that.
+    expect(vertexCount(ground) + vertexCount(houses)).toBeLessThan(5_354_202 * 1.05);
     const only = buildingsOnly(map), bare = cityBackdrop(only, none);
     expect(vertexCount(tilesOf(bare, BLOCKS))).toBeLessThan(vertexCount(tilesOf(bare, HOUSES)) * 0.5);
+  });
+
+  it("hangs houseboats' rails and fenders in the street detail around them, and only their hulls' band in the houses", () => {
+    const detail = full.tiles.levels[3]!, boats = map.buildings.filter((b) => b.use === "houseboat" && !b.hidden).slice(0, 40);
+    const hull = (flats: Float32Array, [l = 0, r = 0, n = 0, f = 0]: readonly number[]): number => {
+      let count = 0;
+      for (let i = 0; i < flats.length; i += 6)
+        if (flats[i + 1]! < GROUND_Y - 0.2 && flats[i]! >= l - 0.2 && flats[i]! <= r + 0.2 && flats[i + 2]! >= n - 0.2 && flats[i + 2]! <= f + 0.2) count++;
+      return count;
+    };
+    for (const boat of boats) {
+      const column = Math.floor((boat.centre[0] - full.tiles.left) / detail.size), row = Math.floor((boat.centre[1] - full.tiles.near) / detail.size);
+      const [l = 0, r = 0, n = 0, f = 0] = detail.box(column, row) ?? [];
+      const { flats, spans } = detail.build(column, row);
+      expect(hull(flats, boat.box)).toBeGreaterThan(boat.rings[0]!.length * 6);
+      expect(spans?.has(boat.index)).toBe(true);
+      for (let i = 0; i < flats.length; i += 6) {
+        expect(flats[i]! >= l - 1e-3 && flats[i]! <= r + 1e-3 && flats[i + 2]! >= n - 1e-3 && flats[i + 2]! <= f + 1e-3).toBe(true);
+        expect(flats[i + 1]!).toBeGreaterThanOrEqual(detail.floor - 1e-3);
+      }
+    }
+    // A house tile draws a band of two triangles a side.
+    const [boat] = boats, alone = tilesOf(cityBackdrop({ ...buildingsOnly(map), buildings: [boat!] }, none), HOUSES);
+    expect(alone.reduce((sum, { flats }) => sum + hull(flats, boat!.box), 0)).toBe(boat!.rings[0]!.length * 6);
   });
 
   it("cuts party walls down to what shows above the neighbour, across tile edges too", () => {
@@ -164,12 +208,8 @@ describe("cityBackdrop", () => {
     for (let i = 1; i < flats.length; i += 6) roofTop = Math.max(roofTop, flats[i]!);
     expect(roofTop).toBeGreaterThan(wallTop + 2);
     // No two wall triangles lie in one plane facing one way over the same ground: they would fight for the pixels.
-    const quads: { a: number[]; b: number[]; lo: number; hi: number }[] = [];
-    for (let i = 0; i < facades.length; i += 6 * facadeFloats) {
-      const p = [facades[i]!, facades[i + 2]!], r = [facades[i + facadeFloats]!, facades[i + facadeFloats + 2]!];
-      const ys = [0, 1, 2, 5].map((k) => facades[i + k * facadeFloats + 1]!);
-      if (Math.hypot(r[0]! - p[0]!, r[1]! - p[1]!) > 0.05) quads.push({ a: p, b: r, lo: Math.min(...ys), hi: Math.max(...ys) });
-    }
+    const quads = wallPanels(facades).filter(({ p, r }) => Math.hypot(r[0] - p[0], r[1] - p[1]) > 0.05)
+      .map(({ p, r, lo, hi }) => ({ a: p, b: r, lo: Math.min(...lo), hi: Math.max(...hi) }));
     let fights = 0;
     for (let i = 0; i < quads.length; i++)
       for (let j = i + 1; j < quads.length; j++) {

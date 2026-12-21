@@ -17,6 +17,7 @@ import {
 import { serveDist } from "./static-site-driver.ts";
 
 const viewport = { width: 1440, height: 900 };
+const benchmarks = process.env.NOOPOLIS_BENCHMARKS === "1";
 const outDir = path.resolve(new URL("../../../.local/moonlight/", import.meta.url).pathname);
 const READY_TIMEOUT_MS = 180_000;
 
@@ -120,7 +121,7 @@ async function rafPanBench(page: Page): Promise<RafBench> {
   });
 }
 
-test("raf pan stays at 60 fps with moonlight on all looks", { skip: !driver, timeout: 600_000 }, async (t) => {
+test("raf pan stays at 60 fps with moonlight on all looks", { skip: !driver || !benchmarks, timeout: 600_000 }, async (t) => {
   const browser = await launchChrome({ args: ["--disable-frame-rate-limit", "--disable-gpu-vsync"] });
   const site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });

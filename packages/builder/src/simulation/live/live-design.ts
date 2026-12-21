@@ -1,4 +1,4 @@
-import { civicDecisions, installCivicVariables, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+import { writeDesign, civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -9,13 +9,17 @@ import {
 import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
 import { finalizeGroupProfiles } from "./live-group-guards.ts";
-import { bindAllPlaceWalkNodes, climbsIndoors, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { addNarrowPassages } from "./live-passages.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
-import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
+import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
+import { civicDay, withCivicRoutines } from "./live-civic.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
+import { MAX_WORLD_TICKS, sessionPassTicks } from "./live-passes.ts";
 import type { SessionSettings, SessionTransport } from "./live-types.ts";
+import { sessionTransmissions } from "./live-transmission-schedule.ts";
 
 const pretty = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -54,12 +58,23 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 // The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
 // the same files with no crowd placed, which play while the whole session compiles.
 export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
-  const project = withoutSteeredTrips(declared);
+  // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
+  // in force then reshape those days below.
+  const hearing = declared.civics?.hearing;
+  if (hearing) {
+    const agents = [...new Set([...(declared.liveSession?.agents ?? []), ...hearing.activities.map(p => p.actor),
+      ...(declared.civics?.policing?.assignments ?? []).map(a => a.officer)])];
+    declared = { ...declared, liveSession: { ...declared.liveSession, agents } };
+  }
+  const planned = sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared), unruled = withoutSteeredTrips(planned);
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
-  const source = authoredSimfile || simulationSource(project);
+  const source = authoredSimfile || simulationSource(unruled);
   const world = (authoredSimfile
     ? parseProjectWorld({ ...projectFiles, Simfile: authoredSimfile }, "Simfile").world
     : parse(source)) as LiveWorld;
+  // The groups that meet on the day the session plays send their members there; then the rules reshape every day.
+  const opening = declared.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
+  const met = withMeetings(unruled, civicDay(declared), opening), project = withCivicRoutines(met, opening);
   const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
   const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";
@@ -80,11 +95,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       const sites = tripSites(project);
       const people = project.people.flatMap((person) => {
         const trips = (person.trips ?? []).filter((trip) => {
-          const mode = String(trip.mode ?? "walk").trim().toLowerCase();
-          if (mode !== "walk" && mode !== "walking") return false;
           const to = tripPlace(trip.to, person, sites);
-          // A bus or bike home to an upstairs flat is still a street trip. Only a walk up into another building is scripted.
-          return !!to && !person.teamIds.includes(to) && climbsIndoors(getStreets, to, person.id);
+          return !!to && scriptedClimb(getStreets, person, trip, to);
         });
         return trips.length ? [{ ...person, trips }] : [];
       });
@@ -94,32 +106,44 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       }
     } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
-  const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale);
+  const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale, steeredStarts(planned, opening));
+  if (hearing) {
+    if (!steered || !declared.liveSession?.ticks) throw Error("A hearing needs a finite generated city session.");
+    for (const plan of hearing.activities) (world.presence ??= {})[plan.actor] = plan.place;
+  }
   const addedPopulation = crowd && authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
   const settings = project.liveSession || {};
   const daily = cityEnvironment(project) && (!project.worldFiles?.Simfile || (!authored && hasCityClock(world)));
+  // A session runs open-ended unless the design sets a length: `ticks` is then its first pass (see sessionPassTicks).
+  const limited = settings.ticks !== undefined;
   const ticks = settings.ticks ?? (daily ? Math.max(timing.ticks, Math.ceil(1440 / tickMinutes(world.clock))) : timing.ticks);
-  if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > 100000) throw Error("Use a session length of 1 to 100,000 ticks.");
+  if (!Number.isSafeInteger(ticks) || ticks < 1 || ticks > MAX_WORLD_TICKS) throw Error("Use a session length of 1 to 100,000 ticks.");
   const chance = settings.mode === "weighted" ? Number(settings.chance ?? 70) : 100;
   if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Action chance must be between 0 and 100.");
   weighDecisions(decisions, chance);
   // The agenda's law changes and reports always happen: the action chance does not weigh them.
   const civicChanged = !worldOnly && installCivicVariables(world, project);
-  for (const decision of worldOnly ? [] : civicDecisions(project)) {
-    if (decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
-    decisions.push({ ...decision });
+  const clock = { startMinute: settings.startMinute ?? timing.startMinute, minutesPerTick: tickMinutes(world.clock) };
+  const agenda = worldOnly ? [] : civicDecisions(project, clock);
+  for (const decision of agenda) {
+    if (limited && decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " comes after the session ends.");
+    if (!hearing) decisions.push({ ...decision });
   }
   const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
     ? settings.speed
     : undefined;
   const session: SessionSettings = {
     version: 1,
+    ...(hearing && project.civics && { hearing: { civics: { ...project.civics, hearing }, decisions: agenda,
+      people: project.people, teams: project.teams } }),
+    ...(declared.dynamics && { sceneDesign: writeDesign(declared), speed: Math.max(1, tickMinutes(world.clock) * 30) }),
     world: path,
     ticks,
+    ...(!limited && { passTicks: sessionPassTicks(ticks, tickMinutes(world.clock)) }),
     ...(explicitSpeed !== undefined ? { speed: explicitSpeed } : {}),
-    startMinute: settings.startMinute ?? timing.startMinute,
+    startMinute: clock.startMinute,
     warnings,
   };
   const transport = readPublicTransport(project);
@@ -150,6 +174,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   if (Object.keys(anchors).length) session.anchors = anchors;
   if (unmapped.length) session.unmapped = unmapped;
   if (settings.checks?.length) session.checks = settings.checks;
+  // Scheduled TV bulletins and chat messages, placed on the run's ticks with each resident's home as the world names it.
+  const scheduled = sessionTransmissions(project, clock, anchors);
+  if (scheduled) session.transmissions = scheduled;
   if (authored && settings.parking) session.parking = structuredClone(settings.parking) as Record<string, Record<string, string>>;
   if (authored && !worldOnly) restoreParking(world, session, getStreets);
   const hasClearance = !worldOnly && !realTransit && installStreetClearance(project, world, session, getStreets);
@@ -160,7 +187,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRealTransit = realTransit && installCityTransit(
     project, world, session, getStreets()?.city.residentScale ?? 1, tickMinutes(world.clock),
   );
-  const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets);
+  const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
+    project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
   const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
@@ -168,6 +196,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
+  // Crowd streams take narrow passages in turns instead of meeting head on inside them.
+  if (world.navigation) addNarrowPassages(world.navigation);
   finalizeGroupProfiles(world);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;

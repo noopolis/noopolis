@@ -1,5 +1,6 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
-import type { WeatherReading } from "@noopolis/model";
+import type { Clothes, QueueObservation, WeatherReading } from "@noopolis/model";
+import { normalizeWorn } from "./live-worn.ts";
 import { liveWeather } from "./live-weather.ts";
 import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, normalizeWalkLinks, normalizeCycleLinks, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
 import { isAgentSentiment, type LiveAgentSentiment } from "./live-sentiment.ts";
@@ -35,12 +36,18 @@ export interface NormalizedCrowd {
   byProfile?: Record<string, number>; byCorridor?: Record<string, number>;
 }
 export interface NormalizedFlows { byProfile: Record<string, number>; byCorridor: Record<string, number> }
+function validQueue(raw: unknown): raw is QueueObservation {
+  const { id, seed, waiting, departed, before, left } = fields(raw);
+  return typeof seed === "string" && !!text(id) && [waiting, departed, before, left].every(n => num(n) && Number.isSafeInteger(n) && n >= 0);
+}
+
 export interface NormalizedLiveFrame {
+  queues?: QueueObservation[];
   tick: number;
   physicalWalk?: true;
   localMinute?: number;
   renderTick: number;
-  rainTime?: number; cloudSecPerTick?: number; tickSeconds?: number; skyEpoch?: number;
+  rainTime?: number; cloudSecPerTick?: number; tickSeconds?: number; playbackSecondsPerTick?: number; skyEpoch?: number;
   loop: number;
   trafficDistance: number | undefined;
   agents: LiveAgent[];
@@ -60,6 +67,8 @@ export interface NormalizedLiveFrame {
   vitals?: Readonly<Record<string, LiveAgentVitals>> | undefined;
   economy?: LiveEconomySummary | undefined;
   sentiments?: Readonly<Record<string, LiveAgentSentiment>> | undefined;
+  /** What named agents wear at this tick while Clothing is installed, where it differs from their starting outfit. */
+  worn?: Readonly<Record<string, Clothes>> | undefined;
 }
 
 function liveAgent(a: Fields, id: string, physicalWalk: boolean): LiveAgent {
@@ -156,6 +165,7 @@ function normalizeEconomy(raw: unknown): LiveEconomySummary | undefined {
 export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   if (!input || typeof input !== "object") return null;
   const frame = fields(input);
+  const queues = fields(frame.scene).queues;
   const seen = new Set<string>(),
     agents: LiveAgent[] = [];
   for (const entry of Array.isArray(frame.agents) ? frame.agents : []) {
@@ -169,6 +179,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   const vitals = normalizeVitals(frame.vitals);
   const sentiments = normalizeSentiments(frame.sentiments);
   const economy = normalizeEconomy(frame.economy);
+  const worn = normalizeWorn(frame.worn);
   const crowd = normalizeCrowdSample(frame.crowd);
   const flows = normalizeFlows(frame.flows);
   const walkLinks = normalizeWalkLinks(frame.walkLinks), cycleLinks = normalizeCycleLinks(frame.cycleLinks);
@@ -186,10 +197,12 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     if (Object.keys(out).length) parkedAt = out;
   }
   return {
+    ...(Array.isArray(queues) && { queues: queues.filter(validQueue) }),
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
     ...(num(frame.localMinute) ? { localMinute: wrap(frame.localMinute, 1440) } : {}),
     renderTick: num(frame.renderTick) ? frame.renderTick : num(frame.tick) && frame.tick ? frame.tick : 0,
+    ...(num(frame.playbackSecondsPerTick) && frame.playbackSecondsPerTick > 0 && { playbackSecondsPerTick: frame.playbackSecondsPerTick }),
     ...(num(frame.rainTime) ? { rainTime: frame.rainTime } : {}), ...(num(frame.cloudSecPerTick) ? { cloudSecPerTick: frame.cloudSecPerTick } : {}), ...(num(frame.tickSeconds) ? { tickSeconds: frame.tickSeconds } : {}), ...(num(frame.skyEpoch) ? { skyEpoch: frame.skyEpoch } : {}),
     loop: num(frame.loop) ? frame.loop : 0,
     trafficDistance: num(frame.trafficDistance) ? frame.trafficDistance : undefined,
@@ -202,6 +215,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     ...(vitals ? { vitals } : {}),
     ...(sentiments ? { sentiments } : {}),
     ...(economy ? { economy } : {}),
+    ...(worn ? { worn } : {}),
   };
 }
 

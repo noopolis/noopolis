@@ -1,29 +1,18 @@
 // A city's signature night light (city.json `night.windows`): the footprint edges of buildings of the named uses that
-// front one of the named streets or stretches. The view's backdrop lights their ground floors after dusk in the skin's
-// colour (Amsterdam: the red-light windows of De Wallen and the Singel).
+// front one of the named streets or stretches, or, for a group that maps its rooms, the walls those rooms stand on.
+// The view's backdrop lights their ground floors after dusk in the skin's colour (Amsterdam: De Wallen's windows).
 import type { CityStretch } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
+import { windowRooms } from "./city-map-window-rooms.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { closestOnSegment, FRONT_REACH, gap, middle, type Segment } from "./city-map-night-windows-geometry.ts";
 
-// How far a facade may stand from a street's centre line to front it, in units.
-export const FRONT_REACH = 2.5;
-
-export type Segment = readonly [Point2, Point2];
+export { closestOnSegment, FRONT_REACH, frontsSegment, type Segment } from "./city-map-night-windows-geometry.ts";
 
 const segmentsOf = (ways: readonly MapWay[]): Segment[] =>
   ways.flatMap((way) => way.points.slice(1).map((point, i): Segment => [way.points[i]!, point]));
-
-/** The closest point of a segment to p. */
-export function closestOnSegment(p: Point2, [a, b]: Segment): Point2 {
-  const dx = b[0] - a[0], dz = b[1] - a[1], length = dx * dx + dz * dz;
-  const t = length > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / length)) : 0;
-  return [a[0] + dx * t, a[1] + dz * t];
-}
-
-const gap = (p: Point2, q: Point2): number => Math.hypot(p[0] - q[0], p[1] - q[1]);
-const middle = ([a, b]: Segment): Point2 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
 // The point of `from` closest to any point of `to`.
 function meeting(from: readonly Segment[], to: readonly Segment[]): Point2 | undefined {
@@ -66,30 +55,6 @@ export function nightWindowSegments(map: CityMap, group = 0): Segment[] {
   return [...named(...windows.streets), ...(windows.stretches ?? []).flatMap((stretch) => stretchSegments(named, stretch))];
 }
 
-/** Whether the edge a→b of a counter-clockwise outline faces one of the segments within `reach` (default FRONT_REACH). */
-export function frontsSegment(a: Point2, b: Point2, segments: readonly Segment[], reach = FRONT_REACH): boolean {
-  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-  if (length < 0.5) return false;
-  const m: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], nx = dz / length, nz = -dx / length;
-  return segments.some((segment) => {
-    const c = closestOnSegment(m, segment), d = gap(c, m);
-    return d <= reach && (d < 0.05 || ((c[0] - m[0]) * nx + (c[1] - m[1]) * nz) / d > 0.5);
-  });
-}
-
-/** The longest street-facing edge. One room, not every bay of every return. */
-export function redRoomEdge(ring: readonly Point2[], edges: ReadonlySet<number> | undefined): number | undefined {
-  if (!edges || ring.length < 2) return undefined;
-  let best: number | undefined, length = 0.7;
-  for (const edge of edges) {
-    const a = ring[edge], b = ring[(edge + 1) % ring.length];
-    if (!a || !b) continue;
-    const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (span >= length) [best, length] = [edge, span];
-  }
-  return best;
-}
-
 /** Building index to the outline edges (index i is the edge from point i to i + 1) that front a night-window street. */
 export function nightWindowFronts(map: CityMap): Map<number, Set<number>> {
   return finishSteps(nightWindowFrontsInSteps(map));
@@ -98,9 +63,16 @@ export function nightWindowFronts(map: CityMap): Map<number, Set<number>> {
 // The same, pausing every few thousand buildings.
 export function* nightWindowFrontsInSteps(map: CityMap): WorkSteps<Map<number, Set<number>>> {
   const fronts = new Map<number, Set<number>>(), groups = cityById(map.city).definition.night.windows;
+  let mapped = false;
   for (let group = 0; group < groups.length; group++) {
     yield;
     const win = groups[group]!;
+    // A group that maps its rooms one by one lights only the walls they stand on (city-map-window-rooms.ts).
+    if (win.rooms) {
+      if (!mapped) for (const room of windowRooms(map)) fronts.set(room.building, (fronts.get(room.building) ?? new Set<number>()).add(room.edge));
+      mapped = true;
+      continue;
+    }
     const segments = nightWindowSegments(map, group);
     yield;
     yield* frontsOf(map, segments, new Set(win.uses), fronts, win.frontReach ?? FRONT_REACH);

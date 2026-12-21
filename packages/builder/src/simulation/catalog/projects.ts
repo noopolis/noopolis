@@ -3,6 +3,7 @@ import type { Society, Team } from "@noopolis/model";
 import { isProjectKind, projectKinds, type ProjectKind } from "./project-kinds.ts";
 import { presets, previewTemplate, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
 import { captureTemplate } from "./templates.ts";
+import { isPlaceStart, startInPlace } from "./world-starts.ts";
 import type { LibraryItem, ProjectLibrary, Template } from "./catalog-types.ts";
 
 export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t.id === s.rootGroupId) || s;
@@ -10,8 +11,10 @@ export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t
 // Where the Library lists a template: its registry kind, else its document type.
 export const libraryKind = (template: LibraryItem): string => template.libraryKind || templateType(template);
 
-// A blank project in a world preset (blueprint) or a skin; the preset sets layout and skin together.
-export function blankProject(name: string, type = "society", world = ""): Society {
+// A blank project in a world preset (blueprint), a place to start in (world-starts.ts) or a skin; the preset sets
+// layout and skin together.
+/** A new project of a kind on a world, laid out in one `area` of a real city's map when given. */
+export function blankProject(name: string, type = "society", world = "", area?: string): Society {
   if (!isProjectKind(type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
@@ -22,8 +25,22 @@ export function blankProject(name: string, type = "society", world = ""): Societ
     project.rootGroupId = root.id;
   }
   if (knownBlueprint(world)) applyBlueprint(project, project, world);
+  else if (type !== "team" && isPlaceStart(world)) startInPlace(project, world);
   else if (world) setSkin(project, project, world);
+  if (area && type === "society") project.mapArea = { area };
+  // A new simulation's people look like people unless its world picks other bodies.
+  if (type === "society") project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };
   return project;
+}
+
+/** A new simulation from the starter chooser: Metropolis starts populated with mechanical residents; other worlds use blankProject. */
+export function startSimulation(name: string, type = "society", world = "", area?: string): Society {
+  if (type === "society" && world === "metropolis") {
+    const project = projectFromTemplate(previewTemplate("", "metropolis"), name);
+    project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };
+    return project;
+  }
+  return blankProject(name, type, world, area);
 }
 
 export function templateType(template: LibraryItem): ProjectKind {
