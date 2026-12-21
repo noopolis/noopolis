@@ -47,7 +47,11 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
       break;
     case "spoon":
       if (seated) m.box(x + .08, y - .016, z, .14, .008, .012, "#9a6b43");
-      else m.box(x + .012, y - .14, z, .012, .14, .012, "#9a6b43");
+      else {
+        // Extends from the gripped right palm forward, inward and down into the simmering pot.
+        for (const u of [.15, .45, .75]) m.box(x - .035 * u, y - .145 * u, z - .075 * u, .022, .034, .028, "#9a6b43");
+        m.oval(x - .035, y - .145, z - .075, .026, .02, "#8a5c37", 8);
+      }
       break;
     case "cup":
       m.box(x + .05, y - .07, z - .02, .055, .075, .055, "#e8e1d4");

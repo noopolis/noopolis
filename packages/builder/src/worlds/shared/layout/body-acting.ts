@@ -162,9 +162,9 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   const shift = springHold(t, [5, 15], 2.2, s2 + 1, .3);
   out.pelvis[1] += .03 * shift;
   // Rolled onto one sit bone, the other side lifts: the hips rise by what the roll would sink them.
-  out.root[1] += .004 * Math.abs(shift);
+  if (place.kind !== "stove" && place.kind !== "stand") out.root[1] += .004 * Math.abs(shift);
   out.root[2] += .008 * shift;
-  if (place.kind === "stove") out.root[2] += .015 * shift;
+  if (place.kind === "stove") out.root[2] += .008 * shift;
   // Gaze: places it springs between, toward the partner while they talk, back to the phone or the work.
   const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act;
   const m = place.mate?.side ?? 0, toward = -m * (place.kind === "sofa" ? .75 : .2);

@@ -77,14 +77,14 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.pelvis = [0, 0, (v < .5 ? -1 : 1) * .06];
         return p;
       case "freshen": {
-        // At the bathroom basin: slight lean over the bowl, both hands reaching the tap and rim.
-        const front = place.front ?? .22, top = (place.top ?? .6) + (r.joints[bone.pelvis]?.[1] ?? .45) - .45;
-        p.pelvis = [-.04, 0, 0];
-        p.chest = [-.1, 0, 0];
-        p.head = [-.24, 0, 0];
+        // At the bathroom basin: slight lean over the bowl, both hands inside the water stream under the tap.
+        const front = place.front ?? .24, top = (place.top ?? .50) - .02;
+        p.pelvis = [-.06, 0, 0];
+        p.chest = [-.16, 0, 0];
+        p.head = [-.28, 0, 0];
         p.hands = [
-          { at: [front + .08, top + .02, -.07], pole: [-.55, -1, -.65], turn: [-.2, 0, .4] },
-          { at: [front + .08, top + .02, .07], pole: [-.55, -1, .65], turn: [-.2, 0, -.4] },
+          { at: [front + .04, top, -.02], pole: [-.5, -1, -.65], turn: [-.25, 0, .45] },
+          { at: [front + .04, top, .02], pole: [-.5, -1, .65], turn: [-.25, 0, -.45] },
         ];
         return p;
       }
@@ -193,18 +193,19 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       const brush = cycle > .45 && cycle < .92 ? Math.sin(((cycle - .45) / .47) * Math.PI) : 0;
       if (brush > .05) {
         const stroke = Math.sin(t * 2 * Math.PI * 3.2);
-        const mouth = chest([.15, .24, .03 + .022 * stroke]);
+        const mouth = chest([.14, .23, .028 + .018 * stroke]);
         right.at = [
           right.at[0] + (mouth[0] - right.at[0]) * brush,
           right.at[1] + (mouth[1] - right.at[1]) * brush,
           right.at[2] + (mouth[2] - right.at[2]) * brush,
         ];
+        left.at = [left.at[0] - .03 * brush, left.at[1] + .02 * brush, left.at[2] - .05 * brush];
         out.head[0] += .18 * brush;
         out.head[2] += .04 * stroke * brush;
       } else {
-        const a = t * 2 * Math.PI * 1.1;
-        left.at = [left.at[0] + .02 * Math.cos(a), left.at[1] + .008 * Math.sin(a * 2), left.at[2] + .028 * Math.sin(a)];
-        right.at = [right.at[0] + .02 * Math.cos(a + Math.PI), right.at[1] + .008 * Math.sin(a * 2), right.at[2] - .028 * Math.sin(a)];
+        const a = t * 2 * Math.PI * 1.15, rub = .5 + .5 * Math.sin(t * 2 * Math.PI * .55);
+        left.at = [left.at[0] + .015 * Math.cos(a), left.at[1] + .007 * Math.sin(a * 2), left.at[2] + .014 * rub + .012 * Math.sin(a)];
+        right.at = [right.at[0] + .015 * Math.cos(a + Math.PI), right.at[1] + .007 * Math.sin(a * 2), right.at[2] - .014 * rub - .012 * Math.sin(a)];
       }
       return;
     }
