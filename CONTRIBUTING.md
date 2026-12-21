@@ -84,7 +84,7 @@ SHA-256 digests of `index.html` and `builder/index.html`.
    git fetch origin main gh-pages
    git merge-base --is-ancestor "$RELEASE_SHA" origin/main
    git merge-base --is-ancestor origin/gh-pages "$RELEASE_SHA"
-   git push origin "$RELEASE_SHA:refs/heads/gh-pages"
+   git push origin "${RELEASE_SHA}:refs/heads/gh-pages"
    ```
 
 3. Wait for `Publish the static website` to finish for `$RELEASE_SHA`.
