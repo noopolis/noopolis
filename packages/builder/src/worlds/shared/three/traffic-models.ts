@@ -101,17 +101,10 @@ export interface TrafficPose {
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
-export interface TrafficBody extends RobotBody {
-  id: string;
-}
+export interface TrafficBody extends RobotBody { id: string; }
 export interface FleetState {
-  pose: TrafficPose;
-  looks?: LiveLooks | undefined;
-  road?: RoadVehicleStyle | undefined;
-  braking?: boolean;
-  signal?: number;
-  index?: number;
-  count?: number;
+  pose: TrafficPose; looks?: LiveLooks | undefined; road?: RoadVehicleStyle | undefined;
+  braking?: boolean; signal?: number; index?: number; count?: number;
 }
 
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.

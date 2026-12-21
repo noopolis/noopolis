@@ -85,8 +85,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
   const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
   const looks = liveBodyLooks(project);
-  let lastSessionTraffic: unknown;
-  let roadView: ViewRoadTraffic | null = null;
+  let lastSessionTraffic: unknown, roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {
     if (!canHaveRoadTraffic || !traffic || traffic === lastSessionTraffic) return;
     lastSessionTraffic = traffic;
@@ -113,8 +112,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   // A home walk easing to or from a seat carries its own step and passing (walk-settle.ts); others take the tracker's.
   const walkGait = createWalkGaitTracker(), sentimentTracker = createSentimentTracker(), gaitOf = (id: string, pose: StreetPose, step: number) =>
     ({ step: pose.step ?? step, groundDistance: walkGait.distanceOf(id), passing: pose.passing ?? walkGait.passingOf(id) });
-  let cachedSentimentFrame: unknown = null;
-  let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
+  let cachedSentimentFrame: unknown = null, cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
   const scale = drawScale(city), street = city.residentScale ?? 1;
   const responses = emergencyTraffic(project.id, scale, sirens);
   const driveSide = cityDriveSide(city.mapCity);
@@ -388,13 +386,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose() {
-      sirens?.(0, []);
-      preparer.dispose(); guests.dispose();
-      walkGait.reset();
-      sentimentTracker.reset();
-      cachedSentimentFrame = null;
-      cachedSentiments = undefined;
-      layer.dispose();
+      sirens?.(0, []); preparer.dispose(); guests.dispose();
+      walkGait.reset(); sentimentTracker.reset();
+      cachedSentimentFrame = null; cachedSentiments = undefined; layer.dispose();
     },
   };
 }

@@ -20,11 +20,7 @@ import { appendPassengers, cabinDetailHeight } from "./cabin-riders.ts";
 export type { BodyCanopy, BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 
 // The detailed bodies of one model (the base floor, or a cutaway layer) and the figures they replace.
-export interface BodySection {
-  hidden: Set<string>;
-  parts: BodyPart[];
-  ids?: Set<string>;
-}
+export interface BodySection { hidden: Set<string>; parts: BodyPart[]; ids?: Set<string>; }
 
 export interface BodyFrame<K> {
   base?: BodySection;
@@ -38,20 +34,10 @@ export interface BodyFrame<K> {
   acts: Map<string, { act: string; pixels: number; at: Point; facing: readonly number[] }>;
 }
 
-export interface FrameLayer {
-  mesh: CityMesh;
-  alpha: number;
-  first?: number;
-  end?: number;
-  hidden?: ReadonlySet<string>;
-}
+export interface FrameLayer { mesh: CityMesh; alpha: number; first?: number; end?: number; hidden?: ReadonlySet<string>; }
 
 export interface FrameOverlay<L extends FrameLayer> {
-  replaceAll?: boolean;
-  layers: readonly L[];
-  hidden?: ReadonlySet<string> | null;
-  first?: number;
-  end?: number;
+  replaceAll?: boolean; layers: readonly L[]; hidden?: ReadonlySet<string> | null; first?: number; end?: number;
 }
 
 type ItemFields = Pick<BodyTraffic, "at" | "scale"> & Partial<Pick<BodyTraffic, "heading" | "turn" | "step" | "ink" | "roomLight" | "driver" | "id" | "alpha">>;
