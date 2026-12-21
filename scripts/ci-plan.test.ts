@@ -156,6 +156,42 @@ test("broad PRs that also touch nightly/extended tests preserve explicit coverag
   assert.equal(combined.mode, "broad");
   assert.equal(combined.config, "vitest.config.ts");
   assert.deepEqual(combined.files, [goldenA, goldenB]);
+  assert.equal(combined.needsFfmpeg, false, "broad gate should not install FFmpeg for non-media extended files");
+
+  // Mixed diff where an ordinary production file sorts earlier than browser/opt-in tests still preserves coverage notes.
+  const browserTest = "packages/builder/src/app/v33-phone-chrome-events-browser.test.ts";
+  const optInTest = "packages/builder/src/workbench/inspector/city-jump.test.ts";
+  const mixedProdAndSpecial = planCi({
+    eventName: "pull_request",
+    diffReliable: true,
+    changes: [
+      { status: "M", path: "packages/builder/src/a-prod-file.ts" },
+      { status: "M", path: browserTest },
+      { status: "M", path: optInTest },
+    ],
+    fastTests: new Set([...fastTests, optInTest]),
+    fullTests: new Set([...fullTests, browserTest, optInTest]),
+    readSource: (rel) => (rel === optInTest ? 'const city = process.env["NOOPOLIS_JUMP_CITY"];' : ""),
+  });
+  assert.equal(mixedProdAndSpecial.mode, "broad");
+  assert.match(mixedProdAndSpecial.note, /Browser tests \(.*v33-phone-chrome-events-browser\.test\.ts\)/);
+  assert.match(mixedProdAndSpecial.note, /Opt-in tests \(.*city-jump\.test\.ts\)/);
+});
+
+test("preplan runs Node-only without pnpm or vitest", () => {
+  const out = execFileSync(process.execPath, [path.join(repoRoot, "scripts/ci-plan.ts"), "--preplan"], {
+    cwd: repoRoot,
+    env: {
+      PATH: path.dirname(process.execPath) + ":/usr/bin:/bin",
+      GITHUB_EVENT_NAME: "pull_request",
+      CI_DIFF_BASE: "0781e7048^",
+      CI_DIFF_HEAD: "0781e7048",
+    },
+    encoding: "utf8",
+  }).trim();
+  const parsed = JSON.parse(out) as { docsOnly: boolean; changedCount: number };
+  assert.equal(parsed.docsOnly, false);
+  assert.equal(parsed.changedCount, 2);
 });
 
 test("real repo pilot: PR #90 Amsterdam golden files classify as targeted-extended against actual Vitest configs", () => {
