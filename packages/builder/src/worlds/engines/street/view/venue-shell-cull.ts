@@ -15,10 +15,16 @@ export function shellHides(shell: VenueShell, eye: ArrayLike<number>, fx: number
   return t < 1 && fy + HEAD + t * (ey - fy - HEAD) < top;
 }
 
+function isVenueShell(value: unknown): value is VenueShell {
+  return Array.isArray(value) && value.length === 4
+    && Number.isFinite(value[0]) && Number.isFinite(value[1])
+    && Number.isFinite(value[2]) && Number.isFinite(value[3]);
+}
+
 /** The shell of a pose as it travels in the pose's open detail bag, or undefined when it has none. */
 export const shellOf = (pose: { readonly [detail: string]: unknown } | undefined): VenueShell | undefined => {
   const s = pose?.["shell"];
-  return Array.isArray(s) && s.length === 4 ? (s as unknown as VenueShell) : undefined;
+  return isVenueShell(s) ? s : undefined;
 };
 
 /** A venue's scenery figure below this many pixels tall is not worth a draw: a far or zoomed-out view skips it. */

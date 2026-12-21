@@ -36,3 +36,4 @@ export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapB
 export { lensVector, lensYaw, type LensView } from "./camera-lens.ts";
 export { deskAim } from "./street-eye-pose.ts";
 export { cityLandmarkSites, type CityLandmarkSite } from "./pompeii-hinterland.ts";
+export { pompeiiStatueShots } from "./pompeii-statue-shots.ts";

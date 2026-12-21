@@ -1,7 +1,7 @@
 // Reusable isolated inspection stage for Pompeii's Large Theatre (VIII.7.20): renders the actual production
 // drawLargeTheatre geometry through scenePainter with ancientMaterial = 3 (Pompeii's 18-finish procedural shader)
 // and Pompeii sun/sky lighting. No disconnected demo geometry or duplicate materials.
-import { cityLighting, citySolids, eyeCamera, type Point } from "../../../shared/layout/index.ts";
+import { cityLighting, citySolids, eyeCamera, type Point3 } from "../../../shared/layout/index.ts";
 import { asMesh, type Backdrop } from "../../../shared/three/index.ts";
 import { scenePainter } from "../../../shared/view/index.ts";
 import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
@@ -28,7 +28,7 @@ export interface TheatreStageResult {
 
 const pompeiiSun = { lat: 40.75, lon: 14.49, dayOfYear: 236, utcOffsetMinutes: 120 };
 
-function lookCamera(eye: Point, target: Point, width: number, height: number, fov = 44) {
+function lookCamera(eye: Point3, target: Point3, width: number, height: number, fov = 44) {
   const dx = target[0] - eye[0], dy = target[1] - eye[1], dz = target[2] - eye[2];
   const dist = Math.hypot(dx, dy, dz);
   const yaw = Math.atan2(-dx, -dz);
@@ -89,11 +89,11 @@ export async function renderPompeiiTheatreStage(shot: TheatreStageShot): Promise
   mesh.deriveVertices(solids.faces.length);
   mesh.backdrop = emptyPompeiiBackdrop(80);
 
-  const world = (su: number, sv: number, y: number): Point => {
+  const world = (su: number, sv: number, y: number): Point3 => {
     const [x, z] = fr.at(su, sv);
     return [x, y0 + y, z];
   };
-  const presets: Record<TheatreViewId, { eye: Point; target: Point; fov?: number }> = {
+  const presets: Record<TheatreViewId, { eye: Point3; target: Point3; fov?: number }> = {
     front: { eye: world(0, -14, 10.5), target: world(0, 7.0, 2.5), fov: 46 },
     rear: { eye: world(-1.5, 29.5, 11.5), target: world(-0.5, 10.5, 3.4), fov: 46 },
     oblique: { eye: world(-20, 22, 13.5), target: world(-0.5, 7.2, 2.8), fov: 44 },

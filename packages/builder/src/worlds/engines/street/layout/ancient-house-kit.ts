@@ -311,7 +311,7 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       const stairs = room.use === "stairs" && finish.storey;
       const roomWallOpts = (baseY: number, topY: number) => ({
         base: baseY, top: topY, wallCap: finish.wallCap, lintel: finish.lintel, exterior: false,
-        rich: finish.rich, interiorDado: finish.interiorDado, plaster, materials: finish.materials,
+        rich: finish.rich ?? false, interiorDado: finish.interiorDado ?? false, plaster, materials: finish.materials,
         room, plan, daylight, plainOnly,
       });
       // A nested garden inside a peristyle stays open to the surrounding colonnade (low stylobate only).
