@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { TestContext } from "vitest";
 import type { Locator, Page } from "playwright-core";
 import { emptyWorkspace, type Society } from "@noopolis/model";
@@ -29,7 +31,8 @@ export async function open(t: TestContext, project?: Society, width = 1440, hasT
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
   });
-  const url = new URL("../../../dist/offline.html", import.meta.url);
+  const dist = process.env["NOOPOLIS_DIST"];
+  const url = dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../../dist/offline.html", import.meta.url);
   await page.context().setOffline(true);
   if (project) {
     url.searchParams.set("page", "canvas");

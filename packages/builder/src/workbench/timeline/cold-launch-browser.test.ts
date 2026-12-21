@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { Locator } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWorldRow, waitForNewSimulation } from "../../../scripts/new-simulation-driver.ts";
 import { serveDist } from "../../../scripts/static-site-driver.ts";
 import { idleFor } from "../../../scripts/time-driver.ts";
 
@@ -28,8 +29,9 @@ for (const device of ["desktop", "phone"] as const) {
     const press = (control: Locator): Promise<void> => phone ? control.tap() : control.click();
     try {
       await page.goto(site.origin + "?start=society", { waitUntil: "domcontentloaded" });
-      await press(page.getByRole("radio", { name: "Pompeii", exact: true }));
-      await Promise.all([page.waitForRequest(payload), press(page.locator(".v34-start-cta"))]);
+      await waitForNewSimulation(page);
+      const panel = await openWorldRow(page, /^Pompeii/, phone);
+      await Promise.all([page.waitForRequest(payload), press(panel.getByRole("button", { name: /^Start / }))]);
       // The input has compiled. Keep the engine request pending past the two-second standby timer.
       await page.locator('.load-progress[data-layer="simulation"]').first().waitFor({ state: "attached" });
       await idleFor(page, 3000);

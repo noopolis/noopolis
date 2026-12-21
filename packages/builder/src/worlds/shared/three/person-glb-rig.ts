@@ -38,6 +38,8 @@ export interface PersonRig {
   hands: readonly [readonly Vector3[], readonly Vector3[]];
   // How far under the hip joints its seat lies, seated with level thighs (person-glb-soles.ts).
   sitDepth: number;
+  // Whether that lowest seat contact rides on the pelvis (root) rather than a thigh.
+  pelvisSeat: boolean;
   // How far the front part of the seated thighs rises over their joints (personSitDepth).
   lap: number;
 }
@@ -75,7 +77,7 @@ export function personRig(scene: Object3D): PersonRig {
     armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead, correctives: poseCorrectives(scene, bones),
     soles: personSoles(scene, sides.map((s) => bones.get("foot." + s)!), sides.map((s) => at("foot." + s))) as [Vector3[], Vector3[]],
     hands: personSoles(scene, sides.map((s) => bones.get("wrist." + s)!), sides.map((s) => at("wrist." + s)), Infinity) as [Vector3[], Vector3[]],
-    sitDepth: seated.depth, lap: seated.lap };
+    sitDepth: seated.depth, pelvisSeat: seated.pelvisSeat, lap: seated.lap };
 }
 
 // A seated leg's thigh and shin turns as the solve sets them (poseRig): the thigh ahead and level, bent down at the knee,
@@ -192,6 +194,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
   const seat = seated ? targets.seat : undefined, desk = seated ? targets.top : undefined;
   const hips = toCharacter(targets.pelvis, scale);
   let lapDrop = 0;
+  const pivot = rig.pelvisSeat ? 0 : lapPivot;
   if (seat === undefined) hips.add(seatShift(rig, targets, scale));
   else {
     const down = Math.min(...sides.map((s) => restOf("thigh." + s).clone().sub(restOf("root")).applyQuaternion(pelvis).y));
@@ -201,8 +204,8 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
       const l1 = restOf("thigh.L").distanceTo(restOf("shin.L")), hipY = hips.y + down;
       const lift = hipY + rig.lap - desk * scale + topThickness;
       if (lift > 0) {
-        lapDrop = Math.min(l1 * .45, lift / lapClear);
-        hips.y += lapPivot * lapDrop;
+        lapDrop = Math.min(l1 * .45, lift / (lapClear + lapPivot - pivot));
+        hips.y += pivot * lapDrop;
       }
     }
     // On a deep chair, slide forward enough that hanging shins clear the cushion's front edge without pushing into the desk.
@@ -298,7 +301,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
       : target.sole ? Math.min(...target.sole.map((p) => toCharacter(p, scale).y)) : lookEnd.y;
     if (sits) {
       const ahead = pole.clone().setY(0), standing = sole?.length ? -sole.reduce((m, p) => Math.min(m, p.y), Infinity) : 0;
-      const baseY = root.y - lapPivot * lapDrop;
+      const baseY = root.y - (rig.pelvisSeat ? 1 : pivot) * lapDrop;
       const [ankle, knee] = seatedLeg(root, ahead.lengthSq() > 1e-12 ? ahead.normalize() : toCharacter(targets.pelvisFrame.forward), floor + standing, l1, l2, lapDrop, baseY);
       goal = ankle;
       hang = Math.max(knee.y - l2, baseY - l2);

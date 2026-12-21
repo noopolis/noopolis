@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { posix } from "node:path";
+import path, { posix } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
 import { readDesign, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import { must } from "./world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { startWorld, waitForNewSimulation } from "../../../scripts/new-simulation-driver.ts";
 
 // The exported Simfile's data: each part is a file beside it, named with its hash.
 interface DataFile { path: string; sha256: string }
@@ -35,14 +37,13 @@ test("the offline world builder places homes, residents and transit, then reopen
     await page.locator('.v33-systems-panel [data-sys-field="edit-world"]').click();
     await drawer.waitFor();
   };
-  await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  // V34 Scene setup: New simulation, pick Metropolis from filmstrip, rename via Options, then Start directly.
+  const dist = process.env["NOOPOLIS_DIST"];
+  const offlineUrl = (dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../../dist/offline.html", import.meta.url)).href;
+  await page.goto(offlineUrl);
+  // Scrolling New simulation setup: pick Metropolis, rename via inline Options, then Start directly.
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.locator('#blank-project.v34-stage-root').waitFor();
-  await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
-  await page.getByRole("button", { name: "Options", exact: true }).click();
-  await page.locator('#v34-options-popover input[name="name"]').fill("Union Square");
-  await page.locator('#v34-options-popover [data-start-scene-popover]').click();
+  await waitForNewSimulation(page);
+  await startWorld(page, "Metropolis", { rename: "Union Square" });
   await page.waitForURL(/[?&]project=/);
   // V33's Metropolis starts with its residents in their homes: the builder adds 2 houses and 6 residents to them.
   const created = must(await stored(), "the created society");

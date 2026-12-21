@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { STORAGE, agentBody, type Society, type Workspace } from "@noopolis/model";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openWorldRow, startWorld, waitForNewSimulation, worldRowTrigger } from "../../../scripts/new-simulation-driver.ts";
 
 const opts = { skip: !driver, timeout: 120000 };
 // NOOPOLIS_DIST tests another build folder, as serveDist does.
@@ -19,16 +20,11 @@ async function activeSociety(page: import("playwright-core").Page): Promise<Soci
   }, STORAGE);
 }
 
-// Home, New simulation opens the single-screen V34 Scene stage directly.
+// Home, New simulation opens the scrolling New simulation page directly.
 async function openNewSim(page: import("playwright-core").Page): Promise<void> {
   await page.goto(offlineUrl);
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.locator("#blank-project.v34-stage-root").waitFor();
-}
-
-// Launch the selected Scene with its single Start button.
-async function create(page: import("playwright-core").Page): Promise<void> {
-  await page.locator(".v34-start-cta").click();
+  await waitForNewSimulation(page);
 }
 
 test("New simulation removes Hierarchy, World Summit, and Office building and still creates an empty organization", opts, async (t) => {
@@ -38,19 +34,18 @@ test("New simulation removes Hierarchy, World Summit, and Office building and st
   await openNewSim(page);
 
   for (const removed of ["Hierarchy", "World Summit", "Office building"]) {
-    assert.equal(await page.getByRole("radio", { name: removed, exact: true }).count(), 0, removed + " must be absent");
+    assert.equal(await worldRowTrigger(page, removed).count(), 0, removed + " must be absent");
   }
   for (const kept of ["Empty town", "Metropolis", "Robot mind"]) {
-    assert.equal(await page.getByRole("radio", { name: kept, exact: true }).count(), 1, kept + " must remain");
+    assert.equal(await worldRowTrigger(page, kept).count(), 1, kept + " must remain");
   }
 
-  // Amsterdam starts preseeded with residents by default.
-  assert.match((await page.locator("[data-scene-facts]").textContent()) ?? "", /63 residents/);
+  // Amsterdam starts expanded and preseeded with residents by default.
+  const amsterdam = await openWorldRow(page, "Amsterdam");
+  assert.match((await amsterdam.textContent()) ?? "", /63 residents/);
 
-  // Empty organization is directly selectable in the filmstrip and creates an office standing in town.
-  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
-  await page.locator('#blank-project[data-kind="organization"]').waitFor();
-  await create(page);
+  // Starter organization is directly selectable in the list and creates an office standing in town.
+  await startWorld(page, "Starter organization");
   await page.waitForURL(/[?&]project=/);
   await page.locator(".map-panel").first().waitFor();
   const org = await activeSociety(page);
@@ -64,8 +59,7 @@ test("a real city starts preseeded with mechanical residents, no forced gate, an
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", offline: true });
   await openNewSim(page);
 
-  await page.getByRole("radio", { name: "Amsterdam NDSM Wharf", exact: true }).click();
-  await create(page);
+  await startWorld(page, "Amsterdam NDSM Wharf");
   await page.waitForURL(/[?&]project=/);
 
   const card = page.locator(".city-story-card");
@@ -92,8 +86,7 @@ test("Empty town offers setup help only with no tour, and Metropolis offers tour
 
   // Empty town: no tour, only optional setup help + Explore by yourself.
   await openNewSim(page);
-  await page.getByRole("radio", { name: "Empty town", exact: true }).click();
-  await create(page);
+  await startWorld(page, "Empty town");
   await page.waitForURL(/[?&]project=/);
   const emptyCard = page.locator('[data-start-offer="empty-town"]');
   await emptyCard.waitFor({ state: "visible" });
@@ -106,8 +99,7 @@ test("Empty town offers setup help only with no tour, and Metropolis offers tour
 
   // Metropolis: preseeded mechanical residents + optional Tour / Explore / Help card.
   await openNewSim(page);
-  await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
-  await create(page);
+  await startWorld(page, "Metropolis");
   await page.waitForURL(/[?&]project=/);
   const metroCard = page.locator(".city-story-card");
   await metroCard.waitFor({ state: "visible", timeout: 45000 });
@@ -126,8 +118,7 @@ test("Robot mind runs 100% LLM agents, offers tour and setup help, and prompts t
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", offline: true });
   await openNewSim(page);
 
-  await page.getByRole("radio", { name: "Robot mind", exact: true }).click();
-  await create(page);
+  await startWorld(page, "Robot mind");
   await page.waitForURL(/[?&]project=/);
 
   const card = page.locator('[data-start-offer="robot-mind"]');

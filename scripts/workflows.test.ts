@@ -155,3 +155,12 @@ for (const file of files) {
     }
   });
 }
+
+test("root typecheck script scopes the 6144 MiB heap limit to local tsc -b", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  const typecheck = pkg.scripts?.typecheck ?? "";
+  assert.equal(typecheck, "pnpm generate && node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc -b");
+  assert.doesNotMatch(typecheck, /NODE_OPTIONS=/);
+});

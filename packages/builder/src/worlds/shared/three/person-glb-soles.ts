@@ -64,11 +64,12 @@ export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: read
 const resting = .6;
 
 /** How far under its hip joints (`hips`, scene frame) this wearer's thighs and what covers them reach seated (`depth`),
- * and how far over them their front part rises (`lap`, what must pass under a table): each thigh and shin turned as
- * `seated` gives them (thigh then shin, in the scene's frame), the thighs ahead and level. What the hips alone carry (a
- * jacket's hem) is left out. Skinned once so turned (then put back). */
+ * how far over them their front part rises (`lap`, what must pass under a table), and whether the lowest resting
+ * contact rides on the pelvis rather than a thigh (`pelvisSeat`, e.g. a trouser seam): each thigh and shin turned as
+ * `seated` gives them (thigh then shin, in the scene's frame), the thighs ahead and level. What the hips alone carry on
+ * upper garments (a jacket's hem) is left out. Skinned once so turned (then put back). */
 export function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonly Bone[], hips: readonly Vector3[], knees: readonly Vector3[],
-  seated: (side: number) => readonly [Quaternion, Quaternion]): { depth: number; lap: number } {
+  seated: (side: number) => readonly [Quaternion, Quaternion]): { depth: number; lap: number; pelvisSeat: boolean } {
   const saved = [...thighs, ...shins].map((b) => b.quaternion.clone());
   thighs.forEach((b, i) => {
     const [thigh, shin] = seated(i);
@@ -78,21 +79,23 @@ export function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: 
   const hip = hips[0]!, thigh = hip.distanceTo(knees[0]!);
   scene.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(scene.matrixWorld).invert(), p = new Vector3();
-  let low = Infinity, high = -Infinity;
+  let low = Infinity, high = -Infinity, pelvisSeat = false;
   scene.traverse((node) => {
     if (!(node instanceof SkinnedMesh) || !shown(node, scene)) return;
     const world = new Matrix4().multiplyMatrices(inverse, node.matrixWorld);
     for (const [slot, vertices] of ridersOf(node.geometry)) {
-      if (!thighs.includes(node.skeleton.bones[slot]!)) continue;
+      const attached = node.skeleton.bones[slot]!;
+      const leg = thighs.includes(attached);
+      if (!leg && !(node.name === "trousers" && thighs.some((b) => b.parent === attached))) continue;
       for (const i of vertices) {
         node.getVertexPosition(i, p).applyMatrix4(world);
         // Behind the hip the turned thigh would drag the buttock under the seat, which skinning cannot do.
-        if (p.z >= hip.z && p.z - hip.z <= resting * thigh) low = Math.min(low, p.y);
-        if (p.z - hip.z > resting * thigh && p.z - hip.z <= thigh) high = Math.max(high, p.y);
+        if (p.z >= hip.z && p.z - hip.z <= resting * thigh && p.y < low) { low = p.y; pelvisSeat = !leg; }
+        if (leg && p.z - hip.z > resting * thigh && p.z - hip.z <= thigh) high = Math.max(high, p.y);
       }
     }
   });
   [...thighs, ...shins].forEach((b, i) => b.quaternion.copy(saved[i]!));
   scene.updateMatrixWorld(true);
-  return { depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0 };
+  return { pelvisSeat, depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0 };
 }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { assertCompactCovers, waitForNewSimulation } from "./new-simulation-driver.ts";
 
 const defaultDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../website/dist");
 const websiteDist = path.resolve(process.env["NOOPOLIS_WEBSITE_DIST"] ?? defaultDist);
@@ -148,14 +149,11 @@ test(
     // 2. Three CTA buttons land in the right builder flows.
     await page.getByRole("link", { name: "Create a sim" }).click();
     await page.waitForURL(/\/builder\/\?start=society/);
-    await page.locator("#blank-project.v34-stage-root").waitFor();
+    const stage = await waitForNewSimulation(page);
     assert.equal((await page.locator("#starter-title").textContent())?.trim(), "Amsterdam");
-    const previewBox = await page.locator(".v34-stage-bg").boundingBox();
-    assert.ok(previewBox && previewBox.width >= 900 && previewBox.height >= 500, "Scene large preview must fill the stage");
-    await page.locator(".v34-filmstrip").waitFor({ state: "visible" });
-    assert.ok((await page.locator(".v34-strip-item").count()) >= 4, "Scene filmstrip must list selectable worlds");
-    assert.equal(await page.locator(".v34-start-cta").count(), 1, "Scene must show exactly one Start CTA");
-    await page.locator(".v34-start-cta").waitFor({ state: "visible" });
+    assert.ok((await stage.getByRole("listitem").count()) >= 4, "New simulation must list selectable worlds");
+    assert.equal(await stage.getByRole("button", { name: /^Start / }).filter({ visible: true }).count(), 1, "New simulation must show one visible Start CTA");
+    await assertCompactCovers(page);
     assert.equal(await page.getByRole("button", { name: /Review setup/ }).count(), 0, "legacy wizard Review step must stay absent");
     assert.equal(await page.locator(".v34-switcher").count(), 0, "design-study switcher must stay absent");
 

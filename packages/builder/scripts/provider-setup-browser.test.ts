@@ -7,11 +7,15 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openWorldRow, waitForNewSimulation } from "./new-simulation-driver.ts";
 
 test("provider setup keeps the search and first install in place and tests a masked gateway key", { skip: !driver }, async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const cacheDir = await mkdtemp(path.join(root, "node_modules/.provider-vite-"));
-  const server = await createServer({ root, cacheDir, configLoader: "native", logLevel: "error", server: { port: 0 } });
+  const server = await createServer({
+    root, cacheDir, configLoader: "native", logLevel: "error",
+    server: { port: 50000 + Math.floor(Math.random() * 10000), strictPort: false },
+  });
   try {
     await server.listen();
     const browser = await launchChrome();
@@ -21,17 +25,19 @@ test("provider setup keeps the search and first install in place and tests a mas
       assert.ok(url);
       await page.goto(url);
       await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-      const search = page.getByRole("searchbox", { name: "Search cities and ready-made simulations" });
-      const before = await search.boundingBox();
-      await search.fill("covid");
-      const tile = page.getByRole("radio", { name: /Covid 2020 couple/i });
-      await tile.locator("img").evaluate((image: HTMLImageElement) => image.decode());
-      assert.equal((await search.boundingBox())?.y, before?.y);
+      const stage = await waitForNewSimulation(page);
+      const tabs = stage.getByRole("tablist", { name: "Filter worlds" });
+      const before = await tabs.boundingBox();
+      const panel = await openWorldRow(page, /Covid 2020 couple/i);
+      await panel.locator("img").first().evaluate((image: HTMLImageElement) => image.decode());
+      assert.equal((await tabs.boundingBox())?.y, before?.y);
 
       const model = "test/small";
       let downloads = 0;
       const context = page.context();
       await context.route("https://huggingface.co/api/models?**", (route) => route.fulfill({ json: [{ id: model }] }));
+      await context.route("https://huggingface.co/api/models/test/small/tree/main", (route) =>
+        route.fulfill({ json: [{ type: "directory", path: "onnx" }] }));
       await context.route("https://huggingface.co/api/models/test/small/tree/main/onnx", (route) =>
         route.fulfill({ json: [{ path: "onnx/model_q4.onnx", size: 12e6 }] }));
       await context.route("https://huggingface.co/test/small/**", (route) => {

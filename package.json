@@ -21,7 +21,7 @@
     "landing:check": "node --conditions=noopolis-source packages/builder/scripts/check-landing-media.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",
     "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings 0 .",
-    "typecheck": "pnpm generate && tsc -b",
+    "typecheck": "pnpm generate && node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc -b",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:focus": "node scripts/test-focus.ts",

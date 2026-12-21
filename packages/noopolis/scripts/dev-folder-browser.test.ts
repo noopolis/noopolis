@@ -60,10 +60,16 @@ test("Vite runs the React source before a build, keeps browser history and refre
   assert.equal(rejected.status, 401);
   await page.goto(origin);
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
-  await page.getByRole("button", { name: "Options", exact: true }).click();
-  await page.locator('#v34-options-popover [name="name"]').fill("Night shift");
-  await page.getByRole("dialog", { name: "Start options" }).getByRole("button", { name: "Start Night shift", exact: true }).click();
+  await page.locator("#blank-project").getByRole("tablist", { name: "Filter worlds" }).waitFor({ state: "visible" });
+  const orgTrigger = page.locator("#blank-project button[aria-expanded][aria-controls]")
+    .filter({ has: page.locator("strong, h2, h3", { hasText: /^Starter organization$/ }) }).first();
+  if ((await orgTrigger.getAttribute("aria-expanded")) !== "true") await orgTrigger.click();
+  const orgPanelId = await orgTrigger.getAttribute("aria-controls");
+  assert.ok(orgPanelId, "Starter organization row must expose aria-controls");
+  const orgPanel = page.locator(`#${orgPanelId}`);
+  await orgPanel.getByRole("button", { name: "Options", exact: true }).click();
+  await orgPanel.getByRole("textbox", { name: "Simulation name" }).fill("Night shift");
+  await orgPanel.getByRole("button", { name: "Start Night shift", exact: true }).click();
   await page.getByRole("button", { name: "Save to folder" }).click();
   await page.waitForFunction(() => !document.querySelector(".save-button.pending"));
   assert.equal((await loadWorkspace(folder)).view.society?.name, "Night shift");

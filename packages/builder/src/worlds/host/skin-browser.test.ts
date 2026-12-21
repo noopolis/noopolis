@@ -1,5 +1,6 @@
 import { skins, blueprints } from "../core/index.ts";
 import { choosePlace, openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
+import { startWorld, waitForNewSimulation } from "../../../scripts/new-simulation-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFile } from "node:fs/promises";
@@ -15,12 +16,8 @@ import { drawnMetropolisScene as metropolisScene } from "../engines/street/index
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 async function startScene(page: import("playwright-core").Page, choice: string, rename?: string): Promise<void> {
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.locator("#blank-project.v34-stage-root").waitFor();
-  await page.getByRole("radio", { name: choice, exact: true }).click();
-  if (!rename) { await page.locator(".v34-start-cta").click(); return; }
-  await page.getByRole("button", { name: "Options", exact: true }).click();
-  await page.locator('#v34-options-popover input[name="name"]').fill(rename);
-  await page.locator("#v34-options-popover [data-start-scene-popover]").click();
+  await waitForNewSimulation(page);
+  await startWorld(page, choice, rename ? { rename } : {});
 }
 
 test("looks preview and save independently of the Metropolis layout", options, async t => {
@@ -223,7 +220,7 @@ test("Show interior opens a building in a town with no houses", options, async (
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
-  await startScene(page, "Empty organization", "Test office");
+  await startScene(page, "Starter organization", "Test office");
   // A new organization is its own office building standing in the town, opened on its staffed floor.
   const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
   await office.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();
