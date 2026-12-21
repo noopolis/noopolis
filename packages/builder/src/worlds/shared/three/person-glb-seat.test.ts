@@ -165,4 +165,96 @@ describe("seated wearers at a desk in metres", () => {
       expect((hand - deskTopY) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
     }
   }, 180000);
+
+  it("supports root-weighted pelvic trouser seams on a desk seat while keeping soles grounded", async () => {
+    // Public-safe synthetic seam test on shippable custom/man and custom/woman: lower a root-weighted pelvic trouser
+    // ring ahead of the hip joint by 20 mm in the loaded mesh (matching loose/full trouser tailoring) and verify the
+    // seated pelvis stays on the cushion without lifting off under a low desk or floating the shoes off the floor.
+    await preloadInteriorKit();
+    const person: Person = { id: "worker-1", name: "Worker 1", role: "Manager", teamIds: ["office"], tools: [], traits: [],
+      story: "", goal: "", instructions: "", runtime: { name: "picoclaw" } };
+    const room: PlanRoom = { type: "office", name: "Office", people: [person] };
+    const office: InteriorPlace = { id: "office", kind: "org", use: "office", unitSites: [], plan: { floors: [[room]] } };
+    const solids = interiorMesh(office, 0).mesh;
+    const body = solids.robotBodies[0]!, chair = solids.fixtures.find((f) => f.name === "office-chair")!;
+    const deskFix = solids.fixtures.find((f) => f.name === "desk")!;
+    const cushionY = drawnCushion("office-chair", [chair.at[0]!, chair.at[1]!, chair.at[2]!], chair.heading, [chair.scale[0]!, chair.scale[1]!, chair.scale[2]!]);
+    const deskTopY = FLOOR + deskFix.scale[1]! * .75;
+
+    for (const [character, lookId] of [["custom/man", "stage-man"], ["custom/woman", "stage-woman"]] as const) {
+      const standing = await standingSkin(lookId), model = lookModel("person", lookId, "seated", false)!;
+      const standingModel = lookModel("person", lookId, "standing", false)!;
+      const skin = (model.close[0]?.skin ?? model.near[0]?.skin)!;
+      const scaled = restingSize(model, body.scale), restPlace = restPlaceOf(body.posture, body.rest, scaled)!;
+      const resting = restingPose(skin, lookId, restPlace, 50, undefined, () => false, false)!;
+      const surfaces = seatSurfaces(skin.rest, restPlace);
+      const bytes = await untexturedBytes(character.replace("/", "-") + ".glb");
+      const layer = new PersonLayer({
+        load: () => Promise.resolve(bytes),
+        prepare: async (scene) => {
+          scene.updateMatrixWorld(true);
+          const rootBone = scene.getObjectByName("root");
+          const thighL = scene.getObjectByName("thigh.L") ?? scene.getObjectByName("thighL");
+          const hipPos = thighL!.getWorldPosition(new Vector3());
+          scene.traverse((node) => {
+            if (!(node instanceof SkinnedMesh) || node.name !== "trousers") return;
+            const rootSlot = node.skeleton.bones.indexOf(rootBone as never);
+            if (rootSlot < 0) return;
+            const pos = node.geometry.getAttribute("position"), idx = node.geometry.getAttribute("skinIndex"), wt = node.geometry.getAttribute("skinWeight");
+            const v = new Vector3();
+            let shifted = 0;
+            for (let i = 0; i < pos.count; i++) {
+              v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(node.matrixWorld);
+              if (v.z >= hipPos.z && v.z <= hipPos.z + .08 && v.y <= hipPos.y - .04 && v.y >= hipPos.y - .14) {
+                pos.setY(i, pos.getY(i) - .022);
+                idx.setXYZW(i, rootSlot, 0, 0, 0);
+                wt.setXYZW(i, 1, 0, 0, 0);
+                shifted++;
+              }
+            }
+            expect(shifted).toBeGreaterThan(0);
+            pos.needsUpdate = true;
+            idx.needsUpdate = true;
+            wt.needsUpdate = true;
+          });
+        },
+      });
+      await vi.waitFor(() => { if (!layer.ready(character)) throw new Error("loading"); });
+      const instance: BodyInstance = {
+        shape: new Float32Array(0), at: body.at, scale: scaled, turn: [Math.cos(body.heading), Math.sin(body.heading)], step: 0, ink: [1, 1, 1], deformation: null,
+        character: {
+          character, id: lookId, rest: skin.rest, measures: skin.measures, pose: resting.pose, surfaces,
+          legs: restLegLength(standing.rest) * (standingModel.scale / scaled), time: 50, blink: false, talk: 0,
+        },
+      };
+      layer.begin();
+      layer.others([instance]);
+      const drawn: Object3D[] = [];
+      layer.emit(drawn, lighting);
+      const holder = drawn.find((o) => o.type === "Group")!, at = (name: string): Vector3 => named(holder, name).getWorldPosition(new Vector3());
+      holder.updateMatrixWorld(true);
+      const ahead = (p: Vector3): number => holder.worldToLocal(p.clone()).z;
+      const hip = Math.min(ahead(at("thigh.L")), ahead(at("thigh.R"))), knee = Math.min(ahead(at("shin.L")), ahead(at("shin.R")));
+      let seatLow = Infinity, shoe = Infinity, hand = Infinity;
+      holder.traverse((node) => {
+        if (!(node instanceof SkinnedMesh) || !node.visible) return;
+        const p = drawnPositions(node), index = node.geometry.getAttribute("skinIndex"), weight = node.geometry.getAttribute("skinWeight"), v = new Vector3();
+        for (let i = 0; i < p.length / 3; i++) {
+          v.set(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+          if (node.name === "shoes") shoe = Math.min(shoe, v.y);
+          const z = ahead(v);
+          if (z >= hip && z <= hip + .6 * (knee - hip)) seatLow = Math.min(seatLow, v.y);
+          let most = 0;
+          for (let c = 1; c < 4; c++) if (weight.getComponent(i, c) > weight.getComponent(i, most)) most = c;
+          if (/^(wrist|finger)/.test(node.skeleton.bones[index.getComponent(i, most)]!.name)) hand = Math.min(hand, v.y);
+        }
+      });
+      layer.dispose();
+      expect(Math.abs(seatLow - cushionY)).toBeLessThanOrEqual(tolerance);
+      expect(shoe).toBeGreaterThanOrEqual(FLOOR - tolerance);
+      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+      expect(hand).toBeGreaterThanOrEqual(deskTopY - tolerance);
+      expect((hand - deskTopY) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+    }
+  }, 180000);
 });
