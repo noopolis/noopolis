@@ -9,8 +9,8 @@ import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type
 import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
 import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
 import { homeActMotion, homeActPose } from "./home-poses.ts";
-import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
-  type RestPlace, type SofaKey } from "./rest-poses.ts";
+import { bedPose, chairPose, counterPose, pairPose, sofaPose, transitPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
+  type RestPlace, type SofaKey, type TransitKey } from "./rest-poses.ts";
 
 type Vec3 = Triple;
 
@@ -50,6 +50,7 @@ const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [
   ...(!place.mate && place.armrest && (place.arm ?? 0) >= .42 ? [["lie", 1] as const] : []),
 ];
 const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2]];
+const transitWeights: readonly (readonly [TransitKey, number])[] = [["settled", 3], ["window", 3], ["phone", 2], ["folded", 2]];
 const tableWeights: readonly (readonly [ChairKey, number])[] = [...chairWeights, ["elbows", 2]];
 
 interface Key { name: string; start: number; build(): HeldPose }
@@ -70,6 +71,10 @@ function keyAt(input: ActInput, t: number): Key {
   if (place.kind === "chair") {
     const s = segment(t, 40, 100, seed), name = pick(chairWeights, slotUnit(seed + .4, s.n));
     return { name, start: s.start, build: () => chairPose(name, rest, v) };
+  }
+  if (place.kind === "transit") {
+    const s = segment(t, 35, 90, seed), name = pick(transitWeights, slotUnit(seed + .4, s.n));
+    return { name, start: s.start, build: () => transitPose(name, rest, v, place.armrest ?? 1) };
   }
   // A sofa: when two share it, their shared timeline says when they are together and in what.
   let since = -Infinity;
@@ -182,7 +187,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     out.chest[0] -= .021 * amount;
   }
   // Habits now and then: a stretch, a hand to the face, the chin on a hand.
-  const now = busy || talking || place.kind === "sofa" ? null : habit(t, [40, 120], [{ weight: 1, lasts: 5.5 }, { weight: 2, lasts: 4.5 }, { weight: 1, lasts: 4.5 }], s2 + 7);
+  const now = busy || talking || place.kind === "sofa" || place.kind === "transit" ? null : habit(t, [40, 120], [{ weight: 1, lasts: 5.5 }, { weight: 2, lasts: 4.5 }, { weight: 1, lasts: 4.5 }], s2 + 7);
   if (now) {
     const on = envelope(now.phase, .33), lead = (s2 < .5 ? 1 : 0) as 0 | 1, s = lead ? 1 : -1;
     if (now.index === 0) {

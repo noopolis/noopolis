@@ -81,6 +81,8 @@ export interface TrafficPose {
   waiting?: unknown;
   service?: unknown;
   passengers?: unknown[] | undefined;
+  walkingPassengers?: readonly string[] | undefined;
+  railSeats?: readonly (string | null)[] | undefined;
   riderCount?: number | undefined;
   crowdRiders?: number | undefined;
   stop?: unknown;
@@ -328,6 +330,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
       // Set field by field: a crowd builds thousands of these a frame, and a literal with spreads takes the slow path.
       if (pose.guide) walker.guide = true;
+      if (pose.stage === "waiting") walker.waiting = true;
       if (look) walker.look = look;
       if (pose.bed) walker.bed = pose.bed;
       if (pose.sit) walker.sit = pose.sit;

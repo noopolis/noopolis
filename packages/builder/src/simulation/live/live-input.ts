@@ -83,6 +83,8 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
       const fallback = line.mode === "bus" && /(^|\/)bus\//.test(stop.id) ? "Stop " + (i + 1) : stop.id;
       return [stop.id, typeof label === "string" && label.trim() ? label : fallback];
     }))]));
+  const stopDwells = Object.fromEntries(services.map(([id,line]) => [id, Object.fromEntries(line.stops
+    .filter(stop => Number.isFinite(stop.dwell_ticks)).map(stop => [stop.id, Number(stop.dwell_ticks)]))]));
   const terminals = Object.fromEntries(services.flatMap(([id, line]) => {
     const stop = line.stops.find(stop => stop.id === line.terminal);
     return stop ? [[id, { stop: stop.id, dwell: stop.dwell_ticks }] as const] : [];
@@ -138,7 +140,7 @@ export function sessionInput(exported: Readonly<ProjectFiles>): SessionInput {
     ...(walkNodes && { walkNodes }),
     ...(walkHeights && { walkHeights }),
     ...(bodySizes && { bodySizes }),
-    ...(Object.keys(transitStops).length > 0 && { transitStops }),
+    ...(Object.keys(transitStops).length > 0 && { transitStops, stopDwells }),
     ...(Object.keys(terminals).length > 0 && { terminals }),
     ...(cohortIds.length > 0 && { cohortIds }),
     ...(groupMeta && { groupMeta }),

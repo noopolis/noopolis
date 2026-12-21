@@ -48,7 +48,7 @@ export function appendPassengers(out: (BodyPart | BodyTraffic)[], item: BodyTraf
       continue;
     }
     const { look, id, at, heading } = rider;
-    const shared = cabin && id !== selected && look?.look === "person" && unitAt(at)*rider.scale*1.2 < sharedHeight
+    const shared = cabin && rider.rest?.kind !== "transit" && id !== selected && look?.look === "person" && unitAt(at)*rider.scale*1.2 < sharedHeight
       ? lookModel("person", "", "seated", look.child) : undefined;
     out.push({
       ...(shared ? sharedPlace(rider,lookWhole(shared),shared.scale) : { mesh: rider.fallbackMesh, at, scale: rider.scale }), id, cabin,

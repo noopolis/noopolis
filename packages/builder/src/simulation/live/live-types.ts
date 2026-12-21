@@ -300,6 +300,7 @@ export interface SessionInput {
   bodySizes?: Record<string, unknown>;
   transitStops?: Record<string, Record<string, string>>;
   minutesPerTick?: number;
+  stopDwells?: Record<string, Record<string, number>>;
   terminals?: Record<string, { stop: string; dwell: unknown }>;
   cohortIds?: string[];
   /** The bulletin event ids earlier days' worlds wrote, so a day's world plays on what carried over midnight. */
