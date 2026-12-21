@@ -1,6 +1,6 @@
 // Serve and copy the static builder build under /builder/, and emit static redirects for old root builder links.
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,14 +8,69 @@ import type { AstroIntegration } from "astro";
 
 export const BUILDER_BASE = "/builder/";
 
-export const builderDist = path.join(
-  path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json")),
-  "dist",
-);
+export const builderRoot = path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json"));
+export const builderDist = path.join(builderRoot, "dist");
+
+const SKIP_DIRS = new Set(["node_modules", "dist", ".git", "types", "__snapshots__"]);
+const SKIP_FILES = /(?:(?:\.test\.tsx?|-test-support\.ts|\.snap)$|^(?:registry|project-check-payload)\.json$)/;
+
+function newestSourceFile(root: string): { file: string; mtimeMs: number } | null {
+  if (!existsSync(root)) return null;
+  const info = statSync(root);
+  if (info.isFile()) {
+    return SKIP_FILES.test(path.basename(root)) ? null : { file: root, mtimeMs: info.mtimeMs };
+  }
+  if (!info.isDirectory()) return null;
+  let newest: { file: string; mtimeMs: number } | null = null;
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
+    if (entry.isFile() && SKIP_FILES.test(entry.name)) continue;
+    const candidate = newestSourceFile(path.join(root, entry.name));
+    if (candidate && (!newest || candidate.mtimeMs > newest.mtimeMs)) newest = candidate;
+  }
+  return newest;
+}
+
+export function defaultBuilderSourceRoots(root = builderRoot): string[] {
+  const packagesDir = path.dirname(root);
+  return [
+    path.join(root, "src"),
+    path.join(root, "styles"),
+    path.join(root, "index.html"),
+    path.join(root, "vite.config.ts"),
+    path.join(root, "package.json"),
+    path.join(packagesDir, "model", "src"),
+    path.join(packagesDir, "ui", "src"),
+    path.join(packagesDir, "registry"),
+  ];
+}
+
+/** Fails fast if builder dist is missing or older than any non-test source file. */
+export function assertFreshBuilderBuild(
+  distDir = builderDist,
+  sourceRoots: readonly string[] = defaultBuilderSourceRoots(),
+): void {
+  const indexPath = path.join(distDir, "index.html");
+  if (!existsSync(indexPath))
+    throw Error("Build the builder first: pnpm --filter @noopolis/builder build");
+  const distMtime = statSync(indexPath).mtimeMs;
+  let newest: { file: string; mtimeMs: number } | null = null;
+  for (const root of sourceRoots) {
+    const found = newestSourceFile(root);
+    if (found && (!newest || found.mtimeMs > newest.mtimeMs)) newest = found;
+  }
+  if (newest && newest.mtimeMs > distMtime) {
+    const rel = path.relative(path.dirname(distDir), newest.file);
+    throw Error(`Builder dist is stale (${rel} is newer than dist/index.html). Rebuild first: pnpm --filter @noopolis/builder build`);
+  }
+}
+
+export function entryScriptOf(html: string): string | null {
+  return html.match(/(?:assets\/index-[^"']+\.js)/)?.[0] ?? null;
+}
 
 function requireBuild(): void {
-  if (!existsSync(path.join(builderDist, "index.html")))
-    throw Error("Build the builder first: pnpm --filter @noopolis/builder build");
+  assertFreshBuilderBuild();
 }
 
 /** The builder's head tags and mount points with asset URLs rooted at /builder/. */
@@ -156,9 +211,14 @@ export function builderAssets(): AstroIntegration {
         await mkdir(builderOut, { recursive: true });
         await cp(builderDist, builderOut, {
           recursive: true,
-          force: false,
+          force: true,
           filter: (source) => path.relative(builderDist, source) !== "index.html",
         });
+        const builtEntry = entryScriptOf(await readFile(path.join(builderDist, "index.html"), "utf8"));
+        const packagedEntry = entryScriptOf(await readFile(path.join(builderOut, "index.html"), "utf8"));
+        if (!builtEntry || builtEntry !== packagedEntry) {
+          throw Error(`Packaged builder entry (${packagedEntry ?? "none"}) does not match builder dist (${builtEntry ?? "none"}).`);
+        }
         for (const entry of LEGACY_REDIRECTS) {
           const targetFile = path.join(out, entry.from);
           await mkdir(path.dirname(targetFile), { recursive: true });
