@@ -5,3 +5,13 @@ export const legacyPages: Record<string, string> = {
   "marketplace.html": "library", "library.html": "library", people: "agents", marketplace: "library", bulletin: "library",
 };
 export const isLibraryFile = (name: string): boolean => name === "library.json" || /^library-data\/[a-z0-9-]+\.json$/.test(name);
+
+// Both the development server and the folder launcher serve only these baked resources.
+export const cityFiles = ["map.json", "settled.json", "transit.json", "traffic.json", "roofs.json", "house-plots.json", "overview.json"] as const;
+
+export function isCityFile(name: string): boolean {
+  const match = /^cities\/[a-z0-9-]+\/(.+)$/.exec(name);
+  if (!match) return false;
+  const file = match[1]!;
+  return cityFiles.some((item) => item === file) || /^pages\/[0-9]+-[0-9]+\.json$/.test(file);
+}

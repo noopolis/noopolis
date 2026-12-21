@@ -23,3 +23,42 @@ test("every builder page, Library tabs included, serves the app so a reload land
   for (const file of ["assets/app.js", "library/assets/app.js"]) assert.equal(await status(file), 200, file);
   for (const page of ["nope", "library/assets/../index.html", "library/a/b", "library/../canvas.json"]) assert.equal(await status(page), 404, page);
 });
+
+test("the folder launcher serves packaged city pages, models, landing media and notices only", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "noopolis-city-assets-"));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const files = {
+    "cities/buenos-aires-almagro/map.json": "application/json",
+    "cities/buenos-aires/overview.json": "application/json",
+    "cities/buenos-aires/pages/8-11.json": "application/json",
+    "cities/pompeii/house-plots.json": "application/json",
+    "cities/amsterdam/roofs.json": "application/json",
+    "assets/person-3d.glb": "model/gltf-binary",
+    "home/scenes-loop.mp4": "video/mp4",
+    "home/scenes-loop.avif": "image/avif",
+    "third-party-notices.txt": "text/plain",
+    "font-license.txt": "text/plain",
+  };
+  const denied = ["cities/rome/other.json", "cities/rome/pages/notes.json", "cities/rome/pages/8-11.txt",
+    "home/other.mp4", "other.txt", "cities/rome/city.json", "cities/rome/pages/8-11/extra.json"];
+  for (const file of [...Object.keys(files), ...denied]) {
+    const target = path.join(root, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, file);
+  }
+  const server = createNoopolisServer({ root, indexPath: path.join(root, "index.html") });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  t.onTestFinished(() => new Promise<void>((done) => server.close(() => done())));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  for (const [file, type] of Object.entries(files)) {
+    const response = await fetch(base + file + "?v=1");
+    assert.equal(response.status, 200, file);
+    assert.equal(response.headers.get("content-type")?.split(";")[0], type, file);
+    assert.equal(await response.text(), file);
+    const head = await fetch(base + "library/" + file, { method: "HEAD" });
+    assert.equal(head.status, 200, file);
+    assert.equal(await head.text(), "");
+  }
+  for (const file of denied) assert.equal((await fetch(base + file)).status, 404, file);
+  assert.equal((await fetch(base + "cities/pompeii/house-plots.json", { method: "POST" })).status, 405);
+});

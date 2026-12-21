@@ -11,6 +11,7 @@ import {
   DATA_FILE_MAX_CODE_UNITS,
   DATA_TOTAL_MAX_CODE_UNITS,
   isAllowedWorldSidecarKey,
+  isCityFile,
   isLibraryFile,
   legacyPages,
   pagePaths,
@@ -36,6 +37,7 @@ export const INDEX_HTML = path.join(BUILDER_ROOT, "dist", "index.html");
 const routes = new Set<string>([...Object.values(pagePaths as Record<string, string>), ...Object.keys(legacyPages)]);
 const libraryTab = new RegExp("^" + pagePaths.library + "/[a-z-]+$"), libraryFolder = new RegExp("^" + pagePaths.library + "/");
 const mime: Record<string, string> = {
+  ".glb": "model/gltf-binary", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8",
   ".js": "text/javascript", ".css": "text/css", ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json",
 };
 const MAX_BODY = 2 * 1024 * 1024;
@@ -220,7 +222,9 @@ export function createNoopolisServer({ root, indexPath = INDEX_HTML, token = ran
     const route = routes.has(page) || libraryTab.test(page);
     const name = route ? page : page.replace(libraryFolder, "");
     const asset = /^(assets|covers)\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name)
-      || isLibraryFile(name) || name === "marketplace.json";
+      || isLibraryFile(name) || isCityFile(name) || name === "marketplace.json"
+      || name === "home/scenes-loop.avif" || name === "home/scenes-loop.mp4"
+      || name === "third-party-notices.txt" || name === "font-license.txt";
     const type = mime[path.extname(name)];
     if (!route && !(asset && type)) return send(res, 404, { error: "Not found" });
     if (!["GET", "HEAD"].includes(req.method ?? "")) return send(res, 405, { error: "Method not allowed" });

@@ -2,12 +2,10 @@ import { copyFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
+import { cityFiles, isCityFile } from "@noopolis/model";
 
 // Serves and copies baked city JSON files (map, settled, transit, traffic, roofs, house-plots, overview, pages)
 // outside Rollup's module graph so Vite never duplicates ~86 MB of city JSON assets across the app and workers.
-const CITY_ROUTE = /^\/cities\/([a-z0-9-]+)\/(map|settled|transit|traffic|roofs|house-plots|overview|pages\/[0-9]+-[0-9]+)\.json$/;
-const CITY_FILES = ["map.json", "settled.json", "transit.json", "traffic.json", "roofs.json", "house-plots.json", "overview.json"] as const;
-
 export function cityMaps(): Plugin {
   let citiesDir = "", outDir = "";
   return {
@@ -20,9 +18,8 @@ export function cityMaps(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (!["GET", "HEAD"].includes(req.method ?? "")) return next();
         const route = (req.url ?? "").split("?")[0] ?? "";
-        const match = CITY_ROUTE.exec(route);
-        if (!match) return next();
-        const file = path.join(citiesDir, match[1]!, match[2]! + ".json");
+        if (!route.startsWith("/") || !isCityFile(route.slice(1))) return next();
+        const file = path.join(citiesDir, route.slice("/cities/".length));
         try {
           const body = await readFile(file, "utf8");
           res.setHeader("Content-Type", "application/json");
@@ -37,7 +34,7 @@ export function cityMaps(): Plugin {
       if (!existsSync(citiesDir) || !outDir) return;
       for (const id of (await readdir(citiesDir)).sort()) {
         const sourceCity = path.join(citiesDir, id);
-        const present = CITY_FILES.filter((name) => existsSync(path.join(sourceCity, name)));
+        const present = cityFiles.filter((name) => existsSync(path.join(sourceCity, name)));
         const pagesDir = path.join(sourceCity, "pages");
         const hasPages = existsSync(pagesDir);
         if (!present.length && !hasPages) continue;
