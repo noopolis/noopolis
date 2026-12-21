@@ -5,6 +5,7 @@
 import { bone, type RestSkeleton, type Triple } from "./body-skeleton.ts";
 import { restPose, type BodyPose, type LimbGoal } from "./body-pose.ts";
 import type { HomeAct } from "./home-acts.ts";
+import type { SeatSurfaces } from "./person-rig-targets.ts";
 
 type Vec3 = Triple;
 
@@ -25,6 +26,8 @@ export interface RestPlace {
   front?: number | undefined;
   // A table's top over the seat, or a counter's over the floor.
   top?: number | undefined;
+  // Seated: how far under the seat the floor lies.
+  floor?: number | undefined;
   mate?: { side: -1 | 1; gap: number } | undefined;
   // How far ahead an open window's sill is, for someone standing at it to lean out over it.
   sill?: number | undefined;
@@ -231,8 +234,19 @@ export function pairPose(key: PairKey, role: 0 | 1, r: RestSkeleton, place: Rest
   return p;
 }
 
+// How far a tabletop stands over the seat, in the rest frame, when its furniture gives none.
+const tableOver = .26;
+/** The surfaces under and before a seated model, in its own frame: its seat (furnishing puts the seat a robot's seat
+ * height over the model's origin, where the model's seat lies), the floor `floor` under the seat (else at the origin,
+ * as a robot's feet are) and, at a table or desk, its top. */
+export function seatSurfaces(r: RestSkeleton, place: RestPlace): SeatSurfaces {
+  const seat = r.seat, top = place.kind === "table" || place.kind === "desk" ? seat + (place.top ?? tableOver) : undefined;
+  return { seat, ...(place.floor !== undefined && { floor: seat - place.floor }), ...(top !== undefined && { top }),
+    ...(place.front !== undefined && { front: place.front }) };
+}
+
 /** A held pose on a plain chair (no arms), or at a table: forearms on the tabletop, eating or working. */
-export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = .26): HeldPose {
+export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = tableOver): HeldPose {
   const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 5.1) % 1;
   p.root = [-.04, 0, 0];
   p.pelvis = [.06, 0, 0];
@@ -250,9 +264,10 @@ export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: nu
     p.feet = [foot(r, 0, .15, 0, -.03), foot(r, 1, .12, 0, .04)];
   } else if (key === "elbows" || key === "eat" || key === "type") {
     p.pelvis = [-.08, 0, 0]; p.chest = [-.14, 0, 0]; p.head = [-.12, 0, 0]; p.root = [.02, 0, 0];
-    const reach = key === "type" ? .34 : .3;
-    p.hands = [{ at: abs(r, reach, top + .015, -.07), pole: [-.4, -1, -.5], turn: [0, 0, .5] }, { at: abs(r, reach + .02, top + .015, .07), pole: [-.4, -1, .5], turn: [0, 0, -.5] }];
-    if (key === "elbows") p.hands[lead as 0 | 1] = { at: abs(r, .2, top + .2, s * .04), pole: [.2, -1, s * .4], turn: [-.9, 0, -s * .3] };
+    const reach = key === "type" ? .34 : .3, tall = over > tableOver;
+    const wrist = top + (tall ? .046 : .015), poleY = tall ? .15 : -1, poleZ = tall ? 1 : .5;
+    p.hands = [{ at: abs(r, reach, wrist, -.07), pole: [-.4, poleY, -poleZ], turn: [0, 0, .5] }, { at: abs(r, reach + .02, wrist, .07), pole: [-.4, poleY, poleZ], turn: [0, 0, -.5] }];
+    if (key === "elbows") p.hands[lead as 0 | 1] = { at: abs(r, .2, top + .2, s * .04), pole: [.2, tall ? .15 : -1, s * (tall ? 1 : .4)], turn: [-.9, 0, -s * .3] };
     // The plate before them, the fork in the right hand; or the laptop.
     if (key === "eat") { p.props = ["fork", "plate"]; p.place = abs(r, .33, top, .02); }
     if (key === "type") { p.props = ["laptop"]; p.place = abs(r, .37, top, 0); }

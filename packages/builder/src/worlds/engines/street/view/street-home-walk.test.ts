@@ -150,3 +150,65 @@ test("resident paths through the Almagro flat keep both people apart", async () 
   }
   assert.deepEqual([...violations], []);
 }, 120_000);
+
+test("a walk to a seat ends on planted feet and the walk after standing starts from them", () => {
+  const floor = (index: number): WalkFloor => ({ index, base: 0, sy: 1, hallZ: 0, stairAisle: undefined, aisle: undefined,
+    stairs: { at: [3, 0, 0], foot: [2, 0, 0], top: [4, 3, 0] }, passages: [{ room: 0, bounds: [-4, 1, 1, 7], door: [-1, 0, 1] }] });
+  const inside = { id: "home", floor: 0 }, rest = { kind: "chair" as const, floor: .5 };
+  const anchor: Placed = { at: [-2, 0, 4], inside, household: "home", interiorScale: 1, indoor: indoorWalk({ id: "home", entrance: [-1, 0, 8] }, floor) };
+  const desk: HouseRoutineSpot = { at: [-3, .5, 2], heading: 0, scale: 1, floorY: 0, aisleX: -3, inside, posture: "seated", room: "bedroom", rest };
+  const sofa: HouseRoutineSpot = { ...desk, at: [-1, .5, 6], room: "living" };
+  const walks = new HomeWalks(), base = { id: "resident", mode: "walk", interiorScale: 1 };
+  let tick = 0;
+  const play = (phase: "bedroom" | "living", spot: HouseRoutineSpot) => {
+    walks.frame(tick, 1);
+    const poses = [walks.arrive("home", phase, base, anchor, spot)];
+    for (let frame = 0; frame < 900; frame++) { walks.frame(tick += 1 / 60, 1); poses.push(walks.cached("resident", "home", phase)!) }
+    return poses.filter((pose) => pose.moving);
+  };
+  play("living", sofa);
+  for (const walk of [play("bedroom", desk), play("living", sofa)]) {
+    assert.ok(walk.length > 30, "the walk plays");
+    for (const pose of [walk[0]!, walk.at(-1)!]) {
+      assert.ok(Math.abs(Number(pose.step ?? 1)) < .1 && Math.abs(Number(pose.passing ?? 1)) < .1, "the walk meets the seat on the still pose");
+    }
+    for (let i = 1; i < walk.length; i++) assert.ok(Math.abs(Number(walk[i]!.step) - Number(walk[i - 1]!.step)) < .2, "the legs swing smoothly");
+  }
+});
+
+test("a changed request turns sitting down and standing up back at once, from where the body is", () => {
+  const floor = (index: number): WalkFloor => ({ index, base: 0, sy: 1, hallZ: 0, stairAisle: undefined, aisle: undefined,
+    stairs: { at: [3, 0, 0], foot: [2, 0, 0], top: [4, 3, 0] }, passages: [{ room: 0, bounds: [-4, 1, 1, 7], door: [-1, 0, 1] }] });
+  const inside = { id: "home", floor: 0 }, rest = { kind: "chair" as const, floor: .5 };
+  const anchor: Placed = { at: [-2, 0, 4], inside, household: "home", interiorScale: 1, indoor: indoorWalk({ id: "home", entrance: [-1, 0, 8] }, floor) };
+  const desk: HouseRoutineSpot = { at: [-3, .5, 2], heading: 0, scale: 1, floorY: 0, aisleX: -3, inside, posture: "seated", room: "bedroom", rest };
+  const sofa: HouseRoutineSpot = { ...desk, at: [-1, .5, 6], room: "living" };
+  const walks = new HomeWalks(), base = { id: "resident", mode: "walk", interiorScale: 1 }, spots = { bedroom: desk, living: sofa };
+  let tick = 0;
+  // As the live view asks each frame: the cached pose, else the arrival at what is now requested.
+  const frame = (phase: "bedroom" | "living"): StreetPose => {
+    walks.frame(tick += 1 / 60, 1);
+    return walks.cached("resident", "home", phase) ?? walks.arrive("home", phase, base, anchor, spots[phase]);
+  };
+  walks.frame(tick, 1);
+  walks.arrive("home", "living", base, anchor, sofa);
+  for (let i = 0; i < 600; i++) frame("living");
+  let pose = frame("bedroom");
+  for (let i = 0; i < 900 && !(pose.sit && !pose.sit.rising && pose.sit.settled >= .5); i++) pose = frame("bedroom");
+  assert.ok(pose.sit && pose.sit.settled >= .5 && pose.sit.settled < .6, "halfway down at the desk");
+  const flip = (phase: "bedroom" | "living", rising: boolean) => {
+    const before = pose;
+    pose = frame(phase);
+    assert.ok(pose.sit, "still in the motion");
+    assert.equal(!!pose.sit.rising, rising, rising ? "stands up at once" : "sits down again at once");
+    assert.ok(rising ? pose.sit.settled < before.sit!.settled : pose.sit.settled > before.sit!.settled);
+    assert.ok(!pose.moving && Math.hypot(pose.at![0]! - before.at![0]!, pose.at![2]! - before.at![2]!) < 1e-9, "from where it is, without walking");
+    // Sitting down again keeps facing the way it stood up, so the body does not snap round.
+    if (!rising) assert.equal(pose.sit.facing, before.sit!.facing);
+  };
+  flip("living", true);
+  for (let i = 0; i < 30; i++) pose = frame("living");
+  flip("bedroom", false);
+  for (let i = 0; i < 300; i++) pose = frame("bedroom");
+  assert.ok(!pose.sit && pose["posture"] === "seated" && Math.hypot(pose.at![0]! - desk.at[0], pose.at![2]! - desk.at[2]) < 1e-9, "seated at the desk");
+});

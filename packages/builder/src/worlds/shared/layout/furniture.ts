@@ -32,10 +32,10 @@ export function stool(m: MeshSink, x: number, z: number, top: number, col: strin
 }
 
 // A desk and its chair, the chair toward -z (`toward` 1) or, turned round to face the back wall, toward +z (-1).
-export function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean, toward: 1 | -1 = 1): void {
+export function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean, toward: 1 | -1 = 1, chairId?: string): void {
   const w = school ? 1.08 : 1.61,
     top = school && child ? 0.82 : 0.91;
-  if (!school && kitDesk(m, x, z, w, top + .13, toward, chairTop)) return;
+  if (!school && kitDesk(m, x, z, w, top + .13, toward, chairTop, chairId)) return;
   if (school && kitAt(m, "school-desk", x, z, -toward * deskHeading, { scale: [1, (top + .13 - FLOOR) / .75, 1] })) {
     kitChair(m, "dining-chair", x, z - toward * .73, toward * deskHeading, chairTop, { cushion: "#83a39a" });
     return;

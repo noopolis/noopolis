@@ -361,6 +361,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     ];
     return {
       ...model,
+      detail,
       groundCut: amount > 0.35 ? model.groundCut : undefined,
       amount,
       outlineOpacity: 1 - frontAlpha,

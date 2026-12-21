@@ -3,7 +3,7 @@
 // building's one interior scale with its back to the wall away from its door, and the stairs stand at the far end of
 // the hall. Seats, beds and walks come out in plan coordinates; place-frame.ts turns them into the world.
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
-import { projectHomePlace } from "./home-place.ts";
+import { projectHomePlace, scaleRest } from "./home-place.ts";
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
 import { kitAt } from "./kit-furnish.ts";
@@ -192,7 +192,16 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     if (hasBodies(local)) robotBodies.push(...projectRobotBodies(local.robotBodies, into, k, k, k).map((body) => ({ ...body, heading: body.heading + spin })));
     for (const seat of furnished.seats) {
       const at = into(seat.at), [x, , z] = into([seat.x, 0, seat.z]);
-      seats.push({ ...seat, x, z, at, aisleX: across ? x : frame.x + cx + turn * seat.aisleX * k });
+      const chair = seat.chair && {
+        ...seat.chair, at: into(seat.chair.at), heading: seat.chair.heading + spin,
+        scale: [seat.chair.scale[0] * k, seat.chair.scale[1] * k, seat.chair.scale[2] * k] as const,
+        out: seat.chair.out * k, cushion: seat.chair.cushion * k,
+        travel: [seat.chair.travel[0] * k, seat.chair.travel[1] * k] as const, back: seat.chair.back * k,
+        ...(seat.chair.height !== undefined && { height: seat.chair.height * k }),
+        ...(seat.chair.id !== undefined && { id: own(seat.chair.id) }),
+      };
+      seats.push({ ...seat, x, z, at, aisleX: across ? x : frame.x + cx + turn * seat.aisleX * k,
+        ...(chair && { chair }), ...(seat.rest && { rest: scaleRest(seat.rest, k) }) });
     }
     const unturned = (p: readonly number[]): Point3 => [(p[0] ?? 0) * k, (p[1] ?? 0) * k, (p[2] ?? 0) * k];
     beds.push(...projectBeds(furnished.beds, unturned, k, k, k).map((bed) => ({ ...bed, at: into([bed.at[0] / k, bed.at[1] / k, bed.at[2] / k]),

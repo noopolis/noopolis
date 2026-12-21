@@ -344,6 +344,7 @@ export function furnishRobot(m: MeshSink, seat: InteriorSeat, heading = seat.hea
     id: p.id, hardware, ink: materialRgb(enamel), heading, scale,
     at: [x, seated ? (seat.seatTop ?? chairTop) - robotSeatHeight * scale : floorY, z],
     posture: seated ? "seated" : seat.station ? "working" : "standing",
+    ...(seat.rest && { rest: seat.rest }),
   });
   m.tag(p.id);
   m.figure(p.id);

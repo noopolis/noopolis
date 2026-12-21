@@ -4,9 +4,15 @@ import type { MeshSink, Posture } from "./city-mesh.ts";
 import { drawCreaturePart } from "./creature-parts.ts";
 import { drawFace } from "./robot-body-head.ts";
 
-export function machineBody(mesh: MeshSink, file: GlbModels, kind: Chassis, pose: Posture, dx = 0, dy = 0): void {
+// With `bend` (0 standing to 1 seated), the legs and arms partway between standing and seated, for sitting down.
+export function machineBody(mesh: MeshSink, file: GlbModels, kind: Chassis, pose: Posture, dx = 0, dy = 0, bend?: number): void {
   const seated = pose === "seated" || pose === "riding";
   drawCreaturePart(mesh, file, "body/" + kind, dx, dy);
+  if (bend !== undefined) {
+    drawCreaturePart(mesh, file, "legs/walk", dx, dy, 1, "legs/seat", bend);
+    drawCreaturePart(mesh, file, "arms/standing", dx, dy, 1, "arms/working", bend);
+    return;
+  }
   drawCreaturePart(mesh, file, seated ? "legs/seat" : "legs/walk", dx, dy);
   drawCreaturePart(mesh, file, "arms/" + (pose === "seated" ? "working" : pose), dx, dy);
 }

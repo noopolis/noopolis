@@ -1,6 +1,7 @@
 // Home furniture reports the point that supports a resident and the aisle used to reach it.
 import type { Point3 } from "../../core/index.ts";
 import type { RestKind } from "./rest-poses.ts";
+import type { RollingChair } from "./chair-types.ts";
 import { homeActOf, type HomeAct } from "./home-acts.ts";
 
 /** What a home place's sitter rests on (body-acting.ts): a sofa (with the side its arm is on, in the sitter's frame), a
@@ -11,8 +12,22 @@ export interface RestTag {
   kind: RestKind; armrest?: -1 | 1 | undefined; act?: HomeAct | undefined;
   back?: number | undefined; backTop?: number | undefined; front?: number | undefined; arm?: number | undefined; armTop?: number | undefined;
   top?: number | undefined; sill?: number | undefined;
+  // Seated: how far under the seat the floor lies.
+  floor?: number | undefined;
 }
-const lengths = ["back", "backTop", "front", "arm", "armTop", "top", "sill"] as const;
+/** Sitting down on a seat that measures its floor, or standing up from it (home walks): how far it has settled, 0
+ * standing to 1 seated, where the body stands beside the seat and the way it faces there, in the world, and for a
+ * robot how far its legs have bent (robot-sit.ts); on a chair that rolls out to meet the body, that chair (chair-roll.ts). */
+export interface SitMotion {
+  settled: number; stand: Point3; facing: number; rising?: boolean | undefined; bend?: number | undefined; chair?: RollingChair | undefined;
+  // How far that chair is rolled out, 0 tucked in to 1 out and turned to the body (chairSitPose).
+  roll?: number | undefined;
+}
+
+/** Whether a seat measures the floor under it, so a body sits down onto it and stands up from it on its own legs. */
+export const sitsOnLegs = (rest: RestTag | undefined): boolean => rest?.floor !== undefined && rest.kind !== "bed";
+
+const lengths = ["back", "backTop", "front", "arm", "armTop", "top", "sill", "floor"] as const;
 
 /** A rest tag with its measures scaled by `k` (a place projected into a room or a floor). */
 export function scaleRest(tag: RestTag, k: number): RestTag {
