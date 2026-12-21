@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
@@ -138,5 +138,100 @@ test("the design schema and its skill copy each select the drift check", () => {
     const plan = testPlan([dir + "/noopolis.design.v1.schema.json"], [{ file, fast: true, source: "" }]);
     assert.deepEqual(plan.selected, [file]);
     assert.deepEqual(plan.uncovered, []);
+  }
+});
+
+test("builder-serial stays exclusive while parallel projects stay concurrent under VITEST_MAX_WORKERS=4", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "noopolis-vitest-serial-"));
+  t.onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
+  const serialDir = path.join(dir, "serial");
+  const parallelDir = path.join(dir, "parallel");
+  mkdirSync(serialDir);
+  mkdirSync(parallelDir);
+
+  for (const name of ["s1", "s2", "s3", "s4"]) {
+    writeFileSync(path.join(serialDir, `${name}.test.ts`), [
+      'import { appendFileSync, closeSync, openSync, unlinkSync } from "node:fs";',
+      'import { test } from "vitest";',
+      `test(${JSON.stringify(name)}, async () => {`,
+      '  const lock = process.env.NOOPOLIS_SERIAL_LOCK!;',
+      '  const log = process.env.NOOPOLIS_SERIAL_LOG!;',
+      '  let fd: number | undefined;',
+      '  try { fd = openSync(lock, "wx"); } catch {',
+      `    appendFileSync(log, "overlap:${name}\\n");`,
+      `    throw new Error("concurrent ownership in builder-serial: ${name}");`,
+      "  }",
+      "  try {",
+      `    appendFileSync(log, "ok:${name}:" + (process.env.VITEST_POOL_ID ?? "") + "\\n");`,
+      "    await new Promise(resolve => setTimeout(resolve, 150));",
+      "  } finally {",
+      "    closeSync(fd);",
+      "    unlinkSync(lock);",
+      "  }",
+      "});",
+    ].join("\n"));
+  }
+
+  for (const [mine, peer] of [["p1", "p2"], ["p2", "p1"]] as const) {
+    writeFileSync(path.join(parallelDir, `${mine}.test.ts`), [
+      'import { existsSync, writeFileSync } from "node:fs";',
+      'import path from "node:path";',
+      'import { test } from "vitest";',
+      `test(${JSON.stringify(mine)}, async () => {`,
+      '  const barrier = process.env.NOOPOLIS_PARALLEL_BARRIER!;',
+      `  writeFileSync(path.join(barrier, "owner-${mine}"), process.env.VITEST_POOL_ID ?? "");`,
+      "  const deadline = Date.now() + 10_000;",
+      `  while (!existsSync(path.join(barrier, "owner-${peer}"))) {`,
+      `    if (Date.now() > deadline) throw new Error("parallel project did not overlap: ${mine}");`,
+      "    await new Promise(resolve => setTimeout(resolve, 20));",
+      "  }",
+      `  writeFileSync(path.join(barrier, "ack-${mine}"), "1");`,
+      `  while (!existsSync(path.join(barrier, "ack-${peer}"))) {`,
+      "    if (Date.now() > deadline) break;",
+      "    await new Promise(resolve => setTimeout(resolve, 20));",
+      "  }",
+      "});",
+    ].join("\n"));
+  }
+
+  for (const configName of ["vitest.config.ts", "vitest.browser.config.ts"]) {
+    const runDir = path.join(dir, configName.replace(/[^a-z0-9]+/gi, "_"));
+    const barrierDir = path.join(runDir, "barrier");
+    mkdirSync(barrierDir, { recursive: true });
+    const lockPath = path.join(runDir, "serial.lock");
+    const logPath = path.join(runDir, "serial.log");
+    const wrapperPath = path.join(runDir, "probe.config.ts");
+    writeFileSync(wrapperPath, [
+      `import base from ${JSON.stringify(path.join(repo, configName))};`,
+      "const projects = (base.test?.projects ?? []).flatMap(entry => {",
+      '  if (typeof entry === "string" || typeof entry === "function") return [];',
+      '  if (entry.test?.name === "builder-serial") {',
+      `    return [{ ...entry, root: ${JSON.stringify(serialDir)}, test: { ...entry.test, include: ["*.test.ts"], globalSetup: [] } }];`,
+      "  }",
+      '  if (entry.test?.name === "repo") {',
+      `    return [{ ...entry, root: ${JSON.stringify(parallelDir)}, test: { ...entry.test, include: ["*.test.ts"], globalSetup: [] } }];`,
+      "  }",
+      "  return [];",
+      "});",
+      "export default { ...base, test: { ...base.test, projects } };",
+    ].join("\n"));
+
+    const result = spawnSync(bin("vitest"), ["run", "--config", wrapperPath, "--reporter=dot"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        VITEST_MAX_WORKERS: "4",
+        NOOPOLIS_SERIAL_LOCK: lockPath,
+        NOOPOLIS_SERIAL_LOG: logPath,
+        NOOPOLIS_PARALLEL_BARRIER: barrierDir,
+      },
+    });
+    const lines = readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean);
+    assert.equal(result.status, 0, `${configName} failed:\n${result.stdout}\n${result.stderr}`);
+    assert.equal(lines.length, 4, `${configName} expected 4 serial runs, got: ${lines.join(", ")}`);
+    for (const line of lines) {
+      assert.match(line, /^ok:s[1-4]:1$/, `${configName} unexpected serial log line: ${line}`);
+    }
   }
 });
