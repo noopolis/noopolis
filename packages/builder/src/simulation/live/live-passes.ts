@@ -44,7 +44,7 @@ export function shiftStep(step: LiveStep, base: number, tickSeconds: number): Li
   const seconds = base * tickSeconds;
   const journey = <T extends Journey>(item: T): T => item.departedAt === undefined ? item : { ...item, departedAt: item.departedAt + base };
   const vehicle = (car: FrameVehicle): FrameVehicle => {
-    const moved = journey(car);
+    const moved = { ...journey(car), ...(car.recentExchanges && { recentExchanges: car.recentExchanges.map(vehicle) }) };
     return car.dwellSince === undefined ? moved : { ...moved, dwellSince: car.dwellSince + base, ...(car.dwellUntil !== undefined && { dwellUntil: car.dwellUntil + base }) };
   };
   const { frame, sample } = step;

@@ -11,6 +11,7 @@ import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { drawBerlinPlatformOpenings } from "./city-platform-openings.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
@@ -247,6 +248,7 @@ function drawElevatedPlatform(sink: BackdropSink, map: CityMap, cover: MapCover,
     quad(sink, [a[0], bottom, a[1]], [b[0], bottom, b[1]], [b[0], platY, b[1]], [a[0], platY, a[1]],
       d.platformSide, wallLight(Math.abs(dz) / len, Math.abs(dx) / len));
   }
+  drawBerlinPlatformOpenings(sink, map, cover, platY);
 }
 
 /**

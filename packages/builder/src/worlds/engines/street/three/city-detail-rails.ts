@@ -14,6 +14,8 @@ import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
+import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
 
 // Half the standard gauge (1.435 m) between rail centres, in units.
 export const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
@@ -257,7 +259,7 @@ function catenaryAt(sink: BackdropSink, index: DetailIndex, n: number, line: Lin
   if (!right && left) return;
   const contact = trackY + CONTACT_RISE, messenger = trackY + MESSENGER_RISE, mastTop = trackY + MAST_RISE;
   const yaw = Math.atan2(along[1], along[0]), offset = (d: number): Point2 => [at[0] + normal[0] * d, at[1] + normal[1] * d];
-  const near = mastOffset(right ? -1 : 1), foot = offset(near);
+  const near = mastOffset(right ? -1 : 1), foot = elevated ? clearPlatformHoleFoot(index.map, offset(near), along) : offset(near);
   mast(sink, foot, yaw, trackY, elevated);
   if (!right) return;
   if (left) {
@@ -275,7 +277,7 @@ function catenaryAt(sink: BackdropSink, index: DetailIndex, n: number, line: Lin
     if (index.nearest(x, z, 1.1, (items) => items.rails, index.railLines, (other) => index.rails[other]!.kind === "rail")) last = k;
     else if (k > last + 1) break;
   }
-  const far = offset(last * YARD_STEP + mastOffset(1));
+  const far = elevated ? clearPlatformHoleFoot(index.map, offset(last * YARD_STEP + mastOffset(1)), along) : offset(last * YARD_STEP + mastOffset(1));
   mast(sink, far, yaw, trackY, elevated);
   const top = mastTop - 0.1;
   beam(sink, [foot[0], top, foot[1]], [far[0], top, far[1]], 0.07, MAST);
@@ -333,13 +335,10 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
     const [left, right] = ribbonEdges(ring, width / 2, inward * offset, true);
     for (let i = 0; i + 1 < left.length; i++) stripPiece(sink, left, right, i, 0, 1, y + 0.0008, color);
   }
+  if (elevPlatY !== undefined) drawBerlinPlatformDetail(sink, index.map, cover, y);
 }
 
-export interface TunnelPortal {
-  at: Point2;
-  yaw: number;
-  y: number;
-}
+export interface TunnelPortal { at: Point2; yaw: number; y: number }
 
 const portalCache = new WeakMap<CityMap, readonly TunnelPortal[]>();
 

@@ -1,0 +1,224 @@
+// Close-up Berlin elevated station platform details: side/end stairwell balustrades with clear egress,
+// DIN 32984 tactile stair-entry attention fields, flush stone paving relief, and DB station nameboards.
+import type { CityMap, MapCover } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { pointInRing } from "../layout/city-map-plane.ts";
+import { LETTER_ROWS, letteringWidth } from "../layout/landmark-lettering.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { beam, block } from "./city-detail-parts.ts";
+import { analyzePlatformHole, localHolePoint, type PlatformHoleFrame } from "./city-platform-openings.ts";
+
+const metres = (m: number): number => m / CITY_UNIT;
+
+const KERB_STONE = rgb("#beb9b0");
+const STEEL = rgb("#adb4ba");
+const STEEL_DARK = rgb("#4b535c");
+const GLASS_PANEL = rgb("#6c7e8d");
+const TACTILE_PAD = rgb("#dbd8cf");
+const TACTILE_GROOVE = rgb("#7e7b74");
+const SLAB_SEAM = rgb("#928e87");
+const SLAB_TINT = rgb("#a5a19a");
+const DB_BLUE = rgb("#0f2b57");
+const DB_WHITE = rgb("#f1f3f5");
+const SBAHN_GREEN = rgb("#006f35");
+
+function drawBalustradeRun(sink: BackdropSink, a: Point2, b: Point2, platY: number): void {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  if (len < 0.15) return;
+  const yaw = Math.atan2(dz, dx);
+  const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+  const kerbH = metres(0.13), railH = metres(1.03);
+  block(sink, mx, platY, mz, len, kerbH, metres(0.12), KERB_STONE, yaw);
+  block(sink, mx, platY + kerbH + metres(0.05), mz, Math.max(0.05, len - 0.04), railH - kerbH - metres(0.15), metres(0.03), GLASS_PANEL, yaw);
+  beam(sink, [a[0], platY + railH, a[1]], [b[0], platY + railH, b[1]], 0.026, STEEL);
+  beam(sink, [a[0], platY + kerbH + metres(0.04), a[1]], [b[0], platY + kerbH + metres(0.04), b[1]], 0.018, STEEL_DARK);
+  const spans = Math.max(1, Math.round(len / metres(1.6)));
+  for (let k = 0; k <= spans; k++) {
+    const t = k / spans;
+    block(sink, a[0] + dx * t, platY + kerbH, a[1] + dz * t, 0.024, railH - kerbH, 0.024, STEEL_DARK, yaw);
+  }
+}
+
+function drawStairGuardsAndAttention(sink: BackdropSink, frame: PlatformHoleFrame, platY: number): void {
+  const halfL = frame.length / 2, halfW = frame.width / 2;
+  const uEntry = frame.entrySign * halfL, uClosed = -frame.entrySign * halfL;
+  const pt = (du: number, dv: number): Point2 => {
+    const p = localHolePoint(frame, du, dv, platY);
+    return [p[0], p[2]];
+  };
+  // Two long sides + closed end only; entry end stays completely open for clear egress.
+  drawBalustradeRun(sink, pt(uEntry, -halfW), pt(uClosed, -halfW), platY);
+  drawBalustradeRun(sink, pt(uEntry, halfW), pt(uClosed, halfW), platY);
+  drawBalustradeRun(sink, pt(uClosed, -halfW), pt(uClosed, halfW), platY);
+
+  // Flush DIN 32984 tactile attention field directly in front of the open stair entry.
+  const uNear = uEntry + frame.entrySign * metres(0.06);
+  const uFar = uNear + frame.entrySign * metres(0.55);
+  const padHalfW = Math.max(0.15, halfW - 0.03);
+  const yPad = platY + 0.0022;
+  sink.quad(
+    localHolePoint(frame, uNear, -padHalfW, yPad), localHolePoint(frame, uFar, -padHalfW, yPad),
+    localHolePoint(frame, uFar, padHalfW, yPad), localHolePoint(frame, uNear, padHalfW, yPad),
+    TACTILE_PAD, 0.98,
+  );
+  for (const frac of [0.22, 0.5, 0.78]) {
+    const ur = uNear + (uFar - uNear) * frac, rw = metres(0.035);
+    sink.quad(
+      localHolePoint(frame, ur - rw, -padHalfW, yPad + 0.0005), localHolePoint(frame, ur + rw, -padHalfW, yPad + 0.0005),
+      localHolePoint(frame, ur + rw, padHalfW, yPad + 0.0005), localHolePoint(frame, ur - rw, padHalfW, yPad + 0.0005),
+      TACTILE_GROOVE, 0.96,
+    );
+  }
+}
+
+function stationSignText(map: CityMap, cover: MapCover): string | undefined {
+  const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
+  let best: { name: string; dist: number } | undefined;
+  for (const stop of map.stops) {
+    if (stop.kind !== "station" || !stop.name) continue;
+    const dist = Math.hypot(stop.at[0] - cx, stop.at[1] - cz);
+    if (dist <= 22 && (!best || dist < best.dist)) best = { name: stop.name, dist };
+  }
+  if (!best) return undefined;
+  const clean = best.name
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/^(BERLIN\s+|S\s+)/, "")
+    .replace(/\s*\([^)]*\)$/, "")
+    .trim();
+  return clean.length >= 3 && clean.length <= 20 ? clean : undefined;
+}
+
+function drawSignText(
+  sink: BackdropSink,
+  at: (along: number, out: number, y: number) => Point3,
+  text: string,
+  centerAlong: number,
+  yCenter: number,
+  out: number,
+  pixel: number,
+  dir: 1 | -1,
+): void {
+  let pen = centerAlong - (dir * letteringWidth(text) * pixel) / 2;
+  for (const char of text) {
+    const rows = LETTER_ROWS[char];
+    if (rows) {
+      rows.forEach((bits, row) => {
+        const y0 = yCenter + (3.5 - row - 1) * pixel;
+        for (let col = 0; col < 5; col++) {
+          if (!(bits & (16 >> col))) continue;
+          const start = col;
+          while (col < 4 && (bits & (8 >> col))) col++;
+          const a = pen + dir * start * pixel;
+          const b = pen + dir * (col + 1) * pixel;
+          sink.quad(at(a, out, y0), at(b, out, y0), at(b, out, y0 + pixel), at(a, out, y0 + pixel), DB_WHITE, 1);
+        }
+      });
+    }
+    pen += dir * (rows ? 6 : 4) * pixel;
+  }
+}
+
+function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, platY: number, label: string): void {
+  const uPost = -frame.entrySign * (frame.length / 2 + 0.02);
+  const boardW = Math.min(frame.width * 0.92, metres(2.55));
+  const boardH = metres(0.4);
+  const bottomY = platY + metres(2.16), topY = bottomY + boardH;
+  const postSpread = boardW * 0.36;
+  const yaw = Math.atan2(frame.n[1], frame.n[0]);
+  const [cx, , cz] = localHolePoint(frame, uPost, 0, platY);
+
+  for (const side of [-1, 1] as const) {
+    const [px, , pz] = localHolePoint(frame, uPost, side * postSpread, platY);
+    block(sink, px, platY + metres(0.13), pz, 0.024, bottomY - platY - metres(0.11), 0.024, STEEL_DARK, yaw);
+  }
+  block(sink, cx, bottomY, cz, boardW, boardH, 0.028, DB_BLUE, yaw);
+  block(sink, cx, topY, cz, boardW + 0.02, 0.014, 0.036, STEEL, yaw);
+  block(sink, cx, bottomY - 0.014, cz, boardW + 0.02, 0.014, 0.036, STEEL, yaw);
+
+  const at = (along: number, out: number, y: number): Point3 => localHolePoint(frame, uPost + out, along, y);
+  const badgeW = metres(0.28);
+  const pixel = Math.min(boardH * 0.085, (boardW - badgeW - metres(0.24)) / letteringWidth(label));
+  // For a viewer looking along -face*u at the sign face, viewer-right is along -face*n (so text runs along dir = -face).
+  for (const face of [1, -1] as const) {
+    const out = face * 0.016, dir = (-face) as 1 | -1;
+    const badgeStart = -dir * (boardW / 2 - metres(0.06));
+    const badgeEnd = badgeStart + dir * badgeW;
+    sink.quad(
+      at(badgeStart, out, bottomY + metres(0.06)), at(badgeEnd, out, bottomY + metres(0.06)),
+      at(badgeEnd, out, topY - metres(0.06)), at(badgeStart, out, topY - metres(0.06)),
+      SBAHN_GREEN, 1,
+    );
+    drawSignText(sink, at, "S", (badgeStart + badgeEnd) / 2, bottomY + boardH / 2, out + face * 0.002, pixel * 1.05, dir);
+    drawSignText(sink, at, label, dir * (badgeW * 0.45), bottomY + boardH / 2, out + face * 0.002, pixel, dir);
+  }
+}
+
+function drawPlatformPavingRelief(sink: BackdropSink, cover: MapCover, platY: number): void {
+  const outer = cover.rings[0];
+  if (!outer || outer.length < 4) return;
+  let bestLen = 0, ux = 1, uz = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    if (len > bestLen) { bestLen = len; ux = dx / len; uz = dz / len; }
+  }
+  if (bestLen < 6) return;
+  const nx = -uz, nz = ux;
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const [x, z] of outer) {
+    const pu = x * ux + z * uz, pv = x * nx + z * nz;
+    if (pu < minU) minU = pu; if (pu > maxU) maxU = pu;
+    if (pv < minV) minV = pv; if (pv > maxV) maxV = pv;
+  }
+  const holes = cover.rings.slice(1);
+  const stepU = metres(3.6), seamHalf = metres(0.03), bandHalf = metres(0.75);
+  // Keep paving relief below the white/yellow safety edge stripes (platY + 0.0008).
+  const ySeam = platY + 0.0004, yBand = platY + 0.0002;
+  const samples = Math.max(8, Math.min(28, Math.ceil((maxV - minV) / 0.35)));
+  const dv = (maxV - minV) / samples;
+
+  for (let u = minU + stepU, idx = 0; u < maxU - stepU * 0.5; u += stepU, idx++) {
+    let runStart: number | undefined;
+    const flushRun = (v0: number, v1: number): void => {
+      if (v1 - v0 < 0.25) return;
+      const pt = (pu: number, pv: number, y: number): Point3 => [ux * pu + nx * pv, y, uz * pu + nz * pv];
+      sink.quad(pt(u - seamHalf, v0, ySeam), pt(u + seamHalf, v0, ySeam), pt(u + seamHalf, v1, ySeam), pt(u - seamHalf, v1, ySeam), SLAB_SEAM, 0.98);
+      if (idx % 2 === 0) {
+        sink.quad(pt(u + seamHalf, v0, yBand), pt(u + bandHalf, v0, yBand), pt(u + bandHalf, v1, yBand), pt(u + seamHalf, v1, yBand), SLAB_TINT, 0.99);
+      }
+    };
+    for (let k = 0; k <= samples; k++) {
+      const v = minV + k * dv;
+      const px = ux * u + nx * v, pz = uz * u + nz * v;
+      const solid = k < samples && pointInRing([px, pz], outer) && !holes.some((h) => pointInRing([px, pz], h));
+      if (solid) {
+        if (runStart === undefined) runStart = v;
+      } else if (runStart !== undefined) {
+        flushRun(runStart, v);
+        runStart = undefined;
+      }
+    }
+  }
+}
+
+/** Draws close-up Berlin elevated platform guards, tactile attention fields, paving relief and station signage. */
+export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number): void {
+  if (map.city !== "berlin") return;
+  drawPlatformPavingRelief(sink, cover, platY);
+  if (cover.rings.length < 2) return;
+  const label = stationSignText(map, cover);
+  for (let i = 1; i < cover.rings.length; i++) {
+    const ring = cover.rings[i];
+    if (!ring || ring.length < 3) continue;
+    const frame = analyzePlatformHole(ring);
+    if (!frame || frame.kind !== "stair") continue;
+    drawStairGuardsAndAttention(sink, frame, platY);
+    if (label && frame.length >= metres(8) && frame.width >= metres(3)) {
+      drawStationNameboard(sink, frame, platY, label);
+    }
+  }
+}

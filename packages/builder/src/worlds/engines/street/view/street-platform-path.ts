@@ -8,7 +8,9 @@ export interface PlatformDoor {
   origin: readonly number[]; heading: number; unit: number; along: number; sign: number; wall: number;
   floor: number; platform: number; edge: number; depth: number;
 }
+export interface PlatformAccess { points: Point[]; length: number; speed: number; start: number }
 export interface PlatformRide {
+  access?: PlatformAccess | undefined;
   secondsScale?: number; path?: Point[];
   id: string; door: PlatformDoor; along: number; cross: number; level: number; facing: number;
   boarding: boolean; start: number; lane: number; approach: number; pace: number;
@@ -50,6 +52,11 @@ function waypoints(ride: PlatformRide): Point[] {
   }
   round.push(points.at(-1)!);
   return boarding ? round : round.reverse();
+}
+
+export function platformLanePoint(ride: PlatformRide): Point {
+  const path = ride.path ?? waypoints(ride), p = (ride.boarding ? path[0] : path.at(-1))!;
+  return world(ride.door, p[0],p[1],p[2]);
 }
 
 const bendTime = .65;
@@ -94,6 +101,15 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   const seconds = clock * (ride.secondsScale ?? 1);
   const points = ride.path ?? waypoints(ride);
   const elapsed = seconds - ride.start;
+  const access = ride.access;
+  if (access && (boarding ? elapsed < 0 : clock >= access.start)) {
+    const walk = accessStep(access,clock);
+    if (!walk || clock < access.start || (!boarding && walk.distance >= access.length)) return;
+    const phase = walkPhaseFromDistance(walk.distance,scale);
+    return { id, mode: "walk", platformFlow: true, at: walk.at, heading: walk.heading, scale, moving: walk.moving,
+      stage: walk.moving ? "walking" : "waiting", groundDistance: walk.distance, stride: walk.moving ? walk.distance : 0,
+      step: walk.moving ? Math.sin(phase) : 0, passing: walk.moving ? Math.cos(phase) : 0 };
+  }
   const travel = Math.max(0, elapsed - (boarding ? 0 : bendTime)) * ride.pace;
   let segment = points.length - 2, fraction = 1, total = 0, found = false;
   for (let i = 1; i < points.length; i++) {
@@ -119,7 +135,22 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   const nearSeat = clamp(1 - (boarding ? total-length : length)/.45);
   const turn = d.heading + ride.facing - heading;
   heading += nearSeat * Math.atan2(Math.sin(turn), Math.cos(turn));
-  const distance = length*d.unit, phase = walkPhaseFromDistance(distance, scale);
+  const distance = length*d.unit + (boarding ? access?.length ?? 0 : 0), phase = walkPhaseFromDistance(distance, scale);
   return { ...base, heading, moving, ...(boarding && elapsed <= 0 && { stage: "waiting" }), stride: moving ? distance : 0, groundDistance: distance, step: moving ? Math.sin(phase) : 0,
     passing: moving ? Math.cos(phase) : 0 };
+}
+
+export function accessStep(access: PlatformAccess, clock: number) {
+  const travelled = Math.max(0, Math.min(access.length, (clock-access.start)*access.speed));
+  let remaining = travelled;
+  for (let i = 1; i < access.points.length; i++) {
+    const a = access.points[i-1]!, b = access.points[i]!, span = Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+    if (remaining <= span || i === access.points.length-1) {
+      const t = span ? Math.min(1,remaining/span) : 1;
+      const at: Point = [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+      return { at, distance: travelled, heading: Math.atan2(b[2]-a[2],b[0]-a[0]), moving: remaining > 0 && travelled < access.length };
+    }
+    remaining -= span;
+  }
+  return;
 }
