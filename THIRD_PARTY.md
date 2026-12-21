@@ -21,6 +21,13 @@
   It includes a cropped photograph of Achilles and Briseis by Sailko.
   The [image register](packages/builder/src/worlds/engines/street/layout/pompeii-paintings-credits.ts)
   records credits, source URLs and changes for individual layers.
+- For the Athens terrain notice and processing details see
+  [Copernicus WorldDEM-30 credits](docs/cities/countryside.md#athens).
+- Terrain from [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+  includes European terrain produced using Copernicus data and information
+  funded by the European Union (EU-DEM). Global GMTED2010 and SRTM terrain
+  data are courtesy of the U.S. Geological Survey. See the [Pompeii](docs/cities/pompeii/sources.md)
+  and [Evian](docs/cities/evian/sources.md) source records.
 
 ## Models
 
@@ -34,3 +41,12 @@
 - Five tree groups use [ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree).
   See the [MIT notice](packages/builder/src/worlds/shared/three/trees/ProcThreeTree.LICENSE)
   and [tree model build notes](packages/builder/src/worlds/shared/three/trees/AGENTS.md).
+
+## Fonts and illustrations
+
+- DM Sans is copyright 2014 The DM Sans Project Authors. See the
+  [SIL Open Font License 1.1 and sign outlines](packages/builder/src/worlds/shared/layout/city-sign-font.ts).
+- The nine fictional portraits in `cast.webp` are resized from an AI-generated image.
+- The [preset covers](packages/builder/scripts/capture-preset-covers.ts)
+  and [landing clips](packages/builder/scripts/capture-landing-media.ts)
+  are captures of the simulation. The city data credits above also apply to these views.
