@@ -44,8 +44,8 @@ test("New simulation removes Hierarchy, World Summit, and Office building and st
   const amsterdam = await openWorldRow(page, "Amsterdam");
   assert.match((await amsterdam.textContent()) ?? "", /63 residents/);
 
-  // Empty organization is directly selectable in the list and creates an office standing in town.
-  await startWorld(page, "Empty organization");
+  // Starter organization is directly selectable in the list and creates an office standing in town.
+  await startWorld(page, "Starter organization");
   await page.waitForURL(/[?&]project=/);
   await page.locator(".map-panel").first().waitFor();
   const org = await activeSociety(page);

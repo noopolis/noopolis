@@ -270,19 +270,21 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
     const cover = resolveCoverSrc(example?.coverId, emptyTownThumb);
     const design = startSimulation(defaultName(world.name, undefined), "society", world.id);
     const shortName = shortWorldTitle(world.name);
+    const isEmpty = design.people.length === 0;
+    const isMind = world.id === "mind";
     items.push({
       id: world.id,
       choiceId: world.id,
       section: "more",
       kind: "society",
-      badge: "Blank",
+      badge: isEmpty ? "Blank" : isMind ? "Scene" : "Society",
       name: world.name,
       shortName,
       description: world.description || worldLine(world.id),
       placeLabel: worldLine(world.id),
-      countLabel: "0 residents",
-      question: deriveQuestion("society", design, shortName, false, false),
-      inspectChange: deriveInspectChange("society", false, false, true),
+      countLabel: formatKindCounts("society", design).shortCount,
+      question: deriveQuestion("society", design, shortName, isMind, false),
+      inspectChange: deriveInspectChange("society", isMind, false, isEmpty),
       thumbSrc: cover,
       worldId: world.id,
       design,
@@ -318,19 +320,25 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
     }
     const blankWorld = kind === "organization" ? organizationStart : "";
     const blankDesign = startSimulation("Untitled " + kind, kind, blankWorld);
+    const isEmpty = blankDesign.people.length === 0;
+    const starterName = kind === "organization" && !isEmpty ? "Starter organization" : `Empty ${kind}`;
     items.push({
       id: `empty-${kind}`,
       choiceId: `empty-${kind}`,
       section: "more",
       kind,
       badge: label,
-      name: `Empty ${kind}`,
-      shortName: `Empty ${kind}`,
-      description: kind === "organization" ? "Teams, roles and reporting from scratch." : "One team, shared goals from scratch.",
-      placeLabel: "Start blank",
+      name: starterName,
+      shortName: starterName,
+      description: kind === "organization" && !isEmpty
+        ? "An office with a manager, engineer, and designer, ready to expand."
+        : kind === "organization"
+          ? "Teams, roles and reporting from scratch."
+          : "One team, shared goals from scratch.",
+      placeLabel: isEmpty ? "Start blank" : "Starter office",
       countLabel: formatKindCounts(kind, blankDesign).shortCount,
-      question: deriveQuestion(kind, blankDesign, `an empty ${kind}`, false, false),
-      inspectChange: deriveInspectChange(kind, false, false, true),
+      question: deriveQuestion(kind, blankDesign, isEmpty ? `an empty ${kind}` : starterName, false, false),
+      inspectChange: deriveInspectChange(kind, false, false, isEmpty),
       thumbSrc: fallbackHero,
       worldId: blankWorld,
       design: blankDesign,
@@ -348,7 +356,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
     shortName: "Empty town",
     description: "A small made-up town. Add people and places as you go.",
     placeLabel: "Made-up streets",
-    countLabel: "0 residents",
+    countLabel: formatKindCounts("society", emptyDesign).shortCount,
     question: deriveQuestion("society", emptyDesign, "an empty town", false, false),
     inspectChange: deriveInspectChange("society", false, false, true),
     thumbSrc: emptyTownThumb,

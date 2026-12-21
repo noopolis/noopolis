@@ -170,7 +170,7 @@ test("scrolling New simulation verifies filters, counts, keyboard, last option, 
   orgUrl.searchParams.set("start", "organization");
   await page.goto(orgUrl.href);
   await waitForNewSimulation(page);
-  assert.equal(await worldRowTrigger(page, "Empty organization").count(), 1);
+  assert.equal(await worldRowTrigger(page, "Starter organization").count(), 1);
   const presetsUrl = new URL(home);
   presetsUrl.searchParams.set("start", "presets");
   await page.goto(presetsUrl.href);

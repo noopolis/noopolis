@@ -127,7 +127,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     try {
       await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
       await waitForNewSimulation(page);
-      await startWorld(page, "Empty organization", { rename: "Night desk" });
+      await startWorld(page, "Starter organization", { rename: "Night desk" });
       await page.waitForURL((url) => !!url.searchParams.get("project"));
       const active = await page.evaluate((key) => {
         const ws = JSON.parse(localStorage.getItem(key) ?? "{}") as { active?: string; societies?: { id: string; name: string; projectType?: string }[] };

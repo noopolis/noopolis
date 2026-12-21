@@ -62,10 +62,10 @@ test("Vite runs the React source before a build, keeps browser history and refre
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
   await page.locator("#blank-project").getByRole("tablist", { name: "Filter worlds" }).waitFor({ state: "visible" });
   const orgTrigger = page.locator("#blank-project button[aria-expanded][aria-controls]")
-    .filter({ has: page.locator("strong, h2, h3", { hasText: /^Empty organization$/ }) }).first();
+    .filter({ has: page.locator("strong, h2, h3", { hasText: /^Starter organization$/ }) }).first();
   if ((await orgTrigger.getAttribute("aria-expanded")) !== "true") await orgTrigger.click();
   const orgPanelId = await orgTrigger.getAttribute("aria-controls");
-  assert.ok(orgPanelId, "Empty organization row must expose aria-controls");
+  assert.ok(orgPanelId, "Starter organization row must expose aria-controls");
   const orgPanel = page.locator(`#${orgPanelId}`);
   await orgPanel.getByRole("button", { name: "Options", exact: true }).click();
   await orgPanel.getByRole("textbox", { name: "Simulation name" }).fill("Night shift");

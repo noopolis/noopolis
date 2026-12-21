@@ -220,7 +220,7 @@ test("Show interior opens a building in a town with no houses", options, async (
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
-  await startScene(page, "Empty organization", "Test office");
+  await startScene(page, "Starter organization", "Test office");
   // A new organization is its own office building standing in the town, opened on its staffed floor.
   const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
   await office.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();

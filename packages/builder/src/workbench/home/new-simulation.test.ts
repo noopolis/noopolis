@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import type { ViewState } from "../shared/index.ts";
-import { buildNewSimItems, groupNewSimSections, initialNewSimId } from "./new-simulation-items.ts";
+import { buildNewSimItems, formatKindCounts, groupNewSimSections, initialNewSimId } from "./new-simulation-items.ts";
 import { NewSimulation } from "./NewSimulation.tsx";
 
 function stubLocation(t: { onTestFinished(fn: () => void): void }): void {
@@ -117,4 +117,33 @@ test("NewSimulation opens the matching kind row with accurate kind-specific labe
     assert.doesNotMatch(openMatch[0], /Empty map/);
     assert.doesNotMatch(openMatch[0], /\bplaces\b/);
   }
+});
+
+test("every row's closed count, badge, and copy match its real launched design across all 36 choices", (t) => {
+  stubLocation(t);
+  const items = buildNewSimItems(workspace());
+  assert.equal(items.length, 36);
+
+  for (const item of items) {
+    const openCounts = formatKindCounts(item.kind, item.design);
+    assert.equal(item.countLabel, openCounts.shortCount, `${item.choiceId} closed count must match open count`);
+    if (item.design.people.length > 0) {
+      assert.notEqual(item.badge, "Blank", `${item.choiceId} has ${item.design.people.length} people and must not wear Blank badge`);
+      assert.notEqual(item.placeLabel, "Start blank", `${item.choiceId} is populated and must not say Start blank`);
+    }
+  }
+
+  const metropolis = items.find((i) => i.choiceId === "metropolis");
+  assert.ok(metropolis && metropolis.design.people.length > 0);
+  assert.equal(metropolis.countLabel, `${metropolis.design.people.length} residents`);
+
+  const mind = items.find((i) => i.choiceId === "mind");
+  assert.ok(mind && mind.design.people.length > 0);
+  assert.equal(mind.countLabel, formatKindCounts("society", mind.design).shortCount);
+
+  const starterOrg = items.find((i) => i.choiceId === "empty-organization");
+  assert.ok(starterOrg);
+  assert.equal(starterOrg.name, "Starter organization");
+  assert.ok(starterOrg.design.people.length >= 3);
+  assert.equal(starterOrg.countLabel, `${starterOrg.design.people.length} people`);
 });
