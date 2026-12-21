@@ -1,5 +1,5 @@
 // The street scenes of the landing slideshow: low and locked views of trains, trams, buses and cars passing.
-import type { LandingShot } from "./landing-shot-types.ts";
+import { DEFAULT_DISSOLVE_MS, type LandingShot } from "./landing-shot-types.ts";
 
 export const LANDING_SCENES: readonly LandingShot[] = [
   {
@@ -7,9 +7,10 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     city: "berlin",
     kind: "video",
     shotType: "intersection",
+    shotLabel: "Street pass",
     title: "Berlin",
     location: "Alexanderplatz & Stadtbahn",
-    caption: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, MetroTrams, buses, cars and pedestrians cross.",
+    caption: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
     seed: 42,
     targetTime: "08:20",
     speed: 2,
@@ -17,6 +18,7 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     settleTicks: 4,
     durationSec: 9,
     fps: 24,
+    dissolveMs: DEFAULT_DISSOLVE_MS,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 345 },
     keyframes: [
       { t: 0, anchor: [180, 4, -50], yaw: -0.58, tilt: 0.30, zoom: 24.0 },
@@ -34,9 +36,10 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     city: "berlin",
     kind: "video",
     shotType: "street",
+    shotLabel: "Street pass",
     title: "Berlin",
-    location: "Friedrichstraße S-Bahn platforms",
-    caption: "Low platform view as S-Bahn trains arrive, stop and pull out of Friedrichstraße on the Stadtbahn viaduct.",
+    location: "Friedrichstraße S-Bahn",
+    caption: "Platform-level view as an S-Bahn train arrives, stops and pulls out of Berlin Friedrichstraße.",
     seed: 42,
     targetTime: "08:01",
     speed: 3,
@@ -46,6 +49,7 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     settleTicks: 12,
     durationSec: 22,
     fps: 24,
+    dissolveMs: DEFAULT_DISSOLVE_MS,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
     keyframes: [
       { t: 0, anchor: [-306.12, 4.1, -84.02], yaw: 1.31, tilt: 0.015, zoom: 65 },
@@ -63,9 +67,10 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     city: "berlin",
     kind: "video",
     shotType: "street",
+    shotLabel: "Street pass",
     title: "Berlin",
-    location: "Spandauer Straße crossing",
-    caption: "Street-level morning rush near Alexanderplatz with trams, buses, cars and pedestrians passing the camera.",
+    location: "Spandauer Straße",
+    caption: "Street-level morning traffic on Spandauer Straße near Alexanderplatz with trams, buses and cars passing.",
     seed: 42,
     targetTime: "08:19",
     speed: 2,
@@ -75,6 +80,7 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     settleTicks: 16,
     durationSec: 19,
     fps: 24,
+    dissolveMs: DEFAULT_DISSOLVE_MS,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
     keyframes: [
       { t: 0, anchor: [154.5, 1.0, -102.4], yaw: 0.28, tilt: 0.05, zoom: 66 },

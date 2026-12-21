@@ -81,7 +81,8 @@
       "default": "./src/worlds/manifest.ts"
     },
     "./drivers/*": "./scripts/*-driver.ts",
-    "./generated": "./scripts/generated-files.ts"
+    "./generated": "./scripts/generated-files.ts",
+    "./landing-shots": "./scripts/landing-shots.ts"
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",

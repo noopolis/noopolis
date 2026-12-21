@@ -4,14 +4,23 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { parseCheckCliArgs } from "./landing-media-stage.ts";
 import { readTraffic, type TrafficFrame, type TrafficSample } from "./landing-traffic-capture.ts";
-import { cameraPath, easedTravel, LANDING_SHOTS, type LandingShot } from "./landing-shots.ts";
+import { assertValidLandingShots, cameraPath, easedTravel, LANDING_SHOTS, selectLandingShots, type LandingShot } from "./landing-shots.ts";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../..", import.meta.url));
-const media = path.join(root, "website/public/landing");
-const scratch = path.resolve(process.argv.find(arg => arg.startsWith("--scratch="))?.slice(10) ?? path.join(root, ".local/landing-capture"));
-const shotIds = process.argv.find(arg => arg.startsWith("--shot="))?.slice(7).split(",");
+const defaultMediaDir = path.join(root, "website/public/landing");
+const defaultScratchDir = path.join(root, ".local/landing-capture");
+const cli = parseCheckCliArgs(process.argv.slice(2), { mediaDir: defaultMediaDir, scratchDir: defaultScratchDir });
+if (cli.help) {
+  console.log("Usage: node --conditions=noopolis-source packages/builder/scripts/check-landing-media.ts [--shot=<id1,id2>] [--media=<dir>] [--scratch=<dir>]");
+  process.exit(0);
+}
+assertValidLandingShots(LANDING_SHOTS);
+const selectedShots = selectLandingShots(LANDING_SHOTS, cli.shotIds);
+const media = cli.mediaDir;
+const scratch = cli.scratchDir;
 const FRAME_BYTES = 320 * 180;
 const MAX_VIDEO_BYTES = 1_500_000;
 // Minimum visible change in average luma on the 0 to 255 scale.
@@ -195,7 +204,7 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
 
 }
 
-for (const shot of LANDING_SHOTS.filter(shot => !shotIds || shotIds.includes(shot.id))) {
+for (const shot of selectedShots) {
   try {
     const file = (extension: string) => path.join(media, `${shot.id}.${extension}`);
     const [webm, mp4] = await Promise.all([checkEncoding(file("webm"), shot), checkEncoding(file("mp4"), shot)]);
