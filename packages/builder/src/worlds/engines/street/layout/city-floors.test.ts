@@ -8,19 +8,21 @@ import type { CityPlace, CutawayPlace } from "../../../shared/layout/index.ts";
 
 const built = (place: CityPlace): place is CityPlace & CutawayPlace => !!place.shell;
 
-test("grid floors retain their original layout and record the authored fixtures in the drawing", () => {
+test("grid floors retain the reviewed plan, contact heights and authored fixtures", () => {
   const city = cityLayout(gridSociety(3));
   streetMesh(city);
   // Split the reviewed neutral grid baseline by address, floor and layer. A fixture
   // redraw can change the drawing without moving a single seat or walking surface.
+  // The press records its desk camera anchor. Kitchens and baths use metric fixture
+  // heights, including the matching hand targets in the three home plans.
   const baseline = new Map([
-    ["north-press floor 0", ["39336bce22d7", "d4138135115b"]],
+    ["north-press floor 0", ["39336bce22d7", "ecbaf8e843b8"]],
     ["north-clinic floor 0", ["af511e48c89a", "552764d51dac"]],
     ["north-school floor 0", ["6859d7ab7af4", "adeced9db086"]],
     ["north-bakery floor 0", ["9b09da6514d8", "502d28386465"]],
-    ["home-1 floor 0", ["d52c815c3614", "bf010a9c06e8"]],
-    ["home-2 floor 0", ["3d2bac3e853f", "f3638ec8037b"]],
-    ["home-3 floor 0", ["20884eb5ded0", "c3b7faa325f2"]],
+    ["home-1 floor 0", ["e333c5dd5d6a", "f2699db9a025"]],
+    ["home-2 floor 0", ["932077bf0311", "964171f0280f"]],
+    ["home-3 floor 0", ["d1eafa80b6be", "2a6e8c9203a1"]],
   ]);
   const digest = (value: object) => createHash("sha1").update(JSON.stringify(value)).digest("hex").slice(0, 12);
   for (const place of [...city.places.values()].filter(built)) {
