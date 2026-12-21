@@ -116,9 +116,15 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
     }
   }
   if (map.city === "berlin") {
+    const elevation = cityRailElevation(map);
+    const stairDecks = platforms.filter(cover => {
+      if (cover.rings.length < 2 || elevation.platformYAt(cover) === undefined) return false;
+      const [left,right,near,far] = cover.box;
+      return !elevation.inLandmarkDeck((left+right)/2,(near+far)/2);
+    });
     for (const ride of rides) {
       const after = (ride.start + timeRide(ride).end)/(ride.secondsScale ?? 1);
-      ride.access = platformAccess(ride, platforms, secondsPerTick, after, reserved, rides);
+      ride.access = platformAccess(ride, stairDecks, secondsPerTick, after, reserved, rides);
     }
   }
   return rides;
@@ -129,6 +135,7 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
   let platforms: Platforms | undefined;
   return (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number) => {
     const flows: StreetPose[] = [], ids = new Set<string>();
+    let observed: Set<string> | undefined;
     const frameVehicles = vehicles.map((body): TrafficPose => {
       const v: Exchange = body, walkingPassengers: string[] = [];
       if (!v.id || !city.mapCity || !cityMapLoaded(city.mapCity)) return v;
@@ -149,7 +156,11 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
         }
         const elapsed = (tick - Number(exchange.dwellSince))*secondsPerTick;
         for (const ride of item.rides) {
-          if ((!ride.boarding && future) || (prior && (ride.boarding || !ride.access)) || ids.has(ride.id)) continue;
+          if ((!ride.boarding && future) || (prior && ride.boarding) || ids.has(ride.id)) continue;
+          if (prior && !ride.access) {
+            observed ??= new Set(walkers.map(w => w.id));
+            if (observed.has(ride.id)) continue;
+          }
           const flow = platformRidePose(ride, elapsed, drawScale(city));
           if (!flow) continue;
           flows.push(flow); ids.add(flow.id); walkingPassengers.push(flow.id);

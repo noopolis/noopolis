@@ -3,7 +3,7 @@ import { inFootprint } from "../../../shared/layout/index.ts";
 import { loadVehicleFile } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
-import { platformRides } from "./street-platform-flows.ts";
+import { createPlatformFlows, platformRides } from "./street-platform-flows.ts";
 import { platformRidePose, supportedApproach } from "./street-platform-path.ts";
 import { doorsOpen } from "./street-transit-consists.ts";
 
@@ -70,4 +70,24 @@ it("uses the mapped stair flight in both directions with clearance from its cent
       }
     }
   }
+});
+
+it("keeps Hauptbahnhof alighters on its drawn landmark deck above the replaced map openings", () => {
+  const pose = { ...stop, stop: "hauptbahnhof", at: [-819.1433,4.4667,-309.1192], heading: -.1479,
+    dwellSince: 601, dwellUntil: 610, railSeats: [], priorRailSeats: alighting, passengers: [], priorPassengers: alighting };
+  const routes = platformRides(pose, "berlin", map, platforms, 5);
+  expect(routes).toHaveLength(alighting.length);
+  expect(routes.every(ride => !ride.access)).toBe(true);
+  for (const ride of routes) {
+    const feet = platformRidePose(ride, 46, PEOPLE_SCALE);
+    expect(feet?.at?.[1]).toBeCloseTo(4.786667, 4);
+  }
+  const render = createPlatformFlows({ mapCity: "berlin", bodyScale: PEOPLE_SCALE });
+  const departed = { id: stop.id, mode: "train", vehicleModel: stop.vehicleModel, scale: PEOPLE_SCALE, at: [-800,4.4667,-310],
+    recentExchanges: [{ ...pose, at: [...pose.at,pose.heading] }] };
+  const last = render([], [departed], 611, 5).walkers;
+  expect(last.map(w => w.id).sort()).toEqual([...alighting].sort());
+  const observed = { ...last[0]!, stage: "walking", platformFlow: false };
+  const resumed = render([observed], [departed], 612, 5).walkers;
+  expect(resumed.filter(w => w.id === observed.id)).toEqual([observed]);
 });
