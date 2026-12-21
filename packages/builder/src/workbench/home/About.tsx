@@ -2,6 +2,11 @@
 // and the founding documents.
 import * as React from "react";
 import { Card, Chip, Icon, PresetCard } from "@noopolis/ui/react";
+import { pageUrl } from "../shared/index.ts";
+
+function noticeHref(file: string): string {
+  return typeof location === "undefined" ? "./" + file : new URL(file, pageUrl("home")).href;
+}
 
 const steps = [
   ["1", "Start with a preset", "Pick a ready-made society, newsroom, or squad, or build your own structure from scratch."],
@@ -77,6 +82,22 @@ export function About(): React.JSX.Element {
           <a href="https://ledeluge.me/notes/2026/03/07/markdown-all-the-way-down/" target="_blank" rel="noopener noreferrer">
             <strong>Markdown All the Way Down</strong>
             <span>Juan Cruz Fortunatti · <time dateTime="2026-03-07">March 7, 2026</time></span>
+            <Icon name="arrow" />
+          </a>
+        </Card>
+      </section>
+
+      <section className="about-section" aria-labelledby="about-notices-heading">
+        <h2 id="about-notices-heading">Credits and third-party notices</h2>
+        <Card className="about-links">
+          <a href={noticeHref("third-party-notices.txt")} target="_blank" rel="noopener noreferrer">
+            <strong>Third-party notices and licenses</strong>
+            <span>OpenStreetMap, Copernicus WorldDEM-30, AWS Terrain Tiles, Google GNM, MakeHuman/MPFB2, ProcThreeTree, fictional AI portraits and bundled libraries</span>
+            <Icon name="arrow" />
+          </a>
+          <a href={noticeHref("font-license.txt")} target="_blank" rel="noopener noreferrer">
+            <strong>DM Sans font license</strong>
+            <span>SIL Open Font License 1.1</span>
             <Icon name="arrow" />
           </a>
         </Card>

@@ -28,6 +28,10 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   assert.ok(offline?.includes('<script type="text/plain" id="noopolis-app">import("noopolis/assets/scene.js")</script>'));
   assert.ok(offline?.includes('<script type="text/plain" id="noopolis-module-scene.js">export const scene = 1</script>'));
   assert.match(offline ?? "", /^[\0-\x7f]*$/, "offline.html remains pure 8-bit ASCII");
+  const notices = outputs.get("third-party-notices.txt") ?? "";
+  assert.ok(outputs.get("font-license.txt")?.includes("SIL OPEN FONT LICENSE"), "font-license.txt emitted");
+  assert.ok(notices.includes("Google GNM") && notices.includes("ProcThreeTree") && notices.includes("cast.webp"), "third-party-notices.txt emitted with model and portrait credits");
+  assert.ok(offline?.includes("Google GNM") && offline?.includes("SIL OPEN FONT LICENSE") && offline?.includes("cast.webp"), "offline.html embeds shipping notices");
 });
 
 test("the offline file's script, styles and markup come out as ASCII meaning the same characters", () => {

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
+import { buildShippingNotices, THIRD_PARTY_NOTICES_FILE } from "./shipping-notices.ts";
 import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
 import { classicWorker } from "./offline-workers.ts";
 import { routePage, withShell } from "./vite-shell.ts";
@@ -218,7 +219,7 @@ export function staticPages(): Plugin {
       const html = text(bundle["index.html"], "index.html");
       const files = Object.values(bundle);
       const emit = (fileName: string, source: string) => this.emitFile({ type: "asset", fileName, source });
-      const license = await readFile(packageFile("@fontsource-variable/dm-sans", "LICENSE"), "utf8");
+      const { fontLicense: license, notices } = await buildShippingNotices();
 
       // A plain file server can resolve direct visits to each route, even under a subfolder, and each
       // route's HTML carries its own page's shell.
@@ -230,6 +231,7 @@ export function staticPages(): Plugin {
         else emit(route + "/index.html", page.replaceAll('="./assets/', '="../assets/'));
       }
       emit("font-license.txt", license);
+      emit(THIRD_PARTY_NOTICES_FILE, notices);
 
       const style = files.find((file) => file.fileName.endsWith(".css"));
       if (!style) throw Error("Missing the stylesheet in the build.");
@@ -240,7 +242,7 @@ export function staticPages(): Plugin {
         .replace(/<link\b[^>]*\brel="preload"[^>]*>\s*/g, "")
         .replace("</body>", () => cityMaps + scripts + "</body>")
         .replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/, () => "<style>" + asciiCss(offlineCss(style, bundle, base)) + "</style>")
-        .replace("</head>", () => "<!--\n" + asciiHtml(license.replaceAll("--", "  ")) + "\n-->\n</head>");
+        .replace("</head>", () => "<!--\n" + asciiHtml(notices.replaceAll("--", "  ")) + "\n-->\n</head>");
       if (/[^\0-\x7f]/u.test(offline)) throw Error("The offline file carries a character past ASCII.");
       emit("offline.html", offline);
     },

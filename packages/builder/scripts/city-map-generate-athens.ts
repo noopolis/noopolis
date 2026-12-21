@@ -322,7 +322,7 @@ for (const p of [pt(37.9756, 23.7225), pt(37.975, 23.7225), pt(37.9745, 23.7232)
   furniture.push({ kind: "bench", at: p });
 
 // 9. Encode into CityMapFile v2 format.
-const ATTRIBUTION = "Classical Athens (c. 400 BC) terrain from the Copernicus GLO-30 surface model with building spikes opened out (ESA), walls after Theocharaki 2011, ASCSA Agora Excavations, YSMA Acropolis Studies, DAI Kerameikos & OpenStreetMap contributors (ODbL)";
+const ATTRIBUTION = "Classical Athens (c. 400 BC) terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved; walls after Theocharaki 2011, ASCSA Agora Excavations, YSMA Acropolis Studies, DAI Kerameikos & OpenStreetMap contributors (ODbL)";
 const names: string[] = [];
 const nameId = (text?: string): number => {
   if (!text) return -1;

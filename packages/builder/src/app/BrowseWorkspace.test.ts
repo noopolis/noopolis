@@ -98,10 +98,13 @@ test("the landing restores the sidebar, scene loop and Our picks, and New simula
   const organizations = render();
   assert.match(organizations, /data-id="preset-clank-and-slop"/);
   assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
-  // About keeps the workspace sidebar and has no video backdrop.
+  // About keeps the workspace sidebar, has no video backdrop, and links the shipped notices.
   const about = render({ ...ui, page: "about" });
   assert.match(about, /<aside id="project-sidebar" class="workspace-sidebar"/);
   assert.doesNotMatch(about, /home-video/);
+  assert.match(about, /Credits and third-party notices/);
+  assert.ok(about.includes("/studio/third-party-notices.txt"));
+  assert.ok(about.includes("/studio/font-license.txt"));
 });
 
 test("the society picker draws each preset's real groups, agents and connections", () => {

@@ -40,11 +40,14 @@ function clipOutline(): P[] {
 }
 const outline = clipOutline();
 
+const TERRARIUM_ATTRIBUTION = "Terrain: AWS Terrain Tiles (Terrarium: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey)";
+
 const { file, counts } = bakeMapFile(city, all, outline, project);
 if (city.terrain) {
   const { bakeDemTerrain } = await import("./city-map-dem.ts");
   const [b0, b1, b2, b3] = file.bounds;
   file.terrain = await bakeDemTerrain(id, proj, [b0!, b1!, b2!, b3!], file.water.rings);
+  if (!file.attribution.includes("AWS Terrain Tiles")) file.attribution += "; " + TERRARIUM_ATTRIBUTION;
 }
 
 if (city.canals) file.bridges = bakeBridges(file, all);

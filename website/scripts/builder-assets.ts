@@ -186,6 +186,13 @@ export function builderAssets(): AstroIntegration {
             res.end();
             return;
           }
+          if (decodedPath === "/third-party-notices.txt") {
+            const body = await readFile(path.join(builderDist, "third-party-notices.txt")).catch(() => null);
+            if (!body) return next();
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(body);
+            return;
+          }
           if (!decodedPath.startsWith(BUILDER_BASE)) return next();
           const rel = decodedPath.slice(BUILDER_BASE.length).replace(/^\/+/, "");
           if (!rel) return next();
@@ -219,6 +226,13 @@ export function builderAssets(): AstroIntegration {
         if (!builtEntry || builtEntry !== packagedEntry) {
           throw Error(`Packaged builder entry (${packagedEntry ?? "none"}) does not match builder dist (${builtEntry ?? "none"}).`);
         }
+        for (const noticeFile of ["third-party-notices.txt", "font-license.txt"]) {
+          const builtNotice = path.join(builderOut, noticeFile);
+          if (!existsSync(builtNotice)) {
+            throw Error(`Packaged builder is missing ${noticeFile}.`);
+          }
+        }
+        await cp(path.join(builderOut, "third-party-notices.txt"), path.join(out, "third-party-notices.txt"), { force: true });
         for (const entry of LEGACY_REDIRECTS) {
           const targetFile = path.join(out, entry.from);
           await mkdir(path.dirname(targetFile), { recursive: true });

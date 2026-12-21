@@ -386,7 +386,7 @@ if (joinedComponents) console.log(`Connected street components: ${joinedComponen
 appendDeferredParcels(deferredParcels, buildings, propIdsByIndex, pushBox, recordLandmark);
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file = encodePompeiiMapFile({
-  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM); Paintings atlas (ancient-paintings.ktx2, CC BY-SA 3.0): Achilles and Briseis by Sailko, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; https://creativecommons.org/licenses/by-sa/3.0/; changes: crop, KTX2 layer 12)",
+  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0, https://doi.org/10.13127/tinitaly/1.1), AWS Terrain Tiles (Terrarium: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey); Paintings atlas (ancient-paintings.ktx2, CC BY-SA 3.0): Achilles and Briseis by Sailko, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; https://creativecommons.org/licenses/by-sa/3.0/; changes: crop, KTX2 layer 12)",
   outline, bounds, buildings, waters, covers, ways, trees, furniture, terrain, horizon,
 });
 
