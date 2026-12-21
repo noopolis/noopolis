@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { test } from "vitest";
+import { emptyWorkspace } from "@noopolis/model";
+import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import type { ViewState } from "../shared/index.ts";
+import { buildNewSimItems, groupNewSimSections, initialNewSimId } from "./new-simulation-items.ts";
+import { NewSimulation } from "./NewSimulation.tsx";
+
+function stubLocation(t: { onTestFinished(fn: () => void): void }): void {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: new URL("http://localhost/studio/") });
+  t.onTestFinished(() => {
+    if (original) Object.defineProperty(globalThis, "location", original);
+    else Reflect.deleteProperty(globalThis, "location");
+  });
+}
+
+function workspace(): LibraryWorkspace {
+  return { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] };
+}
+
+function viewState(start: string): ViewState {
+  return { page: "home", start, starterType: "society", memories: new Map(), focus: "" };
+}
+
+test("buildNewSimItems groups Ready to run, Real cities, and More starts with truthful distinct details", (t) => {
+  stubLocation(t);
+  const items = buildNewSimItems(workspace());
+  const ready = items.filter((i) => i.section === "ready");
+  const cities = items.filter((i) => i.section === "cities");
+  const more = items.filter((i) => i.section === "more");
+
+  assert.equal(ready.length, 4);
+  assert.equal(ready[0]?.shortName, "Amsterdam");
+  assert.ok(ready[0]?.city, "Amsterdam keeps city metadata for residents/empty and area options");
+  assert.ok(cities.length >= 6, "includes real cities beyond Amsterdam");
+  assert.ok(cities.some((c) => c.id === "berlin"));
+  assert.ok(cities.some((c) => c.id === "tokyo"));
+  assert.ok(cities.some((c) => c.id === "paris"));
+  assert.equal(more[more.length - 1]?.choiceId, "empty-town", "Empty town is the final row");
+  assert.ok(more.some((i) => i.kind === "organization"));
+  assert.ok(more.some((i) => i.kind === "team"));
+  assert.ok(more.some((i) => i.id === "empty-organization"));
+  assert.ok(more.some((i) => i.id === "empty-team"));
+
+  for (const item of items) {
+    assert.ok(item.question.length > 10, `${item.choiceId} has a scenario question`);
+    assert.ok(item.inspectChange.length > 10, `${item.choiceId} has an inspect/change line`);
+    assert.notEqual(item.inspectChange, item.description, `${item.choiceId} does not repeat description`);
+    assert.notEqual(item.question, item.description, `${item.choiceId} question does not repeat description`);
+  }
+
+  const allSections = groupNewSimSections(items, "all");
+  assert.deepEqual(allSections.map((s) => s.id), ["ready", "cities", "more"]);
+  assert.equal(groupNewSimSections(items, "cities").length, 1);
+  assert.equal(initialNewSimId(items, "new"), ready[0]?.id);
+  assert.equal(items.find((i) => i.id === initialNewSimId(items, "organization"))?.kind, "organization");
+  assert.equal(items.find((i) => i.id === initialNewSimId(items, "team"))?.kind, "team");
+});
+
+test("NewSimulation renders Amsterdam expanded by default with tablist filters, single active Start, and clean copy", (t) => {
+  stubLocation(t);
+  const data = workspace();
+  const items = buildNewSimItems(data);
+  const html = renderToStaticMarkup(createElement(NewSimulation, { data, ui: viewState("new"), onCreate: () => {} }));
+
+  assert.match(html, /id="blank-project" class="ns-root" data-kind="society" data-scene="template:society-amsterdam"/);
+  assert.match(html, /id="starter-title"[^>]*>Amsterdam</);
+  assert.match(html, /role="tablist" aria-label="Filter worlds"/);
+  assert.equal(html.match(/data-open="true"/g)?.length, 1, "exactly one row open at rest");
+  assert.equal(html.match(/data-start-scene=""/g)?.length, 1, "single active Start CTA for the open row");
+  assert.match(html, /class="ns-question"/);
+  assert.match(html, /<dt>Inspect or change<\/dt>/);
+  assert.match(html, new RegExp(`All</span><span class="ns-filter-count">${items.length}</span>`));
+  assert.match(html, /Ready<\/span><span class="ns-filter-count">4<\/span>/);
+  assert.match(html, /data-action="starter" data-id="presets"/);
+  assert.match(html, /data-action="starter" data-id="folder"/);
+  assert.match(html, /data-scene-choice="empty-town"/);
+
+  for (const forbidden of [/Emil/i, /Kowalski/i, /v35-option/i, /v34-stage/i, /\u2014/]) {
+    assert.doesNotMatch(html, forbidden);
+  }
+});
+
+test("NewSimulation opens the matching kind row for organization and team routes", (t) => {
+  stubLocation(t);
+  const data = workspace();
+  for (const kind of ["organization", "team"] as const) {
+    const html = renderToStaticMarkup(createElement(NewSimulation, { data, ui: viewState(kind), onCreate: () => {} }));
+    assert.match(html, new RegExp(`id="blank-project" class="ns-root" data-kind="${kind}"`));
+    assert.equal(html.match(/data-open="true"/g)?.length, 1);
+    assert.equal(html.match(/data-start-scene=""/g)?.length, 1);
+  }
+});

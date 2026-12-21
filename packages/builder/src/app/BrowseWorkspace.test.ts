@@ -61,7 +61,7 @@ test("the landing restores the sidebar, scene loop and Our picks, and New simula
   // Mobile saved-projects view marks the sidebar as browsing.
   assert.match(render({ ...ui, start: "saved" }), /<aside id="project-sidebar" class="workspace-sidebar is-browsing"/);
 
-  // V34 Scene single-screen starter: translucent sidebar + full-bleed backdrop + filmstrip + one Start CTA, no 3-step wizard.
+  // Vertical New simulation picker: existing sidebar, quiet rows opening in place, Amsterdam expanded by default, no 3-step wizard.
   const scene = render({ ...ui, start: "new" });
   assert.match(scene, /data-home-mode="scene"/);
   assert.match(scene, /<aside id="project-sidebar" class="workspace-sidebar"/);
@@ -69,14 +69,14 @@ test("the landing restores the sidebar, scene loop and Our picks, and New simula
   assert.doesNotMatch(scene, /What are you building\?/);
   assert.doesNotMatch(scene, /Review setup/);
   assert.doesNotMatch(scene, /v34-switcher/);
-  assert.match(scene, /id="blank-project" class="v34-stage-root" data-kind="society"/);
-  assert.match(scene, /v34-start-cta[^>]*><span>Start Amsterdam<\/span>/);
+  assert.match(scene, /id="blank-project" class="ns-root" data-kind="society"/);
+  assert.match(scene, /class="ns-btn-primary" data-start-scene=""[^>]*><span>Start Amsterdam<\/span>/);
   assert.match(scene, /data-scene-choice="empty-town"/);
-  // Society, organization and team routes each open directly into the single-screen Scene for that kind.
+  // Society, organization and team routes each open directly into the picker with that kind expanded.
   for (const kind of ["society", "organization", "team"]) {
     const view = render({ ...ui, start: kind });
-    assert.match(view, new RegExp('id="blank-project" class="v34-stage-root" data-kind="' + kind + '"'));
-    assert.match(view, /class="v34-primary-btn v34-start-cta"/);
+    assert.match(view, new RegExp('id="blank-project" class="ns-root" data-kind="' + kind + '"'));
+    assert.match(view, /class="ns-btn-primary" data-start-scene=""/);
     assert.doesNotMatch(view, /Review setup/);
   }
   // The society starts from our first pick, Amsterdam, as the design does.

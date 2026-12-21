@@ -25,14 +25,14 @@ export function showStarter(id: string, ui: ViewState, render: () => void, app: 
   app.querySelector<HTMLElement>(".work-area")?.scrollTo({ top: 0, left: 0 });
   const targets: Record<string, string> = {
     saved: "#saved-search, .saved-projects .projects-search-btn, .saved-projects .recent-project",
-    new: ".v34-start-cta, #starter-title",
+    new: ".ns-btn-primary[data-start-scene], #starter-title",
     presets: ".starter-tabs [aria-pressed=true]",
     folder: "#open-folder-panel button",
     welcome: `[data-action="starter"][data-id="${previous}"]`,
   };
-  const target = targets[next] ?? (setupOf(next) ? ".v34-start-cta, #starter-title" : "#starter-title");
+  const target = targets[next] ?? (setupOf(next) ? ".ns-btn-primary[data-start-scene], #starter-title" : "#starter-title");
   const el =
     [...app.querySelectorAll<HTMLElement>(target)].find((node) => node.getClientRects().length) ||
-    app.querySelector<HTMLElement>(".welcome-tools button, .v34-start-cta, .v33h-cta");
+    app.querySelector<HTMLElement>(".welcome-tools button, .ns-btn-primary, .v33h-cta");
   el?.focus({ preventScroll: true });
 }
