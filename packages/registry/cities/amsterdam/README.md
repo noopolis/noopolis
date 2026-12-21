@@ -17,10 +17,11 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 
 - Map data © OpenStreetMap contributors, under the
   [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
-- Trees: Bomen (stamgegevens) from Directie V&OR, Gemeente Amsterdam (published by Datateam Beheer Openbare Ruimte at
-  `https://api.data.amsterdam.nl/v1/bomen/stamgegevens/`; dataset metadata states "openbaar, tenzij anders aangegeven /
-  behoudens uitzonderingen" without a standard license URI; formal municipal reuse terms remain unconfirmed). The
-  register supplies tree kinds and heights where it has them; unidentified trees use a seeded garden mix.
+- Trees: Bomen, Gemeente Amsterdam (open data) (source `Bomen (stamgegevens)`, Directie V&OR, Gemeente Amsterdam,
+  published by Datateam Beheer Openbare Ruimte at `https://api.data.amsterdam.nl/v1/bomen/stamgegevens/`; dataset
+  metadata states "openbaar, tenzij anders aangegeven / behoudens uitzonderingen" without a standard license URI, and
+  formal municipal reuse terms remain unconfirmed). The register supplies tree kinds and heights where it has them;
+  unidentified trees use a seeded garden mix.
 - Red-light windows: they stand only where OpenStreetMap maps a window room, the `amenity=brothel` nodes on
   Oudezijds Achterburgwal, Oudezijds Voorburgwal and the alleys around them (`night.windows[0].rooms`, each with its
   node id; © OpenStreetMap contributors, ODbL), read through the Overpass API on 2026-12-12. Trompetterssteeg has no
