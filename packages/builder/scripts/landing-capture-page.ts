@@ -222,6 +222,7 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
   await page.addInitScript(
     ({ key, value }) => {
       sessionStorage.setItem(key, value);
+      localStorage.setItem("noopolis.prefs", JSON.stringify({ showNames: false }));
     },
     { key: viewKey, value: JSON.stringify(viewState) },
   );

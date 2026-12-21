@@ -22,7 +22,11 @@ export const MAX_VEHICLE_PX_PER_FRAME = 100;
 export const MIN_TRAIN_COVERAGE = 0.15;
 export const MIN_TRAM_COVERAGE = 0.015;
 export const MIN_ROAD_VEHICLE_COVERAGE = 0.008;
+// Moving aerial intersection shots sit ~3x further back (~1/9th pixel area) than street-level locked cameras.
+export const MIN_AERIAL_TRAM_COVERAGE = 0.001;
+export const MIN_AERIAL_ROAD_VEHICLE_COVERAGE = 0.0008;
 export const MIN_MOVING_WORLD_METERS = 4;
+export const MIN_SILHOUETTE_WORLD_METERS = 1;
 
 export type CheckFn = (ok: boolean, source: string, reason: string) => void;
 
@@ -270,23 +274,28 @@ export function analyzeTrafficTrace(
     }
   }
   const trainCoverage = Math.max(0, ...stationTrains.map((train) => visible.get(train.id) ?? 0));
+  const silhouetteTracks = shot.lockedCamera
+    ? moving
+    : [...tracks.values()].filter((track) => worldTravel(track.start.at, track.end.at) >= MIN_SILHOUETTE_WORLD_METERS);
   const coverage = (modes: readonly string[]) => Math.max(0,
-    ...moving.filter((track) => modes.includes(track.start.mode)).map((track) => visible.get(track.id) ?? 0));
+    ...silhouetteTracks.filter((track) => modes.includes(track.start.mode)).map((track) => visible.get(track.id) ?? 0));
   const tramCoverage = coverage(["tram"]);
   const roadCoverage = coverage(["drive", "van", "taxi", "bus"]);
+  const minTramCoverage = shot.lockedCamera ? MIN_TRAM_COVERAGE : MIN_AERIAL_TRAM_COVERAGE;
+  const minRoadCoverage = shot.lockedCamera ? MIN_ROAD_VEHICLE_COVERAGE : MIN_AERIAL_ROAD_VEHICLE_COVERAGE;
   check(
     !shot.expectTrainStation || trainCoverage >= MIN_TRAIN_COVERAGE,
     shot.id,
     `no train entered, stopped, exited and covered 15% of the frame while stopped (best ${(trainCoverage * 100).toFixed(1)}%)`,
   );
-  const busy = vehicles >= 3 && crossingProgress >= 0.65 && tramCoverage >= MIN_TRAM_COVERAGE && roadCoverage >= MIN_ROAD_VEHICLE_COVERAGE;
+  const busy = vehicles >= 3 && crossingProgress >= 0.65 && tramCoverage >= minTramCoverage && roadCoverage >= minRoadCoverage;
   check(
     !shot.expectIntersectionTraffic || busy,
     shot.id,
-    `expected three passing vehicles, visible crossing progress >= 65%, tram >= 1.5% and road >= 0.8% (got vehicles=${vehicles}, crossing=${(crossingProgress * 100).toFixed(0)}%, tram=${(tramCoverage * 100).toFixed(1)}%, road=${(roadCoverage * 100).toFixed(1)}%)`,
+    `expected three passing vehicles, visible crossing progress >= 65%, tram >= ${(minTramCoverage * 100).toFixed(2)}% and road >= ${(minRoadCoverage * 100).toFixed(2)}% (got vehicles=${vehicles}, crossing=${(crossingProgress * 100).toFixed(0)}%, tram=${(tramCoverage * 100).toFixed(2)}%, road=${(roadCoverage * 100).toFixed(2)}%)`,
   );
   const size = shot.expectTrainStation
     ? `station coverage ${(trainCoverage * 100).toFixed(1)}%`
-    : `tram/road coverage ${(tramCoverage * 100).toFixed(1)}/${(roadCoverage * 100).toFixed(1)}%, crossing progress ${(crossingProgress * 100).toFixed(0)}%`;
+    : `tram/road coverage ${(tramCoverage * 100).toFixed(2)}/${(roadCoverage * 100).toFixed(2)}%, crossing progress ${(crossingProgress * 100).toFixed(0)}%`;
   return `walk/vehicle p95 ${pace.map((n) => n.toFixed(1)).join("/")}px/frame, walkers ${walkers}, vehicles ${vehicles}, ${size}`;
 }

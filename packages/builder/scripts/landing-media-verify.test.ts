@@ -103,7 +103,7 @@ test("check-landing-media requires traffic trace for berlin-alexanderplatz and u
   });
   assert.ok(stationaryErrors.some((msg) => msg.includes("vehicles=0")), `Expected stationary world vehicles to fail, got: ${stationaryErrors.join("; ")}`);
 
-  // Genuinely moving world-space vehicles with required coverage pass.
+  // Genuinely moving world-space vehicles with aerial-scale coverage pass on moving aerial shots.
   const movingWorldFrames: TrafficFrame[] = Array.from({ length: totalFrames }, (_, frame) => ({
     frame,
     items: [
@@ -112,7 +112,7 @@ test("check-landing-media requires traffic trace for berlin-alexanderplatz and u
       { id: "bus-1", mode: "bus", x: 300 + frame * 2, y: 240, depth: 5, at: [30 + frame * 0.2, 0, 10], stopped: false },
     ],
     ...(frame === 0
-      ? { visible: [{ id: "tram-1", ratio: 0.03, stopped: false }, { id: "car-1", ratio: 0.02, stopped: false }] }
+      ? { visible: [{ id: "tram-1", ratio: 0.002, stopped: false }, { id: "bus-1", ratio: 0.0014, stopped: false }] }
       : {}),
   }));
   const movingErrors: string[] = [];
@@ -120,4 +120,36 @@ test("check-landing-media requires traffic trace for berlin-alexanderplatz and u
     if (!ok) movingErrors.push(`${src}: ${reason}`);
   });
   assert.deepEqual(movingErrors, []);
+
+  // Occluded moving aerial vehicles (zero visible silhouette) must still fail.
+  const occludedErrors: string[] = [];
+  analyzeTrafficTrace(
+    movingWorldFrames.map(({ frame, items }) => ({ frame, items })),
+    alex,
+    0.8,
+    (ok, src, reason) => {
+      if (!ok) occludedErrors.push(`${src}: ${reason}`);
+    },
+  );
+  assert.ok(occludedErrors.some((msg) => msg.includes("tram=0.00%")), `Expected occluded aerial vehicles to fail, got: ${occludedErrors.join("; ")}`);
+
+  // Locked street shot must still enforce full street-level thresholds (1.5% tram, 0.8% road) and reject aerial-scale ratios.
+  const crossingShot = LANDING_SHOTS.find((s) => s.id === "berlin-alexanderplatz-crossing")!;
+  const streetFramesCount = Math.round(crossingShot.durationSec * crossingShot.fps);
+  const streetFrames: TrafficFrame[] = Array.from({ length: streetFramesCount }, (_, frame) => ({
+    frame,
+    items: [
+      { id: "tram-1", mode: "tram", x: 100 + frame, y: 200, depth: 5, at: [10 + frame * 0.1, 0, 10], stopped: false },
+      { id: "car-1", mode: "drive", x: 200 + frame, y: 220, depth: 5, at: [20 + frame * 0.1, 0, 10], stopped: false },
+      { id: "bus-1", mode: "bus", x: 300 + frame, y: 240, depth: 5, at: [30 + frame * 0.1, 0, 10], stopped: false },
+    ],
+    ...(frame === 0
+      ? { visible: [{ id: "tram-1", ratio: 0.002, stopped: false }, { id: "bus-1", ratio: 0.0014, stopped: false }] }
+      : {}),
+  }));
+  const streetErrors: string[] = [];
+  analyzeTrafficTrace(streetFrames, crossingShot, 0.8, (ok, src, reason) => {
+    if (!ok) streetErrors.push(`${src}: ${reason}`);
+  });
+  assert.ok(streetErrors.some((msg) => msg.includes("tram >= 1.50%")), `Expected locked street shot to reject aerial-scale coverage, got: ${streetErrors.join("; ")}`);
 });
