@@ -263,21 +263,32 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     measureLabels(shown.map((n) => n.el), camera);
     // Near enough to read people, the room names give way to them, all but the chosen room's.
     const hush = 1.2 * camera.scale >= ROOMS_HUSH_PX, hushed: HushedRoom[] = [];
+    // Cap unpinned floating place cards by viewport width and zoom so the city stays legible; omitted places remain
+    // reachable through Find and reveal naturally as the viewer zooms in.
+    const placeCap = w <= 620
+      ? (camera.scale >= 6 ? 10 : camera.scale >= 3.5 ? 5 : 3)
+      : (camera.scale >= 6 ? 24 : camera.scale >= 3.5 ? 14 : 7);
+    let shownPlaces = 0;
     for (const n of shown) {
       if (!held(n)) reserveTitles();
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
       focusOnly.length = 0;
-      // A place with no name in the mesh steps around the district titles, and shows even when crowded.
-      const unlettered = !!n.place?.unlettered;
+      const signed = useSigns && !!n.sign;
+      const floatingPlace = !inside && !u.cityPlan && !!n.place && !held(n) && !signed;
+      if (floatingPlace && shownPlaces >= placeCap) {
+        if (!n.el.hidden) n.el.hidden = true;
+        continue;
+      }
       const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82,
-        landing: unlettered, head: n.head, focusedSeat: n.type === "person" && !!inside };
+        head: n.head, focusedSeat: n.type === "person" && !!inside,
+        ...(floatingPlace ? { padX: 12, padY: 10 } : {}) };
       const quiet = n.type === "room" && hush && n.id !== u.selected;
       if (n.type === "room") n.el.classList.toggle("is-hushed", quiet);
       // A hushed room name keeps clear of the others but takes no room from them.
-      placeLabel(n.el, n, camera, quiet ? [...accepted] : useSigns && n.sign && !held(n) ? focusOnly : accepted, options);
+      placeLabel(n.el, n, camera, quiet ? [...accepted] : signed && !held(n) ? focusOnly : accepted, options);
+      if (floatingPlace && !n.el.hidden) shownPlaces++;
       if (quiet && !n.el.hidden) hushed.push({ el: n.el, x: n.x, y: n.y });
-      if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }
     hushRooms(layer, hushed);
     reserveTitles();

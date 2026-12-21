@@ -159,11 +159,12 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const scenery = buildMesh ? (yield* passingTrainsInSteps(map)) : [];
   yield;
   // Standalone organizations, teams and small focused presets frame their building(s) on their real street with neighbours.
+  // Full real-map city societies frame their densest urban core so buildings fill the opening view instead of shrinking to an island.
   const localFrame: StreetBounds | undefined =
-    (project.projectType === "organization" || project.projectType === "team" || placed.length <= 4) &&
-    !project.mapArea?.crop &&
-    placed.length > 0
-      ? neighbourhoodFrame(placed, map.bounds)
+    !project.mapArea?.crop && placed.length > 0
+      ? (project.projectType === "organization" || project.projectType === "team" || placed.length <= 4
+        ? neighbourhoodFrame(placed, map.bounds)
+        : cityCoreFrame(placed, map.bounds))
       : undefined;
   const city: StreetScene = {
     id: project.id, mesh, bounds: map.bounds, ...(map.core && { weatherBounds: map.core }), ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
@@ -216,4 +217,38 @@ function neighbourhoodFrame(placed: readonly { site: { ring: readonly Point2[] }
     Math.max(mapBounds[2], n - pad),
     Math.min(mapBounds[3], f + pad),
   ];
+}
+
+// An urban-core framing box for a full real-map city society, anchored at the median of its placed sites so opening
+// the city shows legible streets and buildings rather than the entire map as a distant island.
+function cityCoreFrame(placed: readonly { site: { ring: readonly Point2[] } }[], mapBounds: StreetBounds): StreetBounds | undefined {
+  const mapW = mapBounds[1] - mapBounds[0], mapD = mapBounds[3] - mapBounds[2];
+  if (Math.max(mapW, mapD) <= 240) return undefined;
+  const xs: number[] = [], zs: number[] = [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const { site } of placed) {
+    const [cx, cz] = ringCentre(site.ring);
+    xs.push(cx);
+    zs.push(cz);
+    if (cx < minX) minX = cx;
+    if (cx > maxX) maxX = cx;
+    if (cz < minZ) minZ = cz;
+    if (cz > maxZ) maxZ = cz;
+  }
+  xs.sort((a, b) => a - b);
+  zs.sort((a, b) => a - b);
+  const mid = Math.floor(xs.length / 2);
+  const mx = xs[mid] ?? (mapBounds[0] + mapBounds[1]) / 2;
+  const mz = zs[mid] ?? (mapBounds[2] + mapBounds[3]) / 2;
+  const halfW = Math.min(mapW * 0.5, Math.max(90, Math.min(155, Math.min(maxX - minX, mapW) * 0.3)));
+  const halfD = Math.min(mapD * 0.5, Math.max(80, Math.min(135, Math.min(maxZ - minZ, mapD) * 0.3)));
+  const clampSpan = (center: number, half: number, lo: number, hi: number): [number, number] => {
+    let a = center - half, b = center + half;
+    if (a < lo) { b = Math.min(hi, b + (lo - a)); a = lo; }
+    if (b > hi) { a = Math.max(lo, a - (b - hi)); b = hi; }
+    return [a, b];
+  };
+  const [l, r] = clampSpan(mx, halfW, mapBounds[0], mapBounds[1]);
+  const [n, f] = clampSpan(mz, halfD, mapBounds[2], mapBounds[3]);
+  return [l, r, n, f];
 }

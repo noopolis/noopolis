@@ -206,7 +206,11 @@ export function createStreetTrafficHeatmap(
     const anyLayer = layers.traffic || layers.transit || layers.activity;
     const visible = alpha > 0.01 && anyLayer && !!lastCamera;
     overlayCanvas.hidden = !visible;
-    chrome.setLegendVisible(layers);
+    chrome.setLegendVisible({
+      traffic: Boolean(ui.showTraffic),
+      transit: Boolean(ui.showTransit),
+      activity: Boolean(ui.showActivity),
+    });
     syncLayersDataset(layers);
     if (!visible || !lastCamera) {
       chrome.hideHotspots();

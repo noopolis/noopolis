@@ -365,7 +365,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             lastSeekResult = passed.length ? { ...result, events: [...passed, ...result.events] } : result;
             if (result.frame.tick >= target || result.done) {
               seekingCoarse = false;
-              postSettledFrame(live, lastSeekResult, { sought: true });
+              postSettledFrame(live, lastSeekResult, { sought: true, forceFull: true });
               lastSeekResult = null;
             } else {
               passed.push(...result.events.filter(landed));

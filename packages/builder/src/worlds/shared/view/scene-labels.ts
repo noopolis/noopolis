@@ -3,7 +3,7 @@ import { HEAD_GAP_PX, pickTagRise } from "./person-tags.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }
-export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean; focusedSeat?: boolean }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean; focusedSeat?: boolean; padX?: number; padY?: number }
 
 // The transform each label was last given: a label that follows a body every frame writes its style only when it moves.
 const transforms = new WeakMap<HTMLElement, string>();
@@ -34,7 +34,7 @@ export function placeLabel(
   point: { x: number; y: number },
   view: Pick<SceneCamera, "w" | "h">,
   occupied: Occupied[],
-  { person = false, anchor = 0.82, room = false, landing = false, head = false, focusedSeat = false }: LabelOptions = {},
+  { person = false, anchor = 0.82, room = false, landing = false, head = false, focusedSeat = false, padX = 3, padY = 2 }: LabelOptions = {},
 ): void {
   const key = measureKey(el, view);
   let item = measurements.get(el);
@@ -47,7 +47,7 @@ export function placeLabel(
     const x = Math.round(Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx)));
     // Over a head, the tag's bottom edge stands a fixed gap above the top of the head.
     const y = Math.round(Math.max(1, Math.min(view.h - h - 1, head ? point.y - h - HEAD_GAP_PX + dy : point.y - h * anchor + dy)));
-    if (occupied.some((a) => x < a.x + a.w + 3 && x + w > a.x - 3 && y < a.y + a.h + 2 && y + h > a.y - 2))
+    if (occupied.some((a) => x < a.x + a.w + padX && x + w > a.x - padX && y < a.y + a.h + padY && y + h > a.y - padY))
       return false;
     if (el.hidden) el.hidden = false;
     const transform = "translate(" + x + "px," + y + "px)";

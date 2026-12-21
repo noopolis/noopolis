@@ -5,6 +5,7 @@
    bar, and the Add shelf hangs from it with the six illustrated categories. Measures from Design-Board v31-build.css
    and v33.css: a 380px shelf, 10px padding, 2 columns 7px apart, 65px pictures. */
 .v33-tools-host[data-v33-open-tool="build"] .v33-tools-bar { visibility: hidden; opacity: 0; pointer-events: none; }
+.v33-tools-host[data-v33-open-tool="build"] .v33-tool-btn[aria-expanded="true"]::after { display: none; }
 .v33-dock-panel.v33-tool-dock-build {
   width: auto !important; max-width: calc(100vw - 2 * var(--space-3));
   margin-top: calc(-1 * var(--v33-build-lift, 0px));

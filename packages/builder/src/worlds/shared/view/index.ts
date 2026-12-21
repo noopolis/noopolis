@@ -8,6 +8,7 @@ export * from "./city-software-painter.ts";
 export * from "./city-software-support.ts";
 export * from "./city-wall-contours.ts";
 export * from "./floor-navigation.ts";
+export * from "./hud-obstacles.ts";
 export * from "./icon-node.ts";
 export * from "./live-layer.ts";
 export * from "./map-layers-picker.ts";

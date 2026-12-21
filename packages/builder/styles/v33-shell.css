@@ -276,6 +276,7 @@
   font-weight: var(--weight-strong);
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: background .15s, color .15s;
 }
 .v33-tool-btn + .v33-tool-btn::before { content: ""; position: absolute; left: -2px; height: 16px; border-left: 1px solid var(--v33-line); }
