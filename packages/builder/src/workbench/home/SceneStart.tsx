@@ -2,11 +2,12 @@
 // facts + one Start CTA + Options popover + horizontal filmstrip covering all real cities, picks, Empty town, orgs & teams.
 import * as React from "react";
 import { startSimulation, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Icon } from "@noopolis/ui/react";
 import { startAreas } from "../../worlds/contract/index.ts";
 import type { ViewState } from "../shared/index.ts";
 import type { CreateProject } from "./NewSimulation.tsx";
 import { buildSceneItems, initialSceneId, type SceneItem } from "./scene-items.ts";
+import { SceneOptionsPopover, type KindFilter } from "./SceneOptionsPopover.tsx";
 import { startClockLine, startSummary, useSessionClock } from "./setup-start.ts";
 import { cityStarts, defaultName, TEMPLATE } from "./start-choices.ts";
 
@@ -15,8 +16,6 @@ export interface SceneStartProps {
   ui: ViewState;
   onCreate: CreateProject;
 }
-
-type KindFilter = "all" | "cities" | "scenes" | "orgs";
 
 function matchesFilter(item: SceneItem, filter: KindFilter, query: string): boolean {
   if (filter === "cities" && !item.city) return false;
@@ -338,144 +337,34 @@ export function SceneStart({ data, ui, onCreate }: SceneStartProps): React.JSX.E
         </div>
 
         {optionsOpen && (
-          <aside id="v34-options-popover" className="v34-popover pos-stage" role="dialog" aria-label="Start options">
-            <div className="v34-popover-head">
-              <strong>Start options</strong>
-              <button
-                type="button"
-                className="v34-close-btn"
-                aria-label="Close options"
-                onClick={() => {
-                  setOptionsOpen(false);
-                  optionsBtnRef.current?.focus({ preventScroll: true });
-                }}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-
-            <label className="v34-inline-field">
-              <span>Simulation name</span>
-              <span className="v34-input-box">
-                <input
-                  ref={nameInputRef}
-                  name="name"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={120}
-                  placeholder={defaultTitle}
-                  value={customName}
-                  onChange={(event) => setCustomName(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
-                  }}
-                />
-                <Icon name="edit" />
-              </span>
-            </label>
-
-            {active.city && cityOptions.length > 0 && (
-              <div className="v34-inline-field">
-                <span>Residents</span>
-                <div className="v34-seg" role="group" aria-label="Residents">
-                  <button
-                    type="button"
-                    className={effectivePopulated ? "is-active" : undefined}
-                    aria-pressed={effectivePopulated}
-                    onClick={() => setResidentsMode("populated")}
-                  >
-                    With residents ({populatedCount})
-                  </button>
-                  <button
-                    type="button"
-                    className={!effectivePopulated ? "is-active" : undefined}
-                    aria-pressed={!effectivePopulated}
-                    onClick={() => setResidentsMode("empty")}
-                  >
-                    Empty map
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {active.city && effectivePopulated && cityOptions.length > 1 && (
-              <label className="v34-inline-field">
-                <span>Population preset</span>
-                <select
-                  className="v34-select"
-                  value={activePreset?.id ?? ""}
-                  onChange={(event) => setCityStartId(event.currentTarget.value)}
-                >
-                  {cityOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>{opt.name} ({opt.people})</option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            {active.city && !effectivePopulated && areas.length > 0 && (
-              <label className="v34-inline-field">
-                <span>Area</span>
-                <select
-                  className="v34-select"
-                  aria-label={"Where in " + active.city.name}
-                  value={areaId}
-                  onChange={(event) => setAreaId(event.currentTarget.value)}
-                >
-                  <option value="">Whole city, from the centre</option>
-                  {areas.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
-                </select>
-              </label>
-            )}
-
-            <div className="v34-inline-field">
-              <span>Filter filmstrip</span>
-              <span className="v34-input-box">
-                <input
-                  type="search"
-                  aria-label="Search worlds"
-                  placeholder="Search cities, scenes, teams…"
-                  value={query}
-                  onChange={(event) => setQuery(event.currentTarget.value)}
-                  onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
-                />
-                <Icon name="search" />
-              </span>
-              <div className="v34-filter-pills" role="group" aria-label="World categories">
-                {([
-                  ["all", "All"],
-                  ["cities", "Real cities"],
-                  ["scenes", "Scenes"],
-                  ["orgs", "Teams & Orgs"],
-                ] as const).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={"v34-filter-pill" + (filter === id ? " is-active" : "")}
-                    aria-pressed={filter === id}
-                    onClick={() => setFilter(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="v34-opt-tile">
-              <small>{clock ? "Start time" : "Start day"}</small>
-              <strong>{startClockLine(clock)}</strong>
-            </div>
-
-            <div className="v34-popover-links">
-              <Action action="starter" id="presets" label="Presets" className="v34-quiet-btn" />
-              <Action action="starter" id="folder" label="Open folder" className="v34-quiet-btn" />
-            </div>
-
-            <button type="button" className="v34-primary-btn" data-start-scene-popover="" disabled={!canLaunch} onClick={() => launch()}>
-              <span>{visibleStrip.length === 0 ? "No matching world" : !activeInVisible ? "Select a matching world" : `Start ${startBtnLabel}`}</span>
-              {canLaunch && <Icon name="right" />}
-            </button>
-          </aside>
+          <SceneOptionsPopover
+            active={active}
+            defaultTitle={defaultTitle}
+            customName={customName}
+            onCustomNameChange={setCustomName}
+            nameInputRef={nameInputRef}
+            cityOptions={cityOptions}
+            effectivePopulated={effectivePopulated}
+            populatedCount={populatedCount}
+            onResidentsModeChange={setResidentsMode}
+            activePreset={activePreset}
+            onCityStartChange={setCityStartId}
+            areas={areas}
+            areaId={areaId}
+            onAreaChange={setAreaId}
+            query={query}
+            onQueryChange={setQuery}
+            filter={filter}
+            onFilterChange={setFilter}
+            clock={clock}
+            canLaunch={canLaunch}
+            launchLabel={visibleStrip.length === 0 ? "No matching world" : !activeInVisible ? "Select a matching world" : `Start ${startBtnLabel}`}
+            onLaunch={() => launch()}
+            onClose={() => {
+              setOptionsOpen(false);
+              optionsBtnRef.current?.focus({ preventScroll: true });
+            }}
+          />
         )}
       </div>
     </form>
