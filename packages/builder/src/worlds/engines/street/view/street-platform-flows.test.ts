@@ -1,4 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
+import { berlinSociety } from "../../../../simulation/cities/index.ts";
+import { prepareSession } from "../../../../simulation/live/index.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { loadVehicleFile } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -90,4 +92,23 @@ it("keeps Hauptbahnhof alighters on its drawn landmark deck above the replaced m
   const observed = { ...last[0]!, stage: "walking", platformFlow: false };
   const resumed = render([observed], [departed], 612, 5).walkers;
   expect(resumed.filter(w => w.id === observed.id)).toEqual([observed]);
+});
+
+it("gives all occupied Jannowitzbruecke carriages real exits on every surface service", () => {
+  const files = prepareSession(berlinSociety()).input!.worldFiles!;
+  type Stop = { id: string; path: number[][]; travel_ticks: number; dwell_ticks: number };
+  const services = JSON.parse(files["./world-data/services.json"]!) as Record<string, { stops: Stop[] }>;
+  for (const service of ["line-s3","line-s5","line-s7","line-s9"]) {
+    const stops = services[service]!.stops, first = stops[0]!, last = stops.at(-1)!;
+    expect(first.id).toBe("jannowitzbrucke");
+    expect([first.travel_ticks, first.dwell_ticks, last.travel_ticks]).toEqual([6,9,6]);
+    const [,x,y,z,heading] = first.path[0]!;
+    expect(last.path.at(-1)!.slice(1)).toEqual([x,y,z,heading]);
+    const pose = { ...stop, id: service+"/1", stop: first.id, at: [x!,y!,z!], heading: heading!,
+      dwellSince: 602, dwellUntil: 611, railSeats: [], priorRailSeats: alighting, passengers: [], priorPassengers: alighting };
+    const routes = platformRides(pose, "berlin", map, platforms, 5);
+    expect(routes.map(r => r.id).sort()).toEqual([...alighting].sort());
+    expect(new Set(routes.map(r => r.door.origin.join(","))).size).toBe(8);
+    expect(Math.max(...routes.map(r => r.pace*(r.secondsScale ?? 1)))).toBeLessThan(1.6);
+  }
 });

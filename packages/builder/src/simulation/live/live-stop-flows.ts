@@ -19,7 +19,8 @@ export function stopFlowTracker(identifyRiders = true, dwells?: Record<string, R
   const exits = new Map<string, FrameVehicle[]>();
   const seats = new Map<string, (string | null)[]>(), priorSeats = new Map<string, (string | null)[]>();
   return (vehicles, events, tick) => {
-    const rail = new Set(vehicles.filter(v => ["rail", "train", "tram", "subway"].includes(String(v.mode))).map(v => v.id));
+    const rail = new Map(vehicles.filter(v => ["rail", "train", "tram", "subway"].includes(String(v.mode))).map(v => [v.id,v]));
+    const changes = new Map<string, Set<string>>();
     for (const { kind, payload, actor } of events) {
       const side = SIDES[kind], { body, stop } = payload as { body?: unknown; stop?: unknown };
       if (!side || typeof body !== "string" || typeof stop !== "string") continue;
@@ -29,18 +30,29 @@ export function stopFlowTracker(identifyRiders = true, dwells?: Record<string, R
         priorSeats.set(body, seats.get(body) ?? []);
       }
       flow[side]++;
+      // Summary ticks keep service events and poses but omit the manifest.
+      // Reconstruct its sorted order before assigning this stop's visible seats.
+      const train = rail.get(body);
+      if (actor && train && !train.passengers) {
+        let aboard = changes.get(body);
+        if (!aboard) { aboard = new Set(manifests.get(body)); changes.set(body, aboard); }
+        if (side === "boarding") aboard.add(actor); else aboard.delete(actor);
+      }
       if ((identifyRiders || rail.has(body)) && actor) {
         const ids = (flow.riders ??= { alighting: [], boarding: [] })[side];
         if (ids.length < riderSampleLimit) ids.push(actor);
       }
     }
     return vehicles.map((vehicle) => {
-      if (vehicle.passengers && rail.has(vehicle.id)) {
-        const sample = railSeatSample(seats.get(vehicle.id) ?? [], vehicle.passengers, manifests.get(vehicle.id), named);
-        seats.set(vehicle.id, sample);
-        vehicle = { ...vehicle, railSeats: sample };
+      if (rail.has(vehicle.id)) {
+        const updated = changes.get(vehicle.id);
+        const passengers = vehicle.passengers ?? (updated && [...updated].sort());
+        if (passengers) {
+          const sample = railSeatSample(seats.get(vehicle.id) ?? [], passengers, manifests.get(vehicle.id), named);
+          seats.set(vehicle.id, sample); manifests.set(vehicle.id, passengers);
+        }
+        vehicle = { ...vehicle, railSeats: seats.get(vehicle.id) ?? [] };
       }
-      if (rail.has(vehicle.id) && vehicle.passengers) manifests.set(vehicle.id, vehicle.passengers);
       const flow = flows.get(vehicle.id);
       const active = (exits.get(vehicle.id) ?? []).filter(e => tick - (e.dwellUntil ?? tick) <= 16);
       if (active.length) {

@@ -144,3 +144,20 @@ describe("city-transit-bake-core", () => {
     expect(disabledBatches.some((b) => b.label === "subway_entrances")).toBe(false);
   });
 });
+
+it("extends a surface terminus on its mapped rail while retaining the original route point", () => {
+  const mapFile = minimalMapFile();
+  encodeRun([[0,5],[0,-55]], mapFile.rails.points);
+  mapFile.rails.kind.push(0); mapFile.rails.flags.push(0);
+  const input = { id: "amsterdam", origin: [52.37,4.90] as [number, number], mapFile,
+    elements: sampleSubwayElements, timetables: [{ ...metroSpec, mode: "train" as const, underground: false }] };
+  const actual = bakeCityTransit({ ...input, options: { surfaceRailTerminals: {
+    "centraal-station": { from: [0,0], to: [0,5] },
+  } } }).lines[0]!;
+  expect(actual.stops[0]!.at).toEqual([0,5]);
+  expect(actual.path.slice(1,5)).toEqual([0,50,0,-50]);
+  const absent = bakeCityTransit({ ...input, options: { surfaceRailTerminals: {
+    "centraal-station": { from: [0,0], to: [7,5] },
+  } } }).lines[0]!;
+  expect(Math.hypot(...absent.stops[0]!.at)).toBe(0);
+});

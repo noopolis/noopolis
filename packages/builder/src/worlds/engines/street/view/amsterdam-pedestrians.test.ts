@@ -54,9 +54,18 @@ test("09:00 Amsterdam travellers have destinations and cross observed streets at
   const { input, error } = prepareSession(society);
   const city = cityMapScene(society, false, false);
   const walkers = createStreetWalkers(city, society);
+  const openingBounds = city.frame || city.bounds;
+  const basePose = { yaw: 0.4, tilt: 1.28, zoom: 1, orbitPan: { x: 0, y: 0 } };
+  const fullFit = sceneCamera(city.bounds, city.height, basePose, 1220, 752, false).fit;
+  const frameFit = sceneCamera(openingBounds, city.height, basePose, 1220, 752, false).fit;
+  // Zoom 66 was calibrated to city.bounds for the 78 m Damrak segment below; scale it onto the production
+  // opening frame (city.frame) so both frame the same real street scale.
   const cameraAt = (x: number, z: number, yaw: number, zoom = 66) =>
-    sceneCamera(city.frame || city.bounds, city.height, { yaw, tilt: 1.28, zoom, orbitPan: { x: 0, y: 0 } }, 1220, 752, false, [x, 0, z]);
+    sceneCamera(openingBounds, city.height, { yaw, tilt: 1.28, zoom: zoom * fullFit / frameFit, orbitPan: { x: 0, y: 0 } }, 1220, 752, false, [x, 0, z]);
   const damrak = cameraAt(143, -179, 0.4);
+  const fullBoundsDamrak = sceneCamera(city.bounds, city.height, { yaw: 0.4, tilt: 1.28, zoom: 66, orbitPan: { x: 0, y: 0 } }, 1220, 752, false, [143, 0, -179]);
+  assert.ok(city.frame, "Amsterdam sets an urban-core opening frame");
+  assert.ok(Math.abs(damrak.scale - fullBoundsDamrak.scale) < 1e-9, "opening frame camera matches full-bounds street scale");
   const rendered = (step: LiveStep, camera = damrak) => {
     const view = walkers.prepare({ camera, crowd: step.frame.crowd, renderTick: step.frame.tick, progress: 1,
       walkers: [], recordedCohortMoving: 0, overlay: undefined, selectedId: null });
@@ -111,11 +120,14 @@ test("09:00 Amsterdam travellers have destinations and cross observed streets at
       visible.push(bodies.length);
       if (i === 0) {
         const ids = bodies.map(body => body.id);
+        assert.deepEqual(rendered(step, fullBoundsDamrak).map(body => body.id), ids, "opening frame matches full-bounds Damrak street");
         for (const stream of [bodies, rendered(step, cameraAt(70, -90, 0.4)), rendered(step, cameraAt(-130, 0, 0.25))]) {
           const north = stream.filter(p => Math.sin(p.heading ?? 0) < 0).length;
           console.info("Street view, north and south", north, stream.length - north);
           assert.ok(north > 0 && north < stream.length, "two-way traffic");
         }
+        // Negative control: an off-map frustum at the same street zoom culls all moving pedestrians.
+        assert.equal(rendered(step, cameraAt(city.bounds[0] - 80, city.bounds[2] - 80, 0.4)).length, 0, "off-camera frustum culls pedestrians");
         rendered(step, cameraAt(0, 0, 0, 1));
         assert.deepEqual(rendered(step).map(body => body.id), ids);
       }

@@ -54,6 +54,8 @@ export const CITY_TRANSIT_OPTIONS: Readonly<Record<string, CityTransitBakeOption
     allowOffOutlineUnderground: true,
   },
   berlin: {
+    // The clipped route begins at the west end of the island. The next mapped rail node centres an eight-car train.
+    surfaceRailTerminals: { jannowitzbrucke: { from: [592.4, 194.9], to: [613.4, 207] } },
     stopNameRules: [
       { pattern: "^Berlin\\s+" },
       { pattern: "\\bstr\\.", flags: "gi", replace: "straße" },
