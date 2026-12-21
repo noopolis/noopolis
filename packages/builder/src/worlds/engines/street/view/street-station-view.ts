@@ -125,20 +125,20 @@ export interface StreetOpenTarget {
   ui: StreetUi;
   visitBuilding(id: string): StreetBuilding | undefined;
   floorIndex(building: StreetBuilding): number;
-  go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean): boolean;
+  go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean, floor?: number, inPlace?: boolean): boolean;
 }
 
 // Opens a building, unit, visitable map building, underground station, district or station via the street view's go() action.
-export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget): boolean {
+export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget, inPlace = false): boolean {
   const visit = target.visitBuilding(id);
-  if (visit) return target.go(target.projectId, null, visit, false);
+  if (visit) return target.go(target.projectId, null, visit, false, undefined, inPlace);
   // Clicking a street-level subway entrance opens its underground cutaway when baked station data exists.
   const stop = target.city.transit?.stations.get(id);
   if (stop && stop.mode === "subway" && target.city.mapCity) {
     const station = findUndergroundStation(target.city.mapCity, { near: [stop.at[0], stop.at[2]] });
     if (station) {
       const under = target.visitBuilding(undergroundStationId(station.id));
-      if (under) return target.go(target.projectId, null, under, false);
+      if (under) return target.go(target.projectId, null, under, false, undefined, inPlace);
     }
   }
   if (roomKey) target.ui.buildingRoom = roomKey;
@@ -146,9 +146,9 @@ export function openStreetPlace(id: string, roomKey: string | undefined, target:
   const building = target.city.buildings.get(key);
   if (building && !target.city.places.has(key)) {
     const unit = building.unitSites.find(unit => unit.floor === target.floorIndex(building)) || building.unitSites[0];
-    return unit ? target.go(unit.id) : target.go(target.projectId, null, building);
+    return unit ? target.go(unit.id, null, null, true, undefined, inPlace) : target.go(target.projectId, null, building, true, undefined, inPlace);
   }
-  return target.go(key);
+  return target.go(key, null, null, true, undefined, inPlace);
 }
 
 // While someone is followed, opening a place points the follow's floor at its building and inspects it; the camera

@@ -9,6 +9,7 @@ import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "..
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
 import { pivotForOrbit } from "./street-pivot.ts";
+import { buildingFarFromView } from "./street-explore-camera.ts";
 import type { StreetCamera } from "./street-camera-modes.ts";
 import type { Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 
@@ -62,8 +63,10 @@ export interface StreetWorldInputDeps {
   floorIndex(building?: StreetBuilding | null): number;
   setScope(id: string): void;
   go(id: string, personId?: string | null): boolean;
-  open(id: string): void;
-  closeInterior(): boolean;
+  open(id: string, roomKey?: string, inPlace?: boolean): void;
+  closeInterior(dropSelection?: boolean): boolean;
+  deselect?(): void;
+  onManualPan?(): void;
   up(): boolean;
   fit(): void;
   draw(): void;
@@ -112,7 +115,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     if (!camera || follow.active) return;
     const overlay = d.getOverlay(), target = d.getTarget();
     const selected = ui.selected ? buildings.get(ui.selected) ?? places.get(ui.selected)?.building ?? visits.get(ui.selected) : undefined;
-    const active = selected && (selected === target || selected.id === overlay?.id) ? selected : undefined;
+    const active = selected && (selected === target || selected.id === overlay?.id) && !buildingFarFromView(camera, selected) ? selected : undefined;
     const level = target ? floors.cameraFloor(target, d.floorIndex(target)) : 0;
     const planeY = overlay && overlay.amount > .5 && (!active || active.id === overlay.id)
       ? overlay.inside.base
@@ -137,7 +140,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
   }
 
   const syncTools = bindOrbitInput(space, ui, tools, {
-    draw: live.moveCamera, open: d.open, up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
+    draw: live.moveCamera, open: (id, roomKey) => d.open(id, roomKey, !city.districts.has(id) && !id.startsWith("@region/")), up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: () => { follow.stop(); d.onManualPan?.(); }, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
     orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
   tools.hidden = !!ui.cityPlan;
@@ -174,14 +177,15 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     const overlay = d.getOverlay(), target = d.getTarget();
     const picked = placeAt(mesh, camera, x, y, overlay);
     if (picked) {
-      if (picked !== overlay?.id && (picked !== target?.id || !overlay)) d.open(picked);
+      if (picked !== overlay?.id && (picked !== target?.id || !overlay)) d.open(picked, undefined, true);
     } else if (overlay && insideCutaway(buildings.get(overlay.id) ?? visits.get(overlay.id), overlay.inside.base, camera, x, y)) {
       return;
     } else if (overlay) {
-      d.closeInterior();
+      d.closeInterior(true);
     } else {
       const visitId = visits.pick(camera, x, y);
-      if (visitId) d.open(visitId);
+      if (visitId) d.open(visitId, undefined, true);
+      else if (ui.selected && ui.selected !== project.id) d.deselect?.();
     }
   }, { signal });
 

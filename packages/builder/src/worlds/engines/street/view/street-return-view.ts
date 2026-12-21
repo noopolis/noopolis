@@ -16,6 +16,8 @@ export interface StreetReturnView {
   scope(): ReturnScope | undefined;
   /** Puts the remembered view back at once, no flight; false when none was kept. */
   restore(ui: StreetUi): boolean;
+  /** Forgets any remembered overview so later actions stay in place. */
+  clear(): void;
   /** Flies from `from` back to the remembered view (the whole city when none was kept) and forgets it. */
   flyBack(ui: StreetUi, from: SceneCamera, frame: (zoom: number) => SceneCamera, flight: CameraFlight, draw: () => void, options: FlyToOptions): void;
 }
@@ -41,6 +43,7 @@ export function streetReturnView(): StreetReturnView {
       saved = null;
       return true;
     },
+    clear() { saved = null; },
     flyBack(ui, from, frame, flight, draw, options) {
       const back = saved ?? { zoom: 1, anchor: null };
       saved = null;
