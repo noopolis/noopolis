@@ -37,6 +37,8 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
+import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
@@ -172,6 +174,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   else land.polygon([map.outline], GROUND_Y, palette.land.color);
 
   let trees: ReturnType<typeof cityTreeField> | undefined;
+  const buildTrees = (): ReturnType<typeof cityTreeField> => {
+    if (trees !== undefined) return trees;
+    if (map.city !== "pompeii") return (trees = cityTreeField(map));
+    const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
+    const garden = pompeiiGardenTreeField(map);
+    const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
+    return (trees = joinedTrees(sources));
+  };
   return {
     tiles,
     land: land.result(),
@@ -187,7 +197,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(paintings && { paintings }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => horizon }),
-    ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
+    ...((map.trees.length || map.city === "pompeii") && { trees: buildTrees }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
       if (known) return known;

@@ -35,11 +35,12 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
 }
 
 /** The map's trees as a field, or null for an empty page. */
-export function cityTreeField(map: CityMap): TreeSource | null {
+export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>): TreeSource | null {
   if (!map.trees.length) return null;
   const planted = plantTrees(map), count = planted.length;
   const cells: TreeCell[] = [], byCell = new Map<string, number[]>();
   planted.forEach((tree, i) => {
+    if (skip?.has(i)) return;
     const key = Math.floor(tree.x / TREE_CELL) + "," + Math.floor(tree.z / TREE_CELL), list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);
