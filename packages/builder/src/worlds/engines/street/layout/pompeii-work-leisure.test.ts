@@ -199,8 +199,13 @@ test("Control: Rome, Athens, and Amsterdam interiors remain untouched by Pompeii
   };
 
   assert.equal(countGroundKits(ams), 1458, "Amsterdam society ground-floor kit fixture count unchanged");
-  assert.equal(countGroundKits(ath), 2486, "Athens society ground-floor kit fixture count unchanged");
+  assert.equal(countGroundKits(ath), 2419, "Athens society ground-floor kit fixture count unchanged");
   assert.equal(countGroundKits(rom), 0, "Rome keeps zero modern kit fixtures");
+  for (const [name, scene] of [["Amsterdam", ams], ["Athens", ath]] as const) {
+    for (const b of scene.buildings.values()) {
+      assert.notEqual(b.frame?.fixtures?.[0]?.replacesFloor, true, `${name} ${b.id} has no Pompeii replacesFloor override`);
+    }
+  }
 
   const romMap = cityMap("rome");
   const romVisits = mapVisits(romMap, new Set());

@@ -37,13 +37,20 @@ describe("Pompeii sacred scene", () => {
     const frame = place("Temple of Isis");
     const floor = floorInWorld(frame, 0);
     const baseY = floor.base + FLOOR_LIFT;
-    // Cella rear base: top at 2.15 + 1.83 m (six feet, Mau 1899). No image was found on it, so nothing may stand there.
+    // Cella rear base: top at 2.15 + 1.83 m (six feet, Mau 1899), carrying two attested 0.35 m tufa pedestals.
+    // The northern pedestal carries the explicitly [reconstructed] Isis cult statue; the southern companion
+    // pedestal and centre of the base carry no statue (no cult image was found in the cella).
     const CELLA_BASE_TOP_M = 2.15 + 1.83;
+    const CELLA_PEDESTAL_TOP_M = CELLA_BASE_TOP_M + 0.35;
 
-    it("draws no cult statue on the cella base: no image was ever found there", () => {
-      const onBase = facesAbove(floor.faces, baseY, { u: [-5.0, -4.0], v: [-0.6, 0.6] }, CELLA_BASE_TOP_M + 0.15);
-      console.info(`cella centre faces above base top: ${onBase.length}`);
-      expect(onBase, "faces of a statue (the old Naples 976 proxy) above the cella base").toHaveLength(0);
+    it("draws the reconstructed cult Isis on the north cella pedestal while keeping the south pedestal and centre empty", () => {
+      const northCult = facesAbove(floor.faces, baseY, { u: [-5.0, -4.1], v: [-1.4, -0.4] }, CELLA_PEDESTAL_TOP_M + 0.15);
+      const southCompanion = facesAbove(floor.faces, baseY, { u: [-5.0, -4.1], v: [0.4, 1.4] }, CELLA_PEDESTAL_TOP_M + 0.15);
+      const centre = facesAbove(floor.faces, baseY, { u: [-5.0, -4.2], v: [-0.4, 0.4] }, CELLA_BASE_TOP_M + 0.15);
+      console.info(`cella north cult faces: ${northCult.length}, south companion: ${southCompanion.length}, centre: ${centre.length}`);
+      expect(northCult.length, "reconstructed Isis cult statue on north cella pedestal").toBeGreaterThan(20);
+      expect(southCompanion, "south companion pedestal stays empty (image lost)").toHaveLength(0);
+      expect(centre, "no centred Naples 976 proxy on the cella base").toHaveLength(0);
     });
 
     it("draws the Isis statue at the north-west end of the west portico, where Mau and the photo captions put it", () => {
@@ -71,6 +78,7 @@ describe("Pompeii sacred scene", () => {
       console.info(`Isis labels: ${JSON.stringify(tagged)}`);
       expect(tagged.length, "statue labels carrying [attested|inferred|reconstructed]").toBeGreaterThanOrEqual(4);
       expect(names.some((n) => /MANN 976\)? \[attested\]/.test(n))).toBe(true);
+      expect(names.some((n) => /Isis/.test(n) && /\[reconstructed\]/.test(n) && !/MANN 976/.test(n))).toBe(true);
     });
   });
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { inFootprint, pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { computeHouseDaylight } from "./ancient-house-lighting.ts";
 import { rectangle, romanHousePlan, type HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { cityMap } from "./city-map-data.ts";
@@ -80,7 +81,11 @@ test("the Tragic Poet leaves both courts open, with individually paintable walls
   assert.ok(Math.abs(area+courts-ringArea(plan.plot))<.001);
   const key = plan.id+"/8/floor";
   const coloured = pompeiiHouseMesh(plan,true,{[key]:"#00ff00"});
-  assert.deepEqual(coloured.owners.get(key)?.faces[0]?.paint.rgb,[0,1,0]);
+  const rgb = coloured.owners.get(key)?.faces[0]?.paint.rgb;
+  const expectedShade = computeHouseDaylight(plan,plan.courts).floorShade("8");
+  assert.ok(rgb && rgb[0] === 0 && rgb[2] === 0 && Math.abs(rgb[1] - expectedShade) <= 1 / 255 + 1e-6);
+  assert.notDeepEqual(rgb,near.owners.get(key)?.faces[0]?.paint.rgb);
+  assert.deepEqual(coloured.owners.get(plan.id+"/3/floor")?.faces[0]?.paint.rgb,near.owners.get(plan.id+"/3/floor")?.faces[0]?.paint.rgb);
 });
 
 test("resident destinations stand in the mapped shops, with separate staff positions", () => {
