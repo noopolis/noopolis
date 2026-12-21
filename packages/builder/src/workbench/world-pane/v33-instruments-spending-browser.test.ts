@@ -24,7 +24,8 @@ describe.skipIf(!driver)("V33 spending instrument", () => {
   test("a café sale shows on the card, and a confirmed reset clears it like a fresh run", { timeout: 400_000 }, async () => {
     const base = validateSociety(registryDocument("society/scene-brewed-awakening"));
     // Every person runs on rules (no model), which still starts the world's mind worker that settles card and cash sales.
-    const { population: _crowd, ...cafe } = base;
+    const cafe = { ...base };
+    delete cafe.population;
     const society = validateSociety({ ...cafe, people: base.people.map((person) => ({ ...person, mind: { body: "mechanical", rules: "deterministic", voice: false } })), liveSession: { ...base.liveSession, banking: { balance: 100, creditLimit: 200 } } });
     const { page, errors } = await openScene(browser, site.origin, society, 1440, 900);
     try {
@@ -37,8 +38,9 @@ describe.skipIf(!driver)("V33 spending instrument", () => {
       await dock.locator('[data-measure="add"]').click();
       await dock.locator('[data-instrument="spending"][data-scope="city"]').first().click();
       await dock.locator('[data-measure="install"], [data-measure="save"]').click();
-      const text = async (): Promise<string> => {
+      const text = async (expected?: RegExp): Promise<string> => {
         if (!(await dock.isVisible())) await page.locator('[data-v33-tool="measure"]').click();
+        if (expected) await card.filter({ hasText: expected }).waitFor();
         return card.innerText();
       };
       const card = dock.locator('.v33-meas-card[data-instrument="spending"]').first();
@@ -64,17 +66,17 @@ describe.skipIf(!driver)("V33 spending instrument", () => {
       await panel.getByRole("button", { name: "Reset session", exact: true }).click();
       await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("button", { name: "Close session panel" }).click();
-      await page.waitForTimeout(1500);
-      assert.match(await text(), new RegExp(`${count} sales?`), "cancel keeps the sales");
+      await panel.waitFor({ state: "hidden" });
+      assert.match(await text(), new RegExp(`\\b${count} sales?`), "cancel keeps the sales");
       await page.getByRole("button", { name: "Show session activity" }).click();
       await panel.getByRole("button", { name: "Reset session", exact: true }).click();
       await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
       await page.getByRole("button", { name: "Close session panel" }).click();
       await page.waitForFunction(() => document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"] === "0");
-      await page.waitForTimeout(2500);
-      const after = await text();
+      const empty = /no sale settled yet|Play a run to see sales/;
+      const after = await text(empty);
       if (shotDir) await writeFile(`${shotDir}/spending-reset.txt`, after);
-      assert.match(after, /no sale settled yet|Play a run to see sales/, `a fresh run has no sale: ${after}`);
+      assert.match(after, empty, `a fresh run has no sale: ${after}`);
       assert.deepEqual(errors, []);
     } catch (error) {
       if (shotDir) await page.screenshot({ path: `${shotDir}/spending-failure.png` });
