@@ -12,6 +12,7 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { resolvePompeiiPaintings } from "./pompeii-paintings-placements.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
+import { ISIS_YAW, isisPoint } from "./pompeii-landmark-isis-plan.ts";
 
 interface WallQuadCheck {
   id: string;
@@ -287,5 +288,46 @@ describe("Pompeii sacred architecture: Temple of Apollo (VII.7.32)", () => {
       [podH * M * 0.65, podH * M * 0.98],
     );
     expect(stairs.length, "exterior Apollo podium must have upper frontal steps").toBeGreaterThan(0);
+  });
+});
+
+describe("Pompeii sacred architecture: Temple of Isis (VIII.7.28)", () => {
+  const map = cityMap("pompeii");
+  const scene = cityMapScene(pompeiiSociety(), false, false);
+  const isis = namedBuilding(map, "Temple of Isis");
+  const baseY = landmarkBaseY(map, isis) + 0.08;
+  const quads = resolvePompeiiPaintings(map).quads.filter((q) => q.buildingIndex === isis.index && q.layer >= 0);
+  const wallQuads = quads.filter((q) => Math.abs(q.normal[1]) < 0.2);
+  const ext = exteriorFaces(map, isis);
+  const cut = cutawayFaces(scene, "Temple of Isis");
+
+  it("attaches every Isis portico, Ekklesiasterion and Sacrarium wall painting flush to masonry in both exterior and cutaway", () => {
+    expect(wallQuads.length, "Isis retains portico and room frescoes").toBeGreaterThanOrEqual(8);
+    for (const q of wallQuads) {
+      const extChk = checkQuadMasonryBacking(q, ext, baseY);
+      expect(extChk.backedOk, `${q.recordId} exterior backing dist=${extChk.distM.toFixed(2)}m`).toBe(true);
+      expect(extChk.heightOk, `${q.recordId} exterior top ${extChk.quadTopM.toFixed(2)}m > wall ${extChk.wallTopM.toFixed(2)}m`).toBe(true);
+
+      const cutChk = checkQuadMasonryBacking(q, cut, baseY);
+      expect(cutChk.backedOk, `${q.recordId} cutaway backing dist=${cutChk.distM.toFixed(2)}m`).toBe(true);
+      expect(cutChk.heightOk, `${q.recordId} cutaway top ${cutChk.quadTopM.toFixed(2)}m > wall ${cutChk.wallTopM.toFixed(2)}m`).toBe(true);
+    }
+  });
+
+  it("keeps the Isis cella doorway open with an unobstructed axial sightline to the rear cult base", () => {
+    const [cx, cz] = isisPoint(0, 0);
+    const isisFrame: LandmarkFrame = {
+      cx, cz, yaw: ISIS_YAW,
+      u: [Math.cos(ISIS_YAW), Math.sin(ISIS_YAW)],
+      v: [-Math.sin(ISIS_YAW), Math.cos(ISIS_YAW)],
+      halfU: 20 / M, halfV: 12 / M,
+    };
+    const isisHit = [...scene.buildings.values()].find((b) => b.name === "Temple of Isis");
+    assert.ok(isisHit && isFramed(isisHit));
+    const cutBaseY = floorInWorld(isisHit, 0).base + 0.14;
+    for (const [label, faces, refY] of [["exterior", ext, baseY], ["cutaway", cut, cutBaseY]] as const) {
+      const blocked = facesInLocalBox(faces, isisFrame, refY, [-2.5, -1.9], [-0.8, 0.8], [2.35, 3.1]);
+      expect(blocked, `Isis ${label} cella doorway must remain open`).toHaveLength(0);
+    }
   });
 });
