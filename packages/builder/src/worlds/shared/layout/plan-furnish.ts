@@ -105,9 +105,9 @@ function desks({ m, w, back, front }: Area, place: InteriorPlace, people: PlanRo
     const p = people[k++];
     if (!p) { desk(m, x, z, school, false); return; }
     m.tag(p.id);
-    const pose = furnishWorkstation(m, x, z, place, p);
+    const pose = furnishWorkstation(m, x, z, place, p), sz = z - (pose.seatOffset ?? .74);
     m.tag(place.id);
-    seats.push({ p, x, z: z - .74, at: [x, 0, z - .74], aisleX: grid.aisles[j]!, ...pose });
+    seats.push({ p, x, z: sz, at: [x, 0, sz], aisleX: grid.aisles[j]!, ...pose });
   });
   if (school) m.box(0, 1.05, back + .15, Math.min(w - 1, 3.2), .81, .085, "#527a70");
   const spare = (w / 2 - Math.max(...xs.map(Math.abs))) - .9;
@@ -216,9 +216,9 @@ function council({ m, w, d, back, front }: Area, place: InteriorPlace, room: Pla
     const p = room.people[k++];
     if (!p) { desk(m, x, z, false, false); continue; }
     m.tag(p.id);
-    const pose = furnishWorkstation(m, x, z, place, p);
+    const pose = furnishWorkstation(m, x, z, place, p), sz = z - (pose.seatOffset ?? .74);
     m.tag(place.id);
-    seats.push({ p, x, z: z - .74, at: [x, 0, z - .74], aisleX: 0, ...pose });
+    seats.push({ p, x, z: sz, at: [x, 0, sz], aisleX: 0, ...pose });
   }
   rug(m, 0, (z + 1.2 + front) / 2, 1.6, Math.max(.5, front - z - 1.2), "#9c4a3e");
   for (const bz of along(z + 2.4, front - .5, 1.7)) for (const side of [-1, 1]) {

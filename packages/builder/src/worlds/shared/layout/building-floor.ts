@@ -188,7 +188,7 @@ export function buildingFloor(b: BuildingLayout, index: number,
           mindPod(local, sx, sz, tint, p, heading);
         } else {
           pose = furnishWorkstation(local, sx, dz, r, p);
-          sz = dz - 0.74;
+          sz = dz - (pose.seatOffset ?? 0.74);
         }
       }
       const seat: DrawnSeat = { p, x: sx, z: sz, aisleX, at: [sx, 0, sz], ...pose };

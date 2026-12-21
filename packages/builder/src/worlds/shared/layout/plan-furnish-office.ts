@@ -5,7 +5,7 @@
 // about the room's centre, the back wall at `back`, the door side toward +z and clear beyond `front`.
 import type { Person } from "@noopolis/model";
 import type { MeshSink } from "./city-solids.ts";
-import { chair, chairTop, desk, deskHeading, FLOOR, plant, rug } from "./furniture.ts";
+import { chair, chairTop, desk, deskHeading, deskSpec, FLOOR, plant, rug } from "./furniture.ts";
 import { rollingChair } from "./chair-roll.ts";
 import type { RestTag } from "./home-place.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
@@ -21,19 +21,19 @@ const OFFICE_SETS: Readonly<Record<string, string>> = { pods: "office", private:
 export const isOfficeSet = (room: PlanRoom): boolean => !!room.set && OFFICE_SETS[room.set] === room.type;
 
 // A desk's seat: a robot behind the desk, facing the door side (toward 1) or the back wall (toward -1).
-const STRIDE = 1.75, BEHIND = .74, POD = .42, FACE_BACK = -deskHeading;
+const STRIDE = 1.75, POD = .42, FACE_BACK = -deskHeading;
 const SCREEN = "#2f3a3d", LIT = { hex: "#9ec6bd", emissive: true } as const, PAPER = "#f4eee0", INK = "#2a2520", GOLD = "#d9a441";
 
 function deskFor(a: OfficeArea, p: Person, x: number, z: number, toward: 1 | -1, aisleX: number, station: string, index: number): InteriorSeat {
-  const chairId = `kit/office/desk-${index}`;
+  const chairId = `kit/office/desk-${index}`, spec = deskSpec(false, false);
   a.m.tag(p.id);
   desk(a.m, x, z, false, false, toward, chairId);
   a.m.tag(a.owner);
-  const sz = z - toward * BEHIND, heading = toward * deskHeading, s = Math.sin(heading);
+  const sz = z - toward * spec.seatOffset, heading = toward * deskHeading, s = Math.sin(heading);
   const side = Math.abs(s) > .3 ? Math.sign((aisleX - x) * -s) || 1 : 1;
-  const rolling = rollingChair("office-chair", [x, FLOOR, z - toward * .73], heading, [1, (chairTop - FLOOR) / .5, 1], side, chairId);
+  const rolling = rollingChair("office-chair", [x, FLOOR, z - toward * spec.chairOffset], heading, spec.chairScale, side, chairId);
   const seatTop = FLOOR + rolling.cushion;
-  const rest: RestTag = { kind: "desk", floor: rolling.cushion, top: 1.04 - seatTop, front: .25 };
+  const rest: RestTag = { kind: "desk", floor: rolling.cushion, top: spec.deskTop - seatTop, front: spec.front };
   return { p, x, z: sz, at: [x, 0, sz], aisleX, seated: true, seatTop, station, doing: station, ...(toward < 0 && { heading: FACE_BACK }), chair: rolling, rest };
 }
 
