@@ -115,6 +115,25 @@ describe("timeline-history", () => {
     assert.equal(bucketAtMinute(next, 1430)?.tick, 50);
     assert.equal(at(1440 + 70).day, 3);
   });
+  test("replay cutoff excludes future events past replayMinute and reload preserves them", () => {
+    const live = new TimelineHistory();
+    live.record({ tick: 0, loop: 0, agents: [], fidelity: "full" }, 480, [], undefined);
+    live.record({ tick: 150, loop: 0, agents: [], fidelity: "full" }, 630,
+      [{ kind: "navigation.closed", target: "damrak", payload: {} }], undefined);
+    const snap = live.record({ tick: 155, loop: 0, agents: [], fidelity: "full" }, 635, [], undefined);
+
+    // Replaying 08:00 must not leak the 10:30 closure from the future.
+    assert.equal(nearestEventAt(snap, 480, 480), undefined);
+    // Replaying 10:35 includes the 10:30 closure.
+    assert.equal(nearestEventAt(snap, 635, 635)?.minute, 630);
+
+    // Reloading the saved snapshot preserves the exact same cutoff behavior.
+    const reloaded = new TimelineHistory();
+    reloaded.restore(structuredClone(snap), 155, 0);
+    const reloadedSnap = reloaded.snapshot();
+    assert.equal(nearestEventAt(reloadedSnap, 480, 480), undefined);
+    assert.equal(nearestEventAt(reloadedSnap, 635, 635)?.minute, 630);
+  });
 });
 
 test("restoring a day retains its events and continues across midnight", () => {

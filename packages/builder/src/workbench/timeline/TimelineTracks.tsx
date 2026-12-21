@@ -13,6 +13,7 @@ import { buildRailSegments } from "./timeline-rail.ts";
 export interface TimelineTracksProps {
   snapshot: TimelineSnapshot;
   displayMinute: number;
+  replayMinute?: number | undefined;
   jumpTargetMinute: number | null;
   seeking: boolean;
   onScrub(minute: number, setTarget: boolean): void;
@@ -86,6 +87,7 @@ function areaPolygon(pairs: readonly [number, number][], baseY: number): string 
 export function TimelineTracks({
   snapshot,
   displayMinute,
+  replayMinute,
   jumpTargetMinute,
   seeking,
   onScrub,
@@ -214,13 +216,13 @@ export function TimelineTracks({
       </div>
 
       <div className="tl-track-row">
-        <span className="tl-row-label"><span className="tl-dot tl-dot-coral" />Events</span>
-        <svg className="tl-svg" viewBox="0 0 1000 30" height="30" preserveAspectRatio="none" aria-label="Events over the day">
+        <span className="tl-row-label"><span className="tl-dot tl-dot-coral" />Notable</span>
+        <svg className="tl-svg" viewBox="0 0 1000 30" height="30" preserveAspectRatio="none" aria-label="Notable moments over the day">
           <line x1="0" y1="15" x2="1000" y2="15" className="tl-axis-line" />
           {snapshot.events.map((ev) => {
             const cx = xOf(ev.minute);
             const cy = ev.kind === "world" ? 8 : 22;
-            const future = ev.minute > snapshot.horizonMinute;
+            const future = ev.minute > (replayMinute ?? snapshot.horizonMinute);
             return (
               <g key={ev.id} className={ev.kind === "world" ? "tl-ev-world" : "tl-ev-agent"}>
                 <line x1={cx} y1="15" x2={cx} y2={cy} className="tl-ev-stem" opacity={future ? 0.35 : 0.85} />

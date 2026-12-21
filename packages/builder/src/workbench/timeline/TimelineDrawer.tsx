@@ -2,7 +2,7 @@
 import * as React from "react";
 import { ChipButton, Icon } from "@noopolis/ui/react";
 import { useTechnicalDetails } from "../shared/index.ts";
-import { sessionLength, type SessionInput } from "../../simulation/live/index.ts";
+import { sessionLength, type LiveFidelity, type SessionInput } from "../../simulation/live/index.ts";
 import {
   TIME_JUMP_PRESETS,
   formatSpeedOption,
@@ -19,7 +19,51 @@ import {
   weatherLabelAt,
   type TimelineSnapshot,
 } from "./timeline-history.ts";
-import { TimelineTracks, type TrackReadouts } from "./TimelineTracks.tsx";
+import { TimelineTracks, type TrackReadout, type TrackReadouts } from "./TimelineTracks.tsx";
+
+/** Readout for the timeline's distilled Notable track: respects replay cutoffs, coarse skips, and scope vs Events. */
+export function notableTrackReadout(
+  snapshot: TimelineSnapshot,
+  displayMinute: number,
+  fidelity: LiveFidelity,
+  replayMinute?: number,
+): TrackReadout {
+  const nearEvent = nearestEventAt(snapshot, displayMinute, replayMinute);
+  if (nearEvent) {
+    return {
+      icon: "alert",
+      value: formatTimeAt(nearEvent.minute),
+      unit: nearEvent.title,
+      detail: `${nearEvent.title}: ${nearEvent.detail}`,
+      active: Math.abs(nearEvent.minute - displayMinute) <= 15,
+    };
+  }
+  if (fidelity === "coarse") {
+    return {
+      icon: "alert",
+      value: "Skipped",
+      unit: "not recorded",
+      detail: "Skipped intervals are not fully recorded; closures, rain shifts and encounters from full playback appear here",
+    };
+  }
+  if (replayMinute !== undefined) {
+    return {
+      icon: "alert",
+      value: "None",
+      unit: `by ${formatTimeAt(replayMinute)}`,
+      detail: "No closures, rain shifts, encounters or notices recorded by this time; all recorded ticks live in Events",
+    };
+  }
+  const hasSkipped = snapshot.spans.some((span) => span.level === "coarse");
+  return {
+    icon: "alert",
+    value: "None",
+    unit: "notable",
+    detail: hasSkipped
+      ? "No closures, rain shifts, encounters or notices recorded in full playback (skipped intervals are not fully recorded); all recorded ticks live in Events"
+      : "Closures, rain shifts, encounters and notices appear here; all recorded ticks live in Events",
+  };
+}
 
 export interface TimelineDrawerProps {
   snapshot: TimelineSnapshot;
@@ -114,7 +158,6 @@ export function TimelineDrawer({
   const weatherInfo = weatherLabelAt(bucket?.weather);
   const people = bucket?.people ?? { walk: 0, bike: 0, transit: 0, car: 0, unclassified: 0, total: 0, hasProfileSplit: false };
   const vehicles = bucket?.vehicles ?? { transit: 0, cars: 0, total: 0 };
-  const nearEvent = nearestEventAt(snapshot, displayMinute);
   const segments = speedSegments(speed);
 
   const handleScrub = React.useCallback((minute: number, setTarget: boolean) => {
@@ -158,9 +201,7 @@ export function TimelineDrawer({
   // One value per track, beside it: one line each, so the column never jumps as the numbers change.
   const readouts: TrackReadouts = {
     at: { icon: "clock", value: formatTimeAt(displayMinute), unit: replayMinute !== undefined ? "replay" : inspectMinute !== null ? "inspecting" : "now", detail: "Values at the playhead" },
-    events: nearEvent
-      ? { icon: "alert", value: formatTimeAt(nearEvent.minute), unit: nearEvent.title, detail: `${nearEvent.title}: ${nearEvent.detail}`, active: Math.abs(nearEvent.minute - displayMinute) <= 15 }
-      : { icon: "alert", value: "None", unit: "yet", detail: "Closures, weather shifts and encounters appear here" },
+    events: notableTrackReadout(snapshot, displayMinute, fidelity, replayMinute),
     weather: { icon: weatherInfo.icon, value: weatherInfo.temp ?? weatherInfo.label, unit: weatherInfo.temp ? weatherInfo.label : undefined, detail: weatherInfo.detail, active: weatherInfo.icon === "sun" },
     people: { icon: "footsteps", value: String(people.total), unit: "moving", detail: peopleSub, active: people.total > 0 },
     vehicles: { icon: vehicles.cars > vehicles.transit ? "car" : "bus", value: String(vehicles.total), unit: vehicles.cars > 0 ? `${vehicles.transit} transit · ${vehicles.cars} cars` : "transit", detail: vehiclesSub, active: vehicles.total > 0 },
@@ -243,6 +284,7 @@ export function TimelineDrawer({
       <TimelineTracks
         snapshot={snapshot}
         displayMinute={displayMinute}
+        replayMinute={replayMinute}
         jumpTargetMinute={activeTarget}
         seeking={seeking}
         onScrub={handleScrub}

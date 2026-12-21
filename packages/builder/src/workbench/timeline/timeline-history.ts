@@ -303,11 +303,15 @@ export function bucketAtMinute(snapshot: TimelineSnapshot, minute: number): Time
   return best;
 }
 
-export function nearestEventAt(snapshot: TimelineSnapshot, minute: number): TimelineEventMark | undefined {
-  if (!snapshot.events.length) return undefined;
-  let best = snapshot.events[0]!;
-  let bestDist = Math.abs(best.minute - minute);
+export function nearestEventAt(
+  snapshot: TimelineSnapshot,
+  minute: number,
+  maxMinute?: number,
+): TimelineEventMark | undefined {
+  let best: TimelineEventMark | undefined;
+  let bestDist = Infinity;
   for (const ev of snapshot.events) {
+    if (maxMinute !== undefined && ev.minute > maxMinute) continue;
     const dist = Math.abs(ev.minute - minute);
     if (dist < bestDist) { best = ev; bestDist = dist; }
   }
