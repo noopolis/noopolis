@@ -1,0 +1,100 @@
+---
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const builderRoot = path.dirname(createRequire(import.meta.url).resolve('@noopolis/builder/package.json'));
+const rawLogo = await readFile(path.join(builderRoot, 'src/assets/noopolis-mark.svg'), 'utf8');
+const logoSvg = rawLogo
+	.replace('<svg ', '<svg class="docs-brand-mark" aria-hidden="true" focusable="false" ')
+	.replace(/<title>[\s\S]*?<\/title>/, '')
+	.replace(/<desc>[\s\S]*?<\/desc>/, '');
+const pathname = Astro.url.pathname;
+const sectionLabel = pathname.startsWith('/blog')
+	? 'Blog'
+	: pathname.startsWith('/notices')
+		? 'Notices'
+		: 'Docs';
+const sectionHref = pathname.startsWith('/blog')
+	? '/blog/'
+	: pathname.startsWith('/notices')
+		? '/notices/'
+		: '/docs/';
+---
+<div class="docs-brand-group">
+	<a href="/" class="docs-brand-link" aria-label="Noopolis home">
+		<Fragment set:html={logoSvg} />
+		<span class="docs-brand-wordmark" translate="no">NOOPOLIS</span>
+	</a>
+	<span class="docs-brand-sep" aria-hidden="true">/</span>
+	<a href={sectionHref} class="docs-brand-section">{sectionLabel}</a>
+</div>
+
+<style>
+	.docs-brand-group {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+		white-space: nowrap;
+	}
+
+	.docs-brand-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		color: #f2f3f6;
+		text-decoration: none;
+		font-size: 0.92rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		line-height: 1;
+	}
+
+	.docs-brand-link:hover {
+		color: #ffffff;
+	}
+
+	.docs-brand-link :global(.docs-brand-mark) {
+		width: 24px;
+		height: 21px;
+		flex: none;
+		display: block;
+	}
+
+	.docs-brand-sep {
+		color: #555c6e;
+		font-size: 0.9rem;
+		user-select: none;
+	}
+
+	.docs-brand-section {
+		color: #adb3c2;
+		text-decoration: none;
+		font-size: 0.88rem;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+		padding: 3px 8px;
+		border-radius: 6px;
+		background: rgba(255, 255, 255, 0.04);
+		border: 1px solid #2d3240;
+		transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.docs-brand-section:hover {
+		color: #f2f3f6;
+		background: #272b36;
+		border-color: #454d61;
+	}
+
+	@media (max-width: 420px) {
+		.docs-brand-wordmark {
+			font-size: 0.84rem;
+			letter-spacing: 0.09em;
+		}
+		.docs-brand-sep,
+		.docs-brand-section {
+			display: none;
+		}
+	}
+</style>

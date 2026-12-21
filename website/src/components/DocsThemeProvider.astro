@@ -1,0 +1,9 @@
+---
+// Dark-only theme provider for Noopolis docs so Starlight and Expressive Code never flash or switch to light mode.
+---
+<script is:inline>
+	document.documentElement.dataset.theme = 'dark';
+	window.StarlightThemeProvider = {
+		updatePickers() {},
+	};
+</script>
