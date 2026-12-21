@@ -214,20 +214,22 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
     }
   }
 
-  // Temple of Jupiter (VII.8.1a): Second Style architectural illusion on cella walls + opus sectile floor.
+  // Temple of Jupiter (VII.8.1a): Second Style interior cella walls (attached flush to masonry <= 1.45 m cutaway cap;
+  // never across the cella doorway, and no pronaos floor quad because opus sectile belongs inside the cella).
   const jupiter = get("Temple of Jupiter");
   if (jupiter?.rings[0]) {
     const f = forumLandmarkFrame(jupiter), base = landmarkBaseY(map, jupiter);
     const len = f.halfU * 1.96, wid = f.halfV * 1.96, southSign = f.u[1] >= 0 ? 1 : -1;
-    const podiumY = base + 1.28, cellaU = len * 0.50, cellaC = -southSign * (len * 0.19), cellaW = wid * 0.78;
+    const podiumY = base + 1.28, cellaU = len * 0.49, cellaC = -southSign * (len * 0.19), cellaW = wid * 0.76;
+    const y0 = podiumY + 0.08 / CITY_UNIT, y1 = podiumY + 1.38 / CITY_UNIT;
     for (const side of [-1, 1] as const) {
-      addFrameWall(quads, f, cellaC - cellaU * 0.48, side * cellaW * 0.5, cellaC + cellaU * 0.48, side * cellaW * 0.5,
-        0, side, podiumY + 0.04, podiumY + 3.1, `r7-i8-p1/jupiter/wall/${side > 0 ? 0 : 1}`, "VII.8.1a", "second", jupiter.index, "street", false);
+      const innerV = side * (cellaW * 0.48 - 0.225 / CITY_UNIT);
+      addFrameWall(quads, f, cellaC - cellaU * 0.46, innerV, cellaC + cellaU * 0.46, innerV,
+        0, -side, y0, y1, `r7-i8-p1/jupiter/wall/${side > 0 ? 0 : 1}`, "VII.8.1a", "second", jupiter.index, "street", false);
     }
-    addFrameWall(quads, f, cellaC + southSign * cellaU * 0.5, -cellaW * 0.46, cellaC + southSign * cellaU * 0.5, cellaW * 0.46,
-      southSign, 0, podiumY + 0.04, podiumY + 3.1, "r7-i8-p1/jupiter/wall/front", "VII.8.1a", "second", jupiter.index, "street", false);
-    addFrameFloor(quads, f, southSign * len * 0.18, 0, podiumY + 0.02, len * 0.24, wid * 0.76,
-      "r7-i8-p1/jupiter/floor", "VII.8.1a", "opus-sectile", jupiter.index, "street", false);
+    const innerRearU = cellaC - southSign * (cellaU * 0.49 - 0.26 / CITY_UNIT);
+    addFrameWall(quads, f, innerRearU, -cellaW * 0.44, innerRearU, cellaW * 0.44,
+      southSign, 0, y0, y1, "r7-i8-p1/jupiter/wall/rear", "VII.8.1a", "second", jupiter.index, "street", false);
   }
 
   // Temple of Apollo (VII.7.32): Fourth Style portico walls (the opus sectile floor belongs to the cella and lives in the interior).

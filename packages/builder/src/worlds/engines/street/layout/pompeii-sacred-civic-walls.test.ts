@@ -19,7 +19,7 @@ const BEHIND_M = 0.1;
 const END_M = 0.1; // a painted wall must end on the footprint edge
 const SKIRT_M = 0.25; // fixtures keep at least this margin from the footprint (see spanU/spanV margins)
 const WALLS = ["Basilica of Pompeii", "Building of Eumachia", "Macellum"] as const;
-const FORUM_LANDMARKS = [...WALLS, "Temple of Apollo"] as const;
+const FORUM_LANDMARKS = [...WALLS, "Temple of Apollo", "Temple of Jupiter"] as const;
 
 function named(map: ReturnType<typeof cityMap>, name: string): MapBuilding {
   const b = map.buildings.find((x) => !x.hidden && !x.outline && x.name === name);

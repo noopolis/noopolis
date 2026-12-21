@@ -45,16 +45,44 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
 
   boxAt(m, f, -southSign * len * 0.08, base, 0, len * 0.82, podiumH, wid * 0.94, C.travertine);
   boxAt(m, f, -southSign * len * 0.08, base + podiumH - 0.14, 0, len * 0.86, 0.15, wid * 0.98, C.marble);
-  // Southern altar platform and twin flanking monumental stairs descending onto the Forum plaza.
-  boxAt(m, f, southSign * len * 0.36, base, 0, len * 0.16, podiumH * 0.62, wid * 0.44, C.travertine);
-  for (let s = 0; s < 6; s++) {
-    const frac = s / 6;
-    boxAt(m, f, southSign * (len * 0.34 + frac * len * 0.15), base, 0, len * 0.036, podiumH * (1 - frac * 0.88), wid * 0.88, C.marbleShade);
+  // Southern intermediate altar landing, twin flanking lower stairs and unified upper stair (Mau ch. VIII).
+  const midH = podiumH * 0.54;
+  const altarU = southSign * len * 0.39, stairFootU = southSign * len * 0.48, upperTopU = southSign * len * 0.30;
+  boxAt(m, f, altarU, base, 0, len * 0.12, midH, wid * 0.42, C.travertine);
+  boxAt(m, f, altarU, base + midH, 0, 1.5 / M, 0.22 / M, 2.0 / M, C.travertine);
+  boxAt(m, f, altarU, base + midH + 0.22 / M, 0, 1.15 / M, 0.92 / M, 1.65 / M, C.marble);
+  boxAt(m, f, altarU, base + midH + 1.14 / M, 0, 1.32 / M, 0.16 / M, 1.84 / M, C.marbleShade);
+  for (let s = 0; s < 5; s++) {
+    const t = (s + 0.5) / 5, stepH = midH * ((s + 1) / 5);
+    const lowU = stairFootU + (altarU - southSign * len * 0.02 - stairFootU) * t;
+    const lowLen = Math.abs(altarU - southSign * len * 0.02 - stairFootU) / 5 + 0.02;
+    for (const side of [-1, 1] as const) {
+      boxAt(m, f, lowU, base, side * wid * 0.33, lowLen, stepH, wid * 0.24, C.marbleShade);
+    }
+    const hiU = altarU - southSign * len * 0.02 + (upperTopU - (altarU - southSign * len * 0.02)) * t;
+    const hiLen = Math.abs(upperTopU - (altarU - southSign * len * 0.02)) / 5 + 0.02;
+    boxAt(m, f, hiU, base, 0, hiLen, midH + (podiumH - midH) * ((s + 1) / 5), wid * 0.86, C.marble);
   }
-  // Cella in warm cream intonaco with Pompeian-red lower dado.
-  const cellaCenter = -southSign * (len * 0.19);
-  boxAt(m, f, cellaCenter, base + podiumH, 0, cellaU, 0.62, wid * 0.78, C.pompeianRed);
-  boxAt(m, f, cellaCenter, base + podiumH + 0.62, 0, cellaU, colH - 0.62, wid * 0.78, C.plaster);
+  // Hollow cella in warm cream intonaco with Pompeian-red dado, open monumental doorway and interior Triad base.
+  const cellaCenter = -southSign * (len * 0.19), cellaW = wid * 0.76, wallT = 0.45 / M, dadoH = 1.45 / M;
+  const frontWallU = cellaCenter + southSign * cellaU * 0.48, rearWallU = cellaCenter - southSign * cellaU * 0.49;
+  const doorW = wid * 0.32, pierW = Math.max(0.4, (cellaW - doorW) / 2), doorH = colH * 0.76;
+  boxAt(m, f, cellaCenter, base + podiumH, 0, cellaU - 0.15, 0.04, cellaW - 0.2, C.marbleShade);
+  for (const side of [-1, 1] as const) {
+    boxAt(m, f, cellaCenter, base + podiumH, side * cellaW * 0.48, cellaU, dadoH, wallT, C.pompeianRed);
+    boxAt(m, f, cellaCenter, base + podiumH + dadoH, side * cellaW * 0.48, cellaU, colH - dadoH, wallT, C.plaster);
+    const pierV = side * (doorW / 2 + pierW / 2);
+    boxAt(m, f, frontWallU, base + podiumH, pierV, wallT, dadoH, pierW, C.pompeianRed);
+    boxAt(m, f, frontWallU, base + podiumH + dadoH, pierV, wallT, colH - dadoH, pierW, C.plaster);
+    boxAt(m, f, frontWallU, base + podiumH, side * (doorW / 2 + 0.08), wallT + 0.06, doorH, 0.16, C.marble);
+    boxAt(m, f, frontWallU - southSign * 0.32, base + podiumH + 0.02, side * (doorW / 2 - 0.06), 0.56, doorH * 0.94, 0.06, C.timber);
+    ancientColumnRow(m, f.at(cellaCenter + southSign * cellaU * 0.32, side * cellaW * 0.31), f.at(cellaCenter - southSign * cellaU * 0.24, side * cellaW * 0.31), 4, base + podiumH, colH * 0.92, 0.13, "ionic", C.marble, C.marbleShade, f.yaw);
+  }
+  boxAt(m, f, frontWallU, base + podiumH, 0, wallT + 0.1, 0.05, doorW + 0.12, C.marbleShade);
+  boxAt(m, f, frontWallU, base + podiumH + doorH, 0, wallT + 0.06, colH - doorH, doorW + 0.28, C.marble);
+  boxAt(m, f, rearWallU, base + podiumH, 0, 0.52 / M, dadoH, cellaW, C.pompeianRed);
+  boxAt(m, f, rearWallU, base + podiumH + dadoH, 0, 0.48 / M, colH - dadoH, cellaW, C.plaster);
+  boxAt(m, f, cellaCenter - southSign * cellaU * 0.31, base + podiumH + 0.04, 0, 2.2 / M, 1.35 / M, cellaW * 0.64, C.marble);
   // Hexastyle Corinthian front pronaos (6 across front + 3 deep flanks).
   const frontU = southSign * (len * 0.28), backFlankU = southSign * (len * 0.08);
   ancientColumnRow(m, f.at(frontU, -wid * 0.40), f.at(frontU, wid * 0.40), 6, base + podiumH, colH, 0.21, "corinthian", C.marble, C.marbleShade, f.yaw);

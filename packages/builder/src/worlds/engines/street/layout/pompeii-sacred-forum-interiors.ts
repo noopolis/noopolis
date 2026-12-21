@@ -80,17 +80,22 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   for (const side of [-1, 1] as const) {
     f.colRow(backFlankU, side * widM * 0.39, frontU, side * widM * 0.39, 3, podM, 0.44, 3.6, "corinthian");
   }
-  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor, enclosed rear & side walls, interior colonnade and Triad base (c-e).
+  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor, enclosed rear, side & front doorway piers, interior colonnade and Triad base (c-e).
   const cellaU = lenM * 0.49, cellaC = -south * lenM * 0.19;
+  const frontWallU = cellaC + south * cellaU * 0.48, doorW = widM * 0.32, pierW = Math.max(1.0, (cellaW - doorW) / 2);
   f.box(cellaC, 0, podM - 0.02, cellaU - 0.35, cellaW - 0.45, 0.08, MAT.sectile);
   for (const side of [-1, 1] as const) {
-    f.box(cellaC, side * cellaW * 0.48, podM, cellaU, 0.45, 1.25, MAT.pompeianRed);
+    f.box(cellaC, side * cellaW * 0.48, podM, cellaU, 0.45, 1.45, MAT.pompeianRed);
+    f.box(frontWallU, side * (doorW / 2 + pierW / 2), podM, 0.45, pierW, 1.45, MAT.pompeianRed);
+    f.box(frontWallU, side * (doorW / 2 + 0.20), podM, 0.56, 0.36, 1.6, MAT.marble);
+    f.box(frontWallU - south * 0.78, side * (doorW / 2 - 0.14), podM + 0.04, 1.35, 0.12, 1.35, MAT.timber);
     f.colRow(cellaC + south * cellaU * 0.32, side * cellaW * 0.31, cellaC - south * cellaU * 0.24, side * cellaW * 0.31, 4, podM, 0.32, 3.2, "ionic");
   }
+  f.box(frontWallU, 0, podM, 0.68, doorW + 0.24, 0.12, MAT.marbleShade);
   // [excavated] Solid rear cella wall enclosing the north back of the cella behind the Capitoline Triad pedestal.
   const rearWallU = cellaC - south * (cellaU * 0.49);
-  f.box(rearWallU, 0, podM, 0.52, cellaW, 1.25, MAT.pompeianRed);
-  f.box(rearWallU, 0, podM + 1.25, 0.48, cellaW, 2.15, MAT.plaster);
+  f.box(rearWallU, 0, podM, 0.52, cellaW, 1.45, MAT.pompeianRed);
+  f.box(rearWallU, 0, podM + 1.45, 0.48, cellaW, 1.95, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
   drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u");
