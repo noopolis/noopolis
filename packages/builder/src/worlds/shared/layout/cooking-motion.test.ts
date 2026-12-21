@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { act, restSkeleton } from "./index.ts";
+import { act } from "./body-acting.ts";
+import { restSkeleton } from "./body-skeleton.ts";
 
 test("stove cooking places cookware on the hob and progresses through varied timed stages", () => {
   const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 };

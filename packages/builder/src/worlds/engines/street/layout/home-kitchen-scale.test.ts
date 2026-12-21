@@ -3,10 +3,9 @@ import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import {
-  citySolids, fixtureSheet, FLOOR, floorInWorld, MODEL_PER_METRE, PERSON_HEIGHT_M, PERSON_MODEL_HEIGHT,
-  streetLocator, streetNavigation, withStandIns, type FixtureName,
+  fixtureSheet, floorInWorld, PERSON_HEIGHT_M, PERSON_MODEL_HEIGHT,
+  streetLocator, streetNavigation, type FixtureName,
 } from "../../../shared/layout/index.ts";
-import { kitchenRun, fridge } from "../../../shared/layout/kitchen-detail.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { loadStreetData, streetContext } from "./street-paths-context.ts";
 
@@ -56,24 +55,4 @@ test("Almagro kitchens and bathrooms match real metre heights against standing a
       assert.ok(topM >= .85 && topM <= .98, `${placeId} ${cook.id} stove rest top ${topM.toFixed(3)} m`);
     }
   }
-});
-
-test("procedural fallback kitchen counter and fridge match metric kit heights", () => {
-  const m = citySolids();
-  withStandIns(() => {
-    kitchenRun(m, { x: 0, back: -2, length: 2.4, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
-    fridge(m, -1.6, -2, .7, 1.7, .7);
-  });
-  // Counter worktop (excluding tap/kettle/fridge): top around FLOOR + 0.90 * MODEL_PER_METRE.
-  const counterTops = m.faces
-    .filter((f) => f.points.every((p) => p[0]! > -1.25 && p[0]! < 1.25))
-    .flatMap((f) => f.points.map((p) => (p[1]! - FLOOR) / MODEL_PER_METRE));
-  const worktop = counterTops.filter((y) => y > .82 && y < .98);
-  assert.ok(worktop.length > 0, `fallback worktop should be near 0.90 m, got max ${Math.max(...counterTops).toFixed(3)} m`);
-  const fridgeMax = Math.max(
-    ...m.faces
-      .filter((f) => f.points.every((p) => p[0]! < -1.2))
-      .flatMap((f) => f.points.map((p) => (p[1]! - FLOOR) / MODEL_PER_METRE)),
-  );
-  assert.ok(fridgeMax >= 1.65 && fridgeMax <= 1.85, `fallback fridge height ${fridgeMax.toFixed(3)} m`);
 });

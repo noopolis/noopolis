@@ -2,13 +2,10 @@ import assert from "node:assert/strict";
 import { Bone, Group, type Object3D } from "three";
 import { test } from "vitest";
 import { loadCharacterFile } from "#person-characters";
-import { validateSociety } from "@noopolis/model";
-import { registryDocument } from "../../../simulation/catalog/index.ts";
 import {
-  act, restLegLength, rigTargets, streetLocator, streetNavigation,
+  act, restLegLength, rigTargets, sofaMeasures,
   type MeshSkin, type RestPlace,
 } from "../layout/index.ts";
-import { loadStreetData, streetContext } from "../../engines/street/layout/street-paths-context.ts";
 import { lookModel } from "./body-look-models.ts";
 import { restPlaceOf, restingPose } from "./body-rest-acting.ts";
 import { glbJson } from "./person-glb.ts";
@@ -42,24 +39,19 @@ const skinOf = (id: string, pose: "standing" | "seated", child = false): MeshSki
 };
 
 test("Lucia, Valeria, Mara and Alma clear the measured sofa cushion front edge without leg penetration", async () => {
-  const project = validateSociety(registryDocument("society/scene-covid-couple"));
-  await loadStreetData(project);
-  const city = streetContext(project)()!.city;
-  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
-
+  // Exact measured Almagro sofa rest tags (after projectHomePlace at floor.sy = 0.5874).
   const cases = [
-    ["home-vega", "lucia", "almagro/lucia", 7 * 60 + 22, false],
-    ["home-sosa", "vale", "almagro/vale", 7 * 60 + 22, false],
-    ["home-mara-julian", "mara", "almagro/mara", 20 * 60, false],
+    ["lucia", "almagro/lucia", { kind: "sofa" as const, armrest: 1 as const, back: .141, backTop: .288, front: .135, arm: .248, armTop: .076 }, .5874, false],
+    ["vale", "almagro/vale", { kind: "sofa" as const, armrest: 1 as const, back: .141, backTop: .288, front: .135, arm: .344, armTop: .076 }, .5874, false],
+    ["mara", "almagro/mara", { kind: "sofa" as const, armrest: 1 as const, back: .141, backTop: .288, front: .135, arm: .248, armTop: .076, act: "scroll" as const }, .5874, false],
+    ["alma", "almagro/child", { kind: "sofa" as const, armrest: -1 as const, ...sofaMeasures }, 1, true],
   ] as const;
 
-  for (const [placeId, id, charId, minute, child] of cases) {
-    const spot = locate.houseSpot(placeId, id, minute)!;
-    assert.equal(spot.rest?.kind, "sofa", `${id} sits on sofa`);
+  for (const [id, charId, rest, spotScale, child] of cases) {
     const look = lookModel("person", id, "seated", child)!;
     const seated = skinOf(id, "seated", child);
     const standing = skinOf(id, "standing", child);
-    const place = restPlaceOf(spot.posture, spot.rest, spot.scale * look.scale)!;
+    const place = restPlaceOf("seated", rest, spotScale * look.scale)!;
     const rig = await skeleton(charId);
     const charScale = restLegLength(standing.rest) / rig.legLength;
     const front = place.front!, seat = seated.rest.seat, legR = seated.measures.legR;

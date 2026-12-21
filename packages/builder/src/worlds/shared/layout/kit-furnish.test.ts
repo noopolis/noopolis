@@ -3,7 +3,9 @@ import { test } from "vitest";
 import { citySolids, type CitySolids } from "./city-solids.ts";
 import { kitchen } from "./city-interiors.ts";
 import { APRON, FRONT } from "./footprint-cells.ts";
-import { fixtureFootprint, fixtureSheet, type FixtureName } from "./interior-kit.ts";
+import { fixtureFootprint, fixtureSheet, withStandIns, type FixtureName } from "./interior-kit.ts";
+import { kitchenRun, fridge } from "./kitchen-detail.ts";
+import { FLOOR } from "./furniture.ts";
 import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
 import { kitchenWork, runModules } from "./kit-furnish.ts";
 import { MODEL_PER_METRE } from "./vehicle-sizes.ts";
@@ -79,4 +81,22 @@ test("fixtures stand inside the room, clear of its door and of where people stan
         assert.ok(!(x > l + .02 && x < r - .02 && z > n + .02 && z < far - .02), `${what} clear of the place at ${x.toFixed(2)}, ${z.toFixed(2)}`);
     }
   }
+});
+
+test("procedural fallback kitchen counter and fridge match metric kit heights", () => {
+  const m = citySolids();
+  withStandIns(() => {
+    kitchenRun(m, { x: 0, back: -2, length: 2.4, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
+    fridge(m, -1.6, -2, .7, 1.7, .7);
+  });
+  const counterTops = m.faces
+    .filter((f) => f.points.every((p) => p[0]! > -1.25 && p[0]! < 1.25))
+    .flatMap((f) => f.points.map((p) => (p[1]! - FLOOR) / MODEL_PER_METRE));
+  assert.ok(counterTops.some((y) => y > .82 && y < .98), "fallback worktop near 0.90 m");
+  const fridgeMax = Math.max(
+    ...m.faces
+      .filter((f) => f.points.every((p) => p[0]! < -1.2))
+      .flatMap((f) => f.points.map((p) => (p[1]! - FLOOR) / MODEL_PER_METRE)),
+  );
+  assert.ok(fridgeMax >= 1.65 && fridgeMax <= 1.85, `fallback fridge height ${fridgeMax.toFixed(3)} m`);
 });
