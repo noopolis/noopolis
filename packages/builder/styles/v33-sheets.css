@@ -329,8 +329,8 @@ button.v33-spec-row:hover { background: var(--soft); }
 /* Following someone on a phone puts the camera shots in the bottom strip: the map credit keeps the strip's start, in
    two short lines, and the shots start after it, so it never covers a shot button. */
 @media (max-width: 600px) {
-  .shell[data-page="map"] .map-dock:has(.map-dock-shots) .v33-osm-credit { width: 112px; padding-inline: var(--space-2); text-align: center; }
-  .shell[data-page="map"] .map-dock:has(.map-dock-shots) .map-dock-shots { margin-inline-start: 112px; }
+  .shell[data-page="map"] .map-dock:has(.map-dock-shots) .v33-osm-credit { width: 116px; padding-inline: var(--space-1); text-align: center; box-sizing: border-box; }
+  .shell[data-page="map"] .map-dock:has(.map-dock-shots) .map-dock-shots { margin-inline-start: 116px; }
 }
 
 /* The day rail's home and workplace ends are links to those places. */

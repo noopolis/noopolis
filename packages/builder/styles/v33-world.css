@@ -481,5 +481,8 @@
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--w33-ink);
     font: var(--weight-book) var(--text-sm) / 1.3 var(--sans); text-decoration: underline; text-underline-offset: 2px;
   }
+  .shell[data-page="map"] .map-dock:has(.map-credit):has(.map-dock-shots:not([hidden])) .v33-osm-credit {
+    white-space: normal; line-height: var(--leading-tight); overflow-wrap: break-word;
+  }
   .shell[data-page="map"] .map-dock :is(.map-dock-camera, .view-layers, .map-credit) { display: none; }
 }
