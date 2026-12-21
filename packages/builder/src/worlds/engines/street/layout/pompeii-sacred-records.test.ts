@@ -40,13 +40,14 @@ test("every drawCultPedestal call and statue placement names records that exist"
   let calls = 0;
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))) {
     const text = readFileSync(`${dir}${file}`, "utf8");
-    for (const m of text.matchAll(/drawCultPedestal\([^;]*?\[([^\]]*)\]/g)) {
+    // A literal record list precedes facing. The optional final array holds bay numbers.
+    for (const m of text.matchAll(/drawCultPedestal\([^;]*?,\s*\[([^\]]*)\]\s*,/g)) {
       calls++;
       for (const id of (m[1] ?? "").split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean)) sacredRecord(id);
     }
     assert.equal(/drawCultPedestal\([^;]*?,\s*[0-9]\);/.test(text), false, `${file} still draws anonymous gold-box statues`);
   }
-  assert.ok(calls >= 7, `scanned ${calls} record-keyed calls`);
+  assert.ok(calls >= 8, `scanned ${calls} record-keyed calls`);
   for (const id of [...CAPITOLIUM_TRIAD, ...VIII725_RECORD_IDS]) sacredRecord(id);
   const all = [
     ...ISIS_PLACEMENTS,
