@@ -20,9 +20,13 @@ legal clearance.
   CC BY 2.5 AR.
 - Athens terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014
   and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
-  the European Union and ESA; all rights reserved.
-- Rome uses Regione Lazio CTRN DTM 2002-2003 (CC BY; portal record omits
-  version), Pleiades points (CC BY 3.0), Lanciani Forma Urbis Romae 1893-1901
+  the European Union and ESA; all rights reserved. The organisations in charge
+  of the Copernicus programme by law or by delegation do not incur any
+  liability for any use of the Copernicus WorldDEM-30.
+- Rome uses Regione Lazio Carta Tecnica Regionale Numerica (CTRN) 1:5.000
+  DTM passo 5mt 2002-2003 (CC BY 4.0,
+  `https://www.regione.lazio.it/cittadini/urbanistica/sistema-informativo-territoriale-regionale/consultazione-archivi`),
+  Pleiades points (CC BY 3.0), Lanciani Forma Urbis Romae 1893-1901
   (Public Domain; Edizioni Quasar scans), OpenStreetMap coordinates (ODbL 1.0),
   and SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti
   e Paesaggio di Roma (`https://www.archeositarproject.it/open-data/`,

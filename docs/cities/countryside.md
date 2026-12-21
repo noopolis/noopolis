@@ -31,7 +31,7 @@ tiles N37 E023 and N38 E023. The surface includes modern roofs. Apply a 3 by 3 o
 smoothing (sigma 0.8 pixels) and bilinear sampling. Subtract the [44 m datum](athens/topography.md).
 Sea shading uses the modern zero contour. FABDEM was excluded because it restricts commercial reuse.
 
-produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 
 The Ilissos follows © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 (ODbL), ways 144382015, 395596983, 395596982, 144382014, 891110496 and 174673970.
