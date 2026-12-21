@@ -128,12 +128,12 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
   for (const side of [-1, 1] as const) {
     boxAt(m, f, cu, base + 0.14, cv + side * (wid / 2 - 0.2), len, portH, 0.36, C.plaster);
     boxAt(m, f, cu, base + 0.14 + portH, cv + side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
-    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - portD + 0.2)), f.at(cu + len * 0.42, cv + side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "corinthian", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - portD + 0.2)), f.at(cu + len * 0.42, cv + side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "ionic", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
     boxAt(m, f, cu + end * (len / 2 - 0.2), base + 0.14, cv, 0.36, portH, wid, C.plaster);
     boxAt(m, f, cu + end * (len / 2 - portD / 2), base + 0.14 + portH, cv, portD, 0.22, wid, C.terracotta);
-    ancientColumnRow(m, f.at(cu + end * (len / 2 - portD + 0.2), cv - wid * 0.36), f.at(cu + end * (len / 2 - portD + 0.2), cv + wid * 0.36), 6, base + 0.14, portH, 0.14, "corinthian", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu + end * (len / 2 - portD + 0.2), cv - wid * 0.36), f.at(cu + end * (len / 2 - portD + 0.2), cv + wid * 0.36), 6, base + 0.14, portH, 0.14, "ionic", C.marble, C.marbleShade, f.yaw);
   }
   // Central peripteral Temple of Apollo on its high podium (south-facing steps, hexastyle Ionic colonnade, open cella doorway).
   const tLen = Math.min(len * 0.44, 9.6), tWid = Math.min(wid * 0.44, 6.4);

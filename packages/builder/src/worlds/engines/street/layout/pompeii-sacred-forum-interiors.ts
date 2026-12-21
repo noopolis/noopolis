@@ -148,7 +148,7 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   // [excavated] Perimeter peribolos colonnade (matching drawTempleOfApollo inside Fourth Style fresco walls).
   for (const side of [-1, 1] as const) {
     const colV = side * (widM / 2 - portD + 0.5);
-    f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "corinthian");
+    f.colRow(-lenM * 0.42, colV, lenM * 0.42, colV, 9, 0, 0.32, 3.1, "ionic");
     f.box(-south * lenM * 0.22, side * (widM / 2 - 1.1), 0, 4.2, 0.55, 0.48, MAT.travertine);
   }
   // [record-keyed] Six statues on the colonnade step, in pairs across the court (Mau 1899). Column numbers are inferred.
