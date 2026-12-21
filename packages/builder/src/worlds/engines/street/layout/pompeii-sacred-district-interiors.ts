@@ -1,9 +1,9 @@
 // True-scale AD 79 interiors for district sacred precincts: Temple of Venus (VIII.1.3),
 // Triangular Forum (VIII.7.30) and larger non-society map sanctuaries (e.g. Aedes Iovis VIII.7.25).
-import { inFootprint, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { ancientColumn } from "./ancient-orders.ts";
 import type { LandmarkPlan } from "./city-landmark-types.ts";
-import { landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { landmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
@@ -12,34 +12,12 @@ import {
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
 import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
+import { inscribedRect } from "./pompeii-work-leisure-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
   slot % 2 ? room("sacrarium", "Portico Shrine") : room("storage", "Aerarium");
-
-function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.35): { cu: number; cv: number; len: number; wid: number } {
-  const nu = 20, nv = 20;
-  const us = Array.from({ length: nu }, (_, i) => -f.halfU + ((i + 0.5) / nu) * (2 * f.halfU));
-  const vs = Array.from({ length: nv }, (_, i) => -f.halfV + ((i + 0.5) / nv) * (2 * f.halfV));
-  const ok = Array.from({ length: nv }, (_, iv) => us.map((u) => inFootprint(f.at(u, vs[iv]!), [ring])));
-  let bestArea = 0, best: [number, number, number, number] = [0, nu - 1, 0, nv - 1];
-  for (let r0 = 0; r0 < nv; r0++) {
-    const colOk = new Array<boolean>(nu).fill(true);
-    for (let r1 = r0; r1 < nv; r1++) {
-      let run = 0;
-      for (let c = 0; c < nu; c++) {
-        colOk[c] = colOk[c]! && ok[r1]![c]!;
-        run = colOk[c] ? run + 1 : 0;
-        const area = run * (r1 - r0 + 1);
-        if (area > bestArea) { bestArea = area; best = [c - run + 1, c, r0, r1]; }
-      }
-    }
-  }
-  const [c0, c1, r0, r1] = best;
-  const u0 = us[c0]! + margin, u1 = us[c1]! - margin, v0 = vs[r0]! + margin, v1 = vs[r1]! - margin;
-  return { cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, len: Math.max(2, u1 - u0), wid: Math.max(2, v1 - v0) };
-}
 
 /** Temple of Venus (VIII.1.3, P-LOD r8-i1-p3): terraced sanctuary above Porta Marina with 3-sided Corinthian peribolos. */
 export function venusPlan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan {
@@ -87,7 +65,13 @@ function venusFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorFi
   }
   const cella0 = stair + porch, cellaL = length - cella0 - 0.6, cellaW = width - 1.8;
   tf.box(cella0 + cellaL / 2, 0, pod, cellaL, cellaW, 0.08, MAT.marble);
-  for (const side of [-1, 1] as const) tf.box(cella0 + cellaL / 2, side * cellaW * 0.48, pod, cellaL, 0.45, 1.2, MAT.marbleShade);
+  const doorW = 3.2, pierW = Math.max(1.2, (cellaW - doorW) / 2);
+  for (const side of [-1, 1] as const) {
+    tf.box(cella0 + cellaL / 2, side * cellaW * 0.48, pod, cellaL, 0.45, 1.2, MAT.marbleShade);
+    tf.box(cella0, side * (doorW / 2 + pierW / 2), pod, 0.45, pierW, 1.2, MAT.marbleShade);
+    tf.box(cella0, side * (doorW / 2 + 0.18), pod, 0.54, 0.34, 1.35, MAT.marble);
+  }
+  tf.box(cella0, 0, pod, 0.64, doorW + 0.2, 0.12, MAT.marbleShade);
   tf.box(length - 0.5, 0, pod, 0.45, cellaW, 1.2, MAT.marbleShade);
   drawCultPedestal(tf, length - 2.6, 0, pod + 0.08, 1.9, 2.8, 1.25, ["venus-pompeiana-image"], "-u");
   drawBronzeBrazier(tf, cella0 + 2.2, 0, pod + 0.08);
@@ -232,6 +216,15 @@ export function sanctuaryVisitFixtures(frame: PlaceFrame, ids: readonly string[]
   f.box(podU, podV, podH, podL, podW, 0.08, MAT.marble);
   drawStairRun(f, podU - podL / 2 - 1.6, podU - podL / 2, podV, podW * 0.72, 0, podH, 5, MAT.marbleShade);
   f.colRow(podU - podL * 0.4, podV - podW * 0.38, podU - podL * 0.4, podV + podW * 0.38, 4, podH + 0.08, 0.24, 2.6, "corinthian");
+  // [excavated] Enclosed cella walls (side, rear and front doorway piers) housing the cult base on the rear podium.
+  const cellaL = podL * 0.62, cellaW = podW * 0.84, cellaC = podU + podL * 0.16;
+  const frontU = cellaC - cellaL * 0.48, doorW = Math.min(2.0, cellaW * 0.42), pierW = Math.max(0.45, (cellaW - doorW) / 2);
+  for (const side of [-1, 1] as const) {
+    f.box(cellaC, podV + side * cellaW * 0.47, podH + 0.08, cellaL, 0.32, 1.25, MAT.plaster);
+    f.box(frontU, podV + side * (doorW / 2 + pierW / 2), podH + 0.08, 0.32, pierW, 1.25, MAT.plaster);
+  }
+  f.box(cellaC + cellaL * 0.48, podV, podH + 0.08, 0.34, cellaW, 1.25, MAT.plaster);
+  f.box(frontU, podV, podH + 0.08, 0.46, doorW + 0.16, 0.08, MAT.marbleShade);
   drawCultPedestal(f, podU + podL * 0.22, podV, podH + 0.08, Math.min(1.3, podL * 0.26), Math.min(2.0, podW * 0.48), 0.95, ids, "-u");
   f.label("Sacrificial Altar", altarU, altarV, 1.5);
   f.label("Cella & Cult Base", podU + podL * 0.12, podV, podH + 2.0);

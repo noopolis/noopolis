@@ -305,7 +305,13 @@ function vespasianFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Flo
   }
   shrine.colRow(0.7, -tWid / 2 + 0.6, 0.7, tWid / 2 - 0.6, 4, pod, 0.3, 3.1, "corinthian");
   shrine.box(5.4, 0, pod, 5.2, tWid - 1.1, 0.08, MAT.marble);
-  for (const side of [-1, 1] as const) shrine.box(5.4, side * (tWid / 2 - 0.7), pod, 5.2, 0.38, 1.1, MAT.plaster);
+  const vDoorW = 1.9, vPierW = Math.max(0.7, (tWid - 1.1 - vDoorW) / 2);
+  for (const side of [-1, 1] as const) {
+    shrine.box(5.4, side * (tWid / 2 - 0.7), pod, 5.2, 0.38, 1.1, MAT.plaster);
+    shrine.box(2.8, side * (vDoorW / 2 + vPierW / 2), pod, 0.38, vPierW, 1.1, MAT.plaster);
+    shrine.box(2.8, side * (vDoorW / 2 + 0.14), pod, 0.46, 0.26, 1.22, MAT.marble);
+  }
+  shrine.box(2.8, 0, pod, 0.56, vDoorW + 0.2, 0.1, MAT.marbleShade);
   shrine.box(8.0, 0, pod, 0.38, tWid - 1.0, 1.1, MAT.plaster);
   drawCultPedestal(shrine, 6.8, 0, pod + 0.08, 1.35, 2.0, 1.05, ["genius-augusti-image"], "-u");
   // [excavated] Three rear priests' service rooms behind the temple (r7-i9-p2 spaces 3, 4, 5).
@@ -354,8 +360,8 @@ function publicLaresFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): F
   }
   // [excavated] Deep eastern semicircular cult apse (space-d, matches forumCourt) with twin framing Corinthian columns.
   for (const side of [-1, 1] as const) f.col(19.6, side * 2.72, 0, 0.38, 3.5, "corinthian");
-  f.box(22.8, 0, 0, 3.8, 5.4, 0.42, MAT.marble);
-  drawCultPedestal(f, 23.0, 0, 0.42, 1.8, 3.6, 1.05, ["lares-public-images", "lares-public-images", "lares-public-images"], "-u");
+  drawCurvedApse(f, 22.0, 0, 0, 3.1, 1.55, -Math.PI / 2, Math.PI / 2, 8, 0.42, MAT.ochre, MAT.marble, 0.42);
+  drawCultPedestal(f, 22.6, 0, 0.42, 1.8, 3.6, 1.05, ["lares-public-images", "lares-public-images", "lares-public-images"], "-u");
   drawBronzeBrazier(f, 19.6, 0, 0);
   f.label("Apse of the Public Lares", 22.8, 0, 2.6);
   f.label("Central Sanctuary Altar", 11.4, 0, 1.7);
