@@ -2,7 +2,7 @@
 // story hides its close control), so top-bar navigation and the inspector stay in sync with the world pane.
 import * as React from "react";
 
-const paneOf = (): HTMLElement | null => document.querySelector<HTMLElement>(".orbit-pane");
+const paneOf = (): HTMLElement | null => typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".orbit-pane");
 
 export interface OpenInteriorState {
   id: string;
