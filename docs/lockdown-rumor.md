@@ -96,6 +96,5 @@ node --conditions=noopolis-source packages/builder/scripts/rumor-shots.ts --orig
   --replay=.sim/lockdown-rumor/k1-group/seed-1/replay.json --out=<dir> --seconds=30 --fps=30
 ```
 
-Each session step is 5 seconds of scene time, so a clip of all three days steps the session about 52,000 times:
-about 16 minutes on the 4090. Run browser jobs there with `remote-run.sh`. It has no ffmpeg, so encode the frames
-locally.
+Each step covers five seconds of scene time. A three-day clip takes about 52,000 steps.
+Save the frames before you end a remote session. You can encode them locally with ffmpeg.

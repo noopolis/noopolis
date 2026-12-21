@@ -22,8 +22,8 @@ and show its message to the user.
 ## 2. Where to run
 
 - One home, a few residents, no model calls: run everything here, on this machine.
-- A batch of scenes, long recordings, or residents that think through a model: these belong on the 4090 or a Colab
-  GPU. Read `references/colab.md`, then ask the user before you start. It uses the network and Colab costs money.
+- For larger scenes, long recordings or local models, check the available memory first.
+  Read `references/colab.md` before using a remote machine. Ask before uploading data or spending money.
 
 ## 3. Write the design
 

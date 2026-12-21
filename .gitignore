@@ -9,6 +9,9 @@ dist/
 .astro/
 .claude/worktrees/
 WORKLOG.md
+/*_REVIEW.md
+__pycache__/
+*.py[cod]
 packages/builder/types/
 *.tsbuildinfo
 packages/builder/scripts/__snapshots__/failures/
