@@ -252,7 +252,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
       const tip = page.locator(".v33-whatif-tip");
       await tip.waitFor({ state: "visible" });
       assert.equal(await tip.getAttribute("data-past"), "false", "late in the day is ahead of the clock");
-      await tip.getByRole("button", { name: "Jump to here" }).waitFor();
+      await tip.getByRole("button", { name: "Jump the clock here" }).waitFor();
       assert.deepEqual(await seriousViolations(page), [], "What if passes axe");
       await page.mouse.move(track.x + track.width / 2, track.y - 300);
       await tip.waitFor({ state: "detached" });
@@ -279,7 +279,7 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
       await toggle.focus();
       for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
       assert.equal(await tip.getAttribute("data-past"), "false");
-      await tip.getByRole("button", { name: "Jump to here" }).click();
+      await tip.getByRole("button", { name: "Jump the clock here" }).click();
       await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) > n, tick, { timeout: 120_000 });
 
       // Open timeline from What if, and a plain click still opens the full timeline.
