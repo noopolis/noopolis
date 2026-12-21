@@ -5,6 +5,7 @@ import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders
 import { edgesOf, landmarkBaseY, landmarkFrame, prism, retainingPlinth, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
+import { drawPalaestraPlaneTrees, drawQuadriporticusGallery } from "./pompeii-palaestra-interiors.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -82,6 +83,7 @@ export function drawPalaestraGrande(m: CitySolids, map: CityMap, b: MapBuilding)
   const natWater: Point2[] = natOuter.map(([x, z]) => [natCx + (x - natCx) * 0.9, natCz + (z - natCz) * 0.9]);
   prism(m, natOuter, y, y + 0.16, C.marble, C.marbleShade);
   prism(m, natWater, y + 0.16, y + 0.2, C.marbleShade, C.water);
+  drawPalaestraPlaneTrees(m, outer, y);
   return y + h + 0.72;
 }
 
@@ -179,6 +181,7 @@ export function drawQuadriporticus(m: CitySolids, map: CityMap, b: MapBuilding):
     boxAt(m, f, cu + end * (len / 2 - wing / 2), y + h, cv, wing, 0.22, wid, C.terracotta);
     ancientColumnRow(m, f.at(cu + end * (len / 2 - wing - 0.16), cv - wid * 0.38), f.at(cu + end * (len / 2 - wing - 0.16), cv + wid * 0.38), 8, y, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
+  drawQuadriporticusGallery(m, map, b);
   return y + h + 0.35;
 }
 

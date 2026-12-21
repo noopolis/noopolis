@@ -4,8 +4,9 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { ancientPedimentRoof } from "./ancient-orders.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { ISIS_MAT, type IsisCtx } from "./pompeii-landmark-isis-parts.ts";
+import { ISIS_CELLA_BASE_M } from "./pompeii-landmark-isis-statues.ts";
 
-/** Raised Temple of Isis (space-2 Pronaos + space-3 Cella): podium, 7 marble steps, 6 Corinthian columns, twin niches, Isis statue, rear Bacchus niche. */
+/** Raised Temple of Isis (space-2 Pronaos + space-3 Cella): podium, 7 marble steps, 6 Corinthian columns, twin niches (empty), cella base with two lost images, rear Bacchus niche. */
 export function drawRaisedTemple(ctx: IsisCtx): void {
   const podH = 2.15;
   // 1. High white ashlar-scored stuccoed podium (u = -5.60..+1.55, v = -4.05..+4.05)
@@ -47,7 +48,7 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
     ctx.box(-1.35, podH, side * 3.96, 1.42, aedH, 0.24, ISIS_MAT.stuccoWhite);
     ctx.box(-1.35, podH, side * 3.06, 1.42, aedH, 0.24, ISIS_MAT.stuccoWhite);
     ctx.box(-1.35, podH, cv, 0.65, 0.68, 0.56, ISIS_MAT.marble);
-    ctx.lathe(-1.35, cv, [[0.14, podH + 0.68], [0.11, podH + 1.32], [0.08, podH + 1.52], [0.02, podH + 1.58]], 8, ISIS_MAT.gold);
+    // No statue is drawn in the winged niches: Mau 1899 found nothing in the two niches in front of the cella.
     if (!ctx.cutaway) {
       ctx.box(-1.35, podH + aedH, cv, 1.58, 0.16, 1.24, ISIS_MAT.marble);
       const aedRing: Point2[] = [ctx.pt2(-2.12, cv - 0.60), ctx.pt2(-0.58, cv - 0.60), ctx.pt2(-0.58, cv + 0.60), ctx.pt2(-2.12, cv + 0.60)];
@@ -61,32 +62,14 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
   const doorH = ctx.cutaway ? 1.10 : 2.95;
   for (const side of [-1, 1] as const) ctx.box(-2.72, podH + 0.04, side * 1.16, 0.88, doorH, 0.10, ISIS_MAT.timber);
 
-  // 6. Hollow rear cult statue plinth (2 arched vaults underneath) & marble/gold Cult Statue of Isis (MANN inv. 976)
+  // 6. Rear cella base, about six feet high (Mau 1899), carrying two tufa pedestals. The images are lost, none is drawn.
   const py = podH;
-  ctx.box(-4.52, py, -1.55, 1.28, 1.05, 0.56, ISIS_MAT.marble);
-  ctx.box(-4.52, py, 0, 1.28, 1.05, 0.44, ISIS_MAT.marble);
-  ctx.box(-4.52, py, 1.55, 1.28, 1.05, 0.56, ISIS_MAT.marble);
-  ctx.box(-4.52, py + 1.05, 0, 1.34, 0.28, 3.74, ISIS_MAT.marble);
-  ctx.box(-4.52, py + 1.33, 0, 1.40, 0.10, 3.82, ISIS_MAT.marbleShade);
-  // Sculpted Cult Statue of Isis (MANN inv. 976): draped marble chiton, connected raised right arm with bronze sistrum, solar-disk diadem
-  const sy = py + 1.43;
-  ctx.box(-4.48, sy, 0, 0.62, 0.16, 0.62, ISIS_MAT.marble);
-  ctx.lathe(-4.48, 0, [
-    [0.24, sy + 0.16], [0.22, sy + 0.64], [0.19, sy + 0.94], [0.23, sy + 1.18], [0.13, sy + 1.28], [0.09, sy + 1.36],
-    [0.125, sy + 1.48], [0.10, sy + 1.58], [0.02, sy + 1.63],
-  ], 12, ISIS_MAT.stuccoWhite);
-  // Draped Isis-knot collar band & gilded waist girdle flush against the draped marble mantle
-  ctx.lathe(-4.48, 0, [[0.236, sy + 1.04], [0.236, sy + 1.15]], 12, ISIS_MAT.gold);
-  // Connected right shoulder, upper arm, raised forearm & bronze sistrum rattle (MANN inv. 976 pose)
-  ctx.box(-4.42, sy + 1.06, 0.21, 0.13, 0.14, 0.18, ISIS_MAT.stuccoWhite);
-  ctx.box(-4.34, sy + 1.08, 0.28, 0.14, 0.24, 0.11, ISIS_MAT.stuccoWhite);
-  ctx.box(-4.32, sy + 1.30, 0.28, 0.05, 0.18, 0.05, ISIS_MAT.bronze);
-  ctx.box(-4.32, sy + 1.44, 0.28, 0.09, 0.14, 0.08, ISIS_MAT.gold);
-  // Left forearm holding gilded ankh beside hip
-  ctx.box(-4.38, sy + 0.86, -0.21, 0.12, 0.22, 0.11, ISIS_MAT.stuccoWhite);
-  ctx.box(-4.34, sy + 0.72, -0.22, 0.06, 0.16, 0.08, ISIS_MAT.gold);
-  // Slender gilded Isis lunar-disk & horns crown
-  ctx.lathe(-4.48, 0, [[0.06, sy + 1.62], [0.08, sy + 1.70], [0.05, sy + 1.76]], 8, ISIS_MAT.gold);
+  const baseH = ISIS_CELLA_BASE_M;
+  ctx.box(-4.52, py, -1.55, 1.28, baseH - 0.38, 0.56, ISIS_MAT.marble);
+  ctx.box(-4.52, py, 0, 1.28, baseH - 0.38, 0.44, ISIS_MAT.marble);
+  ctx.box(-4.52, py, 1.55, 1.28, baseH - 0.38, 0.56, ISIS_MAT.marble);
+  ctx.box(-4.52, py + baseH - 0.38, 0, 1.34, 0.28, 3.74, ISIS_MAT.marble);
+  ctx.box(-4.52, py + baseH - 0.10, 0, 1.40, 0.10, 3.82, ISIS_MAT.marbleShade);
 
   // 7. South side exterior priest stair (6 limestone steps climbing west-to-east to south cella doorway)
   for (let i = 0; i < 6; i++) {
@@ -100,7 +83,6 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
   const bh = ctx.cutaway ? 1.10 : 2.35;
   ctx.box(-5.68, podH, 0, 0.42, 0.55, 1.52, ISIS_MAT.marble);
   for (const side of [-1, 1] as const) ctx.box(-5.66, podH + 0.55, side * 0.66, 0.36, bh - 0.55, 0.24, ISIS_MAT.stuccoWhite);
-  ctx.lathe(-5.66, 0, [[0.14, podH + 0.55], [0.11, podH + 1.15], [0.08, podH + 1.35], [0.02, podH + 1.42]], 8, ISIS_MAT.gold);
   if (!ctx.cutaway) ctx.box(-5.66, podH + bh, 0, 0.54, 0.22, 1.78, ISIS_MAT.marble);
 
   // 9. Temple entablature, classical pediment & terracotta gable roof (exterior only)

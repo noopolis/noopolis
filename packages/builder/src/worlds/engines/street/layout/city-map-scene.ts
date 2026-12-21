@@ -63,8 +63,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       else top = Math.max(top, GROUND_Y + site.building.top);
       const house = map.city === "pompeii" ? pompeiiHouse(site.building) : undefined;
       const drewDia = diaFront && buildMesh && drawDiaStorefront(mesh, map, site.building, footprint?.levels, face.at, face.normal);
-      if (house && (!landmark || house.special === "faun")) interiors.set(place.id, site.building.index);
-      else if (buildMesh && map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }
+      if (house && (!landmark || house.special === "faun" || house.special === "placidus" || house.special === "modestus" || house.id === "r1-i6-p7")) {
+        interiors.set(place.id, site.building.index);
+      } else if (buildMesh && map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }
       else if (buildMesh && !landmark?.noDoor && !drewDia) drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else if (buildMesh) drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);

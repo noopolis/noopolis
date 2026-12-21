@@ -96,7 +96,7 @@ test("House of the Faun uses Roman room names with no duplicates and Basilica ha
   assert.ok(fixtureLabels.some((l) => l.includes("Fauces")), "SW fauces populated");
   assert.ok(fixtureLabels.some((l) => l.includes("Tetrastyle")), "second atrium populated");
 
-  // Basilica of Pompeii: 28 giant columns (12 N + 12 S + 2 E + 2 W) + 2 tribunal boxes = 30 boxes (180 faces).
+  // Basilica of Pompeii: open 5-space P-LOD plan with 28-column nave, aisles, raised tribunal and chalcidicum.
   const basBuilding = map.buildings.find((b) => b.name === "Basilica of Pompeii");
   assert.ok(basBuilding, "Basilica building found");
   const basBuilder = landmarkBuilders["pompeii/basilica"]!;
@@ -105,10 +105,15 @@ test("House of the Faun uses Roman room names with no duplicates and Basilica ha
     rings: basBuilding.rings, door: basBuilding.rings[0]![0]!, base: 0.34, eave: basPlan.eave,
     kind: "office", scale: RESIDENT_SCALE, floors: basPlan.floors, spare: basPlan.spare,
     storeys: basPlan.storeys, rows: 2, axis: basPlan.axis, hall: basPlan.hall, fixtures: basPlan.fixtures,
+    ...(basPlan.openFloors && { openFloors: basPlan.openFloors }),
+    ...(basPlan.fill !== undefined && { fill: basPlan.fill }),
   });
-  // Each box in citySolids emits 5 faces (top + 4 sides) -> 28 columns + 2 tribunal boxes = 30 * 5 = 150 faces.
-  const basFaces = basFp.frame.fixtures?.[0]?.faces.length ?? 0;
-  assert.equal(basFaces, 30 * 5, "Basilica draws 28 columns plus 2 tribunal plinths");
+  const basFix = basFp.frame.fixtures?.[0];
+  assert.ok((basFix?.faces.length ?? 0) >= 1000, "Basilica draws full 28-column nave, tribunal and chalcidicum");
+  const basLabels = (basFix?.labels ?? []).map((l) => l.name);
+  assert.ok(basLabels.includes("28-Column Open Nave"), "Basilica labels 28-column nave");
+  assert.ok(basLabels.includes("Judicial Tribunal (Suggestus)"), "Basilica labels western tribunal");
+  assert.ok(basLabels.includes("Chalcidicum Vestibule"), "Basilica labels eastern chalcidicum");
 });
 
 test("Pompeii horizon places pre-AD 79 Vesuvius, Sarno River and Bay of Naples at real distances and bearings", () => {
@@ -174,7 +179,8 @@ test("Triangular Forum leaves outdoor plaza unburied at terrain grade and bath d
       sameColor(f.paint.rgb, C.terracotta) && Math.max(...f.points.map((p) => p[1]!)) - Math.min(...f.points.map((p) => p[1]!)) > 0.3);
     const domeFaces = m.faces.filter((f) =>
       sameColor(f.paint.rgb, C.terracottaDark) && Math.max(...f.points.map((p) => p[1]!)) - Math.min(...f.points.map((p) => p[1]!)) > 0.15);
-    assert.ok(roofSlopes.length >= 2 && domeFaces.length >= 4, `${name} draws both gable roof and dome`);
+    // The Central Baths were a building site in AD 79 (Mau 1899 ch. XXIX), so only the finished baths need a roof and dome.
+    if (name !== "Central Baths") assert.ok(roofSlopes.length >= 2 && domeFaces.length >= 4, `${name} draws both gable roof and dome`);
     for (const df of domeFaces) {
       const dRing = df.points.map(([x, , z]): Point2 => [x!, z!]);
       const cx = dRing.reduce((s, p) => s + p[0], 0) / dRing.length;

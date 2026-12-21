@@ -8,6 +8,7 @@ import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { partsOutline } from "./city-map-parts-outline.ts";
 import { cityById } from "./city-registry.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
@@ -46,6 +47,12 @@ function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
     if (!feature || !landmark || names.has(feature.name)) continue;
     const b = map.buildingsNear(...feature.at).find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
     if (b) byIndex.set(b.index, landmark);
+  }
+  if (map.city === "pompeii") {
+    const watchAt = forumPoint(-31.4, -62.9);
+    const watch = map.buildings.find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(watchAt, b.rings));
+    const watchLm = landmarkBuilders["pompeii/forum-watch"];
+    if (watch && watchLm) byIndex.set(watch.index, watchLm);
   }
   unnamed.set(map, found = byIndex);
   return found;

@@ -92,13 +92,13 @@ export function placeIsisStreetPaintings(map: CityMap, isis: MapBuilding | undef
 export function placeIsisRoomPaintings(map: CityMap, isis: MapBuilding | undefined, quads: PaintingQuad[]): void {
   if (!isis) return;
   const baseY = landmarkBaseY(map, isis) + 0.08;
-  // Ekklesiasterion (space-6): West wall (stays tall in both cutaway angles) & North wall (capped <= 1.52 m for NW cutaway)
-  addIsisWall(quads, baseY, -19.15, -8.8, -19.15, 3.3, 1, 0, 0.25, 3.15,
+  // Ekklesiasterion (space-6): West & North walls capped <= 1.52 m so both stay strictly backed by cutaway perimeter masonry.
+  addIsisWall(quads, baseY, -19.15, -8.8, -19.15, 3.3, 1, 0, 0.14, 1.52,
     "r8-i7-p28/space-6/wall/west", "fourth-red-yellow", isis.index, "room", PaintingAtlasLayer.artworkIsisIoCanopus);
   addIsisWall(quads, baseY, -18.8, -9.30, -12.6, -9.30, 0, 1, 0.14, 1.52,
     "r8-i7-p28/space-6/wall/north", "fourth-yellow-white", isis.index, "room", PaintingAtlasLayer.artworkIsisIoCanopus);
-  // Sacrarium (space-5): West perimeter wall (MANN inv. 8927 Osiris-Serapis) & North wall (MANN inv. 8929 Navigium Isidis)
-  addIsisWall(quads, baseY, -19.15, 4.3, -19.15, 8.0, 1, 0, 0.25, 2.95,
+  // Sacrarium (space-5): West perimeter wall (MANN inv. 8927 Osiris-Serapis) & North wall (MANN inv. 8929 Navigium Isidis), both <= 1.52 m.
+  addIsisWall(quads, baseY, -19.15, 4.3, -19.15, 8.0, 1, 0, 0.14, 1.52,
     "r8-i7-p28/space-5/wall/west", "neutral-dado", isis.index, "room", PaintingAtlasLayer.artworkIsisOsiris);
   addIsisWall(quads, baseY, -18.8, 4.13, -12.6, 4.13, 0, 1, 0.08, 1.46,
     "r8-i7-p28/space-5/wall/north", "neutral-dado", isis.index, "room", PaintingAtlasLayer.artworkIsisNavigium);

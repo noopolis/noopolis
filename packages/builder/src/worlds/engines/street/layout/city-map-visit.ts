@@ -27,6 +27,7 @@ import { cityById } from "./city-registry.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
+import { pompeiiSacredTitle } from "./pompeii-sacred-titles.ts";
 
 const PREFIX = "map/", BASE = .34;
 
@@ -93,6 +94,8 @@ const isBuenosAires = (cityId: string): boolean => cityId === "buenos-aires" || 
 
 /** What a map building is called: its mapped name, else its local kind ("Canal house", "Casa chorizo", "Shop"). */
 export function mapBuildingTitle(map: CityMap, b: MapBuilding): string {
+  const disputed = pompeiiSacredTitle(map, b);
+  if (disputed) return disputed;
   if (b.name) return b.name;
   const area = ringArea(b.rings[0] ?? []);
   if (isRomanCity(map.city)) return romanBuildingTitle(map.city, b, area);
@@ -214,14 +217,17 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const roman = isRomanCity(map.city);
   const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
   const fallbackType = b.use === "house" ? typologyOf(city, b)?.id : undefined;
-  const romanPlan = !home && roman ? romanPlanOf(b, storeysOf(floor, eave), area) : undefined;
+  const romanPlan = !home && roman ? romanPlanOf(b, storeysOf(floor, eave), area, map) : undefined;
   const plan: Plan = home ?? romanPlan ?? planOf(b, storeysOf(floor, eave), area, map.city);
   const finish = romanPlan?.finish ?? homeFinish(home?.type ?? fallbackType ?? "");
+  const visitFixtures = home?.fixtures ?? romanPlan?.fixtures;
   const footprint = planFootprint({
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? romanPlan?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
-    ...(home?.fixtures && { fixtures: home.fixtures }), ...(home && { windows: windowColumns(map, b) }),
+    ...(romanPlan?.openFloors && { openFloors: romanPlan.openFloors }),
+    ...(romanPlan?.noStubs && { noStubs: true }),
+    ...(visitFixtures && { fixtures: visitFixtures }), ...(home && { windows: windowColumns(map, b) }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);

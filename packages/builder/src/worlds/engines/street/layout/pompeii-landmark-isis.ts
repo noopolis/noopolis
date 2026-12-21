@@ -11,6 +11,7 @@ import {
   emitPolyFace, lathe, type IsisCtx,
 } from "./pompeii-landmark-isis-parts.ts";
 import { ISIS_ROOMS, ISIS_YAW, isisOuterRing, isisPoint } from "./pompeii-landmark-isis-plan.ts";
+import { drawIsisStatues, type IsisStatueLabel } from "./pompeii-landmark-isis-statues.ts";
 import { drawSanctuaryRoomFittings, drawSanctuaryRoofs } from "./pompeii-landmark-isis-rooms.ts";
 import { drawCourtyardAltars, drawPurgatorium, drawRaisedTemple } from "./pompeii-landmark-isis-temple.ts";
 
@@ -66,7 +67,7 @@ function makeContext(m: CitySolids, cutaway: boolean, toPt2: (uM: number, vM: nu
   };
 }
 
-function drawSanctuary(ctx: IsisCtx): void {
+function drawSanctuary(ctx: IsisCtx): IsisStatueLabel[] {
   drawIsisFloorsAndThresholds(ctx);
   drawIsisWalls(ctx);
   drawStreetEntrance(ctx);
@@ -76,6 +77,7 @@ function drawSanctuary(ctx: IsisCtx): void {
   drawCourtyardAltars(ctx);
   drawSanctuaryRoomFittings(ctx);
   drawSanctuaryRoofs(ctx);
+  return drawIsisStatues(ctx);
 }
 
 /** Draws the full AD 79 exterior & open courtyard of the Temple of Isis (VIII.7.28) on Pompeii's DEM terrain. */
@@ -101,7 +103,11 @@ export function isisCutawayFixtures(frame: PlaceFrame): FloorFixtures[] {
   };
   // Floor sits at y = 0.14 scene units above floor.base (cleanly above default SLAB 0.065 and exterior cutaway sill 0.078).
   const ctx = makeContext(m, true, toLocal, 0.14, ISIS_YAW - frame.yaw);
-  drawSanctuary(ctx);
+  const statueLabels = drawSanctuary(ctx);
+  for (const s of statueLabels) {
+    const [lx, lz] = toLocal(s.uM, s.vM);
+    labels.push({ name: s.name, at: [lx, 0.14 + s.yM / M, lz] });
+  }
   for (const room of ISIS_ROOMS) {
     const [lx, lz] = toLocal(room.labelAt[0], room.labelAt[1]);
     const ly = 0.14 + ((room.floorYM ?? 0) + 1.45) / M;

@@ -4,6 +4,8 @@
 import { writeFile } from "node:fs/promises";
 import { cityProjection, CITY_UNIT, MAP_QUANTUM } from "@noopolis/model";
 import { ensureCCW, parsePbmpTtl, projectLonLatRing, simplifyRing, ringArea2, centroid, type P } from "./city-map-bake-pompeii-data.ts";
+import { relocateBlockedStreetDoors } from "./city-map-bake-pompeii-access.ts";
+import { spaceOnlyEntities } from "./city-map-bake-pompeii-parcels.ts";
 import { footprintOverlap, inFootprint, pointInRing, ringArea, type Point2 } from "../src/worlds/shared/layout/index.ts";
 import { courtOpening, romanHousePlan, type HousePlan, type HouseRoom } from "../src/worlds/engines/street/layout/ancient-house-plan.ts";
 import { inferRomanHouseRoles } from "../src/worlds/engines/street/layout/ancient-house-roles.ts";
@@ -12,9 +14,12 @@ import { cityMap, type MapBuilding } from "../src/worlds/engines/street/layout/c
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
 import { boxOf, nearestOnRing, projectOnSegment } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import {
-  encodeHouseKind, encodeHouseRole, POMPEII_ATTESTED_COURTS, POMPEII_BAKERIES, POMPEII_BARS,
+  encodeHouseKind, encodeHouseRole, POMPEII_ATTESTED_COURTS,
   POMPEII_EXPLICIT_DOORS, POMPEII_SPECIAL_USES, POMPEII_TETRASTYLE, POMPEII_UNROOFED,
 } from "../src/worlds/engines/street/layout/pompeii-house-plan.ts";
+import {
+  POMPEII_BAKERY_SPECS, POMPEII_HOSPITIUM_IDS, POMPEII_SPACE_ALIASES, POMPEII_THERMOPOLIA_SPECS,
+} from "../src/worlds/engines/street/layout/pompeii-food-trade-data.ts";
 
 const [properties, spaces] = process.argv.slice(2);
 if (!properties || !spaces) throw Error("Expected property.ttl and space.ttl");
@@ -44,25 +49,28 @@ function chooseFrontAngle(b: MapBuilding, rawRooms?: ReadonlyMap<string, P[]>): 
   const edges: PlotEdge[] = [];
   for (let i = 0; i < ring.length; i++) {
     const [x, z] = ring[i]!, [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
-    if (len < 0.55) continue;
+    if (len < 0.35) continue;
     const mid: P = [(x + u) / 2, (z + v) / 2];
     let nx = (v - z) / len, nz = -(u - x) / len;
     if (pointInRing([mid[0] + nx * 0.05, mid[1] + nz * 0.05], ring)) { nx = -nx; nz = -nz; }
-    const probe: P = [mid[0] + nx * 0.8, mid[1] + nz * 0.8];
-    const blocked = visibleBuildings.some(o => o !== b
-      && probe[0] >= o.box[0] && probe[0] <= o.box[1] && probe[1] >= o.box[2] && probe[1] <= o.box[3]
-      && inFootprint(probe, o.rings));
+    const hitsBuilding = (dist: number): boolean => {
+      const probe: P = [mid[0] + nx * dist, mid[1] + nz * dist];
+      return visibleBuildings.some(o => o !== b
+        && probe[0] >= o.box[0] && probe[0] <= o.box[1] && probe[1] >= o.box[2] && probe[1] <= o.box[3]
+        && inFootprint(probe, o.rings));
+    };
+    const blocked = hitsBuilding(0.35) || hitsBuilding(0.8);
     let bestCost = Infinity, bestKind = "pedestrian", bestDist = Infinity;
     for (const r of roads) {
       const { at, distance } = projectOnSegment(mid, r.a, r.b);
       const facing = ((at[0] - mid[0]) * (v - z) - (at[1] - mid[1]) * (u - x)) / len;
       const kp = r.kind === "main" ? 0 : r.kind === "street" ? 1.4 : 2.8;
-      const cost = distance + (distance - facing) * 2 + 0.75 / len + kp + (blocked ? 25 : 0);
+      const cost = distance + (distance - facing) * 2 + 0.75 / len + kp + (blocked ? 45 : 0);
       if (cost < bestCost) { bestCost = cost; bestKind = r.kind; bestDist = distance; }
     }
     edges.push({ a: [x, z], b: [u, v], mid, len, angle: Math.atan2(z - v, x - u) * 180 / Math.PI, cost: bestCost, kind: bestKind, dist: bestDist, out: [nx, nz], blocked });
   }
-  const fallback = edges.slice().sort((a, b) => a.cost - b.cost)[0];
+  const fallback = edges.slice().sort((a, b) => Number(a.blocked) - Number(b.blocked) || a.cost - b.cost)[0];
   if (!rawRooms || rawRooms.size === 0 || !edges.length) return { deg: fallback?.angle ?? 0, entryId: undefined };
 
   const roomList = [...rawRooms.entries()].map(([id, pts]) => {
@@ -137,11 +145,14 @@ function simplifySpaceRing(ring: readonly P[], tolerance: number): P[] {
 }
 
 const byProperty = new Map<string, Map<string, P[]>>();
-for (const s of await parsePbmpTtl(spaces)) {
-  const [id, label] = s.id.split("-space-");
-  if (!id || !label) continue;
-  // The stair room is numbered with .18, but stands in the adjoining entrance parcel .20.
-  const owner = id === "r7-i12-p18" && label === "g" ? "r7-i12-p20" : id;
+const spaceEntities = await parsePbmpTtl(spaces);
+for (const s of spaceEntities) {
+  const [id, rawLabel] = s.id.split("-space-");
+  if (!id || !rawLabel || /via-|vicolo-/i.test(rawLabel)) continue;
+  // The Lupanar stair room is numbered with .18 but stands in .20; multi-door food-trade complexes merge verified aliases.
+  const alias = POMPEII_SPACE_ALIASES[id];
+  const owner = id === "r7-i12-p18" && rawLabel === "g" ? "r7-i12-p20" : (alias?.host ?? id);
+  const label = alias ? alias.prefix + rawLabel : rawLabel;
   const rooms = byProperty.get(owner) ?? new Map<string, P[]>();
   const ring = simplifySpaceRing(s.ring.map(([lon, lat]) => projection.project(lat, lon)), fixed[owner] ? 0.012 : 0.075);
   if (Math.abs(ringArea2(ring)) * CITY_UNIT ** 2 > 0.45) rooms.set(label, ring);
@@ -209,18 +220,23 @@ const rows: string[] = [];
 const seenKeys = new Set<string>();
 let count = 0, named = 0, excavatedDomus = 0, reconstructedLots = 0;
 
-for (const p of await parsePbmpTtl(properties)) {
+for (const p of [...await parsePbmpTtl(properties), ...spaceOnlyEntities(spaceEntities, projection, map.buildings)]) {
   const rawMap = byProperty.get(p.id) ?? new Map<string, P[]>();
-  // When a P-LOD property has multiple disconnected components (e.g. r6-i16-p15), pick the one containing its spaces.
+  // When a P-LOD property has multiple disconnected components (e.g. r6-i16-p15, r1-i9-p11), pick the one matching a settled plot and holding its spaces.
   let ring = simplifyRing(projectLonLatRing(p.ring, projection), 0.04);
-  if (p.components.length > 1 && rawMap.size > 0) {
-    let bestIn = -1, bestArea = -1;
+  if (p.components.length > 1) {
+    let bestScore = -1, bestIn = -1, bestArea = -1;
     for (const comp of p.components) {
       const cr = simplifyRing(projectLonLatRing(comp, projection), 0.04);
+      const cBox = boxOf(cr.map(q => q.map(t => Math.round(t * MAP_QUANTUM) / MAP_QUANTUM) as P));
+      const matched = (plots.get(cBox.join()) ?? matchSettledPlot(cr, cBox)) ? 1 : 0;
       let inside = 0;
       for (const pts of rawMap.values()) if (pointInRing(centroid(pts), cr)) inside++;
+      const score = matched && (rawMap.size === 0 || inside > 0) ? 2 : inside > 0 ? 1 : 0;
       const a = Math.abs(ringArea(cr));
-      if (inside > bestIn || (inside === bestIn && a > bestArea)) { bestIn = inside; bestArea = a; ring = cr; }
+      if (score > bestScore || (score === bestScore && (inside > bestIn || (inside === bestIn && a > bestArea)))) {
+        bestScore = score; bestIn = inside; bestArea = a; ring = cr;
+      }
     }
   }
   const rawBox = boxOf(ring.map(q => q.map(t => Math.round(t * MAP_QUANTUM) / MAP_QUANTUM) as P));
@@ -237,6 +253,7 @@ for (const p of await parsePbmpTtl(properties)) {
   for (const [label, points] of rawMap) {
     const [rx, rz] = centroid(points);
     if (rx < b.box[0] - 2 || rx > b.box[1] + 2 || rz < b.box[2] - 2 || rz > b.box[3] + 2) continue;
+    if (!inFootprint([rx, rz], b.rings) && nearestOnRing([rx, rz], b.rings[0]!).distance * CITY_UNIT > 1.2) continue;
     filtered.set(label, points);
   }
   // Reject mismatched split parcels whose rooms lie completely outside this building (e.g. r6-i16-p15 vs VI.17.15).
@@ -265,7 +282,10 @@ for (const p of await parsePbmpTtl(properties)) {
     count++;
   }
 
-  const isNonDomus = NON_DOMUS_NAME.test(b.name ?? "") || NON_DOMUS_NAME.test(p.title ?? "");
+  const barSpec = POMPEII_THERMOPOLIA_SPECS[p.id];
+  const bakerySpec = POMPEII_BAKERY_SPECS[p.id];
+  const isDomusHybrid = Boolean(barSpec?.domusHybrid || bakerySpec?.domusHybrid);
+  const isNonDomus = !isDomusHybrid && (NON_DOMUS_NAME.test(b.name ?? "") || NON_DOMUS_NAME.test(p.title ?? "") || POMPEII_HOSPITIUM_IDS.has(p.id));
   const hasRooms = inputRooms.length > 0;
   const smallCivic = b.use === "civic" && inputRooms.length < 5;
   const isDomus = isFaun || ((b.use === "house" || /Private Dwellings/i.test(p.desc)) && !isNonDomus);
@@ -275,44 +295,62 @@ for (const p of await parsePbmpTtl(properties)) {
 
   let baked: Record<string, unknown> = {};
   let effectiveDomus = isDomus;
+  let finalSpaces = spacesOut;
+  let finalRecon = reconstructed;
   if (hasRooms) {
     const plan = romanHousePlan({
       id: p.id, plot: plotLocal, rooms: inputRooms, shops: hasShops, shopOnly, domus: isDomus,
       ...(!POMPEII_SPECIAL_USES[p.id] && {
         inferRoles: (fittedPlot, fittedRooms) => inferRomanHouseRoles(fittedPlot, fittedRooms, {
-          domus: isDomus, shops: hasShops, shopOnly, isBakery: POMPEII_BAKERIES.has(p.id),
-          isBar: POMPEII_BARS.has(p.id), isNonDomus, ...(front.entryId && { entryId: front.entryId }),
+          domus: isDomus, shops: hasShops, shopOnly,
+          isBakery: Boolean(bakerySpec && !bakerySpec.domusHybrid),
+          isBar: Boolean(barSpec && !barSpec.domusHybrid),
+          isNonDomus, ...(front.entryId && { entryId: front.entryId }),
         }).planKind,
       }),
       ...(POMPEII_EXPLICIT_DOORS[p.id] && { doors: [...POMPEII_EXPLICIT_DOORS[p.id]!] }),
     });
-    baked = encodeBakedPlan(p.id, plan, spacesOut);
-    effectiveDomus = isDomus || plan.planKind === "atrium" || plan.planKind === "atrium-peristyle";
+    if (plan.source === "generated") {
+      finalSpaces = {};
+      finalRecon = isDomus;
+    } else {
+      if (bakerySpec?.domusHybrid && !plan.rooms.some((r) => r.use === "bakery")) {
+        const work = (bakerySpec.workRoom ? plan.rooms.find((r) => r.id === bakerySpec.workRoom) : undefined)
+          ?? plan.rooms
+            .filter((r) => r.use !== "atrium" && r.use !== "tablinum" && r.use !== "peristyle" && r.use !== "fauces")
+            .sort((a, c) => Math.abs(ringArea(c.ring)) - Math.abs(ringArea(a.ring)))[0];
+        if (work) work.use = "bakery";
+      }
+      if (!POMPEII_EXPLICIT_DOORS[p.id]) relocateBlockedStreetDoors(plan, b, cx, cz, cos, sin, visibleBuildings);
+      baked = encodeBakedPlan(p.id, plan, spacesOut);
+      effectiveDomus = isDomus || plan.planKind === "atrium" || plan.planKind === "atrium-peristyle";
+    }
   }
-  if (effectiveDomus && hasRooms) excavatedDomus++;
-  if (reconstructed) reconstructedLots++;
+  if (effectiveDomus && Object.keys(finalSpaces).length > 0) excavatedDomus++;
+  if (finalRecon) reconstructedLots++;
   if (p.title) named++;
   rows.push(JSON.stringify(key) + ":" + JSON.stringify({
     id: p.id, cx, cz, degrees: deg, shops: /shop/i.test(p.desc) || b.use === "works",
     ...(effectiveDomus && { domus: true }),
-    ...(reconstructed && { reconstructed: true }),
-    spaces: spacesOut,
+    ...(finalRecon && { reconstructed: true }),
+    spaces: finalSpaces,
     ...baked,
   }));
 }
 
-// Cover unexcavated/unsurveyed domestic house lots with calibrated reconstructed house plans sized to the lot.
+// Cover unexcavated/unsurveyed domestic house and shop infill lots with calibrated reconstructed plans sized to the lot.
 for (const b of map.buildings) {
-  if (b.hidden || b.outline || b.use !== "house" || mapLandmark(map, b)) continue;
+  if (b.hidden || b.outline || (b.use !== "house" && b.use !== "shop") || mapLandmark(map, b)) continue;
   const key = b.box.join();
   if (seenKeys.has(key)) continue;
   seenKeys.add(key);
   const [x, z] = b.centre;
   const id = "recon-" + b.index;
   const cx = +x.toFixed(3), cz = +z.toFixed(3), deg = +chooseFrontAngle(b).deg.toFixed(2);
+  const isHouse = b.use === "house";
   reconstructedLots++;
   rows.push(JSON.stringify(key) + ":" + JSON.stringify({
-    id, cx, cz, degrees: deg, shops: false, domus: true, reconstructed: true, spaces: {},
+    id, cx, cz, degrees: deg, shops: !isHouse, ...(isHouse && { domus: true }), reconstructed: true, spaces: {},
   }));
 }
 
