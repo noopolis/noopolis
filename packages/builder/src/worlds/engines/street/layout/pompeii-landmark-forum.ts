@@ -160,10 +160,10 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
   boxAt(m, f, frontWallU, base + 0.14 + podH + doorH, cv, wallT + 0.04, colH - doorH, doorW + 0.24, C.marble);
   boxAt(m, f, cellaC - southSign * cellaL * 0.24, base + 0.14 + podH + 0.04, cv, 1.6 / M, 1.15 / M, 2.2 / M, C.marble);
   for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(tCenterU - tLen * 0.44, cv + side * tWid * 0.44), f.at(tCenterU + tLen * 0.44, cv + side * tWid * 0.44), 8, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(tCenterU - tLen * 0.44, cv + side * tWid * 0.44), f.at(tCenterU + tLen * 0.44, cv + side * tWid * 0.44), 8, base + 0.14 + podH, colH, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(tCenterU + end * tLen * 0.44, cv - tWid * 0.44), f.at(tCenterU + end * tLen * 0.44, cv + tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(tCenterU + end * tLen * 0.44, cv - tWid * 0.44), f.at(tCenterU + end * tLen * 0.44, cv + tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
   const top = pedRoof(m, f, tCenterU, base + 0.14 + podH + colH, cv, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
   // Inscribed Luna marble sacrificial altar south of the stair foot and marble Ionic sundial column.
@@ -205,7 +205,7 @@ export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     boxAt(m, f, pu, base + 0.14, pv, depth + 0.12, h + 0.55, pw, C.marble);
     boxAt(m, f, pu, base + 0.69 + h, pv, depth + 0.12, 0.24, pw, C.terracotta);
   }
-  ancientColumnRow(m, f.at(westEdge - westSign * 0.12, cv - wid * 0.42), f.at(westEdge - westSign * 0.12, cv + wid * 0.42), 7, base + 0.14, h, 0.17, "corinthian", C.marble, C.marbleShade, f.yaw);
+  ancientColumnRow(m, f.at(westEdge - westSign * 0.12, cv - wid * 0.42), f.at(westEdge - westSign * 0.12, cv + wid * 0.42), 7, base + 0.14, h, 0.17, "doric", C.marble, C.marbleShade, f.yaw);
   boxAt(m, f, eastEdge + westSign * (wing / 2), base + 0.14, cv, wing, h + 0.35, wid, C.brick);
   boxAt(m, f, eastEdge + westSign * (wing + 0.35), base + 0.14, cv, 1.2, h + 0.2, wid * 0.34, C.marble);
   boxAt(m, f, eastEdge + westSign * (wing / 2), base + 0.49 + h, cv, wing, 0.22, wid, C.terracotta);

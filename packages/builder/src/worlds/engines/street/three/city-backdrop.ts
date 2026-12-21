@@ -27,6 +27,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
+import { landmarkColumnLevel } from "./city-landmark-columns.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -160,7 +161,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
-      ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors)] : []),
+      ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
     ],
   };

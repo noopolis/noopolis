@@ -16,6 +16,7 @@ import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
 import { framePen } from "./pompeii-sacred-pens.ts";
 import { drawPlacements } from "./pompeii-sacred-placement.ts";
 import { CAPITOLIUM_TRIAD, apolloCourtPlacements, capitoliumEquestrians, fortunaNichePlacement } from "./pompeii-sacred-sites.ts";
+import { drawStatue, facingToYaw, frameSink } from "./pompeii-statues.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
@@ -99,7 +100,10 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   f.box(rearWallU, 0, podM + 1.45, 0.48, cellaW, 1.95, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
-  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u");
+  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u", [1]);
+  drawStatue(frameSink(f), "capitolium-triad-jupiter", {
+    x: triadU, y: podM + 0.06 + 0.38 + 1.35, z: 0, yaw: facingToYaw(south > 0 ? "+u" : "-u"),
+  });
   drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
   drawPlacements(framePen(f), capitoliumEquestrians(lenM, widM, south, podM), (t, u, v, z) => f.label(t, u, v, z));
 
@@ -151,7 +155,7 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   drawPlacements(framePen(f), apolloCourtPlacements({ lenM, colAbsV: widM / 2 - portD + 0.5, south, east: lf.v[0] >= 0 ? 1 : -1 }), (t, u, v, z) => f.label(t, u, v, z));
   for (const end of [-1, 1] as const) {
     const colU = end * (lenM / 2 - portD + 0.5);
-    f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "corinthian");
+    f.colRow(colU, -widM * 0.36, colU, widM * 0.36, 6, 0, 0.32, 3.1, "ionic");
   }
   // [excavated] Central peripteral Temple of Apollo on high podium: hexastyle (6-column) Ionic front & rear, opus sectile cella.
   const tLen = Math.min(lenM * 0.42, 22.0), tWid = Math.min(widM * 0.44, 15.2);
@@ -161,11 +165,11 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   const stairFootU = tCenterU + south * (tLen * 0.5 + stairRun);
   drawStairRun(f, stairFootU, tCenterU + south * (tLen * 0.5), 0, tWid * 0.72, 0, podH, 8, MAT.marbleShade);
   for (const side of [-1, 1] as const) {
-    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 8, podH, 0.33, 3.3, "ionic");
+    f.colRow(tCenterU - tLen * 0.44, side * tWid * 0.44, tCenterU + tLen * 0.44, side * tWid * 0.44, 8, podH, 0.33, 3.3, "corinthian");
   }
   for (const end of [-1, 1] as const) {
     // Hexastyle (6 columns across front and rear) leaving a clear axial opening onto the cella doorway (Mau ch. X).
-    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 6, podH, 0.33, 3.3, "ionic");
+    f.colRow(tCenterU + end * tLen * 0.44, -tWid * 0.44, tCenterU + end * tLen * 0.44, tWid * 0.44, 6, podH, 0.33, 3.3, "corinthian");
   }
   const cellaC = tCenterU - south * tLen * 0.09, cellaL = tLen * 0.52, cellaW = tWid * 0.58;
   // [excavated] Polychrome opus sectile lozenge floor strictly inside the cella (temenos court around it is travertine).

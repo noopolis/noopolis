@@ -1,4 +1,5 @@
 // Every bespoke Pompeii AD 79 landmark builder, pairing real-dimension exteriors with interior room programs.
+import { withPompeiiColumnScopes } from "./pompeii-columns.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
 import { boxOf, type CityMap, type MapBuilding } from "./city-map-data.ts";
@@ -271,7 +272,7 @@ const THERMOPOLIUM_PLACIDUS: MapLandmark = {
 
 const CITY_GATE: MapLandmark = pompeiiGateLandmark;
 
-export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
+export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = withPompeiiColumnScopes({
   "pompeii/temple-of-jupiter": TEMPLE_OF_JUPITER,
   "pompeii/basilica": BASILICA,
   "pompeii/temple-of-apollo": TEMPLE_OF_APOLLO,
@@ -342,4 +343,4 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/thermopolium-placidus": THERMOPOLIUM_PLACIDUS,
   "pompeii/city-gate": CITY_GATE,
   ...pompeiiDistrictLandmarks,
-};
+});

@@ -1,7 +1,10 @@
 import { illuminated, ringArea, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
-import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
+import { houseFinishes } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
+import { houseColumnOrder } from "./pompeii-house-column.ts";
+import { floorMaterial, houseFloors } from "./pompeii-floors.ts";
+import { drawStatueModel, solidsSink, statueModels } from "./pompeii-statues.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -21,7 +24,7 @@ import type { PompeiiHouse } from "./pompeii-house-plan.ts";
 import { drawPompeiiWorkAndBathFittings } from "./pompeii-work-house-fittings.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", bronze = "#5c6858", red = "#9e3824", marble = "#ece4d4";
+const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73", red = "#9e3824", marble = "#ece4d4";
 
 function poet(m: CitySolids, id: string, cutaway: boolean): void {
   for (const [room, x, z, w, d] of [["3", -.9, -3.69, 5.62, 8.29], ["8", -1.82, 3.04, 4.27, 3.45], ["15", 8.31, 10.69, 5.03, 5.11]] as const) {
@@ -63,14 +66,8 @@ function faunDetails(m: CitySolids, id: string, h: number, wallCap?: number): vo
   m.tag(id + "/27/faun-statue");
   const fx = -10.16, fz = -8.91;
   m.box(fx, -.18, fz, .76, .34, .76, marble);
-  m.box(fx, .16, fz, .54, .68, .54, ivory);
-  m.box(fx, .84, fz, .60, .08, .60, marble);
-  // Stylized bronze Dancing Faun silhouette (legs, torso, raised arms, head).
-  course(m, fx, .92, fz, .11, .09, .36, bronze, 10);
-  course(m, fx, 1.28, fz, .10, .12, .26, bronze, 10);
-  course(m, fx, 1.54, fz, .08, .08, .15, bronze, 10);
-  m.box(fx - .14, 1.48, fz, .06, .24, .06, bronze, .32);
-  m.box(fx + .14, 1.48, fz, .06, .24, .06, bronze, -.32);
+  // The bronze dancing satyr of the atrium on a moulded plinth (pompeii-statues.ts, record faun-dancing-satyr).
+  drawStatueModel(solidsSink(m), { ...statueModels["faun-dancing-satyr"]!, plinthM: .76 }, { x: fx, y: .16, z: fz, yaw: 0 });
   // Marble wellhead (puteal) on the south axis behind the main impluvium.
   course(m, fx, .01, -5.85, .36, .31, .68, marble, 14);
   m.oval(fx, .70, -5.85, .24, .24, "#382723", 12);
@@ -157,7 +154,7 @@ function foodTradeMaterials(plan: PompeiiHouse): Record<string, Material> {
     else if (hosp?.stableRooms?.includes(r.id) || stable) out[key] = "#958778";
     else if (r.use === "triclinium" && isFoodTrade) out[key] = "#ede0c9";
     else if (shopRoom || isFoodTrade) {
-      if (r.use !== "garden") out[key] = "#b58670";
+      if (r.use !== "garden") out[key] = shopRoom ? floorMaterial("earth") : "#b58670";
     }
   }
   return out;
@@ -249,8 +246,9 @@ export function pompeiiHouseMesh(
     ...(plan.special === "lupanar" && { lintel: 2.12 }),
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
     ...(pavedCourts && { pavedCourts }),
+    columnOrder: (room) => houseColumnOrder(plan.special, room.id.split("/").pop() ?? "", room.use, !!room.tetrastyle),
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
-    materials: { ...foodTradeMaterials(plan), ...(plan.special === "poet" && poetFloors), ...materials },
+    materials: { ...houseFloors(plan), ...foodTradeMaterials(plan), ...materials },
   }, detail);
   const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus";
   if (detail && (plan.special === "poet" || plan.special === "faun" || plan.special === "ceii" || serviceSpecial)) {

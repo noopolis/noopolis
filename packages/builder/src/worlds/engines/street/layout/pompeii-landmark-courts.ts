@@ -7,6 +7,8 @@ import { edgesOf, landmarkBaseY, prism, retainingPlinth, ridgeRoof } from "./cit
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { forumMetres, forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
+import { withColumnStyle } from "./ancient-column-style.ts";
+import { forumColonnadeStyle } from "./pompeii-columns.ts";
 import { mercuryArch, sidePortico, southPortico } from "./pompeii-landmark-square.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look } from "./skin-pompeii-landmarks.ts";
 
@@ -21,7 +23,7 @@ export function municipalHall(m: CitySolids, map: CityMap, b: MapBuilding) {
   const ring = b.rings[0]!, y = foundation(m, map, b);
   const [u] = forumMetres(...b.centre);
   const middle = b.name === "Curia of Pompeii";
-  if (middle) withBuildingFinishes(m, map.city, "VII.8.1", () => southPortico(m, map));
+  if (middle) withBuildingFinishes(m, map.city, "VII.8.1", () => withColumnStyle(forumColonnadeStyle, () => southPortico(m, map)));
   const front = middle ? 77.55 : 78.45, h = middle ? 8.75 : 8;
   const { box } = ancientFrame(m, forumPoint(u, front), y, forumYaw);
   prism(m, ring, y, y + .58, C.pompeianRed);
@@ -40,7 +42,7 @@ export function municipalHall(m: CitySolids, map: CityMap, b: MapBuilding) {
 
 export function holitorium(m: CitySolids, map: CityMap, b: MapBuilding) {
   const y = foundation(m, map, b);
-  withBuildingFinishes(m, map.city, "VII.8.1", () => sidePortico(m, map, true));
+  withBuildingFinishes(m, map.city, "VII.8.1", () => withColumnStyle(forumColonnadeStyle, () => sidePortico(m, map, true)));
   const { box } = ancientFrame(m, forumPoint(-30.8, -42.7), y, forumYaw);
   box(-4.4, 0, 0, .55, 34, 6.1, C.brick);
   for (const sign of [-1, 1]) {
@@ -94,7 +96,7 @@ export function forumCourt(m: CitySolids, map: CityMap, b: MapBuilding) {
     y, height / M, lares ? .18 : .16, "corinthian", C.marble, lares ? C.marble : C.marbleShade, forumYaw);
   f.box(0, 0, height, .86, span + .65, .57, C.marble);
   if (comitium) {
-    withBuildingFinishes(m, map.city, "VII.8.1", () => sidePortico(m, map, false));
+    withBuildingFinishes(m, map.city, "VII.8.1", () => withColumnStyle(forumColonnadeStyle, () => sidePortico(m, map, false)));
     for (let i = 0; i < 3; i++) f.box(11, 6.8 + i * .55, 0, 15, .55, (i + 1) * .28, C.tuff);
   } else if (lares) {
     f.box(22.8, 0, 0, 3.8, 5.2, .38, C.marble);

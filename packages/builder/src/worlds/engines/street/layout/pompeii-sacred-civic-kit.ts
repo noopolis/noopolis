@@ -240,6 +240,7 @@ export function drawSacrificialAltar(f: MetreFrame, uM: number, vM: number, zM: 
   f.oval(uM, vM, zM + 1.33 * s, 0.26 * s, 0.26 * s, MAT.bronze, 8);
 }
 
+
 /** [excavated] Semicircular curved masonry apse wall (and optional curved floor dais) centered at (uC, vC). */
 export function drawCurvedApse(
   f: MetreFrame, uC: number, vC: number, zM: number, rM: number, hM: number,

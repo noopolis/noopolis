@@ -1,5 +1,6 @@
 // True-scale AD 79 interiors for the Basilica of Pompeii (VIII.1.1), Building of Eumachia (VII.9.1)
 // and Macellum (VII.9.7-8), aligned to their P-LOD plans, Forum exteriors and painted portico walls.
+import { drawStatueModel, frameSink, statueModels } from "./pompeii-statues.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import type { LandmarkPlan } from "./city-landmark-types.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
@@ -89,7 +90,7 @@ function basilicaFixturesV2(frame: PlaceFrame, map: CityMap, b: MapBuilding): Fl
   // [excavated] Bronze equestrian statue pedestal on axis before the western tribunal.
   const eqU = tribU + 6.0;
   f.box(eqU, vMid, 0.04, 2.4, 1.6, 1.25, MAT.marble);
-  f.box(eqU, vMid, 1.29, 1.6, 0.72, 1.35, MAT.bronze);
+  drawStatueModel(frameSink(f), { ...statueModels["basilica-equestrian"]!, plinthM: 0 }, { x: eqU, y: 1.29, z: vMid, yaw: Math.PI });
   drawBronzeBrazier(f, tribU + 3.8, vMid - 2.4, 0.04);
   drawBronzeBrazier(f, tribU + 3.8, vMid + 2.4, 0.04);
 
@@ -129,12 +130,12 @@ function eumachiaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floo
   const uMin = uSpan[0], uMax = uSpan[1], vMid = (vSpan[0] + vSpan[1]) / 2;
   const widM = vSpan[1] - vSpan[0], wingM = Math.min(6.4, widM * 0.175);
 
-  // [excavated] Space-1: western marble-paved Chalcidicum porch facing the Forum with 7 Corinthian columns & facade niches (spaces 2-8).
+  // [excavated] Space-1: western marble-paved Chalcidicum porch facing the Forum with 7 Doric columns (the lower order, Mau ch. XV) & facade niches (spaces 2-8).
   const chalU = uMin + wingM * 0.55;
   const chalV = f.spanV(chalU, 0.8) ?? [vSpan[0] + 0.4, vSpan[1] - 0.4];
   const chalW = chalV[1] - chalV[0], chalVC = (chalV[0] + chalV[1]) / 2;
   f.box(chalU, chalVC, 0.02, wingM * 1.05, chalW, 0.08, MAT.marble);
-  f.colRow(uMin + 0.7, chalVC - chalW * 0.42, uMin + 0.7, chalVC + chalW * 0.42, 7, 0.1, 0.36, 3.4, "corinthian");
+  f.colRow(uMin + 0.7, chalVC - chalW * 0.42, uMin + 0.7, chalVC + chalW * 0.42, 7, 0.1, 0.36, 3.4, "doric");
   for (const nv of [-chalW * 0.34, -chalW * 0.17, chalW * 0.17, chalW * 0.34]) {
     f.box(uMin + wingM - 0.4, chalVC + nv, 0.1, 1.1, 1.4, 1.05, MAT.marbleShade);
   }
@@ -181,7 +182,7 @@ function eumachiaFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floo
   // [excavated] Rear Eumachia statue niche (spaces 13-14) in the eastern cryptoporticus arm (CIL X 810-811).
   const nicheU = uMax - 1.9;
   f.box(nicheU, vMid, 0.04, 1.7, 2.8, 0.92, MAT.marble);
-  f.box(nicheU, vMid, 0.96, 0.52, 0.56, 1.35, MAT.marbleShade);
+  drawStatueModel(frameSink(f), { ...statueModels["eumachia-honorific"]!, plinthM: .35 }, { x: nicheU, y: 0.96, z: vMid, yaw: Math.PI });
   for (const side of [-1, 1] as const) {
     f.box(divU + (nicheU - divU) * 0.52, vMid + side * (courtW * 0.34), 0.02, 1.1, 2.2, 0.78, MAT.wood);
   }

@@ -2,6 +2,8 @@ import type { MapBox as Rect } from "./city-map-buildings.ts";
 import { citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bridgeRoofHoles, drawHouseRoof, drawHouseRoofDetail, type RoofCourt } from "./ancient-house-roof.ts";
+import { houseColumn } from "./pompeii-house-column.ts";
+import type { AncientOrder } from "./ancient-orders.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
 import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
@@ -19,6 +21,8 @@ export interface HouseFinish {
   // Optional cutaway ceiling cap (metres): caps interior walls/columns cleanly and omits overhead roof beams.
   wallCap?: number;
   pavedCourts?: ReadonlySet<string>;
+  // The order each court's columns wear (default Doric), by room.
+  columnOrder?: (room: HouseRoom) => AncientOrder;
   customRoom?: (m: CitySolids, room: HouseRoom, detail: boolean) => boolean;
 }
 
@@ -95,23 +99,7 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
   });
 }
 
-function drawColumn(m: CitySolids, u: number, t: number, topY: number, rich: boolean, redDado: boolean): void {
-  const shaftTop = Math.max(1.45, topY - 0.49);
-  m.box(u, 0, t, .48, .23, .48, stone);
-  if (rich || redDado) {
-    // Non-overlapping stacked 16-sided courses prevent sleeve-vs-shaft z-fighting on painted columns.
-    const dadoTop = Math.min(1.3, shaftTop - 0.14);
-    course(m, u, .23, t, .228, .2, .11, stone, 16);
-    if (dadoTop > 0.36) course(m, u, .34, t, .192, .178, dadoTop - 0.34, red, 16);
-    if (shaftTop - 0.14 > dadoTop) course(m, u, dadoTop, t, .178, .15, shaftTop - 0.14 - dadoTop, ivory, 16);
-    course(m, u, shaftTop - 0.14, t, .15, .23, .14, stone, 16);
-  } else {
-    course(m, u, .23, t, .195, .152, shaftTop - 0.23, ivory, 12);
-  }
-  m.box(u, shaftTop, t, .46, .26, .46, ivory);
-}
-
-function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, tetrastyle: boolean, wallCap?: number): void {
+function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, tetrastyle: boolean, order: AncientOrder, wallCap?: number): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
   const colTop = wallCap !== undefined ? Math.min(h, wallCap) : h;
   // Recessed marble catch basin: floor at -0.18 m, turquoise water at -0.04 m, curb rising to +0.13 m.
@@ -140,7 +128,7 @@ function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean
   }
   if (tetrastyle) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      drawColumn(m, x + sx * (w / 2 + .16), z + sz * (d / 2 + .16), colTop, false, false);
+      houseColumn(m, x + sx * (w / 2 + .16), z + sz * (d / 2 + .16), colTop, order, false);
     }
   }
   if (rich) {
@@ -153,7 +141,7 @@ function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean
   }
 }
 
-function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, wallCap?: number): void {
+function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, order: AncientOrder, wallCap?: number): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
   const colTop = wallCap !== undefined ? Math.min(h, wallCap) : h;
   m.box(x, .018, z, w, .045, d, "#65733e");
@@ -173,7 +161,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
     const u = x + w * sign / 2;
     for (let i = 0; i <= nZ; i++) {
       const t = a + d * i / nZ;
-      drawColumn(m, u, t, colTop, rich, rich || (w >= 8 && d >= 8));
+      houseColumn(m, u, t, colTop, order, rich || (w >= 8 && d >= 8));
     }
   }
   if (!smallPoet) {
@@ -181,7 +169,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
       const v = z + d * sign / 2;
       for (let i = 1; i < nX; i++) {
         const u = l + w * i / nX;
-        drawColumn(m, u, v, colTop, rich, rich || (w >= 8 && d >= 8));
+        houseColumn(m, u, v, colTop, order, rich || (w >= 8 && d >= 8));
       }
     }
   }
@@ -363,9 +351,9 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     }
     for (const { r, opening, kind } of courts) {
       m.tag(plan.id + "/" + r.id + "/court");
-      if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.wallCap);
+      if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.columnOrder?.(r) ?? "tuscan", finish.wallCap);
       else if (finish.pavedCourts?.has(r.id)) continue;
-      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap);
+      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.columnOrder?.(r) ?? "doric", finish.wallCap);
       else walledGarden(m, opening);
     }
   }
