@@ -1,5 +1,6 @@
 import { skins, blueprints } from "../core/index.ts";
 import { choosePlace, openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
+import { startWorld, waitForNewSimulation } from "../../../scripts/new-simulation-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { readFile } from "node:fs/promises";
@@ -15,12 +16,8 @@ import { drawnMetropolisScene as metropolisScene } from "../engines/street/index
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 async function startScene(page: import("playwright-core").Page, choice: string, rename?: string): Promise<void> {
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.locator("#blank-project.v34-stage-root").waitFor();
-  await page.getByRole("radio", { name: choice, exact: true }).click();
-  if (!rename) { await page.locator(".v34-start-cta").click(); return; }
-  await page.getByRole("button", { name: "Options", exact: true }).click();
-  await page.locator('#v34-options-popover input[name="name"]').fill(rename);
-  await page.locator("#v34-options-popover [data-start-scene-popover]").click();
+  await waitForNewSimulation(page);
+  await startWorld(page, choice, rename ? { rename } : {});
 }
 
 test("looks preview and save independently of the Metropolis layout", options, async t => {

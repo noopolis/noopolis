@@ -11,6 +11,9 @@ import { registryDocument } from "../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../scripts/workspace-driver.ts";
+import {
+  assertCompactCovers, openRowOptions, openWorldRow, startWorld, waitForNewSimulation, worldRowTrigger,
+} from "../../scripts/new-simulation-driver.ts";
 
 const SIZES = [["desktop", 1440, 900], ["ipad", 1024, 768], ["phone", 390, 844]] as const;
 const THEMES = ["dark", "light"] as const;
@@ -91,27 +94,27 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
           await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
         }
 
-        // V34 Scene single-screen starter: opens directly on Amsterdam with filmstrip, Options popover, and one Start CTA.
+        // Scrolling New simulation: opens on Amsterdam with inline Options and one visible Start CTA.
         await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
-        await page.locator("#blank-project.v34-stage-root").waitFor();
+        const stage = await waitForNewSimulation(page);
         assert.equal(await page.locator(".v34-switcher").count(), 0, "no design-study switcher");
         assert.equal(await page.getByRole("button", { name: /Review setup/ }).count(), 0, "no review step");
-        await page.locator(".v34-start-cta").waitFor({ state: "visible" });
+        assert.equal(await stage.getByRole("button", { name: /^Start / }).filter({ visible: true }).count(), 1, "one visible Start CTA");
+        await assertCompactCovers(page);
         await fits("scene");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: scene passes axe`);
-        // Options popover exposes rename, residents toggle, filmstrip filter, Presets and Open folder.
-        await page.getByRole("button", { name: "Options", exact: true }).click();
-        const popover = page.locator("#v34-options-popover");
-        await popover.waitFor({ state: "visible" });
-        const name = popover.locator('input[name="name"]');
-        await name.fill("Test team");
-        assert.match(await page.locator(".v34-stage-title").innerText(), /Test team/);
-        for (const each of ["Presets", "Open folder"]) await popover.getByRole("button", { name: each, exact: true }).waitFor();
+        // Inline Options exposes rename, residents toggle, Presets and Open folder.
+        const panel = await openWorldRow(page, "Amsterdam");
+        await openRowOptions(panel);
+        await panel.getByRole("textbox", { name: "Simulation name" }).fill("Test team");
+        assert.match(await panel.getByRole("button", { name: /^Start / }).innerText(), /Test team/);
+        await stage.getByRole("button", { name: /^(Browse all presets|Presets)$/ }).first().waitFor({ state: "visible" });
+        await stage.getByRole("button", { name: "Open folder", exact: true }).first().waitFor({ state: "visible" });
         await fits("scene-options");
         if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: options passes axe`);
         await page.keyboard.press("Escape");
-        for (const kept of ["Empty town", "Metropolis", "Robot mind"]) assert.equal(await page.getByRole("radio", { name: kept, exact: true }).count(), 1, kept);
-        for (const gone of ["Hierarchy", "World Summit", "Office building"]) assert.equal(await page.getByRole("radio", { name: gone, exact: true }).count(), 0, gone);
+        for (const kept of ["Empty town", "Metropolis", "Robot mind"]) assert.equal(await worldRowTrigger(page, kept).count(), 1, kept);
+        for (const gone of ["Hierarchy", "World Summit", "Office building"]) assert.equal(await worldRowTrigger(page, gone).count(), 0, gone);
         assert.deepEqual(errors, [], `${theme} ${size}: no console or page errors`);
       } finally {
         await page.close();
@@ -119,15 +122,12 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     }
   });
 
-  test("Scene Start creates the renamed organization directly", { timeout: 120_000 }, async () => {
+  test("New simulation creates the renamed organization directly", { timeout: 120_000 }, async () => {
     const { page, errors } = await open("", 1440, 900, "dark", []);
     try {
       await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
-      await page.locator("#blank-project.v34-stage-root").waitFor();
-      await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
-      await page.getByRole("button", { name: "Options", exact: true }).click();
-      await page.locator('#v34-options-popover input[name="name"]').fill("Night desk");
-      await page.locator('#v34-options-popover [data-start-scene-popover]').click();
+      await waitForNewSimulation(page);
+      await startWorld(page, "Empty organization", { rename: "Night desk" });
       await page.waitForURL((url) => !!url.searchParams.get("project"));
       const active = await page.evaluate((key) => {
         const ws = JSON.parse(localStorage.getItem(key) ?? "{}") as { active?: string; societies?: { id: string; name: string; projectType?: string }[] };
