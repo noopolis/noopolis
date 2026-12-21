@@ -26,10 +26,14 @@ const MIME: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+interface RequestRule {
+  delayMs?: number;
+  fail?: boolean;
+}
+
 interface TestServer {
   origin: string;
-  setDelay(ms: number): void;
-  setFailSlides(ids: readonly string[]): void;
+  setRule(fn: (pathname: string) => RequestRule): void;
   close(): Promise<void>;
 }
 
@@ -37,22 +41,19 @@ function serveLandingSite(): Promise<TestServer> {
   if (!existsSync(path.join(websiteDist, "index.html"))) {
     throw Error(`Build the website first (missing ${websiteDist}/index.html)`);
   }
-  let delayMs = 0;
-  let failSlides = new Set<string>();
+  let ruleFn: (pathname: string) => RequestRule = () => ({});
   const server = createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://site").pathname);
     let file = path.join(websiteDist, pathname);
     if (!file.startsWith(websiteDist)) return void res.writeHead(403).end();
     if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
     if (!existsSync(file)) return void res.writeHead(404).end();
-    const isVideo = /\.(webm|mp4)$/.test(pathname);
-    const isMedia = /\.(webm|mp4|avif|webp)$/.test(pathname);
-    const base = path.basename(pathname).replace(/\.(webm|mp4|avif|webp)$/, "");
+    const rule = ruleFn(pathname);
 
     const send = (): void => {
-      if (isVideo && failSlides.has(base)) {
-        res.writeHead(500, { "content-type": "text/plain" });
-        res.end("simulated video error");
+      if (rule.fail) {
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("simulated failure");
         return;
       }
       const size = statSync(file).size;
@@ -76,7 +77,7 @@ function serveLandingSite(): Promise<TestServer> {
       res.writeHead(200, { "content-type": contentType, "accept-ranges": "bytes", "content-length": String(size) });
       createReadStream(file).pipe(res);
     };
-    if (delayMs > 0 && isMedia) setTimeout(send, delayMs);
+    if (rule.delayMs && rule.delayMs > 0) setTimeout(send, rule.delayMs);
     else send();
   });
   return new Promise((resolve, reject) => {
@@ -86,8 +87,7 @@ function serveLandingSite(): Promise<TestServer> {
       const port = typeof addr === "object" && addr ? addr.port : 0;
       resolve({
         origin: `http://127.0.0.1:${port}/`,
-        setDelay: (ms) => { delayMs = ms; },
-        setFailSlides: (ids) => { failSlides = new Set(ids); },
+        setRule: (fn) => { ruleFn = fn; },
         close: () => new Promise((done) => server.close(() => done())),
       });
     });
@@ -216,17 +216,17 @@ test(
       await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length === 0);
       assert.ok(maxBg < 0.15, `Rapid switching flashed dark stage background (${(maxBg * 100).toFixed(1)}%)`);
 
-      // 3. Slow network waits for incoming poster decode before starting dissolve (no black flash).
-      site.setDelay(700);
+      // 3. Slow network waits for incoming media before starting dissolve (no black flash).
+      site.setRule((p) => (/\.(webm|mp4|avif|webp)$/.test(p) ? { delayMs: 700 } : {}));
       await page.locator('[data-slide-select="8"]').click();
       const slowMidShot = await page.screenshot({ type: "png" });
       assert.ok(stageBackgroundRatio(slowMidShot) < 0.15, "Slow network exposed stage background before poster decoded");
       await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Classical Athens");
-      site.setDelay(0);
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length === 0);
+      site.setRule(() => ({}));
+      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
 
-      // 4. Failed video (HTTP 500) falls back cleanly to poster without errors or stuck video element.
-      site.setFailSlides(["florence-ponte-vecchio"]);
+      // 4. Failed video (HTTP 404) falls back cleanly to poster without errors or stuck video element.
+      site.setRule((p) => (p.includes("florence-ponte-vecchio") && /\.(webm|mp4)$/.test(p) ? { fail: true } : {}));
       await page.locator('[data-slide-select="7"]').click();
       await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Florence");
       await page.waitForFunction(() => document.querySelector('[data-slide-id="florence-ponte-vecchio"] video') === null);
@@ -235,17 +235,46 @@ test(
         return Boolean(img && img.complete && img.naturalWidth > 0);
       });
       assert.equal(fallbackPosterReady, true, "Failed video slide must keep its decoded poster visible");
-      site.setFailSlides([]);
+      site.setRule(() => ({}));
 
-      // 5. Wrap from last slide to first slide and pause/resume controls.
+      // 5. Missing poster AND video keeps prior scene/label visible and reverts selected dot.
+      site.setRule((p) => (p.includes("rome-forum") ? { fail: true } : {}));
+      await page.locator('[data-slide-select="5"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-slide-select][aria-selected="true"]')?.getAttribute("data-slide-select") === "7");
+      const keptPrior = await page.evaluate(() => ({
+        active: document.querySelector<HTMLElement>(".slide.is-active")?.dataset["slideId"],
+        city: document.querySelector('[data-scene-city]')?.textContent,
+      }));
+      assert.equal(keptPrior.active, "florence-ponte-vecchio");
+      assert.equal(keptPrior.city, "Florence");
+      site.setRule(() => ({}));
+
+      // 6. Wrap from last slide to first slide, reverse mid-dissolve with opaque coverage, and pause/resume.
       await page.locator('[data-slide-select="11"]').click();
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length === 0 && document.querySelector('[data-slide-id="berlin-alexanderplatz-crossing"]')?.classList.contains("is-active"));
+      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0 && document.querySelector('[data-slide-id="berlin-alexanderplatz-crossing"]')?.classList.contains("is-active"));
       await page.locator('[data-slide-select="0"]').click();
       await page.waitForFunction(() => document.querySelector('[data-slide-id="amsterdam-canals"]')?.classList.contains("is-active"));
       await page.locator('[data-slide-id="amsterdam-canals"] video.is-ready').waitFor({ state: "attached", timeout: 10_000 });
+      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
 
+      // Pause on Amsterdam, start fade to Paris, reverse back to Amsterdam mid-fade: zero background bleed.
       await page.locator("[data-slide-toggle]").click();
       await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".slide.is-active video")?.paused === true);
+      await page.locator('[data-slide-select="1"]').click();
+      await page.waitForFunction(() => {
+        const paris = document.querySelector<HTMLElement>('[data-slide-id="paris-eiffel"]');
+        return Boolean(paris && paris.classList.contains("is-active") && Number.parseFloat(getComputedStyle(paris).opacity) > 0.25);
+      });
+      await page.locator('[data-slide-select="0"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-slide-id="amsterdam-canals"]')?.classList.contains("is-active"));
+      const uncovered = await page.evaluate(() => {
+        const ops = Array.from(document.querySelectorAll<HTMLElement>(".slide"))
+          .map((el) => Number.parseFloat(getComputedStyle(el).opacity))
+          .filter((op) => op > 0);
+        return ops.reduce((rem, op) => rem * (1 - op), 1);
+      });
+      assert.ok(uncovered < 0.025, `Reversing mid-dissolve exposed ${(uncovered * 100).toFixed(1)}% stage background`);
+
       await page.locator("[data-slide-toggle]").click();
       await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".slide.is-active video")?.paused === false);
 

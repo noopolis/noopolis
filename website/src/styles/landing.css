@@ -69,6 +69,12 @@ body {
 
 .slide.is-under { opacity: 1; visibility: visible; transition: none; }
 .slide.is-entering { opacity: 0; visibility: visible; transition: none; }
+.slide.is-fading-out-prep { visibility: visible; transition: none; }
+.slide.is-fading-out {
+  opacity: 0;
+  visibility: visible;
+  transition: opacity var(--slide-dissolve, var(--dissolve)) cubic-bezier(0.45, 0, 0.55, 1);
+}
 .slide.is-active {
   opacity: 1;
   visibility: visible;
@@ -381,7 +387,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slide, .slide.is-active, .slide video, .scene-meta { transition: none !important; }
+  .slide, .slide.is-active, .slide.is-fading-out, .slide video, .scene-meta { transition: none !important; }
   .slide[data-kind="still"].is-active img { animation: none !important; transform: none !important; }
   .cta:hover { transform: none; }
 }

@@ -16,6 +16,7 @@ export interface SlideNode {
   dissolveMs: number;
   hasPoster: boolean;
   posterImg: HTMLImageElement | null;
+  posterFailed: boolean;
   video: HTMLVideoElement | null;
   videoFrameReady: boolean;
   videoFailed: boolean;
@@ -47,6 +48,7 @@ export function readSlides(stage: HTMLElement, baseDissolve: number): SlideNode[
       dissolveMs: parseDurationMs(el.dataset["dissolveMs"], baseDissolve),
       hasPoster: Boolean(existingImg),
       posterImg: existingImg,
+      posterFailed: false,
       video: null,
       videoFrameReady: false,
       videoFailed: false,
@@ -59,6 +61,23 @@ export function readSlides(stage: HTMLElement, baseDissolve: number): SlideNode[
 export function defaultDissolveMs(doc: Document): number {
   const value = getComputedStyle(doc.documentElement).getPropertyValue("--dissolve").trim();
   return parseDurationMs(value, DEFAULT_DISSOLVE_MS);
+}
+
+export function hasDecodedPoster(slide: SlideNode): boolean {
+  return Boolean(slide.posterImg && !slide.posterFailed && slide.posterImg.complete && slide.posterImg.naturalWidth > 0);
+}
+
+export function hasReadyVideo(slide: SlideNode): boolean {
+  return Boolean(slide.video && slide.videoFrameReady && !slide.videoFailed && slide.video.readyState >= 2);
+}
+
+export function hasDecodedVisual(slide: SlideNode): boolean {
+  return hasDecodedPoster(slide) || hasReadyVideo(slide);
+}
+
+export function isSlideUnavailable(slide: SlideNode, reducedMotion: boolean): boolean {
+  if (!slide.posterFailed) return false;
+  return reducedMotion || slide.kind !== "video" || slide.videoFailed;
 }
 
 export function createPoster(doc: Document, id: string, alt: string): { picture: HTMLPictureElement; img: HTMLImageElement } {
@@ -77,6 +96,7 @@ export function createPoster(doc: Document, id: string, alt: string): { picture:
 }
 
 export function ensurePoster(doc: Document, slide: SlideNode): HTMLImageElement | null {
+  if (slide.posterFailed) return null;
   if (slide.hasPoster) return slide.posterImg;
   const { picture, img } = createPoster(doc, slide.id, slide.alt);
   slide.el.prepend(picture);
@@ -85,28 +105,43 @@ export function ensurePoster(doc: Document, slide: SlideNode): HTMLImageElement 
   return img;
 }
 
-export function waitForPoster(doc: Document, slide: SlideNode): Promise<void> {
+export function waitForPoster(doc: Document, slide: SlideNode): Promise<boolean> {
+  if (slide.posterFailed) return Promise.resolve(false);
   const img = ensurePoster(doc, slide);
-  if (!img) return Promise.resolve();
-  const decodeImg = (): Promise<void> =>
-    typeof img.decode === "function" ? img.decode().catch(() => {}) : Promise.resolve();
-  if (img.complete && img.naturalWidth > 0) return decodeImg();
+  if (!img) return Promise.resolve(false);
+  const decodeImg = (): Promise<boolean> => {
+    if (img.naturalWidth <= 0) return Promise.resolve(false);
+    if (typeof img.decode !== "function") return Promise.resolve(true);
+    return img.decode().then(() => img.naturalWidth > 0, () => img.naturalWidth > 0);
+  };
+  if (img.complete) {
+    if (img.naturalWidth > 0) return decodeImg();
+    slide.posterFailed = true;
+    return Promise.resolve(false);
+  }
   return new Promise((resolve) => {
     let done = false;
-    const finish = (): void => {
+    const finish = (ok: boolean): void => {
       if (done) return;
       done = true;
       clearTimeout(timeout);
       img.removeEventListener("load", onLoad);
-      img.removeEventListener("error", finish);
-      resolve();
+      img.removeEventListener("error", onError);
+      resolve(ok);
     };
     const onLoad = (): void => {
-      void decodeImg().finally(finish);
+      void decodeImg().then((ok) => {
+        if (!ok) slide.posterFailed = true;
+        finish(ok);
+      });
     };
-    const timeout = setTimeout(finish, POSTER_TIMEOUT_MS);
+    const onError = (): void => {
+      slide.posterFailed = true;
+      finish(false);
+    };
+    const timeout = setTimeout(() => finish(hasDecodedPoster(slide)), POSTER_TIMEOUT_MS);
     img.addEventListener("load", onLoad, { once: true });
-    img.addEventListener("error", finish, { once: true });
+    img.addEventListener("error", onError, { once: true });
   });
 }
 
@@ -138,12 +173,14 @@ export interface VideoHooks {
   isDestroyed(): boolean;
   isVisible(slide: SlideNode): boolean;
   isReducedMotion(): boolean;
+  onFrameRevealed(slide: SlideNode): void;
   onEnded(slide: SlideNode): void;
 }
 
 export function revealVideoFrame(slide: SlideNode, video: HTMLVideoElement, hooks: VideoHooks): void {
   if (hooks.isDestroyed() || slide.video !== video || slide.videoFailed) return;
   if (video.readyState < 2 && video.videoWidth === 0) return;
+  const wasReady = slide.videoFrameReady;
   slide.videoFrameReady = true;
   if (!hooks.isVisible(slide) || hooks.isReducedMotion()) {
     video.classList.add("is-instant");
@@ -152,6 +189,7 @@ export function revealVideoFrame(slide: SlideNode, video: HTMLVideoElement, hook
   }
   video.classList.add("is-ready");
   settleWaiters(slide, true);
+  if (!wasReady) hooks.onFrameRevealed(slide);
 }
 
 export function armFrameReveal(slide: SlideNode, video: HTMLVideoElement, hooks: VideoHooks): void {
@@ -266,4 +304,30 @@ export function waitForVideoFrame(
     const timeout = setTimeout(() => finish(false), budgetMs);
     slide.frameWaiters.push(finish);
   });
+}
+
+/** Resolves true as soon as either a video frame is ready or the poster decodes (with a brief video grace window). */
+export async function prepareSlideVisual(
+  doc: Document,
+  slide: SlideNode,
+  shouldPrepareVideo: boolean,
+  videoBudgetMs: number,
+  paused: boolean,
+  hooks: VideoHooks,
+): Promise<boolean> {
+  if (hasReadyVideo(slide)) return true;
+  const posterPromise = waitForPoster(doc, slide);
+  if (!shouldPrepareVideo) return posterPromise;
+  const videoPromise = waitForVideoFrame(doc, slide, videoBudgetMs, paused, hooks);
+  const first = await Promise.race([
+    videoPromise.then((ok) => ({ kind: "video" as const, ok })),
+    posterPromise.then((ok) => ({ kind: "poster" as const, ok })),
+  ]);
+  if (first.kind === "video" && first.ok) return true;
+  if (first.kind === "poster" && first.ok) {
+    await videoPromise;
+    return hasDecodedVisual(slide);
+  }
+  const otherOk = first.kind === "video" ? await posterPromise : await videoPromise;
+  return otherOk || hasDecodedVisual(slide);
 }

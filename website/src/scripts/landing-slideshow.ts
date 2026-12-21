@@ -1,16 +1,17 @@
 // Lightweight slideshow controller for the Noopolis landing page.
 // First paint shows the AVIF/WebP poster with zero video requests. Video clips load only for the active
 // and next slides after initial paint, and never when prefers-reduced-motion is active.
+import { SlideLayerStack } from "./landing-layers.ts";
 import {
-  type SlideNode,
   type VideoHooks,
   defaultDissolveMs,
   ensurePoster,
   ensureVideo,
+  hasDecodedVisual,
+  isSlideUnavailable,
+  prepareSlideVisual,
   readSlides,
   releaseVideo,
-  waitForPoster,
-  waitForVideoFrame,
 } from "./landing-media.ts";
 
 export { parseDurationMs } from "./landing-media.ts";
@@ -43,6 +44,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
 
   const win = doc.defaultView ?? window;
   const motionQuery = win.matchMedia("(prefers-reduced-motion: reduce)");
+  const layers = new SlideLayerStack();
   let reducedMotion = motionQuery.matches;
   let active = 0;
   let targetIndex = 0;
@@ -50,32 +52,37 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   let videosStarted = false;
   let destroyed = false;
   let transitionToken = 0;
-  let topZ = 1;
-  const underStack: SlideNode[] = [];
 
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
   let holdStartedAt = 0;
   let holdDurationMs = slides[0]!.holdMs;
   let remainingHoldMs: number | null = null;
-  let settleTimer: ReturnType<typeof setTimeout> | null = null;
-  let settleCleanup: (() => void) | null = null;
   let initialDelayTimer: ReturnType<typeof setTimeout> | null = null;
   let cardTimer: ReturnType<typeof setTimeout> | null = null;
 
   slides[0]!.el.style.zIndex = "1";
 
-  function isVisibleInStack(slide: SlideNode): boolean {
-    return slide === slides[active] || underStack.includes(slide);
+  function nextViableIndex(from: number): number | null {
+    for (let step = 1; step < slides.length; step++) {
+      const idx = (from + step) % slides.length;
+      if (!isSlideUnavailable(slides[idx]!, reducedMotion)) return idx;
+    }
+    return null;
   }
 
   const videoHooks: VideoHooks = {
     isDestroyed: () => destroyed,
-    isVisible: isVisibleInStack,
+    isVisible: (slide) => layers.isVisible(slide, slides[active]!),
     isReducedMotion: () => reducedMotion,
+    onFrameRevealed: (slide) => {
+      if (destroyed || paused || reducedMotion || doc.hidden) return;
+      if (slides[active] === slide && targetIndex === active) scheduleNext(slide.holdMs);
+    },
     onEnded: (slide) => {
       if (destroyed || paused || reducedMotion || doc.hidden) return;
       if (slides[active] === slide && targetIndex === active) {
-        void goTo((active + 1) % slides.length, "auto");
+        const nextIdx = nextViableIndex(active);
+        if (nextIdx !== null) void goTo(nextIdx, "auto");
       }
     },
   };
@@ -134,9 +141,9 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   }
 
   function syncMediaWindow(): void {
-    const nextIndex = (active + 1) % slides.length;
+    const nextIndex = nextViableIndex(active);
     ensurePoster(doc, slides[active]!);
-    if (videosStarted) ensurePoster(doc, slides[nextIndex]!);
+    if (videosStarted && nextIndex !== null) ensurePoster(doc, slides[nextIndex]!);
     if (reducedMotion || !videosStarted) {
       for (const slide of slides) releaseVideo(slide);
       return;
@@ -145,9 +152,9 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
       const slide = slides[i]!;
       if (i === active) {
         ensureVideo(doc, slide, !paused, false, paused, videoHooks);
-      } else if (underStack.includes(slide)) {
+      } else if (layers.isOverlay(slide)) {
         continue;
-      } else if (i === nextIndex) {
+      } else if (i === nextIndex && !isSlideUnavailable(slide, reducedMotion)) {
         ensureVideo(doc, slide, false, true, paused, videoHooks);
       } else {
         releaseVideo(slide);
@@ -172,107 +179,43 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   function scheduleNext(customDelayMs?: number): void {
     clearHoldTimer();
     if (destroyed || paused || reducedMotion || doc.hidden) return;
+    if (nextViableIndex(active) === null) return;
     const delay = customDelayMs ?? remainingHoldMs ?? slides[active]!.holdMs;
     remainingHoldMs = null;
     holdDurationMs = delay;
     holdStartedAt = Date.now();
     holdTimer = setTimeout(() => {
       holdTimer = null;
-      void goTo((active + 1) % slides.length, "auto");
+      const candidate = nextViableIndex(active);
+      if (candidate !== null) void goTo(candidate, "auto");
     }, delay);
-  }
-
-  function cancelSettle(): void {
-    if (settleTimer !== null) {
-      clearTimeout(settleTimer);
-      settleTimer = null;
-    }
-    if (settleCleanup) {
-      settleCleanup();
-      settleCleanup = null;
-    }
-  }
-
-  function settleStack(topSlide: SlideNode): void {
-    cancelSettle();
-    for (const under of underStack) {
-      if (under === topSlide) continue;
-      under.el.classList.remove("is-under", "is-entering", "is-instant");
-      under.el.style.zIndex = "";
-      under.el.style.opacity = "";
-    }
-    underStack.length = 0;
-    topSlide.el.classList.remove("is-instant", "is-entering", "is-under");
-    topSlide.el.style.opacity = "";
-    topSlide.el.style.zIndex = "1";
-    topZ = 1;
-    syncMediaWindow();
   }
 
   function commitTransition(nextIndex: number, token: number): void {
     if (destroyed || token !== transitionToken || nextIndex === active) return;
     const prev = slides[active]!;
     const next = slides[nextIndex]!;
-    const duration = reducedMotion ? 0 : prev.dissolveMs;
-    cancelSettle();
-
-    // Freeze outgoing slide at its exact current opacity so rapid clicks never snap a partial fade to 1.
-    const prevOpacity = Number.parseFloat(getComputedStyle(prev.el).opacity);
-    prev.el.classList.remove("is-active", "is-entering", "is-instant");
-    if (underStack.length > 0 && Number.isFinite(prevOpacity) && prevOpacity <= 0.01) {
-      prev.el.classList.remove("is-under");
-      prev.el.style.zIndex = "";
-      prev.el.style.opacity = "";
-    } else {
-      if (!underStack.includes(prev)) underStack.push(prev);
-      prev.el.classList.add("is-under");
-      if (!prev.el.style.zIndex) prev.el.style.zIndex = String(topZ);
-      prev.el.style.opacity = Number.isFinite(prevOpacity) && prevOpacity < 0.999 ? String(prevOpacity) : "";
-    }
-
-    const nextUnderIdx = underStack.indexOf(next);
-    if (nextUnderIdx >= 0) underStack.splice(nextUnderIdx, 1);
-
-    topZ += 1;
-    next.el.style.opacity = "";
-    next.el.style.setProperty("--slide-dissolve", `${duration}ms`);
-    next.el.style.zIndex = String(topZ);
-
-    if (duration === 0) {
-      next.el.classList.remove("is-under", "is-entering");
-      next.el.classList.add("is-instant", "is-active");
-    } else {
-      next.el.classList.remove("is-under", "is-active", "is-instant");
-      next.el.classList.add("is-entering");
-      void next.el.offsetWidth;
-      next.el.classList.remove("is-entering");
-      next.el.classList.add("is-active");
-    }
-
     active = nextIndex;
     remainingHoldMs = null;
+    layers.transition(prev, next, reducedMotion, () => !destroyed && token === transitionToken, syncMediaWindow);
     updateMeta(active, true);
     syncMediaWindow();
-
-    if (duration === 0) {
-      settleStack(next);
-    } else {
-      const onEnd = (event: TransitionEvent): void => {
-        if (event.target === next.el && event.propertyName === "opacity" && token === transitionToken) {
-          settleStack(next);
-        }
-      };
-      next.el.addEventListener("transitionend", onEnd);
-      settleCleanup = () => next.el.removeEventListener("transitionend", onEnd);
-      settleTimer = setTimeout(() => {
-        if (token === transitionToken) settleStack(next);
-      }, duration + 80);
-    }
     scheduleNext();
   }
 
   async function goTo(nextIndex: number, trigger: "auto" | "manual" = "manual"): Promise<void> {
-    if (destroyed || !slides[nextIndex] || nextIndex === targetIndex) return;
+    if (destroyed || !slides[nextIndex]) return;
+    if (nextIndex === active) {
+      if (targetIndex !== active) {
+        targetIndex = active;
+        transitionToken += 1;
+        updateDots(active);
+        syncMediaWindow();
+        scheduleNext();
+      }
+      return;
+    }
+    if (nextIndex === targetIndex) return;
     if (trigger === "manual" && initialDelayTimer !== null) {
       clearTimeout(initialDelayTimer);
       initialDelayTimer = null;
@@ -284,15 +227,24 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     clearHoldTimer();
 
     const next = slides[nextIndex]!;
-    const posterReady = waitForPoster(doc, next);
     const shouldPrepareVideo = !reducedMotion && videosStarted && next.kind === "video" && !next.videoFailed && !paused;
     const videoBudget = trigger === "auto" ? AUTO_VIDEO_BUDGET_MS : MANUAL_VIDEO_BUDGET_MS;
-    const videoReady = shouldPrepareVideo ? waitForVideoFrame(doc, next, videoBudget, paused, videoHooks) : Promise.resolve(false);
+    const ok = await prepareSlideVisual(doc, next, shouldPrepareVideo, videoBudget, paused, videoHooks);
+    if (destroyed || token !== transitionToken) return;
 
-    await posterReady;
-    if (destroyed || token !== transitionToken) return;
-    if (shouldPrepareVideo) await videoReady;
-    if (destroyed || token !== transitionToken) return;
+    if (!ok && !hasDecodedVisual(next)) {
+      targetIndex = active;
+      updateDots(active);
+      if (trigger === "auto") {
+        const fallback = nextViableIndex(nextIndex);
+        if (fallback !== null && fallback !== active) {
+          void goTo(fallback, "auto");
+          return;
+        }
+      }
+      scheduleNext();
+      return;
+    }
     commitTransition(nextIndex, token);
   }
 
@@ -314,8 +266,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     updateToggleIcon();
     if (paused) {
       captureRemainingHold();
-      slides[active]?.video?.pause();
-      for (const under of underStack) under.video?.pause();
+      for (const s of slides) s.video?.pause();
     } else {
       if (!reducedMotion && !videosStarted) videosStarted = true;
       const activeSlide = slides[active]!;
@@ -323,7 +274,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
         try { activeSlide.video.currentTime = 0; } catch { /* ignore seek errors */ }
       }
       syncMediaWindow();
-      for (const under of underStack) void under.video?.play().catch(() => {});
+      for (const s of layers.overlaySlides()) void s.video?.play().catch(() => {});
       scheduleNext();
     }
   };
@@ -332,14 +283,13 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   const onVisibilityChange = (): void => {
     if (doc.hidden) {
       captureRemainingHold();
-      slides[active]?.video?.pause();
-      for (const under of underStack) under.video?.pause();
+      for (const s of slides) s.video?.pause();
     } else if (!paused && !reducedMotion) {
       if (!videosStarted && initialDelayTimer === null && doc.readyState === "complete") {
         startInitialVideos();
       } else {
         void slides[active]?.video?.play().catch(() => {});
-        for (const under of underStack) void under.video?.play().catch(() => {});
+        for (const s of layers.overlaySlides()) void s.video?.play().catch(() => {});
         if (videosStarted) scheduleNext();
       }
     }
@@ -351,7 +301,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     if (reducedMotion) {
       paused = true;
       clearHoldTimer();
-      settleStack(slides[active]!);
+      layers.settle(slides[active]!, syncMediaWindow);
     }
     updateToggleIcon();
     syncMediaWindow();
@@ -380,7 +330,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     destroy(): void {
       destroyed = true;
       clearHoldTimer();
-      cancelSettle();
+      layers.cancelSettle();
       if (initialDelayTimer !== null) clearTimeout(initialDelayTimer);
       if (cardTimer !== null) clearTimeout(cardTimer);
       for (const { dot, handler } of onDotClicks) dot.removeEventListener("click", handler);
