@@ -73,10 +73,12 @@ export function* furnishTransitInSteps<C extends TransitCity>(
     const lines = new Map<string, SessionTransitLineMeta>();
     const hubs = new Map<string, SessionTransitHubMeta>();
     const stopPoses = new Map<string, Map<string, Point3>>();
+    const obstacleStopPoses = new Map<string, Map<string, Point3>>();
     const edgeStops = new Map<string, Set<string>>();
     transit.lines = lines;
     transit.hubs = hubs;
     transit.stopPoses = stopPoses;
+    transit.obstacleStopPoses = obstacleStopPoses;
     transit.odometer = false;
     for (const hub of realNetwork.hubs) {
       hubs.set(hub.id, { name: hub.name, at: [hub.at[0], WALK_Y, hub.at[1]] });
@@ -91,6 +93,7 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       });
       const labels = new Map<string, string>();
       const poses = new Map<string, Point3>();
+      const obstaclePoses = new Map<string, Point3>();
       const placedLinePoses = placedReal?.stopPoses.get(serviceId);
       const needsViaduct = !line.underground && (line.mode === "train" || line.mode === "subway") && line.stops.some((s) => !placedLinePoses?.has(s.id));
       if (needsViaduct) yield;
@@ -105,23 +108,29 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
         if (stop.edge) edgeIds.add(stop.id);
-        const pose: Point3 = placedLinePoses?.get(stop.id) ?? (
+        const rawPose: Point3 = [stop.at[0], stopYAt(stop.at), stop.at[1]];
+        const placedPose = placedLinePoses?.get(stop.id);
+        const pose: Point3 = placedPose ?? (
           isSurfaceRail && !stop.edge
-            ? resolveRailPlatformPose(map, stop.at, stopYAt(stop.at), line.points)
-            : [stop.at[0], stopYAt(stop.at), stop.at[1]]
+            ? resolveRailPlatformPose(map, stop.at, rawPose[1], line.points)
+            : rawPose
         );
+        const obstaclePose: Point3 = placedPose ?? rawPose;
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
+        obstaclePoses.set(stop.id, obstaclePose);
         if (i > 0 && i < line.stops.length - 1) {
           const revId = `${stop.id}-r`;
           if (stop.edge) edgeIds.add(revId);
           labels.set(revId, stop.name);
           poses.set(revId, placedLinePoses?.get(revId) ?? pose);
+          obstaclePoses.set(revId, placedLinePoses?.get(revId) ?? obstaclePose);
         }
       }
       if (edgeIds.size) edgeStops.set(serviceId, edgeIds);
       names.set(serviceId, labels);
       stopPoses.set(serviceId, poses);
+      obstacleStopPoses.set(serviceId, obstaclePoses);
       // Heavy rail and ferry terminals have mapped platforms/quays rather than street shelters; keep their finder entry.
       const terminal = line.stops.find((s) => !s.edge) ?? line.stops[0];
       if (terminal && !line.underground && (!placedReal || (line.mode !== "bus" && line.mode !== "tram"))) {

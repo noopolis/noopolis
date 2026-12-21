@@ -32,6 +32,7 @@ export interface StopSceneLike {
   readonly transit?: {
     readonly stations?: ReadonlyMap<string, { readonly walk?: readonly number[] | undefined }>;
     readonly stopPoses?: ReadonlyMap<string, ReadonlyMap<string, readonly number[]>>;
+    readonly obstacleStopPoses?: ReadonlyMap<string, ReadonlyMap<string, readonly number[]>>;
   } | undefined;
 }
 
@@ -76,8 +77,9 @@ export function collectCityStopObstacles(city: StopSceneLike | undefined): CityS
   if (city.transit?.stations) {
     for (const st of city.transit.stations.values()) addWait(st.walk);
   }
-  if (city.transit?.stopPoses) {
-    for (const poses of city.transit.stopPoses.values()) {
+  const obstaclePoses = city.transit?.obstacleStopPoses ?? city.transit?.stopPoses;
+  if (obstaclePoses) {
+    for (const poses of obstaclePoses.values()) {
       for (const pose of poses.values()) addWait(pose);
     }
   }

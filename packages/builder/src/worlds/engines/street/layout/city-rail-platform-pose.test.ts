@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { cityMapFiles } from "#city-maps";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { amsterdamSociety, berlinSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { cityMapFor } from "./city-map-crop.ts";
+import { cityMapScene } from "./city-map-scene.ts";
 import { RAILWAY_PLATFORM_Y, VIADUCT_DECK_DROP, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
+import { collectCityStopObstacles } from "./city-stop-obstacles.ts";
+import { stopObstaclesHash } from "./city-traffic-codec.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 function pointInRing(pt: Point2, ring: readonly Point2[]): boolean {
@@ -117,6 +123,21 @@ test("Tokyo Yurakucho unmapped elevated stop stays on the viaduct deck clear of 
     assert.ok(
       Math.abs(pose[1] - (VIADUCT_TRACK_Y - VIADUCT_DECK_DROP)) <= 0.02,
       `${serviceId}/yurakucho feet y=${pose[1].toFixed(3)} must rest on viaduct deck ${(VIADUCT_TRACK_Y - VIADUCT_DECK_DROP).toFixed(3)}`,
+    );
+  }
+});
+
+test("display-only rail platform offsets preserve baked traffic.json stopHash across all five cities", () => {
+  for (const cityId of ["amsterdam", "berlin", "paris", "tokyo", "florence"] as const) {
+    const project = validateSociety(registryDocument(`society/${cityId}`));
+    const scene = cityMapScene(project);
+    const stops = collectCityStopObstacles(scene);
+    const baked = cityMapFiles(cityId)?.traffic;
+    assert.ok(baked, `${cityId} has baked traffic.json`);
+    assert.equal(
+      stopObstaclesHash(stops),
+      baked.stopHash,
+      `${cityId} stopObstaclesHash must match baked traffic.json stopHash`,
     );
   }
 });
