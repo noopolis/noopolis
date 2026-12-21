@@ -19,7 +19,7 @@ import {
   readyTick,
 } from "./landing-capture-page.ts";
 import { buildContactSheet, buildMotionStrip, type ContactQuintet } from "./landing-contact-sheet.ts";
-import * as mediaStage from "./landing-media-stage.ts";
+import { commitStagedMediaBatch, parseCaptureCliArgs, stageShotOutputDir } from "./landing-media-stage.ts";
 import {
   assertValidLandingShots,
   cameraPath,
@@ -78,25 +78,6 @@ interface StagedShotResult {
   readonly motionStrip?: readonly string[];
 }
 
-type BatchCommitFn = (
-  shots: readonly { readonly stagingDir: string; readonly shotId: string }[],
-  outDir: string,
-) => Promise<unknown>;
-
-async function commitBatch(
-  staged: readonly { readonly stagingDir: string; readonly shotId: string }[],
-  outDir: string,
-): Promise<void> {
-  if ("commitStagedMediaBatch" in mediaStage && typeof mediaStage.commitStagedMediaBatch === "function") {
-    const batchFn = mediaStage.commitStagedMediaBatch as BatchCommitFn;
-    await batchFn(staged, outDir);
-    return;
-  }
-  for (const item of staged) {
-    await mediaStage.commitStagedShotMedia(item.stagingDir, outDir, item.shotId);
-  }
-}
-
 async function verifyStagedShot(stagingDir: string, traceDir: string, shotId: string): Promise<void> {
   const { stdout, stderr } = await execFileAsync(process.execPath, [
     "--conditions=noopolis-source",
@@ -138,7 +119,8 @@ async function captureShot(
     const sample = cameraPath(shot.keyframes);
     const clocks = resolveLandingClocks(shot);
     let sampledTick = 0;
-    const traffic = shot.lockedCamera ? new TrafficCapture() : undefined;
+    const needsTrafficTrace = Boolean(shot.lockedCamera || shot.expectIntersectionTraffic || shot.expectTrainStation);
+    const traffic = needsTrafficTrace ? new TrafficCapture() : undefined;
     const waypoints: Record<string, unknown>[] = [];
 
     for (const i of frameIndices) {
@@ -192,7 +174,7 @@ async function captureShot(
       };
     }
 
-    const stagingDir = await mediaStage.stageShotOutputDir(opts.runDir, shot.id);
+    const stagingDir = await stageShotOutputDir(opts.runDir, shot.id);
     const posterSizes = await encodeStillAvifAndWebp(path.join(framesDir, "frame-0000.png"), stagingDir, shot.id);
     const videoSizes = await encodeFlyover(framesDir, stagingDir, shot);
     if (opts.check) await verifyStagedShot(stagingDir, opts.runDir, shot.id);
@@ -230,7 +212,7 @@ async function main(): Promise<void> {
   const rawArgv = process.argv.slice(2);
   const includeExamples = rawArgv.includes("--examples");
   const filteredArgv = rawArgv.filter((arg) => arg !== "--examples");
-  const cli = mediaStage.parseCaptureCliArgs(filteredArgv, {
+  const cli = parseCaptureCliArgs(filteredArgv, {
     outDir: defaultOutDir,
     scratchDir: defaultScratchDir,
     port: CAPTURE_PORT,
@@ -353,7 +335,7 @@ async function main(): Promise<void> {
     if (!item.stagingDir) throw Error(`Missing staging directory for ${item.shotId}`);
     return { stagingDir: item.stagingDir, shotId: item.shotId };
   });
-  await commitBatch(stagedBatch, cli.outDir);
+  await commitStagedMediaBatch(stagedBatch, cli.outDir);
 
   await mkdir(cli.scratchDir, { recursive: true });
   for (const item of completed) {
