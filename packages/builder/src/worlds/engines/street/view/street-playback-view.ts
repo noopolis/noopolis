@@ -17,7 +17,7 @@ import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, paintWithBodyBudget } from "../../../shared/three/index.ts";
+import { bodyCrowns, paintWithBodyBudget, streetPixelRatio } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -60,7 +60,6 @@ export interface StreetPlayback {
   moveCamera(): void;
   draw(
     view: SceneCamera,
-    pixelRatio: number,
     overlay: StreetCut | undefined,
     position: (reserved: Occupied[], vitalsOnly?: boolean) => void,
     detailFocus?: boolean,
@@ -122,13 +121,14 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let crowns: (id: string) => Point | undefined = () => undefined;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let entities: readonly (TrafficPose | TrafficInstance)[] = [];
-  let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
+  let camera: SceneCamera | undefined, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
   let cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement;
   const hoverAbort = new AbortController();
+  const pixelRatio = streetPixelRatio(queue, hoverAbort.signal);
   const bodyIdOf = (actor: StreetActor | null): string | null => {
     if (!actor || actor.service || actor.driver) return null;
     const body = actor.body;
@@ -246,6 +246,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx] : figures;
+    const ratio = pixelRatio();
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
@@ -303,11 +304,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),
     moveCamera: () => queue(true),
-    draw(view, pixelRatio, overlay, position, detailFocus, focus, ghostSpans, buildingSections) {
+    draw(view, overlay, position, detailFocus, focus, ghostSpans, buildingSections) {
       sections = buildingSections; lastFraming = performance.now();
       repaint.cancel();
       cameraDirty = false;
-      camera = view; ratio = pixelRatio; cut = overlay; labels = position; detail = detailFocus;
+      camera = view; cut = overlay; labels = position; detail = detailFocus;
       activeFocus = focus; activeGhostSpans = ghostSpans;
       paint(true);
       repaint.drawn();

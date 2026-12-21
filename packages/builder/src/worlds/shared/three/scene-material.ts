@@ -23,6 +23,7 @@ import { OpenWindowTexture } from "./open-window-texture.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
+import { anchorLod } from "./lod-mask.ts";
 import { qualityProfile } from "./quality.ts";
 import { cinematicLighting } from "../../core/index.ts";
 
@@ -297,7 +298,8 @@ export class SceneMaterials {
   split(source: RawShaderMaterial): RawShaderMaterial {
     return this.cached(source.uuid + "/split", () => {
       const material = source.clone();
-      material.uniforms = source.uniforms;
+      material.uniforms = { ...source.uniforms };
+      anchorLod(material);
       material.defines = { ...source.defines, INSTANCE_FADE: 1 };
       return material;
     });
@@ -310,6 +312,7 @@ export class SceneMaterials {
     return this.cached(source.uuid + "/" + share, () => {
       const material = source.clone();
       material.uniforms = { ...source.uniforms, lodFade: { value: share } };
+      anchorLod(material);
       return material;
     });
   }

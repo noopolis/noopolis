@@ -23,7 +23,7 @@ export interface QualityProfile {
 }
 
 export const qualityProfiles: Readonly<Record<QualityTier, QualityProfile>> = Object.freeze({
-  high: { tier: "high", maxPixelRatio: 2, antialias: true, weather: true, shadows: "full", detailedRobots: Infinity, minScale: 0.6 },
+  high: { tier: "high", maxPixelRatio: 2, antialias: true, weather: true, shadows: "full", detailedRobots: Infinity, minScale: 0.75 },
   medium: { tier: "medium", maxPixelRatio: 1.5, antialias: true, weather: true, shadows: "medium", detailedRobots: 64, minScale: 0.6 },
   low: { tier: "low", maxPixelRatio: 1, antialias: false, weather: false, shadows: "none", detailedRobots: 16, minScale: 0.5 },
 });

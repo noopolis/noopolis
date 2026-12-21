@@ -4,7 +4,7 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  pinnedQuality, qualityChoice, qualityProfiles, type QualityProfile, type QualityTier,
+  qualityChoice, qualityProfiles, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -46,15 +46,19 @@ export function qualityProfile(): QualityProfile {
 // Dynamic resolution: the share of the tier's pixel ratio drawn now. Only an automatic tier adjusts it, one step
 // at a time and with hysteresis, so the picture never flickers between sizes: a step down waits `hold` ms after
 // the last change, a step back up twice that, and only after two fast windows in a row.
-export interface ResolutionGovernor { note(now: number, gap?: number): number; readonly scale: number }
+export interface ResolutionGovernor { note(now: number, gap?: number): number; readonly scale: number; reset(): void }
 const budget = { slow: 1000 / 45, fast: 1000 / 57, samples: 45 };
-const steps = [1, 0.85, 0.72, 0.6, 0.5] as const;
+const steps = [1, 0.85, 0.75, 0.6, 0.5] as const;
 
 export function resolutionGovernor(minScale: () => number, hold = 4000): ResolutionGovernor {
   let step = 0, last = 0, changed = -Infinity, fastWindows = 0;
   const gaps: number[] = [];
   return {
     get scale() { return steps[step] ?? 1; },
+    reset() {
+      step = last = fastWindows = gaps.length = 0;
+      changed = -Infinity;
+    },
     note(now, gap = now - last) {
       if (now - last > 100) { gaps.length = 0; fastWindows = 0; }
       last = now;
@@ -78,7 +82,17 @@ export function resolutionGovernor(minScale: () => number, hold = 4000): Resolut
   };
 }
 
-const governor = resolutionGovernor(() => qualityProfile().minScale);
+function nativeRatio(profile: QualityProfile): number {
+  return Math.min(globalThis.devicePixelRatio || 1, profile.maxPixelRatio);
+}
+
+// Downsampling an already 1x canvas makes thin windows shimmer on every CSS-pixel pan.
+// Keep a full sample per CSS pixel unless the machine needs the low tier's escape hatch.
+function minimumScale(profile: QualityProfile): number {
+  return profile.tier === "low" ? profile.minScale : Math.max(profile.minScale, Math.min(1, 1 / nativeRatio(profile)));
+}
+
+const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
 let sampledFrame: number | undefined;
 
@@ -91,9 +105,30 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
 
 /** The pixel ratio to draw at: the device's, capped by the tier, times the dynamic resolution scale. */
 export function renderRatio(): number {
-  const device = globalThis.devicePixelRatio || 1;
-  return Math.max(0.5, Math.min(device, qualityProfile().maxPixelRatio) * resolutionScale());
+  const profile = qualityProfile();
+  return Math.max(0.5, nativeRatio(profile) * resolutionScale(profile));
 }
 
-/** The resolution scale now (1 at full resolution), for the pane's data attributes. */
-export const resolutionScale = (): number => (pinnedQuality() || qualityChoice() !== "auto" ? 1 : governor.scale);
+/** The effective scale includes the floor in case the window just changed screens. */
+export function resolutionScale(profile = qualityProfile()): number {
+  return qualityChoice() === "auto" ? Math.max(minimumScale(profile), governor.scale) : 1;
+}
+
+// A paused map has no future animation frames to drive recovery. Repaint it once at
+// rest. During continuous playback the ordinary fast windows decide when to step up.
+export function streetPixelRatio(repaint: () => void, signal: AbortSignal): () => number {
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener("abort", () => clearTimeout(idle), { once: true });
+  return () => {
+    const ratio = renderRatio();
+    if (idle !== undefined) clearTimeout(idle);
+    if (governor.scale < 1 && qualityChoice() === "auto" && !signal.aborted) {
+      idle = setTimeout(() => {
+        idle = undefined;
+        governor.reset();
+        repaint();
+      }, 320);
+    }
+    return ratio;
+  };
+}

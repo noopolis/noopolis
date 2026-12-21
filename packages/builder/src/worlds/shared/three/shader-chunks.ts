@@ -145,15 +145,16 @@ void sceneInk(vec3 color) {
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
-// A backdrop tile crossfading between levels of detail (map-tiles-fade.ts) keeps a share of each 4 by 4 pixel block:
-// lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
-export const lodFadeChunk = `uniform float lodFade;
+// The first s of each 4x4 block fade in, the last (1-s) fade out (map-tiles-fade.ts).
+export const lodFadeChunk = `uniform float lodFade; uniform vec2 lodOrigin;
 const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+float lodOrder(){
+  ivec2 p=(ivec2(gl_FragCoord.xy)-ivec2(lodOrigin))&3;
+  return (LOD_ORDER[p.y*4+p.x]+.5)/16.;
+}
 bool lodHidden(float share){
   if(share>=1.) return false;
-  ivec2 p=ivec2(gl_FragCoord.xy)&3;
-  float d=(LOD_ORDER[p.y*4+p.x]+.5)/16.;
-  return share>=0. ? d>=share : d<1.+share;
+  return share>=0. ? lodOrder()>=share : lodOrder()<1.+share;
 }
 bool lodHidden(){return lodHidden(lodFade);}`;
 

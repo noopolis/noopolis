@@ -91,6 +91,7 @@ function freshMesh(): Mesh {
 export class SunShadowPass {
   private readonly empty = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType);
   private readonly lightMatrix = new Matrix4();
+  private readonly candidate = new Matrix4();
   // Shared with all lit scene materials by reference.
   readonly uniforms = {
     treeClock: { value: 0 },
@@ -215,12 +216,14 @@ export class SunShadowPass {
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
     u.sunShadowParams.value[2] = !fastShadow && tier === "full" ? 1 : 0;
-    u.sunShadowParams.value[3] = bias;
     u.sunShadowMap.value = this.depthTexture!;
 
     const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;
     const fullKey = `${size}|${viewKey}|${casterSig}`;
     if (!hasInstanced && fullKey === this.lastKey) return;
+    // The projected depth and bias must belong to the texture we actually rendered.
+    this.lightMatrix.copy(this.candidate);
+    u.sunShadowParams.value[3] = bias;
     this.lastKey = hasInstanced ? "" : fullKey;
 
     for (let i = 0; i < casters.length; i++) {
@@ -360,7 +363,7 @@ export class SunShadowPass {
     const cz = (nearL + farL) * 0.5;
 
     const sx = 2 / span, sy = 2 / span, sz = -2 / depth;
-    this.lightMatrix.set(
+    this.candidate.set(
       rx * sx, ry * sx, rz * sx, -cx * sx,
       ux * sy, uy * sy, uz * sy, -cy * sy,
       Lx * sz, Ly * sz, Lz * sz, -cz * sz,

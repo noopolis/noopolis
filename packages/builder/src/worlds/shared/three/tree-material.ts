@@ -1,6 +1,7 @@
 // One city material for the baked trees and their cards. The depth pass uses the same moving
 // branches, leaf cutouts and complementary coverage, with the cards turned toward the sun.
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
+import { anchorLod } from "./lod-mask.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -99,9 +100,7 @@ ${lightChunk(true)}
 void main(){
   bool card=mask.x<0.;
   if(mask.w<1. && mask.w>0.){
-    ivec2 pixel=ivec2(gl_FragCoord.xy)&3;
-    float order=(LOD_ORDER[pixel.y*4+pixel.x]+.5)/16.;
-    if(card==(order<mask.w)) discard;
+    if(card==(lodOrder()<mask.w)) discard;
   }
   vec3 ink=paint;
   bool leaf=mask.x>.5;
@@ -156,8 +155,10 @@ export class TreeLayer extends TreeDraws {
       uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked },
     };
     this.colour = new RawShaderMaterial(common);
-    this.depth = new RawShaderMaterial({ ...common, defines: { TREE_DEPTH: 1 }, colorWrite: false,
+    this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
+    anchorLod(this.colour);
+    anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
   }
 
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[]): void {
