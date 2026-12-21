@@ -109,8 +109,8 @@ async function runAgent(o: Options, model: string | undefined, home: string, wor
     HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy,
     NO_PROXY: `127.0.0.1,localhost,${host}`, no_proxy: `127.0.0.1,localhost,${host}` };
   mkdirSync(path.join(home, "tmp"), { recursive: true });
-  const local = o.brain === "ollama" ? ["-c", `model_context_window=${o.context}`, "-c", 'model_provider="localgpu"', "-c", 'model_providers.localgpu.name="localgpu"',
-    "-c", `model_providers.localgpu.base_url=${JSON.stringify(o.ollama)}`, "-c", 'model_providers.localgpu.wire_api="responses"'] : [];
+  const local = o.brain === "ollama" ? ["-c", `model_context_window=${o.context}`, "-c", 'model_provider="local_ollama"', "-c", 'model_providers.local_ollama.name="local_ollama"',
+    "-c", `model_providers.local_ollama.base_url=${JSON.stringify(o.ollama)}`, "-c", 'model_providers.local_ollama.wire_api="responses"'] : [];
   const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-C", work, ...model ? ["-m", model] : [], ...local,
     "-c", 'approval_policy="never"', "-c", "check_for_update_on_startup=false", REQUEST];
   const start = Date.now(), events: Event[] = [];
