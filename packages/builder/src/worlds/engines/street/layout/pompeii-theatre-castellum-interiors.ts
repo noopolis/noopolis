@@ -8,11 +8,14 @@ import {
 import { edgesOf } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
+import { THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "./pompeii-theatre-frame.ts";
+import { drawTheatreBowl } from "./pompeii-theatre-ad79.ts";
+import { placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { createWorkBridge, type WorkBridge } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const coccio = "#b68570", wood = "#7b4c2d", timber = "#623b23";
-const bronze = "#ae722f", lead = "#6f6860", marbleDark = "#cfc4ae", lampGlow = illuminated("#ffbd61");
+const bronze = "#ae722f", lead = "#6f6860", lampGlow = illuminated("#ffbd61");
 
 interface StageFrame {
   readonly u: Point2;
@@ -103,13 +106,11 @@ function drawRadialCavea(
   }
 }
 
-/** AD 79 cutaway interior for Pompeii's Large Theatre (VIII.7.20), aligned strictly to drawLargeTheatre. */
+/** AD 79 cutaway interior for Pompeii's Large Theatre (VIII.7.20): the same bowl, passages and drum as the exterior. */
 export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: PlaceFrame) => FloorFixtures[] {
   const outer = b.rings[0] ?? [];
-  const sf = longestEdgeFrame(outer);
-  const orgU = -0.5, orgV = 7.6, segs = 18;
-  let rMax = 14;
-  for (let i = 0; i <= segs; i++) rMax = Math.min(rMax, rayMaxInRing(sf, outer, orgU, orgV, (i * Math.PI) / segs, 18));
+  const sf = longestEdgeFrame(outer), fr = theatreFrame(outer);
+  const orgU = THEATRE_ORG_U, orgV = THEATRE_ORG_V, rMax = fr.rMax;
 
   return (frame) => {
     const w = createWorkBridge(frame, map, b);
@@ -117,30 +118,9 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
     m.tag("large-theatre/interior");
     w.pave(m, outer, C.travertine, 0.02, 0.94);
 
-    // [excavated] Semicircular ima / media / summa cavea with praecinctiones & 6 radial scalaria staircases.
-    const maxH_M = 8.4;
-    const tiers: readonly (readonly [number, number, string])[] = [
-      [1.0, 1.0, C.travertine],
-      [0.86, 0.82, C.marble],
-      [0.72, 0.62, C.marbleShade],
-      [0.58, 0.42, C.marble],
-      [0.46, 0.24, C.travertine],
-      [0.35, 0.08, C.marble],
-    ];
-    drawRadialCavea(w, m, sf, orgU, orgV, rMax, maxH_M, segs, tiers, [3, 6, 9, 12, 15]);
-
-    // [excavated] Horseshoe marble orchestra & low marble balteus podium rim.
-    const [ox, oz] = sf.at(orgU, orgV);
-    w.oval(m, ox, oz, rMax * 0.35 * M, rMax * 0.31 * M, C.marble, 0.08, 18);
-    w.oval(m, ox, oz, rMax * 0.31 * M, rMax * 0.27 * M, marbleDark, 0.11, 18);
-
-    // [excavated] Flanking vaulted parodoi passages topped by magistrate tribunalia boxes with marble bisellia.
-    for (const side of [-1, 1] as const) {
-      const [tx, tz] = sf.at(orgU + side * (rMax * 0.44), orgV - 1.55);
-      w.box(m, tx, tz, 4.6, 2.35, 3.8, sf.yaw, C.travertine);
-      w.box(m, tx, tz, 4.2, 0.65, 3.4, sf.yaw, C.marble, 2.35);
-      w.box(m, tx, tz, 1.35, 0.55, 0.72, sf.yaw, C.marbleShade, 3.0);
-    }
+    // [excavated] ima / media / summa cavea with praecinctio, 6 stairs and 6 vomitoria, the crypta, both parodoi with
+    // their tribunalia, the drum and the mast sockets: one kit, shared with the exterior (pompeii-theatre-kit).
+    drawTheatreBowl({ m, fr, P: (su, sv, y) => w.pt(fr.at(su, sv), y * M) });
 
     // [excavated] Raised wooden pulpitum stage + brick hyposcaenium wall with alternating niches.
     const stageLenM = sf.len * 0.88 * M;
@@ -184,16 +164,23 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
     }
 
     const lbl = (name: string, su: number, sv: number, yM = 2.4) => ({ name, at: w.pt(sf.at(su, sv), yM) });
+    const notes = theatreNotes(), noteSpots = placeNotes(map, b, sf.at, notes.length);
     return [{
       faces: m.faces,
       labels: [
         lbl("Orchestra", orgU, orgV, 1.4),
-        lbl("Ima & Media Cavea", orgU, orgV + rMax * 0.56, 4.6),
-        lbl("Summa Cavea", orgU, orgV + rMax * 0.88, 7.6),
+        lbl("Ima & Media Cavea", orgU, orgV + rMax * 0.6, 7.6),
+        lbl("Summa Cavea", orgU, orgV + rMax * 0.87, 14.6),
+        lbl("Crypta (covered corridor, 6 vomitoria)", orgU, orgV + rMax * 0.84, 9.4),
+        lbl("Cavea counts: 4 ima ledges, 20 media rows, 4 summa rows (attested)", orgU, orgV + rMax * 0.5, 5.6),
+        lbl("Parodos (vaulted entry to orchestra)", orgU - rMax * 0.6, orgV - 0.7, 1.6),
+        lbl("Parodos (vaulted entry to orchestra)", orgU + rMax * 0.6, orgV - 0.7, 1.6),
+        lbl("Mast sockets (attested) / awning (reconstructed)", orgU, orgV + rMax * 0.9, 16.4),
         lbl("Pulpitum Stage", 0, 3.35, 2.4),
         lbl("Scaenae Frons", 0, 1.85, 4.6),
-        lbl("Tribunalia", orgU + rMax * 0.44, orgV - 1.55, 3.6),
+        lbl("Tribunalia", orgU + rMax * 0.44, orgV - 0.7, 4.6),
         lbl("Postscaenium", 0, 0.65, 1.8),
+        ...notes.map((note, i) => lbl(note, noteSpots[i]!.su, noteSpots[i]!.sv, noteSpots[i]!.y)),
       ],
     }];
   };
