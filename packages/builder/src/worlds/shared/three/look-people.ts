@@ -16,6 +16,7 @@ import { drawFarBeard, drawFarHair, drawFarHat, farBeard, farHair } from "./look
 import { drawApron, drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
 import { drawPutBy, drawTray } from "./look-person-tray.ts";
 import { dressPerson } from "./look-person-dress.ts";
+import { drawPersonPeriodBody, drawPersonPeriodHead, hasPersonPeriodHead } from "./look-person-period.ts";
 import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
@@ -133,6 +134,11 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
     if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
+    if (p.period) {
+      list.push(lookPart(`person/period-body/${body}/${p.period}/${pose}/${level}`, walk, (m) => drawPersonPeriodBody(m, f, p.period!, seated, near)));
+      if (hasPersonPeriodHead(p.period))
+        list.push(headPart(`person/period-head/${head}/${p.period}/${level}`, (m) => drawPersonPeriodHead(m, p.age, p.period!, near)));
+    }
     if (tray) list.push(lookPart(`person/tray/${body}/${p.garment}/${p.tray}/${level}`, still, (m) => drawTray(m, f, p.garment, p.tray === "full", near)));
     const { putBy } = p;
     if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${putBy.hat ?? ""}/${level}`, still, (m) => drawPutBy(m, f, putBy, near)));
@@ -171,6 +177,13 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     else if (hair !== "bald") detail("hair/" + fine + hair + hat + (p.diner ? "/waves" : ""), (sink) => drawHair(sink, skull, hair, hat, fine));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
     if (!fine && glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
+    if (p.period) {
+      const periodBody = shared(`person/period-body/${body}/${p.period}/${pose}/${fine ? "close" : "near"}`, walk,
+        (m) => drawPersonPeriodBody(m, f, p.period!, seated, true), true);
+      periodBody.skin = art.skin;
+      art.parts.push(periodBody);
+      if (hasPersonPeriodHead(p.period)) detail("period-head/" + p.period, (sink) => drawPersonPeriodHead(sink, p.age, p.period!, true));
+    }
     return art;
   };
   return {

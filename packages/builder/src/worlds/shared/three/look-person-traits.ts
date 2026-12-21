@@ -2,7 +2,7 @@
 // and their own colours. Every trait is seeded on its own, so the same id always looks the same and a crowd never
 // repeats a whole person. Shapes come from a few dozen shared parts; skin, hair, clothes and shoes are the body's
 // palette (look-palette.ts), so they vary freely at no cost.
-import { CLOTHES_COLORS, HAIR_COLORS, SKIN_TONES, type FacialHairId, type GlassesId, type HairStyleId } from "@noopolis/model";
+import { CLOTHES_COLORS, HAIR_COLORS, SKIN_TONES, type FacialHairId, type GlassesId, type HairStyleId, type OutfitId } from "@noopolis/model";
 import { metres } from "../layout/index.ts";
 import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
 import type { Presentation, ProfileLook, WindowOutfit } from "../../core/index.ts";
@@ -60,6 +60,8 @@ export interface Person {
   lingerie?: { stockings: boolean; outfit?: WindowOutfit };
   // Seated indoors: the coat, bag and hat put by on the chair behind them, in the accent colour.
   putBy?: { coat: boolean; bag: Bag; hat?: Hat };
+  // A period skin's Roman outfit on a human body (look-person-period.ts).
+  period?: OutfitId;
 }
 
 type Weighted<T> = readonly (readonly [T, number])[];

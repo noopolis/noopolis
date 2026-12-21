@@ -32,7 +32,7 @@ import type { DressedFigure, LiveLooks } from "../../core/index.ts";
 import { workingBarista } from "./barista-render.ts";
 import type { BaristaFrame, VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
-import { momentLook, wornLook, type Tray } from "./worn-look.ts";
+import { momentLook, withPeriodLook, wornLook, type Tray } from "./worn-look.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
@@ -328,9 +328,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing", dressed = pose.dressed;
-      const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
-        ...(dressed.outfit && { outfit: dressed.outfit }) }
-        : momentLook(pose.tray, !!pose.inside, posture);
+      const moment = withPeriodLook(dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
+        ...(dressed.outfit && { outfit: dressed.outfit }) } : momentLook(pose.tray, !!pose.inside, posture), looks?.periodOutfit?.(poseId));
       const look = pose.companionDog ? lookModel("dog", poseId) : looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
         dressed?.profile ?? looks.profile?.(poseId), pose.task);
       const rest = restTagOf(pose.rest), walker: TrafficBody = { id: poseId, hardware, posture,

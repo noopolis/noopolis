@@ -1,3 +1,4 @@
+import { PeriodOutfits } from "@noopolis/model";
 import { addCovers } from "./bed-cover.ts";
 import { sleeperMatrices } from "../layout/index.ts";
 import { distantPerson } from "./look-person-distant.ts";
@@ -6,7 +7,7 @@ import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
-import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
+import { momentLook, withPeriodLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
@@ -185,9 +186,11 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
   const profile = looks?.profile?.(id);
   const own = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture), false, undefined, profile) : undefined);
   // A dressed person wears its garments' parts in place of its own; other looks wear none.
+  const period = outfits instanceof PeriodOutfits ? outfits.get(id) : undefined;
+  const fullDress = withPeriodLook(dress, period);
   const bed = own?.look === "person" && body.bed;
   const look = bed ? lookModel("person", id, "standing", own.child, { settled: "bed", top: "shirt", legs: "trousers" }, profile)
-    : own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, profile) ?? own : own;
+    : own && fullDress && own.look === "person" ? lookModel("person", id, own.pose, own.child, fullDress, profile) ?? own : own;
   if (look) {
     const size = bed ? scale * look.scale : body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
@@ -373,7 +376,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
         expanded.push(plain(distantPerson(look.child)));
         continue;
       }
-      const farMesh = camera.perspective && small ? lookModel(look.look, "", look.pose, look.child)?.mid : undefined;
+      const farMesh = camera.perspective && small && !(mesh.outfits instanceof PeriodOutfits)
+        ? lookModel(look.look, "", look.pose, look.child)?.mid : undefined;
       const dressed = plain(farMesh ?? item.mesh);
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });

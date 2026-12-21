@@ -1,7 +1,7 @@
 // How a Clothing outfit (docs/clothing.md) shows on a detailed figure: which shared garment part each worn garment
 // draws as, slot by slot. Looks only. A skin's era outfit stays the base: a top or legs garment is worn instead of the
 // era's, everything else over it. An umbrella opens only in the rain outdoors; anywhere else it is carried furled.
-import type { Clothes } from "@noopolis/model";
+import type { Clothes, OutfitId } from "@noopolis/model";
 import type { Posture } from "./city-mesh.ts";
 import type { WindowOutfit } from "../../core/index.ts";
 
@@ -27,6 +27,8 @@ export interface WornLook {
   settled?: "chair" | "hook" | "bed";
   // A window figure's lingerie in its own colours (live-presentation.ts).
   outfit?: WindowOutfit;
+  // A period skin's Roman outfit on a human body (look-person-period.ts).
+  period?: OutfitId;
 }
 
 const heads: readonly string[] = ["hat", "cap", "hood", "headscarf"];
@@ -73,7 +75,11 @@ export function momentLook(tray: Tray | undefined, indoors: boolean, posture: Po
   return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && { settled: posture === "seated" ? "chair" as const : "hook" as const }) };
 }
 
-const wornSlots = ["head", "top", "legs", "feet", "outer", "carry", "tray", "settled"] as const;
+const wornSlots = ["head", "top", "legs", "feet", "outer", "carry", "tray", "settled", "period"] as const;
+
+/** Add a skin's period outfit to a WornLook without mutating shared objects. */
+export const withPeriodLook = (base: WornLook | undefined, period: OutfitId | undefined): WornLook | undefined =>
+  !period ? base : base && base !== NOTHING_WORN ? { ...base, period } : { period };
 
 /** The shared parts a look draws, one name per worn garment, in slot order: the keys garment meshes are cached by. */
 export const wornParts = (look: WornLook): string[] =>

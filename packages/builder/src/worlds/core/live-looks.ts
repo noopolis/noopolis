@@ -1,9 +1,10 @@
 // The body each walker wears, following the design while the world stays mounted. A body is looks only, so
 // changing an agent's body shows on the next frames instead of drawing the whole world again.
-import { bodyLookResolver, customLook, type BodyLookOf, type CustomLook, type Society } from "@noopolis/model";
+import { bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
 import { profileLooks, type ProfileLook } from "./live-presentation.ts";
+import { skins } from "./skins.ts";
 
-type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks">;
+type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
 
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
 export type LiveLooks = BodyLookOf & {
@@ -12,6 +13,8 @@ export type LiveLooks = BodyLookOf & {
   character?: (id: string) => string | undefined;
   // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
   custom?: (id: string) => CustomLook | undefined;
+  // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
+  periodOutfit?: (id: string) => OutfitId | undefined;
   hasPerson?: boolean;
 };
 
@@ -59,6 +62,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     fresh();
     return custom.get(id);
   };
+  const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
+  const periodMap = skinChars?.period
+    ? societyOutfits({ teams: project.teams ?? [], people: project.people, civics: project.civics }, skinChars) : undefined;
+  if (periodMap) looks.periodOutfit = (id) => periodMap.get(id);
   looks.hasPerson = hasPerson;
   return looks;
 }

@@ -3,6 +3,7 @@
 // is made of. Nothing new is modelled per person, so a dressed crowd shares its parts like any other.
 import { packRgb, type Palette } from "../layout/index.ts";
 import type { Garment, Hat, Person } from "./look-person-traits.ts";
+import { dressPeriodPerson } from "./look-person-period.ts";
 import type { WornHead, WornLook, WornOuter } from "./worn-look.ts";
 
 // A headscarf is the look's own headscarf hair under no hat.
@@ -31,6 +32,7 @@ function bodyGarment(person: Person, look: WornLook): Garment {
 /** `person` in the garments of `look`; slots the look leaves empty keep the person's own. Indoors (`settled`) the coat or
  * jacket, a hat and any bag are put by, on the chair when seated (`putBy` draws them there): the body wears the top beneath. */
 export function dressPerson(person: Person, look: WornLook): Person {
+  if (look.period) person = dressPeriodPerson(person, look.period);
   const worn = bodyGarment(person, look), coat = worn === "coat" || worn === "jacket", palette: number[] = [...person.palette];
   const garment = look.settled && coat ? (person.ownCut && person.garment !== "coat" && person.garment !== "jacket" ? person.garment : "fitted") : worn;
   const set = (slot: number, hex: string): void => { palette[slot] = packRgb(hex); };
