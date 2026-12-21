@@ -29,7 +29,7 @@ const signed = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e
 interface Sheet {
   styled?: boolean;
   lower: Keys;
-  upper?: number;
+  upper?: number | Keys;
   thick: (angle: number, t: number) => number;
   // Below this height the sheet hangs straight down instead of following the jaw, flaring out and back as it falls.
   fall?: number;
@@ -59,26 +59,29 @@ function sheetPoint(h: Head, skull: Skull, s: Sheet, angle: number, t: number): 
 /** A sheet over the head in a paint: columns round the head, rows from its lower edge to its top, closed over the
  * crown when it reaches it. */
 function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, cols = 28, rows = 9, shade = 1): void {
-  const open = s.arc !== undefined, span = s.arc ?? Math.PI, count = open ? cols : cols - 1, top = s.upper ?? 1;
+  const open = s.arc !== undefined, span = s.arc ?? Math.PI, count = open ? cols : cols - 1;
+  const upperAt = (angle: number): number => typeof s.upper === "number" ? s.upper : s.upper ? around(s.upper, angle) : 1;
   const grid: Point[][] = [], [cx, cy] = skullRing(h, skull.shape, skull.soft, 1), apex: Point = [cx, cy + s.thick(0, 1) + (s.styled ? .009 : .0015), 0];
   // One set of heights for every column, with the head's own rings among them so the sheet bends where the head does;
   // a column starts at its own hairline, so the rows below it fold away to nothing.
   const angles = Array.from({ length: count + 1 }, (_, j) => open ? -span + 2 * span * j / cols : 2 * Math.PI * j / cols);
-  const lows = angles.map((angle) => Math.min(around(s.lower, angle)
-    + (s.styled ? .034 * Math.sin(angle * 2) + .014 * Math.cos(angle * 9) : 0), top)), floor = Math.min(...lows);
+  const highs = angles.map((angle) => upperAt(angle)), top = Math.max(...highs);
+  const lows = angles.map((angle, j) => Math.min(around(s.lower, angle)
+    + (s.styled ? .034 * Math.sin(angle * 2) + .014 * Math.cos(angle * 9) : 0), highs[j]!)), floor = Math.min(...lows);
   const heights = [...new Set([...Array.from({ length: rows + 1 }, (_, k) => floor + (top - floor) * k / rows),
     ...profile.map(([t]) => t).filter((t) => t > floor && t < top)])].sort((a, b) => a - b);
   angles.forEach((angle, j) => {
+    const hi = highs[j]!, lo = lows[j]!;
     const column = heights.map((t) => {
-      if (!s.styled) return sheetPoint(h, skull, s, angle, Math.max(t, lows[j]!));
+      if (!s.styled) return sheetPoint(h, skull, s, angle, Math.min(hi, Math.max(t, lo)));
       const progress = (t - floor) / (top - floor);
-      return sheetPoint(h, skull, s, angle + progress * .23, lows[j]! + (top - lows[j]!) * progress);
+      return sheetPoint(h, skull, s, angle + progress * .23, lo + (hi - lo) * progress);
     });
     if (s.styled) for (let k = 1; k + 1 < column.length; k++) {
       const p = column[k]!, a = column[k - 1]!, b = column[k + 1]!;
       column[k] = p.map((v, i) => .6 * v + .2 * (a[i]! + b[i]!)) as Point;
     }
-    if (top >= 1) column.push(apex);
+    if (top >= 1 && s.upper === undefined) column.push(apex);
     grid.push(column);
   });
   for (let j = 0; j < grid.length - (open ? 1 : 0); j++) {
@@ -137,12 +140,21 @@ const hairline: Keys = [[0, .8], [.6, .76], [1.45, .6], [2.05, .36], [PI, .22]];
 const tight: Keys = [[0, .78], [.6, .74], [1.45, .52], [2.05, .32], [PI, .2]];
 const crown = (t: number): number => ease(Math.min(1, Math.max(0, (t - .55) / .4)));
 
+const baldingUpper: Keys = [[0, .52], [1.46, .52], [1.72, .61], [2.15, .67], [PI, .69]];
+const baldingLower: Keys = [[0, .52], [1.46, .52], [1.62, .44], [1.9, .34], [2.25, .28], [PI, .22]];
+const baldingThick = (a: number, t: number): number => {
+  const lo = around(baldingLower, a), hi = around(baldingUpper, a), span = Math.max(.02, hi - lo);
+  const edge = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - lo) / span)));
+  const temple = ease(Math.min(1, Math.max(0, (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) - 1.46) / .35)));
+  return .0014 + .0026 * edge * temple;
+};
+
 // Each style's sheet: thickness in metres, falling styles hang from the middle of the head.
 const sheets: Readonly<Record<Exclude<HairStyle, "bald">, Sheet>> = {
   buzz: { lower: hairline, thick: () => .0028 },
   short: { lower: hairline, thick: (a, t) => .004 + .007 * crown(t) + .004 * crown(t) * Math.max(0, Math.cos(a)) },
   sidepart: { lower: hairline, thick: (a, t) => .004 + crown(t) * (.006 + .005 * Math.max(0, Math.sin(a)) + .003 * Math.max(0, Math.cos(a))) },
-  balding: { lower: [[0, 1], [1.25, 1], [1.6, .46], [2.2, .3], [PI, .22]], upper: .7, thick: () => .0035 },
+  balding: { lower: baldingLower, upper: baldingUpper, thick: baldingThick },
   curly: { lower: [[0, .72], [.7, .66], [1.3, .3], [PI, .14]], fall: .42, flare: .02,
     thick: (a, t) => .017 + .013 * crown(t) + .0045 * Math.sin(a * 8) * Math.sin(t * 19) },
   afro: { lower: [[0, .76], [.6, .72], [1.4, .45], [2, .3], [PI, .24]], thick: (a, t) => .026 + .022 * crown(t) + .004 * Math.sin(a * 11) * Math.sin(t * 26) },
@@ -172,9 +184,12 @@ export function drawHair(m: MeshSink, skull: Skull, style: HairStyle, hat: Hat, 
       * (.009 * Math.sin(11 * t + 3 * a) + .006 * Math.cos(9 * a + 2 * Math.sin(t * 7))),
   } : sheets[style];
   // Under a hat, hair reaches only a little past the band and lies flatter than the hat.
-  const s: Sheet = band ? { ...own, upper: Math.min(own.upper ?? 1, band[0] + .02), thick: (a, t) => Math.min(own.thick(a, t), band[2] - .004) } : own;
+  const capUpper = (upper: Sheet["upper"], limit: number): number | Keys =>
+    typeof upper === "number" ? Math.min(upper, limit)
+    : upper ? upper.map(([a, t]) => [a, Math.min(t, limit)] as const) : limit;
+  const s: Sheet = band ? { ...own, upper: capUpper(own.upper, band[0] + .02), thick: (a, t) => Math.min(own.thick(a, t), band[2] - .004) } : own;
   const styled = fine && !band && !["buzz", "headscarf", "balding"].includes(style);
-  sheet(m, h, skull, { ...s, styled }, style === "headscarf" ? accent : hair, styled ? 64 : 28,
+  sheet(m, h, skull, { ...s, styled }, style === "headscarf" ? accent : hair, styled ? 64 : style === "balding" && fine ? 40 : 28,
     styled ? 15 : style === "long" ? 14 : style === "bob" ? 11 : 9);
   if (styled) locks(m, h, skull, { ...s, styled }, style);
   if (style === "ponytail") {

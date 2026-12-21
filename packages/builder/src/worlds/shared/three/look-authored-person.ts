@@ -195,10 +195,25 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
         const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        const partName = source.parts[partOf[index]!]!;
         if (person.diner && name === "apron") {
           raw[1] = .47 + (raw[1] - .47) * .79;
           // Follow the flare of the skirt below the waist.
           raw[0] += .013 + .031 * Math.min(1, Math.max(0, (.475 - raw[1]) / .077));
+        }
+        // Coats share the pleated skirt base in the kit; trim only the excess front/back bell bulge and wide side flare
+        // so the coat hangs straight over both thighs without pinching the corners, and rests gently over the seated lap.
+        if (name === "coat" && partName === "coat" && raw[1] < .45) {
+          const drop = Math.min(1, (.45 - raw[1]) / .13);
+          const capX = .088 + .007 * drop, capZ = .114 + .005 * drop;
+          if (Math.abs(raw[0]) > capX) raw[0] = Math.sign(raw[0]) * (capX + (Math.abs(raw[0]) - capX) * .18);
+          if (Math.abs(raw[2]) > capZ) raw[2] = Math.sign(raw[2]) * (capZ + (Math.abs(raw[2]) - capZ) * .22);
+          if (sitting && raw[0] > .066) raw[0] = .066 + (raw[0] - .066) * .25;
+        }
+        // Follow the elder torso's slight forward lean so coat/jacket lapels and buttons stay seated on the chest.
+        if ((name === "coat" || name === "jacket") && (partName === "lapel" || partName === "button")) {
+          if (person.age === "elder") raw[0] -= .016 * Math.max(0, 1 - Math.abs(raw[1] - .687) / .12);
+          if (partName === "lapel" && (person.presents !== "woman" || person.age !== "adult")) raw[0] -= .005;
         }
         // Widen the shirt into the stitched hem instead of putting a second shell over the waist.
         if (untucked && name === shape && raw[1] >= .46 && raw[1] < .54) {
@@ -232,8 +247,18 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
         }
         else if (sitting) {
-          const primary = seated(value, first, base), other = seated(value, second, base);
-          value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
+          let f2 = second, bl = blend;
+          // Smooth the coat's transition from pelvis to thighs when seated so the front hem drapes over the lap
+          // instead of dipping between the legs and jumping up into a floating arch.
+          if (name === "coat" && partName === "coat" && raw[1] < .42 && raw[0] > 0) {
+            const knee = Math.min(1, Math.max(0, (.42 - raw[1]) / .09));
+            if (first === bone.pelvis && (f2 === bone.pelvis || f2 === bone.thigh[0] || f2 === bone.thigh[1])) {
+              f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
+              bl = Math.max(bl, .25 + .75 * knee);
+            }
+          }
+          const primary = seated(value, first, base), other = seated(value, f2, base);
+          value = primary.map((coord, axis) => coord + bl * (other[axis]! - coord)) as Triple;
         }
         else if (!lying) {
           const y = value[1];
