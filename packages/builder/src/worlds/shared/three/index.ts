@@ -34,7 +34,7 @@ export * from "./surface.ts";
 export * from "./traffic-models.ts";
 export { bindFleetPart, loadVehicleFile } from "./vehicle-assets.ts";
 export { default as houseboatKit } from "./vehicles/houseboat.json" with { type: "json" };
-export { vehicleFrame } from "./vehicle-frame.ts";
+export { fleetPassengerSeats, vehicleFrame, type FleetPassengerSeat } from "./vehicle-frame.ts";
 export * from "./tree-field.ts";
 export * from "./tree-assets.ts";
 export { castsIntoView, eyeTileDistance, parallelDistance, type TileProp } from "./map-tiles-view.ts";

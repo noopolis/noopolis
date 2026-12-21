@@ -36,7 +36,7 @@ export function scaleRest(tag: RestTag, k: number): RestTag {
   return out;
 }
 
-const restKinds: readonly RestKind[] = ["sofa", "chair", "table", "bed", "stove", "desk", "stand"];
+const restKinds: readonly RestKind[] = ["sofa", "chair", "table", "bed", "stove", "desk", "stand", "transit"];
 /** A rest tag read back from a live pose's loose fields, or undefined. */
 export function restTagOf(value: unknown): RestTag | undefined {
   if (!value || typeof value !== "object" || !("kind" in value)) return undefined;

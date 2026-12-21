@@ -30,6 +30,7 @@ export interface VehicleAsset {
   body: CityMesh;
   glass?: CityMesh;
   seats: readonly Seat[];
+  floor?: number;
   wheels: boolean;
 }
 
@@ -147,6 +148,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
     return { mesh, spec: { x: along*unit, y: level*unit, z: cross*unit, radius: radius*unit, depth: depth*unit, open, wood: false, solid: false } };
   }));
   return { body, wheels: wheels.length > 0, seats: sheet.seats?.[section] ?? [],
+    ...(sheet.floor !== undefined && { floor: sheet.floor }),
     ...(glazing.mesh.vertices.length && { glass: glazing.finish(near) }) };
 }
 

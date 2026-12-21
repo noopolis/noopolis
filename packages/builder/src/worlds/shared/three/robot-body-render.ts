@@ -241,7 +241,7 @@ function closest<K>(candidates: readonly Candidate<K>[], speech: FrameActing["sp
     if (candidate.pixels < closeHeight) continue;
     if (candidate.body.look?.look !== "person") other.push(candidate);
     else if (candidate.selected || speech?.has(candidate.id)) close.add(candidate);
-    else if (candidate.pixels >= portraitHeight) portraits.push(candidate);
+    else if (candidate.pixels >= portraitHeight || candidate.rider?.rest?.kind === "transit") portraits.push(candidate);
   }
   if (portraits.length > portraitLimit) portraits.sort(priority).length = portraitLimit;
   for (const candidate of portraits) close.add(candidate);
@@ -273,7 +273,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const id = body.id ?? item.driver ?? item.id ?? "";
     const at = body.at ?? item.at, p = camera.project(at), scale = body.scale ?? item.scale;
     const unit = bodyUnit(camera, p, scale), pixels = unit * 1.2;
-    const threshold = rider && owner?.canopy?.mesh.surfaceData ? cabinDetailHeight : detailHeight;
+    const threshold = rider && owner?.canopy?.mesh.surfaceData && rider.rest?.kind !== "transit" ? cabinDetailHeight : detailHeight;
     if (pixels < threshold && !body.bed && !(rider && selectedId && id === selectedId)) return;
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;

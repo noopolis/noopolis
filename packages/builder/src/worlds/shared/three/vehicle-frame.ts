@@ -7,7 +7,7 @@ import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
-import type { FleetState } from "./traffic-models.ts";
+import type { FleetState, TrafficPose } from "./traffic-models.ts";
 import { seatedRobotMesh } from "./robot-stand-in.ts";
 import { personalSaddles } from "./personal-vehicle-models.ts";
 import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
@@ -21,6 +21,59 @@ const aliases: Record<string, string> = {
 const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
   "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
 const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
+const SURFACE_TRAINS = new Set(["sbahn-br481", "ns-sng", "ns-icng", "ns-virm", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ice-3", "eurostar-e320"]);
+const isSurfaceTrain = (part: FleetPart): boolean => SURFACE_TRAINS.has(part.name);
+
+export interface FleetPassengerSeat {
+  readonly id: string;
+  readonly along: number;
+  readonly level: number;
+  readonly floor: number;
+  readonly cross: number;
+  readonly heading: number;
+}
+
+type AssetSeat = VehicleAsset["seats"][number];
+
+// Spread surface train passengers across both sides and alternating bays before filling tight adjacent seats.
+function orderedSeats(seats: readonly AssetSeat[], surfaceTrain: boolean): readonly AssetSeat[] {
+  if (!surfaceTrain || seats.length < 4) return seats;
+  const left = seats.filter((s) => s[2] < 0).sort((a, b) => a[0] - b[0]);
+  const right = seats.filter((s) => s[2] >= 0).sort((a, b) => a[0] - b[0]);
+  const out: AssetSeat[] = [];
+  for (const parity of [0, 1]) {
+    const max = Math.max(left.length, right.length);
+    for (let i = parity; i < max; i += 2) {
+      if (i < left.length) out.push(left[i]!);
+      if (i < right.length) out.push(right[i]!);
+    }
+  }
+  return out;
+}
+
+function assignedSeats(pose: TrafficPose, carIndex: number, carCount: number, asset: VehicleAsset, part: FleetPart): { id: string; seat: AssetSeat }[] {
+  const seats = orderedSeats(asset.seats, isSurfaceTrain(part));
+  const driven = ["drive", "taxi", "van", "car"].includes(String(pose.mode));
+  const occupants = vehicleOccupants(driven ? "car" : "bus", pose, seats.length * carCount);
+  const out: { id: string; seat: AssetSeat }[] = [];
+  for (let slot = 0; slot < seats.length; slot++) {
+    const id = occupants[slot * carCount + carIndex];
+    if (!id) break;
+    out.push({ id, seat: seats[slot]! });
+  }
+  return out;
+}
+
+/** Deterministic seat reservations for one carriage in carriage metres, ignoring `pose.walkingPassengers`. */
+export function fleetPassengerSeats(pose: TrafficPose, carIndex: number, carCount: number, mesh: CityMesh): readonly FleetPassengerSeat[] {
+  const part = fleetPart(mesh);
+  if (!part || carCount < 1) return [];
+  const asset = vehicleAsset(part, true);
+  if (!asset?.seats.length) return [];
+  return assignedSeats(pose, carIndex, carCount, asset, part).map(({ id, seat: [along, level, cross, , seatFloor = 0] }) => ({
+    id, along, level, floor: asset.floor ?? seatFloor, cross, heading: 0,
+  }));
+}
 
 function roadPart(model: string, state: FleetState): FleetPart | undefined {
   const { road, pose } = state;
@@ -81,23 +134,27 @@ function fitRider(mesh: CityMesh, scale: number, above: number, below: number): 
 
 function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset: VehicleAsset): SeatedRider[] {
   const { index = 0, count = 1, pose, looks } = state;
-  const seats = asset.seats, driven = ["drive","taxi","van","car"].includes(String(pose.mode));
-  const occupants = vehicleOccupants(driven ? "car" : "bus", pose, seats.length * count);
+  const surfaceTrain = isSurfaceTrain(part);
+  const walking = pose.walkingPassengers?.length ? new Set(pose.walkingPassengers) : undefined;
   const scale = item.scale * part.unit, heading = item.heading ?? 0;
   const riders: SeatedRider[] = [];
-  for (let slot = 0; slot < seats.length; slot++) {
-    const id = occupants[slot*count+index];
-    if (!id) break;
-    const [along, level, cross, ceiling = Infinity, floor = -Infinity] = seats[slot]!;
-    const hardware = robotHardware(id), look = lookModel(looks?.(id) ?? "person", id, "seated", false, undefined, looks?.profile?.(id));
+  for (const { id, seat: [along, level, cross, ceiling = Infinity, seatFloor = -Infinity] } of assignedSeats(pose, index, count, asset, part)) {
+    if (walking?.has(id)) continue;
+    const floor = surfaceTrain && asset.floor !== undefined ? asset.floor : seatFloor;
+    const hardware = robotHardware(id);
+    const chosen = looks?.(id), lookName = surfaceTrain && (!chosen || chosen === "robot") ? "person" : chosen ?? "person";
+    const look = lookModel(lookName, id, "seated", false, surfaceTrain ? { settled: "hook" } : undefined, looks?.profile?.(id));
     const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
-    const size = fitRider(fallbackMesh, look ? restingSize(look,1) : 1, ceiling-level-.02, level-floor);
-    const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1,item.turn[1] ?? 0], scale,
+    const size = fitRider(fallbackMesh, look ? restingSize(look, 1) : 1, ceiling - level - .02, level - floor);
+    const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
       { x: along, y: level, z: cross, scale: size, posture: "seated" });
+    const rest = surfaceTrain && Number.isFinite(floor)
+      ? { kind: "transit" as const, floor: Math.max(.35, level - floor) * scale, back: .15 * scale, front: .21 * scale, armrest: (cross < 0 ? -1 : 1) as -1 | 1 }
+      : undefined;
     riders.push({ id, hardware, at, heading, posture: "seated", idle: true,
-      scale: look ? restingSize(look, scale*size) : scale*size,
+      scale: look ? restingSize(look, scale * size) : scale * size,
       ink: look?.ink ?? materialRgb(robotEnamel(hardware)), fallbackMesh,
-      ...(look && { look }) });
+      ...(look && { look }), ...(rest && { rest }) });
   }
   return riders;
 }

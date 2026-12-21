@@ -13,7 +13,7 @@ type Vec3 = Triple;
  * (sign of +Z) of a sofa's arm, `arm` how far across its inner face is and `armTop` how high it stands over the
  * cushion; `back` how far behind the backrest's face is and `backTop` how high its top is over the cushion; `mate` the side and distance of someone seated next to it. */
 // "stand": on one's feet at a window or the sink, doing what `act` says (home-poses.ts).
-export type RestKind = "sofa" | "chair" | "table" | "bed" | "stove" | "desk" | "stand";
+export type RestKind = "sofa" | "chair" | "table" | "bed" | "stove" | "desk" | "stand" | "transit";
 export interface RestPlace {
   kind: RestKind;
   act?: HomeAct | undefined;
@@ -44,6 +44,7 @@ export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "po
 export type SofaKey = "settled" | "listen" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
 export type PairKey = "lean" | "hold" | "feet" | "lap";
 export type ChairKey = "settled" | "cross" | "elbows" | "back";
+export type TransitKey = "settled" | "phone" | "window" | "folded";
 
 const add = (a: readonly number[], x: number, y: number, z: number): Vec3 => [a[0]! + x, a[1]! + y, a[2]! + z];
 const side = (i: number): -1 | 1 => i ? 1 : -1;
@@ -296,5 +297,40 @@ export function counterPose(r: RestSkeleton, v: number, top = .62, front = .26):
     { at: abs(r, front + .14, top + .14, .08), pole: [-.6, -1, .6], turn: [.6, 0, -.2] }];
   p.props = ["spoon", "pot"];
   p.place = abs(r, front + .15, top, .08);
+  return p;
+}
+
+/** A held pose in a surface train seat: upright cushioned hips, bent knees, grounded feet and varied relaxed hands. */
+export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowSide: -1 | 1 = 1): HeldPose {
+  const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 6.7) % 1;
+  p.root = [.02, 0, 0];
+  p.pelvis = [.04, 0, 0];
+  p.chest = [.01, 0, 0];
+  p.head = [-.05, 0, 0];
+  p.lean = 1;
+  // Tucked slightly under the knees so feet ground on the carriage floor and clear the seat ahead.
+  p.feet = [foot(r, 0, -.04 + .03 * k, 0, -.03, [0, 0, .06]), foot(r, 1, -.02 - .03 * k, 0, .03, [0, 0, -.06])];
+  const lap = (i: 0 | 1, u: number): HandGoal => ({ thigh: i, u, lift: .03, turn: [-.07, -side(i) * 1.32, -side(i) * .36] });
+  if (key === "phone") {
+    p.head = [-.28, 0, 0];
+    p.hands = [
+      { on: "chest", offset: [.18, -.06, -.025], pole: [-.35, -1, -.55], turn: [.18, 0, .28] },
+      { on: "chest", offset: [.18, -.05, .04], pole: [-.35, -1, .55], turn: [.18, 0, -.28] },
+    ];
+    p.props = ["phone"];
+  } else if (key === "window") {
+    p.chest = [.01, 0, windowSide * .08];
+    p.head = [-.04, 0, windowSide * .26];
+    p.hands = [lap(0, .54 + .05 * k), lap(1, .58 - .05 * k)];
+    p.hands[lead] = { on: "chest", offset: [.11, -.07, s * .01], pole: [-.2, -1, s * .55], turn: [-.25, 0, -s * .55] };
+  } else if (key === "folded") {
+    p.head = [-.05, 0, -windowSide * .18];
+    p.hands = [
+      { on: "chest", offset: [.14, -.07, .03], pole: [-.25, -1, -.55], turn: [-.2, 0, .5] },
+      { on: "chest", offset: [.15, -.05, -.03], pole: [-.25, -1, .55], turn: [-.2, 0, -.5] },
+    ];
+  } else {
+    p.hands = [lap(0, .56 + .06 * k), lap(1, .60 - .06 * k)];
+  }
   return p;
 }

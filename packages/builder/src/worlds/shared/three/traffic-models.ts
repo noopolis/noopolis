@@ -81,6 +81,7 @@ export interface TrafficPose {
   waiting?: unknown;
   service?: unknown;
   passengers?: unknown[] | undefined;
+  walkingPassengers?: readonly string[] | undefined;
   riderCount?: number | undefined;
   crowdRiders?: number | undefined;
   stop?: unknown;
