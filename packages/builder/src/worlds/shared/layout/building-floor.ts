@@ -4,6 +4,7 @@ import { citySolids } from "./city-solids.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { floorFacing, floorWalls, staircase } from "./floor-architecture.ts";
 import { chair, furnishWorkstation, furnishRobot, plant } from "./city-interiors.ts";
+import { deskSpec } from "./furniture.ts";
 import type { BuildingLayout, BuildingRoom } from "./building-layout.ts";
 import type { Bounds4, DrawnSeat, Edge, FloorStairs, FloorWalls, LocalPassage, Point3, Pose } from "./interior-types.ts";
 import { councilTable, mindPod } from "./mind-furniture.ts";
@@ -187,8 +188,10 @@ export function buildingFloor(b: BuildingLayout, index: number,
           sz = z - side * 0.2;
           mindPod(local, sx, sz, tint, p, heading);
         } else {
-          pose = furnishWorkstation(local, sx, dz, r, p);
-          sz = dz - (pose.seatOffset ?? 0.74);
+          // Keep the room grid's seat origin at `dz - 0.74` (exact to 1e-3 for indoor navigation) and bring the metric desk to it.
+          const shift = r.cityArchitecture === "roman" || r.kind === "school" ? 0 : 0.74 - deskSpec(false, false).seatOffset;
+          pose = furnishWorkstation(local, sx, dz - shift, r, p);
+          sz = dz - 0.74;
         }
       }
       const seat: DrawnSeat = { p, x: sx, z: sz, aisleX, at: [sx, 0, sz], ...pose };
