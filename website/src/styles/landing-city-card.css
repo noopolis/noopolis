@@ -9,9 +9,11 @@
   gap: 4px;
   pointer-events: none;
   opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
   text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
 }
 .city-card.is-showing { animation: city-card 5.2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.city-card.is-hiding { animation: none; opacity: 0; transform: translate3d(0, -4px, 0); }
 .city-card-kicker {
   font-size: 0.72rem;
   font-weight: 600;

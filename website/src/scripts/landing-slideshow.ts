@@ -1,114 +1,90 @@
 // Lightweight slideshow controller for the Noopolis landing page.
 // First paint shows the AVIF/WebP poster with zero video requests. Video clips load only for the active
 // and next slides after initial paint, and never when prefers-reduced-motion is active.
-const SLIDE_INTERVAL_MS = 6600;
+import {
+  type SlideNode,
+  type VideoHooks,
+  defaultDissolveMs,
+  ensurePoster,
+  ensureVideo,
+  readSlides,
+  releaseVideo,
+  waitForPoster,
+  waitForVideoFrame,
+} from "./landing-media.ts";
+
+export { parseDurationMs } from "./landing-media.ts";
+
 const FIRST_VIDEO_DELAY_MS = 450;
+const MANUAL_VIDEO_BUDGET_MS = 350;
+const AUTO_VIDEO_BUDGET_MS = 1200;
+const MIN_RESUME_HOLD_MS = 400;
 
-// How long one city dissolves into the next: the stylesheet's --dissolve, in milliseconds.
-function dissolveMs(): number {
-  const value = getComputedStyle(document.documentElement).getPropertyValue("--dissolve").trim();
-  const seconds = Number.parseFloat(value);
-  return Number.isFinite(seconds) ? seconds * (value.endsWith("ms") ? 1 : 1000) : 1600;
+export interface LandingSlideshowHandle {
+  destroy(): void;
 }
 
-interface SlideNode {
-  el: HTMLElement;
-  id: string;
-  kind: "video" | "still";
-  city: string;
-  location: string;
-  shotLabel: string;
-  alt: string;
-  holdMs: number;
-  hasPoster: boolean;
-  video: HTMLVideoElement | null;
-}
+export function initLandingSlideshow(doc: Document = document): LandingSlideshowHandle | null {
+  const stage = doc.querySelector<HTMLElement>("[data-landing-stage]");
+  if (!stage) return null;
 
-function createPoster(id: string, alt: string): HTMLPictureElement {
-  const picture = document.createElement("picture");
-  const avif = document.createElement("source");
-  avif.type = "image/avif";
-  avif.srcset = `/landing/${id}.avif`;
-  const img = document.createElement("img");
-  img.src = `/landing/${id}.webp`;
-  img.alt = alt;
-  img.width = 1920;
-  img.height = 1080;
-  img.decoding = "async";
-  picture.append(avif, img);
-  return picture;
-}
+  const slides = readSlides(stage, defaultDissolveMs(doc));
+  if (!slides.length) return null;
 
-function createVideo(id: string): HTMLVideoElement {
-  const video = document.createElement("video");
-  video.muted = true;
-  video.defaultMuted = true;
-  video.loop = false;
-  video.playsInline = true;
-  video.autoplay = true;
-  video.preload = "auto";
-  video.setAttribute("aria-hidden", "true");
-  video.setAttribute("muted", "");
-  video.setAttribute("playsinline", "");
-  video.setAttribute("disablepictureinpicture", "");
-
-  const av1 = document.createElement("source");
-  av1.src = `/landing/${id}.webm`;
-  av1.type = 'video/webm; codecs="av01.0.08M.08"';
-  const mp4 = document.createElement("source");
-  mp4.src = `/landing/${id}.mp4`;
-  mp4.type = "video/mp4";
-  video.append(av1, mp4);
-
-  const reveal = (): void => {
-    video.classList.add("is-ready");
-  };
-  video.addEventListener("playing", reveal, { once: true });
-  video.addEventListener("canplay", () => {
-    if (video.closest(".slide")?.classList.contains("is-active")) {
-      void video.play().catch(() => {});
-    }
-  });
-  return video;
-}
-
-export function initLandingSlideshow(): void {
-  const stage = document.querySelector<HTMLElement>("[data-landing-stage]");
-  if (!stage) return;
-
-  const slides: SlideNode[] = Array.from(stage.querySelectorAll<HTMLElement>("[data-slide-id]")).map((el) => ({
-    el,
-    id: el.dataset["slideId"] ?? "",
-    kind: el.dataset["kind"] === "still" ? "still" : "video",
-    city: el.dataset["city"] ?? "",
-    location: el.dataset["location"] ?? "",
-    shotLabel: el.dataset["shotLabel"] ?? "",
-    alt: el.dataset["alt"] ?? "",
-    holdMs: Number(el.dataset["holdMs"]) || SLIDE_INTERVAL_MS,
-    hasPoster: Boolean(el.querySelector("picture")),
-    video: null,
-  }));
-  if (!slides.length) return;
-
-  const dots = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-slide-select]"));
-  const toggleBtn = document.querySelector<HTMLButtonElement>("[data-slide-toggle]");
-  const cityEl = document.querySelector<HTMLElement>("[data-scene-city]");
-  const tagEl = document.querySelector<HTMLElement>("[data-scene-tag]");
-  const locEl = document.querySelector<HTMLElement>("[data-scene-location]");
-  const card = document.querySelector<HTMLElement>("[data-city-card]");
+  const dots = Array.from(doc.querySelectorAll<HTMLButtonElement>("[data-slide-select]"));
+  const toggleBtn = doc.querySelector<HTMLButtonElement>("[data-slide-toggle]");
+  const cityEl = doc.querySelector<HTMLElement>("[data-scene-city]");
+  const tagEl = doc.querySelector<HTMLElement>("[data-scene-tag]");
+  const locEl = doc.querySelector<HTMLElement>("[data-scene-location]");
+  const card = doc.querySelector<HTMLElement>("[data-city-card]");
   const cardKicker = card?.querySelector<HTMLElement>("[data-card-kicker]");
   const cardName = card?.querySelector<HTMLElement>("[data-card-name]");
   const cardPlace = card?.querySelector<HTMLElement>("[data-card-place]");
 
-  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const win = doc.defaultView ?? window;
+  const motionQuery = win.matchMedia("(prefers-reduced-motion: reduce)");
   let reducedMotion = motionQuery.matches;
   let active = 0;
+  let targetIndex = 0;
   let paused = reducedMotion;
   let videosStarted = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  // The slide fading out keeps playing its clip until the dissolve ends, instead of falling back to its poster.
-  let leaving: SlideNode | null = null;
-  let leavingTimer: ReturnType<typeof setTimeout> | null = null;
+  let destroyed = false;
+  let transitionToken = 0;
+  let topZ = 1;
+  const underStack: SlideNode[] = [];
+
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let holdStartedAt = 0;
+  let holdDurationMs = slides[0]!.holdMs;
+  let remainingHoldMs: number | null = null;
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+  let settleCleanup: (() => void) | null = null;
+  let initialDelayTimer: ReturnType<typeof setTimeout> | null = null;
+  let cardTimer: ReturnType<typeof setTimeout> | null = null;
+
+  slides[0]!.el.style.zIndex = "1";
+
+  function isVisibleInStack(slide: SlideNode): boolean {
+    return slide === slides[active] || underStack.includes(slide);
+  }
+
+  const videoHooks: VideoHooks = {
+    isDestroyed: () => destroyed,
+    isVisible: isVisibleInStack,
+    isReducedMotion: () => reducedMotion,
+    onEnded: (slide) => {
+      if (destroyed || paused || reducedMotion || doc.hidden) return;
+      if (slides[active] === slide && targetIndex === active) {
+        void goTo((active + 1) % slides.length, "auto");
+      }
+    },
+  };
+
+  function updateDots(selected: number): void {
+    for (let i = 0; i < dots.length; i++) {
+      dots[i]?.setAttribute("aria-selected", String(i === selected));
+    }
+  }
 
   function updateToggleIcon(): void {
     if (!toggleBtn) return;
@@ -121,63 +97,46 @@ export function initLandingSlideshow(): void {
     if (playIcon) playIcon.style.display = paused ? "block" : "none";
   }
 
-  function updateMeta(index: number): void {
+  function updateMeta(index: number, animate: boolean): void {
     const slide = slides[index];
     if (!slide) return;
     if (cityEl) cityEl.textContent = slide.city;
     if (tagEl) tagEl.textContent = slide.shotLabel;
     if (locEl) locEl.textContent = slide.location;
-    for (let i = 0; i < dots.length; i++) {
-      dots[i]?.setAttribute("aria-selected", String(i === index));
+    updateDots(targetIndex);
+    if (!card || !cardKicker || !cardName || !cardPlace) return;
+    if (cardTimer !== null) {
+      clearTimeout(cardTimer);
+      cardTimer = null;
     }
-    if (card && cardKicker && cardName && cardPlace) {
+    const applyCard = (): void => {
       cardKicker.textContent = slide.shotLabel;
       cardName.textContent = slide.city;
       cardPlace.textContent = slide.location;
-      // Restart the title's rise for the city now dissolving in.
-      card.classList.remove("is-showing");
+      card.classList.remove("is-hiding", "is-showing");
       void card.offsetWidth;
       card.classList.add("is-showing");
+    };
+    if (!animate || reducedMotion) {
+      applyCard();
+      return;
+    }
+    if (Number.parseFloat(getComputedStyle(card).opacity) > 0.05) {
+      card.classList.remove("is-showing");
+      card.classList.add("is-hiding");
+      cardTimer = setTimeout(() => {
+        cardTimer = null;
+        if (!destroyed) applyCard();
+      }, 180);
+    } else {
+      applyCard();
     }
   }
 
-  function releaseVideo(slide: SlideNode): void {
-    if (!slide.video) return;
-    slide.video.pause();
-    slide.video.removeAttribute("src");
-    while (slide.video.firstChild) slide.video.firstChild.remove();
-    slide.video.load();
-    slide.video.remove();
-    slide.video = null;
-  }
-
-  function ensurePoster(slide: SlideNode): void {
-    if (slide.hasPoster) return;
-    slide.el.prepend(createPoster(slide.id, slide.alt));
-    slide.hasPoster = true;
-  }
-
-  function ensureVideo(slide: SlideNode, playNow: boolean, resetTime = false): void {
-    ensurePoster(slide);
-    if (reducedMotion || slide.kind !== "video") return;
-    if (!slide.video) {
-      slide.video = createVideo(slide.id);
-      slide.el.append(slide.video);
-    }
-    if (resetTime && slide.video.currentTime > 0.15) {
-      try { slide.video.currentTime = 0; } catch { /* ignore seek before metadata */ }
-    }
-    if (playNow && !paused) {
-      void slide.video.play().catch(() => {});
-    } else if (!playNow) {
-      slide.video.pause();
-    }
-  }
-
-  function syncMediaWindow(resetActive = false): void {
+  function syncMediaWindow(): void {
     const nextIndex = (active + 1) % slides.length;
-    ensurePoster(slides[active]!);
-    if (videosStarted) ensurePoster(slides[nextIndex]!);
+    ensurePoster(doc, slides[active]!);
+    if (videosStarted) ensurePoster(doc, slides[nextIndex]!);
     if (reducedMotion || !videosStarted) {
       for (const slide of slides) releaseVideo(slide);
       return;
@@ -185,108 +144,255 @@ export function initLandingSlideshow(): void {
     for (let i = 0; i < slides.length; i++) {
       const slide = slides[i]!;
       if (i === active) {
-        ensureVideo(slide, !paused, resetActive);
-      } else if (i === nextIndex) {
-        ensureVideo(slide, false, true);
-      } else if (slide === leaving) {
+        ensureVideo(doc, slide, !paused, false, paused, videoHooks);
+      } else if (underStack.includes(slide)) {
         continue;
+      } else if (i === nextIndex) {
+        ensureVideo(doc, slide, false, true, paused, videoHooks);
       } else {
         releaseVideo(slide);
       }
     }
   }
 
-  function clearSchedule(): void {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
+  function clearHoldTimer(): void {
+    if (holdTimer !== null) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
     }
   }
 
-  function scheduleNext(): void {
-    clearSchedule();
-    if (paused || reducedMotion || document.hidden) return;
-    timer = setTimeout(() => {
-      goTo((active + 1) % slides.length);
-    }, slides[active]!.holdMs);
+  function captureRemainingHold(): void {
+    if (holdTimer === null) return;
+    const elapsed = Date.now() - holdStartedAt;
+    remainingHoldMs = Math.min(slides[active]!.holdMs, Math.max(MIN_RESUME_HOLD_MS, holdDurationMs - elapsed));
+    clearHoldTimer();
   }
 
-  function goTo(nextIndex: number): void {
-    if (nextIndex === active || !slides[nextIndex]) return;
+  function scheduleNext(customDelayMs?: number): void {
+    clearHoldTimer();
+    if (destroyed || paused || reducedMotion || doc.hidden) return;
+    const delay = customDelayMs ?? remainingHoldMs ?? slides[active]!.holdMs;
+    remainingHoldMs = null;
+    holdDurationMs = delay;
+    holdStartedAt = Date.now();
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      void goTo((active + 1) % slides.length, "auto");
+    }, delay);
+  }
+
+  function cancelSettle(): void {
+    if (settleTimer !== null) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+    if (settleCleanup) {
+      settleCleanup();
+      settleCleanup = null;
+    }
+  }
+
+  function settleStack(topSlide: SlideNode): void {
+    cancelSettle();
+    for (const under of underStack) {
+      if (under === topSlide) continue;
+      under.el.classList.remove("is-under", "is-entering", "is-instant");
+      under.el.style.zIndex = "";
+      under.el.style.opacity = "";
+    }
+    underStack.length = 0;
+    topSlide.el.classList.remove("is-instant", "is-entering", "is-under");
+    topSlide.el.style.opacity = "";
+    topSlide.el.style.zIndex = "1";
+    topZ = 1;
+    syncMediaWindow();
+  }
+
+  function commitTransition(nextIndex: number, token: number): void {
+    if (destroyed || token !== transitionToken || nextIndex === active) return;
     const prev = slides[active]!;
     const next = slides[nextIndex]!;
-    prev.el.classList.remove("is-active");
-    prev.el.classList.add("is-leaving");
-    next.el.classList.remove("is-leaving");
-    next.el.classList.add("is-active");
-    if (leavingTimer !== null) clearTimeout(leavingTimer);
-    if (leaving && leaving !== next) leaving.el.classList.remove("is-leaving");
-    leaving = prev;
-    leavingTimer = window.setTimeout(() => {
-      prev.el.classList.remove("is-leaving");
-      leaving = null;
-      leavingTimer = null;
-      syncMediaWindow(false);
-    }, dissolveMs() + 50);
+    const duration = reducedMotion ? 0 : prev.dissolveMs;
+    cancelSettle();
+
+    // Freeze outgoing slide at its exact current opacity so rapid clicks never snap a partial fade to 1.
+    const prevOpacity = Number.parseFloat(getComputedStyle(prev.el).opacity);
+    prev.el.classList.remove("is-active", "is-entering", "is-instant");
+    if (underStack.length > 0 && Number.isFinite(prevOpacity) && prevOpacity <= 0.01) {
+      prev.el.classList.remove("is-under");
+      prev.el.style.zIndex = "";
+      prev.el.style.opacity = "";
+    } else {
+      if (!underStack.includes(prev)) underStack.push(prev);
+      prev.el.classList.add("is-under");
+      if (!prev.el.style.zIndex) prev.el.style.zIndex = String(topZ);
+      prev.el.style.opacity = Number.isFinite(prevOpacity) && prevOpacity < 0.999 ? String(prevOpacity) : "";
+    }
+
+    const nextUnderIdx = underStack.indexOf(next);
+    if (nextUnderIdx >= 0) underStack.splice(nextUnderIdx, 1);
+
+    topZ += 1;
+    next.el.style.opacity = "";
+    next.el.style.setProperty("--slide-dissolve", `${duration}ms`);
+    next.el.style.zIndex = String(topZ);
+
+    if (duration === 0) {
+      next.el.classList.remove("is-under", "is-entering");
+      next.el.classList.add("is-instant", "is-active");
+    } else {
+      next.el.classList.remove("is-under", "is-active", "is-instant");
+      next.el.classList.add("is-entering");
+      void next.el.offsetWidth;
+      next.el.classList.remove("is-entering");
+      next.el.classList.add("is-active");
+    }
+
     active = nextIndex;
-    updateMeta(active);
-    syncMediaWindow(true);
+    remainingHoldMs = null;
+    updateMeta(active, true);
+    syncMediaWindow();
+
+    if (duration === 0) {
+      settleStack(next);
+    } else {
+      const onEnd = (event: TransitionEvent): void => {
+        if (event.target === next.el && event.propertyName === "opacity" && token === transitionToken) {
+          settleStack(next);
+        }
+      };
+      next.el.addEventListener("transitionend", onEnd);
+      settleCleanup = () => next.el.removeEventListener("transitionend", onEnd);
+      settleTimer = setTimeout(() => {
+        if (token === transitionToken) settleStack(next);
+      }, duration + 80);
+    }
     scheduleNext();
   }
 
-  dots.forEach((dot, index) => {
-    dot.addEventListener("click", () => goTo(index));
+  async function goTo(nextIndex: number, trigger: "auto" | "manual" = "manual"): Promise<void> {
+    if (destroyed || !slides[nextIndex] || nextIndex === targetIndex) return;
+    if (trigger === "manual" && initialDelayTimer !== null) {
+      clearTimeout(initialDelayTimer);
+      initialDelayTimer = null;
+      if (!reducedMotion) videosStarted = true;
+    }
+    targetIndex = nextIndex;
+    const token = ++transitionToken;
+    updateDots(targetIndex);
+    clearHoldTimer();
+
+    const next = slides[nextIndex]!;
+    const posterReady = waitForPoster(doc, next);
+    const shouldPrepareVideo = !reducedMotion && videosStarted && next.kind === "video" && !next.videoFailed && !paused;
+    const videoBudget = trigger === "auto" ? AUTO_VIDEO_BUDGET_MS : MANUAL_VIDEO_BUDGET_MS;
+    const videoReady = shouldPrepareVideo ? waitForVideoFrame(doc, next, videoBudget, paused, videoHooks) : Promise.resolve(false);
+
+    await posterReady;
+    if (destroyed || token !== transitionToken) return;
+    if (shouldPrepareVideo) await videoReady;
+    if (destroyed || token !== transitionToken) return;
+    commitTransition(nextIndex, token);
+  }
+
+  function startInitialVideos(): void {
+    if (destroyed || reducedMotion || videosStarted || doc.hidden) return;
+    videosStarted = true;
+    syncMediaWindow();
+    scheduleNext();
+  }
+
+  const onDotClicks = dots.map((dot, index) => {
+    const handler = (): void => { void goTo(index, "manual"); };
+    dot.addEventListener("click", handler);
+    return { dot, handler };
   });
 
-  toggleBtn?.addEventListener("click", () => {
+  const onToggleClick = (): void => {
     paused = !paused;
     updateToggleIcon();
     if (paused) {
-      clearSchedule();
+      captureRemainingHold();
       slides[active]?.video?.pause();
+      for (const under of underStack) under.video?.pause();
     } else {
-      if (!reducedMotion && !videosStarted) {
-        videosStarted = true;
+      if (!reducedMotion && !videosStarted) videosStarted = true;
+      const activeSlide = slides[active]!;
+      if (activeSlide.video?.ended) {
+        try { activeSlide.video.currentTime = 0; } catch { /* ignore seek errors */ }
       }
-      syncMediaWindow(false);
+      syncMediaWindow();
+      for (const under of underStack) void under.video?.play().catch(() => {});
       scheduleNext();
     }
-  });
+  };
+  toggleBtn?.addEventListener("click", onToggleClick);
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      clearSchedule();
+  const onVisibilityChange = (): void => {
+    if (doc.hidden) {
+      captureRemainingHold();
       slides[active]?.video?.pause();
+      for (const under of underStack) under.video?.pause();
     } else if (!paused && !reducedMotion) {
-      void slides[active]?.video?.play().catch(() => {});
-      scheduleNext();
+      if (!videosStarted && initialDelayTimer === null && doc.readyState === "complete") {
+        startInitialVideos();
+      } else {
+        void slides[active]?.video?.play().catch(() => {});
+        for (const under of underStack) void under.video?.play().catch(() => {});
+        if (videosStarted) scheduleNext();
+      }
     }
-  });
+  };
+  doc.addEventListener("visibilitychange", onVisibilityChange);
 
-  motionQuery.addEventListener("change", (event) => {
+  const onMotionChange = (event: MediaQueryListEvent): void => {
     reducedMotion = event.matches;
     if (reducedMotion) {
       paused = true;
-      clearSchedule();
+      clearHoldTimer();
+      settleStack(slides[active]!);
     }
     updateToggleIcon();
-    syncMediaWindow(false);
-  });
+    syncMediaWindow();
+  };
+  motionQuery.addEventListener("change", onMotionChange);
 
-  updateMeta(0);
+  updateMeta(0, false);
   updateToggleIcon();
 
+  let onWindowLoad: (() => void) | null = null;
   if (!reducedMotion) {
-    const startVideos = (): void => {
-      window.setTimeout(() => {
-        videosStarted = true;
-        syncMediaWindow(false);
-        scheduleNext();
+    const scheduleStart = (): void => {
+      initialDelayTimer = setTimeout(() => {
+        initialDelayTimer = null;
+        startInitialVideos();
       }, FIRST_VIDEO_DELAY_MS);
     };
-    if (document.readyState === "complete") startVideos();
-    else window.addEventListener("load", startVideos, { once: true });
+    if (doc.readyState === "complete") scheduleStart();
+    else {
+      onWindowLoad = scheduleStart;
+      win.addEventListener("load", onWindowLoad, { once: true });
+    }
   }
+
+  return {
+    destroy(): void {
+      destroyed = true;
+      clearHoldTimer();
+      cancelSettle();
+      if (initialDelayTimer !== null) clearTimeout(initialDelayTimer);
+      if (cardTimer !== null) clearTimeout(cardTimer);
+      for (const { dot, handler } of onDotClicks) dot.removeEventListener("click", handler);
+      toggleBtn?.removeEventListener("click", onToggleClick);
+      doc.removeEventListener("visibilitychange", onVisibilityChange);
+      motionQuery.removeEventListener("change", onMotionChange);
+      if (onWindowLoad) win.removeEventListener("load", onWindowLoad);
+      for (const slide of slides) releaseVideo(slide);
+    },
+  };
 }
 
-initLandingSlideshow();
+if (typeof document !== "undefined") {
+  initLandingSlideshow(document);
+}
