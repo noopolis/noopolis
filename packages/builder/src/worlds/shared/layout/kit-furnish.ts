@@ -116,13 +116,18 @@ export function kitSofa(m: MeshSink, x: number, z: number, width: number, top: n
   return drawn;
 }
 
+/** Records the desk chair's contact even while its model is loading. */
+export function kitDeskChair(m: MeshSink, x: number, z: number, toward: 1 | -1, scale: readonly [number, number, number], id?: string): boolean {
+  return kitAt(m, "office-chair", x, z, toward * UP, { scale, ...(id && { id, figure: `${id}/off` }) });
+}
+
 /** A desk with its screen facing the chair and the office chair before it; `toward` 1 puts the chair toward -z. */
 export function kitDesk(m: MeshSink, x: number, z: number, w: number, top: number, toward: 1 | -1, seatTop: number, chairId?: string,
   depth = .83, chairOffset = .73, chairScale: readonly [number, number, number] = [1, (seatTop - FLOOR) / .5, 1], monitorScale = 1): boolean {
   const heading = toward > 0 ? DOWN : UP, [dw = 1.6, dh = .75, dd = .8] = size("desk");
   if (!kitAt(m, "desk", x, z, heading, { scale: [w / dw, (top - FLOOR) / dh, depth / dd] })) return false;
   kitAt(m, "monitor", x, z + toward * .12 * monitorScale, heading, { scale: [monitorScale, monitorScale, monitorScale] }, top - FLOOR);
-  kitAt(m, "office-chair", x, z - toward * chairOffset, toward * UP, { scale: chairScale, ...(chairId && { id: chairId, figure: `${chairId}/off` }) });
+  kitDeskChair(m, x, z - toward * chairOffset, toward, chairScale, chairId);
   return true;
 }
 

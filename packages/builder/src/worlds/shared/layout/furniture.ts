@@ -2,7 +2,7 @@
 // metres with the floor's top at FLOOR. A heading is the way a seat faces: +z (toward the door side) is π / 2.
 import type { MeshSink } from "./city-solids.ts";
 import { deskHeading, patternedRug, pottedPlant, seatBoxes } from "./furniture-detail.ts";
-import { kitAt, kitChair, kitDesk } from "./kit-furnish.ts";
+import { kitAt, kitChair, kitDesk, kitDeskChair } from "./kit-furnish.ts";
 import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 
 export { deskHeading, seatBoxes };
@@ -87,7 +87,9 @@ export function desk(m: MeshSink, x: number, z: number, school: boolean, child: 
   }
   if (school) chair(m, x, z - toward * spec.chairOffset, "#83a39a", toward * deskHeading);
   else {
-    const cx = x, cz = z - toward * spec.chairOffset, box = seatBoxes(m, cx, cz, toward * deskHeading);
+    const cx = x, cz = z - toward * spec.chairOffset;
+    if (kitDeskChair(m, cx, cz, toward, spec.chairScale, chairId)) return;
+    const box = seatBoxes(m, cx, cz, toward * deskHeading);
     box(cx, FLOOR, cz, 0.44 * M, spec.seatTop - FLOOR - 0.10 * M, 0.47 * M, "#8a7c67");
     box(cx, spec.seatTop - 0.10 * M, cz, 0.65 * M, 0.10 * M, 0.62 * M, "#7f9b96");
     box(cx, spec.seatTop - 0.02 * M, cz - 0.26 * M, 0.65 * M, 0.43 * M, 0.11 * M, "#7f9b96");
