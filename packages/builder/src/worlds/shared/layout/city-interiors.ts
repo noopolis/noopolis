@@ -1,9 +1,9 @@
 import { sofa } from "./sofa.ts";
-import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
+import { homeSeat, homeStand, type HomePlace, type RestTag } from "./home-place.ts";
 import { robotEnamel, robotHardware } from "./robot-hardware.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
 import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
-import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
+import { chair, chairTop, deskHeading, desk, FLOOR, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
 import { fitFixture, kitBathroom, kitBed, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
@@ -87,8 +87,11 @@ function kitchenStandIn(m: MeshSink, x: number, z: number): void {
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
-  desk(m, x, z, place.kind === "school", isMinor(person));
-  return { seated: true };
+  const school = place.kind === "school", child = isMinor(person);
+  desk(m, x, z, school, child);
+  const deskTop = (school && child ? .82 : .91) + .13;
+  const rest: RestTag = { kind: "desk", floor: chairTop - FLOOR, top: deskTop - chairTop, front: .25 };
+  return { seated: true, seatTop: chairTop, rest };
 }
 function bathroom(m: MeshSink, x: number, z: number): HomePlace {
   m.ground(x, z, 5.24, 4.69, 0.148, "#b3c6b7");
