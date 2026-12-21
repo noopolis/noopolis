@@ -10,7 +10,6 @@ on:
         description: Render fresh Linux baselines and upload them as an artifact
         type: boolean
         default: false
-# Jobs run on the self-hosted runner on the 4090 box (label localgpu), which costs no GitHub minutes.
 permissions:
   contents: read
 concurrency:
@@ -18,15 +17,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: [self-hosted, localgpu]
-    timeout-minutes: 180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
       # Corepack installs the pnpm version pinned in package.json's packageManager field.
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
@@ -35,10 +34,11 @@ jobs:
           version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
           npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
           echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
-      # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless on its GPU.
+      # Software WebGL checks rendering. Hardware frame budgets need a separate GPU run.
+      - run: google-chrome --version
       - run: pnpm verify --browser
         env:
-          NOOPOLIS_GPU: '1'
+          NOOPOLIS_SWIFTSHADER: '1'
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
       - if: ${{ always() && inputs.update_snapshots }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

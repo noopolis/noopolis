@@ -17,3 +17,6 @@ packages/model/types/
 # Generated from files in this repository by whatever reads them (packages/builder/scripts/generated-files.ts).
 packages/registry/registry.json
 packages/builder/src/simulation/export/project-check-payload.json
+
+# Local captures and verification logs
+.local-evidence/
