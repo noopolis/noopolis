@@ -334,10 +334,24 @@ test(
       if (viewport.width <= 520) {
         assert.ok(layout.footerTopRatio >= 0.70, `Portrait hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 70%)`);
         assert.equal(layout.ctaRows, 1, "Portrait CTAs must fit on a single row");
-        assert.ok(layout.minCtaHeight >= 36, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
+        assert.ok(layout.minCtaHeight >= 40, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
       }
       await page.close();
     }
+
+    // Narrow 320px phone guard: zero horizontal overflow and >=40px CTA targets.
+    const narrowPage = await browser.newPage({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
+    await narrowPage.goto(site.origin, { waitUntil: "domcontentloaded" });
+    const narrowLayout = await narrowPage.evaluate(() => {
+      const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+      return {
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+      };
+    });
+    assert.equal(narrowLayout.overflowX, false, "Horizontal overflow at 320px width");
+    assert.ok(narrowLayout.minCtaHeight >= 40, `320px CTA height too small (${narrowLayout.minCtaHeight}px)`);
+    await narrowPage.close();
 
     // 7. Full 12-slide carousel loop with shorter (450ms) and longer (2400ms) per-shot dissolve durations.
     site.setHtmlTransform((html) => html

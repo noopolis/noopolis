@@ -376,7 +376,7 @@ body {
   .hero-title { font-size: 0.98rem; margin-top: 4px; }
   .hero-sub { font-size: 0.78rem; line-height: 1.32; margin-top: 4px; }
   .hero-actions { flex-wrap: nowrap; gap: 6px; margin-top: 9px; }
-  .cta { padding: 0 11px; font-size: 0.78rem; min-height: 36px; }
+  .cta { padding: 0 11px; font-size: 0.78rem; min-height: 40px; }
   .scene-rail { gap: 5px; }
   .scene-city { font-size: 0.8rem; }
   .scene-location { font-size: 0.74rem; }
@@ -386,6 +386,13 @@ body {
   .page-footer { padding: 6px 16px; }
 }
 
+@media (max-width: 355px) {
+  .topnav { padding: 10px 12px; gap: 8px; }
+  .brand, .nav-links a { font-size: 0.76rem; }
+  .brand { gap: 6px; }
+  .nav-links { gap: 9px; }
+  .hero-actions { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   .slide, .slide.is-active, .slide.is-fading-out, .slide video, .scene-meta { transition: none !important; }
   .slide[data-kind="still"].is-active img { animation: none !important; transform: none !important; }
