@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { emptySociety, type Society } from "@noopolis/model";
+import { pompeiiSociety } from "../../simulation/cities/index.ts";
 import { buildWorldDirectory, filterWorldDirectory, recentWorldDirectory, recordRecentDirectory } from "./world-tools.ts";
 
 describe("world-tools directory search", () => {
@@ -56,5 +57,23 @@ describe("world-tools directory search", () => {
     assert.deepEqual(recentWorldDirectory(entries, recent, "all").map((entry) => entry.id), ["p-1", "bank-1"]);
     assert.deepEqual(recentWorldDirectory(entries, recent, "people").map((entry) => entry.id), ["p-1"]);
     assert.deepEqual(recentWorldDirectory(entries, recent, "places").map((entry) => entry.id), ["bank-1"]);
+  });
+
+  test("includes discoverable conjectural Sarno River Port in Pompeii Find without adding fake teams", () => {
+    const pompeii = pompeiiSociety();
+    const entries = buildWorldDirectory(pompeii);
+    const port = entries.find((entry) => entry.id === "pompeii-sarno-port-bottaro");
+    assert.ok(port, "Sarno River Port is present in Pompeii directory");
+    assert.equal(port.kind, "place");
+    assert.equal(port.action, "visit-place");
+    assert.equal(port.team, undefined, "port is not a fake inhabited team");
+    assert.equal(pompeii.teams.some((team) => team.id === port.id || /sarno|bottaro/i.test(team.name)), false, "no fake port team in pompeiiSociety");
+    assert.match(port.detail, /conjectural/i);
+    assert.match(port.detail, /reconstruction/i);
+    assert.ok(filterWorldDirectory(entries, "places", "").some((e) => e.id === port.id), "visible in Places without typing");
+    for (const q of ["port", "sarno", "bottaro", "quay", "ships", "conjectural"]) {
+      assert.ok(filterWorldDirectory(entries, "all", q).some((e) => e.id === port.id), `query "${q}" finds Sarno port`);
+    }
+    assert.equal(buildWorldDirectory(project).some((e) => e.id === "pompeii-sarno-port-bottaro"), false, "not added to non-Pompeii cities");
   });
 });

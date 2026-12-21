@@ -51,15 +51,7 @@ function hash01(seed: number): number {
 }
 
 function drawRomanTomb(
-  sink: BackdropSink,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  yaw: number,
-  style: HinterlandTombStyle,
-  sampleH: HeightFn,
+  sink: BackdropSink, x: number, z: number, w: number, d: number, h: number, yaw: number, style: HinterlandTombStyle, sampleH: HeightFn,
 ): void {
   const y = GROUND_Y + sampleH(x, z);
   const sk = 1.2;
@@ -110,58 +102,69 @@ function drawVineRow(sink: BackdropSink, x: number, z: number, w: number, d: num
 }
 
 function drawRomanShip(
-  sink: BackdropSink,
-  x: number,
-  z: number,
-  len: number,
-  beam: number,
-  h: number,
-  yaw: number,
-  sampleH: HeightFn,
-  hasMast: boolean,
+  sink: BackdropSink, x: number, z: number, len: number, beam: number, h: number, yaw: number, sampleH: HeightFn, hasMast: boolean,
 ): void {
-  const wy = GROUND_Y + Math.max(0.2, sampleH(x, z)) + 0.08;
+  const wy = GROUND_Y + Math.max(0.2, sampleH(x, z)) + 0.06;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const pt = (lx: number, lz: number): [number, number] => [x + lx * c - lz * s, z + lx * s + lz * c];
-  // Main midships hull + tapered prow (+lx) and curved high stern (-lx).
-  rotBox(sink, x, z, wy - 0.2, len * 0.64, beam, h * 0.56 + 0.2, yaw, HULL_WOOD, DECK_WOOD);
-  const [prowX, prowZ] = pt(len * 0.42, 0);
-  rotBox(sink, prowX, prowZ, wy - 0.1, len * 0.26, beam * 0.58, h * 0.62 + 0.1, yaw, HULL_WOOD, DECK_WOOD);
-  const [tipX, tipZ] = pt(len * 0.56, 0);
-  rotBox(sink, tipX, tipZ, wy + 0.1, len * 0.14, beam * 0.24, h * 0.72, yaw, TIMBER_DARK, TIMBER);
-  const [sternX, sternZ] = pt(-len * 0.40, 0);
-  rotBox(sink, sternX, sternZ, wy - 0.1, len * 0.26, beam * 0.72, h * 0.72 + 0.1, yaw, HULL_WOOD, DECK_WOOD);
-  // Stern deckhouse / linen canopy + twin steering oars on port & starboard quarters.
-  const [cabX, cabZ] = pt(-len * 0.22, 0);
-  rotBox(sink, cabX, cabZ, wy + h * 0.54, len * 0.26, beam * 0.68, h * 0.48, yaw, SAIL_LINEN, SAIL_LINEN);
+  const deckY = wy + h * 0.44;
+  // Dark waterline hull + warm timber upper hull + recessed planked deck.
+  rotBox(sink, x, z, wy - 0.18, len * 0.62, beam * 0.96, h * 0.28 + 0.18, yaw, TIMBER_DARK, HULL_WOOD);
+  rotBox(sink, x, z, wy + h * 0.26, len * 0.64, beam, h * 0.2, yaw, HULL_WOOD, DECK_WOOD);
   for (const side of [-1, 1] as const) {
-    const [oarX, oarZ] = pt(-len * 0.44, side * beam * 0.46);
-    rotBox(sink, oarX, oarZ, wy + 0.05, len * 0.18, 0.16, 0.26, yaw + side * 0.22, TIMBER_DARK, TIMBER);
+    const [gx, gz] = pt(0, side * beam * 0.45);
+    rotBox(sink, gx, gz, deckY, len * 0.62, Math.max(0.12, beam * 0.1), h * 0.14, yaw, HULL_WOOD, TIMBER);
   }
-  // Midships amphorae & crate cargo visible on deck.
-  const [cgX, cgZ] = pt(len * 0.1, 0);
-  rotBox(sink, cgX, cgZ, wy + h * 0.54, len * 0.22, beam * 0.54, h * 0.28, yaw, AMPHORA_CLAY, AMPHORA_CLAY);
+  // Tapered prow (+lx) with curved upright stempost and high stern (-lx) with aplustre.
+  const [prowX, prowZ] = pt(len * 0.39, 0);
+  rotBox(sink, prowX, prowZ, wy - 0.12, len * 0.24, beam * 0.62, h * 0.52 + 0.12, yaw, HULL_WOOD, DECK_WOOD);
+  const [tipX, tipZ] = pt(len * 0.53, 0);
+  rotBox(sink, tipX, tipZ, wy + 0.04, len * 0.14, beam * 0.24, h * 0.68, yaw, TIMBER_DARK, TIMBER);
+  const [sternX, sternZ] = pt(-len * 0.38, 0);
+  rotBox(sink, sternX, sternZ, wy - 0.12, len * 0.24, beam * 0.72, h * 0.62 + 0.12, yaw, HULL_WOOD, DECK_WOOD);
+  const [tailX, tailZ] = pt(-len * 0.5, 0);
+  rotBox(sink, tailX, tailZ, wy + h * 0.34, len * 0.1, beam * 0.28, h * 0.56, yaw, TIMBER_DARK, TIMBER);
+  // Stern deckhouse with pitched linen awning + twin quarter steering oars.
+  const [cabX, cabZ] = pt(-len * 0.21, 0);
+  rotBox(sink, cabX, cabZ, deckY, len * 0.24, beam * 0.64, h * 0.38, yaw, TIMBER, DECK_WOOD);
+  pitchedRoof(sink, cabX, cabZ, deckY + h * 0.38, len * 0.26, beam * 0.68, h * 0.2, yaw, SAIL_LINEN, SAIL_LINEN);
+  for (const side of [-1, 1] as const) {
+    const [oarX, oarZ] = pt(-len * 0.42, side * beam * 0.48);
+    rotBox(sink, oarX, oarZ, wy + 0.08, len * 0.22, 0.12, 0.2, yaw + side * 0.22, TIMBER_DARK, TIMBER);
+  }
+  // True-scale amphorae & crate cargo stowed midships inside the gunwales.
+  const [cgX, cgZ] = pt(len * 0.11, 0);
+  rotBox(sink, cgX, cgZ, deckY, len * 0.18, beam * 0.42, h * 0.24, yaw, AMPHORA_CLAY, TERRACOTTA);
+  const [crX, crZ] = pt(len * 0.22, beam * 0.1);
+  rotBox(sink, crX, crZ, deckY, len * 0.1, beam * 0.26, h * 0.22, yaw + 0.08, CRATE_WOOD, TIMBER);
   if (hasMast) {
-    const [mX, mZ] = pt(len * 0.04, 0);
-    const mastH = Math.max(2.6, len * 0.55);
-    rotBox(sink, mX, mZ, wy + h * 0.54, 0.24, 0.24, mastH, yaw, TIMBER_DARK, TIMBER);
-    // Furled square linen sail lashed to the transverse yardarm.
-    rotBox(sink, mX, mZ, wy + h * 0.54 + mastH * 0.76, 0.46, beam * 1.85, 0.42, yaw, SAIL_LINEN, SAIL_LINEN);
+    const [mX, mZ] = pt(len * 0.03, 0);
+    const mastH = Math.max(2.6, len * 0.56);
+    rotBox(sink, mX, mZ, deckY, 0.2, 0.2, mastH, yaw, TIMBER_DARK, TIMBER);
+    // Transverse yardarm + furled linen square sail lashed along it.
+    rotBox(sink, mX, mZ, deckY + mastH * 0.78, 0.16, beam * 1.95, 0.16, yaw, TIMBER_DARK, TIMBER);
+    rotBox(sink, mX, mZ, deckY + mastH * 0.75, 0.34, beam * 1.72, 0.32, yaw, SAIL_LINEN, SAIL_LINEN);
   }
 }
 
-function drawCargoCluster(sink: BackdropSink, x: number, z: number, baseY: number, yaw: number, variant: number): void {
+function drawCargoCluster(sink: BackdropSink, x: number, z: number, baseY: number, yaw: number, variant: number, compact = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const pt = (lx: number, lz: number): [number, number] => [x + lx * c - lz * s, z + lx * s + lz * c];
-  // Stacked terracotta amphorae rack + strapped timber crates + linen grain/wool sacks.
-  rotBox(sink, x, z, baseY, 2.2, 1.4, 0.95, yaw, AMPHORA_CLAY, TERRACOTTA);
-  const [x1, z1] = pt(2.4, 0.35);
-  rotBox(sink, x1, z1, baseY, 1.5, 1.2, 1.05, yaw + 0.12, CRATE_WOOD, TIMBER);
-  const [x2, z2] = pt(-2.2, -0.25);
-  rotBox(sink, x2, z2, baseY, 1.8, 1.2, 0.72, yaw - 0.1, SACK_LINEN, SACK_LINEN);
+  // True-scale Roman cargo (amphorae rack, strapped timber crates, linen sacks).
+  // Compact mode arranges cargo lengthwise along narrow timber jetties so nothing overhangs the deck.
+  const spreadX = compact ? 0.42 : 1.05, spreadZ = compact ? 0.95 : 0.45;
+  rotBox(sink, x, z, baseY, 0.92, 0.62, 0.48, yaw, AMPHORA_CLAY, TERRACOTTA);
+  for (const ax of [-0.28, 0, 0.28] as const) {
+    const [nx, nz] = pt(ax, 0);
+    rotBox(sink, nx, nz, baseY + 0.46, 0.16, 0.16, 0.18, yaw, AMPHORA_CLAY, AMPHORA_CLAY);
+  }
+  const [x1, z1] = pt(spreadX, spreadZ);
+  rotBox(sink, x1, z1, baseY, 0.76, 0.64, 0.54, yaw + 0.12, CRATE_WOOD, TIMBER);
+  const [x2, z2] = pt(-spreadX, -spreadZ);
+  rotBox(sink, x2, z2, baseY, 0.88, 0.58, 0.36, yaw - 0.1, SACK_LINEN, SACK_LINEN);
   if (variant % 2 === 0) {
-    const [x3, z3] = pt(0.2, 1.5);
-    rotBox(sink, x3, z3, baseY, 1.6, 0.9, 0.75, yaw, AMPHORA_CLAY, AMPHORA_CLAY);
+    const [x3, z3] = pt(compact ? -0.32 : 0.15, compact ? 1.55 : 0.82);
+    rotBox(sink, x3, z3, baseY, 0.68, 0.48, 0.42, yaw, AMPHORA_CLAY, TERRACOTTA);
   }
 }
 
@@ -176,9 +179,9 @@ function drawConjecturalSarnoPort(sink: BackdropSink, sampleH: HeightFn): void {
   ];
   const quayBaseY = GROUND_Y + sampleH(px, pz);
 
-  // 1. Sandy river foreshore embankment sloping gently into the north bank of the Sarno channel.
-  const [shX, shZ] = pt(0, 6);
-  rotBox(sink, shX, shZ, quayBaseY - 1.4, 215 / CITY_UNIT, 34 / CITY_UNIT, 1.65, yaw, SHORE_SAND, SHORE_SAND);
+  // 1. Narrow sandy river foreshore embankment hugging the quay wall so jetties project cleanly into the Sarno.
+  const [shX, shZ] = pt(0, 1.5);
+  rotBox(sink, shX, shZ, quayBaseY - 1.4, 202 / CITY_UNIT, 16 / CITY_UNIT, 1.48, yaw, SHORE_SAND, SHORE_SAND);
 
   // 2. Paved ashlar stone quay embankment + travertine coping apron + dark stone mooring bollards.
   const [qX, qZ] = pt(0, -10);
@@ -195,16 +198,20 @@ function drawConjecturalSarnoPort(sink: BackdropSink, sampleH: HeightFn): void {
   // 3. Three projecting timber jetties on dark pilings extending south into the navigable Sarno channel.
   for (const dxM of [-54, 0, 56]) {
     const [jx, jz] = pt(dxM, 19);
-    rotBox(sink, jx, jz, quayBaseY + 0.15, 6.8 / CITY_UNIT, 38 / CITY_UNIT, 0.55, yaw, TIMBER, DECK_WOOD);
+    rotBox(sink, jx, jz, quayBaseY + 0.18, 6.8 / CITY_UNIT, 38 / CITY_UNIT, 0.48, yaw, TIMBER, DECK_WOOD);
+    for (const side of [-3.1, 3.1] as const) {
+      const [sx, sz] = pt(dxM + side, 19);
+      rotBox(sink, sx, sz, quayBaseY + 0.62, 0.22, 37.6 / CITY_UNIT, 0.16, yaw, TIMBER_DARK, TIMBER);
+    }
     for (const pzM of [6, 16, 26, 35]) {
       for (const side of [-2.8, 2.8]) {
         const [plX, plZ] = pt(dxM + side, pzM);
-        rotBox(sink, plX, plZ, quayBaseY - 1.4, 0.34, 0.34, 1.85, yaw, TIMBER_DARK, TIMBER_DARK);
+        rotBox(sink, plX, plZ, quayBaseY - 1.4, 0.34, 0.34, 2.18, yaw, TIMBER_DARK, TIMBER_DARK);
       }
     }
-    // Cargo staged right on each jetty for transshipment.
-    const [jcX, jcZ] = pt(dxM, 14);
-    drawCargoCluster(sink, jcX, jcZ, quayBaseY + 0.7, yaw, dxM === 0 ? 0 : 1);
+    // Compact true-scale cargo seated strictly inside the jetty deck.
+    const [jcX, jcZ] = pt(dxM, 16);
+    drawCargoCluster(sink, jcX, jcZ, quayBaseY + 0.66, yaw, dxM === 0 ? 0 : 1, true);
   }
 
   // 4. Wooden Roman harbor loading crane (polyspastos derrick) on the central quay + west quay beacon tower.
@@ -219,18 +226,23 @@ function drawConjecturalSarnoPort(sink: BackdropSink, sampleH: HeightFn): void {
   rotBox(sink, twX, twZ, quayBaseY + 4.6, 2.7, 2.7, 2.4, yaw, STUCCO, TRAVERTINE);
   rotBox(sink, twX, twZ, quayBaseY + 7.0, 2.1, 2.1, 0.85, yaw, TERRACOTTA, TERRACOTTA_DARK);
 
-  // 5. Five terracotta-roofed port horrea warehouses with front portico piers lining the quay plaza.
+  // 5. Five terracotta-roofed port horrea warehouses with front portico piers and loading bays.
   for (let i = 0; i < 5; i++) {
     const lxM = -70 + i * 35;
     const lzM = -39 - (i % 2) * 5;
     const [hx, hz] = pt(lxM, lzM);
     const hBase = GROUND_Y + sampleH(hx, hz);
     const hw = 25 / CITY_UNIT, hd = 14.5 / CITY_UNIT, hh = (7.4 + (i % 2) * 1.1) / CITY_UNIT;
-    rotBox(sink, hx, hz, hBase - 1.2, hw, hd, hh + 1.2, yaw, STUCCO, TERRACOTTA);
+    rotBox(sink, hx, hz, hBase - 1.2, hw + 0.4, hd + 0.4, 1.45, yaw, STONE_DARK, TRAVERTINE);
+    rotBox(sink, hx, hz, hBase + 0.25, hw, hd, hh - 0.25, yaw, STUCCO, TERRACOTTA);
     pitchedRoof(sink, hx, hz, hBase + hh, hw, hd, 1.05, yaw, TERRACOTTA, STUCCO);
-    // Front loading arcade porch facing the quay.
+    // Front loading arcade porch + dark recessed warehouse doors facing the quay.
     const [arcX, arcZ] = pt(lxM, lzM + 8.5);
     rotBox(sink, arcX, arcZ, hBase + hh * 0.52, hw * 0.94, 1.6 / CITY_UNIT, 0.36, yaw, TERRACOTTA_DARK, TERRACOTTA);
+    for (const doorM of [-6, 0, 6] as const) {
+      const [dx, dz] = pt(lxM + doorM, lzM + 7.35);
+      rotBox(sink, dx, dz, hBase + 0.25, 2.8 / CITY_UNIT, 0.32, hh * 0.46, yaw, TIMBER_DARK, TIMBER_DARK);
+    }
     for (const colM of [-9, -3, 3, 9]) {
       const [cx, cz] = pt(lxM + colM, lzM + 8.8);
       rotBox(sink, cx, cz, hBase - 0.6, 0.38, 0.38, hh * 0.54 + 0.6, yaw, TRAVERTINE, TRAVERTINE);

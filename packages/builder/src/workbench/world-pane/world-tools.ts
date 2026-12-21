@@ -1,5 +1,6 @@
 // Pure directory search, recent-history and summary helpers for the V33 World Tools docked panels (Find, Build, Measure).
-import type { Person, Society, Team } from "@noopolis/model";
+import { sceneLayout, type Person, type Society, type Team } from "@noopolis/model";
+import { cityLandmarkSites } from "../../worlds/contract/index.ts";
 
 export type WorldToolId = "find" | "build" | "measure";
 export type FindFilter = "all" | "people" | "places";
@@ -10,6 +11,8 @@ export interface DirectoryEntry {
   name: string;
   detail: string;
   action: "follow-agent" | "visit-place";
+  keywords?: string | undefined;
+  landmark?: boolean | undefined;
   person?: Person | undefined;
   team?: Team | undefined;
 }
@@ -75,21 +78,34 @@ export function buildWorldDirectory(project: Society): DirectoryEntry[] {
     };
   });
 
-  const places: DirectoryEntry[] = project.teams
-    .filter((team) => team.id !== project.rootGroupId)
-    .map((team) => {
-      const members = project.people.filter((person) => person.teamIds?.includes(team.id)).length;
-      const typeLabel = team.groupType || "Place";
-      const detail = members > 0 ? `${typeLabel} · ${members} ${members === 1 ? "person" : "people"}` : typeLabel;
-      return {
-        id: team.id,
-        kind: "place",
-        name: team.name,
-        detail,
-        action: "visit-place",
-        team,
-      };
-    });
+  const landmarkSites: DirectoryEntry[] = cityLandmarkSites(sceneLayout(project)).map((site) => ({
+    id: site.id,
+    kind: "place",
+    name: site.name,
+    detail: site.detail,
+    action: "visit-place",
+    keywords: site.keywords,
+    landmark: true,
+  }));
+
+  const places: DirectoryEntry[] = [
+    ...landmarkSites,
+    ...project.teams
+      .filter((team) => team.id !== project.rootGroupId)
+      .map((team) => {
+        const members = project.people.filter((person) => person.teamIds?.includes(team.id)).length;
+        const typeLabel = team.groupType || "Place";
+        const detail = members > 0 ? `${typeLabel} · ${members} ${members === 1 ? "person" : "people"}` : typeLabel;
+        return {
+          id: team.id,
+          kind: "place" as const,
+          name: team.name,
+          detail,
+          action: "visit-place" as const,
+          team,
+        };
+      }),
+  ];
 
   return [...people, ...places];
 }
@@ -106,7 +122,12 @@ export function filterWorldDirectory(
   for (const entry of entries) {
     if (filter === "people" && entry.kind !== "person") continue;
     if (filter === "places" && entry.kind !== "place") continue;
-    if (needle && !entry.name.toLowerCase().includes(needle) && !entry.detail.toLowerCase().includes(needle)) continue;
+    if (
+      needle
+      && !entry.name.toLowerCase().includes(needle)
+      && !entry.detail.toLowerCase().includes(needle)
+      && !entry.keywords?.toLowerCase().includes(needle)
+    ) continue;
     matched.push(entry);
     if (matched.length >= limit) break;
   }

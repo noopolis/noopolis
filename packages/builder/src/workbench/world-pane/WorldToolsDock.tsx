@@ -1,9 +1,10 @@
 // V33 World Tools Bar (Find, Build, Measure) with downward-anchored control panels.
 // Keeps full pointer pass-through over empty canvas and preserves every existing Builder tool.
 import * as React from "react";
-import type { Society } from "@noopolis/model";
+import { sceneLayout, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
+import { cityLandmarkSites } from "../../worlds/contract/index.ts";
 import {
   computeDockAnchor, groupIcon, Portrait, startBuilding, useBuilding, useBuildSurface,
   type DockAnchorStyle, type ProjectView,
@@ -84,9 +85,27 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
     () => filterWorldDirectory(directory, filter, query).filter((entry) => !recentSet.has(entry.id)),
     [directory, filter, query, recentSet],
   );
+  const [activeLandmarkId, setActiveLandmarkId] = React.useState<string | null>(null);
+  const [dismissedLandmarkId, setDismissedLandmarkId] = React.useState<string | null>(null);
+  const landmarkSites = React.useMemo(() => cityLandmarkSites(sceneLayout(project)), [project]);
+  const activeLandmark = React.useMemo(
+    () => (activeLandmarkId && activeLandmarkId !== dismissedLandmarkId
+      ? landmarkSites.find((site) => site.id === activeLandmarkId) ?? null
+      : null),
+    [activeLandmarkId, dismissedLandmarkId, landmarkSites],
+  );
+  React.useEffect(() => {
+    const onLandmark = (event: Event): void => {
+      const id = event instanceof CustomEvent && typeof event.detail === "string" ? event.detail : null;
+      setActiveLandmarkId(id);
+      if (id) setDismissedLandmarkId(null);
+    };
+    window.addEventListener("noopolis:city-landmark", onLandmark);
+    return () => window.removeEventListener("noopolis:city-landmark", onLandmark);
+  }, []);
   const placeCount = React.useMemo(
-    () => project.teams.filter((team) => team.id !== project.rootGroupId).length,
-    [project],
+    () => directory.filter((entry) => entry.kind === "place").length,
+    [directory],
   );
   React.useEffect(() => {
     const selectedId = ui.selected;
@@ -200,7 +219,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
       <i className={entry.kind === "person" ? "v33-find-avatar" : undefined}>
         {entry.person
           ? <Portrait agent={entry.person} society={project} />
-          : <Icon name={entry.team ? groupIcon(entry.team) : "home"} />}
+          : <Icon name={entry.landmark ? "compass" : entry.team ? groupIcon(entry.team) : "home"} />}
       </i>
       <span><b>{entry.name}</b><small>{entry.detail}</small></span>
       <Icon name="right" />
@@ -323,6 +342,24 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
               press={(selector) => clickInWorld(barRef.current, selector)} hasTrends={hasTrends} trendsExpanded={trendsExpanded} request={request} onSide={setSide} />
           )}
         </section>
+      )}
+      {!active && activeLandmark && (
+        <aside className="v33-landmark-note" role="status" aria-label={activeLandmark.name} data-landmark-id={activeLandmark.id}>
+          <div className="v33-landmark-head">
+            <Icon name="compass" />
+            <strong>{activeLandmark.name}</strong>
+            <span className="v33-landmark-tag">Conjectural</span>
+            <button
+              type="button"
+              className="v33-dock-close"
+              aria-label="Dismiss landmark note"
+              onClick={() => setDismissedLandmarkId(activeLandmark.id)}
+            >
+              <Icon name="x" />
+            </button>
+          </div>
+          <p>{activeLandmark.note}</p>
+        </aside>
       )}
     </div>
   );

@@ -172,6 +172,62 @@
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: calc(var(--space-1) + 3px); background: var(--v33-join);
 }
 
+/* Conjectural landmark note: sits under the tools bar when viewing a reconstructed extra-mural site. */
+.shell[data-page="map"] .v33-landmark-note {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--v33-line);
+  border-radius: var(--radius-md);
+  background: var(--v33-panel);
+  box-shadow: var(--v33-shadow);
+  backdrop-filter: blur(16px);
+  color: var(--w33-ink);
+  font-family: var(--sans);
+  pointer-events: auto;
+}
+.v33-landmark-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.v33-landmark-head > .icon { width: 16px; height: 16px; flex: none; color: var(--v33-tile-amber-ink); }
+.v33-landmark-head strong {
+  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v33-landmark-tag {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--v33-tile-amber-ink);
+  color: var(--v33-tile-amber-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semi);
+  line-height: 1.2;
+}
+.v33-landmark-head .v33-dock-close { margin-left: auto; }
+.v33-landmark-note p {
+  margin: var(--space-1) 0 0;
+  color: var(--w33-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-book);
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .shell[data-page="map"] .v33-landmark-note {
+    position: fixed;
+    top: calc(var(--w33-header) + var(--space-2));
+    left: var(--space-2);
+    right: var(--space-2);
+    margin-top: 0;
+    z-index: 24;
+  }
+}
+
 /* The Building bar takes the toolbar's place while a Build sheet is open; the sheet attaches under the chosen
    category (BuildingBar.tsx publishes its left edge). */
 .shell[data-page="map"] .v33-tools-host:has(.v33-building-bar) { width: max-content; max-width: calc(100% - 2 * var(--w33-edge)); }

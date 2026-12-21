@@ -134,8 +134,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityScope = room?.groupId || site?.id || district?.id || project.id;
     ui.cityTarget = target?.id || null;
     pane.dataset["cityScope"] = ui.cityScope;
-    if (mark) pane.dataset["cityLandmark"] = mark.id;
-    else delete pane.dataset["cityLandmark"];
+    if (mark) pane.dataset["cityLandmark"] = mark.id; else delete pane.dataset["cityLandmark"];
+    window.dispatchEvent(new CustomEvent("noopolis:city-landmark", { detail: mark?.id ?? null }));
     const area = district;
     scopeBounds = (room && target && roomFocus(target, room)) || (target ? placeBounds(target) : area?.bounds || homeBounds);
     scopeHeight = target ? target.shell.base + target.shell.height + 1.8 : city.height;
@@ -292,7 +292,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
 
   const openPlace = (id: string, roomKey?: string, inPlace = false): boolean =>
-    openStreetPlace(id, roomKey, { city, projectId: project.id, ui, visitBuilding: visits.get, floorIndex, go }, inPlace);
+    openStreetPlace(id, roomKey, { city, projectId: project.id, ui, visitBuilding: visits.get, floorIndex, showLandmark, go }, inPlace);
   function open(id: string, roomKey?: string, inPlace = false): void {
     if (floors.open(id)) return;
     const targetId = id.startsWith("@region/") ? id.slice(8) : id;

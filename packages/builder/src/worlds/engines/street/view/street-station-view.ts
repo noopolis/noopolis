@@ -5,6 +5,7 @@ import type { WorldInspect } from "../../../core/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { findUndergroundStation, undergroundStationId } from "../layout/city-map-underground.ts";
+import { cityLandmarkSites } from "../layout/pompeii-hinterland.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { streetOccludes } from "../three/street-vehicle-picking.ts";
 import type { FollowEntry, FrameTarget, Landmark, ActorPose, StreetUi } from "./street-view-types.ts";
@@ -125,11 +126,16 @@ export interface StreetOpenTarget {
   ui: StreetUi;
   visitBuilding(id: string): StreetBuilding | undefined;
   floorIndex(building: StreetBuilding): number;
+  showLandmark?(mark: Landmark): boolean;
   go(id: string, personId?: string | null, building?: StreetBuilding | null, notify?: boolean, floor?: number, inPlace?: boolean): boolean;
 }
 
 // Opens a building, unit, visitable map building, underground station, district or station via the street view's go() action.
 export function openStreetPlace(id: string, roomKey: string | undefined, target: StreetOpenTarget, inPlace = false): boolean {
+  const siteMark = target.city.mapCity ? cityLandmarkSites(target.city.mapCity).find(site => site.id === id) : undefined;
+  if (siteMark && target.showLandmark) {
+    return target.showLandmark({ id: siteMark.id, name: siteMark.name, detail: siteMark.detail, at: siteMark.at, span: siteMark.span });
+  }
   const visit = target.visitBuilding(id);
   if (visit) return target.go(target.projectId, null, visit, false, undefined, inPlace);
   // Clicking a street-level subway entrance opens its underground cutaway when baked station data exists.

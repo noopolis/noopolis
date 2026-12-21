@@ -78,6 +78,36 @@ export const POMPEII_SARNO_PORT: ConjecturalPortSpec = {
   quayDepthM: 22,
 };
 
+/** Navigable extra-mural or conjectural map site exposed in Find without creating an inhabited building. */
+export interface CityLandmarkSite {
+  readonly id: string;
+  readonly name: string;
+  readonly detail: string;
+  readonly keywords: string;
+  readonly status: "conjectural";
+  readonly note: string;
+  readonly at: readonly [number, number, number];
+  readonly span: number;
+}
+
+const POMPEII_LANDMARK_SITES: readonly CityLandmarkSite[] = [
+  {
+    id: POMPEII_SARNO_PORT.id,
+    name: "Sarno River Port",
+    detail: "Conjectural location & reconstruction · Bottaro candidate",
+    keywords: "port harbor harbour sarno bottaro moregine river quay ships horrea lagoon conjectural reconstruction",
+    status: POMPEII_SARNO_PORT.status,
+    note: "Conjectural AD 79 location and reconstruction (Bottaro candidate, ~940 m south of Porta di Stabia). Exact harbor site is debated among Bottaro, Moregine and the lower Sarno lagoon.",
+    at: [POMPEII_SARNO_PORT.centre[0], 0.4, POMPEII_SARNO_PORT.centre[1] + 4],
+    span: 52,
+  },
+];
+
+/** Returns navigable extra-mural landmark sites for a real city layout, empty for cities without any. */
+export function cityLandmarkSites(layout: string | undefined): readonly CityLandmarkSite[] {
+  return layout === "pompeii" ? POMPEII_LANDMARK_SITES : [];
+}
+
 export type HinterlandTombStyle = "schola" | "altar" | "aedicula" | "tholos" | "cippus";
 
 export interface HinterlandNecropolisCorridor {
@@ -113,8 +143,8 @@ export const POMPEII_HINTERLAND_NECROPOLES: readonly HinterlandNecropolisCorrido
 export const POMPEII_HINTERLAND_EXTRA_ROADS: readonly { readonly name: string; readonly widthM: number; readonly pts: readonly Point2[] }[] = [
   // Coastal track along the AD 79 sandy shore ridge from Via Marina landing to the Bottaro Sarno port quay (conjectural).
   { name: "Via Maritima (conjectural shore link)", widthM: 4.8, pts: [[-425, 382], [-348, 442], [-255, 488], [-198, 506], [-120, 514]] },
-  // Eastern riverside cart track leaving the Bottaro port along the north Sarno bank toward Stabiae/Nuceria plain.
-  { name: "Sarno North Bank Track (conjectural)", widthM: 4.2, pts: [[-35, 512], [65, 492], [175, 464], [310, 440]] },
+  // Eastern riverside cart track leaving the Bottaro port along dry alluvial land north of the Sarno bank.
+  { name: "Sarno North Bank Track (conjectural)", widthM: 4.2, pts: [[-75, 504], [-18, 486], [58, 456], [165, 424], [300, 398]] },
 ];
 
 export interface HinterlandTree {

@@ -35,3 +35,4 @@ export type { TransitHub } from "./city-transit-hubs.ts";
 export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, placedBuilding, type BuildingChoice, type BuildingWant } from "./city-map-choices.ts";
 export { lensVector, lensYaw, type LensView } from "./camera-lens.ts";
 export { deskAim } from "./street-eye-pose.ts";
+export { cityLandmarkSites, type CityLandmarkSite } from "./pompeii-hinterland.ts";

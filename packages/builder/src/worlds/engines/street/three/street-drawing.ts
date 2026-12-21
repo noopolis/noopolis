@@ -51,7 +51,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     const city = drawn.mapCity, overview = cityOverview(city);
     const backdrop = cityBackdrop(map, drawn.mapSkip, {
-      framed: !!(overview || drawn.frame || drawn.mapArea), interiors: drawn.mapInteriors,
+      framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors,
     });
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
