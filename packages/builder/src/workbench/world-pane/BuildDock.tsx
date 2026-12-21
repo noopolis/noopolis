@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { Icon } from "@noopolis/ui/react";
-import type { ProjectView } from "../shared/index.ts";
+import { endBuilding, holdBuilding, startBuilding, type ProjectView } from "../shared/index.ts";
 import { populationInfo, readWorldTransport } from "../../simulation/world/index.ts";
 import { OPEN_ADD_SYSTEM_EVENT } from "./add-system-model.ts";
 import { buildCategories, type BuildWorldSupport } from "./build-configurators.ts";
@@ -81,6 +81,7 @@ export function BuildDock({ project, close }: BuildDockProps): React.JSX.Element
   React.useEffect(() => { done.current?.focus({ preventScroll: true }); }, []);
   const finish = (): void => {
     const tool = root.current?.closest(".v33-tools-host")?.querySelector<HTMLElement>('[data-v33-tool="build"]');
+    endBuilding();
     close();
     requestAnimationFrame(() => tool?.focus({ preventScroll: true }));
   };
@@ -111,7 +112,17 @@ export function BuildDock({ project, close }: BuildDockProps): React.JSX.Element
               data-id={category.actionId}
               data-tab={category.tab}
               data-target={category.target}
-              onClick={() => { close(); if (category.opens) window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT)); }}
+              onClick={() => {
+                if (category.opens) {
+                  const release = holdBuilding();
+                  startBuilding("systems");
+                  close();
+                  window.dispatchEvent(new Event(OPEN_ADD_SYSTEM_EVENT));
+                  requestAnimationFrame(() => release());
+                } else {
+                  close();
+                }
+              }}
             >
               <span className="v33-build-photo" aria-hidden="true">{category.id === "systems" && <SystemsArt />}</span>
               <span className="v33-build-copy">

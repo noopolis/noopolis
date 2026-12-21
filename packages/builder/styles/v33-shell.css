@@ -173,6 +173,27 @@
   font-style: normal;
 }
 .v33-dock-row i .icon { width: 16px; height: 16px; }
+.v33-dock-row i.v33-find-avatar { overflow: hidden; border-radius: var(--radius-pill); background: var(--v33-well); }
+.v33-dock-row i.v33-find-avatar .portrait { width: 100%; height: 100%; border-radius: var(--radius-pill); }
+.v33-pm-tools-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 2px var(--space-1); }
+.v33-pm-tools-head strong { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--ink-strong); }
+.v33-pm-all-tools {
+  display: inline-flex; align-items: center; gap: 2px; color: var(--v33-accent);
+  font-size: var(--text-sm); font-weight: var(--weight-strong); text-decoration: none;
+}
+.v33-pm-all-tools .icon { width: 13px; height: 13px; }
+.v33-pm-tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v33-pm-tool-card {
+  display: grid; gap: 2px; align-content: start; overflow: hidden; padding: 0 0 var(--space-2);
+  border: 1px solid var(--v33-line); border-radius: var(--radius-md); background: var(--soft);
+  color: var(--ink-strong); text-align: left; text-decoration: none; cursor: pointer;
+}
+.v33-pm-tool-card:hover { background: var(--soft-hover); border-color: var(--v33-selected-ring); }
+.v33-pm-tool-art { display: block; width: 100%; height: 54px; background: var(--v33-well) center / cover no-repeat; }
+.v33-pm-tool-art[data-art="bank"] { background-image: url("../src/assets/build-herengracht-bank.webp"); }
+.v33-pm-tool-art[data-art="vitals"] { background-image: url("../src/assets/build-third.webp"); }
+.v33-pm-tool-card b { padding: var(--space-1) var(--space-2) 0; font-size: var(--text-label); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+.v33-pm-tool-card small { padding: 0 var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
 .v33-dock-row > span { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
 .v33-dock-row b {
   font-size: var(--text-md);

@@ -35,11 +35,17 @@ function SetupCard({ kind, step, start }: SetupProps & { start: SetupStart }): R
   const clock = useSessionClock(start.design);
   const createLabel = start.sample ? "Open sample" : "Create " + (kind === "society" ? "simulation" : noun);
   const showWorlds = !review;
-  function jumpToWorlds(): void {
+  function jumpToWorlds(preferCities = false): void {
     const panel = worldRef.current;
     if (!panel) return;
-    panel.scrollIntoView({ behavior: "auto", block: "start" });
-    panel.querySelector<HTMLElement>('.ui-cover-tile.is-active, input[type="search"]')?.focus({ preventScroll: true });
+    const target = preferCities
+      ? panel.querySelector<HTMLElement>('[aria-label="Real cities"]') ?? panel
+      : panel;
+    target.scrollIntoView({ behavior: "auto", block: "start" });
+    const focusTarget = preferCities
+      ? panel.querySelector<HTMLElement>('input[type="search"], [aria-label="Real cities"] [role="radio"]')
+      : panel.querySelector<HTMLElement>('.ui-cover-tile.is-active, input[type="search"]');
+    focusTarget?.focus({ preventScroll: true });
   }
   return (
     <>
@@ -85,13 +91,18 @@ function SetupCard({ kind, step, start }: SetupProps & { start: SetupStart }): R
           </div>
           <p className="v33h-summary">{summary}</p>
           <button type="button" className="v33h-row" aria-expanded={showWorlds} aria-controls="v33h-world"
-            onClick={() => { if (showWorlds) jumpToWorlds(); }}>
+            onClick={() => { if (showWorlds) jumpToWorlds(kind === "society"); }}>
             {startLine(start.world, clock)} ›
           </button>
           <button type="button" className="v33h-row" aria-expanded={sessionOpen} aria-controls="v33h-session"
             onClick={() => setSessionOpen((was) => !was)}>
             {sessionLine(clock)} ›
           </button>
+          {!review && kind === "society" && (
+            <button type="button" className="v33h-row v33h-choose-city" data-choose-city="" onClick={() => jumpToWorlds(true)}>
+              Choose another city or world ›
+            </button>
+          )}
           {review
             ? <button key="create" type="submit" className="v33h-cta v33h-primary">{createLabel} ›</button>
             : <button key="review" type="button" className="v33h-cta v33h-primary" data-review="" data-action="starter" data-id={reviewId(kind)}>Review setup ›</button>}

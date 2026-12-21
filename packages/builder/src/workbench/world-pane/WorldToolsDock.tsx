@@ -4,14 +4,20 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Icon } from "@noopolis/ui/react";
-import { computeDockAnchor, useBuilding, useBuildSurface, type DockAnchorStyle, type ProjectView } from "../shared/index.ts";
+import {
+  computeDockAnchor, groupIcon, Portrait, startBuilding, useBuilding, useBuildSurface,
+  type DockAnchorStyle, type ProjectView,
+} from "../shared/index.ts";
 import { BuildDock } from "./BuildDock.tsx";
 import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureDock.tsx";
 import { SystemsHost } from "./SystemsPanel.tsx";
 import { useClockLift } from "./clock-lift.ts";
 import { useInstrumentReadings } from "./use-instrument-readings.ts";
 import { BuildingBar } from "./BuildingBar.tsx";
-import { buildWorldDirectory, filterWorldDirectory, type FindFilter, type WorldToolId } from "./world-tools.ts";
+import {
+  buildWorldDirectory, filterWorldDirectory, readRecentDirectory, recentWorldDirectory, recordRecentDirectory,
+  type DirectoryEntry, type FindFilter, type WorldToolId,
+} from "./world-tools.ts";
 
 export interface WorldToolsDockProps {
   project: Society;
@@ -43,9 +49,15 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<FindFilter>("all");
   const [anchor, setAnchor] = React.useState<DockAnchorStyle | null>(null);
+  const [dismissSystems, setDismissSystems] = React.useState(0);
+  const [recentIds, setRecentIds] = React.useState<string[]>(() => readRecentDirectory(project.id));
   const barRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    setRecentIds(readRecentDirectory(project.id));
+  }, [project.id]);
 
   const placeIds = React.useMemo(() => project.teams.filter((team) => team.id !== project.rootGroupId).map((team) => team.id), [project]);
   useClockLift();
@@ -63,11 +75,25 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   }, []);
   const readings = useInstrumentReadings(project.id, active === "measure", placeIds);
   const directory = React.useMemo(() => buildWorldDirectory(project), [project]);
-  const matches = React.useMemo(() => filterWorldDirectory(directory, filter, query), [directory, filter, query]);
+  const recentMatches = React.useMemo(
+    () => (query.trim() ? [] : recentWorldDirectory(directory, recentIds, filter)),
+    [directory, recentIds, filter, query],
+  );
+  const recentSet = React.useMemo(() => new Set(recentMatches.map((entry) => entry.id)), [recentMatches]);
+  const matches = React.useMemo(
+    () => filterWorldDirectory(directory, filter, query).filter((entry) => !recentSet.has(entry.id)),
+    [directory, filter, query, recentSet],
+  );
   const placeCount = React.useMemo(
     () => project.teams.filter((team) => team.id !== project.rootGroupId).length,
     [project],
   );
+  React.useEffect(() => {
+    const selectedId = ui.selected;
+    if (!ui.inspectorOpen || !selectedId) return;
+    if (!directory.some((entry) => entry.id === selectedId)) return;
+    setRecentIds((prev) => (prev[0] === selectedId ? prev : recordRecentDirectory(project.id, selectedId, prev)));
+  }, [project.id, ui.inspectorOpen, ui.selected, directory]);
 
   const measure = React.useCallback((): void => {
     const bar = barRef.current;
@@ -136,21 +162,54 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   }, [active]);
 
   const close = (): void => setActive(null);
-  // Build mode keeps the Building bar over a Systems card's Measure library, which is one of its sheets.
+  // Build mode keeps playback paused and locked while Build or any Systems sheet is open.
   const building = useBuilding();
-  useBuildSurface(!!building && active === "measure", close);
-  const buildingBar = ui.governmentOpen ? "government" : building && (!active || active === "measure") ? "systems" : null;
+  React.useEffect(() => {
+    if (active === "build" && !building) startBuilding("build");
+  }, [active, building]);
+  useBuildSurface(active === "build", close);
+  useBuildSurface(building === "systems" && active === "measure", close);
+  const buildingBar = ui.governmentOpen ? "government" : building === "systems" && (!active || active === "measure") ? "systems" : null;
   const toggle = (id: WorldToolId): void => setActive((prev) => (prev === id ? null : id));
+  const selectDirectoryEntry = (entry: DirectoryEntry): void => {
+    setRecentIds((prev) => recordRecentDirectory(project.id, entry.id, prev));
+    setDismissSystems((n) => n + 1);
+    close();
+  };
+  const openProjectMenu = (): void => {
+    close();
+    document.querySelector<HTMLButtonElement>(".v33-project-trigger")?.click();
+  };
 
   const mapPanel = barRef.current?.closest<HTMLElement>(".map-panel") ?? null;
-  const hasMapFinder = !!mapPanel?.querySelector(".city-place-locator");
   const hasIntervene = !!mapPanel?.querySelector('[data-city-panel="act"] > *');
   const hasTrends = !!mapPanel?.querySelector(".world-kpis-expand");
   const trendsExpanded = mapPanel?.querySelector(".world-kpis-expand")?.getAttribute("aria-expanded") === "true";
 
+  const renderEntry = (entry: DirectoryEntry, recent = false): React.JSX.Element => (
+    <button
+      key={(recent ? "recent-" : "") + entry.id}
+      type="button"
+      className="v33-dock-row"
+      data-action={entry.action}
+      data-id={entry.id}
+      data-mention-label={entry.name}
+      data-recent={recent ? "true" : undefined}
+      onClick={() => selectDirectoryEntry(entry)}
+    >
+      <i className={entry.kind === "person" ? "v33-find-avatar" : undefined}>
+        {entry.person
+          ? <Portrait agent={entry.person} society={project} />
+          : <Icon name={entry.team ? groupIcon(entry.team) : "home"} />}
+      </i>
+      <span><b>{entry.name}</b><small>{entry.detail}</small></span>
+      <Icon name="right" />
+    </button>
+  );
+
   return (
     <div className={"v33-tools-host" + (active ? " is-open" : "")} data-v33-open-tool={active ?? undefined} data-v33-side={active === "measure" && side ? "true" : undefined}>
-      <SystemsHost project={project} />
+      <SystemsHost project={project} inspectorOpen={ui.inspectorOpen} selected={ui.selected ?? undefined} dismissNonce={dismissSystems} />
       {(!active && ui.governmentOpen) || buildingBar === "systems" ? <BuildingBar project={project} open={buildingBar ?? "government"} /> : <nav ref={barRef} className="v33-tools-bar" aria-label="World tools">
         {TOOLS.map(({ id, label, icon }) => {
           const open = active === id;
@@ -217,45 +276,35 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
                 ))}
               </div>
               <div className="v33-dock-body v33-find-results">
+                {!query && recentMatches.length > 0 && (
+                  <>
+                    <small className="v33-dock-caption">Recently viewed</small>
+                    <div className="v33-dock-group" data-find-recent="">
+                      {recentMatches.map((entry) => renderEntry(entry, true))}
+                    </div>
+                  </>
+                )}
                 <small className="v33-dock-caption">
                   {query ? `${matches.length} ${matches.length === 1 ? "match" : "matches"}` : `${project.people.length} people · ${placeCount} places`}
                 </small>
-                {matches.length === 0 ? (
+                {matches.length === 0 && recentMatches.length === 0 ? (
                   <p className="v33-dock-empty">No matching people or places.</p>
-                ) : (
+                ) : matches.length > 0 ? (
                   <div className="v33-dock-group">
-                    {matches.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        className="v33-dock-row"
-                        data-action={entry.action}
-                        data-id={entry.id}
-                        data-mention-label={entry.name}
-                        onClick={close}
-                      >
-                        <i><Icon name={entry.kind === "person" ? "person" : "home"} /></i>
-                        <span><b>{entry.name}</b><small>{entry.detail}</small></span>
-                        <Icon name="right" />
-                      </button>
-                    ))}
+                    {matches.map((entry) => renderEntry(entry))}
                   </div>
-                )}
+                ) : null}
               </div>
               <div className="v33-dock-foot">
-                {hasMapFinder && (
-                  <button
-                    type="button"
-                    className="v33-dock-pill"
-                    onClick={() => {
-                      close();
-                      clickInWorld(barRef.current, ".city-place-locator");
-                    }}
-                  >
-                    <Icon name="map" />
-                    <span>Open map finder</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="v33-dock-pill"
+                  data-find-project-menu=""
+                  onClick={openProjectMenu}
+                >
+                  <Icon name="layers" />
+                  <span>Project menu</span>
+                </button>
                 <button type="button" className="v33-dock-pill is-accent" data-action="shelf" onClick={close}>
                   <Icon name="plus" />
                   <span>Add to world</span>

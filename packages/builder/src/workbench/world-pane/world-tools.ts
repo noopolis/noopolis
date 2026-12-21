@@ -1,5 +1,5 @@
-// Pure directory search and summary helpers for the V33 World Tools docked panels (Find, Build, Measure).
-import type { Society } from "@noopolis/model";
+// Pure directory search, recent-history and summary helpers for the V33 World Tools docked panels (Find, Build, Measure).
+import type { Person, Society, Team } from "@noopolis/model";
 
 export type WorldToolId = "find" | "build" | "measure";
 export type FindFilter = "all" | "people" | "places";
@@ -10,6 +10,53 @@ export interface DirectoryEntry {
   name: string;
   detail: string;
   action: "follow-agent" | "visit-place";
+  person?: Person | undefined;
+  team?: Team | undefined;
+}
+
+const RECENT_PREFIX = "noopolis.v33.recent.";
+const RECENT_LIMIT = 6;
+
+/** Reads recently viewed person/place ids for a project from sessionStorage. */
+export function readRecentDirectory(projectId: string): string[] {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(RECENT_PREFIX + projectId);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string").slice(0, RECENT_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Records a visited person/place id at the front of the project's recent list. */
+export function recordRecentDirectory(projectId: string, id: string, current?: readonly string[]): string[] {
+  if (!id) return [...(current ?? [])];
+  const base = current ?? readRecentDirectory(projectId);
+  const next = [id, ...base.filter((item) => item !== id)].slice(0, RECENT_LIMIT);
+  try {
+    globalThis.sessionStorage?.setItem(RECENT_PREFIX + projectId, JSON.stringify(next));
+  } catch { /* sessionStorage is optional */ }
+  return next;
+}
+
+/** Resolves recently viewed entries matching the active category filter. */
+export function recentWorldDirectory(
+  entries: readonly DirectoryEntry[],
+  recentIds: readonly string[],
+  filter: FindFilter,
+): DirectoryEntry[] {
+  if (recentIds.length === 0) return [];
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const result: DirectoryEntry[] = [];
+  for (const id of recentIds) {
+    const entry = byId.get(id);
+    if (!entry) continue;
+    if (filter === "people" && entry.kind !== "person") continue;
+    if (filter === "places" && entry.kind !== "place") continue;
+    result.push(entry);
+  }
+  return result;
 }
 
 /** Lists searchable people and places for the docked Find panel. */
@@ -24,6 +71,7 @@ export function buildWorldDirectory(project: Society): DirectoryEntry[] {
       name: person.name,
       detail,
       action: "follow-agent",
+      person,
     };
   });
 
@@ -39,6 +87,7 @@ export function buildWorldDirectory(project: Society): DirectoryEntry[] {
         name: team.name,
         detail,
         action: "visit-place",
+        team,
       };
     });
 

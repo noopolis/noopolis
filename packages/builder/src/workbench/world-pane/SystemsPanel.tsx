@@ -139,13 +139,27 @@ export function SystemsPanel({ project, close, log }: SystemsPanelProps): React.
 }
 
 /** Mounts the panel while it is open: the Measure panel's Systems pill opens it through one window event. */
-export function SystemsHost({ project }: { project: Society }): React.JSX.Element | null {
+export function SystemsHost({ project, inspectorOpen, selected, dismissNonce = 0 }: {
+  project: Society;
+  inspectorOpen?: boolean | undefined;
+  selected?: string | undefined;
+  dismissNonce?: number | undefined;
+}): React.JSX.Element | null {
   const [open, setOpen] = React.useState(false);
   const { log } = useForecastLog(project.id);
+  const prev = React.useRef({ inspectorOpen: !!inspectorOpen, selected, dismissNonce });
   React.useEffect(() => {
     const show = (): void => setOpen(true);
     window.addEventListener(OPEN_SYSTEMS_EVENT, show);
     return () => window.removeEventListener(OPEN_SYSTEMS_EVENT, show);
   }, []);
+  React.useEffect(() => {
+    const was = prev.current;
+    prev.current = { inspectorOpen: !!inspectorOpen, selected, dismissNonce };
+    if (!open) return;
+    const inspectorActivated = !!inspectorOpen && (!was.inspectorOpen || was.selected !== selected);
+    const dismissed = dismissNonce !== was.dismissNonce;
+    if (inspectorActivated || dismissed) setOpen(false);
+  }, [open, inspectorOpen, selected, dismissNonce]);
   return open ? <SystemsPanel project={project} close={() => setOpen(false)} log={log} /> : null;
 }

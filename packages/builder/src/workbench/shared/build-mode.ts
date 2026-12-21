@@ -5,7 +5,7 @@
 // is left open (a sheet closed by Escape or by another tool).
 import * as React from "react";
 
-export type BuildingMode = "systems";
+export type BuildingMode = "build" | "systems";
 
 let mode: BuildingMode | null = null;
 const listeners = new Set<() => void>();

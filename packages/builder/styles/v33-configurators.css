@@ -4,17 +4,19 @@
 /* Build mode (V33 build.jpg): while Build is open the Find, Build and Measure bar gives its place to the Building
    bar, and the Add shelf hangs from it with the six illustrated categories. Measures from Design-Board v31-build.css
    and v33.css: a 380px shelf, 10px padding, 2 columns 7px apart, 65px pictures. */
-.v33-tools-host[data-v33-open-tool="build"] .v33-tools-bar { visibility: hidden; }
+.v33-tools-host[data-v33-open-tool="build"] .v33-tools-bar { visibility: hidden; opacity: 0; pointer-events: none; }
 .v33-dock-panel.v33-tool-dock-build {
   width: auto !important; max-width: calc(100vw - 2 * var(--space-3));
   margin-top: calc(-1 * var(--v33-build-lift, 0px));
   overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none;
+  pointer-events: none;
 }
-.v33-build { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; color: var(--v33-ink); }
+.v33-build { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; color: var(--v33-ink); pointer-events: none; }
 .v33-build small { display: block; color: var(--v33-muted); font-size: var(--text-label); font-weight: var(--weight-medium); line-height: 1.3; }
 .v33-build-mode, .v33-build-shelf {
   border: 1px solid var(--v33-line); background: var(--v33-panel); backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 1px var(--v33-highlight-top), var(--v33-shadow);
+  pointer-events: auto;
 }
 .v33-build-mode {
   display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1); border-radius: var(--radius-md);
@@ -112,7 +114,7 @@
 
 @media (max-width: 600px) {
   .v33-dock-panel.v33-tool-dock-build { left: var(--space-2) !important; max-width: calc(100vw - var(--space-4)); }
-  .v33-build-mode { font-size: var(--text-label); }
+  .v33-build-mode { width: calc(49vw - var(--space-3)); justify-content: space-between; box-sizing: border-box; font-size: var(--text-label); }
   .v33-build-state { gap: var(--space-1); padding-inline: var(--space-1); }
   .v33-build-done { padding-inline: var(--space-2); }
   .v33-build-done .icon { display: none; }

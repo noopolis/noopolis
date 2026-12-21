@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { emptySociety, type Society } from "@noopolis/model";
-import { buildWorldDirectory, filterWorldDirectory } from "./world-tools.ts";
+import { buildWorldDirectory, filterWorldDirectory, recentWorldDirectory, recordRecentDirectory } from "./world-tools.ts";
 
 describe("world-tools directory search", () => {
   const project: Society = {
@@ -42,5 +42,19 @@ describe("world-tools directory search", () => {
     assert.deepEqual(vries.map((entry) => entry.name), ["Anneke de Vries", "De Vries household"]);
     const nurse = filterWorldDirectory(entries, "people", "nurse");
     assert.deepEqual(nurse.map((entry) => entry.name), ["Anneke de Vries"]);
+  });
+
+  test("handles empty and populated recent history by category", () => {
+    const entries = buildWorldDirectory(project);
+    assert.deepEqual(recentWorldDirectory(entries, [], "all"), []);
+
+    let recent = recordRecentDirectory("demo", "p-1", []);
+    recent = recordRecentDirectory("demo", "bank-1", recent);
+    recent = recordRecentDirectory("demo", "p-1", recent);
+    assert.deepEqual(recent, ["p-1", "bank-1"]);
+
+    assert.deepEqual(recentWorldDirectory(entries, recent, "all").map((entry) => entry.id), ["p-1", "bank-1"]);
+    assert.deepEqual(recentWorldDirectory(entries, recent, "people").map((entry) => entry.id), ["p-1"]);
+    assert.deepEqual(recentWorldDirectory(entries, recent, "places").map((entry) => entry.id), ["bank-1"]);
   });
 });
