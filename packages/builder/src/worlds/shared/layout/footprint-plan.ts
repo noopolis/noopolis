@@ -263,12 +263,14 @@ function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Fo
   const runLength = (z: number): number => { const [a, b] = run(ring, z); return b - a; };
   const hallZ = spine ?? (Math.abs(lined - door[1]) < DOOR_CLEAR && runLength(moved) >= runLength(lined) * .8 ? moved : lined), hallRun = run(ring, hallZ);
   // The hall may stand in from the side; the rooms beside it must still be a room deep.
-  const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
-  const k = Math.min(scale, deepest / (NARROW + .05));
+  const zs = ring.map((p) => p[1]), farSide = Math.max(hallZ - Math.min(...zs), Math.max(...zs) - hallZ);
+  const clampedHall = Math.min(hallWidth, Math.max(0, 2 * farSide - Math.min(farSide * .5, .15)));
+  const deepest = farSide - clampedHall / 2;
+  const k = Math.max(1e-3, Math.min(scale, deepest / (NARROW + .05)));
   // The stairwell's foot line: its flights and half landing take the hall's far end, or what a short hall leaves.
   const stairX = input.stairHall ? hallRun[1] : Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
   return { scale: k, ...(input.body !== undefined && { body: k * input.body / input.scale }), room: [rw, rd], rows,
-    hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
+    hall: [hallZ - clampedHall / 2, hallZ + clampedHall / 2], hallRun, stairX };
 }
 
 export interface FootprintGrid { storeys: number; rows: 1 | 2; cells: number }
