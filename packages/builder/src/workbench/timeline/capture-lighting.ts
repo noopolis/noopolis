@@ -8,7 +8,7 @@ export interface CaptureFrameDetail {
   readonly minute: number;
   readonly weather?: LiveWeather;
   readonly rainTime?: number;
-  readonly cloudRateRatio?: number;
+  readonly weatherSpeed?: number;
   readonly weatherSnap?: boolean;
 }
 
@@ -26,7 +26,7 @@ export function daylightAtMinute(minute: number): NonNullable<LiveFrame["dayligh
 export function applyCaptureFrameOverrides(
   sampleFrame: LiveFrame,
   detail: CaptureFrameDetail,
-  baseCloudSecPerTick?: number,
+  stepMs?: number,
 ): LiveFrame {
   const daylight = daylightAtMinute(detail.minute);
   const baseWeather = detail.weather ?? sampleFrame.weather;
@@ -38,15 +38,20 @@ export function applyCaptureFrameOverrides(
         * (1 - 0.7 * (baseWeather.fog ?? 0)),
     }
     : undefined;
-  const cloudBase = sampleFrame.cloudSecPerTick ?? baseCloudSecPerTick;
+  const cloudSecPerTick = typeof detail.weatherSpeed === "number"
+    && Number.isFinite(detail.weatherSpeed)
+    && detail.weatherSpeed > 0
+    && typeof stepMs === "number"
+    && Number.isFinite(stepMs)
+    && stepMs > 0
+    ? (stepMs / 1000) * detail.weatherSpeed
+    : undefined;
   return {
     ...sampleFrame,
     daylight,
     ...(weather ? { weather } : {}),
     ...(typeof detail.rainTime === "number" && Number.isFinite(detail.rainTime) ? { rainTime: detail.rainTime } : {}),
-    ...(typeof detail.cloudRateRatio === "number" && Number.isFinite(detail.cloudRateRatio) && detail.cloudRateRatio > 0 && cloudBase !== undefined
-      ? { cloudSecPerTick: cloudBase * detail.cloudRateRatio }
-      : {}),
+    ...(cloudSecPerTick !== undefined ? { cloudSecPerTick } : {}),
     ...(detail.weatherSnap ? { weatherSnap: true } : {}),
   };
 }
@@ -94,7 +99,6 @@ export function useCaptureFrames(
   previous: LiveFrame | null,
   stepMs: number,
   show: (frame: LiveFrame) => void,
-  baseCloudSecPerTick?: number,
 ): void {
   useEffect(() => {
     if (!captureMode() || !frame || !target || running) return;
@@ -104,7 +108,7 @@ export function useCaptureFrames(
       const detail = (event.detail ?? {}) as CaptureFrameDetail;
       if (!Number.isFinite(detail.fraction) || detail.fraction < 0 || detail.fraction > 1 || !Number.isFinite(detail.minute)) return;
       const sampleFrame = sample?.(detail.fraction) ?? frame;
-      const drawn = applyCaptureFrameOverrides(sampleFrame, detail, baseCloudSecPerTick);
+      const drawn = applyCaptureFrameOverrides(sampleFrame, detail, stepMs);
       stampCaptureStats(target, drawn);
       show(drawn);
     };
@@ -117,5 +121,5 @@ export function useCaptureFrames(
       delete target.dataset["captureReadyTick"];
       for (const key of CAPTURE_DATASET_KEYS) delete target.dataset[key];
     };
-  }, [target, running, frame, previous, stepMs, show, baseCloudSecPerTick]);
+  }, [target, running, frame, previous, stepMs, show]);
 }

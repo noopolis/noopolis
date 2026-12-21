@@ -147,7 +147,7 @@ async function captureShot(
       await paintCaptureFrame(page, tick - sampledTick + 1, frameClock.daylightMinute, {
         ...(frameClock.weather ? { weather: frameClock.weather, weatherSnap: true } : {}),
         ...(frameClock.weatherTimeSec !== undefined ? { rainTime: frameClock.weatherTimeSec } : {}),
-        ...(frameClock.cloudRateRatio !== undefined ? { cloudRateRatio: frameClock.cloudRateRatio } : {}),
+        ...(frameClock.weatherSpeed !== undefined ? { weatherSpeed: frameClock.weatherSpeed } : {}),
       });
       const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
       const { data } = await screenshot(cdp);

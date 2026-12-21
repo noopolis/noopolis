@@ -57,7 +57,7 @@ export interface FrameClockSample {
   readonly daylightMinute: number;
   readonly daylightUnwrappedMinute: number;
   readonly weatherTimeSec?: number;
-  readonly cloudRateRatio?: number;
+  readonly weatherSpeed?: number;
   readonly weather?: WeatherReading;
 }
 
@@ -189,7 +189,6 @@ export function sampleShotFrameClocks(shot: LandingShot, rawT: number): FrameClo
   }
 
   const weatherTimeSec = t * shot.durationSec * clocks.weatherSpeed;
-  const cloudRateRatio = clocks.weatherSpeed / Math.max(0.01, clocks.simulationSpeed);
   const weather = clocks.weatherStates
     ? sampleWeatherStates(clocks.weatherStates, t, clocks.windTurnDeg)
     : undefined;
@@ -200,7 +199,7 @@ export function sampleShotFrameClocks(shot: LandingShot, rawT: number): FrameClo
     daylightMinute,
     daylightUnwrappedMinute,
     weatherTimeSec,
-    cloudRateRatio,
+    weatherSpeed: clocks.weatherSpeed,
     ...(weather ? { weather } : {}),
   };
 }

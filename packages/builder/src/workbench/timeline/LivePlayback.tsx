@@ -319,7 +319,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
   useDebugSeek(worker, busy, !stepping && !compiling && !handover.busy, setRunning, commandRef, playback, output);
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
-  useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show, timing.cloudSecPerTick);
+  useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
     if (!worker.current || (busy.current && type !== "restart")) return;
     // A reset outranks a running jump or step: the worker drops the jump, and no queued or carried one runs after it.

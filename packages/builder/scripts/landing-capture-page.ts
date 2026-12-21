@@ -244,7 +244,7 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
   await paintCaptureFrame(page, 0, startClock.daylightMinute, {
     ...(startClock.weather ? { weather: startClock.weather, weatherSnap: true } : {}),
     ...(startClock.weatherTimeSec !== undefined ? { rainTime: startClock.weatherTimeSec } : {}),
-    ...(startClock.cloudRateRatio !== undefined ? { cloudRateRatio: startClock.cloudRateRatio } : {}),
+    ...(startClock.weatherSpeed !== undefined ? { weatherSpeed: startClock.weatherSpeed } : {}),
   });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await waitTilesSettled(page);
@@ -259,7 +259,7 @@ export function parseClockMinutes(hhmm: string): number {
 export interface CaptureFrameOverrides {
   readonly weather?: WeatherReading;
   readonly rainTime?: number;
-  readonly cloudRateRatio?: number;
+  readonly weatherSpeed?: number;
   readonly weatherSnap?: boolean;
 }
 
