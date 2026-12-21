@@ -318,13 +318,13 @@ test(
       const img = document.querySelector<HTMLImageElement>(".slide.is-active img");
       return Boolean(img && img.complete && img.naturalWidth > 0);
     });
-    const slideIds = await loopPage.evaluate(() =>
+    const slideIds: string[] = await loopPage.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>("[data-slide-id]")).map((el) => el.dataset["slideId"] ?? ""));
     assert.equal(slideIds.length, 12);
 
     const seenDissolves: Record<string, string> = {};
     for (let step = 1; step <= slideIds.length; step++) {
-      const idx = step % slideIds.length;
+      const idx: number = step % slideIds.length;
       const expectedId = slideIds[idx]!;
       await loopPage.locator(`[data-slide-select="${idx}"]`).click();
       await loopPage.waitForFunction((id) => document.querySelector<HTMLElement>(".slide.is-active")?.dataset["slideId"] === id, expectedId);
