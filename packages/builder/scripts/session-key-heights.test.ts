@@ -6,12 +6,8 @@ import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 import { test } from "vitest";
 import { cafe } from "./branch-arm-test-support.ts";
-import { prepareSession, sessionKey } from "../src/simulation/live/session-compile.ts";
-import { layoutDoor } from "../src/simulation/live/branch-trace.ts";
-import { worldWorkerSource } from "../src/simulation/live/live-engine.ts";
-import type { SessionInput } from "../src/simulation/live/live-types.ts";
-import { checkpointFrame, checkpointSource } from "../src/workbench/timeline/session-resume.ts";
-import type { RecordedTick } from "../src/workbench/timeline/live-replay.ts";
+import { layoutDoor, prepareSession, sessionKey, worldWorkerSource, type SessionInput } from "../src/simulation/live/index.ts";
+import { checkpointFrame, checkpointSource, type RecordedTick } from "../src/workbench/timeline/index.ts";
 
 function withoutHeights(input: SessionInput): SessionInput {
   const legacy = { ...input };

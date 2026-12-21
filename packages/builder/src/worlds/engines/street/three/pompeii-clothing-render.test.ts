@@ -7,7 +7,7 @@ import { dressingOf, skins } from "../../../core/index.ts";
 import { robotHardware, type SceneCamera } from "../../../shared/layout/index.ts";
 import { cityMesh, detailedRobotParts, robotBodyFrame, trafficInstances } from "../../../shared/three/index.ts";
 import type { CityMesh, TrafficInstance } from "../../../shared/three/index.ts";
-import { pompeiiSociety } from "../../../../simulation/cities/pompeii-society.ts";
+import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { drawnStreetModel } from "./street-drawing.ts";
 
 function camera(scale: number): Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective"> {

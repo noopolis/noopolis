@@ -11,3 +11,4 @@ export { RoutineDayView, RoutineLiveCard, type RoutineDayViewProps } from "./Rou
 export { RoutineLegend, RoutineMonthBar, RoutineMonthView, type RoutineMonthViewProps } from "./RoutineMonthView.tsx";
 export { buildRoutineCalendar, parseIsoDate } from "./routine-calendar.ts";
 export type { RecordedSessionEvent, RoutineSessionSnapshot } from "./routine-calendar-types.ts";
+export { primaryOutcome } from "./branch-primary.ts";

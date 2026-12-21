@@ -8,7 +8,7 @@ import { writeFileSync } from "node:fs";
 import { test } from "vitest";
 import { compileBrowserSession } from "@noopolis/model";
 import { branchResult, layoutDoor, liveSessionFiles, passersBy, placeStaff, prepareSession, runArm, sessionInput, type ArmJob, type BranchPlan, type SessionInput } from "../src/simulation/live/index.ts";
-import { primaryOutcome } from "../src/workbench/inspector/branch-primary.ts";
+import { primaryOutcome } from "../src/workbench/inspector/index.ts";
 import { branch, cafe, evidence, freshEngine } from "./branch-arm-test-support.ts";
 
 const early = 7 * 60 + 2;
