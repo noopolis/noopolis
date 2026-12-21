@@ -1,6 +1,6 @@
 # Tokyo City-Fidelity Checklist Status
 
-Mapped directly against `docs/city-fidelity.md`. Items marked `[x]` are fully specified in this research pack (`research.md`, `colours.md`, `references/`); items marked `[~]` are partially researched or have an existing placeholder in Noopolis; items marked `[ ]` require implementation, OSM baking, or additional data collection.
+Mapped directly against [City fidelity](../../city-fidelity.md). Items marked `[x]` are fully specified in this research pack (`research.md`, `colours.md`, `references/`); items marked `[~]` are partially researched or have an existing placeholder in Noopolis; items marked `[ ]` require implementation, OSM baking, or additional data collection.
 
 ## 1. Map, baked once
 

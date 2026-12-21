@@ -288,4 +288,5 @@ exported `noopolis.json` companion, alongside ordinary Spawnfiles.
 
 ## License
 
-[MIT](LICENSE)
+The project code uses the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md)
+for model, artwork and city data credits and licenses.

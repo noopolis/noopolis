@@ -1,6 +1,6 @@
 # Paris Real-City Fidelity Checklist Status
 
-Adapted from `docs/city-fidelity.md`. Items marked `[~]` have complete research/specifications in this pack and are ready for implementation; `[ ]` items require build-time baking, calibration, or remaining research noted under Gaps.
+Adapted from [City fidelity](../../city-fidelity.md). Items marked `[~]` have complete research/specifications in this pack and are ready for implementation; `[ ]` items require build-time baking, calibration, or remaining research noted under Gaps.
 
 ---
 

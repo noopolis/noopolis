@@ -19,7 +19,13 @@ workspaces with `pnpm install`.
 
 Both quick commands use the nearest common ancestor with the local integration branch or main. They include staged, unstaged and untracked files. Use `--base HEAD^` to check the latest commit or specify a branch point with `--base <ref>`. Explicit file paths work without Git history.
 
-Pull requests run types and the fast tier. Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`, which builds, checks dependencies, lints, checks types and runs all tests with headless Chrome enabled. Use `pnpm test:browser` on an existing build to run that test step alone.
+Pull requests use fresh GitHub-hosted Ubuntu runners for type checks and the fast test tier.
+Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`
+with `NOOPOLIS_SWIFTSHADER=1` for headless Chrome. Use `pnpm test:browser`
+to run the browser tests on an existing build. Record hardware frame times separately
+on a trusted checkout with `NOOPOLIS_GPU=1` and the software override unset.
+Keep private runners disconnected from public repositories.
+
 
 After an intended visual change, refresh the snapshots with
 `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the images and commit
