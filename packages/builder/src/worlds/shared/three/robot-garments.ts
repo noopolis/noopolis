@@ -110,8 +110,8 @@ function seatedLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (!cloth) return;
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
-    shell(mesh, "x", [[-.04, .43, z, .08, .074], [.1, .41, z, .078, .068], [.235, .37, z, .068, .066]], cut.trousers, 8, .82);
-    if (!cut.shorts) shell(mesh, "y", [[.23, .11, z, .066, .064], [.214, .35, z, .068, .066]], cut.trousers, 8, .75);
+    shell(mesh, "x", [[-.04, .436, z, .07, .074], [.1, .432, z, .066, .068], [.235, .418, z, .052, .066]], cut.trousers, 8, .82);
+    if (!cut.shorts) shell(mesh, "y", [[.23, .11, z, .066, .064], [.224, .366, z, .062, .066]], cut.trousers, 8, .75);
     return;
   }
   // A skirt folds over the lap and falls from the knees.

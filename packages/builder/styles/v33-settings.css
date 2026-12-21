@@ -19,6 +19,24 @@
   }
   #dialog:has(.app-settings-form.v33-settings)::backdrop { backdrop-filter: none; }
 }
+@media (max-width: 760px) {
+  #dialog:has(.app-settings-form.v33-settings) {
+    --v33-settings-top: calc(var(--header-height, 56px) + env(safe-area-inset-top, 0px));
+    margin: var(--v33-settings-top) 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    height: calc(100dvh - var(--v33-settings-top));
+    max-height: calc(100dvh - var(--v33-settings-top));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+  #dialog:has(.app-settings-form.v33-settings)::backdrop { background: transparent; backdrop-filter: none; }
+}
+@media (max-width: 600px) {
+  body:has(.shell[data-page="map"]) #dialog:has(.app-settings-form.v33-settings) {
+    --v33-settings-top: calc(104px + env(safe-area-inset-top, 0px));
+  }
+}
 .v33-settings .form-head { border-bottom-color: var(--v33-line); }
 .v33-settings .form-head-avatar { background: var(--v33-tile-blue-bg); color: var(--v33-tile-blue-ink); border-color: var(--v33-line); }
 .v33-settings .form-tabs-bar { border-bottom: 1px solid var(--v33-line); background: transparent; }

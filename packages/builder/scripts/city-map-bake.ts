@@ -40,7 +40,7 @@ function clipOutline(): P[] {
 }
 const outline = clipOutline();
 
-const TERRARIUM_ATTRIBUTION = "Terrain: AWS Terrain Tiles (Terrarium: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey)";
+const TERRARIUM_ATTRIBUTION = "Terrain: AWS Terrain Tiles (Terrarium: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Generated using European Union's Copernicus Land Monitoring Service information; global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; modified: filtered, smoothed, water-flattened, resampled)";
 
 const { file, counts } = bakeMapFile(city, all, outline, project);
 if (city.terrain) {

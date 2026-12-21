@@ -152,8 +152,10 @@ export function auditCityJunctions(city: string): JunctionAudit {
   const faceCells = new Map<number, number[]>();
   for (let o = 0; o + 35 < faceData.length; o += 36) {
     const a: Point2 = [faceData[o]!, faceData[o + 2]!], b: Point2 = [faceData[o + 6]!, faceData[o + 8]!];
-    // Only upright faces: the second triangle's third corner stands over the first corner.
-    if (Math.abs(faceData[o + 1]! - faceData[o + 7]!) > 1e-4 || Math.hypot(faceData[o + 12]! - b[0], faceData[o + 14]! - b[1]) > 1e-4) continue;
+    // Only upright faces (flat or sloped on terrain): the top corners stand vertically over b and a.
+    const topOverB = Math.hypot(faceData[o + 12]! - b[0], faceData[o + 14]! - b[1]) <= 1e-4 && Math.abs(faceData[o + 13]! - faceData[o + 7]!) > 1e-4;
+    const topOverA = Math.hypot(faceData[o + 30]! - a[0], faceData[o + 32]! - a[1]) <= 1e-4 && Math.abs(faceData[o + 31]! - faceData[o + 1]!) > 1e-4;
+    if (!topOverB || !topOverA) continue;
     faces.push([a, b]);
     const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const k = key(Math.floor(m[0]! / CELL), Math.floor(m[1]! / CELL)), list = faceCells.get(k);

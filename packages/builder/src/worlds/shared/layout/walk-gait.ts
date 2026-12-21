@@ -43,6 +43,7 @@ interface GaitEntry {
   distance: number;
   blend: number;
   lastTick: number | undefined;
+  lastStride: number | undefined;
 }
 
 export interface WalkGaitTracker {
@@ -71,7 +72,8 @@ export function walkStepFromDistance(distance: number, scale = 1): number {
   return Math.sin(walkPhaseFromDistance(distance, scale));
 }
 
-function effectiveScale(pose: WalkGaitPose): number {
+// The scale a walker's stride is measured at: its own, a child's shorter.
+export function walkGaitScale(pose: WalkGaitPose): number {
   const base = typeof pose.scale === "number" && Number.isFinite(pose.scale) && pose.scale > 0 ? pose.scale : 1;
   return base * (pose.child && pose.posture !== "sleeping" ? 0.77 : 1);
 }
@@ -87,16 +89,17 @@ export function createWalkGaitTracker(): WalkGaitTracker {
     }
     const x = at[0] ?? 0;
     const z = at[2] ?? 0;
-    const scale = effectiveScale(pose);
+    const scale = walkGaitScale(pose);
     const strideLen = walkStrideLength(scale);
     const waiting = !pose.moving || pose.stage === "waiting" || pose.footFlow === "waiting";
+    const stride = typeof pose.stride === "number" && Number.isFinite(pose.stride) && pose.stride > 0 ? pose.stride : undefined;
+    const seeded = !waiting && stride !== undefined;
     const prev = entries.get(id);
 
     if (!prev) {
-      const seeded = !waiting && typeof pose.stride === "number" && Number.isFinite(pose.stride) && pose.stride > 0;
-      const phase = seeded ? walkPhaseFromDistance(pose.stride!, scale) : 0;
+      const phase = seeded ? walkPhaseFromDistance(stride, scale) : 0;
       const blend = seeded ? 1 : 0;
-      entries.set(id, { x, z, phase, distance: seeded ? pose.stride! : 0, blend, lastTick: tick });
+      entries.set(id, { x, z, phase, distance: seeded ? stride : 0, blend, lastTick: tick, lastStride: seeded ? stride : undefined });
       return Math.sin(phase) * blend;
     }
 
@@ -104,12 +107,16 @@ export function createWalkGaitTracker(): WalkGaitTracker {
     const dist = Math.hypot(x - prev.x, z - prev.z);
     const teleported = dist > strideLen * teleportStrideMultiplier ||
       (tick !== undefined && prev.lastTick !== undefined && tick < prev.lastTick);
+    const strideChanged = seeded && prev.lastStride !== stride;
 
     if (teleported) {
-      const seeded = !waiting && typeof pose.stride === "number" && Number.isFinite(pose.stride) && pose.stride > 0;
-      prev.distance = seeded ? pose.stride! : 0;
-      prev.phase = seeded ? walkPhaseFromDistance(pose.stride!, scale) : 0;
+      prev.distance = seeded ? stride : 0;
+      prev.phase = seeded ? walkPhaseFromDistance(stride, scale) : 0;
       prev.blend = seeded ? 1 : 0;
+    } else if (strideChanged) {
+      prev.distance = stride;
+      prev.phase = walkPhaseFromDistance(stride, scale);
+      prev.blend = 1;
     } else if (paused && dist < minDisplacement) {
       // Hold pose on a paused frame so inspection keeps the exact stride.
     } else if (!waiting && dist >= minDisplacement) {
@@ -126,6 +133,7 @@ export function createWalkGaitTracker(): WalkGaitTracker {
     prev.x = x;
     prev.z = z;
     prev.lastTick = tick;
+    if (seeded || stride === undefined) prev.lastStride = stride;
     return Math.sin(prev.phase) * prev.blend;
   }
 

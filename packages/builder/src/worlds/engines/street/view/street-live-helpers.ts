@@ -1,7 +1,7 @@
 import { DEFAULT_CLIMATE_DAY, personalVehicleLooks, readPersonalTransport, type RoadVehicleStyle, type Society } from "@noopolis/model";
 import type { LiveAgent, NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SunContext } from "../../../shared/layout/index.ts";
-import { atSeat, fixturesInUse, hiddenFixturePart, liftCabSolids } from "../../../shared/layout/index.ts";
+import { atSeat, chairsInMotion, fixturesInUse, hiddenFixturePart, interiorKitVersion, kitDetail, liftCabSolids, placeRollingChair, useKitDetail } from "../../../shared/layout/index.ts";
 import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, type CityMesh } from "../../../shared/three/index.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -103,13 +103,14 @@ export function syncAbsentSeats(
     return next;
   }
   // Only the open floor's fixtures are used: whoever stands still at one's spot. Everyone on foot has mode "walk",
-  // so only `moving` tells a walker passing by from someone at rest.
+  // so only `moving` tells a walker passing by from someone at rest. A rolling chair someone moves is in use: its
+  // moving copy (appendRollingChairs) shows instead.
   function inUse(floor: number): ReadonlySet<string> {
-    const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
-    if (!fixtures?.length || !frame) return new Set();
-    const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
-      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving, seated: pose.posture === "seated" }));
-    return fixturesInUse(fixtures, people);
+    if (!overlay?.inside || floor !== overlay.inside.index || !frame) return new Set();
+    const here = openFloorPoses(overlay, byId);
+    const used = fixturesInUse(overlay.inside.fixtures ?? [], here.map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving, seated: pose.posture === "seated" })));
+    for (const id of chairsInMotion(here).keys()) used.add(id);
+    return used;
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {
     const hidden = absent(part.mesh, part.floor);
@@ -120,6 +121,32 @@ export function syncAbsentSeats(
       else delete overlay.hidden;
     }
   }
+}
+
+const chairDrawings = new WeakMap<object, { key: string; mesh: CityMesh }>();
+
+// Whoever is on the cutaway's open floor.
+const openFloorPoses = (overlay: StreetCut, byId: ReadonlyMap<string, StreetPose>): StreetPose[] =>
+  [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay.id && insideOf(pose).floor === overlay.inside?.index);
+
+/** The open floor with the rolling chairs its people move drawn where they moved them, over the room's own copies,
+ * which syncAbsentSeats hides from the same poses. The drawing is kept while no chair moves. */
+export function appendRollingChairs(overlay: StreetCut | undefined, frame: NormalizedLiveFrame | null | undefined,
+  byId: ReadonlyMap<string, StreetPose>): StreetCut | undefined {
+  const room = overlay?.layers.find((part) => part.floor !== undefined && part.floor === overlay.inside?.index);
+  if (!overlay || !room || !frame) return overlay;
+  const moved = [...chairsInMotion(openFloorPoses(overlay, byId)).entries()];
+  if (!moved.length) return overlay;
+  const detail = overlay.detail ?? kitDetail();
+  const key = `${interiorKitVersion()}/${detail}/` + moved.map(([id, { chair, roll, lift }]) => [id, roll, lift, chair.height, chair.at].join()).join("|");
+  let drawn = chairDrawings.get(byId);
+  if (drawn?.key !== key) {
+    const mesh = cityMesh(), prior = useKitDetail(detail);
+    try { for (const [, { chair, roll, lift }] of moved) placeRollingChair(mesh, chair, roll, lift); } finally { useKitDetail(prior); }
+    drawn = { key, mesh };
+    chairDrawings.set(byId, drawn);
+  }
+  return { ...overlay, layers: [...overlay.layers, { mesh: drawn.mesh, alpha: room.alpha }] };
 }
 
 /** The city's road vehicle style with the car look the personal transport package chose, if any. */

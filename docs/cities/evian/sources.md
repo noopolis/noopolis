@@ -13,7 +13,7 @@ The map behind the G7 Summit, Évian-les-Bains preset (`packages/registry/cities
 ## Map
 
 - OpenStreetMap, ODbL, baked once by `city-map-fetch.ts` and `city-map-bake.ts`. The credit stays shown over the view.
-- Terrain: Terrarium DEM tiles (`city-map-dem.ts`), so the hotels sit on the hill above the lake and the lake stays flat.
+- Terrain: [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) Terrarium z12 tiles `12/2122/1450` and `12/2123/1450` (`city-map-dem.ts`), sole contributing source `eudem/eudem_dem_5deg_n45e005.tif`. Produced using Copernicus data and information funded by the European Union - EU-DEM layers; Generated using European Union's Copernicus Land Monitoring Service information ([CLMS Data Policy](https://land.copernicus.eu/en/data-policy); modified: filtered, smoothed, water-flattened, resampled), so the hotels sit on the hill above the lake and the lake stays flat.
 - Real landmarks drawn as themselves: Hôtel Royal, Hôtel Ermitage, Palais Lumière, Casino d'Évian. Interiors are designed (plenary room, bilateral rooms, press centre), not surveyed.
 - Roads: cars drive the streets between every place's door (`transport.drive`), so leaders' trips between the hotels, the Palais Lumière and the casino have a motorcade route.
 

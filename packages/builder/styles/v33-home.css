@@ -1,3 +1,5 @@
+@import "./v34-scene.css";
+
 /* V33 new simulation setup (Design-Board v33-home.jsx and v33.css): full-width creation flow with no sidebar, one
    centred column, kind picture cards, the three-step line and the setup card. Scoped to data-home-mode="create" so the
    original landing and About keep their left sidebar and scene loop. */

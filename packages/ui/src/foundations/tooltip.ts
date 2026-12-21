@@ -22,7 +22,7 @@ export function installTooltips(doc: Document = document): () => void {
   tip.setAttribute("role", "tooltip");
   tip.setAttribute("popover", "manual");
   doc.body.append(tip);
-  let target: Element | null = null, timer: ReturnType<typeof setTimeout> | undefined;
+  let target: Element | null = null, timer: ReturnType<typeof setTimeout> | undefined, suppressFocusUntil = 0;
   const restore = (el: Element): void => {
     const text = el.getAttribute("data-tip");
     if (text === null) return;
@@ -66,9 +66,14 @@ export function installTooltips(doc: Document = document): () => void {
     if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) hide();
   };
   const focus = (event: FocusEvent): void => {
-    if (event.target instanceof Element && event.target.matches(":focus-visible")) enter(event.target);
+    if (Date.now() >= suppressFocusUntil && event.target instanceof Element && event.target.matches(":focus-visible")) enter(event.target);
   };
-  const key = (event: KeyboardEvent): void => { if (event.key === "Escape") hide(); };
+  const key = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") { suppressFocusUntil = 0; return; }
+    hide();
+    // Focus returned to a trigger while dismissing a panel with Escape should keep focus without re-opening a tooltip.
+    suppressFocusUntil = Date.now() + 250;
+  };
   const listeners: [string, EventListener][] = [
     ["pointerover", over as EventListener], ["pointerout", out as EventListener], ["pointerdown", hide], ["focusin", focus as EventListener],
     ["focusout", hide], ["keydown", key as EventListener], ["scroll", hide], ["wheel", hide],

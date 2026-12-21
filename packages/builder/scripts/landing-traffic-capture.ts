@@ -41,7 +41,8 @@ export class TrafficCapture {
     const closest = (choices: TrafficSample[]) => choices.sort((a, b) => b.depth - a.depth)[0];
     const passing = items.filter(item => {
       const before = previous.find(({ id }) => id === item.id);
-      return !!before && Math.hypot(item.x - before.x, item.y - before.y) >= 1;
+      return !!before && (Math.hypot(item.x - before.x, item.y - before.y) >= 1 ||
+        Math.hypot((item.at[0] ?? 0) - (before.at[0] ?? 0), (item.at[2] ?? 0) - (before.at[2] ?? 0)) >= 0.01);
     });
     const candidates = station ? [closest(items.filter(item => item.mode === "train" && item.service))]
       : [closest(passing.filter(item => item.mode === "tram")),

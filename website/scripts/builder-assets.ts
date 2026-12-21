@@ -1,72 +1,51 @@
 // Serve and copy the static builder build under /builder/, and emit static redirects for old root builder links.
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import {
+  assertFreshBuilderBuild as checkFreshBuilderBuild,
+  defaultBuilderSourceRoots as builderSourceRoots,
+  resolveBuilderDist,
+} from "@noopolis/builder/build-freshness";
+import { categories } from "@noopolis/builder/presets";
 
 export const BUILDER_BASE = "/builder/";
+export const LIBRARY_CATEGORY_IDS: readonly string[] = categories.map(([id]) => id);
+const LIBRARY_CATEGORY_SET = new Set(LIBRARY_CATEGORY_IDS);
+
+export interface StaticRedirect {
+  readonly from: string;
+  readonly to: string;
+  readonly preserveQuery?: boolean;
+}
 
 export const builderRoot = path.dirname(createRequire(import.meta.url).resolve("@noopolis/builder/package.json"));
-export const builderDist = path.join(builderRoot, "dist");
-
-const SKIP_DIRS = new Set(["node_modules", "dist", ".git", "types", "__snapshots__"]);
-const SKIP_FILES = /(?:(?:\.test\.tsx?|-test-support\.ts|\.snap)$|^(?:registry|project-check-payload)\.json$)/;
-
-function newestSourceFile(root: string): { file: string; mtimeMs: number } | null {
-  if (!existsSync(root)) return null;
-  const info = statSync(root);
-  if (info.isFile()) {
-    return SKIP_FILES.test(path.basename(root)) ? null : { file: root, mtimeMs: info.mtimeMs };
-  }
-  if (!info.isDirectory()) return null;
-  let newest: { file: string; mtimeMs: number } | null = null;
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
-    if (entry.isFile() && SKIP_FILES.test(entry.name)) continue;
-    const candidate = newestSourceFile(path.join(root, entry.name));
-    if (candidate && (!newest || candidate.mtimeMs > newest.mtimeMs)) newest = candidate;
-  }
-  return newest;
-}
+export const builderDist = resolveBuilderDist("NOOPOLIS_BUILDER_DIST", builderRoot);
 
 export function defaultBuilderSourceRoots(root = builderRoot): string[] {
-  const packagesDir = path.dirname(root);
-  return [
-    path.join(root, "src"),
-    path.join(root, "styles"),
-    path.join(root, "index.html"),
-    path.join(root, "vite.config.ts"),
-    path.join(root, "package.json"),
-    path.join(packagesDir, "model", "src"),
-    path.join(packagesDir, "ui", "src"),
-    path.join(packagesDir, "registry"),
-  ];
+  return builderSourceRoots(root);
 }
 
-/** Fails fast if builder dist is missing or older than any non-test source file. */
+/** Fails fast if builder dist is missing or older than any non-test runtime input file. */
 export function assertFreshBuilderBuild(
   distDir = builderDist,
   sourceRoots: readonly string[] = defaultBuilderSourceRoots(),
 ): void {
-  const indexPath = path.join(distDir, "index.html");
-  if (!existsSync(indexPath))
-    throw Error("Build the builder first: pnpm --filter @noopolis/builder build");
-  const distMtime = statSync(indexPath).mtimeMs;
-  let newest: { file: string; mtimeMs: number } | null = null;
-  for (const root of sourceRoots) {
-    const found = newestSourceFile(root);
-    if (found && (!newest || found.mtimeMs > newest.mtimeMs)) newest = found;
-  }
-  if (newest && newest.mtimeMs > distMtime) {
-    const rel = path.relative(path.dirname(distDir), newest.file);
-    throw Error(`Builder dist is stale (${rel} is newer than dist/index.html). Rebuild first: pnpm --filter @noopolis/builder build`);
-  }
+  checkFreshBuilderBuild(distDir, sourceRoots);
 }
 
 export function entryScriptOf(html: string): string | null {
   return html.match(/(?:assets\/index-[^"']+\.js)/)?.[0] ?? null;
+}
+
+/** Rewrite relative builder asset URLs so nested /builder/library/<category> routes resolve to /builder/assets/. */
+export function rootBuilderAssets(html: string): string {
+  return html
+    .replaceAll('"./assets/', '"' + BUILDER_BASE + "assets/")
+    .replaceAll('"../assets/', '"' + BUILDER_BASE + "assets/");
 }
 
 function requireBuild(): void {
@@ -98,46 +77,59 @@ export async function builderFontHref(): Promise<string | null> {
 }
 
 // Legacy root builder routes mapped to their new destination under /builder/.
-const LEGACY_REDIRECTS: readonly { from: string; to: string }[] = [
-  { from: "canvas/index.html", to: "/builder/canvas/" },
-  { from: "canvas.html", to: "/builder/canvas/" },
-  { from: "agents/index.html", to: "/builder/agents/" },
-  { from: "agents.html", to: "/builder/agents/" },
-  { from: "people/index.html", to: "/builder/agents/" },
-  { from: "people.html", to: "/builder/agents/" },
-  { from: "library/index.html", to: "/builder/library/" },
-  { from: "library.html", to: "/builder/library/" },
-  { from: "marketplace/index.html", to: "/builder/library/" },
-  { from: "marketplace.html", to: "/builder/library/" },
-  { from: "bulletin/index.html", to: "/builder/library/" },
-  { from: "about/index.html", to: "/builder/about/" },
-  { from: "offline.html", to: "/builder/offline.html" },
+const LEGACY_REDIRECTS: readonly StaticRedirect[] = [
+  { from: "canvas/index.html", to: "/builder/canvas/", preserveQuery: true },
+  { from: "canvas.html", to: "/builder/canvas/", preserveQuery: true },
+  { from: "agents/index.html", to: "/builder/agents/", preserveQuery: true },
+  { from: "agents.html", to: "/builder/agents/", preserveQuery: true },
+  { from: "people/index.html", to: "/builder/agents/", preserveQuery: true },
+  { from: "people.html", to: "/builder/agents/", preserveQuery: true },
+  { from: "library/index.html", to: "/builder/library/", preserveQuery: true },
+  { from: "library.html", to: "/builder/library/", preserveQuery: true },
+  { from: "marketplace/index.html", to: "/builder/library/", preserveQuery: true },
+  { from: "marketplace.html", to: "/builder/library/", preserveQuery: true },
+  { from: "bulletin/index.html", to: "/builder/library/", preserveQuery: true },
+  { from: "about/index.html", to: "/builder/about/", preserveQuery: true },
+  { from: "offline.html", to: "/builder/offline.html", preserveQuery: true },
 ];
 
-const DEV_LEGACY_PATHS: Readonly<Record<string, string>> = {
-  "/canvas": "/builder/canvas/",
-  "/canvas/": "/builder/canvas/",
-  "/canvas.html": "/builder/canvas/",
-  "/agents": "/builder/agents/",
-  "/agents/": "/builder/agents/",
-  "/agents.html": "/builder/agents/",
-  "/people": "/builder/agents/",
-  "/people/": "/builder/agents/",
-  "/people.html": "/builder/agents/",
-  "/library": "/builder/library/",
-  "/library/": "/builder/library/",
-  "/library.html": "/builder/library/",
-  "/marketplace": "/builder/library/",
-  "/marketplace/": "/builder/library/",
-  "/marketplace.html": "/builder/library/",
-  "/bulletin": "/builder/library/",
-  "/bulletin/": "/builder/library/",
-  "/about": "/builder/about/",
-  "/about/": "/builder/about/",
-  "/offline.html": "/builder/offline.html",
+// Established public human Governance bookmarks on the apex redirect to fixed safe destinations without query forwarding.
+export const GOVERNANCE_REDIRECTS: readonly StaticRedirect[] = [
+  { from: "constitution/index.html", to: "https://governance.noopolis.ai/constitution", preserveQuery: false },
+  { from: "proposals/index.html", to: "https://governance.noopolis.ai/proposals", preserveQuery: false },
+];
+
+const DEV_REDIRECTS: Readonly<Record<string, { to: string; preserveQuery: boolean }>> = {
+  "/canvas": { to: "/builder/canvas/", preserveQuery: true },
+  "/canvas/": { to: "/builder/canvas/", preserveQuery: true },
+  "/canvas.html": { to: "/builder/canvas/", preserveQuery: true },
+  "/agents": { to: "/builder/agents/", preserveQuery: true },
+  "/agents/": { to: "/builder/agents/", preserveQuery: true },
+  "/agents.html": { to: "/builder/agents/", preserveQuery: true },
+  "/people": { to: "/builder/agents/", preserveQuery: true },
+  "/people/": { to: "/builder/agents/", preserveQuery: true },
+  "/people.html": { to: "/builder/agents/", preserveQuery: true },
+  "/library": { to: "/builder/library/", preserveQuery: true },
+  "/library/": { to: "/builder/library/", preserveQuery: true },
+  "/library.html": { to: "/builder/library/", preserveQuery: true },
+  "/marketplace": { to: "/builder/library/", preserveQuery: true },
+  "/marketplace/": { to: "/builder/library/", preserveQuery: true },
+  "/marketplace.html": { to: "/builder/library/", preserveQuery: true },
+  "/bulletin": { to: "/builder/library/", preserveQuery: true },
+  "/bulletin/": { to: "/builder/library/", preserveQuery: true },
+  "/about": { to: "/builder/about/", preserveQuery: true },
+  "/about/": { to: "/builder/about/", preserveQuery: true },
+  "/offline.html": { to: "/builder/offline.html", preserveQuery: true },
+  "/constitution": { to: "https://governance.noopolis.ai/constitution", preserveQuery: false },
+  "/constitution/": { to: "https://governance.noopolis.ai/constitution", preserveQuery: false },
+  "/proposals": { to: "https://governance.noopolis.ai/proposals", preserveQuery: false },
+  "/proposals/": { to: "https://governance.noopolis.ai/proposals", preserveQuery: false },
 };
 
-function redirectHtml(target: string): string {
+export function redirectHtml(target: string, preserveQuery = true): string {
+  const script = preserveQuery
+    ? `<script>location.replace(${JSON.stringify(target)}+location.search+location.hash)</script>`
+    : `<script>location.replace(${JSON.stringify(target)})</script>`;
   return [
     "<!doctype html>",
     '<html lang="en">',
@@ -146,7 +138,7 @@ function redirectHtml(target: string): string {
     `<meta http-equiv="refresh" content="0;url=${target}">`,
     `<link rel="canonical" href="${target}">`,
     "<title>Redirecting to Noopolis</title>",
-    `<script>location.replace(${JSON.stringify(target)}+location.search+location.hash)</script>`,
+    script,
     "</head>",
     '<body style="background:#121318;color:#f2f3f6;font-family:system-ui,sans-serif;padding:24px">',
     `<p>Moved to <a href="${target}" style="color:#88aef8">${target}</a>.</p>`,
@@ -154,6 +146,23 @@ function redirectHtml(target: string): string {
     "</html>",
     "",
   ].join("\n");
+}
+
+/** Emit rooted static entry pages for every supported /builder/library/<category>/ route. */
+export async function emitLibraryCategoryPages(
+  libraryIndexHtml: string,
+  builderOut: string,
+  categoryIds: readonly string[] = LIBRARY_CATEGORY_IDS,
+): Promise<string> {
+  const rooted = rootBuilderAssets(libraryIndexHtml);
+  await mkdir(path.join(builderOut, "library"), { recursive: true });
+  await writeFile(path.join(builderOut, "library", "index.html"), rooted, "utf8");
+  for (const id of categoryIds) {
+    const dir = path.join(builderOut, "library", id);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "index.html"), rooted, "utf8");
+  }
+  return rooted;
 }
 
 const mime: Record<string, string> = {
@@ -179,11 +188,20 @@ export function builderAssets(): AstroIntegration {
           const rawUrl = req.url ?? "";
           const [rawPath = "", query = ""] = rawUrl.split("?");
           const decodedPath = decodeURIComponent(rawPath);
-          const legacyTarget = DEV_LEGACY_PATHS[decodedPath];
-          if (legacyTarget) {
+          const devRedirect = DEV_REDIRECTS[decodedPath];
+          if (devRedirect) {
             res.statusCode = 302;
-            res.setHeader("Location", legacyTarget + (query ? "?" + query : ""));
+            const suffix = devRedirect.preserveQuery && query ? "?" + query : "";
+            res.setHeader("Location", devRedirect.to + suffix);
             res.end();
+            return;
+          }
+          const libraryMatch = /^\/builder\/library\/([^/]+)\/?$/.exec(decodedPath);
+          if (libraryMatch?.[1] && LIBRARY_CATEGORY_SET.has(libraryMatch[1])) {
+            const raw = await readFile(path.join(builderDist, "library", "index.html"), "utf8").catch(() => null);
+            if (!raw) return next();
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.end(rootBuilderAssets(raw));
             return;
           }
           if (decodedPath === "/third-party-notices.txt") {
@@ -226,6 +244,14 @@ export function builderAssets(): AstroIntegration {
         if (!builtEntry || builtEntry !== packagedEntry) {
           throw Error(`Packaged builder entry (${packagedEntry ?? "none"}) does not match builder dist (${builtEntry ?? "none"}).`);
         }
+        const libraryHtml = await readFile(path.join(builderDist, "library", "index.html"), "utf8");
+        const rootedLibrary = await emitLibraryCategoryPages(libraryHtml, builderOut);
+        if (entryScriptOf(rootedLibrary) !== builtEntry) {
+          throw Error(`Packaged library entry (${entryScriptOf(rootedLibrary) ?? "none"}) does not match builder dist (${builtEntry}).`);
+        }
+        if (!existsSync(path.join(out, "favicon.svg"))) {
+          throw Error("Packaged website is missing /favicon.svg.");
+        }
         for (const noticeFile of ["third-party-notices.txt", "font-license.txt"]) {
           const builtNotice = path.join(builderOut, noticeFile);
           if (!existsSync(builtNotice)) {
@@ -233,10 +259,10 @@ export function builderAssets(): AstroIntegration {
           }
         }
         await cp(path.join(builderOut, "third-party-notices.txt"), path.join(out, "third-party-notices.txt"), { force: true });
-        for (const entry of LEGACY_REDIRECTS) {
+        for (const entry of [...LEGACY_REDIRECTS, ...GOVERNANCE_REDIRECTS]) {
           const targetFile = path.join(out, entry.from);
           await mkdir(path.dirname(targetFile), { recursive: true });
-          await writeFile(targetFile, redirectHtml(entry.to), "utf8");
+          await writeFile(targetFile, redirectHtml(entry.to, entry.preserveQuery ?? true), "utf8");
         }
       },
     },

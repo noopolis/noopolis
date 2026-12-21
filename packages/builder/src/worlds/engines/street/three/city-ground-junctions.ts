@@ -227,7 +227,7 @@ export function* drawSmoothJunctions(
       const a = arms[i]!, b = arms[(i + 1) % arms.length]!;
       let gap = b.angle - a.angle;
       if (gap <= 0) gap += 2 * Math.PI;
-      if (gap > 0.28 && gap < Math.PI - 0.15) {
+      if (gap < Math.PI - 0.15) {
         drawInnerFillet(sink, detail, at, a, b, gap, kerbRadiusU, palette, terrain, map);
         continue;
       }

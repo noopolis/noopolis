@@ -3,38 +3,109 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { parse } from "yaml";
 
+interface WorkflowStep {
+  name?: string;
+  id?: string;
+  uses?: string;
+  run?: string;
+  if?: string;
+  env?: Record<string, unknown>;
+  with?: Record<string, unknown>;
+}
+
+interface WorkflowJob {
+  "runs-on"?: string;
+  needs?: string;
+  permissions?: Record<string, unknown>;
+  environment?: { name?: string; url?: string };
+  env?: Record<string, unknown>;
+  strategy?: { matrix?: { shard?: string[] } };
+  steps?: WorkflowStep[];
+}
+
+interface WorkflowDoc {
+  on?: {
+    push?: { branches?: string[] };
+    pull_request?: unknown;
+    pull_request_target?: unknown;
+    workflow_dispatch?: unknown;
+  };
+  permissions?: Record<string, unknown>;
+  jobs: Record<string, WorkflowJob>;
+}
+
 const workflows = new URL("../.github/workflows/", import.meta.url);
 const files = readdirSync(workflows).filter(file => /\.ya?ml$/.test(file));
 
+function parseWorkflow(file: string): WorkflowDoc {
+  return parse(readFileSync(new URL(file, workflows), "utf8")) as WorkflowDoc;
+}
+
 for (const file of files) {
   test(`${file} keeps repository code off private machines and keeps benchmarks opt-in`, () => {
-    const workflow = parse(readFileSync(new URL(file, workflows), "utf8"));
+    const workflow = parseWorkflow(file);
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
       const job = workflow.jobs.check;
-      const shards: string[] = job.strategy.matrix.shard;
+      assert.ok(job);
+      const shards = job.strategy?.matrix?.shard;
       assert.deepEqual(shards, ["1/4", "2/4", "3/4", "4/4"]);
-      const steps: { run?: string; if?: string }[] = job.steps;
+      const steps = job.steps ?? [];
       assert.deepEqual(steps.filter(s => s.run?.startsWith("pnpm test:fast")), [
         { run: "pnpm test:fast --shard=${{ matrix.shard }}" },
       ]);
       assert.deepEqual(steps.filter(s => s.run === "pnpm typecheck"), [
         { run: "pnpm typecheck", if: "strategy.job-index == 0" },
       ]);
+      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const fastTestIndex = steps.findIndex(s => s.run?.startsWith("pnpm test:fast"));
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < fastTestIndex, "ci.yml must ensure FFmpeg before pnpm test:fast");
+      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      assert.match(ffmpegRun, /command -v ffmpeg/);
+      assert.match(ffmpegRun, /command -v ffprobe/);
+      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+    }
+    if (file === "full.yml") {
+      const job = workflow.jobs.verify;
+      assert.ok(job);
+      const steps = job.steps ?? [];
+      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const verifyIndex = steps.findIndex(s => s.run === "pnpm verify --browser");
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < verifyIndex, "full.yml must ensure FFmpeg before pnpm verify --browser");
+      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      assert.match(ffmpegRun, /command -v ffmpeg/);
+      assert.match(ffmpegRun, /command -v ffprobe/);
+      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
     }
     if (file === "pages.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);
-      assert.deepEqual(workflow.on.push.branches, ["gh-pages"]);
-      assert.equal(workflow.on.pull_request, undefined);
-      assert.equal(workflow.on.pull_request_target, undefined);
-      assert.equal(workflow.jobs.build.steps.at(-1).with.path, "website/dist");
+      assert.deepEqual(workflow.on?.push?.branches, ["gh-pages"]);
+      assert.equal("workflow_dispatch" in (workflow.on ?? {}), true);
+      assert.equal(workflow.on?.pull_request, undefined);
+      assert.equal(workflow.on?.pull_request_target, undefined);
+      const buildSteps = workflow.jobs.build?.steps ?? [];
+      assert.equal(buildSteps.at(-1)?.with?.path, "website/dist");
+      const buildIndex = buildSteps.findIndex(s => s.run === "pnpm build");
+      const writeIndex = buildSteps.findIndex(s => s.run === "node scripts/pages-release-marker.ts --write");
+      const verifyIndex = buildSteps.findIndex(s => s.run === "node scripts/pages-release-marker.ts --verify");
+      assert.ok(buildIndex >= 0 && writeIndex > buildIndex && verifyIndex > writeIndex);
+      assert.equal(verifyIndex, buildSteps.length - 2);
+      assert.equal(buildSteps[writeIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      assert.equal(buildSteps[verifyIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      for (const job of Object.values(workflow.jobs)) {
+        for (const step of job.steps ?? []) {
+          if (step.uses) {
+            assert.match(step.uses, /@[0-9a-f]{40}$/);
+          }
+        }
+      }
     }
-    for (const [name, job] of Object.entries<Record<string, unknown>>(workflow.jobs)) {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
       assert.equal(job["runs-on"], "ubuntu-24.04");
       if (file === "pages.yml" && name === "deploy") {
         assert.equal(job.needs, "build");
         assert.deepEqual(job.permissions, { pages: "write", "id-token": "write" });
-        assert.equal(workflow.jobs.deploy.environment.name, "github-pages");
+        assert.equal(job.environment?.name, "github-pages");
         assert.deepEqual(job.steps, [{
           name: "Deploy to GitHub Pages",
           id: "publish",
@@ -43,15 +114,15 @@ for (const file of files) {
       } else {
         assert.equal(job.permissions, undefined);
       }
-      const jobEnv = (job.env ?? {}) as Record<string, unknown>;
+      const jobEnv = job.env ?? {};
       assert.equal(jobEnv.NOOPOLIS_BENCHMARKS, undefined);
       assert.equal(jobEnv.NOOPOLIS_GPU, undefined);
-      const steps = Array.isArray(job.steps) ? (job.steps as Record<string, unknown>[]) : [];
+      const steps = job.steps ?? [];
       for (const step of steps) {
-        const stepEnv = (step.env ?? {}) as Record<string, unknown>;
+        const stepEnv = step.env ?? {};
         assert.equal(stepEnv.NOOPOLIS_BENCHMARKS, undefined);
         assert.equal(stepEnv.NOOPOLIS_GPU, undefined);
-        const run = typeof step.run === "string" ? step.run : "";
+        const run = step.run ?? "";
         assert.doesNotMatch(run, /NOOPOLIS_BENCHMARKS|NOOPOLIS_GPU|load-budget|long-tasks|body-looks-rush|crowd-flow-timing|rush-frames|--benchmarks/);
       }
     }

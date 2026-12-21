@@ -1,0 +1,14 @@
+---
+import { builderFontHref } from '../../scripts/builder-assets.ts';
+
+const { head } = Astro.locals.starlightRoute;
+const fontHref = await builderFontHref();
+---
+{head.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
+<meta name="theme-color" content="#121318" />
+{fontHref && (
+	<link rel="preload" href={fontHref} as="font" type="font/woff2" crossorigin />
+)}
+{fontHref && (
+	<style is:inline set:html={`@font-face{font-family:"DM Sans";src:url("${fontHref}") format("woff2");font-style:normal;font-weight:100 1000;font-display:swap;}`} />
+)}

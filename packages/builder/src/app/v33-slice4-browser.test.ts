@@ -91,51 +91,25 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
           await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
         }
 
-        // New simulation: three kinds, then configure (with visual world choices exposed), review and back with edits kept.
+        // V34 Scene single-screen starter: opens directly on Amsterdam with filmstrip, Options popover, and one Start CTA.
         await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
-        await page.getByRole("heading", { name: "What are you building?" }).waitFor();
-        const header = (await page.locator(".topbar").boundingBox())!, column = (await page.locator(".v33h-article").boundingBox())!;
-        assert.equal(Math.round(header.height), phone ? 57 : 65, size + ": create header height");
-        assert.equal(Math.round(column.width), Math.round(Math.min(width * 0.92, 1060)), size + ": create column width");
-        assert.equal(await page.locator(".v33h-steps .lit").count(), 1);
-        assert.equal(await page.locator(".v33h-kinds .v33h-card").count(), 3);
-        await page.getByRole("button", { name: /^Team / }).click();
-        await page.getByRole("heading", { name: "Configure your team" }).waitFor();
-        assert.equal(await page.locator(".v33h-steps .lit").count(), 2);
-        const name = page.getByRole("textbox", { name: "Simulation name" });
-        // Focus lands on the step's title, so the name shows its pencil and no focus ring until someone edits it.
-        assert.equal(await page.evaluate(() => document.activeElement?.id), "starter-title", "focus lands on the title");
-        await page.locator(".v33h-name-pencil .icon").waitFor();
-        // The world and session rows read the clock the new team's session compiles to.
-        await page.locator(".v33h-row", { hasText: / · Day 1 · \d\d:\d\d ›$/ }).waitFor();
-        await page.locator(".v33h-row", { hasText: /^\d+(\.\d+)? s steps · Local simulation ›$/ }).waitFor();
+        await page.locator("#blank-project.v34-stage-root").waitFor();
+        assert.equal(await page.locator(".v34-switcher").count(), 0, "no design-study switcher");
+        assert.equal(await page.getByRole("button", { name: /Review setup/ }).count(), 0, "no review step");
+        await page.locator(".v34-start-cta").waitFor({ state: "visible" });
+        await fits("scene");
+        if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: scene passes axe`);
+        // Options popover exposes rename, residents toggle, filmstrip filter, Presets and Open folder.
+        await page.getByRole("button", { name: "Options", exact: true }).click();
+        const popover = page.locator("#v34-options-popover");
+        await popover.waitFor({ state: "visible" });
+        const name = popover.locator('input[name="name"]');
         await name.fill("Test team");
-        const kinds = page.getByRole("group", { name: "What you are building" });
-        assert.equal(await kinds.getByRole("button", { name: "Team", exact: true }).getAttribute("aria-pressed"), "true");
-        // Visual choices are exposed directly on Configure without needing to toggle them open.
-        const world = page.locator('[aria-controls="v33h-world"]');
-        assert.equal(await world.getAttribute("aria-expanded"), "true");
-        await page.getByRole("radiogroup", { name: "How the team starts" }).waitFor({ state: "visible" });
-        const session = page.locator('[aria-controls="v33h-session"]');
-        await session.click();
-        for (const each of ["Providers", "Choose a preset", "Open a folder"]) await page.locator("#v33h-session").getByRole("button", { name: each, exact: true }).waitFor();
-        await session.click();
-        await fits("configure");
-        if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: configure passes axe`);
-        await page.getByRole("button", { name: "Review setup ›" }).click();
-        await page.getByRole("heading", { name: "Review your team" }).waitFor();
-        assert.equal(await page.locator(".v33h-steps .lit").count(), 3);
-        assert.equal(await page.locator(".v33h-setup .v33h-name").innerText(), "Test team", "the name carries to review");
-        await page.getByText(/^Preview · (Sample configuration|Empty start)$/).waitFor();
-        await page.locator('#blank-project[data-step="review"] button[type="submit"]').waitFor();
-        await fits("review");
-        if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: review passes axe`);
-        await page.getByRole("button", { name: "‹ Back" }).click();
-        assert.equal(await name.inputValue(), "Test team", "Back keeps the name");
-        // The Society toggle exposes the society's visual world picker directly with every made-up world kept and the retired ones gone.
-        await kinds.getByRole("button", { name: "Society", exact: true }).click();
-        await page.getByRole("heading", { name: "Configure your society" }).waitFor();
-        await page.locator("#v33h-world .ui-cover-picker").waitFor({ state: "visible" });
+        assert.match(await page.locator(".v34-stage-title").innerText(), /Test team/);
+        for (const each of ["Presets", "Open folder"]) await popover.getByRole("button", { name: each, exact: true }).waitFor();
+        await fits("scene-options");
+        if (size !== "ipad") assert.deepEqual(await seriousViolations(page), [], `${theme} ${size}: options passes axe`);
+        await page.keyboard.press("Escape");
         for (const kept of ["Empty town", "Metropolis", "Robot mind"]) assert.equal(await page.getByRole("radio", { name: kept, exact: true }).count(), 1, kept);
         for (const gone of ["Hierarchy", "World Summit", "Office building"]) assert.equal(await page.getByRole("radio", { name: gone, exact: true }).count(), 0, gone);
         assert.deepEqual(errors, [], `${theme} ${size}: no console or page errors`);
@@ -145,14 +119,15 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     }
   });
 
-  test("Review creates the project it shows", { timeout: 120_000 }, async () => {
+  test("Scene Start creates the renamed organization directly", { timeout: 120_000 }, async () => {
     const { page, errors } = await open("", 1440, 900, "dark", []);
     try {
       await page.locator(".welcome-tools").getByRole("button", { name: "New simulation", exact: true }).click();
-      await page.getByRole("button", { name: /^Organization / }).click();
-      await page.getByRole("textbox", { name: "Simulation name" }).fill("Night desk");
-      await page.getByRole("button", { name: "Review setup ›" }).click();
-      await page.locator('#blank-project[data-step="review"] button[type="submit"]').click();
+      await page.locator("#blank-project.v34-stage-root").waitFor();
+      await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+      await page.getByRole("button", { name: "Options", exact: true }).click();
+      await page.locator('#v34-options-popover input[name="name"]').fill("Night desk");
+      await page.locator('#v34-options-popover [data-start-scene-popover]').click();
       await page.waitForURL((url) => !!url.searchParams.get("project"));
       const active = await page.evaluate((key) => {
         const ws = JSON.parse(localStorage.getItem(key) ?? "{}") as { active?: string; societies?: { id: string; name: string; projectType?: string }[] };

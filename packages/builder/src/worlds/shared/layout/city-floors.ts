@@ -8,6 +8,7 @@ import { isBuildingLayout } from "./interior-types.ts";
 import type { Bed, CutawayPlace, Edge, FloorStairs, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
 import { walkable } from "./floor-architecture.ts";
 import { projectBeds } from "./city-beds.ts";
+import { scaleRest } from "./home-place.ts";
 import { hasBodies, interiorMesh } from "./city-interiors.ts";
 import { buildingFloor } from "./building-floor.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
@@ -107,7 +108,13 @@ export function floorInPlan(place: CutawayPlace, index: number, mesh?: MeshSink)
     faces: local.mesh.faces.map((f) => ({ ...f, points: f.points.map(project) })),
     ...(hasBodies(local.mesh) && { robotBodies: projectRobotBodies(local.mesh.robotBodies, project, sx, sy, sz) }),
     partitions: local.partitions.map(([a, b]): Edge => [project(a), project(b)]),
-    seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
+    seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx,
+      ...(seat.rest && { rest: scaleRest(seat.rest, sy) }),
+      ...(seat.chair && { chair: { ...seat.chair, at: project(seat.chair.at),
+        scale: [seat.chair.scale[0] * sx, seat.chair.scale[1] * sy, seat.chair.scale[2] * sz] as const,
+        out: seat.chair.out * Math.sqrt(sx * sz), cushion: seat.chair.cushion * sy,
+        travel: [seat.chair.travel[0] * sy, seat.chair.travel[1] * sy] as const, back: seat.chair.back * Math.sqrt(sx * sz),
+        ...(seat.chair.height !== undefined && { height: seat.chair.height * sy }) } }) })),
     beds: projectBeds(local.beds || [], project, sx, sy, sz),
     labels: local.labels.map(move),
     ...(hasBodies(local.mesh) && local.mesh.fixtures.length && {
@@ -132,7 +139,7 @@ function* turned(floor: WorldFloor, frame: PlaceFrame): WorkSteps<WorldFloor> {
     faces,
     ...(floor.robotBodies && { robotBodies: floor.robotBodies.map(posed) }),
     partitions: floor.partitions.map(([a, b]): Edge => [at(a), at(b)]),
-    seats: floor.seats.map((seat) => ({ ...seat, at: at(seat.at) })),
+    seats: floor.seats.map((seat) => ({ ...seat, at: at(seat.at), ...(seat.chair && { chair: posed(seat.chair) }) })),
     beds: floor.beds.map(posed),
     labels: floor.labels.map((label) => ({ ...label, at: at(label.at) })),
     ...(floor.fixtures && { fixtures: floor.fixtures.map(posed) }),

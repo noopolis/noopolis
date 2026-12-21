@@ -11,8 +11,12 @@ legal clearance.
   `packages/registry/cities` record local datasets and credits.
 - Amsterdam roofs use simplified [3DBAG](https://docs.3dbag.nl/en/copyright/)
   data from tudelft3d and 3DGI under CC BY 4.0. Amsterdam trees include Bomen
-  from Gemeente Amsterdam (openbaar; municipal reuse terms remain to be
-  confirmed).
+  (stamgegevens) from Directie V&OR, Gemeente Amsterdam (published by Datateam
+  Beheer Openbare Ruimte at
+  `https://api.data.amsterdam.nl/v1/bomen/stamgegevens/`; dataset metadata
+  states "openbaar, tenzij anders aangegeven / behoudens uitzonderingen"
+  without a standard license URI; formal municipal reuse terms remain
+  unconfirmed).
 - Berlin trees include Baumbestand Berlin from Senatsverwaltung für Mobilität,
   Verkehr, Klimaschutz und Umwelt under `dl-de/zero-2.0`.
 - Buenos Aires buildings, trees and blocks use Tejido Urbano, Arbolado Público
@@ -20,9 +24,13 @@ legal clearance.
   CC BY 2.5 AR.
 - Athens terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014
   and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
-  the European Union and ESA; all rights reserved.
-- Rome uses Regione Lazio CTRN DTM 2002-2003 (CC BY; portal record omits
-  version), Pleiades points (CC BY 3.0), Lanciani Forma Urbis Romae 1893-1901
+  the European Union and ESA; all rights reserved. The organisations in charge
+  of the Copernicus programme by law or by delegation do not incur any
+  liability for any use of the Copernicus WorldDEM-30.
+- Rome uses Regione Lazio Carta Tecnica Regionale Numerica (CTRN) 1:5.000
+  DTM passo 5mt 2002-2003 (CC BY 4.0,
+  `https://www.regione.lazio.it/cittadini/urbanistica/sistema-informativo-territoriale-regionale/consultazione-archivi`),
+  Pleiades points (CC BY 3.0), Lanciani Forma Urbis Romae 1893-1901
   (Public Domain; Edizioni Quasar scans), OpenStreetMap coordinates (ODbL 1.0),
   and SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti
   e Paesaggio di Roma (`https://www.archeositarproject.it/open-data/`,
@@ -31,7 +39,15 @@ legal clearance.
   `urn:p-lod:id:pompeii`), Pleiades (CC BY 3.0), and TINITALY 1.1 (Tarquini,
   Isola, Favalli, Battistini, Dotta 2023, INGV, CC BY 4.0,
   `https://doi.org/10.13127/tinitaly/1.1`).
-- Regional terrain for Pompeii and Evian uses
+- Evian terrain uses
+  [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+  (Terrarium z12 tiles `12/2122/1450` and `12/2123/1450`, sole contributing
+  source `eudem/eudem_dem_5deg_n45e005.tif`): Produced using Copernicus data
+  and information funded by the European Union - EU-DEM layers; Generated using
+  European Union's Copernicus Land Monitoring Service information
+  (`https://land.copernicus.eu/en/data-policy`; modified: filtered, smoothed,
+  water-flattened, resampled).
+- Regional terrain for Pompeii uses
   [AWS Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
   (Terrarium): Europe terrain data produced using Copernicus data and
   information funded by the European Union - EU-DEM layers; global GMTED2010

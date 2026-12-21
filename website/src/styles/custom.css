@@ -1,25 +1,347 @@
-/* Dark only, matching the builder canvas. */
+@import "./docs-layout.css";
+
+/* Dark-only Starlight theme aligned with Noopolis landing and @noopolis/ui tokens. */
 :root,
-:root[data-theme='light'],
-:root[data-theme='dark'] {
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core Noopolis semantic tokens */
+  --np-base: #121318;
+  --np-chrome: #171920;
+  --np-panel: #1e212a;
+  --np-raised: #272b36;
+  --np-hover: #303543;
+  --np-line: #2d3240;
+  --np-line-control: #58627a;
+  --np-ink: #f2f3f6;
+  --np-muted: #adb3c2;
+  --np-faint: #98a0b3;
+  --np-accent: #f2efe9;
+  --np-accent-hover: #ffffff;
+  --np-accent-ink: #15161a;
+  --np-brand: #88aef8;
+  --np-brand-fill: #202c47;
+  --np-brand-line: #6890e0;
+  --np-brand-ink: #dce8ff;
+  --np-code-bg: #0f1117;
+
+  /* Starlight palette overrides */
   --sl-color-accent-low: #202c47;
-  --sl-color-accent: #7aa2f7;
+  --sl-color-accent: #88aef8;
   --sl-color-accent-high: #dce8ff;
-  --sl-color-white: #ecebf2;
-  --sl-color-gray-1: #d4d3dc;
-  --sl-color-gray-2: #a3a2ad;
-  --sl-color-gray-3: #6e6d78;
-  --sl-color-gray-4: #3a3942;
-  --sl-color-gray-5: #26252c;
-  --sl-color-gray-6: #1e1d23;
-  --sl-color-black: #19191e;
-  --sl-color-bg: #19191e;
-  --sl-color-bg-nav: #1e1d23;
-  --sl-color-bg-sidebar: #19191e;
+  --sl-color-white: #f2f3f6;
+  --sl-color-gray-1: #d4d7e0;
+  --sl-color-gray-2: #adb3c2;
+  --sl-color-gray-3: #98a0b3;
+  --sl-color-gray-4: #454c5e;
+  --sl-color-gray-5: #2d3240;
+  --sl-color-gray-6: #171920;
+  --sl-color-black: #121318;
+  --sl-color-bg: #121318;
+  --sl-color-bg-nav: #171920;
+  --sl-color-bg-sidebar: #121318;
+  --sl-color-bg-inline-code: #1e212a;
+  --sl-color-hairline-light: #2d3240;
+  --sl-color-hairline: #2d3240;
+  --sl-color-hairline-shade: #0b0c10;
+  --sl-color-text: #d4d7e0;
+  --sl-color-text-accent: #88aef8;
+
+  /* Typography */
+  --sl-font: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sl-content-width: 50rem;
+  --sl-nav-height: 3.75rem;
+  --sl-sidebar-width: 16.5rem;
+  --sl-text-h1: clamp(1.95rem, 3.2vw, 2.5rem);
+  --sl-text-h2: clamp(1.35rem, 2vw, 1.6rem);
+  --sl-text-h3: 1.15rem;
+  --sl-line-height: 1.65;
+}
+
+html,
+body {
+  background: var(--np-base);
+  color: var(--sl-color-text);
+  font-family: var(--sl-font);
+  -webkit-font-smoothing: antialiased;
   color-scheme: dark;
 }
 
-html {
-  background: #19191e;
-  color-scheme: dark;
+/* Focus visibility across all interactive controls */
+:is(a, button, summary, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--np-brand);
+  outline-offset: 2px;
+}
+
+/* Header and search bar */
+header.header {
+  background: rgba(23, 25, 32, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--np-line);
+}
+
+site-search button[data-open-modal] {
+  background: var(--np-base);
+  border: 1px solid var(--np-line);
+  border-radius: 999px;
+  color: var(--np-muted);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: var(--np-line-control);
+  background: var(--np-panel);
+  color: var(--np-ink);
+}
+
+site-search button[data-open-modal] kbd {
+  background: var(--np-panel);
+  border: 1px solid var(--np-line);
+  color: var(--np-muted);
+  border-radius: 5px;
+}
+
+site-search dialog {
+  background: var(--np-chrome);
+  border: 1px solid var(--np-line-control);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+/* Sidebar navigation */
+.sidebar-pane {
+  background: var(--np-base);
+  border-inline-end: 1px solid var(--np-line);
+}
+
+.sidebar-content summary .large {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--np-faint);
+}
+
+.sidebar-content a {
+  border-radius: 8px;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--np-muted);
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sidebar-content a:hover {
+  color: var(--np-ink);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover {
+  background: var(--np-brand-fill);
+  color: var(--np-brand-ink);
+  box-shadow: inset 0 0 0 1px rgba(104, 144, 224, 0.42);
+  font-weight: 600;
+}
+
+/* Mobile menu button and TOC bar */
+starlight-menu-button button {
+  background: var(--np-panel);
+  border: 1px solid var(--np-line);
+  color: var(--np-ink);
+  box-shadow: none;
+}
+
+mobile-starlight-toc nav {
+  background: var(--np-chrome);
+  border-bottom: 1px solid var(--np-line);
+}
+
+mobile-starlight-toc summary {
+  color: var(--np-ink);
+}
+
+/* Right-hand table of contents */
+.right-sidebar {
+  border-inline-start: 1px solid var(--np-line);
+}
+
+.right-sidebar-panel h2 {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--np-faint);
+}
+
+.right-sidebar-panel a {
+  font-size: 0.84rem;
+  color: var(--np-muted);
+  transition: color 0.14s ease;
+}
+
+.right-sidebar-panel a:hover,
+.right-sidebar-panel a[aria-current="true"] {
+  color: var(--np-brand);
+}
+
+/* Main content typography */
+.content-panel {
+  border-top: 0;
+}
+
+.content-panel + .content-panel {
+  padding-top: 0.5rem;
+}
+
+h1#_top {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: var(--np-ink);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  display: flex;
+  width: 100%;
+  margin-top: 2.5rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--np-line);
+}
+
+.sl-markdown-content .sl-heading-wrapper.level-h2 > h2 {
+  margin-top: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--np-ink);
+}
+
+.sl-markdown-content h3 {
+  margin-top: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--np-ink);
+}
+
+.sl-markdown-content p,
+.sl-markdown-content li {
+  color: #d4d7e0;
+  line-height: 1.68;
+}
+
+.sl-markdown-content strong {
+  color: var(--np-ink);
+  font-weight: 600;
+}
+
+.sl-markdown-content a {
+  color: var(--np-brand);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.sl-markdown-content a:hover {
+  color: var(--np-brand-ink);
+}
+
+.sl-markdown-content :not(pre) > code {
+  background: var(--np-panel);
+  border: 1px solid var(--np-line);
+  border-radius: 6px;
+  padding: 0.12rem 0.38rem;
+  font-size: 0.86em;
+  color: #e4e8f2;
+}
+
+/* Tables */
+.sl-markdown-content table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  border: 1px solid var(--np-line);
+  border-radius: 10px;
+  background: var(--np-chrome);
+}
+
+.sl-markdown-content th {
+  background: var(--np-panel);
+  color: var(--np-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  border-bottom: 1px solid var(--np-line);
+  padding: 0.7rem 0.9rem;
+}
+
+.sl-markdown-content td {
+  padding: 0.68rem 0.9rem;
+  border-bottom: 1px solid var(--np-line);
+  color: #d4d7e0;
+  font-size: 0.92rem;
+  vertical-align: top;
+}
+
+.sl-markdown-content tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .sl-markdown-content th,
+  .sl-markdown-content td {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.86rem;
+    min-width: 8.5rem;
+  }
+
+  .sl-markdown-content td:first-child,
+  .sl-markdown-content th:first-child {
+    min-width: 7rem;
+  }
+}
+
+/* Expressive Code dark frame polish */
+.sl-markdown-content .expressive-code {
+  margin-block: 1.25rem;
+}
+
+.sl-markdown-content .expressive-code .frame {
+  border: 1px solid var(--np-line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.sl-markdown-content .expressive-code pre {
+  background: var(--np-code-bg);
+}
+
+/* Pagination links */
+.pagination-links a {
+  background: var(--np-chrome);
+  border: 1px solid var(--np-line);
+  border-radius: 12px;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pagination-links a:hover {
+  background: var(--np-panel);
+  border-color: var(--np-line-control);
+}
+
+.pagination-links .link-title {
+  color: var(--np-ink);
+  font-weight: 600;
 }

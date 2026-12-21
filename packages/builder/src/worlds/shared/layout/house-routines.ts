@@ -1,6 +1,7 @@
 import type { Posture } from "./city-solids.ts";
 import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts";
 import type { HomeAct } from "./home-acts.ts";
+import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
@@ -29,6 +30,8 @@ export interface HouseRoutineSpot {
   room: HouseRoomType;
   // What the body rests on there, when the furniture says (home-place.ts).
   rest?: RestTag | undefined;
+  // An office chair that rolls out to meet the sitter and back in with them (chair-roll.ts), where the room has one.
+  chair?: RollingChair | undefined;
 }
 
 const SLEEP_START = 22 * 60 + 30;

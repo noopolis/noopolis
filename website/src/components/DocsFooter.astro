@@ -1,0 +1,79 @@
+---
+import EditLink from 'virtual:starlight/components/EditLink';
+import LastUpdated from 'virtual:starlight/components/LastUpdated';
+import Pagination from 'virtual:starlight/components/Pagination';
+---
+<footer class="sl-flex docs-footer">
+	<div class="meta sl-flex">
+		<EditLink />
+		<LastUpdated />
+	</div>
+	<Pagination />
+	<div class="docs-ecosystem-bar" aria-label="Noopolis ecosystem">
+		<span class="docs-ecosystem-label">Our open-source ecosystem</span>
+		<div class="docs-ecosystem-links">
+			<a href="https://spawnfile.com" target="_blank" rel="noopener noreferrer">Spawnfile</a>
+			<a href="https://simfile.org" target="_blank" rel="noopener noreferrer">Simfile</a>
+			<a href="https://moltnet.dev" target="_blank" rel="noopener noreferrer">Moltnet</a>
+			<a href="https://github.com/noopolis" target="_blank" rel="noopener noreferrer">GitHub</a>
+			<a href="/notices/">Credits &amp; notices</a>
+		</div>
+	</div>
+</footer>
+
+<style>
+	@layer starlight.core {
+		.docs-footer {
+			flex-direction: column;
+			gap: 1.5rem;
+		}
+
+		.meta {
+			gap: 0.75rem 3rem;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			margin-top: 2.5rem;
+			font-size: var(--sl-text-sm);
+			color: var(--sl-color-gray-3);
+		}
+
+		.meta > :global(p:only-child) {
+			margin-inline-start: auto;
+		}
+
+		.docs-ecosystem-bar {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.75rem 1.5rem;
+			padding-top: 1.25rem;
+			margin-top: 0.5rem;
+			border-top: 1px solid #2d3240;
+			font-size: 0.84rem;
+		}
+
+		.docs-ecosystem-label {
+			color: #98a0b3;
+		}
+
+		.docs-ecosystem-links {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.5rem 1.15rem;
+		}
+
+		.docs-ecosystem-links a {
+			color: #adb3c2;
+			text-decoration: none;
+			transition: color 0.15s ease;
+		}
+
+		.docs-ecosystem-links a:hover {
+			color: #f2f3f6;
+			text-decoration: underline;
+			text-underline-offset: 3px;
+		}
+	}
+</style>

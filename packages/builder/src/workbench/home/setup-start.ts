@@ -4,6 +4,9 @@ import type { Society } from "@noopolis/model";
 import { morningStart } from "../../simulation/catalog/index.ts";
 import { compileSession } from "../../simulation/live/index.ts";
 
+/** Makes the project: its name, kind, world and, for a ready-made one, its template. */
+export type CreateProject = (name: string, type: string, world: string, template?: string, area?: string) => void;
+
 export interface SetupStart {
   /** Where it starts: the world, the city area or the ready-made team. */
   world: string;

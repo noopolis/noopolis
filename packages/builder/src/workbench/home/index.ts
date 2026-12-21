@@ -5,4 +5,4 @@ export { showStarter } from "./home.ts";
 export { HomeVideo } from "./HomeVideo.tsx";
 export { SavedProjects } from "./SavedProjects.tsx";
 export { StartProject, type CreateProject, type StartProjectProps } from "./StartProject.tsx";
-export { choosingStart, isCreating, Welcome, type WelcomeProps } from "./Welcome.tsx";
+export { choosingStart, isCreating, isSceneStart, Welcome, type WelcomeProps } from "./Welcome.tsx";

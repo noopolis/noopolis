@@ -6,6 +6,8 @@
 import type { Person } from "@noopolis/model";
 import type { MeshSink } from "./city-solids.ts";
 import { chair, chairTop, desk, deskHeading, FLOOR, plant, rug } from "./furniture.ts";
+import { rollingChair } from "./chair-roll.ts";
+import type { RestTag } from "./home-place.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
@@ -22,12 +24,17 @@ export const isOfficeSet = (room: PlanRoom): boolean => !!room.set && OFFICE_SET
 const STRIDE = 1.75, BEHIND = .74, POD = .42, FACE_BACK = -deskHeading;
 const SCREEN = "#2f3a3d", LIT = { hex: "#9ec6bd", emissive: true } as const, PAPER = "#f4eee0", INK = "#2a2520", GOLD = "#d9a441";
 
-function deskFor(a: OfficeArea, p: Person, x: number, z: number, toward: 1 | -1, aisleX: number, station: string): InteriorSeat {
+function deskFor(a: OfficeArea, p: Person, x: number, z: number, toward: 1 | -1, aisleX: number, station: string, index: number): InteriorSeat {
+  const chairId = `kit/office/desk-${index}`;
   a.m.tag(p.id);
-  desk(a.m, x, z, false, false, toward);
+  desk(a.m, x, z, false, false, toward, chairId);
   a.m.tag(a.owner);
-  const sz = z - toward * BEHIND;
-  return { p, x, z: sz, at: [x, 0, sz], aisleX, seated: true, station, doing: station, ...(toward < 0 && { heading: FACE_BACK }) };
+  const sz = z - toward * BEHIND, heading = toward * deskHeading, s = Math.sin(heading);
+  const side = Math.abs(s) > .3 ? Math.sign((aisleX - x) * -s) || 1 : 1;
+  const rolling = rollingChair("office-chair", [x, FLOOR, z - toward * .73], heading, [1, (chairTop - FLOOR) / .5, 1], side, chairId);
+  const seatTop = FLOOR + rolling.cushion;
+  const rest: RestTag = { kind: "desk", floor: rolling.cushion, top: 1.04 - seatTop, front: .25 };
+  return { p, x, z: sz, at: [x, 0, sz], aisleX, seated: true, seatTop, station, doing: station, ...(toward < 0 && { heading: FACE_BACK }), chair: rolling, rest };
 }
 
 // `count` places `step` apart centred on 0.
@@ -65,7 +72,7 @@ function pods(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
     rows.forEach((members, r) => {
       const xs = row(members.length, STRIDE), toward = deep && r ? -1 : 1, z = deep ? zc + (r ? POD : -POD) : zc;
       // The far side walks round the pod's end; the near side straight out.
-      members.forEach((p, i) => seats.push(deskFor(a, p, xs[i]!, z, toward, toward > 0 && deep ? end(xs[i]!) : xs[i]!, "writing")));
+      members.forEach((p, i) => seats.push(deskFor(a, p, xs[i]!, z, toward, toward > 0 && deep ? end(xs[i]!) : xs[i]!, "writing", seats.length)));
     });
   }
   if (w > perRow * STRIDE + 2.2) plant(m, w / 2 - .45, back + .45);
@@ -84,7 +91,7 @@ function privateOffice(a: OfficeArea, people: readonly Person[]): InteriorSeat[]
     const x = xs[i]!;
     rug(m, x, z + .7, 2.4, 2.2, "#9c4a3e");
     for (const side of [-.45, .45]) chair(m, x + side, z + 1.05, "#6d8c88", FACE_BACK);
-    return deskFor(a, p, x, z, 1, x + (x > -w / 2 + 2 ? -1.1 : 1.1), "editing");
+    return deskFor(a, p, x, z, 1, x + (x > -w / 2 + 2 ? -1.1 : 1.1), "editing", i);
   });
 }
 
@@ -102,7 +109,7 @@ function board(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
     }
   m.box(-span / 2 + .3, 1.95, back + .1, .3, .3, .02, { hex: "#a91d1d", emissive: true });
   const z = Math.min(back + 2.35, front - .9), xs = row(people.length, STRIDE);
-  return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "laying out"));
+  return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "laying out", i));
 }
 
 /** A research desk: archive shelves of boxed packets along the back wall, the lead board on the side wall, and the
@@ -119,7 +126,7 @@ function research(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
     for (const dz of [-.6, 0, .6]) m.box(w / 2 - .09, 1.15 + (dz ? .15 : -.1), (back + front) / 2 + dz, .02, .3, .4, PAPER);
   }
   const z = Math.min(back + 2.2, front - .9), xs = row(people.length, STRIDE);
-  return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "researching"));
+  return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "researching", i));
 }
 
 /** A conference room: one long table with a chair for everyone the room holds round it and a screen on the back wall;

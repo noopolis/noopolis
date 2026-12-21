@@ -52,5 +52,12 @@
 .v33-export-note { margin: 0; font-size: var(--text-md); color: var(--text-muted); }
 .v33-export-foot { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--v33-line); font-size: var(--text-sm); color: var(--text-muted); }
 @media (max-width: 600px) {
-  .v33-export-sheet { top: auto; right: 8px; left: 8px; bottom: 8px; width: auto; max-height: calc(100dvh - 80px); }
+  .v33-export-sheet {
+    top: calc(var(--w33-header, 104px) + env(safe-area-inset-top, 0px) + var(--space-1));
+    right: max(var(--space-2), env(safe-area-inset-right, 0px));
+    left: max(var(--space-2), env(safe-area-inset-left, 0px));
+    bottom: auto;
+    width: auto;
+    max-height: calc(100dvh - var(--w33-header, 104px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-3));
+  }
 }

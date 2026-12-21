@@ -1,7 +1,7 @@
 import { wetGround, type WetGround } from "./city-weather-ground.ts";
 import { isView, viewWindow, type ViewWindow } from "./city-weather-lattice.ts";
 import { rainField, type RainField } from "./city-weather-rain.ts";
-import { createSky, type Sky, type SkyFrame, type SkyWeather } from "./city-weather-sky.ts";
+import { createSky, type CloudStateOverride, type Sky, type SkyFrame, type SkyWeather } from "./city-weather-sky.ts";
 import { clamp, seeded, type WeatherScene, type WeatherState, type WeatherStream } from "./city-weather-geometry.ts";
 import type { SunLight } from "./city-lighting.ts";
 import type { Bounds } from "./scene-camera.ts";
@@ -34,6 +34,8 @@ export interface WeatherFrame {
   cloudSecPerTick?: number | undefined;
   tickSeconds?: number | undefined;
   skyEpoch?: number | undefined;
+  weatherSnap?: boolean | undefined;
+  cloudState?: CloudStateOverride | undefined;
   tick?: number | undefined;
   daylight?: { light?: number | undefined } | null | undefined;
   sun?: SunLight | undefined;
@@ -112,7 +114,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   // The levels the puddles and leaves read: the wettest ground and rain on the map, the wind and sun.
   const levels: WeatherState = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
   const result: WeatherStreams = { clouds: undefined, rain: undefined, ground: undefined, sky: undefined };
-  const seen = new Float64Array(riverHaze ? 33 : 31);
+  const seen = new Float64Array(riverHaze ? 36 : 34);
   let known = false;
   // True when nothing the weather reads changed since the last call.
   function same(values: readonly number[]): boolean {
@@ -123,13 +125,13 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   }
   const values: number[] = new Array<number>(seen.length).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
-  function ease(t: number, w: WeatherState, light: number, epoch: number | undefined): number {
+  function ease(t: number, w: WeatherState, light: number, epoch: number | undefined, snap = false): number {
     const kept = sky(), eased = kept.eased;
     const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - kept.last;
     // A frame a little behind the last (a view drawn again, a session reopened after an edit) holds the levels.
     const sameEpoch = epoch === kept.sky.clock.epoch;
-    const behind = epoch !== undefined && sameEpoch && step < 0 && step >= -3;
-    const k = behind ? 0 : sameEpoch && step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
+    const behind = !snap && epoch !== undefined && sameEpoch && step < 0 && step >= -3;
+    const k = snap ? 1 : behind ? 0 : sameEpoch && step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
     if (!behind) kept.last = t;
     eased.cover += (w.cloud - eased.cover) * k; eased.rain += (w.rain - eased.rain) * k; eased.wind += (w.wind - eased.wind) * k;
     eased.light += (light - eased.light) * k; eased.wet += (w.wet - eased.wet) * k; eased.sun += (w.sun - eased.sun) * k;
@@ -153,11 +155,14 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[28] = frame.sun?.azimuth ?? -999;
     values[29] = frame.sun?.golden ?? -1;
     values[30] = frame.skyEpoch ?? -1;
-    if (riverHaze) { values[31] = w.humidity ?? .65; values[32] = w.temperature ?? 20; }
+    values[31] = frame.cloudState?.driftX ?? -1e9;
+    values[32] = frame.cloudState?.driftZ ?? -1e9;
+    values[33] = frame.cloudState?.evolve ?? -1e9;
+    if (riverHaze) { values[34] = w.humidity ?? .65; values[35] = w.temperature ?? 20; }
     if (same(values)) return result;
-    const k = ease(t, w, light, frame.skyEpoch), { sky: clouds, eased } = sky();
+    const k = ease(t, w, light, frame.skyEpoch, Boolean(frame.weatherSnap)), { sky: clouds, eased } = sky();
     eased.solar = frame.sun;
-    result.sky = clouds.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
+    result.sky = clouds.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch, frame.cloudState);
     const map = clouds.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);
     const raining = map.maxRain >= .015, wet = map.maxWet;
     if (raining) rain ??= rainField(scene, seeded(seed + "/rain"), unit);

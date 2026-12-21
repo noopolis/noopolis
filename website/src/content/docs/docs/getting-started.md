@@ -1,37 +1,76 @@
 ---
 title: Getting started
-description: Open the builder, start from a preset and save to a folder.
+description: Follow a resident in Amsterdam, inspect live readings, and work from a local folder or checkout.
 ---
 
-## In the browser
+<div class="docs-meta-strip">
+  <span><strong>Browser app:</strong> Local static run, saves to <code>localStorage</code></span>
+  <span><strong>CLI runtime:</strong> Node.js 22+</span>
+  <span><strong>Exports:</strong> Spawnfile + Simfile</span>
+</div>
 
-Open the [builder](/builder/). Choose **New society**, **New organization**,
-**Use a preset** or **Open saved**. Projects are saved in this browser.
+## First exercise: follow a resident and measure a district
 
-Under **Our picks**, choose **Clank & Slop newsroom, Berlin** to follow the newsroom through a day: the morning conference, research trips, the page conference and the paper going out at 18:00.
-The World clock opens the activity log, and **Session** edits travel times,
-scripts, the seed and the forecast.
+Try this two-minute walkthrough in the browser with the built-in **Amsterdam** society:
 
-## On your machine
+1. Open [Create a sim](/builder/?start=society) (or choose **New simulation** in the Builder). **Amsterdam** is selected in the filmstrip; you can also pick another city, built-in scene, **Empty town**, organization or team.
+2. Optionally click **Options** (or the rename button beside the title) to set a simulation name, switch between **With residents** and **Empty map**, or filter the filmstrip.
+3. Click **Start Amsterdam** to launch the city (63 residents, 20 households, trams, buses, metro and trains), then click **Explore by myself** on the opening prompt.
+4. Open **Find** in the top-left bar, switch to **People**, and select **Anneke de Vries** (`Nurse`, `De Vries household`). The camera frames `De Vries household` and opens her inspector with **Following** active so you can watch her routine between home and `Warmoesstraat Care Post`.
+5. Open **Measure** beside **Find** to view installed live instruments for **De Wallen** (`Queue` and `Visits`), or open **Events** and **Run setup** on the bottom timeline to inspect live activity, speed (`60x`), weather and transit.
 
-With Node.js 22 or later, create a project from the registry and open it:
+<figure class="docs-figure">
+  <img
+    src="/docs/amsterdam-follow-measure.webp"
+    alt="Live Amsterdam simulation in the Noopolis Builder showing De Vries household cutaway, Anneke de Vries inspector with Following active, and the Measure panel for De Wallen."
+    width="1280"
+    height="740"
+    decoding="async"
+  />
+  <figcaption>
+    <strong>Amsterdam in the Builder:</strong> following <strong>Anneke de Vries</strong> inside <code>De Vries household</code> while <strong>Measure</strong> tracks live <code>Queue</code> and <code>Visits</code> readings for De Wallen.
+  </figcaption>
+</figure>
+
+### Browser saves and entry points
+
+- **Entry routes**: [Create a sim](/builder/?start=society) opens the single-screen world filmstrip with optional **Options** and one **Start** button; [Choose a preset](/builder/?start=presets) opens **Our picks** and ready-made templates directly; [Open a folder](/builder/?start=folder) imports a ZIP/JSON or shows the local folder command.
+- **Top bar**: switch between **World**, **Team graph** and **Split**, open the project menu (`Amsterdam`), or click **Export** to download a portable ZIP.
+- **Browser storage**: browser projects save in `localStorage` on this origin. Use **Export** or a local folder before clearing site data or switching devices.
+
+## On your machine (npm CLI)
+
+The published npm package `noopolis@0.1.0` (Node.js 22+) creates projects from `@noopolis/registry` and serves the static Builder on `127.0.0.1`:
 
 ```sh
 npx noopolis create society amsterdam ./amsterdam
 npx noopolis ./amsterdam
 ```
 
-The second command prints a `127.0.0.1` address. Open it in your browser.
-**Save to folder** writes a new revision into `./amsterdam/.noopolis/`.
+Open the printed `127.0.0.1` URL in your browser. Nothing is written to disk until you choose **Save to folder**, which records an immutable revision in `./amsterdam/.noopolis/`.
 
 ## From a checkout
 
+To run the latest Builder, website, and newer CLI commands (`validate`, `compile`, `open`), build from a clean repository checkout with Node.js 22+ and pnpm:
+
 ```sh
-git clone <this repository> noopolis
+git clone https://github.com/noopolis/noopolis.git
 cd noopolis
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` starts the Vite development server for the builder.
-`pnpm build` builds the builder and this website.
+To build and run the local CLI binary from the same checkout:
+
+```sh
+pnpm --filter 'noopolis...' build
+node packages/noopolis/dist/noopolis.js \
+  validate ./amsterdam
+node packages/noopolis/dist/noopolis.js \
+  compile ./amsterdam --out ./amsterdam-export
+```
+
+- `pnpm dev` starts the Vite development server for the Builder.
+- `pnpm start ./my-society` opens the dev server connected to a local folder.
+- `pnpm build` builds `@noopolis/model`, `@noopolis/builder`, `noopolis` and the static website.
+- `pnpm verify:fast` runs type checks, changed-file lint and related fast tests.

@@ -43,3 +43,16 @@ test("the conference table seats the whole newsroom of 13, every chair reached r
   const sides = new Set(conference.guests.map((guest) => Math.round(guest.at[2] * 10)));
   assert.ok(sides.size >= 3, "chairs on both long sides and at the head");
 });
+
+test("office set desks give each seat a rolling chair with a unique id while generic desks stay isolated", () => {
+  const podsArea = area(8, 6);
+  const furnished = furnishOfficeSet(podsArea, { type: "office", set: "pods", name: "Pods", people: staff(2) })!;
+  const chairIds = furnished.seats.map((seat) => seat.chair?.id).filter(Boolean);
+  assert.equal(chairIds.length, 2);
+  assert.equal(new Set(chairIds).size, 2);
+  const genericSolids = citySolids();
+  const genericRoom: PlanRoom = { type: "office", name: "Generic", people: staff(1) };
+  const genericPlace: InteriorPlace = { id: "gen", kind: "office", use: "work", unitSites: [], plan: { floors: [[genericRoom]] } };
+  const generic = furnishPlanRoom(genericSolids, genericPlace, genericRoom, { index: 0, i: 0, width: 6, depth: 6, front: 1.2 });
+  assert.ok(generic.seats.every((seat) => !seat.chair));
+});

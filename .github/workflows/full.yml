@@ -36,6 +36,14 @@ jobs:
           echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
       # Software WebGL checks functional rendering. Dedicated performance benchmarks stay off by default.
       - run: google-chrome --version
+      - name: Ensure FFmpeg is installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - run: pnpm verify --browser
         env:
           NOOPOLIS_SWIFTSHADER: '1'

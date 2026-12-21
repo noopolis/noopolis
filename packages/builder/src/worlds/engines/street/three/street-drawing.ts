@@ -93,6 +93,9 @@ export interface StreetSkin {
   transport?: Readonly<Partial<Record<TransportKindId, Readonly<TransportDressing>>>>;
 }
 
+const captureClean = (): boolean =>
+  typeof globalThis.location?.search === "string" && new URLSearchParams(globalThis.location.search).get("capture") === "landing";
+
 // The scenes of a layout, drawn in a skin's dressing and, when the skin dresses another skin's layout, in its own
 // architecture: roofs, walls, roads, signs and vehicles, over the same lots and paths. Each scene lists what it dressed.
 export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architecture = skin.artSet === "modern" ? undefined : skin.artSet): DrawnSceneModel | undefined {
@@ -114,10 +117,11 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
   const sceneSteps = build;
   function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
-    const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
+    const hideSigns = captureClean();
+    const dressing: StreetDressing = { ...streetLettering, ...(hideSigns && { parkName: () => {} }), networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
       furnitureCity: streetFamily(kind) ?? streetFamily(architecture),
       ...(skin.houseType && { houseType: skin.houseType }),
-      inventory, lineName, lineColor, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
+      inventory, lineName, lineColor, roofName: hideSigns ? () => {} : (solids, place) => { mountRoofName(solids, place, architecture); } };
     const teams = new Map(project.teams.map(team => [team.id, team]));
     const districtArt = new Map<string, StreetDressing>();
     const localSkin = (id: string) => {
@@ -135,7 +139,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
       const local: StreetDressing = {
         ...dressing, architecture: art, places: part.places, furniture: part.furniture, networks: part.networks ?? {},
         ...(part.houseType && { houseType: part.houseType }),
-        roofName: (solids, place) => { mountRoofName(solids, place, art); },
+        roofName: hideSigns ? () => {} : (solids, place) => { mountRoofName(solids, place, art); },
       };
       districtArt.set(part.id, local);
       return local;

@@ -119,8 +119,11 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
     if (!bar) return;
     const rect = bar.getBoundingClientRect();
     const mapPanel = bar.closest<HTMLElement>(".map-panel");
-    const liveStrip = mapPanel?.querySelector<HTMLElement>(".live-strip:not([hidden])")?.getBoundingClientRect();
-    const maxBottom = liveStrip ? liveStrip.top - 10 : window.innerHeight - 76;
+    const topbar = document.querySelector<HTMLElement>(".v33-topbar")?.getBoundingClientRect();
+    const liveStrip = (mapPanel?.querySelector<HTMLElement>(".live-strip:not([hidden])")
+      ?? document.querySelector<HTMLElement>(".live-strip:not([hidden])"))?.getBoundingClientRect();
+    const minTop = topbar && topbar.height > 0 ? Math.ceil(topbar.bottom) : undefined;
+    const maxBottom = liveStrip && liveStrip.height > 0 ? liveStrip.top - 10 : window.innerHeight - 76;
     setAnchor(
       computeDockAnchor({
         trigger: {
@@ -135,6 +138,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
         panelWidth: Math.max(336, Math.round(rect.width)),
         direction: "down",
         align: "start",
+        ...(minTop !== undefined ? { minTop } : {}),
         maxBottom,
       }),
     );

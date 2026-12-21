@@ -167,17 +167,16 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const spot: Point3 | undefined = seat ? [seat.at[0], inside.base, seat.at[2]] : visit?.at;
     if (!spot) return { siteId: building.id, offstage: true };
     const at = inside.frame ? toWorld(inside.frame, spot) : spot;
+    const chair = seat?.chair && (inside.frame ? { ...seat.chair, at: toWorld(inside.frame, seat.chair.at), heading: headingToWorld(inside.frame, seat.chair.heading) } : seat.chair);
     let walk = walks.get(building);
     if (!walk) walks.set(building, (walk = indoorWalk(building, index => interior(building, index))));
     return {
-      at,
-      siteId: building.id,
+      at, siteId: building.id,
       ...(!common && site.kind === "house" && site.members.some(p => p.id === agentId) && { household: site.id }),
-      door: building.entrance,
-      inside: { id: building.id, floor },
-      indoor: walk,
+      door: building.entrance, inside: { id: building.id, floor }, indoor: walk,
       interiorScale: inside.sy, aisleX: seat ? seat.aisleX : undefined, ...(visit && { guestPath: guestPathOf(visit) }),
-      seated: !!seat, ...(visit && guestPose(visit, inside.frame)), ...(visit && serveOf(visit, inside.frame, { id: building.id, floor })),
+      seated: !!seat, ...(chair && { chair, heading: chair.heading, floorY: inside.base, ...(seat?.rest && { rest: seat.rest }) }),
+      ...(visit && guestPose(visit, inside.frame)), ...(visit && serveOf(visit, inside.frame, { id: building.id, floor })),
     };
   }
   function locate(key: string | undefined, agentId: string): Anchor {

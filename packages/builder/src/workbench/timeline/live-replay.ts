@@ -93,7 +93,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
   const liveTick = React.useRef(0), token = React.useRef(0), stepped = React.useRef(false);
   // Settles once a reloaded run knows which spans its recording kept; a past moment picked before then waits for it.
-  const restoring = React.useRef<Promise<void>>(Promise.resolve());
+  const restoring = React.useRef<Promise<void>>(Promise.resolve()), restoringDone = React.useRef(true);
   const [view, setView] = React.useState<ReplayView | null>(null), project = React.useRef(projectId), [unrecorded, setUnrecorded] = React.useState("");
   project.current = projectId;
   const viewRef = React.useRef(view);
@@ -166,7 +166,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       void savedRunValue<Voice[]>("mindFeed", [projectId, "voices", "history"]).then(saved => { if (saved) voices.current = saved; }).catch(() => {});
       log.current = lines;
       liveTick.current = tick;
-      restoring.current = store().restore(tick);
+      restoringDone.current = false;
+      restoring.current = store().restore(tick).finally(() => { restoringDone.current = true; });
     },
     connect: (world, resume, recording) => store().connect(world, resume, recording),
     recorded: (tick) => store().read(tick),
@@ -191,6 +192,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       log.current = [];
       voices.current = [];
       liveTick.current = 0;
+      restoringDone.current = true;
       restoring.current = Promise.resolve();
       recorder.current?.reset();
     },
@@ -198,11 +200,13 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       const wanted = pastTick(targetMinute, tick, minute, minutesPerTick);
       if (wanted < 0) return false;
       const mine = ++token.current, time = timeText(targetMinute);
-      void restoring.current.then(() => {
+      const run = (): void => {
         if (mine !== token.current) return;
         if (store().has(wanted)) goTo(wanted, time);
         else setUnrecorded(unrecordedText(time));
-      });
+      };
+      if (restoringDone.current) run();
+      else void restoring.current.then(run);
       return true;
     },
     unrecorded,

@@ -28,6 +28,18 @@ export interface RigTargets {
   legs: [LimbTargets, LimbTargets];
   // Measured sofa cushion geometry in look units when seated on a sofa (from pose[0..2]).
   sofa?: { seat: number; front: number; back: number } | undefined;
+  // Seated: the seat under the thighs, the floor under the feet, the tabletop before the hands, and the cushion front.
+  seat?: number;
+  floor?: number;
+  top?: number;
+  front?: number;
+  // Sitting down or standing up: how far it has settled (0 standing to 1 seated), where it stands beside the seat and
+  // the way it faces there.
+  settled?: number;
+  stand?: Triple;
+  facing?: Triple;
+  // The standing look it sits down from or stands up to, and its size against this look's.
+  from?: { targets: RigTargets; ratio: number };
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -60,8 +72,14 @@ const turned = (pose: ArrayLike<number> | undefined, b: number, d: readonly numb
 const turnFrame = (pose: ArrayLike<number> | undefined, b: number, frame: PartFrame): PartFrame =>
   partFrame(turned(pose, b, frame.up), turned(pose, b, frame.right));
 
-/** The joints and torso frames of a look posed by its bone matrices (`pose`, 18 bones of 12 floats), or at rest. */
-export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>): RigTargets {
+/** The surfaces a seated look rests on, in its frame: the seat, the floor, the tabletop and the cushion front, if any. */
+export interface SeatSurfaces { seat: number; floor?: number | undefined; top?: number | undefined; front?: number | undefined;
+  // Part way between standing beside the seat (`stand`) and seated on it, 0 to 1.
+  settled?: number | undefined; stand?: Triple | undefined; facing?: Triple | undefined }
+
+/** The joints and torso frames of a look posed by its bone matrices (`pose`, 18 bones of 12 floats), or at rest, and
+ * seated the surfaces it rests on. */
+export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>, surfaces?: SeatSurfaces): RigTargets {
   const j = rest.joints, at = (b: number): Vec3 => placed(pose, b, j[b]!);
   // At rest the torso stands along pelvis to chest to head, its right across the hips and the shoulders.
   const pelvisRest = partFrame(sub(j[bone.chest]!, j[bone.pelvis]!), sub(j[bone.thigh[1]!]!, j[bone.thigh[0]!]!));
@@ -86,6 +104,10 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>): RigTar
     arms: [leftArm, rightArm],
     legs: [leftLeg, rightLeg],
     ...(sofa && { sofa }),
+    ...(rest.kind === "seated" && surfaces && { seat: surfaces.seat, ...(surfaces.floor !== undefined && { floor: surfaces.floor }),
+      ...(surfaces.top !== undefined && { top: surfaces.top }), ...(surfaces.front !== undefined && { front: surfaces.front }),
+      ...(surfaces.settled !== undefined && { settled: surfaces.settled }),
+      ...(surfaces.stand && { stand: surfaces.stand }), ...(surfaces.facing && { facing: surfaces.facing }) }),
   };
 }
 
@@ -105,6 +127,10 @@ export interface PersonCharacterDraw {
   rest: RestSkeleton;
   measures: SkeletonMeasures;
   pose?: Float32Array | undefined;
+  // Seated, the surfaces it rests on in the look's frame.
+  surfaces?: SeatSurfaces | undefined;
+  // Sitting down or standing up, the standing look it moves from or to: its rest, its pose and its size against this one.
+  standing?: { rest: RestSkeleton; pose?: Float32Array | undefined; ratio: number } | undefined;
   // The person's standing leg, hip to knee to ankle, in the look's units: what sizes the character.
   legs: number;
   time: number;

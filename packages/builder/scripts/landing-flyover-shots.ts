@@ -1,12 +1,13 @@
 // The city fly-overs of the landing slideshow: one eased camera move per city that frames its famous landmarks,
 // from the first frame (which the dissolve opens on) to the last (which it closes on).
-import type { LandingShot } from "./landing-shot-types.ts";
+import { DEFAULT_DISSOLVE_MS, type LandingShot } from "./landing-shot-types.ts";
 
 type Aerial = Pick<LandingShot, "id" | "city" | "title" | "location" | "caption" | "targetTime" | "weather" | "keyframes" | "minWorldTravel">
   & Partial<LandingShot>;
 const aerial = (shot: Aerial): LandingShot => ({
-  kind: "video", shotType: "aerial", seed: 42, speed: 2, lightingSweepMinutes: 24, settleTicks: 4, durationSec: 10, fps: 24,
-  expectLightChange: false, expectVehicle: false, av1Crf: 42, h264Crf: 29, ...shot,
+  kind: "video", shotType: "aerial", shotLabel: "Aerial", seed: 42, speed: 2, lightingSweepMinutes: 24, settleTicks: 4,
+  durationSec: 10, fps: 24, dissolveMs: DEFAULT_DISSOLVE_MS, expectLightChange: false, expectVehicle: false, av1Crf: 42, h264Crf: 29,
+  ...shot,
 });
 const sun = (day: number): LandingShot["weather"] => ({ mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day });
 
@@ -14,9 +15,10 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
   aerial({
     id: "amsterdam-canals",
     city: "amsterdam",
+    shotLabel: "Fly-over",
     title: "Amsterdam",
     location: "Westerkerk & Dam",
-    caption: "Evening glide from the Westerkerk tower over the Prinsengracht and Herengracht to the Royal Palace on Dam Square.",
+    caption: "Evening glide from the Westerkerk tower over Amsterdam's canal ring to the Royal Palace on Dam Square.",
     targetTime: "15:50",
     weather: sun(225),
     keyframes: [
@@ -46,13 +48,13 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     city: "berlin",
     title: "Berlin",
     location: "Fernsehturm & Rotes Rathaus",
-    caption: "Afternoon orbit around the Fernsehturm above Alexanderplatz and the red-brick Rotes Rathaus.",
+    caption: "Afternoon orbit around the Berlin TV tower above Alexanderplatz and the red-brick Rotes Rathaus.",
     targetTime: "15:05",
     weather: sun(300),
     keyframes: [
-      { t: 0, anchor: [300, 86, -95], yaw: -0.2, tilt: 0.2, zoom: 10.5 },
-      { t: 0.5, anchor: [258, 88, -78], yaw: -0.55, tilt: 0.2, zoom: 11 },
-      { t: 1, anchor: [212, 84, -62], yaw: -0.9, tilt: 0.21, zoom: 11.5 },
+      { t: 0, anchor: [324, 74, -142], yaw: -0.2, tilt: 0.22, zoom: 7.4 },
+      { t: 0.5, anchor: [312, 79, -102], yaw: -0.55, tilt: 0.22, zoom: 7.6 },
+      { t: 1, anchor: [298, 84, -62], yaw: -0.9, tilt: 0.22, zoom: 7.8 },
     ],
     minWorldTravel: 80,
   }),
@@ -61,7 +63,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     city: "berlin",
     title: "Berlin",
     location: "Reichstag & Brandenburger Tor",
-    caption: "Sunlit arc from the Brandenburger Tor across Pariser Platz to the Reichstag's glass dome.",
+    caption: "Sunlit arc from the Brandenburg Gate across Pariser Platz to the Reichstag's glass dome.",
     targetTime: "15:30",
     weather: sun(140),
     keyframes: [
@@ -78,6 +80,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     location: "Midtown & Empire State Building",
     caption: "Late-afternoon orbit over Midtown Manhattan from the Empire State Building to One Vanderbilt and Grand Central.",
     targetTime: "15:40",
+    portraitFocusX: 38,
     weather: sun(290),
     keyframes: [
       { t: 0, anchor: [-97, 62, 235], yaw: -0.85, tilt: 0.32, zoom: 3.7 },
@@ -91,7 +94,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     city: "rome",
     title: "Imperial Rome",
     location: "Forum Romanum & Colosseum",
-    caption: "Golden-hour glide along the Via Sacra past the Basilica of Maxentius to the Flavian Amphitheatre.",
+    caption: "Golden-hour glide along the Via Sacra in AD 320 Rome to the Flavian Amphitheatre.",
     targetTime: "16:05",
     weather: sun(315),
     keyframes: [
@@ -108,6 +111,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     location: "Marunouchi & Tokyo Station",
     caption: "Morning orbit over the Tokyo Station tracks to its red-brick Marunouchi building and the towers behind it.",
     targetTime: "10:10",
+    portraitFocusX: 30,
     weather: sun(110),
     keyframes: [
       { t: 0, anchor: [-40, 6, 36], yaw: 1.32, tilt: 0.62, zoom: 11 },
@@ -121,16 +125,18 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     city: "florence",
     kind: "video",
     shotType: "aerial",
+    shotLabel: "Aerial",
     title: "Florence",
     location: "Ponte Vecchio, Arno & Duomo",
-    caption: "Dusk light along the Arno from Ponte Vecchio past Palazzo Vecchio to Brunelleschi's Duomo.",
+    caption: "Dusk light along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
     seed: 42,
     targetTime: "17:05",
     speed: 2,
-    lightingSweepMinutes: 52,
+    lightingSweepMinutes: 68,
     settleTicks: 4,
     durationSec: 9,
     fps: 24,
+    dissolveMs: DEFAULT_DISSOLVE_MS,
     weather: { mode: "scripted", pattern: ["rain", "sun"], interval: 650, chance: 40, day: 315 },
     keyframes: [
       { t: 0, anchor: [-98, 5, 80], yaw: -0.34, tilt: 0.30, zoom: 17.0 },
@@ -148,9 +154,10 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     city: "athens",
     kind: "video",
     shotType: "aerial",
+    shotLabel: "Aerial",
     title: "Classical Athens",
     location: "Agora & Parthenon",
-    caption: "Dawn fly-over across the Athenian Agora climbing past the Propylaia to the Parthenon atop the Acropolis.",
+    caption: "Dawn fly-over over the Athenian Agora rising up the Acropolis slope to the Parthenon.",
     seed: 42,
     targetTime: "07:49",
     speed: 2,
@@ -158,6 +165,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     settleTicks: 4,
     durationSec: 10,
     fps: 24,
+    dissolveMs: DEFAULT_DISSOLVE_MS,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 350 },
     keyframes: [
       { t: 0, anchor: [-86, 13, -117], yaw: -2.29, tilt: 0.39, zoom: 17 },

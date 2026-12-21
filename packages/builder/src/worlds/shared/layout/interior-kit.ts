@@ -68,6 +68,8 @@ export const hasInteriorKit = (detail: KitDetail = "near"): boolean => !!models[
 
 // The level a floor is laid out at, chosen by the view for the floor it opens (near unless the floor is seen small).
 let wanted: KitDetail = "near";
+/** The level of detail currently chosen for kit fixtures. */
+export const kitDetail = (): KitDetail => wanted;
 /** Sets the level the next floors are laid out at; returns the one before. */
 export function useKitDetail(detail: KitDetail): KitDetail {
   const before = wanted;
@@ -114,6 +116,9 @@ export interface FixtureOptions {
   colors?: Readonly<Record<string, string>>;
   // The figure the faces belong to, so a view can hide them (a fridge door while it stands open).
   figure?: string;
+  // Raises everything over `to` (in the model's metres) by `by` and stretches what lies between `from` and `to` to
+  // follow, so a chair's gas lift rises at its column and the rest keeps its shape.
+  lift?: { from: number; to: number; by: number };
   // The id a fixture people use is recorded under, the stem of its moving parts' figures.
   id?: string;
   // Turns the model about its own hinge first (a door opening): the hinge in the model's frame and the angle.
@@ -171,7 +176,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   if (m.face === anchorsOnly.face) return true;
   const colors = options.colors, own = sheet.colors;
   const { positions: p, fields, partOf, indices } = mesh;
-  const swing = options.swing, sc = swing ? Math.cos(swing.angle) : 1, ss = swing ? Math.sin(swing.angle) : 0;
+  const swing = options.swing, lift = options.lift, sc = swing ? Math.cos(swing.angle) : 1, ss = swing ? Math.sin(swing.angle) : 0;
   const cosine = Math.cos(heading - Math.PI / 2), sine = Math.sin(heading - Math.PI / 2);
   const paints = mesh.parts.map(part => material(part, colors?.[part] ?? own?.[part] ?? palette[part] ?? "#c8c2b6"));
   const corner = (i: number): Point3 => {
@@ -183,7 +188,8 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     }
     x *= scale[0];
     z *= scale[2];
-    return [at[0] + x * cosine - z * sine, at[1] + height(sheet, p[i * 3 + 1]!, scale[1]), at[2] + x * sine + z * cosine];
+    const y = p[i * 3 + 1]!, raised = lift ? y + lift.by * Math.min(1, Math.max(0, (y - lift.from) / (lift.to - lift.from))) : y;
+    return [at[0] + x * cosine - z * sine, at[1] + height(sheet, raised, scale[1]), at[2] + x * sine + z * cosine];
   };
   if (options.figure !== undefined) m.figure(options.figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {

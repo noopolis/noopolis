@@ -9,9 +9,9 @@ import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-mo
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, withPeriodLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook, WornNow } from "../../core/index.ts";
-import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion } from "../layout/index.ts";
+import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion, seatSurfaces } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { isPhoneScreen, type PersonCharacterDraw, type PhoneScreen, type Point, type SceneCamera } from "../layout/index.ts";
+import { isPhoneScreen, type PersonCharacterDraw, type PhoneScreen, type Point, type SceneCamera, type SeatSurfaces, type SitMotion } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { crowdStride, peopleMotion } from "./people-motion.ts";
@@ -20,11 +20,7 @@ import { appendPassengers, cabinDetailHeight } from "./cabin-riders.ts";
 export type { BodyCanopy, BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 
 // The detailed bodies of one model (the base floor, or a cutaway layer) and the figures they replace.
-export interface BodySection {
-  hidden: Set<string>;
-  parts: BodyPart[];
-  ids?: Set<string>;
-}
+export interface BodySection { hidden: Set<string>; parts: BodyPart[]; ids?: Set<string>; }
 
 export interface BodyFrame<K> {
   base?: BodySection;
@@ -38,20 +34,10 @@ export interface BodyFrame<K> {
   acts: Map<string, { act: string; pixels: number; at: Point; facing: readonly number[] }>;
 }
 
-export interface FrameLayer {
-  mesh: CityMesh;
-  alpha: number;
-  first?: number;
-  end?: number;
-  hidden?: ReadonlySet<string>;
-}
+export interface FrameLayer { mesh: CityMesh; alpha: number; first?: number; end?: number; hidden?: ReadonlySet<string>; }
 
 export interface FrameOverlay<L extends FrameLayer> {
-  replaceAll?: boolean;
-  layers: readonly L[];
-  hidden?: ReadonlySet<string> | null;
-  first?: number;
-  end?: number;
+  replaceAll?: boolean; layers: readonly L[]; hidden?: ReadonlySet<string> | null; first?: number; end?: number;
 }
 
 type ItemFields = Pick<BodyTraffic, "at" | "scale"> & Partial<Pick<BodyTraffic, "heading" | "turn" | "step" | "ink" | "roomLight" | "driver" | "id" | "alpha">>;
@@ -163,6 +149,12 @@ export function idleTime(motion: unknown, tick: number | undefined): number | un
   return motion && typeof motion === "object" && "idle" in motion && typeof motion.idle === "number" ? motion.idle : tick * idleTickSeconds;
 }
 
+// Sitting down or standing up in the seated look's frame (+X ahead, +Z its right, its units): settled, stand, facing.
+function sitIn(sit: SitMotion, at: Point, heading: number, size: number): Pick<SeatSurfaces, "settled" | "stand" | "facing"> {
+  const c = Math.cos(heading), s = Math.sin(heading), dx = sit.stand[0] - at[0]!, dz = sit.stand[2] - at[2]!, turn = sit.facing - heading;
+  return { settled: sit.settled, stand: [(dx * c + dz * s) / size, 0, (dz * c - dx * s) / size], facing: [Math.cos(turn), 0, Math.sin(turn)] };
+}
+
 // Which way a body faces, as cos and sin.
 function turnOf({ body, item }: { body: RobotBody; item: ItemFields }): readonly number[] {
   const heading = body.heading ?? item.heading ?? 0;
@@ -175,6 +167,12 @@ function standingLegs(look: LookModel, id: string, scale: number, size: number, 
   const standing = look.pose === "standing" ? look : lookModel("person", id, "standing", look.child, undefined, profile);
   const skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
   return standing && skin && restLegLength(skin.rest) * (bed ? 1 : restingSize(standing, scale) / size);
+}
+
+// The standing look a seated person sits down from or stands up to, posed as it stands still.
+function standingDraw(look: LookModel, id: string, scale: number, size: number, profile: ProfileLook | undefined, time: number): PersonCharacterDraw["standing"] {
+  const standing = lookModel("person", id, "standing", look.child, undefined, profile), skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
+  return standing && skin ? { rest: skin.rest, pose: peopleMotion(skin, 0, 0, [], standing.carry ?? {}, false, time), ratio: restingSize(standing, scale) / size } : undefined;
 }
 
 function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
@@ -223,16 +221,17 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
     const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
+      ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
+      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0) }),
       legs: standingLegs(look, id, scale, size, !!bed, profile) ?? restLegLength(skin.rest),
       time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0 } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
       ...(character && i < meshes.length && { character }) }));
   }
-  const ink = body.ink ?? item.ink ?? [];
-  const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
+  const ink = body.ink ?? item.ink ?? [], motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face).map((mesh, i): BodyPart =>
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face, body.sit?.bend).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 

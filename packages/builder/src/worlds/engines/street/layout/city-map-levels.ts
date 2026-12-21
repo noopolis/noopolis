@@ -26,6 +26,8 @@ export const VIADUCT_TRACK_Y = GROUND_Y + 7.2 / CITY_UNIT;
 // Lower elevated urban metro steel viaducts (e.g. Paris Metro 6 Pont de Bir-Hakeim, Metro 5 Viaduc d'Austerlitz).
 export const METRO_VIADUCT_Y = GROUND_Y + 2.4;
 export const VIADUCT_DECK_THICK = 1.2 / CITY_UNIT;
+// Viaduct ballast deck top sits 0.095 units below rail heads.
+export const VIADUCT_DECK_DROP = 0.095;
 
 // A cover polygon's height: later kinds lie over earlier ones.
 export const coverY = (kind: CoverKind): number => COVER_Y + COVER_STEP * COVER_KINDS.indexOf(kind);

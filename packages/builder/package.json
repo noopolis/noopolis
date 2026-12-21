@@ -81,7 +81,9 @@
       "default": "./src/worlds/manifest.ts"
     },
     "./drivers/*": "./scripts/*-driver.ts",
-    "./generated": "./scripts/generated-files.ts"
+    "./generated": "./scripts/generated-files.ts",
+    "./build-freshness": "./scripts/builder-freshness.ts",
+    "./landing-shots": "./scripts/landing-shots.ts"
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",
@@ -111,6 +113,16 @@
     "dist/",
     "src/",
     "scripts/*-driver.ts",
+    "scripts/builder-freshness.ts",
+    "scripts/landing-shots.ts",
+    "scripts/landing-camera-path.ts",
+    "scripts/landing-example-shots.ts",
+    "scripts/landing-flyover-shots.ts",
+    "scripts/landing-reel-order.ts",
+    "scripts/landing-scene-shots.ts",
+    "scripts/landing-shot-clocks.ts",
+    "scripts/landing-shot-types.ts",
+    "scripts/landing-shot-validation.ts",
     "!src/app/",
     "!src/assets/",
     "!src/**/*.test.js",

@@ -12,17 +12,17 @@ import { TimelineDrawer } from "./TimelineDrawer.tsx";
 import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
-import { attachComposedWorld, composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, resetProfileRun, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
+import { composedWorld, enrichLiveFrame, recordLiveFrame, publishViewFrame, resetProfileRun, resumeProfiles, trackLayer } from "../shared/index.ts";
 import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useTransmissionBridge } from "./transmission-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
+import { playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
-import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
+import { composeShownFrame, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
 import { useDebugSeek } from "./debug-seek.ts";
 import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
@@ -137,9 +137,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
-    const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
-    const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
-    const drawn = { ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current };
+    const drawn = composeShownFrame(project.id, frame, sessionTraffic, roads.current.preview, timing, stepMs, skyEpoch.current);
     publishViewFrame(project.id, drawn, animate);
     handle.current?.setLiveFrame(drawn, animate);
   }
@@ -149,15 +147,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed, !!output && restored.current, output?.frame.tick);
   const showRef = React.useRef(show);
   showRef.current = show;
-  React.useEffect(() => {
-    const detach = attachComposedWorld();
-    composedWorld.setSink((frame, tick) => {
-      if (isLiveFrame(frame)) showRef.current(frame, true);
-      const panelEl = panelRef.current;
-      if (panelEl) panelEl.dataset["composedTick"] = String(tick);
-    });
-    return () => { composedWorld.setSink(null); detach(); };
-  }, []);
+  useComposedWorldSink(showRef, panelRef);
   React.useEffect(() => {
     const panelEl = target?.closest<HTMLElement>(".map-panel");
     if (!panelEl) return;
@@ -394,7 +384,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={running && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} timeline={timelineSnap} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onSeekToMinute={(m) => seekToMinute(m)} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
       {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={replayed ? laws.filter(law => law.tick <= replayed.tick) : laws} minds={replayed ? { ...minds, lines: minds.lines.filter(line => (line.tick ?? 0) <= replayed.tick) } : minds} headingRef={heading} seekingLabel={seekingLabel} jumpNote={replay.unrecorded} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => { resetProfileRun(project.id); replay.reset(); command("restart"); }} onDownload={downloadRun} onSaveSettings={save} scan={replay.scan} close={close} />}
     </LiveStripDock>, target)}
-    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
+    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} replayTick={replayed?.tick} unrecordedNote={replay.unrecorded} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}
   </>;
 }

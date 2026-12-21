@@ -25,15 +25,27 @@ jobs:
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      - name: Write the release marker
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: node scripts/pages-release-marker.ts --write
       - name: Check the published files
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
         run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
           test -s website/dist/index.html
           test -s website/dist/builder/index.html
           test -s website/dist/builder/offline.html
           test -s website/dist/builder/third-party-notices.txt
           test -s website/dist/docs/index.html
+          test -s website/dist/release.json
           test -z "$(find website/dist -type l -print -quit)"
           test -z "$(find website/dist -type f \( -name '.env*' -o -name '*.dump' -o -name '*.key' -o -name '*.pem' \) -print -quit)"
+      - name: Validate the release marker
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: node scripts/pages-release-marker.ts --verify
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: website/dist

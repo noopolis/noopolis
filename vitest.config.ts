@@ -12,6 +12,7 @@ export default defineConfig({
       "packages/ui",
       "packages/builder",
       "packages/noopolis",
+      project({ test: { name: "website", include: ["website/{src,scripts}/**/*.test.{js,ts}"] } }),
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"] } }),
       // The builder's serial functional tests run after every other file, one at a time.
       project({

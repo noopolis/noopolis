@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from "vitest";
+import { SkinnedMesh, Vector3, type Object3D } from "three";
+import { customLook } from "@noopolis/model";
+import { act, poseFloats, restLegLength, rigTargets, seatSurfaces, skinMatrices, type RestPlace } from "../layout/index.ts";
+import { lookModel } from "./body-look-models.ts";
+import { drawnPositions, standingSkin, untexturedBytes } from "./custom-layer-fit-test-support.ts";
+import { PersonLayer } from "./person-glb-layer.ts";
+import type { BodyInstance } from "./scene-frame.ts";
+
+// Through the live layer, at an office desk furnished in metres as cafés are (the kit's 0.50 m seat and 0.75 m desk
+// with its keyboard, at people's scale): a seated character keeps its own limb lengths, sits on the seat, not in it or
+// over it, puts its shoes on the floor and lays its hands on the keys, whatever its build, as the act shifts its pose.
+const wearers = [["custom/man", "stage-man", [-1, 1]], ["custom/woman", "stage-woman", [-1, 1]], ["almagro/mara", "mara", [undefined]]] as const;
+const size = 1.2, metre = 1.22 / 1.72, lighting = { gain: [1, 1, 1] as const, glow: 0 }, tolerance = .003;
+const place: RestPlace = { kind: "desk", top: (.77 - .5) * metre / size, floor: .5 * metre / size };
+const named = (holder: Object3D, name: string): Object3D => (holder.getObjectByName(name) ?? holder.getObjectByName(name.replace(".", "")))!;
+
+describe("seated wearers at a desk in metres", () => {
+  for (const [character, look, legs] of wearers) it(`seats ${character} on its own legs`, async () => {
+    const standing = await standingSkin(look), model = lookModel("person", look, "seated", false), seated = model?.close[0]?.skin ?? model?.near[0]?.skin;
+    expect(seated).toBeTruthy();
+    const bytes = await untexturedBytes(character.replace("/", "-") + ".glb");
+    const layer = new PersonLayer({ load: () => Promise.resolve(bytes), prepare: () => Promise.resolve() });
+    await vi.waitFor(() => { if (!layer.ready(character)) throw new Error("loading"); });
+    const surfaces = seatSurfaces(seated!.rest, place), seat = surfaces.seat * size, floor = surfaces.floor! * size, top = surfaces.top! * size;
+    const wrong: string[] = [];
+    let lengths: number[] | undefined, onKeys = 0;
+    const hanging: number[] = [];
+    for (const t of [5, 20, 35, 50, 65, 80, 95, 110]) for (const leg of legs) {
+      const pose = skinMatrices(seated!.rest, act({ id: look, t, rest: seated!.rest, measures: seated!.measures, place }).solved, new Float32Array(poseFloats));
+      const person: BodyInstance = {
+        shape: new Float32Array(0), at: [0, 0, 0], scale: size, turn: [0, 1], step: 0, ink: [1, 1, 1], deformation: null,
+        character: { character, id: "a", rest: seated!.rest, measures: seated!.measures, pose, surfaces, legs: restLegLength(standing.rest), time: t, blink: false, talk: 0,
+          ...(character.startsWith("custom/") && { custom: customLook({ id: "a", age: 36, character, appearance: { wear: { layers: ["jacket"] }, ...(leg !== undefined && { body: { legs: leg } }) } })! }) },
+      };
+      layer.begin();
+      layer.others([person]);
+      const drawn: Object3D[] = [];
+      layer.emit(drawn, lighting);
+      const holder = drawn.find((o) => o.type === "Group")!, at = (name: string): Vector3 => named(holder, name).getWorldPosition(new Vector3());
+      holder.updateMatrixWorld(true);
+      const label = `t ${t} legs ${leg ?? "as made"}`, mm = (v: number): string => (v * 1e3).toFixed(1) + " mm";
+      // The same limbs at every pose of this build: hip to knee to ankle, shoulder to elbow to wrist.
+      const now = ["L", "R"].flatMap((s) => [["thigh", "shin"], ["shin", "foot"], ["upperarm", "lowerarm"], ["lowerarm", "wrist"]].map(([a, b]) => at(a + "." + s).distanceTo(at(b + "." + s))));
+      if (leg === legs[0]) lengths ??= now;
+      if (leg === legs[0] && now.some((l, i) => Math.abs(l - lengths![i]!) > 1e-4)) wrong.push(`${label} limbs ${now.map((l) => l.toFixed(4))}`);
+      const ahead = (p: Vector3): number => holder.worldToLocal(p.clone()).z, hip = Math.min(ahead(at("thigh.L")), ahead(at("thigh.R")));
+      const knee = Math.min(ahead(at("shin.L")), ahead(at("shin.R"))), targets = rigTargets(seated!.rest, pose, surfaces);
+      const hands = targets.arms.every((arm) => Math.abs(arm.end[1] - surfaces.top!) < .05);
+      let thigh = Infinity, shoe = Infinity, hand = Infinity;
+      holder.traverse((node) => {
+        if (!(node instanceof SkinnedMesh) || !node.visible) return;
+        const p = drawnPositions(node), index = node.geometry.getAttribute("skinIndex"), weight = node.geometry.getAttribute("skinWeight"), v = new Vector3();
+        for (let i = 0; i < p.length / 3; i++) {
+          v.set(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+          if (node.name === "shoes") shoe = Math.min(shoe, v.y);
+          const z = ahead(v);
+          if (z >= hip && z <= hip + .6 * (knee - hip)) thigh = Math.min(thigh, v.y);
+          let most = 0;
+          for (let c = 1; c < 4; c++) if (weight.getComponent(i, c) > weight.getComponent(i, most)) most = c;
+          if (hands && /^(wrist|finger)/.test(node.skeleton.bones[index.getComponent(i, most)]!.name)) hand = Math.min(hand, v.y);
+        }
+      });
+      // On the seat: the thighs neither in it nor over it.
+      if (Math.abs(thigh - seat) > tolerance) wrong.push(`${label} thighs ${mm(thigh - seat)} from the seat`);
+      // Shoes on the floor, flat or on their toes, never in it; a shin too short for this 0.50 m seat even on its toes
+      // leaves its shoes hanging over the floor, as it would in life, by no more than its own shortfall.
+      if (shoe < floor - tolerance) wrong.push(`${label} shoes ${mm(shoe - floor)} in the floor`);
+      hanging.push(shoe - floor);
+      if (hands) {
+        onKeys++;
+        if (hand < top - tolerance || hand > top + .015) wrong.push(`${label} hands ${mm(hand - top)} from the keys`);
+      }
+    }
+    layer.dispose();
+    expect(wrong).toEqual([]);
+    expect(onKeys).toBeGreaterThan(0);
+    expect(Math.max(...hanging) - Math.min(...hanging)).toBeLessThan(.012);
+    expect(Math.max(...hanging)).toBeLessThan(.03);
+    if (character === "custom/man") expect(Math.min(...hanging)).toBeLessThan(tolerance);
+  }, 180000);
+});

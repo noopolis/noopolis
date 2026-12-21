@@ -12,7 +12,7 @@ import { liveSessionFiles } from "../../../../simulation/live/index.ts";
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { TileData, TileLevel, TileSource } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, TRACK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import { sceneryTraffic } from "../view/street-scenery-trains.ts";
@@ -309,21 +309,30 @@ describe("All five cities: drawn rail vehicles rest on real surfaces and undergr
         }
       }
 
-      // 3. Verify surface rail stop poses sit at platform/walk height matching the track height.
+      // 3. Verify non-edge surface rail stop poses rest on a real drawn surface (neither floating nor buried).
+      const edgeStopMap = (session as { transitEdgeStops?: Record<string, string[]> }).transitEdgeStops ?? {};
       for (const [serviceId, svc] of Object.entries(world.services ?? {})) {
         if (!RAIL_MODES.has(svc.mode)) continue;
         const meta = session.transitLines?.[serviceId];
         if (meta?.underground) continue;
         const poses = session.transitStopPoses?.[serviceId];
         if (!poses) continue;
+        const edges = new Set(edgeStopMap[serviceId] ?? []);
         for (const stop of svc.stops) {
+          if (edges.has(stop.id)) continue;
           const pose = poses[stop.id];
           const wp0 = stop.path[0];
           if (!pose || !wp0) continue;
           const trackY = wp0[2]!;
-          const expectedY = trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : WALK_Y;
-          if (Math.abs(pose[1] - expectedY) > 0.25) {
-            issues.push(`stopPose ${serviceId}/${stop.id}: y=${pose[1].toFixed(2)} expected=${expectedY.toFixed(2)} (trackY=${trackY.toFixed(2)})`);
+          if (trackY < 0) continue;
+          const support = probe.supportYAt(pose[0], pose[2], pose[1] + 0.15, true);
+          const gap = support === undefined ? Infinity : pose[1] - support;
+          if (gap > 0.15 || gap < -0.15) {
+            issues.push(`stopPose ${serviceId}/${stop.id} [${pose[0].toFixed(1)},${pose[2].toFixed(1)}]: y=${pose[1].toFixed(3)} support=${support?.toFixed(3) ?? "none"} gap=${gap.toFixed(3)}`);
+          }
+          const buryingSurface = probe.supportYAt(pose[0], pose[2], pose[1] + 0.65, true);
+          if (buryingSurface !== undefined && buryingSurface - pose[1] > 0.15) {
+            issues.push(`stopPose ${serviceId}/${stop.id} [${pose[0].toFixed(1)},${pose[2].toFixed(1)}]: y=${pose[1].toFixed(3)} buried under surface=${buryingSurface.toFixed(3)}`);
           }
         }
       }

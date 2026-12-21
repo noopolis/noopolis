@@ -177,6 +177,8 @@ export interface StreetTransit {
   hubs?: Map<string, SessionTransitHubMeta>;
   /** Baked real-city stop poses keyed by service id -> stop id -> [x, y, z]. */
   stopPoses?: Map<string, Map<string, Point3>>;
+  /** Stable stop-obstacle poses for road traffic clearance, decoupled from display-only rail platform offsets. */
+  obstacleStopPoses?: Map<string, Map<string, Point3>>;
   /** Synthetic boundary-portal stop ids keyed by service id for cropped map areas. */
   edgeStops?: Map<string, Set<string>>;
 }

@@ -21,10 +21,14 @@ export function creatureLook(name: "birds" | "automata", key: string, fallback: 
   };
 }
 
-export function drawCreaturePart(sink: MeshSink, file: GlbModels, key: string, dx = 0, dy = 0, scale = 1): void {
-  const part = file.meshes.get(key);
+// A part, or with `toward` and `share` the same part partway to another built from the same vertices (a robot's legs
+// from walking to seated), so a body can move between two of its poses without a jump.
+export function drawCreaturePart(sink: MeshSink, file: GlbModels, key: string, dx = 0, dy = 0, scale = 1, toward?: string, share = 0): void {
+  const part = file.meshes.get(key), other = toward ? file.meshes.get(toward) : undefined;
   if (!part) throw new Error("Missing creature part " + key);
-  const { positions, indices, parts, partOf } = part;
+  const { indices, parts, partOf } = part;
+  const positions = other && share > 0 && other.positions.length === part.positions.length
+    ? part.positions.map((v, i) => v + (other.positions[i]! - v) * share) : part.positions;
   const paints = parts.map((name) => name === "enamel" ? instanceEnamel : name.startsWith("!") ? illuminated("#" + name.slice(1)) : name);
   const points: Point[] = [];
   for (let offset = 0; offset < positions.length; offset += 3) {

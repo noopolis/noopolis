@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Bone, Group, type Object3D } from "three";
 import { test } from "vitest";
 import { loadCharacterFile } from "#person-characters";
-import { act, bedMotion, poseFloats, restLegLength, rigTargets, skinMatrices, sleeperMatrices, sofaMeasures, type MeshSkin, type RestPlace } from "../layout/index.ts";
+import { act, bedMotion, poseFloats, restLegLength, rigTargets, seatSurfaces, skinMatrices, sleeperMatrices, sofaMeasures, type MeshSkin, type RestPlace, type SeatSurfaces } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { glbJson } from "./person-glb.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
@@ -39,9 +39,9 @@ const skinOf = (id: string, pose: "standing" | "seated"): MeshSkin => {
 
 // A posture posed on the character as the layer poses it, read back in the look's units (the look's frame turned to
 // the character's: +Y up as before, the look's ahead along the character's +Z).
-function posed(rig: PersonRig, id: string, skin: MeshSkin, pose: Float32Array): Map<string, [number, number, number]> {
+function posed(rig: PersonRig, id: string, skin: MeshSkin, pose: Float32Array, surfaces?: SeatSurfaces): Map<string, [number, number, number]> {
   const scale = restLegLength(skinOf(id, "standing").rest) / rig.legLength;
-  const places = poseRig(rig, rigTargets(skin.rest, pose), 1 / scale);
+  const places = poseRig(rig, rigTargets(skin.rest, pose, surfaces), 1 / scale);
   return new Map([...places].map(([name, p]) => [name, [p.z * scale, p.y * scale, -p.x * scale]]));
 }
 const acted = (skin: MeshSkin, id: string, place: RestPlace): Float32Array =>
@@ -69,13 +69,19 @@ test("each posture puts the character's hips, feet and hands where the look's ar
         assert.ok(distance(at.get("foot." + side)!, look.legs[i]!.end) < .03, `${id} step ${step} foot ${side}`);
       assert.ok(Math.abs(at.get("root")![1] - look.pelvis[1]) < .01, `${id} step ${step} hips`);
     }
-    // On a sofa and at a desk: the hips on the seat, the feet on the floor in front.
-    for (const place of [{ kind: "sofa", armrest: 1, ...sofaMeasures }, { kind: "desk", act: "tinker" }] satisfies RestPlace[]) {
-      const pose = acted(seated, id, place), at = posed(rig, id, seated, pose), look = target(seated, pose);
-      assert.ok(Math.abs(at.get("root")![1] - look.pelvis[1]) < .01, `${id} ${place.kind} hips`);
-      for (const [i, side] of (["L", "R"] as const).entries()) {
-        const foot = at.get("foot." + side)!;
-        assert.ok(Math.abs(foot[1] - look.legs[i]!.end[1]) < .05, `${id} ${place.kind} foot ${side} on the floor: ${foot[1]}`);
+    // On a sofa and at a desk, on its own legs: the hips on the seat (a bare skeleton sits on its hip joints), the
+    // thighs level along it, the feet ahead and down to the floor as far as the shins reach.
+    for (const place of [{ kind: "sofa", armrest: 1, ...sofaMeasures, floor: .3 }, { kind: "desk", act: "tinker", floor: .3 }] satisfies RestPlace[]) {
+      const surfaces = seatSurfaces(seated.rest, place), floor = surfaces.floor!, at = posed(rig, id, seated, acted(seated, id, place), surfaces), length = (a: string, b: string) => distance(at.get(a)!, at.get(b)!);
+      const rest = (a: string, b: string): number => rig.rest.get(a)!.distanceTo(rig.rest.get(b)!) * restLegLength(standing.rest) / rig.legLength;
+      for (const side of ["L", "R"] as const) {
+        const hip = at.get("thigh." + side)!, knee = at.get("shin." + side)!, foot = at.get("foot." + side)!;
+        assert.ok(Math.abs(length("thigh." + side, "shin." + side) - rest("thigh." + side, "shin." + side)) < 1e-6, `${id} ${place.kind} thigh ${side}`);
+        assert.ok(Math.abs(length("shin." + side, "foot." + side) - rest("shin." + side, "foot." + side)) < 1e-6, `${id} ${place.kind} shin ${side}`);
+        assert.ok(Math.min(hip[1], at.get("thigh." + (side === "L" ? "R" : "L"))![1]) - surfaces.seat > -1e-6, `${id} ${place.kind} hips on the seat`);
+        assert.ok(Math.abs(knee[1] - hip[1]) < 1e-6, `${id} ${place.kind} thigh ${side} level`);
+        assert.ok(foot[1] >= floor - 1e-6 && (Math.abs(foot[1] - floor) < 1e-6 || Math.abs(knee[1] - foot[1] - rest("shin." + side, "foot." + side)) < 1e-6),
+          `${id} ${place.kind} foot ${side} on the floor or hanging: ${foot[1]}`);
         assert.ok(foot[0] > at.get("root")![0] + .1, `${id} ${place.kind} foot ${side} ahead of the hips`);
       }
     }
@@ -89,5 +95,17 @@ test("each posture puts the character's hips, feet and hands where the look's ar
     const wrists = distance(clap.get("wrist.L")!, clap.get("wrist.R")!), chest = clap.get("spine01")!;
     assert.ok(wrists < .14, `${id} hands together: ${wrists}`);
     assert.ok(clap.get("wrist.L")![0] > chest[0] + .05, `${id} hands ahead`);
+  }
+});
+test("a room that measures no floor under its seat seats a character as before, sitting down or not", async () => {
+  // Kitchen chairs, sofas and desks not yet furnished in metres give the seat and the tabletop but no floor: the
+  // character follows the look there as it did before seats were measured, and takes no motion to sit.
+  for (const [id, character] of [["julian", "almagro/julian"], ["mara", "almagro/mara"]] as const) {
+    const { rig } = await skeleton(character), seated = skinOf(id, "seated");
+    for (const place of [{ kind: "desk", act: "tinker" }, { kind: "table" }, { kind: "sofa", armrest: 1, ...sofaMeasures }] satisfies RestPlace[]) {
+      const pose = acted(seated, id, place), plain = posed(rig, id, seated, pose), surfaces = seatSurfaces(seated.rest, place);
+      for (const given of [surfaces, { ...surfaces, settled: .4, stand: [0, 0, .3] as [number, number, number] }])
+        for (const [name, at] of posed(rig, id, seated, pose, given)) assert.ok(distance(at, plain.get(name)!) < 1e-12, `${id} ${place.kind} ${name}`);
+    }
   }
 });

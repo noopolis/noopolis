@@ -1,9 +1,50 @@
 import * as React from "react";
-import { frameTransition, type LiveFrame } from "../../simulation/live/index.ts";
+import { frameTransition, type LiveFrame, type SessionTrafficMeta } from "../../simulation/live/index.ts";
+import { attachComposedWorld, composedWorld, wornAtTick } from "../shared/index.ts";
 import type { FrameReply } from "./live-log.ts";
-import { reducedMotion } from "./live-playback-hooks.ts";
+import { isLiveFrame, reducedMotion } from "./live-playback-hooks.ts";
+import type { WeatherTiming } from "./live-speed.ts";
 import { captureMode, settledFrame } from "./capture-lighting.ts";
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
+
+export function composeShownFrame(
+  projectId: string,
+  frame: LiveFrame,
+  sessionTraffic: SessionTrafficMeta | undefined,
+  preview: { closedRoads: string[]; roadsNextPass: boolean } | null,
+  timing: WeatherTiming,
+  stepMs: number,
+  skyEpoch: number,
+): LiveFrame & { playbackSecondsPerTick: number } {
+  const rt = frame.renderTick ?? frame.tick;
+  const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame;
+  const worn = wornAtTick(projectId, frame.tick);
+  return {
+    ...base,
+    ...preview,
+    ...(worn && { worn }),
+    rainTime: frame.rainTime ?? rt * timing.rainSecPerTick,
+    cloudSecPerTick: frame.cloudSecPerTick ?? timing.cloudSecPerTick,
+    tickSeconds: timing.tickSeconds,
+    playbackSecondsPerTick: stepMs / 1000,
+    skyEpoch,
+  };
+}
+
+export function useComposedWorldSink(
+  showRef: React.RefObject<(frame: LiveFrame | null | undefined, animate?: boolean) => void>,
+  panelRef: React.RefObject<HTMLElement | null>,
+): void {
+  React.useEffect(() => {
+    const detach = attachComposedWorld();
+    composedWorld.setSink((frame, tick) => {
+      if (isLiveFrame(frame)) showRef.current?.(frame, true);
+      const panelEl = panelRef.current;
+      if (panelEl) panelEl.dataset["composedTick"] = String(tick);
+    });
+    return () => { composedWorld.setSink(null); detach(); };
+  }, []);
+}
 
 type Frame = FrameReply["frame"];
 type Sampler = NonNullable<ReturnType<typeof frameTransition>>;

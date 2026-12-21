@@ -1,11 +1,17 @@
 ---
 title: Project format
-description: The design file, folder revisions and exports.
+description: The noopolis.json design document, immutable folder revisions and compiled exports.
 ---
+
+<div class="docs-meta-strip">
+  <span><strong>Format:</strong> <code>noopolis.design.v1</code></span>
+  <span><strong>Schema:</strong> <code>schemas/noopolis.design.v1.schema.json</code></span>
+  <span><strong>Revisions:</strong> Content-addressed under <code>.noopolis/</code></span>
+</div>
 
 ## Design file
 
-`noopolis.json` is the editable design:
+`noopolis.json` is the editable project document read by both the Builder and the CLI:
 
 ```json
 {
@@ -21,21 +27,35 @@ description: The design file, folder revisions and exports.
 }
 ```
 
-People have stable identities. Team memberships and directed relationships
-refer to those identities. `projectType` is `society`, `organization` or
-`team`. An organization or team names its root group in `rootGroupId`.
+- **Stable identities**: people keep stable IDs across groups. Team memberships, commutes and directed relationships reference those IDs.
+- **Project types**: `projectType` is `society`, `organization` or `team`. Standalone organizations and teams declare their root group in `rootGroupId`.
+- **Validation**: from a repository checkout, run `node packages/noopolis/dist/noopolis.js validate <folder>` to check a design file against `schemas/noopolis.design.v1.schema.json` and verify export readiness.
 
 ## Folder revisions
 
-**Save to folder** writes an immutable revision and then replaces one
-pointer:
+When connected to a local folder, **Save to folder** writes an immutable snapshot and then updates one pointer atomically:
 
-- `.noopolis/revisions/<sha256>/society.json` with the Spawnfile sources beside it.
-- `.noopolis/current.json` names the current revision.
+- `.noopolis/revisions/<sha256>/society.json` stores the revision alongside its Spawnfile sources.
+- `.noopolis/current.json` points to the active revision hash.
 
-## Export
+Because revisions are plain files, you can commit the project folder to git and diff changes cleanly.
 
-**Export** writes the agents and teams as nested Spawnfiles, and the routes,
-vehicles, stops and weather as a Simfile. It includes the same engines and a
-Node runner. In the extracted project,
-`node preview/play.mjs --verify --record` checks and records a full loop.
+## Compiled and exported bundle
+
+Choosing **Export** in the Builder or running `compile` from a checkout produces a self-contained directory containing:
+
+| Path | Contents |
+|---|---|
+| Spawnfile tree | Nested Spawnfiles, `AGENTS.md`, `SOUL.md`, `TEAM.md` and resolved MCP tool grants |
+| Simfile world | Clock, street network, routes, vehicles, stops, weather rules and initial state |
+| Moltnet config | Local room definitions and membership permissions for societies |
+| `noopolis.json` | Editable companion design file for re-importing into the Builder |
+| `checks/project.test.mjs` | Offline structural and wiring checks |
+| `preview/play.mjs` | Bundled Node runner using the same Simfile and Spawnfile engines |
+
+Run the bundled checks and deterministic replay from any extracted export:
+
+```sh
+node --test checks/project.test.mjs
+node preview/play.mjs --verify --record
+```

@@ -71,6 +71,8 @@ const first = LANDING_SLIDES[0]!;
             data-shot-label={slide.shotLabel}
             data-alt={slide.alt}
             data-hold-ms={slide.holdMs}
+            data-dissolve-ms={slide.dissolveMs}
+            style={slide.portraitFocusX !== undefined ? `--slide-focus-x: ${slide.portraitFocusX}%` : undefined}
           >
             {index === 0 && (
               <picture>
@@ -107,7 +109,7 @@ const first = LANDING_SLIDES[0]!;
           <a href="/builder/">Builder</a>
           <a href="/docs/">Docs</a>
           <a href="/blog/">Blog</a>
-          <a href="https://github.com/noopolis" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/noopolis/noopolis" target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </header>
 

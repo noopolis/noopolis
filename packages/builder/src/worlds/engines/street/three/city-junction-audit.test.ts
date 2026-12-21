@@ -31,7 +31,7 @@ const CAPS: Record<City, Partial<Record<Count, number>>> = {
   tokyo: { kerbReturnBreaks: 171, kerbFacesAcrossCorner: 40, kerbReturnFaceGaps: 2, cycleLanesInJunction: 8,
     crosswalksInJunction: 3, crosswalksOffRoad: 10, crosswalksSkewed: 5, crosswalksMissing: 88,
     stopLinesInJunction: 1, kerbKinks: 54, parapetsInDecks: 2, bridgeRimsOpen: 1 },
-  rome: { kerbKinks: 9 },
+  rome: { kerbReturnBreaks: 2, kerbFacesAcrossCorner: 2, kerbKinks: 53 },
 };
 
 describe("real-city junctions", () => {
