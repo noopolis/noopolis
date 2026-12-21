@@ -64,39 +64,43 @@ contributor or agent session.
 
 Merging to `main` does not publish the website. `.github/workflows/pages.yml`
 deploys `website/dist` only from the `gh-pages` branch (or manual
-`workflow_dispatch`) and writes `/release.json` during the trusted build with
-the built commit SHA and SHA-256 digests of `index.html` and
-`builder/index.html`.
+`workflow_dispatch`) and runs `scripts/pages-release-marker.ts` during the
+trusted build to write and verify `/release.json` with the built commit SHA and
+SHA-256 digests of `index.html` and `builder/index.html`.
 
 ### Promote a reviewed `main` commit
 
 1. Confirm the target `main` commit passed CI and copy its full 40-character SHA.
-2. Fast-forward `gh-pages` to that exact commit and push:
+2. From a clean checkout, validate the SHA against fetched `origin/main` and
+   fast-forward `origin/gh-pages` with an explicit refspec (no branch switch):
 
    ```sh
+   printf 'Reviewed main SHA: ' && IFS= read -r RELEASE_SHA
+   printf '%s\n' "$RELEASE_SHA" | grep -Eq '^[0-9a-f]{40}$'
    git fetch origin main gh-pages
-   git switch gh-pages
-   git merge --ff-only <reviewed-main-sha>
-   git push origin gh-pages
+   git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+   git merge-base --is-ancestor origin/gh-pages "$RELEASE_SHA"
+   git push origin "$RELEASE_SHA:refs/heads/gh-pages"
    ```
 
-3. Wait for `Publish the static website` to finish for `<reviewed-main-sha>`.
-4. Verify the served marker and entry digests at the deployed `<pages-url>`:
+3. Wait for `Publish the static website` to finish for `$RELEASE_SHA`.
+4. Verify the served marker and entry digests at the deployed Pages URL:
 
    ```sh
-   curl -fsSL "<pages-url>/release.json"
-   curl -fsSL "<pages-url>/" | shasum -a 256
-   curl -fsSL "<pages-url>/builder/" | shasum -a 256
+   printf 'Deployed Pages URL: ' && IFS= read -r PAGES_URL
+   curl -fsSL "${PAGES_URL%/}/release.json"
+   curl -fsSL "${PAGES_URL%/}/" | shasum -a 256
+   curl -fsSL "${PAGES_URL%/}/builder/" | shasum -a 256
    ```
 
-   Confirm `commit` equals `<reviewed-main-sha>` and both digests match
+   Confirm `commit` equals `$RELEASE_SHA` and both digests match
    `entries["index.html"]` and `entries["builder/index.html"]`.
 
 ### Rollback
 
-- **Fast rollback:** re-run the `Deploy to GitHub Pages` job from the prior
-  successful `Publish the static website` run, then verify `/release.json`
-  reports the prior commit SHA and entry digests.
+- **Fast rollback:** re-run the prior entire approved `Publish the static website`
+  workflow run while its run and artifacts are still available. Earlier releases
+  built before `/release.json` was added may not serve a marker.
 - **Clean source rollback:** open a revert pull request against `main`, wait
-  for CI, fast-forward `gh-pages` to the revert merge commit, and verify
-  `/release.json`.
+  for CI, fast-forward `origin/gh-pages` to the revert merge commit using the
+  steps above, and verify `/release.json`.
