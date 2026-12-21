@@ -10,7 +10,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       mode: ${{ steps.preplan.outputs.docs_only == 'true' && 'docs-only' || steps.plan.outputs.mode }}
     steps:
@@ -46,22 +46,18 @@ jobs:
           fi
           ffmpeg -version
           ffprobe -version
+      - name: Build builder for targeted tests
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_builder_build == 'true'
+        run: pnpm --filter @noopolis/builder build
+      - name: Build CLI for targeted tests
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_cli_build == 'true'
+        run: pnpm --filter noopolis build
       - name: Run targeted tests
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.file_count != '0'
         env:
           TARGETED_CONFIG: ${{ steps.plan.outputs.config }}
           FILES_PATH: ${{ steps.plan.outputs.files_path }}
-        run: |
-          mapfile -t files < "$FILES_PATH"
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "Refusing to pass empty targeted test selection" >&2
-            exit 1
-          fi
-          extra_args=()
-          if [ "$TARGETED_CONFIG" = "vitest.config.ts" ]; then
-            extra_args+=(--maxWorkers=1)
-          fi
-          pnpm exec vitest run --config "$TARGETED_CONFIG" "${extra_args[@]}" "${files[@]}"
+        run: node scripts/ci-plan.ts --run-targeted
   test:
     needs: gate
     if: needs.gate.outputs.mode == 'broad'

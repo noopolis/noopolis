@@ -15,6 +15,7 @@ interface WorkflowStep {
 
 interface WorkflowJob {
   "runs-on"?: string;
+  "timeout-minutes"?: number;
   needs?: string | string[];
   if?: string;
   outputs?: Record<string, string>;
@@ -54,13 +55,15 @@ for (const file of files) {
       assert.ok(gate && testJob);
 
       const gateSteps = gate.steps ?? [];
+      assert.ok(typeof gate["timeout-minutes"] === "number" && gate["timeout-minutes"] >= 30, "gate needs >= 30m for slow extended tests");
       const preplanIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --preplan");
       const typecheckIndex = gateSteps.findIndex(s => s.run === "pnpm typecheck");
       const planIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --github-output");
-      const targetedIndex = gateSteps.findIndex(s => s.name === "Run targeted tests");
-      assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex && targetedIndex > planIndex);
-      const targetedRun = gateSteps[targetedIndex]?.run ?? "";
-      assert.doesNotMatch(targetedRun, /vitest run[^\n]*\s--\s/, "Vitest treats -- as end of file filters");
+      const builderBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter @noopolis/builder build");
+      const cliBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter noopolis build");
+      const targetedIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --run-targeted");
+      assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
+      assert.ok(builderBuildIndex > planIndex && cliBuildIndex > planIndex && targetedIndex > cliBuildIndex);
       assert.ok(gate.outputs?.mode, "gate job must expose mode output");
 
       assert.equal(testJob.needs, "gate");

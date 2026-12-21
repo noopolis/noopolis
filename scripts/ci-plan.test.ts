@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
-import { isDocsOnlyPr, parseNameStatusZ, planCi } from "./ci-plan.ts";
+import { isDocsOnlyPr, parseNameStatusZ, planCi, runTargetedVitest, verifyVitestJsonReport } from "./ci-plan.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const vitestBin = path.join(repoRoot, "node_modules/.bin/vitest");
@@ -177,4 +179,97 @@ test("real repo pilot: PR #90 Amsterdam golden files classify as targeted-extend
   assert.equal(plan.mode, "targeted-extended");
   assert.equal(plan.config, "vitest.config.ts");
   assert.deepEqual(plan.files, goldenFiles);
+  assert.equal(plan.needsBuilderBuild, false);
+  assert.equal(plan.needsCliBuild, false);
+});
+
+test("real repo blockers: opt-in tests route safely to broad and folder-package requests builder and CLI builds", () => {
+  const fastTests = listVitestFiles("vitest.fast.config.ts");
+  const fullTests = listVitestFiles("vitest.config.ts");
+  const readSource = (rel: string) => readFileSync(path.join(repoRoot, rel), "utf8");
+
+  for (const optInFile of [
+    "packages/noopolis/e2e/real-composed-run.test.ts",
+    "packages/builder/src/workbench/inspector/city-jump.test.ts",
+  ]) {
+    const plan = planCi({
+      eventName: "pull_request",
+      diffReliable: true,
+      changes: [{ status: "M", path: optInFile }],
+      fastTests,
+      fullTests,
+      readSource,
+    });
+    assert.equal(plan.mode, "broad", `${optInFile} must not silently green-skip in targeted-fast`);
+    assert.match(plan.reason, /^opt-in-test:/);
+    assert.ok(plan.note.length > 0);
+  }
+
+  const folderPkg = "packages/noopolis/scripts/folder-package.test.ts";
+  const folderPlan = planCi({
+    eventName: "pull_request",
+    diffReliable: true,
+    changes: [{ status: "M", path: folderPkg }],
+    fastTests,
+    fullTests,
+    readSource,
+  });
+  assert.equal(folderPlan.mode, "targeted-extended");
+  assert.equal(folderPlan.config, "vitest.config.ts");
+  assert.deepEqual(folderPlan.files, [folderPkg]);
+  assert.equal(folderPlan.needsBuilderBuild, true);
+  assert.equal(folderPlan.needsCliBuild, true);
+});
+
+test("verifyVitestJsonReport and runTargetedVitest reject all-skipped files and pass active assertions", (t) => {
+  const cwd = "/repo";
+  assert.doesNotThrow(() =>
+    verifyVitestJsonReport(
+      {
+        testResults: [
+          { name: "/repo/scripts/a.test.ts", assertionResults: [{ status: "passed" }] },
+        ],
+      },
+      ["scripts/a.test.ts"],
+      cwd,
+    ),
+  );
+  assert.throws(
+    () =>
+      verifyVitestJsonReport(
+        {
+          testResults: [
+            { name: "/repo/scripts/a.test.ts", assertionResults: [{ status: "skipped" }] },
+          ],
+        },
+        ["scripts/a.test.ts"],
+        cwd,
+      ),
+    /ran zero passing tests/,
+  );
+  assert.throws(
+    () => verifyVitestJsonReport({ testResults: [] }, ["scripts/a.test.ts"], cwd),
+    /did not execute/,
+  );
+
+  // Real negative proof: city-jump.test.ts skips 1/1 under default env and MUST fail runTargetedVitest.
+  assert.throws(
+    () => runTargetedVitest("vitest.fast.config.ts", ["packages/builder/src/workbench/inspector/city-jump.test.ts"]),
+    /ran zero passing tests/,
+  );
+
+  // Real positive proof via exact CLI --run-targeted entrypoint.
+  const dir = mkdtempSync(path.join(tmpdir(), "noopolis-ci-cli-"));
+  t.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const filesPath = path.join(dir, "files.txt");
+  writeFileSync(filesPath, "scripts/workflows.test.ts\n");
+  execFileSync(process.execPath, [path.join(repoRoot, "scripts/ci-plan.ts"), "--run-targeted"], {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      TARGETED_CONFIG: "vitest.fast.config.ts",
+      FILES_PATH: filesPath,
+    },
+    stdio: "pipe",
+  });
 });
