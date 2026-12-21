@@ -2,11 +2,12 @@
 // nearest the city's `numbering` point, odd on one side and even on the other, so "Singel 140" finds a building
 // (city-map-sites.ts) and a building finds its own "Pijlsteeg 7" (the add form's building list).
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { lineIndex } from "./city-map-plane.ts";
+import { lineIndex, ringArea } from "./city-map-plane.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // A building a household or a shop can take: drawn, whole and tall enough to live in.
-export const homely = (b: MapBuilding): boolean => (b.use === "house" || b.use === "shop") && !b.outline && b.partOf === undefined && b.top > 3;
+export const homely = (b: MapBuilding): boolean => (b.use === "house" || b.use === "shop") && !b.outline && !b.hidden
+  && b.partOf === undefined && (b.rings[0]?.length ?? 0) >= 3 && ringArea(b.rings[0] ?? []) > 0 && b.top > 3;
 
 export interface Address { street: string; number: number }
 
