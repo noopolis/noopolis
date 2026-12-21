@@ -23,8 +23,10 @@ it("moves every visible S7 passenger from the drawn platform through an open lea
     const d = r.door, pos = (s: number) => platformRidePose(r, s, PEOPLE_SCALE);
     const across = (p: number[]) => d.sign*((p[2]!-d.origin[2]!)*Math.cos(d.heading)-(p[0]!-d.origin[0]!)*Math.sin(d.heading))/d.unit;
     expect(supportedApproach(r, clearance)).toBe(true);
-    expect(pos(0)?.moving).toBe(false);
-    expect(pos(0)).toEqual(pos(.5));
+    if (!r.access || !r.boarding) {
+      expect(pos(0)?.moving).toBe(false);
+      expect(pos(0)).toEqual(pos(.5));
+    }
     let crossed = false, swung = false;
     for (let frame = 1; frame < 240; frame++) {
       const t = frame/24, p = pos(t), a = pos(t-1/24);
@@ -40,9 +42,32 @@ it("moves every visible S7 passenger from the drawn platform through an open lea
       }
     }
     expect(crossed).toBe(true); expect(swung).toBe(true);
-    expect(pos(4.2)).toEqual(pos(4.2));
-    if (r.boarding) expect(pos(10)).toBeUndefined(); else expect(pos(10)?.moving).toBe(false);
+    const samples = [1.32, 3.73, 4.2].map(pos);
+    expect([4.2, 3.73, 1.32].map(pos)).toEqual(samples.reverse());
+    if (r.boarding) expect(pos(10)).toBeUndefined(); else if (!r.access) expect(pos(10)?.moving).toBe(false);
   }
   expect(platformRides(pose,"berlin",map,[],5)).toEqual([]);
   expect(platformRides({ ...pose, vehicleModel: "unknown" },"berlin",map,platforms,5)).toEqual([]);
+});
+
+
+it("uses the mapped stair flight in both directions with clearance from its central handrail", () => {
+  const pose = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
+  const routes = platformRides(pose, "berlin", map, platforms, 5);
+  for (const entering of [true,false]) {
+    const viaStairs = routes.filter(r => r.boarding === entering && r.access);
+    expect(viaStairs.length).toBeGreaterThan(1);
+    for (const ride of viaStairs) {
+      const path = ride.access!, feet = (clock: number) => platformRidePose(ride,clock,PEOPLE_SCALE);
+      const positions = path.points, low = entering ? positions[0]! : positions.at(-1)!;
+      const deck = entering ? positions.at(-1)! : positions[0]!;
+      expect(deck[1]-low[1]).toBeGreaterThan(.7);
+      expect(path.speed*2.4).toBeLessThan(2);
+      if (entering) { expect(feet(-5)).toBeUndefined(); expect(feet(path.start)?.at).toEqual(low); }
+      else {
+        expect(feet(path.start+.5)?.moving).toBe(true);
+        expect(feet(path.start+path.length/path.speed+.1)).toBeUndefined();
+      }
+    }
+  }
 });

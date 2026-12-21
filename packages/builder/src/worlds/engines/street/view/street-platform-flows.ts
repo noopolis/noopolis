@@ -10,11 +10,12 @@ import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import { carCount, carLength } from "../three/train-sets.ts";
 import { doorPositions } from "../three/train-car-mesh.ts";
 import { DOOR_TICKS, placedFleet } from "./street-transit-consists.ts";
-import { platformRidePose, supportedApproach, timeRide, type PlatformDoor, type PlatformRide } from "./street-platform-path.ts";
+import { platformAccess } from "./street-platform-access.ts";
+import { platformRidePose, supportedApproach, timeRide, type PlatformAccess, type PlatformDoor, type PlatformRide } from "./street-platform-path.ts";
 
 interface Exchange extends TrafficPose {
   boarding?: number; alighting?: number; dwellSince?: number; dwellUntil?: number; priorPassengers?: string[]; priorRailSeats?: (string | null)[];
-  platformRiders?: { boarding: string[]; alighting: string[] }; upcomingExchange?: Exchange;
+  platformRiders?: { boarding: string[]; alighting: string[] }; recentExchanges?: Exchange[]; upcomingExchange?: Exchange;
 }
 
 type Platforms = readonly MapCover[];
@@ -54,7 +55,7 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
   if (!fleet?.set.leaves) return [];
   const { set, unit } = fleet, old = { ...pose, railSeats: pose.priorRailSeats, passengers: pose.priorPassengers ?? pose.platformRiders?.alighting ?? [] };
   const boarding = transferIds(pose, true), alighting = transferIds(pose, false);
-  const rides: PlatformRide[] = [];
+  const rides: PlatformRide[] = [], reserved: PlatformAccess[] = [];
   const duration = Math.max(1, Number(pose.dwellUntil ?? Number(pose.dwellSince) + 2) - Number(pose.dwellSince)) * secondsPerTick;
 
   for (const car of fleet.cars) {
@@ -88,7 +89,7 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
         let nextCrossing = 0;
         for (const [i,candidate] of (pose.railSeats ? list : list.slice(0,1)).entries()) {
           const variant = (car.index*7 + (door.along > 0 ? 3 : 0) + i*2) % 5;
-          const ride: PlatformRide = { ...candidate, boarding: entering, start: variant*.09, lane: entering ? 1.15 : 1.85,
+          const ride: PlatformRide = { ...candidate, boarding: entering, start: variant*.09, lane: entering ? 1.85 : 1.05,
             approach: (entering ? 1.15+variant*.08 : 2.3+variant*.13) * (i%2 ? -1 : 1) * (1+Math.floor(i/2)*.55), pace: 1.32+variant*.045 };
           let time = timeRide(ride);
           const supported = (x: number, z: number) => platforms.some(({ box: [l,r,n,f], rings }) =>
@@ -100,7 +101,7 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
           }
           ride.start = Math.max(ride.start, nextCrossing - time.crosses);
           if (entering) ride.start = Math.max(ride.start, (departures.get(door) ?? 0) - time.clears);
-          else departures.set(door, ride.start + time.clears + .55);
+          else departures.set(door, ride.start + time.clears + 1.20);
           nextCrossing = ride.start + time.crosses + .85;
           carRides.push(ride);
           last = Math.max(last, ride.start + time.end);
@@ -109,7 +110,16 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
     }
     const opening = DOOR_TICKS*secondsPerTick;
     const rate = Math.max(1, last/Math.max(.1, duration - opening*2));
-    for (const ride of carRides) { ride.secondsScale = rate; ride.start += opening*rate; rides.push(ride); }
+    for (const ride of carRides) {
+      ride.secondsScale = rate; ride.start += opening*rate;
+      rides.push(ride);
+    }
+  }
+  if (map.city === "berlin") {
+    for (const ride of rides) {
+      const after = (ride.start + timeRide(ride).end)/(ride.secondsScale ?? 1);
+      ride.access = platformAccess(ride, platforms, secondsPerTick, after, reserved, rides);
+    }
   }
   return rides;
 }
@@ -120,25 +130,30 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
   return (walkers: StreetPose[], vehicles: readonly TrafficPose[], tick: number, secondsPerTick: number) => {
     const flows: StreetPose[] = [], ids = new Set<string>();
     const frameVehicles = vehicles.map((body): TrafficPose => {
-      const v: Exchange = body, exchange = v.upcomingExchange ?? v;
-      if (!v.id || !city.mapCity || !Number.isFinite(exchange.dwellSince) || !exchange.at || !cityMapLoaded(city.mapCity)) return v;
-      const pose = v.upcomingExchange ? { ...v, ...exchange, at: exchange.at.slice(0,3), heading: exchange.at[3] } : v;
+      const v: Exchange = body, walkingPassengers: string[] = [];
+      if (!v.id || !city.mapCity || !cityMapLoaded(city.mapCity)) return v;
       const map = cityMapFor(city.mapCity, city.mapArea);
       platforms ??= map.cover.filter(c => c.kind === "platform");
-      const key = [exchange.dwellSince, exchange.boarding, exchange.alighting, secondsPerTick, pose.at, pose.heading].join("/");
-      let item = cache.get(v.id);
-      if (item?.key !== key) {
-        const rides = platformRides(pose, city.mapCity, map, platforms, secondsPerTick);
-        item = { key, rides };
-        if (rides.length) cache.set(v.id, item);
-      }
-      const elapsed = (tick - Number(exchange.dwellSince))*secondsPerTick;
-      const walkingPassengers: string[] = [];
-      for (const ride of item.rides) {
-        if (!ride.boarding && v.upcomingExchange) continue;
-        const flow = platformRidePose(ride, elapsed, drawScale(city));
-        if (!flow) continue;
-        flows.push(flow); ids.add(flow.id); walkingPassengers.push(flow.id);
+      for (const exchange of [v.upcomingExchange ?? v, ...(v.recentExchanges ?? [])]) {
+        if (!exchange?.at || !Number.isFinite(exchange.dwellSince)) continue;
+        const future = exchange === v.upcomingExchange, prior = !future && exchange !== v;
+        const pose = prior || future ? { ...v, ...exchange, at: exchange.at.slice(0,3), heading: exchange.at[3] } : v;
+        const slot = prior ? v.id + "/exit/" + String(exchange.stop) : v.id;
+        const key = JSON.stringify([exchange.stop, exchange.dwellSince, exchange.dwellUntil, exchange.boarding, exchange.alighting,
+          secondsPerTick, pose.at, pose.heading, pose.railSeats ?? pose.passengers, pose.priorRailSeats ?? pose.priorPassengers]);
+        let item = cache.get(slot);
+        if (item?.key !== key) {
+          const rides = platformRides(pose, city.mapCity, map, platforms, secondsPerTick);
+          item = { key, rides };
+          if (rides.length) cache.set(slot, item);
+        }
+        const elapsed = (tick - Number(exchange.dwellSince))*secondsPerTick;
+        for (const ride of item.rides) {
+          if ((!ride.boarding && future) || (prior && (ride.boarding || !ride.access)) || ids.has(ride.id)) continue;
+          const flow = platformRidePose(ride, elapsed, drawScale(city));
+          if (!flow) continue;
+          flows.push(flow); ids.add(flow.id); walkingPassengers.push(flow.id);
+        }
       }
       return walkingPassengers.length ? { ...v, walkingPassengers } : v;
     });

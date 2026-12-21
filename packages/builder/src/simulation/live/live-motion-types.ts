@@ -75,6 +75,7 @@ export interface FrameVehicle extends Journey {
   railSeats?: (string | null)[] | undefined;
   priorRailSeats?: (string | null)[] | undefined;
   priorPassengers?: string[] | undefined;
+  recentExchanges?: FrameVehicle[] | undefined;
   upcomingExchange?: FrameVehicle | undefined;
   dwellSince?: number | undefined;
 }

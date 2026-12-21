@@ -16,6 +16,7 @@ export function stopFlowTracker(identifyRiders = true, dwells?: Record<string, R
   named: (id: string) => boolean = id => !id.includes(".")): (vehicles: readonly FrameVehicle[], events: readonly SimEvent[], tick: number) => FrameVehicle[] {
   const flows = new Map<string, StopFlow>();
   const manifests = new Map<string, string[]>();
+  const exits = new Map<string, FrameVehicle[]>();
   const seats = new Map<string, (string | null)[]>(), priorSeats = new Map<string, (string | null)[]>();
   return (vehicles, events, tick) => {
     const rail = new Set(vehicles.filter(v => ["rail", "train", "tram", "subway"].includes(String(v.mode))).map(v => v.id));
@@ -41,12 +42,27 @@ export function stopFlowTracker(identifyRiders = true, dwells?: Record<string, R
       }
       if (rail.has(vehicle.id) && vehicle.passengers) manifests.set(vehicle.id, vehicle.passengers);
       const flow = flows.get(vehicle.id);
+      const active = (exits.get(vehicle.id) ?? []).filter(e => tick - (e.dwellUntil ?? tick) <= 16);
+      if (active.length) {
+        exits.set(vehicle.id, active);
+        const recentExchanges = active.filter(e => e.stop !== vehicle.stop || e.dwellSince !== flow?.since);
+        if (recentExchanges.length) vehicle = { ...vehicle, recentExchanges };
+      } else exits.delete(vehicle.id);
       if (!flow) return vehicle;
       const duration = rail.has(vehicle.id) && vehicle.service && dwells?.[vehicle.service]?.[flow.stop];
-      if (vehicle.stop === flow.stop) return { ...vehicle, alighting: flow.alighting, boarding: flow.boarding, dwellSince: flow.since,
-        ...(duration && { dwellUntil: flow.since + duration }),
-        ...(vehicle.railSeats && { priorRailSeats: priorSeats.get(vehicle.id) }),
-        ...(flow.riders && { platformRiders: { alighting: [...flow.riders.alighting], boarding: [...flow.riders.boarding] } }) };
+      if (vehicle.stop === flow.stop) {
+        const stopped: FrameVehicle = { ...vehicle, alighting: flow.alighting, boarding: flow.boarding, dwellSince: flow.since,
+          ...(duration && { dwellUntil: flow.since + duration }),
+          ...(vehicle.railSeats && { priorRailSeats: priorSeats.get(vehicle.id) }),
+          ...(flow.riders && { platformRiders: { alighting: [...flow.riders.alighting], boarding: [...flow.riders.boarding] } }) };
+        if (vehicle.railSeats && flow.alighting && vehicle.at && !active.some(e => e.dwellSince === flow.since &&
+          e.alighting === flow.alighting && e.boarding === flow.boarding)) exits.set(vehicle.id, [...active.filter(e => e.dwellSince !== flow.since), {
+          id: vehicle.id, mode: vehicle.mode, service: vehicle.service, stop: flow.stop, at: vehicle.at,
+          dwellSince: stopped.dwellSince, dwellUntil: stopped.dwellUntil ?? flow.since + 2, railSeats: vehicle.railSeats,
+          priorRailSeats: stopped.priorRailSeats, alighting: flow.alighting, boarding: flow.boarding,
+        }]);
+        return stopped;
+      }
       flows.delete(vehicle.id); priorSeats.delete(vehicle.id);
       return vehicle;
     });

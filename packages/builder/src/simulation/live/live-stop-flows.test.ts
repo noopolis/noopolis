@@ -28,7 +28,7 @@ describe("stopFlowTracker", () => {
 
 it("retains real rail seats across crowded stops, vacancies, replay and departure", () => {
   const track = stopFlowTracker(true, { line: { a: 2, b: 1 } }, id => id === "ada");
-  const model = { id: "line-a/1", service: "line", mode: "train" };
+  const model = { id: "line-a/1", service: "line", mode: "train", at: [1,2,3,0] };
   const ids = ["ada", ...Array.from({ length: 290 }, (_, i) => "commuter." + i)];
   track([{ ...model, passengers: [] }], [], 618);
   const loaded = track([{ ...model, stop: "a", passengers: ids }], ids.map(id => ride("service.boarded", id, "a")), 619)[0]!;
@@ -42,4 +42,12 @@ it("retains real rail seats across crowded stops, vacancies, replay and departur
   expect(result.priorRailSeats).toEqual(loaded.railSeats);
   expect(result.railSeats).toEqual(loaded.railSeats!.map(id => id === gone ? null : id));
   expect(loaded.railSeats![3]).toBe(gone);
+  const second = loaded.railSeats![4]!, remaining = next.filter(id => id !== second);
+  track([{ ...model, stop: "b", passengers: remaining }], [ride("service.alighted", second, "b")], 626);
+  const leaving = track([{ ...model, passengers: remaining, at: [10,2,3,0] }], [], 627)[0]!;
+  expect(leaving.recentExchanges).toHaveLength(1);
+  expect(leaving.recentExchanges?.[0]?.alighting).toBe(2);
+  expect(leaving.recentExchanges?.[0]?.railSeats).not.toContain(second);
+  expect(leaving.recentExchanges?.[0]).toMatchObject({ stop: "b", at: [1,2,3,0], dwellSince: 625, priorRailSeats: loaded.railSeats });
+  expect(track([{ ...model, passengers: next }], [], 650)[0]?.recentExchanges).toBeUndefined();
 });
