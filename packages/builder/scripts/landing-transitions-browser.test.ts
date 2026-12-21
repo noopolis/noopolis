@@ -13,30 +13,12 @@ const defaultDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const websiteDist = path.resolve(process.env.NOOPOLIS_WEBSITE_DIST ?? defaultDist);
 
 const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".avif": "image/avif",
-  ".webp": "image/webp",
-  ".webm": "video/webm",
-  ".mp4": "video/mp4",
-  ".txt": "text/plain; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+  ".avif": "image/avif", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8",
 };
-
-interface RequestRule {
-  delayMs?: number;
-  fail?: boolean;
-}
-
-interface TestServer {
-  origin: string;
-  setRule(fn: (pathname: string) => RequestRule): void;
-  setHtmlTransform(fn: ((html: string) => string) | null): void;
-  close(): Promise<void>;
-}
+interface RequestRule { delayMs?: number; fail?: boolean; }
+interface TestServer { origin: string; setRule(fn: (pathname: string) => RequestRule): void; setHtmlTransform(fn: ((html: string) => string) | null): void; close(): Promise<void>; }
 
 function serveLandingSite(): Promise<TestServer> {
   if (!existsSync(path.join(websiteDist, "index.html"))) {
@@ -317,7 +299,47 @@ test(
       await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".slide.is-active video")?.paused === false);
 
       assert.deepEqual(errors, [], `Unexpected page errors at ${viewport.width}x${viewport.height}: ${errors.join("; ")}`);
+
+      // Portrait composition guard: keep hero footer compact below the doorway/torso/feet band with 1-row CTAs.
+      const layout = await page.evaluate(() => {
+        const landing = document.querySelector<HTMLElement>(".landing")!.getBoundingClientRect();
+        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+        return {
+          footerTopRatio: footer.top / landing.height,
+          ctaRows: new Set(ctas.map((r) => Math.round(r.top))).size,
+          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      assert.equal(layout.overflowX, false, `Horizontal overflow at ${viewport.width}x${viewport.height}`);
+      if (viewport.width <= 520) {
+        assert.ok(layout.footerTopRatio >= 0.70, `Portrait hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 70%)`);
+        assert.equal(layout.ctaRows, 1, "Portrait CTAs must fit on a single row");
+        assert.ok(layout.minCtaHeight >= 40, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
+      }
       await page.close();
+    }
+
+    // Short phone guards (360x740 and 320x568): hero-footer flows cleanly below .stage with >=40px CTAs and zero overflow.
+    for (const shortVp of [{ width: 360, height: 740 }, { width: 320, height: 568 }]) {
+      const shortPage = await browser.newPage({ viewport: shortVp, reducedMotion: "reduce" });
+      await shortPage.goto(site.origin, { waitUntil: "domcontentloaded" });
+      const shortLayout = await shortPage.evaluate(() => {
+        const stage = document.querySelector<HTMLElement>(".stage")!.getBoundingClientRect();
+        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+        return {
+          stageBottom: stage.bottom,
+          footerTop: footer.top,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+        };
+      });
+      assert.ok(shortLayout.footerTop >= shortLayout.stageBottom - 1, `Short phone hero-footer overlapped stage at ${shortVp.width}x${shortVp.height}`);
+      assert.equal(shortLayout.overflowX, false, `Horizontal overflow at ${shortVp.width}x${shortVp.height}`);
+      assert.ok(shortLayout.minCtaHeight >= 40, `CTA height too small at ${shortVp.width}x${shortVp.height} (${shortLayout.minCtaHeight}px)`);
+      await shortPage.close();
     }
 
     // 7. Full 12-slide carousel loop with shorter (450ms) and longer (2400ms) per-shot dissolve durations.
