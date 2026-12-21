@@ -203,10 +203,35 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     const f = out.feet[s2 < .5 ? 0 : 1];
     f.turn = [(f.turn?.[0] ?? 0) + .18 * tap * Math.max(0, beat(t, 2.4)), f.turn?.[1] ?? 0, f.turn?.[2] ?? 0];
   }
-  // Busy hands: stirring at the stove, forking food to the mouth, typing.
+  // Busy hands: timed cooking stages at the stove, forking food to the mouth, typing.
   if (key === "counter") {
-    const g = out.hands[1], a = t * 2 * Math.PI * .55;
-    g.at = [g.at[0] + .03 * Math.cos(a), g.at[1] + .01 * Math.sin(a * 2), g.at[2] + .03 * Math.sin(a)];
+    const left = out.hands[0], right = out.hands[1];
+    const phase = ((t + s2 * 37) % 48);
+    if (phase < 14) {
+      // Stage 0: steady pan handle with left hand, stir pot steadily with right hand.
+      const a = t * 2 * Math.PI * .55;
+      right.at = [right.at[0] + .028 * Math.cos(a), right.at[1] + .012 * Math.sin(a * 2), right.at[2] + .028 * Math.sin(a)];
+      left.at = [left.at[0] + .006 * Math.sin(a), left.at[1], left.at[2]];
+    } else if (phase < 24) {
+      // Stage 1: prep/season beside the burner — left hand reaches counter side, right hand sprinkles/chops above pot.
+      const k = Math.sin(((phase - 14) / 10) * Math.PI), chop = Math.max(0, Math.sin(t * 2 * Math.PI * 2.1));
+      left.at = [left.at[0] + .02 * k, left.at[1] - .06 * k, left.at[2] - .09 * k];
+      right.at = [right.at[0] - .02 * k, right.at[1] + (.08 + .045 * chop) * k, right.at[2] - .04 * k];
+      out.head[2] -= .14 * k;
+    } else if (phase < 34) {
+      // Stage 2: simmer check and taste — lift spoon toward mouth, pause and nod, then lower back.
+      const k = Math.sin(((phase - 24) / 10) * Math.PI);
+      const taste = chest([.14, .22, .03]);
+      right.at = lerp(right.at, taste, k);
+      left.at = [left.at[0] - .03 * k, left.at[1] - .05 * k, left.at[2] - .04 * k];
+      out.head[0] += .16 * k;
+    } else {
+      // Stage 3: sauté/adjust pan handle and turn food before serving.
+      const k = Math.sin(((phase - 34) / 14) * Math.PI), toss = Math.sin(t * 2 * Math.PI * .9);
+      left.at = [left.at[0] - .025 * toss * k, left.at[1] + .018 * Math.abs(toss) * k, left.at[2] + .015 * k];
+      right.at = [right.at[0] + .035 * Math.cos(t * 2.8) * k, right.at[1] + .03 * Math.abs(toss) * k, right.at[2] + .03 * Math.sin(t * 2.8) * k];
+      out.head[2] += .12 * k;
+    }
   } else if (key === "eat") {
     // Bites with the fork hand.
     const bite = pulse(t, [5, 11], 2.4, s2 + 10), g = out.hands[1], s = 1;

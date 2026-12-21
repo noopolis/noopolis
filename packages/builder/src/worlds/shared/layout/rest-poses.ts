@@ -276,10 +276,10 @@ export function counterPose(r: RestSkeleton, v: number, top = .62, front = .26):
   p.chest = [-.12, 0, 0];
   p.head = [-.38, 0, 0];
   p.feet = [foot(r, 0, -.02 + .04 * k, 0, -.01, undefined, [1, 0, 0]), foot(r, 1, .03 - .04 * k, 0, .01, undefined, [1, 0, 0])];
-  // The left hand on the worktop, the right over the pot with the spoon in it.
-  p.hands = [{ at: abs(r, front + .02, top, -.11), pole: [-.6, -1, -.6], turn: [-.2, 0, .4] },
-    { at: abs(r, front + .08, top + .15, .1), pole: [-.6, -1, .6], turn: [.6, 0, -.2] }];
+  // The left hand steadies the pan handle on the hob, the right holds the wooden spoon inside the pot.
+  p.hands = [{ at: abs(r, front + .01, top + .09, -.05), pole: [-.6, -1, -.6], turn: [-.2, 0, .4] },
+    { at: abs(r, front + .14, top + .14, .08), pole: [-.6, -1, .6], turn: [.6, 0, -.2] }];
   p.props = ["spoon", "pot"];
-  p.place = abs(r, front + .14, top, .1);
+  p.place = abs(r, front + .15, top, .08);
   return p;
 }

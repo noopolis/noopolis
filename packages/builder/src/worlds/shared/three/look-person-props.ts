@@ -103,9 +103,11 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
       m.box(-.1, .01, 0, .1, .012, .02, "#2b2f33");
       break;
     case "pot":
-      m.box(0, 0, 0, .18, .11, .18, "#40464c");
-      m.box(0, .11, 0, .15, .004, .15, "#b5773f");
-      m.box(-.15, .085, 0, .14, .015, .025, "#2b2f33");
+      // A dark saucepan/skillet on the burner with metallic rim, simmering food and handle toward the cook's left hand.
+      m.box(0, 0, 0, .20, .095, .20, "#373d44");
+      m.box(0, .095, 0, .21, .012, .21, "#a9b1b8");
+      m.box(0, .098, 0, .165, .006, .165, "#c67e3b");
+      m.box(-.16, .085, -.05, .15, .016, .026, "#23262a");
       break;
   }
 }
