@@ -311,7 +311,7 @@ describe.skipIf(!driver)("V33 World frame", () => {
     }
   });
 
-  test("Session settings show every option, scroll and work from the dock and from Home, on a narrow phone and desktop", { timeout: 240_000 }, async () => {
+  test("Session settings show every option, scroll and work from the dock and after reopening a saved project, on a narrow phone and desktop", { timeout: 240_000 }, async () => {
     const amsterdam = validateSociety(registryDocument("society/amsterdam"));
     for (const device of [{ width: 320, height: 568, touch: true }, { width: 1440, height: 900, touch: false }]) {
       const at = `${device.width}x${device.height}`;
@@ -324,9 +324,13 @@ describe.skipIf(!driver)("V33 World frame", () => {
         assert.deepEqual(dock, { ...dock, clear: true, tall: true, missed: [] }, `${at}: dock route`);
         await page.keyboard.press("Escape");
         await page.locator(".live-panel").waitFor({ state: "detached" });
-        // Home links straight to the same panel.
+        // Home requires an explicit project choice before settings become available.
         await page.goto(site.origin);
-        await page.getByRole("link", { name: "Session settings", exact: true }).click();
+        await page.locator(".our-picks").waitFor();
+        assert.equal(await page.getByRole("link", { name: /World settings|Session settings/ }).count(), 0);
+        if (device.touch) await page.getByRole("button", { name: "Open saved", exact: true }).click();
+        await page.locator("#saved-project-list .recent-project", { hasText: amsterdam.name }).first().click();
+        await page.getByRole("button", { name: "Edit live session" }).click();
         await page.locator('.live-panel[data-view="settings"] form.live-settings').waitFor({ state: "visible" });
         const home = await panelReach(page);
         assert.deepEqual(home, { ...home, clear: true, tall: true, missed: [] }, `${at}: Home route`);
