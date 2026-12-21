@@ -480,6 +480,9 @@
         "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
         "goal": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
         "instructions": "Coordinate with Tomás and Valeria in the building chat to walk to Día together, pick up milk for Rosa, and ask Nico about flour.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -555,6 +558,9 @@
         "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
         "goal": "Help Alma with the drawing Mara assigned.",
         "instructions": "Help Alma with the drawing Mara assigned.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "shirt",
@@ -604,6 +610,9 @@
         "story": "Lucía and Diego are balancing home lessons for their daughter Alma with shopping for Rosa upstairs.",
         "goal": "Draw the neighbours applauding for your teacher Mara.",
         "instructions": "Draw the neighbours applauding for your teacher Mara.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -637,6 +646,9 @@
         "story": "Rosa lives alone above Mara and Julián and phones Lucía for groceries.",
         "goal": "Call Lucía about milk and check on Mara by phone.",
         "instructions": "Call Lucía about milk and check on Mara by phone.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "shirt",
@@ -686,6 +698,9 @@
         "story": "Inés and Tomás live two floors above Mara and organise the evening applause.",
         "goal": "Agree a signal for the applause with Mara.",
         "instructions": "Agree a signal for the applause with Mara.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -735,6 +750,9 @@
         "story": "Inés and Tomás live two floors above Mara and organise the evening applause.",
         "goal": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
         "instructions": "Coordinate with Lucía in the building chat to walk to Día together and ask Nico when bread arrives.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "shirt",
@@ -810,6 +828,9 @@
         "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
         "goal": "Share school news with Lucía in the queue at Día.",
         "instructions": "Share school news with Lucía in the queue at Día.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -883,6 +904,9 @@
         "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
         "goal": "Keep Bruno company until Valeria returns.",
         "instructions": "Keep Bruno company until Valeria returns.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "shirt",
@@ -932,6 +956,9 @@
         "story": "Valeria and Martín live around the corner with their son Bruno. They know the Vegas from school.",
         "goal": "Make a drawing to show Alma.",
         "instructions": "Make a drawing to show Alma.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "sweater",
@@ -966,6 +993,9 @@
         "story": "Nico lives alone in the next block and works the morning till at Día.",
         "goal": "Tell neighbours what is in stock and keep the queue spaced out.",
         "instructions": "Tell neighbours what is in stock and keep the queue spaced out.",
+        "mind": {
+          "voice": true
+        },
         "clothes": {
           "worn": {
             "top": "shirt",
