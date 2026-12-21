@@ -61,30 +61,26 @@ test("the landing restores the sidebar, scene loop and Our picks, and New simula
   // Mobile saved-projects view marks the sidebar as browsing.
   assert.match(render({ ...ui, start: "saved" }), /<aside id="project-sidebar" class="workspace-sidebar is-browsing"/);
 
-  // V33 creation step 1: full-width, no sidebar, no video, what are you building, three kinds.
-  const choose = render({ ...ui, start: "new" });
-  assert.match(choose, /data-home-mode="create"/);
-  assert.doesNotMatch(choose, /<aside\b/);
-  assert.doesNotMatch(choose, /home-video/);
-  assert.match(choose, /What are you building\?/);
-  for (const kind of ["team", "organization", "society"]) assert.ok(choose.includes('data-action="starter" data-id="' + kind + '"'), kind);
-  assert.match(choose, /<li class="lit" aria-current="step">1 · Choose a world/);
-  // Steps two and three for each kind: the same card, a name to configure, then a review that creates it.
+  // V34 Scene single-screen starter: translucent sidebar + full-bleed backdrop + filmstrip + one Start CTA, no 3-step wizard.
+  const scene = render({ ...ui, start: "new" });
+  assert.match(scene, /data-home-mode="scene"/);
+  assert.match(scene, /<aside id="project-sidebar" class="workspace-sidebar"/);
+  assert.doesNotMatch(scene, /home-video/);
+  assert.doesNotMatch(scene, /What are you building\?/);
+  assert.doesNotMatch(scene, /Review setup/);
+  assert.doesNotMatch(scene, /v34-switcher/);
+  assert.match(scene, /id="blank-project" class="v34-stage-root" data-kind="society"/);
+  assert.match(scene, /v34-start-cta[^>]*><span>Start Amsterdam<\/span>/);
+  assert.match(scene, /data-scene-choice="empty-town"/);
+  // Society, organization and team routes each open directly into the single-screen Scene for that kind.
   for (const kind of ["society", "organization", "team"]) {
-    const configure = render({ ...ui, start: kind });
-    assert.match(configure, new RegExp('id="blank-project" class="v33h-setup" data-kind="' + kind + '" data-step="configure"'));
-    assert.match(configure, /Configure your /);
-    assert.match(configure, /<input name="name"/);
-    assert.match(configure, new RegExp('data-action="starter" data-id="' + kind + '-review"[^>]*>Review setup ›'));
-    const review = render({ ...ui, start: kind + "-review" });
-    assert.match(review, /Review your /);
-    assert.match(review, /Preview · (?:Sample configuration|Empty start)/);
-    assert.match(review, /<li class="lit">1 · Choose a world<\/li><li class="lit">2 · Configure<\/li><li class="lit" aria-current="step">3 · Review/);
-    assert.match(review, /type="submit" class="v33h-cta v33h-primary">(?:Open sample|Create \w+) ›/);
-    assert.doesNotMatch(review, /<input name="name"/);
+    const view = render({ ...ui, start: kind });
+    assert.match(view, new RegExp('id="blank-project" class="v34-stage-root" data-kind="' + kind + '"'));
+    assert.match(view, /class="v34-primary-btn v34-start-cta"/);
+    assert.doesNotMatch(view, /Review setup/);
   }
   // The society starts from our first pick, Amsterdam, as the design does.
-  assert.match(render({ ...ui, start: "society" }), /placeholder="Amsterdam"[\s\S]+63 residents · People, places and services[\s\S]+Amsterdam · Day 1/);
+  assert.match(render({ ...ui, start: "society" }), /Amsterdam[\s\S]+63 residents[\s\S]+Start Amsterdam/);
   // The preset chooser opens on Our picks: each pick with its own line, before the kinds.
   ui.start = "presets";
   ui.starterType = "picks";

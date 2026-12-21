@@ -10,10 +10,10 @@ import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
-import { Back, setupOf } from "./home-parts.tsx";
+import { Back } from "./home-parts.tsx";
 import type { CreateProject } from "./NewSimulation.tsx";
 import { OpenFolder } from "./OpenFolder.tsx";
-import { ProjectSetup } from "./ProjectSetup.tsx";
+import { SceneStart } from "./SceneStart.tsx";
 
 export type { CreateProject };
 
@@ -104,8 +104,9 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: StarterT
 export interface StartProjectProps { data: LibraryWorkspace; ui: ViewState; onCreate: CreateProject }
 
 export function StartProject({ data, ui, onCreate }: StartProjectProps): React.JSX.Element {
-  const setup = setupOf(ui.start);
-  if (setup) return <ProjectSetup data={data} kind={setup.kind} step={setup.step} onCreate={onCreate} />;
+  if (ui.start !== "presets" && ui.start !== "folder") {
+    return <SceneStart data={data} ui={ui} onCreate={onCreate} />;
+  }
   const openingFolder = ui.start === "folder";
   const starterType = isStarterTab(ui.starterType) ? ui.starterType : "picks";
   return (

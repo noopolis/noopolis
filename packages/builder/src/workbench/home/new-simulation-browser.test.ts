@@ -19,20 +19,16 @@ async function activeSociety(page: import("playwright-core").Page): Promise<Soci
   }, STORAGE);
 }
 
-// Home, New simulation, a kind, then the world button that opens where it starts.
-async function openNewSim(page: import("playwright-core").Page, kind = "Society"): Promise<void> {
+// Home, New simulation opens the single-screen V34 Scene stage directly.
+async function openNewSim(page: import("playwright-core").Page): Promise<void> {
   await page.goto(offlineUrl);
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.getByRole("button", { name: new RegExp("^" + kind + " ") }).click();
-  await page.locator('#blank-project[data-step="configure"]').waitFor();
-  await page.locator('[aria-controls="v33h-world"]').click();
-  await page.locator("#v33h-world .ui-cover-picker").waitFor();
+  await page.locator("#blank-project.v34-stage-root").waitFor();
 }
 
-// Review setup, then the review's create button.
+// Launch the selected Scene with its single Start button.
 async function create(page: import("playwright-core").Page): Promise<void> {
-  await page.getByRole("button", { name: "Review setup ›" }).click();
-  await page.locator('#blank-project[data-step="review"] .v33h-primary').click();
+  await page.locator(".v34-start-cta").click();
 }
 
 test("New simulation removes Hierarchy, World Summit, and Office building and still creates an empty organization", opts, async (t) => {
@@ -48,16 +44,12 @@ test("New simulation removes Hierarchy, World Summit, and Office building and st
     assert.equal(await page.getByRole("radio", { name: kept, exact: true }).count(), 1, kept + " must remain");
   }
 
-  // Amsterdam under Real cities defaults to its standard preseeded population.
-  await page.getByRole("group", { name: "Real cities" }).getByRole("radio", { name: "Amsterdam", exact: true }).click();
-  const checkedStart = page.locator('.new-simulation-start [role="radio"][aria-checked="true"]');
-  assert.match((await checkedStart.textContent()) ?? "", /Amsterdam · \d+ people/);
+  // Amsterdam starts preseeded with residents by default.
+  assert.match((await page.locator("[data-scene-facts]").textContent()) ?? "", /63 residents/);
 
-  // The Organization toggle still creates an empty organization standing in its office.
-  await page.getByRole("group", { name: "What you are building" }).getByRole("button", { name: "Organization", exact: true }).click();
-  await page.locator('#blank-project[data-kind="organization"]').waitFor();
-  await page.locator('[aria-controls="v33h-world"]').click();
+  // Empty organization is directly selectable in the filmstrip and creates an office standing in town.
   await page.getByRole("radio", { name: "Empty organization", exact: true }).click();
+  await page.locator('#blank-project[data-kind="organization"]').waitFor();
   await create(page);
   await page.waitForURL(/[?&]project=/);
   await page.locator(".map-panel").first().waitFor();
@@ -72,7 +64,7 @@ test("a real city starts preseeded with mechanical residents, no forced gate, an
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: "reduce", offline: true });
   await openNewSim(page);
 
-  await page.getByRole("group", { name: "Real cities" }).getByRole("radio", { name: "Amsterdam NDSM Wharf", exact: true }).click();
+  await page.getByRole("radio", { name: "Amsterdam NDSM Wharf", exact: true }).click();
   await create(page);
   await page.waitForURL(/[?&]project=/);
 

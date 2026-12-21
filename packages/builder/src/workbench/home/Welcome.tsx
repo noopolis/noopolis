@@ -5,7 +5,7 @@ import * as React from "react";
 import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { coverUrl, type ViewState } from "../shared/index.ts";
-import { Back, HomeCard, KindArt, setupKinds, setupOf, Steps } from "./home-parts.tsx";
+import { setupOf } from "./home-parts.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 // One way to start: opens step 1 of the V33 new simulation flow (choose a world, configure, review).
@@ -104,28 +104,16 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
   );
 }
 
-// Step 1 of a new simulation: Team, Organization or Society.
-function ChooseKind(): React.JSX.Element {
-  return (
-    <>
-      <Back to="welcome" />
-      <Steps at={0} />
-      <h1 id="starter-title" className="v33h-title" tabIndex={-1}>What are you building?</h1>
-      <div className="v33h-cards v33h-kinds">
-        {setupKinds.map((kind) => (
-          <HomeCard key={kind.id} data-action="starter" data-id={kind.id} art={<KindArt kind={kind.id} />} title={kind.name} line={kind.line} />
-        ))}
-      </div>
-    </>
-  );
-}
+/** Whether the Projects page shows the single-screen V34 Scene starter (replaces the 3-step wizard). */
+export const isSceneStart = (ui: Pick<ViewState, "start">): boolean =>
+  ui.start === "new" || isProjectKind(ui.start) || !!setupOf(ui.start);
 
-/** Whether the Projects page shows a chooser from the workbench chunk: a setup step, the presets or the folder panel. */
+/** Whether the Projects page shows a chooser from the workbench chunk: the Scene starter, presets or folder panel. */
 export const choosingStart = (ui: Pick<ViewState, "start">): boolean =>
-  isProjectKind(ui.start) || !!setupOf(ui.start) || ui.start === "presets" || ui.start === "folder";
+  isSceneStart(ui) || ui.start === "presets" || ui.start === "folder";
 
-/** Whether the Projects page is in the V33 creation flow (step 1 kind picker, configure, review, presets or folder). */
-export const isCreating = (ui: Pick<ViewState, "start">): boolean => ui.start === "new" || choosingStart(ui);
+/** Whether the Projects page is in a creation flow (Scene starter, presets or folder). */
+export const isCreating = (ui: Pick<ViewState, "start">): boolean => choosingStart(ui);
 
 export interface WelcomeProps {
   data: LibraryWorkspace;
@@ -136,12 +124,20 @@ export interface WelcomeProps {
 }
 
 export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JSX.Element {
+  if (isSceneStart(ui)) {
+    return (
+      <section className="viewport welcome-canvas v34-scene-canvas" aria-label="New simulation">
+        <div id="starter-content" className="v34-scene-host" data-view="scene">
+          {starter?.({ data, ui, onCreate })}
+        </div>
+      </section>
+    );
+  }
   if (isCreating(ui)) {
-    const view = choosingStart(ui) ? "setup" : "new";
     return (
       <section className="viewport welcome-canvas v33h-page" aria-label="Welcome canvas">
-        <div id="starter-content" className="v33h-article" data-view={view}>
-          {view === "setup" ? starter?.({ data, ui, onCreate }) : <ChooseKind />}
+        <div id="starter-content" className="v33h-article" data-view="setup">
+          {starter?.({ data, ui, onCreate })}
         </div>
       </section>
     );

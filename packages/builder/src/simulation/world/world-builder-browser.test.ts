@@ -36,14 +36,13 @@ test("the offline world builder places homes, residents and transit, then reopen
     await drawer.waitFor();
   };
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  // V33 setup: New simulation, a society, its name and world, then Review setup and Create simulation.
+  // V34 Scene setup: New simulation, pick Metropolis from filmstrip, rename via Options, then Start directly.
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
-  await page.getByRole("button", { name: /^Society / }).click();
-  await page.getByRole("textbox", { name: /^Simulation name/ }).fill("Union Square");
-  await page.locator('[aria-controls="v33h-world"]').click();
+  await page.locator('#blank-project.v34-stage-root').waitFor();
   await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
-  await page.getByRole("button", { name: "Review setup ›" }).click();
-  await page.locator('#blank-project[data-step="review"]').getByRole("button", { name: /^Create simulation/ }).click();
+  await page.getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator('#v34-options-popover input[name="name"]').fill("Union Square");
+  await page.locator('#v34-options-popover [data-start-scene-popover]').click();
   await page.waitForURL(/[?&]project=/);
   // V33's Metropolis starts with its residents in their homes: the builder adds 2 houses and 6 residents to them.
   const created = must(await stored(), "the created society");
