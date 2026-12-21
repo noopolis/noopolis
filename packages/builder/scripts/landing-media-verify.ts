@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import { cameraPath, easedTravel, type LandingShot } from "./landing-shots.ts";
+import { verifiedStationTrainCoverage, worldMeters } from "./landing-train-dwell.ts";
 import type { TrafficFrame, TrafficSample } from "./landing-traffic-capture.ts";
 
 const exec = promisify(execFile);
@@ -25,12 +26,9 @@ export const MIN_ROAD_VEHICLE_COVERAGE = 0.008;
 // Moving aerial intersection shots sit ~3x further back (~1/9th pixel area) than street-level locked cameras.
 export const MIN_AERIAL_TRAM_COVERAGE = 0.001;
 export const MIN_AERIAL_ROAD_VEHICLE_COVERAGE = 0.0008;
-export const MIN_MOVING_WORLD_METERS = 4;
-export const MIN_SILHOUETTE_WORLD_METERS = 1;
-export const MAX_TRAIN_DWELL_WORLD_STEP = 0.05;
-export const MAX_TRAIN_DWELL_WORLD_DRIFT = 0.15;
-export const MIN_TRAIN_APPROACH_METERS = 5;
-export const MIN_TRAIN_DEPARTURE_METERS = 1;
+// World thresholds in metres (converted from CITY_UNIT = 2.4 m in landing-train-dwell.ts).
+export const MIN_MOVING_WORLD_METERS = 9.6;
+export const MIN_SILHOUETTE_WORLD_METERS = 2.4;
 
 export type CheckFn = (ok: boolean, source: string, reason: string) => void;
 
@@ -208,72 +206,6 @@ function percentile95(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0;
 }
 
-function worldTravel(a: readonly number[], b: readonly number[]): number {
-  return Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[2] ?? 0) - (a[2] ?? 0));
-}
-
-interface TrainDwellSample {
-  readonly frame: number;
-  readonly at: readonly number[];
-  readonly stopped: boolean;
-}
-
-/**
- * Verifies a single train identity arrived in view, held a sustained world-stable stopped dwell
- * (>= minDwellFrames), departed in view, and achieved measured stoppage coverage during that dwell.
- * Works identically on locked and moving cameras because dwell stability and travel use world coordinates.
- */
-function verifiedStationTrainCoverage(
-  samples: readonly TrainDwellSample[],
-  visibleStoppedByFrame: ReadonlyMap<number, number>,
-  minDwellFrames: number,
-  boundaryStart: number,
-  boundaryEnd: number,
-): number {
-  if (samples.length < minDwellFrames + 2 || boundaryStart > 0.002 || boundaryEnd > 0.002) return 0;
-
-  let bestStart = -1;
-  let bestEnd = -1;
-  let runStart = -1;
-  for (let i = 0; i < samples.length; i++) {
-    const cur = samples[i]!;
-    if (!cur.stopped) {
-      runStart = -1;
-      continue;
-    }
-    if (runStart < 0) {
-      runStart = i;
-    } else {
-      const prev = samples[i - 1]!;
-      const anchor = samples[runStart]!;
-      const consecutive = cur.frame === prev.frame + 1;
-      const stable = worldTravel(prev.at, cur.at) <= MAX_TRAIN_DWELL_WORLD_STEP &&
-        worldTravel(anchor.at, cur.at) <= MAX_TRAIN_DWELL_WORLD_DRIFT;
-      if (!consecutive || !stable) runStart = i;
-    }
-    if (i - runStart + 1 > bestEnd - bestStart + 1) {
-      bestStart = runStart;
-      bestEnd = i;
-    }
-  }
-
-  if (bestStart < 0 || bestEnd - bestStart + 1 < minDwellFrames) return 0;
-  const first = samples[0]!;
-  const last = samples.at(-1)!;
-  const dwellStart = samples[bestStart]!;
-  const dwellEnd = samples[bestEnd]!;
-  if (bestStart === 0 || bestEnd === samples.length - 1 || last.stopped) return 0;
-  if (worldTravel(first.at, dwellStart.at) < MIN_TRAIN_APPROACH_METERS) return 0;
-  if (worldTravel(dwellEnd.at, last.at) < MIN_TRAIN_DEPARTURE_METERS) return 0;
-
-  let maxCoverage = 0;
-  for (let i = bestStart; i <= bestEnd; i++) {
-    const ratio = visibleStoppedByFrame.get(samples[i]!.frame) ?? 0;
-    if (ratio > maxCoverage) maxCoverage = ratio;
-  }
-  return maxCoverage;
-}
-
 export function analyzeTrafficTrace(
   frames: readonly TrafficFrame[],
   shot: LandingShot,
@@ -308,54 +240,25 @@ export function analyzeTrafficTrace(
     shot.id,
     `moving 95th percentile is ${pace.map((n) => n.toFixed(1)).join("/")} px/frame (walk/vehicle)`,
   );
-  // Locked shots measure screen travel; moving-camera shots use world displacement so camera pan cannot fake motion.
+  // Locked shots measure screen travel; moving-camera shots use world metres so camera pan cannot fake motion.
   const moving = [...tracks.values()].filter((track) => shot.lockedCamera
     ? Math.hypot(track.end.x - track.start.x, track.end.y - track.start.y) >= 60
-    : worldTravel(track.start.at, track.end.at) >= MIN_MOVING_WORLD_METERS);
+    : worldMeters(track.start.at, track.end.at) >= MIN_MOVING_WORLD_METERS);
   const walkers = moving.filter((track) => track.start.mode === "walk").length;
   const vehicles = moving.filter((track) => ["drive", "van", "taxi", "bus", "tram"].includes(track.start.mode)).length;
-  const boundaryCoverage = (frame: TrafficFrame | undefined, id: string) =>
-    frame?.visible?.find((sample) => sample.id === id)?.ratio ?? (frame?.items.some((item) => item.id === id) ? Infinity : 0);
-  const trainSamples = new Map<string, TrainDwellSample[]>();
-  const trainStoppedVisible = new Map<string, Map<number, number>>();
   const visible = new Map<string, number>();
   for (const frame of frames) {
-    for (const item of frame.items) {
-      if (item.mode !== "train") continue;
-      let list = trainSamples.get(item.id);
-      if (!list) {
-        list = [];
-        trainSamples.set(item.id, list);
-      }
-      list.push({ frame: frame.frame, at: item.at, stopped: item.stopped });
-    }
     for (const sample of frame.visible ?? []) {
       if (!shot.expectTrainStation || sample.stopped) visible.set(sample.id, Math.max(sample.ratio, visible.get(sample.id) ?? 0));
-      if (sample.stopped) {
-        let byFrame = trainStoppedVisible.get(sample.id);
-        if (!byFrame) {
-          byFrame = new Map();
-          trainStoppedVisible.set(sample.id, byFrame);
-        }
-        byFrame.set(frame.frame, Math.max(sample.ratio, byFrame.get(frame.frame) ?? 0));
-      }
     }
   }
-  const trainCoverage = Math.max(
-    0,
-    ...[...trainSamples.entries()].map(([id, samples]) =>
-      verifiedStationTrainCoverage(
-        samples,
-        trainStoppedVisible.get(id) ?? new Map<number, number>(),
-        shot.fps,
-        boundaryCoverage(frames[0], id),
-        boundaryCoverage(frames.at(-1), id),
-      )),
-  );
+  const trainCoverage = shot.expectTrainStation
+    ? verifiedStationTrainCoverage(frames, { lockedCamera: Boolean(shot.lockedCamera), minDwellFrames: shot.fps })
+    : 0;
   // Wider aerial coverage thresholds apply only to an explicit moving intersection shot, never to street-level cameras.
   const widerIntersection = !shot.lockedCamera && shot.shotType === "intersection";
   const silhouetteTracks = widerIntersection
-    ? [...tracks.values()].filter((track) => worldTravel(track.start.at, track.end.at) >= MIN_SILHOUETTE_WORLD_METERS)
+    ? [...tracks.values()].filter((track) => worldMeters(track.start.at, track.end.at) >= MIN_SILHOUETTE_WORLD_METERS)
     : moving;
   const coverage = (modes: readonly string[]) => Math.max(0,
     ...silhouetteTracks.filter((track) => modes.includes(track.start.mode)).map((track) => visible.get(track.id) ?? 0));
