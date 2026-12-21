@@ -124,10 +124,11 @@ export class SceneMaterials {
   // inside then takes the even indoor light.
   roomWith(layers: readonly LayerDraw[]): void {
     const inside = layers.find((layer) => layer.indoor)?.vertices;
+    const ancient = this.light.ancientMaterial.value > 0.5;
     let room: RoomLight | null = null;
     if (inside) {
       room = this.rooms.get(inside) ?? null;
-      if (!this.rooms.has(inside)) this.rooms.set(inside, room = roomLightOf(inside));
+      if (!this.rooms.has(inside)) this.rooms.set(inside, room = roomLightOf(inside, ancient));
     }
     this.light.roomCount.value = room?.count ?? 0;
     if (room) this.light.roomLights.value.set(room.lights);

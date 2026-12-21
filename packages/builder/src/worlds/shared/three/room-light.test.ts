@@ -34,6 +34,17 @@ test("a room without glazing keeps the even indoor light", () => {
   assert.equal(room(false), null);
 });
 
+test("an ancient unglazed room with period oil lamps extracts localized oil-lamp pools", () => {
+  const m = cityMesh();
+  for (const x of [-1.5, 1.5]) m.box(x, 1.2, 0, .06, .11, .06, illuminated("#f4b759"));
+  m.deriveVertices(Infinity);
+  const verts = new Float32Array(m.vertices);
+  assert.equal(roomLightOf(verts, false), null);
+  const light = roomLightOf(verts, true);
+  assert.ok(light && light.count === 2, "ancient oil-lamp room extracts 2 localized lamps");
+  assert.ok(light.lights[3]! > 1.5 && light.lights[7]! > 1.5, "oil lamps use oil-only marker > 1.5");
+});
+
 test("the room light is one capped loop in the scene shader, and glazing never glows as a lamp at night", () => {
   assert.match(roomLightChunk, /for\(int i=0;i<32;i\+\+\)/);
   assert.ok(sceneFragmentShader.includes("step(lampFlag,2.5)"), "glazing (lamp flag 3) is kept out of the night glow");

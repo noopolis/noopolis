@@ -19,4 +19,12 @@ export const houseFinishes = {
   "#d59664":"terracotta", "#704d32":"terracotta", "#e9ad74":"terracotta", "#755e59":"colouredMarble",
   "#e4b45c":"plaster", "#773326":"plaster", "#362829":"tesserae", "#ad753a":"bronze",
   "#c6784b":"latericium", "#96634e":"latericium", "#746756":"greyTuff", "#958376":"basalt", "#a3988a":"basalt",
+  "#8d806f":"incertum", "#9e907a":"greyTuff", "#8a7d69":"greyTuff", "#7b6f5d":"greyTuff",
+  "#9f4230":"plaster", "#8c392a":"plaster", "#b06a52":"cocciopesto", "#b98752":"plaster", "#b59d82":"plaster",
+  "#dfd3ba":"plaster", "#d8c6a6":"plaster", "#e2c496":"plaster", "#d9c29e":"plaster",
+  "#9a3a27":"plaster", "#cca05c":"plaster", "#dfd0b4":"plaster", "#b44a32":"plaster", "#453b34":"plaster",
+  "#453831":"plaster", "#e4d6bc":"plaster", "#d8b272":"plaster", "#c88d6e":"plaster", "#d4b992":"plaster",
+  "#e2d4ba":"plaster", "#964133":"plaster", "#574b42":"plaster", "#cfc0a4":"plaster", "#c9b898":"plaster",
+  "#d7c8ae":"plaster", "#d5c5a6":"plaster", "#5c4f44":"plaster", "#a8563c":"plaster", "#5e3623":"timber",
+  "#b56b3d":"terracotta", "#f4b759":"bronze",
 } as const satisfies AncientPalette;

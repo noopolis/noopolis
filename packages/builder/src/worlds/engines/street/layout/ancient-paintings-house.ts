@@ -64,7 +64,7 @@ function paintHouseWall(
     const h = b.maxY - b.minY;
     if (b.span < 0.45) continue;
     if (b.minY >= 1.06 && b.maxY <= 2.82 && h >= 1.65 && h <= 1.76) framed.push(f);
-    else if (b.minY <= 0.25 && b.maxY >= 2.2) plain.push(f);
+    else if (b.minY <= 1.0 && b.maxY >= 2.2) plain.push(f);
   }
   const targets = framed.length ? framed : plain;
   if (!targets.length) return [];
@@ -84,8 +84,9 @@ function paintHouseWall(
     const inLoc = [aLoc[0]! + nLoc[0], y0, aLoc[2]! + nLoc[1]];
     const aW = toWorld(aLoc), bW = toWorld(bLoc), tW = toWorld(topLoc), inW = toWorld(inLoc);
     const wnx = inW[0] - aW[0], wnz = inW[2] - aW[2], wnLen = Math.hypot(wnx, wnz) || 1;
+    const faceShade = typeof f.shade === "number" ? f.shade : 0.94;
     const surf = makeWallSurface(
-      binding.surfaceId, [aW[0], aW[2]], [bW[0], bW[2]], [wnx / wnLen, wnz / wnLen], aW[1], tW[1], false, 0.94,
+      binding.surfaceId, [aW[0], aW[2]], [bW[0], bW[2]], [wnx / wnLen, wnz / wnLen], aW[1], tW[1], false, faceShade,
     );
     if (!surf) return;
 
@@ -102,7 +103,7 @@ function paintHouseWall(
       graffito: false,
       tiling: !isHeroArt,
       fadeDist: 1.8,
-      shade: 0.94,
+      shade: faceShade,
       buildingIndex,
       tier,
       address: binding.address,
@@ -178,6 +179,7 @@ function paintHouseFloor(
     const uv0: Point2 = [(p0[0] ?? 0) / FLOOR_TILE_M, (p0[2] ?? 0) / FLOOR_TILE_M];
     const uv1: Point2 = [(p1[0] ?? 0) / FLOOR_TILE_M, (p1[2] ?? 0) / FLOOR_TILE_M];
     const uv2: Point2 = [(p2[0] ?? 0) / FLOOR_TILE_M, (p2[2] ?? 0) / FLOOR_TILE_M];
+    const floorShade = typeof f.shade === "number" ? f.shade : 0.96;
     out.push({
       corners: [w0, w1, w2, w2],
       normal: [0, 1, 0],
@@ -189,7 +191,7 @@ function paintHouseFloor(
       graffito: false,
       tiling: true,
       fadeDist: 1.8,
-      shade: 0.96,
+      shade: floorShade,
       buildingIndex,
       tier,
       address: binding.address,

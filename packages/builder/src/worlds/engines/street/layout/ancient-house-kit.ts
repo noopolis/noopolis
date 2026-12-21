@@ -1,6 +1,8 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
 import { citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2 } from "../../../shared/layout/index.ts";
-import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
+import { computeHouseDaylight, drawHouseOilLamps } from "./ancient-house-lighting.ts";
+import { drawThickWalls } from "./ancient-house-walls.ts";
+import { courtOpening, rectangle, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bridgeRoofHoles, drawHouseRoof, drawHouseRoofDetail, type RoofCourt } from "./ancient-house-roof.ts";
 import { houseColumn } from "./pompeii-house-column.ts";
 import type { AncientOrder } from "./ancient-orders.ts";
@@ -32,79 +34,9 @@ export interface HouseFinish {
 const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
 const wallPoint = ([x, z]: Point2, y: number): Point3 => [x, y, z];
 
-function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material): void {
+function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material, shade = 1): void {
   const poly = rings.length > 2 ? bridgeRoofHoles(rings[0]!, rings.slice(1)) : keyhole(rings);
-  for (const tri of earClip(poly)) m.face(tri.map((p) => wallPoint(p, y)), paint);
-}
-
-function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: number, openings: HouseDoor[],
-  finish: HouseFinish, exterior: boolean, trimOnly = false): void {
-  const ornate = !exterior && finish.rich;
-  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, finish.wallCap) : top;
-  ring.forEach(([x, z], i) => {
-    const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
-    if (len < .005) return;
-    const c = (u - x) / len, s = (v - z) / len;
-    const p = (t: number, y: number, d = 0): Point3 => [x + t * c - d * s, y, z + t * s + d * c];
-    const key = trimOnly ? id : id + "/wall/" + i;
-    m.tag(key);
-    const paint = finish.materials?.[key] ?? finish.plaster ?? "#e5c290";
-    const band = (a: number, b: number, y: number, h: number, color: Material, d = 0): void => {
-      const hi = Math.min(h, wallTop);
-      if (hi > y && b > a) m.face([p(a, y, d), p(b, y, d), p(b, hi, d), p(a, hi, d)], color, .91 + .08 * s);
-    };
-    const solid = (a: number, b: number): void => {
-      if (b - a < .001) return;
-      if (trimOnly) {
-        band(a, b, base + .84, base + .89, "#e8d2ac", -.006);
-        band(a, b, wallTop - .25, wallTop, wood, -.018);
-      } else if (exterior) {
-        if (!base) band(a, b, base - 6.5, base + .05, "#a19581");
-        band(a, b, base + (base ? 0 : .05), base + .89, "#ad5136");
-        band(a, b, base + .89, wallTop, paint);
-      } else if (ornate && !finish.materials?.[key]) {
-        band(a, b, base, base + .15, dark);
-        band(a, b, base + .15, base + .85, "#632b21");
-        band(a, b, base + .85, base + .91, ivory);
-        band(a, b, base + .91, base + 2.99, red);
-        band(a, b, base + 2.99, wallTop, paint);
-        if (wallTop > base + 3.22) band(a, b, base + 3.1, base + 3.21, wood, .008);
-        const bays = Math.max(1, Math.round((b - a) / 1.52));
-        for (let j = 0; j < bays && b - a > .64; j++) {
-          const left = a + (b - a) * j / bays + .12, right = a + (b - a) * (j + 1) / bays - .12;
-          band(left, right, base + 1.04, base + 2.84, "#e4b45c", .007);
-          band(left + .033, right - .033, base + 1.08, base + 2.8, j % 2 ? "#c47437" : "#973322", .013);
-          band(left - .1, left - .056, base + .91, base + 2.99, dark, .009);
-        }
-      } else if (!exterior && finish.interiorDado && !finish.materials?.[key] && wallTop > base + 0.96) {
-        band(a, b, base, base + .12, dark);
-        band(a, b, base + .12, base + .92, red);
-        band(a, b, base + .92, base + .96, "#e8d2ac");
-        band(a, b, base + .96, wallTop, paint);
-      } else band(a, b, base, wallTop, paint);
-    };
-    const cuts: [number, number][] = [];
-    for (const [, , px, pz, w] of openings) {
-      const t = (px - x) * c + (pz - z) * s, d = (pz - z) * c - (px - x) * s;
-      if (Math.abs(d) > w / 2 + .18) continue;
-      const half = Math.sqrt((w / 2 + .18) ** 2 - d * d);
-      const a = Math.max(0, t - half), b = Math.min(len, t + half);
-      if (a < b) cuts.push([a, b]);
-    }
-    let from = 0;
-    for (const [a, b] of cuts.sort((l, r) => l[0] - r[0])) {
-      if (b <= from) continue;
-      solid(from, a);
-      if (!trimOnly) {
-        const lintel = base + (exterior ? 2.72 : (finish.lintel ?? 2.56));
-        if (exterior && !base) band(Math.max(a, from), b, -6.5, 0, "#a19581");
-        band(Math.max(a, from), b, lintel, wallTop, paint);
-        if (!exterior && lintel + .14 <= wallTop) band(Math.max(a, from), b, lintel, lintel + .14, wood, .012);
-      }
-      from = b;
-    }
-    solid(from, len);
-  });
+  for (const tri of earClip(poly)) m.face(tri.map((p) => wallPoint(p, y)), paint, shade);
 }
 
 function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, tetrastyle: boolean, order: AncientOrder, wallCap?: number): void {
@@ -306,6 +238,19 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
   const impluvia = new Map<string, Rect>();
   for (const c of courts) if (c.kind === "atrium") impluvia.set(c.r.id, c.opening);
 
+  const courtRects: Record<string, Rect> = {};
+  for (const c of courts) courtRects[c.r.id] = c.opening;
+  const daylight = computeHouseDaylight(plan, courtRects);
+  const plainOnly = plan.id === "r7-i12-p18" || plan.id === "r7-i12-p20";
+  const hasEntryPiers = plan.id === "r6-i8-p5" || plan.id === "r6-i12-p2" || plan.id === "r1-i6-p15"
+    || plan.id === "r7-i12-p18" || plan.id === "r7-i12-p20" || plan.id === "r7-i5-p17"
+    || plan.id === "r7-i2-p33" || plan.id === "r1-i8-p9" || plan.id === "r7-i1-p36";
+  const plaster = finish.plaster ?? "#e5c290";
+  const extWallOpts = (base: number, top: number, trimOnly = false) => ({
+    base, top, wallCap: finish.wallCap, lintel: finish.lintel, exterior: true, trimOnly,
+    plaster, materials: finish.materials, plan, hasEntryPiers, plainOnly,
+  });
+
   const external = plan.doors.filter((d) => ["street", "balcony", "landing", "privy"].includes(d[0]));
   const roofCourts: RoofCourt[] = courts.map(({ r, opening, kind, outerRing }) => ({ id: r.id, opening, kind, outerRing }));
   if (!detail) {
@@ -329,14 +274,14 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
         m.face([[l, .02, b], [r2, .02, b], [r2, .02, a], [l, .02, a]], finish.pavedCourts?.has(r.id) ? "#958376" : "#65733e", 0.94);
       }
     }
-    walls(m, plan.plot, plan.id, 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true);
-    if (finish.storey) walls(m, plan.plot, plan.id + "/upper", finish.storey, h + .38, external.filter((d) => d[0] === "balcony" || d[0] === "landing"), finish, true);
+    drawThickWalls(m, plan.plot, plan.id, external.filter((d) => d[0] === "street" || d[0] === "privy"), extWallOpts(0, finish.storey ?? h + .38));
+    if (finish.storey) drawThickWalls(m, plan.plot, plan.id + "/upper", external.filter((d) => d[0] === "balcony" || d[0] === "landing"), extWallOpts(finish.storey, h + .38));
     drawHouseRoof(m, plan.id, plan.plot, h, roofCourts);
   } else {
     if (finish.wallCap === undefined) {
       drawHouseRoofDetail(m, plan.id, plan.plot, h, roofCourts);
-      walls(m, plan.plot, plan.id + "/trim", 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true, true);
-      if (finish.storey) walls(m, plan.plot, plan.id + "/upper-trim", finish.storey, h + .38, external.filter((d) => d[0] === "balcony" || d[0] === "landing"), finish, true, true);
+      drawThickWalls(m, plan.plot, plan.id + "/trim", external.filter((d) => d[0] === "street" || d[0] === "privy"), extWallOpts(0, finish.storey ?? h + .38, true));
+      if (finish.storey) drawThickWalls(m, plan.plot, plan.id + "/upper-trim", external.filter((d) => d[0] === "balcony" || d[0] === "landing"), extWallOpts(finish.storey, h + .38, true));
     }
     for (const [, id, x, z, w] of external) {
       const room = plan.rooms.find((r) => r.id === id);
@@ -362,15 +307,20 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       const cutHole = impluvia.get(room.id);
       const holes = [...(room.holes ?? []), ...(cutHole ? [rectangle(cutHole)] : [])];
       m.tag(key + "/floor");
-      paving(m, [room.ring, ...holes], y + .012, finish.materials?.[key + "/floor"] ?? (room.use === "garden" ? "#6c7846" : finish.storey ? "#b58670" : "#af866c"));
+      paving(m, [room.ring, ...holes], y + .012, finish.materials?.[key + "/floor"] ?? (room.use === "garden" ? "#6c7846" : finish.storey ? "#b58670" : "#af866c"), daylight.floorShade(room.id));
       const stairs = room.use === "stairs" && finish.storey;
+      const roomWallOpts = (baseY: number, topY: number) => ({
+        base: baseY, top: topY, wallCap: finish.wallCap, lintel: finish.lintel, exterior: false,
+        rich: finish.rich, interiorDado: finish.interiorDado, plaster, materials: finish.materials,
+        room, plan, daylight, plainOnly,
+      });
       // A nested garden inside a peristyle stays open to the surrounding colonnade (low stylobate only).
       if (nestedInPeristyle.has(room.id)) {
-        walls(m, room.ring, key, y, y + .16, doors, finish, false);
+        drawThickWalls(m, room.ring, key, doors, roomWallOpts(y, y + .16));
       } else {
         const roomTop = room.upper ? h : (finish.storey ?? (room.unroofed ? Math.min(h, 3.2) : h));
-        walls(m, room.ring, key, y, roomTop, stairs ? doors.filter((d) => d[0] !== "landing") : doors, finish, false);
-        if (stairs) walls(m, room.ring, key + "/upper", stairs, h, doors.filter((d) => d[0] === "landing"), finish, false);
+        drawThickWalls(m, room.ring, key, stairs ? doors.filter((d) => d[0] !== "landing") : doors, roomWallOpts(y, roomTop));
+        if (stairs) drawThickWalls(m, room.ring, key + "/upper", doors.filter((d) => d[0] === "landing"), roomWallOpts(stairs, h));
       }
       m.tag(key + "/fittings");
     }
@@ -378,5 +328,6 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       if (!finish.customRoom?.(m, room, detail)) furnishings(m, room, detail);
     }
   }
+  if (detail) drawHouseOilLamps(m, plan, courtRects, finish.storey, finish.wallCap);
   return m;
 }

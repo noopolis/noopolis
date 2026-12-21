@@ -46,7 +46,7 @@ function thin(points: Cell[], most: number, apart = 0): Cell[] {
   return kept;
 }
 
-export function roomLightOf(vertices: Float32Array): RoomLight | null {
+export function roomLightOf(vertices: Float32Array, ancient = false): RoomLight | null {
   const lamps = new Map<string, Cell>(), windows = new Map<string, Cell>();
   const at = (i: number, axis: number): number => vertices[i + axis]!;
   const edge = (i: number, j: number): number => Math.hypot(at(i, 0) - at(j, 0), at(i, 1) - at(j, 1), at(i, 2) - at(j, 2));
@@ -58,7 +58,14 @@ export function roomLightOf(vertices: Float32Array): RoomLight | null {
       z = (at(i, 2) + at(i + 6, 2) + at(i + 12, 2)) / 3;
     gather(lamp ? lamps : windows, lamp ? LAMP_CELL : WINDOW_CELL, x, y, z);
   }
-  if (!windows.size) return null;
+  if (!windows.size) {
+    if (!ancient || !lamps.size) return null;
+    const oils = thin(centres(lamps), ROOM_LIGHTS, SHADE);
+    const lights = new Float32Array(ROOM_LIGHTS * 4);
+    let count = 0;
+    for (const { x, y, z } of oils) lights.set([x, y, z, 2], count++ * 4);
+    return { lights, count };
+  }
   const glass = thin(centres(windows), MAX_WINDOWS), shades = thin(centres(lamps), ROOM_LIGHTS - glass.length, SHADE);
   const lights = new Float32Array(ROOM_LIGHTS * 4);
   let count = 0;

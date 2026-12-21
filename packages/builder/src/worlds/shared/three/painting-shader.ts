@@ -111,6 +111,10 @@ void main(){
   if(indoor && !room && nightGlow>0.) lit*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
   if(!room && nightGlow>0.){
     lit+=albedo*(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
+    if(roomCount>0 && roomLights[0].w>1.5 && layer>=-0.5 && length(vPoint-roomLights[0].xyz)<14.){
+      vec3 nightAmb=vec3(.095,.09,.11)*(.55+.25*clamp(N.y,0.,1.));
+      lit=mix(lit,albedo*(nightAmb+oilLampPool(vPoint,N)),clamp(nightGlow,0.,1.));
+    }
   }
   fragColor=vec4(skyTint(lit),sampleCol.a*opacity);
 }`;
