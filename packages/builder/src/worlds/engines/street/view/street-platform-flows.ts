@@ -39,8 +39,9 @@ export function platformSide(platforms: Platforms, x: number, z: number, heading
 interface Candidate { id: string; door: PlatformDoor; along: number; cross: number; level: number; facing: number }
 
 function transferIds(pose: Exchange, boarding: boolean): Set<string> {
-  const now = new Set((pose.passengers ?? []).filter((id): id is string => typeof id === "string"));
-  const old = pose.priorPassengers && new Set(pose.priorPassengers);
+  const now = new Set((pose.railSeats ?? pose.passengers ?? []).filter((id): id is string => typeof id === "string"));
+  const prior = pose.priorRailSeats ?? pose.priorPassengers;
+  const old = prior && new Set(prior.filter((id): id is string => typeof id === "string"));
   if (old) return new Set(boarding ? [...now].filter(id => !old.has(id)) : [...old].filter(id => !now.has(id)));
   const recorded = pose.platformRiders?.[boarding ? "boarding" : "alighting"];
   if (recorded?.length) return new Set(recorded);
