@@ -8,11 +8,63 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      mode: ${{ steps.preplan.outputs.docs_only == 'true' && 'docs-only' || steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Check docs-only fast path
+        id: preplan
+        run: node scripts/ci-plan.ts --preplan
+      # Corepack installs the pnpm version pinned in package.json's packageManager field.
+      - if: steps.preplan.outputs.docs_only != 'true'
+        run: corepack enable
+      - if: steps.preplan.outputs.docs_only != 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.preplan.outputs.docs_only != 'true'
+        run: pnpm --filter @noopolis/model build
+      - if: steps.preplan.outputs.docs_only != 'true'
+        run: pnpm typecheck
+      - name: Plan CI test scope
+        id: plan
+        if: steps.preplan.outputs.docs_only != 'true'
+        run: node scripts/ci-plan.ts --github-output
+      - name: Ensure FFmpeg is installed
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_ffmpeg == 'true' && steps.plan.outputs.file_count != '0'
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Build builder for targeted tests
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_builder_build == 'true'
+        run: pnpm --filter @noopolis/builder build
+      - name: Build CLI for targeted tests
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_cli_build == 'true'
+        run: pnpm --filter noopolis build
+      - name: Run targeted tests
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.file_count != '0'
+        env:
+          TARGETED_CONFIG: ${{ steps.plan.outputs.config }}
+          FILES_PATH: ${{ steps.plan.outputs.files_path }}
+        run: node scripts/ci-plan.ts --run-targeted
+  test:
+    needs: gate
+    if: needs.gate.outputs.mode == 'broad'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
@@ -26,8 +78,6 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @noopolis/model build
-      - run: pnpm typecheck
-        if: strategy.job-index == 0
       - name: Ensure FFmpeg is installed
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
