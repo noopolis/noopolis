@@ -339,19 +339,26 @@ test(
       await page.close();
     }
 
-    // Narrow 320px phone guard: zero horizontal overflow and >=40px CTA targets.
-    const narrowPage = await browser.newPage({ viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
-    await narrowPage.goto(site.origin, { waitUntil: "domcontentloaded" });
-    const narrowLayout = await narrowPage.evaluate(() => {
-      const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
-      return {
-        overflowX: document.documentElement.scrollWidth > window.innerWidth,
-        minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
-      };
-    });
-    assert.equal(narrowLayout.overflowX, false, "Horizontal overflow at 320px width");
-    assert.ok(narrowLayout.minCtaHeight >= 40, `320px CTA height too small (${narrowLayout.minCtaHeight}px)`);
-    await narrowPage.close();
+    // Short phone guards (360x740 and 320x568): hero-footer flows cleanly below .stage with >=40px CTAs and zero overflow.
+    for (const shortVp of [{ width: 360, height: 740 }, { width: 320, height: 568 }]) {
+      const shortPage = await browser.newPage({ viewport: shortVp, reducedMotion: "reduce" });
+      await shortPage.goto(site.origin, { waitUntil: "domcontentloaded" });
+      const shortLayout = await shortPage.evaluate(() => {
+        const stage = document.querySelector<HTMLElement>(".stage")!.getBoundingClientRect();
+        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+        return {
+          stageBottom: stage.bottom,
+          footerTop: footer.top,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+        };
+      });
+      assert.ok(shortLayout.footerTop >= shortLayout.stageBottom - 1, `Short phone hero-footer overlapped stage at ${shortVp.width}x${shortVp.height}`);
+      assert.equal(shortLayout.overflowX, false, `Horizontal overflow at ${shortVp.width}x${shortVp.height}`);
+      assert.ok(shortLayout.minCtaHeight >= 40, `CTA height too small at ${shortVp.width}x${shortVp.height} (${shortLayout.minCtaHeight}px)`);
+      await shortPage.close();
+    }
 
     // 7. Full 12-slide carousel loop with shorter (450ms) and longer (2400ms) per-shot dissolve durations.
     site.setHtmlTransform((html) => html
