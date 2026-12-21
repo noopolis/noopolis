@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,20 +178,48 @@ test("broad PRs that also touch nightly/extended tests preserve explicit coverag
   assert.match(mixedProdAndSpecial.note, /Opt-in tests \(.*city-jump\.test\.ts\)/);
 });
 
-test("preplan runs Node-only without pnpm or vitest", () => {
-  const out = execFileSync(process.execPath, [path.join(repoRoot, "scripts/ci-plan.ts"), "--preplan"], {
-    cwd: repoRoot,
-    env: {
-      PATH: path.dirname(process.execPath) + ":/usr/bin:/bin",
-      GITHUB_EVENT_NAME: "pull_request",
-      CI_DIFF_BASE: "0781e7048^",
-      CI_DIFF_HEAD: "0781e7048",
-    },
-    encoding: "utf8",
-  }).trim();
-  const parsed = JSON.parse(out) as { docsOnly: boolean; changedCount: number };
-  assert.equal(parsed.docsOnly, false);
-  assert.equal(parsed.changedCount, 2);
+test("planner fixtures mentioning browser and opt-in flags are ordinary Node tests", () => {
+  const files = ["scripts/ci-plan.test.ts", "scripts/test-plan.test.ts", "scripts/workflows.test.ts"];
+  const tests = new Set(files);
+  const result = planCi({
+    eventName: "pull_request",
+    diffReliable: true,
+    changes: files.map((file) => ({ status: "M", path: file })),
+    fastTests: tests,
+    fullTests: tests,
+    readSource: (file) => readFileSync(path.join(repoRoot, file), "utf8"),
+  });
+  assert.equal(result.mode, "targeted-fast");
+  assert.deepEqual(result.files, files);
+  assert.equal(result.note, "");
+});
+
+test("preplan needs only Node and Git, with no dependency install or checkout history", (t) => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "noopolis-preplan-"));
+  t.onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, GITHUB_EVENT_NAME: "pull_request" };
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+  mkdirSync(path.join(cwd, "scripts"));
+  for (const file of ["ci-plan.ts", "ci-plan-core.ts"]) {
+    copyFileSync(path.join(repoRoot, "scripts", file), path.join(cwd, "scripts", file));
+  }
+  git("init", "--quiet");
+  const base = git("write-tree");
+  function preplan(file: string) {
+    writeFileSync(path.join(cwd, file), "changed\n");
+    git("add", "--", file);
+    const out = execFileSync(process.execPath, ["scripts/ci-plan.ts", "--preplan"], {
+      cwd,
+      env: { ...env, CI_DIFF_BASE: base, CI_DIFF_HEAD: git("write-tree") },
+      encoding: "utf8",
+    });
+    return JSON.parse(out) as { docsOnly: boolean; changedCount: number; diffReliable: boolean };
+  }
+  assert.equal(preplan("README.md").docsOnly, true);
+  const mixed = preplan("scripts/change.test.ts");
+  assert.equal(mixed.diffReliable, true);
+  assert.equal(mixed.docsOnly, false);
+  assert.equal(mixed.changedCount, 2);
 });
 
 test("real repo pilot: PR #90 Amsterdam golden files classify as targeted-extended against actual Vitest configs", () => {

@@ -104,13 +104,6 @@ function buildCoverageNote(browserFiles: readonly string[], optInFiles: readonly
 }
 
 export function planCi(input: CiPlanInput): CiPlanResult {
-  const sourceCache = new Map<string, string>();
-  const sourceOf = (file: string): string => {
-    if (!input.readSource) return "";
-    if (!sourceCache.has(file)) sourceCache.set(file, input.readSource(file));
-    return sourceCache.get(file) ?? "";
-  };
-
   const additivePaths = input.eventName === "pull_request" && input.diffReliable
     ? [...new Set(input.changes.filter((c) => c.status === "A" || c.status === "M").map((c) => c.path))].sort()
     : [];
@@ -123,7 +116,9 @@ export function planCi(input: CiPlanInput): CiPlanResult {
     if (!isSafeRelativeTestPath(file)) continue;
     const isBrowserPath = isBrowserTestPath(file);
     const inFull = input.fullTests.has(file);
-    const source = inFull ? sourceOf(file) : "";
+    // Like test-plan.ts, only scan product suites. Repo tooling quotes these flags in fixtures.
+    const productTest = file.startsWith("packages/") || file.startsWith("website/");
+    const source = inFull && productTest ? input.readSource?.(file) ?? "" : "";
     if (isBrowserPath || (inFull && BROWSER_SOURCE_RE.test(source))) {
       browserFiles.push(file);
       continue;
