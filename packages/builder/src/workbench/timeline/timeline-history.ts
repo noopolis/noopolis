@@ -30,6 +30,7 @@ export {
 
 export interface TimelineBucket {
   minute: number;
+  absMinute?: number | undefined;
   tick: number;
   fidelity: LiveFidelity;
   weather?: TimelineWeatherPoint | undefined;
@@ -46,16 +47,24 @@ export interface FidelitySpan {
 export interface TimelineEventMark {
   id: string;
   minute: number;
+  absMinute?: number | undefined;
   tick: number;
   kind: "world" | "agent";
   title: string;
   detail: string;
 }
 
+export interface TimelineCutoff {
+  absMinute: number;
+  tick?: number | undefined;
+}
+
 export interface TimelineSnapshot {
   readonly version: number;
   readonly startMinute: number;
   readonly currentMinute: number;
+  readonly currentAbsMinute?: number | undefined;
+  readonly currentTick?: number | undefined;
   readonly horizonMinute: number;
   /** The day the session is on, from 1: past the first, the scale holds the last 24 hours and nothing ahead. */
   readonly day: number;
@@ -70,6 +79,7 @@ export interface TimelineSnapshot {
 function distillEvents(
   events: readonly SimEvent[],
   minute: number,
+  absMinute: number,
   tick: number,
   input: SessionInput | undefined,
   prevRain: boolean,
@@ -77,9 +87,9 @@ function distillEvents(
 ): TimelineEventMark[] {
   const out: TimelineEventMark[] = [];
   if (!prevRain && nextRain) {
-    out.push({ id: `rain-on-${tick}`, minute, tick, kind: "world", title: "Rain starts", detail: "Wet streets and heavier transit demand" });
+    out.push({ id: `rain-on-${tick}`, minute, absMinute, tick, kind: "world", title: "Rain starts", detail: "Wet streets and heavier transit demand" });
   } else if (prevRain && !nextRain) {
-    out.push({ id: `rain-off-${tick}`, minute, tick, kind: "world", title: "Rain clears", detail: "Conditions drying across streets" });
+    out.push({ id: `rain-off-${tick}`, minute, absMinute, tick, kind: "world", title: "Rain clears", detail: "Conditions drying across streets" });
   }
   let encounterCount = 0;
   let delayCount = 0;
@@ -93,6 +103,7 @@ function distillEvents(
       out.push({
         id: e.event_id ?? `${e.kind}-${tick}-${i}`,
         minute,
+        absMinute,
         tick,
         kind: "world",
         title: `${road} ${e.kind === "navigation.closed" ? "closed" : "reopened"}`,
@@ -107,6 +118,7 @@ function distillEvents(
       out.push({
         id: e.event_id ?? `rule-${tick}-${i}`,
         minute,
+        absMinute,
         tick,
         kind: "world",
         title: rule,
@@ -118,6 +130,7 @@ function distillEvents(
         out.push({
           id: e.event_id ?? `msg-${tick}-${i}`,
           minute,
+          absMinute,
           tick,
           kind: "agent",
           title: e.actor && e.actor !== "@world" ? e.actor : "World notice",
@@ -130,6 +143,7 @@ function distillEvents(
     out.push({
       id: `enc-${tick}`,
       minute,
+      absMinute,
       tick,
       kind: delayCount > 0 ? "world" : "agent",
       title: delayCount > 0 ? plural(delayCount, "delay") + " on the way" : plural(encounterCount, "meeting"),
@@ -150,6 +164,7 @@ export class TimelineHistory {
   private eventsList: TimelineEventMark[] = [];
   private startMin = 0;
   private curMin = 0;
+  private curAbsMin = 0;
   private maxMin = 0;
   private curFid: LiveFidelity = "full";
   private lastTick = -1;
@@ -166,6 +181,7 @@ export class TimelineHistory {
     this.eventsList = [];
     this.startMin = wrapMinute(startMinute);
     this.curMin = this.startMin;
+    this.curAbsMin = this.startMin;
     this.maxMin = this.startMin;
     this.curFid = "full";
     this.lastTick = -1;
@@ -183,10 +199,11 @@ export class TimelineHistory {
     this.spansList = snapshot.spans.map((span) => ({ ...span }));
     this.eventsList = [...snapshot.events];
     this.curMin = snapshot.currentMinute;
+    this.curAbsMin = snapshot.currentAbsMinute ?? ((snapshot.day - 1) * DAY_MINUTES + wrapMinute(snapshot.currentMinute));
     this.maxMin = snapshot.horizonMinute;
     this.curFid = snapshot.currentFidelity;
     this.day = snapshot.day;
-    this.lastTick = tick;
+    this.lastTick = snapshot.currentTick ?? tick;
     this.lastLoop = loop;
     this.lastRain = (this.byKey.get(bucketKeyOf(this.curMin))?.weather?.rain ?? 0) >= 0.25;
     this.hasWeatherSeen = snapshot.hasWeather;
@@ -213,8 +230,13 @@ export class TimelineHistory {
       this.maxMin = resolvedMinute;
     }
 
+    const tickAbsMinute = (input?.settings.startMinute ?? this.startMin) + frame.tick * (input?.minutesPerTick ?? 1);
+    const resolvedAbsMinute = minute !== undefined && Number.isFinite(minute)
+      ? Math.round((tickAbsMinute - resolvedMinute) / DAY_MINUTES) * DAY_MINUTES + resolvedMinute
+      : tickAbsMinute;
+
     // A session that runs on past midnight starts the next day: the hours behind the clock are yesterday's.
-    const day = Math.floor(((input?.settings.startMinute ?? this.startMin) + frame.tick * (input?.minutesPerTick ?? 1)) / DAY_MINUTES) + 1;
+    const day = Math.max(1, Math.floor(resolvedAbsMinute / DAY_MINUTES) + 1);
     if (day > this.day) {
       this.day = day;
       this.spansList = [];
@@ -230,6 +252,7 @@ export class TimelineHistory {
 
     const bucket: TimelineBucket = {
       minute: resolvedMinute,
+      absMinute: resolvedAbsMinute,
       tick: frame.tick,
       fidelity,
       ...(weather ? { weather } : {}),
@@ -240,10 +263,11 @@ export class TimelineHistory {
     this.pushSpan(resolvedMinute, fidelity);
 
     const rainNow = (weather?.rain ?? 0) >= 0.25;
-    const distilled = distillEvents(events, resolvedMinute, frame.tick, input, this.lastRain, rainNow);
+    const distilled = distillEvents(events, resolvedMinute, resolvedAbsMinute, frame.tick, input, this.lastRain, rainNow);
     if (distilled.length > 0) {
       for (const mark of distilled) {
-        const dup = this.eventsList.find((item) => item.title === mark.title && Math.abs(item.minute - mark.minute) < 4);
+        const dup = this.eventsList.find((item) =>
+          item.title === mark.title && Math.abs((item.absMinute ?? item.minute) - (mark.absMinute ?? mark.minute)) < 4);
         if (!dup) this.eventsList.push(mark);
       }
       if (this.eventsList.length > MAX_EVENTS) this.eventsList = this.eventsList.slice(-MAX_EVENTS);
@@ -253,6 +277,7 @@ export class TimelineHistory {
     this.lastTick = frame.tick;
     this.lastLoop = frame.loop;
     this.curMin = resolvedMinute;
+    this.curAbsMin = resolvedAbsMinute;
     this.curFid = fidelity;
     if (resolvedMinute >= this.maxMin || this.byKey.size === 1) this.maxMin = resolvedMinute;
     this.rev++;
@@ -280,6 +305,8 @@ export class TimelineHistory {
       version: this.rev,
       startMinute: this.startMin,
       currentMinute: this.curMin,
+      currentAbsMinute: this.curAbsMin,
+      ...(this.lastTick >= 0 ? { currentTick: this.lastTick } : {}),
       horizonMinute: this.maxMin,
       day: this.day,
       currentFidelity: this.curFid,
@@ -290,6 +317,45 @@ export class TimelineHistory {
       events: [...this.eventsList],
     };
   }
+}
+
+export function absoluteMinuteForDisplay(snapshot: TimelineSnapshot, minute: number): number {
+  const wrapped = wrapMinute(minute);
+  const currentAbs = snapshot.currentAbsMinute ?? ((snapshot.day - 1) * DAY_MINUTES + wrapMinute(snapshot.currentMinute));
+  if (snapshot.day <= 1) return wrapped;
+  const dayStart = Math.floor(currentAbs / DAY_MINUTES) * DAY_MINUTES;
+  const sameDay = dayStart + wrapped;
+  return sameDay <= currentAbs + 1e-6 ? sameDay : sameDay - DAY_MINUTES;
+}
+
+export function eventAbsMinute(snapshot: TimelineSnapshot, ev: TimelineEventMark): number {
+  return ev.absMinute ?? absoluteMinuteForDisplay(snapshot, ev.minute);
+}
+
+export function dayAtAbsMinute(absMinute: number): number {
+  return Math.max(1, Math.floor(absMinute / DAY_MINUTES) + 1);
+}
+
+export function isEventFuture(
+  snapshot: TimelineSnapshot,
+  ev: TimelineEventMark,
+  replayMinute?: number,
+  cutoff?: TimelineCutoff,
+): boolean {
+  if (cutoff?.tick !== undefined && ev.tick > cutoff.tick) return true;
+  const cutoffAbs = cutoff?.absMinute
+    ?? (replayMinute !== undefined ? absoluteMinuteForDisplay(snapshot, replayMinute) : undefined);
+  if (cutoffAbs !== undefined) return eventAbsMinute(snapshot, ev) > cutoffAbs + 1e-6;
+  return snapshot.day <= 1 && ev.minute > snapshot.horizonMinute;
+}
+
+export function fidelityAtMinute(snapshot: TimelineSnapshot, minute: number): LiveFidelity {
+  const wrapped = wrapMinute(minute);
+  for (let i = snapshot.spans.length - 1; i >= 0; i--) {
+    const span = snapshot.spans[i]!;
+    if (wrapped >= span.fromMinute && wrapped < span.toMinute) return span.level;
+  }
+  return bucketAtMinute(snapshot, wrapped)?.fidelity ?? snapshot.currentFidelity;
 }
 
 export function bucketAtMinute(snapshot: TimelineSnapshot, minute: number): TimelineBucket | undefined {
@@ -307,12 +373,16 @@ export function nearestEventAt(
   snapshot: TimelineSnapshot,
   minute: number,
   maxMinute?: number,
+  cutoff?: TimelineCutoff,
 ): TimelineEventMark | undefined {
+  const displayAbs = cutoff !== undefined && maxMinute !== undefined && Math.abs(wrapMinute(minute) - wrapMinute(maxMinute)) < 1e-6
+    ? cutoff.absMinute
+    : absoluteMinuteForDisplay(snapshot, minute);
   let best: TimelineEventMark | undefined;
   let bestDist = Infinity;
   for (const ev of snapshot.events) {
-    if (maxMinute !== undefined && ev.minute > maxMinute) continue;
-    const dist = Math.abs(ev.minute - minute);
+    if ((maxMinute !== undefined || cutoff !== undefined) && isEventFuture(snapshot, ev, maxMinute, cutoff)) continue;
+    const dist = Math.abs(eventAbsMinute(snapshot, ev) - displayAbs);
     if (dist < bestDist) { best = ev; bestDist = dist; }
   }
   return best;

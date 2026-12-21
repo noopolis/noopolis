@@ -51,4 +51,49 @@ describe("notableTrackReadout", () => {
     assert.deepEqual(notableTrackReadout(reloadedSnap, 480, "full", 480), beforeEvent);
     assert.deepEqual(notableTrackReadout(reloadedSnap, 635, "full", 635), afterEvent);
   });
+
+  test("coarse skipped intervals report Skipped even when events exist nearby", () => {
+    const history = new TimelineHistory();
+    history.record(
+      { tick: 6, loop: 0, agents: [], fidelity: "full" },
+      361.5,
+      [{ kind: "navigation.closed", target: "street/1/1", payload: {} }],
+      undefined,
+    );
+    history.record(
+      { tick: 456, loop: 0, agents: [], fidelity: "coarse" },
+      474,
+      [{ kind: "encounter.met", target: "street/1/1", payload: {} }],
+      undefined,
+    );
+    const snap = history.record({ tick: 720, loop: 0, agents: [], fidelity: "full" }, 540, [], undefined);
+
+    const skipped = notableTrackReadout(snap, 480, "coarse");
+    assert.equal(skipped.value, "Skipped");
+    assert.equal(skipped.unit, "not recorded");
+  });
+
+  test("midnight replay at 23:59 day 1 hides day 2 closure in Notable readout", () => {
+    const history = new TimelineHistory();
+    const input = {
+      settings: {
+        version: 1 as const, world: "Simfile", ticks: 52, passTicks: 1440, startMinute: 1436,
+        roadLabels: { "street/1/1": "Street 1 · block 1" }, warnings: [],
+      },
+      minutesPerTick: 0.25,
+      world: "", manifests: {}, seed: undefined, organizationRoot: ".", publicVariables: [], places: {},
+    };
+    history.record({ tick: 12, loop: 0, agents: [], fidelity: "full" }, 1439, [], input);
+    history.record(
+      { tick: 24, loop: 0, agents: [], fidelity: "full" },
+      2,
+      [{ kind: "navigation.closed", target: "street/1/1", payload: {} }],
+      input,
+    );
+    const snap = history.record({ tick: 37, loop: 0, agents: [], fidelity: "full" }, 5.25, [], input);
+
+    const dayOneReplay = notableTrackReadout(snap, 1439, "full", 1439);
+    assert.equal(dayOneReplay.value, "None");
+    assert.equal(dayOneReplay.unit, "by 23:59");
+  });
 });

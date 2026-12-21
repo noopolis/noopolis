@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { LiveFrame, SessionInput } from "../../simulation/live/index.ts";
 import {
+  absoluteMinuteForDisplay,
   bucketAtMinute,
   classifyPeopleCounts,
   classifyVehicleCounts,
+  dayAtAbsMinute,
+  fidelityAtMinute,
+  isEventFuture,
   nearestEventAt,
   TimelineHistory,
   weatherLabelAt,
@@ -133,6 +137,60 @@ describe("timeline-history", () => {
     const reloadedSnap = reloaded.snapshot();
     assert.equal(nearestEventAt(reloadedSnap, 480, 480), undefined);
     assert.equal(nearestEventAt(reloadedSnap, 635, 635)?.minute, 630);
+  });
+
+  test("midnight replay cutoff excludes day 2 events when replaying day 1 before midnight", () => {
+    const history = new TimelineHistory();
+    const input: SessionInput = {
+      settings: {
+        version: 1, world: "Simfile", ticks: 52, passTicks: 1440, startMinute: 1436,
+        roadLabels: { "street/1/1": "Street 1 · block 1" }, warnings: [],
+      },
+      minutesPerTick: 0.25,
+      world: "", manifests: {}, seed: undefined, organizationRoot: ".", publicVariables: [], places: {},
+    };
+    history.record({ tick: 0, loop: 0, agents: [], fidelity: "full" }, 1436, [], input);
+    history.record({ tick: 12, loop: 0, agents: [], fidelity: "full" }, 1439, [], input);
+    history.record({ tick: 20, loop: 0, agents: [], fidelity: "full" }, 1, [], input);
+    history.record(
+      { tick: 24, loop: 0, agents: [], fidelity: "full" },
+      2,
+      [{ kind: "navigation.closed", target: "street/1/1", payload: {} }],
+      input,
+    );
+    const snap = history.record({ tick: 37, loop: 0, agents: [], fidelity: "full" }, 5.25, [], input);
+
+    // Replaying 23:59 on Day 1 (tick 12) must exclude the 00:02 Day 2 closure (tick 24).
+    const closure = snap.events[0]!;
+    assert.equal(nearestEventAt(snap, 1439, 1439, { absMinute: 1439, tick: 12 }), undefined);
+    assert.equal(nearestEventAt(snap, 1439, 1439), undefined);
+    assert.equal(isEventFuture(snap, closure, 1439, { absMinute: 1439, tick: 12 }), true);
+    assert.equal(dayAtAbsMinute(absoluteMinuteForDisplay(snap, 1439)), 1);
+    // Replaying 00:01 on Day 2 (tick 20) must also exclude the 00:02 Day 2 closure.
+    assert.equal(nearestEventAt(snap, 1, 1, { absMinute: 1441, tick: 20 }), undefined);
+    assert.equal(isEventFuture(snap, closure, 1, { absMinute: 1441, tick: 20 }), true);
+    assert.equal(dayAtAbsMinute(absoluteMinuteForDisplay(snap, 1)), 2);
+    // Live at 00:05 on Day 2 includes the 00:02 closure.
+    assert.equal(nearestEventAt(snap, 5.25)?.tick, 24);
+    assert.equal(isEventFuture(snap, closure), false);
+    assert.equal(dayAtAbsMinute(snap.currentAbsMinute!), 2);
+
+    // Reloading preserves exact midnight cutoff.
+    const reloaded = new TimelineHistory();
+    reloaded.restore(structuredClone(snap), 37, 0);
+    const reloadedSnap = reloaded.snapshot();
+    assert.equal(nearestEventAt(reloadedSnap, 1439, 1439), undefined);
+    assert.equal(nearestEventAt(reloadedSnap, 1, 1), undefined);
+    assert.equal(nearestEventAt(reloadedSnap, 5.25)?.tick, 24);
+  });
+
+  test("fidelityAtMinute honors coarse spans and returns full at the landed tick", () => {
+    const history = new TimelineHistory();
+    history.record({ tick: 0, loop: 0, agents: [], fidelity: "full" }, 360, [], undefined);
+    history.record({ tick: 100, loop: 0, agents: [], fidelity: "coarse" }, 380, [], undefined);
+    const snap = history.record({ tick: 720, loop: 0, agents: [], fidelity: "full" }, 540, [], undefined);
+    assert.equal(fidelityAtMinute(snap, 480), "coarse");
+    assert.equal(fidelityAtMinute(snap, 540), "full");
   });
 });
 
