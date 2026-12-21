@@ -5,33 +5,10 @@ import type { OutfitId } from "@noopolis/model";
 import type { Material, MeshSink, Posture } from "./city-mesh.ts";
 import type { Point } from "../layout/index.ts";
 import { shell } from "./robot-body-geometry.ts";
+import { drawPeriodHeadwear, drawPeriodTrim, periodCuts, type PeriodHeadwear } from "./robot-garments-period.ts";
+import type { Cut } from "./robot-garment-types.ts";
 
-// What one outfit wears. Colours are the cloth's own; clothes are not tinted by the robot's enamel.
-export interface Cut {
-  // Upper body: a close shirt or tunic, and whether its sleeves reach the wrist.
-  top?: Material;
-  long?: boolean;
-  // Below the waist: a hem at this height (knee .24, ankle .07) for tunics, robes and gowns, or trousers.
-  skirt?: Material;
-  hem?: number;
-  trousers?: Material;
-  // Trousers cut above the knee.
-  shorts?: boolean;
-  belt?: Material;
-  // A toga's sash from the left shoulder across the chest, a drape over the left arm and an optional border.
-  toga?: Material;
-  border?: Material;
-  // A mantle over the shoulders and back (palla, cloak), falling to this height.
-  mantle?: Material;
-  mantleHem?: number;
-  // A shirt front and tie, a collar band, a badge.
-  shirt?: Material;
-  tie?: Material;
-  collar?: Material;
-  badge?: Material;
-  sandals?: boolean;
-  bucket?: boolean;
-}
+export type { Cut, PeriodTrim } from "./robot-garment-types.ts";
 
 const leather = "#7a4f2e", linen = "#efe3c4", wool = "#e9e1cc";
 const cuts: Readonly<Record<OutfitId, Cut>> = {
@@ -54,12 +31,14 @@ const cuts: Readonly<Record<OutfitId, Cut>> = {
   peplos: { top: "#c46b4b", skirt: "#c46b4b", hem: .06, belt: "#d6ae5a", mantle: "#dfc49a", mantleHem: .44, sandals: true },
   exomis: { top: "#9c8767", skirt: "#9c8767", hem: .28, belt: leather, mantle: "#735f47", mantleHem: .34, sandals: true },
   "scythian-archer": { top: "#a94433", long: true, trousers: "#8c5c3e", belt: leather, badge: "#d9b45a" },
+  ...periodCuts,
 };
 
-// The headwear of an outfit, drawn with the helmet so it turns with the head: a cap or a laurel wreath.
-export type Headwear = "cap" | "wreath";
+// The headwear of an outfit, drawn with the helmet so it turns with the head: a cap, a laurel wreath or a period piece.
+export type Headwear = "cap" | "wreath" | PeriodHeadwear;
 const headwear: Partial<Record<OutfitId, Headwear>> = {
   "police-uniform": "cap", "toga-praetexta": "wreath", "archon-himation": "wreath",
+  "tunica-femina": "headcloth", "miles-sagum": "galea", "gladiator-thraex": "galea-thraex",
 };
 export const outfitHeadwear = (outfit: OutfitId | undefined): Headwear | undefined => outfit && headwear[outfit];
 
@@ -233,10 +212,12 @@ export function drawCut(mesh: MeshSink, cut: Cut, posture: Posture, trim: number
   mantle(mesh, cut, posture, trim);
   sandals(mesh, cut, posture, trim);
   bucket(mesh, cut, posture, trim);
+  drawPeriodTrim(mesh, cut, posture, trim);
 }
 
 /** Headwear above the visor, around a helmet `width` wide (half width in metres). */
 export function drawHeadwear(mesh: MeshSink, kind: Headwear, width: number): void {
+  if (kind !== "cap" && kind !== "wreath") return drawPeriodHeadwear(mesh, kind, width);
   const y = 1.06;
   if (kind === "cap") {
     shell(mesh, "y", [[-.012, y, 0, .2, width * 1.04], [-.012, y + .07, 0, .2, width * 1.06], [-.02, y + .1, 0, .17, width * .9]],
