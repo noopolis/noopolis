@@ -10,6 +10,18 @@ for (const file of files) {
   test(`${file} keeps repository code off private machines and keeps benchmarks opt-in`, () => {
     const workflow = parse(readFileSync(new URL(file, workflows), "utf8"));
     assert.deepEqual(workflow.permissions, { contents: "read" });
+    if (file === "ci.yml") {
+      const job = workflow.jobs.check;
+      const shards: string[] = job.strategy.matrix.shard;
+      assert.deepEqual(shards, ["1/4", "2/4", "3/4", "4/4"]);
+      const steps: { run?: string; if?: string }[] = job.steps;
+      assert.deepEqual(steps.filter(s => s.run?.startsWith("pnpm test:fast")), [
+        { run: "pnpm test:fast --shard=${{ matrix.shard }}" },
+      ]);
+      assert.deepEqual(steps.filter(s => s.run === "pnpm typecheck"), [
+        { run: "pnpm typecheck", if: "strategy.job-index == 0" },
+      ]);
+    }
     if (file === "pages.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);
       assert.deepEqual(workflow.on.push.branches, ["gh-pages"]);
