@@ -34,8 +34,8 @@ test("scaleCaptureZoom leaves perspective captureFov shots untouched", () => {
 test("societyForCity applies capture-only human bodyLooks without mutating the city preset", () => {
   const baseShot = LANDING_SHOTS.find((shot) => shot.id === "berlin-friedrichstrasse-platform");
   assert.ok(baseShot);
-  const humanShot = { ...baseShot, bodyLooks: { mix: [{ look: "people" as const, share: 1 }] } };
-  const project = societyForCity("berlin", humanShot);
+  assert.deepEqual(baseShot.bodyLooks?.mix, [{ look: "people", share: 1 }]);
+  const project = societyForCity("berlin", baseShot);
   const resolve = bodyLookResolver(project);
   assert.ok(resolve, "human-only bodyLooks must produce a body look resolver");
   assert.deepEqual(project.bodyLooks?.mix, [{ look: "people", share: 1 }]);
@@ -45,8 +45,8 @@ test("societyForCity applies capture-only human bodyLooks without mutating the c
   for (const crowdId of ["line-s7/1.on.2", "line-s7/1.seat.0", "crowd/walker/17"]) {
     assert.equal(resolve(crowdId), "person", `anonymous actor ${crowdId} must resolve to person`);
   }
-  const { bodyLooks: ignored, ...defaultShot } = baseShot;
-  assert.equal(ignored, undefined);
+  const { bodyLooks: configured, ...defaultShot } = baseShot;
+  assert.deepEqual(configured, { mix: [{ look: "people", share: 1 }] });
   const untouched = societyForCity("berlin", defaultShot);
   assert.equal(untouched.bodyLooks, undefined, "unconfigured shot keeps default city bodyLooks");
   assert.equal(bodyLookResolver(untouched), undefined, "unconfigured shot keeps default resolver");
