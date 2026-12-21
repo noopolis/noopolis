@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test } from "vitest";
@@ -78,6 +79,10 @@ test("NewSimulation renders Amsterdam expanded by default with tablist filters, 
   assert.match(html, /data-action="starter" data-id="presets"/);
   assert.match(html, /data-action="starter" data-id="folder"/);
   assert.match(html, /data-scene-choice="empty-town"/);
+  assert.equal(html.match(/Open any row/g)?.length, 1, "instruction appears once, not repeated in section notes");
+
+  const phoneCss = readFileSync(new URL("../../../styles/new-simulation-options.css", import.meta.url), "utf8");
+  assert.match(phoneCss, /@media \(max-width: 600px\)[\s\S]*\.ns-row-name\s*\{[\s\S]*flex:\s*1 0 100%[\s\S]*white-space:\s*normal/, "phone rows wrap full world titles above metadata");
 
   for (const forbidden of [/Emil/i, /Kowalski/i, /v35-option/i, /v34-stage/i, /\u2014/]) {
     assert.doesNotMatch(html, forbidden);

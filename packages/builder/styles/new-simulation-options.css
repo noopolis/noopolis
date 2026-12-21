@@ -187,12 +187,20 @@
 /* Phone (<= 600px) */
 @media (max-width: 600px) {
   .ns-row-trigger {
-    grid-template-columns: 68px minmax(0, 1fr) 22px;
-    gap: 11px;
+    grid-template-columns: 64px minmax(0, 1fr) 20px;
+    gap: 10px;
     padding: 12px;
     min-height: 68px;
   }
-  .ns-thumb-frame { width: 68px; height: 44px; }
+  .ns-thumb-frame { width: 64px; height: 42px; }
+  .ns-row-title-line { flex-wrap: wrap; row-gap: 4px; column-gap: 6px; }
+  .ns-row-name {
+    flex: 1 0 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
   .ns-row-meta { display: none; }
   .ns-mobile-count { display: inline; }
   .ns-detail-grid { grid-template-columns: 1fr; gap: 12px; padding: 2px 12px 14px; }
@@ -203,6 +211,14 @@
   .ns-options-panel { margin: 0 12px 14px; padding: 12px; }
   .ns-actions { display: grid; grid-template-columns: 1fr auto; }
   .ns-seg { flex-direction: column; }
+}
+
+/* Narrow phone (<= 380px, including 320px and 360px) */
+@media (max-width: 380px) {
+  .ns-wrap { padding-left: 10px; padding-right: 10px; }
+  .ns-filter-btn { padding: 0 6px; gap: 4px; }
+  .ns-row-trigger { grid-template-columns: 56px minmax(0, 1fr) 18px; gap: 9px; padding: 10px; }
+  .ns-thumb-frame { width: 56px; height: 38px; }
 }
 
 /* Reduced motion: preserve gentle opacity/color cues, remove spatial motion */

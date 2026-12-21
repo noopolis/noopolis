@@ -333,7 +333,7 @@ export function initialNewSimId(items: readonly NewSimItem[], start: string | un
 }
 
 const SECTION_META: Record<NewSimSectionId, { title: string; note: string }> = {
-  ready: { title: "Ready to run", note: "Open any row to inspect or start" },
+  ready: { title: "Ready to run", note: "Pre-staged societies and scenes" },
   cities: { title: "Real cities", note: "With residents or empty map" },
   more: { title: "More starts", note: "Teams, organizations, and blank worlds" },
 };
