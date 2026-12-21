@@ -9,6 +9,7 @@ import { finishSteps, type WorkSteps, behaviors } from "../../../core/index.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { stopClearanceIndexInSteps, type PlacedStopBox, type StopForm } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
+import { resolveRailPlatformPose } from "./city-rail-platform-pose.ts";
 import { resolveRealTransitStopsInSteps, type RealTransitPlacement } from "./city-stop-real.ts";
 import { busDispatches, busFleet, railDispatches } from "./street-transit-fleet.ts";
 import type { TransitLine, TransitMode } from "./street-transit-fleet.ts";
@@ -99,11 +100,16 @@ export function* furnishTransitInSteps<C extends TransitCity>(
         const trackY = viaduct?.heightAt(at);
         return trackY !== undefined && trackY > TRACK_Y + 0.5 ? trackY + PLATFORM_OVER_TRACK : WALK_Y;
       };
+      const isSurfaceRail = !line.underground && (line.mode === "train" || line.mode === "subway");
       const edgeIds = new Set<string>();
       for (let i = 0; i < line.stops.length; i++) {
         const stop = line.stops[i]!;
         if (stop.edge) edgeIds.add(stop.id);
-        const pose: Point3 = placedLinePoses?.get(stop.id) ?? [stop.at[0], stopYAt(stop.at), stop.at[1]];
+        const pose: Point3 = placedLinePoses?.get(stop.id) ?? (
+          isSurfaceRail && !stop.edge
+            ? resolveRailPlatformPose(map, stop.at, stopYAt(stop.at), line.points)
+            : [stop.at[0], stopYAt(stop.at), stop.at[1]]
+        );
         labels.set(stop.id, stop.name);
         poses.set(stop.id, pose);
         if (i > 0 && i < line.stops.length - 1) {

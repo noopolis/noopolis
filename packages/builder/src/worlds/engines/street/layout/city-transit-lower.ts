@@ -4,6 +4,7 @@ import { CITY_UNIT, type Society } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
 import { waterLevel } from "./city-canal-level.ts";
+import { resolveRailPlatformPose } from "./city-rail-platform-pose.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
@@ -345,7 +346,10 @@ export function installCityTransitLines(
       } else {
         const rawY = viaduct ? viaduct.heightAt(entry.at) : WALK_Y;
         const stopY = rawY > TRACK_Y + 0.5 ? rawY + PLATFORM_OVER_TRACK : WALK_Y;
-        poses[entry.stopId] = [round4(entry.at[0]), round4(stopY), round4(entry.at[1])];
+        const resolved = isSurfaceRail && !entry.edge
+          ? resolveRailPlatformPose(map, entry.at, stopY, line.points)
+          : [entry.at[0], stopY, entry.at[1]] as const;
+        poses[entry.stopId] = [round4(resolved[0]), round4(resolved[1]), round4(resolved[2])];
       }
     }
     session.transitStopLabels[serviceId] = labels;
