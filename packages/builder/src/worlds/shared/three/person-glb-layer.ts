@@ -5,7 +5,11 @@
 // Until a character has loaded and its programs have linked, and wherever it never loads (no WebGL, the offline
 // file), the look draws as before. The face blinks with the look's blink clock, breathes and opens its jaw to speak
 // through the contract's ARKit shapes. Each frame lights the characters by the scene's sun and sky.
-import { Color, DirectionalLight, Group, HemisphereLight, Mesh, Scene, type Material, type Object3D, type Texture } from "three";
+import {
+  CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene,
+  type Material, type Object3D, type Texture,
+} from "three";
+import { cinematicLighting } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { applyCustomLook } from "./person-custom.ts";
@@ -29,25 +33,55 @@ export interface CharacterSource {
   prepare(scene: Object3D, lights: Scene): Promise<unknown>;
 }
 
+const contactVertex = `precision highp float;
+in vec3 position;
+in vec2 uv;
+uniform mat4 projectionMatrix;
+uniform mat4 modelViewMatrix;
+out vec2 vUv;
+void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+
+const contactFragment = `precision highp float;
+in vec2 vUv;
+uniform float uAlpha;
+out vec4 fragColor;
+void main(){
+  float r=length(vUv*2.-1.);
+  float a=smoothstep(1.,0.12,r);
+  fragColor=vec4(0.06,0.08,0.13,a*a*uAlpha);
+}`;
+
 export class PersonLayer {
   private readonly loaded = new Map<string, Loaded | null>();
   private readonly worn = new Map<string, Worn>();
   private readonly draws = new Map<string, Draw>();
+  private readonly posed: Group[] = [];
+  private readonly contacts: Mesh[] = [];
+  private readonly contactGeo = new CircleGeometry(0.36, 16);
+  private readonly contactMat = new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: contactVertex, fragmentShader: contactFragment,
+    uniforms: { uAlpha: { value: 0.34 } }, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  });
   private readonly sky = new HemisphereLight();
   private readonly sun = new DirectionalLight();
   private frame = 0;
   private shown = 0;
+  private prepared = false;
   private disposed = false;
 
   private readonly source: CharacterSource;
 
   constructor(source: CharacterSource) {
     this.source = source;
+    this.contactGeo.rotateX(-Math.PI / 2);
   }
 
   begin(): void {
     this.frame++;
     this.draws.clear();
+    this.posed.length = 0;
+    this.prepared = false;
   }
 
   /** Whether a body part is drawn as its character this frame (so the instanced bodies leave it out). */
@@ -77,9 +111,11 @@ export class PersonLayer {
     return false;
   }
 
-  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting): void {
-    this.shown = 0;
+  /** Poses this frame's characters ahead of the shadow pass so they can cast directional shadows. */
+  prepare(): readonly Group[] {
+    if (this.prepared) return this.posed;
+    this.prepared = true;
+    this.posed.length = 0;
     for (const [id, { item, draw }] of this.draws) {
       const worn = this.wear(id, draw);
       if (!worn) continue;
@@ -94,11 +130,31 @@ export class PersonLayer {
       poseRig(worn.rig, targets, size / scale);
       face(worn.morphs, draw);
       worn.holder.updateMatrixWorld(true);
-      target.push(worn.holder);
-      this.shown++;
+      this.posed.push(worn.holder);
+    }
+    return this.posed;
+  }
+
+  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
+  emit(target: Object3D[], lighting: SceneLighting): void {
+    this.prepare();
+    this.shown = this.posed.length;
+    const cinematic = cinematicLighting();
+    const contactAlpha = cinematic ? Math.max(0, 0.36 * (1 - lighting.glow * 0.9)) : 0;
+    this.contactMat.uniforms["uAlpha"]!.value = contactAlpha;
+    let contactIdx = 0;
+    for (const holder of this.posed) {
+      if (contactAlpha > 0.01) {
+        const disc = this.contacts[contactIdx++] ??= new Mesh(this.contactGeo, this.contactMat);
+        disc.frustumCulled = false;
+        disc.position.set(holder.position.x, holder.position.y + 0.014, holder.position.z);
+        disc.updateMatrixWorld(true);
+        target.push(disc);
+      }
+      target.push(holder);
     }
     if (this.draws.size) {
-      light(this.sky, this.sun, lighting);
+      light(this.sky, this.sun, lighting, cinematic);
       target.push(this.sky, this.sun);
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
@@ -116,6 +172,10 @@ export class PersonLayer {
     this.loaded.clear();
     for (const [id, worn] of this.worn) this.forget(id, worn);
     this.draws.clear();
+    this.posed.length = 0;
+    this.contacts.length = 0;
+    this.contactGeo.dispose();
+    this.contactMat.dispose();
     this.sky.dispose();
     this.sun.dispose();
   }
@@ -188,18 +248,19 @@ function face(morphs: Morphs, draw: PersonCharacterDraw): void {
 const daylight = new Color(), skyTint = new Color(), lamp = new Color();
 // The sky light from the scene's ambient and daylight gain, kept as bright and warm as a lamp-lit room at night;
 // the sun from its direction and colour.
-function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting): void {
+function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, cinematic = false): void {
   const [r = 1, g = 1, b = 1] = lighting.gain, ambient = lighting.sun?.ambient ?? [.55, .58, .62];
   daylight.setRGB(r, g, b);
   skyTint.setRGB(ambient[0] ?? .55, ambient[1] ?? .58, ambient[2] ?? .62).multiply(daylight);
-  const floor = .7, level = Math.max(skyTint.r, skyTint.g, skyTint.b);
+  const floor = cinematic ? (.36 + .34 * Math.min(1, lighting.glow)) : .7;
+  const level = Math.max(skyTint.r, skyTint.g, skyTint.b);
   if (level < floor) skyTint.lerp(lamp.setRGB(1, .88, .74).multiplyScalar(floor), 1 - level / floor);
   sky.color.copy(skyTint);
-  sky.groundColor.copy(skyTint).multiplyScalar(.45);
-  sky.intensity = 1.6;
+  sky.groundColor.copy(skyTint).multiplyScalar(cinematic ? .32 : .45);
+  sky.intensity = cinematic ? 1.05 : 1.6;
   const direction = lighting.sun?.direction, color = lighting.sun?.color ?? [0, 0, 0];
   sun.color.setRGB(color[0] ?? 0, color[1] ?? 0, color[2] ?? 0);
-  sun.intensity = direction && direction[1]! > 0 ? 1.4 : 0;
+  sun.intensity = direction && direction[1]! > 0 ? (cinematic ? 1.85 : 1.4) : 0;
   sun.position.set(direction?.[0] ?? 0, direction?.[1] ?? 1, direction?.[2] ?? 0);
   sun.updateMatrixWorld();
   sun.target.updateMatrixWorld();

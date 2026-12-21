@@ -20,6 +20,7 @@ uniform vec3 sunColor;
 uniform vec3 sunAmbient;
 uniform vec4 sunGrade;
 uniform vec3 sunSkyTint;
+uniform vec4 sunCinematic;
 uniform highp vec3 moonDir;
 uniform vec3 moonColor;
 uniform float moonShadowStrength;
@@ -39,21 +40,23 @@ float sunShadowAt(float ndl){
   if(sunShadowParams.z<0.5){
     return mix(ref>texture(sunShadowMap,sc.xy).r?0.0:1.0,1.0,sunShadowSoft);
   }
-  if(sunSmoothGround){
+  if(sunSmoothGround||sunCinematic.x>0.5){
     // Integrate a quadratic tent across three texels per axis. The weights move continuously
     // through the texel centres, instead of moving a hard shadow in steps of a whole texel.
     vec2 uv=sc.xy/sunShadowParams.y;
     ivec2 centre=ivec2(floor(uv));
+    ivec2 maxTex=textureSize(sunShadowMap,0)-ivec2(1);
     vec2 f=fract(uv);
     vec2 left=.5*(1.-f)*(1.-f), right=.5*f*f;
     vec3 wx=vec3(left.x,1.-left.x-right.x,right.x);
     vec3 wy=vec3(left.y,1.-left.y-right.y,right.y);
     float sum=0.;
     for(int j=0;j<3;j++)for(int i=0;i<3;i++){
-      float depth=texelFetch(sunShadowMap,centre+ivec2(i-1,j-1),0).r;
+      ivec2 coord=clamp(centre+ivec2(i-1,j-1),ivec2(0),maxTex);
+      float depth=texelFetch(sunShadowMap,coord,0).r;
       sum+=wx[i]*wy[j]*step(ref,depth);
     }
-    return sum;
+    return mix(sum,1.0,sunShadowSoft);
   }
   highp float t=sunShadowParams.y*1.25;
   float vis=0.0;
@@ -71,6 +74,26 @@ vec3 sunToneGrade(vec3 c){
   vec3 cool=vec3(0.93,0.97,1.07);
   c*=mix(vec3(1.0),warm,sunGrade.y*smoothstep(0.18,0.85,lum));
   c*=mix(vec3(1.0),cool,sunGrade.z*(1.0-smoothstep(0.15,0.75,lum)));
+  if(sunCinematic.x>0.5){
+    // Hue-preserving luminance shoulder: keeps bright sunlit roofs and towers detailed without clipping flat.
+    float l=max(dot(c,vec3(0.2126,0.7152,0.0722)),1e-4);
+    float knee=sunCinematic.z;
+    if(l>knee){
+      float over=l-knee;
+      float head=max(1.0-knee,0.05);
+      float lNew=knee+head*(over/(over+head*1.18));
+      c*=lNew/l;
+    }
+    float mx=max(c.r,max(c.g,c.b));
+    if(mx>0.94){
+      float l2=dot(c,vec3(0.2126,0.7152,0.0722));
+      float d=clamp((mx-0.94)/0.32,0.0,0.45);
+      c=mix(c,vec3(min(l2,0.985)),d);
+      mx=max(c.r,max(c.g,c.b));
+      if(mx>0.988)c*=0.988/mx;
+    }
+    return c;
+  }
   // Soft highlight compression above 0.92 keeps sunlit brick and stone rich instead of clipping flat.
   vec3 over=max(c-vec3(0.92),vec3(0.0));
   return min(c,vec3(0.92))+over/(vec3(1.0)+over*1.4);
@@ -82,7 +105,21 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
   float mndl=max(dot(N,moonDir),0.0);
   float moonLit=moonColor.r+moonColor.g+moonColor.b;
   float moonMask=moonLit>0.0001?mix(1.0,0.78, moonShadowStrength*(1.0-mndl)):1.0;
-  vec3 light=sunAmbient+sunColor*(ndl*litMask)+moonColor*mndl*moonMask;
+  vec3 amb=sunAmbient;
+  if(sunCinematic.x>0.5){
+    // Daytime sky-zenith vs warm ground-bounce hemisphere + subtle cross-axis wall sculpting in shadow.
+    float dayMix=sunCinematic.y*sunGrade.x;
+    float hemi=clamp(N.y*0.5+0.5,0.0,1.0);
+    vec3 skyFill=mix(vec3(0.83,0.78,0.73),vec3(0.96,1.03,1.14),hemi);
+    // Perpendicular walls in shadow get gentle sky-wrap separation from the anti-sun sky dome.
+    float antiSun=clamp(0.5-0.5*dot(N,sunDir),0.0,1.0);
+    float wallMask=1.0-abs(N.y);
+    float sideSculpt=mix(1.0,0.88+0.18*antiSun,wallMask);
+    // Subtle warm ground bounce on sun-facing shadowed walls keeps deep shadows luminous, not muddy.
+    vec3 bounce=mix(vec3(1.0),vec3(1.05,1.01,0.95),wallMask*(1.0-antiSun)*(1.0-litMask)*0.45);
+    amb*=mix(vec3(1.0),skyFill*sideSculpt*bounce,dayMix);
+  }
+  vec3 light=amb+sunColor*(ndl*litMask)+moonColor*mndl*moonMask;
   return sunToneGrade(base*light*sunGrade.w);
 }
 

@@ -53,6 +53,7 @@ vec3 sampleWallSurface(
 export const blockRoofChunk = `#ifdef BLOCK_ROOFS
   if(style<0.){
     vec3 roofLight=sunShade(albedo,N,false,shadowVis);
+    if(materialPass>.5) roofLight=blockRoofMaterialResponse(roofLight,albedo,point,N,shadowVis);
     if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(roofLight),opacity);
     return;

@@ -6,6 +6,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
+import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -120,7 +121,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}
 #endif
-${facadeInteriorChunk}${detailed ? facadeDetailChunk : ""}
+${facadeInteriorChunk}${facadeMaterialChunk}${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -229,6 +230,7 @@ ${redRoomChunk}
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
+  if(materialPass>.5&&!door&&!classical)dayGlass=facadeGlassResponse(dayGlass,N,point,style,seed,col,k,up,roof,1.-smoothstep(.4,.8,wx),shadowVis);
 ${blockWindowChunk}
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
@@ -270,7 +272,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;

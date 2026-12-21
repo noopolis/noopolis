@@ -10,7 +10,7 @@ import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
-
+import { roofMaterialChunk } from "./material-pass-chunks.ts";
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
 vec3 robotMotionPoint(vec3 p, vec3 motion) {
@@ -178,9 +178,7 @@ flat in float lampFlag;
 in vec3 lightPoint;
 #ifdef STATIC_EXTERIOR
 // Solid tiles have no body transforms, room lights, leaf motion or weather coverage.
-const vec3 roomLampDir=vec3(0.),smoothNormal=vec3(0.);
-const float smoothLit=0.,indoorLit=0.,isTraffic=0.,coverage=1.;
-const int atmospherePass=0;
+const vec3 roomLampDir=vec3(0.),smoothNormal=vec3(0.); const float smoothLit=0.,indoorLit=0.,isTraffic=0.,coverage=1.; const int atmospherePass=0;
 #else
 in vec4 leafPoint;
 flat in vec3 roomLampDir;
@@ -207,7 +205,7 @@ ${indoorChunk}
 ${roomLightChunk}
 ${lodFadeChunk}
 #ifndef AUTHORED_SURFACE
-${roofCoverChunk}
+${roofCoverChunk}${roofMaterialChunk}
 #ifndef MODERN_ONLY
 ${ancientUniforms}
 ${ancientSurfaceChunk}
@@ -261,6 +259,9 @@ void main(){
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
+#ifndef AUTHORED_SURFACE
+  if(materialPass>.5&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,roofCover,shadowVis);
+#endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));

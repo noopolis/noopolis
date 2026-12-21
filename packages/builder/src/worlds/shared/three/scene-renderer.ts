@@ -29,7 +29,7 @@ import { ModelRanges, VertexRanges, type VertexLayout } from "./vertex-ranges.ts
 import { GroundBatches } from "./ground-batches.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
-import { celShadingFor, renderLook } from "../../core/index.ts";
+import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
@@ -302,7 +302,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, cinematicLighting() ? people.prepare() : undefined);
       instances.afterShadows();
       canal.render(renderer, camera, reflections);
       const ghosts = frame.backdrop?.ghosts;
@@ -336,7 +336,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
       renderList(renderer, camera, scene, list);
-      looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow);
+      looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse);
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
       models.end();
       bodies.end();
@@ -383,13 +383,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return floors.prepare(vertices, part => models.retain(part), part => this.upload(part));
     },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
+    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {
-      scene.clear();
-      models.dispose();
+      scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();

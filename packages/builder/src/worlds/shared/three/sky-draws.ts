@@ -4,7 +4,7 @@
 // the scene draws (city-weather-passes.ts), at a cost level the display tier and the frame budget set
 // (city-weather-quality.ts). Without a sky the uniforms leave every colour as it was.
 import { DataTexture, RGBAFormat, UnsignedByteType, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
-import { pinnedQuality, qualityChoice } from "../../core/index.ts";
+import { cinematicLighting, pinnedQuality, qualityChoice } from "../../core/index.ts";
 import { KOSCHMIEDER, skyFade, type SkyFrame, type SkyLight } from "../layout/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { CloudPasses } from "./city-weather-passes.ts";
@@ -110,9 +110,11 @@ export class SkyDraws {
     u.skyDeck.value.fill(0);
     if (!this.backed || !light) return;
     const { setup: { air, sun }, tones } = light, unit = sky?.unit ?? STREET_UNIT, ground = sky?.ground ?? 0;
+    const cinematic = cinematicLighting();
+    const airScale = cinematic && air.visibility > 12000 ? 1.65 : 1;
     u.skyTable.value = this.backdrop.table;
     u.skySun.value[0] = sun[0]; u.skySun.value[1] = sun[1]; u.skySun.value[2] = sun[2];
-    u.skyAir.value[0] = KOSCHMIEDER / air.visibility * unit; u.skyAir.value[1] = PARALLEL_HAZE; u.skyAir.value[2] = 1;
+    u.skyAir.value[0] = (KOSCHMIEDER / air.visibility) * unit * airScale; u.skyAir.value[1] = cinematic ? 0.44 : PARALLEL_HAZE; u.skyAir.value[2] = 1;
     for (let i = 0; i < 3; i++) u.skyMirror.value[i] = tones.mirror[i] ?? 0;
     const eye = view.perspective?.airEye ?? view.perspective?.eye;
     u.skyEye.value[0] = eye?.[0] ?? 0; u.skyEye.value[1] = eye?.[1] ?? 0; u.skyEye.value[2] = eye?.[2] ?? 0; u.skyEye.value[3] = eye ? 1 : 0;

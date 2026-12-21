@@ -1,3 +1,4 @@
+import { cinematicLighting } from "../../core/index.ts";
 import { lamplight } from "./scene-light.ts";
 import type { Vec3 } from "./scene-camera.ts";
 import { lunarPosition } from "./moon-position.ts";
@@ -98,7 +99,12 @@ function legacyLighting(daylight: DaylightLevel | null | undefined, weather?: Cl
 }
 
 /** Lighting palette and directional sun state for a moment of the day, weather and city location. */
-export function cityLighting(daylight: DaylightLevel | null | undefined, weather?: CloudCover | null, sunContext?: SunContext | null): CityLight {
+export function cityLighting(
+  daylight: DaylightLevel | null | undefined,
+  weather?: CloudCover | null,
+  sunContext?: SunContext | null,
+  cinematic = cinematicLighting(),
+): CityLight {
   if (!daylight && !weather) return neutralLight;
   if (!sunContext || daylight?.minute === undefined || !Number.isFinite(daylight.minute)) {
     return legacyLighting(daylight, weather);
@@ -130,13 +136,15 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const glow = smoothstep(4.0, -6.0, el);
 
   // Direct sun hue shifts from deep golden-amber near the horizon to crisp warm white at high elevation.
-  const lowSunHue: Vec3 = [1.22, 0.54, 0.19];
-  const midSunHue: Vec3 = [1.08, 0.78, 0.46];
-  const highSunHue: Vec3 = [1.0, 0.95, 0.87];
+  const lowSunHue: Vec3 = cinematic ? [1.26, 0.58, 0.22] : [1.22, 0.54, 0.19];
+  const midSunHue: Vec3 = cinematic ? [1.14, 0.85, 0.52] : [1.08, 0.78, 0.46];
+  const highSunHue: Vec3 = cinematic ? [1.05, 0.98, 0.88] : [1.0, 0.95, 0.87];
   const sunHue = real < 10
     ? mix3(lowSunHue, midSunHue, smoothstep(1.0, 10.0, real))
     : mix3(midSunHue, highSunHue, smoothstep(10.0, 28.0, real));
-  const directPower = mix(1.06, 0.72, smoothstep(5.0, 35.0, el)) * sunAbove * clearness;
+  const directPower = (cinematic
+    ? mix(1.24, 1.08, smoothstep(5.0, 40.0, el))
+    : mix(1.06, 0.72, smoothstep(5.0, 35.0, el))) * sunAbove * clearness;
   const sunColor: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
 
   // Ambient / shadow fill: deep night matches legacy [0.36, 0.45, 0.66]; blue hour lifts cool cobalt;
@@ -144,8 +152,8 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   // overcast/rain replaces direct sunlight with cool diffuse daytime sky fill.
   const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
   const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
-  const goldenShadow: Vec3 = [0.37, 0.43, 0.60];
-  const dayShadow: Vec3 = [0.49, 0.55, 0.65];
+  const goldenShadow: Vec3 = cinematic ? [0.31, 0.39, 0.57] : [0.37, 0.43, 0.60];
+  const dayShadow: Vec3 = cinematic ? [0.40, 0.49, 0.64] : [0.49, 0.55, 0.65];
   const overcastFill: Vec3 = [0.76 - 0.14 * rain, 0.80 - 0.13 * rain, 0.85 - 0.10 * rain];
 
   let clearAmbient = mix3(nightAmbient, blueAmbient, blueHour);
@@ -157,7 +165,9 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const shadowStrength = smoothstep(0.0, 4.0, el) * clearness;
 
   // Elevation-based exposure: mild lift during golden hour, neutral at noon and night.
-  const exposure = 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
+  const exposure = cinematic
+    ? 1.04 + 0.10 * golden - 0.02 * smoothstep(30.0, 65.0, el)
+    : 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
 
   // Shadow projection direction shares azimuth but clamps minimum elevation to 6.5 deg for crisp long shadows.
   const shadowEl = Math.max(real, MIN_SHADOW_ELEVATION) * DEG;
