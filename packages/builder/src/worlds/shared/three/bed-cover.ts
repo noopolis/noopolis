@@ -9,7 +9,8 @@ import { surfaceLight } from "./robot-body-geometry.ts";
 
 const models = new Map<string, CityMesh>();
 const bell = (n: number): number => Math.exp(-n * n);
-const head = .27, foot = 1.81;
+// Start the turned-down sheet hem at mid-chest so heads on pillows, shoulders and upper arms stay visible.
+const head = .47, foot = 1.81;
 function cloth(double: boolean, color = "#6f9e9c"): CityMesh {
   const key = (double ? "d:" : "s:") + color;
   const cached = models.get(key);
@@ -22,16 +23,18 @@ function cloth(double: boolean, color = "#6f9e9c"): CityMesh {
     grid.push(row);
     for (let j = -1; j <= cols + 1; j++) {
       const z = j * 2 / cols - 1, x = head + i / rows * (foot - head);
-      const edge = Math.max(0, (Math.abs(z) - .92) * 9, (x - 1.77) * 6);
-      // The loft follows the shoulders, hips, bent knees and feet. Leave a shallow valley between bodies.
-      const offset = double ? Math.hypot(z, .045) - .255 : z * .68;
-      const chest = .407 * bell((x - .405) / .33) * bell(offset / .31);
-      const hip = .264 * bell((x - .66) / .25) * bell(offset / .36);
-      const knees = .33 * bell((x - .805) / .24) * bell((offset + .045) / .43);
-      const feet = .232 * bell((x - 1.082) / .24) * bell(offset / .32);
-      const seam = .007 * Math.cos(30 * z + 4 * x) + .005 * Math.sin(24 * x + z * 7);
-      const y = .042 + Math.hypot(chest, hip, knees, feet) + seam + .033 * bell((x - .315) / .044)
-        - .072 * edge * edge;
+      const edge = Math.max(0, (Math.abs(z) - .90) * 8.5, (x - 1.76) * 6);
+      // Contour naturally over chest, hips, bent knees and feet with a gentle valley between partners and cloth folds.
+      const offset = double ? Math.hypot(z, .045) - .265 : z * .68;
+      const chest = .225 * bell((x - .55) / .24) * bell(offset / .29);
+      const hip = .245 * bell((x - .69) / .24) * bell(offset / .35);
+      const knees = .325 * bell((x - .77) / .26) * bell((offset + .045) / .48);
+      const feet = .195 * bell((x - 1.09) / .24) * bell(offset / .31);
+      const valley = double ? .042 * bell(z / .15) * bell((x - .54) / .18) : 0;
+      const seam = .009 * Math.cos(28 * z + 4.5 * x) + .007 * Math.sin(22 * x + z * 8);
+      const cuff = .022 * bell((x - (head + .045)) / .042);
+      const body = Math.max(chest, hip, knees, feet);
+      const y = .042 + body - valley + seam + cuff - .068 * edge * edge;
       const p: Triple = [-x + .013 * Math.sin(z * 8 + x), i < 0 ? -.006 : y, z];
       // Bone 3 holds the centre over the person still sleeping. Fold towards the empty side.
       const blend = 1 - smooth(.025, .32, Math.abs(z));

@@ -19,8 +19,10 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
   // The foot of the duvet stays on the bed when the last person gets up. The moving
   // cloth covers this fold as the sheet is drawn up over the sleepers.
   const fold = z + depth / 2 - .81;
-  mesh.box(x, quilt, fold + .405, width, foldThickness, .81, foldColor);
-  mesh.box(x, quilt + foldThickness, fold + .037, width, .005, .074, "#e6d9c6");
+  if (!kitted) {
+    mesh.box(x, quilt, fold + .405, width, foldThickness, .81, foldColor);
+    mesh.box(x, quilt + foldThickness, fold + .037, width, .005, .074, "#e6d9c6");
+  }
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);
   const lane = count === 2 ? Math.min(.74, width / count) : width / count;
