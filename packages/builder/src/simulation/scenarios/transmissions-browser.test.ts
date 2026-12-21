@@ -1,5 +1,6 @@
 // The Clank & Slop newsroom in Berlin with an evening City TV bulletin and a Building chat message, delivered by the
 // world worker inside the simulation. The same run without a schedule is the control: no ledger, the same world.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import type { Page } from "playwright-core";
@@ -67,16 +68,16 @@ test("Berlin delivers a scheduled TV bulletin and chat message inside the run, a
   const site = await serveDist();
   const browser = await launchChrome();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
-  async function play(town: Society): Promise<Seen & { ms: number }> {
+  async function play(town: Society): Promise<Seen & { ms: number | undefined }> {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.addInitScript(watchWorlds);
-    const started = Date.now();
+    const timer = benchmarkTimer();
     await openWithWorkspace(page, `${site.origin}canvas/?project=${town.id}#world`, { ...emptyWorkspace(), active: town.id, societies: [town] });
     await page.waitForFunction(() => document.querySelector(".live-dock .live-time")?.textContent?.match(/\d\d:\d\d/), undefined, { timeout: 120_000 });
     const seen = await runTo(page, "19:30");
     await context.close();
-    return { ...seen, ms: Date.now() - started };
+    return { ...seen, ms: timer?.() };
   }
   const scheduled = await play(newsroom(schedule)), control = await play(newsroom());
   const out = process.env["NOOPOLIS_TX_OUT"];

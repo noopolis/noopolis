@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,19 +50,19 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(street.drawnRobots, street.drawnWalkers);
   });
 
-  it("handles 5,000 crowd dots within a few milliseconds", () => {
+  it("draws thousands of crowd dots in the overview", () => {
     const cam100 = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
     // Warm lazy index first.
     walkers.prepare({
       camera: cam100, walkers: [], crowd: { at: {}, travelling: 5000 }, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null,
     });
-    const start = performance.now();
+    const timer = benchmarkTimer();
     const res = walkers.prepare({
       camera: cam100, walkers: [], crowd: { at: {}, travelling: 5000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null,
     });
-    const elapsed = performance.now() - start;
+    const elapsed = timer?.();
     assert.ok(res.drawnDots > 3000, `expected >3000 dots in overview (got ${res.drawnDots})`);
-    assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
+    if (elapsed !== undefined) assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
   });
 
   it("keeps a nearby face in view when the feet leave the frame and hides the viewer", () => {

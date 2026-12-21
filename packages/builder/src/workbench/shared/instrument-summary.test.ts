@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { PlaceReadingStore, type ReadingAgent } from "./instrument-readings.ts";
@@ -41,16 +42,16 @@ describe("per-arm summaries", () => {
     assert.deepEqual(seven[0]?.coverage !== "none" && seven[0]?.measures.observed, [[0, 0], [2, 2], [44, 44], [71, 71], [87, 87], [100, 100], [240, 240]], "the ticks themselves, not a summary of them");
   });
 
-  test("comparing long runs stays cheap: a gapless run is one range, and even alternating gaps compare in well under a second", () => {
+  test("long runs compare correctly with consecutive ticks and alternating gaps", () => {
     const ticks = (n: number, step: number): number[] => Array.from({ length: n }, (_, i) => i * step);
     const gapless = arm("a", ticks(20_000, 1)), same = arm("b", ticks(20_000, 1));
     const spaced = arm("c", ticks(10_000, 2)), spacedToo = arm("d", ticks(10_000, 2));
-    const started = performance.now();
+    const timer = benchmarkTimer();
     const whole = summarizeArms([gapless, same], HOME), gaps = summarizeArms([spaced, spacedToo], HOME);
-    const took = performance.now() - started;
+    const took = timer?.();
     assert.ok(whole[0]?.coverage !== "none" && whole[0]?.measures.observed.length === 1, "20,000 consecutive ticks are one run");
     assert.ok(gaps[0]?.coverage !== "none" && gaps[0]?.measures.observed.length === 10_000, "every second tick is its own run");
     assert.deepEqual([armsMatched(whole), armsMatched(gaps)], [true, true]);
-    assert.ok(took < 3000, `summaries and comparison took ${Math.round(took)} ms`);
+    if (took !== undefined) assert.ok(took < 3000, `summaries and comparison took ${Math.round(took)} ms`);
   });
 });

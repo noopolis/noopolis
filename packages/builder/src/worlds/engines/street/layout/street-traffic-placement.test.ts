@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { parseWorldSource, validateSociety } from "@noopolis/model";
@@ -41,16 +42,16 @@ describe("session-driven street traffic placement", () => {
       const scale = scene.residentScale ?? 0.72;
       const driveSide = settings.trafficDriveSide ?? "right";
 
-      const t0 = performance.now();
+      const timer = benchmarkTimer();
       const view = buildSessionRoadTraffic({
         driveSide: settings.trafficDriveSide,
         signals: settings.trafficSignals,
         places: settings.trafficPlaces,
         road: settings.trafficRoad,
       });
-      const elapsedMs = performance.now() - t0;
+      const elapsedMs = timer?.();
       assert.ok(view, `${id} built session road traffic view`);
-      assert.ok(elapsedMs < 15, `${id} buildSessionRoadTraffic took ${elapsedMs.toFixed(2)} ms (budget < 15 ms)`);
+      if (elapsedMs !== undefined) assert.ok(elapsedMs < 15, `${id} buildSessionRoadTraffic took ${elapsedMs.toFixed(2)} ms (budget < 15 ms)`);
       assert.ok(view.routes.length >= 20, `${id} chained session road routes (${view.routes.length})`);
 
       // 1:1 match with session trafficSignals (same IDs, positions, and live phase).

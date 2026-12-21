@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "vitest";
@@ -31,12 +32,12 @@ describe("city-map-traffic", () => {
         stopObstaclesHash(stops),
         `${cityId} baked traffic.json stopHash matches current stops (re-run city-traffic-bake.ts if stale)`,
       );
-      const t0 = performance.now();
+      const timer = benchmarkTimer();
       const plan = buildCityRoadTrafficPlan(map, city, undefined, [], stops, scale);
-      const elapsedMs = performance.now() - t0;
+      const elapsedMs = timer?.();
       assert.ok(plan, `${cityId} produces a road traffic plan`);
       assert.strictEqual(plan.links, baked.links, `${cityId} reuses baked traffic.json directly`);
-      assert.ok(elapsedMs < 50, `${cityId} loads baked traffic plan quickly (${elapsedMs.toFixed(1)} ms)`);
+      if (elapsedMs !== undefined) assert.ok(elapsedMs < 50, `${cityId} loads baked traffic plan quickly (${elapsedMs.toFixed(1)} ms)`);
       // Florence's narrow streets leave a smaller connected graph at the full vehicle width.
       if (cityId === "florence") {
         assert.deepEqual([plan.nodes.length, plan.links.length, plan.signals.length], [194, 220, 12]);

@@ -2,6 +2,7 @@
 // into a fresh profile's cache: a Transformers.js model found on the Hugging Face Hub, a WebLLM model from its
 // catalog), give it to an LLM agent, and let the agent decide while the city clock runs. The agent must walk to the
 // place it chose. It needs the network and a GPU, so it runs only with NOOPOLIS_BROWSER_MODEL=1 (or the engine name).
+import { benchmarkTimer } from "./benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,7 +50,7 @@ for (const source of ENGINES) {
     await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
     // The mind wakes on its own while the session plays; its lines show in the clock panel's feed.
     const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-    const started = Date.now();
+    const timer = benchmarkTimer();
     await page.getByRole("button", { name: "Show session activity" }).click();
     // The agent's walk is its own decision: the activity line names the place, and the body heads there.
     const walk = page.locator("[data-mind-lines] li", { hasText: thinker.name }).filter({ hasText: "walks to " });
@@ -66,7 +67,7 @@ for (const source of ENGINES) {
       return text === "Walking to " + place || text === "At " + place ? text : false;
     }, chosen, { timeout: 60_000 }).then((found) => found.jsonValue(), async () => await page.locator("#inspector [data-mind-now]").getAttribute("data-now") ?? "");
     const after = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-    const result = { engine: source.engine, model: source.model, acted, chosen, heading, ticks: [before, after], seconds: Math.round((Date.now() - started) / 1000) };
+    const result = { engine: source.engine, model: source.model, acted, chosen, heading, ticks: [before, after], seconds: timer && Math.round(timer() / 1000) };
     await writeFile(shot("browser-model-" + source.engine + ".json"), JSON.stringify(result, null, 2));
     await walk.first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: shot("browser-model-" + source.engine + "-walk-1280.png"), animations: "disabled" });

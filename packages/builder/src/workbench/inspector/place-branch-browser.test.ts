@@ -4,6 +4,7 @@
 // a closure during the morning opens both arms on the run's own money, with its receipt, and sells nothing while shut.
 // A moment saved before a reload starts a later branch from its own tick, with a City TV bulletin in B, while the run
 // stays at its own tick. NOOPOLIS_WHATIF_SHOTS=<folder> captures each step and result at four sizes.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
@@ -68,10 +69,10 @@ describe.skipIf(!driver)("V33 place What if", () => {
       await step(page, "measure");
 
       const kept = await savedState(page);
-      const started = Date.now();
+      const timer = benchmarkTimer();
       await sheet.locator('[data-v33-branch="start"]').click();
       await sheet.locator('[data-v33-branch="headline"]').waitFor({ timeout: 480_000 });
-      facts["wallSeconds"] = (Date.now() - started) / 1000;
+      if (timer) facts["wallSeconds"] = timer() / 1000;
       // The original run kept its tick, its saved money, run id and every stored value, and stayed paused.
       const after = await savedState(page);
       facts["savedStateBytes"] = kept.length;

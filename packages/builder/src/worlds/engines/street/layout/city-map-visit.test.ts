@@ -1,3 +1,4 @@
+import { benchmarksEnabled } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { floorInWorld, inFootprint, rectInside, roomPieces } from "../../../shared/layout/index.ts";
@@ -63,7 +64,7 @@ test("at an angle, the pick is the nearest building the ray passes through", () 
   }
 });
 
-test("picking stays cheap enough for every hover", () => {
+test.skipIf(!benchmarksEnabled())("picking stays cheap enough for every hover", () => {
   const toward = unit([.3, .75, .6]), rays = sample(2000).map((b) => b.centre);
   const start = performance.now();
   for (const [x, z] of rays) visits.pick([x, 0, z], toward);

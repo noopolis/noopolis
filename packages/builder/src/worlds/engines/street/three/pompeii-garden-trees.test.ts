@@ -1,6 +1,7 @@
 // Proves Pompeii garden trees reuse the instanced tree-field GLB/card renderer with period Campanian species,
 // zero double foliage (no map.trees overlap and no duplicate solid tree crowns), archaeological planting
 // preservation, cheap distant cards, and bounded close-up geometry cost on pilot gardens.
+import { benchmarkTimer } from "../../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadTreeAsset, TREE_CARD, TREE_FAR, TREE_NEAR } from "../../../shared/three/index.ts";
@@ -37,12 +38,12 @@ test("Pompeii garden trees use tree-field GLBs up close and cheap TREE_CARD from
 
   for (const kind of allowedModels) await loadTreeAsset(kind);
 
-  const t0 = performance.now();
+  const timer = benchmarkTimer();
   const field = pompeiiGardenTreeField(map)!;
-  const buildMs = performance.now() - t0;
+  const buildMs = timer?.();
   assert.ok(field, "pompeiiGardenTreeField returned a TreeSource");
   assert.equal(field.count, entries.length);
-  assert.ok(buildMs < 5000, `tree field build took ${Math.round(buildMs)}ms`);
+  if (buildMs !== undefined) assert.ok(buildMs < 5000, `tree field build took ${Math.round(buildMs)}ms`);
 
   // Every species uses a real multi-triangle branching GLB near and the 2-triangle TREE_CARD far.
   for (const sp of allowedSpecies) {

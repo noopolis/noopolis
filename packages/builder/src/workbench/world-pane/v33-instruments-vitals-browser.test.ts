@@ -2,6 +2,7 @@
 // places; every panel value must equal an independent tally of the raw frame notes: people counted once, the place, the
 // 24 hour window and its denominator. A tally that also counts a lone person must disagree (negative control:
 // NOOPOLIS_NEGATIVE_CONTROL=1 makes this test fail).
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { beforeAll, describe, test } from "vitest";
@@ -41,7 +42,7 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
     const start = process.env["NOOPOLIS_VITALS_START"] ? { startMinute: Number(process.env["NOOPOLIS_VITALS_START"]) } : {};
     const society = validateSociety({ ...base, liveSession: { ...base.liveSession, ...start, ...(scenario.tickSeconds && { simSecondsPerTick: scenario.tickSeconds }) } });
     const places = society.teams.filter((team) => team.id !== society.rootGroupId).map((team) => team.id);
-    const started = Date.now();
+    const timer = benchmarkTimer();
     // The tally listens from the document's first script, so it sees every frame the panel's own store sees.
     const { page, errors } = await openScene(browser, site.origin, society, 1440, 900, (p) => p.addInitScript(([ids, min]) => {
         const known = new Set<string>(ids as string[]);
@@ -89,7 +90,7 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, from + scenario.ticks, { timeout: 560_000, polling: 100 });
       await page.getByRole("button", { name: "Pause live simulation" }).click();
       const tally = await raw(page);
-      const ms = Date.now() - started;
+      const ms = timer?.();
       assert.ok(tally.tickMinutes && tally.tickMinutes > 0, "the frame note carries the tick length");
       const uniq = (lists: string[][]): number => new Set(lists.flat()).size;
       const eligible = Object.entries(tally.last).filter(([, g]) => g.n >= MIN);
@@ -183,7 +184,7 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       for (const name of society.people.map((p) => p.name).filter(Boolean)) assert.ok(!shown.includes(name), `${name} is not shown by an instrument`);
       if (shotDir) await page.screenshot({ path: `${shotDir}/vitals-desktop-${tag}.png` });
       assert.deepEqual(errors.filter((e) => !/WebGL|GPU|net::ERR/.test(e)), [], "no page errors");
-      if (shotDir) await writeFile(`${shotDir}/vitals-cost-${tag}.json`, JSON.stringify({ ticks: tally.tick, frames: tally.frames, wallMs: ms }, null, 1));
+      if (shotDir && ms !== undefined) await writeFile(`${shotDir}/vitals-cost-${tag}.json`, JSON.stringify({ ticks: tally.tick, frames: tally.frames, wallMs: ms }, null, 1));
     } finally {
       await page.close();
     }

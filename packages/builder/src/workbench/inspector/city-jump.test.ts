@@ -1,5 +1,6 @@
 // NOOPOLIS_JUMP_CITY=berlin NOOPOLIS_JUMP_SEED=0 pnpm exec vitest run city-jump.test.ts
 // Keep each full city comparison in its own process and out of the default test suite.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "vitest";
@@ -41,7 +42,7 @@ test.skipIf(!city)("a full city jump preserves counts, vehicles, credits, sales 
           }
         }
       };
-      const start = performance.now();
+      const timer = benchmarkTimer();
       let step: LiveStep;
       do {
         if (jump && tick <= tickAt(23)) step = session.seekCoarse(Math.min(tick + 1, session.tick + 32), 0, undefined, undefined, true, tally);
@@ -50,7 +51,7 @@ test.skipIf(!city)("a full city jump preserves counts, vehicles, credits, sales 
           tally(step.events);
         }
       } while (session.tick <= tick);
-      const ms = Math.round(performance.now() - start);
+      const ms = timer && Math.round(timer());
       const { frame, sample } = step;
       assert.equal(sample.tick, tick);
       assert(sample.crowd);

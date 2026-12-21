@@ -2,6 +2,7 @@
 // first tick, so an early fork is measured. Generated curb errands walk from the north gate to the café and pass the
 // Hayes flat's door on the way: a genuine positive. Nobody passes the café without going in or out of it. A kiosk on the
 // tower's lower lift landing counts the street walkers by it, never Gus stepping out of the lift 84.243 m above it.
+import { benchmarkTimer } from "./benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -14,11 +15,11 @@ import { branch, cafe, evidence, freshEngine } from "./branch-arm-test-support.t
 const early = 7 * 60 + 2;
 
 async function arms(place: string, minutes: number) {
-  const started = performance.now();
+  const timer = benchmarkTimer();
   const run = await branch(cafe(), early, minutes, { kind: "credit", limit: 200 }, [], undefined, undefined, undefined, place);
   const p = run.trial.passing!, c = run.trial.comparison, end = run.plan.at + c.coverage.shared;
   const a = passersBy(p.a, c.a.arrivals, run.plan.at, end), b = passersBy(p.b, c.b.arrivals, run.plan.at, end);
-  return { run, p, a, b, ms: Math.round(performance.now() - started), samples: p.a.nearDoor.length + p.b.nearDoor.length };
+  return { run, p, a, b, ms: timer && Math.round(timer()), samples: p.a.nearDoor.length + p.b.nearDoor.length };
 }
 
 test("an early fork measures walkers who pass a door on the way elsewhere, the same in both arms", async () => {

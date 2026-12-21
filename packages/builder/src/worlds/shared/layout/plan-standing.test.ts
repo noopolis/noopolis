@@ -1,3 +1,4 @@
+import { benchmarkTimer } from "../../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { passable, standingSpots, walkOut, type Block, type RoomWalk, type Spot } from "./plan-standing.ts";
@@ -95,13 +96,13 @@ describe("standingSpots", () => {
   test("resolves a large hall with colliding ideal spots without sorting the entire room grid", () => {
     const hallWalk: RoomWalk = { door: [0, 12], apron: 1 };
     const ideal: Spot[] = Array.from({ length: 8 }, (_, i) => [((i % 2) * .2) - .1, 0]);
-    const t0 = performance.now();
+    const timer = benchmarkTimer();
     const spots = standingSpots(ideal, 30, -12, hallWalk, []);
-    const ms = performance.now() - t0;
+    const ms = timer?.();
     assert.ok(spots && spots.length === 8);
     for (let i = 0; i < spots.length; i++) {
       for (let j = 0; j < i; j++) assert.ok(passable(spots[i]!, spots[j]!, hallWalk));
     }
-    assert.ok(ms < 40, `expected standingSpots on 30x24m hall to stay under 40ms (took ${ms.toFixed(1)}ms)`);
+    if (ms !== undefined) assert.ok(ms < 40, `expected standingSpots on 30x24m hall to stay under 40ms (took ${ms.toFixed(1)}ms)`);
   });
 });

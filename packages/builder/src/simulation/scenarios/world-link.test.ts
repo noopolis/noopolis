@@ -1,6 +1,7 @@
 // Linked worlds on real cities: Amsterdam sends its weather to Berlin, one way, hourly. Each delivery is checked
 // against the sender's own weather run, its receipt against the receiver's run, and the sender and an unrelated city
 // against their inputs without the link.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -46,9 +47,9 @@ test("links refuse a self link, a duplicate, a loop, a chain and a second sender
 });
 
 test("each hourly delivery is the sender's own weather at that minute, and differs from the receiver's", { timeout: 120_000 }, () => {
-  const started = performance.now();
+  const timer = benchmarkTimer();
   const deliveries = linkDeliveries(engine, link, amsterdam);
-  console.log("deliveries", deliveries.length, "ms", Math.round(performance.now() - started));
+  if (timer) console.log("deliveries", deliveries.length, "ms", Math.round(timer()));
   assert.equal(deliveries.length, 96);
   // The first at the start (02:29:45), then on Amsterdam's hour: 03:00 is tick 121, 04:00 tick 361.
   assert.equal(amsterdam.settings.startMinute, 149.75);
@@ -65,9 +66,9 @@ test("each hourly delivery is the sender's own weather at that minute, and diffe
 });
 
 test("the receiver gets each delivery exactly once, as a recorded receipt, and its own weather otherwise", { timeout: 600_000 }, () => {
-  const started = performance.now();
+  const timer = benchmarkTimer();
   const linked = linkedInput(engine, link, berlin, amsterdam);
-  console.log("link ms", Math.round(performance.now() - started), "world bytes", berlin.world.length, "->", linked.world.length);
+  if (timer) console.log("link ms", Math.round(timer()), "world bytes", berlin.world.length, "->", linked.world.length);
   const deliveries = linkDeliveries(engine, link, amsterdam), probes = passProbes(engine, berlin, 4);
   assert.equal(new Set(probes).size, probes.length);
   // Nothing but weather crosses: every added rule sets a weather variable (or the link's own switch), and the
@@ -83,12 +84,12 @@ test("the receiver gets each delivery exactly once, as a recorded receipt, and i
   // The full receiving session, its first hour and a half: one receipt per hour, matching link, sender tick and payload.
   const session = engine.createSession(oneWorld(linked, 363));
   const seen: { rule: string; tick: number; variables: Record<string, number> }[] = [];
-  const full = Date.now();
+  const full = benchmarkTimer();
   for (let tick = 0; tick <= 362; tick++) {
     const step = session.step();
     for (const rule of receipts(step.events)) seen.push({ rule, tick: step.sample.tick, variables: step.sample.variables });
   }
-  console.log("full receiver 1h ms", Date.now() - full);
+  if (full) console.log("full receiver 1h ms", Math.round(full()));
   assert.deepEqual(seen.map((receipt) => receipt.rule), ["link_wl1_t0", "link_wl1_t121", "link_wl1_t361"]);
   seen.forEach((receipt, index) => {
     const sent = must(deliveries[index]);

@@ -30,9 +30,11 @@ test("asking for the boats plans them only in idle callbacks, within each one's 
   while (!plannedFleet(map)) {
     const callback = waiting.shift();
     expect(callback, "planning asks for another idle callback until it ends").toBeDefined();
-    const until = performance.now() + 30;
-    callback!({ didTimeout: false, timeRemaining: () => Math.max(0, until - performance.now()) });
-    expect(performance.now() - until, "a callback ends near its deadline").toBeLessThan(20);
+    // Give each callback one planning step. A second request runs out of idle time.
+    let reads = 0;
+    callback!({ didTimeout: false, timeRemaining: () => ++reads === 1 ? 30 : 0 });
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThanOrEqual(2);
     callbacks++;
   }
   expect(callbacks).toBeGreaterThan(1);

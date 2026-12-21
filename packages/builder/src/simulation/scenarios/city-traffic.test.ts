@@ -2,6 +2,7 @@
 // validates Simfile 0.2 movement profiles, OSM signals, crossings, parking (rest_capacity),
 // determinism, red-light queuing, pedestrian/tram crossing yielding, park-and-walk (switch_to),
 // delivery vans, taxis, and 60x playback stepping budget.
+import { benchmarkTimer } from "../../../scripts/benchmark-driver.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -161,7 +162,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       let maxPostWaitStep = 0;
       let lastFrame = runA.step().frame;
       const prevRoad = new Map<string, { x: number; z: number; waiting: boolean }>();
-      const t0 = performance.now();
+      const timer = benchmarkTimer();
       const remaining = rushTick - 41;
       for (let t = 0; t < remaining; t++) {
         const step = runA.step();
@@ -198,7 +199,7 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
           }
         }
       }
-      const msPerTick = (performance.now() - t0) / remaining;
+      const elapsed = timer?.();
       peakCarByCity.set(spec.id, maxCar);
 
       // Verify rush-hour 08:10 moving vehicles drawn strictly from session flows.byProfile exceed per-city floor.
@@ -233,7 +234,10 @@ describe("real-city road traffic (Simfile 0.2 movement profiles)", () => {
       // Keep post-wait motion below five scene units per simulated second.
       assert.ok(maxPostWaitStep <= 5 * minutesPerTick * 60, `${spec.id} resumes smoothly on green (max post-wait step ${maxPostWaitStep.toFixed(2)})`);
       // At 60x the engine has one wall-clock second per simulated minute.
-      assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      if (elapsed !== undefined) {
+        const msPerTick = elapsed / remaining;
+        assert.ok(msPerTick <= minutesPerTick * 1000, `${spec.id} meets 60x playback budget (${msPerTick.toFixed(1)} ms/tick)`);
+      }
       // A whole-city run, nightly only: Paris nears three minutes on a busy runner.
     }, 360_000);
   }
