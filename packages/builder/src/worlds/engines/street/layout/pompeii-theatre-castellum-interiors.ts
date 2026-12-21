@@ -5,11 +5,13 @@ import {
   citySolids, illuminated, inFootprint,
   type CitySolids, type FloorFixtures, type PlaceFrame, type Point2, type Point3,
 } from "../../../shared/layout/index.ts";
+import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { edgesOf } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame } from "./pompeii-theatre-frame.ts";
 import { drawTheatreBowl } from "./pompeii-theatre-ad79.ts";
+import { THEATRE_MAT as TM } from "./pompeii-theatre-materials.ts";
 import { placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { createWorkBridge, type WorkBridge } from "./pompeii-work-leisure-kit.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
@@ -116,52 +118,55 @@ export function largeTheatreCutaway(map: CityMap, b: MapBuilding): (frame: Place
     const w = createWorkBridge(frame, map, b);
     const m = citySolids();
     m.tag("large-theatre/interior");
-    w.pave(m, outer, C.travertine, 0.02, 0.94);
+    withBuildingFinishes(m, map.city, b, () => {
+      w.pave(m, outer, TM.limestone, 0.02, 0.94);
 
-    // [excavated] ima / media / summa cavea with praecinctio, 6 stairs and 6 vomitoria, the crypta, both parodoi with
-    // their tribunalia, the drum and the mast sockets: one kit, shared with the exterior (pompeii-theatre-kit).
-    drawTheatreBowl({ m, fr, P: (su, sv, y) => w.pt(fr.at(su, sv), y * M) });
+      // [excavated] ima / media / summa cavea with praecinctio, 6 stairs and 6 vomitoria, the crypta, both parodoi with
+      // their tribunalia, the drum and the mast sockets: one kit, shared with the exterior (pompeii-theatre-kit).
+      drawTheatreBowl({ m, fr, P: (su, sv, y) => w.pt(fr.at(su, sv), y * M) });
 
-    // [excavated] Raised wooden pulpitum stage + brick hyposcaenium wall with alternating niches.
-    const stageLenM = sf.len * 0.88 * M;
-    const [sx, sz] = sf.at(0, 3.35);
-    w.box(m, sx, sz, stageLenM, 1.35, 4.8, sf.yaw, wood);
-    const [hx, hz] = sf.at(0, 4.45);
-    w.box(m, hx, hz, stageLenM, 1.25, 0.45, sf.yaw, C.brick);
-    for (let n = -3; n <= 3; n++) {
-      const [nx, nz] = sf.at(n * 1.55, 4.6);
-      w.box(m, nx, nz, 1.05, 0.95, 0.32, sf.yaw, C.brickDark, 0.12);
-    }
-
-    // [excavated] Articulated brick & marble scaenae frons (valva regia apse + flanking hospitalia + Corinthian columns).
-    const [fx, fz] = sf.at(0, 1.85);
-    w.box(m, fx, fz, stageLenM, 5.2, 1.15, sf.yaw, C.brick);
-    // Central semicircular valva regia exedra + 2 flanking hospitalia doorways.
-    const [vrx, vrz] = sf.at(0, 2.25);
-    w.box(m, vrx, vrz, 3.2, 3.8, 0.65, sf.yaw, C.shade);
-    for (const side of [-1, 1] as const) {
-      const [dx, dz] = sf.at(side * 3.8, 2.25);
-      w.box(m, dx, dz, 2.1, 3.2, 0.55, sf.yaw, C.shade);
-      // Projecting Corinthian aedicula columns flanking the doors.
-      for (const off of [1.45, 4.95]) {
-        const [cx, cz] = sf.at(side * off, 2.48);
-        w.col(m, cx, cz, 0.24, 4.4, "corinthian", C.marble, C.marbleShade, 1.35);
+      // [excavated] Raised wooden pulpitum stage + brick hyposcaenium wall with alternating niches.
+      const stageLenM = sf.len * 0.88 * M;
+      const [sx, sz] = sf.at(0, 3.35);
+      w.box(m, sx, sz, stageLenM, 1.35, 4.8, sf.yaw, TM.timber);
+      const [hx, hz] = sf.at(0, 4.45);
+      w.box(m, hx, hz, stageLenM, 1.25, 0.45, sf.yaw, TM.brick);
+      for (let n = -3; n <= 3; n++) {
+        const [nx, nz] = sf.at(n * 1.55, 4.6);
+        w.box(m, nx, nz, 1.05, 0.95, 0.32, sf.yaw, TM.brickDark, 0.12);
       }
-    }
 
-    // Warm bronze stage footlights along the pulpitum front edge for night performances.
-    for (const off of [-4.2, -1.4, 1.4, 4.2]) {
-      const [lx, lz] = sf.at(off, 4.1);
-      w.lathe(m, lx, lz, [[0.14, 1.35], [0.16, 1.62]], 8, bronze);
-      w.oval(m, lx, lz, 0.11, 0.11, lampGlow, 1.65, 8);
-    }
+      // [excavated] Articulated brick & marble scaenae frons (valva regia apse + flanking hospitalia + Corinthian columns).
+      const [fx, fz] = sf.at(0, 1.85);
+      w.box(m, fx, fz, stageLenM, 5.2, 1.15, sf.yaw, TM.brick);
+      // Central semicircular valva regia exedra + 2 flanking hospitalia doorways.
+      const [vrx, vrz] = sf.at(0, 2.25);
+      w.box(m, vrx, vrz, 3.2, 3.8, 0.65, sf.yaw, TM.timberDark);
+      for (const side of [-1, 1] as const) {
+        const [dx, dz] = sf.at(side * 3.8, 2.25);
+        w.box(m, dx, dz, 2.1, 3.2, 0.55, sf.yaw, TM.timberDark);
+        // Projecting Corinthian aedicula columns flanking the doors.
+        for (const off of [1.45, 4.95]) {
+          const [cx, cz] = sf.at(side * off, 2.48);
+          w.col(m, cx, cz, 0.24, 4.4, "corinthian", TM.marble, TM.marbleShade, 1.35);
+        }
+      }
 
-    // [reconstructed] Rear postscaenium actors' service corridor with prop chests and mask racks.
-    w.pave(m, [sf.at(-sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 1.35), sf.at(-sf.len * 0.44, 1.35)], coccio, 0.05);
-    for (const off of [-3.2, 0, 3.2]) {
-      const [bx, bz] = sf.at(off, 0.68);
-      w.box(m, bx, bz, 1.65, 0.72, 0.78, sf.yaw, timber);
-    }
+      // Warm bronze stage footlights along the pulpitum front edge for night performances.
+      for (const off of [-4.2, -1.4, 1.4, 4.2]) {
+        const [lx, lz] = sf.at(off, 4.1);
+        w.lathe(m, lx, lz, [[0.14, 1.35], [0.16, 1.62]], 8, TM.bronze);
+        w.oval(m, lx, lz, 0.11, 0.11, lampGlow, 1.65, 8);
+      }
+
+      // [reconstructed] Rear postscaenium actors' service corridor with thick rear perimeter wall and prop chests.
+      w.pave(m, [sf.at(-sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 1.35), sf.at(-sf.len * 0.44, 1.35)], TM.cocciopesto, 0.05);
+      w.wallRun(m, sf.at(-sf.len * 0.44, 0.15), sf.at(sf.len * 0.44, 0.15), 3.6, 0.72, TM.incertum);
+      for (const off of [-3.2, 0, 3.2]) {
+        const [bx, bz] = sf.at(off, 0.68);
+        w.box(m, bx, bz, 1.65, 0.72, 0.78, sf.yaw, TM.timberDark);
+      }
+    });
 
     const lbl = (name: string, su: number, sv: number, yM = 2.4) => ({ name, at: w.pt(sf.at(su, sv), yM) });
     const notes = theatreNotes(), noteSpots = placeNotes(map, b, sf.at, notes.length);

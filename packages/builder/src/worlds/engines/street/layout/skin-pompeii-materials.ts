@@ -82,6 +82,11 @@ record("VI.8.22", ["VI.8.23", "House of the Large Fountain", "House of the Small
 record("VI.8.8", ["VI.8.9", "VII.4.4", "VII.11.1"], "incertum", "plaster", "cocciopesto", rubble, "sarno");
 record("II.6.1", ["Amphitheatre of Pompeii", "II.6"], "incertum", "greyTuff", "sarno",
   { ...brickCore, [C.tuffDark]: "yellowTuff", [C.limestone]: "sarno" }, "greyTuff", "plaster");
+// Large Theatre (VIII.7.20): Tufa-period opus incertum/grey tuff drum & vaults, Augustan marble seating,
+// AD 63-79 latericium brick stage repairs (Mau 1899 ch. XXI; Park Guide p.113; Sear 2006 summary).
+record("VIII.7.20", ["Large Theatre", "Teatro Grande"], "incertum", "greyTuff", "limestone",
+  { ...brickCore, [C.tuffDark]: "yellowTuff", [C.limestone]: "sarno", [C.marble]: "whiteMarble", [C.marbleShade]: "colouredMarble" },
+  "whiteMarble", "plaster");
 export const pompeiiBuildings: ReadonlyMap<string, BuildingFinishes> = buildings;
 
 // Unnamed properties in the pilot bake. Use a surveyed point inside the footprint, never a mutable map index.
