@@ -37,6 +37,7 @@ test("societyForCity applies capture-only human bodyLooks without mutating the c
   const humanShot = { ...baseShot, bodyLooks: { mix: [{ look: "people" as const, share: 1 }] } };
   const project = societyForCity("berlin", humanShot);
   const resolve = bodyLookResolver(project);
+  assert.ok(resolve, "human-only bodyLooks must produce a body look resolver");
   assert.deepEqual(project.bodyLooks?.mix, [{ look: "people", share: 1 }]);
   for (const person of project.people) {
     assert.equal(resolve(person.id), "person", `named resident ${person.id} must resolve to person`);
@@ -44,6 +45,9 @@ test("societyForCity applies capture-only human bodyLooks without mutating the c
   for (const crowdId of ["line-s7/1.on.2", "line-s7/1.seat.0", "crowd/walker/17"]) {
     assert.equal(resolve(crowdId), "person", `anonymous actor ${crowdId} must resolve to person`);
   }
-  const untouched = societyForCity("berlin", { ...baseShot, bodyLooks: undefined });
+  const { bodyLooks: ignored, ...defaultShot } = baseShot;
+  assert.equal(ignored, undefined);
+  const untouched = societyForCity("berlin", defaultShot);
   assert.equal(untouched.bodyLooks, undefined, "unconfigured shot keeps default city bodyLooks");
+  assert.equal(bodyLookResolver(untouched), undefined, "unconfigured shot keeps default resolver");
 });
