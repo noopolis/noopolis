@@ -1,6 +1,6 @@
 // The body each walker wears, following the design while the world stays mounted. A body is looks only, so
 // changing an agent's body shows on the next frames instead of drawing the whole world again.
-import { bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
+import { bodyLook, bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
 import { profileLooks, type ProfileLook } from "./live-presentation.ts";
 import { skins } from "./skins.ts";
 
@@ -28,7 +28,10 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
   let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
   let lookups = 0;
-  const hasPerson = (project.bodyLooks?.mix?.some((entry) => entry.look === "person" && entry.share > 0) ?? false)
+  const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
+  const periodHumansOnly = Boolean(skinChars?.period);
+  const hasPerson = periodHumansOnly
+    || (project.bodyLooks?.mix?.some((entry) => (entry.look === "person" || entry.look === "people") && entry.share > 0) ?? false)
     || project.people.some((person) => person.bodyLook === "person");
   const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
     project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
@@ -48,7 +51,8 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   };
   const looks: LiveLooks = (id) => {
     fresh();
-    return resolve ? resolve(id) : "robot";
+    const resolved = resolve ? resolve(id) : "robot";
+    return periodHumansOnly && bodyLook(resolved).family === "robots" ? "person" : resolved;
   };
   looks.profile = (id) => {
     fresh();
@@ -62,7 +66,6 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     fresh();
     return custom.get(id);
   };
-  const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
   const periodMap = skinChars?.period
     ? societyOutfits({ teams: project.teams ?? [], people: project.people, civics: project.civics }, skinChars) : undefined;
   if (periodMap) looks.periodOutfit = (id) => periodMap.get(id);

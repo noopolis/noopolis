@@ -12,6 +12,7 @@ import { validatePopulation } from "../population/validate.ts";
 import { migrateNetworks } from "../bundles/bundle-migration.ts";
 import { dynamicsIssues, sceneDynamicsSchema } from "./scene-dynamics.ts";
 import { settleBodies } from "./agent-body.ts";
+import { bodyLook, isBodyLookId } from "../skins/body-looks.ts";
 import { cameraProblems, cameraServiceSchema } from "./cameras.ts";
 
 type Loose = Record<string, unknown>;
@@ -236,6 +237,22 @@ export function validateSociety(input: unknown): Society {
   migrateNetworks(s);
   if (!societySchema.safeParse(s).success) fail();
   settleBodies(s);
+  if (s.sceneRenderer === "pompeii" || s.worldLayout === "pompeii") {
+    const isRobotLook = (look: string): boolean => look === "robots" || (isBodyLookId(look) && bodyLook(look).family === "robots");
+    const mix = s.bodyLooks?.mix;
+    if (!mix || mix.some((entry) => isRobotLook(entry.look))) {
+      const kept = (mix ?? []).filter((entry) => entry.share > 0 && !isRobotLook(entry.look));
+      const total = kept.reduce((sum, entry) => sum + entry.share, 0);
+      s.bodyLooks = {
+        mix: total > 0
+          ? kept.map((entry) => ({ look: entry.look, share: kept.length === 1 ? 1 : Number((entry.share / total).toFixed(4)) }))
+          : [{ look: "people", share: 1 }],
+      };
+    }
+    for (const p of s.people) {
+      if (p.bodyLook && isRobotLook(p.bodyLook)) delete p.bodyLook;
+    }
+  }
   return s;
 }
 

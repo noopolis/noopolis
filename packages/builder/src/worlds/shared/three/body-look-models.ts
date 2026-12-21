@@ -244,8 +244,8 @@ export const lookPose = (posture: string | undefined): LookPose =>
 const riding: ReadonlySet<BodyLookId> = new Set(["person", "android", "tin-bot"]);
 
 /** The seated look of a rider on a saddle, or undefined when the rider stays today's robot. */
-export const riderLook = (look: BodyLookId, id: string, profile?: ProfileLook): LookModel | undefined =>
-  riding.has(look) ? lookModel(look, id, "seated", false, undefined, profile) : undefined;
+export const riderLook = (look: BodyLookId, id: string, profile?: ProfileLook, worn?: WornLook): LookModel | undefined =>
+  riding.has(look) ? lookModel(look, id, "seated", false, worn, profile) : undefined;
 
 /** A bare carrier with a seated rider look on its saddle (x along, y the seat surface), as one plain model. */
 export const riddenMesh = (carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh =>

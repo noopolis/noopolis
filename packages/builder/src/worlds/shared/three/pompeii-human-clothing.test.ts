@@ -1,6 +1,6 @@
-// Rendered human period clothing integration tests for Pompeii (preserving the 97% people / 3% robot mix):
-// named and anonymous human walkers, fresh and saved societies, selected, near/close and distant LOD,
-// existing Roman outfits + all 11 AD 79 period outfits, no modern accessories, and other cities unchanged.
+// Rendered human period clothing integration tests for Pompeii (100% humans, zero robots):
+// named and anonymous human walkers, fresh and legacy saved societies, cart/horse riders, selected,
+// near/close and distant LOD, existing Roman outfits + all 11 AD 79 period outfits, and other cities unchanged.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { romanDressIds, romanPeriodOutfits, societyOutfits, validateSociety, type OutfitId } from "@noopolis/model";
@@ -25,22 +25,44 @@ function perspectiveFarCamera(): Pick<SceneCamera, "scale" | "project" | "down" 
 
 const totalVerts = (meshes: readonly CityMesh[]): number => meshes.reduce((sum, m) => sum + m.vertices.length, 0);
 
-test("fresh and saved Pompeii societies preserve the people mix and dress human named and anonymous walkers in Roman period clothing", () => {
+test("fresh and saved Pompeii societies (including legacy 97/3 robot defaults) render 100% humans in Roman period clothing", () => {
   const fresh = validateSociety(projectFromTemplate(registryTemplate("society/pompeii")));
   const saved = validateSociety(JSON.parse(JSON.stringify(fresh)));
-  assert.deepEqual(fresh.bodyLooks?.mix, [{ look: "people", share: 0.97 }, { look: "robot", share: 0.03 }], "preserves 97% people mix");
-  assert.deepEqual(saved.bodyLooks?.mix, fresh.bodyLooks?.mix, "saved keeps people mix");
+  const legacyRaw = JSON.parse(JSON.stringify(fresh)) as ReturnType<typeof validateSociety>;
+  legacyRaw.bodyLooks = { mix: [{ look: "people", share: 0.97 }, { look: "robot", share: 0.03 }] };
+  legacyRaw.people[0]!.bodyLook = "robot";
+  const migratedLegacy = validateSociety(legacyRaw);
+  const missingRaw = JSON.parse(JSON.stringify(fresh)) as ReturnType<typeof validateSociety>;
+  delete missingRaw.bodyLooks;
+  const migratedMissing = validateSociety(missingRaw);
 
-  const freshLooks = liveBodyLooks(fresh), savedLooks = liveBodyLooks(saved);
+  for (const [label, soc] of [
+    ["fresh", fresh],
+    ["saved", saved],
+    ["legacy 97/3", migratedLegacy],
+    ["missing bodyLooks", migratedMissing],
+  ] as const) {
+    assert.deepEqual(soc.bodyLooks?.mix, [{ look: "people", share: 1 }], `${label} normalizes to 100% people`);
+    assert.equal(soc.people.some((p) => p.bodyLook === "robot"), false, `${label} has zero robot people`);
+  }
+
+  const freshLooks = liveBodyLooks(fresh), savedLooks = liveBodyLooks(migratedLegacy);
   assert.ok(freshLooks.periodOutfit, "fresh Pompeii liveBodyLooks resolves period outfits for humans");
-  assert.ok(savedLooks.periodOutfit, "saved Pompeii liveBodyLooks resolves period outfits for humans");
+  assert.ok(savedLooks.periodOutfit, "migrated Pompeii liveBodyLooks resolves period outfits for humans");
 
-  const humanNamed = fresh.people.filter((p) => freshLooks(p.id) === "person");
-  assert.ok(humanNamed.length >= 80, `expected >= 80 human named residents, got ${humanNamed.length}`);
-  const humanCrowd = Array.from({ length: 40 }, (_, i) => `walker.${i}.pompeii`).filter((id) => freshLooks(id) === "person");
-  assert.ok(humanCrowd.length >= 30, `expected >= 30 human anonymous walkers, got ${humanCrowd.length}`);
+  // Even an unvalidated raw legacy object with 3% robots resolves 0 robots via liveBodyLooks.
+  const rawLegacy = JSON.parse(JSON.stringify(fresh)) as ReturnType<typeof validateSociety>;
+  rawLegacy.bodyLooks = { mix: [{ look: "people", share: 0.97 }, { look: "robot", share: 0.03 }] };
+  rawLegacy.people[0]!.bodyLook = "robot";
+  const rawLooks = liveBodyLooks(rawLegacy);
 
-  for (const id of [...humanNamed.slice(0, 15).map((p) => p.id), ...humanCrowd.slice(0, 15)]) {
+  const crowdIds = Array.from({ length: 400 }, (_, i) => `walker.${i}.pompeii`);
+  for (const [label, looks] of [["fresh", freshLooks], ["migrated", savedLooks], ["raw legacy", rawLooks]] as const) {
+    for (const p of fresh.people) assert.equal(looks(p.id), "person", `${label} named ${p.id} is human`);
+    for (const id of crowdIds) assert.equal(looks(id), "person", `${label} crowd ${id} is human`);
+  }
+
+  for (const id of [...fresh.people.slice(0, 15).map((p) => p.id), ...crowdIds.slice(0, 15)]) {
     const a = freshLooks.periodOutfit(id);
     assert.ok(a && romanDressIds.includes(a), `${id} gets Roman period outfit (${String(a)})`);
     assert.equal(savedLooks.periodOutfit(id), a, `saved ${id} matches fresh period outfit`);
@@ -49,6 +71,12 @@ test("fresh and saved Pompeii societies preserve the people mix and dress human 
     const undressed = personModel(id, false, "standing");
     assert.notDeepEqual(inst.body.look.palette, undressed.palette, `${id} mid human look uses Roman cloth palette, not default modern`);
     assert.ok(inst.body.look.parts.length > 0, `${id} mid human look carries visible period geometry parts`);
+  }
+
+  // Cart and horse riders also render as period-dressed humans, never robots.
+  for (const mode of ["cart", "horse"] as const) {
+    const [rider] = trafficInstances([{ id: `rider-${mode}`, driver: fresh.people[0]!.id, at: [0, 0, 0], mode, scale: 1 }], "roman", {}, undefined, freshLooks);
+    assert.equal(rider?.body?.look?.look, "person", `${mode} rider renders as human person, not robot`);
   }
 });
 

@@ -345,7 +345,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (look) scale *= look.scale; // a body look draws its own model, size and paint
     }
     else if (saddle && !pose.parked) {
-      const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at, riderId = pose.driver || poseId, look = looks && riderLook(looks(riderId), riderId, looks.profile?.(riderId));
+      const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at, riderId = pose.driver || poseId;
+      const period = looks?.periodOutfit?.(riderId);
+      const look = looks && riderLook(looks(riderId), riderId, looks.profile?.(riderId), period ? withPeriodLook(undefined, period) : undefined);
       const seat: Point = [ax + x * scale * turn[0], ay + (surface - robotSeatHeight) * scale, az + x * scale * turn[1]];
       body = { id: riderId, hardware, posture: "riding", at: seat, carrierMesh: template(model, mode, hardware, false, true), ...(look && { look }) };
     } else if (seats?.length && occupants.length) {

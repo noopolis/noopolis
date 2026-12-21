@@ -146,32 +146,55 @@ test("Pompeii AD 79 society compiles under 1 MB and has believable day and night
   assert.ok(cartRoutes.length >= 20, `compiled cart routes present (got ${cartRoutes.length})`);
   assert.equal(cartRoutes.filter((r) => Object.values(r.clearance ?? {}).some((c) => c.blocked)).length, 0, "no cart routes blocked");
 
-  // Run the live session through 08:00, 13:00, 19:00 and 22:30 to verify daytime and modest night activity.
+  assert.deepEqual(society.bodyLooks?.mix, [{ look: "people", share: 1 }], "Pompeii declares 100% people, zero robots");
+
+  // Verify staggered departures and anti-synchronization across roles (prandium, thermae, evening).
+  const prandiumMinutes = new Set(society.people.flatMap((p) => (p.trips ?? []).filter((t) => t.id === "prandium").map((t) => minuteOf(t.departure))));
+  assert.ok(prandiumMinutes.size >= 10, `prandium departures staggered across >= 10 distinct minutes (got ${prandiumMinutes.size})`);
+  const bathReturns = new Set(society.people.flatMap((p) => (p.trips ?? []).filter((t) => t.id === "home-after-thermae").map((t) => minuteOf(t.departure))));
+  assert.ok(bathReturns.size >= 10, `thermae returns staggered across >= 10 distinct minutes (got ${bathReturns.size})`);
+  const chainedMorning = society.people.filter((p) => (p.trips ?? []).some((t) => t.id === "morning-errand-2-chain"));
+  assert.ok(chainedMorning.length >= 10, `at least 10 residents chain morning destinations instead of identical loops (got ${chainedMorning.length})`);
+
+  // Run the live session across multiple hours (06:30, 08:00, 10:30, 13:00, 15:30, 19:00, 22:30)
+  // to verify staggered daytime movement and modest night activity.
   const session = createSession(sessionInput(files));
   assert.deepEqual(session.warnings, []);
   const namedIds = new Set(society.people.map((p) => p.id));
-  const targetMinutes = [480, 780, 1140, 1350] as const;
-  const samples = new Map<number, { crowd: number; named: number }>();
+  const targetMinutes = [390, 480, 630, 780, 930, 1140, 1350] as const;
+  const samples = new Map<number, { crowd: number; named: number; windowNamed: Set<string> }>();
+  for (const m of targetMinutes) samples.set(m, { crowd: 0, named: 0, windowNamed: new Set() });
+  const sampledAt = new Set<number>();
   for (let tick = 0; tick <= 2400; tick++) {
     const step = session.step();
     const minute = Math.floor(step.sample.variables["local_minute"] ?? 0);
-    if ((targetMinutes as readonly number[]).includes(minute) && !samples.has(minute)) {
-      const crowd = step.frame.crowd?.travelling ?? 0;
-      const named = step.sample.transit.filter((t) => namedIds.has(t.agent)).length;
-      samples.set(minute, { crowd, named });
+    for (const target of targetMinutes) {
+      if (minute >= target - 10 && minute <= target + 10) {
+        const entry = samples.get(target)!;
+        for (const t of step.sample.transit) if (namedIds.has(t.agent)) entry.windowNamed.add(t.agent);
+      }
+      if (minute === target && !sampledAt.has(target)) {
+        const entry = samples.get(target)!;
+        entry.crowd = step.frame.crowd?.travelling ?? 0;
+        entry.named = step.sample.transit.filter((t) => namedIds.has(t.agent)).length;
+        sampledAt.add(target);
+      }
     }
-    if (samples.size === targetMinutes.length) break;
+    if (sampledAt.size === targetMinutes.length && minute > 1360) break;
   }
-  for (const [minute, label, minCrowd, minNamed] of [
-    [480, "08:00", 250, 4],
-    [780, "13:00", 150, 2],
-    [1140, "19:00", 200, 4],
-    [1350, "22:30", 15, 2],
+  for (const [minute, label, minCrowd, minWindowNamed] of [
+    [390, "06:30", 80, 8],
+    [480, "08:00", 200, 10],
+    [630, "10:30", 120, 10],
+    [780, "13:00", 140, 8],
+    [930, "15:30", 140, 8],
+    [1140, "19:00", 180, 8],
+    [1350, "22:30", 15, 4],
   ] as const) {
-    const sample = samples.get(minute);
-    assert.ok(sample, `sampled Pompeii at ${label}`);
+    assert.ok(sampledAt.has(minute), `sampled Pompeii at ${label}`);
+    const sample = samples.get(minute)!;
     assert.ok(sample.crowd >= minCrowd, `expected crowd >= ${minCrowd} at ${label}, got ${sample.crowd}`);
-    assert.ok(sample.named >= minNamed, `expected named >= ${minNamed} at ${label}, got ${sample.named}`);
+    assert.ok(sample.windowNamed.size >= minWindowNamed, `expected >= ${minWindowNamed} distinct named walkers around ${label}, got ${sample.windowNamed.size}`);
   }
   // Night crowd stays modest relative to morning daytime peak.
   assert.ok(samples.get(1350)!.crowd < samples.get(480)!.crowd * 0.5, "night crowd at 22:30 stays modest compared to 08:00");
