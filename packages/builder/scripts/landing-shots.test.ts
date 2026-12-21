@@ -10,9 +10,11 @@ import {
   DEFAULT_DISSOLVE_MS,
   easedTravel,
   formatLandingShotTable,
+  LANDING_REEL_ORDER,
   LANDING_SHOTS,
   LANDING_SLIDES,
   MIN_PLAYBACK_TAIL_MS,
+  orderLandingShots,
   resolveLandingTiming,
   sampleCameraPath,
   selectLandingShots,
@@ -59,18 +61,28 @@ test("canonical 12 landing shots pass all sequence, timing, keyframe and traffic
     [
       "amsterdam-canals",
       "paris-eiffel",
-      "berlin-tv-tower",
-      "berlin-reichstag",
-      "new-york-midtown",
-      "rome-forum",
-      "tokyo-marunouchi",
-      "florence-ponte-vecchio",
-      "athens-acropolis",
-      "berlin-alexanderplatz",
       "berlin-friedrichstrasse-platform",
+      "tokyo-marunouchi",
+      "new-york-midtown",
+      "berlin-alexanderplatz",
+      "berlin-reichstag",
+      "berlin-tv-tower",
       "berlin-alexanderplatz-crossing",
+      "athens-acropolis",
+      "rome-forum",
+      "florence-ponte-vecchio",
     ],
   );
+  assert.deepEqual(LANDING_SLIDES.map((s) => s.id), LANDING_REEL_ORDER);
+  assert.ok(
+    LANDING_SHOTS.findIndex((s) => s.id === "berlin-friedrichstrasse-platform") <= 3,
+    "S-Bahn train scene must surface by the third or fourth slide",
+  );
+  let aerialRun = 0;
+  for (const shot of LANDING_SHOTS) {
+    aerialRun = shot.shotType === "aerial" ? aerialRun + 1 : 0;
+    assert.ok(aerialRun <= 3, `Too many consecutive aerial shots at ${shot.id} (${aerialRun})`);
+  }
 
   for (const shot of LANDING_SHOTS) {
     assert.equal(shot.kind, "video", `${shot.id} must be a video clip`);
@@ -107,6 +119,12 @@ test("validateLandingShots rejects bad timing, duplicate IDs, bad clock, bad wea
     validateLandingShots([clone({ lockedCamera: true, minWorldTravel: 0 })])
       .some((e) => e.includes("differs from keyframe 0")),
   );
+});
+
+test("orderLandingShots guards against duplicates, unknown IDs and omitted shots", () => {
+  assert.throws(() => orderLandingShots(LANDING_SHOTS, [...LANDING_REEL_ORDER.slice(0, 11), LANDING_REEL_ORDER[0]!]), /Duplicate shot id/);
+  assert.throws(() => orderLandingShots(LANDING_SHOTS, [...LANDING_REEL_ORDER.slice(0, 11), "unknown-city"]), /Unknown shot id/);
+  assert.throws(() => orderLandingShots(LANDING_SHOTS, LANDING_REEL_ORDER.slice(0, 11)), /Omitted shot/);
 });
 
 test("selectLandingShots preserves canonical order and fails on typos including mixed names", () => {

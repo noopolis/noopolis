@@ -1,7 +1,7 @@
 // Browser tests for landing slideshow transitions: continuous dissolves, rapid switching,
 // slow network, wrap, per-slide dissolve timing, pause/resume, tab visibility and HTTP video failures.
 import assert from "node:assert/strict";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,7 @@ interface RequestRule {
 interface TestServer {
   origin: string;
   setRule(fn: (pathname: string) => RequestRule): void;
+  setHtmlTransform(fn: ((html: string) => string) | null): void;
   close(): Promise<void>;
 }
 
@@ -42,6 +43,7 @@ function serveLandingSite(): Promise<TestServer> {
     throw Error(`Build the website first (missing ${websiteDist}/index.html)`);
   }
   let ruleFn: (pathname: string) => RequestRule = () => ({});
+  let htmlTransform: ((html: string) => string) | null = null;
   const server = createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://site").pathname);
     let file = path.join(websiteDist, pathname);
@@ -54,6 +56,12 @@ function serveLandingSite(): Promise<TestServer> {
       if (rule.fail) {
         res.writeHead(404, { "content-type": "text/plain" });
         res.end("simulated failure");
+        return;
+      }
+      if (htmlTransform && file.endsWith("index.html")) {
+        const body = Buffer.from(htmlTransform(readFileSync(file, "utf8")), "utf8");
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": String(body.byteLength) });
+        res.end(body);
         return;
       }
       const size = statSync(file).size;
@@ -88,6 +96,7 @@ function serveLandingSite(): Promise<TestServer> {
       resolve({
         origin: `http://127.0.0.1:${port}/`,
         setRule: (fn) => { ruleFn = fn; },
+        setHtmlTransform: (fn) => { htmlTransform = fn; },
         close: () => new Promise((done) => server.close(() => done())),
       });
     });
@@ -180,8 +189,22 @@ test(
       });
       await page.locator(".slide.is-active video.is-ready").waitFor({ state: "attached", timeout: 10_000 });
 
+      const indexOfSlide = async (id: string): Promise<number> => {
+        const idx = await page.evaluate((target) => {
+          return Array.from(document.querySelectorAll<HTMLElement>("[data-slide-id]"))
+            .findIndex((el) => el.dataset["slideId"] === target);
+        }, id);
+        assert.ok(idx >= 0, `Slide ${id} not found`);
+        return idx;
+      };
+      const clickSlide = async (id: string): Promise<number> => {
+        const idx = await indexOfSlide(id);
+        await page.locator(`[data-slide-select="${idx}"]`).click();
+        return idx;
+      };
+
       // 1. Outgoing slide stays opaque underneath while incoming slide dissolves in on top (no darkness dip).
-      await page.locator('[data-slide-select="4"]').click();
+      await clickSlide("new-york-midtown");
       await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length > 0 || document.querySelector('[data-scene-city]')?.textContent === "New York");
       const midDissolve = await page.evaluate(() => {
         const active = document.querySelector<HTMLElement>(".slide.is-active");
@@ -201,24 +224,23 @@ test(
         assert.ok(midDissolve.activeZ > midDissolve.underZ, "Incoming slide must composite above outgoing slide");
       }
 
-      // Wait for settle before testing backward step and wrap.
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length === 0);
+      // Wait for settle before testing rapid switches.
+      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
 
       // 2. Rapid switching never flashes the dark #121318 stage background.
-      const rapidTargets = [2, 6, 3, 0];
       let maxBg = 0;
-      for (const idx of rapidTargets) {
-        await page.locator(`[data-slide-select="${idx}"]`).click();
+      for (const id of ["berlin-tv-tower", "tokyo-marunouchi", "berlin-reichstag", "amsterdam-canals"]) {
+        await clickSlide(id);
         const shot = await page.screenshot({ type: "png" });
         maxBg = Math.max(maxBg, stageBackgroundRatio(shot));
       }
       await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Amsterdam");
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length === 0);
+      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
       assert.ok(maxBg < 0.15, `Rapid switching flashed dark stage background (${(maxBg * 100).toFixed(1)}%)`);
 
       // 3. Slow network waits for incoming media before starting dissolve (no black flash).
       site.setRule((p) => (/\.(webm|mp4|avif|webp)$/.test(p) ? { delayMs: 700 } : {}));
-      await page.locator('[data-slide-select="8"]').click();
+      await clickSlide("athens-acropolis");
       const slowMidShot = await page.screenshot({ type: "png" });
       assert.ok(stageBackgroundRatio(slowMidShot) < 0.15, "Slow network exposed stage background before poster decoded");
       await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Classical Athens");
@@ -227,7 +249,7 @@ test(
 
       // 4. Failed video (HTTP 404) falls back cleanly to poster without errors or stuck video element.
       site.setRule((p) => (p.includes("florence-ponte-vecchio") && /\.(webm|mp4)$/.test(p) ? { fail: true } : {}));
-      await page.locator('[data-slide-select="7"]').click();
+      const florenceIdx = await clickSlide("florence-ponte-vecchio");
       await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Florence");
       await page.waitForFunction(() => document.querySelector('[data-slide-id="florence-ponte-vecchio"] video') === null);
       const fallbackPosterReady = await page.evaluate(() => {
@@ -239,8 +261,8 @@ test(
 
       // 5. Missing poster AND video keeps prior scene/label visible and reverts selected dot.
       site.setRule((p) => (p.includes("rome-forum") ? { fail: true } : {}));
-      await page.locator('[data-slide-select="5"]').click();
-      await page.waitForFunction(() => document.querySelector('[data-slide-select][aria-selected="true"]')?.getAttribute("data-slide-select") === "7");
+      await clickSlide("rome-forum");
+      await page.waitForFunction((idx) => document.querySelector('[data-slide-select][aria-selected="true"]')?.getAttribute("data-slide-select") === String(idx), florenceIdx);
       const keptPrior = await page.evaluate(() => ({
         active: document.querySelector<HTMLElement>(".slide.is-active")?.dataset["slideId"],
         city: document.querySelector('[data-scene-city]')?.textContent,
@@ -250,9 +272,13 @@ test(
       site.setRule(() => ({}));
 
       // 6. Wrap from last slide to first slide, reverse mid-dissolve with opaque coverage, and pause/resume.
-      await page.locator('[data-slide-select="11"]').click();
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0 && document.querySelector('[data-slide-id="berlin-alexanderplatz-crossing"]')?.classList.contains("is-active"));
-      await page.locator('[data-slide-select="0"]').click();
+      const lastId = await page.evaluate(() => {
+        const all = document.querySelectorAll<HTMLElement>("[data-slide-id]");
+        return all[all.length - 1]?.dataset["slideId"] ?? "";
+      });
+      await clickSlide(lastId);
+      await page.waitForFunction((id) => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0 && document.querySelector(`[data-slide-id="${id}"]`)?.classList.contains("is-active"), lastId);
+      await clickSlide("amsterdam-canals");
       await page.waitForFunction(() => document.querySelector('[data-slide-id="amsterdam-canals"]')?.classList.contains("is-active"));
       await page.locator('[data-slide-id="amsterdam-canals"] video.is-ready').waitFor({ state: "attached", timeout: 10_000 });
       await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
@@ -260,12 +286,12 @@ test(
       // Pause on Amsterdam, start fade to Paris, reverse back to Amsterdam mid-fade: zero background bleed.
       await page.locator("[data-slide-toggle]").click();
       await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".slide.is-active video")?.paused === true);
-      await page.locator('[data-slide-select="1"]').click();
+      await clickSlide("paris-eiffel");
       await page.waitForFunction(() => {
         const paris = document.querySelector<HTMLElement>('[data-slide-id="paris-eiffel"]');
         return Boolean(paris && paris.classList.contains("is-active") && Number.parseFloat(getComputedStyle(paris).opacity) > 0.25);
       });
-      await page.locator('[data-slide-select="0"]').click();
+      await clickSlide("amsterdam-canals");
       await page.waitForFunction(() => document.querySelector('[data-slide-id="amsterdam-canals"]')?.classList.contains("is-active"));
       const uncovered = await page.evaluate(() => {
         const ops = Array.from(document.querySelectorAll<HTMLElement>(".slide"))
@@ -281,5 +307,42 @@ test(
       assert.deepEqual(errors, [], `Unexpected page errors at ${viewport.width}x${viewport.height}: ${errors.join("; ")}`);
       await page.close();
     }
+
+    // 7. Full 12-slide carousel loop with shorter (450ms) and longer (2400ms) per-shot dissolve durations.
+    site.setHtmlTransform((html) => html
+      .replace(/(data-slide-id="amsterdam-canals"[^>]*data-dissolve-ms=")[^"]+(")/, "$1450$2")
+      .replace(/(data-slide-id="florence-ponte-vecchio"[^>]*data-dissolve-ms=")[^"]+(")/, "$12400$2"));
+    const loopPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await loopPage.goto(site.origin, { waitUntil: "domcontentloaded" });
+    await loopPage.waitForFunction(() => {
+      const img = document.querySelector<HTMLImageElement>(".slide.is-active img");
+      return Boolean(img && img.complete && img.naturalWidth > 0);
+    });
+    const slideIds = await loopPage.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>("[data-slide-id]")).map((el) => el.dataset["slideId"] ?? ""));
+    assert.equal(slideIds.length, 12);
+
+    const seenDissolves: Record<string, string> = {};
+    for (let step = 1; step <= slideIds.length; step++) {
+      const idx = step % slideIds.length;
+      const expectedId = slideIds[idx]!;
+      await loopPage.locator(`[data-slide-select="${idx}"]`).click();
+      await loopPage.waitForFunction((id) => document.querySelector<HTMLElement>(".slide.is-active")?.dataset["slideId"] === id, expectedId);
+      const info = await loopPage.evaluate(() => {
+        const el = document.querySelector<HTMLElement>(".slide.is-active");
+        const ops = Array.from(document.querySelectorAll<HTMLElement>(".slide"))
+          .map((s) => Number.parseFloat(getComputedStyle(s).opacity)).filter((op) => op > 0);
+        return {
+          dissolve: el?.style.getPropertyValue("--slide-dissolve") ?? "",
+          uncovered: ops.reduce((rem, op) => rem * (1 - op), 1),
+        };
+      });
+      seenDissolves[expectedId] = info.dissolve;
+      assert.ok(info.uncovered < 0.025, `Empty background exposed entering ${expectedId}: ${(info.uncovered * 100).toFixed(1)}%`);
+    }
+    assert.equal(seenDissolves["paris-eiffel"], "450ms", "Outgoing shorter dissolve (450ms) must apply to next slide");
+    assert.equal(seenDissolves["amsterdam-canals"], "2400ms", "Outgoing longer wrap dissolve (2400ms) must apply on return to first slide");
+    site.setHtmlTransform(null);
+    await loopPage.close();
   },
 );
