@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
-import { citySolids, floorInWorld, isFramed, type MeshFace, type Point3 } from "../../../shared/layout/index.ts";
+import { citySolids, floorInWorld, isFramed, type MeshFace } from "../../../shared/layout/index.ts";
 import type { PaintingQuad } from "./ancient-paintings-types.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
@@ -43,9 +43,10 @@ function cutawayFaces(scene: ReturnType<typeof cityMapScene>, name: string): rea
   return floorInWorld(hit, 0).faces;
 }
 
-function faceBounds(pts: readonly Point3[]): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
+function faceBounds(pts: MeshFace["points"]): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const [x, y, z] of pts) {
+  for (const p of pts) {
+    const x = p[0] ?? 0, y = p[1] ?? 0, z = p[2] ?? 0;
     if (x < minX) minX = x; if (x > maxX) maxX = x;
     if (y < minY) minY = y; if (y > maxY) maxY = y;
     if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
@@ -80,8 +81,8 @@ function checkQuadMasonryBacking(quad: PaintingQuad, faces: readonly MeshFace[],
     if (b.maxY < qMinY + 0.05 || b.minY > qMaxY - 0.05) continue;
     // Project face vertices onto quad's tangent & normal axes
     let tMin = Infinity, tMax = -Infinity, nMin = Infinity, nMax = -Infinity;
-    for (const [fx, , fz] of face.points) {
-      const rx = fx - cx, rz = fz - cz;
+    for (const p of face.points) {
+      const rx = (p[0] ?? 0) - cx, rz = (p[2] ?? 0) - cz;
       const tp = rx * tx + rz * tz;
       const np = rx * nx + rz * nz;
       if (tp < tMin) tMin = tp; if (tp > tMax) tMax = tp;
@@ -121,8 +122,8 @@ function facesInLocalBox(
     const fy0 = (b.minY - baseY) * M, fy1 = (b.maxY - baseY) * M;
     if (fy1 <= yMRange[0] || fy0 >= yMRange[1]) return false;
     let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
-    for (const [x, , z] of face.points) {
-      const [u, v] = toFrameMetres(f, x, z);
+    for (const p of face.points) {
+      const [u, v] = toFrameMetres(f, p[0] ?? 0, p[2] ?? 0);
       if (u < uMin) uMin = u; if (u > uMax) uMax = u;
       if (v < vMin) vMin = v; if (v > vMax) vMax = v;
     }
@@ -316,11 +317,11 @@ describe("Pompeii sacred architecture: Temple of Isis (VIII.7.28)", () => {
 
   it("keeps the Isis cella doorway open with an unobstructed axial sightline to the rear cult base", () => {
     const [cx, cz] = isisPoint(0, 0);
+    const uVec: [number, number] = [Math.cos(ISIS_YAW), Math.sin(ISIS_YAW)];
+    const vVec: [number, number] = [-Math.sin(ISIS_YAW), Math.cos(ISIS_YAW)];
     const isisFrame: LandmarkFrame = {
-      cx, cz, yaw: ISIS_YAW,
-      u: [Math.cos(ISIS_YAW), Math.sin(ISIS_YAW)],
-      v: [-Math.sin(ISIS_YAW), Math.cos(ISIS_YAW)],
-      halfU: 20 / M, halfV: 12 / M,
+      cx, cz, yaw: ISIS_YAW, u: uVec, v: vVec, halfU: 20 / M, halfV: 12 / M,
+      at: (su, sv) => [cx + uVec[0] * su + vVec[0] * sv, cz + uVec[1] * su + vVec[1] * sv],
     };
     const isisHit = [...scene.buildings.values()].find((b) => b.name === "Temple of Isis");
     assert.ok(isisHit && isFramed(isisHit));

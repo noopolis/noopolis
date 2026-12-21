@@ -182,20 +182,6 @@ function addFrameWall(
   }, buildingIndex, tier, POMPEII_EXCLUDED_ADDRESSES));
 }
 
-function addFrameFloor(
-  quads: PaintingQuad[], f: LandmarkFrame, cu: number, cv: number, y: number, w: number, d: number,
-  surfaceId: string, address: string, kind: FloorPaintingKind, buildingIndex: number,
-  tier: "street" | "room", indoor: boolean, emblema?: PaintingAtlasLayerId, emblemaScale?: number,
-): void {
-  const [cx, cz] = f.at(cu, cv);
-  const surf = makeFloorSurface(surfaceId, cx, cz, y, w, d, f.u, f.v, indoor);
-  if (!surf) return;
-  quads.push(...paintFloorSurface(surf, {
-    surfaceId, address, kind, ...(emblema !== undefined && { emblema, ...(emblemaScale !== undefined && { emblemaScale }) }),
-    status: "excavated", source: "forum-district-materials.json / house-tragic-poet.json", notes: surfaceId,
-  }, buildingIndex, tier, POMPEII_EXCLUDED_ADDRESSES));
-}
-
 /** Places attested wall styles and mosaic floors on Pompeii Forum landmarks (street tier). */
 function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): void {
   const get = (name: string): MapBuilding | undefined => byName.get(name.toLowerCase());

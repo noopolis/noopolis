@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, expect, it } from "vitest";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
-import { floorInWorld, isFramed, type MeshFace, type Point3 } from "../../../shared/layout/index.ts";
+import { floorInWorld, isFramed, type MeshFace } from "../../../shared/layout/index.ts";
 import { landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -13,9 +13,10 @@ import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 
-function faceBounds(pts: readonly Point3[]): { minY: number; maxY: number } {
+function faceBounds(pts: MeshFace["points"]): { minY: number; maxY: number } {
   let minY = Infinity, maxY = -Infinity;
-  for (const [, y] of pts) {
+  for (const p of pts) {
+    const y = p[1] ?? 0;
     if (y < minY) minY = y;
     if (y > maxY) maxY = y;
   }
@@ -37,8 +38,8 @@ function facesInFrameBox(
     const fy0 = (b.minY - refY) * M, fy1 = (b.maxY - refY) * M;
     if (fy1 <= yMRange[0] || fy0 >= yMRange[1]) return false;
     let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
-    for (const [x, , z] of face.points) {
-      const dx = (x - origin[0]) * M, dz = (z - origin[1]) * M;
+    for (const p of face.points) {
+      const dx = ((p[0] ?? 0) - origin[0]) * M, dz = ((p[2] ?? 0) - origin[1]) * M;
       const u = dx * c + dz * s, v = -dx * s + dz * c;
       if (u < uMin) uMin = u; if (u > uMax) uMax = u;
       if (v < vMin) vMin = v; if (v > vMax) vMax = v;
