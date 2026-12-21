@@ -189,7 +189,7 @@ export function buildingFloor(b: BuildingLayout, index: number,
           mindPod(local, sx, sz, tint, p, heading);
         } else {
           // Keep the room grid's seat origin at `dz - 0.74` (exact to 1e-3 for indoor navigation) and bring the metric desk to it.
-          const shift = r.cityArchitecture === "roman" || r.kind === "school" ? 0 : 0.74 - deskSpec(false, false).seatOffset;
+          const shift = r.cityArchitecture === "roman" ? 0 : 0.74 - deskSpec(false, false).seatOffset;
           pose = furnishWorkstation(local, sx, dz - shift, r, p);
           sz = dz - 0.74;
         }
