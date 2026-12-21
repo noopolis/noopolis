@@ -35,7 +35,7 @@ const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number
 
 function axisOf(b: MapBuilding): { axis: Point2; width: number } {
   const { u, lo, hi } = orientedBox(b.rings[0] ?? []);
-  return { axis: u, width: Math.max(2, hi[1] - lo[1]) };
+  return { axis: u, width: Math.max(.2, hi[1] - lo[1]) };
 }
 
 export interface AventineLandmarkSpec {
@@ -89,7 +89,7 @@ export function makeAventineLandmark(spec: AventineLandmarkSpec): MapLandmark {
         fill: false,
         eave: spec.eave ?? 9,
         axis,
-        hall: { width: Math.min(16, Math.max(2, width * (spec.hallFrac ?? 0.5))), through: b.centre },
+        hall: { width: Math.min(16, Math.max(Math.min(2, width * 0.5), width * (spec.hallFrac ?? 0.5))), through: b.centre },
         ...(spec.openFloors && { openFloors: spec.openFloors }),
         finish,
         what: spec.what,

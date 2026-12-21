@@ -19,6 +19,7 @@ const TILE = .5, PLANK = .42, BOARD = 1.25, FLOOR_TILE = .33, SEAM = .025, LEAF 
 /** The hall paved as a chequerboard of the finish's two stones, square by square inside the footprint. */
 export function chequerHall(m: MeshSink, frame: PlaceFrame, [light, dark]: readonly [string, string], y: number): void {
   const { layout } = frame, k = layout.scale, size = TILE * k, [z0, z1] = layout.hall, [x0, x1] = layout.hallRun;
+  if (!(size > 0)) return;
   const rows = Math.max(1, Math.round((z1 - z0) / size)), dz = (z1 - z0) / rows;
   for (let i = 0; x0 + i * size < x1 - 1e-6; i++) for (let j = 0; j < rows; j++) {
     const a = x0 + i * size, b = Math.min(x1, a + size), c = z0 + j * dz, d = c + dz;
@@ -41,6 +42,7 @@ export function plankSeams(m: MeshSink, room: PlanRoom, rect: Rect, k: number, y
 // Every other row of boards a shade darker, as real planks never match.
 function boards(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, shade: string): void {
   const step = PLANK * k;
+  if (!(step > 0)) return;
   for (let z = n + step, row = 1; z < f - 1e-6; z += step, row++)
     if (row % 2) m.face([[l, y, z], [r, y, z], [r, y, Math.min(f, z + step)], [l, y, Math.min(f, z + step)]], shade);
 }
@@ -48,6 +50,7 @@ function boards(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, shade: st
 // The boards' butt ends, staggered row by row.
 function ends(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, seam: string): void {
   const step = PLANK * k, length = BOARD * k, half = SEAM * k / 2;
+  if (!(step > 0 && length > 0)) return;
   for (let z = n, row = 0; z < f - step / 2; z += step, row++) {
     const z1 = Math.min(f, z + step);
     for (let x = l + length * ((row * .38) % 1); x < r - .05 * k; x += length)
@@ -58,6 +61,7 @@ function ends(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, seam: strin
 // Floor tiles' grout lines both ways across a room.
 function grout(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, line: string): void {
   const step = FLOOR_TILE * k, half = .008 * k;
+  if (!(step > 0)) return;
   for (let x = l + step; x < r - step / 3; x += step) m.face([[x - half, y, n], [x + half, y, n], [x + half, y, f], [x - half, y, f]], line);
   for (let z = n + step; z < f - step / 3; z += step) m.face([[l, y, z - half], [r, y, z - half], [r, y, z + half], [l, y, z + half]], line);
 }
@@ -72,6 +76,7 @@ export function boardedHall(m: MeshSink, frame: PlaceFrame, y: number, finish: I
 
 function seams(m: MeshSink, [l, r, n, f]: Rect, k: number, y: number, seam: string, frame?: PlaceFrame): void {
   const step = PLANK * k, half = SEAM * k / 2;
+  if (!(step > 0)) return;
   for (let z = n + step; z < f - step / 2; z += step) {
     // Along a hall, only its runs inside the footprint.
     const runs = frame ? lineInside(frame.rings[0] ?? [], 1, z).map(([a, b]): [number, number] => [Math.max(a, l), Math.min(b, r)]) : [[l, r]];
