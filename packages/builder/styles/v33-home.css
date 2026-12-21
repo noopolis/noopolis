@@ -174,8 +174,8 @@
   .v33h-article .v33h-card { grid-template-columns: 86px minmax(0, 1fr) auto; padding: 0; }
   .v33h-art { grid-column: 1; height: 74px; margin: 0; }
   .v33h-card-text { padding: 3px var(--space-3); }
-  .v33h-setup-art { height: 176px; }
-  .v33h-preview-facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .v33h-setup-art { height: 156px; }
+  .v33h-preview-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-2); }
   .v33h-steps { margin: var(--space-4) 0; font-size: var(--text-sm); }
   .v33h-top { flex-wrap: nowrap; }
   .v33h-top > .v33h-back { flex: none; }
@@ -201,7 +201,7 @@
 .new-simulation-start { flex-wrap: wrap; }
 .new-simulation-area { display: flex; align-items: center; gap: var(--space-2); color: var(--v33-home-muted); font-size: var(--text-sm); }
 .new-simulation-area > select { min-height: var(--control-md); max-width: 28ch; }
-.empty-town-art { background: var(--welcome-cards-start-card-paper) url("../src/assets/welcome-city.webp") center / 92% auto no-repeat; }
+.empty-town-art { background: var(--welcome-cards-start-card-paper) url("../public/covers/skin-city.avif") center / cover no-repeat; }
 .starter-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: var(--space-4) 0 var(--space-3); }
 .starter-tabs button { min-height: 36px; padding: 5px var(--space-3); border: 1px solid var(--v33-home-line); border-radius: 10px; background: var(--v33-home-well);
   color: var(--v33-home-ink); font-size: var(--text-v33h-small); font-weight: var(--weight-strong); }

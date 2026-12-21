@@ -202,5 +202,5 @@
 .create-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .create-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
 .empty-town-art {
-  background: var(--welcome-cards-start-card-paper) url("../src/assets/welcome-city.webp") center / 92% auto no-repeat;
+  background: var(--welcome-cards-start-card-paper) url("../public/covers/skin-city.avif") center / cover no-repeat;
 }

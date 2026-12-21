@@ -7,7 +7,7 @@ import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
 import { classicWorker } from "./offline-workers.ts";
 import { routePage, withShell } from "./vite-shell.ts";
 
-const assetType: Record<string, string> = { ".webp": "image/webp", ".woff2": "font/woff2" };
+const assetType: Record<string, string> = { ".avif": "image/avif", ".webp": "image/webp", ".woff2": "font/woff2" };
 
 interface BundleFile { fileName: string; type?: string; isEntry?: boolean; imports?: string[]; dynamicImports?: string[]; code?: string; source?: string | Uint8Array }
 type Bundle = Record<string, BundleFile>;
