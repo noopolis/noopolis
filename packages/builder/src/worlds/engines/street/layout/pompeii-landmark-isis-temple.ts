@@ -81,6 +81,10 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
   ctx.box(-4.52, py, 1.55, 1.28, baseH - 0.38, 0.56, ISIS_MAT.marble);
   ctx.box(-4.52, py + baseH - 0.38, 0, 1.34, 0.28, 3.74, ISIS_MAT.marble);
   ctx.box(-4.52, py + baseH - 0.10, 0, 1.40, 0.10, 3.82, ISIS_MAT.marbleShade);
+  // Flanking votive bronze candelabra on the front ledge of the rear cella base framing Isis (1.54 m apart, clear of sightline).
+  for (const vLamp of [-1.64, -0.10]) {
+    drawBronzeCandelabrum(sink, -3.96, py + baseH, vLamp, 1.02);
+  }
 
   // 7. South side exterior priest stair (6 limestone steps climbing west-to-east to south cella doorway)
   for (let i = 0; i < 6; i++) {

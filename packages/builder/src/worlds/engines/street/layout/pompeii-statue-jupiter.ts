@@ -36,7 +36,7 @@ function throne(s: StatueSink, u: number, stone: Material, trim: Material, close
       sculptTube(s, [
         st(u, lx, .08, lz, .102), st(u, lx, .18, lz, .074), st(u, lx, .38, lz, .094),
         st(u, lx, .58, lz, .070), st(u, lx, .74, lz, .090), st(u, lx, .84, lz, .102),
-      ], stone, 8, false, false, .95);
+      ], stone, 6, false, false, .95);
     } else {
       limb(s, pt(u, lx, .08, lz), pt(u, lx, .84, lz), .09 * u, .09 * u, stone, 6);
     }
@@ -46,7 +46,7 @@ function throne(s: StatueSink, u: number, stone: Material, trim: Material, close
   block(s, -.66 * u, .82 * u, -.74 * u, 1.00 * u, .08 * u, 1.48 * u, stone, 1.0);
   if (close) {
     block(s, .33 * u, .84 * u, -.62 * u, .03 * u, .04 * u, 1.24 * u, trim, 1.05);
-    ball(s, pt(u, -.16, .94, 0), .44 * u, .09 * u, .64 * u, trim, 12);
+    ball(s, pt(u, -.16, .94, 0), .44 * u, .09 * u, .64 * u, trim, 10);
   } else {
     block(s, -.56 * u, .90 * u, -.62 * u, .82 * u, .10 * u, 1.24 * u, trim, 1.0);
   }
@@ -57,12 +57,12 @@ function throne(s: StatueSink, u: number, stone: Material, trim: Material, close
     if (close) {
       sculptTube(s, [
         st(u, .22, .90, az, .060), st(u, .22, 1.14, az, .046), st(u, .22, 1.38, az, .058),
-      ], stone, 8, false, false, .96);
+      ], stone, 6, false, false, .96);
     } else {
       limb(s, pt(u, .22, .90, az), pt(u, .22, 1.38, az), .055 * u, .055 * u, stone, 5);
     }
     block(s, -.62 * u, 1.36 * u, (az - .07) * u, .94 * u, .09 * u, .14 * u, stone, 1.0);
-    if (close) ball(s, pt(u, .34, 1.405, az), .068 * u, .062 * u, .072 * u, trim, 10);
+    if (close) ball(s, pt(u, .34, 1.405, az), .068 * u, .062 * u, .072 * u, trim, 8);
   }
 
   // High architectural backrest: framed stiles, recessed panel, cornice rail below head crown.
@@ -70,7 +70,7 @@ function throne(s: StatueSink, u: number, stone: Material, trim: Material, close
   if (close) {
     for (const side of [-1, 1] as const) {
       block(s, -.68 * u, .90 * u, (side * .64 - .09) * u, .16 * u, 1.66 * u, .18 * u, stone, .96);
-      ball(s, pt(u, -.60, 2.60, side * .64), .085 * u, .078 * u, .085 * u, trim, 10);
+      ball(s, pt(u, -.60, 2.60, side * .64), .085 * u, .078 * u, .085 * u, trim, 8);
     }
     block(s, -.70 * u, 2.50 * u, -.76 * u, .20 * u, .11 * u, 1.52 * u, stone, 1.02);
     block(s, -.55 * u, 2.46 * u, -.58 * u, .03 * u, .04 * u, 1.16 * u, trim, 1.04);
@@ -100,26 +100,40 @@ function torso(s: StatueSink, u: number, flesh: Material, close: boolean): void 
     [2.30, .148, .150, .195, -.06, .000, .000, .000, .000],
   ];
   const levels = close ? allLevels : [allLevels[0]!, allLevels[3]!, allLevels[6]!, allLevels[10]!];
-  const rings: V3[][] = levels.map(([y, rxf, rxb, rz, cx, pec, stern, ab, back]) =>
-    Array.from({ length: sides }, (_, i): V3 => {
+  const rings: V3[][] = [];
+  const ao: number[][] = [];
+  for (let lIdx = 0; lIdx < levels.length; lIdx++) {
+    const [y, rxf, rxb, rz, cx, pec, stern, ab, back] = levels[lIdx]!;
+    const r: V3[] = [];
+    const aRow: number[] = [];
+    for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       let rx = ca >= 0 ? rxf : rxb;
+      let vAo = 1.0;
       if (close && ca > 0) {
         // Bilateral pectoral swells peaking around +-40 deg from front centre with clear central sternum dip.
-        const pecLobe = Math.pow(Math.max(0, Math.sin(Math.abs(a) * 1.85)), 1.8) * ca;
+        const pecLobe = Math.pow(Math.max(0, Math.sin(Math.abs(a) * 1.85)), 1.7) * ca;
         const abLobe = Math.pow(Math.max(0, Math.sin(Math.abs(a) * 2.5)), 2) * ca * (Math.abs(a) < .85 ? 1 : 0);
-        const lineaAlba = Math.exp(-a * a * 22) * stern;
-        // Slight flattening across the front plane so the chest reads sculptural rather than cylindrical.
-        const flat = -.016 * Math.pow(ca, 3);
-        rx += pec * pecLobe + ab * abLobe - lineaAlba + flat;
+        const lineaAlba = Math.exp(-a * a * 24) * stern;
+        const flat = -.014 * Math.pow(ca, 3);
+        rx += pec * 1.18 * pecLobe + ab * 1.15 * abLobe - lineaAlba * 1.15 + flat;
+        // Sculptural AO: sub-pectoral shadow crease, sternum furrow, abdominal midline & costal arch.
+        const underPec = lIdx === 4 ? .16 * pecLobe : 0;
+        const sternShadow = Math.exp(-a * a * 26) * (stern > .012 ? .18 : .08);
+        const pecHi = pec > .04 ? .06 * pecLobe : 0;
+        vAo = 1 + pecHi - underPec - sternShadow;
       } else if (close && ca < -.35) {
         rx -= back * Math.pow(Math.max(0, -ca), 3);
+        vAo = 1 - .14 * Math.pow(Math.max(0, -ca), 2);
       }
-      return [(cx + ca * rx) * u, y * u, (-sa * rz) * u];
-    }),
-  );
-  sculptRings(s, rings, flesh, true, true, 1.0);
+      r.push([(cx + ca * rx) * u, y * u, (-sa * rz) * u]);
+      aRow.push(Math.max(.72, Math.min(1.08, vAo)));
+    }
+    rings.push(r);
+    ao.push(aRow);
+  }
+  sculptRings(s, rings, flesh, true, true, 1.0, close ? ao : undefined);
   // Subtle sculpted clavicles embedded smoothly along the collarbone ridge into the shoulders.
   if (close) {
     for (const side of [-1, 1] as const) {
@@ -181,15 +195,15 @@ function hand(s: StatueSink, u: number, wrist: V3, side: -1 | 1, grip: boolean, 
  * oval wrist) and optional gilded bronze sceptre in the raised left hand.
  */
 function armsAndSceptre(s: StatueSink, u: number, p: Paints, close: boolean, withSceptre: boolean): void {
-  const seg = close ? 12 : 6;
+  const seg = close ? 10 : 6;
   // Left arm (z < 0): raised heroically to hold the tall royal sceptre.
   const lWrist = pt(u, .34, 2.24, -.64);
   if (close) {
     sculptTube(s, [
-      st(u, -.07, 2.10, -.35, .154, .134),
-      st(u, -.05, 2.06, -.48, .144, .122),
-      st(u, -.01, 1.96, -.57, .122, .106),
-      st(u, .04, 1.86, -.64, .102, .094),
+      st(u, -.08, 2.04, -.30, .148, .128),
+      st(u, -.07, 2.06, -.44, .150, .130),
+      st(u, -.03, 1.97, -.55, .128, .112),
+      st(u, .03, 1.86, -.63, .106, .096),
       st(u, .11, 1.82, -.68, .098, .092),
       st(u, .17, 1.90, -.68, .106, .092),
       st(u, .24, 2.04, -.66, .094, .080),
@@ -206,10 +220,10 @@ function armsAndSceptre(s: StatueSink, u: number, p: Paints, close: boolean, wit
   const rWrist = pt(u, .40, 1.46, .52);
   if (close) {
     sculptTube(s, [
-      st(u, -.07, 2.10, .35, .154, .134),
-      st(u, -.06, 2.04, .48, .144, .124),
-      st(u, -.05, 1.90, .55, .124, .106),
-      st(u, -.03, 1.74, .59, .108, .096),
+      st(u, -.08, 2.04, .30, .148, .128),
+      st(u, -.07, 2.06, .43, .150, .130),
+      st(u, -.06, 1.95, .52, .132, .114),
+      st(u, -.04, 1.78, .58, .112, .098),
       st(u, .01, 1.62, .61, .098, .092),
       st(u, .10, 1.56, .59, .104, .090),
       st(u, .22, 1.52, .56, .092, .078),
@@ -226,8 +240,8 @@ function armsAndSceptre(s: StatueSink, u: number, p: Paints, close: boolean, wit
     const sx = .40, sz = -.64;
     limb(s, pt(u, sx, .04, sz), pt(u, sx, 2.86, sz), .024 * u, .020 * u, p.metal, close ? 8 : 5);
     if (close) {
-      ball(s, pt(u, sx, 2.88, sz), .044 * u, .030 * u, .044 * u, p.metal, 8);
-      ball(s, pt(u, sx, 2.95, sz), .034 * u, .052 * u, .034 * u, p.metal, 8);
+      ball(s, pt(u, sx, 2.88, sz), .044 * u, .030 * u, .044 * u, p.metal, 6);
+      ball(s, pt(u, sx, 2.95, sz), .034 * u, .052 * u, .034 * u, p.metal, 6);
     } else {
       limb(s, pt(u, sx, 2.86, sz), pt(u, sx, 2.98, sz), .04 * u, .018 * u, p.metal, 5);
     }
@@ -254,7 +268,7 @@ function legsAndFeet(s: StatueSink, u: number, p: Paints, close: boolean): void 
     for (let t = 0; t < 5; t++) {
       const tz = fz + (-.052 + t * .026);
       const tx = fx + .25 - Math.abs(t - 1) * .008;
-      ball(s, pt(u, tx, .222, tz), .024 * u, .018 * u, .014 * u, p.flesh, 6);
+      ball(s, pt(u, tx, .222, tz), .024 * u, .018 * u, .014 * u, p.flesh, 5);
     }
     sculptTube(s, [
       st(u, fx + .02, .205, fz - .075, .012),
@@ -282,24 +296,48 @@ function drapery(s: StatueSink, u: number, p: Paints, close: boolean): void {
     [1.30, .22, -.34, .36, .012, .00, .000],
   ];
   const tiers = close ? allTiers : [allTiers[0]!, allTiers[3]!, allTiers[7]!];
-  const rings: V3[][] = tiers.map(([y, xf, xb, rz, fAmp, kSep, hWave], tIdx) =>
-    Array.from({ length: sides }, (_, i): V3 => {
+  const rings: V3[][] = [];
+  const ao: number[][] = [];
+  for (let tIdx = 0; tIdx < tiers.length; tIdx++) {
+    const [y, xf, xb, rz, fAmp, kSep, hWave] = tiers[tIdx]!;
+    const r: V3[] = [];
+    const aRow: number[] = [];
+    for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a); // ca > 0 front, sa < 0 right (+z)
-      // Distinct right and left knee projections with a deep catenary valley between them.
-      const rightKnee = ca > 0 ? Math.exp(-Math.pow(a + .56, 2) * 5.2) * .13 : 0;
-      const leftKnee = ca > 0 ? Math.exp(-Math.pow(a - .56, 2) * 5.2) * .07 : 0;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const rightKnee = ca > 0 ? Math.exp(-Math.pow(a + .56, 2) * 5.2) * .14 : 0;
+      const leftKnee = ca > 0 ? Math.exp(-Math.pow(a - .56, 2) * 5.2) * .08 : 0;
       const centerValley = ca > 0 ? Math.exp(-a * a * 8.5) * kSep : 0;
-      // Diagonal tension folds pulling from right knee toward left hip + vertical flutes below knees.
-      const phase = tIdx * .28 * (sa < 0 ? 1 : -0.6);
-      const ridge = close && ca > -.35 ? (Math.sin(a * 11 + phase) * .65 + Math.sin(a * 5 - phase) * .35) * fAmp * (.35 + .65 * Math.max(0, ca)) : 0;
+      const phase = tIdx * .30 * (sa < 0 ? 1 : -.6);
+      const foldWave = Math.sin(a * 11 + phase) * .68 + Math.sin(a * 5 - phase) * .32;
+      const frontWeight = .35 + .65 * Math.max(0, ca);
+      const ridge = close && ca > -.35 ? foldWave * fAmp * 1.28 * frontWeight : 0;
       const x = (ca >= 0 ? xf * ca + rightKnee + leftKnee - centerValley : xb * (-ca)) + ridge * Math.max(0, ca);
-      const z = -sa * (rz + (close ? Math.cos(a * 7 + phase) * .016 : 0));
+      const z = -sa * (rz + (close ? Math.cos(a * 7 + phase) * .018 : 0));
       const dy = close ? Math.sin(a * 9) * hWave * Math.max(0, ca) : 0;
-      return [x * u, (y + dy) * u, z * u];
-    }),
-  );
-  sculptRings(s, rings, p.cloth, false, true, .97);
+      r.push([x * u, (y + dy) * u, z * u]);
+      const valleyAo = close
+        ? 1 + foldWave * .22 * Math.max(0, ca) - centerValley * 1.15 + (rightKnee + leftKnee) * .55 - (tIdx === 0 ? .12 : 0)
+        : 1;
+      aRow.push(Math.max(.58, Math.min(1.12, valleyAo)));
+    }
+    rings.push(r);
+    ao.push(aRow);
+  }
+  sculptRings(s, rings, p.cloth, false, true, .98, close ? ao : undefined);
+
+  // Carved catenary U-folds sweeping between the seated knees across the shins for tactile classical relief.
+  if (close) {
+    for (const [yKnee, yDip, rad, sh] of [[.94, .76, .034, 1.06], [.78, .56, .030, 1.02]] as const) {
+      sculptTube(s, [
+        st(u, .68, yKnee, .32, rad * .85),
+        st(u, .64, (yKnee + yDip) * .5, .15, rad),
+        st(u, .54, yDip, .00, rad * 1.05),
+        st(u, .60, (yKnee + yDip) * .5, -.16, rad * .95),
+        st(u, .62, yKnee - .04, -.30, rad * .80),
+      ], p.cloth, 6, false, false, sh);
+    }
+  }
 
   // Soft multi-pleat waist overfold (balteus) hugging the lower abdomen and hips (not a detached pipe).
   for (const [dy, dx, rad, sh] of [[0, 0, .054, 1.03], [-.055, .022, .044, .95]] as const) {

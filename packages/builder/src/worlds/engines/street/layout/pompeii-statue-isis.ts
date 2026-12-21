@@ -7,6 +7,7 @@
 //    gilded ankh key held in the left hand against an inscribed side pilaster, raised right hand (sistrum lost).
 import { ball, block, limb, sculptRings, sculptTube, type StatueSink, type V3 } from "./pompeii-statue-geometry.ts";
 import type { Paints } from "./pompeii-statue-figures.ts";
+import { drawIsisHead } from "./pompeii-statue-isis-head.ts";
 import type { StatueDetail } from "./pompeii-statue-jupiter.ts";
 
 export interface IsisOptions {
@@ -19,224 +20,187 @@ const pt = (u: number, x: number, y: number, z: number): V3 => [x * u, y * u, z 
 const st = (u: number, x: number, y: number, z: number, rx: number, ry = rx): readonly [number, number, number, number, number] =>
   [x * u, y * u, z * u, rx * u, ry * u];
 
-/** Classical female head with recessed orbits, carved eyelids, nose, lips, corkscrew locks, and basileion/diadem. */
-function isisHead(s: StatueSink, u: number, p: Paints, close: boolean, isCult: boolean): void {
-  const neckY = 1.40, headY = 1.54;
-  if (!close) {
-    limb(s, pt(u, 0, neckY - .02, 0), pt(u, .01, headY - .04, 0), .058 * u, .050 * u, p.flesh, 6);
-    ball(s, pt(u, .02, headY + .06, 0), .098 * u, .122 * u, .086 * u, p.flesh, 8);
-    ball(s, pt(u, -.01, headY + .09, 0), .112 * u, .118 * u, .112 * u, p.hair, 8);
-    if (isCult) ball(s, pt(u, .02, headY + .24, 0), .036 * u, .062 * u, .052 * u, p.metal, 6);
-    return;
-  }
-
-  // Slender classical neck.
-  sculptTube(s, [
-    st(u, -.01, neckY - .02, 0, .062, .066),
-    st(u, .005, neckY + .06, 0, .050, .052),
-    st(u, .015, headY - .03, 0, .048, .050),
-  ], p.flesh, 12, false, false, 1.0);
-
-  // Sculpted oval female face (soft chin, cheeks, orbital hollows, serene brow).
-  const sides = 18;
-  const rows: readonly (readonly [number, number, number, number, number])[] = [
-    [headY - .04, .062, .054, .020, 0],
-    [headY + .00, .086, .074, .022, 1],
-    [headY + .045, .096, .082, .020, 2],
-    [headY + .082, .094, .084, .018, 3],
-    [headY + .115, .102, .086, .018, 4],
-    [headY + .155, .095, .084, .006, 0],
-    [headY + .185, .062, .058, -.005, 0],
-  ];
-  const rings: V3[][] = rows.map(([y, rx, rz, cx, feat]) =>
-    Array.from({ length: sides }, (_, i): V3 => {
-      const a = (i / sides) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      let r = rx;
-      if (ca > .2) {
-        if (feat === 3 && Math.abs(sa) > .16 && Math.abs(sa) < .56) r -= .011;
-        if (feat === 4 && Math.abs(sa) < .62) r += .008;
-        if (feat === 2 && Math.abs(sa) > .24 && Math.abs(sa) < .68) r += .007;
-      }
-      return [(cx + ca * r) * u, y * u, (-sa * rz) * u];
-    }),
-  );
-  sculptRings(s, rings, p.flesh, true, true, 1.02);
-
-  // Classical straight nose, eyelids, and serene lips.
-  sculptTube(s, [
-    st(u, .112, headY + .108, 0, .010, .011),
-    st(u, .125, headY + .064, 0, .009, .011),
-    st(u, .128, headY + .044, 0, .011, .013),
-  ], p.flesh, 6, false, true, 1.04);
-  for (const side of [-1, 1] as const) {
-    ball(s, pt(u, .100, headY + .082, side * .030), .010 * u, .008 * u, .013 * u, p.flesh, 6);
-  }
-  sculptTube(s, [
-    st(u, .104, headY + .018, -.020, .007),
-    st(u, .116, headY + .016, 0, .008),
-    st(u, .104, headY + .018, .020, .007),
-  ], p.flesh, 6, false, false, 1.01);
-
-  // Unified wavy cranial hair volume + tiered Libyan corkscrew locks cascading onto both shoulders.
-  const hairRows: readonly (readonly [number, number, number, number])[] = [
-    [headY - .14, .03, -.11, .135],
-    [headY - .04, .02, -.12, .132],
-    [headY + .06, .04, -.12, .126],
-    [headY + .13, .10, -.11, .114],
-    [headY + .18, .09, -.09, .094],
-    [headY + .20, .04, -.04, .048],
-  ];
-  const hairRings: V3[][] = hairRows.map(([y, xf, xb, rz], rIdx) =>
-    Array.from({ length: 16 }, (_, i): V3 => {
-      const a = (i / 16) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const cut = rIdx < 3 && ca > .1 ? (ca - .1) * .08 : 0;
-      const wave = Math.sin(a * 9 + rIdx * .6) * .009;
-      const x = ca >= 0 ? (xf - cut + wave) * ca : (xb - wave * .5) * (-ca);
-      return [x * u, y * u, -sa * (rz + wave * .4) * u];
-    }),
-  );
-  sculptRings(s, hairRings, p.hair, true, true, .95);
-  for (const side of [-1, 1] as const) {
-    // Front corkscrew tresses falling over the collarbones (diagnostic Isiac hairstyle).
-    for (const [dx, dz, len] of [[.042, .088, .26], [.005, .112, .28]] as const) {
-      sculptTube(s, [
-        st(u, dx, headY + .12, side * dz, .020),
-        st(u, dx + .012, headY + .03, side * (dz + .015), .022),
-        st(u, dx + .020, headY - len * .45, side * (dz + .025), .021),
-        st(u, dx + .030, headY - len, side * (dz + .035), .016),
-      ], p.hair, 6, true, true, .96);
-    }
-  }
-
-  // Gilded diadem + basileion crown (lunar cow horns cradling solar disc and twin plumes) for the cult statue.
-  sculptTube(s, [
-    st(u, -.07, headY + .155, -.085, .010), st(u, .03, headY + .175, -.085, .011),
-    st(u, .105, headY + .152, 0, .012),
-    st(u, .03, headY + .175, .085, .011), st(u, -.07, headY + .155, .085, .010),
-  ], p.metal, 6, false, false, 1.06);
-  if (isCult) {
-    // Solar disc seated on the brow diadem, flanked by curved cow horns and backed by twin plumes.
-    ball(s, pt(u, .048, headY + .228, 0), .018 * u, .036 * u, .036 * u, p.metal, 10);
-    for (const side of [-1, 1] as const) {
-      sculptTube(s, [
-        st(u, .045, headY + .185, side * .016, .010),
-        st(u, .045, headY + .215, side * .058, .009),
-        st(u, .042, headY + .265, side * .066, .007),
-        st(u, .040, headY + .300, side * .042, .004),
-      ], p.metal, 6, false, true, 1.08);
-      sculptTube(s, [
-        st(u, .020, headY + .200, side * .018, .010, .016),
-        st(u, .016, headY + .270, side * .022, .010, .018),
-        st(u, .014, headY + .315, side * .018, .007, .012),
-      ], p.metal, 6, false, true, 1.04);
-    }
-  }
-}
-
-/** Contrapposto draped chiton skirt, clinging over the advanced right knee, plus sandalled marble feet. */
+/** Contrapposto draped chiton skirt with flared organic hem, advanced right knee, deep inter-leg flutes and feet. */
 function isisLowerDrapery(s: StatueSink, u: number, p: Paints, close: boolean, isCult: boolean): void {
   const sides = close ? 24 : 10;
   const skirtPaint = isCult ? p.trim : p.cloth;
-  // [y, rxFront, rxBack, rz, foldAmp, kneeAdv]
-  const allLevels: readonly (readonly [number, number, number, number, number, number])[] = [
-    [.05, .175, .165, .215, .018, .012],
-    [.24, .162, .155, .200, .020, .024],
-    [.46, .155, .148, .188, .020, .042],
-    [.68, .156, .148, .192, .018, .030],
-    [.88, .152, .150, .198, .015, .010],
-    [1.04, .134, .130, .162, .012, .000],
+  // [y, rxFront, rxBack, rz, czShift, foldAmp, kneeAdv, legValley]
+  const allLevels: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
+    [.05, .198, .178, .252, .000, .034, .016, .042],
+    [.22, .172, .160, .218, -.004, .032, .038, .048],
+    [.44, .160, .152, .196, -.008, .030, .068, .050],
+    [.66, .162, .154, .206, -.016, .026, .046, .036],
+    [.86, .158, .156, .212, -.020, .020, .014, .016],
+    [1.03, .122, .120, .146, -.010, .014, .000, .004],
   ];
   const levels = close ? allLevels : [allLevels[0]!, allLevels[2]!, allLevels[5]!];
-  const rings: V3[][] = levels.map(([y, rxf, rxb, rz, amp, knee], idx) =>
-    Array.from({ length: sides }, (_, i): V3 => {
+  const rings: V3[][] = [];
+  const ao: number[][] = [];
+  for (let idx = 0; idx < levels.length; idx++) {
+    const [y, rxf, rxb, rz, cz, amp, knee, valley] = levels[idx]!;
+    const r: V3[] = [];
+    const aRow: number[] = [];
+    for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
-      const rightKnee = isCult && ca > 0 ? Math.exp(-Math.pow(a + .52, 2) * 6.5) * knee : 0;
-      const pleats = close ? Math.sin(a * (isCult ? 12 : 14) + (isCult ? idx * .18 : 0)) * amp * (.45 + .55 * Math.max(0, ca)) : 0;
-      const x = (ca >= 0 ? rxf * ca + rightKnee : -rxb * (-ca)) + pleats * ca;
-      const z = -sa * (rz + (close ? Math.cos(a * 8) * .007 : 0));
-      return [x * u, y * u, z * u];
-    }),
-  );
-  sculptRings(s, rings, skirtPaint, true, true, .98);
+      // Advanced right knee (sa < 0 -> +z) with clinging fabric; recessed inter-leg valley; columnar left-leg flutes.
+      const rightKnee = isCult && ca > 0 ? Math.exp(-Math.pow(a + .52, 2) * 5.8) * knee : 0;
+      const midValley = ca > 0 ? Math.exp(-Math.pow(a - .05, 2) * 14) * valley * (isCult ? 1 : .65) : 0;
+      const phase = isCult ? idx * .32 * (sa < 0 ? 1 : -.5) : 0;
+      const foldWave = Math.sin(a * (isCult ? 12 : 14) + phase) * .72 + Math.sin(a * 6 - phase) * .28;
+      // Reduce pleat ripple directly over the taut right knee so the knee reads cleanly against deep folds beside it.
+      const taut = 1 - Math.min(.75, rightKnee * 10);
+      const pleats = close ? foldWave * amp * (.40 + .60 * Math.max(0, ca)) * taut : 0;
+      const x = (ca >= 0 ? rxf * ca + rightKnee - midValley : -rxb * (-ca)) + pleats * ca;
+      const z = (isCult ? cz : 0) - sa * (rz + (close ? Math.cos(a * 8 + phase) * .012 : 0));
+      const hemWave = close && idx === 0 ? Math.sin(a * 10) * .012 * Math.max(0, ca) : 0;
+      r.push([x * u, (y + hemWave) * u, z * u]);
+      const vAo = close
+        ? 1 + foldWave * .22 * Math.max(0, ca) * taut - midValley * 5.5 + rightKnee * 1.4 - (idx === 0 ? .10 : 0)
+        : 1;
+      aRow.push(Math.max(.58, Math.min(1.10, vAo)));
+    }
+    rings.push(r);
+    ao.push(aRow);
+  }
+  sculptRings(s, rings, skirtPaint, true, true, .99, close ? ao : undefined);
+
+  // Carved diagonal catenary pull-folds radiating from the advanced right knee across to the left shin.
+  if (close && isCult) {
+    for (const [y0, y1, rad] of [[.50, .34, .016], [.36, .18, .015]] as const) {
+      sculptTube(s, [
+        st(u, .195, y0, .095, rad * .85),
+        st(u, .165, (y0 + y1) * .5, .005, rad),
+        st(u, .155, y1, -.115, rad * .95),
+      ], skirtPaint, 5, false, false, 1.04);
+    }
+  } else if (close && !isCult) {
+    // Archaizing MANN 976 central vertical swallowtail pleat cascade (paryphe).
+    sculptTube(s, [
+      st(u, .155, 1.02, 0, .022, .034),
+      st(u, .168, .58, 0, .026, .042),
+      st(u, .195, .08, 0, .030, .052),
+    ], skirtPaint, 6, true, true, 1.04);
+  }
 
   // Marble plinth base and sandalled feet emerging gently beneath the hem.
-  block(s, -.18 * u, 0, -.20 * u, .36 * u, .055 * u, .40 * u, p.flesh, .92);
-  for (const [fx, fz] of (isCult ? [[.13, .075], [.08, -.075]] : [[.10, .065], [.10, -.065]]) as readonly (readonly [number, number])[]) {
-    ball(s, pt(u, fx, .072, fz), .068 * u, .026 * u, .036 * u, p.flesh, close ? 8 : 5);
+  block(s, -.20 * u, 0, -.23 * u, .40 * u, .055 * u, .46 * u, p.flesh, .92);
+  for (const [fx, fz] of (isCult ? [[.16, .085], [.09, -.080]] : [[.12, .070], [.12, -.070]]) as readonly (readonly [number, number])[]) {
+    ball(s, pt(u, fx, .072, fz), .072 * u, .026 * u, .036 * u, p.flesh, close ? 8 : 5);
   }
 }
 
-/** Upper torso, fringed himation wrapped diagonally and tied in the Isis knot (nodus Isiacus), and cloak. */
+/** Upper torso, wrapped fringed himation tied in the Isis knot (nodus Isiacus), and cascading cloak. */
 function isisTorsoAndMantle(s: StatueSink, u: number, p: Paints, close: boolean, isCult: boolean): void {
   const sides = close ? 20 : 8;
   // [y, rxFront, rxBack, rz, bustBoost]
   const allLevels: readonly (readonly [number, number, number, number, number])[] = [
-    [1.00, .132, .128, .158, .000],
-    [1.12, .136, .126, .168, .016],
-    [1.22, .148, .128, .188, .042],
-    [1.30, .140, .124, .204, .026],
+    [1.00, .122, .120, .148, .000],
+    [1.12, .134, .124, .166, .020],
+    [1.22, .148, .126, .188, .048],
+    [1.30, .140, .124, .204, .028],
     [1.37, .112, .106, .185, .004],
-    [1.42, .078, .076, .098, .000],
+    [1.42, .076, .074, .096, .000],
   ];
   const levels = close ? allLevels : [allLevels[0]!, allLevels[2]!, allLevels[5]!];
-  const rings: V3[][] = levels.map(([y, rxf, rxb, rz, bust]) =>
-    Array.from({ length: sides }, (_, i): V3 => {
+  const rings: V3[][] = [];
+  const ao: number[][] = [];
+  for (let idx = 0; idx < levels.length; idx++) {
+    const [y, rxf, rxb, rz, bust] = levels[idx]!;
+    const r: V3[] = [];
+    const aRow: number[] = [];
+    for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       let rx = ca >= 0 ? rxf : rxb;
+      let vAo = 1.0;
       if (close && ca > 0 && bust > 0) {
-        const lobe = Math.pow(Math.max(0, Math.sin(Math.abs(a) * 2.1)), 2) * ca;
-        const valley = Math.exp(-a * a * 20) * bust * .45;
+        const lobe = Math.pow(Math.max(0, Math.sin(Math.abs(a) * 2.1)), 1.9) * ca;
+        const valley = Math.exp(-a * a * 20) * bust * .48;
         rx += bust * lobe - valley;
+        vAo = 1 + (idx === 2 ? .06 * lobe : 0) - (idx === 1 ? .14 * lobe : 0) - (valley > .01 ? .14 : 0);
       }
-      return [(ca * rx) * u, y * u, (-sa * rz) * u];
-    }),
-  );
-  sculptRings(s, rings, isCult ? p.trim : p.cloth, true, true, 1.0);
+      r.push([(ca * rx) * u, y * u, (-sa * rz) * u]);
+      aRow.push(Math.max(.74, Math.min(1.08, vAo)));
+    }
+    rings.push(r);
+    ao.push(aRow);
+  }
+  sculptRings(s, rings, isCult ? p.trim : p.cloth, true, true, 1.0, close ? ao : undefined);
 
   if (isCult) {
-    // Fringed indigo-blue himation draped diagonally from left hip across torso to right shoulder, tied in the Isis knot.
+    // Continuous wrapped indigo-blue himation draped diagonally across the hips and lower waist (no floating stripes).
+    const wrapSides = close ? 22 : 8;
+    const wrapRows: readonly (readonly [number, number, number, number, number])[] = [
+      [.60, .170, .160, .212, -.010],
+      [.72, .172, .162, .216, -.014],
+      [.85, .170, .162, .218, -.016],
+      [.98, .150, .142, .182, -.010],
+    ];
+    const wRings: V3[][] = [];
+    const wAo: number[][] = [];
+    for (let idx = 0; idx < wrapRows.length; idx++) {
+      const [yBase, rxf, rxb, rz, cz] = wrapRows[idx]!;
+      const r: V3[] = [];
+      const aRow: number[] = [];
+      for (let i = 0; i < wrapSides; i++) {
+        const a = (i / wrapSides) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        // Diagonal hem rising from left hip (sa > 0 -> -z) toward right waist (sa < 0 -> +z).
+        const diagY = yBase - sa * .11;
+        const fold = close ? Math.sin(a * 10 + idx * .85) * .014 * (.4 + .6 * Math.max(0, ca)) : 0;
+        const x = (ca >= 0 ? rxf * ca : -rxb * (-ca)) + fold * ca;
+        const z = cz - sa * (rz + (close ? Math.cos(a * 7 + idx * .5) * .008 : 0));
+        r.push([x * u, diagY * u, z * u]);
+        aRow.push(Math.max(.66, Math.min(1.10, 1 + (close ? Math.sin(a * 10 + idx * .85) * .18 * Math.max(0, ca) : 0))));
+      }
+      wRings.push(r);
+      wAo.push(aRow);
+    }
+    sculptRings(s, wRings, p.cloth, true, true, .98, close ? wAo : undefined);
+    // Upper shoulder-to-knot diagonal folds gathering into the central nodus Isiacus between the breasts.
     sculptTube(s, [
-      st(u, -.11, .70, -.16, .036, .064),
-      st(u, .06, .88, -.15, .036, .068),
-      st(u, .155, 1.06, -.05, .032, .062),
-      st(u, .165, 1.21, .00, .030, .054),
-      st(u, .10, 1.31, .13, .028, .052),
-      st(u, -.08, 1.33, .14, .032, .054),
-    ], p.cloth, close ? 10 : 6, true, true, 1.02);
-    // Companion fold from left shoulder meeting at the central chest knot, plus hanging fringed cloak down left flank.
+      st(u, -.08, 1.33, .14, .028, .048),
+      st(u, .10, 1.31, .13, .026, .048),
+      st(u, .172, 1.215, .00, .028, .050),
+      st(u, .158, 1.04, -.07, .028, .054),
+      st(u, .08, .88, -.16, .030, .056),
+    ], p.cloth, close ? 8 : 6, true, true, 1.02);
     sculptTube(s, [
-      st(u, -.09, 1.33, -.14, .032, .056),
-      st(u, .09, 1.31, -.13, .028, .052),
-      st(u, .165, 1.21, .00, .030, .054),
-      st(u, .15, 1.04, .05, .024, .048),
-      st(u, .125, .78, .07, .022, .042),
-    ], p.cloth, close ? 10 : 6, true, true, .96);
-    // Diagnostic Isis knot (nodus Isiacus) centered between the breasts with gilded fringe accent.
-    ball(s, pt(u, .195, 1.215, 0), .036 * u, .040 * u, .044 * u, p.cloth, close ? 10 : 6);
+      st(u, -.09, 1.33, -.14, .028, .050),
+      st(u, .09, 1.31, -.13, .026, .048),
+      st(u, .172, 1.215, .00, .028, .050),
+      st(u, .158, 1.05, .06, .024, .046),
+    ], p.cloth, close ? 8 : 6, true, true, .95);
+    // Diagnostic Isis knot (nodus Isiacus) + twin cascading fringed tails + pleated left-flank cloak.
+    ball(s, pt(u, .196, 1.215, 0), .036 * u, .038 * u, .044 * u, p.cloth, close ? 8 : 6);
     if (close) {
+      for (const [dz, len, sh] of [[-.020, .38, .96], [.024, .32, 1.02]] as const) {
+        sculptTube(s, [
+          st(u, .185, 1.17, dz, .016), st(u, .182, 1.17 - len * .5, dz * 1.6, .018), st(u, .172, 1.17 - len, dz * 2.1, .014),
+        ], p.cloth, 5, false, true, sh);
+      }
       sculptTube(s, [
-        st(u, .185, 1.17, -.018, .016), st(u, .180, 1.02, -.032, .018), st(u, .165, .86, -.045, .015),
-      ], p.cloth, 6, false, true, .94);
-      // Pleated mantle cascade behind left arm down to ankle.
-      sculptTube(s, [
-        st(u, -.10, 1.32, -.16, .048, .058),
-        st(u, -.13, .95, -.19, .054, .064),
-        st(u, -.14, .48, -.20, .056, .064),
-        st(u, -.13, .14, -.19, .048, .054),
+        st(u, -.10, 1.32, -.16, .046, .056),
+        st(u, -.13, .95, -.20, .052, .062),
+        st(u, -.14, .48, -.22, .054, .062),
+        st(u, -.13, .14, -.21, .046, .054),
       ], p.cloth, 8, true, true, .92);
-      // Gilded hem border along the diagonal himation edge.
       sculptTube(s, [
-        st(u, .10, .86, -.16, .009), st(u, .20, 1.06, -.04, .009), st(u, .19, 1.20, .04, .009),
+        st(u, .08, .72, -.19, .009), st(u, .18, .85, -.02, .009), st(u, .16, .96, .14, .009),
       ], p.metal, 5, false, false, 1.06);
     }
   } else if (close) {
-    // Archaizing MANN 976 symmetrical gilded girdle and vertical central mantle fold.
+    // Archaizing MANN 976 sculpted waist overfold (kolpos) and gilded girdle.
     sculptTube(s, [
-      st(u, .135, 1.06, -.15, .014), st(u, .152, 1.05, 0, .015), st(u, .135, 1.06, .15, .014),
+      st(u, -.12, 1.04, -.16, .024, .032),
+      st(u, .135, 1.02, -.14, .026, .034),
+      st(u, .152, 1.00, .00, .028, .036),
+      st(u, .135, 1.02, .14, .026, .034),
+      st(u, -.12, 1.04, .16, .024, .032),
+    ], p.cloth, 6, true, true, .98);
+    sculptTube(s, [
+      st(u, .138, 1.06, -.15, .014), st(u, .156, 1.05, 0, .015), st(u, .138, 1.06, .15, .014),
     ], p.metal, 6, false, false, 1.05);
   }
 }
@@ -248,8 +212,8 @@ function isisArmsAndAttributes(s: StatueSink, u: number, p: Paints, close: boole
   // in attested MANN 976 the sistrum is lost, so the raised hand is empty).
   const rHand = pt(u, isCult ? .24 : .22, isCult ? 1.32 : 1.18, .22);
   sculptTube(s, [
-    st(u, -.01, 1.32, .14, .060, .054),
-    st(u, .00, 1.30, .20, .054, .048),
+    st(u, -.01, 1.30, .11, .056, .052),
+    st(u, .00, 1.29, .19, .054, .048),
     st(u, .02, 1.17, .24, .046, .042),
     st(u, .08, 1.08, .25, .042, .038),
     st(u, .16, 1.18, .23, .038, .034),
@@ -279,8 +243,8 @@ function isisArmsAndAttributes(s: StatueSink, u: number, p: Paints, close: boole
   // Left arm (z < 0): lowered gracefully along the left flank holding the bronze Nile situla (cult) or gilded ankh (MANN 976).
   const lHand = pt(u, .12, .84, -.23);
   sculptTube(s, [
-    st(u, -.01, 1.32, -.14, .060, .054),
-    st(u, -.01, 1.30, -.20, .054, .048),
+    st(u, -.01, 1.30, -.11, .056, .052),
+    st(u, -.01, 1.29, -.19, .054, .048),
     st(u, .00, 1.14, -.24, .046, .042),
     st(u, .04, .98, -.25, .040, .036),
     st(u, lHand[0] / u, lHand[1] / u, lHand[2] / u, .030, .026),
@@ -323,5 +287,5 @@ export function drawIsisSculpture(s: StatueSink, H: number, p: Paints, opts: Isi
   isisLowerDrapery(s, u, p, close, isCult);
   isisTorsoAndMantle(s, u, p, close, isCult);
   isisArmsAndAttributes(s, u, p, close, isCult);
-  isisHead(s, u, p, close, isCult);
+  drawIsisHead(s, u, p, close, isCult);
 }

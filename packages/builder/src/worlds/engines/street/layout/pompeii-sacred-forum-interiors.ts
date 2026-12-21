@@ -103,13 +103,16 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   f.box(rearWallU, 0, podM + 1.45, 0.48, cellaW, 1.95, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
+  const triadTop = podM + 0.06 + 0.38 + 1.35;
   drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u", [1]);
   drawStatue(jSink, "capitolium-triad-jupiter", {
-    x: triadU, y: podM + 0.06 + 0.38 + 1.35, z: 0, yaw: facingToYaw(south > 0 ? "+u" : "-u"),
+    x: triadU, y: triadTop, z: 0, yaw: facingToYaw(south > 0 ? "+u" : "-u"),
   });
   drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
   for (const side of [-1, 1] as const) {
     drawBronzeLampstand(f, triadU + south * 1.55, side * cellaW * 0.23, podM + 0.06, 1.48);
+    // Tall sanctuary bronze candelabra on the front corners of the Triad base illuminating Jupiter's torso and face at night.
+    drawBronzeLampstand(f, triadU + south * 0.88, side * 1.48, triadTop, 1.62);
   }
   drawPlacements(framePen(f), capitoliumEquestrians(lenM, widM, south, podM), (t, u, v, z) => f.label(t, u, v, z));
 

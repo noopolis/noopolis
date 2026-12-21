@@ -12,14 +12,14 @@ const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-// Key light from front-above-right with a soft fill from the opposite side and gentle rim so marble anatomy
-// and drapery folds read smoothly at visitor eye height without harsh flat-polygon banding.
-const SUN = unit([.50, .74, .44]);
-const FILL = unit([-.36, .28, -.89]);
+// Key light from front-above-right with a soft fill from the opposite side so marble anatomy, facial planes
+// and drapery folds carry crisp sculptural contrast at visitor height without harsh flat-polygon banding.
+const SUN = unit([.52, .72, .46]);
+const FILL = unit([-.38, .26, -.88]);
 const lit = (n: V3, shade = 1): number => {
   const key = Math.max(0, dot(n, SUN));
   const fill = Math.max(0, dot(n, FILL));
-  return Math.min(1.08, Math.max(.42, (.50 + .42 * key + .14 * fill) * shade));
+  return Math.min(1.10, Math.max(.30, (.36 + .58 * key + .12 * fill) * shade));
 };
 
 function quad(s: StatueSink, p: V3[], paint: Material, shade = 1): void {
@@ -45,7 +45,15 @@ function bridge(s: StatueSink, lo: V3[], hi: V3[], paint: Material, shade = 1): 
  * Bridge an arbitrary sequence of same-length rings with outward smooth-averaged per-vertex shading and optional end caps.
  * Uses per-corner `shade` (interpolated in Three.js) so curved anatomy, faces, beards and drapery avoid flat-facet banding.
  */
-export function sculptRings(s: StatueSink, rings: readonly (readonly V3[])[], paint: Material, capLo = true, capHi = true, shade = 1): void {
+export function sculptRings(
+  s: StatueSink,
+  rings: readonly (readonly V3[])[],
+  paint: Material,
+  capLo = true,
+  capHi = true,
+  shade = 1,
+  ao?: readonly (readonly number[])[],
+): void {
   const m = rings.length;
   const n = rings[0]?.length ?? 0;
   if (m >= 2 && n >= 3) {
@@ -64,7 +72,7 @@ export function sculptRings(s: StatueSink, rings: readonly (readonly V3[])[], pa
         }
       }
     }
-    const vLight: number[][] = acc.map((row) => row.map((v) => lit(unit(v), shade)));
+    const vLight: number[][] = acc.map((row, rk) => row.map((v, vi) => lit(unit(v), shade * (ao?.[rk]?.[vi] ?? 1))));
     for (let k = 1; k < m; k++) {
       const lo = rings[k - 1]!, hi = rings[k]!;
       const lLo = vLight[k - 1]!, lHi = vLight[k]!;
@@ -75,7 +83,7 @@ export function sculptRings(s: StatueSink, rings: readonly (readonly V3[])[], pa
     }
   }
   const first = rings[0], last = rings.at(-1);
-  if (capLo && first && first.length >= 3) s.face([...first].reverse(), paint, .66 * shade);
+  if (capLo && first && first.length >= 3) s.face([...first].reverse(), paint, .62 * shade);
   if (capHi && last && last.length >= 3) s.face([...last], paint, 1.0 * shade);
 }
 
