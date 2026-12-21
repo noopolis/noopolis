@@ -21,7 +21,14 @@ and `ffprobe` on `PATH` (Ubuntu: `sudo apt-get install -y --no-install-recommend
 
 Both quick commands use the nearest common ancestor with the local integration branch or main. They include staged, unstaged and untracked files. Use `--base HEAD^` to check the latest commit or specify a branch point with `--base <ref>`. Explicit file paths work without Git history.
 
-Pull requests use fresh GitHub-hosted Ubuntu runners for type checks and the fast test tier.
+Pull requests use fresh GitHub-hosted Ubuntu runners with an early `gate` job
+(`scripts/ci-plan.ts`) before any test shards start. Pure markdown docs edits
+take the `docs-only` fast path; PRs editing only fast or extended Node test
+files run typecheck plus those exact files once in `gate` without booting the
+four `test` shards; code, deletes, renames, browser tests, tooling, workflows,
+and manual runs execute typecheck in `gate` followed by the four fail-fast
+`test` shards. Preview the CI plan locally before pushing with
+`node scripts/ci-plan.ts --base origin/main` and run `pnpm typecheck`.
 Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`
 with `NOOPOLIS_SWIFTSHADER=1` for headless Chrome. Use `pnpm test:browser`
 to run functional browser tests on an existing build. Dedicated performance

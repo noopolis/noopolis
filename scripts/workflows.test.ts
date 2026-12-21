@@ -15,11 +15,13 @@ interface WorkflowStep {
 
 interface WorkflowJob {
   "runs-on"?: string;
-  needs?: string;
+  needs?: string | string[];
+  if?: string;
+  outputs?: Record<string, string>;
   permissions?: Record<string, unknown>;
   environment?: { name?: string; url?: string };
   env?: Record<string, unknown>;
-  strategy?: { matrix?: { shard?: string[] } };
+  strategy?: { "fail-fast"?: boolean; matrix?: { shard?: string[] } };
   steps?: WorkflowStep[];
 }
 
@@ -46,24 +48,46 @@ for (const file of files) {
     const workflow = parseWorkflow(file);
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
-      const job = workflow.jobs.check;
-      assert.ok(job);
-      const shards = job.strategy?.matrix?.shard;
-      assert.deepEqual(shards, ["1/4", "2/4", "3/4", "4/4"]);
-      const steps = job.steps ?? [];
-      assert.deepEqual(steps.filter(s => s.run?.startsWith("pnpm test:fast")), [
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["gate", "test"]);
+      const gate = workflow.jobs.gate;
+      const testJob = workflow.jobs.test;
+      assert.ok(gate && testJob);
+
+      const gateSteps = gate.steps ?? [];
+      const preplanIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --preplan");
+      const typecheckIndex = gateSteps.findIndex(s => s.run === "pnpm typecheck");
+      const planIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --github-output");
+      const targetedIndex = gateSteps.findIndex(s => s.name === "Run targeted tests");
+      assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex && targetedIndex > planIndex);
+      const targetedRun = gateSteps[targetedIndex]?.run ?? "";
+      assert.doesNotMatch(targetedRun, /vitest run[^\n]*\s--\s/, "Vitest treats -- as end of file filters");
+      assert.ok(gate.outputs?.mode, "gate job must expose mode output");
+
+      assert.equal(testJob.needs, "gate");
+      assert.equal(testJob.if, "needs.gate.outputs.mode == 'broad'");
+      assert.equal(testJob.strategy?.["fail-fast"], true);
+      assert.deepEqual(testJob.strategy?.matrix?.shard, ["1/4", "2/4", "3/4", "4/4"]);
+      const testSteps = testJob.steps ?? [];
+      assert.deepEqual(testSteps.filter(s => s.run === "pnpm typecheck"), []);
+      assert.deepEqual(testSteps.filter(s => s.run?.startsWith("pnpm test:fast")), [
         { run: "pnpm test:fast --shard=${{ matrix.shard }}" },
       ]);
-      assert.deepEqual(steps.filter(s => s.run === "pnpm typecheck"), [
-        { run: "pnpm typecheck", if: "strategy.job-index == 0" },
-      ]);
-      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
-      const fastTestIndex = steps.findIndex(s => s.run?.startsWith("pnpm test:fast"));
-      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < fastTestIndex, "ci.yml must ensure FFmpeg before pnpm test:fast");
-      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const fastTestIndex = testSteps.findIndex(s => s.run?.startsWith("pnpm test:fast"));
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < fastTestIndex, "ci.yml test job must ensure FFmpeg before pnpm test:fast");
+      const ffmpegRun = testSteps[ffmpegIndex]?.run ?? "";
       assert.match(ffmpegRun, /command -v ffmpeg/);
       assert.match(ffmpegRun, /command -v ffprobe/);
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+
+      for (const job of Object.values(workflow.jobs)) {
+        for (const step of job.steps ?? []) {
+          if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+          if (step.run) {
+            assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/, "avoid interpolating untrusted or secret expressions in shell");
+          }
+        }
+      }
     }
     if (file === "full.yml") {
       const job = workflow.jobs.verify;
