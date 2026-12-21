@@ -5,6 +5,7 @@ import type { Tray } from "./worn-look.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
+  waiting?: boolean | undefined;
   passing?: number | undefined;
   id?: string | undefined;
   hardware: RobotHardware;

@@ -14,9 +14,9 @@ import { transitSetOf } from "../three/transit-sets.ts";
 const INK = materialRgb("#808080");
 const RAIL_MODES: Readonly<Record<string, "tram" | "rail" | "metro">> = { tram: "tram", train: "rail", rail: "rail", subway: "metro" };
 // Ticks the doors take to open once the vehicle has stopped.
-const DOOR_TICKS = .3;
+export const DOOR_TICKS = .3;
 
-type DwellPose = TrafficPose & { dwellSince?: unknown; progress?: unknown };
+type DwellPose = TrafficPose & { dwellSince?: unknown; dwellUntil?: unknown; progress?: unknown };
 
 /**
  * How far a stopped vehicle's doors stand open, 0 shut to 1 open, at `renderTick`: open while it waits at a stop
@@ -29,7 +29,9 @@ export function doorsOpen(pose: DwellPose, renderTick: number): number {
   const since = Number(pose.dwellSince);
   if (!Number.isFinite(since)) return 1;
   const t = Math.min(1, Math.max(0, (renderTick - since) / DOOR_TICKS));
-  return t * t * (3 - 2 * t);
+  const until = Number(pose.dwellUntil);
+  const fraction = Number.isFinite(until) ? Math.min(t, Math.max(0, (until - renderTick) / DOOR_TICKS)) : t;
+  return fraction * fraction * (3 - 2 * fraction);
 }
 
 // The two leaves of every door of a car, each side, slid `open` of the way apart and pushed out from the body.
@@ -82,21 +84,30 @@ export function* prepareTransitCars(cityId: string | undefined, lines: Iterable<
   }
 }
 
+/** The same car transforms drive the sliding leaves, passenger footpaths and seats. */
+export function placedFleet(pose: TrafficPose, cityId: string | undefined, map: CityMap, shut = false) {
+  const kind = pose.mode && RAIL_MODES[pose.mode], at = pose.at;
+  const draw = kind && !pose.underground && at && transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1);
+  if (!draw || !kind || !at || !pose.id) return;
+  return { ...draw, kind, cars: placeOnRails(draw.set, railFollower(map, kind), at, pose.heading ?? 0, draw.unit,
+    String(pose.vehicleId ?? pose.id), shut) };
+}
+
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */
 export function transitConsists(poses: readonly TrafficPose[], cityId: string | undefined, map: CityMap | undefined, renderTick = 0, looks?: LiveLooks):
   { rest: TrafficPose[]; cars: TrafficInstance[] } {
   if (!map || !cityId) return { rest: poses as TrafficPose[], cars: [] };
   const rest: TrafficPose[] = [], cars: TrafficInstance[] = [];
   for (const pose of poses) {
-    const kind = pose.mode ? RAIL_MODES[pose.mode] : undefined, at = pose.at;
-    const draw = kind && !pose.underground && at?.length === 3 ? transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1) : undefined;
-    if (!draw || !at || !pose.id) { rest.push(pose); continue; }
-    const open = draw.set.leaves ? doorsOpen(pose, renderTick) : 0;
-    for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id), !!draw.set.leaves && open <= 0)) {
+    const open = doorsOpen(pose, renderTick);
+    const draw = placedFleet(pose, cityId, map, open <= 0);
+    if (!draw) { rest.push(pose); continue; }
+    const { kind } = draw;
+    for (const car of draw.cars) {
       cars.push({ id: car.id, consist: pose, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
         heading: car.heading, turn: [Math.cos(car.heading), Math.sin(car.heading)], scale: draw.unit, step: 0, ink: INK,
         mesh: car.mesh,
-        fleet: { pose, index: car.index, count: draw.set.cars, looks },
+        fleet: { pose, index: car.index, count: carCount(draw.set), looks },
         ...(pose.service ? { service: pose.service, vehicleId: pose.vehicleId } : {}) });
       if (draw.set.leaves && open > 0) leaves(car, pose, draw.unit, open, cars);
     }

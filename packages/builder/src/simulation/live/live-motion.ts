@@ -162,7 +162,10 @@ export function frameTransition(before: LiveFrame | null | undefined, after: Liv
         const slice = Math.floor(amount * (motion.length - 1));
         car.waiting = Number(car.progress) < 1 && motion[slice] === motion[slice + 1];
       }
-      return [where ? { ...car, at: where } : car];
+      // The next observation names who is already waiting at the destination platform.
+      const approaching = next.stop && next.dwellSince === after.tick && old.stop !== next.stop;
+      return [{ ...car, ...(where && { at: where }), ...(approaching && { upcomingExchange: next }),
+        ...(old.stop && !next.stop && { dwellUntil: after.tick }) }];
     });
     return { ...after, ...blendAtmosphere(before, after, amount), agents, ...(vehicles && { vehicles }), renderTick: before.tick + amount,
       ...(traffic ? { trafficDistance: mix(Number(before.trafficDistance), Number(after.trafficDistance), amount) } : {}) };

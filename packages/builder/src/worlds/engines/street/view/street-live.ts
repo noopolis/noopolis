@@ -352,11 +352,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
-      drawnVehicles = frameVehicles;
+      const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, layer.frame?.tickSeconds ?? 5));
+      drawnVehicles = exchange.vehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick, !!layer.frame?.crowd?.detail),
-        vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
+        walkers: exchange.walkers,
+        vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,

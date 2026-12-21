@@ -207,7 +207,7 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const talking = live && !!carry && acting.talking(id);
     const stride = carry && skin && !idle && !talking && !face && candidate.pixels < closeHeight
       ? crowdStride(skin, step, body.passing ?? 0, carry) : undefined;
-    const signals = live && !resting && !stride ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
+    const signals = live && !resting && !stride ? bodyIdle(look.look, id, look.pose, idleAt, !idle || body.waiting) : undefined;
     const pose = resting?.pose ?? stride ?? (skin && carry
       ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], carry, talking, idleAt, speech?.gesture) : undefined);
     if (pose && speech && face && skin?.buffer) {

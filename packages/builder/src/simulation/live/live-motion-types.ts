@@ -71,5 +71,10 @@ export interface FrameVehicle extends Journey {
   alighting?: number | undefined;
   boarding?: number | undefined;
   platformRiders?: { alighting: string[]; boarding: string[] } | undefined;
+  dwellUntil?: number | undefined;
+  railSeats?: (string | null)[] | undefined;
+  priorRailSeats?: (string | null)[] | undefined;
+  priorPassengers?: string[] | undefined;
+  upcomingExchange?: FrameVehicle | undefined;
   dwellSince?: number | undefined;
 }

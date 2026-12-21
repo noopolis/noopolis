@@ -1,42 +1,48 @@
-import { describe, expect, it } from "vitest";
-import type { MapCover } from "../layout/city-map-data.ts";
-import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
-import { MAX_PLATFORM_FLOW, platformFlowWalkers, platformSide, type PlatformSide } from "./street-platform-flows.ts";
+import { beforeAll, expect, it } from "vitest";
+import { inFootprint } from "../../../shared/layout/index.ts";
+import { loadVehicleFile } from "../../../shared/three/index.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
+import { platformRides } from "./street-platform-flows.ts";
+import { platformRidePose, supportedApproach } from "./street-platform-path.ts";
+import { doorsOpen } from "./street-transit-consists.ts";
 
-// A platform along the x axis on the train's -z side, from 1 to 3 units off the track's middle.
-const platform: MapCover = { kind: "platform", rings: [[[-20, -3], [20, -3], [20, -1], [-20, -1]]], box: [-20, 20, -3, -1] };
-const train = (extra: Record<string, unknown>) => ({ id: "line-a/1", mode: "train", at: [0, TRACK_Y, 0] as [number, number, number], heading: 0, stop: "s", ...extra });
+const map = cityMap("berlin"), platforms = map.cover.filter(c => c.kind === "platform");
+const stop = { id: "line-s7/1", mode: "train", vehicleModel: "sbahn-br481", scale: PEOPLE_SCALE,
+  at: [-308.8217, 3.3, -85.6348], heading: .3217, stop: "friedrichstrasse-r", waiting: true, dwellSince: 619, dwellUntil: 621 };
+const names = (kind: string) => Array.from({ length: 16 }, (_, i) => kind + "." + i);
+const boarding = names("on"), alighting = names("off");
+beforeAll(() => loadVehicleFile("sbahn-br481-near"));
 
-describe("platformFlowWalkers", () => {
-  it("finds the platform edge on the near side of the train", () => {
-    const side = platformSide([platform], 0, 0, 0)!;
-    expect(side.sign).toBe(-1);
-    expect(side.edge).toBeCloseTo(1, 1);
-    expect(side.depth).toBeCloseTo(2, 1);
-  });
-
-  it("draws riders stepping off onto the platform, never on the track, and gone once they leave", () => {
-    const sides = new Map<string, PlatformSide | null>();
-    const vehicle = train({ alighting: 81, boarding: 84, dwellSince: 122 });
-    for (const tick of [122, 122.5, 123]) {
-      const walkers = platformFlowWalkers([vehicle], [platform], tick, 0.7, sides);
-      const off = walkers.filter((w) => w.id.includes(".off."));
-      expect(off.length, `riders stepping off at ${tick}`).toBeGreaterThan(0);
-      expect(walkers.length).toBeLessThanOrEqual(2 * MAX_PLATFORM_FLOW);
-      for (const { at } of walkers) {
-        expect(at![1]).toBeCloseTo(TRACK_Y + PLATFORM_OVER_TRACK);
-        expect(at![2]).toBeLessThanOrEqual(-1);
-        expect(at![2]).toBeGreaterThanOrEqual(-3);
+it("moves every visible S7 passenger from the drawn platform through an open leaf to their actual seat", () => {
+  const pose = { ...stop, railSeats: boarding, priorRailSeats: alighting, passengers: boarding, priorPassengers: alighting };
+  const routes = platformRides(pose, "berlin", map, platforms, 5);
+  expect(routes.map(r => r.id).sort()).toEqual([...alighting,...boarding].sort());
+  const clearance = (x: number, z: number) => platforms.some(p => inFootprint([x,z],p.rings));
+  for (const r of routes) {
+    const d = r.door, pos = (s: number) => platformRidePose(r, s, PEOPLE_SCALE);
+    const across = (p: number[]) => d.sign*((p[2]!-d.origin[2]!)*Math.cos(d.heading)-(p[0]!-d.origin[0]!)*Math.sin(d.heading))/d.unit;
+    expect(supportedApproach(r, clearance)).toBe(true);
+    expect(pos(0)?.moving).toBe(false);
+    expect(pos(0)).toEqual(pos(.5));
+    let crossed = false, swung = false;
+    for (let frame = 1; frame < 240; frame++) {
+      const t = frame/24, p = pos(t), a = pos(t-1/24);
+      if (!p?.at || !a?.at || p.posture === "seated" || a.posture === "seated") continue;
+      const travel = Math.hypot(p.at[0]!-a.at[0]!,p.at[2]!-a.at[2]!)/d.unit;
+      expect(travel).toBeLessThan(.25);
+      if (p.moving && Math.abs(Number(p.step)) > .4) swung = true;
+      if ((across(a.at)-d.wall)*(across(p.at)-d.wall) < 0) {
+        const along = ((p.at[0]!-d.origin[0]!)*Math.cos(d.heading)+(p.at[2]!-d.origin[2]!)*Math.sin(d.heading))/d.unit;
+        expect(Math.abs(along-d.along)).toBeLessThan(.20);
+        expect(doorsOpen(stop,619+t/5)).toBe(1);
+        crossed = true;
       }
     }
-    expect(platformFlowWalkers([vehicle], [platform], 126, 0.7, sides)).toEqual([]);
-  });
-
-  it("draws nobody without a platform beside the train or without riders", () => {
-    const sides = new Map<string, PlatformSide | null>();
-    expect(platformFlowWalkers([train({ alighting: 5, dwellSince: 1 })], [], 1, 0.7, sides)).toEqual([]);
-    expect(platformFlowWalkers([train({ dwellSince: 1 })], [platform], 1, 0.7, sides)).toEqual([]);
-    const far = { ...platform, rings: [[[-20, -30], [20, -30], [20, -28], [-20, -28]]], box: [-20, 20, -30, -28] } as MapCover;
-    expect(platformFlowWalkers([train({ alighting: 5, dwellSince: 1 })], [far], 1, 0.7, new Map())).toEqual([]);
-  });
+    expect(crossed).toBe(true); expect(swung).toBe(true);
+    expect(pos(4.2)).toEqual(pos(4.2));
+    if (r.boarding) expect(pos(10)).toBeUndefined(); else expect(pos(10)?.moving).toBe(false);
+  }
+  expect(platformRides(pose,"berlin",map,[],5)).toEqual([]);
+  expect(platformRides({ ...pose, vehicleModel: "unknown" },"berlin",map,platforms,5)).toEqual([]);
 });

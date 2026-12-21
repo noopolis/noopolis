@@ -50,7 +50,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
-  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1");
+  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(true, input.stopDwells, id => actors.has(id));
   const parkedByPlace = new Map<string, Map<string, number>>();
   const sessionTraffic = trafficForSession(settings);
   let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
