@@ -64,6 +64,10 @@ test("every smoke check is in the fast tier, functional browser tests stay inclu
   for (const file of quick) assert.ok(all.has(file) && !file.includes("-browser.test."), file);
   for (const [, file] of [...smoke, ...regressions]) assert.ok(quick.has(file), file);
 
+  // Website unit tests are discovered in both fast and full suites.
+  assert.ok(all.has("website/src/scripts/landing-slideshow.test.ts"), "missing website unit test in full config");
+  assert.ok(quick.has("website/src/scripts/landing-slideshow.test.ts"), "missing website unit test in fast config");
+
   // Routine test configs never select dedicated performance benchmarks by default.
   for (const file of [...all, ...quick]) assert.equal(isDedicatedBenchmark(file), false, "unexpected benchmark in default config: " + file);
 

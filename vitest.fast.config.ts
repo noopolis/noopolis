@@ -107,6 +107,17 @@ export default defineConfig({
       fast("ui"),
       fast("builder"),
       fast("noopolis"),
+      project({
+        test: {
+          name: "website",
+          include: ["website/{src,scripts}/**/*.test.{js,ts}"],
+          exclude: [
+            ...configDefaults.exclude,
+            "**/*-browser.test.{js,ts}",
+            ...nightlyOnly.filter((file) => file.startsWith("website/")),
+          ],
+        },
+      }),
       project({ test: { name: "repo", include: ["scripts/**/*.test.{js,ts}"], exclude: [...configDefaults.exclude] } }),
     ],
   },

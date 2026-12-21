@@ -40,6 +40,7 @@ export const smoke: [RegExp, string][] = [
   [/\/worlds\/.*\/layout\//, worlds + "shared/layout/footprint-plan.test.ts"],
   [/\/worlds\/|render-snapshot|\/__snapshots__\//, worlds + "shared/three/scene-material.test.ts"],
   [/^packages\/builder\//, src + "app/shell-skeleton.test.ts"],
+  [/^website\//, "scripts/website-builder-assets.test.ts"],
   [/^\.dependency-cruiser/, "scripts/dependency-rules.test.ts"],
   [/^(scripts\/|vitest\.|package\.json|pnpm-|tsconfig|\.github\/)/, "scripts/test-plan.test.ts"],
 ];
@@ -55,7 +56,7 @@ export function testPlan(changes: string[], tests: TestFile[]) {
   const fast = new Set<string>(), mixed = new Set<string>();
   for (const { file, source, fast: quick } of tests) {
     if (quick) fast.add(file);
-    if (quick && file.startsWith("packages/") && /NOOPOLIS_PLAYWRIGHT|launchChrome/.test(source)) mixed.add(file);
+    if (quick && (file.startsWith("packages/") || file.startsWith("website/")) && /NOOPOLIS_PLAYWRIGHT|launchChrome/.test(source)) mixed.add(file);
     const add = (key: string) => {
       if (!bySource.has(key)) bySource.set(key, new Set());
       bySource.get(key)!.add(file);
