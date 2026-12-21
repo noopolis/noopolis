@@ -21,6 +21,9 @@ export default defineConfig({
       },
       expressiveCode: {
         themes: ["github-dark"],
+        defaultProps: {
+          wrap: true,
+        },
         styleOverrides: {
           borderRadius: "10px",
           borderColor: "#2d3240",

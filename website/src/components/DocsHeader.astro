@@ -17,7 +17,6 @@ const isBlog = pathname.startsWith('/blog');
 		{shouldRenderSearch && <Search />}
 	</div>
 	<nav class="sl-hidden md:sl-flex print:hidden docs-top-nav" aria-label="Primary">
-		<a href="/builder/" class="docs-top-link">Builder</a>
 		<a href="/docs/" class="docs-top-link" aria-current={isDocs ? 'page' : undefined}>Docs</a>
 		<a href="/blog/" class="docs-top-link" aria-current={isBlog ? 'page' : undefined}>Blog</a>
 		<a
@@ -26,7 +25,7 @@ const isBlog = pathname.startsWith('/blog');
 			target="_blank"
 			rel="noopener noreferrer"
 		>GitHub</a>
-		<a href="/builder/?start=society" class="docs-top-cta">Create a sim</a>
+		<a href="/builder/" class="docs-top-cta">Open Builder</a>
 	</nav>
 </div>
 

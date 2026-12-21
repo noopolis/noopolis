@@ -297,11 +297,17 @@ h1#_top {
   border-bottom: 0;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .sl-markdown-content th,
   .sl-markdown-content td {
-    padding: 0.55rem 0.65rem;
-    font-size: 0.84rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.86rem;
+    min-width: 8.5rem;
+  }
+
+  .sl-markdown-content td:first-child,
+  .sl-markdown-content th:first-child {
+    min-width: 7rem;
   }
 }
 

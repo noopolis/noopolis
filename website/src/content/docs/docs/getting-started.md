@@ -1,62 +1,56 @@
 ---
 title: Getting started
-description: Open the builder, explore a ready-made simulation and save to a local folder.
+description: Follow a resident in Amsterdam, inspect live readings, and work from a local folder or checkout.
 ---
 
 <div class="docs-meta-strip">
-  <span><strong>Browser app:</strong> Runs locally, no account required</span>
+  <span><strong>Browser app:</strong> Local static run, saves to <code>localStorage</code></span>
   <span><strong>CLI runtime:</strong> Node.js 22+</span>
   <span><strong>Exports:</strong> Spawnfile + Simfile</span>
 </div>
 
-## In the browser
+## First exercise: follow a resident and measure a district
 
-Open the [Builder](/builder/), or jump directly to [Create a sim](/builder/?start=society) or [Use a preset](/builder/?start=presets). Browser projects are stored in local storage; export a copy before clearing site data or moving devices.
+Try this two-minute walkthrough in the browser with the built-in **Amsterdam** society:
 
-On the Builder home screen:
-
-- Pick a ready-made world under **Our picks**, such as **Amsterdam**, **Brewed Awakening, Berlin**, **Covid 2020 couple, Almagro**, or **Clank & Slop newsroom, Berlin**.
-- Choose **New simulation** to start from an empty town, a real city map, or another preset.
-- Open **Library** in the left rail to browse cities, organizations, teams, skins, tools and shared libraries.
+1. Open [Choose a preset](/builder/?start=presets) and select **Amsterdam** (63 residents, 20 households, trams, buses, metro and trains).
+2. Click **Explore by myself** on the opening prompt to enter the running city.
+3. Open **Find** in the top-left bar, switch to **People**, and select **Anneke de Vries** (`Nurse`, `De Vries household`). The camera frames `De Vries household` and opens her inspector with **Following** active so you can watch her routine between home and `Warmoesstraat Care Post`.
+4. Open **Measure** beside **Find** to view installed live instruments for **De Wallen** (`Queue` and `Visits`), or open **Events** and **Run setup** on the bottom timeline to inspect live activity, speed (`60x`), weather and transit.
 
 <figure class="docs-figure">
-  <img src="/builder/covers/society-scene-clank-and-slop.avif" alt="Cutaway floor plan of the Clank and Slop newsroom simulation in Berlin" decoding="async" />
+  <img
+    src="/docs/amsterdam-follow-measure.webp"
+    alt="Live Amsterdam simulation in the Noopolis Builder showing De Vries household cutaway, Anneke de Vries inspector with Following active, and the Measure panel for De Wallen."
+    width="1280"
+    height="740"
+    decoding="async"
+  />
   <figcaption>
-    <strong>Clank &amp; Slop newsroom, Berlin:</strong> follow the morning conference, field trips, page conference and the 18:00 edition inside a live browser simulation.
+    <strong>Amsterdam in the Builder:</strong> following <strong>Anneke de Vries</strong> inside <code>De Vries household</code> while <strong>Measure</strong> tracks live <code>Queue</code> and <code>Visits</code> readings for De Wallen.
   </figcaption>
 </figure>
 
-### Working inside a world
+### Browser saves and entry points
 
-Once a project opens in the World view, use the main controls to inspect and edit:
+- **Entry routes**: [Create a sim](/builder/?start=society) configures a new society, organization or team; [Choose a preset](/builder/?start=presets) opens **Our picks**; [Open a folder](/builder/?start=folder) imports a ZIP/JSON or shows the local folder command.
+- **Top bar**: switch between **World**, **Team graph** and **Split**, open the project menu (`Amsterdam`), or click **Export** to download a portable ZIP.
+- **Browser storage**: browser projects save in `localStorage` on this origin. Use **Export** or a local folder before clearing site data or switching devices.
 
-- **Find** searches people and places so you can jump to any resident, building or landmark.
-- **Build** opens editing controls to place groups, adjust structures, or switch between **World**, **Team graph** and **Split** view.
-- **Measure** adds instruments and reads live metrics from the running day.
-- The bottom timeline controls **Play**, **Events** (the live activity log) and **Setup** (seed, weather forecast, daylight and transit).
-- The top-left project menu opens **People & places**, **World rules & clock**, **Installed tools** and **Export project**.
+## On your machine (npm CLI)
 
-## On your machine
-
-With Node.js 22 or later, create a project folder from the registry and open it in the local loopback Builder:
+The published npm package `noopolis@0.1.0` (Node.js 22+) creates projects from `@noopolis/registry` and serves the static Builder on `127.0.0.1`:
 
 ```sh
 npx noopolis create society amsterdam ./amsterdam
 npx noopolis ./amsterdam
 ```
 
-The second command prints a `127.0.0.1` URL. Open it in your browser. Nothing is written to disk until you choose **Save to folder**, which records an immutable revision in `./amsterdam/.noopolis/`.
-
-To verify and compile a saved folder into portable Spawnfile and Simfile outputs without opening the browser:
-
-```sh
-npx noopolis validate ./amsterdam
-npx noopolis compile ./amsterdam --out ./amsterdam-export
-```
+Open the printed `127.0.0.1` URL in your browser. Nothing is written to disk until you choose **Save to folder**, which records an immutable revision in `./amsterdam/.noopolis/`.
 
 ## From a checkout
 
-To run the Builder and website from source, use Node.js 22+ and pnpm:
+To run the latest Builder, website, and newer CLI commands (`validate`, `compile`, `open`), build from a clean repository checkout with Node.js 22+ and pnpm:
 
 ```sh
 git clone https://github.com/noopolis/noopolis.git
@@ -65,7 +59,17 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+To build and run the local CLI binary from the same checkout:
+
+```sh
+pnpm --filter 'noopolis...' build
+node packages/noopolis/dist/noopolis.js \
+  validate ./amsterdam
+node packages/noopolis/dist/noopolis.js \
+  compile ./amsterdam --out ./amsterdam-export
+```
+
 - `pnpm dev` starts the Vite development server for the Builder.
-- `pnpm start ./my-society` launches the dev server connected to a local project folder.
-- `pnpm build` builds the model, Builder, CLI and static website.
-- `pnpm verify:fast` runs type checks, lints changed files and executes related fast tests.
+- `pnpm start ./my-society` opens the dev server connected to a local folder.
+- `pnpm build` builds `@noopolis/model`, `@noopolis/builder`, `noopolis` and the static website.
+- `pnpm verify:fast` runs type checks, changed-file lint and related fast tests.

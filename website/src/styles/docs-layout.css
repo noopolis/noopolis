@@ -8,7 +8,7 @@
   overflow: hidden;
   border: 1px solid var(--np-line);
   background: var(--np-chrome);
-  min-height: 310px;
+  min-height: 280px;
   display: flex;
   align-items: flex-end;
 }
@@ -39,18 +39,8 @@
 .docs-stage-body {
   position: relative;
   z-index: 2;
-  padding: clamp(22px, 3.2vw, 34px);
+  padding: clamp(20px, 2.8vw, 30px);
   max-width: 38rem;
-}
-
-.docs-kicker {
-  display: inline-block;
-  margin: 0 0 8px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #cbd2e0;
 }
 
 .docs-stage-lead {
@@ -58,7 +48,7 @@
   font-size: clamp(1.02rem, 1.45vw, 1.18rem);
   line-height: 1.5;
   color: #f2f3f6;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .docs-stage-actions {
@@ -240,9 +230,48 @@
   color: var(--np-muted);
 }
 
+/* Ecosystem stack list: responsive two-column grid on desktop, clean full-width stack on phone */
+.docs-stack-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 1.1rem 0 0;
+  padding: 0;
+}
+
+.docs-stack-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px 17px;
+  border-radius: 12px;
+  background: var(--np-chrome);
+  border: 1px solid var(--np-line);
+}
+
+.docs-stack-item dt {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--np-ink);
+}
+
+.docs-stack-item dd {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--np-muted);
+}
+
+.docs-stack-output {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: var(--np-faint);
+}
+
 /* Reusable article figure and key-fact strip */
 .docs-figure {
-  margin: 1.5rem 0;
+  margin: 1.4rem 0;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--np-line);
@@ -253,15 +282,13 @@
   width: 100%;
   height: auto;
   display: block;
-  max-height: 360px;
-  object-fit: cover;
 }
 
 .docs-figure figcaption {
   padding: 10px 14px;
   border-top: 1px solid var(--np-line);
   font-size: 0.84rem;
-  line-height: 1.45;
+  line-height: 1.48;
   color: var(--np-muted);
 }
 
@@ -270,7 +297,7 @@
   flex-wrap: wrap;
   gap: 8px 18px;
   padding: 12px 16px;
-  margin: 1rem 0 1.5rem;
+  margin: 1rem 0 1.4rem;
   border-radius: 10px;
   background: var(--np-chrome);
   border: 1px solid var(--np-line);
@@ -284,14 +311,13 @@
 }
 
 @media (max-width: 780px) {
-  .docs-pathways {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .docs-showcase {
+  .docs-pathways,
+  .docs-showcase,
+  .docs-stack-list {
     grid-template-columns: minmax(0, 1fr);
   }
   .docs-stage {
-    min-height: 280px;
+    min-height: 250px;
   }
 }
 

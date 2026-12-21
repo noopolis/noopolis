@@ -29,7 +29,7 @@ description: The noopolis.json design document, immutable folder revisions and c
 
 - **Stable identities**: people keep stable IDs across groups. Team memberships, commutes and directed relationships reference those IDs.
 - **Project types**: `projectType` is `society`, `organization` or `team`. Standalone organizations and teams declare their root group in `rootGroupId`.
-- **Validation**: run `noopolis validate <folder>` to check a design file against the published JSON Schema (`schemas/noopolis.design.v1.schema.json`) and verify export readiness.
+- **Validation**: from a repository checkout, run `node packages/noopolis/dist/noopolis.js validate <folder>` to check a design file against `schemas/noopolis.design.v1.schema.json` and verify export readiness.
 
 ## Folder revisions
 
@@ -42,7 +42,7 @@ Because revisions are plain files, you can commit the project folder to git and 
 
 ## Compiled and exported bundle
 
-Choosing **Export project** in the Builder or running `noopolis compile <folder> --out <dir>` produces a self-contained directory containing:
+Choosing **Export** in the Builder or running `compile` from a checkout produces a self-contained directory containing:
 
 | Path | Contents |
 |---|---|
