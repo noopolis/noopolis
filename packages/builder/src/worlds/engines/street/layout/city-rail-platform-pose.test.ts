@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { berlinSociety } from "../../../../simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
 import { cityMapFor } from "./city-map-crop.ts";
+import { RAILWAY_PLATFORM_Y, VIADUCT_DECK_DROP, VIADUCT_TRACK_Y } from "./city-map-levels.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 function pointInRing(pt: Point2, ring: readonly Point2[]): boolean {
@@ -81,4 +82,41 @@ test("every non-edge Berlin surface rail stop pose stays clear of rail tracks", 
   }
 
   assert.deepEqual(violations, [], `Surface rail stop poses too close to rail tracks:\n${violations.join("\n")}`);
+});
+
+test("Amsterdam Centraal ground-level railway platform poses stand at RAILWAY_PLATFORM_Y (0.82), not buried at WALK_Y", () => {
+  const project = amsterdamSociety();
+  const map = cityMapFor("amsterdam", project.mapArea);
+  const prepared = prepareSession(project);
+  assert.ok(prepared.input, "Amsterdam session should prepare cleanly");
+
+  const pose = prepared.input.settings.transitStopPoses?.["line-ic-direct"]?.["centraal-station"];
+  assert.ok(pose, "missing stop pose for line-ic-direct/centraal-station");
+  const pt: Point2 = [pose[0], pose[2]];
+  const platforms = map.cover.filter((c) => c.kind === "platform" && (c.rings[0]?.length ?? 0) >= 3);
+  assert.ok(platforms.some((p) => pointInRing(pt, p.rings[0]!)), "centraal-station must stand on a mapped platform");
+  assert.ok(
+    Math.abs(pose[1] - RAILWAY_PLATFORM_Y) <= 0.02,
+    `centraal-station feet y=${pose[1].toFixed(3)} must match RAILWAY_PLATFORM_Y=${RAILWAY_PLATFORM_Y}`,
+  );
+});
+
+test("Tokyo Yurakucho unmapped elevated stop stays on the viaduct deck clear of rails", () => {
+  const project = tokyoSociety();
+  const map = cityMapFor("tokyo", project.mapArea);
+  const prepared = prepareSession(project);
+  assert.ok(prepared.input, "Tokyo session should prepare cleanly");
+
+  for (const serviceId of ["line-jr-jy", "line-jr-jk"]) {
+    const pose = prepared.input.settings.transitStopPoses?.[serviceId]?.["yurakucho"];
+    assert.ok(pose, `missing stop pose for ${serviceId}/yurakucho`);
+    const pt: Point2 = [pose[0], pose[2]];
+    const railDist = minDistanceToRails(pt, map.rails);
+    assert.ok(railDist >= 1.1, `${serviceId}/yurakucho railDist=${railDist.toFixed(2)}u must stay >= 1.1u clear of rails`);
+    assert.ok(railDist <= 1.22, `${serviceId}/yurakucho railDist=${railDist.toFixed(2)}u must remain inside viaduct deck`);
+    assert.ok(
+      Math.abs(pose[1] - (VIADUCT_TRACK_Y - VIADUCT_DECK_DROP)) <= 0.02,
+      `${serviceId}/yurakucho feet y=${pose[1].toFixed(3)} must rest on viaduct deck ${(VIADUCT_TRACK_Y - VIADUCT_DECK_DROP).toFixed(3)}`,
+    );
+  }
 });

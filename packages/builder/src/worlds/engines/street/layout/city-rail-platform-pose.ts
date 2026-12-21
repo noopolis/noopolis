@@ -1,13 +1,18 @@
 // Resolves surface and elevated railway stop waiting poses onto mapped OSM platforms clear of all rail tracks.
 // Pure layout geometry (no three.js, no DOM).
-import type { CityMap } from "./city-map-data.ts";
+import type { CityMap, MapCover } from "./city-map-data.ts";
+import { RAILWAY_PLATFORM_Y, TRACK_Y, VIADUCT_DECK_DROP } from "./city-map-levels.ts";
+import { cityRailElevation } from "./city-transit-elevation.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const SEARCH_RADIUS = 32;
 const PREFERRED_RAIL_CLEARANCE = 1.2;
 const MIN_RAIL_CLEARANCE = 0.9;
 const PLATFORM_INSETS = [1.2, 1.0, 0.8, 0.6] as const;
-const FALLBACK_TRACK_OFFSET = 1.6;
+const GROUND_FALLBACK_OFFSET = 1.6;
+// Stays inside the drawn viaduct deck (half-width 1.375u, parapet inner edge 1.215u) while clear of trains.
+const ELEVATED_FALLBACK_OFFSET = 1.15;
+const RAILWAY_PLATFORM_PROBE_DIST = 4;
 
 function pointInRing(pt: Point2, ring: readonly Point2[]): boolean {
   let inside = false;
@@ -60,6 +65,31 @@ function minRailDist(pt: Point2, segs: readonly (readonly [Point2, Point2])[]): 
   return best;
 }
 
+// Mirrors city-detail-rails.ts railwayPlatform(): true when any of the 5 box probes lies within 4u of a rail track.
+function isRailwayPlatform(map: CityMap, cover: MapCover): boolean {
+  const [l, r, n, f] = cover.box;
+  const probes: readonly Point2[] = [[(l + r) / 2, (n + f) / 2], [l, n], [r, f], [l, f], [r, n]];
+  for (const rail of map.rails) {
+    if (rail.kind !== "rail") continue;
+    for (let i = 0; i + 1 < rail.points.length; i++) {
+      const a = rail.points[i]!, b = rail.points[i + 1]!;
+      if (Math.max(a[0], b[0]) < l - RAILWAY_PLATFORM_PROBE_DIST || Math.min(a[0], b[0]) > r + RAILWAY_PLATFORM_PROBE_DIST) continue;
+      if (Math.max(a[1], b[1]) < n - RAILWAY_PLATFORM_PROBE_DIST || Math.min(a[1], b[1]) > f + RAILWAY_PLATFORM_PROBE_DIST) continue;
+      for (const probe of probes) {
+        if (projectOnSeg(probe, a, b).dist <= RAILWAY_PLATFORM_PROBE_DIST) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function platformSurfaceY(map: CityMap, cover: MapCover, stopY: number): number {
+  if (stopY > TRACK_Y + 0.5) return stopY;
+  const elevPlatY = cityRailElevation(map).platformYAt(cover);
+  if (elevPlatY !== undefined) return elevPlatY;
+  return isRailwayPlatform(map, cover) ? RAILWAY_PLATFORM_Y : stopY;
+}
+
 function ringCentroid(ring: readonly Point2[]): Point2 {
   let x = 0, z = 0;
   for (const p of ring) { x += p[0]; z += p[1]; }
@@ -91,8 +121,10 @@ function tangentAt(points: readonly Point2[] | undefined, at: Point2): Point2 | 
 }
 
 /**
- * Places a surface or elevated rail stop waiting pose onto a real OSM platform polygon clear of all rail tracks.
- * Falls back to a clear perpendicular offset from the track centerline when no platform polygon is mapped nearby.
+ * Places a surface or elevated rail stop waiting pose onto a real OSM platform polygon clear of all rail tracks,
+ * matching the renderer's drawn platform surface height.
+ * Falls back to a clear perpendicular offset from the track centerline (staying on the drawn viaduct deck when elevated)
+ * when no platform polygon is mapped nearby.
  */
 export function resolveRailPlatformPose(
   map: CityMap | undefined,
@@ -103,37 +135,42 @@ export function resolveRailPlatformPose(
   if (!map) return [stopAt[0], stopY, stopAt[1]];
   const rails = collectNearbyRailSegments(map, stopAt);
 
-  // If the stop is already inside a platform and well clear of every rail, keep it as-is.
+  // If the stop is already inside a platform and well clear of every rail, keep its XZ and match the platform height.
   const nearPlatforms = map.cover.filter(
     (c) => c.kind === "platform" && (c.rings[0]?.length ?? 0) >= 3 && ringNear(c.rings[0]!, stopAt, SEARCH_RADIUS),
   );
-  if (nearPlatforms.some((p) => pointInPolygon(stopAt, p.rings)) && minRailDist(stopAt, rails) >= PREFERRED_RAIL_CLEARANCE) {
-    return [stopAt[0], stopY, stopAt[1]];
+  const containing = nearPlatforms.find((p) => pointInPolygon(stopAt, p.rings));
+  if (containing && minRailDist(stopAt, rails) >= PREFERRED_RAIL_CLEARANCE) {
+    return [stopAt[0], platformSurfaceY(map, containing, stopY), stopAt[1]];
   }
 
   let bestClearPt: Point2 | undefined;
+  let bestClearPlatform: MapCover | undefined;
   let bestClearDist = Infinity;
   let bestFallbackPt: Point2 | undefined;
+  let bestFallbackPlatform: MapCover | undefined;
   let bestFallbackRailDist = -1;
 
-  const consider = (cand: Point2, rings: readonly (readonly Point2[])[]): void => {
-    if (!pointInPolygon(cand, rings)) return;
+  const consider = (cand: Point2, platform: MapCover): void => {
+    if (!pointInPolygon(cand, platform.rings)) return;
     const rd = minRailDist(cand, rails);
     const dist = Math.hypot(cand[0] - stopAt[0], cand[1] - stopAt[1]);
     if (rd >= PREFERRED_RAIL_CLEARANCE) {
       if (dist < bestClearDist) {
         bestClearDist = dist;
         bestClearPt = cand;
+        bestClearPlatform = platform;
       }
     } else if (rd >= MIN_RAIL_CLEARANCE && rd > bestFallbackRailDist) {
       bestFallbackRailDist = rd;
       bestFallbackPt = cand;
+      bestFallbackPlatform = platform;
     }
   };
 
   for (const platform of nearPlatforms) {
     const outer = platform.rings[0]!;
-    consider(ringCentroid(outer), platform.rings);
+    consider(ringCentroid(outer), platform);
     for (let i = 0; i < outer.length; i++) {
       const a = outer[i]!, b = outer[(i + 1) % outer.length]!;
       const pr = projectOnSeg(stopAt, a, b);
@@ -142,22 +179,30 @@ export function resolveRailPlatformPose(
       if (el < 1e-6) continue;
       const nx = -ez / el, nz = ex / el;
       for (const inset of PLATFORM_INSETS) {
-        consider([pr.x + nx * inset, pr.z + nz * inset], platform.rings);
-        consider([pr.x - nx * inset, pr.z - nz * inset], platform.rings);
+        consider([pr.x + nx * inset, pr.z + nz * inset], platform);
+        consider([pr.x - nx * inset, pr.z - nz * inset], platform);
       }
     }
   }
 
-  if (bestClearPt) return [bestClearPt[0], stopY, bestClearPt[1]];
-  if (bestFallbackPt) return [bestFallbackPt[0], stopY, bestFallbackPt[1]];
+  if (bestClearPt && bestClearPlatform) {
+    return [bestClearPt[0], platformSurfaceY(map, bestClearPlatform, stopY), bestClearPt[1]];
+  }
+  if (bestFallbackPt && bestFallbackPlatform) {
+    return [bestFallbackPt[0], platformSurfaceY(map, bestFallbackPlatform, stopY), bestFallbackPt[1]];
+  }
 
   // Unmapped platform fallback: step perpendicularly off the track centerline toward the side clearest of rails.
+  // When elevated without a mapped platform slab, stay on the drawn viaduct deck walkway shoulder and match its height.
+  const elevated = stopY > TRACK_Y + 0.5;
+  const offset = elevated ? ELEVATED_FALLBACK_OFFSET : GROUND_FALLBACK_OFFSET;
+  const fallbackY = elevated ? cityRailElevation(map).trackYAt(stopAt[0], stopAt[1]) - VIADUCT_DECK_DROP : stopY;
   const tan = tangentAt(linePoints, stopAt);
   if (tan) {
-    const left: Point2 = [stopAt[0] - tan[1] * FALLBACK_TRACK_OFFSET, stopAt[1] + tan[0] * FALLBACK_TRACK_OFFSET];
-    const right: Point2 = [stopAt[0] + tan[1] * FALLBACK_TRACK_OFFSET, stopAt[1] - tan[0] * FALLBACK_TRACK_OFFSET];
+    const left: Point2 = [stopAt[0] - tan[1] * offset, stopAt[1] + tan[0] * offset];
+    const right: Point2 = [stopAt[0] + tan[1] * offset, stopAt[1] - tan[0] * offset];
     const chosen = minRailDist(left, rails) >= minRailDist(right, rails) ? left : right;
-    return [chosen[0], stopY, chosen[1]];
+    return [chosen[0], fallbackY, chosen[1]];
   }
-  return [stopAt[0], stopY, stopAt[1]];
+  return [stopAt[0], fallbackY, stopAt[1]];
 }

@@ -3,7 +3,7 @@
 // structure beneath every train at every zoom level, with zero bytes added to the compiled Simfile.
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_THICK, WATER_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_DROP, VIADUCT_DECK_THICK, WATER_Y } from "../layout/city-map-levels.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -20,8 +20,8 @@ export const RAIL_VIADUCT_DECK_HALF = metres(3.3);
 const DECK_HALF = RAIL_VIADUCT_DECK_HALF;
 // Negative cap extends ribbon ends outward in ribbonEdges so consecutive OSM rail ways seal cleanly around bends.
 const DECK_CAP = -0.35;
-// Overview ballast deck top sits 0.095 units below rail heads (detail ballast sits just above at -0.083).
-const DECK_DROP = 0.095;
+// Overview ballast deck top sits VIADUCT_DECK_DROP below rail heads (detail ballast sits just above at -0.083).
+const DECK_DROP = VIADUCT_DECK_DROP;
 const PARAPET_TOP = 0.30;
 const COPING_H = 0.09;
 const SUBDIV_STEP = 12;
