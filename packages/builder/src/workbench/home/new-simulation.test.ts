@@ -89,13 +89,32 @@ test("NewSimulation renders Amsterdam expanded by default with tablist filters, 
   }
 });
 
-test("NewSimulation opens the matching kind row for organization and team routes", (t) => {
+test("NewSimulation opens the matching kind row with accurate kind-specific labels and defaults", (t) => {
   stubLocation(t);
   const data = workspace();
+  const items = buildNewSimItems(data);
+
+  // Every team row uses standardized person/people wording (no mixed members/people).
+  for (const team of items.filter((i) => i.kind === "team")) {
+    assert.match(team.countLabel, /^\d+ (person|people)$/, `${team.name} uses standardized team count`);
+  }
+
+  // Legitimate scene vs team/organization entries for Brewed Awakening and Clank & Slop remain distinct.
+  assert.ok(items.some((i) => i.name.includes("Brewed Awakening") && i.badge === "Scene"));
+  assert.ok(items.some((i) => i.name.includes("Clank") && i.badge === "Scene"));
+  assert.ok(items.some((i) => i.name.includes("Clank") && i.kind === "organization"));
+
+  // Organization and team routes never show society-only Empty map / places wording or "Empty organization society".
   for (const kind of ["organization", "team"] as const) {
     const html = renderToStaticMarkup(createElement(NewSimulation, { data, ui: viewState(kind), onCreate: () => {} }));
     assert.match(html, new RegExp(`id="blank-project" class="ns-root" data-kind="${kind}"`));
     assert.equal(html.match(/data-open="true"/g)?.length, 1);
     assert.equal(html.match(/data-start-scene=""/g)?.length, 1);
+    assert.doesNotMatch(html, /Empty organization society/);
+    assert.doesNotMatch(html, /Pre-staged/);
+    const openMatch = html.match(/data-open="true"[\s\S]*?<\/article>/);
+    assert.ok(openMatch, `${kind} open row rendered`);
+    assert.doesNotMatch(openMatch[0], /Empty map/);
+    assert.doesNotMatch(openMatch[0], /\bplaces\b/);
   }
 });

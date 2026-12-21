@@ -6,11 +6,12 @@ import { startSimulation, type LibraryWorkspace } from "../../simulation/catalog
 import { startAreas } from "../../worlds/contract/index.ts";
 import type { ViewState } from "../shared/index.ts";
 import {
-  buildNewSimItems, groupNewSimSections, initialNewSimId, shortWorldTitle, type NewSimFilter, type NewSimItem,
+  buildNewSimItems, formatKindCounts, groupNewSimSections, initialNewSimId, shortWorldTitle,
+  type NewSimFilter, type NewSimItem,
 } from "./new-simulation-items.ts";
 import { NewSimulationOptions } from "./NewSimulationOptions.tsx";
 import { NewSimulationRow } from "./NewSimulationRow.tsx";
-import { startClockLine, startSummary, useSessionClock, type CreateProject } from "./setup-start.ts";
+import { startClockLine, useSessionClock, type CreateProject } from "./setup-start.ts";
 import { cityStarts, defaultName, TEMPLATE } from "./start-choices.ts";
 
 export interface NewSimulationProps {
@@ -65,8 +66,8 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
 
   const clock = useSessionClock(design);
 
-  const defaultTitle = active.id === ""
-    ? "Empty town"
+  const defaultTitle = active.id === "" || active.id.startsWith("empty-")
+    ? active.name
     : active.city
       ? (effectivePopulated && activePreset ? activePreset.name : activeArea?.name ?? active.city.name)
       : active.templateId && effectivePopulated
@@ -85,11 +86,9 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
 
   const launchName = customName.trim() || defaultTitle;
   const startBtnLabel = customName.trim() || activeShortLabel;
-  const population = startSummary(active.kind, design);
-  const placeCount = Math.max(0, design.teams.length - 1);
-  const whoText = design.people.length === 0
-    ? "Empty map, ready for your own people and places"
-    : `${population}${placeCount > 0 ? ` · ${placeCount} ${placeCount === 1 ? "place" : "places"}` : ""}`;
+  const kindCounts = formatKindCounts(active.kind, design);
+  const population = kindCounts.shortCount;
+  const whoText = kindCounts.whoText;
   const populatedCount = active.city
     ? ((activePreset ?? cityOptions[0])?.people ?? design.people.length)
     : active.design.people.length;
@@ -218,7 +217,7 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
     }
   }
 
-  const summaryLine = `${shortWorldTitle(customName.trim() || activeDisplayTitle)} · ${design.people.length === 0 ? "Empty map" : population} · ${startClockLine(clock)}`;
+  const summaryLine = `${shortWorldTitle(customName.trim() || activeDisplayTitle)} · ${population} · ${startClockLine(clock)}`;
   let runningIndex = -1;
 
   return (
@@ -282,9 +281,7 @@ export function NewSimulation({ data, ui, onCreate }: NewSimulationProps): React
                   const itemIndex = runningIndex;
                   const isOpen = openId === item.id;
                   const rowTitle = isOpen ? (customName.trim() || activeDisplayTitle) : item.name;
-                  const rowCount = isOpen
-                    ? (design.people.length === 0 ? "Empty map" : population)
-                    : item.countLabel;
+                  const rowCount = isOpen ? population : item.countLabel;
 
                   return (
                     <NewSimulationRow

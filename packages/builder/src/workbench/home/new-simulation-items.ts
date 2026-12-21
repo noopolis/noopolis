@@ -7,7 +7,6 @@ import {
 } from "../../simulation/catalog/index.ts";
 import { organizationHero, skyHero, teamHero } from "../../assets/index.ts";
 import { coverUrl } from "../shared/index.ts";
-import { startSummary } from "./setup-start.ts";
 import {
   cityStarts, defaultName, startGroups, TEMPLATE, worldLine, type CityCard, type PresetOption,
 } from "./start-choices.ts";
@@ -94,11 +93,50 @@ function samplePeople(design: Society): string[] {
     .slice(0, 3);
 }
 
+export interface KindCountCopy {
+  shortCount: string;
+  whoText: string;
+}
+
+/** Truthful, kind-specific count and Who copy across societies, organizations, and teams. */
+export function formatKindCounts(kind: ProjectKind, design: Society): KindCountCopy {
+  const people = design.people.length;
+  const subGroups = design.teams.filter((team) => team.id !== design.rootGroupId).length;
+  if (kind === "organization") {
+    if (people === 0 && subGroups === 0) {
+      return { shortCount: "0 people", whoText: "Blank organization, ready for your own teams and roles" };
+    }
+    const peopleText = people + (people === 1 ? " person" : " people");
+    const teamText = subGroups > 0 ? `${subGroups} ${subGroups === 1 ? "team" : "teams"}` : "";
+    return {
+      shortCount: teamText || peopleText,
+      whoText: teamText && people > 0 ? `${peopleText} across ${teamText}` : peopleText || teamText,
+    };
+  }
+  if (kind === "team") {
+    if (people === 0) {
+      return { shortCount: "0 people", whoText: "Blank team, ready for your own people and roles" };
+    }
+    const peopleText = people + (people === 1 ? " person" : " people");
+    return { shortCount: peopleText, whoText: peopleText };
+  }
+  if (people === 0) {
+    return { shortCount: "Empty map", whoText: "Empty map, ready for your own people and places" };
+  }
+  const residents = people + (people === 1 ? " resident" : " residents");
+  return {
+    shortCount: residents,
+    whoText: subGroups > 0 ? `${residents} · ${subGroups} ${subGroups === 1 ? "place" : "places"}` : residents,
+  };
+}
+
 function deriveQuestion(kind: ProjectKind, design: Society, shortName: string, isScene: boolean, isCity: boolean): string {
   if (design.people.length === 0) {
+    if (kind === "organization") return "Ready to set up your own teams, roles, and reporting from scratch?";
+    if (kind === "team") return "Ready to set up your own team members, roles, and shared goals?";
     return `Ready to build ${shortName.toLowerCase()} with your own places, teams, and rules?`;
   }
-  const count = startSummary(kind, design);
+  const count = formatKindCounts(kind, design).shortCount;
   const places = sampleTeams(design);
   const people = samplePeople(design);
   if (isScene && people.length >= 2) {
@@ -149,7 +187,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
       shortName,
       description: pick.description,
       placeLabel: matchingCity ? placeFromDesign(design, matchingCity.name) : isScene ? "Ready-made scene" : "Real city map",
-      countLabel: startSummary("society", design),
+      countLabel: formatKindCounts("society", design).shortCount,
       question: deriveQuestion("society", design, shortName, isScene, Boolean(matchingCity)),
       inspectChange: deriveInspectChange("society", isScene, Boolean(matchingCity), false),
       thumbSrc: cover,
@@ -188,7 +226,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
       shortName,
       description: primary?.description || city.description,
       placeLabel: placeFromDesign(design, "Real city map"),
-      countLabel: startSummary("society", design),
+      countLabel: formatKindCounts("society", design).shortCount,
       question: deriveQuestion("society", design, shortName, false, true),
       inspectChange: deriveInspectChange("society", false, true, false),
       thumbSrc: cover,
@@ -215,7 +253,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
       shortName,
       description: preset.description,
       placeLabel: "Ready-made simulation",
-      countLabel: startSummary("society", design),
+      countLabel: formatKindCounts("society", design).shortCount,
       question: deriveQuestion("society", design, shortName, isScene, false),
       inspectChange: deriveInspectChange("society", isScene, false, false),
       thumbSrc: cover,
@@ -269,7 +307,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
         shortName,
         description: design.description || `${label} template ready to run.`,
         placeLabel: `${label} template`,
-        countLabel: startSummary(kind, design),
+        countLabel: formatKindCounts(kind, design).shortCount,
         question: deriveQuestion(kind, design, shortName, false, false),
         inspectChange: deriveInspectChange(kind, false, false, false),
         thumbSrc: cover,
@@ -290,7 +328,7 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
       shortName: `Empty ${kind}`,
       description: kind === "organization" ? "Teams, roles and reporting from scratch." : "One team, shared goals from scratch.",
       placeLabel: "Start blank",
-      countLabel: startSummary(kind, blankDesign),
+      countLabel: formatKindCounts(kind, blankDesign).shortCount,
       question: deriveQuestion(kind, blankDesign, `an empty ${kind}`, false, false),
       inspectChange: deriveInspectChange(kind, false, false, true),
       thumbSrc: fallbackHero,
@@ -333,7 +371,7 @@ export function initialNewSimId(items: readonly NewSimItem[], start: string | un
 }
 
 const SECTION_META: Record<NewSimSectionId, { title: string; note: string }> = {
-  ready: { title: "Ready to run", note: "Pre-staged societies and scenes" },
+  ready: { title: "Ready to run", note: "Ready-made societies and scenes" },
   cities: { title: "Real cities", note: "With residents or empty map" },
   more: { title: "More starts", note: "Teams, organizations, and blank worlds" },
 };
