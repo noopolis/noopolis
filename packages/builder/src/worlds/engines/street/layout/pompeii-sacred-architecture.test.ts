@@ -11,6 +11,7 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { resolvePompeiiPaintings } from "./pompeii-paintings-placements.ts";
+import { inscribedRect } from "./pompeii-landmark-district.ts";
 
 interface WallQuadCheck {
   id: string;
@@ -212,5 +213,79 @@ describe("Pompeii sacred architecture: pilot Temple of Jupiter (Capitolium, VII.
       [podiumM + 0.25, podiumM + 1.1],
     );
     expect(centerBlocking, "cutaway Jupiter cella doorway center must stay open").toHaveLength(0);
+  });
+});
+
+describe("Pompeii sacred architecture: Temple of Apollo (VII.7.32)", () => {
+  const map = cityMap("pompeii");
+  const scene = cityMapScene(pompeiiSociety(), false, false);
+  const apollo = namedBuilding(map, "Temple of Apollo");
+  const f = landmarkFrame(apollo.rings[0]!);
+  const baseY = landmarkBaseY(map, apollo) + 0.14;
+  const south = f.u[1] >= 0 ? 1 : -1;
+  const { cu, cv, len, wid } = inscribedRect(f, apollo.rings[0]!, 0.12);
+  const tLen = Math.min(len * 0.44, 9.6), tWid = Math.min(wid * 0.44, 6.4);
+  const podH = 1.05;
+  const cellaC = (cu - south * len * 0.09) * M;
+  const cellaL = tLen * 0.52 * M;
+  const cellaW = tWid * 0.62 * M;
+  const frontWallU = cellaC + south * cellaL * 0.48;
+  const frontColU = (cu - south * len * 0.05 + south * tLen * 0.44) * M;
+  const quads = resolvePompeiiPaintings(map).quads.filter((q) => q.buildingIndex === apollo.index && q.layer >= 0);
+  const wallQuads = quads.filter((q) => Math.abs(q.normal[1]) < 0.2);
+  const ext = exteriorFaces(map, apollo);
+  const cut = cutawayFaces(scene, "Temple of Apollo");
+
+  it("attaches every Apollo portico wall painting quad flush to masonry in both exterior and cutaway without overhang", () => {
+    expect(wallQuads.length, "Apollo retains Fourth Style portico frescoes").toBeGreaterThanOrEqual(2);
+    for (const q of wallQuads) {
+      const extChk = checkQuadMasonryBacking(q, ext, baseY);
+      expect(extChk.backedOk, `${q.recordId} exterior backing dist=${extChk.distM.toFixed(2)}m`).toBe(true);
+      expect(extChk.heightOk, `${q.recordId} exterior top ${extChk.quadTopM.toFixed(2)}m > wall ${extChk.wallTopM.toFixed(2)}m`).toBe(true);
+
+      const cutChk = checkQuadMasonryBacking(q, cut, baseY);
+      expect(cutChk.backedOk, `${q.recordId} cutaway backing dist=${cutChk.distM.toFixed(2)}m`).toBe(true);
+      expect(cutChk.heightOk, `${q.recordId} cutaway top ${cutChk.quadTopM.toFixed(2)}m > wall ${cutChk.wallTopM.toFixed(2)}m`).toBe(true);
+    }
+  });
+
+  it("keeps the Apollo exterior hexastyle front axis open (no center column) and opens a cella doorway", () => {
+    const centerColumn = facesInLocalBox(
+      ext, f, baseY,
+      [frontColU - 0.4, frontColU + 0.4],
+      [cv * M - 0.35, cv * M + 0.35],
+      [podH * M + 0.3, podH * M + 2.2],
+    );
+    expect(centerColumn, "exterior Apollo front colonnade must be hexastyle (6 columns), leaving axis clear").toHaveLength(0);
+
+    const centerDoorBlock = facesInLocalBox(
+      ext, f, baseY,
+      [frontWallU - 0.4, frontWallU + 0.4],
+      [cv * M - 0.7, cv * M + 0.7],
+      [podH * M + 0.25, podH * M + 1.8],
+    );
+    expect(centerDoorBlock, "exterior Apollo cella must not be a solid closed box across its doorway").toHaveLength(0);
+
+    for (const side of [-1, 1] as const) {
+      const pier = facesInLocalBox(
+        ext, f, baseY,
+        [frontWallU - 0.45, frontWallU + 0.45],
+        side < 0 ? [cv * M - cellaW * 0.48, cv * M - cellaW * 0.22] : [cv * M + cellaW * 0.22, cv * M + cellaW * 0.48],
+        [podH * M + 0.25, podH * M + 1.8],
+      );
+      expect(pier.length, `exterior Apollo cella doorway pier on side ${side}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("draws south frontal podium stairs on the Apollo exterior temple", () => {
+    const stairStartU = (cu - south * len * 0.05 + south * (tLen * 0.5 + 0.1)) * M;
+    const stairEndU = (cu - south * len * 0.05 + south * (tLen * 0.5 + 0.8)) * M;
+    const stairs = facesInLocalBox(
+      ext, f, baseY,
+      [Math.min(stairStartU, stairEndU), Math.max(stairStartU, stairEndU)],
+      [cv * M - 1.5, cv * M + 1.5],
+      [podH * M * 0.65, podH * M * 0.98],
+    );
+    expect(stairs.length, "exterior Apollo podium must have upper frontal steps").toBeGreaterThan(0);
   });
 });

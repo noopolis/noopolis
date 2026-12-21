@@ -128,27 +128,52 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
   for (const side of [-1, 1] as const) {
     boxAt(m, f, cu, base + 0.14, cv + side * (wid / 2 - 0.2), len, portH, 0.36, C.plaster);
     boxAt(m, f, cu, base + 0.14 + portH, cv + side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
-    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - portD + 0.2)), f.at(cu + len * 0.42, cv + side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - portD + 0.2)), f.at(cu + len * 0.42, cv + side * (wid / 2 - portD + 0.2)), 9, base + 0.14, portH, 0.14, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
     boxAt(m, f, cu + end * (len / 2 - 0.2), base + 0.14, cv, 0.36, portH, wid, C.plaster);
     boxAt(m, f, cu + end * (len / 2 - portD / 2), base + 0.14 + portH, cv, portD, 0.22, wid, C.terracotta);
-    ancientColumnRow(m, f.at(cu + end * (len / 2 - portD + 0.2), cv - wid * 0.36), f.at(cu + end * (len / 2 - portD + 0.2), cv + wid * 0.36), 6, base + 0.14, portH, 0.14, "tuscan", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(cu + end * (len / 2 - portD + 0.2), cv - wid * 0.36), f.at(cu + end * (len / 2 - portD + 0.2), cv + wid * 0.36), 6, base + 0.14, portH, 0.14, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
-  // Central peripteral Temple of Apollo on its high podium (south-facing steps + Ionic colonnade).
+  // Central peripteral Temple of Apollo on its high podium (south-facing steps, hexastyle Ionic colonnade, open cella doorway).
   const tLen = Math.min(len * 0.44, 9.6), tWid = Math.min(wid * 0.44, 6.4);
   const southSign = f.u[1] >= 0 ? 1 : -1;
-  const podH = 1.05, colH = 2.65;
-  boxAt(m, f, cu - southSign * len * 0.05, base + 0.14, cv, tLen, podH, tWid, C.travertine);
-  boxAt(m, f, cu - southSign * len * 0.09, base + 0.14 + podH, cv, tLen * 0.52, colH, tWid * 0.62, C.ochre);
+  const podH = 1.05, colH = 2.65, tCenterU = cu - southSign * len * 0.05, stairRun = 1.35;
+  boxAt(m, f, tCenterU, base + 0.14, cv, tLen, podH - 0.06, tWid, C.travertine);
+  boxAt(m, f, tCenterU, base + 0.14 + podH - 0.06, cv, tLen + 0.12, 0.06, tWid + 0.12, C.marble);
+  const stairFootU = tCenterU + southSign * (tLen * 0.5 + stairRun);
+  for (let s = 0; s < 8; s++) {
+    const t = (s + 0.5) / 8;
+    const su = stairFootU + (tCenterU + southSign * tLen * 0.5 - stairFootU) * t;
+    boxAt(m, f, su, base + 0.14, cv, stairRun / 8 + 0.02, podH * ((s + 1) / 8), tWid * 0.72, C.marbleShade);
+  }
+  const cellaC = cu - southSign * len * 0.09, cellaL = tLen * 0.52, cellaW = tWid * 0.62, wallT = 0.38 / M;
+  const frontWallU = cellaC + southSign * cellaL * 0.48, doorW = 2.8 / M, pierW = Math.max(0.35, (cellaW - doorW) / 2), doorH = colH * 0.76;
+  boxAt(m, f, cellaC, base + 0.14 + podH, cv, cellaL - 0.12, 0.04, cellaW - 0.12, C.marbleShade);
   for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(cu - southSign * len * 0.05 - tLen * 0.44, cv + side * tWid * 0.44), f.at(cu - southSign * len * 0.05 + tLen * 0.44, cv + side * tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cellaC, base + 0.14 + podH, cv + side * cellaW * 0.48, cellaL, colH, wallT, C.ochre);
+    boxAt(m, f, frontWallU, base + 0.14 + podH, cv + side * (doorW / 2 + pierW / 2), wallT, colH, pierW, C.ochre);
+    boxAt(m, f, frontWallU, base + 0.14 + podH, cv + side * (doorW / 2 + 0.07), wallT + 0.04, doorH, 0.14, C.marble);
+  }
+  boxAt(m, f, cellaC - southSign * cellaL * 0.48, base + 0.14 + podH, cv, wallT, colH, cellaW, C.ochre);
+  boxAt(m, f, frontWallU, base + 0.14 + podH, cv, wallT + 0.08, 0.05, doorW + 0.12, C.marbleShade);
+  boxAt(m, f, frontWallU, base + 0.14 + podH + doorH, cv, wallT + 0.04, colH - doorH, doorW + 0.24, C.marble);
+  boxAt(m, f, cellaC - southSign * cellaL * 0.24, base + 0.14 + podH + 0.04, cv, 1.6 / M, 1.15 / M, 2.2 / M, C.marble);
+  for (const side of [-1, 1] as const) {
+    ancientColumnRow(m, f.at(tCenterU - tLen * 0.44, cv + side * tWid * 0.44), f.at(tCenterU + tLen * 0.44, cv + side * tWid * 0.44), 8, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(cu - southSign * len * 0.05 + end * tLen * 0.44, cv - tWid * 0.44), f.at(cu - southSign * len * 0.05 + end * tLen * 0.44, cv + tWid * 0.44), 5, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+    ancientColumnRow(m, f.at(tCenterU + end * tLen * 0.44, cv - tWid * 0.44), f.at(tCenterU + end * tLen * 0.44, cv + tWid * 0.44), 6, base + 0.14 + podH, colH, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
   }
-  const top = pedRoof(m, f, cu - southSign * len * 0.05, base + 0.14 + podH + colH, cv, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
-  boxAt(m, f, cu + southSign * (len * 0.22), base + 0.14, cv, 1.25, 0.62, 0.85, C.marble);
+  const top = pedRoof(m, f, tCenterU, base + 0.14 + podH + colH, cv, tLen + 0.2, 1.05, tWid + 0.2, C.marble);
+  // Inscribed Luna marble sacrificial altar south of the stair foot and marble Ionic sundial column.
+  const altarU = stairFootU + southSign * 1.45;
+  boxAt(m, f, altarU, base + 0.14, cv, 1.5 / M, 0.22 / M, 2.0 / M, C.travertine);
+  boxAt(m, f, altarU, base + 0.14 + 0.22 / M, cv, 1.15 / M, 0.92 / M, 1.65 / M, C.marble);
+  boxAt(m, f, altarU, base + 0.14 + 1.14 / M, cv, 1.32 / M, 0.16 / M, 1.84 / M, C.marbleShade);
+  const sundialAt = f.at(stairFootU + southSign * 0.65, cv - wid * 0.18);
+  ancientColumn(m, sundialAt[0], base + 0.14, sundialAt[1], 0.28 / M, 3.2 / M, "ionic", C.marble, C.marbleShade, f.yaw);
+  boxAt(m, f, stairFootU + southSign * 0.65, base + 0.14 + 3.2 / M, cv - wid * 0.18, 0.65 / M, 0.38 / M, 0.65 / M, C.marble);
   // Statues on the colonnade step, from the sacred records (positions inferred, see pompeii-sacred-sites.ts).
   const colAbsV = (wid / 2 - portD + 0.2) * M;
   drawPlacements(landmarkPen(m, f, cu, cv, base + 0.14), apolloCourtPlacements({ lenM: len * M, colAbsV, south: southSign, east: f.v[0] >= 0 ? 1 : -1 }));

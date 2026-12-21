@@ -232,14 +232,14 @@ function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, Map
       southSign, 0, y0, y1, "r7-i8-p1/jupiter/wall/rear", "VII.8.1a", "second", jupiter.index, "street", false);
   }
 
-  // Temple of Apollo (VII.7.32): Fourth Style portico walls (the opus sectile floor belongs to the cella and lives in the interior).
+  // Temple of Apollo (VII.7.32): Fourth Style portico walls (attached flush to perimeter masonry <= 1.55 m cutaway cap).
   const apollo = get("Temple of Apollo");
   if (apollo?.rings[0]) {
     const f = forumLandmarkFrame(apollo), base = landmarkBaseY(map, apollo) + 0.14;
     const { cu, cv, len, wid } = inscribedRect(f, apollo.rings[0], 0.12);
     for (const side of [-1, 1] as const) {
       const innerV = cv + side * (wid / 2 - 0.38);
-      addFrameWall(quads, f, cu - len * 0.44, innerV, cu + len * 0.44, innerV, 0, -side, base + 0.04, base + 2.1,
+      addFrameWall(quads, f, cu - len * 0.44, innerV, cu + len * 0.44, innerV, 0, -side, base + 0.08 / CITY_UNIT, base + 1.48 / CITY_UNIT,
         `r7-i7-p32/apollo/portico/${side > 0 ? 0 : 1}`, "VII.7.32", "fourth-red-yellow", apollo.index, "street", false);
     }
   }

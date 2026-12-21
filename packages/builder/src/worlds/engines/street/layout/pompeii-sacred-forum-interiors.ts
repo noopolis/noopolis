@@ -7,6 +7,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
+import { inscribedRect } from "./pompeii-landmark-district.ts";
 import {
   MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCurvedApse,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
@@ -132,6 +133,14 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   const f = br.metreFrame([lf.cx, lf.cz], br.yGround, lf.yaw);
   const portD = Math.min(2.2, lf.halfV * 1.94 * 0.16) * M;
 
+  // [excavated] Cutaway perimeter temenos walls backing the Fourth Style portico frescoes (aligned with drawTempleOfApollo).
+  const rect = inscribedRect(lf, b.rings[0] ?? [], 0.12);
+  const pf = br.metreFrame(lf.at(rect.cu, rect.cv), br.yGround, lf.yaw);
+  const pLenM = rect.len * M, pWidM = rect.wid * M, pWallT = 0.36 * M;
+  for (const side of [-1, 1] as const) {
+    pf.box(0, side * (pWidM / 2 - 0.2 * M), 0, pLenM, pWallT, 1.55, MAT.plaster);
+  }
+  pf.box(-south * (pLenM / 2 - 0.2 * M), 0, 0, pWallT, pWidM, 1.55, MAT.plaster);
   // [excavated] Perimeter peribolos colonnade (matching drawTempleOfApollo inside Fourth Style fresco walls).
   for (const side of [-1, 1] as const) {
     const colV = side * (widM / 2 - portD + 0.5);
