@@ -19,7 +19,7 @@ function camera(scale: number): Pick<SceneCamera, "scale" | "project" | "down" |
 }
 
 function perspectiveFarCamera(): Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective"> {
-  return { w: 400, h: 400, scale: 8, down: [0, -1, 0], perspective: { focal: 400, near: 1 },
+  return { w: 400, h: 400, scale: 8, down: [0, -1, 0], perspective: { eye: [0, 0, -40], focal: 400, near: 1, far: 100 },
     project: ([x = 0, y = 0, z = 0]) => ({ x: 200 + x * 8, y: 200 - y * 8, depth: -(40 + z) }) };
 }
 
@@ -41,9 +41,9 @@ test("fresh and saved Pompeii societies preserve the people mix and dress human 
   assert.ok(humanCrowd.length >= 30, `expected >= 30 human anonymous walkers, got ${humanCrowd.length}`);
 
   for (const id of [...humanNamed.slice(0, 15).map((p) => p.id), ...humanCrowd.slice(0, 15)]) {
-    const a = freshLooks.periodOutfit(id), b = savedLooks.periodOutfit(id);
+    const a = freshLooks.periodOutfit(id);
     assert.ok(a && romanDressIds.includes(a), `${id} gets Roman period outfit (${String(a)})`);
-    assert.equal(b, a, `saved ${id} matches fresh period outfit`);
+    assert.equal(savedLooks.periodOutfit(id), a, `saved ${id} matches fresh period outfit`);
     const [inst] = trafficInstances([{ id, at: [0, 0, 0], mode: "walk", scale: 1 }], "roman", {}, undefined, freshLooks);
     assert.equal(inst?.body?.look?.look, "person", `${id} renders as human person, not robot`);
     const undressed = personModel(id, false, "standing");

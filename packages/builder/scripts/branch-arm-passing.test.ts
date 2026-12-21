@@ -46,9 +46,11 @@ test("at the café everyone near the door goes in or comes out, so nobody passes
 test("a kiosk on the lower lift landing counts the six walkers on its level, in both arms, and never Gus 84.243 m above it", async () => {
   // The registered scene with one more place bound to walk node 157, the tower's ground lift landing; nothing else changes.
   const society = cafe(), files = compileBrowserSession(society, liveSessionFiles), path = "preview/world-data/places.json";
-  const places = JSON.parse(files[path]!) as Record<string, unknown>, before = files[path]!;
+  const before = files[path], simfile = files["preview/Simfile"];
+  assert.ok(typeof before === "string" && typeof simfile === "string", "the places and manifest are text files");
+  const places = JSON.parse(before) as Record<string, unknown>;
   const text = JSON.stringify({ ...places, "ground-kiosk": { label: "Ground kiosk", at: 157 } }), hash = (t: string): string => createHash("sha256").update(t).digest("hex");
-  const input = sessionInput({ ...files, [path]: text, "preview/Simfile": files["preview/Simfile"]!.replace(hash(before), hash(text)) });
+  const input = sessionInput({ ...files, [path]: text, "preview/Simfile": simfile.replace(hash(before), hash(text)) });
   assert.deepEqual(layoutDoor(input, "ground-kiosk"), [316.988, 0.354, -102.958], "the ground landing, at street height");
   const plan: BranchPlan = { place: "ground-kiosk", at: 130, window: 720, trials: 1, change: { kind: "credit", limit: 200 } };
   const staff = [...placeStaff(society, plan.place)];

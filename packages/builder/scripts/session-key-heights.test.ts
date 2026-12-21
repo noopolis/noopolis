@@ -13,7 +13,11 @@ import type { SessionInput } from "../src/simulation/live/live-types.ts";
 import { checkpointFrame, checkpointSource } from "../src/workbench/timeline/session-resume.ts";
 import type { RecordedTick } from "../src/workbench/timeline/live-replay.ts";
 
-const withoutHeights = (input: SessionInput): SessionInput => ({ ...input, walkHeights: undefined });
+function withoutHeights(input: SessionInput): SessionInput {
+  const legacy = { ...input };
+  delete legacy.walkHeights;
+  return legacy;
+}
 
 test("a run saved before walk heights were kept previews as the same session, and a design change does not", async () => {
   const { input, key } = prepareSession(cafe());
