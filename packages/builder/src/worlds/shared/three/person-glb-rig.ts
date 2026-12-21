@@ -7,6 +7,7 @@
 import { Matrix4, PropertyBinding, Quaternion, Vector3, type Bone, type Object3D } from "three";
 import { softReach, twoBone, type LimbTargets, type PartFrame, type RigTargets, type Triple } from "../layout/index.ts";
 import { driveCorrectives, poseCorrectives, type PoseCorrectives } from "./person-glb-correctives.ts";
+import { poseFingers } from "./person-glb-fingers.ts";
 import { poseSitting, type SitRig } from "./person-glb-sit.ts";
 import { personSitDepth, personSoles } from "./person-glb-soles.ts";
 
@@ -365,6 +366,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const apart = root.clone().sub(goal), level = Math.hypot(apart.x, apart.z), easy = softReach(l1, l2, ease);
     sink = Math.max(sink, plant * (apart.y - Math.sqrt(Math.max(easy * easy - level * level, 0))));
   }
+  poseFingers(rig, targets.grip);
   driveCorrectives(rig.correctives);
   return { places, turns };
 }

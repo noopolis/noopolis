@@ -17,7 +17,7 @@ export interface FloorWalls { perimeter: Point3[]; contours: Contour[] }
 export type Edge = [Point3, Point3];
 
 // What a furnished workstation tells the robot standing at it.
-export interface Pose { seated?: boolean; station?: string; seatTop?: number }
+export interface Pose { seated?: boolean; station?: string; seatTop?: number; seatOffset?: number | undefined; rest?: RestTag | undefined }
 
 // A seat before and after its robot is furnished. The head anchor `at` is set when the robot is drawn.
 export interface InteriorSeat {

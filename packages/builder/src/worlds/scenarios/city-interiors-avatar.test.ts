@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
-  buildingLayout, buildingFloor, floorInWorld, sceneCamera as cityCamera, buildingLocator, streetLocator, robotSeatHeight, robotEnamel, robotHardware,
+  buildingLayout, buildingFloor, floorInWorld, sceneCamera as cityCamera, buildingLocator, streetLocator, robotSeatHeight, robotEnamel, robotHardware, metres,
 } from "../shared/layout/index.ts";
 import { metropolisScene, neighborhoodScene } from "../engines/street/layout/index.ts";
 import { buildingMesh, cutawayBuilder, anchorsOnly, materialRgb } from "../shared/three/index.ts";
@@ -77,7 +77,15 @@ test("a resident's body follows the actual home, desk and school chair with its 
         assert.ok(facing * (center(station)[2] - actor.at[2]) > 0);
         const reach = Math.min(...station.points.map(p => facing * ((p[2] ?? NaN) - actor.at[2])));
         assert.ok(reach > .25 * actor.scale && reach < .49 * actor.scale, "keyboard or notebook within arm's reach");
-        assert.ok(Math.abs((station.points[0]?.[1] ?? NaN) - (actor.at[1] + .776 * actor.scale)) < .07 * actor.scale);
+        const surfaceY = need(station.points[0]?.[1], "writing surface height");
+        if (child) assert.ok(Math.abs(surfaceY - (actor.at[1] + .776 * actor.scale)) < .07 * actor.scale);
+        else {
+          const desk = need(horizontalTops(room.mesh, actor, "#d4b38b")[0], "desktop");
+          const deskY = center(desk)[1];
+          near(deskY, chair[1] + need(actor.rest?.top, "desk contact height"));
+          // The keyboard's top sits four centimetres above the metric desktop.
+          near(surfaceY, deskY + metres(.04) * room.inside.sy);
+        }
       }
       const closed = floorInWorld(shape(site), site.floor, anchorsOnly);
       assert.equal(closed.faces.length, 0);

@@ -1,9 +1,9 @@
 import { sofa } from "./sofa.ts";
-import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
+import { homeSeat, homeStand, type HomePlace, type RestTag } from "./home-place.ts";
 import { robotEnamel, robotHardware } from "./robot-hardware.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
 import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
-import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
+import { chair, chairTop, deskHeading, desk, deskSpec, FLOOR, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
 import { fitFixture, kitBathroom, kitBed, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
@@ -87,8 +87,10 @@ function kitchenStandIn(m: MeshSink, x: number, z: number): void {
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
-  desk(m, x, z, place.kind === "school", isMinor(person));
-  return { seated: true };
+  const school = place.kind === "school", child = isMinor(person), spec = deskSpec(school, child);
+  desk(m, x, z, school, child);
+  const rest: RestTag = { kind: "desk", floor: spec.seatTop - FLOOR, top: spec.deskTop - spec.seatTop, front: spec.front };
+  return { seated: true, seatTop: spec.seatTop, seatOffset: spec.seatOffset, rest };
 }
 function bathroom(m: MeshSink, x: number, z: number): HomePlace {
   m.ground(x, z, 5.24, 4.69, 0.148, "#b3c6b7");
@@ -199,8 +201,8 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       const dx = x + ((k % across) - (across - 1) / 2) * stride,
         dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
       m.tag(p.id);
-      const pose = furnishWorkstation(m, dx, dz, place, p);
-      seats.push({ p, x: dx, z: dz - 0.74, at: [dx, 0, dz - 0.74], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
+      const pose = furnishWorkstation(m, dx, dz, place, p), sz = dz - (pose.seatOffset ?? .74);
+      seats.push({ p, x: dx, z: sz, at: [dx, 0, sz], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
     });
     m.tag(place.id);
     if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");

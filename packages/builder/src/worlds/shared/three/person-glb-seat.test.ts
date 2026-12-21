@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { SkinnedMesh, Vector3, type Object3D } from "three";
-import { customLook } from "@noopolis/model";
-import { act, poseFloats, restLegLength, rigTargets, seatSurfaces, skinMatrices, type RestPlace } from "../layout/index.ts";
-import { lookModel } from "./body-look-models.ts";
+import { customLook, type Person } from "@noopolis/model";
+import { act, drawnCushion, FLOOR, interiorMesh, MODEL_PER_METRE, poseFloats, restLegLength, rigTargets, seatSurfaces, skinMatrices,
+  type InteriorPlace, type PlanRoom, type RestPlace } from "../layout/index.ts";
+import { lookModel, restingSize } from "./body-look-models.ts";
+import { restPlaceOf, restingPose } from "./body-rest-acting.ts";
 import { drawnPositions, standingSkin, untexturedBytes } from "./custom-layer-fit-test-support.ts";
+import { preloadInteriorKit } from "./interior-kit-files.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 
 // Through the live layer, at an office desk furnished in metres as cafés are (the kit's 0.50 m seat and 0.75 m desk
@@ -78,5 +82,87 @@ describe("seated wearers at a desk in metres", () => {
     expect(Math.max(...hanging) - Math.min(...hanging)).toBeLessThan(.012);
     expect(Math.max(...hanging)).toBeLessThan(.03);
     if (character === "custom/man") expect(Math.min(...hanging)).toBeLessThan(tolerance);
+  }, 180000);
+
+  it("seats generic office workstation adults at human scale with grounded soles and desk reach", async () => {
+    await preloadInteriorKit();
+    const person: Person = { id: "worker-1", name: "Worker 1", role: "Manager", teamIds: ["office"], tools: [], traits: [],
+      story: "", goal: "", instructions: "", runtime: { name: "picoclaw" } };
+    const room: PlanRoom = { type: "office", name: "Office", people: [person] };
+    const office: InteriorPlace = { id: "office", kind: "org", use: "office", unitSites: [], plan: { floors: [[room]] } };
+    const solids = interiorMesh(office, 0).mesh;
+    const body = solids.robotBodies[0]!, chair = solids.fixtures.find((f) => f.name === "office-chair")!;
+    const deskFix = solids.fixtures.find((f) => f.name === "desk")!;
+    expect(body).toBeTruthy();
+    expect(chair).toBeTruthy();
+    expect(deskFix).toBeTruthy();
+    const cushionY = drawnCushion("office-chair", [chair.at[0]!, chair.at[1]!, chair.at[2]!], chair.heading, [chair.scale[0]!, chair.scale[1]!, chair.scale[2]!]);
+    const deskTopY = FLOOR + deskFix.scale[1]! * .75;
+    // Metric office furniture heights relative to the floor (real metres via MODEL_PER_METRE).
+    expect((cushionY - FLOOR) / MODEL_PER_METRE).toBeGreaterThanOrEqual(.42);
+    expect((cushionY - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.52);
+    expect((deskTopY - FLOOR) / MODEL_PER_METRE).toBeGreaterThanOrEqual(.70);
+    expect((deskTopY - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.80);
+
+    // Through robotBodyFrame, a furnished seated adult keeps its full standing scale rather than shrinking.
+    const looks = Object.assign(() => "person" as const, { character: () => "custom/woman" });
+    const mesh = { faces: [], bounds: [0, 0, 0, 0], figures: new Map([[person.id, [[0, 1]]]]), robotBodies: [body], looks } as unknown as Parameters<typeof robotBodyFrame>[1];
+    const camera = { w: 800, h: 800, scale: 400, down: [0, -1, 0] as const, project: () => ({ x: 400, y: 400, depth: 0 }) };
+    const framed = robotBodyFrame(camera, mesh, null, [], Infinity, person.id, { tick: 2, idle: 50 });
+    const charDraw = framed.base?.parts.find((part) => part.character)?.character;
+    expect(charDraw).toBeTruthy();
+    const standModel = lookModel("person", person.id, "standing", false)!, standSkin = standModel.close[0]?.skin ?? standModel.near[0]?.skin;
+    const seatModel = lookModel("person", person.id, "seated", false)!;
+    const expectedLegs = restLegLength(standSkin!.rest) * (standModel.scale / restingSize(seatModel, body.scale));
+    expect(Math.abs(charDraw!.legs - expectedLegs)).toBeLessThan(1e-4);
+
+    for (const [character, lookId] of [["custom/woman", "stage-woman"], ["custom/man", "stage-man"]] as const) {
+      const standing = await standingSkin(lookId), model = lookModel("person", lookId, "seated", false)!;
+      const standingModel = lookModel("person", lookId, "standing", false)!;
+      const skin = model.close[0]?.skin ?? model.near[0]?.skin;
+      expect(skin).toBeTruthy();
+      const scaled = restingSize(model, body.scale), restPlace = restPlaceOf(body.posture, body.rest, scaled)!;
+      const resting = restingPose(skin!, lookId, restPlace, 50, undefined, () => false, false)!;
+      const surfaces = seatSurfaces(skin!.rest, restPlace);
+      const bytes = await untexturedBytes(character.replace("/", "-") + ".glb");
+      const layer = new PersonLayer({ load: () => Promise.resolve(bytes), prepare: () => Promise.resolve() });
+      await vi.waitFor(() => { if (!layer.ready(character)) throw new Error("loading"); });
+      const instance: BodyInstance = {
+        shape: new Float32Array(0), at: body.at, scale: scaled, turn: [Math.cos(body.heading), Math.sin(body.heading)], step: 0, ink: [1, 1, 1], deformation: null,
+        character: {
+          character, id: lookId, rest: skin!.rest, measures: skin!.measures, pose: resting.pose, surfaces,
+          legs: restLegLength(standing.rest) * (standingModel.scale / scaled), time: 50, blink: false, talk: 0,
+        },
+      };
+      layer.begin();
+      layer.others([instance]);
+      const drawn: Object3D[] = [];
+      layer.emit(drawn, lighting);
+      const holder = drawn.find((o) => o.type === "Group")!, at = (name: string): Vector3 => named(holder, name).getWorldPosition(new Vector3());
+      holder.updateMatrixWorld(true);
+      const ahead = (p: Vector3): number => holder.worldToLocal(p.clone()).z;
+      const hip = Math.min(ahead(at("thigh.L")), ahead(at("thigh.R"))), knee = Math.min(ahead(at("shin.L")), ahead(at("shin.R")));
+      let thigh = Infinity, shoe = Infinity, hand = Infinity;
+      holder.traverse((node) => {
+        if (!(node instanceof SkinnedMesh) || !node.visible) return;
+        const p = drawnPositions(node), index = node.geometry.getAttribute("skinIndex"), weight = node.geometry.getAttribute("skinWeight"), v = new Vector3();
+        for (let i = 0; i < p.length / 3; i++) {
+          v.set(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+          if (node.name === "shoes") shoe = Math.min(shoe, v.y);
+          const z = ahead(v);
+          if (z >= hip && z <= hip + .6 * (knee - hip)) thigh = Math.min(thigh, v.y);
+          let most = 0;
+          for (let c = 1; c < 4; c++) if (weight.getComponent(i, c) > weight.getComponent(i, most)) most = c;
+          if (/^(wrist|finger)/.test(node.skeleton.bones[index.getComponent(i, most)]!.name)) hand = Math.min(hand, v.y);
+        }
+      });
+      layer.dispose();
+      expect(body.rest?.kind).toBe("desk");
+      expect(Math.abs(thigh - cushionY)).toBeLessThanOrEqual(tolerance);
+      expect(shoe).toBeGreaterThanOrEqual(FLOOR - tolerance);
+      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+      expect(hand).toBeGreaterThanOrEqual(deskTopY - tolerance);
+      expect((hand - deskTopY) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+    }
   }, 180000);
 });

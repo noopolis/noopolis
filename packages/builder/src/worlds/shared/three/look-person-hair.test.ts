@@ -51,6 +51,18 @@ test("hair under a hat stops at its band and stays inside it", () => {
   }
 });
 
+test("balding hair tapers naturally from the temples instead of cutting flat across the crown", () => {
+  const skull: Skull = { age: "elder", shape: "oval", soft: false };
+  const pts = points(drawn((m) => drawHair(m, skull, "balding", "none", true)));
+  assert.ok(pts.length > 0);
+  // Temple-side front edge stays lower than the back of the fringe and does not spike forward past the ear.
+  const frontPts = pts.filter(([x = 0]) => x > -.015);
+  const backTop = Math.max(...pts.filter(([x = 0]) => x < -.04).map(([, y = 0]) => y));
+  assert.ok(frontPts.length > 0);
+  const frontTop = Math.max(...frontPts.map(([, y = 0]) => y));
+  assert.ok(backTop > frontTop + .005, `expected balding upper hairline to contour upward toward back (${frontTop.toFixed(4)} vs ${backTop.toFixed(4)})`);
+});
+
 test("beards keep below the mouth and off the back of the head", () => {
   const skull: Skull = { age: "adult", shape: "square", soft: false }, h = headOf("adult", true);
   for (const beard of ["stubble", "moustache", "goatee", "beard", "full"] as const) {

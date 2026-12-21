@@ -138,15 +138,15 @@ export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expre
         at(a + side * length * (.4 + i * .04), top + length * (shut ? -.6 : 1), .0045)], dark);
     }
     if (aged) {
-      for (let i = 0; i < 2; i++) patch(center, width * 1.16, skin, .74 + .07 * i, t => {
+      for (let i = 0; i < 2; i++) patch(center, width * 1.16, skin, .82 + .06 * i, t => {
         const [bottom] = rim(t), y = bottom - .003 - (.0035 + i * .003) * arch(t);
         return [y, y + .0008 * arch(t), 0];
       }, .0009, .00025);
-      for (let i = 0; i < 3; i++) patch(side * .048, .0067, skin, .68, t => {
+      for (let i = 0; i < 3; i++) patch(side * .048, .0067, skin, .79, t => {
         const y = .92 + (i - 1.5) * .002 * (1.45 + side * t);
         return [y, y + .00085 * arch(t), 0];
       }, .00095);
-      patch(side * .021, .007, skin, .79, t => {
+      patch(side * .021, .007, skin, .85, t => {
         const y = .88 - side * .013 * t - .0025 * t * t;
         return [y, y + .0021 * arch(t), 0];
       }, .0008, .00025);

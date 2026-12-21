@@ -161,18 +161,24 @@ function turnOf({ body, item }: { body: RobotBody; item: ItemFields }): readonly
   return body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
 }
 
+// A person's standing size at this body's scale: when the look is already baked into `scale` (`body.look`), divide it
+// out first; when `scale` is the robot's scale (furnished bodies), multiply by `standing.scale` directly so seated
+// adults stay the same height as when standing.
+const standingScale = (look: LookModel, standing: LookModel, scale: number, size: number, hasLook: boolean): number =>
+  look.pose === "standing" ? size : (hasLook ? scale / look.scale : scale) * standing.scale;
+
 // A person's standing leg (hip to knee to ankle) in units of the look drawn at `size`: what sizes the character that
 // replaces it, so it is the same height sitting, standing and asleep. A bed draws the standing model at its own size.
-function standingLegs(look: LookModel, id: string, scale: number, size: number, bed: boolean, profile: ProfileLook | undefined): number | undefined {
+function standingLegs(look: LookModel, id: string, scale: number, size: number, bed: boolean, profile: ProfileLook | undefined, hasLook: boolean): number | undefined {
   const standing = look.pose === "standing" ? look : lookModel("person", id, "standing", look.child, undefined, profile);
   const skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
-  return standing && skin && restLegLength(skin.rest) * (bed ? 1 : restingSize(standing, scale) / size);
+  return standing && skin && restLegLength(skin.rest) * (bed ? 1 : standingScale(look, standing, scale, size, hasLook) / size);
 }
 
 // The standing look a seated person sits down from or stands up to, posed as it stands still.
-function standingDraw(look: LookModel, id: string, scale: number, size: number, profile: ProfileLook | undefined, time: number): PersonCharacterDraw["standing"] {
+function standingDraw(look: LookModel, id: string, scale: number, size: number, profile: ProfileLook | undefined, time: number, hasLook: boolean): PersonCharacterDraw["standing"] {
   const standing = lookModel("person", id, "standing", look.child, undefined, profile), skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
-  return standing && skin ? { rest: skin.rest, pose: peopleMotion(skin, 0, 0, [], standing.carry ?? {}, false, time), ratio: restingSize(standing, scale) / size } : undefined;
+  return standing && skin ? { rest: skin.rest, pose: peopleMotion(skin, 0, 0, [], standing.carry ?? {}, false, time), ratio: standingScale(look, standing, scale, size, hasLook) / size } : undefined;
 }
 
 function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
@@ -220,11 +226,12 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     // A person who wears an authored character is drawn as it once it is in; the props stay the look's.
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
+    const grip = place?.kind === "stove" ? "cook" as const : place?.act === "freshen" || place?.act === "wash" ? "wash" as const : undefined;
     const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
       ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
-      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0) }),
-      legs: standingLegs(look, id, scale, size, !!bed, profile) ?? restLegLength(skin.rest),
-      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0 } : undefined;
+      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0, !!body.look) }),
+      legs: standingLegs(look, id, scale, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
+      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }) } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
       ...(character && i < meshes.length && { character }) }));

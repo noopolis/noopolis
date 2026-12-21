@@ -31,6 +31,11 @@ function kitInHand(m: MeshSink, prop: Prop, [x = 0, y = 0, z = 0]: Point, screen
 const inHand = new Set<Prop>(["phone", "fork", "spoon", "cup", "book", "controller", "meme", "dish"]);
 export const propBone = (prop: Prop): number => inHand.has(prop) ? bone.hand[1]! : bone.prop;
 
+/** Shared anchor offsets (in body model units) for standing stove cooking props so pose, rendering and tests stay aligned. */
+export const STOVE_SPOON_TIP = [-.050, -.165, -.045] as const;
+export const STOVE_POT_FOOD = [0, .098, 0] as const;
+export const STOVE_POT_HANDLE = [-.18, .085, -.05] as const;
+
 /** Draws a prop where its bone lies at rest; a phone shows `screen` when given. */
 export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: Picture): void {
   const [x, y, z] = rest.joints[bone.hand[1]!]!, seated = rest.kind === "seated";
@@ -47,7 +52,12 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
       break;
     case "spoon":
       if (seated) m.box(x + .08, y - .016, z, .14, .008, .012, "#9a6b43");
-      else m.box(x + .012, y - .14, z, .012, .14, .012, "#9a6b43");
+      else {
+        // Extends from the gripped right palm forward, inward and down into the simmering pot.
+        const [dx, dy, dz] = STOVE_SPOON_TIP;
+        for (const u of [.15, .45, .75]) m.box(x + dx * u, y + dy * u, z + dz * u, .022, .034, .028, "#9a6b43");
+        m.oval(x + dx, y + dy, z + dz, .026, .02, "#8a5c37", 8);
+      }
       break;
     case "cup":
       m.box(x + .05, y - .07, z - .02, .055, .075, .055, "#e8e1d4");
@@ -102,12 +112,14 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: P
       m.box(0, .03, 0, .115, .006, .115, "#b9c0c6");
       m.box(-.1, .01, 0, .1, .012, .02, "#2b2f33");
       break;
-    case "pot":
+    case "pot": {
       // A dark saucepan/skillet on the burner with metallic rim, simmering food and handle toward the cook's left hand.
+      const [fx, fy, fz] = STOVE_POT_FOOD, [hx, hy, hz] = STOVE_POT_HANDLE;
       m.box(0, 0, 0, .20, .095, .20, "#373d44");
       m.box(0, .095, 0, .21, .012, .21, "#a9b1b8");
-      m.box(0, .098, 0, .165, .006, .165, "#c67e3b");
-      m.box(-.16, .085, -.05, .15, .016, .026, "#23262a");
+      m.box(fx, fy, fz, .165, .006, .165, "#c67e3b");
+      m.box(hx + .02, hy, hz, .15, .016, .026, "#23262a");
       break;
+    }
   }
 }

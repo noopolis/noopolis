@@ -28,7 +28,8 @@ export function finishPerson(mesh: CityMesh, kind: "head" | "face" | "hair" | "b
       const under = mound(y, .911, .006) * mound(side, .03, .016);
       const ear = face && side > .068 ? mound(y, .913, .021) : 0;
       finish = -1 - Math.min(.72, front * (.6 * cheek + .46 * nose - .32 * under) + .42 * ear);
-      rough = .61 - front * (.25 * nose + .09 * cheek) - .055 * mound(y, .945, .017);
+      const scalp = face ? .14 * Math.max(0, Math.min(1, (y - .955) / .04)) : 0;
+      rough = .61 + scalp - front * (.25 * nose + .09 * cheek) - .055 * mound(y, .945, .017);
     } else if (kind === "face") {
       rough = slot === 8 ? .15 : .5;
       finish = -4;
