@@ -13,30 +13,12 @@ const defaultDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const websiteDist = path.resolve(process.env.NOOPOLIS_WEBSITE_DIST ?? defaultDist);
 
 const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".avif": "image/avif",
-  ".webp": "image/webp",
-  ".webm": "video/webm",
-  ".mp4": "video/mp4",
-  ".txt": "text/plain; charset=utf-8",
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2",
+  ".avif": "image/avif", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8",
 };
-
-interface RequestRule {
-  delayMs?: number;
-  fail?: boolean;
-}
-
-interface TestServer {
-  origin: string;
-  setRule(fn: (pathname: string) => RequestRule): void;
-  setHtmlTransform(fn: ((html: string) => string) | null): void;
-  close(): Promise<void>;
-}
+interface RequestRule { delayMs?: number; fail?: boolean; }
+interface TestServer { origin: string; setRule(fn: (pathname: string) => RequestRule): void; setHtmlTransform(fn: ((html: string) => string) | null): void; close(): Promise<void>; }
 
 function serveLandingSite(): Promise<TestServer> {
   if (!existsSync(path.join(websiteDist, "index.html"))) {
