@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { test } from "vitest";
 import {
+  commitStagedMediaBatch,
   commitStagedShotMedia,
   parseCaptureCliArgs,
   parseCheckCliArgs,
   SHOT_MEDIA_EXTENSIONS,
   stageShotOutputDir,
 } from "./landing-media-stage.ts";
+
+const exec = promisify(execFile);
 
 const defaults = {
   outDir: "/tmp/out",
@@ -102,4 +107,130 @@ test("commitStagedShotMedia keeps existing production footage untouched when sta
   assert.equal(await readFile(path.join(outDir, `${shotId}.avif`), "utf8"), "broken-avif");
   assert.equal(await readFile(path.join(outDir, `${shotId}.mp4`), "utf8"), "fresh-mp4");
   assert.equal((await readdir(outDir)).length, SHOT_MEDIA_EXTENSIONS.length);
+});
+
+async function lockFileImmutable(filePath: string): Promise<boolean> {
+  if (process.platform !== "darwin") return false;
+  try {
+    await exec("chflags", ["uchg", filePath]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function unlockFileImmutable(filePath: string): Promise<void> {
+  if (process.platform !== "darwin") return;
+  await exec("chflags", ["nouchg", filePath]).catch(() => {});
+}
+
+test("commitStagedShotMedia rolls back all four originals byte-identical when destination mp4 is locked", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "noopolis-landing-rollback-"));
+  const outDir = path.join(root, "public");
+  const scratchDir = path.join(root, "scratch");
+  const shotId = "paris-eiffel";
+  const mp4Path = path.join(outDir, `${shotId}.mp4`);
+  t.onTestFinished(async () => {
+    await unlockFileImmutable(mp4Path);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  await mkdir(outDir, { recursive: true });
+  for (const ext of SHOT_MEDIA_EXTENSIONS) {
+    await writeFile(path.join(outDir, `${shotId}.${ext}`), `orig-${ext}`);
+  }
+  // Unrelated file in outDir must never be touched by rollback cleanup.
+  await writeFile(path.join(outDir, "unrelated-keep.txt"), "keep-me");
+
+  const locked = await lockFileImmutable(mp4Path);
+  if (!locked) return;
+
+  const staged = await stageShotOutputDir(scratchDir, shotId);
+  for (const ext of SHOT_MEDIA_EXTENSIONS) {
+    await writeFile(path.join(staged, `${shotId}.${ext}`), `new-${ext}`);
+  }
+
+  await assert.rejects(() => commitStagedShotMedia(staged, outDir, shotId), /EPERM/);
+
+  for (const ext of SHOT_MEDIA_EXTENSIONS) {
+    assert.equal(await readFile(path.join(outDir, `${shotId}.${ext}`), "utf8"), `orig-${ext}`);
+  }
+  assert.equal(await readFile(path.join(outDir, "unrelated-keep.txt"), "utf8"), "keep-me");
+  assert.deepEqual(
+    (await readdir(outDir)).sort(),
+    ["paris-eiffel.avif", "paris-eiffel.mp4", "paris-eiffel.webm", "paris-eiffel.webp", "unrelated-keep.txt"],
+  );
+});
+
+test("commitStagedMediaBatch rolls back all shots on failure, guards concurrent writers and rejects overlapping paths", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "noopolis-landing-batch-"));
+  const outDir = path.join(root, "public");
+  const scratchDir = path.join(root, "scratch");
+  const lockedMp4 = path.join(outDir, "paris-eiffel.mp4");
+  t.onTestFinished(async () => {
+    await unlockFileImmutable(lockedMp4);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  await mkdir(outDir, { recursive: true });
+  for (const shotId of ["amsterdam-canals", "paris-eiffel"]) {
+    for (const ext of SHOT_MEDIA_EXTENSIONS) {
+      await writeFile(path.join(outDir, `${shotId}.${ext}`), `orig-${shotId}-${ext}`);
+    }
+  }
+
+  const stageA = await stageShotOutputDir(scratchDir, "amsterdam-canals");
+  const stageB = await stageShotOutputDir(scratchDir, "paris-eiffel");
+  const stageC = await stageShotOutputDir(scratchDir, "rome-forum");
+  for (const [dir, shotId] of [[stageA, "amsterdam-canals"], [stageB, "paris-eiffel"], [stageC, "rome-forum"]] as const) {
+    for (const ext of SHOT_MEDIA_EXTENSIONS) {
+      await writeFile(path.join(dir, `${shotId}.${ext}`), `new-${shotId}-${ext}`);
+    }
+  }
+
+  // Reject overlapping paths, unsafe IDs and duplicate IDs.
+  await assert.rejects(() => commitStagedMediaBatch([{ stagingDir: outDir, shotId: "paris-eiffel" }], outDir), /overlap/);
+  await assert.rejects(() => commitStagedMediaBatch([{ stagingDir: root, shotId: "paris-eiffel" }], outDir), /overlap/);
+  await assert.rejects(() => commitStagedMediaBatch([{ stagingDir: stageA, shotId: "../escape" }], outDir), /Unsafe shot ID/);
+  await assert.rejects(
+    () => commitStagedMediaBatch([{ stagingDir: stageA, shotId: "amsterdam-canals" }, { stagingDir: stageA, shotId: "amsterdam-canals" }], outDir),
+    /Duplicate shot ID/,
+  );
+
+  // Concurrent writer lock blocks promotion cleanly.
+  const lockPath = path.join(outDir, ".landing-media-commit.lock");
+  await writeFile(lockPath, "held\n");
+  await assert.rejects(
+    () => commitStagedMediaBatch([{ stagingDir: stageA, shotId: "amsterdam-canals" }], outDir),
+    /already in progress/,
+  );
+  await rm(lockPath, { force: true });
+
+  // Multi-shot rollback when shot 2's MP4 is locked: shot 1 (existing) rolls back and shot 3 (new) is not left behind.
+  const locked = await lockFileImmutable(lockedMp4);
+  if (locked) {
+    await assert.rejects(
+      () => commitStagedMediaBatch([
+        { stagingDir: stageA, shotId: "amsterdam-canals" },
+        { stagingDir: stageC, shotId: "rome-forum" },
+        { stagingDir: stageB, shotId: "paris-eiffel" },
+      ], outDir),
+      /EPERM/,
+    );
+    for (const shotId of ["amsterdam-canals", "paris-eiffel"]) {
+      for (const ext of SHOT_MEDIA_EXTENSIONS) {
+        assert.equal(await readFile(path.join(outDir, `${shotId}.${ext}`), "utf8"), `orig-${shotId}-${ext}`);
+      }
+    }
+    assert.equal((await readdir(outDir)).some((name) => name.startsWith("rome-forum")), false);
+    await unlockFileImmutable(lockedMp4);
+  }
+
+  // Once unlocked, full batch commits atomically.
+  await commitStagedMediaBatch([
+    { stagingDir: stageA, shotId: "amsterdam-canals" },
+    { stagingDir: stageB, shotId: "paris-eiffel" },
+  ], outDir);
+  assert.equal(await readFile(path.join(outDir, "amsterdam-canals.mp4"), "utf8"), "new-amsterdam-canals-mp4");
+  assert.equal(await readFile(path.join(outDir, "paris-eiffel.mp4"), "utf8"), "new-paris-eiffel-mp4");
 });

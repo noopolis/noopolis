@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { test } from "vitest";
+import { LANDING_SHOTS } from "./landing-shots.ts";
+import { analyzeTrafficTrace, needsTrafficTrace } from "./landing-media-verify.ts";
+import type { TrafficFrame } from "./landing-traffic-capture.ts";
+
+const exec = promisify(execFile);
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const checkScript = path.join(repoRoot, "packages/builder/scripts/check-landing-media.ts");
+const goodMedia = path.join(repoRoot, "website/public/landing");
+
+async function runChecker(args: readonly string[]): Promise<{ exit: number; stdout: string; stderr: string }> {
+  try {
+    const { stdout, stderr } = await exec(process.execPath, ["--conditions=noopolis-source", checkScript, ...args]);
+    return { exit: 0, stdout, stderr };
+  } catch (error) {
+    const err = error as { code?: number; stdout?: string; stderr?: string };
+    return { exit: typeof err.code === "number" ? err.code : 1, stdout: err.stdout ?? "", stderr: err.stderr ?? "" };
+  }
+}
+
+test("check-landing-media passes good current flyover footage and rejects mismatched clips and corrupt posters", { timeout: 30000 }, async (t) => {
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-media-"));
+  t.onTestFinished(async () => {
+    await rm(scratch, { recursive: true, force: true });
+  });
+
+  // Control: good current flyover clips + posters pass.
+  const good = await runChecker(["--shot=paris-eiffel,amsterdam-canals", `--media=${goodMedia}`, `--scratch=${scratch}`]);
+  assert.equal(good.exit, 0, `Expected good footage to pass, stderr: ${good.stderr}`);
+  assert.match(good.stdout, /paris-eiffel:.*posters .*pair diff /);
+
+  // Reject Paris WebM beside Amsterdam MP4 even with valid Paris posters.
+  const mismatchedPair = await mkdtemp(path.join(scratch, "pair-"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(mismatchedPair, "paris-eiffel.webm"));
+  await copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(mismatchedPair, "paris-eiffel.mp4"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.avif"), path.join(mismatchedPair, "paris-eiffel.avif"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.webp"), path.join(mismatchedPair, "paris-eiffel.webp"));
+  const badPair = await runChecker(["--shot=paris-eiffel", `--media=${mismatchedPair}`, `--scratch=${scratch}`]);
+  assert.notEqual(badPair.exit, 0);
+  assert.match(badPair.stderr, /WebM and MP4 frames diverge/);
+
+  // Reject 4-byte corrupt AVIF and WebP posters beside valid videos.
+  const corruptPosters = await mkdtemp(path.join(scratch, "posters-"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(corruptPosters, "paris-eiffel.webm"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.mp4"), path.join(corruptPosters, "paris-eiffel.mp4"));
+  await writeFile(path.join(corruptPosters, "paris-eiffel.avif"), "XXXX");
+  await writeFile(path.join(corruptPosters, "paris-eiffel.webp"), "YYYY");
+  const badPosters = await runChecker(["--shot=paris-eiffel", `--media=${corruptPosters}`, `--scratch=${scratch}`]);
+  assert.notEqual(badPosters.exit, 0);
+  assert.match(badPosters.stderr, /undecodable avif poster/);
+  assert.match(badPosters.stderr, /ffmpeg failed to decode webp poster pixels|undecodable webp poster/);
+
+  // Reject valid Amsterdam posters placed beside Paris videos.
+  const wrongCityPosters = await mkdtemp(path.join(scratch, "wrong-city-"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(wrongCityPosters, "paris-eiffel.webm"));
+  await copyFile(path.join(goodMedia, "paris-eiffel.mp4"), path.join(wrongCityPosters, "paris-eiffel.mp4"));
+  await copyFile(path.join(goodMedia, "amsterdam-canals.avif"), path.join(wrongCityPosters, "paris-eiffel.avif"));
+  await copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(wrongCityPosters, "paris-eiffel.webp"));
+  const wrongPosters = await runChecker(["--shot=paris-eiffel", `--media=${wrongCityPosters}`, `--scratch=${scratch}`]);
+  assert.notEqual(wrongPosters.exit, 0);
+  assert.match(wrongPosters.stderr, /poster differs from clip frame 0/);
+});
+
+test("check-landing-media requires traffic trace for berlin-alexanderplatz and uses world travel for moving cameras", { timeout: 30000 }, async (t) => {
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-traffic-"));
+  t.onTestFinished(async () => {
+    await rm(scratch, { recursive: true, force: true });
+  });
+
+  const alex = LANDING_SHOTS.find((s) => s.id === "berlin-alexanderplatz")!;
+  const paris = LANDING_SHOTS.find((s) => s.id === "paris-eiffel")!;
+  assert.equal(needsTrafficTrace(alex), true);
+  assert.equal(needsTrafficTrace(paris), false);
+
+  // Missing traffic trace for berlin-alexanderplatz must fail.
+  const missingTrace = await runChecker(["--shot=berlin-alexanderplatz", `--media=${goodMedia}`, `--scratch=${scratch}`]);
+  assert.notEqual(missingTrace.exit, 0);
+  assert.match(missingTrace.stderr, /missing required traffic trace.*expectIntersectionTraffic/);
+
+  // Moving-camera traffic analysis must reject stationary world vehicles even if screen coordinates pan > 60px.
+  const totalFrames = Math.round(alex.durationSec * alex.fps);
+  const stationaryWorldFrames: TrafficFrame[] = Array.from({ length: totalFrames }, (_, frame) => ({
+    frame,
+    items: [
+      { id: "tram-1", mode: "tram", x: 100 + frame * 2, y: 200, depth: 5, at: [10, 0, 10], stopped: false },
+      { id: "car-1", mode: "drive", x: 200 + frame * 2, y: 220, depth: 5, at: [20, 0, 10], stopped: false },
+      { id: "bus-1", mode: "bus", x: 300 + frame * 2, y: 240, depth: 5, at: [30, 0, 10], stopped: false },
+    ],
+    ...(frame === 0
+      ? { visible: [{ id: "tram-1", ratio: 0.03, stopped: false }, { id: "car-1", ratio: 0.02, stopped: false }] }
+      : {}),
+  }));
+  const stationaryErrors: string[] = [];
+  analyzeTrafficTrace(stationaryWorldFrames, alex, 0.8, (ok, src, reason) => {
+    if (!ok) stationaryErrors.push(`${src}: ${reason}`);
+  });
+  assert.ok(stationaryErrors.some((msg) => msg.includes("vehicles=0")), `Expected stationary world vehicles to fail, got: ${stationaryErrors.join("; ")}`);
+
+  // Genuinely moving world-space vehicles with required coverage pass.
+  const movingWorldFrames: TrafficFrame[] = Array.from({ length: totalFrames }, (_, frame) => ({
+    frame,
+    items: [
+      { id: "tram-1", mode: "tram", x: 100 + frame * 2, y: 200, depth: 5, at: [10 + frame * 0.2, 0, 10], stopped: false },
+      { id: "car-1", mode: "drive", x: 200 + frame * 2, y: 220, depth: 5, at: [20 + frame * 0.2, 0, 10], stopped: false },
+      { id: "bus-1", mode: "bus", x: 300 + frame * 2, y: 240, depth: 5, at: [30 + frame * 0.2, 0, 10], stopped: false },
+    ],
+    ...(frame === 0
+      ? { visible: [{ id: "tram-1", ratio: 0.03, stopped: false }, { id: "car-1", ratio: 0.02, stopped: false }] }
+      : {}),
+  }));
+  const movingErrors: string[] = [];
+  analyzeTrafficTrace(movingWorldFrames, alex, 0.8, (ok, src, reason) => {
+    if (!ok) movingErrors.push(`${src}: ${reason}`);
+  });
+  assert.deepEqual(movingErrors, []);
+});

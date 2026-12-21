@@ -1,8 +1,16 @@
 // CLI parsing and atomic media staging for landing slideshow capture and verification.
-import { copyFile, mkdir, rename, rm, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { copyFile, lstat, mkdir, open, realpath, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
 export const SHOT_MEDIA_EXTENSIONS = ["avif", "webp", "webm", "mp4"] as const;
+const SAFE_SHOT_ID = /^[a-z0-9][a-z0-9-]*$/;
+const COMMIT_LOCK_NAME = ".landing-media-commit.lock";
+
+export interface StagedShotCommit {
+  readonly stagingDir: string;
+  readonly shotId: string;
+}
 
 export type CaptureCliMode = "help" | "list" | "validate" | "dry-run" | "preview" | "record";
 
@@ -188,48 +196,176 @@ export function parseCheckCliArgs(
   };
 }
 
+function assertSafeShotId(shotId: string): void {
+  if (!SAFE_SHOT_ID.test(shotId)) {
+    throw Error(`Unsafe shot ID "${shotId}". Use lowercase letters, digits and hyphens only.`);
+  }
+}
+
+async function canonicalPath(target: string): Promise<string> {
+  const resolved = path.resolve(target);
+  return realpath(resolved).catch(() => resolved);
+}
+
+function pathsOverlap(a: string, b: string): boolean {
+  if (a === b) return true;
+  const relAB = path.relative(a, b);
+  const relBA = path.relative(b, a);
+  return (!relAB.startsWith("..") && !path.isAbsolute(relAB)) || (!relBA.startsWith("..") && !path.isAbsolute(relBA));
+}
+
+async function acquireCommitLock(outDir: string): Promise<() => Promise<void>> {
+  const lockPath = path.join(outDir, COMMIT_LOCK_NAME);
+  let handle;
+  try {
+    handle = await open(lockPath, "wx");
+    await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + "\n", "utf8");
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") {
+      throw Error(`Another landing media promotion is already in progress in ${outDir} (lock: ${COMMIT_LOCK_NAME}).`);
+    }
+    throw error;
+  } finally {
+    await handle?.close();
+  }
+  return async () => {
+    await rm(lockPath, { force: true });
+  };
+}
+
 /** Creates an isolated per-shot staging directory under scratchDir so production media is never touched mid-encode. */
 export async function stageShotOutputDir(scratchDir: string, shotId: string): Promise<string> {
-  const stagingDir = path.join(scratchDir, "staging", shotId);
+  assertSafeShotId(shotId);
+  const stagingDir = path.join(path.resolve(scratchDir), "staging", shotId);
   await rm(stagingDir, { recursive: true, force: true });
   await mkdir(stagingDir, { recursive: true });
   return stagingDir;
 }
 
+interface PlannedFile {
+  readonly srcPath: string;
+  readonly tmpPath: string;
+  readonly backupPath: string;
+  readonly finalPath: string;
+  hadOriginal: boolean;
+}
+
+/**
+ * Verifies all four encoded files exist and are non-empty for every shot in the batch, then promotes the entire
+ * batch transactionally into outDir. If any backup or rename fails (for example EPERM on a locked destination file),
+ * every prior file across all shots is rolled back byte-identical and all temporary files are removed.
+ */
+export async function commitStagedMediaBatch(
+  shots: readonly StagedShotCommit[],
+  outDir: string,
+): Promise<readonly string[]> {
+  if (shots.length === 0) throw Error("No staged shots provided to commit.");
+
+  const seenShots = new Set<string>();
+  const resolvedOut = await canonicalPath(outDir);
+  const validatedShots: { readonly stagingDir: string; readonly shotId: string }[] = [];
+
+  for (const shot of shots) {
+    assertSafeShotId(shot.shotId);
+    if (seenShots.has(shot.shotId)) {
+      throw Error(`Duplicate shot ID in staged commit batch: ${shot.shotId}`);
+    }
+    seenShots.add(shot.shotId);
+    const resolvedStaging = await canonicalPath(shot.stagingDir);
+    if (pathsOverlap(resolvedStaging, resolvedOut)) {
+      throw Error(`Staging directory (${resolvedStaging}) must not equal or overlap destination (${resolvedOut}).`);
+    }
+    for (const ext of SHOT_MEDIA_EXTENSIONS) {
+      const name = `${shot.shotId}.${ext}`;
+      const info = await stat(path.join(resolvedStaging, name)).catch(() => null);
+      if (!info || !info.isFile() || info.size <= 0) {
+        throw Error(`Staged media file is missing or empty: ${name}`);
+      }
+    }
+    validatedShots.push({ stagingDir: resolvedStaging, shotId: shot.shotId });
+  }
+
+  await mkdir(resolvedOut, { recursive: true });
+  const releaseLock = await acquireCommitLock(resolvedOut);
+  const runId = `${process.pid}-${Date.now()}-${randomBytes(4).toString("hex")}`;
+  const plan: PlannedFile[] = [];
+  const copiedTemps: PlannedFile[] = [];
+  const backedUp: PlannedFile[] = [];
+  const promoted: PlannedFile[] = [];
+
+  try {
+    for (const shot of validatedShots) {
+      for (const ext of SHOT_MEDIA_EXTENSIONS) {
+        const name = `${shot.shotId}.${ext}`;
+        plan.push({
+          srcPath: path.join(shot.stagingDir, name),
+          tmpPath: path.join(resolvedOut, `.${name}.stage-${runId}`),
+          backupPath: path.join(resolvedOut, `.${name}.bak-${runId}`),
+          finalPath: path.join(resolvedOut, name),
+          hadOriginal: false,
+        });
+      }
+    }
+
+    // Phase 0: copy all staged payloads into same-directory temp files.
+    for (const entry of plan) {
+      await copyFile(entry.srcPath, entry.tmpPath);
+      copiedTemps.push(entry);
+    }
+
+    // Phase 1: move any existing destination files to backups before touching final paths.
+    for (const entry of plan) {
+      const existing = await lstat(entry.finalPath).catch(() => null);
+      if (existing) {
+        await rename(entry.finalPath, entry.backupPath);
+        entry.hadOriginal = true;
+        backedUp.push(entry);
+      }
+    }
+
+    // Phase 2: promote every staged temp into its final destination.
+    for (const entry of plan) {
+      await rename(entry.tmpPath, entry.finalPath);
+      promoted.push(entry);
+    }
+
+    // Phase 3: all files promoted cleanly; remove backups.
+    await Promise.all(backedUp.map((entry) => rm(entry.backupPath, { force: true })));
+    return plan.map((entry) => entry.finalPath);
+  } catch (error) {
+    // Roll back any promoted files first, restoring originals or removing newly created files.
+    for (let i = promoted.length - 1; i >= 0; i--) {
+      const entry = promoted[i]!;
+      if (entry.hadOriginal) {
+        await rename(entry.backupPath, entry.finalPath).catch(() => {});
+      } else {
+        await rm(entry.finalPath, { force: true }).catch(() => {});
+      }
+    }
+    // Restore any backed-up originals that had not yet been replaced in Phase 2.
+    const promotedSet = new Set(promoted);
+    for (let i = backedUp.length - 1; i >= 0; i--) {
+      const entry = backedUp[i]!;
+      if (!promotedSet.has(entry)) {
+        await rename(entry.backupPath, entry.finalPath).catch(() => {});
+      }
+    }
+    // Remove only our own temporary files; never touch unrelated files in outDir.
+    await Promise.all(copiedTemps.map((entry) => rm(entry.tmpPath, { force: true })));
+    throw error;
+  } finally {
+    await releaseLock();
+  }
+}
+
 /**
  * Verifies all four encoded files exist and are non-empty in stagingDir, then promotes them into outDir
- * via temporary files and renames so existing production footage stays intact if staging fails.
+ * transactionally with rollback if any rename fails.
  */
 export async function commitStagedShotMedia(
   stagingDir: string,
   outDir: string,
   shotId: string,
 ): Promise<readonly string[]> {
-  const names = SHOT_MEDIA_EXTENSIONS.map((ext) => `${shotId}.${ext}`);
-  for (const name of names) {
-    const info = await stat(path.join(stagingDir, name)).catch(() => null);
-    if (!info || !info.isFile() || info.size <= 0) {
-      throw Error(`Staged media file is missing or empty: ${name}`);
-    }
-  }
-
-  await mkdir(outDir, { recursive: true });
-  const suffix = `.tmp-${process.pid}-${Date.now()}`;
-  const stagedTemps: { readonly tmpPath: string; readonly finalPath: string }[] = [];
-  try {
-    for (const name of names) {
-      const tmpPath = path.join(outDir, `${name}${suffix}`);
-      const finalPath = path.join(outDir, name);
-      await copyFile(path.join(stagingDir, name), tmpPath);
-      stagedTemps.push({ tmpPath, finalPath });
-    }
-    for (const entry of stagedTemps) {
-      await rename(entry.tmpPath, entry.finalPath);
-    }
-  } catch (error) {
-    await Promise.all(stagedTemps.map((entry) => rm(entry.tmpPath, { force: true })));
-    throw error;
-  }
-
-  return stagedTemps.map((entry) => entry.finalPath);
+  return commitStagedMediaBatch([{ stagingDir, shotId }], outDir);
 }
