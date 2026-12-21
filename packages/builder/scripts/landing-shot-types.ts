@@ -117,6 +117,8 @@ export interface LandingShot {
   // Optional CRF overrides so every clip stays cleanly at or under 1.5 MB.
   readonly av1Crf?: number;
   readonly h264Crf?: number;
+  // Optional horizontal focal point (0..100%) for portrait crops; desktop stays centered (50%).
+  readonly portraitFocusX?: number;
 }
 
 export interface LandingSlideTiming {
@@ -136,4 +138,5 @@ export interface LandingSlide {
   readonly durationSec: number;
   readonly holdMs: number;
   readonly dissolveMs: number;
+  readonly portraitFocusX?: number;
 }

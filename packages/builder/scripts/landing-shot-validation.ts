@@ -52,6 +52,7 @@ export function toLandingSlide(shot: LandingShot): LandingSlide {
     durationSec: shot.durationSec,
     holdMs,
     dissolveMs,
+    ...(shot.portraitFocusX !== undefined ? { portraitFocusX: shot.portraitFocusX } : {}),
   };
 }
 
@@ -176,6 +177,9 @@ export function validateLandingShot(shot: LandingShot): readonly string[] {
   }
   if (shot.h264Crf !== undefined && (!Number.isInteger(shot.h264Crf) || shot.h264Crf < 0 || shot.h264Crf > 51)) {
     fail(`h264Crf must be an integer in [0, 51], got ${shot.h264Crf}`);
+  }
+  if (shot.portraitFocusX !== undefined && (!Number.isFinite(shot.portraitFocusX) || shot.portraitFocusX < 0 || shot.portraitFocusX > 100)) {
+    fail(`portraitFocusX must be in [0, 100], got ${shot.portraitFocusX}`);
   }
 
   if (!shot.weather || !Array.isArray(shot.weather.pattern) || shot.weather.pattern.length === 0) {

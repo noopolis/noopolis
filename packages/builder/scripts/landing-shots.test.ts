@@ -111,6 +111,9 @@ test("validateLandingShots rejects bad timing, duplicate IDs, bad clock, bad wea
   assert.ok(validateLandingShots([clone({ weather: { ...base.weather, day: 400 } })]).some((e) => e.includes("weather.day")));
   assert.ok(validateLandingShots([clone({ holdMs: 8_600, dissolveMs: 1_600 })]).some((e) => e.includes("tail")));
   assert.ok(validateLandingShots([clone({ dissolveMs: -100 })]).some((e) => e.includes("dissolveMs")));
+  assert.ok(validateLandingShots([clone({ portraitFocusX: -1 })]).some((e) => e.includes("portraitFocusX")));
+  assert.ok(validateLandingShots([clone({ portraitFocusX: 101 })]).some((e) => e.includes("portraitFocusX")));
+  assert.ok(validateLandingShots([clone({ portraitFocusX: Number.NaN })]).some((e) => e.includes("portraitFocusX")));
   assert.ok(
     validateLandingShots([clone({ keyframes: [{ t: 0.1, anchor: [0, 5, 0], yaw: 0, tilt: 0.3, zoom: 10 }, { t: 1, anchor: [300, 5, 0], yaw: 0, tilt: 0.3, zoom: 10 }] })])
       .some((e) => e.includes("t = 0")),
@@ -157,5 +160,14 @@ test("website landing-slides and index.astro consume the shared shot list and tr
   const indexAstro = await readFile(path.join(repoRoot, "website/src/pages/index.astro"), "utf8");
   assert.match(indexAstro, /data-hold-ms=\{slide\.holdMs\}/);
   assert.match(indexAstro, /data-dissolve-ms=\{slide\.dissolveMs\}/);
+  assert.match(indexAstro, /--slide-focus-x:\s*\$\{slide\.portraitFocusX\}%/);
   assert.match(indexAstro, /href="https:\/\/github\.com\/noopolis\/noopolis"/);
+
+  const landingCss = await readFile(path.join(repoRoot, "website/src/styles/landing.css"), "utf8");
+  assert.match(landingCss, /@media \(orientation: portrait\)[\s\S]*\.slide img,\s*\.slide video\s*\{\s*object-position:\s*var\(--slide-focus-x,\s*50%\)\s*50%;\s*\}/);
+
+  const byId = new Map(LANDING_SLIDES.map((s) => [s.id, s]));
+  assert.equal(byId.get("tokyo-marunouchi")?.portraitFocusX, 30);
+  assert.equal(byId.get("new-york-midtown")?.portraitFocusX, 38);
+  assert.equal(byId.get("amsterdam-canals")?.portraitFocusX, undefined);
 });

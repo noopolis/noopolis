@@ -72,6 +72,7 @@ const first = LANDING_SLIDES[0]!;
             data-alt={slide.alt}
             data-hold-ms={slide.holdMs}
             data-dissolve-ms={slide.dissolveMs}
+            style={slide.portraitFocusX !== undefined ? `--slide-focus-x: ${slide.portraitFocusX}%` : undefined}
           >
             {index === 0 && (
               <picture>

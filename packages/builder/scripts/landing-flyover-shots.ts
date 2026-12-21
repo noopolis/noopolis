@@ -80,6 +80,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     location: "Midtown & Empire State Building",
     caption: "Late-afternoon orbit over Midtown Manhattan from the Empire State Building to One Vanderbilt and Grand Central.",
     targetTime: "15:40",
+    portraitFocusX: 38,
     weather: sun(290),
     keyframes: [
       { t: 0, anchor: [-97, 62, 235], yaw: -0.85, tilt: 0.32, zoom: 3.7 },
@@ -110,6 +111,7 @@ export const LANDING_FLYOVERS: readonly LandingShot[] = [
     location: "Marunouchi & Tokyo Station",
     caption: "Morning orbit over the Tokyo Station tracks to its red-brick Marunouchi building and the towers behind it.",
     targetTime: "10:10",
+    portraitFocusX: 30,
     weather: sun(110),
     keyframes: [
       { t: 0, anchor: [-40, 6, 36], yaw: 1.32, tilt: 0.62, zoom: 11 },

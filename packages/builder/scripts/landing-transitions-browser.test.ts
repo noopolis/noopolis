@@ -219,6 +219,18 @@ test(
       });
       assert.equal(midDissolve.activeId, "new-york-midtown");
       assert.match(midDissolve.slideDissolve, /^\d+ms$/, "Incoming slide must apply outgoing slide dissolve duration");
+      const nyFocus = await page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>('[data-slide-id="new-york-midtown"]');
+        const img = el?.querySelector<HTMLImageElement>("img");
+        const vid = el?.querySelector<HTMLVideoElement>("video");
+        return {
+          imgPos: img ? getComputedStyle(img).objectPosition : null,
+          vidPos: vid ? getComputedStyle(vid).objectPosition : null,
+        };
+      });
+      const expectedNyPos = viewport.height > viewport.width ? "38% 50%" : "50% 50%";
+      assert.equal(nyFocus.imgPos, expectedNyPos, "New York poster object-position must match viewport orientation");
+      if (nyFocus.vidPos) assert.equal(nyFocus.vidPos, expectedNyPos, "New York video object-position must match poster");
       if (midDissolve.underOpacity !== null) {
         assert.ok(midDissolve.underOpacity >= 0.99, `Outgoing slide dipped to opacity ${midDissolve.underOpacity}`);
         assert.ok(midDissolve.activeZ > midDissolve.underZ, "Incoming slide must composite above outgoing slide");

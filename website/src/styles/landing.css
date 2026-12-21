@@ -97,6 +97,10 @@ body {
 .slide video.is-ready { opacity: 1; }
 .slide video.is-ready.is-instant { transition: none; }
 
+@media (orientation: portrait) {
+  .slide img, .slide video { object-position: var(--slide-focus-x, 50%) 50%; }
+}
+
 /* Gentle atmospheric drift for still frames when motion is allowed */
 .slide[data-kind="still"].is-active img { animation: still-drift 10s ease-out forwards; }
 
