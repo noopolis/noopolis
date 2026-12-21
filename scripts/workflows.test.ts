@@ -10,9 +10,27 @@ for (const file of files) {
   test(`${file} keeps repository code off private machines and keeps benchmarks opt-in`, () => {
     const workflow = parse(readFileSync(new URL(file, workflows), "utf8"));
     assert.deepEqual(workflow.permissions, { contents: "read" });
-    for (const job of Object.values<Record<string, unknown>>(workflow.jobs)) {
+    if (file === "pages.yml") {
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);
+      assert.deepEqual(workflow.on.push.branches, ["gh-pages"]);
+      assert.equal(workflow.on.pull_request, undefined);
+      assert.equal(workflow.on.pull_request_target, undefined);
+      assert.equal(workflow.jobs.build.steps.at(-1).with.path, "website/dist");
+    }
+    for (const [name, job] of Object.entries<Record<string, unknown>>(workflow.jobs)) {
       assert.equal(job["runs-on"], "ubuntu-24.04");
-      assert.equal(job.permissions, undefined);
+      if (file === "pages.yml" && name === "deploy") {
+        assert.equal(job.needs, "build");
+        assert.deepEqual(job.permissions, { pages: "write", "id-token": "write" });
+        assert.equal(workflow.jobs.deploy.environment.name, "github-pages");
+        assert.deepEqual(job.steps, [{
+          name: "Deploy to GitHub Pages",
+          id: "publish",
+          uses: "actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346",
+        }]);
+      } else {
+        assert.equal(job.permissions, undefined);
+      }
       const jobEnv = (job.env ?? {}) as Record<string, unknown>;
       assert.equal(jobEnv.NOOPOLIS_BENCHMARKS, undefined);
       assert.equal(jobEnv.NOOPOLIS_GPU, undefined);
