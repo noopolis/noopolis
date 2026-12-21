@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sceneLayout } from "@noopolis/model";
+import { bodyLookResolver, sceneLayout } from "@noopolis/model";
 import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
 import { cityCamera } from "../src/worlds/manifest.ts";
 import { captureZoomScale, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
@@ -29,4 +29,21 @@ test("captureZoomScale restores full-map camera scale for cities with an urban-c
 test("scaleCaptureZoom leaves perspective captureFov shots untouched", () => {
   assert.equal(scaleCaptureZoom(65, 0.19, 49), 65);
   assert.ok(Math.abs(scaleCaptureZoom(17, 0.21, undefined) - 3.57) < 1e-9);
+});
+
+test("societyForCity applies capture-only human bodyLooks without mutating the city preset", () => {
+  const baseShot = LANDING_SHOTS.find((shot) => shot.id === "berlin-friedrichstrasse-platform");
+  assert.ok(baseShot);
+  const humanShot = { ...baseShot, bodyLooks: { mix: [{ look: "people" as const, share: 1 }] } };
+  const project = societyForCity("berlin", humanShot);
+  const resolve = bodyLookResolver(project);
+  assert.deepEqual(project.bodyLooks?.mix, [{ look: "people", share: 1 }]);
+  for (const person of project.people) {
+    assert.equal(resolve(person.id), "person", `named resident ${person.id} must resolve to person`);
+  }
+  for (const crowdId of ["line-s7/1.on.2", "line-s7/1.seat.0", "crowd/walker/17"]) {
+    assert.equal(resolve(crowdId), "person", `anonymous actor ${crowdId} must resolve to person`);
+  }
+  const untouched = societyForCity("berlin", { ...baseShot, bodyLooks: undefined });
+  assert.equal(untouched.bodyLooks, undefined, "unconfigured shot keeps default city bodyLooks");
 });

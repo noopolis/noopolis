@@ -1,5 +1,5 @@
 // What one landing slideshow shot declares: website metadata, camera path, clock, weather, dissolve timing and encoding.
-import type { Forecast } from "@noopolis/model";
+import type { BodyLooks, Forecast } from "@noopolis/model";
 import type { CameraKeyframe } from "./landing-camera-path.ts";
 
 export const LANDING_CITY_IDS = [
@@ -119,6 +119,8 @@ export interface LandingShot {
   readonly h264Crf?: number;
   // Optional horizontal focal point (0..100%) for portrait crops; desktop stays centered (50%).
   readonly portraitFocusX?: number;
+  // Optional capture-only body appearance mix (e.g. human-only cast) applied only to the captured project clone.
+  readonly bodyLooks?: BodyLooks;
 }
 
 export interface LandingSlideTiming {

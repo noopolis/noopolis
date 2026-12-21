@@ -103,6 +103,16 @@ export function societyForCity(city: LandingCityId, shot: LandingShot): Society 
     speed: clocks.simulationSpeed,
   };
   project.liveWeather = { ...shot.weather };
+  if (shot.bodyLooks) {
+    project.bodyLooks = { mix: shot.bodyLooks.mix.map((entry) => ({ ...entry })) };
+    const humansOnly = shot.bodyLooks.mix.length > 0 &&
+      shot.bodyLooks.mix.every((entry) => entry.look === "person" || entry.look === "people");
+    if (humansOnly) {
+      for (const person of project.people) {
+        if (person.bodyLook && person.bodyLook !== "person") delete person.bodyLook;
+      }
+    }
+  }
   return project;
 }
 
@@ -289,6 +299,8 @@ export async function readPageStats(page: Page): Promise<Record<string, string |
       sky: dock?.querySelector(".live-sky")?.textContent?.trim(),
       tick: pane?.dataset["liveTick"],
       walkers: pane?.dataset["drawnWalkers"],
+      robots: pane?.dataset["drawnWalkerRobots"],
+      bodyLooks: pane?.dataset["drawnBodyLooks"],
       vehicles: pane?.dataset["liveVehicles"],
       driving: pane?.dataset["liveCarsDriving"],
       trams: pane?.dataset["liveTrams"],
