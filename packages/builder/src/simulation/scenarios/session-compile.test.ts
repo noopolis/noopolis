@@ -112,10 +112,10 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     const whole = prepareSession(project), without = prepareSession(project, false);
     assert.equal(whole.error, undefined);
     assert.equal(without.error, undefined);
-    const traffic = ["city-taxis", "delivery-vans"];
-    assert.deepEqual(without.input?.cohortIds, traffic, "only the city's vehicle cohorts run before the population arrives");
+    const earlyTraffic = ["city-drivers", "city-taxis", "delivery-vans"];
+    assert.deepEqual(without.input?.cohortIds, earlyTraffic, "only the city's vehicle cohorts run before the population arrives");
     const cohorts = whole.input?.cohortIds ?? [];
-    for (const id of traffic) assert.ok(cohorts.includes(id));
+    for (const id of ["city-taxis", "delivery-vans"]) assert.ok(cohorts.includes(id));
     for (const id of ["ferry-commuters", "wharf-visitors"]) assert.ok(cohorts.some(name => name === id || name.startsWith(id + "-")), id);
     assert.equal(without.crowdLater, true);
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");

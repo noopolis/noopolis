@@ -21,7 +21,8 @@ const GOLDEN: Golden = {
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
   // Retaken with the bridge piers hidden and the building drift fixes in the map.
   layoutParts: "317ba125fcb23784",
-  finishes: "0caa326b3abbdc02",
+  // Updated after c7cf89fd3 gave small-footprint homes (home-bakker, home-chen, home-osei) their typology finish.
+  finishes: "4c41c6fbd62cfebf",
   // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
   floors: "5b93bd0725026b30",
   // Every map building's typology (homeType on main, the city's first matching typology now).
