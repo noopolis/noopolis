@@ -45,7 +45,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const edits = React.useRef<ContinuationEdit[]>([]);
   const lawHistory = React.useRef<LawEntry[]>([]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
-  const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
   // The minute being jumped to (a session taking over mid-jump runs it again); the worker told to reset, until its next frame.
@@ -77,6 +76,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const playback = React.useRef<Playback>({}), sessionOf = React.useRef("");
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null), [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
+  const handover = useHandover();
+  // A prepared input can arrive before the engine download. Warm the spare once the first worker has produced a frame.
+  const warm = useWarmWorker(project, worker, output && !compiling && !handover.busy ? prepared?.key ?? null : null);
   useMindBridge(worker, project, output, prepared?.input);
   const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion() && playsOnOpen(project.people.length));
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);

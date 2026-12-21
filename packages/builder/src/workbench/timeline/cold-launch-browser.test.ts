@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import type { Locator } from "playwright-core";
+import { test } from "vitest";
+import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { serveDist } from "../../../scripts/static-site-driver.ts";
+import { idleFor } from "../../../scripts/time-driver.ts";
+
+for (const device of ["desktop", "phone"] as const) {
+  test(`Pompeii opens on ${device} when compilation finishes before the engine downloads`, {
+    skip: !driver, timeout: 90_000,
+  }, async (t) => {
+    const site = await serveDist();
+    t.onTestFinished(() => site.close());
+    const browser = await launchChrome();
+    t.onTestFinished(() => browser.close());
+    const phone = device === "phone";
+    const page = await browser.newPage({
+      viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      isMobile: phone, hasTouch: phone, reducedMotion: "reduce", serviceWorkers: "block",
+    });
+    const errors: string[] = [];
+    await page.clock.install();
+    page.on("pageerror", (error) => errors.push(error.message));
+    const payload = /\/assets\/engine-payload-[^/]+\.js$/;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(payload, async (route) => { await held; await route.continue(); });
+    const press = (control: Locator): Promise<void> => phone ? control.tap() : control.click();
+    try {
+      await page.goto(site.origin + "?start=society", { waitUntil: "domcontentloaded" });
+      await press(page.getByRole("radio", { name: "Pompeii", exact: true }));
+      await Promise.all([page.waitForRequest(payload), press(page.locator(".v34-start-cta"))]);
+      // The input has compiled. Keep the engine request pending past the two-second standby timer.
+      await page.locator('.load-progress[data-layer="simulation"]').first().waitFor({ state: "attached" });
+      await idleFor(page, 3000);
+      assert.deepEqual(errors, []);
+    } finally { release(); }
+
+    await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
+    await press(page.getByRole("button", { name: "Explore by myself", exact: true }).filter({ visible: true }).first());
+    const residents = /(\d+) agents? travelling\. (\d+) agents? in place/;
+    const counts = await page.getByText(residents).first().textContent();
+    const match = counts?.match(residents);
+    assert.ok(match, "the live world reports its residents");
+    assert.equal(Number(match[1]) + Number(match[2]), 98);
+    assert.deepEqual(errors, []);
+  });
+}
