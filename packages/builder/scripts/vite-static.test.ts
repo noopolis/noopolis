@@ -37,6 +37,11 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   assert.ok((offline ?? "").replace(/\s+/g, " ").includes(copernicusLiability), "offline.html embeds Copernicus WorldDEM-30 Article 6(c) liability notice");
   const athensEmbedded = offline?.match(/<script type="application\/json" id="noopolis-city-map-athens">([\s\S]*?)<\/script>/)?.[1] ?? "";
   assert.ok(athensEmbedded.includes(copernicusLiability), "offline.html embedded Athens map carries Copernicus WorldDEM-30 Article 6(c) liability notice");
+  const evianEmbedded = offline?.match(/<script type="application\/json" id="noopolis-city-map-evian">([\s\S]*?)<\/script>/)?.[1] ?? "";
+  assert.ok(evianEmbedded.includes("eudem/eudem_dem_5deg_n45e005.tif"), "offline.html embedded Evian map names EU-DEM source raster");
+  assert.ok(evianEmbedded.includes("modified: filtered, smoothed, water-flattened, resampled"), "offline.html embedded Evian map carries EU-DEM modification notice");
+  assert.ok(notices.replace(/\s+/g, " ").includes("without a standard license URI"), "third-party-notices.txt notes Amsterdam Bomen has no standard license URI");
+  assert.ok((offline ?? "").replace(/\s+/g, " ").includes("modified: filtered, smoothed, water-flattened, resampled"), "offline.html embeds Evian EU-DEM modification notice");
 });
 
 test("the offline file's script, styles and markup come out as ASCII meaning the same characters", () => {
