@@ -16,10 +16,10 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the address Vite prints. Choose **New simulation**, select **Pompeii**
-in the filmstrip (open **Options** if you want to rename it or start with an
-empty map), and click **Start Pompeii**. Use **Find** to visit a person or
-place. Open **My projects** to go back.
+Open the address Vite prints. Choose **New simulation**, filter by **Cities**
+or scroll to **Pompeii** to expand its row (open **Options** inline if you want
+to rename it or start with an empty map), and click **Start Pompeii**. Use
+**Find** to visit a person or place. Open **My projects** to go back.
 
 The browser keeps projects in local storage. Export a copy before clearing
 site data or moving to a different device. For file-based saves, see the

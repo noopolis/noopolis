@@ -36,7 +36,7 @@ tableOfContents: false
     <div>
       <span class="docs-pathway-tag">Guide</span>
       <h3 class="docs-pathway-title">Run your first simulation</h3>
-      <p class="docs-pathway-desc">Pick a city in the filmstrip, click Start, follow a resident with Find, and inspect live readings in Measure.</p>
+      <p class="docs-pathway-desc">Open Amsterdam or any city in the picker, click Start, follow a resident with Find, and inspect live readings in Measure.</p>
     </div>
     <span class="docs-pathway-cta">Read getting started &rarr;</span>
   </a>
