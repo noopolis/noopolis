@@ -1,4 +1,4 @@
-import type { BedMotion, BodyActivity, Palette, PersonCharacterDraw, Point, RestTag, RobotHardware, VehicleRig } from "../layout/index.ts";
+import type { BedMotion, SitMotion, BodyActivity, Palette, PersonCharacterDraw, Point, RestTag, RobotHardware, VehicleRig } from "../layout/index.ts";
 import type { LookModel } from "./body-look-models.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Tray } from "./worn-look.ts";
@@ -23,6 +23,8 @@ export interface RobotBody {
   // What it rests on at home (home-place.ts), which its acting poses it for.
   bed?: BedMotion | undefined;
   rest?: RestTag | undefined;
+  // Sitting down onto a seat measured to its floor, or standing up from it (home walks).
+  sit?: SitMotion | undefined;
   // A tray it carries (worn-look.ts momentLook).
   tray?: Tray | undefined;
 }

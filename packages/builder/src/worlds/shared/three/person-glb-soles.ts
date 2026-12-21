@@ -1,6 +1,6 @@
 // A character's soles: the lowest points of whatever its feet wear, measured on each wearer's own skinned meshes at
 // rest, so the rig (person-glb-rig.ts) can set each posed sole where the look's is, whatever the shoe's height.
-import { Matrix4, SkinnedMesh, Vector3, type Bone, type BufferAttribute, type BufferGeometry, type InterleavedBufferAttribute, type Object3D } from "three";
+import { Matrix4, Quaternion, SkinnedMesh, Vector3, type Bone, type BufferAttribute, type BufferGeometry, type InterleavedBufferAttribute, type Object3D } from "three";
 
 // How far above a foot's lowest point a vertex still counts as sole: enough for the toe and heel as the foot tips.
 const band = .03;
@@ -39,8 +39,9 @@ function shown(node: Object3D, scene: Object3D): boolean {
 }
 
 /** Each foot's sole points at rest on this wearer, relative to its ankle (`ankles`, scene frame), by the order of
- * `feet`. A foot that nothing skinned rides on gets none, and the rig leaves it where the look's ankle is. */
-export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: readonly Vector3[]): Vector3[][] {
+ * `feet`. A foot that nothing skinned rides on gets none, and the rig leaves it where the look's ankle is. With a
+ * wider `within`, the points of a whole part: a hand's, from its wrist, all of them for `Infinity`. */
+export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: readonly Vector3[], within = band): Vector3[][] {
   scene.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(scene.matrixWorld).invert(), all = feet.map((): Vector3[] => []), owner = new Map<Bone, number>();
   feet.forEach((foot, f) => foot.traverse((node) => { if ("isBone" in node && node.isBone) owner.set(node as Bone, f); }));
@@ -54,7 +55,44 @@ export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: read
   });
   return all.map((points, i) => {
     const low = points.reduce((m, p) => Math.min(m, p.y), Infinity);
-    const sole = points.filter((p) => p.y <= low + band).sort((a, b) => a.y - b.y), step = Math.max(1, sole.length / kept);
+    const sole = points.filter((p) => p.y <= low + within).sort((a, b) => a.y - b.y), step = Math.max(1, sole.length / kept);
     return Array.from({ length: Math.min(sole.length, kept) }, (_, k) => sole[Math.floor(k * step)]!.clone().sub(ankles[i]!));
   });
+}
+
+// How much of the thigh, from the hip, a seated wearer rests on: the back of the upper thigh.
+const resting = .6;
+
+/** How far under its hip joints (`hips`, scene frame) this wearer's thighs and what covers them reach seated (`depth`),
+ * and how far over them their front part rises (`lap`, what must pass under a table): each thigh and shin turned as
+ * `seated` gives them (thigh then shin, in the scene's frame), the thighs ahead and level. What the hips alone carry (a
+ * jacket's hem) is left out. Skinned once so turned (then put back). */
+export function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonly Bone[], hips: readonly Vector3[], knees: readonly Vector3[],
+  seated: (side: number) => readonly [Quaternion, Quaternion]): { depth: number; lap: number } {
+  const saved = [...thighs, ...shins].map((b) => b.quaternion.clone());
+  thighs.forEach((b, i) => {
+    const [thigh, shin] = seated(i);
+    b.quaternion.copy(thigh);
+    shins[i]!.quaternion.copy(thigh).invert().multiply(shin);
+  });
+  const hip = hips[0]!, thigh = hip.distanceTo(knees[0]!);
+  scene.updateMatrixWorld(true);
+  const inverse = new Matrix4().copy(scene.matrixWorld).invert(), p = new Vector3();
+  let low = Infinity, high = -Infinity;
+  scene.traverse((node) => {
+    if (!(node instanceof SkinnedMesh) || !shown(node, scene)) return;
+    const world = new Matrix4().multiplyMatrices(inverse, node.matrixWorld);
+    for (const [slot, vertices] of ridersOf(node.geometry)) {
+      if (!thighs.includes(node.skeleton.bones[slot]!)) continue;
+      for (const i of vertices) {
+        node.getVertexPosition(i, p).applyMatrix4(world);
+        // Behind the hip the turned thigh would drag the buttock under the seat, which skinning cannot do.
+        if (p.z >= hip.z && p.z - hip.z <= resting * thigh) low = Math.min(low, p.y);
+        if (p.z - hip.z > resting * thigh && p.z - hip.z <= thigh) high = Math.max(high, p.y);
+      }
+    }
+  });
+  [...thighs, ...shins].forEach((b, i) => b.quaternion.copy(saved[i]!));
+  scene.updateMatrixWorld(true);
+  return { depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0 };
 }

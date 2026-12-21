@@ -5,6 +5,7 @@
 import { bone, type RestSkeleton, type Triple } from "./body-skeleton.ts";
 import { restPose, type BodyPose, type LimbGoal } from "./body-pose.ts";
 import type { HomeAct } from "./home-acts.ts";
+import type { SeatSurfaces } from "./person-rig-targets.ts";
 
 type Vec3 = Triple;
 
@@ -25,6 +26,8 @@ export interface RestPlace {
   front?: number | undefined;
   // A table's top over the seat, or a counter's over the floor.
   top?: number | undefined;
+  // Seated: how far under the seat the floor lies.
+  floor?: number | undefined;
   mate?: { side: -1 | 1; gap: number } | undefined;
   // How far ahead an open window's sill is, for someone standing at it to lean out over it.
   sill?: number | undefined;
@@ -231,8 +234,19 @@ export function pairPose(key: PairKey, role: 0 | 1, r: RestSkeleton, place: Rest
   return p;
 }
 
+// How far a tabletop stands over the seat, in the rest frame, when its furniture gives none.
+const tableOver = .26;
+/** The surfaces under and before a seated model, in its own frame: its seat (furnishing puts the seat a robot's seat
+ * height over the model's origin, where the model's seat lies), the floor `floor` under the seat (else at the origin,
+ * as a robot's feet are) and, at a table or desk, its top. */
+export function seatSurfaces(r: RestSkeleton, place: RestPlace): SeatSurfaces {
+  const seat = r.seat, top = place.kind === "table" || place.kind === "desk" ? seat + (place.top ?? tableOver) : undefined;
+  return { seat, ...(place.floor !== undefined && { floor: seat - place.floor }), ...(top !== undefined && { top }),
+    ...(place.front !== undefined && { front: place.front }) };
+}
+
 /** A held pose on a plain chair (no arms), or at a table: forearms on the tabletop, eating or working. */
-export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = .26): HeldPose {
+export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = tableOver): HeldPose {
   const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 5.1) % 1;
   p.root = [-.04, 0, 0];
   p.pelvis = [.06, 0, 0];

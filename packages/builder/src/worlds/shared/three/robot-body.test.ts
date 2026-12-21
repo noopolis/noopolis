@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { detailedRobotParts, robotSeatHeight } from "./robot-body.ts";
+import { preloadBodyModels } from "./body-models.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import { robotHardware } from "../layout/index.ts";
 import type { RobotHardware } from "../layout/index.ts";
@@ -79,4 +80,16 @@ test("working and riding wrists reach the worktop and grips at their specific he
   const feet = (pose: Posture): (readonly number[])[] => body(pose).filter(([, y = 0]) => y < .11);
   assert.deepEqual(feet("working"), feet("standing"));
   assert.deepEqual(feet("riding"), feet("seated"));
+});
+
+test("a robot bending its legs to sit blends from standing to seated, wearing a look with nothing on", async () => {
+  await preloadBodyModels(["robot", "robot-far"]);
+  const chassis = (posture: Posture, bend?: number) => points(detailedRobotParts(sample, posture, undefined, false, {}, true, bend)[0]!);
+  const [standing, seated, half] = [chassis("standing"), chassis("seated"), chassis("seated", .5)];
+  assert.equal(half.length, standing.length);
+  const apart = (a: (readonly number[])[], b: (readonly number[])[]) => Math.max(...a.map((p, i) => Math.hypot(p[0]! - b[i]![0]!, p[1]! - b[i]![1]!, p[2]! - b[i]![2]!)));
+  const whole = apart(standing, seated);
+  assert.ok(whole > .1, "standing and seated legs differ");
+  assert.ok(apart(half, standing) > whole * .3 && apart(half, seated) > whole * .3, "half bent lies between them");
+  assert.ok(apart(half, standing) < whole * .7 && apart(half, seated) < whole * .7);
 });

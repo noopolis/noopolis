@@ -2,6 +2,7 @@
 // buffers. The live session reads it for clearance (waiting bays, stop shelters, lamps, visitor spaces);
 // three/city-mesh.ts turns the same faces into vertex buffers for drawing. Metres, with Y up.
 import { ancientFinishId, type AncientFinish, type AncientPaint, type AncientPalette } from "./ancient-paint.ts";
+import { scaleRest, type RestTag } from "./home-place.ts";
 import type { Point } from "./scene-camera.ts";
 import type { RobotHardware } from "./robot-hardware.ts";
 
@@ -26,6 +27,7 @@ export interface SeatedBody {
   scale: number;
   at: Point;
   posture: Posture;
+  rest?: RestTag | undefined;
 }
 type Face = (points: Point[], color: Material, light?: number, shade?: readonly number[]) => void;
 type Box = (x: number, y: number, z: number, w: number, h: number, d: number, color: Material, yaw?: number) => void;
@@ -146,11 +148,12 @@ export function materialRgb(hex: Material): [number, number, number] {
 
 // Furniture can be compressed to fit a city shell. Bodies keep their proportions
 // and the floor's vertical scale, facing their station in its projected position.
-export function projectRobotBodies<T extends { at: Point; scale: number; heading: number }>(bodies: readonly T[],
+export function projectRobotBodies<T extends { at: Point; scale: number; heading: number; rest?: RestTag | undefined }>(bodies: readonly T[],
   project: (point: Point) => Point, sx = 1, sy = 1, sz = 1): T[] {
   return bodies.map(body => ({
     ...body, at: project(body.at), scale: body.scale * sy,
     heading: sx === sz ? body.heading : Math.atan2(sz * Math.sin(body.heading), sx * Math.cos(body.heading)),
+    ...(body.rest && { rest: scaleRest(body.rest, sy) }),
   }));
 }
 

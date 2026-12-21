@@ -1,7 +1,7 @@
 import { liveNoise, mix } from "../../../core/index.ts";
 import { agentPose, robotSeatHeight, tripIndoorFractions, busFootPose, observedFoot } from "../../../shared/layout/index.ts";
 import type { LiveAgent } from "../../../core/index.ts";
-import type { BedMotion, PlacePose, FootQueue, Location, Located } from "../../../shared/layout/index.ts";
+import type { BedMotion, SitMotion, PlacePose, FootQueue, Location, Located } from "../../../shared/layout/index.ts";
 import { cityMesh } from "../../../shared/three/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import { parseLiftService, parseLiftStopFloor } from "../layout/street-lift-service.ts";
@@ -27,6 +27,7 @@ export type CohortDoor = (placeId: string | undefined) => { siteId: string; at: 
 export type Step = Partial<PoseFields>;
 export interface PoseFields {
   bed?: BedMotion | undefined;
+  sit?: SitMotion | undefined;
   id?: string;
   at?: number[] | undefined;
   mode?: string | undefined;

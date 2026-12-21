@@ -55,8 +55,14 @@ function footwear(mesh: MeshSink, kind: WornFeet, posture: Posture, trim: number
 function carried(mesh: MeshSink, kind: WornCarry, posture: Posture, trim: number): void {
   const standing = !seatedPose(posture), z = handZ(trim);
   if (kind === "bag") {
+    if (!standing) {
+      // Seated, the bag rests on the lap inside the armrests rather than hanging through them.
+      mesh.box(.12, .47, 0, .13, .11, .09, cloth.bag);
+      mesh.box(.06, .58, 0, .014, .18, .012, cloth.strap);
+      return;
+    }
     const side = -(z + .05);
-    mesh.box(-.01, standing ? .33 : .4, side, .15, .14, .05, cloth.bag);
+    mesh.box(-.01, .33, side, .15, .14, .05, cloth.bag);
     mesh.box(-.01, .47, side, .014, .3, .012, cloth.strap);
     return;
   }

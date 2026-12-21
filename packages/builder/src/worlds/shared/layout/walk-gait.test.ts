@@ -129,3 +129,17 @@ test("trafficPoint applies foot swing, ground-planted back foot, opposite arm sw
   assert.equal(headStride[0], headStill[0]);
   assert.ok(Math.abs(headStride[1] - (headStill[1] + walkStepBob)) < 1e-9);
 });
+
+test("route-seeded stride stays identical between continuous playback and cold seek", () => {
+  const played = createWalkGaitTracker();
+  const scale = 0.6;
+  played.sample("w", { mode: "walk", moving: false, at: [0, 0, 0], scale }, 0);
+  for (let i = 1; i <= 12; i++) {
+    const pose = { mode: "walk", moving: true, at: [i * 0.45, 0, 0], scale, stride: i * 0.45 };
+    const step = played.sample("w", pose, i);
+    const cold = createWalkGaitTracker();
+    const coldStep = cold.sample("w", pose, i);
+    assert.equal(step, coldStep, `step mismatch at tick ${i}`);
+    assert.equal(played.passingOf("w"), cold.passingOf("w"), `passing mismatch at tick ${i}`);
+  }
+});

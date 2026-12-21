@@ -1,6 +1,6 @@
 import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
 import {
-  hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BedMotion, type Point,
+  hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BaristaFrame, type BedMotion, type Point, robotSitPose, type SitMotion, type VehicleMotion,
   animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
@@ -30,7 +30,6 @@ import {
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
 import type { DressedFigure, LiveLooks } from "../../core/index.ts";
 import { workingBarista } from "./barista-render.ts";
-import type { BaristaFrame, VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
 import { momentLook, withPeriodLook, wornLook, type Tray } from "./worn-look.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
@@ -59,14 +58,14 @@ export interface TrafficPose {
   posture?: string | undefined;
   // What a body at home rests on (home-place.ts RestTag).
   bed?: BedMotion | undefined;
+  sit?: SitMotion | undefined; // sitting down or standing up: on its own legs for an authored character, robotSitPose for any other
   rest?: unknown;
   activity?: string | undefined; // what a walker staying put visibly does: talking, listening, browsing
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
   stride?: number | undefined;
   groundDistance?: number | undefined;
-  step?: number | undefined;
-  passing?: number | undefined;
+  step?: number | undefined; passing?: number | undefined;
   stage?: string | undefined;
   footFlow?: string | undefined;
   alpha?: number | undefined;
@@ -298,8 +297,8 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
 
 export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle, looks?: LiveLooks): TrafficInstance[] {
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
-  for (const pose of poses) {
-    const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
+  for (const given of poses) {
+    const pose = given.sit && !given.dressed && (!looks || looks(given.id ?? "") === "robot" && !looks.character?.(given.id ?? "")) ? robotSitPose(given) : given, mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
     if (!mode || !poseId || pose.offstage || at?.length !== 3 || !Number.isFinite(at[0]) || !Number.isFinite(at[1]) || !Number.isFinite(at[2])) continue;
     if (pose.barista && looks?.(poseId) === "counter-bot") { workingBarista(instances, poseId, pose.scale ?? 1, pose.barista); continue; }
     const ride = mode !== "walk" ? pose.rideId : undefined;
@@ -338,6 +337,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (pose.guide) walker.guide = true;
       if (look) walker.look = look;
       if (pose.bed) walker.bed = pose.bed;
+      if (pose.sit) walker.sit = pose.sit;
       if (rest) walker.rest = rest;
       if (pose.tray) walker.tray = pose.tray;
       if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;

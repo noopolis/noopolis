@@ -3,6 +3,8 @@
 import type { Person } from "@noopolis/model";
 import type { Steps } from "../../core/index.ts";
 import type { BuildingLayout } from "./building-layout.ts";
+import type { RollingChair } from "./chair-types.ts";
+import type { RestTag } from "./home-place.ts";
 import type { Bounds4, LocalPassage, LocalStairs } from "./indoor-walk.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import type { Point3 } from "./street-turns.ts";
@@ -32,8 +34,12 @@ export interface InteriorSeat {
   child?: boolean | undefined;
   // The way the robot faces, where not toward the door side (+z).
   heading?: number | undefined;
+  // A rolling office chair whose rest copy the room draws under `<chair.id>/off`.
+  chair?: RollingChair | undefined;
+  // What the sitter rests on here (floor under seat, desk top over seat).
+  rest?: RestTag | undefined;
 }
-export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3 }
+export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3; chair?: RollingChair | undefined; rest?: RestTag | undefined }
 
 // Dimensions travel with the pillow through every floor projection. Offset is across the mattress.
 export interface BedCover { edge: number; id: string; width: number; offset: number; length: number; height: number; color?: string }

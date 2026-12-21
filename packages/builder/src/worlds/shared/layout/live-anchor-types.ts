@@ -1,6 +1,8 @@
 // The street scene and the anchors the live locators read and give back. Street scene objects are built
 // by untyped code elsewhere, so only the fields the locators use are named here.
 import type { Person } from "@noopolis/model";
+import type { RollingChair } from "./chair-types.ts";
+import type { RestTag } from "./home-place.ts";
 import type { IndoorRouter, Pose4, WalkFloor, WalkPassage, WalkPoint, WalkPose } from "./indoor-walk.ts";
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { OutsideSpot, RoomSpot, VisitorArea, VisitorCity } from "./visitor-spaces.ts";
@@ -57,6 +59,10 @@ export interface Placed extends WalkPoint {
   // A guest seated at a venue's table, bar or desk sits there as a walker (`seated` is a furnished seat).
   posture?: "seated" | undefined;
   outside?: boolean;
+  // An office seat's rolling chair, floor surface and desk/seat measures, turned into the world.
+  chair?: RollingChair | undefined;
+  rest?: RestTag | undefined;
+  floorY?: number | undefined;
 }
 // `pending`: not placed yet, since the guest places it needs are still worked out; ask again on a later frame.
 export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?: undefined; pending?: true }
