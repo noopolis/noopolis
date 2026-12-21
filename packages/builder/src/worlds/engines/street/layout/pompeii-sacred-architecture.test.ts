@@ -13,6 +13,9 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { resolvePompeiiPaintings } from "./pompeii-paintings-placements.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { ISIS_YAW, isisPoint } from "./pompeii-landmark-isis-plan.ts";
+import { ISIS_CELLA_BASE_M, ISIS_PLACEMENTS } from "./pompeii-landmark-isis-statues.ts";
+import { ISIS_ROOM_DAYLIGHT } from "./pompeii-sacred-lighting.ts";
+import { statueModels } from "./pompeii-statues.ts";
 
 interface WallQuadCheck {
   id: string;
@@ -330,5 +333,18 @@ describe("Pompeii sacred architecture: Temple of Isis (VIII.7.28)", () => {
       const blocked = facesInLocalBox(faces, isisFrame, refY, [-2.5, -1.9], [-0.8, 0.8], [2.35, 3.1]);
       expect(blocked, `Isis ${label} cella doorway must remain open`).toHaveLength(0);
     }
+  });
+
+  it("fits the Isis cella cult statue under the cella eave and lights both Isis and Jupiter with daylight shade and evening lamps", () => {
+    const cultModel = statueModels["isis-cella-isis-reconstructed"]!;
+    const cultPlace = ISIS_PLACEMENTS.find((p) => p.id === "isis-cella-isis-reconstructed")!;
+    const crownAboveCellaFloorM = ISIS_CELLA_BASE_M + (cultPlace.baseM ?? 0.35) + cultModel.heightM;
+    expect(crownAboveCellaFloorM, "Isis cella cult statue crown must stay below the 3.55 m cella eave").toBeLessThan(3.55);
+    expect(Math.abs(cultPlace.v), "Isis cella pedestal sits inside the 2.20 m doorway sightline band").toBeLessThan(1.10);
+    expect(ISIS_ROOM_DAYLIGHT["space-12"]!).toBeGreaterThan(ISIS_ROOM_DAYLIGHT["space-1"]!);
+    expect(ISIS_ROOM_DAYLIGHT["space-1"]!).toBeGreaterThan(ISIS_ROOM_DAYLIGHT["space-3"]!);
+    expect(cut.some((f) => f.paint.emissive), "Temple of Isis cutaway emits localized evening lamp light").toBe(true);
+    const jupCut = cutawayFaces(scene, "Temple of Jupiter");
+    expect(jupCut.some((f) => f.paint.emissive), "Temple of Jupiter cutaway emits localized evening brazier and lamp light").toBe(true);
   });
 });

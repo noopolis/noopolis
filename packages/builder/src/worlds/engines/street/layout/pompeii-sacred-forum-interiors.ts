@@ -9,9 +9,10 @@ import { room } from "./city-map-rooms.ts";
 import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import {
-  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCurvedApse,
+  MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawBronzeLampstand, drawCurvedApse,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
+import { drawDoorwayDaylightSpill } from "./pompeii-sacred-lighting.ts";
 import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
 import { framePen } from "./pompeii-sacred-pens.ts";
 import { drawPlacements } from "./pompeii-sacred-placement.ts";
@@ -82,10 +83,12 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   for (const side of [-1, 1] as const) {
     f.colRow(backFlankU, side * widM * 0.39, frontU, side * widM * 0.39, 3, podM, 0.44, 3.6, "corinthian");
   }
-  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor, enclosed rear, side & front doorway piers, interior colonnade and Triad base (c-e).
+  // [excavated] Cella (r7-i8-p1-space-b) opus sectile floor (shaded deeper indoors with sunlit doorway spill), enclosed walls & Triad base.
   const cellaU = lenM * 0.49, cellaC = -south * lenM * 0.19;
   const frontWallU = cellaC + south * cellaU * 0.48, doorW = widM * 0.32, pierW = Math.max(1.0, (cellaW - doorW) / 2);
   f.box(cellaC, 0, podM - 0.02, cellaU - 0.35, cellaW - 0.45, 0.08, MAT.sectile);
+  const jSink = frameSink(f);
+  drawDoorwayDaylightSpill(jSink, frontWallU - south * 0.25, frontWallU - south * 3.8, doorW * 0.46, podM + 0.072, MAT.marble, 0.88, 0.62);
   for (const side of [-1, 1] as const) {
     f.box(cellaC, side * cellaW * 0.48, podM, cellaU, 0.45, 1.45, MAT.pompeianRed);
     f.box(frontWallU, side * (doorW / 2 + pierW / 2), podM, 0.45, pierW, 1.45, MAT.pompeianRed);
@@ -101,10 +104,13 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
   drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, CAPITOLIUM_TRIAD, south > 0 ? "+u" : "-u", [1]);
-  drawStatue(frameSink(f), "capitolium-triad-jupiter", {
+  drawStatue(jSink, "capitolium-triad-jupiter", {
     x: triadU, y: podM + 0.06 + 0.38 + 1.35, z: 0, yaw: facingToYaw(south > 0 ? "+u" : "-u"),
   });
   drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
+  for (const side of [-1, 1] as const) {
+    drawBronzeLampstand(f, triadU + south * 1.55, side * cellaW * 0.23, podM + 0.06, 1.48);
+  }
   drawPlacements(framePen(f), capitoliumEquestrians(lenM, widM, south, podM), (t, u, v, z) => f.label(t, u, v, z));
 
   f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.8);

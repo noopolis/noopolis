@@ -3,6 +3,13 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { ancientPedimentRoof } from "./ancient-orders.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { ISIS_MAT, type IsisCtx } from "./pompeii-landmark-isis-parts.ts";
+import { drawBronzeCandelabrum, drawTripodBrazierSculpted } from "./pompeii-sacred-lighting.ts";
+import type { StatueSink } from "./pompeii-statue-geometry.ts";
+
+const roomLightSink = (ctx: IsisCtx): StatueSink => ({
+  face: (points, paint, light, shade) =>
+    ctx.m.face(points.map(([u, y, v]) => ctx.pt(u, y, v)), paint, light, shade),
+});
 
 function drawAmphora(ctx: IsisCtx, u: number, v: number, scale = 1): void {
   ctx.lathe(u, v, [
@@ -18,8 +25,8 @@ export function drawSanctuaryRoomFittings(ctx: IsisCtx): void {
   ctx.box(-15.75, 0.02, -8.92, 5.10, 0.46, 0.56, ISIS_MAT.marble);
   ctx.box(-15.75, 0.02, -2.75, 1.35, 0.74, 2.15, ISIS_MAT.marbleShade);
   ctx.box(-15.75, 0.76, -2.75, 1.48, 0.09, 2.28, ISIS_MAT.marble);
-  ctx.box(-14.15, 0.02, -2.75, 0.42, 0.78, 0.42, ISIS_MAT.bronze);
-  ctx.lamp(-14.15, 0.84, -2.75);
+  const sink = roomLightSink(ctx);
+  drawTripodBrazierSculpted(sink, -14.15, 0.02, -2.75, 0.82);
   drawAmphora(ctx, -18.55, 2.85, 1.0);
   drawAmphora(ctx, -18.55, 2.15, 0.92);
 
@@ -51,8 +58,7 @@ export function drawSanctuaryRoomFittings(ctx: IsisCtx): void {
   ctx.box(5.32, 0.46, 12.50, 0.68, 0.14, 2.12, ISIS_MAT.redPlaster);
   ctx.box(7.85, 0.02, 11.45, 0.72, 0.44, 1.55, ISIS_MAT.wood);
   ctx.box(7.85, 0.46, 11.45, 0.64, 0.14, 1.44, ISIS_MAT.redPlaster);
-  ctx.box(5.35, 0.02, 10.45, 0.24, 1.02, 0.24, ISIS_MAT.bronze);
-  ctx.lamp(5.35, 1.08, 10.45);
+  drawBronzeCandelabrum(sink, 5.35, 0.02, 10.45, 1.15);
 
   // 6. Priests' Vestibule & Stair Hall (space-9): wooden staircase ascending to upper storey along east wall
   const stairSteps = ctx.cutaway ? 5 : 8;

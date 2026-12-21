@@ -1,10 +1,10 @@
-// Sculptural solids for statues: tapered limbs, curved parallel-transport tubes, lofted anatomical forms and drapery,
-// ellipsoid heads. Local metres: x forward, y up, z to the figure's right. Faces go to a sink (a house's solids, or a
-// metre frame of a cutaway), so a statue is part of the static mesh it stands in and adds no draw call.
+// Sculptural solids for statues: tapered limbs, curved parallel-transport tubes, smooth-shaded lofted anatomical forms
+// and drapery, ellipsoid heads. Local metres: x forward, y up, z to the figure's right. Faces go to a sink (a house's
+// solids, or a metre frame of a cutaway), so a statue is part of the static mesh it stands in and adds no draw call.
 import type { Material } from "../../../shared/layout/index.ts";
 
 export type V3 = readonly [number, number, number];
-export interface StatueSink { face(points: V3[], paint: Material, light?: number): void }
+export interface StatueSink { face(points: V3[], paint: Material, light?: number, shade?: readonly number[]): void }
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -12,14 +12,14 @@ const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-// Rings run counter-clockwise seen from along the axis, so cross(edge, up) points outward. Key sun from front-above-right
-// with a soft cool fill from the opposite side so sculptural relief reads cleanly in close views.
-const SUN = unit([.52, .76, .38]);
-const FILL = unit([-.35, .25, -.9]);
+// Key light from front-above-right with a soft fill from the opposite side and gentle rim so marble anatomy
+// and drapery folds read smoothly at visitor eye height without harsh flat-polygon banding.
+const SUN = unit([.50, .74, .44]);
+const FILL = unit([-.36, .28, -.89]);
 const lit = (n: V3, shade = 1): number => {
   const key = Math.max(0, dot(n, SUN));
   const fill = Math.max(0, dot(n, FILL));
-  return Math.min(1.12, Math.max(.36, (.48 + .44 * key + .14 * fill) * shade));
+  return Math.min(1.08, Math.max(.42, (.50 + .42 * key + .14 * fill) * shade));
 };
 
 function quad(s: StatueSink, p: V3[], paint: Material, shade = 1): void {
@@ -41,12 +41,42 @@ function bridge(s: StatueSink, lo: V3[], hi: V3[], paint: Material, shade = 1): 
   }
 }
 
-/** Bridge an arbitrary sequence of same-length rings with outward normals and optional end caps. */
+/**
+ * Bridge an arbitrary sequence of same-length rings with outward smooth-averaged per-vertex shading and optional end caps.
+ * Uses per-corner `shade` (interpolated in Three.js) so curved anatomy, faces, beards and drapery avoid flat-facet banding.
+ */
 export function sculptRings(s: StatueSink, rings: readonly (readonly V3[])[], paint: Material, capLo = true, capHi = true, shade = 1): void {
-  for (let k = 1; k < rings.length; k++) bridge(s, rings[k - 1]! as V3[], rings[k]! as V3[], paint, shade);
+  const m = rings.length;
+  const n = rings[0]?.length ?? 0;
+  if (m >= 2 && n >= 3) {
+    // Accumulate outward face normals at every (ring k, vertex i) for smooth Gouraud shading.
+    const acc: [number, number, number][][] = Array.from({ length: m }, () =>
+      Array.from({ length: n }, (): [number, number, number] => [0, 0, 0]),
+    );
+    for (let k = 1; k < m; k++) {
+      const lo = rings[k - 1]!, hi = rings[k]!;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const fn = unit(cross(sub(lo[j]!, lo[i]!), sub(hi[i]!, lo[i]!)));
+        for (const [rk, vi] of [[k - 1, i], [k - 1, j], [k, j], [k, i]] as const) {
+          const a = acc[rk]![vi]!;
+          a[0] += fn[0]; a[1] += fn[1]; a[2] += fn[2];
+        }
+      }
+    }
+    const vLight: number[][] = acc.map((row) => row.map((v) => lit(unit(v), shade)));
+    for (let k = 1; k < m; k++) {
+      const lo = rings[k - 1]!, hi = rings[k]!;
+      const lLo = vLight[k - 1]!, lHi = vLight[k]!;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        s.face([lo[i]!, lo[j]!, hi[j]!, hi[i]!], paint, 1, [lLo[i]!, lLo[j]!, lHi[j]!, lHi[i]!]);
+      }
+    }
+  }
   const first = rings[0], last = rings.at(-1);
-  if (capLo && first && first.length >= 3) s.face([...first].reverse(), paint, .62 * shade);
-  if (capHi && last && last.length >= 3) s.face([...last], paint, 1.02 * shade);
+  if (capLo && first && first.length >= 3) s.face([...first].reverse(), paint, .66 * shade);
+  if (capHi && last && last.length >= 3) s.face([...last], paint, 1.0 * shade);
 }
 
 /** A curved tube swept along 3D stations [x, y, z, ru, rv?] using a twist-free parallel-transport frame. */
@@ -95,10 +125,7 @@ export function limb(s: StatueSink, a: V3, b: V3, r0: number, r1: number, paint:
 /** A body or robe lofted through horizontal ellipses: [height, half depth (x), half width (z), centre x, centre z]. */
 export function loft(s: StatueSink, sections: readonly (readonly [number, number, number, number?, number?])[], paint: Material, sides = 10): void {
   const rings = sections.map(([y, rx, rz, cx = 0, cz = 0]) => ring([cx, y, cz], [1, 0, 0], [0, 0, -1], rx, rz, sides));
-  for (let k = 1; k < rings.length; k++) bridge(s, rings[k - 1]!, rings[k]!, paint);
-  const first = rings[0], last = rings.at(-1);
-  if (first) s.face(first, paint, .7);
-  if (last) s.face(last, paint, 1.04);
+  sculptRings(s, rings, paint, true, true, 1);
 }
 
 /** An ellipsoid: a head, a cushion. Radii (x, y, z). */

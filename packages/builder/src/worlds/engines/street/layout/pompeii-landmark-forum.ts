@@ -41,7 +41,7 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.96, wid = f.halfV * 1.96;
   const southSign = f.u[1] >= 0 ? 1 : -1;
-  const podiumH = 1.28, colH = 3.25, cellaU = len * 0.50;
+  const podiumH = 1.28, colH = 3.25, cellaU = len * 0.49;
 
   boxAt(m, f, -southSign * len * 0.08, base, 0, len * 0.82, podiumH, wid * 0.94, C.travertine);
   boxAt(m, f, -southSign * len * 0.08, base + podiumH - 0.14, 0, len * 0.86, 0.15, wid * 0.98, C.marble);

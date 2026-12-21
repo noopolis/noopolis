@@ -59,19 +59,26 @@ test("every drawCultPedestal call and statue placement names records that exist"
   for (const p of all) assert.match(sacredLabel(p.id), TAG, `${p.id} statue links to a record with a status`);
 });
 
-test("Isis: no cult statue on the cella base, the Naples 976 Isis stands at the NW portico pedestal, Venus at the SW", () => {
+test("Isis: explicit best-guess cella cult statue is distinguished from empty companion pedestal and NW portico MANN 976", () => {
   const isis = ISIS_PLACEMENTS.find((p) => p.id === "isis-portico-isis-mann976");
   const venus = ISIS_PLACEMENTS.find((p) => p.id === "isis-portico-venus-mann6298");
-  assert.ok(isis && venus, "portico records are placed");
+  const cellaCult = ISIS_PLACEMENTS.find((p) => p.id === "isis-cella-isis-reconstructed");
+  assert.ok(isis && venus && cellaCult, "portico and cella records are placed");
   assert.ok(isis.u < -10 && isis.v < 0, "Isis findspot: NW end of the west portico (Mau 1899)");
   assert.ok(venus.u < -10 && venus.v > 0, "Venus: SW end of the west portico");
   assert.notDeepEqual([isis.u, isis.v], [venus.u, venus.v]);
-  assert.equal(sacredRecord("isis-cella-images").figure, null, "cella images are lost: nothing is drawn on the base");
+  const cultRec = sacredRecord("isis-cella-isis-reconstructed");
+  assert.equal(cultRec.placement, "reconstructed", "cella cult statue is explicitly marked reconstructed");
+  assert.match(cultRec.findspot, /^none:/, "cella cult statue logs that no image was found in the cella");
+  assert.equal(cultRec.figure?.type, "isis-cult");
+  assert.equal(sacredRecord("isis-cella-images").figure, null, "companion cella pedestal stays empty");
   assert.equal(sacredRecord("isis-pronaos-niche-images").figure, null, "pronaos niches held no statue");
-  for (const p of ISIS_PLACEMENTS.filter((q) => q.id === "isis-cella-images")) assert.ok(p.baseM !== undefined && p.footM === 0.4, "two tufa pedestals about 0.4 m square");
-  assert.notEqual(sacredRecord("isis-portico-isis-mann976").id, sacredRecord("isis-cella-images").id, "portico find and lost shrine image are separate records");
+  for (const p of ISIS_PLACEMENTS.filter((q) => q.id === "isis-cella-images" || q.id === "isis-cella-isis-reconstructed")) {
+    assert.ok(p.baseM !== undefined && p.footM === 0.4, "two tufa pedestals about 0.4 m square");
+  }
+  assert.notEqual(sacredRecord("isis-portico-isis-mann976").id, cultRec.id, "portico find and reconstructed cella image are separate records");
   const temple = readFileSync(new URL("./pompeii-landmark-isis-temple.ts", import.meta.url), "utf8");
-  assert.equal(/Cult Statue of Isis \(MANN/.test(temple), false, "the cella proxy statue is removed");
+  assert.equal(/Cult Statue of Isis \(MANN/.test(temple), false, "MANN 976 is never used as a cella proxy");
   assert.equal(/votive statue plinth of Isis/.test(readFileSync(new URL("./pompeii-landmark-isis-parts.ts", import.meta.url), "utf8")), false, "no Isis on the SW plinth");
 });
 

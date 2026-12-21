@@ -9,6 +9,8 @@ import { ancientColumn, type AncientOrder } from "./ancient-orders.ts";
 import { landmarkBaseY, lathe } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
+import { drawBronzeCandelabrum, drawTripodBrazierSculpted } from "./pompeii-sacred-lighting.ts";
+import { frameSink } from "./pompeii-statues.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
@@ -335,9 +337,14 @@ export function drawRoundLathe(
   lathe(f.m, x, z, profileM.map(([r, h]): [number, number] => [r / M, f.base + h / M]), sides, mat);
 }
 
-/** [reconstructed] Portable bronze tripod brazier (foculus / thymiaterion). */
+/** [reconstructed] Sculpted Roman bronze tripod brazier (foculus / thymiaterion) with illuminated evening embers. */
 export function drawBronzeBrazier(f: MetreFrame, uM: number, vM: number, zM: number): void {
-  f.box(uM, vM, zM, 0.34, 0.34, 0.68, MAT.bronze);
-  f.oval(uM, vM, zM + 0.72, 0.28, 0.28, MAT.bronze, 8);
-  f.oval(uM, vM, zM + 0.75, 0.18, 0.18, "#d46a34", 8);
+  if (!f.inside(uM, vM)) return;
+  drawTripodBrazierSculpted(frameSink(f), uM, zM, vM);
+}
+
+/** [reconstructed] Sculpted Roman bronze tripod candelabrum with oil lamp (lucerna) and illuminated evening flame. */
+export function drawBronzeLampstand(f: MetreFrame, uM: number, vM: number, zM: number, heightM = 1.32): void {
+  if (!f.inside(uM, vM)) return;
+  drawBronzeCandelabrum(frameSink(f), uM, zM, vM, heightM);
 }

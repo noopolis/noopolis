@@ -34,11 +34,27 @@ test("each type stands at its height, on a plinth, within its detail budget", ()
     const { sink, points, faces } = record();
     drawStatueModel(sink, { id: type, type, finish: "marble", heightM: 2, plinth: "block", plinthM: 1 }, { x: 0, y: 0, z: 0, yaw: 0 });
     const [low, high] = extent(points, 1);
-    const maxFaces = type === "seated-god" ? 2600 : 900;
+    const maxFaces = type === "seated-god" ? 2600 : type === "isis-cult" || type === "isis-portico" ? 1900 : 900;
     assert.ok(faces() > 60 && faces() < maxFaces, type + " face count: " + faces());
     assert.ok(Math.abs(low) < 1e-9, type + " rests on its plinth foot");
     assert.ok(high >= 1 + 2 * .96 && high <= 1 + 2 * 1.06, type + " height " + (high - 1));
   }
+});
+
+test("Isis cella best-guess cult statue and attested NW portico MANN 976 keep distinct scales, statuses and LODs", () => {
+  const cultClose = record(), cultFar = record(), portClose = record();
+  drawStatue(cultClose.sink, "isis-cella-isis-reconstructed", { x: 0, y: 0, z: 0, yaw: facingToYaw("+u") }, { detail: "close" });
+  drawStatue(cultFar.sink, "isis-cella-isis-reconstructed", { x: 0, y: 0, z: 0, yaw: facingToYaw("+u") }, { detail: "far" });
+  drawStatue(portClose.sink, "isis-portico-isis-mann976", { x: 0, y: 0, z: 0, yaw: facingToYaw("+u") }, { detail: "close" });
+  const [cLo, cHi] = extent(cultClose.points, 1), [fLo, fHi] = extent(cultFar.points, 1), [pLo, pHi] = extent(portClose.points, 1);
+  assert.ok(Math.abs(cLo) < 1e-9 && Math.abs(fLo) < 1e-9 && Math.abs(pLo) < 1e-9, "Isis statues rest cleanly on y=0");
+  assert.ok(cHi >= 1.22 && cHi <= 1.34, "Isis cella cult statue height " + cHi.toFixed(2));
+  assert.ok(fHi >= 1.18 && fHi <= 1.34, "Isis cella far LOD height " + fHi.toFixed(2));
+  assert.ok(pHi >= 0.80 && pHi <= 0.90, "MANN 976 portico Isis height " + pHi.toFixed(2));
+  assert.ok(cultClose.triangles() >= 1400 && cultClose.triangles() <= 3800, "Isis close triangles: " + cultClose.triangles());
+  assert.ok(cultFar.triangles() < cultClose.triangles() * .35, "Isis far LOD cuts triangles: " + cultFar.triangles());
+  assert.equal(statueRecords.find((r) => r.id === "isis-cella-isis-reconstructed")?.status, "reconstructed");
+  assert.equal(statueRecords.find((r) => r.id === "isis-portico-isis-mann976")?.status, "attested");
 });
 
 test("Capitolium Jupiter close and far LODs keep coherent scale, silhouette, and sacred-lane facing", () => {

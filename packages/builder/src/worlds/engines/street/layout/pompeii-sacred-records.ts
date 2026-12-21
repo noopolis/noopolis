@@ -11,7 +11,7 @@ import sources from "./pompeii-sacred-sources.json" with { type: "json" };
 export type SacredStatus = "attested" | "inferred" | "reconstructed";
 
 export type FigureType =
-  | "archer" | "isis-archaic" | "venus-anadyomene" | "standing-draped" | "herm"
+  | "archer" | "isis-archaic" | "isis-cult" | "venus-anadyomene" | "standing-draped" | "herm"
   | "child-god" | "dionysus" | "toga-portrait" | "seated-god" | "equestrian";
 
 export interface SacredFigureSpec {
@@ -66,7 +66,7 @@ export const RECORD_TEXT_FIELDS = [
 
 const STATUSES: readonly SacredStatus[] = ["attested", "inferred", "reconstructed"];
 const TYPES: readonly FigureType[] = [
-  "archer", "isis-archaic", "venus-anadyomene", "standing-draped", "herm",
+  "archer", "isis-archaic", "isis-cult", "venus-anadyomene", "standing-draped", "herm",
   "child-god", "dionysus", "toga-portrait", "seated-god", "equestrian",
 ];
 

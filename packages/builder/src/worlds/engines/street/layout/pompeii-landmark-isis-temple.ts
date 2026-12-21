@@ -5,6 +5,13 @@ import { ancientPedimentRoof } from "./ancient-orders.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { ISIS_MAT, type IsisCtx } from "./pompeii-landmark-isis-parts.ts";
 import { ISIS_CELLA_BASE_M } from "./pompeii-landmark-isis-statues.ts";
+import { drawBronzeCandelabrum, drawDoorwayDaylightSpill } from "./pompeii-sacred-lighting.ts";
+import type { StatueSink } from "./pompeii-statue-geometry.ts";
+
+const isisLightSink = (ctx: IsisCtx): StatueSink => ({
+  face: (points, paint, light, shade) =>
+    ctx.m.face(points.map(([u, y, v]) => ctx.pt(u, y, v)), paint, light, shade),
+});
 
 /** Raised Temple of Isis (space-2 Pronaos + space-3 Cella): podium, 7 marble steps, 6 Corinthian columns, twin niches (empty), cella base with two lost images, rear Bacchus niche. */
 export function drawRaisedTemple(ctx: IsisCtx): void {
@@ -35,9 +42,9 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
     ctx.col(-0.55, podH, v, 0.21, colH, "corinthian", ISIS_MAT.stuccoWhite, ISIS_MAT.marble);
     ctx.box(-2.05, podH, v * 0.84, 0.28, colH, 0.34, ISIS_MAT.stuccoWhite);
   }
+  const sink = isisLightSink(ctx);
   for (const side of [-1, 1] as const) {
-    ctx.box(-1.55, podH, side * 1.48, 0.28, 0.95, 0.28, ISIS_MAT.bronze);
-    ctx.lamp(-1.55, podH + 1.02, side * 1.48);
+    drawBronzeCandelabrum(sink, -1.55, podH, side * 1.48, 1.18);
   }
 
   // 4. Flanking winged pronaos statue niches (aediculae) on north & south sides (u = -2.15..-0.55, v = +/-3.52)
@@ -58,11 +65,15 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
     }
   }
 
-  // 5. Open cella double timber doors folded back inside east wall (u = -2.25)
+  // 5. Open cella double timber doors folded back inside east wall (u = -2.25) + doorway daylight spill & flanking candelabra
   const doorH = ctx.cutaway ? 1.10 : 2.95;
   for (const side of [-1, 1] as const) ctx.box(-2.72, podH + 0.04, side * 1.16, 0.88, doorH, 0.10, ISIS_MAT.timber);
+  drawDoorwayDaylightSpill(sink, -2.32, -3.55, 0.98, podH + 0.025, ISIS_MAT.tesseraeLight, 0.85, 0.60);
+  for (const side of [-1, 1] as const) {
+    drawBronzeCandelabrum(sink, -3.65, podH, side * 1.55, 1.15);
+  }
 
-  // 6. Rear cella base, about six feet high (Mau 1899), carrying two tufa pedestals. The images are lost, none is drawn.
+  // 6. Rear cella base, about six feet high (Mau 1899), carrying two tufa pedestals (north: best-guess Isis; south: lost companion).
   const py = podH;
   const baseH = ISIS_CELLA_BASE_M;
   ctx.box(-4.52, py, -1.55, 1.28, baseH - 0.38, 0.56, ISIS_MAT.marble);
@@ -123,9 +134,8 @@ export function drawPurgatorium(ctx: IsisCtx): void {
   // Subterranean sacred Nile water basin (turquoise water clearly visible in cutaway & through open doorway)
   ctx.box(4.78, basinBase, 4.20, 1.12, 0.08, 1.92, ISIS_MAT.marbleShade);
   ctx.box(4.78, basinBase + 0.08, 4.20, 0.98, 0.05, 1.74, ISIS_MAT.water);
-  // Bronze tripod lampstand seated on the Purgatorium landing beside the stair
-  ctx.box(5.32, 0.18, 3.48, 0.22, 0.44, 0.22, ISIS_MAT.bronze);
-  ctx.lamp(5.32, 0.64, 3.48);
+  // Sculpted bronze tripod candelabrum seated on the Purgatorium landing beside the stair
+  drawBronzeCandelabrum(isisLightSink(ctx), 5.32, 0.18, 3.48, 0.82);
   // Exterior stucco pilasters, pedimented north entry gable & miniature terracotta roof (lifted in cutaway)
   if (ctx.cutaway) return;
   for (const u of [4.18, 5.22, 6.32, 7.22]) ctx.box(u, 0.18, 2.86, 0.22, 2.85, 0.14, ISIS_MAT.marble);

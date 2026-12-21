@@ -1,10 +1,11 @@
 // Shared Temple of Isis (VIII.7.28) architectural builders: materials, context, floors, doorway-split walls,
 // 4-sided colonnade, Harpocrates shrine, raised podium temple with cult statue, and Purgatorium with sunken Nile basin.
 import {
-  ancientPaint, earClip, selfLit, type CitySolids, type Material, type Point2, type Point3,
+  ancientPaint, earClip, illuminated, type CitySolids, type Material, type Point2, type Point3,
 } from "../../../shared/layout/index.ts";
 import { ancientColumn } from "./ancient-orders.ts";
 import { lathe } from "./city-landmark-kit.ts";
+import { ISIS_ROOM_DAYLIGHT } from "./pompeii-sacred-lighting.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import {
   ISIS_CURVED_SOUTH_WALLS, ISIS_ROOMS, ISIS_THRESHOLDS, ISIS_WALLS, splitWallAtThresholds,
@@ -49,7 +50,7 @@ export const ISIS_MAT = {
   gold: ancientPaint("bronze", C.gold),
   water: ancientPaint("plaster", "#3a7d80"),
   ash: ancientPaint("basalt", "#3b3632"),
-  flame: selfLit("#ffcb78"),
+  flame: illuminated("#ffbf5a"),
 } as const;
 
 const floorMat = (finish: IsisFloorFinish, roomId: string): Material => {
@@ -64,7 +65,8 @@ export function drawIsisFloorsAndThresholds(ctx: IsisCtx): void {
   for (const room of ISIS_ROOMS) {
     const yM = room.floorYM ?? 0;
     const mat = floorMat(room.floor, room.id);
-    for (const poly of room.polygons) ctx.poly(poly, yM, mat, 0.96);
+    const dayLight = ISIS_ROOM_DAYLIGHT[room.id] ?? 0.72;
+    for (const poly of room.polygons) ctx.poly(poly, yM, mat, dayLight);
   }
   // B&W geometric mosaic border frame inside Ekklesiasterion (space-6), Pronaos (space-2) & Cella (space-3).
   drawMosaicCarpet(ctx, -15.75, -2.75, 6.2, 12.1, 0.015);
