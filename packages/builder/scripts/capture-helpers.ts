@@ -12,7 +12,10 @@ const execFileAsync = promisify(execFile);
 export const CAPTURE_CSS = `
 .topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock,
 .stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-dock, .gesture-hint,
-.map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog,
+.map-credit, .load-progress, .city-route-warning, .street-tooltip, .traffic-jump-banner,
+.traffic-legend-card, .traffic-hotspots-layer, .v33-tools-host, .v33-tools-bar, .v33-building-bar,
+.v33-dock-panel, .v33-build, .v33-build-mode, .v33-build-shelf, .v33-osm-credit, .v33-export-anchor,
+.city-director-offer, .city-story-card, .world-builder-drawer, .link-sheet, #toast, #dialog,
 .city-district, .city-building, .city-landmark {
   display: none !important;
   visibility: hidden !important;

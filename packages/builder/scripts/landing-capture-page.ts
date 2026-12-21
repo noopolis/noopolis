@@ -1,10 +1,12 @@
 // The landing capture's page driver: opens a shot's city in the builder at its time and pose, steps the
 // simulation one tick at a time and paints the frames between ticks.
 import type { Page } from "playwright-core";
-import { emptyWorkspace, type Society } from "@noopolis/model";
+import { emptyWorkspace, sceneLayout, type Society } from "@noopolis/model";
 import { amsterdamSociety, athensSociety, berlinSociety, florenceSociety, newYorkSociety, parisSociety, romeSociety, tokyoSociety } from "../src/simulation/cities/index.ts";
+import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
+import { cityCamera } from "../src/worlds/manifest.ts";
 import { cameraPath, sampleCameraPath, type CameraSample, type LandingCityId, type LandingShot } from "./landing-shots.ts";
-import { captureSimulationStep } from "./time-driver.ts";
+import { captureSimulationStep, painted } from "./time-driver.ts";
 export { captureSimulationStep, readyTick } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
@@ -31,6 +33,22 @@ html[data-capture-clean] .street-tooltip,
 html[data-capture-clean] .traffic-jump-banner,
 html[data-capture-clean] .traffic-legend-card,
 html[data-capture-clean] .traffic-hotspots-layer,
+html[data-capture-clean] .v33-tools-host,
+html[data-capture-clean] .v33-tools-bar,
+html[data-capture-clean] .v33-building-bar,
+html[data-capture-clean] .v33-dock-panel,
+html[data-capture-clean] .v33-build,
+html[data-capture-clean] .v33-build-mode,
+html[data-capture-clean] .v33-build-shelf,
+html[data-capture-clean] .v33-osm-credit,
+html[data-capture-clean] .v33-export-anchor,
+html[data-capture-clean] .city-director-offer,
+html[data-capture-clean] .city-story-card,
+html[data-capture-clean] .city-district,
+html[data-capture-clean] .city-building,
+html[data-capture-clean] .city-landmark,
+html[data-capture-clean] .world-builder-drawer,
+html[data-capture-clean] .link-sheet,
 html[data-capture-clean] #toast,
 html[data-capture-clean] #dialog {
   display: none !important;
@@ -78,7 +96,29 @@ export function societyForCity(city: LandingCityId, shot: LandingShot): Society 
   return project;
 }
 
+const pageZoomScale = new WeakMap<Page, number>();
+
+// Authored landing keyframes express zoom relative to the full map fit (city.bounds).
+// When a city sets a tighter urban-core opening frame (city.frame), scale zoom by the
+// ratio of full-map fit to frame fit so capture framing stays independent of opening camera.
+export async function captureZoomScale(project: Society, width: number, height: number): Promise<number> {
+  await loadStreetData(project);
+  const builder = streetSceneModel(sceneLayout(project));
+  if (!builder) return 1;
+  const scene = builder(project, false, false);
+  if (!scene.frame) return 1;
+  const basePose = { yaw: 0, tilt: 0, zoom: 1, orbitPan: { x: 0, y: 0 } };
+  const fullFit = cityCamera(scene.bounds, scene.height, basePose, width, height).fit;
+  const frameFit = cityCamera(scene.frame, scene.height, basePose, width, height).fit;
+  return frameFit > 0 ? fullFit / frameFit : 1;
+}
+
+export function scaleCaptureZoom(zoom: number, zoomScale: number, captureFov?: number): number {
+  return captureFov ? zoom : zoom * zoomScale;
+}
+
 export async function applyCameraPose(page: Page, pose: CameraSample, captureFov?: number): Promise<void> {
+  const zoomScale = pageZoomScale.get(page) ?? 1;
   await page.evaluate((p) => {
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", {
       detail: {
@@ -90,10 +130,12 @@ export async function applyCameraPose(page: Page, pose: CameraSample, captureFov
         orbitPan: { x: 0, y: 0 },
       },
     }));
-  }, { ...pose, captureFov });
+  }, { ...pose, zoom: scaleCaptureZoom(pose.zoom, zoomScale, captureFov), captureFov });
 }
 
 export async function waitTilesSettled(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0");
+  await painted(page);
   await page.waitForFunction(() => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0");
 }
 
@@ -110,6 +152,7 @@ export async function setCleanChrome(page: Page, clean: boolean): Promise<void> 
   await page.evaluate((on) => {
     if (on) document.documentElement.setAttribute("data-capture-clean", "1");
     else document.documentElement.removeAttribute("data-capture-clean");
+    window.dispatchEvent(new Event("resize"));
   }, clean);
 }
 
@@ -146,6 +189,9 @@ export async function seekClockToTime(page: Page, targetTime: string): Promise<v
 export async function openShotPage(page: Page, origin: string, shot: LandingShot): Promise<void> {
   const project = societyForCity(shot.city, shot);
   const startPose = sampleCameraPath(shot.keyframes, 0);
+  const viewport = page.viewportSize() ?? { width: 1920, height: 1080 };
+  const zoomScale = await captureZoomScale(project, viewport.width, viewport.height);
+  pageZoomScale.set(page, zoomScale);
   const viewKey = "noopolis.view.v2." + project.id;
   const viewState = {
     view: "3d",
@@ -156,11 +202,12 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
     cityAnchor: [...startPose.anchor],
     yaw: startPose.yaw,
     tilt: startPose.tilt,
-    zoom: startPose.zoom,
+    zoom: scaleCaptureZoom(startPose.zoom, zoomScale, shot.captureFov),
     orbitPan: { x: 0, y: 0 },
     outline: false,
     inspectorOpen: false,
     cityTourSeen: true,
+    hideDistrictTitles: true,
   };
   await page.addInitScript(
     ({ key, value }) => {
@@ -180,6 +227,12 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
   await prewarmFlightPath(page, shot);
 
   for (let i = 0; i < shot.settleTicks; i++) await captureSimulationStep(page);
+
+  // Settle lazy vehicle/body GLBs and material KTX2 textures triggered by live actors before frame 0.
+  await applyCameraPose(page, startPose, shot.captureFov);
+  await paintCaptureFrame(page, 0, parseClockMinutes(shot.targetTime));
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await waitTilesSettled(page);
 }
 
 

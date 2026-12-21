@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { sceneLayout } from "@noopolis/model";
+import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
+import { cityCamera } from "../src/worlds/manifest.ts";
+import { captureZoomScale, scaleCaptureZoom, societyForCity } from "./landing-capture-page.ts";
+import { LANDING_SHOTS, sampleCameraPath } from "./landing-shots.ts";
+
+test("captureZoomScale restores full-map camera scale for cities with an urban-core opening frame", async () => {
+  const seen = new Set<string>();
+  for (const shot of LANDING_SHOTS) {
+    if (seen.has(shot.city)) continue;
+    seen.add(shot.city);
+    const project = societyForCity(shot.city, shot);
+    const ratio = await captureZoomScale(project, 1920, 1080);
+    await loadStreetData(project);
+    const builder = streetSceneModel(sceneLayout(project));
+    assert.ok(builder, `street scene builder missing for ${shot.city}`);
+    const scene = builder(project, false, false);
+    const pose = sampleCameraPath(shot.keyframes, 0);
+    const expected = cityCamera(scene.bounds, scene.height, { yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 } }, 1920, 1080, false, pose.anchor);
+    const actual = cityCamera(scene.frame ?? scene.bounds, scene.height, { yaw: pose.yaw, tilt: pose.tilt, zoom: scaleCaptureZoom(pose.zoom, ratio), orbitPan: { x: 0, y: 0 } }, 1920, 1080, false, pose.anchor);
+    assert.ok(Math.abs(actual.scale - expected.scale) < 1e-9, `${shot.city} scale mismatch: ${actual.scale} vs ${expected.scale}`);
+    assert.ok(Math.abs(actual.ox - expected.ox) < 1e-6, `${shot.city} ox mismatch`);
+    assert.ok(Math.abs(actual.oy - expected.oy) < 1e-6, `${shot.city} oy mismatch`);
+  }
+});
+
+test("scaleCaptureZoom leaves perspective captureFov shots untouched", () => {
+  assert.equal(scaleCaptureZoom(65, 0.19, 49), 65);
+  assert.ok(Math.abs(scaleCaptureZoom(17, 0.21, undefined) - 3.57) < 1e-9);
+});
