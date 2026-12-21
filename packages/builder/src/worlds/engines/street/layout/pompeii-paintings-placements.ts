@@ -17,7 +17,8 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { findCityById } from "./city-registry.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
-import { pompeiiHouse } from "./pompeii-house-plan.ts";
+import { housePlotId, pompeiiHouse } from "./pompeii-house-plan.ts";
+import { paintAbbondanzaPilotHouse } from "./pompeii-abbondanza-pilot.ts";
 import { HALL_WALL_DEPTH, hallWall } from "./pompeii-hall-walls.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
@@ -83,7 +84,7 @@ function findBuildingForInscription(
 }
 
 function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] | null {
-  if (b.name !== "Casa col Cave canem" && b.name !== "Fullonica of Stephanus") return null;
+  if (b.name !== "Casa col Cave canem" && b.name !== "Fullonica of Stephanus" && b.name !== "Thermopolium of Vetutius Placidus") return null;
   const plan = pompeiiHouse(b);
   if (!plan) return null;
   const mesh = pompeiiHouseMesh(plan, false), base = GROUND_Y + b.base + plan.sill;
@@ -312,6 +313,18 @@ function placeTragicPoetOnHouseKit(map: CityMap, byName: ReadonlyMap<string, Map
   return poet.index;
 }
 
+/** Binds Casa dei Ceii (I.6.15) and Vetutius Placidus (I.8.8-9) room walls and floors onto real housekit solids. */
+function placeAbbondanzaPilotOnHouseKit(map: CityMap, quads: PaintingQuad[]): void {
+  for (const plotId of ["r1-i6-p15", "r1-i8-p9"] as const) {
+    const b = map.buildings.find((item) => housePlotId(item) === plotId);
+    const plan = b && pompeiiHouse(b);
+    if (!b || !plan) continue;
+    quads.push(...paintAbbondanzaPilotHouse(
+      pompeiiHouseMesh(plan, true), plotId, b.index, POMPEII_EXCLUDED_ADDRESSES, (p) => housePoint(plan, b.base, p),
+    ));
+  }
+}
+
 function placeInscriptions(
   map: CityMap, byName: ReadonlyMap<string, MapBuilding>, filterTier?: "street" | "room",
 ): { quads: PaintingQuad[]; inscriptions: PlacedInscription[] } {
@@ -352,7 +365,7 @@ export function resolvePompeiiPaintingTier(map: CityMap, tier: "street" | "room"
   if (hit) return hit;
   const byName = namedBuildings(map), { quads } = placeInscriptions(map, byName, tier);
   if (tier === "street") { placeForumStreetPaintings(map, byName, quads); placeIsisStreetPaintings(map, byName.get("temple of isis"), quads); }
-  else { placeFaunRoomPaintings(map, byName, quads); placeIsisRoomPaintings(map, byName.get("temple of isis"), quads); placeTragicPoetOnHouseKit(map, byName, quads); }
+  else { placeFaunRoomPaintings(map, byName, quads); placeIsisRoomPaintings(map, byName.get("temple of isis"), quads); placeTragicPoetOnHouseKit(map, byName, quads); placeAbbondanzaPilotOnHouseKit(map, quads); }
   store.set(map, quads);
   return quads;
 }
@@ -364,6 +377,7 @@ export function resolvePompeiiPaintings(map: CityMap): PlacedCityPaintings {
   const byName = namedBuildings(map), { quads, inscriptions } = placeInscriptions(map, byName);
   placeForumStreetPaintings(map, byName, quads); placeIsisStreetPaintings(map, byName.get("temple of isis"), quads);
   placeFaunRoomPaintings(map, byName, quads); placeIsisRoomPaintings(map, byName.get("temple of isis"), quads);
+  placeAbbondanzaPilotOnHouseKit(map, quads);
   const result: PlacedCityPaintings = { quads, inscriptions, tragicPoetBuildingIndex: placeTragicPoetOnHouseKit(map, byName, quads) };
   fullCache.set(map, result);
   return result;

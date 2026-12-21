@@ -15,6 +15,8 @@ export interface HouseFinish {
   materials?: Readonly<Record<string, Material>>;
   storey?: number;
   rich?: boolean;
+  // Draws a waterproof red-ochre lower dado (0.12..0.92 m) + cream fillet on plain Roman interior walls.
+  interiorDado?: boolean;
   plaster?: string;
   // Interior doorway lintel height (metres); vaulted rooms like the Lupanar set this below the vault springing.
   lintel?: number;
@@ -73,6 +75,11 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
           band(left + .033, right - .033, base + 1.08, base + 2.8, j % 2 ? "#c47437" : "#973322", .013);
           band(left - .1, left - .056, base + .91, base + 2.99, dark, .009);
         }
+      } else if (!exterior && finish.interiorDado && !finish.materials?.[key] && wallTop > base + 0.96) {
+        band(a, b, base, base + .12, dark);
+        band(a, b, base + .12, base + .92, red);
+        band(a, b, base + .92, base + .96, "#e8d2ac");
+        band(a, b, base + .96, wallTop, paint);
       } else band(a, b, base, wallTop, paint);
     };
     const cuts: [number, number][] = [];
@@ -214,8 +221,7 @@ function walledGarden(m: CitySolids, [l, r, a, b]: Rect): void {
     const v = a + d * i / (shrubs + 1);
     for (const sign of [-1, 1]) {
       const px = x + sign * Math.min(w * .32, Math.max(.35, w / 2 - .55));
-      course(m, px, .05, v, .21, .38, .44, "#516e3a", 7);
-      course(m, px, .49, v, .38, .08, .26 + (i % 2) * .16, "#758f4c", 7);
+      course(m, px, .05, v, .21, .38, .44, "#516e3a", 7); course(m, px, .49, v, .38, .08, .26 + (i % 2) * .16, "#758f4c", 7);
     }
   }
 }
@@ -254,36 +260,25 @@ function furnishings(m: CitySolids, room: HouseRoom, detail: boolean): void {
     jar(m, x + .56, .85, z, .13, "#b7653d");
   }
   if (room.use === "cubiculum" && fits(.48, 1)) {
-    m.box(x, 0, z, .91, .39, 1.86, wood);
-    m.box(x, .39, z, .91, .14, 1.86, ivory);
-    m.box(x, .53, z + .7, .8, .14, .32, "#b5704a");
+    m.box(x, 0, z, .91, .39, 1.86, wood); m.box(x, .39, z, .91, .14, 1.86, ivory); m.box(x, .53, z + .7, .8, .14, .32, "#b5704a");
   }
   if (room.use === "tablinum" && fits(.78, .42, true)) {
-    // Roman marble-topped cartibulum table and iron-bound strongbox (arca).
-    m.box(x, 0, z, 1.24, .76, .58, wood);
-    m.box(x, .76, z, 1.38, .08, .66, ivory);
-    jar(m, x - .36, .84, z, .12, "#965f35");
+    m.box(x, 0, z, 1.24, .76, .58, wood); m.box(x, .76, z, 1.38, .08, .66, ivory); jar(m, x - .36, .84, z, .12, "#965f35");
   }
   if (room.use === "ala" && fits(.62, .38, true)) {
-    m.box(x, 0, z, 1.05, .64, .56, wood);
-    m.box(x, .64, z, 1.08, .06, .58, dark);
+    m.box(x, 0, z, 1.05, .64, .56, wood); m.box(x, .64, z, 1.08, .06, .58, dark);
   }
   if (room.use === "triclinium" && fits(1.85, 1.85)) {
     for (const [dx, dz] of [[1.24, 0], [-1.24, 0], [0, 1.24]] as const) {
       const yaw = dz ? Math.PI / 2 : 0;
-      m.box(x + dx, 0, z + dz, .86, .4, 2.1, wood, yaw);
-      m.box(x + dx, .4, z + dz, .88, .18, 2.13, "#b14b32", yaw);
+      m.box(x + dx, 0, z + dz, .86, .4, 2.1, wood, yaw); m.box(x + dx, .4, z + dz, .88, .18, 2.13, "#b14b32", yaw);
       m.box(x + dx * 1.24, .58, z + dz * 1.24, .25, .23, 2, ivory, yaw);
     }
-    m.box(x, 0, z, .7, .52, .7, stone);
-    m.box(x, .52, z, 1, .08, 1, ivory);
-    jar(m, x, .6, z, .14, "#d59664");
+    m.box(x, 0, z, .7, .52, .7, stone); m.box(x, .52, z, 1, .08, 1, ivory); jar(m, x, .6, z, .14, "#d59664");
   }
   if (room.use === "kitchen" && fits(.83, .37)) {
-    m.box(x, 0, z, 1.63, .8, .68, "#af6843");
-    m.box(x, .8, z, 1.64, .08, .69, dark);
-    jar(m, x - .48, .88, z, .15, red);
-    m.box(x + .26, .88, z, .38, .07, .28, illuminated("#eb8639"));
+    m.box(x, 0, z, 1.63, .8, .68, "#af6843"); m.box(x, .8, z, 1.64, .08, .69, dark);
+    jar(m, x - .48, .88, z, .15, red); m.box(x + .26, .88, z, .38, .07, .28, illuminated("#eb8639"));
   }
 }
 

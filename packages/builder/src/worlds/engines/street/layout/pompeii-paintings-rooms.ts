@@ -7,6 +7,7 @@ import {
 } from "./ancient-paintings-types.ts";
 import { POMPEII_PAINTING_CREDITS, POMPEII_PAINTING_REJECTED } from "./pompeii-paintings-credits.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
+import { ABBONDANZA_PILOT_ROOM_MAPPINGS } from "./pompeii-abbondanza-pilot.ts";
 
 const TP_PLOT = "r6-i8-p5";
 const TP_ADDR = "VI.8.3-5";
@@ -98,6 +99,7 @@ export const POMPEII_ROOM_MAPPINGS: readonly RoomPaintingMapping[] = [
     source: LUP_SRC,
     notes: "Plain neutral lime plaster only (no artworks or graffiti).",
   })),
+  ...ABBONDANZA_PILOT_ROOM_MAPPINGS,
 ];
 
 function buildTragicPoetBindings(): { walls: WallPaintingBinding[]; floors: FloorPaintingBinding[] } {

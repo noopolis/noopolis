@@ -5,6 +5,7 @@ import { drawHouse } from "./ancient-house-kit.ts";
 import { houseColumnOrder } from "./pompeii-house-column.ts";
 import { floorMaterial, houseFloors } from "./pompeii-floors.ts";
 import { drawStatueModel, solidsSink, statueModels } from "./pompeii-statues.ts";
+import { drawCeiiFirstStyleFacade } from "./pompeii-abbondanza-pilot.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -241,7 +242,7 @@ export function pompeiiHouseMesh(
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
   const pavedCourts = hosp?.yardRooms?.length ? new Set(hosp.yardRooms) : undefined;
   const m = drawHouse(plan, {
-    height: plan.height, plaster, courts: plan.courts, rich: plan.special === "poet", finishes: houseFinishes,
+    height: plan.height, plaster, courts: plan.courts, rich: plan.special === "poet", interiorDado: true, finishes: houseFinishes,
     ...(twoLevels && { storey: 3.04 }),
     ...(plan.special === "lupanar" && { lintel: 2.12 }),
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
@@ -250,10 +251,12 @@ export function pompeiiHouseMesh(
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
     materials: { ...houseFloors(plan), ...foodTradeMaterials(plan), ...materials },
   }, detail);
-  const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus";
+  const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus"
+    || plan.special === "placidus" || plan.special === "modestus";
   if (detail && (plan.special === "poet" || plan.special === "faun" || plan.special === "ceii" || serviceSpecial)) {
     entryPiers(m, plan, serviceSpecial, plan.special === "lupanar" ? 2.16 : 2.63);
   }
+  if (detail && plan.special === "ceii" && !cutaway) drawCeiiFirstStyleFacade(m, plan, plan.height);
   m.tag(plan.id + "/fixtures");
   if (detail && plan.special === "lupanar" && !cutaway) vault(m, -2.36, 2.71, -.4, 1.34, 2.35, .58);
   if (plan.special === "poet" && detail) poet(m, plan.id, cutaway);

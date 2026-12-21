@@ -21,8 +21,8 @@ test("mapped junctions keep their documented arms and distinct OSM sources", () 
   const arms = (source: string) => rows.filter(site => site.source === source).map(site => [site.toward, site.count]);
   assert.deepEqual(arms("Rocchio 2020 D"), [["east", 3], ["north", 3], ["south", 4]]);
   assert.deepEqual(arms("Rocchio 2020 C"), [["north", 3], ["south", 3], ["west", 1], ["east", 1]]);
-  assert.equal(rows.length, 31);
-  assert.equal(survey.sites.length, 51);
+  assert.equal(rows.length, 36);
+  assert.equal(survey.sites.length, 62);
   for (const site of survey.sites) {
     assert.ok(site.source && site.status);
     if (typeof site.anchor === "string" && !site.along && !site.across) {
@@ -49,7 +49,7 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
     assert.ok(edges.some(p => p.provenance?.references?.includes(id)), "surveyed pedestrian kerb " + id);
   // Classical street furniture (lamps, bollards, benches) is instanced masonry too, but only surveyed props carry provenance.
   const mapped = props.filter(p => p.masonry && p.provenance);
-  assert.equal(mapped.filter(p => p.near !== kerb).length, 75 + 20);
+  assert.equal(mapped.filter(p => p.near !== kerb).length, 90 + 26);
   assert.ok(mapped.every(p => p.provenance?.source && p.provenance.status));
   assert.equal(survey.gauge, 1.35);
   for (const site of survey.sites) {
@@ -154,7 +154,9 @@ test("every district crossing, fountain, distribution tower and visible street o
   assert.deepEqual([crossings.length, basins.length, fittings.length], [24, 10, 9]);
   const all = [...crossings, ...basins, ...fittings];
   const matched = survey.sites.filter(site => site.catalogue);
-  assert.deepEqual(matched.map(s => s.catalogue!.id).sort(), all.map(s => s.id).sort());
+  const districtIds = new Set(all.map(s => s.id));
+  assert.deepEqual(matched.filter(s => districtIds.has(s.catalogue!.id)).map(s => s.catalogue!.id).sort(), all.map(s => s.id).sort());
+  assert.equal(matched.length, all.length + 11);
   const { projection } = cityById("pompeii");
   for (const record of all) {
     const site = matched.find(s => s.catalogue!.id === record.id)!;

@@ -9,8 +9,9 @@ import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
 import { hasCityPaintings } from "../layout/ancient-paintings-registry.ts";
+import { hasHousePlot } from "../layout/pompeii-house-plan.ts";
 import { cityDistrictAt, cityStreetscape } from "../layout/city-streetscape.ts";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { block, post, seedAt, spots } from "./city-detail-parts.ts";
@@ -165,12 +166,19 @@ export function drawClassicalStreetscapeDetail(
           const [at] = wayFrame(line, i, t);
           const side: 1 | -1 = (hashOf(n * 31 + k) & 1) === 0 ? 1 : -1;
           let wallDist = 0;
+          let surveyedPlot = false;
           for (const d of [SIDEWALK_WIDTH + 0.42, SIDEWALK_WIDTH + 0.65, SIDEWALK_WIDTH + 0.9, SIDEWALK_WIDTH + 1.15]) {
             const px = at[0] + normal[0] * side * (profile.half + d);
             const pz = at[1] + normal[1] * side * (profile.half + d);
-            if (index.inBuilding(px, pz)) { wallDist = d; break; }
+            if (index.inBuilding(px, pz)) {
+              wallDist = d;
+              surveyedPlot = index.map.buildingsNear(px, pz, 1).some(
+                (b) => !b.hidden && !b.outline && hasHousePlot(b) && inFootprint([px, pz], b.rings),
+              );
+              break;
+            }
           }
-          if (wallDist <= 0) continue;
+          if (wallDist <= 0 || surveyedPlot) continue;
           const off = profile.half + Math.max(SIDEWALK_WIDTH + 0.22, wallDist - 0.2);
           const cx = at[0] + normal[0] * side * off, cz = at[1] + normal[1] * side * off;
           if (!inBox(cx, cz, box, 0.9) || index.inBuilding(cx, cz) || index.meetsNear(cx, cz, 2.2)) continue;
