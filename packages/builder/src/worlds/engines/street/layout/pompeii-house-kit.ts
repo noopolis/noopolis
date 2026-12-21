@@ -6,6 +6,7 @@ import { houseColumnOrder } from "./pompeii-house-column.ts";
 import { floorMaterial, houseFloors } from "./pompeii-floors.ts";
 import { drawStatueModel, solidsSink, statueModels } from "./pompeii-statues.ts";
 import { drawCeiiFirstStyleFacade } from "./pompeii-abbondanza-pilot.ts";
+import { drawPompeiiGardens, gardenOwnedRooms } from "./pompeii-garden-kit.ts";
 import type { HouseRoom } from "./ancient-house-plan.ts";
 import { course, jar } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -241,6 +242,7 @@ export function pompeiiHouseMesh(
   const plaster = plan.special ? "#e5c290" : ["#e5c290", "#e2b474", "#e8d2ac", "#d6b398"][shade]!;
   const hosp = POMPEII_HOSPITIA_SPECS[plan.id];
   const pavedCourts = hosp?.yardRooms?.length ? new Set(hosp.yardRooms) : undefined;
+  const gardenOwned = gardenOwnedRooms(plan);
   const m = drawHouse(plan, {
     height: plan.height, plaster, courts: plan.courts, rich: plan.special === "poet", interiorDado: true, finishes: houseFinishes,
     ...(twoLevels && { storey: 3.04 }),
@@ -248,9 +250,11 @@ export function pompeiiHouseMesh(
     ...(opts?.wallCap !== undefined && { wallCap: opts.wallCap }),
     ...(pavedCourts && { pavedCourts }),
     columnOrder: (room) => houseColumnOrder(plan.special, room.id.split("/").pop() ?? "", room.use, !!room.tetrastyle),
+    ...(gardenOwned.size && { gardenOwned }),
     customRoom: (solids, room, isDetail) => furnishFoodTradeRoom(solids, plan, room, isDetail, opts?.wallCap, report),
     materials: { ...houseFloors(plan), ...foodTradeMaterials(plan), ...materials },
   }, detail);
+  if (detail) drawPompeiiGardens(m, plan);
   const serviceSpecial = plan.special === "lupanar" || plan.special === "stair" || plan.special === "inn" || plan.special === "philippus"
     || plan.special === "placidus" || plan.special === "modestus";
   if (detail && (plan.special === "poet" || plan.special === "faun" || plan.special === "ceii" || serviceSpecial)) {
