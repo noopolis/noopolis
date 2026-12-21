@@ -37,10 +37,11 @@ test("Mara, Julian and Alma perform purposeful basin chores with running water i
 
 test("overlapping bathroom schedules divert the second member to a useful alternate task", () => {
   const laptop = [{ id: "l", kind: "tool" as const, label: "laptop", count: 1 }];
+  const base = { role: "Adult", story: "", goal: "", instructions: "", teamIds: ["home"], tools: [], traits: [], householdRole: "adult" as const, trips: [], items: laptop };
   const members = [
-    { id: "a", name: "A", householdRole: "adult", trips: [], items: laptop },
-    { id: "b", name: "B", householdRole: "adult", trips: [], items: laptop },
-  ] as Parameters<typeof homeActivity>[0] extends { members: infer M } | undefined ? M : never;
+    { ...base, id: "a", name: "A" },
+    { ...base, id: "b", name: "B" },
+  ];
   const site = { kind: "house" as const, members };
   const meals = { breakfast: { kind: "breakfast" as const, start: 8 * 60, end: 8 * 60 + 30 }, dinner: { kind: "dinner" as const, start: 20 * 60, end: 20 * 60 + 45 } };
   // At 08:30 (breakfast end) both workers schedule bath; the second must divert to a useful alternate task.

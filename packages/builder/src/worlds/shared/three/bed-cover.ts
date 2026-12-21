@@ -26,11 +26,11 @@ function cloth(double: boolean, color = "#6f9e9c"): CityMesh {
       const edge = Math.max(0, (Math.abs(z) - .90) * 8.5, (x - 1.76) * 6);
       // Contour naturally over chest, hips, bent knees and feet with a gentle valley between partners and cloth folds.
       const offset = double ? Math.hypot(z, .045) - .265 : z * .68;
-      const chest = .225 * bell((x - .55) / .24) * bell(offset / .29);
-      const hip = .245 * bell((x - .69) / .24) * bell(offset / .35);
-      const knees = .325 * bell((x - .77) / .26) * bell((offset + .045) / .48);
-      const feet = .195 * bell((x - 1.09) / .24) * bell(offset / .31);
-      const valley = double ? .042 * bell(z / .15) * bell((x - .54) / .18) : 0;
+      const chest = .255 * bell((x - .55) / .26) * bell(offset / .32);
+      const hip = .280 * bell((x - .69) / .26) * bell(offset / .38);
+      const knees = .335 * bell((x - .79) / .28) * bell((offset + .045) / .50);
+      const feet = .215 * bell((x - 1.09) / .26) * bell(offset / .34);
+      const valley = double ? .032 * bell(z / .14) * bell((x - .54) / .18) : 0;
       const seam = .009 * Math.cos(28 * z + 4.5 * x) + .007 * Math.sin(22 * x + z * 8);
       const cuff = .022 * bell((x - (head + .045)) / .042);
       const body = Math.max(chest, hip, knees, feet);
