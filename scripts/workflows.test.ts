@@ -57,6 +57,25 @@ for (const file of files) {
       assert.deepEqual(steps.filter(s => s.run === "pnpm typecheck"), [
         { run: "pnpm typecheck", if: "strategy.job-index == 0" },
       ]);
+      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const fastTestIndex = steps.findIndex(s => s.run?.startsWith("pnpm test:fast"));
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < fastTestIndex, "ci.yml must ensure FFmpeg before pnpm test:fast");
+      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      assert.match(ffmpegRun, /command -v ffmpeg/);
+      assert.match(ffmpegRun, /command -v ffprobe/);
+      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+    }
+    if (file === "full.yml") {
+      const job = workflow.jobs.verify;
+      assert.ok(job);
+      const steps = job.steps ?? [];
+      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const verifyIndex = steps.findIndex(s => s.run === "pnpm verify --browser");
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < verifyIndex, "full.yml must ensure FFmpeg before pnpm verify --browser");
+      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      assert.match(ffmpegRun, /command -v ffmpeg/);
+      assert.match(ffmpegRun, /command -v ffprobe/);
+      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
     }
     if (file === "pages.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);

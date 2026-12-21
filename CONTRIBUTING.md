@@ -6,7 +6,9 @@ Use Node.js 22.23.4 or later on 22, or Node.js 24 or 26 and later (root `engines
 `.nvmrc` pins the CI version), and the pnpm version in `packageManager`
 (`corepack enable` installs it). Astro refuses older 22 releases, and the dev tools skip
 Node 23 and 25. Install once at the root; pnpm links the
-workspaces with `pnpm install`.
+workspaces with `pnpm install`. Landing media verification tests
+(`packages/builder/scripts/landing-media-verify.test.ts`) also require `ffmpeg`
+and `ffprobe` on `PATH` (Ubuntu: `sudo apt-get install -y --no-install-recommends ffmpeg`).
 
 ## Choosing checks
 
