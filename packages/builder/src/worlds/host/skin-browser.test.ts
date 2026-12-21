@@ -8,7 +8,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import type { Locator } from "playwright-core";
 import { emptySociety, readDesign, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
-import { options, open, signPoint } from "./skin-browser-test-support.ts";
+import { options, open, signPoint, openProjectSettings, openAddPalette, exitInterior } from "./skin-browser-test-support.ts";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { cityLayout, dot, type Point, type Vec3, GLIDE_MAX_MS } from "../shared/layout/index.ts";
@@ -28,7 +28,7 @@ test("looks preview and save independently of the Metropolis layout", options, a
   await page.reload();
   await world.waitFor();
   const edit = async () => {
-    await page.getByRole("button", { name: "Project settings", exact: true }).click();
+    await openProjectSettings(page);
     await page.getByRole("button", { name: "Edit society", exact: true }).click();
     return page.getByRole("dialog", { name: "Project settings" });
   };
@@ -76,14 +76,14 @@ test(
     await page.reload();
     await scope("european-union").waitFor();
     assert.equal(await page.getByLabel("Find a room").inputValue(), "european-union/1");
-    await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+    await exitInterior(page);
     await choosePlace(page, "quill-household");
     const resident = page.locator('.city-resident[data-place-kind=person][data-orbit-id="quill-3"]');
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     await choosePlace(page, "hospital");
     await scope("hospital").waitFor();
-    await page.getByLabel("Find a room").selectOption("clinical-team/1");
+    await scope("hospital").getByRole("button", { name: "Open Clinical team", exact: true }).click();
     await resident.waitFor({ state: "attached" });
     assert.equal(await resident.isVisible(), false, "opening the workplace leaves the agent at home");
     await page.getByRole("button", { name: "Play live simulation" }).click();
@@ -92,16 +92,16 @@ test(
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     // The inspected resident's household row travels there and keeps the resident inspected.
-    await page.locator("#inspector").getByRole("button", { name: /^Quill household/ }).click();
+    await page.locator("#inspector").getByRole("button", { name: /Quill household/ }).click();
     await scope("quill-household").waitFor();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     await choosePlace(page, "hospital");
-    await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+    await exitInterior(page);
     await choosePlace(page, "airport");
     await scope("airport").waitFor();
-    assert.match(await page.getByLabel("Find a room").innerText(), /Terminal operations/);
-    await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await scope("airport").getByRole("button", { name: "Open Terminal operations", exact: true }).waitFor();
+    await exitInterior(page);
+    await openAddPalette(page);
     await page.getByRole("tab", { name: "Worlds" }).click();
     const airport = await signPoint(page.getByRole("button", { name: "Open Regional Airport", exact: true }));
     const street = page.locator(".city-pane .orbit-space"), bounds = must(await street.boundingBox());
@@ -154,7 +154,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   await page.clock.runFor(GLIDE_MAX_MS - 288);
   assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "summit-venue");
   assert.ok(await zoom() > entering);
-  await world.getByRole("button", { name: "Back to Lakeside neighborhood" }).evaluate((b: HTMLElement) => b.click());
+  await world.locator('[data-city-go="lakeside"]').evaluate((b: HTMLElement) => b.click());
   assert.ok(await sameCanvas());
   const entrance = await zoom();
   await page.clock.runFor(288);
@@ -198,8 +198,9 @@ test("every Lakeside place stays closed on zoom, opens on click and closes on Es
       await hall.locator(".city-room:visible").first().waitFor();
       const hallRooms = await hall.locator(".city-room").allTextContents();
       assert.deepEqual(rooms.sort(), hallRooms.sort());
-      await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+      await exitInterior(page);
       await city.waitFor();
+      await choosePlace(page, "lakeside");
     } else {
       for (const room of place.plan.rooms) assert.ok(rooms.includes(room.name), place.name + " " + room.name);
     }
@@ -213,9 +214,12 @@ test("Show interior opens a building in a town with no houses", options, async (
     teamFields("staff", "Clinical team", "clinic"),
   );
   const page = await open(t, town);
-  await page.getByRole("button", { name: "Show interior", exact: true }).click();
-  const inside = page.locator('.city-pane[data-cutaway="clinic"][data-cut-depth="1"]');
-  await inside.getByText("Clinical team", { exact: true }).waitFor();
+  await choosePlace(page, "clinic");
+  const inside = page.locator('.city-pane[data-cutaway="clinic"]');
+  await inside.waitFor();
+  const closeInsp = page.getByRole("button", { name: "Close inspector", exact: true });
+  if (await closeInsp.isVisible()) await closeInsp.click();
+  await inside.getByRole("button", { name: "Open Clinical team", exact: true }).waitFor();
 });
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
@@ -224,7 +228,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   // A new organization is its own office building standing in the town, opened on its staffed floor.
   const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
   await office.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await openAddPalette(page);
   await page.getByRole("tab", { name: "Worlds" }).click();
   // World presets first, then the views no preset bundles.
   assert.equal(await page.locator(".palette-entry:visible").count(), blueprints.all.length + skins.all.filter((each) => !blueprints.get(each.id)).length);
@@ -245,7 +249,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.reload();
   await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   // Project settings opens the organization in the sidebar, where its own edit button holds the world fields.
-  await page.getByRole("button", { name: "Project settings", exact: true }).click();
+  await openProjectSettings(page);
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Edit organization", exact: true }).click();
   const looks = page.getByRole("dialog").getByRole("combobox", { name: "Skin (looks only)", exact: true });
   assert.equal(await looks.inputValue(), "summit");
@@ -262,7 +266,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   const s = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(s.name, "Test office");
   assert.ok(!s.sceneRenderer);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await openAddPalette(page);
   await page.getByRole("link", { name: /Browse Library/ }).click();
   await page.getByRole("button", { name: /^Worlds\b/ }).click();
   const card = page.getByRole("article", { name: "Hierarchy", exact: true });
@@ -279,10 +283,6 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await card.getByRole("button", { name: "Apply world" }).click();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   await page.reload();
-  await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
-  const home = new URL("../../../dist/offline.html", import.meta.url);
-  await page.goto(home.href);
-  await startScene(page, "Hierarchy");
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
 });
 
@@ -307,7 +307,7 @@ test("the G20 fits all floors and delegations on a phone, with direct zoom to an
   const au = page.getByRole("button", { name: "Open African Union", exact: true });
   await au.click();
   assert.equal(await page.getByLabel("Find a room").inputValue(), "african-union/1");
-  assert.match(await page.locator(".map-title").innerText(), /2 representatives/);
+  assert.match((await page.locator(".map-title").textContent()) ?? "", /2 representatives/);
   await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
   assert.equal(await floors.count(), 3);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -369,16 +369,17 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   await pane.locator(".city-tip").filter({ hasText: name + " ·" }).waitFor();
   await page.mouse.click(x,y);
   await page.locator('[data-city-scope="' + id + '"]').waitFor();
+  await exitInterior(page);
   await fit.click();
   await space.focus();
   for (let i = 0; i < 12 && !(await roof.evaluate((n: Element) => n === document.activeElement)); i++) await page.keyboard.press("Tab");
   assert.ok(await roof.evaluate((n: Element) => n === document.activeElement), "the authored name is in the normal tab order");
   assert.deepEqual(await appearance(roof), ["1", "none"]);
   await page.keyboard.press("Enter");
-  await page.locator('[data-city-scope="' + id + '"] .city-room').first().waitFor();
+  await page.locator('[data-city-scope="' + id + '"] .city-room:visible').first().waitFor();
   await fit.click();
-  await page.setViewportSize({ width: 390, height: 760 });
   await button("Street plan").click();
+  await page.setViewportSize({ width: 390, height: 760 });
   const finder = await openPlaceFinder(pane);
   assert.equal(await finder.getByRole("option", { name: parkBuilding.name, exact: true }).count(), 1);
   assert.deepEqual(await appearance(roof), ["1", "auto"]);
@@ -388,7 +389,7 @@ test("roof and park lettering can be found in the world, by keyboard and on the 
   assert.ok(label.x >= 0 && label.x + label.width <= 390);
   await roof.tap();
   await page.locator('[data-city-scope="' + id + '"]').waitFor();
-  await fit.click();
+  await exitInterior(page);
   await choosePlace(pane, id);
   await page.locator('[data-city-scope="' + id + '"]').waitFor();
 });

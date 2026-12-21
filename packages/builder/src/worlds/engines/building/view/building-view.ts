@@ -56,8 +56,10 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   let cameraRoom = focus, cameraFrom: SceneCamera | null = null, cameraPivot: WorldPoint | null = null;
   const tell = (): void => describe({ pane, space, heading, summary }, s, b, { overview, level, focus });
   tell();
-  const { toolbar, select } = roomFinder(b, focus);
-  (pane.querySelector(".world-hud") || pane).append(toolbar);
+  const { toolbar, select, fitButton } = roomFinder(b, focus);
+  const hud = pane.querySelector(".world-hud");
+  (hud || pane).append(toolbar);
+  (hud?.querySelector(".title-line") || toolbar).append(fitButton);
   const planButton = layerButton(pane, "grid", "Floor plan", u.cityPlan);
   planButton.dataset.buildingPlan = "";
   const flows = walkingLayerButton(pane, u, draw, "Show pedestrian flow", "Pedestrian flow");

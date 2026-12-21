@@ -200,6 +200,7 @@
   }
 }
 
+.shell[data-page="map"] .orbit-pane.building-pane .building-fit-btn { display: none; }
 /* Phones: no minimap; the credit runs under the playback bar. */
 @media (max-width: 600px) {
   .shell[data-page="map"] {
@@ -257,4 +258,7 @@
     white-space: normal; line-height: var(--leading-tight); overflow-wrap: break-word;
   }
   .shell[data-page="map"] .map-dock :is(.map-dock-camera, .view-layers, .map-credit) { display: none; }
+  /* On phones, world-hud stacks above orbit-space (world-hud-docks.css); clear desktop top/left/width so it never covers floors. */
+  .shell[data-page="map"] .orbit-pane.building-pane > .world-hud { inset: auto; width: auto; }
+  .shell[data-page="map"] .orbit-pane.building-pane .building-fit-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0 8px; }
 }
