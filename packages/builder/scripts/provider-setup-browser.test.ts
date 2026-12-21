@@ -12,7 +12,10 @@ import { openWorldRow, waitForNewSimulation } from "./new-simulation-driver.ts";
 test("provider setup keeps the search and first install in place and tests a masked gateway key", { skip: !driver }, async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const cacheDir = await mkdtemp(path.join(root, "node_modules/.provider-vite-"));
-  const server = await createServer({ root, cacheDir, configLoader: "native", logLevel: "error", server: { port: 0 } });
+  const server = await createServer({
+    root, cacheDir, configLoader: "native", logLevel: "error",
+    server: { port: 50000 + Math.floor(Math.random() * 10000), strictPort: false },
+  });
   try {
     await server.listen();
     const browser = await launchChrome();

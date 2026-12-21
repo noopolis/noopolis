@@ -198,7 +198,7 @@ test("scrolling New simulation verifies filters, counts, keyboard, last option, 
   assert.ok(shortRects.inputTop >= shortRects.tbBottom - 2, `short-screen option input behind header: ${JSON.stringify(shortRects)}`);
   await shortPage.close();
 
-  // Small phone (360x640) with touch: zero horizontal overflow, inert closed drawer, scroll to last option, Escape guard.
+  // Small phone (360x640) with touch: zero horizontal overflow, inert closed drawer, full standard titles (wrap ok, no ellipsis clip), scroll to last option.
   const phoneCtx = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce", hasTouch: true, isMobile: true });
   const phone = await phoneCtx.newPage();
   await phone.goto(home);
@@ -207,6 +207,15 @@ test("scrolling New simulation verifies filters, counts, keyboard, last option, 
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no horizontal overflow on 360px phone");
   assert.equal(await phone.locator("#project-sidebar").evaluate((el) => (el as HTMLElement).inert), true, "closed phone drawer is inert");
   await assertCompactCovers(phone);
+  for (const title of ["Amsterdam", "Brewed Awakening, Berlin"]) {
+    const label = worldRowTrigger(phone, title).locator("strong, h2, h3").first();
+    const fit = await label.evaluate((el) => ({
+      text: el.textContent?.trim() ?? "",
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    assert.ok(fit.scrollWidth <= fit.clientWidth + 1, `phone title truncated horizontally: ${JSON.stringify(fit)}`);
+  }
   const phonePanel = await openWorldRow(phone, "Amsterdam", true);
   await openRowOptions(phonePanel, true);
   await phonePanel.getByRole("textbox", { name: "Simulation name" }).fill("Phone Study");

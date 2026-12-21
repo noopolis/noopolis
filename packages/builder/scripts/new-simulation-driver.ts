@@ -41,15 +41,12 @@ export function worldRowTrigger(page: Page, name: string | RegExp): Locator {
 export async function openWorldRow(page: Page, name: string | RegExp, tap = false): Promise<Locator> {
   const trigger = worldRowTrigger(page, name);
   await trigger.waitFor({ state: "visible" });
-  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
-    await press(trigger, tap);
-    await page.waitForFunction(
-      (el) => el?.getAttribute("aria-expanded") === "true",
-      await trigger.elementHandle(),
-    );
-  }
   const panelId = await trigger.getAttribute("aria-controls");
   assert.ok(panelId, `world row trigger for ${String(name)} must declare aria-controls`);
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await press(trigger, tap);
+    await page.locator(`button[aria-controls="${panelId}"][aria-expanded="true"]`).waitFor();
+  }
   const panel = page.locator(`#${panelId}`);
   await panel.waitFor({ state: "visible" });
   return panel;

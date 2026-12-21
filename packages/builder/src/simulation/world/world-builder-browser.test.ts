@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { posix } from "node:path";
+import path, { posix } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
@@ -36,7 +37,9 @@ test("the offline world builder places homes, residents and transit, then reopen
     await page.locator('.v33-systems-panel [data-sys-field="edit-world"]').click();
     await drawer.waitFor();
   };
-  await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
+  const dist = process.env["NOOPOLIS_DIST"];
+  const offlineUrl = (dist ? pathToFileURL(path.resolve(dist, "offline.html")) : new URL("../../../dist/offline.html", import.meta.url)).href;
+  await page.goto(offlineUrl);
   // Scrolling New simulation setup: pick Metropolis, rename via inline Options, then Start directly.
   await page.getByRole("button", { name: "New simulation", exact: true }).first().click();
   await waitForNewSimulation(page);
