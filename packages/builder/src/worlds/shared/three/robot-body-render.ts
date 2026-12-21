@@ -9,7 +9,7 @@ import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-mo
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, withPeriodLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook, WornNow } from "../../core/index.ts";
-import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion, seatSurfaces } from "../layout/index.ts";
+import { blinking, bodyIdle, bone, idleTickSeconds, MODEL_PER_METRE, packIdle, restLegLength, robotBodyMotion, seatSurfaces } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { isPhoneScreen, type PersonCharacterDraw, type PhoneScreen, type Point, type SceneCamera, type SeatSurfaces, type SitMotion } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
@@ -227,10 +227,13 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
     const grip = place?.kind === "stove" ? "cook" as const : place?.act === "freshen" || place?.act === "wash" ? "wash" as const : undefined;
+    // A transit rider's fallback is scaled to its baked sitting bounds. An articulated passenger bends
+    // at its own standing size in carriage metres, independent of the fallback mesh and seat height.
+    const fitted = candidate.rider?.rest?.kind === "transit" && candidate.traffic ? candidate.traffic.scale * look.scale / MODEL_PER_METRE : scale;
     const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
       ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
-      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0, !!body.look) }),
-      legs: standingLegs(look, id, scale, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
+      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, fitted, size, profile, live ? idleAt : 0, !!body.look) }),
+      legs: standingLegs(look, id, fitted, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
       time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }) } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
