@@ -152,4 +152,15 @@ test("check-landing-media requires traffic trace for berlin-alexanderplatz and u
     if (!ok) streetErrors.push(`${src}: ${reason}`);
   });
   assert.ok(streetErrors.some((msg) => msg.includes("tram >= 1.50%")), `Expected locked street shot to reject aerial-scale coverage, got: ${streetErrors.join("; ")}`);
+
+  // A moving street-level camera (not shotType: "intersection") must also enforce full close-up limits, not aerial limits.
+  const movingStreetShot = { ...crossingShot, lockedCamera: false, shotType: "street" as const };
+  const movingStreetErrors: string[] = [];
+  analyzeTrafficTrace(streetFrames, movingStreetShot, 0.8, (ok, src, reason) => {
+    if (!ok) movingStreetErrors.push(`${src}: ${reason}`);
+  });
+  assert.ok(
+    movingStreetErrors.some((msg) => msg.includes("tram >= 1.50%") && msg.includes("road >= 0.80%")),
+    `Expected moving street-level shot to enforce close-up limits, got: ${movingStreetErrors.join("; ")}`,
+  );
 });

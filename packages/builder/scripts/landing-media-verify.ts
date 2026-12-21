@@ -274,15 +274,17 @@ export function analyzeTrafficTrace(
     }
   }
   const trainCoverage = Math.max(0, ...stationTrains.map((train) => visible.get(train.id) ?? 0));
-  const silhouetteTracks = shot.lockedCamera
-    ? moving
-    : [...tracks.values()].filter((track) => worldTravel(track.start.at, track.end.at) >= MIN_SILHOUETTE_WORLD_METERS);
+  // Wider aerial coverage thresholds apply only to an explicit moving intersection shot, never to street-level cameras.
+  const widerIntersection = !shot.lockedCamera && shot.shotType === "intersection";
+  const silhouetteTracks = widerIntersection
+    ? [...tracks.values()].filter((track) => worldTravel(track.start.at, track.end.at) >= MIN_SILHOUETTE_WORLD_METERS)
+    : moving;
   const coverage = (modes: readonly string[]) => Math.max(0,
     ...silhouetteTracks.filter((track) => modes.includes(track.start.mode)).map((track) => visible.get(track.id) ?? 0));
   const tramCoverage = coverage(["tram"]);
   const roadCoverage = coverage(["drive", "van", "taxi", "bus"]);
-  const minTramCoverage = shot.lockedCamera ? MIN_TRAM_COVERAGE : MIN_AERIAL_TRAM_COVERAGE;
-  const minRoadCoverage = shot.lockedCamera ? MIN_ROAD_VEHICLE_COVERAGE : MIN_AERIAL_ROAD_VEHICLE_COVERAGE;
+  const minTramCoverage = widerIntersection ? MIN_AERIAL_TRAM_COVERAGE : MIN_TRAM_COVERAGE;
+  const minRoadCoverage = widerIntersection ? MIN_AERIAL_ROAD_VEHICLE_COVERAGE : MIN_ROAD_VEHICLE_COVERAGE;
   check(
     !shot.expectTrainStation || trainCoverage >= MIN_TRAIN_COVERAGE,
     shot.id,
