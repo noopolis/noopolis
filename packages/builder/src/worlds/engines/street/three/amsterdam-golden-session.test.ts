@@ -1,6 +1,6 @@
 // The Amsterdam golden for its compiled live session.
 // city-golden-test-support.ts says how to take new values.
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { prepareSession } from "../../../../simulation/live/index.ts";
@@ -43,8 +43,16 @@ const GOLDEN: Golden = {
   // Grouped walkers take turns at short crossings. The navigation sidecar now includes their alternating discs.
   // Bulletins reach crowd homes, listed in the settings (c2a616122), and each resident's opening wake is read from
   // their own day and id rather than their order (9123cac0b). Walk node heights stay out of the session's identity.
-  sessionBytes: 2662457,
-  session: "d8baf10a9f5d2ac3",
+  // Surface rail waiting poses at Centraal (3 lines x 2 directions) sit on mapped platforms at y=0.82 clear of tracks
+  // without invalidating baked traffic.json stopHash (+44 B over 3cd04cab6, 9e179d0a3 + 9734fa307 + 3635c9342).
+  sessionBytes: 2662501,
+  session: "7626c51fdbeb184d",
+};
+
+const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
+  "line-ic-direct": [220.2808, 0.82, -258.2857],
+  "line-ic-schiphol": [235.8483, 0.82, -283.2373],
+  "line-sprinter-zaandam": [227.5787, 0.82, -271.1368],
 };
 
 describe("Amsterdam golden: session", () => {
@@ -55,5 +63,21 @@ describe("Amsterdam golden: session", () => {
     const prepared = prepareSession(project);
     check("sessionBytes", prepared.key?.length ?? 0);
     check("session", hash(prepared.key ?? prepared.error));
+
+    const input = prepared.input;
+    expect(input).toBeDefined();
+    for (const [lineId, expectedPose] of Object.entries(CENTRAAL_RAIL_POSES)) {
+      const poses = input?.settings.transitStopPoses?.[lineId];
+      expect(poses?.["centraal-station"], `${lineId} centraal-station`).toEqual(expectedPose);
+      expect(poses?.["centraal-station-r"], `${lineId} centraal-station-r`).toEqual(expectedPose);
+    }
+
+    expect(Object.keys(input?.roadSections ?? {}).length).toBe(2959);
+    expect(input?.settings.trafficSignals?.length).toBe(28);
+    const navRaw = input?.worldFiles?.["./world-data/navigation.json"];
+    expect(typeof navRaw).toBe("string");
+    const nav = JSON.parse(navRaw ?? "{}") as { links?: readonly unknown[]; openings?: readonly unknown[] };
+    expect(nav.links?.length).toBe(18992);
+    expect(nav.openings?.length).toBe(119);
   });
 }, 600_000);
