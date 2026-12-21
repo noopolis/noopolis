@@ -26,6 +26,8 @@ export interface RigTargets {
   // The -Z side (its left) first.
   arms: [LimbTargets, LimbTargets];
   legs: [LimbTargets, LimbTargets];
+  // Measured sofa cushion geometry in look units when seated on a sofa (from pose[0..2]).
+  sofa?: { seat: number; front: number; back: number } | undefined;
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -73,6 +75,8 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>): RigTar
   };
   const side = (i: 0 | 1): [LimbTargets, LimbTargets] => [limb([bone.upperArm[i]!, bone.forearm[i]!, bone.hand[i]!], rest.handEnds[i]), leg(i)];
   const [leftArm, leftLeg] = side(0), [rightArm, rightLeg] = side(1);
+  const sofa = rest.kind === "seated" && pose && pose[0]! > 0 && pose[1]! > 0
+    ? { seat: pose[0]!, front: pose[1]!, back: pose[2]! } : undefined;
   return {
     kind: rest.kind,
     pelvis: at(bone.pelvis),
@@ -81,6 +85,7 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>): RigTar
     headFrame: turnFrame(pose, bone.head, chestRest),
     arms: [leftArm, rightArm],
     legs: [leftLeg, rightLeg],
+    ...(sofa && { sofa }),
   };
 }
 

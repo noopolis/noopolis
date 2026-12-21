@@ -105,7 +105,7 @@ function seatShift(rig: PersonRig, targets: RigTargets, scale: number): Vector3 
   for (const [i, side] of sides.entries()) {
     const leg = targets.legs[i]!, thigh = toCharacter(leg.middle, scale).sub(toCharacter(leg.root, scale));
     const own = rig.rest.get("thigh." + side)!.distanceTo(rig.rest.get("shin." + side)!), length = Math.max(thigh.length(), 1e-6);
-    shift.addScaledVector(thigh.setY(0), (1 - own / length) / 2);
+    if (own < length) shift.addScaledVector(thigh.setY(0), (1 - own / length) / 2);
   }
   return shift;
 }
@@ -136,26 +136,41 @@ export function poseRig(rig: PersonRig, targets: RigTargets, scale: number): Rig
   // How far the hips sink: what a standing leg lacks to put its sole on the look's. Posed once as the look stands, then
   // again lowered by that, which is nothing wherever the legs reach.
   let sink = 0;
-  const pose = (drop: number): void => {
-    rig.bones.get("root")?.position.copy(hips).setY(hips.y - drop);
+  const pose = (drop: number, advance = 0): void => {
+    rig.bones.get("root")?.position.set(hips.x, hips.y - drop, hips.z + advance);
     const torsoTurns = [pelvis, pelvis, pelvis.clone().slerp(chest, .5), chest, chest.clone().slerp(head, .5), head];
     torso.forEach((name, i) => set(name, torsoTurns[i]!));
     for (const side of sides) for (const name of ["clavicle." + side, "chest." + side]) set(name, chest);
     sides.forEach((side, i) => {
       const arm = targets.arms[i]!, leg = targets.legs[i]!;
       limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], arm, "relative", rig.handAhead[i]!);
-      limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], leg, "absolute", footAhead, rig.soles[i]);
+      limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], leg, "absolute", footAhead, rig.soles[i], advance);
     });
   };
   pose(0);
   if (sink > 0) pose(sink);
+  // Seated on a sofa: if the character's fixed limb lengths still place a knee or hanging shin behind the measured
+  // cushion front edge, slide the sitter forward on the cushion until the calf clears the edge (never off the seat).
+  if (targets.sofa) {
+    const front = targets.sofa.front * scale, seat = targets.sofa.seat * scale, clearance = .055 * scale;
+    let need = 0;
+    for (const side of sides) {
+      const knee = places.get("shin." + side), foot = places.get("foot." + side);
+      if (!knee || !foot || foot.y >= seat - .05 * scale) continue;
+      need = Math.max(need, front + clearance - knee.z, front + clearance - foot.z);
+    }
+    const maxAdvance = Math.max(0, front - .04 * scale - hips.z);
+    const advance = Math.min(need, maxAdvance);
+    if (advance > 1e-4) pose(sink, advance);
+  }
   // Shoulder to elbow to wrist (or hip to knee to ankle): the limb's own lengths reaching the look's target. An arm
   // keeps the look's reach relative to its shoulder (the arms differ in length); a leg its absolute place (the floor).
-  function limb([upper, lower, end]: [string, string, string], target: LimbTargets, reach: "relative" | "absolute", endAhead: Vector3, sole?: readonly Vector3[]): void {
+  function limb([upper, lower, end]: [string, string, string], target: LimbTargets, reach: "relative" | "absolute", endAhead: Vector3, sole?: readonly Vector3[], advance = 0): void {
     const parent = turns.get(parents[upper]!)!;
     const root = places.get(parents[upper]!)!.clone().add(restOf(upper).clone().sub(restOf(parents[upper]!)).applyQuaternion(parent));
     const l1 = restOf(upper).distanceTo(restOf(lower)), l2 = restOf(lower).distanceTo(restOf(end));
     const lookRoot = toCharacter(target.root, scale), lookEnd = toCharacter(target.end, scale), lookMiddle = toCharacter(target.middle, scale);
+    if (advance > 0 && reach === "absolute") lookEnd.z += advance;
     const lookLength = lookMiddle.distanceTo(lookRoot) + lookEnd.distanceTo(lookMiddle);
     const goal = reach === "absolute" ? lookEnd : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
     const pole = lookMiddle.clone().sub(lookRoot);

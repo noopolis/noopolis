@@ -43,8 +43,12 @@ const pick = <K extends string>(weights: readonly (readonly [K, number])[], u: n
   return weights[weights.length - 1]![0];
 };
 
-const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [["settled", 5], ["back", 3], ["slouch", 1], ["listen", 4],
-  ["phone", 1.5], ...(place.armrest ? [["armrest", 2] as const] : [])];
+const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [
+  ["settled", 5], ["back", 3], ["slouch", 1], ["listen", 4], ["phone", 1.5],
+  ...(place.armrest ? [["armrest", 2] as const] : []),
+  ...(!place.mate && place.armrest && (place.arm ?? 0) >= .3 ? [["tuck", 1.5] as const] : []),
+  ...(!place.mate && place.armrest && (place.arm ?? 0) >= .42 ? [["lie", 1] as const] : []),
+];
 const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2]];
 const tableWeights: readonly (readonly [ChairKey, number])[] = [...chairWeights, ["elbows", 2]];
 
