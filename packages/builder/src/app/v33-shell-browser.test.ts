@@ -260,12 +260,14 @@ describe.skipIf(!driver)("V33 World frame", () => {
         await menu.getByText(label, { exact: true }).waitFor();
       await page.keyboard.press("Escape");
 
-      // An open interior keeps compact controls (chat, floor stepper, close) and hides obsolete overview clutter;
-      // Edit world and Live trends remain reachable through Build and Measure.
-      assert.equal(await page.locator(".world-hud .world-kpis-block").isVisible(), false, "no automatic overview KPIs inside interior");
-      await page.locator(".world-hud-chat-btn").waitFor({ state: "visible" });
-      await page.locator(".floor-stepper").waitFor({ state: "visible" });
-      await page.locator("button[data-close-interior]").waitFor({ state: "visible" });
+      // Normal interior open shows no dock below Find | Build | Measure; floor selection lives on the building,
+      // interior exit in top-bar navigation, Chat in the Place inspector, and Edit world stays reachable through Build.
+      assert.equal(await page.locator(".world-hud").isVisible(), false, "no world-hud dock on normal interior open");
+      await page.locator(".floor-landing").first().waitFor({ state: "visible" });
+      await page.locator(".v33-interior-exit").waitFor({ state: "visible" });
+      await page.locator(".v33-interior-place").click();
+      await page.locator('#inspector [data-v33-place-nav="chat"]').waitFor({ state: "visible" });
+      await page.locator("#inspector").getByRole("button", { name: /Close/i }).first().click();
       await page.locator('[data-v33-tool="build"]').click();
       await page.locator('.v33-tool-dock-build [data-build-category="systems"]').click();
       await page.locator('[data-sys-card="transit"]').click();

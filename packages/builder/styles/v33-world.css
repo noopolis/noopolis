@@ -98,6 +98,23 @@
 .v33-topbar .topbar-slash { height: 16px; margin-inline: var(--space-2); background: var(--v33-line); }
 .v33-topbar .v33-project-trigger { max-width: 260px; color: var(--w33-ink); font-size: var(--text-md); font-weight: var(--weight-strong); }
 .v33-topbar .v33-project-trigger .icon { width: 14px; height: 18px; stroke-width: 1.5; color: var(--w33-muted); }
+.v33-topbar .v33-interior-place,
+.v33-topbar .v33-interior-exit {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  height: var(--w33-hit); min-height: var(--w33-hit); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--w33-ink);
+  font: var(--weight-semi) var(--text-label) / 1.2 var(--sans); white-space: nowrap; cursor: pointer;
+}
+.v33-topbar .v33-interior-place { max-width: 170px; overflow: hidden; }
+.v33-topbar .v33-interior-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v33-topbar .v33-interior-exit { color: var(--w33-muted); border: 1px solid var(--v33-line); background: var(--soft); margin-left: var(--space-1); }
+.v33-topbar .v33-interior-exit .icon { width: 14px; height: 14px; flex: none; }
+.v33-topbar :is(.v33-interior-place, .v33-interior-exit):hover { color: var(--w33-ink); background: var(--v33-selected); }
+.v33-topbar :is(.v33-interior-place, .v33-interior-exit):focus-visible { outline: 2px solid var(--v33-accent); outline-offset: 2px; }
+@media (min-width: 951px) {
+  .v33-topbar .v33-crumbs { max-width: calc(50% - 176px); }
+  .v33-topbar .v33-crumbs:has(.v33-interior-exit) .v33-project-trigger { max-width: 190px; }
+}
 .v33-topbar .header-picker {
   position: absolute;
   left: 50%;
@@ -224,12 +241,12 @@
 /* Add lives in Build (and the N key); V33 shows no separate Add button over the world. */
 .shell[data-page="map"] .editor-deck [data-pane="world"] .add-wrap { display: none; }
 
-/* World overview: hidden at rest. Live trends from Measure, an open place or district (its trail leads back) and an
-   open interior bring it in under the toolbar. A building world keeps it: its floors and room finder live there. */
+/* World overview: hidden at rest and on normal interior opening (desktop, tablet and phone). Only intentional Measure
+   Live trends, Build Edit world, the follow pill, or a building-world room finder bring .world-hud in. */
 .shell[data-page="map"] .orbit-pane > .world-hud { display: none; }
 .shell[data-page="map"] .orbit-pane.building-pane > .world-hud,
-.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])),
-  :has(.street-interior-close:not([hidden])), [data-world-mode="edit"], :has(> .street-follow:not([hidden]))) {
+.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]),
+  [data-world-mode="edit"], :has(> .street-follow[data-active="true"]:not([hidden]))) {
   display: flex;
   top: calc(var(--w33-edge) + var(--w33-hit) + 18px);
   left: var(--w33-edge);
@@ -246,68 +263,9 @@
 @media (min-width: 601px) and (max-width: 1000px) {
   .shell[data-page="map"]:has(.v33-building-bar[data-building-open="systems"]) .orbit-pane > .world-hud { top: calc(var(--w33-bar-bottom, 0px) + var(--space-3)); }
 }
-/* Following or choosing someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
-.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow:not([hidden])):not(
-  :has(.world-kpis-expand[aria-expanded="true"]), :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden])),
-  [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
-
-/* Normal interior or place view (not Trends, not Edit world, not a building world): keep compact navigation, Chat,
-   floor stepper, close/place controls and any follow pill; hide the obsolete world overview clutter. */
-.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) {
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-}
-.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) :is(
-  .world-card > p,
-  .world-kpis-block,
-  .world-hud-settings-btn,
-  .v33-hud-expand
-),
-.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-  :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) > :is(
-  .world-hud-actions,
-  .city-toolbar
-) {
-  display: none;
-}
-/* Desktop and tablet: breadcrumb already names the open place, so drop the duplicate title and keep footer controls on one row. */
-@media (min-width: 621px) {
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .orbit-path:not([hidden])):not(
-    :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]
-  ) .world-card .canvas-heading {
-    display: none;
-  }
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .orbit-path:not([hidden])):not(
-    :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]
-  ) .world-card:not(:has(.world-hud-chat-btn:not([hidden]))) {
-    display: none;
-  }
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .world-card {
-    padding: 0; border: 0; background: transparent;
-  }
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .world-hud-footer {
-    flex-flow: row wrap; align-items: center; padding-top: 0; border-top: 0; gap: var(--space-2);
-  }
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .floor-stepper {
-    flex: 1 1 auto; min-width: 140px;
-  }
-  .shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:is(
-    :has(> .orbit-path:not([hidden])), :has(.street-interior-close:not([hidden]))
-  ):not(:has(.world-kpis-expand[aria-expanded="true"])):not([data-world-mode="edit"]) .street-interior-close {
-    flex: none; width: auto;
-  }
-}
+/* Actively following someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow[data-active="true"]:not([hidden])):not(
+  :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
 
 /* Minimap: 182px wide at the bottom left, the map credit across its top. The camera row, the layers and the full
    credit open above it on hover or focus; a world without a minimap keeps them as the card itself. */
@@ -426,6 +384,11 @@
   .v33-topbar :is(.v33-back, .v33-project-trigger, .header-actions .button) { gap: var(--space-1); }
   .v33-topbar .topbar-slash { display: none; }
   .v33-topbar .v33-project-trigger { max-width: 132px; }
+  .v33-topbar .v33-crumbs:has(.v33-interior-place, .v33-interior-exit) .v33-back span { display: none; }
+  .v33-topbar .v33-crumbs:has(.v33-interior-place, .v33-interior-exit) .v33-project-trigger { max-width: 96px; }
+  .v33-topbar .v33-interior-place { max-width: 92px; padding: 0 var(--space-1); }
+  .v33-topbar .v33-interior-exit { min-width: 34px; padding: 0 var(--space-2); margin-left: 2px; }
+  .v33-topbar .v33-interior-exit span { display: none; }
   .v33-topbar .header-actions .v33-settings-btn { margin-right: calc(-1 * var(--space-2)); }
   .v33-topbar .header-picker {
     top: var(--w33-hit); left: auto; right: var(--space-2); transform: none; width: calc(51% - var(--space-3)); box-sizing: border-box;

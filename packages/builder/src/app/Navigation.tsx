@@ -5,7 +5,7 @@ import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { isSummitReplay } from "../simulation/summit/index.ts";
 import { type IconName } from "@noopolis/ui";
 import { Action, Icon } from "@noopolis/ui/react";
-import { AppLink, pageUrl, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
+import { AppLink, closeOpenInterior, pageUrl, useOpenInteriorState, type BuilderPage, type ViewState } from "../workbench/shared/index.ts";
 import { ExportMenu } from "./ExportMenu.tsx";
 import { TopBarProjectMenu } from "./TopBarProjectMenu.tsx";
 import { WORKSPACE_VIEWS } from "./view-labels.ts";
@@ -103,6 +103,8 @@ export interface TopBarProps {
 
 export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Element {
   const editing = project && (ui.page === "map" || ui.page === "agents") ? project : null;
+  const interior = useOpenInteriorState();
+  const openPlace = editing && ui.page === "map" && interior.id ? editing.teams.find((team) => team.id === interior.id) : null;
   // The V33 frame: the project pages lead back to My projects instead of showing the brand.
   return (
     <header className={"topbar" + (editing ? " v33-topbar" : "")}>
@@ -113,6 +115,34 @@ export function TopBar({ project, ui, children }: TopBarProps): React.JSX.Elemen
           </AppLink>
           <span className="topbar-slash" aria-hidden="true" />
           <TopBarProjectMenu project={editing} ui={ui} />
+          {ui.page === "map" && interior.id && (openPlace || interior.closable) && (
+            <>
+              <span className="topbar-slash v33-interior-slash" aria-hidden="true" />
+              {openPlace && (
+                <button
+                  type="button"
+                  className="v33-interior-place"
+                  data-action="select"
+                  data-id={openPlace.id}
+                  title={"Inspect " + openPlace.name}
+                >
+                  <span>{openPlace.name}</span>
+                </button>
+              )}
+              {interior.closable && (
+                <button
+                  type="button"
+                  className="v33-interior-exit"
+                  aria-label="Close interior"
+                  title="Close interior (Escape)"
+                  onClick={closeOpenInterior}
+                >
+                  <Icon name="x" />
+                  <span>Exit</span>
+                </button>
+              )}
+            </>
+          )}
         </nav>
       ) : (
         <AppLink className="brand" href={pageUrl("home")} aria-label="Noopolis home">

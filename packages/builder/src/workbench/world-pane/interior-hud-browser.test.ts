@@ -1,6 +1,7 @@
-// Verifies that normal interior opening shows only compact interior controls (trail/title, Chat, floor stepper, close)
-// without the obsolete world overview clutter (duplicate title, KPIs/stats, credits, trends, Live/Edit switch, toolbar),
-// while preserving pointer/touch floor change and close, plus intentional access to Trends (Measure) and Edit world (Build).
+// Verifies complete removal of the dock below Find | Build | Measure on normal interior open on desktop and phone:
+// .world-hud stays hidden, Chat lives in the Place inspector (reachable via top-bar place button even if inspector is
+// closed), floor selection lives in the building's stair controls (.floor-landing), interior exit lives in top-bar
+// navigation (.v33-interior-exit), and intentional tools (Measure > Live trends, Build > Edit world) stay intact.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
@@ -25,115 +26,116 @@ async function openProject(
     ...emptyWorkspace(), active: society.id, societies: [society],
   });
   await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 60_000 });
-  await page.locator("button[data-close-interior]").waitFor({ state: "visible", timeout: 20_000 });
+  await page.locator('.orbit-pane[data-cutaway]:not([data-cutaway=""])').waitFor({ timeout: 20_000 });
   return page;
 }
 
-async function assertCompactInterior(page: import("playwright-core").Page, phone: boolean, closable = true): Promise<void> {
-  for (const hidden of [".world-kpis-block", ".world-hud-actions", ".city-toolbar", ".world-hud-settings-btn", ".world-card > p", ".v33-hud-expand"]) {
-    assert.equal(await page.locator(".world-hud " + hidden).first().isVisible().catch(() => false), false, hidden + " must stay hidden on normal interior");
-  }
-  if (!phone) {
-    assert.equal(await page.locator(".world-hud > .orbit-path").isVisible(), true, "breadcrumb stays visible on desktop");
-    assert.equal(await page.locator(".world-hud .world-card .canvas-heading").isVisible(), false, "no duplicate title beside breadcrumb");
-  } else {
-    assert.equal(await page.locator(".world-hud .world-card .canvas-heading").isVisible(), true, "single title stays visible on phone");
-  }
-  const hudBox = (await page.locator(".world-hud").boundingBox())!;
-  assert.ok(hudBox.height < 200, "compact interior HUD stays under 200 px tall (got " + Math.round(hudBox.height) + ")");
-  assert.equal(await page.locator(".world-hud-chat-btn").isVisible(), true, "Chat stays reachable");
-  if (closable) {
-    assert.equal(await page.locator(".floor-stepper").isVisible(), true, "floor stepper stays visible");
-    assert.equal(await page.locator("button[data-close-interior]").isVisible(), true, "close interior stays visible");
-  }
-}
-
-test("Almagro interior hides obsolete overview on desktop and phone, keeps floor/close/Chat and intentional Measure/Build access", opts, async (t) => {
+test("Almagro normal interior open shows no dock below Find Build Measure on desktop and phone, relocates floor, chat and exit", opts, async (t) => {
   const site = await serveDist();
   const browser = await launchChrome();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
 
-  // Desktop: pointer floor change, Chat, intentional Measure > Live trends & Build > Edit world, and close interior.
+  // Desktop
   const desktop = await openProject(browser, site.origin, "society/scene-covid-couple", { width: 1440, height: 900 }, false);
   try {
-    await assertCompactInterior(desktop, false);
-    const stepper = desktop.locator(".floor-stepper");
-    const floorSelect = stepper.getByRole("combobox", { name: "Building floor" });
-    const beforeFloor = await floorSelect.inputValue();
-    await stepper.getByRole("button", { name: "Go down one floor" }).click();
-    await desktop.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-stepper select")?.value !== prev, beforeFloor);
-    const downFloor = await floorSelect.inputValue();
-    assert.equal(Number(downFloor), Number(beforeFloor) - 1, "down button steps one floor lower");
-    await stepper.getByRole("button", { name: "Go up one floor" }).click();
-    await desktop.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-stepper select")?.value === prev, beforeFloor);
+    assert.equal(await desktop.locator(".world-hud").isVisible(), false, "no card or dock below Find Build Measure on desktop");
 
-    // Intentional Measure > Live trends brings KPIs/trends back, then hides again.
+    // Floor selection on building controls (.floor-landing).
+    const landing = desktop.locator(".floor-landing").first();
+    await landing.waitFor({ state: "visible" });
+    const floorSelect = landing.getByRole("combobox", { name: "Building floor" });
+    const beforeFloor = await floorSelect.inputValue();
+    await landing.getByRole("button", { name: "Take stairs down" }).click();
+    await desktop.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-landing select")?.value !== prev, beforeFloor);
+    assert.equal(Number(await floorSelect.inputValue()), Number(beforeFloor) - 1, "building stairs down changes floor");
+    await floorSelect.selectOption(beforeFloor);
+    await desktop.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-landing select")?.value === prev, beforeFloor);
+
+    // Chat relocated to Place inspector, reachable from top-bar place button even when inspector is closed.
+    await desktop.locator(".v33-interior-place").click();
+    await desktop.locator('#inspector [data-v33-place-nav="chat"]').waitFor({ state: "visible" });
+    await desktop.locator('#inspector [data-v33-place-nav="chat"]').click();
+    await desktop.locator(".chat-window").waitFor({ state: "visible" });
+    await desktop.locator(".chat-window").getByRole("button", { name: /Close/i }).first().click();
+    await desktop.locator(".chat-window").waitFor({ state: "hidden" });
+
+    // Intentional tool: Measure > Live trends still works inside an interior and returns to a clean view.
     await desktop.locator('[data-v33-tool="measure"]').click();
     await desktop.locator(".v33-tool-dock-measure").getByRole("button", { name: "Live trends" }).click();
     await desktop.locator(".world-kpis-block").waitFor({ state: "visible" });
     await desktop.locator('[data-v33-tool="measure"]').click();
     await desktop.locator(".v33-tool-dock-measure").getByRole("button", { name: "Hide live trends" }).click();
-    await desktop.locator(".world-kpis-block").waitFor({ state: "hidden" });
+    await desktop.locator(".world-hud").waitFor({ state: "hidden" });
 
-    // Intentional Build > Systems > Public transport opens Edit world and place grid, then Live returns to compact interior.
+    // Interior exit in top-bar navigation works even with inspector closed.
+    await desktop.locator(".v33-interior-exit").click();
+    await desktop.locator('.orbit-pane[data-cutaway=""]').waitFor();
+    assert.equal(await desktop.locator(".v33-interior-exit").count(), 0);
+
+    // Follow stays reachable via Find > person > Follow, and returns to clean world on stop.
+    await desktop.locator('[data-v33-tool="find"]').click();
+    const findDock = desktop.locator(".v33-tool-dock-find");
+    await findDock.waitFor({ state: "visible" });
+    await findDock.getByLabel("Search people or places").fill("Julián");
+    await findDock.getByRole("button", { name: /^Julián/i }).first().click();
+    await desktop.locator('#inspector[data-v33-sheet="person"]').waitFor({ state: "visible" });
+    const followBtn = desktop.locator("#inspector .v33-sheet-head .inspect-follow-btn").first();
+    if (await followBtn.getAttribute("aria-pressed") !== "true") await followBtn.click();
+    await desktop.locator(".street-follow").waitFor({ state: "visible" });
+    await desktop.locator(".street-follow-stop").click();
+    await desktop.locator(".world-hud").waitFor({ state: "hidden" });
+    await desktop.locator("#inspector").getByRole("button", { name: /Close/i }).first().click();
+
+    // Intentional tool: Build > Edit world still works and returns to clean world.
     await desktop.locator('[data-v33-tool="build"]').click();
     await desktop.locator('.v33-tool-dock-build [data-build-category="systems"]').click();
     await desktop.locator('[data-sys-card="transit"]').click();
     await desktop.locator(".world-hud-place-grid").waitFor({ state: "visible" });
     await desktop.locator('[data-action="world-mode"][data-id="live"]').click();
-    await desktop.locator(".world-hud-place-grid").waitFor({ state: "hidden" });
-
-    // Close interior exits cleanly.
-    await desktop.locator("button[data-close-interior]").click();
-    await desktop.locator("button[data-close-interior]").waitFor({ state: "hidden" });
+    await desktop.locator(".world-hud").waitFor({ state: "hidden" });
   } finally {
     await desktop.context().close();
   }
 
-  // Phone: touch tap floor change and close interior.
+  // Phone (390x844 touch): no dock below toolbar, no horizontal overflow, touch floor change and exit work.
   const phone = await openProject(browser, site.origin, "society/scene-covid-couple", { width: 390, height: 844 }, true);
   try {
-    await assertCompactInterior(phone, true);
-    const stepper = phone.locator(".floor-stepper");
-    const floorSelect = stepper.getByRole("combobox", { name: "Building floor" });
+    assert.equal(await phone.locator(".world-hud").isVisible(), false, "no card or dock below Find Build Measure on phone");
+    assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no horizontal overflow on phone");
+    const landing = phone.locator(".floor-landing").first();
+    await landing.waitFor({ state: "visible" });
+    const floorSelect = landing.getByRole("combobox", { name: "Building floor" });
     const beforeFloor = await floorSelect.inputValue();
-    await stepper.getByRole("button", { name: "Go down one floor" }).tap();
-    await phone.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-stepper select")?.value !== prev, beforeFloor);
-    assert.equal(Number(await floorSelect.inputValue()), Number(beforeFloor) - 1, "touch down button steps one floor lower");
-    await phone.locator("button[data-close-interior]").tap();
-    await phone.locator("button[data-close-interior]").waitFor({ state: "hidden" });
+    await landing.getByRole("button", { name: "Take stairs down" }).tap();
+    await phone.waitForFunction((prev) => document.querySelector<HTMLSelectElement>(".floor-landing select")?.value !== prev, beforeFloor);
+    assert.equal(Number(await floorSelect.inputValue()), Number(beforeFloor) - 1, "phone touch stairs down changes floor");
+    await phone.locator(".v33-interior-exit").tap();
+    await phone.locator('.orbit-pane[data-cutaway=""]').waitFor();
   } finally {
     await phone.context().close();
   }
 });
 
-test("other interiors (Clank & Slop newsroom and Brewed Awakening, Berlin) also hide obsolete overview", opts, async (t) => {
+test("other interiors (Clank & Slop newsroom and Brewed Awakening, Berlin) also show no dock below toolbar", opts, async (t) => {
   const site = await serveDist();
   const browser = await launchChrome();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
 
-  // Second closable interior: Clank & Slop newsroom, Berlin.
   const newsroom = await openProject(browser, site.origin, "society/scene-clank-and-slop", { width: 1440, height: 900 }, false);
   try {
-    await assertCompactInterior(newsroom, false, true);
-    await newsroom.locator("button[data-close-interior]").click();
-    await newsroom.locator("button[data-close-interior]").waitFor({ state: "hidden" });
+    assert.equal(await newsroom.locator(".world-hud").isVisible(), false, "no world-hud dock in Clank & Slop");
+    await newsroom.locator(".v33-interior-exit").click();
+    await newsroom.locator('.orbit-pane[data-cutaway=""]').waitFor();
   } finally {
     await newsroom.context().close();
   }
 
-  // Fixed-floor interior: Brewed Awakening, Berlin (orbit-path + Chat without close button).
-  const society = validateSociety(registryDocument("society/scene-brewed-awakening"));
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
-  const cafe = await ctx.newPage();
+  const cafe = await openProject(browser, site.origin, "society/scene-brewed-awakening", { width: 1440, height: 900 }, false);
   try {
-    await openWithWorkspace(cafe, site.origin + "canvas/?project=" + society.id + "#world", {
-      ...emptyWorkspace(), active: society.id, societies: [society],
-    });
-    await cafe.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 60_000 });
-    await cafe.locator(".world-hud > .orbit-path").waitFor({ state: "visible", timeout: 20_000 });
-    await assertCompactInterior(cafe, false, false);
+    assert.equal(await cafe.locator(".world-hud").isVisible(), false, "no world-hud dock in Brewed Awakening");
+    assert.equal(await cafe.locator(".v33-interior-place").isVisible(), true, "top-bar place button reachable on fixed interior");
+    assert.equal(await cafe.locator(".v33-interior-exit").count(), 0, "fixed interior shows no exit button");
   } finally {
-    await ctx.close();
+    await cafe.context().close();
   }
 });

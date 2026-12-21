@@ -112,7 +112,7 @@ export { familyWriter, type FamilyWriter } from "./family-writer.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
 export { wornAtTick } from "./live-worn.ts";
 export { editLiveHolding, readLiveHolding, readLiveTill, type LiveHolding } from "./live-holding.ts";
-export { closeOpenInterior, useOpenInterior } from "./open-interior.ts";
+export { closeOpenInterior, useOpenInterior, useOpenInteriorState, type OpenInteriorState } from "./open-interior.ts";
 export { useTechnicalDetails } from "./technical-details.ts";
 export { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "./agent-lines.ts";
 export { insideTrail, moveInside, type InsideView } from "./inside-view.ts";

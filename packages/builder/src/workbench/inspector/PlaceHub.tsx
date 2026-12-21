@@ -6,7 +6,7 @@
 import * as React from "react";
 import { children, isHousehold, isPerson, placeWindows, type Society, type Team } from "@noopolis/model";
 import { Action, Icon, PanelBody } from "@noopolis/ui/react";
-import { closeOpenInterior, timeText, useOpenInterior } from "../shared/index.ts";
+import { closeOpenInterior, hasChat, timeText, useOpenInterior } from "../shared/index.ts";
 import { groupKindTitle } from "./place-kind.ts";
 import { PlaceVisitsView } from "./PlaceVisits.tsx";
 import { PlaceBranch } from "./PlaceBranch.tsx";
@@ -56,6 +56,7 @@ export function PlaceHub({ s, team, view, onView, showInterior, openSections }: 
   const kind = groupKindTitle(team), home = isHousehold(team);
   const people = children(s, team.id).filter(isPerson).length;
   const canInterior = showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park";
+  const chatAvailable = hasChat(s, team);
   return (
     <PanelBody label={team.name}>
       <div className="v33-place-photo" data-place-art={home ? "home" : "lobby"}>
@@ -64,6 +65,13 @@ export function PlaceHub({ s, team, view, onView, showInterior, openSections }: 
           ? <button type="button" className="v33-place-inside" onClick={closeOpenInterior}><Icon name="x" /><span>Close interior</span></button>
           : <Action action="visit-place" label="Show inside" icon="open" className="v33-place-inside" id={team.id} canvas />)}
       </div>
+      {chatAvailable && (
+        <button type="button" className="v33-row" data-action="chat" data-id={team.id} data-v33-place-nav="chat">
+          <i><Icon name="chat" /></i>
+          <span><b>{home ? "Building chat" : "Place chat"}</b><small>Read and send messages here</small></span>
+          <Icon name="right" />
+        </button>
+      )}
       <Row nav="settings" icon="settings" title={kind + " settings"} hint="Details, opening hours & staff" onClick={() => openSections()} />
       {home
         ? <Row nav="people" icon="people" title="Residents" hint={people + " " + (people === 1 ? "person" : "people") + " · See who is here"} onClick={() => openSections("members")} />

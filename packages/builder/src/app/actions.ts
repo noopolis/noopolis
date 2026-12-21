@@ -145,10 +145,10 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         break;
       }
       // A place's chat window: the Chat control opens it for its group, again closes it. It shares the world's right side
-      // with the Live Run drawer, so one closes the other.
+      // with the Live Run drawer and inspector sheet, so opening chat closes them.
       case "chat": {
         ui.chatOpen = id && ui.chatOpen !== id ? id : null;
-        if (ui.chatOpen) ui.liveRunOpen = false;
+        if (ui.chatOpen) Object.assign(ui, { liveRunOpen: false, inspectorOpen: false, mobileInspector: false });
         render(true);
         break;
       }
