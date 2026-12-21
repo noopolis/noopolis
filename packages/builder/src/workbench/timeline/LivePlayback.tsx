@@ -139,7 +139,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
     const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
-    const drawn = { ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current };
+    const drawn = {
+      ...base, ...preview, ...(worn && { worn }),
+      rainTime: frame.rainTime ?? rt * timing.rainSecPerTick,
+      cloudSecPerTick: frame.cloudSecPerTick ?? timing.cloudSecPerTick,
+      tickSeconds: timing.tickSeconds,
+      playbackSecondsPerTick: stepMs / 1000,
+      skyEpoch: skyEpoch.current,
+    };
     publishViewFrame(project.id, drawn, animate);
     handle.current?.setLiveFrame(drawn, animate);
   }
@@ -312,7 +319,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
   useDebugSeek(worker, busy, !stepping && !compiling && !handover.busy, setRunning, commandRef, playback, output);
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
-  useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
+  useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show, timing.cloudSecPerTick);
   function command(type: "step" | "loop" | "restart"): void {
     if (!worker.current || (busy.current && type !== "restart")) return;
     // A reset outranks a running jump or step: the worker drops the jump, and no queued or carried one runs after it.

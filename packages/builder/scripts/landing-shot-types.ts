@@ -24,6 +24,49 @@ export type LandingShotType = (typeof LANDING_SHOT_TYPES)[number];
 export const LANDING_SHOT_LABELS = ["Aerial", "Fly-over", "Street pass"] as const;
 export type LandingShotLabel = (typeof LANDING_SHOT_LABELS)[number];
 
+export const LANDING_WEATHER_STATES = [
+  "sun",
+  "cloud",
+  "wind",
+  "rain",
+  "haze",
+  "overcast",
+  "drizzle",
+  "fog",
+  "lowcloud",
+] as const;
+export type LandingWeatherState = (typeof LANDING_WEATHER_STATES)[number];
+
+// Independent daylight progression for a capture shot (all real lighting, sun elevation, dusk and night lamps).
+export interface LandingDaylightClock {
+  // Optional start clock time ("HH:MM"), defaulting to shot.targetTime.
+  readonly startTime?: string;
+  // Target end clock time ("HH:MM"); crossing midnight wraps forward (e.g. 23:15 -> 00:45 = 90 min).
+  readonly endTime?: string;
+  // Alternative to endTime: explicit daylight sweep in simulated minutes across the clip (0..1440).
+  readonly sweepMinutes?: number;
+  // Alternative to endTime/sweepMinutes: daylight rate in simulated minutes per real video second.
+  readonly minutesPerSec?: number;
+}
+
+// Independent weather progression for a capture shot (real cloud deck, rain, wet pavement, fog and wind drift).
+export interface LandingWeatherClock {
+  // Weather animation speed multiplier relative to real time (1 = normal, >1 = accelerated drift and evolution).
+  readonly speed?: number;
+  // Deterministic ordered weather waypoints across the clip (e.g. ["sun", "cloud", "rain", "cloud"]).
+  readonly states?: readonly LandingWeatherState[];
+  // Optional wind direction turn in degrees across the clip (default 0).
+  readonly windTurnDeg?: number;
+}
+
+// Optional independent rate controls so simulation, daylight and weather can run at different speeds.
+export interface LandingShotClocks {
+  // Independent simulation and traffic speed (simulated seconds per real second). Overrides shot.speed when set.
+  readonly simulationSpeed?: number;
+  readonly daylight?: LandingDaylightClock;
+  readonly weather?: LandingWeatherClock;
+}
+
 // Default outgoing dissolve duration (1.6 s) and playback tail buffers so a clip never freezes before its fade ends.
 export const DEFAULT_DISSOLVE_MS = 1_600;
 export const DEFAULT_PLAYBACK_TAIL_MS = 400;
@@ -45,6 +88,8 @@ export interface LandingShot {
   readonly speed: number;
   // Minutes of sun/lighting change across the clip while simulation stays near real time.
   readonly lightingSweepMinutes: number;
+  // Optional independent simulation, daylight and weather rate overrides.
+  readonly clocks?: LandingShotClocks;
   // When true the camera pose does not move along the path (close-up clips).
   readonly lockedCamera?: boolean;
   readonly captureFov?: number;

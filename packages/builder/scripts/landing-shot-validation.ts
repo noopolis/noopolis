@@ -1,12 +1,14 @@
 // Pure validation, timing resolution, selection and formatting for the shared landing shot list.
 // Kept free of Node and DOM APIs so both website builds and capture scripts can import it safely.
 import { cameraPath, cameraPathDistance, type CameraKeyframe } from "./landing-camera-path.ts";
+import { formatClockMinute, resolveLandingClocks } from "./landing-shot-clocks.ts";
 import {
   DEFAULT_PLAYBACK_TAIL_MS,
   LANDING_CITY_IDS,
   LANDING_SHOT_KINDS,
   LANDING_SHOT_LABELS,
   LANDING_SHOT_TYPES,
+  LANDING_WEATHER_STATES,
   MIN_PLAYBACK_TAIL_MS,
   type LandingShot,
   type LandingSlide,
@@ -17,11 +19,14 @@ const SHOT_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CLOCK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MIN_HOLD_MS = 500;
 const MAX_STEP_JERK_RATIO = 0.06;
+const MAX_SPEED_MULTIPLIER = 300;
+const MAX_DAYLIGHT_SWEEP_MINUTES = 1440;
 
 const VALID_CITIES = new Set<string>(LANDING_CITY_IDS);
 const VALID_KINDS = new Set<string>(LANDING_SHOT_KINDS);
 const VALID_TYPES = new Set<string>(LANDING_SHOT_TYPES);
 const VALID_LABELS = new Set<string>(LANDING_SHOT_LABELS);
+const VALID_WEATHER_STATES = new Set<string>(LANDING_WEATHER_STATES);
 
 /** Computes the slide hold, dissolve and remaining playback tail for one shot. */
 export function resolveLandingTiming(shot: LandingShot): LandingSlideTiming {
@@ -59,6 +64,75 @@ function sameKeyframePose(a: CameraKeyframe, b: CameraKeyframe): boolean {
     && a.zoom === b.zoom;
 }
 
+function validateShotClocks(shot: LandingShot, fail: (message: string) => void): void {
+  const clocks = shot.clocks;
+  if (!clocks) return;
+
+  if (
+    clocks.simulationSpeed !== undefined
+    && (!Number.isFinite(clocks.simulationSpeed) || clocks.simulationSpeed <= 0 || clocks.simulationSpeed > MAX_SPEED_MULTIPLIER)
+  ) {
+    fail(`clocks.simulationSpeed must be in (0, ${MAX_SPEED_MULTIPLIER}], got ${clocks.simulationSpeed}`);
+  }
+
+  const daylight = clocks.daylight;
+  if (daylight) {
+    const startTime = daylight.startTime ?? shot.targetTime;
+    if (daylight.startTime !== undefined && !CLOCK_RE.test(daylight.startTime)) {
+      fail(`clocks.daylight.startTime must be HH:MM (00:00..23:59), got "${daylight.startTime}"`);
+    }
+    const modeCount = [daylight.endTime, daylight.sweepMinutes, daylight.minutesPerSec]
+      .filter((value) => value !== undefined).length;
+    if (modeCount > 1) {
+      fail("clocks.daylight may set at most one of endTime, sweepMinutes or minutesPerSec");
+    }
+    if (daylight.endTime !== undefined) {
+      if (!CLOCK_RE.test(daylight.endTime)) {
+        fail(`clocks.daylight.endTime must be HH:MM (00:00..23:59), got "${daylight.endTime}"`);
+      } else if (daylight.endTime === startTime) {
+        fail("clocks.daylight.endTime must ensure endTime differs from startTime (use sweepMinutes for 0 or 1440)");
+      }
+    }
+    if (
+      daylight.sweepMinutes !== undefined
+      && (!Number.isFinite(daylight.sweepMinutes) || daylight.sweepMinutes < 0 || daylight.sweepMinutes > MAX_DAYLIGHT_SWEEP_MINUTES)
+    ) {
+      fail(`clocks.daylight.sweepMinutes must be in [0, ${MAX_DAYLIGHT_SWEEP_MINUTES}], got ${daylight.sweepMinutes}`);
+    }
+    if (daylight.minutesPerSec !== undefined) {
+      if (!Number.isFinite(daylight.minutesPerSec) || daylight.minutesPerSec < 0 || daylight.minutesPerSec > MAX_DAYLIGHT_SWEEP_MINUTES) {
+        fail(`clocks.daylight.minutesPerSec must be in [0, ${MAX_DAYLIGHT_SWEEP_MINUTES}], got ${daylight.minutesPerSec}`);
+      } else if (shot.durationSec > 0 && daylight.minutesPerSec * shot.durationSec > MAX_DAYLIGHT_SWEEP_MINUTES) {
+        fail(`clocks.daylight.minutesPerSec sweeps more than ${MAX_DAYLIGHT_SWEEP_MINUTES} minutes across ${shot.durationSec}s`);
+      }
+    }
+  }
+
+  const weather = clocks.weather;
+  if (weather) {
+    if (
+      weather.speed !== undefined
+      && (!Number.isFinite(weather.speed) || weather.speed <= 0 || weather.speed > MAX_SPEED_MULTIPLIER)
+    ) {
+      fail(`clocks.weather.speed must be in (0, ${MAX_SPEED_MULTIPLIER}], got ${weather.speed}`);
+    }
+    if (weather.states !== undefined) {
+      if (!Array.isArray(weather.states) || weather.states.length === 0) {
+        fail("clocks.weather.states must contain at least one weather state");
+      } else {
+        for (const state of weather.states) {
+          if (!VALID_WEATHER_STATES.has(state)) {
+            fail(`clocks.weather.states contains unknown state "${String(state)}"`);
+          }
+        }
+      }
+    }
+    if (weather.windTurnDeg !== undefined && (!Number.isFinite(weather.windTurnDeg) || Math.abs(weather.windTurnDeg) > 720)) {
+      fail(`clocks.weather.windTurnDeg must be in [-720, 720], got ${weather.windTurnDeg}`);
+    }
+  }
+}
+
 /** Validates one shot's metadata, clock, weather, timing and camera keyframes. */
 export function validateLandingShot(shot: LandingShot): readonly string[] {
   const errors: string[] = [];
@@ -78,10 +152,13 @@ export function validateLandingShot(shot: LandingShot): readonly string[] {
 
   if (!Number.isInteger(shot.seed) || shot.seed < 0) fail(`seed must be a non-negative integer, got ${shot.seed}`);
   if (!CLOCK_RE.test(shot.targetTime)) fail(`targetTime must be HH:MM (00:00..23:59), got "${shot.targetTime}"`);
-  if (!Number.isFinite(shot.speed) || shot.speed < 1 || shot.speed > 3) fail(`speed must be in [1, 3], got ${shot.speed}`);
-  if (!Number.isFinite(shot.lightingSweepMinutes) || shot.lightingSweepMinutes < 0) {
-    fail(`lightingSweepMinutes must be >= 0, got ${shot.lightingSweepMinutes}`);
+  if (!Number.isFinite(shot.speed) || shot.speed <= 0 || shot.speed > MAX_SPEED_MULTIPLIER) {
+    fail(`speed must be in (0, ${MAX_SPEED_MULTIPLIER}], got ${shot.speed}`);
   }
+  if (!Number.isFinite(shot.lightingSweepMinutes) || shot.lightingSweepMinutes < 0 || shot.lightingSweepMinutes > MAX_DAYLIGHT_SWEEP_MINUTES) {
+    fail(`lightingSweepMinutes must be in [0, ${MAX_DAYLIGHT_SWEEP_MINUTES}], got ${shot.lightingSweepMinutes}`);
+  }
+  validateShotClocks(shot, fail);
   if (!Number.isInteger(shot.settleTicks) || shot.settleTicks < 0) {
     fail(`settleTicks must be a non-negative integer, got ${shot.settleTicks}`);
   }
@@ -266,16 +343,21 @@ export function selectLandingShots(
 /** Formats a compact multi-column summary of shots for fast CLI inspection. */
 export function formatLandingShotTable(shots: readonly LandingShot[]): string {
   const lines = [
-    "#  id                                city       label        dur   hold    fade   time   seed  weather      keyframes  start -> end XYZ",
+    "#  id                                city       label        dur   hold    fade   clocks                             keyframes  start -> end XYZ",
   ];
   for (let i = 0; i < shots.length; i++) {
     const shot = shots[i]!;
     const timing = resolveLandingTiming(shot);
+    const clocks = resolveLandingClocks(shot);
     const first = shot.keyframes[0]!;
     const last = shot.keyframes.at(-1)!;
     const fmtVec = (v: readonly [number, number, number]): string => `[${v.join(",")}]`;
-    const pattern = shot.weather.pattern?.join("/") ?? "default";
-    const weather = `${pattern}${shot.weather.day !== undefined ? ` d${shot.weather.day}` : ""}`;
+    const startClock = formatClockMinute(clocks.daylightStartMinute);
+    const endClock = formatClockMinute(clocks.daylightStartMinute + clocks.daylightSweepMinutes);
+    const weatherPart = clocks.weatherStates
+      ? `wx ${clocks.weatherSpeed}x(${clocks.weatherStates.join(">")})`
+      : `${shot.weather.pattern?.join("/") ?? "sun"}`;
+    const clockSummary = `sim ${clocks.simulationSpeed}x ${startClock}->${endClock} ${weatherPart}`;
     lines.push([
       String(i + 1).padStart(2),
       shot.id.padEnd(33),
@@ -284,9 +366,7 @@ export function formatLandingShotTable(shots: readonly LandingShot[]): string {
       `${shot.durationSec}s`.padEnd(5),
       `${timing.holdMs}ms`.padEnd(7),
       `${timing.dissolveMs}ms`.padEnd(6),
-      shot.targetTime.padEnd(6),
-      String(shot.seed).padEnd(5),
-      weather.padEnd(12),
+      clockSummary.padEnd(34),
       `${shot.keyframes.length}kf${shot.lockedCamera ? "(lock)" : ""}`.padEnd(10),
       `${fmtVec(first.anchor)} -> ${fmtVec(last.anchor)}`,
     ].join(" "));

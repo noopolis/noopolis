@@ -1,7 +1,7 @@
-// Repeatable headless capture, preview, validation and atomic staging script for the landing slideshow.
+// Repeatable headless capture, preview, validation and atomic batch staging script for the landing slideshow.
 // Usage:
 //   node --conditions=noopolis-source packages/builder/scripts/capture-landing-media.ts [flags]
-//   Flags: --list | --validate | --dry-run | --preview | --scout | --check | --json
+//   Flags: --list | --validate | --dry-run | --preview | --scout | --check | --examples | --json
 //          --shot=<id1,id2> | --scratch=<dir> | --out=<dir> | --port=<port>
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
@@ -10,15 +10,26 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { encodeStillAvifAndWebp } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
-import { applyCameraPose, captureSimulationStep, openShotPage, paintCaptureFrame, parseClockMinutes, readPageStats, readyTick } from "./landing-capture-page.ts";
+import {
+  applyCameraPose,
+  captureSimulationStep,
+  openShotPage,
+  paintCaptureFrame,
+  readPageStats,
+  readyTick,
+} from "./landing-capture-page.ts";
 import { buildContactSheet, buildMotionStrip, type ContactQuintet } from "./landing-contact-sheet.ts";
-import { commitStagedShotMedia, parseCaptureCliArgs, stageShotOutputDir } from "./landing-media-stage.ts";
+import * as mediaStage from "./landing-media-stage.ts";
 import {
   assertValidLandingShots,
   cameraPath,
+  formatClockMinute,
   formatLandingShotTable,
+  LANDING_EXAMPLE_SHOTS,
   LANDING_SHOTS,
+  resolveLandingClocks,
   resolveLandingTiming,
+  sampleShotFrameClocks,
   selectLandingShots,
   type LandingShot,
 } from "./landing-shots.ts";
@@ -42,27 +53,56 @@ const USAGE = [
   "Landing media CLI (single source: packages/builder/scripts/landing-shots.ts)",
   "",
   "Modes:",
-  "  --list                 Print the shot list, coordinates and timings without launching Chrome.",
+  "  --list                 Print the shot list, coordinates, clocks and timings without launching Chrome.",
   "  --validate             Validate the shot list and any --shot filter without launching Chrome.",
   "  --dry-run              Validate and print the exact capture/staging plan without touching output.",
-  "  --preview (or --scout) Capture a 5-frame contact sheet into scratch only; never touches production media.",
-  "  (default)              Capture and encode selected shot(s) into staging, then commit atomically.",
+  "  --preview (or --scout) Capture a 5-frame contact sheet into <scratch>/preview only; never touches production media or prior traces.",
+  "  (default)              Capture, encode and verify all selected shots in an isolated pending batch, then commit atomically.",
   "",
   "Options:",
   "  --shot=<id1,id2>       Filter by one or more shot IDs (repeatable; fails on any typo).",
+  "  --examples             Include runnable example shots (such as berlin-friedrichstrasse-dusk-rain).",
   "  --check                Verify staged media with check-landing-media.ts before committing to --out.",
-  "  --scratch=<dir>        Scratch directory for frames, contact sheets and staging (default: .local/landing-capture).",
+  "  --scratch=<dir>        Scratch root for previews, pending batches, traces and reports (default: .local/landing-capture).",
   "  --out=<dir>            Production media output directory (default: website/public/landing).",
-  "  --port=<port>          Loopback port for serving packages/builder/dist (default: 55961).",
+  "  --port=<port>          Loopback port for serving the builder dist (default: 55961; respects NOOPOLIS_DIST).",
   "  --json                 Emit JSON output for --list or --dry-run.",
 ].join("\n");
 
-async function verifyStagedShot(stagingDir: string, scratchDir: string, shotId: string): Promise<void> {
+interface StagedShotResult {
+  readonly shotId: string;
+  readonly stagingDir?: string;
+  readonly trafficTracePath?: string;
+  readonly report: Record<string, unknown>;
+  readonly quintet?: ContactQuintet;
+  readonly motionStrip?: readonly string[];
+}
+
+type BatchCommitFn = (
+  shots: readonly { readonly stagingDir: string; readonly shotId: string }[],
+  outDir: string,
+) => Promise<unknown>;
+
+async function commitBatch(
+  staged: readonly { readonly stagingDir: string; readonly shotId: string }[],
+  outDir: string,
+): Promise<void> {
+  if ("commitStagedMediaBatch" in mediaStage && typeof mediaStage.commitStagedMediaBatch === "function") {
+    const batchFn = mediaStage.commitStagedMediaBatch as BatchCommitFn;
+    await batchFn(staged, outDir);
+    return;
+  }
+  for (const item of staged) {
+    await mediaStage.commitStagedShotMedia(item.stagingDir, outDir, item.shotId);
+  }
+}
+
+async function verifyStagedShot(stagingDir: string, traceDir: string, shotId: string): Promise<void> {
   const { stdout, stderr } = await execFileAsync(process.execPath, [
     "--conditions=noopolis-source",
     checkScriptPath,
     `--media=${stagingDir}`,
-    `--scratch=${scratchDir}`,
+    `--scratch=${traceDir}`,
     `--shot=${shotId}`,
   ]);
   if (stdout.trim()) console.log(stdout.trim());
@@ -72,71 +112,92 @@ async function verifyStagedShot(stagingDir: string, scratchDir: string, shotId: 
 async function captureShot(
   origin: string,
   shot: LandingShot,
-  opts: { preview: boolean; check: boolean; outDir: string; scratchDir: string },
-): Promise<{ report: Record<string, unknown>; quintet?: ContactQuintet; motionStrip?: readonly string[] }> {
+  opts: { preview: boolean; check: boolean; runDir: string },
+): Promise<StagedShotResult> {
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
-
     await openShotPage(page, origin, shot);
 
     const startStats = await readPageStats(page);
-
-    const framesDir = path.join(opts.scratchDir, "frames", shot.id);
+    const framesDir = path.join(opts.runDir, "frames", shot.id);
     await rm(framesDir, { recursive: true, force: true });
     await mkdir(framesDir, { recursive: true });
 
     const totalFrames = Math.round(shot.durationSec * shot.fps);
-    const startLightMin = parseClockMinutes(shot.targetTime);
-    const motionStripDir = path.join(opts.scratchDir, "motion-strip");
+    const motionStripDir = path.join(opts.runDir, "motion-strip");
     const motionStrip: string[] = [];
     if (!opts.preview && shot.id === MOTION_STRIP_SHOT) await mkdir(motionStripDir, { recursive: true });
 
     const stepMs = Number(await readyTick(page).getAttribute("data-capture-step-ms"));
     if (!(stepMs > 0)) throw Error("Capture simulation tick interval is unavailable.");
     const cdp = await page.context().newCDPSession(page);
-    const frameIndices = opts.preview ? [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * (totalFrames - 1)))
+    const frameIndices = opts.preview
+      ? [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * (totalFrames - 1)))
       : Array.from({ length: totalFrames }, (_, index) => index);
     const sample = cameraPath(shot.keyframes);
+    const clocks = resolveLandingClocks(shot);
     let sampledTick = 0;
     const traffic = shot.lockedCamera ? new TrafficCapture() : undefined;
+    const waypoints: Record<string, unknown>[] = [];
+
     for (const i of frameIndices) {
       if (!opts.preview && i % (shot.fps * 2) === 0) console.log(shot.id, i, "/", totalFrames);
       const t = i / (totalFrames - 1);
-      const tick = i * 1000 / (shot.fps * stepMs);
+      const tick = (i * 1000) / (shot.fps * stepMs);
       while (sampledTick < Math.ceil(tick)) {
         await captureSimulationStep(page);
         sampledTick++;
       }
       if (!shot.lockedCamera || i === 0) await applyCameraPose(page, sample(t), shot.captureFov);
-      await paintCaptureFrame(page, tick - sampledTick + 1, startLightMin + t * shot.lightingSweepMinutes);
+      const frameClock = sampleShotFrameClocks(shot, t);
+      await paintCaptureFrame(page, tick - sampledTick + 1, frameClock.daylightMinute, {
+        ...(frameClock.weather ? { weather: frameClock.weather, weatherSnap: true } : {}),
+        ...(frameClock.weatherTimeSec !== undefined ? { rainTime: frameClock.weatherTimeSec } : {}),
+        ...(frameClock.cloudRateRatio !== undefined ? { cloudRateRatio: frameClock.cloudRateRatio } : {}),
+      });
       const framePath = path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`);
       const { data } = await screenshot(cdp);
       await writeFile(framePath, Buffer.from(data, "base64"));
       await traffic?.sample(page, cdp, i, totalFrames - 1, data, !!shot.expectTrainStation);
+      if (opts.preview) {
+        const waypointStats = await readPageStats(page);
+        waypoints.push({
+          frame: i,
+          t: Math.round(t * 1000) / 1000,
+          requestedClock: formatClockMinute(frameClock.daylightMinute),
+          requestedWeather: frameClock.weather,
+          renderer: waypointStats,
+          file: framePath,
+        });
+      }
       if (!opts.preview && shot.id === MOTION_STRIP_SHOT && i < MOTION_STRIP_FRAMES) {
         const stripPath = path.join(motionStripDir, `frame-${String(i).padStart(2, "0")}.png`);
         await copyFile(framePath, stripPath);
         motionStrip.push(stripPath);
       }
     }
+
     const endStats = await readPageStats(page);
-    await traffic?.write(path.join(opts.scratchDir, `${shot.id}-traffic.jsonl`));
+    const trafficTracePath = traffic ? path.join(opts.runDir, `${shot.id}-traffic.jsonl`) : undefined;
+    if (traffic && trafficTracePath) await traffic.write(trafficTracePath);
 
     if (opts.preview) {
-      console.log("[preview]", shot.id, { stepMs, start: startStats, end: endStats });
+      console.log("[preview]", shot.id, { stepMs, clocks, start: startStats, end: endStats });
       const p = frameIndices.map((i) => path.join(framesDir, `frame-${String(i).padStart(4, "0")}.png`));
-      return { report: { id: shot.id }, quintet: { id: shot.id, frames: [p[0]!, p[1]!, p[2]!, p[3]!, p[4]!] } };
+      return {
+        shotId: shot.id,
+        report: { id: shot.id, mode: "preview", stepMs, clocks, start: startStats, end: endStats, waypoints },
+        quintet: { id: shot.id, frames: [p[0]!, p[1]!, p[2]!, p[3]!, p[4]!] },
+      };
     }
 
-    const stagingDir = await stageShotOutputDir(opts.scratchDir, shot.id);
+    const stagingDir = await mediaStage.stageShotOutputDir(opts.runDir, shot.id);
     const posterSizes = await encodeStillAvifAndWebp(path.join(framesDir, "frame-0000.png"), stagingDir, shot.id);
     const videoSizes = await encodeFlyover(framesDir, stagingDir, shot);
-    if (opts.check) await verifyStagedShot(stagingDir, opts.scratchDir, shot.id);
-    await commitStagedShotMedia(stagingDir, opts.outDir, shot.id);
-    await rm(stagingDir, { recursive: true, force: true });
+    if (opts.check) await verifyStagedShot(stagingDir, opts.runDir, shot.id);
 
-    const previewDir = path.join(opts.scratchDir, "quintets");
+    const previewDir = path.join(opts.runDir, "quintets");
     await mkdir(previewDir, { recursive: true });
     const pick = (frac: number): string => path.join(framesDir, `frame-${String(Math.min(totalFrames - 1, Math.round(frac * (totalFrames - 1)))).padStart(4, "0")}.png`);
     const t0 = path.join(previewDir, `${shot.id}-000.png`);
@@ -149,11 +210,14 @@ async function captureShot(
     await copyFile(pick(0.5), t50);
     await copyFile(pick(0.75), t75);
     await copyFile(pick(1), t100);
-
     await rm(framesDir, { recursive: true, force: true });
+
     console.log(`[video] ${shot.id}:`, { start: startStats, end: endStats }, { ...posterSizes, ...videoSizes });
     return {
-      report: { id: shot.id, kind: shot.kind, start: startStats, end: endStats, ...posterSizes, ...videoSizes },
+      shotId: shot.id,
+      stagingDir,
+      ...(trafficTracePath ? { trafficTracePath } : {}),
+      report: { id: shot.id, kind: shot.kind, clocks, start: startStats, end: endStats, ...posterSizes, ...videoSizes },
       quintet: { id: shot.id, frames: [t0, t25, t50, t75, t100] },
       ...(motionStrip.length ? { motionStrip } : {}),
     };
@@ -163,7 +227,10 @@ async function captureShot(
 }
 
 async function main(): Promise<void> {
-  const cli = parseCaptureCliArgs(process.argv.slice(2), {
+  const rawArgv = process.argv.slice(2);
+  const includeExamples = rawArgv.includes("--examples");
+  const filteredArgv = rawArgv.filter((arg) => arg !== "--examples");
+  const cli = mediaStage.parseCaptureCliArgs(filteredArgv, {
     outDir: defaultOutDir,
     scratchDir: defaultScratchDir,
     port: CAPTURE_PORT,
@@ -174,8 +241,9 @@ async function main(): Promise<void> {
     return;
   }
 
-  assertValidLandingShots(LANDING_SHOTS);
-  const shots = selectLandingShots(LANDING_SHOTS, cli.shotIds);
+  const catalog = includeExamples ? [...LANDING_SHOTS, ...LANDING_EXAMPLE_SHOTS] : LANDING_SHOTS;
+  assertValidLandingShots(catalog);
+  const shots = selectLandingShots(catalog, cli.shotIds);
 
   if (cli.mode === "list") {
     if (cli.json) {
@@ -189,6 +257,7 @@ async function main(): Promise<void> {
         durationSec: shot.durationSec,
         fps: shot.fps,
         timing: resolveLandingTiming(shot),
+        clocks: resolveLandingClocks(shot),
         targetTime: shot.targetTime,
         seed: shot.seed,
         weather: shot.weather,
@@ -203,16 +272,18 @@ async function main(): Promise<void> {
   }
 
   if (cli.mode === "validate") {
-    console.log(`Validated ${shots.length} of ${LANDING_SHOTS.length} landing shot(s): OK`);
+    console.log(`Validated ${shots.length} of ${catalog.length} landing shot(s): OK`);
     return;
   }
 
   if (cli.mode === "dry-run") {
     const plan = {
       mode: "dry-run",
+      includeExamples,
       outDir: cli.outDir,
       scratchDir: cli.scratchDir,
-      stagingRoot: path.join(cli.scratchDir, "staging"),
+      pendingRoot: path.join(cli.scratchDir, "pending"),
+      previewRoot: path.join(cli.scratchDir, "preview"),
       port: cli.port,
       checkBeforeCommit: cli.check,
       shots: shots.map((shot) => ({
@@ -220,6 +291,7 @@ async function main(): Promise<void> {
         city: shot.city,
         frames: Math.round(shot.durationSec * shot.fps),
         timing: resolveLandingTiming(shot),
+        clocks: resolveLandingClocks(shot),
         lockedCamera: Boolean(shot.lockedCamera),
         outputs: ["avif", "webp", "webm", "mp4"].map((ext) => path.join(cli.outDir, `${shot.id}.${ext}`)),
       })),
@@ -228,40 +300,68 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(plan, null, 2));
     } else {
       console.log(`[dry-run] ${shots.length} shot(s) validated; no browser launched and no files written.`);
-      console.log(`  staging: ${plan.stagingRoot}`);
+      console.log(`  pending: ${plan.pendingRoot}`);
+      console.log(`  preview: ${plan.previewRoot}`);
       console.log(`  output:  ${plan.outDir}`);
-      console.log(`  check:   ${plan.checkBeforeCommit ? "verify staged media before atomic commit" : "skipped (pass --check to verify before commit)"}`);
+      console.log(`  check:   ${plan.checkBeforeCommit ? "verify all staged shots before atomic batch commit" : "skipped (pass --check to verify before commit)"}`);
       for (const item of plan.shots) {
-        console.log(`  - ${item.id} (${item.city}, ${item.frames} frames, hold ${item.timing.holdMs}ms, dissolve ${item.timing.dissolveMs}ms, tail ${item.timing.tailMs}ms)`);
+        const startClock = formatClockMinute(item.clocks.daylightStartMinute);
+        const endClock = formatClockMinute(item.clocks.daylightStartMinute + item.clocks.daylightSweepMinutes);
+        console.log(
+          `  - ${item.id} (${item.city}, ${item.frames} frames, sim ${item.clocks.simulationSpeed}x, `
+          + `light ${startClock}->${endClock}, wx ${item.clocks.weatherSpeed}x, hold ${item.timing.holdMs}ms, dissolve ${item.timing.dissolveMs}ms)`,
+        );
       }
     }
     return;
   }
 
   const preview = cli.mode === "preview";
+  const runDir = preview
+    ? path.join(cli.scratchDir, "preview")
+    : path.join(cli.scratchDir, "pending", `run-${process.pid}-${Date.now()}`);
+  await mkdir(runDir, { recursive: true });
+
   const site = await serveDist(cli.port);
-  const results: Record<string, unknown>[] = [];
+  const completed: StagedShotResult[] = [];
   const quintets: ContactQuintet[] = [];
   let motionStripPaths: string[] = [];
   try {
     for (const shot of shots) {
       console.log("Opening", shot.id);
-      const { report, quintet, motionStrip } = await captureShot(site.origin, shot, {
-        preview,
-        check: cli.check,
-        outDir: cli.outDir,
-        scratchDir: cli.scratchDir,
-      });
-      results.push(report);
-      if (quintet) quintets.push(quintet);
-      if (motionStrip?.length) motionStripPaths = [...motionStrip];
+      const outcome = await captureShot(site.origin, shot, { preview, check: cli.check, runDir });
+      completed.push(outcome);
+      if (outcome.quintet) quintets.push(outcome.quintet);
+      if (outcome.motionStrip?.length) motionStripPaths = [...outcome.motionStrip];
     }
   } finally {
     await site.close();
   }
 
+  if (preview) {
+    const sheetPath = path.join(runDir, "scout-contact-sheet.png");
+    await buildContactSheet(quintets, sheetPath);
+    const receiptPath = path.join(runDir, "preview-receipt.json");
+    await writeFile(receiptPath, JSON.stringify(completed.map((c) => c.report), null, 2) + "\n", "utf8");
+    console.log("Wrote contact sheet:", sheetPath);
+    console.log("Wrote preview receipt:", receiptPath);
+    return;
+  }
+
+  // Promote the full batch only after every selected shot captured, encoded and passed checks.
+  const stagedBatch = completed.map((item) => {
+    if (!item.stagingDir) throw Error(`Missing staging directory for ${item.shotId}`);
+    return { stagingDir: item.stagingDir, shotId: item.shotId };
+  });
+  await commitBatch(stagedBatch, cli.outDir);
+
   await mkdir(cli.scratchDir, { recursive: true });
-  const sheetPath = path.join(cli.scratchDir, preview ? "scout-contact-sheet.png" : "contact-sheet.png");
+  for (const item of completed) {
+    if (item.trafficTracePath) {
+      await copyFile(item.trafficTracePath, path.join(cli.scratchDir, `${item.shotId}-traffic.jsonl`));
+    }
+  }
+  const sheetPath = path.join(cli.scratchDir, "contact-sheet.png");
   await buildContactSheet(quintets, sheetPath);
   console.log("Wrote contact sheet:", sheetPath);
   if (motionStripPaths.length) {
@@ -269,12 +369,10 @@ async function main(): Promise<void> {
     await buildMotionStrip(motionStripPaths, stripPath);
     console.log("Wrote motion strip:", stripPath);
   }
-
-  if (!preview) {
-    const reportPath = path.join(cli.scratchDir, "media-report.json");
-    await writeFile(reportPath, JSON.stringify(results, null, 2) + "\n", "utf8");
-    console.log("Wrote media report:", reportPath);
-  }
+  const reportPath = path.join(cli.scratchDir, "media-report.json");
+  await writeFile(reportPath, JSON.stringify(completed.map((c) => c.report), null, 2) + "\n", "utf8");
+  console.log("Wrote media report:", reportPath);
+  await rm(runDir, { recursive: true, force: true });
 }
 
 await main();

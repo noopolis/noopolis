@@ -1,11 +1,20 @@
 // The landing capture's page driver: opens a shot's city in the builder at its time and pose, steps the
 // simulation one tick at a time and paints the frames between ticks.
 import type { Page } from "playwright-core";
-import { emptyWorkspace, sceneLayout, type Society } from "@noopolis/model";
+import { emptyWorkspace, sceneLayout, type Society, type WeatherReading } from "@noopolis/model";
 import { amsterdamSociety, athensSociety, berlinSociety, florenceSociety, newYorkSociety, parisSociety, romeSociety, tokyoSociety } from "../src/simulation/cities/index.ts";
 import { loadStreetData, streetSceneModel } from "../src/worlds/contract/index.ts";
 import { cityCamera } from "../src/worlds/manifest.ts";
-import { cameraPath, sampleCameraPath, type CameraSample, type LandingCityId, type LandingShot } from "./landing-shots.ts";
+import {
+  cameraPath,
+  formatClockMinute,
+  resolveLandingClocks,
+  sampleCameraPath,
+  sampleShotFrameClocks,
+  type CameraSample,
+  type LandingCityId,
+  type LandingShot,
+} from "./landing-shots.ts";
 import { captureSimulationStep, painted } from "./time-driver.ts";
 export { captureSimulationStep, readyTick } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
@@ -87,10 +96,11 @@ export function societyForCity(city: LandingCityId, shot: LandingShot): Society 
     tokyo: tokyoSociety,
   };
   const project = builders[city]();
+  const clocks = resolveLandingClocks(shot);
   project.liveSession = {
     ...project.liveSession,
     seed: shot.seed,
-    speed: shot.speed,
+    speed: clocks.simulationSpeed,
   };
   project.liveWeather = { ...shot.weather };
   return project;
@@ -229,8 +239,13 @@ export async function openShotPage(page: Page, origin: string, shot: LandingShot
   for (let i = 0; i < shot.settleTicks; i++) await captureSimulationStep(page);
 
   // Settle lazy vehicle/body GLBs and material KTX2 textures triggered by live actors before frame 0.
+  const startClock = sampleShotFrameClocks(shot, 0);
   await applyCameraPose(page, startPose, shot.captureFov);
-  await paintCaptureFrame(page, 0, parseClockMinutes(shot.targetTime));
+  await paintCaptureFrame(page, 0, startClock.daylightMinute, {
+    ...(startClock.weather ? { weather: startClock.weather, weatherSnap: true } : {}),
+    ...(startClock.weatherTimeSec !== undefined ? { rainTime: startClock.weatherTimeSec } : {}),
+    ...(startClock.cloudRateRatio !== undefined ? { cloudRateRatio: startClock.cloudRateRatio } : {}),
+  });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
   await waitTilesSettled(page);
 }
@@ -241,15 +256,31 @@ export function parseClockMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
-export async function paintCaptureFrame(page: Page, fraction: number, minute: number): Promise<void> {
-  await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })), { fraction, minute });
+export interface CaptureFrameOverrides {
+  readonly weather?: WeatherReading;
+  readonly rainTime?: number;
+  readonly cloudRateRatio?: number;
+  readonly weatherSnap?: boolean;
+}
+
+export async function paintCaptureFrame(
+  page: Page,
+  fraction: number,
+  minute: number,
+  overrides?: CaptureFrameOverrides,
+): Promise<void> {
+  await page.evaluate(
+    (detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })),
+    { fraction, minute, ...overrides },
+  );
   await waitTilesSettled(page);
 }
 
 export async function readPageStats(page: Page): Promise<Record<string, string | undefined>> {
-  return page.evaluate(() => {
+  const raw = await page.evaluate(() => {
     const pane = document.querySelector<HTMLElement>(".orbit-pane");
     const dock = document.querySelector<HTMLElement>(".live-dock");
+    const captureHost = document.querySelector<HTMLElement>("[data-capture-ready-tick]");
     return {
       time: dock?.querySelector(".live-time")?.textContent?.trim(),
       sky: dock?.querySelector(".live-sky")?.textContent?.trim(),
@@ -261,7 +292,22 @@ export async function readPageStats(page: Page): Promise<Record<string, string |
       trains: pane?.dataset["liveTrains"],
       buses: pane?.dataset["liveBuses"],
       tilesPending: pane?.dataset["mapTilesPending"],
+      captureDaylightMinute: captureHost?.dataset["captureDaylightMinute"],
+      captureDaylightPhase: captureHost?.dataset["captureDaylightPhase"],
+      captureDaylightLight: captureHost?.dataset["captureDaylightLight"],
+      captureWeatherCloud: captureHost?.dataset["captureWeatherCloud"],
+      captureWeatherRain: captureHost?.dataset["captureWeatherRain"],
+      captureWeatherWet: captureHost?.dataset["captureWeatherWet"],
+      captureWeatherSun: captureHost?.dataset["captureWeatherSun"],
+      captureWeatherWind: captureHost?.dataset["captureWeatherWind"],
+      captureWeatherFog: captureHost?.dataset["captureWeatherFog"],
     };
   });
+  const capturedMinute = raw.captureDaylightMinute !== undefined ? Number(raw.captureDaylightMinute) : NaN;
+  const renderedTime = Number.isFinite(capturedMinute) ? formatClockMinute(capturedMinute) : raw.time;
+  return {
+    ...raw,
+    renderedTime,
+  };
 }
 

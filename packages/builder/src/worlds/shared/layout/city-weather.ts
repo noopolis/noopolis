@@ -34,6 +34,7 @@ export interface WeatherFrame {
   cloudSecPerTick?: number | undefined;
   tickSeconds?: number | undefined;
   skyEpoch?: number | undefined;
+  weatherSnap?: boolean | undefined;
   tick?: number | undefined;
   daylight?: { light?: number | undefined } | null | undefined;
   sun?: SunLight | undefined;
@@ -123,13 +124,13 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   }
   const values: number[] = new Array<number>(seen.length).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
-  function ease(t: number, w: WeatherState, light: number, epoch: number | undefined): number {
+  function ease(t: number, w: WeatherState, light: number, epoch: number | undefined, snap = false): number {
     const kept = sky(), eased = kept.eased;
     const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - kept.last;
     // A frame a little behind the last (a view drawn again, a session reopened after an edit) holds the levels.
     const sameEpoch = epoch === kept.sky.clock.epoch;
-    const behind = epoch !== undefined && sameEpoch && step < 0 && step >= -3;
-    const k = behind ? 0 : sameEpoch && step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
+    const behind = !snap && epoch !== undefined && sameEpoch && step < 0 && step >= -3;
+    const k = snap ? 1 : behind ? 0 : sameEpoch && step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
     if (!behind) kept.last = t;
     eased.cover += (w.cloud - eased.cover) * k; eased.rain += (w.rain - eased.rain) * k; eased.wind += (w.wind - eased.wind) * k;
     eased.light += (light - eased.light) * k; eased.wet += (w.wet - eased.wet) * k; eased.sun += (w.sun - eased.sun) * k;
@@ -155,7 +156,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[30] = frame.skyEpoch ?? -1;
     if (riverHaze) { values[31] = w.humidity ?? .65; values[32] = w.temperature ?? 20; }
     if (same(values)) return result;
-    const k = ease(t, w, light, frame.skyEpoch), { sky: clouds, eased } = sky();
+    const k = ease(t, w, light, frame.skyEpoch, Boolean(frame.weatherSnap)), { sky: clouds, eased } = sky();
     eased.solar = frame.sun;
     result.sky = clouds.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
     const map = clouds.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);
