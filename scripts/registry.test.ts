@@ -21,9 +21,17 @@ test("registry.json lists every entry folder as its manifest says", async () => 
   assert.deepEqual(new Set(entries.map((e) => e.kind)), new Set(registryKinds));
 });
 
+test("the registry ships the code license and points readers to city-specific terms", async () => {
+  const pkg: { license: string } = JSON.parse(await readFile(path.join(registryRoot, "package.json"), "utf8"));
+  assert.equal(pkg.license, "SEE LICENSE IN LICENSE.md");
+  const terms = await readFile(path.join(registryRoot, "LICENSE.md"), "utf8");
+  assert.ok(terms.includes((await readFile(path.resolve(registryRoot, "../../LICENSE"), "utf8")).trim()));
+  for (const credit of ["cities/", "OpenStreetMap", "ODbL", "CC BY-SA 4.0"]) assert.ok(terms.includes(credit), credit);
+});
+
 test("the registry is one package and each folder holds only its manifest and data", async () => {
   const top = (await readdir(registryRoot)).sort();
-  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
+  assert.deepEqual(top, ["AGENTS.md", "CLAUDE.md", "LICENSE.md", "README.md", ...Object.values(kindFolders), "cities", "package.json", "registry.json"].sort());
   for (const entry of entries) {
     const world = "world" in entry ? entry.world : undefined;
     const expected = ["entry.json", ...(world && "file" in world ? ["project.json"] : []),
