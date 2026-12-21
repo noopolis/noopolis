@@ -1,9 +1,14 @@
 import { expect, it } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { normalizeLiveFrame } from "../../../core/index.ts";
 import { metres } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
+import { cityMapFor, croppedMapInfo } from "../layout/city-map-crop.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { pointInRing } from "../layout/city-map-plane.ts";
 import { emergencyRoutes } from "../layout/emergency-routes.ts";
+import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { emergencyTraffic, patrolPose, yieldToPatrols } from "./emergency-traffic.ts";
 
 const almagro = "buenos-aires-almagro";
@@ -12,7 +17,7 @@ const map = (city: string) => ({ city, buildings: [], groundOffset: () => 0 }) a
 it("covers every baked modern city, day or night, without placing engines in ancient settings", () => {
   for (const city of ["amsterdam","amsterdam-ndsm","berlin","berlin-zehlendorf",almagro,
     "doral","evian","florence","new-york","paris","tokyo"]) {
-    const district = map(city), routes = emergencyRoutes(district,undefined,.7,"day");
+    const district = map(city), routes = emergencyRoutes(district,undefined,.7);
     expect(routes,city).toHaveLength(5);
     for (const seconds of [0,27,73,4567.5,86405]) {
       const poses = routes.map((route,i) => patrolPose(route,i,seconds,1,.7,district));
@@ -22,24 +27,93 @@ it("covers every baked modern city, day or night, without placing engines in anc
       expect(poses.filter(p => p.mode==="drive")).toHaveLength(2);
     }
   }
-  for (const id of ["athens","pompeii","rome"]) expect(emergencyRoutes(map(id),undefined,.7,"day")).toEqual([]);
+  for (const id of ["athens","pompeii","rome"]) expect(emergencyRoutes(map(id),undefined,.7)).toEqual([]);
 });
 
-it("adds only ambulances in lockdown and replays the same dispatch, turn and wheel travel after seeking", () => {
-  const district = map(almagro);
-  const routes = emergencyRoutes(district,undefined,.7,"scene-covid-couple");
-  expect(routes.filter(r => r.model==="buenos-aires-ambulance")).toHaveLength(6);
-  expect(routes.filter(r => r.model==="buenos-aires-police")).toHaveLength(2);
+it("runs sparse outside-to-outside passes on cropped Almagro for original and renamed projects, with quiet stretches and deterministic seek", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  const renamed = validateSociety({ ...structuredClone(project), id: "my-almagro-saved", name: "My Almagro" });
+  const cropped = cityMapFor(almagro, project.mapArea);
+  const meta = croppedMapInfo(cropped)!;
+  expect(meta?.cropped).toBe(true);
+
+  const routes = emergencyRoutes(cropped, undefined, .587);
+  const renamedRoutes = emergencyRoutes(cropped, undefined, .587);
+  expect(routes.length).toBeGreaterThanOrEqual(4);
+  expect(renamedRoutes).toHaveLength(routes.length);
+  for (const route of routes) {
+    expect(route.open).toBe(true);
+    const p0 = sampleSmoothedLaneCurve(route.curve.points, route.curve.cumLen, route.curve.headings, route.start);
+    const p1 = sampleSmoothedLaneCurve(route.curve.points, route.curve.cumLen, route.curve.headings, route.start + route.length);
+    expect(pointInRing([p0[0], p0[2]], meta.outline)).toBe(false);
+    expect(pointInRing([p1[0], p1[2]], meta.outline)).toBe(false);
+    expect(Math.hypot(p1[0] - p0[0], p1[2] - p0[2])).toBeGreaterThan(20);
+  }
+
   const sources: number[] = [];
-  const render = emergencyTraffic("scene-covid-couple",.7,(_,units) => sources.push(units.length));
-  const read = (tick: number) => render([],district,normalizeLiveFrame({ tick, renderTick: tick, tickSeconds: 5, agents: [] }))
-    .map(p => [p.at,p.heading,p.motion?.(),p.response]);
-  const first = read(3);
-  expect(first).toHaveLength(8);
-  expect(read(32.4)).not.toEqual(first);
-  expect(read(3)).toEqual(first);
-  render([],district,null);
-  expect(sources[0]).toBeGreaterThan(0);
+  const render = emergencyTraffic(project.id, .587, (_, units) => sources.push(units.length));
+  const read = (tick: number, step = 5) => render([], cropped, normalizeLiveFrame({ tick, renderTick: tick, tickSeconds: step, agents: [] }));
+
+  // Quiet opening at 07:00.
+  expect(read(0)).toHaveLength(0);
+  expect(sources.at(-1)).toBe(0);
+
+  // Sample 6 simulated hours at 5 s/tick: sparse passes, long quiet intervals, never more than 1 at once.
+  let active = 0, quiet = 0, maxQuiet = 0, runQuiet = 0;
+  const seenIds = new Set<string>(), models = new Set<string>();
+  let firstActiveTick = -1;
+  for (let t = 0; t < 4320; t++) {
+    const poses = read(t);
+    expect(poses.length).toBeLessThanOrEqual(1);
+    if (poses.length) {
+      if (firstActiveTick < 0) firstActiveTick = t;
+      active++;
+      if (runQuiet > maxQuiet) maxQuiet = runQuiet;
+      runQuiet = 0;
+      seenIds.add(poses[0]!.id!);
+      models.add(poses[0]!.response!.model);
+    } else {
+      quiet++;
+      runQuiet++;
+    }
+  }
+  expect(firstActiveTick).toBeGreaterThan(50);
+  expect(active / (active + quiet)).toBeLessThan(0.05);
+  expect(maxQuiet * 5).toBeGreaterThan(900);
+  expect(seenIds.size).toBeGreaterThanOrEqual(10);
+  expect(seenIds.size).toBeLessThanOrEqual(24);
+  expect(models.has("buenos-aires-ambulance")).toBe(true);
+  expect(models.has("buenos-aires-police")).toBe(true);
+
+  // Trace the first pass at 0.2 s resolution: enters off-map, crosses inside, exits off-map, then clears audio.
+  const fine: { inside: boolean; x: number; z: number }[] = [];
+  for (let s = (firstActiveTick - 6) * 5; s <= (firstActiveTick + 12) * 5; s += 0.2) {
+    const poses = read(s, 1);
+    if (poses.length === 1) {
+      const [x, , z] = poses[0]!.at!;
+      fine.push({ inside: pointInRing([x!, z!], meta.outline), x: x!, z: z! });
+    }
+  }
+  expect(fine.length).toBeGreaterThan(20);
+  expect(fine[0]!.inside).toBe(false);
+  expect(fine.some(p => p.inside)).toBe(true);
+  expect(fine.at(-1)!.inside).toBe(false);
+  expect(read((firstActiveTick + 12) * 5, 1)).toHaveLength(0);
+  expect(sources.at(-1)).toBe(0);
+
+  // Deterministic seek, pause, reload, and renamed project parity.
+  const snap = (r: ReturnType<typeof emergencyTraffic>, t: number) => r([], cropped, normalizeLiveFrame({ tick: t, renderTick: t, tickSeconds: 5, agents: [] }))
+    .map(p => [p.id, p.at, p.heading, p.motion?.(), p.response]);
+  const mid = firstActiveTick + 1.4;
+  const first = snap(render, mid);
+  expect(first).toHaveLength(1);
+  expect(snap(render, mid)).toEqual(first);
+  expect(snap(render, mid + 300)).toEqual([]);
+  expect(snap(render, mid)).toEqual(first);
+  const reloaded = emergencyTraffic(renamed.id, .587);
+  expect(snap(reloaded, mid)).toEqual(first);
+
+  render([], cropped, null);
   expect(sources.at(-1)).toBe(0);
 });
 
@@ -48,7 +122,7 @@ it("routes a paged city from the mapped hospital to the station over directed se
   district.buildings.push({ name:"Hospital Italiano de Buenos Aires", centre:[10,10] } as CityMap["buildings"][number],
     { name:"Comisaría Vecinal", centre:[90,90] } as CityMap["buildings"][number]);
   const road = { nodes:"10,10,90,10,90,90,10,90", links:"0,1,1,2,2,3,3,0", offsets:"0,0,0,0" };
-  const routes = emergencyRoutes(district,{ road },.7,"city");
+  const routes = emergencyRoutes(district,{ road },.7);
   expect(routes).toHaveLength(5);
   for (const route of routes) {
     expect(route.curve.points).toContain(90);

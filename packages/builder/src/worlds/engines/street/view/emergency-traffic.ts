@@ -11,7 +11,82 @@ import type { SessionTrafficInput } from "../layout/street-traffic-placement.ts"
 
 const wrap = (value: number, period: number): number => ((value%period)+period)%period;
 const shift = 180, call = 36, ramp = 4;
+const PASS_SLOT = 900, PASS_GUARD = 90, FIRST_PASS_MIN = 360, PASS_CHANCE = 0.65;
 const modes = new Set(["drive","car","taxi","van"]);
+
+function slotHash(slot: number, salt: number): number {
+  let h = Math.imul(slot ^ salt, 0x27d4eb2d);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const slotActive = (slot: number): boolean => slot >= 0 && slotHash(slot, 0x13579bdf) < PASS_CHANCE;
+
+function slotRouteIndex(slot: number, count: number): number {
+  const raw = Math.floor(slotHash(slot, 0x48151623) * count);
+  if (count < 2) return raw;
+  for (let prev = slot - 1; prev >= Math.max(0, slot - 4); prev--) {
+    if (!slotActive(prev)) continue;
+    const prevIdx = Math.floor(slotHash(prev, 0x48151623) * count);
+    return prevIdx === raw ? (raw + 1) % count : raw;
+  }
+  return raw;
+}
+
+interface ScheduledPass {
+  readonly slot: number;
+  readonly route: PatrolRoute;
+  readonly model: string;
+  readonly medical: boolean;
+  readonly siren: boolean;
+  readonly pace: number;
+  readonly depart: number;
+  readonly duration: number;
+}
+
+function scheduledPass(slot: number, routes: readonly PatrolRoute[], metre: number): ScheduledPass | null {
+  if (!routes.length || !slotActive(slot)) return null;
+  const minOff = slot === 0 ? FIRST_PASS_MIN : PASS_GUARD;
+  const depart = slot * PASS_SLOT + minOff + slotHash(slot, 0x2468ace0) * (PASS_SLOT - PASS_GUARD - minOff);
+  const route = routes[slotRouteIndex(slot, routes.length)]!;
+  const medical = slotHash(slot, 0x369cf147) < 0.68;
+  const fleet = route.model.replace(/-(ambulance|police)$/, "");
+  const model = fleet + (medical ? "-ambulance" : "-police");
+  const siren = medical ? slotHash(slot, 0x5a3c9e11) < 0.72 : slotHash(slot, 0x5a3c9e11) < 0.35;
+  const pace = siren ? 10.5 + slotHash(slot, 0x6b4d2f88) * 2.0 : 7.5 + slotHash(slot, 0x6b4d2f88) * 1.5;
+  const duration = route.length / (pace * metre);
+  return { slot, route, model, medical, siren, pace, depart, duration };
+}
+
+export function passPoses(routes: readonly PatrolRoute[], tick: number, step: number, scale: number, map: CityMap): TrafficPose[] {
+  const seconds = tick * step, metre = worldUnitsPerMeter(scale);
+  if (!Number.isFinite(seconds) || seconds < 0) return [];
+  const baseSlot = Math.floor(seconds / PASS_SLOT);
+  const units: TrafficPose[] = [];
+  for (let slot = baseSlot - 1; slot <= baseSlot + 1; slot++) {
+    const pass = scheduledPass(slot, routes, metre);
+    if (!pass || seconds < pass.depart || seconds > pass.depart + pass.duration) continue;
+    const { route, model, medical, siren, pace, depart } = pass;
+    const travelAt = (t: number): number => (t * step - depart) * pace * metre;
+    const sample = (travel: number) => sampleSmoothedLaneCurve(
+      route.curve.points, route.curve.cumLen, route.curve.headings,
+      route.start + Math.max(0, Math.min(route.length, travel)),
+    );
+    const [x, y, z, heading] = sample(travelAt(tick));
+    const pulse = wrap(seconds * 2 + slot * 0.17, 1);
+    const flash = !siren ? null : pulse < 0.36 ? "port" : pulse >= 0.5 && pulse < 0.86 ? "starboard" : null;
+    const id = "response/" + model + "/pass-" + slot;
+    units.push({
+      id, vehicleId: id, driver: id + "/driver", riderCount: 2,
+      at: [x, y + map.groundOffset(x, z), z], heading,
+      mode: medical ? "van" : "drive", scale, moving: true, waiting: false,
+      response: { model, siren, flash },
+      motion: () => routeMotion(travelAt, d => sample(d)[3], { tick, tickSeconds: step, metre }, false),
+    });
+  }
+  return units;
+}
 
 // Integral of a trapezoid. A vehicle on a call gains speed over four seconds and
 // coasts back down over four. Accumulated travel stays continuous across shifts.
@@ -90,14 +165,14 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
 // Spatial audio hook for a mixer. Each frame replaces all sources, including silence on reset.
 export type SirenMix = (seconds: number, sources: readonly TrafficPose[]) => void;
 
-export function emergencyTraffic(project: string, scale: number, mix?: SirenMix) {
+export function emergencyTraffic(_project: string, scale: number, mix?: SirenMix) {
   let known: CityMap | undefined, previous: SessionTrafficInput | undefined;
   let routes: PatrolRoute[] = [];
   const prepare = (map: CityMap | undefined, input: SessionTrafficInput | undefined): void => {
     if (!map) { known = undefined; previous = undefined; routes = []; return; }
     // Only the first frame and a seek carry the network. The following ticks use those same roads.
     if (known !== map || (input && (previous?.road !== input.road || previous?.signals !== input.signals))) {
-      routes = emergencyRoutes(map,input,scale,project);
+      routes = emergencyRoutes(map,input,scale);
       known = map;
       previous = input;
     }
@@ -106,7 +181,10 @@ export function emergencyTraffic(project: string, scale: number, mix?: SirenMix)
     prepare(frame ? map : undefined, frame?.traffic as SessionTrafficInput | undefined);
     if (!map || !frame || !routes.length) { mix?.(0,[]); return base; }
     const step = frame.tickSeconds || 1, tick = frame.renderTick;
-    const units = routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
+    const units = routes[0]?.open
+      ? passPoses(routes, tick, step, scale, map)
+      : routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
+    if (!units.length) { mix?.(tick*step,[]); return base; }
     const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale);
     mix?.(tick*step,combined.slice(base.length).filter(pose => pose.response?.siren));
     return combined;

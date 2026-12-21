@@ -3,7 +3,9 @@
 import { cityMapFiles } from "#city-maps";
 import { StreetGraph, type Point2, type Point3 } from "../../../shared/layout/index.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
+import { WAY_ONEWAY, WAY_TUNNEL } from "./city-map-format.ts";
 import { buildCityRoadTrafficPlan } from "./city-map-traffic.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { mainRoadComponent } from "./city-traffic-clearance.ts";
@@ -44,6 +46,92 @@ export interface PatrolRoute {
   length: number;
   signals: RouteSignalStop[];
   timing: readonly RoadSignalTiming[];
+  open?: true;
+}
+
+const OFF_MAP_MARGIN = 2.5;
+const MIN_THROUGH_LENGTH = 40;
+
+function distToSegment(p: Point2, a: Point2, b: Point2): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-12) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / lenSq));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dz));
+}
+
+function boundaryEdge(p: Point2, ring: readonly Point2[]): number {
+  let best = Infinity, edge = -1;
+  for (let i = 0; i < ring.length; i++) {
+    const d = distToSegment(p, ring[i]!, ring[(i + 1) % ring.length]!);
+    if (d < best) { best = d; edge = i; }
+  }
+  return best < 0.35 ? edge : -1;
+}
+
+// Open outside-to-outside passes along real directed streets for the cropped Almagro pilot.
+function almagroThroughRoutes(map: CityMap, scale: number, outline: readonly Point2[]): PatrolRoute[] {
+  const nodeMap = new Map<string, Point3>();
+  const nodeOf = (p: Point2): Point3 => {
+    const key = `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`;
+    let node = nodeMap.get(key);
+    if (!node) nodeMap.set(key, node = [p[0], 0, p[1]]);
+    return node;
+  };
+  const graph = new StreetGraph(true);
+  const inDeg = new Map<Point3, number>(), outDeg = new Map<Point3, number>();
+  for (const way of map.ways) {
+    if ((way.kind !== "main" && way.kind !== "street") || (way.flags & WAY_TUNNEL)) continue;
+    const oneway = Boolean(way.flags & WAY_ONEWAY);
+    const half = wayHalfWidth(way);
+    const lanes = way.lanes ?? (way.kind === "main" ? 2 : 1);
+    const offset = roadLaneOffset(half, lanes, oneway, scale);
+    for (let i = 1; i < way.points.length; i++) {
+      const a = nodeOf(way.points[i - 1]!), b = nodeOf(way.points[i]!);
+      if (a === b) continue;
+      graph.link(a, b, "road", String(offset));
+      outDeg.set(a, (outDeg.get(a) ?? 0) + 1);
+      inDeg.set(b, (inDeg.get(b) ?? 0) + 1);
+      if (!oneway) {
+        graph.link(b, a, "road", String(offset));
+        outDeg.set(b, (outDeg.get(b) ?? 0) + 1);
+        inDeg.set(a, (inDeg.get(a) ?? 0) + 1);
+      }
+    }
+  }
+  const entries: { pt: Point3; edge: number }[] = [], exits: { pt: Point3; edge: number }[] = [];
+  for (const pt of nodeMap.values()) {
+    const edge = boundaryEdge([pt[0], pt[2]], outline);
+    if (edge < 0) continue;
+    if ((outDeg.get(pt) ?? 0) > 0) entries.push({ pt, edge });
+    if ((inDeg.get(pt) ?? 0) > 0) exits.push({ pt, edge });
+  }
+  const norms = cityRoadNorms(map.city), side = cityDriveSide(map.city);
+  const routes: PatrolRoute[] = [];
+  for (const entry of entries) {
+    const paths = graph.paths(entry.pt);
+    for (const exit of exits) {
+      if (entry.edge === exit.edge) continue;
+      const legs = paths.to(exit.pt);
+      if (!legs || legs.length < 2) continue;
+      const first = legs[0]!, last = legs.at(-1)!;
+      const fdx = first.to[0] - first.from[0], fdz = first.to[2] - first.from[2], fl = Math.hypot(fdx, fdz);
+      const ldx = last.to[0] - last.from[0], ldz = last.to[2] - last.from[2], ll = Math.hypot(ldx, ldz);
+      if (fl < 1e-4 || ll < 1e-4) continue;
+      const extStart: Point2 = [first.from[0] - (fdx / fl) * OFF_MAP_MARGIN, first.from[2] - (fdz / fl) * OFF_MAP_MARGIN];
+      const extEnd: Point2 = [last.to[0] + (ldx / ll) * OFF_MAP_MARGIN, last.to[2] + (ldz / ll) * OFF_MAP_MARGIN];
+      const coords: Point2[] = [
+        extStart,
+        ...legs.map((edge): Point2 => [edge.from[0], edge.from[2]]),
+        [last.to[0], last.to[2]],
+        extEnd,
+      ];
+      const offsets = [Number(first.section), ...legs.map(edge => Number(edge.section)), Number(last.section)];
+      const curve = buildSmoothedLaneCurve(coords, offsets, side, norms.kerbRadiusU, norms.mergeTaperRatio);
+      if (!curve || curve.length < MIN_THROUGH_LENGTH) continue;
+      routes.push({ model: "buenos-aires-ambulance", curve, start: 0, length: curve.length, signals: [], timing: [], open: true });
+    }
+  }
+  return routes;
 }
 
 function roads(map: CityMap, input: SessionTrafficInput | undefined, scale: number) {
@@ -70,9 +158,11 @@ function roads(map: CityMap, input: SessionTrafficInput | undefined, scale: numb
   };
 }
 
-export function emergencyRoutes(map: CityMap, input: SessionTrafficInput | undefined, scale: number, project: string): PatrolRoute[] {
+export function emergencyRoutes(map: CityMap, input: SessionTrafficInput | undefined, scale: number): PatrolRoute[] {
   const fleet = cities[map.city];
   if (!fleet) return [];
+  const crop = map.city === "buenos-aires-almagro" ? croppedMapInfo(map) : undefined;
+  if (crop) return almagroThroughRoutes(map, scale, crop.outline);
   const network = roads(map,input,scale);
   if (!network) return [];
   const { nodes, links, timing } = network;
@@ -98,9 +188,8 @@ export function emergencyRoutes(map: CityMap, input: SessionTrafficInput | undef
   const norms = cityRoadNorms(map.city), side = cityDriveSide(map.city);
   const routes: PatrolRoute[] = [];
   const searches = new Map<Point3, ReturnType<StreetGraph["paths"]>>();
-  const extra = map.city === "buenos-aires-almagro" && project === "scene-covid-couple" ? 3 : 0;
-  for (let i=0; i<5+extra; i++) {
-    const medical = i>=5 || i%2===0;
+  for (let i=0; i<5; i++) {
+    const medical = i%2===0;
     const home = anchors[medical ? 0 : 1]!, away = anchors[medical ? 1 : 0]!;
     const start = home[Math.floor(i/2)%home.length]!, end = away[i%away.length]!;
     const beat = nodes[connected[Math.floor(((i+.5)*.618%1)*connected.length)]!]!;
