@@ -73,7 +73,7 @@ pnpm --filter @noopolis/website build
 Three street shots declare live motion promises verified by `packages/builder/scripts/check-landing-media.ts`:
 
 - `berlin-alexanderplatz` (`expectIntersectionTraffic`)
-- `berlin-friedrichstrasse-platform` (`expectTrainStation`, `lockedCamera`)
+- `berlin-friedrichstrasse-platform` (`expectTrainStation`; supports locked or moving cameras)
 - `berlin-alexanderplatz-crossing` (`expectIntersectionTraffic`, `lockedCamera`)
 
 Pixels alone cannot verify world-space displacement or train arrival, dwell and exit boundaries. During recording, `capture-landing-media.ts` writes `<shot>-traffic.jsonl` into `<scratch>/` (default `.local/landing-capture/`, git-ignored). Running `pnpm landing:check` on any of these three shots requires that saved trace in the matching `--scratch` directory.
@@ -94,8 +94,25 @@ Inspect `<scratch>/preview/` contact sheets and recorded clips for these checks 
 - **Portrait crop (mobile)**: the landing stage uses `object-fit: cover; object-position: center`, cropping left and right edges on phones. Confirm the main landmark, street crossing or S-Bahn train stays centered and clear of the top bar and bottom wordmark. To shift horizontal framing in portrait viewports without re-recording, set optional `portraitFocusX` (`0`..`100`, default `50`) on the shot (for example, `30` on `tokyo-marunouchi` and `38` on `new-york-midtown`); both the poster and video adopt it after a site-only rebuild (`pnpm --filter @noopolis/website build`).
 - **First and last frames**: frame 0 is encoded as the `.avif` and `.webp` poster (checked to within 8 luma of clip frame 0, <= 110 KB AVIF, and <= 12 luma WebM/MP4 parity across 5 sample points). Moving fly-overs must progress cleanly (> 9 luma start-to-end difference, zero duplicate adjacent frames).
 - **Dissolve and hold timing**: `website/src/pages/index.astro` emits `data-hold-ms` and `data-dissolve-ms` (default `1600` ms). Omitted `holdMs` resolves to `round(durationSec * 1000) - dissolveMs - 400`, leaving at least 200 ms of playback tail after the fade so clips never freeze mid-dissolve.
-- **Train clearance (`berlin-friedrichstrasse-platform`)**: the S-Bahn train must enter after frame 0 (<= 0.2% coverage on frame 0), dwell stopped for at least 1 second covering >= 15% of the frame, travel >= 100 px, and clear the platform by the final frame (<= 0.2% coverage).
-- **Intersection traffic (`berlin-alexanderplatz`, `berlin-alexanderplatz-crossing`)**: at least 3 passing vehicles, >= 65% visible pedestrian crossing progress, and tram/road coverage above threshold (measured in world meters on moving-camera `berlin-alexanderplatz` so camera pan cannot fake motion).
+- **Train visibility and dwell (`berlin-friedrichstrasse-platform`)**: verified by `packages/builder/scripts/landing-train-dwell.ts` from the saved `<shot>-traffic.jsonl` trace (preventing static or offscreen spoofs). `TrafficCapture` measures true rendered pixel coverage every 6th frame and on the final frame (`frame % 6 === 0 || frame === lastFrame`). World distances convert city units by `CITY_UNIT` (`2.4 m`):
+  - Frame 0 and final frame coverage `<= 0.2%` (`0.002`).
+  - Locked cameras (`lockedCamera: true`) also require `>= 100 px` screen span; moving cameras omit the 100 px screen check and rely on world-metre travel.
+  - Approach `>= 12 m` with `>= 1%` onscreen moving visibility on approach cadence frames.
+  - Stable stopped dwell for at least `1 s` (`shot.fps` consecutive frames, `<= 0.12 m` per-frame step, `<= 0.36 m` total drift) with `>= 15%` stopped coverage.
+  - Departure `>= 2.4 m` (final sample moving) with `>= 1%` moving visibility on departure cadence frames (or, if shorter than 6 frames, `>= 2` departing frames plus `>= 1%` dwell visibility near exit).
+- **Intersection traffic (`berlin-alexanderplatz`, `berlin-alexanderplatz-crossing`)**: at least 3 passing vehicles, >= 65% visible pedestrian crossing progress, and tram/road coverage above threshold (measured in `CITY_UNIT` world metres on moving-camera `berlin-alexanderplatz` so camera pan cannot fake motion).
+
+## Per-shot cast and eye-height tracking
+
+- **Person-only cast (`bodyLooks`)**: any shot can opt into a capture-only `bodyLooks` mix on its `LandingShot` entry without changing production societies (most production shots keep their default cast). For a human-only cast on one shot, add:
+
+```ts
+bodyLooks: { mix: [{ look: "person", share: 1 }] },
+```
+
+  When all entries use `look: "person"` (or `"people"`), `societyForCity()` also clears non-`"person"` per-person overrides on the captured clone. Check `robots` and `bodyLooks` in `<scratch>/preview/preview-receipt.json` to confirm the rendered cast.
+- **Eye-height tracking with independent clocks**: omit `lockedCamera`, author moving `keyframes` (`anchor`, `yaw`, `tilt`, `zoom`, optional `captureFov`) along the street or platform, and pair `clocks.simulationSpeed` (keeping trains and walkers at natural pace) with independent `clocks.daylight` and `clocks.weather`.
+- **Framing people on mobile**: inspect `<scratch>/preview/` contact sheets for center-crop safety and set optional `portraitFocusX` (`0`..`100`, default `50`) so both poster and video keep people and trains centered in portrait viewports (site-only rebuild, no re-recording).
 
 ## Source of truth
 
@@ -106,7 +123,7 @@ Inspect `<scratch>/preview/` contact sheets and recorded clips for these checks 
 - Shared types and timing defaults: `packages/builder/scripts/landing-shot-types.ts`
 - Independent clock and weather evaluation: `packages/builder/scripts/landing-shot-clocks.ts`
 - Sequence validation and slide projection: `packages/builder/scripts/landing-shot-validation.ts`
-- Media checks: `packages/builder/scripts/check-landing-media.ts` and `packages/builder/scripts/landing-media-verify.ts`
+- Media checks: `packages/builder/scripts/check-landing-media.ts`, `packages/builder/scripts/landing-media-verify.ts` and `packages/builder/scripts/landing-train-dwell.ts`
 - Website projection: `website/src/data/landing-slides.ts` -> `website/src/pages/index.astro`
 
 ## Independent clocks and separate day-to-night example
