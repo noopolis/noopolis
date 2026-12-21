@@ -1,6 +1,6 @@
 // The Amsterdam golden for its reference society's sites, doors, networks and floors.
 // city-golden-test-support.ts says how to take new values.
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
@@ -20,7 +20,8 @@ const GOLDEN: Golden = {
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
   // Retaken with the bridge piers hidden and the building drift fixes in the map.
-  layoutParts: "317ba125fcb23784",
+  // Narrow-wall hall clamping in footprint planning shifts zeedijk-press scale/body by 1 ULP while preserving all finishes, floors and typologies.
+  layoutParts: "4b7e8f47cc882ecf",
   // Updated after c7cf89fd3 gave small-footprint homes (home-bakker, home-chen, home-osei) their typology finish.
   finishes: "4c41c6fbd62cfebf",
   // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
@@ -35,11 +36,15 @@ describe("Amsterdam golden: layout", () => {
   const check = goldenCheck("Amsterdam layout", GOLDEN);
 
   it("lays the reference society out on the same sites, doors, networks and floors", () => {
-    check("layoutParts", hash(structuredClone([...cityMapLayoutParts(project)])));
+    const parts = structuredClone([...cityMapLayoutParts(project)]);
+    check("layoutParts", hash(parts));
     const { placed } = cityMapLayout(project);
     check("finishes", hash(placed.map(({ site, finish }) => [site.place.id, finish ?? null])));
     check("floors", hash(placed.map(({ site, footprint }) => [site.place.id, footprint?.floors() ?? null])));
     const city = cityById("amsterdam");
     check("typologies", hash(map.buildings.map((b) => typologyOf(city, b)?.id ?? "")));
+    const pressLayout = placed.find(({ site }) => site.place.id === "zeedijk-press")?.footprint?.plan().layout;
+    expect(pressLayout?.scale).toBeCloseTo(0.37561835, 6);
+    expect(pressLayout?.body).toBeCloseTo(0.31521446, 6);
   });
 }, 600_000);
