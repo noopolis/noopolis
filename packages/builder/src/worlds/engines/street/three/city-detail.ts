@@ -9,6 +9,8 @@ import type { TileBox, TileLevel, TileSpan } from "../../../shared/three/index.t
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
+import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
+import { islandPaving } from "./berlin-platform-paving.ts";
 import { drawDetailRails } from "./city-detail-rails.ts";
 import { drawDetailWays } from "./city-detail-streets.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -50,6 +52,7 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
+      for (const cover of items.platforms) if (isFriedrichstrasse(detail.map.city, cover)) islandPaving(ground, cover);
       drawAncientSites(sink, detail, items);
       if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
       const spans = extra ? new Map<number, TileSpan>() : undefined;

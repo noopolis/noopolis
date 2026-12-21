@@ -6,6 +6,9 @@ import { pointInRing } from "../layout/city-map-plane.ts";
 import { LETTER_ROWS, letteringWidth } from "../layout/landmark-lettering.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
+import { stationHall } from "./berlin-station-hall.ts";
+import { islandDrains } from "./berlin-platform-paving.ts";
 import { beam, block } from "./city-detail-parts.ts";
 import { analyzePlatformHole, localHolePoint, type PlatformHoleFrame } from "./city-platform-openings.ts";
 
@@ -208,7 +211,10 @@ function drawPlatformPavingRelief(sink: BackdropSink, cover: MapCover, platY: nu
 /** Draws close-up Berlin elevated platform guards, tactile attention fields, paving relief and station signage. */
 export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number): void {
   if (map.city !== "berlin") return;
-  drawPlatformPavingRelief(sink, cover, platY);
+  if (isFriedrichstrasse(map.city, cover)) {
+    islandDrains(sink, cover, platY);
+    stationHall(sink);
+  } else drawPlatformPavingRelief(sink, cover, platY);
   if (cover.rings.length < 2) return;
   const label = stationSignText(map, cover);
   for (let i = 1; i < cover.rings.length; i++) {

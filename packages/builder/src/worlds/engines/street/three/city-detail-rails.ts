@@ -3,6 +3,7 @@
 // bridges, or an elevated viaduct deck from city-transit-elevation.ts), concrete sleepers every 60 cm, two rails
 // at standard gauge, and catenary masts every 25 units with cantilever arms holding the contact and messenger
 // wires. Platforms stand raised with a white edge line, matching ground or elevated track height.
+import { signedArea } from "../layout/city-map-clip.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
@@ -13,6 +14,8 @@ import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, ty
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
+import { inRegionalHall, islandRail, regionalSpan } from "./berlin-station-track.ts";
+import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
@@ -183,14 +186,18 @@ function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segm
     }
   }
   if (rail.kind === "rail") {
+    const berlin = index.map.city === "berlin";
+    if (berlin && islandTrack(rail)) return islandRail(sink, line, kept, HALF_GAUGE);
     for (const i of kept) {
       const a = line.points[i]!, b = line.points[i + 1]!, ya = ys[i]!, yb = ys[i + 1]!;
+      if (berlin && regionalSpan(sink, a, b, ya + CONTACT_RISE, ya + MESSENGER_RISE)) continue;
       beam(sink, [a[0], ya + CONTACT_RISE, a[1]], [b[0], yb + CONTACT_RISE, b[1]], 0.03, WIRE);
       beam(sink, [a[0], ya + MESSENGER_RISE, a[1]], [b[0], yb + MESSENGER_RISE, b[1]], 0.022, WIRE);
     }
     for (const i of kept) {
       const ya = ys[i]!, yb = ys[i + 1]!;
       for (const [t] of spots(line.at, i, 25, 12.5)) {
+        if (berlin && inRegionalHall(lerp2(line.points[i]!, line.points[i + 1]!, t))) continue;
         catenaryAt(sink, index, n, line, i, t, ya + (yb - ya) * t, true);
       }
     }
@@ -299,15 +306,6 @@ function railwayPlatform(index: DetailIndex, cover: MapCover): boolean {
   return false;
 }
 
-const signedArea = (ring: readonly Point2[]): number => {
-  let area = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
-    area += p[0] * q[1] - q[0] * p[1];
-  }
-  return area / 2;
-};
-
 function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void {
   const ring = cover.rings[0];
   if (!ring || ring.length < 3) return;
@@ -320,6 +318,7 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   const d = cityPalette(index.map.city).detail;
   const railway = elevPlatY !== undefined || railwayPlatform(index, cover);
   const y = elevPlatY !== undefined ? elevPlatY + 0.001 : railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
+  if (elevPlatY !== undefined && isFriedrichstrasse(index.map.city, cover)) return drawBerlinPlatformDetail(sink, index.map, cover, y);
   if (elevPlatY === undefined) {
     for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
     const closed = [...ring, ring[0]!];
