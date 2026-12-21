@@ -8,6 +8,7 @@ import { homeStand, type HomePlace, type KitchenWork, type RestTag } from "./hom
 import type { PlacedFixture } from "./city-solids.ts";
 import type { FixtureName, FixtureOptions, FixtureSheet } from "./interior-kit.ts";
 import type { Point3 } from "./interior-types.ts";
+import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 
 const FLOOR = .14, UP = Math.PI / 2, DOWN = -Math.PI / 2;
 // How far a fridge door swings open in use (radians).
@@ -38,7 +39,7 @@ function used(m: MeshSink, name: FixtureName, at: Point3, heading: number, id: s
 
 /** A fridge `w` by `d` against the back wall: its door shut at rest and swung open in use. */
 export function kitFridge(m: MeshSink, x: number, back: number, w: number, d: number, id = "kit/fridge", height?: number): boolean {
-  const [fw = .6, fh = 1.86, fd = .66] = size("fridge"), scale: Scale = [w / fw, (height ?? fh) / fh, d / fd], at = floorAt(x, back + d / 2);
+  const [fw = .6, fh = 1.86, fd = .66] = size("fridge"), scale: Scale = [w / fw, ((height ?? fh) * M) / fh, d / fd], at = floorAt(x, back + d / 2);
   const hinge = fixturePoint(at, UP, fixtureSheet("fridge").hinge ?? [0, 0, 0], scale);
   const door = (angle: number) => (figure: string) =>
     placeFixture(m, "fridge-door", hinge, UP, { scale, figure, swing: { hinge: [0, 0, 0], angle } });
@@ -64,7 +65,7 @@ export function runModules(run: { length: number; sink?: boolean | undefined; ho
  * cabinets over the rest and a tiled splashback between. */
 export function kitKitchenRun(m: MeshSink, run: ModuleRun): boolean {
   const names = runModules(run), unit = run.length / names.length, z = run.back + run.depth / 2;
-  const scale: Scale = [unit / .6, 1, run.depth / .62];
+  const scale: Scale = [unit / .6, M, run.depth / .62];
   const xs = names.map((_, i) => run.x - run.length / 2 + unit * (i + .5));
   let drawn = true;
   for (const [i, name] of names.entries()) {
@@ -77,24 +78,24 @@ export function kitKitchenRun(m: MeshSink, run: ModuleRun): boolean {
   }
   if (!drawn) return false;
   // The splashback: tiles on the plumbing wall from the worktop up, with their joints.
-  const top = FLOOR + .9, x0 = run.x - run.length / 2;
-  m.box(run.x, top, run.back + .006, run.length, .58, .012, "#e9e4d8");
-  for (let y = .15; y < .58; y += .15) m.box(run.x, top + y, run.back + .013, run.length, .006, .002, "#bdb6a6");
-  for (let x = .15; x < run.length; x += .15) m.box(x0 + x, top, run.back + .013, .006, .58, .002, "#bdb6a6");
+  const top = FLOOR + .9 * M, x0 = run.x - run.length / 2;
+  m.box(run.x, top, run.back + .006, run.length, .58 * M, .012, "#e9e4d8");
+  for (let y = .15 * M; y < .58 * M; y += .15 * M) m.box(run.x, top + y, run.back + .013, run.length, .006, .002, "#bdb6a6");
+  for (let x = .15; x < run.length; x += .15) m.box(x0 + x, top, run.back + .013, .006, .58 * M, .002, "#bdb6a6");
   if (run.wall === false) return true;
   for (const [i, name] of names.entries()) {
     const hood = name === "cooker-60";
-    placeFixture(m, hood ? "hood-60" : "wall-60", floorAt(xs[i]!, run.back + (hood ? .25 : .17)), UP, { scale: [scale[0], 1, 1] });
+    placeFixture(m, hood ? "hood-60" : "wall-60", floorAt(xs[i]!, run.back + (hood ? .25 : .17)), UP, { scale: [scale[0], M, M] });
   }
   // A kettle by the hob and plates stacked by the sink.
   const cooker = names.indexOf("cooker-60"), sink = names.indexOf("sink-60");
   if (cooker >= 0 && names.length > 1) {
     const beside = cooker > 0 ? cooker - 1 : cooker + 1;
-    if (names[beside] !== "sink-60") placeFixture(m, "kettle", floorAt(xs[beside]!, run.back + .22, .9), UP);
+    if (names[beside] !== "sink-60") placeFixture(m, "kettle", floorAt(xs[beside]!, run.back + .22, .9 * M), UP, { scale: [M, M, M] });
   }
   if (sink >= 0 && names.length > 2) {
     const beside = sink > 0 && names[sink - 1] === "base-60" ? sink - 1 : sink + 1 < names.length && names[sink + 1] === "base-60" ? sink + 1 : -1;
-    if (beside >= 0) placeFixture(m, "plates", floorAt(xs[beside]!, run.back + .2, .9), UP);
+    if (beside >= 0) placeFixture(m, "plates", floorAt(xs[beside]!, run.back + .2, .9 * M), UP, { scale: [M, M, M] });
   }
   return true;
 }
@@ -156,21 +157,21 @@ export function kitBathroom(m: MeshSink, room: WetRoom): Point3 | undefined {
   const washX = edge(s, ww / 2 + .02), washZ = back + wd / 2;
   const at = floorAt(washX, washZ);
   if (wash === "bathtub") {
-    if (!used(m, wash, at, UP, "kit/bath", [1, 1, 1], () => {}, (figure) => placeFixture(m, "bath-water", at, UP, { figure }))) return;
-  } else if (!kitAt(m, wash, washX, washZ, UP, { id: "kit/shower" })) return;
+    if (!used(m, wash, at, UP, "kit/bath", [1, M, 1], () => {}, (figure) => placeFixture(m, "bath-water", at, UP, { scale: [1, M, 1], figure }))) return;
+  } else if (!kitAt(m, wash, washX, washZ, UP, { id: "kit/shower", scale: [1, M, 1] })) return;
   const basinX = washX - s * (ww / 2 + .42), basin = floorAt(basinX, back + .24);
-  used(m, "basin", basin, UP, "kit/basin", [1, 1, 1], () => {}, (figure) => placeFixture(m, "basin-water", basin, UP, { figure }));
+  used(m, "basin", basin, UP, "kit/basin", [1, M, 1], () => {}, (figure) => placeFixture(m, "basin-water", basin, UP, { scale: [1, M, 1], figure }));
   const free = Math.abs(edge(-s, 0) - basinX) - .31;
   if (free >= .62) {
     const toiletX = edge(-s, Math.min(.42, free - .2));
-    kitAt(m, "toilet", toiletX, back + .35, UP, { id: "kit/toilet" });
-    if (room.bidet && free >= 1.2) kitAt(m, "bidet", toiletX + s * .55, back + .28, UP, { id: "kit/bidet" });
-  } else if (deep >= 2.2) kitAt(m, "toilet", edge(-s, .35), back + 1.1, s > 0 ? Math.PI : 0, { id: "kit/toilet" });
+    kitAt(m, "toilet", toiletX, back + .35, UP, { id: "kit/toilet", scale: [1, M, 1] });
+    if (room.bidet && free >= 1.2) kitAt(m, "bidet", toiletX + s * .55, back + .28, UP, { id: "kit/bidet", scale: [1, M, 1] });
+  } else if (deep >= 2.2) kitAt(m, "toilet", edge(-s, .35), back + 1.1, s > 0 ? Math.PI : 0, { id: "kit/toilet", scale: [1, M, 1] });
   // Tiles to shoulder height on the plumbing wall and the bath's side wall, with their joints.
-  m.box(x, FLOOR, back + .006, w, 1.5, .012, "#dfe6e0");
-  for (let y = .2; y < 1.5; y += .2) m.box(x, FLOOR + y, back + .013, w, .006, .002, "#b9c4bd");
-  m.box(edge(s, .006), FLOOR, back + deep / 2, .012, 1.5, deep, "#dfe6e0");
-  if (deep - wd >= 1.1) kitAt(m, "towel-rail", edge(s, .06), Math.min(front - .45, back + wd + .5), s > 0 ? Math.PI : 0);
+  m.box(x, FLOOR, back + .006, w, 1.5 * M, .012, "#dfe6e0");
+  for (let y = .2 * M; y < 1.5 * M; y += .2 * M) m.box(x, FLOOR + y, back + .013, w, .006, .002, "#b9c4bd");
+  m.box(edge(s, .006), FLOOR, back + deep / 2, .012, 1.5 * M, deep, "#dfe6e0");
+  if (deep - wd >= 1.1) kitAt(m, "towel-rail", edge(s, .06), Math.min(front - .45, back + wd + .5), s > 0 ? Math.PI : 0, { scale: [1, M, 1] });
   return floorAt(basinX, back + .24 + .62, -FLOOR);
 }
 

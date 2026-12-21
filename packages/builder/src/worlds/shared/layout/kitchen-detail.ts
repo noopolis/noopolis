@@ -5,6 +5,7 @@
 import type { MeshSink } from "./city-solids.ts";
 import { frustum, tint } from "./furniture-detail.ts";
 import { kitFridge, kitKitchenRun } from "./kit-furnish.ts";
+import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 
 const FLOOR = .14, STEEL = "#8d9f9d", HOB = "#2b2a29", BURNER = "#5a5654";
 
@@ -18,23 +19,23 @@ export interface KitchenRun {
   side?: number;
 }
 
-/** A run of base cabinets along the back wall, its worktop's top at 0.96. */
+/** A run of base cabinets along the back wall, its worktop's top at 0.90 m in model units. */
 export function kitchenRun(m: MeshSink, run: KitchenRun): void {
   const { x, back, length, carcass, worktop } = run, depth = run.depth ?? .62, side = run.side ?? 1, z = back + depth / 2, face = back + depth;
   if (kitKitchenRun(m, { x, back, length, depth, side, ...(run.sink && { sink: true }), ...(run.hob && { hob: true }) })) return;
-  m.box(x, FLOOR, z - .02, length, .1, depth - .06, tint(carcass, .55));
-  m.box(x, FLOOR + .1, z, length, .66, depth, carcass);
+  m.box(x, FLOOR, z - .02, length, .1 * M, depth - .06, tint(carcass, .55));
+  m.box(x, FLOOR + .1 * M, z, length, .76 * M, depth, carcass);
   // Doors in pairs about .6 wide: the seams between them, a drawer line under the top and a handle on each.
   const doors = Math.max(1, Math.round(length / .6)), door = length / doors, seam = tint(carcass, .68);
   for (let i = 0; i < doors; i++) {
     const dx = x - length / 2 + door * (i + .5);
-    if (i) m.box(dx - door / 2, FLOOR + .12, face + .002, .012, .62, .006, seam);
-    m.box(dx, FLOOR + .6, face + .002, door - .02, .01, .006, seam);
-    m.box(dx, FLOOR + .66, face + .012, door * .4, .02, .02, STEEL);
-    m.box(dx + (i % 2 ? -1 : 1) * (door / 2 - .07), FLOOR + .32, face + .012, .02, .18, .02, STEEL);
+    if (i) m.box(dx - door / 2, FLOOR + .12 * M, face + .002, .012, .72 * M, .006, seam);
+    m.box(dx, FLOOR + .68 * M, face + .002, door - .02, .01, .006, seam);
+    m.box(dx, FLOOR + .74 * M, face + .012, door * .4, .02, .02, STEEL);
+    m.box(dx + (i % 2 ? -1 : 1) * (door / 2 - .07), FLOOR + .36 * M, face + .012, .02, .18 * M, .02, STEEL);
   }
-  m.box(x, .92, z + .02, length + .04, .04, depth + .04, worktop);
-  const top = .96;
+  m.box(x, FLOOR + .86 * M, z + .02, length + .04, .04 * M, depth + .04, worktop);
+  const top = FLOOR + .9 * M;
   if (run.hob) hob(m, x + side * (length / 2 - .4), back + .3, top);
   if (run.sink) sink(m, x - side * Math.min(length / 2 - .4, .5), back + .32, top);
   if (run.things !== false && length >= 1.2) things(m, x + side * .05, back + .22, top, length);
@@ -70,12 +71,12 @@ function things(m: MeshSink, x: number, z: number, y: number, length: number): v
 /** A fridge against the back wall: its doors, their handles and the notes held on it. */
 export function fridge(m: MeshSink, x: number, back: number, w: number, h: number, d: number, color = "#dfe3dc"): void {
   if (kitFridge(m, x, back, w, d)) return;
-  const z = back + d / 2, face = back + d;
-  m.box(x, FLOOR, z, w, h, d, color);
-  m.box(x, FLOOR + h * .66, face + .002, w - .02, .012, .006, tint(color, .7));
-  for (const y of [h * .3, h * .76]) m.box(x + w / 2 - .07, FLOOR + y, face + .015, .025, h * .2, .025, STEEL);
-  m.box(x - w * .12, FLOOR + h * .42, face + .004, .17, .22, .004, "#f4efe2");
-  m.box(x + w * .08, FLOOR + h * .5, face + .006, .1, .1, .004, "#e0b13a");
+  const mh = h * M, z = back + d / 2, face = back + d;
+  m.box(x, FLOOR, z, w, mh, d, color);
+  m.box(x, FLOOR + mh * .66, face + .002, w - .02, .012, .006, tint(color, .7));
+  for (const y of [mh * .3, mh * .76]) m.box(x + w / 2 - .07, FLOOR + y, face + .015, .025, mh * .2, .025, STEEL);
+  m.box(x - w * .12, FLOOR + mh * .42, face + .004, .17, .22 * M, .004, "#f4efe2");
+  m.box(x + w * .08, FLOOR + mh * .5, face + .006, .1, .1 * M, .004, "#e0b13a");
 }
 
 /** A fruit bowl, two cups and a folded paper on a table whose top is at y. */

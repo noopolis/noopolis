@@ -15,6 +15,7 @@ import { standingSpots } from "./plan-standing.ts";
 import { fitFixture, kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
 import { mountedScreen, screenInset, wallScreen } from "./home-screen.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
+import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 
 export const FLOOR = .14;
 // `walk`: the room's door and the walk in from it, in the room's own metres (plan-standing.ts).
@@ -68,15 +69,15 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (slot.balcony && room.type === "bath" && room.closet && w >= 1.9) {
     // Line up shower, basin and toilet along the solid back plumbing wall so the side window stays completely open.
     m.ground(0, 0, w - .1, area.d - .1, .148, "#c9d3d0");
-    m.box(0, FLOOR, back + .006, w - .08, 1.4, .012, "#dfe6e0");
+    m.box(0, FLOOR, back + .006, w - .08, 1.4 * M, .012, "#dfe6e0");
     const sx = -w / 2 + .48, bx = .16, tx = w / 2 - .34;
-    if (!kitAt(m, "shower", sx, back + .47, Math.PI / 2, { id: "kit/shower" }))
-      m.box(sx, FLOOR, back + .5, .9, .06, .9, "#f1ebd2");
-    if (kitAt(m, "basin", bx, back + .22, Math.PI / 2, { id: "kit/basin", scale: [.75, 1, .8] }))
-      kitAt(m, "basin-water", bx, back + .22, Math.PI / 2, { figure: "kit/basin/on", scale: [.75, 1, .8] });
-    else m.box(bx, .62, back + .22, .46, .2, .38, "#f1ebd2");
-    if (!kitAt(m, "toilet", tx, back + .35, Math.PI / 2, { id: "kit/toilet" }))
-      m.box(tx, FLOOR, back + .36, .4, .4, .62, "#f1ebd2");
+    if (!kitAt(m, "shower", sx, back + .47, Math.PI / 2, { id: "kit/shower", scale: [1, M, 1] }))
+      m.box(sx, FLOOR, back + .5, .9, .06 * M, .9, "#f1ebd2");
+    if (kitAt(m, "basin", bx, back + .22, Math.PI / 2, { id: "kit/basin", scale: [.75, M, .8] }))
+      kitAt(m, "basin-water", bx, back + .22, Math.PI / 2, { figure: "kit/basin/on", scale: [.75, M, .8] });
+    else m.box(bx, FLOOR + .65 * M, back + .22, .46, .2 * M, .38, "#f1ebd2");
+    if (!kitAt(m, "toilet", tx, back + .35, Math.PI / 2, { id: "kit/toilet", scale: [1, M, 1] }))
+      m.box(tx, FLOOR, back + .36, .4, .4 * M, .62, "#f1ebd2");
     return { label: room.name, seats: [], beds: [], homePlaces: [homeStand(bx, back + .95, -Math.PI / 2)] };
   }
   if (isPeriodRoom(room)) {
@@ -231,7 +232,7 @@ function cooking({ m, w, back, front }: Area): HomePlace[] {
   kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: true });
   fridge(m, left + run + fw / 2 + .15, back + .05, fw, 1.5, fw, "#c4cec0");
   // The cook stands before the hob, the worktop's face a step ahead; the kit's cooker moves the spot to it (kitchenWork).
-  const cook = homeStand(left + run - .4, back + 1.1, -Math.PI / 2, true, { kind: "stove", top: .96 - FLOOR, front: .26 });
+  const cook = homeStand(left + run - .4, back + 1.1, -Math.PI / 2, true, { kind: "stove", top: .9 * M, front: .26 });
   if (front - back < 3) return [cook];
   const z = Math.min(back + 2.1, front - .8);
   table(m, 0, z, 1.4, .9, .78, "#d7b47f", "#9a7c5c");
@@ -265,14 +266,14 @@ function bathroom({ m, w, d, back, front }: Area, doorX: number, bidet: boolean)
 function counter(m: MeshSink, x: number, z: number, length: number, fridge: boolean): void {
   const count = Math.max(1, Math.round(length / .6));
   for (let i = 0; i < count; i++) {
-    if (fitFixture(m, "base-60", x, FLOOR, z + (i + .5) * length / count, length / count, .92, .9, Math.PI,
+    if (fitFixture(m, "base-60", x, FLOOR, z + (i + .5) * length / count, length / count, .9 * M, .9, Math.PI,
       { carcass: "#85a39a", door: "#85a39a", worktop: "#eddfc5" })) continue;
-    m.box(x, FLOOR, z + length / 2, .82, .82, length, "#85a39a");
-    m.box(x, .96, z + length / 2, .9, .1, length + .08, "#eddfc5");
-    for (let j = 1; j < count; j++) m.box(x - .412, FLOOR + .08, z + j * length / count, .004, .66, .012, "#6d8a82");
+    m.box(x, FLOOR, z + length / 2, .82, .8 * M, length, "#85a39a");
+    m.box(x, FLOOR + .8 * M, z + length / 2, .9, .1 * M, length + .08, "#eddfc5");
+    for (let j = 1; j < count; j++) m.box(x - .412, FLOOR + .08 * M, z + j * length / count, .004, .66 * M, .012, "#6d8a82");
     break;
   }
-  if (fridge && !kitAt(m, "fridge", x, z + length + .5, Math.PI, { id: "kit/fridge" })) m.box(x, FLOOR, z + length + .5, .8, 1.5, .8, "#c4cec0");
+  if (fridge && !kitAt(m, "fridge", x, z + length + .5, Math.PI, { id: "kit/fridge", scale: [1, M, 1] })) m.box(x, FLOOR, z + length + .5, .8, 1.7 * M, .8, "#c4cec0");
 }
 
 function shelf(m: MeshSink, x: number, z: number, length: number): void {

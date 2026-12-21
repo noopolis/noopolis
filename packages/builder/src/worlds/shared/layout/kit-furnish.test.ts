@@ -6,6 +6,7 @@ import { APRON, FRONT } from "./footprint-cells.ts";
 import { fixtureFootprint, fixtureSheet, type FixtureName } from "./interior-kit.ts";
 import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
 import { kitchenWork, runModules } from "./kit-furnish.ts";
+import { MODEL_PER_METRE } from "./vehicle-sizes.ts";
 import type { HomePlace } from "./home-place.ts";
 import { furnishPlanRoom } from "./plan-furnish.ts";
 
@@ -45,7 +46,8 @@ test("every kitchen has one stove spot, posed for the cook and worked at, and at
     assert.equal(stoves.length, 1, `${label} has one stove spot`);
     assert.equal(stove?.use, "stove", `${label}: the stove spot is worked at`);
     assert.equal(stove?.rest?.kind, "stove", `${label}: the stove spot poses the cook`);
-    assert.ok((stove?.rest?.top ?? 0) > .7 && (stove?.rest?.top ?? 0) < 1 && (stove?.rest?.front ?? -1) >= 0, `${label}: the hob is before the cook`);
+    const topM = (stove?.rest?.top ?? 0) / MODEL_PER_METRE;
+    assert.ok(topM > .7 && topM < 1 && (stove?.rest?.front ?? -1) >= 0, `${label}: the hob is before the cook (${topM.toFixed(2)} m)`);
     assert.ok(places.filter((p) => p.use === "fridge").length <= 1, `${label} has at most one fridge spot`);
   };
   for (const { places, label } of furnished(KITCHENS)) check(places, label);

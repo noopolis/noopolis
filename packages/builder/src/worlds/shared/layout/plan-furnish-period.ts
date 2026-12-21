@@ -15,6 +15,7 @@ import { hearthPiece } from "./finish-pieces.ts";
 import type { Block, RoomWalk } from "./plan-standing.ts";
 import { fitFixture, kitAt, kitTable } from "./kit-furnish.ts";
 import { placeFixture } from "./interior-kit.ts";
+import { MODEL_PER_METRE as M } from "./vehicle-sizes.ts";
 
 const FLOOR = .14, GAP = .05, WOOD = "#7a5236", DARK = "#4d3426", MARBLE = "#e6e0d4", CLOTH = "#8c3f3a";
 const PORCELAIN = "#f1efe6", GLASS = "#b9d3d6", STEEL = "#8d9f9d";
@@ -91,21 +92,21 @@ function wc({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string): void
 
 // A toilet against the back wall: the kit's pan and cistern, or porcelain blocks while the kit is not in.
 function pan(m: MeshSink, x: number, back: number): void {
-  if (kitAt(m, "toilet", x, back + .35, Math.PI / 2, { id: "kit/toilet" })) return;
-  m.box(x, FLOOR, back + .4, .38, .38, .52, PORCELAIN);
-  m.box(x, FLOOR + .36, back + .1, .44, .42, .16, PORCELAIN);
+  if (kitAt(m, "toilet", x, back + .35, Math.PI / 2, { id: "kit/toilet", scale: [1, M, 1] })) return;
+  m.box(x, FLOOR, back + .4, .38, .38 * M, .52, PORCELAIN);
+  m.box(x, FLOOR + .36 * M, back + .1, .44, .42 * M, .16, PORCELAIN);
 }
 
 // A shower room: the tray and its glass screen in the far back corner, the pan beside it and the basin by the door.
 function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, side: number): void {
   m.ground(0, 0, w - .1, d - .1, .148, "#c9d3d0");
-  tileWall(m, -w / 2, w / 2, back, FLOOR, 1.4, tiles);
+  tileWall(m, -w / 2, w / 2, back, FLOOR, 1.4 * M, tiles);
   const tx = -side * (w / 2 - .5);
   plan.place(tx, back + .5, .9, .9, () => {
-    if (kitAt(m, "shower", tx, back + .47, Math.PI / 2, { id: "kit/shower" })) return;
-    m.box(tx, FLOOR, back + .5, .9, .06, .9, PORCELAIN);
-    m.box(tx + side * .45, FLOOR, back + .5, .03, 1.5, .9, GLASS);
-    m.box(tx, FLOOR + 1.6, back + .08, .14, .05, .14, STEEL);
+    if (kitAt(m, "shower", tx, back + .47, Math.PI / 2, { id: "kit/shower", scale: [1, M, 1] })) return;
+    m.box(tx, FLOOR, back + .5, .9, .06 * M, .9, PORCELAIN);
+    m.box(tx + side * .45, FLOOR, back + .5, .03, 1.5 * M, .9, GLASS);
+    m.box(tx, FLOOR + 1.6 * M, back + .08, .14, .05 * M, .14, STEEL);
   });
   const px = side * (w / 2 - .4);
   plan.place(px, back + .36, .42, .62, () => pan(m, px, back));
@@ -113,12 +114,12 @@ function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, s
   plan.place(bx, back + 1.25, .42, .5, () => {
     plan.homePlaces.push(homeStand(bx - side * .3, back + 1.6, -Math.PI / 2));
     const at: Point3 = [side * (w / 2 - .2), FLOOR, back + 1.25], heading = side > 0 ? Math.PI : 0;
-    if (placeFixture(m, "basin", at, heading, { id: "kit/basin", scale: [.75, 1, .8] })) {
-      placeFixture(m, "basin-water", at, heading, { figure: "kit/basin/on", scale: [.75, 1, .8] });
+    if (placeFixture(m, "basin", at, heading, { id: "kit/basin", scale: [.75, M, .8] })) {
+      placeFixture(m, "basin-water", at, heading, { figure: "kit/basin/on", scale: [.75, M, .8] });
       return;
     }
-    m.box(bx, .62, back + 1.25, .42, .2, .5, PORCELAIN);
-    m.box(side * (w / 2 - .03), 1.05, back + 1.25, .03, .6, .45, GLASS);
+    m.box(bx, FLOOR + .65 * M, back + 1.25, .42, .2 * M, .5, PORCELAIN);
+    m.box(side * (w / 2 - .03), FLOOR + 1.05 * M, back + 1.25, .03, .6 * M, .45, GLASS);
   });
 }
 
@@ -228,9 +229,9 @@ function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tile
   plan.place(cx, back + .35, length, .64, () => {
     kitchenRun(m, { x: cx, back: back + .02, length, carcass: "#3f5a66", worktop: "#c49a66", sink: true, hob: true, side: -side });
     // The cook stands before the hob, the worktop's face a step ahead.
-    plan.homePlaces.push(homeStand(cx - side * (length / 2 - .4), back + .9, -Math.PI / 2, true, { kind: "stove", top: .96 - FLOOR, front: .26 }));
-    tileWall(m, cx - length / 2, cx + length / 2, back, .96, .62, tiles);
-    groutLines(m, cx - length / 2, cx + length / 2, back, .96, .62);
+    plan.homePlaces.push(homeStand(cx - side * (length / 2 - .4), back + .9, -Math.PI / 2, true, { kind: "stove", top: .9 * M, front: .26 }));
+    tileWall(m, cx - length / 2, cx + length / 2, back, FLOOR + .9 * M, .62 * M, tiles);
+    groutLines(m, cx - length / 2, cx + length / 2, back, FLOOR + .9 * M, .62 * M);
   });
 }
 

@@ -1,5 +1,5 @@
 import type { Posture } from "./city-solids.ts";
-import { scaleRest, type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts";
+import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts";
 import type { HomeAct } from "./home-acts.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
@@ -195,7 +195,7 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
       continue;
     }
     if (place.balcony) return spotOf(site, memberIndex, floor, target.floor, {
-      ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail / floor.sy },
+      ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail },
     }, roomType);
     // Out at the open window for the applause: a step up to the sill, to lean out over it.
     const sill = place.rest?.sill;
@@ -221,7 +221,7 @@ function spotOf(site: LocatedSite, memberIndex: number, floor: WalkFloor, floorI
     inside: { id: site.building.id, floor: floorIndex },
     posture: slot.posture,
     room: roomType,
-    ...(slot.rest && { rest: scaleRest(slot.rest, floor.sy) }),
+    ...(slot.rest && { rest: slot.rest }),
   };
 }
 
