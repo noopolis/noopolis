@@ -100,6 +100,23 @@ function records(): StreetRecord[] {
     fountain("fountain-osm-11082597289", 11082597289, 40.748967, 14.483624, "Vicolo del Gallo", "east", undefined, -.9),
     fountain("fountain-osm-318033591", 318033591, 40.748823, 14.485363, "Via delle Scuole", "south", undefined, 0),
     fountain("fountain-osm-8929076317", 8929076317, 40.750401, 14.48557, augustali, "east", -1),
+    // Eastern Via dell'Abbondanza pilot corridor (I.4 to I.13 / IX.1 to II.1): excavated crossings, fountains and water towers.
+    listed("ss-abbondanza-citarista", { source: "OSM node 316434253", kind: "crossing", street: abundance,
+      anchor: atOsm(40.750261, 14.488776), toward: "east", along: 0, across: 0, count: 3, height: .35, status: "guessed" }),
+    listed("ss-abbondanza-paquius", { source: "OSM node 305071055", kind: "crossing", street: abundance,
+      anchor: atOsm(40.750546, 14.489412), toward: "east", along: 0, across: 0, count: 3, height: .35, status: "guessed" }),
+    listed("ss-abbondanza-i8-i9", { source: "OSM Via dell'Abbondanza; Poehler 2017", kind: "crossing", street: abundance,
+      anchor: atOsm(40.7509, 14.49022), toward: "east", along: 0, across: 0, count: 3, height: .35, status: "guessed" }),
+    listed("ss-abbondanza-i12", { source: "OSM Via dell'Abbondanza; Poehler 2017", kind: "crossing", street: abundance,
+      anchor: atOsm(40.75126, 14.49105), toward: "east", along: 0, across: 0, count: 3, height: .35, status: "guessed" }),
+    listed("ss-abbondanza-nocera", { source: "OSM Via dell'Abbondanza; Poehler 2017", kind: "crossing", street: abundance,
+      anchor: atOsm(40.7521, 14.49295), toward: "east", along: 0, across: 0, count: 3, height: .35, status: "guessed" }),
+    fountain("fountain-osm-318033598", 318033598, 40.750571, 14.489369, abundance, "east", -1),
+    fountain("fountain-osm-318033917", 318033917, 40.750937, 14.490247, abundance, "east", -1),
+    fountain("fountain-osm-318033918", 318033918, 40.751275, 14.491046, abundance, "east", -1),
+    fountain("fountain-via-nocera-abbondanza", 318032173, 40.752126, 14.492956, abundance, "east", -1),
+    fixture("wt-11-abbondanza-e", "tower", 40.75056, 14.48938, abundance, "east", 1, 0, 5.8),
+    fixture("wt-12-abbondanza-nocera", "tower", 40.75212, 14.49295, abundance, "east", 1, 0, 5.5),
   ];
 }
 
@@ -134,6 +151,7 @@ const district = new Map([
   ["Vicolo di Modesto", edge([28777888, 28976031], [1193903545])],
 ]);
 const kerbs: StreetSurvey["kerbs"] = (street, x, z) => {
+  if (street === abundance && x >= -225 && x <= 200 && z >= -75 && z <= 141) return district.get(abundance);
   if (x < -225 || x > -7 || z < -12 || z > 141) return;
   return district.get(street);
 };
