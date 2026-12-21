@@ -11,6 +11,7 @@ import {
   MAT, axisOf, createPlanBridge, drawBronzeBrazier, drawCultPedestal, drawCurvedApse,
   drawSacrificialAltar, drawStairRun, openStaffRooms, pompeiiSacredFinish,
 } from "./pompeii-sacred-civic-kit.ts";
+import { drawStatue, facingToYaw, frameSink } from "./pompeii-statues.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
@@ -89,7 +90,10 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   f.box(rearWallU, 0, podM + 1.25, 0.48, cellaW, 2.15, MAT.plaster);
   // [excavated] Triple-bay Capitoline Triad cult-statue podium (Juno, Jupiter, Minerva: spaces c, d, e).
   const triadU = cellaC - south * cellaU * 0.31;
-  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, 3);
+  drawCultPedestal(f, triadU, 0, podM + 0.06, 2.2, cellaW * 0.64, 1.35, 3, [1]);
+  drawStatue(frameSink(f), "capitolium-triad-jupiter", {
+    x: triadU, y: podM + 0.06 + 0.38 + 1.35, z: 0, yaw: facingToYaw(south > 0 ? "+u" : "-u"),
+  });
   drawBronzeBrazier(f, triadU + south * 2.6, 0, podM + 0.06);
 
   f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.8);

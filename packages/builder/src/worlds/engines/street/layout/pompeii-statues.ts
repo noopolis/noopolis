@@ -8,12 +8,23 @@ import { ancientPaint, type Material } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { cuirassed, dancingSatyr, equestrian, stolate, togate, type Paints } from "./pompeii-statue-figures.ts";
 import { block, type StatueSink, type V3 } from "./pompeii-statue-geometry.ts";
+import { drawJupiterSculpture, type JupiterOptions } from "./pompeii-statue-jupiter.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export type StatueType = "togate" | "stolate" | "cuirassed" | "dancing-satyr" | "equestrian";
-export type StatueFinish = "bronze" | "marble" | "painted-marble";
+export type { JupiterOptions, StatueDetail } from "./pompeii-statue-jupiter.ts";
+export type StatueType = "togate" | "stolate" | "cuirassed" | "dancing-satyr" | "equestrian" | "seated-god";
+export type StatueFinish = "bronze" | "marble" | "painted-marble" | "acrolith";
 export type StatuePlinth = "block" | "stepped" | "round";
 export type Status = "attested" | "reconstructed";
+export type StatueFacing = "+u" | "-u" | "+v" | "-v";
+
+/** Convert the sacred lane's cardinal facing token to StatueAt.yaw (0 faces +u). */
+export function facingToYaw(facing: StatueFacing): number {
+  if (facing === "-u") return Math.PI;
+  if (facing === "+v") return Math.PI / 2;
+  if (facing === "-v") return -Math.PI / 2;
+  return 0;
+}
 
 /** A statue type: its label, its proportions in heads and where the type comes from. */
 export interface StatueTypeInfo { label: string; heads: number; status: Status; basis: string }
@@ -23,6 +34,7 @@ export const statueTypes: Readonly<Record<StatueType, StatueTypeInfo>> = {
   cuirassed: { label: "Loricatus, cuirassed honorific statue", heads: 7.5, status: "reconstructed", basis: "the cuirassed statue of an emperor or general with pteryges and paludamentum, the Augustan type" },
   "dancing-satyr": { label: "Dancing satyr, Hellenistic bronze", heads: 8, status: "attested", basis: "the bronze dancing faun of the House of the Faun, found in the atrium (Mau 1899, ch. XXXVI, Fig. 258); pose simplified" },
   equestrian: { label: "Equestrian honorific statue, bronze", heads: 7.5, status: "reconstructed", basis: "the bronze equestrian honorific group, for which the Pompeian Forum and Basilica kept bases; the group itself is restored" },
+  "seated-god": { label: "Enthroned cult god, colossal acrolith", heads: 7.5, status: "reconstructed", basis: "colossal enthroned Capitoline Jupiter type after MANN 6266/6260 acrolithic heads, Zeus of Otricoli (Vatican) hair and beard, and Jupiter Verospi (Vatican Inv. 671) enthroned himation pose" },
 };
 
 /** A model of a statue, by record id: its type, finish, height in metres (without plinth) and plinth. */
@@ -50,6 +62,16 @@ export const statueRecords: readonly StatueRecord[] = [
     location: "VIII.1.1", scale: "about 3.1 m on a 1.25 m base", material: "bronze, gilded in part", pose: "rider cuirassed on a walking horse",
     surviving: "the base only", repairs: "none recorded", source: "the base is in the plan; the group follows the type (statueTypes.equestrian)",
     uncertainty: "whether the statue stood here and whose it was are not known" }),
+  R({ id: "capitolium-triad-jupiter", type: "seated-god", finish: "acrolith", heightM: 3.0, plinth: "block", plinthM: 0, status: "reconstructed",
+    object: "colossal acrolithic cult statue of Jupiter, central image of the Capitoline Triad", context: "Capitolium cella raised triple-bay base (VII.8.1), axial to the Forum",
+    date: "older head c. 80 BC (MANN 6260); imperial acrolithic replacement (MANN 6266)",
+    location: "VII.8.1", scale: "colossal, seated figure about 3.0 m tall on the raised cella base",
+    material: "acrolith: white marble head and extremities (MANN 6266) over draped wooden/stucco core with polychrome himation and gilded bronze sceptre",
+    pose: "enthroned, bare heroic chest, himation over lap and left shoulder, left hand raised on sceptre, right hand resting on armrest, right foot slightly advanced",
+    surviving: "marble acrolithic heads MANN 6266 and 6260, reworked colossal marble torso block in Naples, and the raised cella cult base; wooden core, limbs, drapery and throne are lost",
+    repairs: "damaged in AD 62 earthquake; older head stored under base and torso reworked during renewal, AD 79 completion uncertain",
+    source: "Park guide p. 87; Mau 1899 chs. IV, VIII and XXVI; Pompeii in Pictures VII.8.1 (facts only); analogues Zeus of Otricoli (Vatican) and Jupiter Verospi (Vatican Inv. 671)",
+    uncertainty: "head, torso block and base are attested; enthroned pose, drapery folds, limbs, throne, sceptre, polychromy and AD 79 standing state are reconstructed" }),
 ];
 export const statueModels: Readonly<Record<string, StatueModel>> = Object.fromEntries(statueRecords.map((r) => [r.id, r]));
 
@@ -63,6 +85,17 @@ const paints = (type: StatueType, finish: StatueFinish): Paints => {
     const w = ancientPaint("whiteMarble", "#ece3d0");
     return { flesh: w, cloth: w, trim: ancientPaint("whiteMarble", "#ddd2b8"), hair: ancientPaint("whiteMarble", "#dfd2b4"), metal: w };
   }
+  if (finish === "acrolith") {
+    // Acrolithic cult image: luminous white marble head, beard, torso, arms and feet; rich crimson-purple draped himation
+    // over the wooden core; warm travertine-marble architectural throne; gilded bronze sceptre and trim.
+    return {
+      flesh: ancientPaint("whiteMarble", "#f0e8d8"),
+      hair: ancientPaint("whiteMarble", "#dfd4bf"),
+      cloth: ancientPaint("plaster", "#862d33"),
+      trim: ancientPaint("whiteMarble", "#d8ccb4"),
+      metal: ancientPaint("bronze", "#c9a24a"),
+    };
+  }
   // Painted marble: pale pigment on the skin, dyed cloth, brown hair, gilt arms.
   const skin = ancientPaint("whiteMarble", "#e2c3a4"), toga = ancientPaint("whiteMarble", "#f1e9d6");
   return {
@@ -72,8 +105,9 @@ const paints = (type: StatueType, finish: StatueFinish): Paints => {
   };
 };
 
-const FIGURES: Readonly<Record<StatueType, (s: StatueSink, height: number, p: Paints) => void>> = {
-  togate, stolate, cuirassed, "dancing-satyr": dancingSatyr, equestrian,
+type FigureDraw = (s: StatueSink, height: number, p: Paints, opts?: JupiterOptions) => void;
+const FIGURES: Readonly<Record<StatueType, FigureDraw>> = {
+  togate, stolate, cuirassed, "dancing-satyr": dancingSatyr, equestrian, "seated-god": drawJupiterSculpture,
 };
 
 // The plinth under a statue, height `h` (m): a moulded block (foot, die, crown), a stepped base, or a round drum.
@@ -105,18 +139,18 @@ function placed(sink: StatueSink, at: StatueAt): StatueSink {
 }
 
 /** Draw a model on its plinth: the figure stands on the plinth's top. */
-export function drawStatueModel(sink: StatueSink, model: StatueModel, at: StatueAt): void {
+export function drawStatueModel(sink: StatueSink, model: StatueModel, at: StatueAt, opts?: JupiterOptions): void {
   const s = placed(sink, at), width = Math.max(.7, model.heightM * .3), depth = model.type === "equestrian" ? model.heightM * .85 : width;
   if (model.plinthM > 0) plinth(s, model.plinth, model.type === "equestrian" ? depth : width, width, model.plinthM);
   const up: StatueSink = { face: (points, paint, light) => s.face(points.map(([x, y, z]): V3 => [x, y + model.plinthM, z]), paint, light) };
-  FIGURES[model.type](up, model.heightM, paints(model.type, model.finish));
+  FIGURES[model.type](up, model.heightM, paints(model.type, model.finish), opts);
 }
 
 /** Draw a statue by its record id. Throws on an unknown id, so a record can never silently go missing. */
-export function drawStatue(sink: StatueSink, id: string, at: StatueAt): void {
+export function drawStatue(sink: StatueSink, id: string, at: StatueAt, opts?: JupiterOptions): void {
   const model = statueModels[id];
   if (!model) throw Error("no statue model " + id);
-  drawStatueModel(sink, model, at);
+  drawStatueModel(sink, model, at, opts);
 }
 
 /** A sink over a solids in metres (a house's mesh: x east, y up, z south). */

@@ -241,12 +241,16 @@ export function drawSacrificialAltar(f: MetreFrame, uM: number, vM: number, zM: 
 }
 
 /** [excavated] Cella cult-statue pedestal (single deity or triple-bay Capitoline Triad) with [reconstructed] cult figures. */
-export function drawCultPedestal(f: MetreFrame, uM: number, vM: number, zM: number, depthM: number, widthM: number, heightM: number, bays = 1): void {
+export function drawCultPedestal(
+  f: MetreFrame, uM: number, vM: number, zM: number, depthM: number, widthM: number, heightM: number, bays = 1,
+  skipBays?: readonly number[],
+): void {
   f.box(uM, vM, zM, depthM + 0.35, widthM + 0.4, 0.22, MAT.marbleShade);
   f.box(uM, vM, zM + 0.22, depthM, widthM, heightM, MAT.marble);
   f.box(uM, vM, zM + 0.22 + heightM, depthM + 0.18, widthM + 0.18, 0.16, MAT.marbleShade);
   const topZ = zM + 0.38 + heightM;
   for (let i = 0; i < bays; i++) {
+    if (skipBays?.includes(i)) continue;
     const frac = bays === 1 ? 0 : (i / (bays - 1) - 0.5) * 0.68;
     const sv = vM + frac * widthM;
     const s = bays === 3 && i === 1 ? 1.15 : 0.96;
