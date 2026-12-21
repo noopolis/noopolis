@@ -317,6 +317,25 @@ test(
       await page.waitForFunction(() => document.querySelector<HTMLVideoElement>(".slide.is-active video")?.paused === false);
 
       assert.deepEqual(errors, [], `Unexpected page errors at ${viewport.width}x${viewport.height}: ${errors.join("; ")}`);
+
+      // Portrait composition guard: keep hero footer compact below the doorway/torso/feet band with 1-row CTAs.
+      const layout = await page.evaluate(() => {
+        const landing = document.querySelector<HTMLElement>(".landing")!.getBoundingClientRect();
+        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+        return {
+          footerTopRatio: footer.top / landing.height,
+          ctaRows: new Set(ctas.map((r) => Math.round(r.top))).size,
+          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      assert.equal(layout.overflowX, false, `Horizontal overflow at ${viewport.width}x${viewport.height}`);
+      if (viewport.width <= 520) {
+        assert.ok(layout.footerTopRatio >= 0.70, `Portrait hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 70%)`);
+        assert.equal(layout.ctaRows, 1, "Portrait CTAs must fit on a single row");
+        assert.ok(layout.minCtaHeight >= 36, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
+      }
       await page.close();
     }
 
