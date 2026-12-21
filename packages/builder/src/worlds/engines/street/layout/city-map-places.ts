@@ -114,7 +114,8 @@ function drawRealPlaceRoof(m: CitySolids, b: MapBuilding, wall: Material, roof: 
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
  * but by its street `door`; a `home`'s panes are figures a view can leave out (windowGlassFigure). Returns the top of its roof. */
-export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2, home = false): number {
+export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2, home = false,
+  storefrontNormal?: Point2): number {
   const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
   const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry";
   const streetscapeLook = classical ? null : streetscapePlaceLook(map.city, b, seed);
@@ -153,7 +154,7 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     drawMapBuilding(m, piece, wall, roof, map.city, map);
     top = Math.max(top, piece.top + lift);
   }
-  drawWindows(m, map, b, walledPieces(map, b), levels, seed, door, home ? id : undefined);
+  drawWindows(m, map, b, walledPieces(map, b), levels, seed, door, home ? id : undefined, storefrontNormal);
   return top;
 }
 

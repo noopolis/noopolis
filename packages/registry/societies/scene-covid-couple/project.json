@@ -236,7 +236,7 @@
         "id": "dia-market",
         "name": "Día supermarket",
         "mapSymbol": "office",
-        "buildingUse": "market",
+        "buildingUse": "grocery",
         "mapAt": [-34.614408, -58.428417],
         "description": "Día supermarket in Almagro. Neighbours meet in the checkout queue.",
         "dynamics": "Nico serves one shopper at a time.",

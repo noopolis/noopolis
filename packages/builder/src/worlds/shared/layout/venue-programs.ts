@@ -6,6 +6,7 @@ import type { FloorRoom } from "./city-layout-types.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import { cafeInModel } from "./cafe-metres.ts";
 import { aisles, counterRoom } from "./venue-counters.ts";
+import { groceryAislesRoom, groceryRoom } from "./grocery-interiors.ts";
 import { clearWays } from "./venue-ways.ts";
 import type { CounterStyle } from "./venue-counters.ts";
 import { cinemaRoom, classroomRoom, clinicRoom, communityRoom, gymRoom, kitchenRoom, readingRoom, stockRoom,
@@ -37,7 +38,7 @@ const PROGRAMS: Readonly<Record<string, Program>> = {
 };
 
 const COUNTERS: Readonly<Record<string, CounterStyle>> = {
-  bakery: "bakery", bar: "bar", pharmacy: "pharmacy", shop: "shop", grocery: "grocery",
+  bakery: "bakery", bar: "bar", pharmacy: "pharmacy", shop: "shop",
 };
 const FURNISH: Readonly<Record<string, (a: VenueArea, people: readonly Person[]) => VenueFurnished>> = {
   ...Object.fromEntries(Object.entries(COUNTERS).map(([type, style]) => [type, (a: VenueArea, people: readonly Person[]) =>
@@ -47,8 +48,8 @@ const FURNISH: Readonly<Record<string, (a: VenueArea, people: readonly Person[])
   lounge: (a, people) => tablesRoom(a, people, "lounge"),
   bakehouse: (a, people) => kitchenRoom(a, people, true),
   "restaurant-kitchen": (a, people) => kitchenRoom(a, people, false),
-  "grocery-aisles": (a, people) => ({ seats: staffAt(a, people, [[a.door, a.back + .8]], FACE_BACK, "stocking"),
-    guests: aisles(a, a.back + .2, ["#c97754", "#89ab68", "#dfb567", "#7ca2a6"]) }),
+  grocery: groceryRoom,
+  "grocery-aisles": groceryAislesRoom,
   stockroom: stockRoom,
   clinic: (a, people) => clinicRoom(a, people, false),
   exam: (a, people) => clinicRoom(a, people, true),
@@ -65,7 +66,7 @@ const FURNISH: Readonly<Record<string, (a: VenueArea, people: readonly Person[])
 
 const FLOORS: Readonly<Record<string, string>> = {
   bakery: "#e2cfa8", bakehouse: "#c9c3b4", cafe: "#d7bfa0", bar: "#8f6a52", lounge: "#7d5e4c",
-  dining: "#cbb48e", "restaurant-kitchen": "#c4cac6", grocery: "#cfd4be", "grocery-aisles": "#d5d8c6", shop: "#d6c7a8",
+  dining: "#cbb48e", "restaurant-kitchen": "#c4cac6", grocery: "#dfd9cc", "grocery-aisles": "#e3ded2", shop: "#d6c7a8",
   stockroom: "#b9ad97", pharmacy: "#e3ebe5", clinic: "#d5e0d8", exam: "#dde6e2", reading: "#c9a77c", stacks: "#c2a47e",
   "community-hall": "#c8b48f", activity: "#d3c4a2", gym: "#9eb3aa", studio: "#b9a88a", cinema: "#6f6b74",
 };

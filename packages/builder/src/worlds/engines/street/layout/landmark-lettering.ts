@@ -16,6 +16,7 @@ export const LETTER_ROWS: Readonly<Record<string, readonly number[]>> = {
   V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
   Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
   "&": [12, 18, 20, 8, 21, 18, 13], "'": [4, 4, 8, 0, 0, 0, 0], ".": [0, 0, 0, 0, 0, 12, 12], "-": [0, 0, 0, 31, 0, 0, 0],
+  "%": [25, 25, 2, 4, 8, 19, 19],
 };
 
 /** How many pixels wide a line of capitals is (five per letter, one between letters, three for a space). */

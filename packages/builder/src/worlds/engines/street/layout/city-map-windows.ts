@@ -36,7 +36,7 @@ export interface PlaceWindow {
  * walls), on the storeys at `levels` (as many 1.3-unit storeys as the walls hold without them), none by the street
  * door; `edge` hears of each outer wall with the height of what stands against it. */
 export function placeWindows(map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[], levels: readonly number[] | undefined,
-  door?: Point2, edge?: (a: Point2, c: Point2, n: Point2, eave: number, party: number) => void): PlaceWindow[] {
+  door?: Point2, edge?: (a: Point2, c: Point2, n: Point2, eave: number, party: number) => void, storefrontNormal?: Point2): PlaceWindow[] {
   const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry";
   const style = styleOf(b), own = new Set([b.index, ...pieces.map(({ piece }) => piece.index)]), out: PlaceWindow[] = [];
   const lift = map.hasTerrain ? GROUND_Y : 0;
@@ -71,6 +71,7 @@ export function placeWindows(map: CityMap, b: MapBuilding, pieces: readonly { pi
         for (let k = 0; k + 1 < storeys.length; k++) {
           const y0 = storeys[k]!, h = storeys[k + 1]! - y0;
           if (y0 < piece.base + lift - .05) continue;
+          if (!k && storefrontNormal && nx * storefrontNormal[0] + nz * storefrontNormal[1] > .5) continue;
           if (!k && door && Math.hypot(at[0] - door[0], at[1] - door[1]) < .75) continue;
           if (domusWall && !k) continue; // Roman courtyard domus keeps solid street walls at ground level.
           if (classical) {
@@ -96,13 +97,13 @@ export const windowGlassFigure = (place: string, w: Pick<PlaceWindow, "key" | "s
 /** Windows on every outer wall of `pieces` (placeWindows), framed, with a sill and a cornice on a house, a share lit
  * after dusk by `seed`, each pane drawn as its figure for `place` (windowGlassFigure). */
 export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[],
-  levels: readonly number[] | undefined, seed: number, door?: Point2, place?: string): void {
+  levels: readonly number[] | undefined, seed: number, door?: Point2, place?: string, storefrontNormal?: Point2): void {
   const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry", style = styleOf(b);
   const trim: Material = classical ? "#cfc2a8" : style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
   const glassBase: Material = classical ? "#281e17" : GLASS;
   const windows = placeWindows(map, b, pieces, levels, door, (a, c, n, eave, party) => {
     if (style === "house" || style === "shop") cornice(m, a, c, n, eave, trim, party);
-  });
+  }, storefrontNormal);
   for (const { at, u, n, y0, y1, hw, storey, arch, share, key } of windows) {
     window(m, at, u, n, y0, y1, hw, arch, trim, lit(seed, key, storey, share) ? illuminated(glassBase) : glassBase, place && windowGlassFigure(place, { key, storey }));
     if (style === "house" && !arch) sill(m, at, u, n, y0, hw, trim);

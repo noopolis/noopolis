@@ -36,6 +36,7 @@ export function spareRoom(use: string, kind: string, floor: number, slot: number
   switch (use) {
     case "church": case "temple": return slot % 3 === 1 ? room("storage", "Sacristy") : room("chapel", "Chapel");
     case "school": return slot % 4 === 3 ? room("storage", "Store room") : room("classroom", "Classroom");
+    case "grocery": return floor < 1 ? room("grocery-aisles", "Aisles") : pick(FLAT, slot);
     case "shop": case "market": return floor < 2 ? room("storage", "Stock room") : pick(FLAT, slot);
     case "works": case "workshop": case "depot": return room("storage", slot % 2 ? "Stores" : "Storage");
     case "station": return slot % 2 ? room("breakroom", "Staff room") : room("spare-office", "Station offices");
