@@ -36,6 +36,8 @@ test("provider setup keeps the search and first install in place and tests a mas
       let downloads = 0;
       const context = page.context();
       await context.route("https://huggingface.co/api/models?**", (route) => route.fulfill({ json: [{ id: model }] }));
+      await context.route("https://huggingface.co/api/models/test/small/tree/main", (route) =>
+        route.fulfill({ json: [{ type: "directory", path: "onnx" }] }));
       await context.route("https://huggingface.co/api/models/test/small/tree/main/onnx", (route) =>
         route.fulfill({ json: [{ path: "onnx/model_q4.onnx", size: 12e6 }] }));
       await context.route("https://huggingface.co/test/small/**", (route) => {
