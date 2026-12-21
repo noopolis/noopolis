@@ -13,10 +13,11 @@ description: Follow a resident in Amsterdam, inspect live readings, and work fro
 
 Try this two-minute walkthrough in the browser with the built-in **Amsterdam** society:
 
-1. Open [Choose a preset](/builder/?start=presets) and select **Amsterdam** (63 residents, 20 households, trams, buses, metro and trains).
-2. Click **Explore by myself** on the opening prompt to enter the running city.
-3. Open **Find** in the top-left bar, switch to **People**, and select **Anneke de Vries** (`Nurse`, `De Vries household`). The camera frames `De Vries household` and opens her inspector with **Following** active so you can watch her routine between home and `Warmoesstraat Care Post`.
-4. Open **Measure** beside **Find** to view installed live instruments for **De Wallen** (`Queue` and `Visits`), or open **Events** and **Run setup** on the bottom timeline to inspect live activity, speed (`60x`), weather and transit.
+1. Open [Create a sim](/builder/?start=society) (or choose **New simulation** in the Builder). **Amsterdam** is selected in the filmstrip; you can also pick another city, built-in scene, **Empty town**, organization or team.
+2. Optionally click **Options** (or the rename button beside the title) to set a simulation name, switch between **With residents** and **Empty map**, or filter the filmstrip.
+3. Click **Start Amsterdam** to launch the city (63 residents, 20 households, trams, buses, metro and trains), then click **Explore by myself** on the opening prompt.
+4. Open **Find** in the top-left bar, switch to **People**, and select **Anneke de Vries** (`Nurse`, `De Vries household`). The camera frames `De Vries household` and opens her inspector with **Following** active so you can watch her routine between home and `Warmoesstraat Care Post`.
+5. Open **Measure** beside **Find** to view installed live instruments for **De Wallen** (`Queue` and `Visits`), or open **Events** and **Run setup** on the bottom timeline to inspect live activity, speed (`60x`), weather and transit.
 
 <figure class="docs-figure">
   <img
@@ -33,7 +34,7 @@ Try this two-minute walkthrough in the browser with the built-in **Amsterdam** s
 
 ### Browser saves and entry points
 
-- **Entry routes**: [Create a sim](/builder/?start=society) configures a new society, organization or team; [Choose a preset](/builder/?start=presets) opens **Our picks**; [Open a folder](/builder/?start=folder) imports a ZIP/JSON or shows the local folder command.
+- **Entry routes**: [Create a sim](/builder/?start=society) opens the single-screen world filmstrip with optional **Options** and one **Start** button; [Choose a preset](/builder/?start=presets) opens **Our picks** and ready-made templates directly; [Open a folder](/builder/?start=folder) imports a ZIP/JSON or shows the local folder command.
 - **Top bar**: switch between **World**, **Team graph** and **Split**, open the project menu (`Amsterdam`), or click **Export** to download a portable ZIP.
 - **Browser storage**: browser projects save in `localStorage` on this origin. Use **Export** or a local folder before clearing site data or switching devices.
 
