@@ -27,6 +27,10 @@ export const MIN_AERIAL_TRAM_COVERAGE = 0.001;
 export const MIN_AERIAL_ROAD_VEHICLE_COVERAGE = 0.0008;
 export const MIN_MOVING_WORLD_METERS = 4;
 export const MIN_SILHOUETTE_WORLD_METERS = 1;
+export const MAX_TRAIN_DWELL_WORLD_STEP = 0.05;
+export const MAX_TRAIN_DWELL_WORLD_DRIFT = 0.15;
+export const MIN_TRAIN_APPROACH_METERS = 5;
+export const MIN_TRAIN_DEPARTURE_METERS = 1;
 
 export type CheckFn = (ok: boolean, source: string, reason: string) => void;
 
@@ -208,6 +212,68 @@ function worldTravel(a: readonly number[], b: readonly number[]): number {
   return Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[2] ?? 0) - (a[2] ?? 0));
 }
 
+interface TrainDwellSample {
+  readonly frame: number;
+  readonly at: readonly number[];
+  readonly stopped: boolean;
+}
+
+/**
+ * Verifies a single train identity arrived in view, held a sustained world-stable stopped dwell
+ * (>= minDwellFrames), departed in view, and achieved measured stoppage coverage during that dwell.
+ * Works identically on locked and moving cameras because dwell stability and travel use world coordinates.
+ */
+function verifiedStationTrainCoverage(
+  samples: readonly TrainDwellSample[],
+  visibleStoppedByFrame: ReadonlyMap<number, number>,
+  minDwellFrames: number,
+  boundaryStart: number,
+  boundaryEnd: number,
+): number {
+  if (samples.length < minDwellFrames + 2 || boundaryStart > 0.002 || boundaryEnd > 0.002) return 0;
+
+  let bestStart = -1;
+  let bestEnd = -1;
+  let runStart = -1;
+  for (let i = 0; i < samples.length; i++) {
+    const cur = samples[i]!;
+    if (!cur.stopped) {
+      runStart = -1;
+      continue;
+    }
+    if (runStart < 0) {
+      runStart = i;
+    } else {
+      const prev = samples[i - 1]!;
+      const anchor = samples[runStart]!;
+      const consecutive = cur.frame === prev.frame + 1;
+      const stable = worldTravel(prev.at, cur.at) <= MAX_TRAIN_DWELL_WORLD_STEP &&
+        worldTravel(anchor.at, cur.at) <= MAX_TRAIN_DWELL_WORLD_DRIFT;
+      if (!consecutive || !stable) runStart = i;
+    }
+    if (i - runStart + 1 > bestEnd - bestStart + 1) {
+      bestStart = runStart;
+      bestEnd = i;
+    }
+  }
+
+  if (bestStart < 0 || bestEnd - bestStart + 1 < minDwellFrames) return 0;
+  const first = samples[0]!;
+  const last = samples.at(-1)!;
+  const dwellStart = samples[bestStart]!;
+  const dwellEnd = samples[bestEnd]!;
+  if (bestStart === 0 || bestEnd === samples.length - 1 || last.stopped) return 0;
+  if (worldTravel(first.at, dwellStart.at) < MIN_TRAIN_APPROACH_METERS) return 0;
+  if (worldTravel(dwellEnd.at, last.at) < MIN_TRAIN_DEPARTURE_METERS) return 0;
+
+  let maxCoverage = 0;
+  for (let i = bestStart; i <= bestEnd; i++) {
+    const ratio = visibleStoppedByFrame.get(samples[i]!.frame) ?? 0;
+    if (ratio > maxCoverage) maxCoverage = ratio;
+  }
+  return maxCoverage;
+}
+
 export function analyzeTrafficTrace(
   frames: readonly TrafficFrame[],
   shot: LandingShot,
@@ -222,30 +288,16 @@ export function analyzeTrafficTrace(
   );
   const walkSteps: number[] = [];
   const vehicleSteps: number[] = [];
-  const tracks = new Map<string, {
-    id: string; first: number; last: number; start: TrafficSample; end: TrafficSample;
-    minX: number; maxX: number; minY: number; maxY: number; still: number; longestStill: number;
-  }>();
+  const tracks = new Map<string, { id: string; start: TrafficSample; end: TrafficSample }>();
   let previous = new Map<string, TrafficSample>();
-  for (const { frame, items } of frames) {
+  for (const { items } of frames) {
     for (const item of items) {
       if (item.mode === "signal") continue;
       const prior = previous.get(item.id);
       const delta = prior ? Math.hypot(item.x - prior.x, item.y - prior.y) : 0;
       const track = tracks.get(item.id);
-      if (track) {
-        track.last = frame;
-        track.end = item;
-        track.minX = Math.min(track.minX, item.x); track.maxX = Math.max(track.maxX, item.x);
-        track.minY = Math.min(track.minY, item.y); track.maxY = Math.max(track.maxY, item.y);
-        track.still = prior && delta < 0.25 ? track.still + 1 : 0;
-        track.longestStill = Math.max(track.longestStill, track.still);
-      } else {
-        tracks.set(item.id, {
-          id: item.id, first: frame, last: frame, start: item, end: item,
-          minX: item.x, maxX: item.x, minY: item.y, maxY: item.y, still: 0, longestStill: 0,
-        });
-      }
+      if (track) track.end = item;
+      else tracks.set(item.id, { id: item.id, start: item, end: item });
       if (delta > 0.25) (item.mode === "walk" ? walkSteps : vehicleSteps).push(delta);
     }
     previous = new Map(items.map((item) => [item.id, item]));
@@ -264,16 +316,42 @@ export function analyzeTrafficTrace(
   const vehicles = moving.filter((track) => ["drive", "van", "taxi", "bus", "tram"].includes(track.start.mode)).length;
   const boundaryCoverage = (frame: TrafficFrame | undefined, id: string) =>
     frame?.visible?.find((sample) => sample.id === id)?.ratio ?? (frame?.items.some((item) => item.id === id) ? Infinity : 0);
-  const stationTrains = [...tracks.values()].filter((track) => track.start.mode === "train" && track.longestStill >= shot.fps &&
-    Math.hypot(track.maxX - track.minX, track.maxY - track.minY) >= 100 &&
-    boundaryCoverage(frames[0], track.id) <= 0.002 && boundaryCoverage(frames.at(-1), track.id) <= 0.002);
+  const trainSamples = new Map<string, TrainDwellSample[]>();
+  const trainStoppedVisible = new Map<string, Map<number, number>>();
   const visible = new Map<string, number>();
   for (const frame of frames) {
+    for (const item of frame.items) {
+      if (item.mode !== "train") continue;
+      let list = trainSamples.get(item.id);
+      if (!list) {
+        list = [];
+        trainSamples.set(item.id, list);
+      }
+      list.push({ frame: frame.frame, at: item.at, stopped: item.stopped });
+    }
     for (const sample of frame.visible ?? []) {
       if (!shot.expectTrainStation || sample.stopped) visible.set(sample.id, Math.max(sample.ratio, visible.get(sample.id) ?? 0));
+      if (sample.stopped) {
+        let byFrame = trainStoppedVisible.get(sample.id);
+        if (!byFrame) {
+          byFrame = new Map();
+          trainStoppedVisible.set(sample.id, byFrame);
+        }
+        byFrame.set(frame.frame, Math.max(sample.ratio, byFrame.get(frame.frame) ?? 0));
+      }
     }
   }
-  const trainCoverage = Math.max(0, ...stationTrains.map((train) => visible.get(train.id) ?? 0));
+  const trainCoverage = Math.max(
+    0,
+    ...[...trainSamples.entries()].map(([id, samples]) =>
+      verifiedStationTrainCoverage(
+        samples,
+        trainStoppedVisible.get(id) ?? new Map<number, number>(),
+        shot.fps,
+        boundaryCoverage(frames[0], id),
+        boundaryCoverage(frames.at(-1), id),
+      )),
+  );
   // Wider aerial coverage thresholds apply only to an explicit moving intersection shot, never to street-level cameras.
   const widerIntersection = !shot.lockedCamera && shot.shotType === "intersection";
   const silhouetteTracks = widerIntersection
