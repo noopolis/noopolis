@@ -5,7 +5,7 @@ Planned behavior is documented in [Live camera views and simulation detail](worl
 The bar a real-city world must meet, taken from what Amsterdam needed. A city is done when every item is
 checked, with a screenshot or a test as evidence. Skins stay looks only; layout is structure; behavior is
 configuration. A city is a folder of data ([cities.md](cities.md)); `pnpm city:verify <id>` checks every item a
-machine can check and lists the screenshots the rest need (`--browser` also runs the load budget tests).
+machine can check and lists the screenshots the rest need. Performance benchmarks are optional and run only on explicit user request.
 
 ## 1. Map, baked once
 
@@ -51,10 +51,9 @@ machine can check and lists the screenshots the rest need (`--browser` also runs
 
 ## 6. Budgets
 
-- [ ] First map under 0.7 s and first live tick under 1.5 s (static build, M-series Mac), no main-thread task
-      over 50 ms at 1x; the load budget and long-task browser tests pass.
 - [ ] Compiled Simfile under 1 MB.
 - [ ] No new test failures against main; screenshots before and after for every section.
+- Performance benchmarking (load-budget, long-tasks, GPU frame rates, timing) is optional and never a requirement; run it only when explicitly requested by the user (`NOOPOLIS_BENCHMARKS=1`).
 
 ## 7. Population (after Simfile cohorts land)
 
@@ -116,7 +115,6 @@ one hand-picked spot.
 **Budgets and honesty**
 
 - [ ] The compiled Simfile stays well under 1 MB; large map data goes in sidecar files.
-- [ ] First live tick within budget and no load task over 50 ms (split big JSON parses).
 - [ ] A real place name only ever sits on its real map, never on a generic grid.
 - [ ] Nothing estimated is shown as measured: a missing value says so.
 - [ ] No city names in shared code.

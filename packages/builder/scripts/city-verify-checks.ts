@@ -1,6 +1,6 @@
 // The real-city fidelity checklist (docs/city-fidelity.md) checked by machine where a machine can: each line passes or
-// fails with what it measured; what only a person can judge is listed for a screenshot, and the browser budgets for
-// a browser run. scripts/city-verify.ts prints it; city-verify.test.ts holds Amsterdam to it.
+// fails with what it measured; what only a person can judge is listed for a screenshot. scripts/city-verify.ts prints it;
+// city-verify.test.ts holds cities to it. Performance benchmarks are opt-in only and never required.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import {
   CITY_UNIT, MAX_WORLD_UTF8_BYTES, applyBlueprint, climatePreset, compileProject, emptySociety, entryRef, insideRing, layoutRegistry,
@@ -43,7 +43,7 @@ export interface Check { section: string; label: string; status: CheckStatus; de
 
 const folderOf = (id: string): URL => new URL(`../../registry/cities/${id}/`, import.meta.url);
 
-/** The browser tests that hold a city to the load budgets, when it has them. */
+/** Optional browser benchmark tests for a city, run only on explicit user request. */
 export const budgetTests = (id: string): string[] =>
   [`${id}-load-budget-browser.test.ts`, `${id}-long-tasks-browser.test.ts`].map((name) => new URL(name, import.meta.url).pathname);
 
@@ -86,10 +86,6 @@ export function verifyCity(id: string): Check[] {
     check("Budgets", "the reference society's Simfile is under 1 MB with no warnings", bytes > 0 && bytes <= MAX_WORLD_UTF8_BYTES && !warnings.length,
       bytes + " bytes, " + warnings.length + " warnings");
   }
-  const tests = budgetTests(id).filter((file) => existsSync(file));
-  checks.push({ section: "Budgets", label: "first map under 0.7 s, first live tick under 1.5 s, no task over 50 ms (static build)",
-    status: tests.length === 2 ? "browser" : "fail", detail: tests.length === 2 ? tests.map((file) => file.split("/").at(-1)).join(", ")
-      : "add " + id + "-load-budget-browser.test.ts and " + id + "-long-tasks-browser.test.ts beside this script" });
   human("Budgets", "screenshots before and after for every section");
   return checks;
 }

@@ -44,24 +44,70 @@ test("TSX siblings and direct imports run once, browser and whole-city checks st
   assert.deepEqual(plan.uncovered, ["unknown.ts"]);
 });
 
-test("every smoke check is in the fast tier and the full run includes every quick and browser file", () => {
-  const files = (config: string) => {
+test("every smoke check is in the fast tier, functional browser tests stay included, and benchmarks stay opt-in", () => {
+  const files = (config: string, extraEnv?: Record<string, string>) => {
+    const env = { ...process.env };
+    delete env.NOOPOLIS_BENCHMARKS;
+    delete env.NOOPOLIS_GPU;
     const data: { file: string }[] = JSON.parse(execFileSync(bin("vitest"),
-      ["list", "--filesOnly", "--config", config, "--json"], { cwd: repo, encoding: "utf8" }));
+      ["list", "--filesOnly", "--config", config, "--json"], { cwd: repo, encoding: "utf8", env: { ...env, ...extraEnv } }));
     return data.map(({ file }) => path.relative(repo, file));
   };
+  const isDedicatedBenchmark = (file: string) =>
+    /-(?:load-budget|long-tasks)-browser\.test\.ts$/.test(file) ||
+    /^packages\/builder\/scripts\/(?:body-looks-rush|crowd-flow-timing|rush-frames)-browser\.test\.ts$/.test(file);
+
   const full = files("vitest.browser.config.ts"), quick = new Set(files("vitest.fast.config.ts"));
   const all = new Set(full);
   assert.equal(full.length, all.size);
   assert.deepEqual(all, new Set(files("vitest.config.ts")));
   for (const file of quick) assert.ok(all.has(file) && !file.includes("-browser.test."), file);
   for (const [, file] of [...smoke, ...regressions]) assert.ok(quick.has(file), file);
-  assert.ok(all.has("packages/builder/scripts/render-snapshots-browser.test.ts"));
+
+  // Routine test configs never select dedicated performance benchmarks by default.
+  for (const file of [...all, ...quick]) assert.equal(isDedicatedBenchmark(file), false, "unexpected benchmark in default config: " + file);
+
+  // Functional browser and serial coverage stays intact by default.
+  for (const functional of [
+    "packages/builder/scripts/render-snapshots-browser.test.ts",
+    "packages/builder/scripts/app-shell-browser.test.ts",
+    "packages/builder/scripts/moonlight-browser.test.ts",
+    "packages/builder/scripts/chrome-driver.test.ts",
+    "packages/builder/scripts/city-drift-scan.test.ts",
+    "packages/builder/src/workbench/timeline/time-jump-browser.test.ts",
+    "packages/builder/src/workbench/timeline/timeline-replay-browser.test.ts",
+    "packages/builder/src/workbench/timeline/timeline-traffic-browser.test.ts",
+    "packages/builder/src/worlds/shared/three/dot-draws-browser.test.ts",
+  ]) {
+    assert.ok(all.has(functional), "missing functional test in default config: " + functional);
+  }
+
+  // Explicit opt-in discovers dedicated performance benchmarks without running them.
+  const optIn = new Set(files("vitest.browser.config.ts", { NOOPOLIS_BENCHMARKS: "1" }));
+  for (const bench of [
+    "packages/builder/scripts/amsterdam-load-budget-browser.test.ts",
+    "packages/builder/scripts/amsterdam-long-tasks-browser.test.ts",
+    "packages/builder/scripts/body-looks-rush-browser.test.ts",
+    "packages/builder/scripts/crowd-flow-timing-browser.test.ts",
+    "packages/builder/scripts/rush-frames-browser.test.ts",
+  ]) {
+    assert.equal(all.has(bench), false, "benchmark leaked into default config: " + bench);
+    assert.ok(optIn.has(bench), "benchmark missing from explicit NOOPOLIS_BENCHMARKS=1 config: " + bench);
+  }
+
+  // Routine focus selection never selects or defers dedicated performance benchmarks.
   const tests = full.map(file => ({ file, fast: quick.has(file), source: "" }));
   const slow = "packages/builder/src/simulation/scenarios/live-wasm.test.ts";
-  const plan = testPlan([slow, "packages/builder/styles/agent-editor.css"], tests);
-  assert.deepEqual(plan.selected, ["packages/builder/src/simulation/scenarios/live-wasm-smoke.test.ts", "packages/builder/styles/stylesheets.test.ts"]);
+  const plan = testPlan([slow, "packages/builder/styles/agent-editor.css", "packages/builder/scripts/workload-driver.ts"], tests);
+  assert.deepEqual(plan.selected, [
+    "packages/builder/src/app/shell-skeleton.test.ts",
+    "packages/builder/src/simulation/scenarios/live-wasm-smoke.test.ts",
+    "packages/builder/styles/stylesheets.test.ts",
+  ]);
   assert.deepEqual(plan.deferred, [slow]);
+  for (const file of [...plan.selected, ...plan.deferred]) {
+    assert.equal(isDedicatedBenchmark(file), false, "benchmark leaked into testPlan: " + file);
+  }
 });
 
 test("indirect regressions run alongside a direct fast match for each isolated edit", () => {

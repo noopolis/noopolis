@@ -96,5 +96,11 @@ prints each step's time.
   `NOOPOLIS_PLAYWRIGHT` is set; `pnpm test:browser` sets it. They are headless
   and must pass under load: a flake is a bug to fix, following "Writing browser
   tests" in `packages/builder/AGENTS.md`.
+- **Performance benchmarking is never a requirement.** Do not require, run, or
+  report missing load-budget, long-tasks, GPU, or timing benchmarks (including
+  4090 frame-rate runs) unless the user explicitly asks for them. Dedicated
+  performance tests (`performanceTests` in `vitest.shared.ts`) are excluded from
+  `pnpm test`, `pnpm test:browser`, `pnpm test:focus`, `pnpm verify`, and CI
+  defaults; run them only on explicit user request with `NOOPOLIS_BENCHMARKS=1`.
 - Use local binaries (`node_modules/.bin/...` or `pnpm <script>`), never `npx`.
 - Files stay under 400 lines. Never publish packages or push from an agent session.

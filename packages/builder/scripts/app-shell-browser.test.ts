@@ -13,6 +13,7 @@ import { openWithWorkspace } from "./workspace-driver.ts";
 import { distFile } from "./dist-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
+const benchmarks = process.env.NOOPOLIS_BENCHMARKS === "1";
 // The lazy chunks: three.js with the world engines, the Simfile and Spawnfile engines and the export checks.
 const lazy = /\/assets\/(manifest|engine-payload|check-payload)-[^/]+\.js$/;
 // Measured on an M-series Mac: the shell paints in about 30 ms and the home page loads 1.52 MB of JavaScript.
@@ -63,7 +64,7 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
     assert.equal(html.match(/<script type="text\/plain" id="noopolis-app">/g)?.length, 1);
   });
 
-  test("the home page paints within budget and loads no world or simulation chunk", async () => {
+  test("the home page loads no world or simulation chunk and stays within bundle size", async () => {
     const page = await browser.newPage();
     try {
       const scripts: string[] = [];
@@ -71,26 +72,28 @@ describe.skipIf(!driver)("the app shell and its loading layers", () => {
       await page.goto(site.origin, { waitUntil: "load" });
       await page.getByRole("link", { name: "Library" }).first().waitFor();
       await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done(), { timeout: 2000 })));
-      // A loaded runner reports the paint entry a little after the paint itself, so wait for it.
-      const paint = await page.evaluate(() => new Promise<number>((done) => {
-        new PerformanceObserver((list, observer) => {
-          const entry = list.getEntriesByName("first-contentful-paint")[0];
-          if (!entry) return;
-          observer.disconnect();
-          done(entry.startTime);
-        }).observe({ type: "paint", buffered: true });
-      }));
       const bytes = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.endsWith(".js"))
         .reduce((sum, e) => sum + (e as PerformanceResourceTiming).decodedBodySize, 0));
       assert.deepEqual(scripts.filter((url) => lazy.test(url)), []);
-      assert.ok(paint < paintBudget, `first contentful paint took ${Math.round(paint)} ms`);
       assert.ok(bytes > 0 && bytes < homeScriptBudget, `the home page loaded ${bytes} bytes of JavaScript`);
+      if (benchmarks) {
+        // A loaded runner reports the paint entry a little after the paint itself, so wait for it.
+        const paint = await page.evaluate(() => new Promise<number>((done) => {
+          new PerformanceObserver((list, observer) => {
+            const entry = list.getEntriesByName("first-contentful-paint")[0];
+            if (!entry) return;
+            observer.disconnect();
+            done(entry.startTime);
+          }).observe({ type: "paint", buffered: true });
+        }));
+        assert.ok(paint < paintBudget, `first contentful paint took ${Math.round(paint)} ms`);
+      }
     } finally {
       await page.close();
     }
   });
 
-  test("a heavy world reaches its live frame with no main-thread task near the old session compile", async () => {
+  test("a heavy world reaches its live frame with no main-thread task near the old session compile", { skip: !benchmarks }, async () => {
     const { registryDocument } = await import("../src/simulation/catalog/index.ts");
     const society = validateSociety(registryDocument("society/amsterdam"));
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

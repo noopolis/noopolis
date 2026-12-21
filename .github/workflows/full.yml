@@ -34,7 +34,7 @@ jobs:
           version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
           npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
           echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
-      # Software WebGL checks rendering. Hardware frame budgets need a separate GPU run.
+      # Software WebGL checks functional rendering. Dedicated performance benchmarks stay off by default.
       - run: google-chrome --version
       - run: pnpm verify --browser
         env:

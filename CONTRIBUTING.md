@@ -22,8 +22,9 @@ Both quick commands use the nearest common ancestor with the local integration b
 Pull requests use fresh GitHub-hosted Ubuntu runners for type checks and the fast test tier.
 Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`
 with `NOOPOLIS_SWIFTSHADER=1` for headless Chrome. Use `pnpm test:browser`
-to run the browser tests on an existing build. Record hardware frame times separately
-on a trusted checkout with `NOOPOLIS_GPU=1` and the software override unset.
+to run functional browser tests on an existing build. Dedicated performance
+benchmarks (load-budget, long-tasks, GPU, timing) are excluded by default and
+run only on explicit user request with `NOOPOLIS_BENCHMARKS=1`.
 Keep private runners disconnected from public repositories.
 
 

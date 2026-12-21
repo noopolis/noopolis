@@ -368,13 +368,14 @@ pointer opened in full.
 Browser tests run against `dist/offline.html` (run `pnpm build` after a source change), one file per two cores less
 one, so a 4-core CI runner runs one at a time. Reproduce a slow CI runner with `NOOPOLIS_CPU_THROTTLE=4 pnpm
 test:browser` (and `NOOPOLIS_SWIFTSHADER=1` for software WebGL; golden renders then differ from the macOS baselines;
-`NOOPOLIS_GPU=1` draws on a Linux machine's GPU through ANGLE's Vulkan backend, like the 4090 CI runner),
+`NOOPOLIS_GPU=1` is opt-in only when the user explicitly requests a Linux Vulkan GPU run),
 or for real in an Ubuntu 24.04 container with Google Chrome on 4 cores at `--cpus=1.6`, which matches GitHub's
 `ubuntu-latest` and its Linux baselines. The golden renders launch with `launchChrome({}, "software")` on Linux,
-so their baselines stay SwiftShader images even when the run draws on the GPU. A test that times the machine (long
-tasks, load, paint or frame budgets, milliseconds per tick) or compiles whole cities near its time limit joins
-`serialTests` in `vitest.shared.ts`: those files run as the `builder-serial` project after all others, one at a time.
-Pull requests run only the fast tier (`vitest.fast.config.ts`); a test that boots a whole city, starts Chrome or
+so their baselines stay SwiftShader images. Dedicated performance tests (load-budget, long-tasks, GPU frame rates,
+and timing benchmarks) belong in `performanceTests` in `vitest.shared.ts` and are excluded from routine test runs
+and CI defaults; run them only on explicit user request with `NOOPOLIS_BENCHMARKS=1`. Heavy functional tests
+(whole-city compiles or real-time timeline checks) join `serialTests` in `vitest.shared.ts` and run one file at a
+time in `builder-serial`. Pull requests run only the fast tier (`vitest.fast.config.ts`); a test that boots a whole city, starts Chrome or
 takes over 10 s joins its `nightlyOnly` list and runs in the nightly full run. Under software GL every drawn frame is expensive: a page clock that runs
 animation frames draws each one, so run it only for the moment a test must freeze. Use the drivers in `scripts/`:
 
