@@ -2,7 +2,7 @@
 // confined to, the share of it each district settles around, and which free building suits a place there: one of its
 // kind (homes in houses, worship in churches, schools and halls in civic buildings, trade in shops) that holds its
 // rooms. Everything here is worked out from the map and the society alone, so the same inputs give the same world.
-import { CITY_UNIT, insideRing, type MapArea } from "@noopolis/model";
+import { CITY_UNIT, insideRing, type CityArea, type MapArea } from "@noopolis/model";
 import type { CityPlace } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding, MapCover } from "./city-map-data.ts";
 import { ringArea, ringCentre } from "./city-map-plane.ts";
@@ -15,6 +15,14 @@ export function areaRing(city: City, area: MapArea): Point2[] {
   const found = city.areas.find((candidate) => candidate.id === area.area && candidate.ring.length >= 3);
   if (!found) throw Error(city.definition.name + " has no area " + area.area + ".");
   return found.ring;
+}
+
+/** A city's areas that a map holds: late/outer ones only when the map reaches past its core/inner box, and staged ones only when listed in `map.districts`. */
+export function areasOn(city: City, map: Pick<CityMap, "bounds" | "core" | "inner" | "districts">): readonly CityArea[] {
+  const [l, r, n, f] = map.bounds, [cl = l, cr = r, cn = n, cf = f] = map.core ?? [], [il = l, ir = r, iN = n, iF = f] = map.inner ?? [];
+  const pastCore = l < cl || r > cr || n < cn || f > cf, pastInner = l < il || r > ir || n < iN || f > iF;
+  const active = new Set(map.districts ?? []);
+  return city.areas.filter((area) => (pastCore || !area.late) && (pastInner || !area.outer) && (!area.stage || active.has(area.stage)));
 }
 
 export const insideArea = (ring: readonly Point2[], p: Point2): boolean => insideRing(p, ring);

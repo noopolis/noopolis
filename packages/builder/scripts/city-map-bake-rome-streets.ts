@@ -8,11 +8,22 @@ import { rectRing } from "./city-map-bake-rome-monuments.ts";
 import { bridgeLandings, type RomeTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildCampusMartiusCovers, buildCampusMartiusWays } from "./city-map-bake-rome-campus-streets.ts";
 import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-rome-transtiberim-streets.ts";
+import { buildAventineCovers, buildAventineWays } from "./city-map-bake-rome-aventine-streets.ts";
+import { buildCaelianCovers, buildCaelianWays } from "./city-map-bake-rome-caelian-streets.ts";
+import { buildEsquilineCovers, buildEsquilineWays } from "./city-map-bake-rome-esquiline-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
   name?: string;
   rings: P[][];
+  /** A cover of the Aventine district, laid after the base city. */
+  aventine?: true;
+  /** A cover of the Caelian district, laid after the Aventine. */
+  caelian?: true;
+  /** A cover of the Esquiline Part A district, laid after the Caelian. */
+  esquiline?: true;
+  /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
+  ghost?: boolean;
 }
 
 export interface RawWay {
@@ -22,6 +33,12 @@ export interface RawWay {
   widthM?: number;
   /** The houses that front this street: tall insulae or courtyard domus. None for monumental streets. */
   fabric?: "insula" | "domus";
+  /** A street of the Aventine district, laid after the base city so earlier districts keep an identical fabric stream. */
+  aventine?: true;
+  /** A street of the Caelian district, laid after the Aventine. */
+  caelian?: true;
+  /** A street of the Esquiline Part A district, laid after the Caelian. */
+  esquiline?: true;
   points: P[];
 }
 
@@ -49,10 +66,14 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     sq(41.8893, 12.4867, 250, 175, 26, "garden", "Horti Palatini"),
     sq(41.8878, 12.4922, 155, 115, -8, "garden", "Nemus Claudii"),
     sq(41.8928, 12.4876, 68, 56, 32, "garden", "Hortus Pacis"),
-    sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"),
+    // The pre-Aventine grove stays a ghost: its tree-stream slot is kept, nothing is drawn for it.
+    { ...sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"), ghost: true },
     sq(41.8968, 12.4962, 150, 110, 10, "garden", "Horti Maecenatis"),
     ...buildCampusMartiusCovers(proj),
     ...buildTranstiberimCovers(proj),
+    ...buildAventineCovers(proj),
+    ...buildCaelianCovers(proj),
+    ...buildEsquilineCovers(proj),
   ];
 }
 
@@ -153,6 +174,17 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     // Transtiberim & Insula Tiberina street network (Lanciani Tavole 20, 21, 27, 28, 33, 34).
     ...buildTranstiberimWays(proj, tiber, {
       regolaW: n.regolaW, fabIsland, cesIsland, cesBank, aemW, subW,
+    }),
+    // Aventine, Emporium & Piscina Publica street network (Lanciani Tavole 34, 35, 40, 41, 42, 44, 45, 46).
+    ...buildAventineWays(proj, {
+      ostiensisS: n.ostiensisS, aventineTop: n.aventineTop, circusS: n.circusS, appiaS: n.appiaS,
+    }),
+    // Caelian, Lateran and Porta Capena street network (Lanciani Tavole 36, 37, 42).
+    ...buildCaelianWays(proj, { scauri: n.scauri, lateranE: n.lateranE, aventineAppiaS: p(41.8758, 12.4981) }),
+    // Esquiline Part A (Colosseum valley, Velia, Oppian and Subura) street network (Lanciani Tavole 23, 29, 30).
+    ...buildEsquilineWays(proj, {
+      colSouth: n.colSouth, colEast: n.colEast, colSE: n.colSE, suburaHub: n.suburaHub,
+      suburaE: n.suburaE, oppianW: n.oppianW, labicanaE: n.labicanaE, metaSudans: n.metaSudans,
     }),
   ];
 }

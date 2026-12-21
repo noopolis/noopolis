@@ -5,6 +5,7 @@
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
+import { areasOn } from "./city-map-area.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { partsOutline } from "./city-map-parts-outline.ts";
 import { cityById } from "./city-registry.ts";
@@ -41,9 +42,11 @@ const unnamed = new WeakMap<CityMap, ReadonlyMap<number, MapLandmark>>();
 function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
   let found = unnamed.get(map);
   if (found) return found;
-  const city = cityById(map.city), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
+  // Only the areas this map holds count: a district left out of the map must not turn the ordinary block under its
+  // point into one of its landmarks.
+  const city = cityById(map.city), areas = areasOn(city, map), byIndex = new Map<number, MapLandmark>(), names = new Set(map.buildings.map((b) => b.name));
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
-    const feature = city.areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
+    const feature = areas.find((a) => a.id === area && a.role === "landmark"), landmark = landmarkBuilders[builder];
     if (!feature || !landmark || names.has(feature.name)) continue;
     const b = map.buildingsNear(...feature.at).find((b) => !b.name && !b.hidden && b.partOf === undefined && inFootprint(feature.at, b.rings));
     if (b) byIndex.set(b.index, landmark);

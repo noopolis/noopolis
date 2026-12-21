@@ -10,6 +10,9 @@ import {
   type WallPaintingBinding,
 } from "./ancient-paintings-types.ts";
 import { ROME_TRANSTIBERIM_INSCRIPTIONS } from "./rome-transtiberim-inscriptions.ts";
+import {
+  ROME_AVENTINE_FLOOR_BINDINGS, ROME_AVENTINE_INSCRIPTIONS, ROME_AVENTINE_WALL_BINDINGS,
+} from "./rome-aventine-inscriptions.ts";
 
 export const ROME_INSCRIPTIONS: readonly InscriptionRecord[] = [
   {
@@ -183,6 +186,7 @@ export const ROME_INSCRIPTIONS: readonly InscriptionRecord[] = [
     buildingHint: "Stadium of Domitian",
   },
   ...ROME_TRANSTIBERIM_INSCRIPTIONS,
+  ...ROME_AVENTINE_INSCRIPTIONS,
 ];
 
 export const ROME_WALL_BINDINGS: readonly WallPaintingBinding[] = [
@@ -191,6 +195,7 @@ export const ROME_WALL_BINDINGS: readonly WallPaintingBinding[] = [
   { surfaceId: "vicus-caprarius/domus/wall/south", address: "Vicus Caprarius Insula", style: "fourth-yellow-white", status: "excavated", source: "Insler / Vicus Caprarius excavation", notes: "Painted plaster & marble dado in Severan/4th-c. domus" },
   { surfaceId: "saepta-julia/portico/wall/west", address: "Saepta Julia", style: "second", status: "reconstructed", source: "Cassius Dio 53.27", notes: "Argonaut myth mural panels along Porticus Argonautarum" },
   { surfaceId: "insula-santa-cecilia/cenaculum/wall/east", address: "Insula Santa Cecilia", style: "fourth-yellow-white", status: "reconstructed", source: "Santa Cecilia crypt excavations", notes: "Painted domestic plaster & household lararium niche" },
+  ...ROME_AVENTINE_WALL_BINDINGS,
 ];
 
 export const ROME_FLOOR_BINDINGS: readonly FloorPaintingBinding[] = [
@@ -201,6 +206,7 @@ export const ROME_FLOOR_BINDINGS: readonly FloorPaintingBinding[] = [
   { surfaceId: "excubitorium-vigilum/court/floor", address: "Excubitorium Cohortis VII Vigilum", kind: "mosaic-bw", status: "excavated", source: "Extant 1866 excavation", notes: "Black-and-white marine creatures tesserae mosaic surrounding hexagonal fountain" },
   { surfaceId: "coriaria-septimiana/vat-yard/floor", address: "Coriaria Septimiana", kind: "cocciopesto", status: "reconstructed", source: "Pompeii Tannery I.5.2 comparative typology", notes: "Waterproof crushed-terracotta cocciopesto around circular tanning vats" },
   { surfaceId: "domus-san-crisogono/aula/floor", address: "Domus San Crisogono", kind: "opus-sectile", status: "excavated", source: "Krautheimer / S. Crisogono crypt", notes: "Constantinian polychrome marble opus sectile assembly floor" },
+  ...ROME_AVENTINE_FLOOR_BINDINGS,
 ];
 
 export const ROME_ROOM_MAPPINGS: readonly RoomPaintingMapping[] = [

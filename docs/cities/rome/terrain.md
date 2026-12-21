@@ -6,7 +6,7 @@ Code: `packages/builder/scripts/city-map-bake-rome-{dtm,levels,terrain,tiber}.ts
 
 ## Method
 
-1. Start from the present bare ground: Regione Lazio CTRN 2002-2003 5 m DTM, elements 374101 and 374062 (stitched across the northern Campus Martius).
+1. Start from the present bare ground: Regione Lazio CTRN 2002-2003 5 m DTM, elements 374101, 374062 and 374102 (stitched across northern Campus Martius, core Rome and southern Aventine / Testaccio).
 2. Average it over each map cell (about 21 m resolution).
 3. Where the published or SITAR-dated AD 320 level differs from today, replace the later fill with that level (table below).
 4. Take the river's normal level, 6 m a.s.l., as map height 0.
@@ -20,7 +20,7 @@ known overestimate in filled valleys (see Gaps).
 
 | Source | Use | Licence |
 |---|---|---|
-| [Regione Lazio CTRN 2002-2003 DTM 5 m](https://dati.lazio.it/en/dataset/carta-tecnica-regionale-2002-2003-5k-roma), elements 374101 and 374062, from the [geoportal](https://geoportale.regione.lazio.it/cartografia/2002_2003_DTM_5MT_DXF/Roma/) | Bare ground, 5 m points | CC BY 4.0 |
+| [Regione Lazio CTRN 2002-2003 DTM 5 m](https://dati.lazio.it/en/dataset/carta-tecnica-regionale-2002-2003-5k-roma), elements 374101, 374062 and 374102, from the [geoportal](https://geoportale.regione.lazio.it/cartografia/2002_2003_DTM_5MT_DXF/Roma/) | Bare ground, 5 m points | CC BY 4.0 |
 | [SITAR Open Geoservices](https://www.archeositarproject.it/open-data/) (`sitar:v_st_archaeo_part_altimetry`), by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma | Dated imperial floor medians for Campus Martius and Piazza Venezia / Via Lata (derived `map.json` carries CC BY-SA 4.0) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [TINITALY 1.1](https://doi.org/10.13127/tinitaly/1.1) (INGV), tile w46075_s10 | Registration check only | CC BY 4.0 |
 | [Pleiades](https://pleiades.stoa.org/downloads) | Bridge and gate points | CC BY 3.0 |
@@ -51,6 +51,8 @@ The old bake used Copernicus GLO-30. That is a surface model (rooftops), not bar
 | Transtiberim plain (Excubitorium, S. Crisogono, S. Cecilia, Coriaria) | 11.8 | A | Excavated Excubitorium (~8 m below modern 18.6 m), S. Cecilia/S. Crisogono crypts, and [SITAR](https://www.archeositarproject.it/open-data/) Via G. Induno 4 (10.80 m) |
 | Transtiberim south (Via Portuensis, Porta Portuensis) | 12.0 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) Mura Portuensi / Via Portuense 12.10-12.38 m |
 | Transtiberim north quay (Cellae Vinariae, Farnesina) | 11.8 | B | Riverfront cellar and villa terraces along the Tiber right bank (Lanciani Tavola 20; Claridge 2010); steep Janiculum hill (42.9-82.6 m) kept unlowered |
+| Aventine Emporium & Testaccio plain (Porticus Aemilia, Horrea Galbana, Porta Ostiensis) | 13.0 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): Via Marmorata 13.26 m, Via Galvani 13.05 m, Piazza Ostiense 12.87 m (21 finds); Monte Testaccio mound kept prominent |
+| Via Nova / Baths of Caracalla valley | 18.5 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): Via delle Terme di Caracalla 17.82 m (49 finds), P.le Numa Pompilio 21.77 m (25 finds); Greater Aventine (40-45 m), Lesser Aventine (35-41 m) and Caracalla terrace (25.9 m) kept unlowered |
 
 ## Before and after (map height above the river; a.s.l. = height + 6)
 
@@ -94,6 +96,6 @@ C for the exact bank. It replaces the old polygon, which ran north through the C
 
 1. Vicus Patricius and the Subura slopes: the map is about 4 m high at Via Urbana; calibrated to SITAR in a later Subura pass.
 2. The Velia: the 1932 cut for Via dei Fori Imperiali removed most of the ridge. The DTM shows the cut.
-3. Aventine, Caelian, Esquiline and Quirinal districts outside Campus Martius and Transtiberim: imperial levels will be calibrated to SITAR as each district is built.
+3. Esquiline and Quirinal districts outside the built ones: imperial levels will be calibrated to SITAR as each district is built. The Caelian (DTM elements 374113, 374114, 374073, 374074) keeps its surveyed ground, with no SITAR fill correction.
 4. Ancient bank lines, quays and the Portus Tiberinus shore.
 5. The Tiber Island elevation datum (ship-prow revetment and obelisk mast are now modelled in Transtiberim).

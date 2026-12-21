@@ -4,14 +4,14 @@
 import { inGroundView, outOfGroundView, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
-  type CorridorBounds, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,
+  type CorridorBounds, type CrowdDistrict, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,
 } from "./street-crowd-index.ts";
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 export { buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor };
-export type { CorridorBounds, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, CrowdWalkIndex, WalkPolyline };
+export type { CorridorBounds, CrowdDistrict, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, CrowdWalkIndex, WalkPolyline };
 
 export interface VisibleCrowdInput {
   readonly index: CrowdWalkIndex;
@@ -146,8 +146,8 @@ function samplePolyline(poly: WalkPolyline, flat: Float64Array, distance: number
 
 // Each path's walker ids, built once: a fresh string per walker per frame was thousands of them, and a kept string also
 // keeps its hash for the maps keyed by id downstream.
-const crowdIds = new Map<number, string[]>();
-function crowdId(path: number, slot: number): string {
+const crowdIds = new Map<number | string, string[]>();
+function crowdId(path: number | string, slot: number): string {
   let ids = crowdIds.get(path);
   if (!ids) crowdIds.set(path, ids = []);
   return ids[slot] ??= `crowd.${path}.${slot}`;
@@ -160,8 +160,12 @@ const squaresByPath = new WeakMap<CrowdWalkIndex, (readonly CrowdPlaceArea[])[]>
 function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
   const known = squaresByPath.get(index);
   if (known) return known;
-  const lists = index.polylines.map((poly) => index.outdoorPlaces.filter((a) =>
-    a.x + a.halfW >= poly.minX && a.x - a.halfW <= poly.maxX && a.z + a.halfD >= poly.minZ && a.z - a.halfD <= poly.maxZ));
+  const { districts } = index;
+  // A district's paths cross only its own squares, and the rest of the city's only the rest's.
+  const ownerOf = (p: number): number => districts ? (districts.parts.findIndex((part) => p >= part.first && p < part.end)) : -1;
+  const lists = index.polylines.map((poly, p) => index.outdoorPlaces.filter((a, i) =>
+    (!districts || districts.placeDistrict[i] === ownerOf(p))
+    && a.x + a.halfW >= poly.minX && a.x - a.halfW <= poly.maxX && a.z + a.halfD >= poly.minZ && a.z - a.halfD <= poly.maxZ));
   squaresByPath.set(index, lists);
   return lists;
 }
@@ -178,6 +182,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
 
   const [minX, maxX, minZ, maxZ] = bounds;
   const seedHash = hashString(seed || "noopolis");
+  // With districts, the first `coreEnd` paths are the rest of the city's; each district's follow.
+  const coreEnd = index.districts?.coreCount ?? index.polylines.length;
   const groups = index.groupCycle;
   const groupCount = groups.length;
   let placed = 0;
@@ -195,7 +201,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       const tourSpec = tourBands[0]!;
       const desired = Math.round(unrecorded * tourWeight);
       const targetTourPeople = Math.min(unrecorded, maxTotal - placed, desired >= tourSpec.minSize ? desired : (unrecorded >= 120 ? tourSpec.minSize + 4 : 0));
-      const longPolys = index.polylines.filter((poly) => poly.length >= 16 * residentScale);
+      const longPolys = index.polylines.slice(0, coreEnd).filter((poly) => poly.length >= 16 * residentScale);
       if (targetTourPeople >= tourSpec.minSize && longPolys.length) {
         const rand = seededRng(mixSeed(seedHash, longPolys.length, 7));
         let remaining = targetTourPeople;
@@ -235,17 +241,23 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const regularUnrecorded = Math.max(0, unrecorded - tourBudget);
     // Walkers the simulation places on links go to those streets; only the rest spread over every path.
     const route = polylineLinkLoads(index, input.walkLinks);
-    const onRoutes = Math.min(regularUnrecorded, route.total);
-    const routeShare = route.total > 0 ? onRoutes / route.total : 0;
-    const density = (regularUnrecorded - onRoutes) / index.totalWeight;
+    // The walkers the simulation puts on a district's links are that district's; the rest of the city draws from what is left,
+    // by its own paths and its own weight, so a district added to the map takes nothing from the others and gives them nothing.
+    let districtLoad = 0;
+    for (let p = coreEnd; p < route.loads.length; p++) districtLoad += route.loads[p]!;
+    const coreLoad = route.total - districtLoad;
+    const budget = Math.max(0, regularUnrecorded - districtLoad);
+    const onRoutes = Math.min(budget, coreLoad);
+    const routeShare = coreLoad > 0 ? onRoutes / coreLoad : 0;
+    const density = (budget - onRoutes) / index.totalWeight;
     const squares = pathSquares(index);
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
       if (view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ)) continue;
-      const expected = density * poly.weight + routeShare * route.loads[p]!;
+      const expected = density * poly.weight + (p < coreEnd ? routeShare : 1) * route.loads[p]!;
       if (expected <= 0) continue;
-      const whole = Math.floor(expected), first = (mixSeed(seedHash, poly.index, 1) + increment) >>> 0;
+      const whole = Math.floor(expected), first = (mixSeed(seedHash, poly.seed ?? poly.index, 1) + increment) >>> 0;
       const count = Math.min(whole + (draw(first) < expected - whole ? 1 : 0), maxTotal - placed);
       if (!count) continue;
       const stream = seededDraws(first, 7 * count);
@@ -315,7 +327,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             const facing = resting ? heading + (cluster > 1 ? (col ? -1 : 1) : Math.sign(lat)) * Math.PI / 2 : heading;
-            emit(pose(x, y, z, facing, resting ? 0 : travel), group, crowdId(poly.index, i + m), !resting, cluster, false, isChild);
+            emit(pose(x, y, z, facing, resting ? 0 : travel), group, crowdId(poly.key ?? poly.index, i + m), !resting, cluster, false, isChild);
             placed++;
           }
         }

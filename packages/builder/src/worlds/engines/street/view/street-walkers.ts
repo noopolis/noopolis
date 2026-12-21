@@ -13,6 +13,8 @@ import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
+import { crowdDistricts } from "../layout/street-crowd-districts.ts";
+import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
@@ -94,7 +96,7 @@ function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], 
   const activity = city.mapCity
     ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
     : [];
-  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity, crowdDistricts(city));
 }
 
 /** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */

@@ -45,6 +45,12 @@ export interface CityMap {
   city: string;
   attribution: string;
   bounds: MapBox;
+  /** The box the city covered before a district was added past it (the sky and weather keep to it). */
+  core?: MapBox;
+  /** The box before the last district was added (areas tagged `outer` belong only to a map that reaches past it). */
+  inner?: MapBox;
+  /** Named district stages baked into this map (areas tagged `stage` belong only to a map whose `districts` includes it). */
+  districts?: readonly string[];
   outline: Point2[];
   buildings: MapBuilding[];
   water: MapRings[];
@@ -342,6 +348,8 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     city: id,
     attribution: roofs ? file.attribution + "; " + roofs.attribution : file.attribution,
     bounds,
+    ...(file.core && { core: [file.core[0] ?? 0, file.core[1] ?? 0, file.core[2] ?? 0, file.core[3] ?? 0] as MapBox }),
+    ...(file.inner && { inner: [file.inner[0] ?? 0, file.inner[1] ?? 0, file.inner[2] ?? 0, file.inner[3] ?? 0] as MapBox }),
     outline: runs(file.outline)[0] ?? [],
     buildings,
     water,
@@ -373,6 +381,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     groundNormal: { value: terrain.normalAt, enumerable: false },
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
     ...(horizon && { horizon: { value: horizon, enumerable: false } }),
+    ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });
   return map as CityMap;

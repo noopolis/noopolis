@@ -5,6 +5,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
+import { areasOn } from "../layout/city-map-area.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
@@ -113,7 +114,7 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   const surface = surfaceOf(look.surface);
   const colorSpec = terrainColorSpec(map, look.color);
   const city = findCityById(map.city);
-  const landmarks = (city?.areas ?? []).filter((a) => a.role === "landmark").map((a) => a.at);
+  const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
   const hasWater = map.water.length > 0;
   const wantFine = (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;

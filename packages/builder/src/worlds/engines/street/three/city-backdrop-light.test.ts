@@ -30,6 +30,14 @@ function sources(light: LightMap, x: number, z: number): [number, number] {
 }
 
 describe("the baked night light", () => {
+  it("keeps the texel of the city's core box when a late district deepens the bounds", () => {
+    // 1,950 units is more than the texture side allows at the base texel, so the bounds alone would coarsen it.
+    const coarse: CityMap = { ...map, bounds: [-20, 20, -20, 1930] };
+    const deep: CityMap = { ...coarse, core: [-20, 20, -20, 20] };
+    const texelOf = ({ width, frame }: LightMap): number => frame[2] / width;
+    expect(texelOf(bakeLight(deep, new Map()))).toBeCloseTo(0.7, 2);
+    expect(texelOf(bakeLight(coarse, new Map()))).toBeGreaterThan(0.7);
+  });
   it("Buenos Aires keeps LED pools separate from sodium lamps", () => {
     const lamps: CityMap["furniture"] = Array.from({ length: 16 }, (_, index) =>
       ({ kind: "lamp", at: [index % 4 * 9 - 14, Math.floor(index / 4) * 9 - 14] }));

@@ -14,6 +14,10 @@ export interface RawBuilding {
   year?: number;
   name?: string;
   status?: BuildingStatus;
+  /** Stands in the map only to keep later buildings' indices: nothing is drawn for it (a district laid across it). */
+  superseded?: true;
+  /** Fabric only: the index of the district that laid it (0 Aventine, 1 Caelian); the base city has none. */
+  stage?: number;
 }
 
 export const metres = (m: number): number => m / CITY_UNIT;

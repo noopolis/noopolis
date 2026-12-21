@@ -149,7 +149,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const bounds: StreetBounds = [l, r, n, f];
     streetDistricts.set(id, { id, name: district.name, bounds, places: own.flatMap(site => buildings.get(site.place.id)?.unitSites ?? []) });
     const anchor = ringCentre(loop);
-    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor,
+    const [cl = l, cr = r, cn = n, cf = f] = map.core ?? [], late = !!map.core && (l < cl || r > cr || n < cn || f > cf);
+    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor, ...(late && { late }),
       groundY: .3 + (map.hasTerrain ? map.groundOffset(anchor[0], anchor[1]) + 0.1 : 0),
       roofY: Math.max(...own.map((site) => buildings.get(site.place.id)?.anchor[1] ?? 1)) });
   }
@@ -165,7 +166,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       ? neighbourhoodFrame(placed, map.bounds)
       : undefined;
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, ...(map.core && { weatherBounds: map.core }), ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
       points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
     })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
