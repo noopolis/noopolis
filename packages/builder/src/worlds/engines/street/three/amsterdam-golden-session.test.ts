@@ -44,9 +44,10 @@ const GOLDEN: Golden = {
   // Bulletins reach crowd homes, listed in the settings (c2a616122), and each resident's opening wake is read from
   // their own day and id rather than their order (9123cac0b). Walk node heights stay out of the session's identity.
   // Surface rail waiting poses at Centraal (3 lines x 2 directions) sit on mapped platforms at y=0.82 clear of tracks
-  // without invalidating baked traffic.json stopHash (+44 B over 3cd04cab6, 9e179d0a3 + 9734fa307 + 3635c9342).
-  sessionBytes: 2662501,
-  session: "7626c51fdbeb184d",
+  // without invalidating baked road stop obstacle hashes. Session input also carries per-stop transit dwell_ticks
+  // across all 16 services and metric office desk seat walk nodes while keeping roadSections, signals and openings intact.
+  sessionBytes: 2665427,
+  session: "b19823940784bb57",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
@@ -71,6 +72,11 @@ describe("Amsterdam golden: session", () => {
       expect(poses?.["centraal-station"], `${lineId} centraal-station`).toEqual(expectedPose);
       expect(poses?.["centraal-station-r"], `${lineId} centraal-station-r`).toEqual(expectedPose);
     }
+
+    const dwells = input?.stopDwells ?? {};
+    expect(Object.keys(dwells).length).toBe(16);
+    expect(dwells["line-tram-2"]?.["centraal-station"]).toBeGreaterThan(0);
+    expect(dwells["line-ic-direct"]?.["centraal-station"]).toBeGreaterThan(0);
 
     expect(Object.keys(input?.roadSections ?? {}).length).toBe(2959);
     expect(input?.settings.trafficSignals?.length).toBe(28);
