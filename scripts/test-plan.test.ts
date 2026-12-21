@@ -45,22 +45,34 @@ test("TSX siblings and direct imports run once, browser and whole-city checks st
 });
 
 test("every smoke check is in the fast tier, functional browser tests stay included, and benchmarks stay opt-in", () => {
-  const files = (config: string, extraEnv?: Record<string, string>) => {
+  const entries = (config: string, extraEnv?: Record<string, string>) => {
     const env = { ...process.env };
     delete env.NOOPOLIS_BENCHMARKS;
     delete env.NOOPOLIS_GPU;
-    const data: { file: string }[] = JSON.parse(execFileSync(bin("vitest"),
+    const data: { file: string; projectName?: string }[] = JSON.parse(execFileSync(bin("vitest"),
       ["list", "--filesOnly", "--config", config, "--json"], { cwd: repo, encoding: "utf8", env: { ...env, ...extraEnv } }));
-    return data.map(({ file }) => path.relative(repo, file));
+    return data.map(({ file, projectName }) => ({ file: path.relative(repo, file), projectName }));
   };
+  const files = (config: string, extraEnv?: Record<string, string>) => entries(config, extraEnv).map(({ file }) => file);
   const isDedicatedBenchmark = (file: string) =>
     /-(?:load-budget|long-tasks)-browser\.test\.ts$/.test(file) ||
     /^packages\/builder\/scripts\/(?:body-looks-rush|crowd-flow-timing|rush-frames)-browser\.test\.ts$/.test(file);
 
-  const full = files("vitest.browser.config.ts"), quick = new Set(files("vitest.fast.config.ts"));
+  const browserEntries = entries("vitest.browser.config.ts");
+  const full = browserEntries.map(({ file }) => file), quick = new Set(files("vitest.fast.config.ts"));
+  const baseEntries = entries("vitest.config.ts");
   const all = new Set(full);
   assert.equal(full.length, all.size);
-  assert.deepEqual(all, new Set(files("vitest.config.ts")));
+  assert.deepEqual(all, new Set(baseEntries.map(({ file }) => file)));
+  for (const [label, list] of [["vitest.config.ts", baseEntries], ["vitest.browser.config.ts", browserEntries]] as const) {
+    const projectByFile = new Map(list.map(({ file, projectName }) => [file, projectName]));
+    for (const serial of [
+      "packages/builder/src/worlds/engines/street/layout/city-map-settled.test.ts",
+      "packages/builder/src/worlds/engines/street/view/street-squares-day.test.ts",
+    ]) {
+      assert.equal(projectByFile.get(serial), "builder-serial", `${label} must route ${serial} to builder-serial`);
+    }
+  }
   for (const file of quick) assert.ok(all.has(file) && !file.includes("-browser.test."), file);
   for (const [, file] of [...smoke, ...regressions]) assert.ok(quick.has(file), file);
 
