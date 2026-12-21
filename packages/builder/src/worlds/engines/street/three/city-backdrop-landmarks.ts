@@ -4,7 +4,8 @@
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
 import { finishInk, type TileProp } from "../../../shared/three/index.ts";
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
-import { citySolids, type CitySolids, type SolidInstance } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, type MeshFace, type SolidInstance } from "../../../shared/layout/index.ts";
+import { withPlainColumns } from "../layout/ancient-column-style.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
@@ -29,9 +30,12 @@ const propModels = new Map<string, { readonly near: Float32Array; readonly far: 
 
 // A material tag belongs to the whole triangle, including the cached models on streamed tiles.
 // Instanced TileProps (trafficPass=true) skip roofInk decoding, so callers pass useFinish=false for pure RGB.
-export function solidTriangles(m: CitySolids, clampGround = true, useFinish = true): Float32Array {
+export const solidTriangles = (m: CitySolids, clampGround = true, useFinish = true): Float32Array =>
+  faceTriangles(m.faces, clampGround, useFinish);
+
+export function faceTriangles(faces: readonly MeshFace[], clampGround = true, useFinish = true): Float32Array {
   const out: number[] = [];
-  for (const { points, paint } of m.faces) {
+  for (const { points, paint } of faces) {
     const [r, g, b] = paint.rgb;
     const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
     const red = useFinish ? finishInk(r, paint.finish) : r;
@@ -79,7 +83,7 @@ function landmarkBuilt(map: CityMap, whole: MapBuilding): BuiltLandmark {
     const m = citySolids();
     m.finishes = buildingFinishes(map.city, whole)?.palette;
     m.instances = [];
-    mapLandmark(map, whole)?.draw(m, map, whole);
+    withPlainColumns(() => mapLandmark(map, whole)?.draw(m, map, whole));
     const counts = new Map<string, number>();
     for (const inst of m.instances) counts.set(inst.key, (counts.get(inst.key) ?? 0) + 1);
     const props: TileProp[] = [];

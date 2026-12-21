@@ -6,6 +6,7 @@ import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, 
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
+import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
@@ -26,6 +27,8 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   panBounds?: StreetScene["bounds"];
   sheds?: TrafficItem[];
   landmarkEffects?: DrawnLandmarkEffect[];
+  // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
+  venueMeshes?: DrawnVenueMeshes;
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -60,6 +63,8 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     drawn.visits = withPompeiiDomusVisits(map, mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city)), (b) => !!mapLandmark(map, b));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
+    const venues = collectVenueMeshes(map);
+    if (venues) drawn.venueMeshes = venues;
     if (hasLandmarkNightEffects(map.city)) {
       yield;
       const effects = yield* collectLandmarkNightEffectsInSteps(map);

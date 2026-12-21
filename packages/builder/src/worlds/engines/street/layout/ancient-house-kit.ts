@@ -1,9 +1,9 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
-import {
-  citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2,
-} from "../../../shared/layout/index.ts";
+import { citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bridgeRoofHoles, drawHouseRoof, drawHouseRoofDetail, type RoofCourt } from "./ancient-house-roof.ts";
+import { houseColumn } from "./pompeii-house-column.ts";
+import type { AncientOrder } from "./ancient-orders.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
 import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
@@ -15,11 +15,18 @@ export interface HouseFinish {
   materials?: Readonly<Record<string, Material>>;
   storey?: number;
   rich?: boolean;
+  // Draws a waterproof red-ochre lower dado (0.12..0.92 m) + cream fillet on plain Roman interior walls.
+  interiorDado?: boolean;
   plaster?: string;
   // Interior doorway lintel height (metres); vaulted rooms like the Lupanar set this below the vault springing.
   lintel?: number;
   // Optional cutaway ceiling cap (metres): caps interior walls/columns cleanly and omits overhead roof beams.
   wallCap?: number;
+  pavedCourts?: ReadonlySet<string>;
+  // The order each court's columns wear (default Doric), by room.
+  columnOrder?: (room: HouseRoom) => AncientOrder;
+  gardenOwned?: ReadonlySet<string>; // rooms whose floor and planting the garden kit draws; the court keeps its columns
+  customRoom?: (m: CitySolids, room: HouseRoom, detail: boolean) => boolean;
 }
 
 const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
@@ -33,7 +40,7 @@ function paving(m: CitySolids, rings: Point2[][], y: number, paint: Material): v
 function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: number, openings: HouseDoor[],
   finish: HouseFinish, exterior: boolean, trimOnly = false): void {
   const ornate = !exterior && finish.rich;
-  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, base + finish.wallCap) : top;
+  const wallTop = !exterior && finish.wallCap !== undefined ? Math.min(top, finish.wallCap) : top;
   ring.forEach(([x, z], i) => {
     const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
     if (len < .005) return;
@@ -69,6 +76,11 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
           band(left + .033, right - .033, base + 1.08, base + 2.8, j % 2 ? "#c47437" : "#973322", .013);
           band(left - .1, left - .056, base + .91, base + 2.99, dark, .009);
         }
+      } else if (!exterior && finish.interiorDado && !finish.materials?.[key] && wallTop > base + 0.96) {
+        band(a, b, base, base + .12, dark);
+        band(a, b, base + .12, base + .92, red);
+        band(a, b, base + .92, base + .96, "#e8d2ac");
+        band(a, b, base + .96, wallTop, paint);
       } else band(a, b, base, wallTop, paint);
     };
     const cuts: [number, number][] = [];
@@ -95,23 +107,7 @@ function walls(m: CitySolids, ring: Point2[], id: string, base: number, top: num
   });
 }
 
-function drawColumn(m: CitySolids, u: number, t: number, topY: number, rich: boolean, redDado: boolean): void {
-  const shaftTop = Math.max(1.45, topY - 0.49);
-  m.box(u, 0, t, .48, .23, .48, stone);
-  if (rich || redDado) {
-    // Non-overlapping stacked 16-sided courses prevent sleeve-vs-shaft z-fighting on painted columns.
-    const dadoTop = Math.min(1.3, shaftTop - 0.14);
-    course(m, u, .23, t, .228, .2, .11, stone, 16);
-    if (dadoTop > 0.36) course(m, u, .34, t, .192, .178, dadoTop - 0.34, red, 16);
-    if (shaftTop - 0.14 > dadoTop) course(m, u, dadoTop, t, .178, .15, shaftTop - 0.14 - dadoTop, ivory, 16);
-    course(m, u, shaftTop - 0.14, t, .15, .23, .14, stone, 16);
-  } else {
-    course(m, u, .23, t, .195, .152, shaftTop - 0.23, ivory, 12);
-  }
-  m.box(u, shaftTop, t, .46, .26, .46, ivory);
-}
-
-function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, tetrastyle: boolean, wallCap?: number): void {
+function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, tetrastyle: boolean, order: AncientOrder, wallCap?: number): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
   const colTop = wallCap !== undefined ? Math.min(h, wallCap) : h;
   // Recessed marble catch basin: floor at -0.18 m, turquoise water at -0.04 m, curb rising to +0.13 m.
@@ -140,7 +136,7 @@ function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean
   }
   if (tetrastyle) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      drawColumn(m, x + sx * (w / 2 + .16), z + sz * (d / 2 + .16), colTop, false, false);
+      houseColumn(m, x + sx * (w / 2 + .16), z + sz * (d / 2 + .16), colTop, order, false);
     }
   }
   if (rich) {
@@ -153,10 +149,10 @@ function atriumCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean
   }
 }
 
-function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, wallCap?: number): void {
+function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: boolean, order: AncientOrder, wallCap?: number, planted = true): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
   const colTop = wallCap !== undefined ? Math.min(h, wallCap) : h;
-  m.box(x, .018, z, w, .045, d, "#65733e");
+  if (planted) m.box(x, .018, z, w, .045, d, "#65733e");
   for (const sign of [-1, 1]) {
     const u = x + w * sign / 2, v = z + d * sign / 2;
     m.box(u, .012, z, .18, .135, d + .18, ivory);
@@ -173,7 +169,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
     const u = x + w * sign / 2;
     for (let i = 0; i <= nZ; i++) {
       const t = a + d * i / nZ;
-      drawColumn(m, u, t, colTop, rich, rich || (w >= 8 && d >= 8));
+      houseColumn(m, u, t, colTop, order, rich || (w >= 8 && d >= 8));
     }
   }
   if (!smallPoet) {
@@ -181,12 +177,12 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
       const v = z + d * sign / 2;
       for (let i = 1; i < nX; i++) {
         const u = l + w * i / nX;
-        drawColumn(m, u, v, colTop, rich, rich || (w >= 8 && d >= 8));
+        houseColumn(m, u, v, colTop, order, rich || (w >= 8 && d >= 8));
       }
     }
   }
   // Planted Mediterranean garden beds and shrubs inside the open peristyle court.
-  const rows = Math.max(2, Math.min(6, Math.round(d / 2.4)));
+  const rows = planted ? Math.max(2, Math.min(6, Math.round(d / 2.4))) : 0;
   for (const sign of [-1, 1]) {
     for (let i = 1; i <= rows; i++) {
       const v = a + d * i / (rows + 1), px = x + sign * w * .31;
@@ -194,7 +190,7 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
       course(m, px, .54, v, .42, .08, .28 + (i % 3) * .17, "#799350", 7);
     }
   }
-  if (w >= 7 && d >= 7) {
+  if (planted && w >= 7 && d >= 7) {
     // Central garden water basin along the axial garden path in large peristyles.
     const bw = Math.min(3.2, w * .22), bd = Math.min(4.2, d * .22);
     m.box(x, .05, z, bw + .32, .22, bd + .32, ivory);
@@ -214,20 +210,19 @@ function peristyleCourt(m: CitySolids, [l, r, a, b]: Rect, h: number, rich: bool
   }
 }
 
-function walledGarden(m: CitySolids, [l, r, a, b]: Rect): void {
+function walledGarden(m: CitySolids, [l, r, a, b]: Rect, planted = true): void {
   const x = (l + r) / 2, z = (a + b) / 2, w = r - l, d = b - a;
-  m.box(x, .016, z, w, .04, d, "#647340");
+  if (planted) m.box(x, .016, z, w, .04, d, "#647340");
   for (const sign of [-1, 1]) {
     m.box(x + sign * w / 2, .012, z, .14, .12, d, stone);
     m.box(x, .012, z + sign * d / 2, Math.max(.1, w - .14), .12, .14, stone);
   }
-  const shrubs = Math.max(2, Math.min(5, Math.round(d / 2.0)));
+  const shrubs = planted ? Math.max(2, Math.min(5, Math.round(d / 2.0))) : 0;
   for (let i = 1; i <= shrubs; i++) {
     const v = a + d * i / (shrubs + 1);
     for (const sign of [-1, 1]) {
       const px = x + sign * Math.min(w * .32, Math.max(.35, w / 2 - .55));
-      course(m, px, .05, v, .21, .38, .44, "#516e3a", 7);
-      course(m, px, .49, v, .38, .08, .26 + (i % 2) * .16, "#758f4c", 7);
+      course(m, px, .05, v, .21, .38, .44, "#516e3a", 7); course(m, px, .49, v, .38, .08, .26 + (i % 2) * .16, "#758f4c", 7);
     }
   }
 }
@@ -266,36 +261,25 @@ function furnishings(m: CitySolids, room: HouseRoom, detail: boolean): void {
     jar(m, x + .56, .85, z, .13, "#b7653d");
   }
   if (room.use === "cubiculum" && fits(.48, 1)) {
-    m.box(x, 0, z, .91, .39, 1.86, wood);
-    m.box(x, .39, z, .91, .14, 1.86, ivory);
-    m.box(x, .53, z + .7, .8, .14, .32, "#b5704a");
+    m.box(x, 0, z, .91, .39, 1.86, wood); m.box(x, .39, z, .91, .14, 1.86, ivory); m.box(x, .53, z + .7, .8, .14, .32, "#b5704a");
   }
   if (room.use === "tablinum" && fits(.78, .42, true)) {
-    // Roman marble-topped cartibulum table and iron-bound strongbox (arca).
-    m.box(x, 0, z, 1.24, .76, .58, wood);
-    m.box(x, .76, z, 1.38, .08, .66, ivory);
-    jar(m, x - .36, .84, z, .12, "#965f35");
+    m.box(x, 0, z, 1.24, .76, .58, wood); m.box(x, .76, z, 1.38, .08, .66, ivory); jar(m, x - .36, .84, z, .12, "#965f35");
   }
   if (room.use === "ala" && fits(.62, .38, true)) {
-    m.box(x, 0, z, 1.05, .64, .56, wood);
-    m.box(x, .64, z, 1.08, .06, .58, dark);
+    m.box(x, 0, z, 1.05, .64, .56, wood); m.box(x, .64, z, 1.08, .06, .58, dark);
   }
   if (room.use === "triclinium" && fits(1.85, 1.85)) {
     for (const [dx, dz] of [[1.24, 0], [-1.24, 0], [0, 1.24]] as const) {
       const yaw = dz ? Math.PI / 2 : 0;
-      m.box(x + dx, 0, z + dz, .86, .4, 2.1, wood, yaw);
-      m.box(x + dx, .4, z + dz, .88, .18, 2.13, "#b14b32", yaw);
+      m.box(x + dx, 0, z + dz, .86, .4, 2.1, wood, yaw); m.box(x + dx, .4, z + dz, .88, .18, 2.13, "#b14b32", yaw);
       m.box(x + dx * 1.24, .58, z + dz * 1.24, .25, .23, 2, ivory, yaw);
     }
-    m.box(x, 0, z, .7, .52, .7, stone);
-    m.box(x, .52, z, 1, .08, 1, ivory);
-    jar(m, x, .6, z, .14, "#d59664");
+    m.box(x, 0, z, .7, .52, .7, stone); m.box(x, .52, z, 1, .08, 1, ivory); jar(m, x, .6, z, .14, "#d59664");
   }
   if (room.use === "kitchen" && fits(.83, .37)) {
-    m.box(x, 0, z, 1.63, .8, .68, "#af6843");
-    m.box(x, .8, z, 1.64, .08, .69, dark);
-    jar(m, x - .48, .88, z, .15, red);
-    m.box(x + .26, .88, z, .38, .07, .28, illuminated("#eb8639"));
+    m.box(x, 0, z, 1.63, .8, .68, "#af6843"); m.box(x, .8, z, 1.64, .08, .69, dark);
+    jar(m, x - .48, .88, z, .15, red); m.box(x + .26, .88, z, .38, .07, .28, illuminated("#eb8639"));
   }
 }
 
@@ -329,20 +313,20 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     const baseHoles = [...impluvia.values()].map(rectangle);
     paving(m, [plan.plot, ...baseHoles], 0, stone);
     // Lean overhead impluvium basins (9 quads vs 36 box faces) and flat open gardens (1 quad) in the far shell.
-    for (const { opening: [l, r, a, b], kind } of courts) {
+    for (const { r, opening: [l, r2, a, b], kind } of courts) {
       if (kind === "atrium") {
-        const il = l + .08, ir = r - .08, ia = a + .08, ib = b - .08;
+        const il = l + .08, ir = r2 - .08, ia = a + .08, ib = b - .08;
         m.face([[il, -.06, ib], [ir, -.06, ib], [ir, -.06, ia], [il, -.06, ia]], "#528987", 0.96);
-        m.face([[l, -.18, a], [r, -.18, a], [r, .02, a], [l, .02, a]], ivory, 0.9);
-        m.face([[r, -.18, b], [l, -.18, b], [l, .02, b], [r, .02, b]], ivory, 0.86);
+        m.face([[l, -.18, a], [r2, -.18, a], [r2, .02, a], [l, .02, a]], ivory, 0.9);
+        m.face([[r2, -.18, b], [l, -.18, b], [l, .02, b], [r2, .02, b]], ivory, 0.86);
         m.face([[l, -.18, b], [l, -.18, a], [l, .02, a], [l, .02, b]], ivory, 0.88);
-        m.face([[r, -.18, a], [r, -.18, b], [r, .02, b], [r, .02, a]], ivory, 0.88);
-        m.face([[l - .06, .02, a + .06], [r + .06, .02, a + .06], [r + .06, .02, a - .06], [l - .06, .02, a - .06]], ivory, 0.95);
-        m.face([[l - .06, .02, b + .06], [r + .06, .02, b + .06], [r + .06, .02, b - .06], [l - .06, .02, b - .06]], ivory, 0.95);
+        m.face([[r2, -.18, a], [r2, -.18, b], [r2, .02, b], [r2, .02, a]], ivory, 0.88);
+        m.face([[l - .06, .02, a + .06], [r2 + .06, .02, a + .06], [r2 + .06, .02, a - .06], [l - .06, .02, a - .06]], ivory, 0.95);
+        m.face([[l - .06, .02, b + .06], [r2 + .06, .02, b + .06], [r2 + .06, .02, b - .06], [l - .06, .02, b - .06]], ivory, 0.95);
         m.face([[l - .06, .02, b - .06], [l + .06, .02, b - .06], [l + .06, .02, a + .06], [l - .06, .02, a + .06]], ivory, 0.95);
-        m.face([[r - .06, .02, b - .06], [r + .06, .02, b - .06], [r + .06, .02, a + .06], [r - .06, .02, a + .06]], ivory, 0.95);
+        m.face([[r2 - .06, .02, b - .06], [r2 + .06, .02, b - .06], [r2 + .06, .02, a + .06], [r2 - .06, .02, a + .06]], ivory, 0.95);
       } else {
-        m.face([[l, .02, b], [r, .02, b], [r, .02, a], [l, .02, a]], "#65733e", 0.94);
+        m.face([[l, .02, b], [r2, .02, b], [r2, .02, a], [l, .02, a]], finish.pavedCourts?.has(r.id) ? "#958376" : "#65733e", 0.94);
       }
     }
     walls(m, plan.plot, plan.id, 0, finish.storey ?? h + .38, external.filter((d) => d[0] === "street" || d[0] === "privy"), finish, true);
@@ -363,12 +347,14 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
     }
     for (const { r, opening, kind } of courts) {
       m.tag(plan.id + "/" + r.id + "/court");
-      if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.wallCap);
-      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.wallCap);
-      else walledGarden(m, opening);
+      if (kind === "atrium") atriumCourt(m, opening, h, !!finish.rich, !!r.tetrastyle, finish.columnOrder?.(r) ?? "tuscan", finish.wallCap);
+      else if (finish.pavedCourts?.has(r.id)) continue;
+      else if (kind === "peristyle") peristyleCourt(m, opening, h, !!finish.rich, finish.columnOrder?.(r) ?? "doric", finish.wallCap, !finish.gardenOwned?.has(r.id));
+      else walledGarden(m, opening, !finish.gardenOwned?.has(r.id));
     }
   }
   for (const room of plan.rooms) {
+    if (detail && room.upper && finish.wallCap !== undefined && (finish.storey ?? 0) >= finish.wallCap - 0.1) continue;
     const key = plan.id + "/" + room.id;
     if (detail) {
       const y = room.upper ? (finish.storey ?? 0) : 0;
@@ -388,7 +374,9 @@ export function drawHouse(plan: HousePlan, finish: HouseFinish, detail: boolean)
       }
       m.tag(key + "/fittings");
     }
-    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) furnishings(m, room, detail);
+    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) {
+      if (!finish.customRoom?.(m, room, detail)) furnishings(m, room, detail);
+    }
   }
   return m;
 }

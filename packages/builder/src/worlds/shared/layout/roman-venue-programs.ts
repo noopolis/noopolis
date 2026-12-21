@@ -30,13 +30,30 @@ export type RomanVenueType =
   | "archive"
   | "classroom";
 
-export type RomanRoomType = RomanVenueType | "cella" | "lupanar-cell" | "watch-tower" | "open-lot";
+export type RomanRoomType =
+  | RomanVenueType
+  | "cella"
+  | "lupanar-cell"
+  | "watch-tower"
+  | "open-lot"
+  | "open-sanctuary"
+  | "open-tribunal"
+  | "open-guild"
+  | "open-market"
+  | "open-council"
+  | "open-assembly"
+  | "open-horreum"
+  | "open-measures"
+  | "open-watch"
+  | "open-civic";
 
 const ROMAN_ROOM_TYPES = new Set<string>([
   "lupanar", "lupanar-cell", "pistrinum", "fullonica", "oil-press", "castellum", "palaestra",
   "hospitium", "thermopolium", "horreum", "taberna", "officina", "bath-service", "sacrarium",
   "cella", "postscaenium", "spoliarium", "watch-post", "watch-tower", "open-lot", "guild-hall",
   "mensa-ponderaria", "argentaria",
+  "open-sanctuary", "open-tribunal", "open-guild", "open-market", "open-council", "open-assembly",
+  "open-horreum", "open-measures", "open-watch", "open-civic",
 ]);
 
 const CIVIC_DESK_VENUES = new Set<RomanVenueType>(["council", "tribunal", "archive", "classroom"]);
@@ -171,6 +188,16 @@ const ROMAN_FLOOR_COLORS: Readonly<Record<string, string>> = {
   // Packed earth / dressed tuff (wall towers and open lots) [excavated]
   "watch-tower": "#a4947e",
   "open-lot": "#a89a82",
+  "open-sanctuary": "#e0d7c4",
+  "open-tribunal": "#c0937d",
+  "open-guild": "#c49b84",
+  "open-market": "#b88d76",
+  "open-council": "#e2dac8",
+  "open-assembly": "#d6cbb6",
+  "open-horreum": "#b88d76",
+  "open-measures": "#d6cbb6",
+  "open-watch": "#b88d76",
+  "open-civic": "#ddd5c4",
   // Domestic cocciopesto / terracotta screed fallback
   living: "#b87a58",
   bedroom: "#c29874",

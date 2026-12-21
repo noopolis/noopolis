@@ -20,8 +20,3 @@ export const houseFinishes = {
   "#e4b45c":"plaster", "#773326":"plaster", "#362829":"tesserae", "#ad753a":"bronze",
   "#c6784b":"latericium", "#96634e":"latericium", "#746756":"greyTuff", "#958376":"basalt", "#a3988a":"basalt",
 } as const satisfies AncientPalette;
-
-// Reconstructed floor substrates. Individual mosaic panels can replace these through the same ID.
-const screed = new Set(["2a","2b","4","9","12","13","16","17"]);
-export const poetFloors = Object.fromEntries(["1","2a","2b","3","4","5","6a","6b","6c","6d","7","8","9","12","13","15","16","17"]
-  .map(room => ["r6-i8-p5/"+room+"/floor",screed.has(room) ? "#b58670" : "#ede0c9"]));

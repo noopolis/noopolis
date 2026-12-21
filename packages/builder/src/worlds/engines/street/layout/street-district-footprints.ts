@@ -21,6 +21,8 @@ export interface DistrictFootprint extends ParcelGeometry {
   name: string;
   groundY: number;
   roofY: number;
+  // A district laid past the map's core box: it does not size the shared depth range, so earlier views keep theirs.
+  late?: boolean;
 }
 export interface FootprintCity {
   width: number;

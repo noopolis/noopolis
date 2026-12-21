@@ -179,7 +179,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function makeCamera(state: StreetUi, bounds: Bounds4, height: number, anchor: Point | null | undefined = state.cityAnchor): SceneCamera {
     const w = space.clientWidth, h = space.clientHeight;
-    if (state.captureFov && anchor) return captureEyeCamera(anchor, state.yaw, state.tilt, state.captureFov, w, h, city.bounds, city.height, city.terrainHeight);
+    if (state.captureFov && anchor) return captureEyeCamera(anchor, state.yaw, state.tilt, state.captureFov, w, h, city.weatherBounds ?? city.bounds, city.height, city.terrainHeight);
     if (!target) return cityCamera(bounds, height, state, w, h, state.cityPlan, anchor);
     return floorCamera(target, state === ui ? floors.cameraFloor(target, floorIndex()) : floorIndex(), bounds, height, state, w, h, anchor);
   }

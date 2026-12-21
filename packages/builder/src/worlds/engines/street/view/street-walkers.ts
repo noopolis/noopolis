@@ -13,6 +13,7 @@ import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
+import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
@@ -25,6 +26,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
+import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
@@ -93,7 +95,7 @@ function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], 
   const activity = city.mapCity
     ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
     : [];
-  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity, crowdDistricts(city));
 }
 
 /** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */
@@ -193,6 +195,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad) return;
+        if (venueCulled(existing, tall, eye?.eye, x, y, z)) return;
         drawnWalkers++;
         const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {

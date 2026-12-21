@@ -88,6 +88,7 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
 
   // 80 bays: Tuscan (tier 1), Ionic (tier 2), Corinthian (tier 3) engaged half-columns + arches,
   // 156 classical statues in the non-axial 2nd & 3rd floor arches, 4 axial entrance highlights, and Corinthian attic.
+  const archSteps = map.districts?.includes("esquiline") ? 12 : 4;
   const edges = edgesOf(outer);
   for (let i = 0; i < edges.length; i++) {
     const e = edges[i]!, mid = e.length * 0.5, yaw = Math.atan2(e.u[1], e.u[0]);
@@ -97,7 +98,7 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
     // Tier 1: Tuscan engaged half-column + 80 round arches (4 axial unnumbered imperial/processional entrances highlighted).
     m.box(px, y0, pz, metres(0.95), metres(9.1), metres(0.65), L.trim, yaw);
     m.box(px, y0 + metres(8.7), pz, metres(1.25), metres(0.5), metres(0.85), L.marble, yaw);
-    opening(m, e, { at: mid, y: y0 + metres(0.4), width: e.length * (isAxial ? 0.68 : 0.6), height: metres(7.2), head: "round", glass: L.dark, frame: isAxial ? L.marble : L.trim, arcSteps: 4 });
+    opening(m, e, { at: mid, y: y0 + metres(0.4), width: e.length * (isAxial ? 0.68 : 0.6), height: metres(7.2), head: "round", glass: L.dark, frame: isAxial ? L.marble : L.trim, arcSteps: archSteps });
     if (isAxial) {
       const [ax, az] = onEdge(e, mid, 0.28);
       m.box(ax, h1 - metres(1.6), az, e.length * 0.92, metres(1.3), metres(0.95), L.marble, yaw);
@@ -108,7 +109,7 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
     m.box(px, h1, pz, metres(1.15), metres(1.5), metres(0.75), L.stone, yaw);
     m.box(px, h1 + metres(1.5), pz, metres(0.85), metres(8.8), metres(0.6), L.trim, yaw);
     m.box(px, h1 + metres(9.9), pz, metres(1.35), metres(0.55), metres(0.75), L.marble, yaw);
-    opening(m, e, { at: mid, y: h1 + metres(1.4), width: e.length * 0.56, height: metres(6.8), head: "round", glass: L.dark, frame: L.trim, arcSteps: 4 });
+    opening(m, e, { at: mid, y: h1 + metres(1.4), width: e.length * 0.56, height: metres(6.8), head: "round", glass: L.dark, frame: L.trim, arcSteps: archSteps });
     if (!isAxial) {
       const [sx, sz] = onEdge(e, mid, 0.14);
       m.box(sx, h1 + metres(1.5), sz, metres(0.95), metres(3.8), metres(0.48), L.marble, yaw);
@@ -118,7 +119,7 @@ export function drawColosseum(m: CitySolids, map: CityMap, b: MapBuilding): numb
     m.box(px, h2, pz, metres(1.1), metres(1.5), metres(0.72), L.stone, yaw);
     m.box(px, h2 + metres(1.5), pz, metres(0.78), metres(8.4), metres(0.55), L.trim, yaw);
     m.box(px, h2 + metres(9.5), pz, metres(1.28), metres(0.95), metres(0.82), L.marble, yaw);
-    opening(m, e, { at: mid, y: h2 + metres(1.4), width: e.length * 0.54, height: metres(6.5), head: "round", glass: L.dark, frame: L.trim, arcSteps: 4 });
+    opening(m, e, { at: mid, y: h2 + metres(1.4), width: e.length * 0.54, height: metres(6.5), head: "round", glass: L.dark, frame: L.trim, arcSteps: archSteps });
     if (!isAxial) {
       const [sx, sz] = onEdge(e, mid, 0.14);
       m.box(sx, h2 + metres(1.5), sz, metres(0.9), metres(3.6), metres(0.45), L.marble, yaw);

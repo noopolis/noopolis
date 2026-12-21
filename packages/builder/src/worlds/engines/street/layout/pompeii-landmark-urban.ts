@@ -56,10 +56,19 @@ export function drawCastellumAquae(m: CitySolids, map: CityMap, b: MapBuilding):
   return base + h + 1.05;
 }
 
-/** Bakery of Modestus (VII.1.36): pistrinum with courtyard, rotary lava mills and domed brick bread oven. */
-export function drawBakery(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b), h = 2.35;
+/** Bakery of Modestus (VII.1.36): pistrinum built from its measured 11-room P-LOD plan with mill court and oven. */
+export function drawBakery(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number {
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
+  const plan = pompeiiHouse(b);
+  if (plan) {
+    const ownerId = m.faces.at(-1)?.owner ?? home ?? null;
+    for (const face of pompeiiHouseMesh(plan, false).faces) {
+      m.surface(face.points.map((p) => housePoint(plan, b.base, p)), face.paint, ownerId, face.figure, face.shade);
+    }
+    return GROUND_Y + b.base + (plan.height + 1.2) / CITY_UNIT;
+  }
+  const f = landmarkFrame(outer), h = 2.35;
   prism(m, outer, base, base + 0.12, C.tuff);
   prism(m, outer, base + 0.12, base + 0.12 + h, C.ochre, C.plaster);
   ridgeRoof(m, outer, base + 0.12 + h, 0.65, C.terracotta, C.plaster, C.terracottaDark);
@@ -69,10 +78,19 @@ export function drawBakery(m: CitySolids, map: CityMap, b: MapBuilding): number 
   return base + h + 1.3;
 }
 
-/** Fullonica of Stephanus (I.6.7): two-storey fullery with upper pergula drying terrace on Via dell'Abbondanza. */
-export function drawFullonica(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b), h = 2.55;
+/** Fullonica of Stephanus (I.6.7): measured P-LOD cloth laundry with open Via dell'Abbondanza entrance. */
+export function drawFullonica(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number {
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
+  const plan = pompeiiHouse(b);
+  if (plan) {
+    const ownerId = m.faces.at(-1)?.owner ?? home ?? null;
+    for (const face of pompeiiHouseMesh(plan, false).faces) {
+      m.surface(face.points.map((p) => housePoint(plan, b.base, p)), face.paint, ownerId, face.figure, face.shade);
+    }
+    return GROUND_Y + b.base + (plan.height + 1.45) / CITY_UNIT;
+  }
+  const h = 2.55;
   prism(m, outer, base, base + 0.12, C.travertine);
   prism(m, outer, base + 0.12, base + 0.97, C.pompeianRed);
   prism(m, outer, base + 0.97, base + 0.12 + h, C.plaster);
@@ -80,10 +98,19 @@ export function drawFullonica(m: CitySolids, map: CityMap, b: MapBuilding): numb
   return base + 0.12 + h + 0.68;
 }
 
-/** Thermopolium of Vetutius Placidus (I.8.8): vivid Via dell'Abbondanza street eatery with portico counter. */
-export function drawThermopolium(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b), h = 2.35;
+/** Thermopolium of Vetutius Placidus (I.8.8-9): built from its measured 10-room P-LOD plan on Via dell'Abbondanza. */
+export function drawThermopolium(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number {
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
+  const plan = pompeiiHouse(b);
+  if (plan) {
+    const ownerId = m.faces.at(-1)?.owner ?? home ?? null;
+    for (const face of pompeiiHouseMesh(plan, false).faces) {
+      m.surface(face.points.map((p) => housePoint(plan, b.base, p)), face.paint, ownerId, face.figure, face.shade);
+    }
+    return GROUND_Y + b.base + (plan.height + 1.2) / CITY_UNIT;
+  }
+  const h = 2.35;
   prism(m, outer, base, base + 0.12, C.travertine);
   prism(m, outer, base + 0.12, base + 1.0, C.pompeianRed);
   prism(m, outer, base + 1.0, base + 0.12 + h, C.ochre);

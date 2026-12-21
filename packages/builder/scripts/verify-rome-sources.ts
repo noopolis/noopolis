@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bakedStatuses, checkBakedStatuses, checkPlaceStatuses, type BakedMapNames } from "./verify-rome-baked-status.ts";
 
 export interface BaseRecord {
   id?: string;
@@ -13,6 +14,7 @@ export interface BaseRecord {
   status?: string;
   plan_basis?: string;
   plan_source?: string;
+  baked_names?: string[];
   district?: string;
   name?: string;
   subject?: string;
@@ -184,6 +186,25 @@ function checkRecord(
   }
 }
 
+const romeMapPath = resolve(here, "../../../registry/cities/rome/map.json");
+
+/** The districts whose baked map labels and place records must not claim more than their plans do. */
+const BAKED_DISTRICTS: readonly { plans: readonly string[]; places: string }[] = [
+  { plans: ["plans-aventine-hills.json", "plans-aventine-emporium.json"], places: "places-aventine.json" },
+  { plans: ["plans-caelian.json"], places: "places-caelian.json" },
+  { plans: ["plans-esquiline.json"], places: "places-esquiline.json" },
+];
+
+function checkBakedLabels(): string[] {
+  const read = (file: string): { buildings?: BaseRecord[]; places?: BaseRecord[] } =>
+    JSON.parse(readFileSync(join(here, file), "utf8")) as { buildings?: BaseRecord[]; places?: BaseRecord[] };
+  const baked = bakedStatuses(JSON.parse(readFileSync(romeMapPath, "utf8")) as BakedMapNames);
+  return BAKED_DISTRICTS.flatMap(({ plans: planFiles, places }) => {
+    const plans = planFiles.flatMap((f) => read(f).buildings ?? []);
+    return [...checkBakedStatuses(plans, baked), ...checkPlaceStatuses(read(places).places ?? [], plans)];
+  });
+}
+
 export function verifyRomeSources(): RomeSourcesVerification {
   const errors: string[] = [];
   const summary: Record<string, { total: number; cm: number }> = {};
@@ -236,6 +257,8 @@ export function verifyRomeSources(): RomeSourcesVerification {
     }
     summary[fname] = { total, cm };
   }
+
+  errors.push(...checkBakedLabels());
 
   const externalReadme = join(evidenceDir, "README.md");
   if (existsSync(externalReadme)) {

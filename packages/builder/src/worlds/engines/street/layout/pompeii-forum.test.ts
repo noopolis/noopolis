@@ -8,6 +8,8 @@ import { citySolids, inFootprint, ringArea, toWorld } from "../../../shared/layo
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
+import { ringOf } from "./pompeii-bath-hall-kit.ts";
+import { FORUM_SPACES } from "./pompeii-bath-plod-spaces.ts";
 import { forumMetres, forumPoint } from "./pompeii-forum-frame.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 
@@ -72,8 +74,11 @@ test("porticoes rise in two orders, the measures sit at Apollo and arches span t
       assert.ok(points.some((p) => Math.hypot(p.u - u, p.v - v) < 2 && Math.abs(p.h - y) < .04));
     }
   }
-  assert.equal(west.filter((p) => Math.abs(p.u + 25.5) < 1 && Math.abs(p.v + 11.2) < 1.4
-    && (Math.abs(p.h - 1.015) < .001 || Math.abs(p.h - 1.645) < .001)).length, 12 * 8);
+  // The measures table belongs to the Mensa Ponderaria parcel (VII.7.31, r7-i7-p31); the Holitorium no longer draws it.
+  const onTable = (p: { u: number; v: number; h: number }) => Math.abs(p.u + 25.5) < 1 && Math.abs(p.v + 11.2) < 1.4
+    && (Math.abs(p.h - 1.015) < .001 || Math.abs(p.h - 1.645) < .001);
+  assert.equal(model("Mensa Ponderaria").points.filter(onTable).length, 12 * 8);
+  assert.equal(west.filter(onTable).length, 0);
   const north = model("Temple of Jupiter").points;
   for (const [points, u, v] of [[north, -15.95, -47.25], [north, 6.9, -78.65], [north, -17.2, -75.5],
     [south, -2.05, 64.35], [model("Temple of Fortuna Augusta").points, 5.9, -154.7]] as const) {
@@ -88,13 +93,16 @@ test("the bath cutaway places the four rooms on B to E and leaves the east entra
   assert.ok(frame);
   const floor = frame.fixtures?.[0];
   assert.ok(floor);
-  assert.equal(floor.labels.length, 4);
-  for (const [name, u, v] of [["Apodyterium", -9.9, -126.9], ["Frigidarium", -11.7, -117.7],
-    ["Tepidarium", -17.3, -126], ["Caldarium", -23.6, -123.7]] as const) {
+  assert.ok(floor.labels.length >= 4);
+  // Rooms come from the excavated P-LOD outlines (r7-i5-p2-space-*): each named room label lies inside its outline.
+  for (const [name, space] of [["Apodyterium", "buppercase"], ["Frigidarium", "cuppercase"],
+    ["Tepidarium", "duppercase"], ["Caldarium", "euppercase"]] as const) {
     const at = floor.labels.find((l) => l.name === name)!.at;
     const [x, , z] = toWorld(frame, [frame.x + at[0], 0, frame.z + at[2]]);
-    const [a, d] = forumMetres(x, z);
-    assert.ok(Math.hypot(a - u, d - v) < .5, name);
+    assert.ok(inFootprint([x, z], [ringOf(FORUM_SPACES, space)]), `${name} lies in P-LOD space ${space}`);
+  }
+  for (const extra of ["Colonnaded Garden Court", "Praefurnium & Hypocaust", "Women's Caldarium"]) {
+    assert.ok(floor.labels.some((l) => l.name === extra), `Forum Baths includes ${extra}`);
   }
   assert.ok(points.filter((p) => p.h > 6).every((p) => p.u < -5.8));
   assert.ok(floor.faces.length > 700, "telamones, basins and benches");

@@ -2,15 +2,18 @@
 // landmark kits and seated cleanly on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
 import { inFootprint, type CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
-import { edgesOf, landmarkBaseY, landmarkFrame, prism, retainingPlinth, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { landmarkBaseY, landmarkFrame, prism, retainingPlinth, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { inscribedRect } from "./pompeii-landmark-district.ts";
+import { drawPalaestraPlaneTrees, drawQuadriporticusGallery } from "./pompeii-palaestra-interiors.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
-import type { Point2, Point3 } from "./street-path-types.ts";
+import { THEATRE_REACH } from "./pompeii-theatre-ad79.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export { AMPHITHEATRE_TOP, drawAmphitheatre } from "./pompeii-landmark-amphitheatre.ts";
+export { drawLargeTheatre } from "./pompeii-theatre-ad79.ts";
 export const PALAESTRA_TOP = 3.6;
-export const THEATRE_TOP = 6.2;
+export const THEATRE_TOP = THEATRE_REACH;
 export const ODEON_TOP = 5.4;
 export const QUADRIPORTICUS_TOP = 4.0;
 export const BATHS_TOP = 5.2;
@@ -82,74 +85,8 @@ export function drawPalaestraGrande(m: CitySolids, map: CityMap, b: MapBuilding)
   const natWater: Point2[] = natOuter.map(([x, z]) => [natCx + (x - natCx) * 0.9, natCz + (z - natCz) * 0.9]);
   prism(m, natOuter, y, y + 0.16, C.marble, C.marbleShade);
   prism(m, natWater, y + 0.16, y + 0.2, C.marbleShade, C.water);
+  drawPalaestraPlaneTrees(m, outer, y);
   return y + h + 0.72;
-}
-
-/** Large Theatre (VIII.7.20): 60 m semicircular marble cavea built into the southern hillside + tall scaenae frons. */
-export function drawLargeTheatre(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
-  retainingPlinth(m, map, outer, base, C.tuff);
-  prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
-  const y = base + 0.12, caveaH = 4.6, segs = 16;
-  // Align scaenae frons to the actual straight SE stage edge of the surveyed footprint.
-  const edges = edgesOf(outer);
-  const se = edges.reduce((best, e) => (e.length > best.length ? e : best), edges[0]!);
-  const u = se.u, inN: Point2 = [-se.n[0], -se.n[1]];
-  const yaw = Math.atan2(u[1], u[0]);
-  const mid: Point2 = [(se.a[0] + se.b[0]) / 2, (se.a[1] + se.b[1]) / 2];
-  const atSE = (su: number, sv: number): Point2 => [mid[0] + u[0] * su + inN[0] * sv, mid[1] + u[1] * su + inN[1] * sv];
-  const ptSE = (su: number, py: number, sv: number): Point3 => { const [x, z] = atSE(su, sv); return [x, py, z]; };
-
-  // Scaenae frons backdrop wall and wooden pulpitum stage inset strictly along the straight SE edge.
-  const stageLen = se.length * 0.9;
-  const [fx, fz] = atSE(0, 1.0);
-  m.box(fx, y, fz, stageLen, caveaH + 0.45, 1.4, C.brick, yaw);
-  m.box(fx, y + caveaH + 0.45, fz, stageLen, 0.3, 1.5, C.terracotta, yaw);
-  const [sx, sz] = atSE(0, 2.9);
-  m.box(sx, y, sz, stageLen * 0.94, 0.65, 2.2, C.wood, yaw);
-
-  // Fit the semicircular marble orchestra & 4-tier cavea strictly inside the surveyed curved footprint.
-  const orgU = -0.5, orgV = 7.6;
-  const [ox, oz] = atSE(orgU, orgV);
-  const rayMax = (ang: number): number => {
-    const du = Math.cos(ang), dv = Math.sin(ang);
-    let lo = 0, hi = 18;
-    for (let k = 0; k < 12; k++) {
-      const r = (lo + hi) / 2;
-      if (inFootprint(atSE(orgU + du * r, orgV + dv * r), [outer])) lo = r;
-      else hi = r;
-    }
-    return Math.max(2.5, lo - 0.12);
-  };
-  let rMax = 14;
-  for (let i = 0; i <= segs; i++) rMax = Math.min(rMax, rayMax((i * Math.PI) / segs));
-  const tiers: readonly [number, number, string][] = [
-    [1.0, caveaH, C.travertine],
-    [0.78, caveaH * 0.68, C.marble],
-    [0.56, caveaH * 0.36, C.marbleShade],
-    [0.36, 0.38, C.marble],
-  ];
-  for (let i = 0; i < segs; i++) {
-    const a0 = (i * Math.PI) / segs, a1 = ((i + 1) * Math.PI) / segs;
-    const u0 = Math.cos(a0), v0 = Math.sin(a0), u1 = Math.cos(a1), v1 = Math.sin(a1);
-    m.face([
-      ptSE(orgU + u0 * rMax, y, orgV + v0 * rMax),
-      ptSE(orgU + u1 * rMax, y, orgV + v1 * rMax),
-      ptSE(orgU + u1 * rMax, y + caveaH, orgV + v1 * rMax),
-      ptSE(orgU + u0 * rMax, y + caveaH, orgV + v0 * rMax),
-    ], C.tuff, 0.85 + 0.12 * Math.cos(a0));
-    for (let t = 0; t + 1 < tiers.length; t++) {
-      const [r0, h0, col] = tiers[t]!, [r1, h1] = tiers[t + 1]!;
-      m.face([
-        ptSE(orgU + u0 * rMax * r0, y + h0, orgV + v0 * rMax * r0),
-        ptSE(orgU + u1 * rMax * r0, y + h0, orgV + v1 * rMax * r0),
-        ptSE(orgU + u1 * rMax * r1, y + h1, orgV + v1 * rMax * r1),
-        ptSE(orgU + u0 * rMax * r1, y + h1, orgV + v0 * rMax * r1),
-      ], col, 0.92 - t * 0.04);
-    }
-  }
-  m.oval(ox, y + 0.16, oz, rMax * 0.36, rMax * 0.32, C.marble, 14);
-  return y + caveaH + 0.85;
 }
 
 /** Odeon / Theatrum Tectum (VIII.7.17): 28 m x 28 m roofed acoustic theatre beside the Large Theatre. */
@@ -179,6 +116,7 @@ export function drawQuadriporticus(m: CitySolids, map: CityMap, b: MapBuilding):
     boxAt(m, f, cu + end * (len / 2 - wing / 2), y + h, cv, wing, 0.22, wid, C.terracotta);
     ancientColumnRow(m, f.at(cu + end * (len / 2 - wing - 0.16), cv - wid * 0.38), f.at(cu + end * (len / 2 - wing - 0.16), cv + wid * 0.38), 8, y, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
+  drawQuadriporticusGallery(m, map, b);
   return y + h + 0.35;
 }
 

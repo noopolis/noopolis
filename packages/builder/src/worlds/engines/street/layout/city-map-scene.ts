@@ -18,6 +18,7 @@ import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "./city-map-way-width.ts";
+import { withPlainColumns } from "./ancient-column-style.ts";
 import { passingTrainsInSteps } from "./city-map-trains.ts";
 import type { DistrictFootprint } from "./street-district-footprints.ts";
 import type { StreetDressing } from "./street-dressing.ts";
@@ -56,15 +57,16 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
           mesh.tag(place.id);
           const building = site.building;
           top = withBuildingFinishes(mesh, map.city, building,
-            () => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined));
+            () => withPlainColumns(() => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined)));
         } else top = Math.max(top, GROUND_Y + site.building.top);
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else if (buildMesh) top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house", diaFront ? face.normal : undefined);
       else top = Math.max(top, GROUND_Y + site.building.top);
       const house = map.city === "pompeii" ? pompeiiHouse(site.building) : undefined;
       const drewDia = diaFront && buildMesh && drawDiaStorefront(mesh, map, site.building, footprint?.levels, face.at, face.normal);
-      if (house && (!landmark || house.special === "faun")) interiors.set(place.id, site.building.index);
-      else if (buildMesh && map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }
+      if (house && (!landmark || house.special === "faun" || house.special === "placidus" || house.special === "modestus" || house.id === "r1-i6-p7")) {
+        interiors.set(place.id, site.building.index);
+      } else if (buildMesh && map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }
       else if (buildMesh && !landmark?.noDoor && !drewDia) drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else if (buildMesh) drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
@@ -147,7 +149,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const bounds: StreetBounds = [l, r, n, f];
     streetDistricts.set(id, { id, name: district.name, bounds, places: own.flatMap(site => buildings.get(site.place.id)?.unitSites ?? []) });
     const anchor = ringCentre(loop);
-    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor,
+    const [cl = l, cr = r, cn = n, cf = f] = map.core ?? [], late = !!map.core && (l < cl || r > cr || n < cn || f > cf);
+    footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor, ...(late && { late }),
       groundY: .3 + (map.hasTerrain ? map.groundOffset(anchor[0], anchor[1]) + 0.1 : 0),
       roofY: Math.max(...own.map((site) => buildings.get(site.place.id)?.anchor[1] ?? 1)) });
   }
@@ -163,7 +166,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       ? neighbourhoodFrame(placed, map.bounds)
       : undefined;
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, ...(map.core && { weatherBounds: map.core }), ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
       points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
     })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),

@@ -33,8 +33,10 @@ it("retains the place owner and marble counter in the shell, clay rims and lamps
   expect(drawPompeiiHouse(sink, inn, true, map)).toBe(true);
   checkInk(sink, "whiteMarble", "plaster", "terracotta", "bronze");
   expect(sink.result().some((n, i) => i % 6 === 5 && n < 0)).toBe(true);
-  const counter = pompeiiHouseMesh(pompeiiHouse(inn)!, true).owners.get("r7-i5-p17/fixtures")!;
-  expect(counter.faces.filter(f => f.paint.finish === "terracotta").length).toBeGreaterThanOrEqual(5 * 16 * 3);
+  // The thermopolium counter is a food-trade room kit (three recorded-median dolia, 16 sides each), tagged per room.
+  const fittings = [...pompeiiHouseMesh(pompeiiHouse(inn)!, true).owners]
+    .filter(([key]) => key.startsWith("r7-i5-p17/") && key.endsWith("/fittings")).flatMap(([, owner]) => owner.faces);
+  expect(fittings.filter(f => f.paint.finish === "terracotta").length).toBeGreaterThanOrEqual(3 * 16);
 });
 
 it("routes one floor override without changing the adjacent mosaic or the Lupanar screed", () => {

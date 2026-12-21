@@ -67,3 +67,5 @@ P-LOD RDF attribution follows [the project's CC BY terms](https://p-lod.org/).
 The AWS [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
 apply to the regional layer. GLO-30 and the old in-city surface tiles were rejected for
 local ground because they include above-ground features.
+
+The Large Theatre, its venue schedule and the Odeon roof are sourced in [theatre.md](theatre.md).

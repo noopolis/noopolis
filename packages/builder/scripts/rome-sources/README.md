@@ -24,8 +24,15 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 | `places-campus-martius.json` | Complete master list of 62 Campus Martius & western Via Lata monuments, temples, baths, theatres, porticoes, insulae, horrea, workshops, bridges, and streets | Same place schema as `places-aurelian-walls.json` |
 | `places-transtiberim.json` | Master list of 26 Transtiberim & Tiber Island places (Regio XIV) | Same place schema |
 | `places-aventine.json` | Master list of 30 Aventine, Emporium & Piscina Publica places (Regiones XII-XIII) | Same place schema |
-| `places-caelian.json` | Master list of 24 Caelian, Lateran & Porta Capena places (Regiones I-II) | Same place schema |
-| `places-esquiline.json` | Master list of 32 Esquiline, Oppian, Subura & Sessorium places (Regiones III-V) | Same place schema |
+| `places-caelian.json` | Master list of 33 Caelian, Lateran & Porta Capena places (Regiones I-II), each with its AD 320 state | Same place schema |
+| `plans-caelian.json` | 28 plans for the baked Caelian buildings, each labelled `excavated`, `reconstructed from a published plan`, `typological` or `guess` (checked by `checkPlanHonesty`) | `id`, `baked_names`, `plan_basis`, `rooms`, `status` |
+| `materials-caelian.json` | 24 per-building material profiles for the Caelian (registered in `skin-rome-materials.ts`) | Same material schema |
+| `statues-caelian.json` | 12 cult statues and statue groups of the Caelian and Lateran, with what is attested and what is drawn from a type | Same statue schema |
+| `aurelian-wall-caelian-line.json` | The Aurelian Wall line east of the Caelian (OpenStreetMap coordinates only, ODbL 1.0) | `points`, `era`, `changes` |
+| `places-esquiline.json` | Master list of 32 Esquiline, Oppian, Subura & Sessorium places (Regiones III-V; Part A built, Part B pending) | Same place schema |
+| `plans-esquiline.json` | 19 architectural plans for Esquiline Part A (Colosseum valley, Velia, Oppian, Subura), each labelled honestly (checked by `checkPlanHonesty`) | `id`, `baked_names`, `plan_basis`, `rooms`, `status` |
+| `materials-esquiline.json` | 18 per-building material profiles for Esquiline Part A (registered in `skin-rome-materials.ts`) | Same material schema |
+| `statues-esquiline.json` | 11 cult statues and sculptural groups of Esquiline Part A (Constantine, Roma, Venus, Pax, Nile, Sol, Tellus, Concordia, Romulus, Mithras, Dacians) | Same statue schema |
 | `places-quirinal.json` | Master list of 26 Quirinal, Viminal, Pincian & eastern Via Lata places (Regiones VI-VII) | Same place schema |
 | `places-central-core.json` | Master list of 38 Forum, Capitoline, Imperial Fora, Palatine & Circus places (Regiones VIII, X, XI) | Same place schema |
 | `plans-campus-martius.json` | Room-level and structural plans for 18 flagship Campus Martius temples, baths, theatres, porticoes, stadium, mausoleum, horrea, and insulae | `id`, `name`, `type`, `lon`, `lat`, `footprint_m`, `plan_source`, `rooms[]`, `source`, `licence`, `status` |

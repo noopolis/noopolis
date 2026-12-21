@@ -165,7 +165,10 @@ export function drawArcusNeroniani(m: CitySolids, map: CityMap, b: MapBuilding):
   for (let i = 0; i <= count; i++) {
     const su = -f.halfU + i * step, [px, pz] = f.at(su, 0);
     // Each brick pier extends solidly down into the Caelian slope while the water specus stays level aloft.
-    const footY = map.hasTerrain ? Math.min(y0, GROUND_Y + map.groundOffset(px, pz) - 0.3) : 0;
+    // In a map with the Caelian (it records `inner`) the foot reaches the lowest ground under the pier, so a pier
+    // standing across a slope is not left hanging; a map without it keeps the foot the base arcade always had.
+    const lowest = (v: number): number => { const [gx, gz] = f.at(su, v); return GROUND_Y + map.groundOffset(gx, gz) - 0.3; };
+    const footY = map.hasTerrain ? Math.min(y0, GROUND_Y + map.groundOffset(px, pz) - 0.3, ...(map.inner ? [lowest(-pierD / 2), lowest(pierD / 2)] : [])) : 0;
     m.box(px, footY, pz, pierW, springH - footY, pierD, L.brick, f.yaw);
     m.box(px, springH, pz, pierW + metres(0.5), metres(0.65), pierD + metres(0.5), M.stone, f.yaw);
     if (i < count) {

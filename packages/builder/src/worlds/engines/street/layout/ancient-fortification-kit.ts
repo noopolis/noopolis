@@ -32,6 +32,8 @@ export interface AncientGateOptions {
   heightM?: number;
   /** Outward side (+1 or -1 along local v) for projecting semicircular towers. */
   outwardSign?: 1 | -1;
+  /** Clamp gallery windows inside the brick attic below the cornice (for pre-Honorian 10-11 m gates). */
+  clampGallery?: boolean;
 }
 
 export interface AncientAqueductOptions {
@@ -187,11 +189,13 @@ export function drawAncientCityGate(
 
   // Upper arched gallery windows & merlons across the central gatehouse.
   const galleryWins = arches === 2 ? 4 : 3;
+  const winY = opts.clampGallery ? Math.min(roadTop + m2u(3.2), gateTop - m2u(2.15)) : roadTop + m2u(3.8);
+  const winH = opts.clampGallery ? Math.max(m2u(0.95), Math.min(m2u(1.4), gateTop - winY - m2u(0.75))) : m2u(2.2);
   for (let i = 0; i < galleryWins; i++) {
     const wu = (-0.55 + (1.1 * i) / Math.max(1, galleryWins - 1)) * clearSpan;
     for (const faceSign of [-1, 1] as const) {
       const [wx, wz] = f.at(wu, faceSign * (gateD * 0.48));
-      m.box(wx, roadTop + m2u(3.8), wz, m2u(1.2), m2u(2.2), m2u(0.28), i % 2 === 0 ? illuminated(look.dark) : look.dark, f.yaw);
+      m.box(wx, winY, wz, m2u(1.2), winH, m2u(0.28), i % 2 === 0 ? illuminated(look.dark) : look.dark, f.yaw);
     }
     const [mx, mz] = f.at(wu, outSign * (gateD * 0.38));
     m.box(mx, gateTop, mz, m2u(1.3), m2u(1.1), m2u(0.75), brick, f.yaw);
