@@ -288,7 +288,7 @@ export function bakeCityTransit({
     }
     const { path, snappedStops, layers } = best;
     const usedIds = new Set<string>();
-    const stops: BakedTransitStop[] = best.stops.map((stop, i) => {
+    const stops = best.stops.map((stop, i) => {
       let stopId = slug(stop.name) || `stop-${i + 1}`;
       if (usedIds.has(stopId)) stopId = `${stopId}-${i + 1}`;
       usedIds.add(stopId);
@@ -296,10 +296,23 @@ export function bakeCityTransit({
       const entrance = entranceMode === "stop" && spec.underground && spec.mode === "subway"
         ? nearestStopEntrance(snappedStops[i] ?? stop.at, stop.name, subwayEntrances)
         : undefined;
-      return { id: stopId, name: stop.name, at, ...(entrance ? { entrance: quant(entrance) } : {}) };
+      return { id: stopId, name: stop.name, at, ...(entrance ? { entrance: quant(entrance) } : {}) } satisfies BakedTransitStop;
     });
+    const points = path.map(quant);
+    if (spec.mode === "train" && !spec.underground && options.surfaceRailTerminals) {
+      for (const first of [true, false]) {
+        const stop = stops[first ? 0 : stops.length-1]!;
+        const extension = options.surfaceRailTerminals[stop.id];
+        const end = points[first ? 0 : points.length-1]!;
+        if (!extension || dist(stop.at, extension.from) > .1 || dist(end, extension.from) > .1
+          || !bakeCtx.railIdx.near(extension.to, .15)) continue;
+        stop.at = [...extension.to];
+        if (first) { points.unshift(stop.at); layers?.unshift(layers[0] ?? 0); }
+        else { points.push(stop.at); layers?.push(layers.at(-1) ?? 0); }
+      }
+    }
     const encodedPath: number[] = [];
-    encodeRun(path.map(quant), encodedPath);
+    encodeRun(points, encodedPath);
     const mixedLayers = allowMixedLayers && !!layers?.length && layers.some((l) => l < 0) && layers.some((l) => l >= 0);
     const osmColour = best.rel.tags?.["colour"];
     const colour = osmColour && /^#[0-9a-fA-F]{6}$/.test(osmColour) ? osmColour.toUpperCase() : spec.colour;

@@ -75,6 +75,8 @@ export interface UndergroundStationSpec {
 }
 
 export interface CityTransitBakeOptions {
+  /** Surveyed rail nodes extending a clipped surface service to its platform stopping position. */
+  surfaceRailTerminals?: Readonly<Record<string, { from: [number, number]; to: [number, number] }>>;
   /** Per-city stop-name cleanup rules applied in order before generic whitespace trimming. */
   stopNameRules?: readonly StopNameRule[];
   /** Per-city rules applied before deduplicating consecutive stops and grouping station hubs. */
