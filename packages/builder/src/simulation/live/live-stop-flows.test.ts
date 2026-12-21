@@ -51,3 +51,23 @@ it("retains real rail seats across crowded stops, vacancies, replay and departur
   expect(leaving.recentExchanges?.[0]).toMatchObject({ stop: "b", at: [1,2,3,0], dwellSince: 625, priorRailSeats: loaded.railSeats });
   expect(track([{ ...model, passengers: next }], [], 650)[0]?.recentExchanges).toBeUndefined();
 });
+
+it("keeps the same reserved seats and recent exits across summary ticks without passenger manifests", () => {
+  const full = stopFlowTracker(), jump = stopFlowTracker();
+  const vehicle = { id: "line-a/1", mode: "train", service: "line-a", at: [2,3,4,0] };
+  const ids = Array.from({ length: 60 }, (_,i) => "commuter."+i).sort();
+  const loaded = [...ids,"julia"].sort();
+  const on = (id: string) => ride("service.boarded", id, "a");
+  for (const track of [full,jump]) track([{ ...vehicle, passengers: [] }], [], 9);
+  const a = full([{ ...vehicle, stop: "a", passengers: loaded }], loaded.map(on).reverse(), 10)[0]!;
+  jump([{ ...vehicle, stop: "a" }], loaded.map(on).reverse(), 10);
+  full([{ ...vehicle, passengers: loaded }], [], 11); jump([vehicle], [], 11);
+  const gone = a.railSeats!.filter((id): id is string => !!id).slice(0,4);
+  const remaining = loaded.filter(id => !gone.includes(id));
+  const off = gone.map(id => ride("service.alighted",id,"b"));
+  full([{ ...vehicle, stop: "b", passengers: remaining }], off, 12); jump([{ ...vehicle, stop: "b" }], off, 12);
+  const departure = { ...vehicle, at: [8,3,4,0], passengers: remaining };
+  const expected = full([departure], [], 13);
+  expect(expected[0]?.recentExchanges).toHaveLength(1);
+  expect(jump([departure], [], 13)).toEqual(expected);
+});
