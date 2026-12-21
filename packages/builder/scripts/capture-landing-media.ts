@@ -19,14 +19,19 @@ import {
   readyTick,
 } from "./landing-capture-page.ts";
 import { buildContactSheet, buildMotionStrip, type ContactQuintet } from "./landing-contact-sheet.ts";
-import { commitStagedMediaBatch, parseCaptureCliArgs, stageShotOutputDir } from "./landing-media-stage.ts";
+import {
+  commitStagedCaptureBatch,
+  parseCaptureCliArgs,
+  stageShotOutputDir,
+  type StagedArtifactCommit,
+} from "./landing-media-stage.ts";
 import {
   assertValidLandingShots,
   cameraPath,
   formatClockMinute,
   formatLandingShotTable,
   LANDING_EXAMPLE_SHOTS,
-  LANDING_SHOTS,
+  landingShotCatalog,
   resolveLandingClocks,
   resolveLandingTiming,
   sampleShotFrameClocks,
@@ -78,10 +83,16 @@ interface StagedShotResult {
   readonly motionStrip?: readonly string[];
 }
 
-async function verifyStagedShot(stagingDir: string, traceDir: string, shotId: string): Promise<void> {
+async function verifyStagedShot(
+  stagingDir: string,
+  traceDir: string,
+  shotId: string,
+  includeExamples: boolean,
+): Promise<void> {
   const { stdout, stderr } = await execFileAsync(process.execPath, [
     "--conditions=noopolis-source",
     checkScriptPath,
+    ...(includeExamples ? ["--examples"] : []),
     `--media=${stagingDir}`,
     `--scratch=${traceDir}`,
     `--shot=${shotId}`,
@@ -93,7 +104,7 @@ async function verifyStagedShot(stagingDir: string, traceDir: string, shotId: st
 async function captureShot(
   origin: string,
   shot: LandingShot,
-  opts: { preview: boolean; check: boolean; runDir: string },
+  opts: { preview: boolean; check: boolean; includeExamples: boolean; runDir: string },
 ): Promise<StagedShotResult> {
   const browser = await launchChrome();
   try {
@@ -177,7 +188,7 @@ async function captureShot(
     const stagingDir = await stageShotOutputDir(opts.runDir, shot.id);
     const posterSizes = await encodeStillAvifAndWebp(path.join(framesDir, "frame-0000.png"), stagingDir, shot.id);
     const videoSizes = await encodeFlyover(framesDir, stagingDir, shot);
-    if (opts.check) await verifyStagedShot(stagingDir, opts.runDir, shot.id);
+    if (opts.check) await verifyStagedShot(stagingDir, opts.runDir, shot.id, opts.includeExamples);
 
     const previewDir = path.join(opts.runDir, "quintets");
     await mkdir(previewDir, { recursive: true });
@@ -209,10 +220,7 @@ async function captureShot(
 }
 
 async function main(): Promise<void> {
-  const rawArgv = process.argv.slice(2);
-  const includeExamples = rawArgv.includes("--examples");
-  const filteredArgv = rawArgv.filter((arg) => arg !== "--examples");
-  const cli = parseCaptureCliArgs(filteredArgv, {
+  const cli = parseCaptureCliArgs(process.argv.slice(2), {
     outDir: defaultOutDir,
     scratchDir: defaultScratchDir,
     port: CAPTURE_PORT,
@@ -223,9 +231,17 @@ async function main(): Promise<void> {
     return;
   }
 
-  const catalog = includeExamples ? [...LANDING_SHOTS, ...LANDING_EXAMPLE_SHOTS] : LANDING_SHOTS;
+  const catalog = landingShotCatalog(cli.includeExamples);
   assertValidLandingShots(catalog);
   const shots = selectLandingShots(catalog, cli.shotIds);
+  const exampleIdSet = new Set(LANDING_EXAMPLE_SHOTS.map((shot) => shot.id));
+  const selectedExamples = shots.filter((shot) => exampleIdSet.has(shot.id));
+  if (cli.mode === "record" && selectedExamples.length > 0 && path.resolve(cli.outDir) === path.resolve(defaultOutDir)) {
+    throw Error(
+      `Example shot(s) (${selectedExamples.map((s) => s.id).join(", ")}) cannot be recorded into production ${defaultOutDir}. `
+      + "Pass an isolated --out=<dir>.",
+    );
+  }
 
   if (cli.mode === "list") {
     if (cli.json) {
@@ -261,7 +277,7 @@ async function main(): Promise<void> {
   if (cli.mode === "dry-run") {
     const plan = {
       mode: "dry-run",
-      includeExamples,
+      includeExamples: cli.includeExamples,
       outDir: cli.outDir,
       scratchDir: cli.scratchDir,
       pendingRoot: path.join(cli.scratchDir, "pending"),
@@ -311,7 +327,12 @@ async function main(): Promise<void> {
   try {
     for (const shot of shots) {
       console.log("Opening", shot.id);
-      const outcome = await captureShot(site.origin, shot, { preview, check: cli.check, runDir });
+      const outcome = await captureShot(site.origin, shot, {
+        preview,
+        check: cli.check,
+        includeExamples: cli.includeExamples,
+        runDir,
+      });
       completed.push(outcome);
       if (outcome.quintet) quintets.push(outcome.quintet);
       if (outcome.motionStrip?.length) motionStripPaths = [...outcome.motionStrip];
@@ -330,30 +351,34 @@ async function main(): Promise<void> {
     return;
   }
 
-  // Promote the full batch only after every selected shot captured, encoded and passed checks.
+  // Stage contact sheet, optional motion strip and media report inside runDir before promoting anything.
+  const stagedArtifacts: StagedArtifactCommit[] = [];
+  for (const item of completed) {
+    if (item.trafficTracePath) {
+      stagedArtifacts.push({ srcPath: item.trafficTracePath, destName: `${item.shotId}-traffic.jsonl` });
+    }
+  }
+  const stagedSheet = path.join(runDir, "contact-sheet.png");
+  await buildContactSheet(quintets, stagedSheet);
+  stagedArtifacts.push({ srcPath: stagedSheet, destName: "contact-sheet.png" });
+  if (motionStripPaths.length) {
+    const stagedStrip = path.join(runDir, "motion-strip.png");
+    await buildMotionStrip(motionStripPaths, stagedStrip);
+    stagedArtifacts.push({ srcPath: stagedStrip, destName: "motion-strip.png" });
+  }
+  const stagedReport = path.join(runDir, "media-report.json");
+  await writeFile(stagedReport, JSON.stringify(completed.map((c) => c.report), null, 2) + "\n", "utf8");
+  stagedArtifacts.push({ srcPath: stagedReport, destName: "media-report.json" });
+
+  // Promote all shot media plus traces, contact sheet and report as one atomic batch with full rollback.
   const stagedBatch = completed.map((item) => {
     if (!item.stagingDir) throw Error(`Missing staging directory for ${item.shotId}`);
     return { stagingDir: item.stagingDir, shotId: item.shotId };
   });
-  await commitStagedMediaBatch(stagedBatch, cli.outDir);
-
-  await mkdir(cli.scratchDir, { recursive: true });
-  for (const item of completed) {
-    if (item.trafficTracePath) {
-      await copyFile(item.trafficTracePath, path.join(cli.scratchDir, `${item.shotId}-traffic.jsonl`));
-    }
-  }
-  const sheetPath = path.join(cli.scratchDir, "contact-sheet.png");
-  await buildContactSheet(quintets, sheetPath);
-  console.log("Wrote contact sheet:", sheetPath);
-  if (motionStripPaths.length) {
-    const stripPath = path.join(cli.scratchDir, "motion-strip.png");
-    await buildMotionStrip(motionStripPaths, stripPath);
-    console.log("Wrote motion strip:", stripPath);
-  }
-  const reportPath = path.join(cli.scratchDir, "media-report.json");
-  await writeFile(reportPath, JSON.stringify(completed.map((c) => c.report), null, 2) + "\n", "utf8");
-  console.log("Wrote media report:", reportPath);
+  await commitStagedCaptureBatch(stagedBatch, cli.outDir, stagedArtifacts, cli.scratchDir);
+  console.log("Wrote contact sheet:", path.join(cli.scratchDir, "contact-sheet.png"));
+  if (motionStripPaths.length) console.log("Wrote motion strip:", path.join(cli.scratchDir, "motion-strip.png"));
+  console.log("Wrote media report:", path.join(cli.scratchDir, "media-report.json"));
   await rm(runDir, { recursive: true, force: true });
 }
 

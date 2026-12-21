@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import {
+  commitStagedCaptureBatch,
   commitStagedMediaBatch,
   commitStagedShotMedia,
   parseCaptureCliArgs,
@@ -33,11 +34,13 @@ test("parseCaptureCliArgs supports list, validate, dry-run, preview, check and r
   assert.equal(dry.check, true);
   assert.deepEqual(dry.shotIds, ["amsterdam-canals", "tokyo-marunouchi"]);
 
-  const preview = parseCaptureCliArgs(["--preview", "--shot=paris-eiffel"], defaults);
+  const preview = parseCaptureCliArgs(["--preview", "--examples", "--shot=berlin-friedrichstrasse-dusk-rain"], defaults);
   assert.equal(preview.mode, "preview");
+  assert.equal(preview.includeExamples, true);
 
   const scout = parseCaptureCliArgs(["--scout"], defaults);
   assert.equal(scout.mode, "preview");
+  assert.equal(scout.includeExamples, false);
 
   assert.throws(() => parseCaptureCliArgs(["--shot="], defaults), /Empty --shot/);
   assert.throws(() => parseCaptureCliArgs(["--port=80"], defaults), /port above 1023/);
@@ -50,9 +53,17 @@ test("parseCheckCliArgs parses media, scratch and shot filters and rejects unkno
     scratchDir: "/tmp/default-scratch",
   });
   assert.equal(parsed.help, false);
+  assert.equal(parsed.includeExamples, false);
   assert.deepEqual(parsed.shotIds, ["paris-eiffel"]);
   assert.equal(parsed.mediaDir, path.resolve("/tmp/m"));
   assert.equal(parsed.scratchDir, path.resolve("/tmp/s"));
+
+  const withExamples = parseCheckCliArgs(["--examples", "--shot=berlin-friedrichstrasse-dusk-rain"], {
+    mediaDir: "/tmp/default-media",
+    scratchDir: "/tmp/default-scratch",
+  });
+  assert.equal(withExamples.includeExamples, true);
+  assert.deepEqual(withExamples.shotIds, ["berlin-friedrichstrasse-dusk-rain"]);
 
   assert.throws(
     () => parseCheckCliArgs(["--bogus"], { mediaDir: "/tmp/m", scratchDir: "/tmp/s" }),
@@ -233,4 +244,79 @@ test("commitStagedMediaBatch rolls back all shots on failure, guards concurrent 
   ], outDir);
   assert.equal(await readFile(path.join(outDir, "amsterdam-canals.mp4"), "utf8"), "new-amsterdam-canals-mp4");
   assert.equal(await readFile(path.join(outDir, "paris-eiffel.mp4"), "utf8"), "new-paris-eiffel-mp4");
+});
+
+test("commitStagedCaptureBatch rolls back all 8 media files and preserves prior trace when media-report.json is locked", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "noopolis-landing-capture-batch-"));
+  const outDir = path.join(root, "public");
+  const scratchDir = path.join(root, "scratch");
+  const runDir = path.join(scratchDir, "pending", "run-test");
+  const reportPath = path.join(scratchDir, "media-report.json");
+  t.onTestFinished(async () => {
+    await unlockFileImmutable(reportPath);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  await mkdir(outDir, { recursive: true });
+  await mkdir(runDir, { recursive: true });
+  for (const shotId of ["amsterdam-canals", "paris-eiffel"]) {
+    for (const ext of SHOT_MEDIA_EXTENSIONS) {
+      await writeFile(path.join(outDir, `${shotId}.${ext}`), `orig-${shotId}-${ext}`);
+    }
+  }
+  await writeFile(path.join(scratchDir, "amsterdam-canals-traffic.jsonl"), "{\"orig\":true}\n");
+  await writeFile(reportPath, "{\"orig\":true}\n");
+
+  const stageA = await stageShotOutputDir(runDir, "amsterdam-canals");
+  const stageB = await stageShotOutputDir(runDir, "paris-eiffel");
+  for (const [dir, shotId] of [[stageA, "amsterdam-canals"], [stageB, "paris-eiffel"]] as const) {
+    for (const ext of SHOT_MEDIA_EXTENSIONS) {
+      await writeFile(path.join(dir, `${shotId}.${ext}`), `new-${shotId}-${ext}`);
+    }
+  }
+  const stagedTrace = path.join(runDir, "amsterdam-canals-traffic.jsonl");
+  const stagedReport = path.join(runDir, "media-report.json");
+  await writeFile(stagedTrace, "{\"new\":true}\n");
+  await writeFile(stagedReport, "{\"new\":true}\n");
+
+  const locked = await lockFileImmutable(reportPath);
+  if (locked) {
+    await assert.rejects(
+      () => commitStagedCaptureBatch(
+        [{ stagingDir: stageA, shotId: "amsterdam-canals" }, { stagingDir: stageB, shotId: "paris-eiffel" }],
+        outDir,
+        [
+          { srcPath: stagedTrace, destName: "amsterdam-canals-traffic.jsonl" },
+          { srcPath: stagedReport, destName: "media-report.json" },
+        ],
+        scratchDir,
+      ),
+      /EPERM/,
+    );
+    // All 8 media files plus prior trace and report stay byte-identical.
+    for (const shotId of ["amsterdam-canals", "paris-eiffel"]) {
+      for (const ext of SHOT_MEDIA_EXTENSIONS) {
+        assert.equal(await readFile(path.join(outDir, `${shotId}.${ext}`), "utf8"), `orig-${shotId}-${ext}`);
+      }
+    }
+    assert.equal(await readFile(path.join(scratchDir, "amsterdam-canals-traffic.jsonl"), "utf8"), "{\"orig\":true}\n");
+    assert.equal(await readFile(reportPath, "utf8"), "{\"orig\":true}\n");
+    assert.equal((await readdir(outDir)).length, 8);
+    await unlockFileImmutable(reportPath);
+  }
+
+  // Once unlocked, all 8 media files plus trace and report promote together.
+  await commitStagedCaptureBatch(
+    [{ stagingDir: stageA, shotId: "amsterdam-canals" }, { stagingDir: stageB, shotId: "paris-eiffel" }],
+    outDir,
+    [
+      { srcPath: stagedTrace, destName: "amsterdam-canals-traffic.jsonl" },
+      { srcPath: stagedReport, destName: "media-report.json" },
+    ],
+    scratchDir,
+  );
+  assert.equal(await readFile(path.join(outDir, "amsterdam-canals.mp4"), "utf8"), "new-amsterdam-canals-mp4");
+  assert.equal(await readFile(path.join(outDir, "paris-eiffel.mp4"), "utf8"), "new-paris-eiffel-mp4");
+  assert.equal(await readFile(path.join(scratchDir, "amsterdam-canals-traffic.jsonl"), "utf8"), "{\"new\":true}\n");
+  assert.equal(await readFile(reportPath, "utf8"), "{\"new\":true}\n");
 });

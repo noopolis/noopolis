@@ -15,5 +15,10 @@ export { LANDING_EXAMPLE_SHOTS, LANDING_REEL_ORDER, orderLandingShots };
 // Ordered reel shared by capture, verification and the website slideshow.
 export const LANDING_SHOTS: readonly LandingShot[] = orderLandingShots([...LANDING_FLYOVERS, ...LANDING_SCENES]);
 
+/** Returns the 12 production shots by default, or includes runnable example shots when requested. */
+export function landingShotCatalog(includeExamples = false): readonly LandingShot[] {
+  return includeExamples ? [...LANDING_SHOTS, ...LANDING_EXAMPLE_SHOTS] : LANDING_SHOTS;
+}
+
 // Website slide metadata projected directly from the unified shot list.
 export const LANDING_SLIDES: readonly LandingSlide[] = LANDING_SHOTS.map(toLandingSlide);

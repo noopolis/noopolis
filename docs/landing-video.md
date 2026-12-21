@@ -42,12 +42,14 @@ clocks: {
 
 ## Runnable dusk and weather example
 
-`packages/builder/scripts/landing-example-shots.ts` ships `berlin-friedrichstrasse-dusk-rain`: ordinary 1x S-Bahn trains at `08:01` rush hour paired with an independent `16:30 -> 20:30` day-to-dusk-to-dark sweep and a 12x `sun -> cloud -> rain -> cloud` shower. Pass `--examples` to inspect or preview it without changing the 12 production slides:
+`packages/builder/scripts/landing-example-shots.ts` ships `berlin-friedrichstrasse-dusk-rain`: ordinary 1x S-Bahn trains at `08:01` rush hour paired with an independent `16:30 -> 20:30` day-to-dusk-to-dark sweep and a 12x `sun -> cloud -> rain -> cloud` shower. Pass `--examples` to list, validate, preview, record, or check it without changing the 12 production slides. Recording an example requires an isolated `--out` directory so example media never enters `website/public/landing/`:
 
 ```sh
 pnpm landing:list --examples --shot=berlin-friedrichstrasse-dusk-rain
-pnpm landing:record --dry-run --examples --shot=berlin-friedrichstrasse-dusk-rain
-pnpm landing:preview --examples --shot=berlin-friedrichstrasse-dusk-rain
+pnpm landing:record --dry-run --examples --shot=berlin-friedrichstrasse-dusk-rain --out=.local/landing-example/out --scratch=.local/landing-example/scratch
+pnpm landing:preview --examples --shot=berlin-friedrichstrasse-dusk-rain --scratch=.local/landing-example/scratch
+pnpm landing:record --examples --shot=berlin-friedrichstrasse-dusk-rain --out=.local/landing-example/out --scratch=.local/landing-example/scratch
+pnpm landing:check --examples --shot=berlin-friedrichstrasse-dusk-rain --media=.local/landing-example/out --scratch=.local/landing-example/scratch
 ```
 
 ## Transition timing contract
@@ -117,5 +119,6 @@ pnpm --filter @noopolis/website build
 
 - `--preview` (and `--scout`) writes only under `<scratch>/preview/` and never touches `website/public/landing/` or prior full-recording `<shot>-traffic.jsonl` traces.
 - Recording writes frames, traces, and staged `.avif`, `.webp`, `.webm`, and `.mp4` files inside an isolated `<scratch>/pending/run-<pid>-<ts>/` folder.
-- Every selected shot in a batch must capture, encode, and pass `--check` before any shot is committed to `website/public/landing/` or before prior traces and reports in `<scratch>` are updated.
+- Every selected shot in a batch must capture, encode, and pass `--check`, and its contact sheet, traces, and `media-report.json` must stage cleanly before media and scratch artifacts are committed together in one rollback-safe transaction.
+- Example shots (`--examples`) cannot be recorded into `website/public/landing/` and require an isolated `--out=<dir>`. Omitting `--examples` fails cleanly on example shot IDs.
 - Point `NOOPOLIS_DIST=<dir>` at an isolated builder build directory when testing runtime capture changes without racing on `packages/builder/dist/`.

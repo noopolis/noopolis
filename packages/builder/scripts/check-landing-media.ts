@@ -13,18 +13,19 @@ import {
   needsTrafficTrace,
 } from "./landing-media-verify.ts";
 import { readTraffic, type TrafficFrame } from "./landing-traffic-capture.ts";
-import { assertValidLandingShots, LANDING_SHOTS, selectLandingShots, type LandingShot } from "./landing-shots.ts";
+import { assertValidLandingShots, landingShotCatalog, selectLandingShots, type LandingShot } from "./landing-shots.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const defaultMediaDir = path.join(root, "website/public/landing");
 const defaultScratchDir = path.join(root, ".local/landing-capture");
 const cli = parseCheckCliArgs(process.argv.slice(2), { mediaDir: defaultMediaDir, scratchDir: defaultScratchDir });
 if (cli.help) {
-  console.log("Usage: node --conditions=noopolis-source packages/builder/scripts/check-landing-media.ts [--shot=<id1,id2>] [--media=<dir>] [--scratch=<dir>]");
+  console.log("Usage: node --conditions=noopolis-source packages/builder/scripts/check-landing-media.ts [--examples] [--shot=<id1,id2>] [--media=<dir>] [--scratch=<dir>]");
   process.exit(0);
 }
-assertValidLandingShots(LANDING_SHOTS);
-const selectedShots = selectLandingShots(LANDING_SHOTS, cli.shotIds);
+const catalog = landingShotCatalog(cli.includeExamples);
+assertValidLandingShots(catalog);
+const selectedShots = selectLandingShots(catalog, cli.shotIds);
 const media = cli.mediaDir;
 const scratch = cli.scratchDir;
 
