@@ -25,15 +25,80 @@ jobs:
       - run: pnpm build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - name: Check the published files
+      - name: Write the release marker
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
         run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+            const distDir = process.env.DIST_DIR || "website/dist";
+            const commit = process.env.RELEASE_COMMIT || "";
+            if (!/^[0-9a-f]{40}$/.test(commit)) {
+              throw new Error("RELEASE_COMMIT must be a 40-character lowercase hex SHA");
+            }
+            const entryPaths = ["builder/index.html", "index.html"];
+            const entries = {};
+            for (const rel of entryPaths) {
+              const bytes = fs.readFileSync(path.join(distDir, rel));
+              if (bytes.length === 0) {
+                throw new Error(`Empty entry file: ${rel}`);
+              }
+              entries[rel] = crypto.createHash("sha256").update(bytes).digest("hex");
+            }
+            const marker = {
+              schema: "noopolis.pages-release.v1",
+              commit,
+              entries,
+            };
+            fs.writeFileSync(path.join(distDir, "release.json"), `${JSON.stringify(marker, null, 2)}\n`);
+          '
+      - name: Check the published files
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
           test -s website/dist/index.html
           test -s website/dist/builder/index.html
           test -s website/dist/builder/offline.html
           test -s website/dist/builder/third-party-notices.txt
           test -s website/dist/docs/index.html
+          test -s website/dist/release.json
           test -z "$(find website/dist -type l -print -quit)"
           test -z "$(find website/dist -type f \( -name '.env*' -o -name '*.dump' -o -name '*.key' -o -name '*.pem' \) -print -quit)"
+      - name: Validate the release marker
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          node -e '
+            const assert = require("node:assert/strict");
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+            const distDir = process.env.DIST_DIR || "website/dist";
+            const expectedCommit = process.env.RELEASE_COMMIT || "";
+            assert.match(expectedCommit, /^[0-9a-f]{40}$/);
+            const raw = fs.readFileSync(path.join(distDir, "release.json"), "utf8");
+            const marker = JSON.parse(raw);
+            assert.deepEqual(Object.keys(marker), ["schema", "commit", "entries"]);
+            assert.equal(marker.schema, "noopolis.pages-release.v1");
+            assert.equal(marker.commit, expectedCommit);
+            assert.equal(typeof marker.entries, "object");
+            assert.notEqual(marker.entries, null);
+            assert.equal(Array.isArray(marker.entries), false);
+            const expectedEntries = ["builder/index.html", "index.html"];
+            assert.deepEqual(Object.keys(marker.entries), expectedEntries);
+            for (const rel of expectedEntries) {
+              const digest = marker.entries[rel];
+              assert.match(digest, /^[0-9a-f]{64}$/);
+              const bytes = fs.readFileSync(path.join(distDir, rel));
+              assert.ok(bytes.length > 0, `Empty entry file: ${rel}`);
+              const actual = crypto.createHash("sha256").update(bytes).digest("hex");
+              assert.equal(digest, actual);
+            }
+            assert.equal(raw, `${JSON.stringify(marker, null, 2)}\n`);
+          '
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: website/dist

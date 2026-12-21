@@ -59,3 +59,44 @@ Never commit to `main`. Every change lands through a pull request.
 Registry packages, `@noopolis/builder` and `noopolis` are publishable at
 version 0.1.0. Publishing is a maintainer step and is never done from a
 contributor or agent session.
+
+## GitHub Pages release
+
+Merging to `main` does not publish the website. `.github/workflows/pages.yml`
+deploys `website/dist` only from the `gh-pages` branch (or manual
+`workflow_dispatch`) and writes `/release.json` during the trusted build with
+the built commit SHA and SHA-256 digests of `index.html` and
+`builder/index.html`.
+
+### Promote a reviewed `main` commit
+
+1. Confirm the target `main` commit passed CI and copy its full 40-character SHA.
+2. Fast-forward `gh-pages` to that exact commit and push:
+
+   ```sh
+   git fetch origin main gh-pages
+   git switch gh-pages
+   git merge --ff-only <reviewed-main-sha>
+   git push origin gh-pages
+   ```
+
+3. Wait for `Publish the static website` to finish for `<reviewed-main-sha>`.
+4. Verify the served marker and entry digests at the deployed `<pages-url>`:
+
+   ```sh
+   curl -fsSL "<pages-url>/release.json"
+   curl -fsSL "<pages-url>/" | shasum -a 256
+   curl -fsSL "<pages-url>/builder/" | shasum -a 256
+   ```
+
+   Confirm `commit` equals `<reviewed-main-sha>` and both digests match
+   `entries["index.html"]` and `entries["builder/index.html"]`.
+
+### Rollback
+
+- **Fast rollback:** re-run the `Deploy to GitHub Pages` job from the prior
+  successful `Publish the static website` run, then verify `/release.json`
+  reports the prior commit SHA and entry digests.
+- **Clean source rollback:** open a revert pull request against `main`, wait
+  for CI, fast-forward `gh-pages` to the revert merge commit, and verify
+  `/release.json`.
