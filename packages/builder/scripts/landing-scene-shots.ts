@@ -10,7 +10,7 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     shotLabel: "Street pass",
     title: "Berlin",
     location: "Alexanderplatz & Stadtbahn",
-    caption: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
+    caption: "Low morning-rush pass over Alexanderplatz where trams, buses, cars and pedestrians cross.",
     seed: 42,
     targetTime: "08:20",
     speed: 2,
