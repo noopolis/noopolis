@@ -142,4 +142,45 @@ test("route-seeded stride stays identical between continuous playback and cold s
     assert.equal(step, coldStep, `step mismatch at tick ${i}`);
     assert.equal(played.passingOf("w"), cold.passingOf("w"), `passing mismatch at tick ${i}`);
   }
+  // Paused on the same tick holds the exact seeded stride, matching cold seek.
+  const pausedPose = { mode: "walk", moving: true, at: [12 * 0.45, 0, 0], scale, stride: 12 * 0.45 };
+  const coldPaused = createWalkGaitTracker();
+  assert.equal(played.sample("w", pausedPose, 12), coldPaused.sample("w", pausedPose, 12));
+  assert.equal(played.passingOf("w"), coldPaused.passingOf("w"));
+  // Backward replay seek resets cleanly to the earlier seeded stride.
+  const backPose = { mode: "walk", moving: true, at: [4 * 0.45, 0, 0], scale, stride: 4 * 0.45 };
+  const coldBack = createWalkGaitTracker();
+  assert.equal(played.sample("w", backPose, 4), coldBack.sample("w", backPose, 4));
+  assert.equal(played.distanceOf("w"), 4 * 0.45);
+  // Offstage clears state so returning on-stage matches a cold seek.
+  assert.equal(played.sample("w", { mode: "walk", offstage: true, at: [4 * 0.45, 0, 0], scale }, 5), 0);
+  const resumePose = { mode: "walk", moving: true, at: [6 * 0.45, 0, 0], scale, stride: 6 * 0.45 };
+  const coldResume = createWalkGaitTracker();
+  assert.equal(played.sample("w", resumePose, 6), coldResume.sample("w", resumePose, 6));
+});
+
+test("stale positive stride accumulates ground travel across pause, wait, teleport and backward seek", () => {
+  const gait = createWalkGaitTracker();
+  gait.sample("dog", { mode: "walk", moving: true, at: [0, 0, 0], stride: 0.1 }, 1);
+  assert.equal(gait.distanceOf("dog"), 0.1);
+  const startPhase = gait.phaseOf("dog");
+  // Moving 0.7m with unchanged stride accumulates full travel while capping robot phase advance.
+  gait.sample("dog", { mode: "walk", moving: true, at: [0.7, 0, 0], stride: 0.1 }, 2);
+  assert.ok(Math.abs(gait.distanceOf("dog") - 0.8) < 1e-9);
+  const phaseDelta = (gait.phaseOf("dog") - startPhase + tau) % tau;
+  assert.ok(phaseDelta <= maxWalkPhasePerFrame + 1e-9);
+  // Pausing on the same tick or briefly waiting with the same stride preserves distance.
+  gait.sample("dog", { mode: "walk", moving: true, at: [0.7, 0, 0], stride: 0.1 }, 2);
+  assert.ok(Math.abs(gait.distanceOf("dog") - 0.8) < 1e-9);
+  gait.sample("dog", { mode: "walk", moving: false, at: [0.7, 0, 0], stride: 0.1 }, 3);
+  assert.ok(Math.abs(gait.distanceOf("dog") - 0.8) < 1e-9);
+  gait.sample("dog", { mode: "walk", moving: true, at: [1.0, 0, 0], stride: 0.1 }, 4);
+  assert.ok(Math.abs(gait.distanceOf("dog") - 1.1) < 1e-9);
+  // Teleport and backward tick seek both re-seed cleanly to the pose's stride.
+  gait.sample("dog", { mode: "walk", moving: true, at: [20, 0, 0], stride: 0.1 }, 5);
+  assert.equal(gait.distanceOf("dog"), 0.1);
+  gait.sample("dog", { mode: "walk", moving: true, at: [20.5, 0, 0], stride: 0.1 }, 6);
+  assert.ok(Math.abs(gait.distanceOf("dog") - 0.6) < 1e-9);
+  gait.sample("dog", { mode: "walk", moving: true, at: [20.2, 0, 0], stride: 0.1 }, 3);
+  assert.equal(gait.distanceOf("dog"), 0.1);
 });
