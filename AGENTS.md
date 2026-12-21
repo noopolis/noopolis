@@ -50,6 +50,28 @@ ESLint (`pnpm lint`), types (`tsc -b`) and Vitest, whose suite includes the
 registry drift check. It stops at the first failure and
 prints each step's time.
 
+## Parallel Builder work
+
+- Give each writer a separate checkout from the agreed base. One owner combines commits.
+  Record the base and exact symptom in the worklog. Reuse an existing reproduction.
+- For visuals, first reproduce one real user route with the default renderer and assets.
+  Save the reference, camera, time and device. Check the same view before expanding.
+  For character work, compare the loaded asset and pose in Builder too.
+- While editing, use focused tests. For committed browser checks, batch explicit files
+  in one command from the repo root, for example
+  `pnpm test:candidate HEAD packages/builder/src/workbench/world-pane/interior-hud-browser.test.ts`.
+  Use a pinned SHA for handoff. This command needs a populated offline pnpm store.
+  It ignores uncommitted changes. It reserves one browser run across linked worktrees.
+  Run CPU checks while another owner uses the browser. Before remote batches, prove
+  one capture with the same build command, imports and output paths.
+- The command keeps each verified build and local test receipts under the Git common
+  directory in `builder-candidates`. Remove obsolete revision folders after review.
+  If interrupted, check the PID in `active/owner` before clearing an abandoned reservation.
+- Record the SHA, build digest and result once. Distinguish local checks, visual acceptance,
+  verification at the private address and merge. A finished task alone proves none of them.
+  Reuse the same build for review. Check the actual served assets and user route before
+  claiming delivery. Keep full verification at the merge boundary.
+
 ## Rules
 
 - Strict TypeScript everywhere (`tsconfig.base.json`), no `any`, explicit or
