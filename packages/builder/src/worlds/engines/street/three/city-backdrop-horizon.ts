@@ -13,6 +13,7 @@ import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts
 import { HAZE, surveyWeight, waterSurface } from "./city-horizon-fade.ts";
 import { riverVertices } from "./city-horizon-river.ts";
 import { buildHorizonStructuresInSteps } from "./city-backdrop-horizon-features.ts";
+import { buildPompeiiHorizonStructuresInSteps } from "./pompeii-hinterland-draw.ts";
 
 const PLAIN_LOW: Rgb = rgb("#889158");
 const PLAIN_DRY: Rgb = rgb("#a99b6d");
@@ -251,8 +252,9 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
       // Ground shader uses a flat surface code per triangle; keep all non-water land on landSurface so coarse
       // horizon quads never split diagonally into sawtooth teeth around the city or across fields.
       let surface = biome === 1 || biome === 2 ? styled.surface : landSurface;
-      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
-        const t = edgeDist / 120;
+      const edgeFade = hasFeatures ? 36 : 120;
+      if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < edgeFade) {
+        const t = edgeDist / edgeFade;
         const blend = t * t * (3 - 2 * t);
         const local = vertexTerrainColor(heights[idx]!, [normals[idx * 3]!, ny, normals[idx * 3 + 2]!], spec, landColor);
         color = mix(local, styled.color, blend);
@@ -328,8 +330,11 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
     ways: map.ways,
     ...(map.hasTerrain && { groundOffset: map.groundOffset }),
   };
+  const sampleH = (x: number, z: number): number => sampleTriangulatedHeight(hz, heights, x, z);
   const structures = hz.features
-    ? yield* buildHorizonStructuresInSteps(hz.features, (x, z) => sampleTriangulatedHeight(hz, heights, x, z), roadJoin)
+    ? map.city === "pompeii"
+      ? yield* buildPompeiiHorizonStructuresInSteps(map, hz.features, sampleH, roadJoin)
+      : yield* buildHorizonStructuresInSteps(hz.features, sampleH, roadJoin)
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
   const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };

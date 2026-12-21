@@ -35,7 +35,7 @@ export interface RoadJoinContext {
   readonly groundOffset?: (x: number, z: number) => number;
 }
 
-interface BoundaryExit { x: number; z: number; ux: number; uz: number; halfW: number }
+export interface BoundaryExit { x: number; z: number; ux: number; uz: number; halfW: number }
 
 const MAX_ROAD_SEG = 8;
 const EXIT_SNAP_DIST = 18;
@@ -43,7 +43,7 @@ const EXIT_TUCK = 2;
 const EXIT_SEAM_BLEND = 36;
 const EXIT_WIDTH_TAPER = 24;
 
-function collectBoundaryExits(join: RoadJoinContext): BoundaryExit[] {
+export function collectBoundaryExits(join: RoadJoinContext): BoundaryExit[] {
   const [ml, mr, mn, mf] = join.bounds;
   const exits: BoundaryExit[] = [];
   for (const way of join.ways) {
@@ -128,7 +128,7 @@ function wallQuad(sink: BackdropSink, a: [number, number], b: [number, number], 
   sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], col);
 }
 
-function rotBox(
+export function rotBox(
   sink: BackdropSink,
   cx: number,
   cz: number,
@@ -157,7 +157,7 @@ function rotBox(
   );
 }
 
-function pitchedRoof(
+export function pitchedRoof(
   sink: BackdropSink,
   cx: number,
   cz: number,
@@ -192,7 +192,7 @@ function pitchedRoof(
   }
 }
 
-function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn, exits: readonly BoundaryExit[], join?: RoadJoinContext): void {
+export function drawRoad(sink: BackdropSink, road: readonly number[], sampleH: HeightFn, exits: readonly BoundaryExit[], join?: RoadJoinContext): void {
   if (road.length < 5) return;
   const halfW = (road[0] ?? 18) * 0.05;
   const { pts: aligned, exit: joinExit } = alignRoadPoints(road, exits, join?.bounds);
@@ -300,7 +300,7 @@ function drawPeristyleVilla(
   }
 }
 
-function drawItem(
+export function drawItem(
   sink: BackdropSink,
   x: number,
   z: number,

@@ -6,6 +6,7 @@ import { CITY_UNIT, MAP_QUANTUM } from "./city-map-format.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { gardenKinds, TREE_FORMS, type TreeKind } from "./city-tree-species.ts";
+import { sampleHorizonElevation } from "./pompeii-hinterland.ts";
 
 /** Branch clump arrangements each kind's near model comes in. */
 export const TREE_VARIANTS = 3;
@@ -66,8 +67,11 @@ export function plantTree(map: CityMap, index: number): PlantedTree {
   const metres = known ? known * between(r, .88, 1.12) : form.heightM * between(r, mapped === "unknown" ? .6 : .75, mapped === "unknown" ? 1 : 1.2);
   const turn = r() * Math.PI * 2, tilt = Math.pow(r(), 2) * (kind === "willow" ? .1 : .05), towards = r() * Math.PI * 2;
   const tint: [number, number, number] = [between(r, .9, 1.1), between(r, .92, 1.08), between(r, .88, 1.08)];
+  const b = map.bounds;
+  const outsideBounds = !!b && (x < b[0] || x > b[1] || z < b[2] || z > b[3]);
+  const groundH = outsideBounds && map.horizon ? sampleHorizonElevation(map, x, z) : map.hasTerrain ? map.groundOffset(x, z) : 0;
   return {
-    id, kind, variant: Math.floor(r() * TREE_VARIANTS), x, y: GROUND_Y + (map.hasTerrain ? map.groundOffset(x, z) : 0), z,
+    id, kind, variant: Math.floor(r() * TREE_VARIANTS), x, y: GROUND_Y + groundH, z,
     height: Math.max(2.5, metres) / CITY_UNIT, width: form.width * between(r, .85, 1.15), trunk: form.trunk * between(r, .85, 1.2),
     turn: [Math.cos(turn), Math.sin(turn)], lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt], tint,
     phase: Math.round(between(r, -7, 7)), tone: Math.floor(r() * form.leaves.summer.length),

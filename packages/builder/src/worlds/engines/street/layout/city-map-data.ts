@@ -20,6 +20,7 @@ import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
+import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -384,6 +385,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });
+  if (id === "pompeii") patchPompeiiHinterlandTrees(map as CityMap);
   return map as CityMap;
 }
 
