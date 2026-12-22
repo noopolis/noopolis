@@ -42,12 +42,13 @@ function orderedSeats(seats: readonly AssetSeat[], surfaceTrain: boolean, asset?
   const clear = doors.length && halfDoor > .1
     ? seats.filter(([along]) => doors.every((door) => along + .56 <= door - halfDoor || along - .15 >= door + halfDoor))
     : seats;
+  const hasLegroom = (s: AssetSeat): boolean => !seats.some((o) => Math.abs(o[2] - s[2]) < .2 && o[0] > s[0] + .05 && o[0] - s[0] < .78);
   const left = clear.filter((s) => s[2] < 0).sort((a, b) => a[0] - b[0]);
   const right = clear.filter((s) => s[2] >= 0).sort((a, b) => a[0] - b[0]);
   const spread = (side: readonly AssetSeat[], reverse: boolean): AssetSeat[] => {
-    const pick: AssetSeat[] = [];
-    for (const parity of [0, 1]) {
-      const bay = side.filter((_, i) => i % 2 === parity);
+    const pick: AssetSeat[] = [], open = side.filter(hasLegroom), tight = side.filter((s) => !hasLegroom(s));
+    const groups = tight.length ? [open, tight] : [side.filter((_, i) => i % 2 === 0), side.filter((_, i) => i % 2 === 1)];
+    for (const bay of groups) {
       for (let lo = 0, hi = bay.length - 1; lo <= hi; lo++, hi--) {
         pick.push(bay[reverse ? hi : lo]!);
         if (hi > lo) pick.push(bay[reverse ? lo : hi]!);
