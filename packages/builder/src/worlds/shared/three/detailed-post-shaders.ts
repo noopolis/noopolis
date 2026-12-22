@@ -135,10 +135,12 @@ export const TONE_FRAGMENT_SHADER = `precision highp float;
 uniform sampler2D tScene;
 uniform sampler2D tAO;
 uniform sampler2D tBloom;
+uniform sampler2D tAdapt;
 uniform vec2 uSrcTx;
 uniform float uAO;
 uniform float uBloom;
 uniform float uExposure;
+uniform float uAutoExposure;
 uniform float uVig;
 uniform float uDay;
 in vec2 vUv;
@@ -189,10 +191,14 @@ void main() {
   float alpha = 0.0;
   vec3 raw = sampleFXAA(vUv, alpha);
   vec3 bloom = texture(tBloom, vUv).rgb * uBloom;
+  float adaptedStops = uAutoExposure > 0.5 ? (texelFetch(tAdapt, ivec2(0, 0), 0).r * 4.0 - 2.0) : 0.0;
+  float adaptGain = exp2(adaptedStops);
+  // Keep bloom restrained when auto exposure lifts dark night or indoor scenes so lamps and signs never burn out.
+  float bloomGain = mix(min(adaptGain, 1.0), min(adaptGain, 1.25), uDay * 0.4);
   if (alpha < 0.005) {
     float glow = max(bloom.r, max(bloom.g, bloom.b));
     if (glow < 0.002) { fragColor = vec4(0.0); return; }
-    vec3 bTone = toSRGB(clamp(ACES_OUT * acesFit(ACES_IN * (toLinear(bloom) * uExposure / 0.6)), 0.0, 1.0));
+    vec3 bTone = toSRGB(clamp(ACES_OUT * acesFit(ACES_IN * (toLinear(bloom) * (uExposure * bloomGain / 0.6))), 0.0, 1.0));
     fragColor = vec4(bTone, clamp(glow * 1.4, 0.0, 1.0));
     return;
   }
@@ -203,12 +209,11 @@ void main() {
     float shadowGuard = 0.35 + 0.65 * smoothstep(0.06, 0.26, lum);
     lin *= mix(1.0, ao, uAO * shadowGuard * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
   }
-  lin += toLinear(bloom);
-  vec3 exposed = lin * (uExposure / 0.6);
+  vec3 exposed = lin * (uExposure * adaptGain / 0.6) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
   // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
   vec3 softToe = exposed / (exposed + vec3(0.85));
-  float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722));
+  float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722)) / max(adaptGain, 1.0);
   float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, 0.065, expLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
