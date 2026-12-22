@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
-import { amsterdamStreetMesh, preloadAmsterdamStreetAssets, preloadStreetKit, STREET_CAR_SPECS, type TileProp } from "../../../shared/three/index.ts";
+import { amsterdamStreetMesh, preloadAmsterdamStreetAssets, preloadStreetKit, STOEP_M, STREET_CAR_SPECS, type TileProp } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
 import { canalFleet } from "../layout/city-canal-boats.ts";
@@ -80,9 +80,18 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
       [true, false].map((lit) => [amsterdamStreetMesh(kind, "near", lit), kind.startsWith("house")] as const)));
     const hulls = new BodyGrid(16), boats: [TileProp, PlacedBody][] = [];
     const cars = new BodyGrid(), others = new BodyGrid(), bikes: [TileProp, PlacedBody][] = [];
+    // The stone strip before a house is ground too: what stands on it stands on its top.
+    const stoep = amsterdamStreetMesh("quay-stoep", "near"), slabs: TileProp[] = [];
+    const drawn = (x: number, z: number): number | undefined => {
+      const slab = slabs.find(({ at, yaw }) => {
+        const dx = (x - at[0]) * CITY_UNIT, dz = (z - at[2]) * CITY_UNIT, l = dx * Math.cos(yaw) + dz * Math.sin(yaw), w = dz * Math.cos(yaw) - dx * Math.sin(yaw);
+        return Math.abs(l) <= 1 && w <= 0 && w >= -1.7;
+      });
+      return slab ? slab.at[1] + STOEP_M / CITY_UNIT : ground(x, z);
+    };
     /** How far a wheel `along` and `across` metres from the middle hangs above the drawn ground, in metres. */
     const air = (at: readonly [number, number, number], fx: number, fz: number, along: number, across: number): number =>
-      (at[1] - (ground(at[0] + (fx * along - fz * across) / CITY_UNIT, at[2] + (fz * along + fx * across) / CITY_UNIT) ?? -Infinity)) * CITY_UNIT;
+      (at[1] - (drawn(at[0] + (fx * along - fz * across) / CITY_UNIT, at[2] + (fz * along + fx * across) / CITY_UNIT) ?? -Infinity)) * CITY_UNIT;
     const parked: Point2[] = [], posts: Point2[] = [], post = amsterdamStreetMesh("street-bollard", "near"), cargo = amsterdamStreetMesh("bike-cargo", "near");
     const lanes = map.ways.filter((w) => w.bridge && ["main", "busway", "street", "service"].includes(w.kind));
     const inLane = (x: number, z: number): number => Math.max(0, ...lanes.flatMap((w) => w.points.slice(1).map((b, i) =>
@@ -91,6 +100,7 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
     drawParapets(parapets, map.ways, map.city, map, map.cover);
     for (const prop of parapets.props) others.add(placedBody(prop));
     for (const [x, z] of map.trees) others.add(boxBody([x, z], 0, 0.68, 0.68, 0, 3));
+    for (const { props = [] } of stood.values()) slabs.push(...props.filter((prop) => prop.near === stoep));
     for (const [tile, built] of stood) {
       const [column = 0, row = 0] = tile.split("_").map(Number);
       for (const car of built.cars ?? []) {
@@ -104,6 +114,7 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
         count.cars++;
       }
       for (const prop of built.props ?? []) {
+        if (prop.near === stoep) continue;
         const body = placedBody(prop);
         (prop.bob ? hulls : others).add(body);
         const house = hullMeshes.get(prop.near);

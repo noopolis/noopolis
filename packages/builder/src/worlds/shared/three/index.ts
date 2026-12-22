@@ -16,6 +16,7 @@ export { readGlb } from "./body-glb.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";
 export * from "./amsterdam-street-assets.ts";
+export { STOEP_M } from "./quay-prop-models.ts";
 export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./ground-shader.ts";

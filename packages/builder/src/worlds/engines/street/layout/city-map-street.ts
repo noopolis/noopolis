@@ -36,6 +36,17 @@ export const STREET_ASSET_KINDS = [
   "bike-omafiets-red",
   "bike-vintage-blue",
   "bike-road-cream",
+  "quay-stoep",
+  "quay-steps-left",
+  "quay-steps-right",
+  "quay-steps-front",
+  "quay-bench",
+  "quay-bench-teak",
+  "quay-pots",
+  "quay-tubs",
+  "quay-shrub",
+  "quay-charger",
+  "quay-parking-machine",
 ] as const;
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];

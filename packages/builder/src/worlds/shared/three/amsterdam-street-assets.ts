@@ -4,6 +4,7 @@
 import { loadModelFile } from "#body-models";
 import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { quayPropMesh, quayPropSize } from "./quay-prop-models.ts";
 
 export type StreetLod = "far" | "mid" | "near";
 
@@ -105,6 +106,7 @@ function baseSlugOf(slug: string): string {
 
 /** Nominal [length, width, height] in metres recorded in the pack's extras, if loaded. */
 export function amsterdamStreetSize(slug: string): readonly [number, number, number] | undefined {
+  if (slug.startsWith("quay-")) return quayPropSize(slug);
   const pack = packs.get("near") ?? packs.get("mid") ?? packs.get("far");
   const sizes = pack?.extras["sizes"] as Record<string, readonly [number, number, number]> | undefined;
   return sizes?.[baseSlugOf(slug)];
@@ -112,6 +114,7 @@ export function amsterdamStreetSize(slug: string): readonly [number, number, num
 
 /** Returns cached six-float vertices for `slug` at `lod` (falling back to any loaded lod), or undefined before load. */
 export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): Float32Array | undefined {
+  if (slug.startsWith("quay-")) return quayPropMesh(slug, lod);
   const pack = packs.get(lod) ?? packs.get("mid") ?? packs.get("far") ?? packs.get("near");
   const mesh = pack?.meshes.get(baseSlugOf(slug));
   if (!mesh) return undefined;
