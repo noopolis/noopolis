@@ -14,7 +14,16 @@ import {
   type GitChange,
 } from "./ci-plan-core.ts";
 
-export { isDocsOnlyPr, parseNameStatusZ, planCi, type CiPlanMode, type CiPlanResult, type GitChange } from "./ci-plan-core.ts";
+export {
+  isBroadConfigPath,
+  isDocsOnlyPr,
+  parseNameStatusZ,
+  planCi,
+  type CiPlanMode,
+  type CiPlanResult,
+  type GitChange,
+  type ScopedImpact,
+} from "./ci-plan-core.ts";
 
 export interface VitestJsonReport {
   readonly success?: boolean;
@@ -185,7 +194,7 @@ function parseCliFlags(argv: readonly string[]): {
   return { preplan, githubOutput, runTargeted, base, head };
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const flags = parseCliFlags(process.argv.slice(2));
   if (flags.runTargeted) {
     const config = process.env.TARGETED_CONFIG;
@@ -212,13 +221,18 @@ function main(): void {
     return;
   }
 
+  const fastTests = listVitestFiles("vitest.fast.config.ts");
+  const fullTests = listVitestFiles("vitest.config.ts");
+  // Loaded dynamically after --preplan so preplan still needs only Node and Git.
+  const { buildRepoImpactResolver } = await import("./ci-impact.ts");
   const result = planCi({
     eventName,
     diffReliable,
     changes,
-    fastTests: listVitestFiles("vitest.fast.config.ts"),
-    fullTests: listVitestFiles("vitest.config.ts"),
+    fastTests,
+    fullTests,
     readSource: (rel) => readFileSync(path.join(repoRoot, rel), "utf8"),
+    resolveImpact: buildRepoImpactResolver(repoRoot, fastTests, fullTests),
   });
 
   if (flags.githubOutput) {
@@ -240,5 +254,8 @@ function main(): void {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }

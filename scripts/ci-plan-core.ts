@@ -9,6 +9,13 @@ export interface GitChange {
   readonly oldPath?: string;
 }
 
+export interface ScopedImpact {
+  readonly fastFiles: readonly string[];
+  readonly browserFiles?: readonly string[];
+  readonly optInFiles?: readonly string[];
+  readonly unmapped?: readonly string[];
+}
+
 export interface CiPlanInput {
   readonly eventName: string;
   readonly diffReliable: boolean;
@@ -16,6 +23,7 @@ export interface CiPlanInput {
   readonly fastTests: ReadonlySet<string>;
   readonly fullTests: ReadonlySet<string>;
   readonly readSource?: (relPath: string) => string;
+  readonly resolveImpact?: (paths: readonly string[]) => ScopedImpact | null;
 }
 
 export interface CiPlanResult {
@@ -29,21 +37,41 @@ export interface CiPlanResult {
   readonly note: string;
 }
 
+// docs/cities/*.md is excluded because attribution tests assert on city source notices.
 const DOCS_ONLY_PATTERNS: readonly RegExp[] = [
   /^(?:README|CONTRIBUTING|SECURITY|CHANGELOG|AGENTS)\.md$/,
-  /^docs\/.+\.md$/,
+  /^docs\/(?!cities\/).+\.md$/,
   /^website\/src\/content\/.+\.md$/,
 ];
+
+const BROAD_CONFIG_PATTERNS: readonly RegExp[] = [
+  /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc)$/,
+  /^(?:packages\/[^/]+|website)\/package\.json$/,
+  /^(?:tsconfig(?:\.[^/]+)?\.json|vitest(?:\.[^/]+)?\.ts|vite\.config\.[^/]+|eslint\.config\.[^/]+|\.dependency-cruiser\.cjs)$/,
+  /^(?:packages\/[^/]+|website)\/(?:tsconfig(?:\.[^/]+)?\.json|vitest(?:\.[^/]+)?\.ts|vite\.config\.[^/]+|astro\.config\.[^/]+)$/,
+  /^\.github\/workflows\/ci\.yml$/,
+  /^scripts\/(?:ci-plan(?:-core)?|ci-impact|city-scenarios|generated-setup)\.ts$/,
+  /^packages\/builder\/scripts\/generated-files\.ts$/,
+  /^(?:packages\/registry|packages\/noopolis\/exports|schemas|skills)\//,
+  /^packages\/(?:model|builder)\/src\/.+\.json$/,
+];
+
+const MAX_TARGETED_FAST_FILES = 150;
+const MAX_TARGETED_FAST_WITH_EXTENDED = 40;
 
 const FFMPEG_TEST_FILES = new Set(["packages/builder/scripts/landing-media-verify.test.ts"]);
 const BUILDER_DIST_TEST_FILES = new Set(["packages/noopolis/scripts/folder-package.test.ts"]);
 const CLI_DIST_TEST_FILES = new Set(["packages/noopolis/scripts/folder-package.test.ts"]);
 
-const BROWSER_SOURCE_RE = /NOOPOLIS_PLAYWRIGHT|launchChrome/;
-const OPT_IN_SOURCE_RE = /NOOPOLIS_REAL_RUN|NOOPOLIS_JUMP_CITY|NOOPOLIS_GPU|NOOPOLIS_BENCHMARKS/;
+export const BROWSER_SOURCE_RE = /NOOPOLIS_PLAYWRIGHT|launchChrome/;
+export const OPT_IN_SOURCE_RE = /NOOPOLIS_REAL_RUN|NOOPOLIS_JUMP_CITY|NOOPOLIS_GPU|NOOPOLIS_BENCHMARKS/;
 
 export function isDocsOnlyPath(file: string): boolean {
   return DOCS_ONLY_PATTERNS.some((pattern) => pattern.test(file));
+}
+
+export function isBroadConfigPath(file: string): boolean {
+  return BROAD_CONFIG_PATTERNS.some((pattern) => pattern.test(file));
 }
 
 export function isBrowserTestPath(file: string): boolean {
@@ -170,19 +198,54 @@ export function planCi(input: CiPlanInput): CiPlanResult {
       break;
     }
   }
-  if (firstNonTest) return broad(`non-test-or-unmapped:${firstNonTest}`);
-  if (browserFiles[0]) return broad(`browser-test-nightly-only:${browserFiles[0]}`);
-  if (optInFiles[0]) return broad(`opt-in-test:${optInFiles[0]}`);
 
+  if (!firstNonTest) {
+    if (browserFiles[0]) return broad(`browser-test-nightly-only:${browserFiles[0]}`);
+    if (optInFiles[0]) return broad(`opt-in-test:${optInFiles[0]}`);
+    const hasExtended = extraExtendedFiles.length > 0;
+    return {
+      mode: hasExtended ? "targeted-extended" : "targeted-fast",
+      reason: hasExtended ? "test-only-extended" : "test-only-fast",
+      config: hasExtended ? "vitest.config.ts" : "vitest.fast.config.ts",
+      files: additivePaths,
+      needsFfmpeg: additivePaths.some((f) => FFMPEG_TEST_FILES.has(f)),
+      needsBuilderBuild: additivePaths.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+      needsCliBuild: additivePaths.some((f) => CLI_DIST_TEST_FILES.has(f)),
+      note: "",
+    };
+  }
+
+  const broadConfig = additivePaths.find((file) => isBroadConfigPath(file));
+  if (broadConfig) return broad(`shared-config:${broadConfig}`);
+  if (!input.resolveImpact) return broad(`non-test-or-unmapped:${firstNonTest}`);
+
+  const impact = input.resolveImpact(additivePaths);
+  if (!impact) return broad(`non-test-or-unmapped:${firstNonTest}`);
+  if (impact.unmapped && impact.unmapped.length > 0) return broad(`unmapped:${impact.unmapped[0]}`);
+
+  const scopedFast = [...new Set(impact.fastFiles.filter((f) => isSafeRelativeTestPath(f) && input.fastTests.has(f)))].sort();
+  const mergedBrowser = [...new Set([...browserFiles, ...(impact.browserFiles ?? [])])].sort();
+  const mergedOptIn = [...new Set([...optInFiles, ...(impact.optInFiles ?? [])])].sort();
+  const scopedNote = buildCoverageNote(mergedBrowser, mergedOptIn);
+
+  if (scopedFast.length === 0 && extraExtendedFiles.length === 0) {
+    return { ...broad("no-runnable-tests"), note: scopedNote };
+  }
+  const fastCap = extraExtendedFiles.length > 0 ? MAX_TARGETED_FAST_WITH_EXTENDED : MAX_TARGETED_FAST_FILES;
+  if (scopedFast.length > fastCap) {
+    return { ...broad(`impact-too-broad:${scopedFast.length}`), note: scopedNote };
+  }
+
+  const targetFiles = [...new Set([...scopedFast, ...extraExtendedFiles])].sort();
   const hasExtended = extraExtendedFiles.length > 0;
   return {
     mode: hasExtended ? "targeted-extended" : "targeted-fast",
-    reason: hasExtended ? "test-only-extended" : "test-only-fast",
+    reason: hasExtended ? "scoped-extended" : "scoped-fast",
     config: hasExtended ? "vitest.config.ts" : "vitest.fast.config.ts",
-    files: additivePaths,
-    needsFfmpeg: additivePaths.some((f) => FFMPEG_TEST_FILES.has(f)),
-    needsBuilderBuild: additivePaths.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
-    needsCliBuild: additivePaths.some((f) => CLI_DIST_TEST_FILES.has(f)),
-    note: "",
+    files: targetFiles,
+    needsFfmpeg: targetFiles.some((f) => FFMPEG_TEST_FILES.has(f)),
+    needsBuilderBuild: targetFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+    needsCliBuild: targetFiles.some((f) => CLI_DIST_TEST_FILES.has(f)),
+    note: scopedNote,
   };
 }
