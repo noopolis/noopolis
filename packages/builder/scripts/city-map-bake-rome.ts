@@ -11,7 +11,8 @@ import {
 import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
-import { clearCrowns, clearGates, clearWays, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
+import { clearCrowns, clearGates, clearWays, joinLanes, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
+import { doorAlleys } from "./city-map-bake-rome-alleys.ts";
 import { buildInfill } from "./city-map-bake-rome-infill.ts";
 import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
@@ -158,9 +159,10 @@ const laid = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonum
 // The streets are drawn clear of every wall and pier; the lots above keep the lines the houses were laid along.
 const gated = clearGates(laid);
 const lanes: RawWay[] = hideEsquilineB ? [] : INFILL_LANES.map((l) => ({ ...l, points: [...l.points], esquilineB: true }));
-const drawnWays = clearWays([...allWays, ...lanes], gated);
-const laidSet = new Set(laid);
-const cleared = supersedeInStreets(gated, drawnWays, new Set(gated.filter((b) => !laidSet.has(b))), footprintOverlap);
+const streets = clearWays(joinLanes(allWays, lanes), gated);
+const laidSet = new Set(laid), changed = new Set(gated.filter((b) => !laidSet.has(b)));
+const drawnWays = joinLanes(streets, doorAlleys(supersedeInStreets(gated, streets, changed, footprintOverlap), allCovers, streets, water), "far");
+const cleared = supersedeInStreets(gated, drawnWays, changed, footprintOverlap);
 // The ground the Esquiline leaves open is parcelled out last, after the last reach of the Republican wall.
 const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2, gaps: [[SERVIAN_WALL_OPPIAN_GAP, 4]] });
 const infill = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...cleared.filter((b) => !b.superseded), ...servian], allCovers, drawnWays, water);

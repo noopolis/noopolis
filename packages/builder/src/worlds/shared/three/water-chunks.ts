@@ -61,8 +61,109 @@ uniform vec2 mirrorSize;
 uniform vec2 mirrorShift;
 uniform float mirrorStrength;
 uniform bool sunkenCanal;
+uniform bool planarWater;
+uniform sampler2D waterNormal;
 uniform highp sampler2D mirrorDepth;
+uniform highp mat4 mirrorProject;
 uniform highp mat4 mirrorInverse;
+
+// Detailed-look planar canal water: calm dark brown-green body, two slow wind-stretched mipmapped normal maps
+// weakened near the quay wall, Fresnel mix with sky only at flat angles, distance-growing reflection blur,
+// and long soft vertical streaks for lit windows and street lamps at dusk and night.
+vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
+  vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+  float viewDist=viewEye.w>.5?length(viewEye.xyz-world):25.;
+  float day=1.-clamp(nightGlow,0.,1.);
+  // Wind-stretched coordinates so ripples align calmly across the canal; fine ripples in the first 15 m.
+  vec2 wDir=vec2(.86,.51),wSide=vec2(-.51,.86);
+  vec2 wp=vec2(dot(p,wDir),dot(p,wSide));
+  vec2 n1=texture(waterNormal,wp*vec2(.28,.82)+vec2(waterClock*.018,waterClock*.008)).rg-.5;
+  vec2 n2=texture(waterNormal,wp*vec2(.64,1.76)+vec2(-waterClock*.013,waterClock*.022)+vec2(.37,.71)).rg-.5;
+  vec2 n3=texture(waterNormal,wp*vec2(1.28,3.45)+vec2(waterClock*.021,-waterClock*.015)+vec2(.61,.23)).rg-.5;
+  float distFade=1.-smoothstep(.04,.32,px);
+  float nearFine=(1.-smoothstep(3.5,8.0,viewDist))*distFade;
+  vec4 clip=mirrorProject*vec4(world,1.);
+  vec2 uv=clip.xy/max(clip.w,1e-4)*.5+.5;
+  float activeMirror=mirrorStrength*step(1e-4,clip.w);
+  float travel=10.;
+  if(activeMirror>0.){
+    float depth=texture(mirrorDepth,clamp(uv,vec2(.002),vec2(.998))).r;
+    if(depth<1.){
+      vec4 hit=mirrorInverse*vec4(vec3(uv,depth)*2.-1.,1.);
+      travel=clamp((hit.y/hit.w-world.y)/max(.08,eye.y),0.,12.);
+    }
+  }
+  // Ripples weaken right next to the brick quay wall and moored boat hulls.
+  float quayCalm=smoothstep(.05,1.45,travel);
+  vec2 rawSlope=(n1*.062+n2*.046*distFade+n3*.034*nearFine)*mix(.22,1.,quayCalm)+waves*.014;
+  vec2 slope=wDir*rawSlope.x+wSide*rawSlope.y;
+  vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
+  vec3 reflDir=reflect(-eye,normal);
+  vec3 sky=skyAir.z>.5?skyLookup(reflDir):sunSkyTint;
+  sky=mix(sky,sunAmbient,.22)*mix(vec3(.90,.96,1.04),vec3(.96,.94,.89),day);
+  vec3 bankFallback=mix(vec3(.18,.16,.13),sky,smoothstep(.04,.36,reflDir.y))*mix(.35,1.,day);
+  vec3 reflection=bankFallback;
+  float reflAlpha=0.;
+  vec3 nightStreak=vec3(0.);
+  if(activeMirror>0.){
+    vec2 right=vec2(-viewAway.y,viewAway.x);
+    vec2 shift=vec2(-dot(slope,right)*max(.20,eye.y),dot(slope,viewAway));
+    vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
+    vec2 ripple=shift*(.19*travel/(1.+travel*.22))/(mirrorSize*max(footprint,vec2(.0001)));
+    ripple=clamp(ripple,vec2(-.012,-.020),vec2(.012,.020))*mix(.18,1.,quayCalm);
+    vec2 baseUv=clamp(uv+ripple,vec2(.002),vec2(.998));
+    // Blur grows smoothly with reflection travel height and camera distance.
+    float distBlur=clamp(.0010+.00105*travel+.00014*viewDist,.0010,.015);
+    vec2 bx=vec2(distBlur*.45,0.);
+    vec2 by=vec2(0.,distBlur*1.35+abs(rawSlope.y)*.012);
+    vec4 s0=texture(canalMirror,baseUv);
+    vec4 s1=texture(canalMirror,clamp(baseUv+by,vec2(.002),vec2(.998)));
+    vec4 s2=texture(canalMirror,clamp(baseUv-by,vec2(.002),vec2(.998)));
+    vec4 s3=texture(canalMirror,clamp(baseUv+bx,vec2(.002),vec2(.998)));
+    vec4 s4=texture(canalMirror,clamp(baseUv-bx,vec2(.002),vec2(.998)));
+    vec3 c0=s0.rgb+sky*(1.-s0.a),c1=s1.rgb+sky*(1.-s1.a),c2=s2.rgb+sky*(1.-s2.a);
+    vec3 c3=s3.rgb+sky*(1.-s3.a),c4=s4.rgb+sky*(1.-s4.a);
+    vec3 blurred=c0*.36+(c1+c2)*.20+(c3+c4)*.12;
+    reflAlpha=s0.a*.36+(s1.a+s2.a)*.20+(s3.a+s4.a)*.12;
+    // Mirrored walls near the bank absorb light in water so the waterline stays distinct (25-35% darker than the wall).
+    float nearBankAtten=mix(.74,.96,smoothstep(.15,2.4,travel));
+    reflection=mix(sky,blurred,activeMirror)*mix(1.,nearBankAtten,day*reflAlpha);
+    // At dusk and night, stretch lit windows and lamps vertically into long soft rippled streaks.
+    if(nightGlow>.01){
+      vec3 acc=vec3(0.);
+      float wSum=0.;
+      for(int i=-4;i<=4;i++){
+        float fi=float(i);
+        float dy=fi*(.012+.0028*abs(fi));
+        float dx=sin(fi*1.9+wp.y*3.6-waterClock*.65)*(.0018+.0055*abs(rawSlope.x));
+        vec4 ns=texture(canalMirror,clamp(baseUv+vec2(dx,dy),vec2(.002),vec2(.998)));
+        float lum=max(ns.r,max(ns.g,ns.b));
+        float glow=smoothstep(.22,.78,lum)*ns.a;
+        float wt=exp(-fi*fi*.11);
+        acc+=ns.rgb*glow*wt;
+        wSum+=wt;
+      }
+      float ripBand=.72+.28*sin(wp.y*7.5+n1.y*5.-waterClock*.9)*distFade;
+      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*activeMirror;
+    }
+  }
+  // Deep turbid Amsterdam canal water (~rgb 40-48, 39-46, 29-36 after post-tonemap), dark green-brown.
+  vec3 dayScatter=mix(vec3(.84,.88,.82),clamp(sunAmbient*1.08+sunColor*.40,vec3(.82),vec3(1.14)),.55);
+  vec3 lightMod=mix(vec3(.24,.28,.33),dayScatter,day);
+  vec3 deepBody=vec3(.198,.196,.150)*lightMod*(.96+.08*n1.x);
+  // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep green-brown.
+  deepBody*=mix(vec3(.95),vec3(1.42,1.34,1.14),shadowVis*day);
+  deepBody+=sky*.13*(1.-day); // After dark the turbid water holds the glow of the whole sky, from every angle.
+  float ndv=clamp(dot(normal,eye),0.,1.);
+  // Bright sky reflects mainly at flat grazing angles; Fresnel mixes mirrored banks into darker water by view angle.
+  float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
+  float objFresnel=clamp(.22+.62*pow(1.-ndv,2.5),.22,.82);
+  float reflMix=mix(skyFresnel,objFresnel,reflAlpha);
+  vec3 result=mix(deepBody,reflection,reflMix)+nightStreak;
+  // Thin dark wet line right where the water meets the brick quay wall.
+  float wetLine=mix(.56,1.,smoothstep(.0,.22,travel));
+  return result*wetLine;
+}
 
 // The water below a quay sees the underside of bridges and the trees above
 // them. A ripple cannot move the point where a wall meets the water.

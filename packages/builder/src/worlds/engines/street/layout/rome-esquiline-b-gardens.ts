@@ -83,6 +83,9 @@ export function drawIseumRegioIII(s: CitySolids, map: CityMap, b: MapBuilding): 
   return y0 + ISEUM_TOP;
 }
 
+/** Metres along the long axis from the middle of the garden palace to its steps on the pillared walk. */
+export const LAMIANI_DOOR_U = -5;
+
 /** Garden palace of the Horti Lamiani: the long two-aisled portico with rounded ends on the east, the basin before it,
  *  the marble hall at the north-west, the round room at the south and flower beds between. */
 export function drawHortiLamiani(s: CitySolids, map: CityMap, b: MapBuilding): number {
@@ -90,6 +93,8 @@ export function drawHortiLamiani(s: CitySolids, map: CityMap, b: MapBuilding): n
   const U = f.halfU * CITY_UNIT, V = f.halfV * CITY_UNIT, vc = V - 6, r = 6, e0 = U - r;
   retainingPlinth(s, map, outer, y0, p.brick);
   cap(s, outer, y0 + m(0.12), p.trav, 0.96);
+  // Steps up from the pillared walk between the marble hall and the round room.
+  stepsDown(s, map, f, y0 + m(0.12), LAMIANI_DOOR_U, -V, "v-", 7, p.trav);
   // The portico: brick to the garden road, open on slim columns to the water, half cones over its round ends.
   const plan = [...arcAt(f, e0, vc, r, -90, 90, 10), ...arcAt(f, -e0, vc, r, 90, 270, 10)];
   prism(s, plan, y0 + m(5), y0 + m(6), p.stucco, p.roof);

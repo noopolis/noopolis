@@ -9,7 +9,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { standingStatue } from "./ancient-statue-kit.ts";
 import { eastFrame } from "./rome-aventine-plan-frame.ts";
-import { archThrough, arcAt, blocksOn, m, rad, romePaints } from "./rome-esquiline-b-kit.ts";
+import { archThrough, arcAt, blocksOn, m, rad, romePaints, stepsAt } from "./rome-esquiline-b-kit.ts";
 import { ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -69,10 +69,12 @@ export function drawMinervaMedica(s: CitySolids, map: CityMap, b: MapBuilding): 
   ridgeRoof(s, porch, y0 + m(8.6), m(1.9), p.roof, p.stucco);
   const front = edgesOf(outer).reduce((best, e) => (e.length > best.length ? e : best));
   opening(s, front, { at: front.length / 2, y: y0, width: m(3.6), height: m(6.4), head: "round", glass: illuminated(dark, true), frame: p.marble, arcSteps: 6 });
+  stepsAt(s, map, y0, front, front.length / 2, 5.4, p.trav);
   for (const at of [1.2, 7.46]) pilaster(s, front, m(at), y0, m(7.4), m(0.8), 0.22, p.porphyry);
   band(s, front, y0 + m(7.4), m(0.7), 0.3, p.marble);
   // Two gods of the garden on pedestals beside the porch.
   for (const side of [-1, 1] as const) {
+    blocksOn(s, f, y0)(side * 6.3, 16, -1.6, 1.9, 1.9, 1.6, p.trav);
     standingStatue(s, {
       at: f.at(m(side * 6.3), m(16)), y: y0, yaw: f.yaw + Math.PI / 2, heightM: 2.3, pose: side < 0 ? "draped" : "athlete", attribute: side < 0 ? "patera" : "none",
       body: p.marble, pedestalH: 1.4, pedestalStone: p.trav,

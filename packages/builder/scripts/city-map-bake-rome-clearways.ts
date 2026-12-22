@@ -201,6 +201,27 @@ export function supersedeInStreets(buildings: readonly RawBuilding[], ways: read
   });
 }
 
+/** The lanes with both ends, or only the far one, led onto the streets they meet: onto a node close by, else onto a node added there in the street's own line. */
+export function joinLanes(ways: readonly RawWay[], lanes: readonly RawWay[], ends: "both" | "far" = "both", within = 3): RawWay[] {
+  const out = ways.map((w): RawWay => ({ ...w, points: [...w.points] }));
+  const meet = (p: P): P => {
+    const node = out.flatMap((w) => w.points).find((q) => same(p, q, 1));
+    if (node) return node;
+    let best = within, at: { way: RawWay; before: number; q: P } | undefined;
+    for (const way of out) way.points.forEach((b, i) => {
+      const a = way.points[i - 1];
+      if (!a || toSegment(p, a, b) >= best) return;
+      const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      best = toSegment(p, a, b);
+      at = { way, before: i, q: [a[0] + dx * t, a[1] + dz * t] };
+    });
+    at?.way.points.splice(at.before, 0, at.q);
+    return at?.q ?? p;
+  };
+  for (const lane of lanes) out.push({ ...lane, points: lane.points.map((p, i) => ((i === 0 && ends === "both") || i === lane.points.length - 1 ? meet(p) : p)) });
+  return out;
+}
+
 /** How far the crown of the tree the city draws at a point reaches from its trunk (a tree's size follows from its place), with a hand's breadth to spare. */
 function crownReach(at: P): number {
   const tree = plantTree({ city: "rome", trees: [at] } as unknown as CityMap, 0);

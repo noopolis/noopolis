@@ -121,7 +121,7 @@ export function castraVigilumIIFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.label("Mess tables", U - 4, 5.7, 2.2); s.brazier(U - 6.8, 1, 1.5);
   for (const e of [-1, 1]) { s.box(e * 8, -V + 2.4, 0, 2.2, 1, 0.76, p.wood); s.bench(e * 8, -V + 3.5, 1.6, 0.4); s.rack(e * 13, -V + 1.4, 3.6); s.brazier(e * 5, -V + 4, 1.4); }
   s.label("Guard room with the duty roll", -8, -V + 2.6, 2.2); s.label("Office of the tribune", 8, -V + 2.6, 2.2);
-  for (const u of ROW(9, -U + w + 2.4, U - w - 2.4)) s.box(u, V - w - 2.4, 0.04, 0.8, 0.8, 3.4, p.brick);
+  for (const u of ROW(8, -U + w + 2.4, U - w - 2.4)) s.box(u, V - w - 2.4, 0.04, 0.8, 0.8, 3.4, p.brick);
   for (const e of [-1, 1]) for (const v of ROW(8, -V + 6, V - w - 5.8)) s.box(e * (U - w - 2.4), v, 0.04, 0.8, 0.8, 3.4, p.brick);
   for (const u of [-2, 2]) for (const v of [-2, 2]) s.column(u, -18.3 + v, 0.04, 0.28, 3.4, "corinthian", p.granite, p.marble);
   s.pool(-3.5, 3.5, -6.2, -1.8, p.marble, p.water, 0.8); s.box(0, -4, 0.8, 0.9, 0.9, 1.2, p.porphyry);

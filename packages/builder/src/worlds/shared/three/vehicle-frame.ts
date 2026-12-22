@@ -161,7 +161,7 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
     const floor = surfaceTrain && asset.floor !== undefined ? asset.floor : seatFloor;
     const hardware = robotHardware(id);
     const lookName = looks?.(id) ?? "person";
-    const look = lookModel(lookName, id, "seated", false, surfaceTrain && lookName === "person" ? { settled: "hook" } : undefined, looks?.profile?.(id));
+    const look = lookModel(lookName, id, "seated", false, undefined, looks?.profile?.(id));
     const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
     const meshScale = look ? restingSize(look, 1) : 1;
     let size = fitRider(fallbackMesh, meshScale, ceiling - level - .02, level - floor);

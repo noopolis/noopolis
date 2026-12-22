@@ -48,7 +48,7 @@ export function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: 
     samples.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
   }
   for (const w of ways) {
-    const clear = metres((w.widthM ?? 7) * 0.5) + padUnits;
+    const clear = metres((w.widthM ?? 7) * 0.5) + (w.alley ? Math.min(padUnits, metres(0.3)) : padUnits);
     for (let i = 0; i + 1 < w.points.length; i++) {
       const a = w.points[i]!, b = w.points[i + 1]!;
       for (const s of samples) if (distToSeg(s, a, b) < clear) return true;
