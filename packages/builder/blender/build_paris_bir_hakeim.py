@@ -66,7 +66,7 @@ def _make_poster_texture(out_dir: str, idx: int) -> bpy.types.Image:
 
 
 def _make_brick_maps(out_dir: str, size: int = 512):
-    """Buff facing brick in running bond, 25 by 6 cm courses on a 2 m square, with pale lime joints."""
+    """Buff facing brick in running bond, 25 by 6 cm courses on a 2 m square, with grey joints."""
     yy, xx = np.mgrid[0:size, 0:size]
     rows, cols = 32, 8
     rh, cw = size // rows, size // cols
@@ -74,12 +74,12 @@ def _make_brick_maps(out_dir: str, size: int = 512):
     shifted = (xx + (row % 2) * (cw // 2)) % size
     joint = (shifted % cw < 2) | (yy % rh < 2)
     rng = np.random.default_rng(53)
-    tone = rng.uniform(0.86, 1.08, size=(rows, cols)).astype(np.float32)[row, shifted // cw]
+    tone = rng.uniform(0.93, 1.05, size=(rows, cols)).astype(np.float32)[row, shifted // cw]
     grain = rng.normal(0.0, 0.018, size=(size, size)).astype(np.float32)
     diff = np.ones((size, size, 4), dtype=np.float32)
     rough = np.ones((size, size, 4), dtype=np.float32)
-    for c, (brick, lime) in enumerate(((0.76, 0.74), (0.64, 0.71), (0.48, 0.65))):
-        diff[:, :, c] = np.where(joint, lime, brick * tone) + grain
+    for c, (brick, mortar) in enumerate(((0.70, 0.50), (0.635, 0.48), (0.55, 0.45))):
+        diff[:, :, c] = np.where(joint, mortar, brick * tone) + grain
     rough[:, :, :3] = np.where(joint, 0.92, 0.80)[:, :, None]
     return (
         save_image("ParisExteriorBrick_D", np.clip(diff, 0.05, 0.92), out_dir, "sRGB"),

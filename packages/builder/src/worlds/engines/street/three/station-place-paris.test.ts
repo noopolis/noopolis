@@ -7,6 +7,7 @@ import { describe, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
@@ -14,6 +15,8 @@ import {
   BIR_HAKEIM_PLATFORM_LIP_M, BIR_HAKEIM_TRACK_OFFSET_M, birHakeimLocalToWorld, PARIS_LINE6_WIDTH_M, worldToBirHakeimLocal,
 } from "../layout/paris-bir-hakeim-track.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
+import { DetailIndex } from "./city-detail-index.ts";
+import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import {
   birHakeimCrownWidth, birHakeimRailLine, drawParisBirHakeimStation, isParisBirHakeimPlatform, isParisBirHakeimViaductBlocker,
   parisBirHakeimFrameForTest,
@@ -62,7 +65,7 @@ async function loadParisGlbMeshes() {
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.parseAsync(clean.buffer.slice(clean.byteOffset, clean.byteOffset + clean.byteLength), "");
   gltf.scene.updateMatrixWorld(true);
-  const meshes: { name: string; verts: [number, number, number][]; index: number[] }[] = [];
+  const meshes: { name: string; verts: [number, number, number][]; index: number[]; uv: number[] }[] = [];
   const tmp = new Vector3();
   gltf.scene.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
@@ -74,7 +77,8 @@ async function loadParisGlbMeshes() {
       tmp.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
       verts.push([tmp.x, tmp.y, tmp.z]); // glTF Y-up: x=s, y=h, z=t
     }
-    meshes.push({ name: obj.name, verts, index: [...(obj.geometry.index?.array ?? verts.keys())] });
+    const map = obj.geometry.getAttribute("uv"), uv = verts.map((_, i) => map ? map.getX(i) : 0);
+    meshes.push({ name: obj.name, verts, uv, index: [...(obj.geometry.index?.array ?? verts.keys())] });
   });
   return meshes;
 }
@@ -182,6 +186,21 @@ describe("Paris Bir-Hakeim station architecture", () => {
       for (const [s] of gables) assert.ok(Math.abs(s) > f.halfLenM - 0.01, `mapped rail drawn inside the hall at s=${s.toFixed(1)}`);
       const ends = new Set(gables.map(([s, t]) => `${Math.sign(s)}:${t.toFixed(2)}`));
       assert.deepEqual([...ends].sort(), ["-1:-1.60", "-1:1.60", "1:-1.60", "1:1.60"]);
+
+      // No parapet of the viaduct stands in the way of a train where the rails leave the hall.
+      const deck = new BackdropSink(1 << 20, "paris"), box = 160 / CITY_UNIT;
+      const near = map.rails.flatMap((r, i) => r.kind === "metro" && r.points.some(([x, z]) => Math.hypot(x - f.cx, z - f.cz) < box) ? [i] : []);
+      drawRailViaducts(deck, map, near, [], new DetailIndex(map));
+      let seen = 0;
+      for (let i = 0; i < deck.floats; i += 6) {
+        const x = deck.data[i]!, z = deck.data[i + 2]!, [s, t] = worldToBirHakeimLocal(f, x, z);
+        if (Math.abs(s) > f.halfLenM + 60 || Math.abs(t) > 12) continue;
+        seen++;
+        if (deck.data[i + 1]! < f.trackY) continue;
+        const away = Math.min(...rails.flatMap(({ line }) => line.points.slice(1).map((b, k) => projectOnSegment([x, z], line.points[k]!, b).distance))) * CITY_UNIT;
+        assert.ok(away > PARIS_LINE6_WIDTH_M / 2, `a wall stands ${away.toFixed(2)} m from a rail axis at s=${s.toFixed(1)}, t=${t.toFixed(1)}`);
+      }
+      assert.ok(seen > 40, "the viaduct outside the hall was drawn");
     } finally {
       pinLook(null);
     }
@@ -245,6 +264,18 @@ describe("Paris Bir-Hakeim station architecture", () => {
     for (const side of [1, -1]) {
       assert.equal(covers(side * 1.03, side * 6.83), true, "platform floor is solid beside the stairs");
       for (const s of [4.1, 7.2, 10.9]) assert.equal(covers(side * s, side * 6.83), false, `floor covers the stairs at s=${side * s}`);
+    }
+
+    // Every poster faces the tracks and reads from left to right (u grows to the reader's right).
+    const posters = meshes.filter((m) => m.name.startsWith("BH_Poster_"));
+    assert.equal(posters.length, 4, "four different posters hang in the hall");
+    for (const { name, verts, index, uv } of posters) for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => index[i + k]!) as [number, number, number], side = Math.sign(verts[a]![2]);
+      const [ax, ay] = verts[a]!, facing = (verts[b]![0] - ax) * (verts[c]![1] - ay) - (verts[b]![1] - ay) * (verts[c]![0] - ax);
+      assert.ok(facing * side < 0, `${name} turns its back to the platform`);
+      const wide = [[a, b], [b, c], [c, a]].find(([p, q]) => Math.abs(verts[p!]![0] - verts[q!]![0]) > 1)!;
+      const run = verts[wide[1]!]![0] - verts[wide[0]!]![0], grows = uv[wide[1]!]! - uv[wide[0]!]!;
+      assert.ok(run * grows * side < 0, `${name} is mirrored`);
     }
 
     // Read from the platform, "Bir-Hakeim" starts with its tall B on the left and ends with its low m.

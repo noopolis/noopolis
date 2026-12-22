@@ -63,13 +63,18 @@ function pt(f: BirHakeimFrame, sM: number, tM: number, hM: number): Point3 {
   return [f.cx + f.ux * su + f.vx * tu, f.platY + metres(hM), f.cz + f.uz * su + f.vz * tu];
 }
 
+interface BentRail {
+  readonly line: { points: Point2[]; at: number[] };
+  readonly segments: number[];
+  readonly inner: (x: number, z: number, nx: number, nz: number) => boolean;
+}
 interface RailLine { readonly points: readonly Point2[]; readonly at: readonly number[] }
 
 /**
  * A mapped Line 6 rail bent to meet the rails of the hall at both gables (Detailed look only), with the segments of
- * `segments` that lie outside the hall. Undefined for every other rail, which draws as mapped.
+ * `segments` that lie outside the hall and the side the other rail runs on (`inner`, across a segment). Undefined for every other rail, which draws as mapped.
  */
-export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readonly number[]): { line: { points: Point2[]; at: number[] }; segments: number[] } | undefined {
+export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readonly number[]): BentRail | undefined {
   if (map.city !== "paris" || renderLook() !== "detailed") return undefined;
   const f = resolveBirHakeimTrackFrame(map);
   if (!f) return undefined;
@@ -101,7 +106,10 @@ export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readon
       from = u;
     }
   }
-  return { line: { points, at }, segments: outside };
+  const across = axis;
+  const inner = (x: number, z: number, nx: number, nz: number): boolean =>
+    Math.abs(worldToBirHakeimLocal(f, x, z)[0]) <= reach + 10 && (nx * f.vx + nz * f.vz) * across < 0;
+  return { line: { points, at }, segments: outside, inner };
 }
 
 // The soffit stays between the two stairwells, which reach below it.

@@ -305,6 +305,7 @@ export function drawRailViaducts(
 
       const steelViaduct = rail.kind === "metro";
       for (const side of [1, -1] as const) {
+        if (hall?.inner(mx, mz, nx * side, nz * side)) continue;
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
         if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
         if (hasBridgeClearance && !checkedBridge) {

@@ -89,12 +89,12 @@ def build_walls_posters_and_furniture(col: bpy.types.Collection, mats: dict[str,
                 continue
             pw, ph, py0, ft = 3.70, 2.02, 0.66, in_t - side * 0.03
             add_box(bm_frame, sc - pw / 2 - 0.07, sc + pw / 2 + 0.07, min(in_t, ft), max(in_t, ft), py0 - 0.07, py0 + ph + 0.07)
-            p_bm = poster_bms[(b + (0 if side > 0 else 2)) % 4]
+            p_bm = poster_bms[(b // 2 + (0 if side > 0 else 2)) % 4]
             uv_l = p_bm.loops.layers.uv.verify()
             pf = ft - side * 0.012
             v0, v1 = p_bm.verts.new(to_b(sc - pw / 2, pf, py0)), p_bm.verts.new(to_b(sc + pw / 2, pf, py0))
             v2, v3 = p_bm.verts.new(to_b(sc + pw / 2, pf, py0 + ph)), p_bm.verts.new(to_b(sc - pw / 2, pf, py0 + ph))
-            face = p_bm.faces.new((v0, v1, v2, v3) if side > 0 else (v1, v0, v3, v2))
+            face = p_bm.faces.new((v1, v0, v3, v2) if side > 0 else (v0, v1, v2, v3))
             for lp, uv in zip(face.loops, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
                 lp[uv_l].uv = uv
             lt = in_t - side * 0.24
