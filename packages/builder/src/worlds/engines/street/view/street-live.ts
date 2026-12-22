@@ -393,8 +393,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           (open && overlay ? poses.filter(p => !atSeat(p) && insideOf(p).id === overlay.id && insideOf(p).floor === overlay.inside?.index).length : 0) }, []);
     },
     dispose() {
-      sirens?.(0, []); preparer.dispose(); guests.dispose();
-      walkGait.reset(); sentimentTracker.reset();
+      sirens?.(0, []); preparer.dispose(); guests.dispose(); walkGait.reset(); sentimentTracker.reset();
       cachedSentimentFrame = null; cachedSentiments = undefined; layer.dispose();
     },
   };

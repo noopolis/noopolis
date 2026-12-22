@@ -68,22 +68,18 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
             b.box("steel_rail", to_blender(ts + r_off, 0.0, track_z + 0.24), (0.075, half_len * 1.96, 0.13))
         b.box("steel_dark", to_blender(ts, 0.0, ceil_z - 0.55), (0.12, half_len * 1.92, 0.14))
 
-    # 2. Four island platforms (warm cream outer stone, dark safety coping, yellow-white ribbed tactile, dark charcoal center)
+    # 2. Four island platforms: ONE plain light warm-beige stone across the whole platform + crisp white tactile guide strips!
     plat_half = 4.4
     posters = ["poster_1", "poster_2", "poster_3"]
     for p_idx, ps in enumerate(plat_centres):
         strips = [
-            (-plat_half, -plat_half + 0.32, "safety_dark"),
-            (-plat_half + 0.32, -plat_half + 0.85, "granite_cream"),
-            (-plat_half + 0.85, -plat_half + 1.22, "tactile_white"),
-            (-plat_half + 1.22, -plat_half + 1.38, "safety_dark"),
-            (-plat_half + 1.38, -2.05, "granite_cream"),
-            (-2.05, 2.05, "granite_dark"),
-            (2.05, plat_half - 1.38, "granite_cream"),
-            (plat_half - 1.38, plat_half - 1.22, "safety_dark"),
-            (plat_half - 1.22, plat_half - 0.85, "tactile_white"),
-            (plat_half - 0.85, plat_half - 0.32, "granite_cream"),
-            (plat_half - 0.32, plat_half, "safety_dark"),
+            (-plat_half, -plat_half + 0.28, "safety_dark"),
+            (-plat_half + 0.28, -plat_half + 0.85, "granite_cream"),
+            (-plat_half + 0.85, -plat_half + 1.24, "tactile_white"),
+            (-plat_half + 1.24, plat_half - 1.24, "granite_cream"),
+            (plat_half - 1.24, plat_half - 0.85, "tactile_white"),
+            (plat_half - 0.85, plat_half - 0.28, "granite_cream"),
+            (plat_half - 0.28, plat_half, "safety_dark"),
         ]
         for sa, sb, mk in strips:
             # CCW winding in to_blender(s, -t) so platform floor normal points UP (+Z) for Cycles GI baking!

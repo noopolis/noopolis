@@ -1,7 +1,8 @@
 """Exterior shell: Buegelbauten exoskeleton office bridges, transparent cable-stayed portals, lattice canopies and tower."""
 import math
+import os
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 from hbf_upper import MeshBucket, to_blender
 
 NS_LEN = 160.0
@@ -54,13 +55,22 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
         b.quad("glass_vault", [_ns_vault_pt(t_from, q0, 0.14), _ns_vault_pt(t_to, q0, 0.14),
                                _ns_vault_pt(t_to, q1, 0.14), _ns_vault_pt(t_from, q1, 0.14)])
 
-    # Dark-teal sky-mirroring cable-stayed spider-glazed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m)
+    # Teal sky-mirroring cable-stayed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m):
+    # Separate outward FrontSide mirror glass (View 3) + inward FrontSide bright cyan clear glass (View 5)!
     for end_sgn in (-1.0, 1.0):
         t_wall = end_sgn * (NS_LEN * 0.5)
-        b.quad("glass_portal", [
-            to_blender(-NS_HALF_W, t_wall, 3.0), to_blender(NS_HALF_W, t_wall, 3.0),
-            to_blender(NS_HALF_W, t_wall, NS_EAVE_Z), to_blender(-NS_HALF_W, t_wall, NS_EAVE_Z),
-        ])
+        t_out = t_wall + end_sgn * 0.04
+        t_in = t_wall - end_sgn * 0.04
+        # Outward-facing quad (normal points +end_sgn*t = -end_sgn*Y in Blender)
+        q_out = ([to_blender(-NS_HALF_W, t_out, 3.0), to_blender(NS_HALF_W, t_out, 3.0),
+                  to_blender(NS_HALF_W, t_out, NS_EAVE_Z), to_blender(-NS_HALF_W, t_out, NS_EAVE_Z)] if end_sgn > 0 else
+                 [to_blender(NS_HALF_W, t_out, 3.0), to_blender(-NS_HALF_W, t_out, 3.0),
+                  to_blender(-NS_HALF_W, t_out, NS_EAVE_Z), to_blender(NS_HALF_W, t_out, NS_EAVE_Z)])
+        q_in = list(reversed(q_out))
+        for idx_q in range(4):
+            q_in[idx_q] = Vector((q_in[idx_q].x, -t_in, q_in[idx_q].z))
+        b.quad("glass_portal", q_out)
+        b.quad("glass_portal_in", q_in)
         for s_cab in range(-18, 19, 2 if not phone else 6):
             b.tube("steel_dark", to_blender(float(s_cab), t_wall, 3.0), to_blender(float(s_cab), t_wall, NS_EAVE_Z), 0.035, 4)
         for z_tr in (3.0, 5.2, 7.4, 9.6, 11.8, 14.0, 16.2, 18.4, NS_EAVE_Z):
@@ -96,26 +106,11 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
                    to_blender(-r, cy, 4.65 + r), to_blender(r, cy, 4.65 + r)])
             b.quad("clock_face", cq, (0.0, 0.0, 1.0, 1.0))
 
-        # Pale Berlin granite plaza apron + dark granite seating blocks + stainless bollards + Berlin taxis at South drop-off!
+        # Pale Berlin granite plaza apron + dark granite seating blocks + stainless bollards
         t_plaza = end_sgn * (NS_LEN * 0.5 + CANOPY_OUT + 12.0)
         b.box("plaza_granite", to_blender(0.0, t_plaza, 0.06), (NS_HALF_W * 2.8, 36.0, 0.12))
         for bs in (-16.0, -7.0, 7.0, 16.0):
             b.box("granite_dark", to_blender(bs, t_wall + end_sgn * 13.5, 0.32), (3.8, 0.9, 0.52), bevel=0.03)
-        if end_sgn > 0 and not phone:
-            # Iconic ivory Berlin taxis & dark sedans queued in front of Washingtonplatz entrance (matches outside-02!)
-            for tx_s, tx_t, yaw_c, is_taxi in [
-                (-11.0, 99.5, 0.08, True), (-4.2, 98.8, -0.04, True),
-                (5.2, 100.2, 0.12, False), (13.4, 99.0, -0.06, True),
-            ]:
-                body_m = "taxi_ivory" if is_taxi else "car_dark"
-                b.box(body_m, to_blender(tx_s, tx_t, 0.68), (4.45, 1.82, 0.78), yaw=yaw_c, bevel=0.08)
-                b.box(body_m, to_blender(tx_s - 0.15, tx_t, 1.24), (2.35, 1.56, 0.54), yaw=yaw_c, bevel=0.08)
-                b.box("rubber_black", to_blender(tx_s - 0.15, tx_t, 1.22), (2.40, 1.59, 0.36), yaw=yaw_c)
-                if is_taxi:
-                    b.box("taxi_sign", to_blender(tx_s - 0.15, tx_t, 1.58), (0.52, 0.18, 0.16), yaw=yaw_c, bevel=0.02)
-                for wx in (-1.35, 1.35):
-                    for wy in (-0.84, 0.84):
-                        b.cylinder("rubber_black", to_blender(tx_s + wx, tx_t + wy, 0.34), 0.34, 0.34, 0.24, 10)
         if not phone:
             for bx in range(-18, 19, 4):
                 b.cylinder("stainless", to_blender(float(bx), t_wall + end_sgn * 6.5, 0.45), 0.06, 0.06, 0.90, 8)
@@ -190,7 +185,8 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
 
 
 def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool) -> list[bpy.types.Object]:
-    """Real 3D white extruded 'Berlin Hauptbahnhof' letters standing 0.55 m IN FRONT OF the glass portal (visible both outside & mirrored inside!)."""
+    """Single-layer thin white 'Berlin Hauptbahnhof' letters (half-height, left of center, FrontSide exterior)
+    plus a separate mirrored dark backlit copy facing inward ONLY for View 5 (zero double ghosting!)."""
     font_candidates = [
         "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
@@ -205,38 +201,139 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
 
     created: list[bpy.types.Object] = []
     for end_sgn, tag in ((1.0, "South"), (-1.0, "North")):
-        curve = bpy.data.curves.new(f"PortalText_{tag}", type="FONT")
-        curve.body = "Berlin  Hauptbahnhof"
-        curve.size = 2.75
-        curve.space_character = 1.05
-        curve.align_x = "CENTER"
-        curve.align_y = "CENTER"
-        curve.extrude = 0.30
-        curve.bevel_depth = 0.025 if not phone else 0.0
-        curve.resolution_u = 3 if phone else 6
-        if font_data is not None:
-            curve.font = font_data
-        obj = bpy.data.objects.new(f"Exterior_portal_letters_{tag}", curve)
-        col.objects.link(obj)
-        t_pos = end_sgn * (NS_LEN * 0.5 + 0.56)
-        obj.location = to_blender(0.0, t_pos, 9.2)
-        # Rotate upright: South portal faces -Y in Blender (rot_x=+90 deg); North faces +Y (rot_x=+90, rot_z=180)
-        obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0 if end_sgn > 0 else math.pi)
-        bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
-        bpy.context.view_layer.objects.active = obj
-        bpy.ops.object.convert(target="MESH")
-        obj = bpy.context.view_layer.objects.active
-        obj.data.materials.clear()
-        obj.data.materials.append(mats["portal_letters"])
-        created.append(obj)
+        for inner in (False, True):
+            curve = bpy.data.curves.new(f"PortalText_{tag}_{'In' if inner else 'Out'}", type="FONT")
+            curve.body = "Berlin  Hauptbahnhof"
+            curve.size = 1.42
+            curve.space_character = 1.03
+            curve.align_x = "CENTER"
+            curve.align_y = "CENTER"
+            curve.extrude = 0.0
+            curve.bevel_depth = 0.0
+            curve.resolution_u = 3 if phone else 5
+            if font_data is not None:
+                curve.font = font_data
+            obj = bpy.data.objects.new(f"Exterior_portal_letters_{'in_' if inner else ''}{tag}", curve)
+            col.objects.link(obj)
+            # Left of center on the South glass portal matching outside-02_00m10s5.jpg!
+            s_pos = -2.2 if end_sgn > 0 else 2.2
+            t_pos = end_sgn * (NS_LEN * 0.5 + (0.18 if inner else 0.42))
+            obj.location = to_blender(s_pos, t_pos, 9.2)
+            # Outward copy faces South (-Y in Blender); inward mirrored copy faces North (+Y in Blender, mirrored X!)
+            if inner:
+                obj.rotation_euler = (math.pi * 0.5, 0.0, math.pi if end_sgn > 0 else 0.0)
+                obj.scale = (-1.0, 1.0, 1.0)
+            else:
+                obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0 if end_sgn > 0 else math.pi)
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.convert(target="MESH")
+            obj = bpy.context.view_layer.objects.active
+            if inner:
+                bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_all(action="SELECT")
+                bpy.ops.mesh.flip_normals()
+                bpy.ops.object.mode_set(mode="OBJECT")
+            obj.data.materials.clear()
+            obj.data.materials.append(mats["portal_letters_in" if inner else "portal_letters"])
+            created.append(obj)
     return created
 
 
-def build_exterior(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False) -> list[bpy.types.Object]:
+def _import_plaza_taxis(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], cars_dir: str | None, phone: bool) -> list[bpy.types.Object]:
+    """Imports real finished library sedan GLBs at Washingtonplatz drop-off in Berlin taxi ivory (zero box cars!)."""
+    if phone or not cars_dir:
+        return []
+    white_glb = os.path.join(cars_dir, "sedan-white", "sedan-white-far.glb")
+    if not os.path.isfile(white_glb):
+        return []
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=white_glb)
+    imported = [o for o in bpy.data.objects if o not in before]
+    empties = [o.name for o in imported if o.type != "MESH"]
+    meshes = [o for o in imported if o.type == "MESH" and "ContactShadow" not in o.name]
+    for o in [o for o in imported if o.type == "MESH" and "ContactShadow" in o.name]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    if not meshes:
+        return []
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    tmpl = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for ename in empties:
+        eo = bpy.data.objects.get(ename)
+        if eo is not None:
+            bpy.data.objects.remove(eo, do_unlink=True)
+    bb = [Vector(c) for c in tmpl.bound_box]
+    min_z = min(v.z for v in bb)
+    len_x = max(v.x for v in bb) - min(v.x for v in bb)
+    len_y = max(v.y for v in bb) - min(v.y for v in bb)
+    raw_len = max(len_x, len_y, 0.1)
+    scale = 4.65 / raw_len
+    base_yaw = 0.0 if len_x >= len_y else math.pi * 0.5
+
+    # Paint bright body materials to Berlin Taxi Ivory (#e4cf9c) while keeping dark tires/glass/chrome intact!
+    ivory_mats: list[bpy.types.Material] = []
+    for mat in tmpl.data.materials:
+        m_copy = mat.copy() if mat else mats["taxi_ivory"]
+        if m_copy.use_nodes:
+            bsdf = next((n for n in m_copy.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf:
+                bc = bsdf.inputs["Base Color"].default_value
+                if (bc[0] + bc[1] + bc[2]) > 1.05 and not bsdf.inputs["Base Color"].is_linked:
+                    bsdf.inputs["Base Color"].default_value = (0.76, 0.67, 0.44, 1.0)
+                    bsdf.inputs["Roughness"].default_value = 0.22
+        ivory_mats.append(m_copy)
+
+    created: list[bpy.types.Object] = []
+    # Three ivory Berlin taxis + one dark sedan queued along Washingtonplatz drop-off (matches outside-02!)
+    placements = [
+        (-10.8, 99.6, 0.06, True),
+        (-3.8, 99.0, -0.04, True),
+        (5.4, 100.0, 0.10, False),
+        (13.2, 99.2, -0.05, True),
+    ]
+    tb = MeshBucket(col, mats)
+    for idx, (tx_s, tx_t, yaw_off, is_taxi) in enumerate(placements):
+        dup = tmpl.copy()
+        dup.data = tmpl.data.copy()
+        dup.name = f"Exterior_plaza_car_{idx}"
+        dup.parent = None
+        dup.scale = (scale, scale, scale)
+        dup.location = to_blender(tx_s, tx_t, 0.12 - min_z * scale)
+        dup.rotation_euler = Euler((0.0, 0.0, base_yaw + yaw_off), "XYZ")
+        if is_taxi:
+            dup.data.materials.clear()
+            for im in ivory_mats:
+                dup.data.materials.append(im)
+            tb.box("taxi_sign", to_blender(tx_s, tx_t, 1.62), (0.50, 0.18, 0.15), yaw=yaw_off, bevel=0.02)
+        else:
+            dup.data.materials.clear()
+            for mat in tmpl.data.materials:
+                dm = mat.copy() if mat else mats["car_dark"]
+                if dm.use_nodes:
+                    bsdf = next((n for n in dm.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                    if bsdf and (bsdf.inputs["Base Color"].default_value[0] + bsdf.inputs["Base Color"].default_value[1] + bsdf.inputs["Base Color"].default_value[2]) > 1.05:
+                        bsdf.inputs["Base Color"].default_value = (0.06, 0.07, 0.09, 1.0)
+                dup.data.materials.append(dm)
+        col.objects.link(dup)
+        created.append(dup)
+    bpy.data.objects.remove(tmpl, do_unlink=True)
+    created.extend(tb.finalize("ExteriorTaxiSigns", uv_tile_m=1.0))
+    return created
+
+
+def build_exterior(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False, cars_dir: str | None = None) -> list[bpy.types.Object]:
     b = MeshBucket(col, mats)
     _build_ns_vault_and_portals(b, phone)
     _build_buegelbauten_and_tower(b, phone)
     objs = b.finalize("Exterior", uv_tile_m=2.4)
     objs.extend(_build_3d_portal_letters(col, mats, phone))
+    objs.extend(_import_plaza_taxis(col, mats, cars_dir, phone))
     return objs

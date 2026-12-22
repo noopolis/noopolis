@@ -19,10 +19,10 @@ const wellCavityCache = new WeakMap<HbfFrame, Float32Array>();
 function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
   const cached = wellCavityCache.get(frame);
   if (cached) return cached;
-  // Two wide escalator well openings in local metres: left [-16.5..-3.4] & right [3.4..16.5], t in [-14.0..2.2]
+  // Two wide escalator well openings in local metres: left [-16.5..-3.4] & right [3.4..16.5], t in [-14.0..2.30]
   const rects: readonly (readonly [number, number, number, number])[] = [
-    [-16.5, -3.4, -14.0, 2.2],
-    [3.4, 16.5, -14.0, 2.2],
+    [-16.5, -3.4, -14.0, 2.30],
+    [3.4, 16.5, -14.0, 2.30],
   ];
   const out = new Float32Array(rects.length * 6 * 6);
   const pt = (sM: number, tM: number): readonly [number, number] => [
@@ -31,7 +31,7 @@ function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
   ];
   let i = 0;
   const push = (x: number, z: number) => {
-    out[i++] = x; out[i++] = 0.02; out[i++] = z;
+    out[i++] = x; out[i++] = GROUND_Y + 0.01; out[i++] = z;
     out[i++] = 0; out[i++] = 0; out[i++] = 0;
   };
   for (const [s0, s1, t0, t1] of rects) {

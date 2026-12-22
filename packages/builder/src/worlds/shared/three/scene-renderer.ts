@@ -75,14 +75,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
-  // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
-  const landmarks = new LandmarkGlbLayer({
-    load: loadLandmarkFile,
-    prepare: (object, lights) => renderer.compileAsync(object, camera, lights),
-    renderer,
-    sunUniforms: sun.uniforms,
-  });
+  const landmarks = new LandmarkGlbLayer({ load: loadLandmarkFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -101,10 +95,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
-    object.geometry = geometry;
-    object.material = material;
-    object.matrixWorldAutoUpdate = false;
-    object.matrixWorld.copy(place);
+    object.geometry = geometry; object.material = material; object.matrixWorldAutoUpdate = false; object.matrixWorld.copy(place);
     target.push(object);
   }
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
@@ -137,8 +128,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   function dropTile(tile: MapTile): void {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
-    groundBatches.drop(tile);
-    tiles.delete(tile);
+    groundBatches.drop(tile); tiles.delete(tile);
   }
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
   // maps use depth testing so hills properly occlude valleys and streets behind them. Sunken water takes its pixels
@@ -269,9 +259,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
-      for (const lm of frame.landmarkModels ?? []) {
+      for (const lm of frame.landmarkModels ?? [])
         if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
-      }
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);
@@ -325,8 +314,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      landmarks.emit(list, frame.landmarkModels, frame.lighting);
-      people.emit(list, frame.lighting);
+      const eye = frame.view.perspective?.eye;
+      const inHall = !!eye && (frame.landmarkModels ?? []).some(
+        (lm) => Math.hypot((eye[0] ?? 0) - lm.at[0], (eye[2] ?? 0) - lm.at[2]) < 26 && (eye[1] ?? 0) < lm.at[1] + 2.8,
+      );
+      people.emit(list, frame.lighting, inHall ? 0.42 : 1);
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, people.drawn() > 0);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
@@ -351,14 +344,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       renderList(renderer, camera, scene, list);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse);
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
-      models.end();
-      bodies.end();
+      models.end(); bodies.end();
     },
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm(hints) {
-      programs.clear(); pendingUse.length = 0;
-      shadowPrepared = false;
+      programs.clear(); pendingUse.length = 0; shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
@@ -369,22 +360,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         materials.facade(), materials.facade(false, false, true), sections.materials(materials.model(false, "solid"), 0)[1]!,
         trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
       ];
-      for (const material of warmed) {
-        const probe = fresh(new Mesh(empty, material));
-        programs.add(probe); pendingUse.push(probe);
-      }
-      const dotProbe = dots.warmMesh();
-      programs.add(dotProbe); pendingUse.push(dotProbe);
+      for (const material of warmed) { const probe = fresh(new Mesh(empty, material)); programs.add(probe); pendingUse.push(probe); }
+      const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);
       const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
-      // One warmed program per step through an empty scissor box so uniforms read without stalling, then the shadow FBO.
       const next = pendingUse.shift();
-      if (next) {
-        prime(next);
-        return false;
-      }
+      if (next) { prime(next); return false; }
       if (!shadowPrepared) { shadowPrepared = true; sun.prepare(); }
       return true;
     },
@@ -392,11 +375,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const geometry = terrain ? models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats) : whole(vertices);
       prime(fresh(new Mesh(geometry, terrain ? materials.groundTerrain(renderLook() === "detailed") : materials.model(false, "solid"))));
     },
-    uploadFloor(vertices) {
-      return floors.prepare(vertices, part => models.retain(part), part => this.upload(part));
-    },
+    uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
@@ -406,8 +386,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      programs.clear(); pendingUse.length = 0;
-      surface.dispose(scene);
+      programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };
 }

@@ -265,11 +265,11 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     m: dict[str, bpy.types.Material] = {}
 
-    # 1. Dark grey polished granite in main hall + light grey-beige stone platforms (matching video!)
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.17, 0.18, 0.195), sz, 2, 0.095, 7, soft_joint=True), 0.08, 0.095, 0.02)
-    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.64, 0.63, 0.60), sz, 4, 0.28, 11), 0.0, 0.28, 0.30)
-    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.52, 0.51, 0.49), sz, 4, 0.24, 17), 0.04, 0.24, 0.28)
-    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.68, 0.67, 0.63), sz, 4, 0.26, 23), 0.0, 0.26, 0.26)
+    # 1. Dark grey polished granite in main hall + plain light warm-beige platform stone (ZERO patchwork!)
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.14, 0.15, 0.17), sz, 2, 0.16, 7, soft_joint=True), 0.06, 0.16, 0.02)
+    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.65, 0.62), sz, 4, 0.28, 11, soft_joint=True), 0.0, 0.28, 0.20)
+    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.56, 0.55, 0.52), sz, 4, 0.26, 17, soft_joint=True), 0.02, 0.26, 0.20)
+    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.74, 0.72, 0.66), sz, 2, 0.28, 23, soft_joint=True), 0.0, 0.28, 0.14)
     m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.68, 0.68, 0.67), sz, 4, 0.42, 31), 0.0, 0.42, 0.34)
 
     # 2. Crisp white ribbed tactile platform guide strip & dark granite coping edge
@@ -304,13 +304,15 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["taxi_sign"] = make_flat_material("HbfTaxiSign", (0.96, 0.80, 0.14), 0.24, 0.0, emission=0.65)
     m["car_dark"] = make_flat_material("HbfCarDark", (0.14, 0.16, 0.19), 0.20, 0.35)
 
-    # 5. NEUTRAL LIGHT GREY-GREEN ARCHITECTURAL GLASS (dielectric metallic=0, see-through + grazing sky/city mirror!)
-    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.48, 0.56, 0.53), 0.03, 0.0, alpha=0.34)
-    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.36, 0.44, 0.42), 0.03, 0.0, alpha=0.58)
-    m["glass_vault"] = make_flat_material("HbfGlassVault", (0.58, 0.65, 0.62), 0.04, 0.0, alpha=0.22)
+    # 5. Teal mirroring exterior portal/curtain glass (~60% sky/city reflection) + bright cyan interior portal glass + neutral vault glass
+    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.14, 0.42, 0.52), 0.02, 0.0, alpha=0.64)
+    m["glass_portal_in"] = make_flat_material("HbfGlassPortalIn", (0.48, 0.88, 0.96), 0.03, 0.0, alpha=0.22)
+    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.14, 0.40, 0.50), 0.025, 0.0, alpha=0.78)
+    m["glass_vault"] = make_flat_material("HbfGlassVault", (0.46, 0.62, 0.64), 0.04, 0.0, alpha=0.24)
     m["glass_clear"] = make_flat_material("HbfGlassClear", (0.78, 0.84, 0.82), 0.03, 0.0, alpha=0.16)
-    # Real 3D extruded white architectural letters standing cleanly IN FRONT OF the glass portal (crisp both outside & mirrored inside!)
-    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.22, 0.04, emission=0.72)
+    # Single-layer thin white exterior letters (South FrontSide) + dark mirrored inner copy (North FrontSide only!)
+    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.20, 0.02, emission=0.95)
+    m["portal_letters_in"] = make_flat_material("HbfPortalLettersIn", (0.14, 0.22, 0.26), 0.42, 0.15, emission=0.0)
 
     # 6. Luminous cobalt DB blue, lighting, warm shop glow, ticket machines & wood benches
     m["db_blue"] = make_flat_material("HbfDbBlue", (0.045, 0.036, 0.42), 0.24, 0.10, emission=0.32)

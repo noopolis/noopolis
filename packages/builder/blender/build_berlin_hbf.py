@@ -213,7 +213,7 @@ def _render_cycles_proofs(
         c.hide_render = False
 
 
-def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None) -> None:
+def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None, cars_dir: str | None = None) -> None:
     _reset_scene()
     max_tex = 256 if phone else 512
     mats = create_material_library(tex_dir, max_tex=max_tex)
@@ -225,7 +225,7 @@ def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | Non
     }
     build_upper_stadtbahn(cols["Hbf_UpperStadtbahn"], mats, phone=phone)
     build_main_hall(cols["Hbf_MainHall"], mats, phone=phone)
-    build_exterior(cols["Hbf_Exterior"], mats, phone=phone)
+    build_exterior(cols["Hbf_Exterior"], mats, phone=phone, cars_dir=cars_dir)
     build_tiefbahnhof(cols["Hbf_Tiefbahnhof"], mats, phone=phone)
 
     bake_group_lighting(cols)
@@ -270,6 +270,7 @@ def main() -> None:
     only_near = False
     only_views = None
     cams_path = None
+    cars_dir = None
     for a in argv:
         if a.startswith("--tex="):
             tex_dir = a.split("=", 1)[1]
@@ -281,12 +282,14 @@ def main() -> None:
             only_views = set(a.split("=", 1)[1].split(","))
         elif a.startswith("--cams="):
             cams_path = a.split("=", 1)[1]
+        elif a.startswith("--cars-dir="):
+            cars_dir = a.split("=", 1)[1]
         elif a == "--only-near":
             only_near = True
 
-    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path)
+    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path, cars_dir=cars_dir)
     if not only_near:
-        build_variant(True, tex_dir, os.path.join(out_dir, "berlin-hbf-phone.glb"), render_dir=None)
+        build_variant(True, tex_dir, os.path.join(out_dir, "berlin-hbf-phone.glb"), render_dir=None, cars_dir=None)
 
 
 if __name__ == "__main__":

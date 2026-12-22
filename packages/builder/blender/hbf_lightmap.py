@@ -357,8 +357,8 @@ def bake_site_envmaps(
     cb.finalize("EnvCtx", uv_tile_m=4.0)
 
     cols["Hbf_Tiefbahnhof"].hide_render = True
-    _set_world_sky(0.65)
-    # 1. Site exterior panorama standing at Washingtonplatz (captures Berlin sky, opposite buildings, trees & Hbf facade!)
+    _set_world_sky(0.95)
+    # 1. Site exterior panorama standing at Washingtonplatz (bright Berlin sky + sunlit opposite buildings for teal glass reflections!)
     cam_o.location = Vector((0.0, -104.0, 11.0))
     cam_o.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     site_path = os.path.join(out_dir, f"HbfEnvSite_{scene.render.resolution_x}.png")
@@ -369,7 +369,8 @@ def bake_site_envmaps(
     site_img.pack()
     _add_carrier_quad(cols["Hbf_Exterior"], "__HbfEnvSite", site_img)
 
-    # 2. Main Hall interior panorama (captures real skylight, dark coffered ceiling, columns, banners & shops!)
+    # 2. Main Hall interior panorama for parallax-corrected polished floor reflection (bright skylight + glowing shops + dark coffers/columns!)
+    scene.view_settings.exposure = 0.05
     lc = bpy.data.collections.new("EnvHallLamps")
     scene.collection.children.link(lc)
     _add_hall_bake_lamps(lc)

@@ -9,15 +9,15 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
-// Verified deterministic `hub-hbf.w.<seed>` IDs resolving 100% to dark neutral winter coats & jackets
-// (black, charcoal, dark navy, dark slate; sat < 40, luma < 120, zero green, zero pastel).
+// Verified deterministic `hub-hbf.w.<seed>` IDs resolving 100% to dark neutral winter coats, dark trousers
+// and dark boots/shoes (black, charcoal, dark navy, dark brown; zero bare legs, zero white shoes, zero pastel/green).
 const WINTER_COMMUTER_SEEDS = [
-  568, 635, 1480, 1551, 1789, 1802, 1990, 2378, 2719, 3034, 3311, 3336, 3512, 4242, 4671, 4710, 5575, 5692,
-  5781, 5844, 6087, 6677, 7208, 7825, 7891, 8011, 8215, 8280, 8308, 8317, 8348, 8669, 8716, 8789, 8946, 9188,
-  10032, 10093, 10282, 10298, 10350, 10499, 10628, 10897, 10941, 11460, 13009, 13055, 13116, 13280, 13355,
-  13840, 14431, 14520, 14621, 14916, 15705, 15812, 16965, 17199, 18334, 18335, 18636, 18838, 19942, 20304,
-  20354, 20645, 20932, 22121, 22255, 22404, 22831, 22987, 23001, 23433, 24188, 26407, 26625, 26710, 26951,
-  27274, 27457, 27554, 27802, 27849, 28494, 28778, 28786, 29397,
+  6677, 8789, 10628, 11460, 13009, 13055, 13280, 13355, 13840, 19942, 20304, 20932, 23433, 26951, 27457, 27554,
+  27802, 28494, 28778, 28786, 29617, 29927, 31417, 34172, 39339, 39720, 41114, 42119, 43455, 43828, 46134, 46341,
+  47541, 47723, 48204, 48380, 48428, 48552, 49341, 49646, 50355, 52517, 55910, 59378, 66237, 67847, 67886, 69623,
+  70543, 73224, 75254, 75547, 76694, 77436, 78863, 80901, 82580, 82797, 82813, 84786, 84949, 86843, 90626, 90688,
+  91320, 91777, 95813, 96001, 96517, 96603, 96837, 96980, 97379, 98561, 100683, 101133, 101407, 103156, 103525,
+  103783, 105045, 106985, 107886, 110800, 115933, 122393, 123445, 129017, 130271, 130406,
 ] as const;
 
 interface HbfSpot {

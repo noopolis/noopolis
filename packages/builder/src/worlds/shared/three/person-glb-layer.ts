@@ -137,7 +137,7 @@ export class PersonLayer {
   }
 
   /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting): void {
+  emit(target: Object3D[], lighting: SceneLighting, exposure = 1): void {
     this.prepare();
     this.shown = this.posed.length;
     const cinematic = cinematicLighting();
@@ -155,7 +155,7 @@ export class PersonLayer {
       target.push(holder);
     }
     if (this.draws.size) {
-      light(this.sky, this.sun, lighting, cinematic);
+      light(this.sky, this.sun, lighting, cinematic, exposure);
       target.push(this.sky, this.sun);
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
@@ -249,7 +249,7 @@ function face(morphs: Morphs, draw: PersonCharacterDraw): void {
 const daylight = new Color(), skyTint = new Color(), lamp = new Color();
 // The sky light from the scene's ambient and daylight gain, kept as bright and warm as a lamp-lit room at night;
 // the sun from its direction and colour.
-function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, cinematic = false): void {
+function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, cinematic = false, exposure = 1): void {
   const [r = 1, g = 1, b = 1] = lighting.gain, ambient = lighting.sun?.ambient ?? [.55, .58, .62];
   daylight.setRGB(r, g, b);
   skyTint.setRGB(ambient[0] ?? .55, ambient[1] ?? .58, ambient[2] ?? .62).multiply(daylight);
@@ -258,10 +258,11 @@ function light(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLight
   if (level < floor) skyTint.lerp(lamp.setRGB(1, .88, .74).multiplyScalar(floor), 1 - level / floor);
   sky.color.copy(skyTint);
   sky.groundColor.copy(skyTint).multiplyScalar(cinematic ? .32 : .45);
-  sky.intensity = cinematic ? 1.05 : 1.6;
+  sky.intensity = (cinematic ? 1.05 : 1.6) * exposure;
   const direction = lighting.sun?.direction, color = lighting.sun?.color ?? [0, 0, 0];
   sun.color.setRGB(color[0] ?? 0, color[1] ?? 0, color[2] ?? 0);
-  sun.intensity = direction && direction[1]! > 0 ? (cinematic ? 1.85 : 1.4) : 0;
+  const sunScale = exposure < 0.99 ? exposure * 0.22 : 1;
+  sun.intensity = direction && direction[1]! > 0 ? (cinematic ? 1.85 : 1.4) * sunScale : 0;
   sun.position.set(direction?.[0] ?? 0, direction?.[1] ?? 1, direction?.[2] ?? 0);
   sun.updateMatrixWorld();
   sun.target.updateMatrixWorld();
