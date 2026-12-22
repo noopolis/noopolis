@@ -3,7 +3,7 @@ import json
 import math
 from pathlib import Path
 from mathutils import Vector
-from hbf_mesh import PLAT_SBAHN_Z, PLAT_Z, curve_frame, to_blender
+from hbf_mesh import curve_frame, to_blender
 
 # Shared with the view, which puts the trains on the same lines: offsets from the station curve at even steps.
 _DATA = json.loads((Path(__file__).parent.parent / "src/worlds/engines/street/layout/berlin-hbf-tracks.json").read_text())
@@ -13,11 +13,9 @@ TRACKS = (16, 15, 14, 13, 12, 11)
 
 # Platform: the track on its north and south side with the distance of its edge from that track, ends, height, round lifts.
 # The edges leave 3 to 15 cm to every door: a wide car swings out more in the curve than a narrow one.
-PLATFORMS = {
-    "sbahn": ((16, 1.60), (15, 1.553), (-81.0, 79.0), PLAT_SBAHN_Z, (-13.05, 6.5)),
-    "main_mid": ((14, 1.58), (13, 1.56), (DECK_WEST, 149.0), PLAT_Z, (-15.0, 14.2)),
-    "main_south": ((12, 1.575), (11, 1.56), (DECK_WEST, 149.0), PLAT_Z, (-10.6, 18.6)),
-}
+_LIFTS = {"sbahn": (-13.05, 6.5), "main_mid": (-15.0, 14.2), "main_south": (-10.6, 18.6)}
+PLATFORMS = {kind: (tuple(p["north"]), tuple(p["south"]), tuple(p["ends"]), p["z"], _LIFTS[kind])
+             for kind, p in _DATA["platforms"].items()}
 
 
 def track_off(track: int, a: float) -> float:

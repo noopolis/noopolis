@@ -33,7 +33,7 @@ import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
-import { sceneryTraffic } from "./street-scenery-trains.ts";
+import { sceneryRails, sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
 import { createStationDepartureBoards } from "../three/station-departure-board.ts";
 import { createCityStationScreens } from "../three/station-screens-cities.ts";
@@ -257,7 +257,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         });
       const ambient = !nativeRail && city.transit?.odometer !== false ? streetServices(router, layer.frame?.trafficDistance, scale) : [];
       // Scenery trains keep their tracks' timetables by the clock alone.
-      const scenery = sceneryTraffic(city.scenery ?? [], layer.frame?.renderTick ?? 0, city.trainSets, scale);
+      const scenery = sceneryTraffic(city.scenery ?? [], layer.frame?.renderTick ?? 0, city.trainSets, scale, sceneryRails(city));
       trains = scenery.cars;
       vehicleTraffic = [...visibleRides, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
       vehiclePoses.clear();

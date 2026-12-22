@@ -2,6 +2,8 @@
 // the ground tiles draw them. They keep spans of their own in each tile, and the view leaves these spans out while the
 // station model, which has its own platforms and tracks, stands there.
 import type { TileSpan } from "../../../shared/three/index.ts";
+import { renderLook, type RenderLook } from "../../../core/index.ts";
+import { hauptbahnhofRailSettle, hbfPlatformCovers, type RailSettle } from "../layout/berlin-hbf-tracks.ts";
 import { findHauptbahnhof, hauptbahnhofFrame, hauptbahnhofInTrackDeck, type HbfFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -24,6 +26,17 @@ function stationFrame(map: CityMap): HbfFrame | null {
     frames.set(map, frame = building ? hauptbahnhofFrame(building) : null);
   }
   return frame;
+}
+
+/** Puts trains on the station model's own tracks where it is drawn: Berlin in the detailed look. */
+export function stationRails(map: CityMap, look: RenderLook = map.city === "berlin" ? renderLook() : "current"): RailSettle | undefined {
+  return look === "detailed" ? hauptbahnhofRailSettle(map) : undefined;
+}
+
+/** The platforms people get on and off at: the station model's own where it stands in for the mapped ones. */
+export function stationPlatforms(map: CityMap): readonly MapCover[] {
+  const mapped = map.cover.filter((c) => c.kind === "platform");
+  return stationRails(map) ? [...mapped.filter((c) => !hbfReplacesPlatform(map, c)), ...hbfPlatformCovers(map)] : mapped;
 }
 
 /** The tile span keys of the platforms and tracks the station model replaces. */

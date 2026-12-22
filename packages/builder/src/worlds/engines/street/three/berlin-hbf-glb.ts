@@ -1,6 +1,6 @@
 // Selects the authored Berlin Hauptbahnhof PBR GLB (near desktop vs lightweight phone tier)
 // when the camera is close to the station, hides upper/lower groups cleanly per cutaway floor,
-// and emits stencil ground cavities for the two deep interior escalator wells down to the tracks.
+// and emits stencil ground cavities for the wells of its halls down to the shopping level and the tracks.
 import { renderLook, type RenderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { qualityProfile, type LandmarkGlbDraw } from "../../../shared/three/index.ts";
@@ -20,10 +20,11 @@ const wellCavityCache = new WeakMap<HbfFrame, Float32Array>();
 function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
   const cached = wellCavityCache.get(frame);
   if (cached) return cached;
-  // Two wide escalator well openings in local metres: left [-16.5..-3.4] & right [3.4..16.5], t in [-14.0..2.30]
+  // Two escalator wells down to the shopping level in local metres, and the open north hall down to the tracks
   const rects: readonly (readonly [number, number, number, number])[] = [
     [-16.5, -3.4, -14.0, 2.30],
     [3.4, 16.5, -14.0, 2.30],
+    [-15.8, 16.4, -67.4, -14.0],
   ];
   const out = new Float32Array(rects.length * 6 * 6);
   const pt = (sM: number, tM: number): readonly [number, number] => [
