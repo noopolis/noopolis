@@ -19,7 +19,7 @@ import { WaterSeen } from "./water-seen.ts";
 const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
-const REFLECT_FAR = 250; // 600 m, for a skyline the eye sees over wide water
+const REFLECT_FAR = 110; // 264 m, for a skyline the eye sees over wide water
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
 const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;

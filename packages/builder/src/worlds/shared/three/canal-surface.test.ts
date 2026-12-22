@@ -359,7 +359,7 @@ test("water that no pixel shows costs no mirror, and its reflection fades in whe
 
 test("wide water mirrors the far tiles the eye sees, and a high view keeps to 150 m", () => {
   const canal = new CanalSurface();
-  const far = { x: 160, y: 5, z: 0, dx: 10, dy: 5, dz: 10 }, eye = (hidden: boolean): Occlusion => ({ hidden: () => hidden }) as unknown as Occlusion;
+  const far = { x: 100, y: 5, z: 0, dx: 10, dy: 5, dz: 10 }, eye = (hidden: boolean): Occlusion => ({ hidden: () => hidden }) as unknown as Occlusion;
   const at = (y: number): void => {
     canal.begin({ view: eyeCamera([0, y, 0], 0, 0, 50, 1440, 900), backdrop: { tiles: [], streetSurface: { waterY: -.53, waterLayer: 0, planarWater: true } } } as unknown as SceneFrame, "detailed");
   };
