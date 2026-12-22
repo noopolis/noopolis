@@ -6,7 +6,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
 import { medianOf } from "./city-facades-analyze.ts";
-import { fillEnds, stampGlass } from "./city-facades-glass.ts";
+import { fillEnds, type GlassWindows, stampGlass } from "./city-facades-glass.ts";
 import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
@@ -19,11 +19,24 @@ export interface PilotMetaEntry {
   readonly maxHM: number;
   readonly pxW: number;
   readonly pxH: number;
+  /** The windows the restoration found, as shares of the picture: x0, y0, x1, y1. Their panes are white in `<id>.glass.png`. */
+  readonly lights?: readonly (readonly [number, number, number, number])[];
 }
 
 export interface LoadedPilotFacade {
   readonly cam: string;
   readonly fac: RectifiedFacade;
+}
+
+function knownGlass(meta: PilotMetaEntry, dir: string, w: number, h: number): GlassWindows | undefined {
+  const file = path.join(dir, `${meta.id}.glass.png`);
+  if (!meta.lights || !existsSync(file)) return undefined;
+  const png = PNG.sync.read(readFileSync(file)), glass = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const x = Math.floor(((i % w) + 0.5) * png.width / w), y = Math.floor((Math.floor(i / w) + 0.5) * png.height / h);
+    glass[i] = png.data[(y * png.width + x) * 4]! > 127 ? 1 : 0;
+  }
+  return { glass, boxes: meta.lights.map(([x0, y0, x1, y1]) => [Math.round(x0 * w), Math.min(w, Math.round(x1 * w)) - 1, Math.round(y0 * h), Math.min(h, Math.round(y1 * h)) - 1]) };
 }
 
 /** Detects clean window & door openings directly on an occluder-free 64 px/m restored elevation via connected components. */
@@ -221,7 +234,7 @@ export function loadRestoredPilotFacade(
   // Only the glass itself lights up in the evening: never a wall, a frame, a shutter or a painted panel.
   // The picture may be up to 1.5% off the wall's width: windows go to the wall's own metres, else their glass misses the cut.
   const pxPerM = h / maxHM, across = target.widthM * pxPerM / w, cm = (n: number): number => Math.round(n * across * 100) / 100;
-  const lights = stampGlass({ rgba, w, h, pxPerM }, wins).map(([x0, x1, y0, y1, flags]): [number, number, number, number, number] => [cm(x0), cm(x1), y0, y1, flags]);
+  const lights = stampGlass({ rgba, w, h, pxPerM }, wins, knownGlass(meta, pilotDir, w, h)).map(([x0, x1, y0, y1, flags]): [number, number, number, number, number] => [cm(x0), cm(x1), y0, y1, flags]);
 
   fillEnds({ rgba, w, h, pxPerM });
 

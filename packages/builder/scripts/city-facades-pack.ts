@@ -3,7 +3,7 @@
 // Usage: node --conditions=noopolis-source scripts/city-facades-pack.ts <plan.json> <frontsDir> [outDir]
 // <plan.json>: [{ id, b, widthM, maxHM, pxW, pxH }]; <frontsDir>: <id>.webp with a clear sky and <id>.json with "pass".
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CITY_UNIT } from "@noopolis/model";
@@ -197,8 +197,10 @@ function main(): void {
     const target = targetOf(m);
     if (!target) { left.push(`${m.id}: no wall to a street or canal`); continue; }
     execFileSync("dwebp", ["-quiet", path.join(fronts, `${m.id}.webp`), "-o", path.join(tmp, `${m.id}.png`)]);
-    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, m]]));
-    unlinkSync(path.join(tmp, `${m.id}.png`));
+    const mask = path.join(fronts, `${m.id}.glass.webp`), { lights } = JSON.parse(readFileSync(path.join(fronts, `${m.id}.json`), "utf8")) as Pick<PilotMetaEntry, "lights">;
+    if (existsSync(mask)) execFileSync("dwebp", ["-quiet", mask, "-o", path.join(tmp, `${m.id}.glass.png`)]);
+    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, { ...m, lights }]]));
+    for (const f of [`${m.id}.png`, `${m.id}.glass.png`]) rmSync(path.join(tmp, f), { force: true });
     if (!loaded) { left.push(`${m.id}: refused by the picture check`); continue; }
     placed.push({ ...target, fac: loaded.fac });
   }
