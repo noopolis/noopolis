@@ -4,6 +4,7 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
 import { isFriedrichstrasse, stationFrame } from "../three/berlin-friedrichstrasse.ts";
+import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS } from "../three/berlin-platform-furniture.ts";
 import { stationPlatformWaiters } from "./street-platform-waiters.ts";
 
 const services: Readonly<Record<string, ServiceCircuit>> = {
@@ -71,5 +72,40 @@ describe("Living station platform waiting crowd", () => {
     // Exact replay determinism.
     const replay = stationPlatformWaiters("berlin", map, { "hub-friedrichstrasse": 400 }, services, nearTrain, [], 618, 15, 1);
     assert.deepEqual(replay, nearWaiters);
+  });
+
+  it("keeps every waiting spot clear of all benches, bins, vitrines, boards, sign poles and stair rails", () => {
+    const obstacles = berlinPlatformObstacles(cover);
+    const stairObstacles = obstacles.filter((o) => o.kind === "stair");
+    // Every bench itself must stay strictly clear of all stair openings and balustrade rails.
+    for (const [bu, bv] of PLATFORM_BENCH_SPOTS) {
+      for (const stair of stairObstacles) {
+        const overlaps = bu + 1.15 >= stair.uMin - 0.5 && bu - 1.15 <= stair.uMax + 0.5
+          && bv + 0.45 >= stair.vMin - 0.5 && bv - 0.45 <= stair.vMax + 0.5;
+        assert.ok(!overlaps, `bench at (${bu}, ${bv}) overlaps stair rail [${stair.uMin.toFixed(1)}..${stair.uMax.toFixed(1)}, ${stair.vMin.toFixed(1)}..${stair.vMax.toFixed(1)}]`);
+      }
+    }
+
+    const scenarios: readonly (readonly [string, LiveTransitVehicle[], number])[] = [
+      ["idle", [], 610],
+      ["track6-approaching", [{ id: "s7/1", service: "line-s7", nextStop: "friedrichstrasse-r", progress: 0.88, waiting: false }], 618],
+      ["track6-at-platform", [{ id: "s7/1", service: "line-s7", stop: "friedrichstrasse-r", waiting: true, layoverUntil: 624 }], 620],
+      ["track5-approaching", [{ id: "s7/2", service: "line-s7", nextStop: "friedrichstrasse", progress: 0.88, waiting: false }], 618],
+      ["track5-at-platform", [{ id: "s7/2", service: "line-s7", stop: "friedrichstrasse", waiting: true, layoverUntil: 624 }], 620],
+    ];
+    for (const [label, trains, tick] of scenarios) {
+      const waiters = stationPlatformWaiters("berlin", map, { "hub-friedrichstrasse": 2000 }, services, trains, [], tick, 15, 1);
+      assert.ok(waiters.length >= 40, `${label}: expected full crowd without dropped spots, got ${waiters.length}`);
+      for (const w of waiters) {
+        const [u, v] = stationFrame([w.at![0]!, w.at![2]!]);
+        const isBenchSitter = w.posture === "seated";
+        for (const o of obstacles) {
+          if (isBenchSitter && o.kind === "bench") continue;
+          const pad = 0.35;
+          const inside = u >= o.uMin - pad && u <= o.uMax + pad && v >= o.vMin - pad && v <= o.vMax + pad;
+          assert.ok(!inside, `${label}: ${w.id} at (${u.toFixed(2)}, ${v.toFixed(2)}) collides with ${o.kind}`);
+        }
+      }
+    }
   });
 });

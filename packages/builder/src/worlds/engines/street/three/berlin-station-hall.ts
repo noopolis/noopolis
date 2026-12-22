@@ -1,3 +1,4 @@
+import { cityMesh, drawSignLine } from "../../../shared/three/index.ts";
 import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { beam, block } from "./city-detail-parts.ts";
 import { BAY, BAYS, WEST, columns, metres, stationPoint as at, stationYaw } from "./berlin-friedrichstrasse.ts";
@@ -224,23 +225,15 @@ function dialBar(
   sink.quad(pt(r0, -1), pt(r1, -1), pt(r1, 1), pt(r0, 1), color);
 }
 
-// Curved sans-serif DB platform numeral 6: polyline strip with rounded bowl and top hook.
-const SIX_STROKES: readonly (readonly [number, number, number, number])[] = [
-  [0.14, 0.21, 0.04, 0.28], [0.04, 0.28, -0.09, 0.27], [-0.09, 0.27, -0.17, 0.18],
-  [-0.17, 0.18, -0.18, -0.12], [-0.18, -0.12, -0.11, -0.25], [-0.11, -0.25, 0.05, -0.27],
-  [0.05, -0.27, 0.17, -0.18], [0.17, -0.18, 0.18, -0.02], [0.18, -0.02, 0.09, 0.06],
-  [0.09, 0.06, -0.08, 0.06], [-0.08, 0.06, -0.17, -0.02],
-];
-
+// Renders plain vector sign lettering (same font as departure boards and platform signs) into BackdropSink.
 function drawNumeralSix(sink: BackdropSink, atFace: (a: number, b: number) => Point3): void {
-  const hw = 0.04;
-  for (const [x0, y0, x1, y1] of SIX_STROKES) {
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * hw, ny = (dx / len) * hw, ex = (dx / len) * 0.018, ey = (dy / len) * 0.018;
-    sink.quad(
-      atFace(x0 - ex - nx, y0 - ey - ny), atFace(x1 + ex - nx, y1 + ey - ny),
-      atFace(x1 + ex + nx, y1 + ey + ny), atFace(x0 - ex + nx, y0 - ey + ny), WHITE,
-    );
+  const mesh = cityMesh();
+  drawSignLine(mesh, "6", { x: 0, y: -0.28, z: 0, height: 0.56, width: 0.44, depth: 0, face: "#ffffff" });
+  for (const { points } of mesh.faces) {
+    for (let i = 1; i + 1 < points.length; i++) {
+      const a = points[0]!, b = points[i]!, c = points[i + 1]!;
+      sink.triangle(atFace(a[0]!, a[1]!), atFace(b[0]!, b[1]!), atFace(c[0]!, c[1]!), WHITE);
+    }
   }
 }
 

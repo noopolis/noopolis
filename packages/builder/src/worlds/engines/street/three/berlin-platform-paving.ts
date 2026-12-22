@@ -24,7 +24,7 @@ function stoneTone(u: number, v: number): Rgb {
   const dA = (v - 2.75) / 1.05, dB = (v - 9.65) / 1.05, dC = (v - 4.85) / 0.55, dD = (v - 8.15) / 0.55;
   const stripe = -0.26 * Math.max(Math.exp(-(dA * dA)), Math.exp(-(dB * dB)))
     - 0.16 * Math.max(Math.exp(-(dC * dC)), Math.exp(-(dD * dD)));
-  // Subtle dark transverse expansion/drainage stripes every 9.6 m across the platform (matches Friedrichstraße photo).
+  // Subtle dark transverse expansion/drainage stripes every 9.6 m across the platform.
   const seamMod = Math.abs((((u + 4.8) % 9.6) + 9.6) % 9.6 - 4.8);
   const seam = seamMod < 0.38 ? -0.20 * (1 - seamMod / 0.38) : 0;
   // Irregular darker stains near stopping doors, benches, bins and stairwells.

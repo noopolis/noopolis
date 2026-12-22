@@ -13,7 +13,7 @@ import {
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit,
 } from "../layout/station-departures.ts";
 import { isFriedrichstrasse, stationPoint, stationYaw } from "../three/berlin-friedrichstrasse.ts";
-import { PLATFORM_BENCH_SPOTS } from "../three/berlin-platform-furniture.ts";
+import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS, type PlatformObstacle } from "../three/berlin-platform-furniture.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
 const SBAHN_SERVICES = ["line-s3", "line-s5", "line-s7", "line-s9"] as const;
@@ -91,8 +91,8 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 
   // 3. Commuters looking at phones / checking timetables near vitrines, columns and stairs.
   const phones: readonly (readonly [number, number, number, number])[] = [
-    [-31.8, 5.4, 0, 1], [-15.8, 8.0, 0, 1], [-14.2, 4.8, 1, -0.3], [-4.5, 8.4, -0.4, 1],
-    [13.5, 4.1, -0.6, -0.8], [21.2, 9.2, 0.4, 0.9], [32.8, 5.5, 0, 1], [38.2, 4.4, -1, 0.2],
+    [-33.5, 5.3, 0, 1], [-14.2, 4.8, 1, -0.3], [-4.5, 8.4, -0.4, 1],
+    [13.5, 2.8, -0.6, -0.8], [21.2, 9.4, 0.4, 0.9], [32.2, 5.4, 0, 1], [38.2, 4.4, -1, 0.2], [44.2, 7.6, -0.8, 0.4],
   ];
   for (const [u, v, du, dv] of phones) {
     push({ u, v, heading: stationHeading(du, dv), kind: "phone" });
@@ -100,8 +100,8 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 
   // 4. Departure board watchers facing the live Track 5/6 suspended displays at u = -12 and u = +37.
   const watchers: readonly (readonly [number, number, number])[] = [
-    [-5.8, 5.4, -12], [-3.2, 7.6, -12], [-18.5, 4.3, -12], [2.4, 7.8, -12],
-    [30.5, 5.3, 37], [43.2, 5.1, 37], [44.8, 8.0, 37],
+    [-5.8, 5.4, -12], [-3.2, 7.6, -12], [-18.5, 4.1, -12], [2.4, 7.8, -12],
+    [30.5, 5.2, 37], [43.2, 5.1, 37], [44.8, 8.2, 37],
   ];
   for (const [u, v, targetU] of watchers) {
     push({ u, v, heading: stationHeading(targetU - u, 6.75 - v), kind: "board" });
@@ -113,7 +113,7 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
   for (let i = 0; i < track6EdgeUs.length; i++) {
     const u = track6EdgeUs[i]!;
     push({
-      u, v: 3.45 + (i % 3) * 0.35, heading: northHeading, kind: "edge", track: 6,
+      u, v: 2.95 + (i % 3) * 0.22, heading: northHeading, kind: "edge", track: 6,
       edgeOffsetU: (i % 2 === 0 ? -1 : 1) * 1.15,
     });
   }
@@ -122,7 +122,7 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
   for (let i = 0; i < track5EdgeUs.length; i++) {
     const u = track5EdgeUs[i]!;
     push({
-      u, v: 9.05 - (i % 3) * 0.32, heading: southHeading, kind: "edge", track: 5,
+      u, v: 9.65 - (i % 3) * 0.22, heading: southHeading, kind: "edge", track: 5,
       edgeOffsetU: (i % 2 === 0 ? -1 : 1) * 1.15,
     });
   }
@@ -130,6 +130,14 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 }
 
 let cachedSpots: WaitSpot[] | undefined;
+
+function hitsObstacle(u: number, v: number, obstacles: readonly PlatformObstacle[], allowBench: boolean, pad = 0.38): boolean {
+  for (const o of obstacles) {
+    if (allowBench && o.kind === "bench") continue;
+    if (u >= o.uMin - pad && u <= o.uMax + pad && v >= o.vMin - pad && v <= o.vMax + pad) return true;
+  }
+  return false;
+}
 
 function onSolidDeck(cover: MapCover, x: number, z: number): boolean {
   const [outer, ...holes] = cover.rings;
@@ -161,6 +169,7 @@ export function stationPlatformWaiters(
   // Scale visible commuters naturally from 22 (quiet) up to 52 (rush hour) using real hub demand.
   const targetCount = Math.min(52, Math.max(22, Math.round(20 + Math.sqrt(hubCount) * 1.35)));
   const spots = (cachedSpots ??= buildFriedrichstrasseSpots());
+  const obstacles = berlinPlatformObstacles(cover);
   const platY = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK;
   const clockSec = renderTick * Math.max(1, tickSeconds);
 
@@ -234,6 +243,7 @@ export function stationPlatformWaiters(
 
     const [x, , z] = stationPoint(u, v, 0);
     if (!onSolidDeck(cover, x, z)) continue;
+    if (hitsObstacle(u, v, obstacles, spot.kind === "bench")) continue;
     if (occupied.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < clearDist)) continue;
     const phase = moving ? walkPhaseFromDistance(stride, scale) : 0;
     out.push({

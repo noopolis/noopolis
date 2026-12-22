@@ -4,7 +4,7 @@
 import type { MapCover } from "../layout/city-map-data.ts";
 import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { block } from "./city-detail-parts.ts";
-import { metres, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
+import { metres, stationFrame, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 
 const STEEL_DARK = rgb("#3f464a"), IRON = rgb("#282e31");
@@ -13,23 +13,65 @@ const SIGN_GLOW: Rgb = [0.92, 0.94, -1.96];
 const GLASS_TINT = rgb("#687c8a");
 const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#d45324");
 
-/** Station-axis u positions of the large round-pole dark-blue Berlin Friedrichstraße name signs. */
-export const TWIN_POST_SIGN_US = [-22.5, 16.5, 34.5] as const;
+/** Station-axis u positions of the large round-pole dark-blue Berlin Friedrichstraße name signs (clear of stair holes and sightlines). */
+export const TWIN_POST_SIGN_US = [-35.2, 34.2] as const;
 /** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
 export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
 export const SPINE_V = 6.75;
-/** Platform (u, v) positions of the steel wire-mesh DB benches (shared with waiting bench sitters and sculpted props). */
+/** Platform (u, v) positions of the steel wire-mesh DB benches (all on solid spine deck clear of stair rails). */
 export const PLATFORM_BENCH_SPOTS: readonly (readonly [number, number])[] = [
-  [-40.5, 6.75], [-29.8, 6.75], [-21.5, 9.15], [26.8, 6.75], [36.5, 6.75],
+  [-40.5, SPINE_V], [-30.0, SPINE_V], [27.8, SPINE_V], [36.8, SPINE_V],
 ];
 /** Platform (u, v) positions of the curved-lid stainless DB bins. */
 export const PLATFORM_BIN_SPOTS: readonly (readonly [number, number])[] = [
-  [-37.0, SPINE_V], [-28.0, SPINE_V], [-18.2, 9.15], [25.2, SPINE_V], [39.5, SPINE_V],
+  [-37.8, SPINE_V], [-28.0, SPINE_V], [25.6, SPINE_V], [39.6, SPINE_V],
 ];
 /** Platform (u, v) positions of the grey-steel Information cases. */
 export const PLATFORM_VITRINE_SPOTS: readonly (readonly [number, number])[] = [
-  [-32.0, SPINE_V], [-15.8, 9.15], [33.0, SPINE_V],
+  [-33.5, SPINE_V], [32.2, SPINE_V],
 ];
+/** Platform (u, v) positions of the perforated-post ad boards behind the benches. */
+export const PLATFORM_AD_SPOTS: readonly (readonly [number, number])[] = [
+  [-30.0, SPINE_V + 0.62], [27.8, SPINE_V + 0.62], [36.8, SPINE_V + 0.62],
+];
+/** Station-axis u positions of the pole-mounted "i" and non-smoking notice signs. */
+export const PLATFORM_NOTICE_US = [-36.4, 30.4] as const;
+
+export interface PlatformObstacle {
+  readonly kind: "bench" | "bin" | "vitrine" | "ad" | "notice" | "sign" | "stair";
+  readonly uMin: number;
+  readonly uMax: number;
+  readonly vMin: number;
+  readonly vMax: number;
+}
+
+/** Exact (u, v) obstacle footprints for every bench, bin, vitrine, ad board, sign pole and stair balustrade rail. */
+export function berlinPlatformObstacles(cover: MapCover | undefined): PlatformObstacle[] {
+  const out: PlatformObstacle[] = [];
+  const box = (kind: PlatformObstacle["kind"], u: number, v: number, hu: number, hv: number) =>
+    out.push({ kind, uMin: u - hu, uMax: u + hu, vMin: v - hv, vMax: v + hv });
+  for (const [u, v] of PLATFORM_BENCH_SPOTS) box("bench", u, v, 1.15, 0.36);
+  for (const [u, v] of PLATFORM_BIN_SPOTS) box("bin", u, v, 0.42, 0.36);
+  for (const [u, v] of PLATFORM_VITRINE_SPOTS) box("vitrine", u, v, 0.90, 0.34);
+  for (const [u, v] of PLATFORM_AD_SPOTS) box("ad", u, v, 1.00, 0.24);
+  for (const u of PLATFORM_NOTICE_US) box("notice", u, SPINE_V, 0.46, 0.22);
+  for (const u of TWIN_POST_SIGN_US) box("sign", u, SPINE_V, 0.22, 0.22);
+  if (cover) {
+    for (const ring of cover.rings.slice(1)) {
+      let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+      for (const p of ring) {
+        const [u, v] = stationFrame(p);
+        if (u < uMin) uMin = u;
+        if (u > uMax) uMax = u;
+        if (v < vMin) vMin = v;
+        if (v > vMax) vMax = v;
+      }
+      // Include the kerb and balustrade rail surrounding each stairwell/lift opening.
+      out.push({ kind: "stair", uMin: uMin - 0.24, uMax: uMax + 0.24, vMin: vMin - 0.24, vMax: vMax + 0.24 });
+    }
+  }
+  return out;
+}
 
 function platPoint(u: number, v: number, platY: number, hMetres = 0): Point3 {
   const [x, , z] = stationPoint(u, v, 0);
@@ -55,7 +97,7 @@ function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void
         platPoint(u + du, v + v1, platY, h + y1), platPoint(u + du, v + v0, platY, h + y1), col,
       );
     };
-    // Right-hand white badge strip carrying U-Bahn, Bus and Tram icons (matches Friedrichstraße photo).
+    // Right-hand white badge strip carrying U-Bahn, Bus and Tram icons.
     q(s * 0.24, s * 0.94, 0.22, 0.38, SIGN_GLOW);
     q(s * 0.30, s * 0.47, 0.24, 0.36, U_TEAL);
     q(s * 0.51, s * 0.68, 0.24, 0.36, BUS_PURPLE);

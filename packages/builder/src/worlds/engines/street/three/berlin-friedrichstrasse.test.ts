@@ -122,7 +122,7 @@ describe("Friedrichstraße Stadtbahn", () => {
     for (const [x, h, z] of vertices(sink.result())) {
       const [u, v] = stationFrame([x, z]);
       const aboveCentre = (h - VIADUCT_TRACK_Y) * CITY_UNIT - 5.5;
-      if (Math.abs(u + 12) < 0.082 || Math.abs(u + 12) > 0.095 || Math.abs(v - mid) > 0.25 || aboveCentre < 0.11 || aboveCentre > 0.16) continue;
+      if (Math.abs(u + 12) < 0.082 || Math.abs(u + 12) > 0.095 || Math.abs(v - mid) > 0.25 || aboveCentre < 0.08 || aboveCentre > 0.125) continue;
       const side = Math.sign(u + 12);
       assert.ok(side * (v - mid) > 0, "mirrored platform number");
       sides.add(side);

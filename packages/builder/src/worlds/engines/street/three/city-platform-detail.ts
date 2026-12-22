@@ -3,7 +3,7 @@
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
-import { LETTER_ROWS, letteringWidth } from "../layout/landmark-lettering.ts";
+import { cityMesh, drawSignLine } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
@@ -86,14 +86,10 @@ function stationSignText(map: CityMap, cover: MapCover): string | undefined {
   }
   if (!best) return undefined;
   const clean = best.name
-    .replace(/ß/g, "ss")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toUpperCase()
-    .replace(/^(BERLIN\s+|S\s+)/, "")
+    .replace(/^(Berlin\s+|S\s+)/i, "")
     .replace(/\s*\([^)]*\)$/, "")
     .trim();
-  return clean.length >= 3 && clean.length <= 20 ? clean : undefined;
+  return clean.length >= 3 && clean.length <= 24 ? clean : undefined;
 }
 
 function drawSignText(
@@ -103,30 +99,26 @@ function drawSignText(
   centerAlong: number,
   yCenter: number,
   out: number,
-  pixel: number,
+  height: number,
+  maxWidth: number,
   dir: 1 | -1,
 ): void {
-  let pen = centerAlong - (dir * letteringWidth(text) * pixel) / 2;
-  for (const char of text) {
-    const rows = LETTER_ROWS[char];
-    if (rows) {
-      rows.forEach((bits, row) => {
-        const y0 = yCenter + (3.5 - row - 1) * pixel;
-        for (let col = 0; col < 5; col++) {
-          if (!(bits & (16 >> col))) continue;
-          const start = col;
-          while (col < 4 && (bits & (8 >> col))) col++;
-          const a = pen + dir * start * pixel;
-          const b = pen + dir * (col + 1) * pixel;
-          sink.quad(at(a, out, y0), at(b, out, y0), at(b, out, y0 + pixel), at(a, out, y0 + pixel), DB_WHITE, 1);
-        }
-      });
+  const mesh = cityMesh();
+  drawSignLine(mesh, text, { x: 0, y: -height * 0.48, z: 0, height, width: maxWidth, depth: 0, face: "#ffffff" });
+  for (const { points } of mesh.faces) {
+    for (let i = 1; i + 1 < points.length; i++) {
+      const a = points[0]!, b = points[i]!, c = points[i + 1]!;
+      sink.triangle(
+        at(centerAlong + dir * a[0]!, out, yCenter + a[1]!),
+        at(centerAlong + dir * b[0]!, out, yCenter + b[1]!),
+        at(centerAlong + dir * c[0]!, out, yCenter + c[1]!),
+        DB_WHITE, 1,
+      );
     }
-    pen += dir * (rows ? 6 : 4) * pixel;
   }
 }
 
-function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, platY: number, label: string): void {
+function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, platY: number, label: string, instancedText = false): void {
   const uPost = -frame.entrySign * (frame.length / 2 + 0.02);
   const boardW = Math.min(frame.width * 0.92, metres(2.55));
   const boardH = metres(0.4);
@@ -145,7 +137,8 @@ function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, plat
 
   const at = (along: number, out: number, y: number): Point3 => localHolePoint(frame, uPost + out, along, y);
   const badgeW = metres(0.28);
-  const pixel = Math.min(boardH * 0.085, (boardW - badgeW - metres(0.24)) / letteringWidth(label));
+  const textH = boardH * 0.50;
+  const labelW = boardW - badgeW - metres(0.26);
   // For a viewer looking along -face*u at the sign face, viewer-right is along -face*n (so text runs along dir = -face).
   for (const face of [1, -1] as const) {
     const out = face * 0.016, dir = (-face) as 1 | -1;
@@ -156,8 +149,10 @@ function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, plat
       at(badgeEnd, out, topY - metres(0.06)), at(badgeStart, out, topY - metres(0.06)),
       SBAHN_GREEN, 1,
     );
-    drawSignText(sink, at, "S", (badgeStart + badgeEnd) / 2, bottomY + boardH / 2, out + face * 0.002, pixel * 1.05, dir);
-    drawSignText(sink, at, label, dir * (badgeW * 0.45), bottomY + boardH / 2, out + face * 0.002, pixel, dir);
+    if (!instancedText) {
+      drawSignText(sink, at, "S", (badgeStart + badgeEnd) / 2, bottomY + boardH / 2, out + face * 0.002, textH * 0.96, badgeW * 0.72, dir);
+      drawSignText(sink, at, label, dir * (badgeW * 0.45), bottomY + boardH / 2, out + face * 0.002, textH, labelW, dir);
+    }
   }
 }
 
@@ -229,7 +224,7 @@ export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover
     if (!frame || frame.kind !== "stair") continue;
     drawStairGuardsAndAttention(sink, frame, platY);
     if (label && frame.length >= metres(8) && frame.width >= metres(3)) {
-      drawStationNameboard(sink, frame, platY, label);
+      drawStationNameboard(sink, frame, platY, label, isFriedrichstrasse(map.city, cover));
     }
   }
 }

@@ -12,8 +12,10 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
+import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 import {
-  EXIT_SIGN_US, PLATFORM_BENCH_SPOTS, PLATFORM_BIN_SPOTS, PLATFORM_VITRINE_SPOTS, SPINE_V,
+  EXIT_SIGN_US, PLATFORM_AD_SPOTS, PLATFORM_BENCH_SPOTS, PLATFORM_BIN_SPOTS,
+  PLATFORM_NOTICE_US, PLATFORM_VITRINE_SPOTS, SPINE_V,
 } from "./berlin-platform-furniture.ts";
 import { boostSelfLitMesh } from "./station-departure-themes.ts";
 
@@ -284,7 +286,7 @@ let noticeSignCache: CityMesh | undefined;
 function buildNoticeSignMesh(): CityMesh {
   if (noticeSignCache) return noticeSignCache;
   const mesh = cityMesh();
-  // Round grey steel pole carrying dark blue "i" sign + ochre-orange non-smoking notice board (matches owner photo).
+  // Round grey steel pole carrying dark blue "i" sign and ochre-orange non-smoking notice board.
   tube(mesh, [0, 0, 0], [0, 3.15, 0], 0.042, 8, "#6a7178");
   mesh.box(-0.46, 2.38, 0, 0.88, 0.56, 0.06, "#17325c");
   mesh.box(0.42, 2.38, 0, 0.82, 0.54, 0.04, "#cc8636");
@@ -302,6 +304,24 @@ function buildNoticeSignMesh(): CityMesh {
     });
   }
   return (noticeSignCache = boostSelfLitMesh(finishTintedMesh(mesh, 3.25), 2.0));
+}
+
+let stairNameTextCache: CityMesh | undefined;
+function buildStairNameTextMesh(): CityMesh {
+  if (stairNameTextCache) return stairNameTextCache;
+  const mesh = cityMesh();
+  const face = selfLit("#f1f3f5");
+  for (const dir of [1, -1] as const) {
+    const rev = dir < 0;
+    const xPos = (lx: number) => dir * lx;
+    drawSignLine(mesh, "S", {
+      x: xPos(-1.05), y: -0.095, z: dir * 0.044, height: 0.19, width: 0.20, depth: 0, face, reverse: rev,
+    });
+    drawSignLine(mesh, "Friedrichstraße", {
+      x: xPos(0.14), y: -0.095, z: dir * 0.044, height: 0.20, width: 1.96, depth: 0, face, reverse: rev,
+    });
+  }
+  return (stairNameTextCache = boostSelfLitMesh(finishTintedMesh(mesh, 1.4), 2.0));
 }
 
 function isClearDeck(cover: MapCover, u: number, v: number, margin: number): boolean {
@@ -345,16 +365,29 @@ export function berlinPlatformPropInstances(cover: MapCover | undefined): Traffi
   PLATFORM_BIN_SPOTS.forEach(([u, v], i) => push(`platform-prop/berlin-bin-${i}`, u, v, 0.55, bin));
   PLATFORM_VITRINE_SPOTS.forEach(([u, v], i) => push(`platform-prop/berlin-vitrine-${i}`, u, v, 0.75, vitrine));
   // Horizontal ad boards on perforated posts directly behind the primary bench zones.
-  const adSpots: readonly (readonly [number, number])[] = [
-    [-29.8, SPINE_V + 0.62], [26.8, SPINE_V + 0.62], [36.5, SPINE_V + 0.62],
-  ];
-  adSpots.forEach(([u, v], i) => push(`platform-prop/berlin-ad-${i}`, u, v, 0.85, adBoard));
+  PLATFORM_AD_SPOTS.forEach(([u, v], i) => push(`platform-prop/berlin-ad-${i}`, u, v, 0.85, adBoard));
   // Pole-mounted blue "i" + ochre-orange non-smoking notice sign near each clock bay.
-  for (const [i, u] of [-25.5, 30.8].entries()) push(`platform-prop/berlin-notice-${i}`, u, SPINE_V, 0.5, notice);
+  PLATFORM_NOTICE_US.forEach((u, i) => push(`platform-prop/berlin-notice-${i}`, u, SPINE_V, 0.5, notice));
   // Overhead Track 5 and Track 6 signs with small service lines flanking both sides of the stairwells.
   EXIT_SIGN_US.forEach((u, i) => {
     push(`platform-prop/berlin-track6-${i}`, u, SPINE_V - 1.95, 0, track6, 3.55, true);
     push(`platform-prop/berlin-track5-${i}`, u, SPINE_V + 1.95, 0, track5, 3.55, true);
   });
+  // Plain vector lettering on the stair-head DB nameboards (instanced to save static tile vertices).
+  const stairText = buildStairNameTextMesh();
+  let stairIdx = 0;
+  for (const ring of cover.rings.slice(1)) {
+    const frame = analyzePlatformHole(ring);
+    if (!frame || frame.kind !== "stair" || frame.length < 8 * unit || frame.width < 3 * unit) continue;
+    const uPost = -frame.entrySign * (frame.length / 2 + 0.02);
+    const [x, y, z] = localHolePoint(frame, uPost, 0, platY + 2.36 * unit);
+    const hdg = Math.atan2(frame.n[1], frame.n[0]);
+    out.push({
+      id: `platform-prop/berlin-stair-name-${stairIdx++}`,
+      mode: "boat", model: "boat", at: [x, y, z],
+      heading: hdg, turn: [Math.cos(hdg), Math.sin(hdg)],
+      scale: unit, step: 0, ink: INK, mesh: stairText,
+    });
+  }
   return out;
 }

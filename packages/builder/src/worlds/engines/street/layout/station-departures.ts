@@ -25,6 +25,7 @@ export interface LiveTransitVehicle {
   readonly nextStop?: string | undefined;
   readonly progress?: number | undefined;
   readonly waiting?: boolean | undefined;
+  readonly layoverUntil?: number | undefined;
   readonly dwellSince?: number | undefined;
   readonly dwellUntil?: number | undefined;
   readonly delayed?: boolean | undefined;
@@ -102,7 +103,8 @@ function ticksToStop(
   if (n < 2) return undefined;
   const targetId = stops[targetIdx]!.id;
   const progress = Number.isFinite(vehicle.progress) ? Math.max(0, Math.min(1, Number(vehicle.progress))) : 0;
-  const dwelling = vehicle.stop !== undefined && (vehicle.waiting === true || progress === 0);
+  const dwelling = vehicle.stop !== undefined
+    && (vehicle.waiting === true || progress === 0 || Number.isFinite(vehicle.layoverUntil));
 
   if (dwelling && vehicle.stop === targetId) {
     return { ticks: 0, atPlatform: true };
@@ -115,11 +117,13 @@ function ticksToStop(
     curIdx = stops.findIndex((s) => s.id === vehicle.stop);
     if (curIdx < 0) return undefined;
     const stopSched = stops[curIdx]!;
-    const dwellLeft = Number.isFinite(vehicle.dwellUntil)
-      ? Math.max(0, Number(vehicle.dwellUntil) - renderTick)
-      : Number.isFinite(vehicle.dwellSince)
-        ? Math.max(0, Number(vehicle.dwellSince) + stopSched.dwell_ticks - renderTick)
-        : stopSched.dwell_ticks;
+    const dwellLeft = Number.isFinite(vehicle.layoverUntil)
+      ? Math.max(0, Number(vehicle.layoverUntil) - renderTick)
+      : Number.isFinite(vehicle.dwellUntil)
+        ? Math.max(0, Number(vehicle.dwellUntil) - renderTick)
+        : Number.isFinite(vehicle.dwellSince)
+          ? Math.max(0, Number(vehicle.dwellSince) + stopSched.dwell_ticks - renderTick)
+          : stopSched.dwell_ticks;
     remaining = dwellLeft + stopSched.travel_ticks;
     curIdx = (curIdx + 1) % n;
   } else {

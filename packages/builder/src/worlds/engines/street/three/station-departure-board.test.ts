@@ -94,6 +94,36 @@ describe("Live station departure boards", () => {
     assert.ok(at115[1]!.remainingTicks > 40, "departed train wraps around the full circuit");
   });
 
+  it("counts down remaining minutes while a train waits at its terminus using layoverUntil", () => {
+    const terminusServices: Readonly<Record<string, ServiceCircuit>> = {
+      "line-s7": {
+        mode: "train",
+        stops: [
+          { id: "westkreuz", dwell_ticks: 60, travel_ticks: 18 },
+          { id: "friedrichstrasse-r", dwell_ticks: 4, travel_ticks: 12 },
+          { id: "ostbahnhof", dwell_ticks: 60, travel_ticks: 12 },
+          { id: "friedrichstrasse", dwell_ticks: 4, travel_ticks: 18 },
+        ],
+      },
+    };
+    const waitingAtTerminus: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", stop: "westkreuz", waiting: true, layoverUntil: 260 },
+    ];
+    const at200 = computePlatformDepartures(track6Spec, terminusServices, waitingAtTerminus, 200, 5, 1)[0]!;
+    const at224 = computePlatformDepartures(track6Spec, terminusServices, waitingAtTerminus, 224, 5, 1)[0]!;
+    const at248 = computePlatformDepartures(track6Spec, terminusServices, waitingAtTerminus, 248, 5, 1)[0]!;
+    const at260 = computePlatformDepartures(track6Spec, terminusServices, waitingAtTerminus, 260, 5, 1)[0]!;
+    assert.equal(at200.remainingTicks, 78);
+    assert.equal(at200.minutes, 7);
+    assert.equal(at224.remainingTicks, 54);
+    assert.equal(at224.minutes, 5);
+    assert.equal(at248.remainingTicks, 30);
+    assert.equal(at248.minutes, 3);
+    assert.equal(at260.remainingTicks, 18);
+    assert.equal(at260.minutes, 2);
+    assert.equal(at224.status, "on_time");
+  });
+
   it("shows the exact same departures and cached 3D screen on pause, seek and replay", () => {
     const vehicles: LiveTransitVehicle[] = [
       { id: "s7/1", service: "line-s7", nextStop: "friedrichstrasse-r", progress: 0.25, waiting: false },

@@ -100,7 +100,7 @@ function drawDbLcdFace(
   const lcdBands = ["#163a5c", "#1c4f75", "#22628a", "#1e567d", "#184266"] as const;
   const rect = (x0: number, x1: number, y0: number, y1: number, z: number, col: Material) =>
     mesh.face([[xPos(x0), y0, z], [xPos(x1), y0, z], [xPos(x1), y1, z], [xPos(x0), y1, z]], col);
-  // Thin inner dark LCD perimeter mask inside the recessed cover glass (matches crop-screen.jpg).
+  // Thin inner dark LCD perimeter mask inside the recessed cover glass.
   rect(-insetW / 2, insetW / 2, -insetH / 2, insetH / 2, recessZ, selfLit("#102840"));
   const padX = 0.045, padY = 0.036;
   const innerW = insetW - padX * 2;
@@ -157,7 +157,7 @@ function drawDbLcdFace(
     );
   }
 
-  // Right column: left-aligned small intermediate stops above left-aligned destination (matching crop-screen.jpg).
+  // Right column: left-aligned small intermediate stops above left-aligned destination.
   const rightX0 = splitX + 0.042;
   const rightW = insetW / 2 - rightX0 - 0.035;
   if (entry.viaLines) {
