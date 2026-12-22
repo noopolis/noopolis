@@ -18,14 +18,23 @@ import { interventions, jumpTo, panel, schedule } from "./intervention-browser-t
 interface Seen { workers: number; events: SimEvent[] }
 declare global { interface Window { __bulletins: Seen } }
 
-// The page's published ledger (what every panel reads) and how many world workers the page has started.
+// The page's published ledger (what every panel reads) and how many world sessions the page has opened.
 function watch(): void {
   const seen: Seen = { workers: 0, events: [] };
   window.__bulletins = seen;
   window.addEventListener("noopolis-live-transmissions", (event) => { seen.events = (event as CustomEvent<{ events: SimEvent[] }>).detail.events; });
   const Native = window.Worker;
   window.Worker = class extends Native {
-    constructor(url: string | URL, options?: WorkerOptions) { super(url, options); seen.workers++; }
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      if (options?.name === "Noopolis world") {
+        const post = this.postMessage.bind(this);
+        this.postMessage = ((message: unknown, ...rest: unknown[]) => {
+          if (typeof message === "object" && message !== null && (message as { type?: unknown }).type === "open") seen.workers++;
+          return (post as (...args: unknown[]) => void)(message, ...rest);
+        }) as Worker["postMessage"];
+      }
+    }
   };
 }
 
@@ -77,6 +86,7 @@ describe.skipIf(!driver)("Interventions: a schedule edit while the world plays",
       const from = await tick(page);
       await page.waitForFunction((t) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) > t, from, { timeout: 30_000 });
     }
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60_000 });
     const workers = (await seen(page)).workers;
     await interventions(page);
     await schedule(page, "x", "broadcast", TV, "18:40");
