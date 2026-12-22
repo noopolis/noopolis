@@ -117,7 +117,7 @@ export function openStaffRooms(own: readonly (readonly StreetRoom[])[], renameOf
 }
 
 /** What a bridge needs of a place's frame. */
-type WorkFrame = Pick<PlaceFrame, "x" | "z" | "yaw" | "levels"> & { readonly layout: { readonly scale: number; readonly body?: number | undefined } };
+type WorkFrame = Pick<PlaceFrame, "x" | "z" | "yaw" | "levels"> & { readonly layout: { readonly scale: number; readonly body?: number } };
 /** The frame of the map itself, for drawing the same things out in the open. */
 export const OPEN_GROUND: WorkFrame = { x: 0, z: 0, yaw: 0, levels: [0], layout: { scale: 0 } };
 
