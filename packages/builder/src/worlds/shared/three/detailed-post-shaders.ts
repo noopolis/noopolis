@@ -135,10 +135,14 @@ export const TONE_FRAGMENT_SHADER = `precision highp float;
 uniform sampler2D tScene;
 uniform sampler2D tAO;
 uniform sampler2D tBloom;
+uniform sampler2D tAdapt;
+uniform sampler2D tLocal;
+uniform highp sampler2D tDepth;
 uniform vec2 uSrcTx;
 uniform float uAO;
 uniform float uBloom;
 uniform float uExposure;
+uniform float uAutoExposure;
 uniform float uVig;
 uniform float uDay;
 in vec2 vUv;
@@ -189,10 +193,14 @@ void main() {
   float alpha = 0.0;
   vec3 raw = sampleFXAA(vUv, alpha);
   vec3 bloom = texture(tBloom, vUv).rgb * uBloom;
+  float adaptedStops = uAutoExposure > 0.5 ? (texelFetch(tAdapt, ivec2(0, 0), 0).r * 4.0 - 2.0) : 0.0;
+  float adaptGain = exp2(adaptedStops);
+  // Keep bloom restrained when auto exposure lifts dark night or indoor scenes so lamps and signs never burn out.
+  float bloomGain = mix(min(adaptGain, 1.0), min(adaptGain, 1.25), uDay * 0.4);
   if (alpha < 0.005) {
     float glow = max(bloom.r, max(bloom.g, bloom.b));
     if (glow < 0.002) { fragColor = vec4(0.0); return; }
-    vec3 bTone = toSRGB(clamp(ACES_OUT * acesFit(ACES_IN * (toLinear(bloom) * uExposure / 0.6)), 0.0, 1.0));
+    vec3 bTone = toSRGB(clamp(ACES_OUT * acesFit(ACES_IN * (toLinear(bloom) * (uExposure * bloomGain / 0.6))), 0.0, 1.0));
     fragColor = vec4(bTone, clamp(glow * 1.4, 0.0, 1.0));
     return;
   }
@@ -203,13 +211,29 @@ void main() {
     float shadowGuard = 0.35 + 0.65 * smoothstep(0.06, 0.26, lum);
     lin *= mix(1.0, ao, uAO * shadowGuard * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
   }
-  lin += toLinear(bloom);
-  vec3 exposed = lin * (uExposure / 0.6);
+  vec3 baseExposed = lin * (uExposure / 0.6);
+  float baseLum = dot(baseExposed, vec3(0.2126, 0.7152, 0.0722));
+  float isSky = step(0.99998, texture(tDepth, vUv).r);
+  // Anchor deep blacks (< 16 sRGB) so eye adaptation lifts shaded mid-tones without milky blacks.
+  float blackAnchor = smoothstep(0.0018, 0.011, baseLum);
+  float localStops = adaptedStops;
+  if (uAutoExposure > 0.5 && adaptedStops > 0.0) {
+    // Local exposure from the 16x9 luminance grid: open shaded mid-tones while keeping sunlit ground <= 235 and blacks deep.
+    float localLum = exp2(-10.0 + texture(tLocal, vUv).r * 14.0);
+    float brightCue = max(baseLum, localLum * 0.80);
+    float sunProtect = smoothstep(0.04, 0.52, brightCue);
+    localStops = adaptedStops * mix((1.0 - sunProtect) * blackAnchor, 0.45, isSky);
+  }
+  float localGain = exp2(localStops);
+  float shadeAdapt = clamp(localStops / 1.4, 0.0, 1.0) * uDay * (1.0 - isSky);
+  // Deep-shade mid-tone lift (0 on true blacks, sunlit ground, mid-tones, aerial, night).
+  float shadowLift = 1.0 + 1.25 * shadeAdapt * blackAnchor * (1.0 - smoothstep(0.008, 0.052, baseLum));
+  vec3 exposed = baseExposed * (localGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
-  // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
+  // Soft toe preserve keeps dark brick readable in deep daytime shade while anchoring true blacks to ACES.
   vec3 softToe = exposed / (exposed + vec3(0.85));
-  float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722));
-  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, 0.065, expLum)));
+  float toeEnd = mix(0.065, 0.14, shadeAdapt);
+  float acesWeight = mix(0.78, 0.24, uDay * blackAnchor * (1.0 - smoothstep(0.008, toeEnd, baseLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));
