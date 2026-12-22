@@ -298,6 +298,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       });
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
+        if (sitting && name === "coat" && own === "coat") continue;
         const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
         const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;

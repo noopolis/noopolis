@@ -1,14 +1,25 @@
 // Runtime clothing fit for noopolis.person-glb.v1 characters at rest pose:
-// 1. Remaps stray wrist/finger sleeve weights to forearm twist and restores X-clamped forearm sleeves.
-// 2. Deletes covered body (Exposed) triangles via bone-radial raycasts and tucks rim vertices strictly inside cloth.
+// 1. Cleans sleeve weights, restores X-clamped sleeves with welded seams, and clears collar rims from neck skin.
+// 2. Deletes covered body (Exposed) triangles via bone-radial raycasts plus >2 cm deep interior bounds (sleeves,
+//    collar, trousers, shoes), and tucks rim vertices strictly inside cloth.
 // 3. Gently tucks covered inner shirt (top) vertices inside a visible jacket while keeping the open front chest intact.
 import { BufferAttribute, BufferGeometry, Matrix4, Ray, SkinnedMesh, Vector3, type Object3D } from "three";
+import { cleanSleeveWeights, clearCollarRim, cloneGeo, unclampSleeves } from "./person-glb-sleeve-fit.ts";
 
 const garmentRe = /^(top|jacket|trousers|shoes|coat|skirt|dress)$/i;
-const keepSkinBoneRe = /^(head|eye|hair|finger|wrist)/;
+const keepSkinBoneRe = /^(head|eye|hair|finger)/;
 const wristBoneRe = /^(wrist|finger)/;
 
 interface ClothMeshData { mesh: SkinnedMesh; verts: Vector3[]; tris: [number, number, number][]; regions: Uint8Array; min: Vector3; max: Vector3 }
+interface ArmReach { ua: Vector3; lr: Vector3; len0: number; d0: Vector3; d1: Vector3; maxS: number }
+interface InteriorBounds {
+  armL?: ArmReach;
+  armR?: ArmReach;
+  neck: Vector3;
+  collarBins: Float32Array;
+  trouserHemY: number;
+  shoeTopY: number;
+}
 
 // Body-region bitmask: 1=torso, 2=armL, 4=armR, 8=legL, 16=legR (clavicles match both torso and adjacent arm).
 function boneMask(bn: string): number {
@@ -79,21 +90,6 @@ function castRadialCloth(origin: Vector3, dir: Vector3, maxR: number, mask: numb
   return maxT > 0 ? { minT, maxT } : null;
 }
 
-function cloneGeo(mesh: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>): BufferGeometry {
-  const existing = cloned.get(mesh);
-  if (existing) return existing;
-  const geo = mesh.geometry.clone();
-  mesh.geometry = geo; cloned.set(mesh, geo);
-  return geo;
-}
-
-function writeTop4(entries: Map<number, number>, si: BufferAttribute, sw: BufferAttribute, i: number): void {
-  const top4 = [...entries.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const sum = top4.reduce((s, [, w]) => s + w, 0) || 1;
-  for (let j = 0; j < 4; j++) { const pair = top4[j]; si.setComponent(i, j, pair ? pair[0] : 0); sw.setComponent(i, j, pair ? pair[1] / sum : 0); }
-}
-
-// Degenerate dropped triangles in-place (a, a, a) so GPU rasterization and raycasts skip them while preserving face indices.
 function degenerateMask(mesh: SkinnedMesh, drop: Uint8Array, cloned: Map<SkinnedMesh, BufferGeometry>): void {
   const geo = cloneGeo(mesh, cloned), idx0 = geo.index, sp = geo.getAttribute("position") as BufferAttribute;
   const count = idx0 ? idx0.count : sp.count;
@@ -103,136 +99,6 @@ function degenerateMask(mesh: SkinnedMesh, drop: Uint8Array, cloned: Map<Skinned
   geo.setIndex(new BufferAttribute(out, 1));
 }
 
-// Remap any stray wrist/finger weights on a sleeve garment onto forearm twist without altering clean shoulder weights.
-function cleanSleeveWeights(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>): void {
-  if (!/^(top|jacket|coat)$/i.test(garment.name)) return;
-  const bones = garment.skeleton.bones.map((b) => b.name), byName = new Map(bones.map((n, i) => [n, i]));
-  const twistL = byName.get("twistL") ?? byName.get("twist.L") ?? byName.get("lowerarmL") ?? byName.get("lowerarm.L");
-  const twistR = byName.get("twistR") ?? byName.get("twist.R") ?? byName.get("lowerarmR") ?? byName.get("lowerarm.R");
-  const sp0 = garment.geometry.getAttribute("position") as BufferAttribute;
-  const si0 = garment.geometry.getAttribute("skinIndex") as BufferAttribute, sw0 = garment.geometry.getAttribute("skinWeight") as BufferAttribute;
-  let needsFix = false;
-  for (let i = 0; i < sp0.count && !needsFix; i++) {
-    for (let j = 0; j < 4; j++) if (sw0.getComponent(i, j) > 1e-4 && wristBoneRe.test(bones[si0.getComponent(i, j)] ?? "")) needsFix = true;
-  }
-  if (!needsFix) return;
-  const geo = cloneGeo(garment, cloned);
-  const si = geo.getAttribute("skinIndex") as BufferAttribute, sw = geo.getAttribute("skinWeight") as BufferAttribute;
-  const v = new Vector3();
-  const sideOf = (bn: string, x: number): "L" | "R" => bn.endsWith("R") ? "R" : bn.endsWith("L") ? "L" : x >= 0 ? "L" : "R";
-  for (let i = 0; i < sp0.count; i++) {
-    let dirty = false;
-    const remapped = new Map<number, number>();
-    for (let j = 0; j < 4; j++) {
-      const w = sw.getComponent(i, j), bIdx = si.getComponent(i, j), bn = bones[bIdx] ?? "";
-      if (w <= 1e-4) continue;
-      if (wristBoneRe.test(bn)) {
-        dirty = true;
-        garment.getVertexPosition(i, v).applyMatrix4(garment.matrixWorld);
-        const t = sideOf(bn, v.x) === "L" ? twistL : twistR;
-        if (t !== undefined) remapped.set(t, (remapped.get(t) ?? 0) + w);
-      } else remapped.set(bIdx, (remapped.get(bIdx) ?? 0) + w);
-    }
-    if (dirty && remapped.size) writeTop4(remapped, si, sw, i);
-  }
-  si.needsUpdate = true;
-  sw.needsUpdate = true;
-}
-
-// Restore sleeve vertices hard-clamped to a flat ±X plane well short of the wrist back onto a smooth tapered forearm cylinder.
-function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>): void {
-  if (!/^(top|jacket|coat)$/i.test(garment.name)) return;
-  const sp0 = garment.geometry.getAttribute("position") as BufferAttribute, idx = garment.geometry.index;
-  const nAttr = garment.geometry.getAttribute("normal") as BufferAttribute | undefined;
-  const bones = garment.skeleton.bones, v = new Vector3();
-  const byName = new Map(bones.map((b) => [b.name, b.getWorldPosition(new Vector3())]));
-  const get = (n: string): Vector3 | undefined => byName.get(n) ?? byName.get(n.replace(".", ""));
-  const wrL = get("wrist.L"), wrR = get("wrist.R"), lrL = get("lowerarm.L"), lrR = get("lowerarm.R");
-  if (!wrL || !wrR || !lrL || !lrR) return;
-  const verts: Vector3[] = [];
-  let maxAbsX = 0;
-  for (let i = 0; i < sp0.count; i++) {
-    garment.getVertexPosition(i, v).applyMatrix4(garment.matrixWorld);
-    verts.push(v.clone());
-    if (Math.abs(v.x) > maxAbsX) maxAbsX = Math.abs(v.x);
-  }
-  if (Math.max(Math.abs(wrL.x), Math.abs(wrR.x)) <= maxAbsX + .03) return;
-  const clamped = new Set<number>();
-  for (let i = 0; i < verts.length; i++) if (Math.abs(Math.abs(verts[i]!.x) - maxAbsX) < .005) clamped.add(i);
-  if (clamped.size < 12) return;
-
-  const cand = new Map<number, { pPos: Vector3; pNeg: Vector3; lr: Vector3; ab: Vector3 }>();
-  const c = new Vector3(), vn = new Vector3();
-  for (const i of clamped) {
-    const vi = verts[i]!, isL = vi.x >= 0, lr = isL ? lrL : lrR, wr = isL ? wrL : wrR;
-    const ab = wr.clone().sub(lr), yz2 = ab.y * ab.y + ab.z * ab.z;
-    if (yz2 < 1e-8) continue;
-    const u = Math.max(0, Math.min(.94, ((vi.y - lr.y) * ab.y + (vi.z - lr.z) * ab.z) / yz2));
-    c.copy(lr).addScaledVector(ab, u);
-    const tDir = ab.clone().normalize(), e1 = new Vector3(0, -tDir.z, tDir.y).normalize();
-    const e2 = new Vector3().crossVectors(tDir, e1).normalize();
-    const rTube = .052 * (1 - .10 * u);
-    const c1 = Math.max(-rTube, Math.min(rTube, (vi.y - c.y) * e1.y + (vi.z - c.z) * e1.z));
-    const c2 = Math.sqrt(Math.max(0, rTube * rTube - c1 * c1));
-    const pPos = c.clone().addScaledVector(e1, c1).addScaledVector(e2, c2);
-    const pNeg = c.clone().addScaledVector(e1, c1).addScaledVector(e2, -c2);
-    const nDot = nAttr ? vn.fromBufferAttribute(nAttr, i).normalize().dot(e2) : 0;
-    verts[i] = (nDot >= 0 ? pPos : pNeg).clone();
-    cand.set(i, { pPos, pNeg, lr, ab });
-  }
-  // Pick the outward-facing half of the forearm cylinder for every clamped vertex using incident triangle winding.
-  const inc = new Map<number, [number, number, number][]>(), triCount = idx ? idx.count : sp0.count;
-  for (let t = 0; t < triCount; t += 3) {
-    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, d = idx ? idx.getX(t + 2) : t + 2;
-    for (const k of [a, b, d]) if (cand.has(k)) { const list = inc.get(k); if (list) list.push([a, b, d]); else inc.set(k, [[a, b, d]]); }
-  }
-  const mid = new Vector3(), rad = new Vector3(), eA = new Vector3(), eB = new Vector3(), fn = new Vector3();
-  const score = (i: number, pt: Vector3): number => {
-    const saved = verts[i]!; verts[i] = pt;
-    const { lr, ab } = cand.get(i)!, len2 = ab.lengthSq();
-    let s = 0;
-    for (const [a, b, d] of inc.get(i) ?? []) {
-      const va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
-      mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
-      const u = Math.max(0, Math.min(1, mid.clone().sub(lr).dot(ab) / len2));
-      rad.copy(mid).sub(lr).addScaledVector(ab, -u);
-      fn.crossVectors(eA.subVectors(vb, va), eB.subVectors(vc, va));
-      s += (fn.dot(rad) > 0 ? 1 : -2) - (va.distanceTo(vb) + vb.distanceTo(vc) + vc.distanceTo(va)) * 2;
-    }
-    verts[i] = saved;
-    return s;
-  };
-  for (let pass = 0; pass < 3; pass++) {
-    for (const [i, { pPos, pNeg }] of cand) verts[i] = (score(i, pPos) >= score(i, pNeg) ? pPos : pNeg).clone();
-  }
-  const geo = cloneGeo(garment, cloned), sp = geo.getAttribute("position") as BufferAttribute;
-  const inv = garment.matrixWorld.clone().invert(), p = new Vector3();
-  for (const i of cand.keys()) {
-    if (Math.abs(verts[i]!.x) < maxAbsX - .005) continue;
-    p.copy(verts[i]!).applyMatrix4(inv);
-    sp.setXYZ(i, p.x, p.y, p.z);
-  }
-  if (geo.index) {
-    const out = geo.index.array.slice() as Uint16Array | Uint32Array;
-    let flipped = false;
-    for (let t = 0; t < out.length; t += 3) {
-      const a = out[t]!, b = out[t + 1]!, d = out[t + 2]!;
-      const k = cand.has(a) ? a : cand.has(b) ? b : cand.has(d) ? d : -1;
-      if (k < 0) continue;
-      const { lr, ab } = cand.get(k)!, va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
-      mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
-      const u = Math.max(0, Math.min(1, mid.clone().sub(lr).dot(ab) / ab.lengthSq()));
-      rad.copy(mid).sub(lr).addScaledVector(ab, -u);
-      fn.crossVectors(eA.subVectors(vb, va), eB.subVectors(vc, va));
-      if (fn.dot(rad) < 0) { out[t + 1] = d; out[t + 2] = b; flipped = true; }
-    }
-    if (flipped) geo.setIndex(new BufferAttribute(out, 1));
-  }
-  sp.needsUpdate = true;
-  geo.computeVertexNormals();
-}
-
-// Compute smooth outward vertex normals in posed world space for secondary normal-ray occlusion tests.
 function vertexNormals(mesh: SkinnedMesh, verts: readonly Vector3[]): Vector3[] {
   const normals = Array.from({ length: verts.length }, () => new Vector3());
   const idx = mesh.geometry.index, count = idx ? idx.count : verts.length;
@@ -247,8 +113,73 @@ function vertexNormals(mesh: SkinnedMesh, verts: readonly Vector3[]): Vector3[] 
   return normals;
 }
 
-// Delete inner triangles radially covered by outer cloth (Exposed), or tuck covered inner layers (top under jacket)
-// strictly inside the outer garment so no inner cloth pokes through and open cuffs never show hollow jacket backfaces.
+const collarBin = (x: number, z: number, neck: Vector3): number =>
+  Math.floor(((Math.atan2(z - neck.z, x - neck.x) + Math.PI) / (2 * Math.PI)) * 8) & 7;
+
+const armArc = (pt: Vector3, a: ArmReach): number => {
+  const p1 = pt.clone().sub(a.lr).dot(a.d1);
+  return p1 > 0 ? a.len0 + p1 : Math.max(0, pt.clone().sub(a.ua).dot(a.d0));
+};
+
+// Compute garment cuff, per-azimuth collar, trouser-hem, and shoe-top bounds so body triangles inside them are never drawn.
+function computeInteriorBounds(exp: SkinnedMesh, outers: readonly ClothMeshData[]): InteriorBounds {
+  const byName = new Map(exp.skeleton.bones.map((b) => [b.name, b.getWorldPosition(new Vector3())]));
+  const get = (n: string): Vector3 | undefined => byName.get(n) ?? byName.get(n.replace(".", ""));
+  const neck = get("neck01") ?? get("head") ?? new Vector3(0, 1.58, 0);
+  const makeArm = (side: "L" | "R"): ArmReach | undefined => {
+    const ua = get("upperarm." + side), lr = get("lowerarm." + side), wr = get("wrist." + side);
+    if (!ua || !lr || !wr) return undefined;
+    return { ua, lr, len0: ua.distanceTo(lr), d0: lr.clone().sub(ua).normalize(), d1: wr.clone().sub(lr).normalize(), maxS: -Infinity };
+  };
+  const armL = makeArm("L"), armR = makeArm("R");
+  let trouserHemY = Infinity, shoeTopY = -Infinity;
+  const collarBins = new Float32Array(8).fill(-Infinity);
+  for (const c of outers) {
+    const nm = c.mesh.name.toLowerCase();
+    if (nm === "top" || nm === "jacket" || nm === "coat") {
+      for (const p of c.verts) {
+        if (armL && p.x > armL.ua.x) armL.maxS = Math.max(armL.maxS, armArc(p, armL));
+        if (armR && p.x < armR.ua.x) armR.maxS = Math.max(armR.maxS, armArc(p, armR));
+        if (Math.hypot(p.x - neck.x, p.z - neck.z) < .14 && p.y > neck.y - .18 && p.y < neck.y + .06) {
+          const b = collarBin(p.x, p.z, neck);
+          if (p.y > collarBins[b]!) collarBins[b] = p.y;
+        }
+      }
+    } else if (nm === "trousers") {
+      trouserHemY = Math.min(trouserHemY, c.min.y);
+    } else if (nm === "shoes") {
+      shoeTopY = Math.max(shoeTopY, c.max.y);
+    }
+  }
+  const valid = [...collarBins].filter((y) => y > -Infinity);
+  const fallbackY = valid.length ? Math.min(...valid) : neck.y - .06;
+  for (let i = 0; i < 8; i++) if (collarBins[i]! < -1e6) collarBins[i] = fallbackY;
+  return {
+    armL: armL && armL.maxS > .04 ? armL : undefined,
+    armR: armR && armR.maxS > .04 ? armR : undefined,
+    neck,
+    collarBins,
+    trouserHemY,
+    shoeTopY,
+  };
+}
+
+function deepInsideCloth(mid: Vector3, bn: string, b: InteriorBounds): boolean {
+  if (/^(upperarm|lowerarm|twist|wrist).*L$/i.test(bn) && b.armL) return armArc(mid, b.armL) < b.armL.maxS - .005;
+  if (/^(upperarm|lowerarm|twist|wrist).*R$/i.test(bn) && b.armR) return armArc(mid, b.armR) < b.armR.maxS - .005;
+  if (/^(spine|clavicle|neck01|pelvis|root)/i.test(bn)) {
+    const cy = b.collarBins[collarBin(mid.x, mid.z, b.neck)]!;
+    if (mid.y < cy - .012) return true;
+  }
+  if (/^(thigh|shin|foot)/i.test(bn)) {
+    if (b.trouserHemY < Infinity && mid.y > b.trouserHemY + .01) return true;
+    if (b.shoeTopY > -Infinity && mid.y < b.shoeTopY + .015) return true;
+    if (b.trouserHemY < Infinity && b.shoeTopY > -Infinity && b.trouserHemY <= b.shoeTopY + .08) return true;
+  }
+  return false;
+}
+
+// Delete covered body triangles (>2 cm inside cloth or radially occluded), and gently tuck inner-layer rim vertices.
 function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[], tuckDepth: number,
   isBody: boolean, cloned: Map<SkinnedMesh, BufferGeometry>, keepArmShell = false): void {
   if (!outers.length) return;
@@ -259,12 +190,13 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
     ?? inner.skeleton.bones.find((b) => b.name === "spine01")
     ?? inner.skeleton.bones.find((b) => b.name === "root");
   const spine = spineBone ? spineBone.getWorldPosition(new Vector3()) : new Vector3();
-  const verts: Vector3[] = [], v = new Vector3();
+  const verts: Vector3[] = [], v = new Vector3(), vBestBone: string[] = [];
   for (let i = 0; i < sp0.count; i++) {
     inner.getVertexPosition(i, v).applyMatrix4(inner.matrixWorld);
     verts.push(v.clone());
   }
   const normals = isBody ? null : vertexNormals(inner, verts);
+  const bounds = isBody ? computeInteriorBounds(inner, outers) : null;
   const covered = new Uint8Array(sp0.count), upper = new Uint8Array(sp0.count);
   const tuckPos = new Map<number, Vector3>();
   const orig = new Vector3(), dir = new Vector3(), outN = new Vector3();
@@ -278,7 +210,8 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
       if (wristBoneRe.test(bnJ)) wristW += w;
     }
     const bIdx = si.getComponent(i, bestBone), bn = bones[bIdx] ?? "";
-    if (isBody && (keepSkinBoneRe.test(bn) || wristW > .35)) continue;
+    vBestBone.push(bn);
+    if (isBody && (keepSkinBoneRe.test(bn) || wristW > .55)) continue;
     v.copy(verts[i]!);
     radialOrigin(v, bn, segs.get(bIdx), spine, orig);
     dir.subVectors(v, orig);
@@ -286,16 +219,13 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
     if (rSkin < 1e-4) continue;
     dir.divideScalar(rSkin);
     const mask = vMask || boneMask(bn);
-    if (mask & 7) upper[i] = 1;
+    if ((mask & 7) && !/^twist/i.test(bn)) upper[i] = 1;
     const hit = castRadialCloth(orig, dir, rSkin + .075, mask, outers);
     if (hit && hit.maxT >= rSkin - .055 && hit.minT <= rSkin + .070) {
       covered[i] = 1;
       const targetR = Math.max(.008, Math.min(rSkin, hit.minT - tuckDepth));
       if (targetR < rSkin - 1e-4) tuckPos.set(i, orig.clone().addScaledVector(dir, targetR));
-      continue;
-    }
-    // Under an open-front jacket, armpit rays from the spine can exit the open A-pose sleeve; cast along outward normal.
-    if (normals && normals[i]!.lengthSq() > .5) {
+    } else if (normals && normals[i]!.lengthSq() > .5) {
       outN.copy(normals[i]!);
       if (outN.dot(dir) < 0) outN.negate();
       orig.copy(v).addScaledVector(outN, -.045);
@@ -306,47 +236,67 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
         if (shift < -1e-4) tuckPos.set(i, v.clone().addScaledVector(outN, shift));
       }
     }
+    // Always tuck Exposed neck/collar-rim vertices strictly inside the collar opening (runs after radial hit).
+    if (isBody && bounds && /^(neck01|spine01|clavicle)/i.test(bn)) {
+      const cy = bounds.collarBins[collarBin(v.x, v.z, bounds.neck)]!;
+      if (v.y <= cy + .024 && v.y >= cy - .04) {
+        const dx = v.x - bounds.neck.x, dz = v.z - bounds.neck.z, rN = Math.hypot(dx, dz);
+        if (rN > .025) {
+          const cur = tuckPos.get(i) ?? v;
+          const rCur = Math.hypot(cur.x - bounds.neck.x, cur.z - bounds.neck.z);
+          const want = Math.max(.016, rN - .016);
+          if (want < rCur) {
+            const s = want / rN;
+            tuckPos.set(i, new Vector3(bounds.neck.x + dx * s, v.y, bounds.neck.z + dz * s));
+          }
+        }
+      }
+    }
   }
 
-  const idx0 = inner.geometry.index;
-  const count = idx0 ? idx0.count : sp0.count;
+  const idx0 = inner.geometry.index, count = idx0 ? idx0.count : sp0.count;
   const drop = new Uint8Array(count / 3);
   let dropped = 0;
   if (isBody) {
+    const mid = new Vector3();
     for (let t = 0; t < count; t += 3) {
       const a = idx0 ? idx0.getX(t) : t, b = idx0 ? idx0.getX(t + 1) : t + 1, c = idx0 ? idx0.getX(t + 2) : t + 2;
       if (a === b || b === c || c === a) continue;
       if (keepArmShell && (upper[a] || upper[b] || upper[c])) continue;
-      if (covered[a] && covered[b] && covered[c]) { drop[t / 3] = 1; dropped++; }
+      if (covered[a] && covered[b] && covered[c]) { drop[t / 3] = 1; dropped++; continue; }
+      if (bounds) {
+        const ba = vBestBone[a]!, bb = vBestBone[b]!, bc = vBestBone[c]!;
+        if (keepSkinBoneRe.test(ba) || keepSkinBoneRe.test(bb) || keepSkinBoneRe.test(bc)) continue;
+        mid.copy(verts[a]!).add(verts[b]!).add(verts[c]!).multiplyScalar(1 / 3);
+        if (deepInsideCloth(mid, ba, bounds)) { drop[t / 3] = 1; dropped++; }
+      }
     }
   }
   if (!dropped && !tuckPos.size) return;
 
   if (dropped) degenerateMask(inner, drop, cloned);
   if (tuckPos.size) {
-    const geo = cloneGeo(inner, cloned);
-    const sp = geo.getAttribute("position") as BufferAttribute;
+    const geo = cloneGeo(inner, cloned), sp = geo.getAttribute("position") as BufferAttribute;
     const bm = inner.skeleton.boneMatrices;
     const skinArr = new Float32Array(16), skinMat = new Matrix4(), full = new Matrix4();
     const p = new Vector3(), pCur = new Vector3(), pNew = new Vector3();
     for (const [i, worldPt] of tuckPos) {
-      if (bm) {
-        skinArr.fill(0);
-        for (let j = 0; j < 4; j++) {
-          const w = sw.getComponent(i, j);
-          if (w <= 0) continue;
-          const off = si.getComponent(i, j) * 16;
-          for (let k = 0; k < 16; k++) skinArr[k]! += w * bm[off + k]!;
-        }
-        skinMat.fromArray(skinArr);
-        full.copy(inner.matrixWorld).multiply(inner.bindMatrixInverse).multiply(skinMat).multiply(inner.bindMatrix);
-        if (Math.abs(full.determinant()) > 1e-12) {
-          full.invert();
-          pCur.copy(verts[i]!).applyMatrix4(full);
-          pNew.copy(worldPt).applyMatrix4(full);
-          p.fromBufferAttribute(sp, i).add(pNew.sub(pCur));
-          sp.setXYZ(i, p.x, p.y, p.z);
-        }
+      if (!bm) continue;
+      skinArr.fill(0);
+      for (let j = 0; j < 4; j++) {
+        const w = sw.getComponent(i, j);
+        if (w <= 0) continue;
+        const off = si.getComponent(i, j) * 16;
+        for (let k = 0; k < 16; k++) skinArr[k]! += w * bm[off + k]!;
+      }
+      skinMat.fromArray(skinArr);
+      full.copy(inner.matrixWorld).multiply(inner.bindMatrixInverse).multiply(skinMat).multiply(inner.bindMatrix);
+      if (Math.abs(full.determinant()) > 1e-12) {
+        full.invert();
+        pCur.copy(verts[i]!).applyMatrix4(full);
+        pNew.copy(worldPt).applyMatrix4(full);
+        p.fromBufferAttribute(sp, i).add(pNew.sub(pCur));
+        sp.setXYZ(i, p.x, p.y, p.z);
       }
     }
     sp.needsUpdate = true;
@@ -358,7 +308,7 @@ export function fitPersonClothing(scene: Object3D): BufferGeometry[] {
   if (scene.userData["__clothFitted"]) return [];
   scene.userData["__clothFitted"] = true;
   scene.updateMatrixWorld(true);
-  let exposed: SkinnedMesh | null = null, topMesh: SkinnedMesh | null = null, jacketMesh: SkinnedMesh | null = null;
+  let exposed: SkinnedMesh | null = null, topMesh: SkinnedMesh | null = null, jacketMesh: SkinnedMesh | null = null, trousersMesh: SkinnedMesh | null = null;
   const garments: SkinnedMesh[] = [];
   scene.traverseVisible((n) => {
     if (!(n instanceof SkinnedMesh)) return;
@@ -368,29 +318,32 @@ export function fitPersonClothing(scene: Object3D): BufferGeometry[] {
       garments.push(n);
       if (n.name === "top") topMesh = n;
       if (n.name === "jacket") jacketMesh = n;
+      if (n.name === "trousers") trousersMesh = n;
     }
   });
   if (!exposed || !garments.length) return [];
   const exp = exposed as SkinnedMesh;
   const cloned = new Map<SkinnedMesh, BufferGeometry>();
 
-  // 1. Remap stray wrist/finger sleeve weights to forearm twist and restore X-clamped forearm sleeves.
+  // 1. Clean stray sleeve weights, restore welded X-clamped sleeves, and clear collar rims from neck skin.
   for (const g of garments) {
     cleanSleeveWeights(g, cloned);
     unclampSleeves(g, cloned);
   }
+  const keepUpper = Boolean(jacketMesh && (jacketMesh as SkinnedMesh).morphTargetInfluences?.length);
+  if (topMesh && !keepUpper) clearCollarRim(topMesh, exp, cloned);
 
-  // 2. When an outer jacket is visible, gently tuck inner shirt vertices strictly inside the jacket (keeping the shirt
-  //    solid so open cuffs and lapels never expose hollow jacket backfaces).
+  // 2. Tuck inner shirt vertices strictly inside an outer jacket, and trouser waistband inside an untucked shirt.
   if (topMesh && jacketMesh) {
     pruneAndTuckRadial(topMesh, [buildClothData(jacketMesh)], .010, false, cloned, false);
   }
+  if (trousersMesh && topMesh) {
+    pruneAndTuckRadial(trousersMesh, [buildClothData(topMesh)], .008, false, cloned, false);
+  }
 
-  // 3. Delete covered Exposed body triangles under garments; keep full-thickness tucked upper body shell inside
-  //    open-front morph-fitted jackets so open cuffs and lapels never expose hollow inner walls.
+  // 3. Delete covered Exposed body triangles inside sleeves, collar, trousers, and shoes, and tuck rim vertices.
   const clothData = garments.map(buildClothData);
-  const keepUpper = Boolean(jacketMesh && (jacketMesh as SkinnedMesh).morphTargetInfluences?.length);
-  pruneAndTuckRadial(exp, clothData, keepUpper ? .015 : .012, true, cloned, keepUpper);
+  pruneAndTuckRadial(exp, clothData, keepUpper ? .020 : .014, true, cloned, keepUpper);
   for (const m of cloned.keys()) m.skeleton.update();
   return [...cloned.values()];
 }
