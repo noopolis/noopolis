@@ -13,6 +13,7 @@ export { readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from 
 export { flockModel } from "./flock-model.ts";
 export { preloadBodyModels } from "./body-models.ts";
 export { readGlb } from "./body-glb.ts";
+export { personOf } from "./look-person-traits.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";
 export * from "./ground-shader.ts";

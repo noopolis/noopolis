@@ -46,15 +46,15 @@ function spectatorsOnTheWay(map: CityMap, b: MapBuilding, minute: number, state:
   }
 }
 
-const THRAEX = ["gladiator-thraex"] as const, NET = ["gladiator-retiarius"] as const, STAFF = ["tunica-citizen"] as const, HORNS = ["tunica-opifex"] as const;
+const THRAEX = ["gladiator-thraex"] as const, NET = ["gladiator-retiarius"] as const, STAFF = ["tunica-citizen"] as const, HORNS = ["tunica-poor"] as const;
 /** Pairs in the procession, and pairs on the sand at once. */
 export const PAIRS = 8, RINGS: readonly UV[] = [[-15, -3], [1, 4], [16, -3]];
-const fighter = (pair: number, side: 0 | 1): string => dressedId(`amphitheatre.gladiator.${pair}.${side}`, side ? NET : THRAEX);
+const fighter = (pair: number, side: 0 | 1): string => dressedId(`amphitheatre.gladiator.${pair}.${side}`, side ? NET : THRAEX, "man");
 let cast: { fighters: string[][]; umpires: string[]; horns: string[] } | undefined;
 const players = () => (cast ??= {
   fighters: Array.from({ length: PAIRS }, (_, p) => [fighter(p, 0), fighter(p, 1)]),
-  umpires: RINGS.map((_, i) => dressedId(`amphitheatre.umpire.${i}`, STAFF)),
-  horns: [0, 1, 2, 3].map((i) => dressedId(`amphitheatre.horn.${i}`, HORNS)),
+  umpires: RINGS.map((_, i) => dressedId(`amphitheatre.umpire.${i}`, STAFF, "man")),
+  horns: [0, 1, 2, 3].map((i) => dressedId(`amphitheatre.horn.${i}`, HORNS, "man")),
 });
 
 const GATE_U = -62;

@@ -10,7 +10,7 @@ import {
   AMPHITHEATRE_PLAN as P, VOMITORIUM_BAYS, amphitheatreFrame, bayAngles, clipBayForGate, mToU,
   type AmphitheatreFrame, type CaveaTierSpec,
 } from "./pompeii-amphitheatre-plan.ts";
-import { dressedId, hash01, type CrowdFigure } from "./pompeii-venue-crowd.ts";
+import { dressedId, hash01, type Body, type CrowdFigure } from "./pompeii-venue-crowd.ts";
 
 type TierId = CaveaTierSpec["id"];
 type Outfits = Parameters<typeof dressedId>[1];
@@ -22,6 +22,9 @@ export const MEDIA_SCALAE: readonly number[] = [2, 7, 12, 17, 22, 32, 37, 42, 47
 export const isBoxBay = (bay: number): boolean => (bay >= 13 && bay <= 16) || (bay >= 43 && bay <= 46);
 /** Rows of the middle range the passage mouths cut through. */
 export const MOUTH_ROWS = 4;
+/** Metres kept clear on each side of a fire basket on the arena wall: nobody sits with their knees in it. */
+const BASKET_CLEAR_M = 0.75;
+export const isBasketBay = (bay: number): boolean => bay % 6 === 3;
 /** Topmost rows of the highest range, where the women sat (inferred). */
 const WOMEN_ROWS = 5;
 
@@ -29,11 +32,12 @@ const WOMEN_ROWS = 5;
 const PLACE_M = 0.75;
 const FILLED: Readonly<Record<TierId, number>> = { ima: 0.36, media: 0.22, summa: 0.105 };
 
-const WEARS: Readonly<Record<string, Outfits>> = {
-  rank: ["toga"], freeborn: ["tunica-citizen"],
-  media: ["tunica-citizen", "toga", "tunica-opifex", "worker-cloak", "tunica-puer"],
-  summa: ["tunica-poor", "tunica-opifex", "tunica-servus", "worker-cloak", "tunica-citizen", "miles-sagum"],
-  women: ["tunica-femina", "stola-palla", "tunica-puer"],
+/** Dress and body by rank: officials and citizens below, working men above them, the women in the topmost rows. */
+const WEARS: Readonly<Record<string, readonly [Outfits, Body]>> = {
+  rank: [["toga"], "man"], freeborn: [["tunica-citizen"], "man"],
+  media: [["tunica-citizen", "toga", "tunica-opifex", "worker-cloak", "tunica-puer"], "man"],
+  summa: [["tunica-poor", "tunica-opifex", "tunica-servus", "worker-cloak", "tunica-citizen", "miles-sagum"], "man"],
+  women: [["tunica-femina", "stola-palla"], "woman"],
 };
 
 export interface AmphitheatreSeat extends CrowdFigure {
@@ -108,11 +112,11 @@ export function amphitheatreSeats(map: CityMap, b: MapBuilding): readonly Amphit
           const theta = a0 + ((k + 0.5) / count) * (a1 - a0), base = `amphitheatre.${tier.id}.${row}.${bay}.${part}.${k}`;
           // Friends and households sit together: the filling varies from bench to bench.
           const company = 0.3 + 1.4 * hash01(`amphitheatre.company.${tier.id}.${row}.${bay}.${part}.${k >> 2}`);
-          if (hash01(base) >= FILLED[tier.id] * company || inGate(r, theta)) continue;
+          if (hash01(base) >= FILLED[tier.id] * company || inGate(r, theta) || (tier.id === "ima" && row === 0 && nearBasket(f, r, theta, bay))) continue;
           const women = tier.id === "summa" && row >= tier.rows - WOMEN_ROWS;
           const role = women ? "women" : tier.id !== "ima" ? tier.id : hash01(base + ".rank") < 0.7 ? "rank" : "freeborn";
           const [x, z] = f.ringAt(r, theta), { aisle, from } = aisleOf(tier.id, row, bay);
-          const seat = { id: dressedId(base, WEARS[role]!), zone: women ? "women" : tier.id, at: [x, y, z] as const, heading: facingArena(f, r, theta) + (hash01(base + ".turn") - 0.5) * 0.3,
+          const seat = { id: dressedId(base, ...WEARS[role]!), zone: women ? "women" : tier.id, at: [x, y, z] as const, heading: facingArena(f, r, theta) + (hash01(base + ".turn") - 0.5) * 0.3,
             posture: "seated" as const, activity: "listening", step: mToU(tier.rowRiseM), tier: tier.id, row, bay, theta, radialM: r, aisle, from };
           const key = aisle === undefined ? `column.${bay}` : `${aisle}.${Math.sign(wrapAngle(theta - bayAngles(aisle)[1]))}`;
           const group = groups.get(key);
@@ -132,6 +136,11 @@ export function amphitheatreSeats(map: CityMap, b: MapBuilding): readonly Amphit
 }
 
 export const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+function nearBasket(f: AmphitheatreFrame, r: number, theta: number, bay: number): boolean {
+  const [x, z] = f.ringAt(r, theta), [bx, bz] = f.ringAt(r, bayAngles(bay)[1]);
+  return isBasketBay(bay) && Math.hypot(x - bx, z - bz) < mToU(BASKET_CLEAR_M);
+}
 
 /** On the cheek wall of an arena gate or over its opening. */
 function inGate(radialM: number, theta: number): boolean {

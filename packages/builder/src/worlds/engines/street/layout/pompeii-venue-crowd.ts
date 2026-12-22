@@ -50,20 +50,23 @@ export interface MovingPerson {
   readonly walled?: boolean | undefined;
 }
 
-/** A stable draw from 0 to 1 for a text. */
-export function hash01(text: string): number {
-  let h = 2166136261;
+/** A stable draw from 0 to 1 for a text; another salt draws again. */
+export function hash01(text: string, salt = 0): number {
+  let h = 2166136261 ^ salt;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
 }
 
 type Outfit = ReturnType<typeof periodCrowdOutfit>;
-/** An id that wears one of these outfits: the crowd is dressed by its id, so the role picks the id. */
-export function dressedId(base: string, wears: readonly Outfit[]): string {
+export type Body = "man" | "woman";
+/** Whether the drawn body of a crowd id is a woman's or a man's: the same draw the figures make from the id. */
+export const bodyOf = (id: string): Body => (hash01(id, 51) < 0.5 ? "woman" : "man");
+/** An id that wears one of these outfits: the crowd is dressed and given its body by its id, so the role picks the id. */
+export function dressedId(base: string, wears: readonly Outfit[], body?: Body): string {
   for (let k = 0; k < 4000; k++) {
     const id = `${base}~${k}`;
-    if (wears.includes(periodCrowdOutfit(id))) return id;
+    if (wears.includes(periodCrowdOutfit(id)) && (!body || bodyOf(id) === body)) return id;
   }
   return base;
 }

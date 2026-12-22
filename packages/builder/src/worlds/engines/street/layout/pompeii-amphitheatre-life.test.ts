@@ -7,6 +7,7 @@ import { periodCrowdOutfit } from "@noopolis/model";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
+import { bayAngles } from "./pompeii-amphitheatre-plan.ts";
 import { amphitheatreSeats } from "./pompeii-amphitheatre-seats.ts";
 import { wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
 import { LONGEST_WALK_MIN } from "./pompeii-amphitheatre-life.ts";
@@ -14,7 +15,7 @@ import { AMPHITHEATRE_PLAN as P, amphitheatreFrame, drawAmphitheatre } from "./p
 import { AMPHITHEATRE_RECORDS } from "./pompeii-amphitheatre-records.ts";
 import { theatreNotes } from "./pompeii-theatre-notes.ts";
 import { venueLifePoses } from "./pompeii-theatre-life.ts";
-import { alongWay, wayMinutes } from "./pompeii-venue-crowd.ts";
+import { alongWay, bodyOf, wayMinutes } from "./pompeii-venue-crowd.ts";
 import { AMPHITHEATRE, VENUE_SCHEDULE, entryLine, venueBuilding } from "./pompeii-venue-schedule.ts";
 import { stoneOf } from "./pompeii-venue-solids-test-support.ts";
 import type { NightPose } from "./red-window-figures.ts";
@@ -80,8 +81,18 @@ test("every spectator sits on stone with feet on the tread below: none floats, n
 test("officials sit lowest and women highest", () => {
   const wears = (zone: string): Set<string> => new Set(seats.filter((s) => s.zone === zone).map((s) => periodCrowdOutfit(s.id)));
   assert.deepEqual([...wears("ima")].sort(), ["toga", "tunica-citizen"]);
-  assert.ok([...wears("women")].every((o) => ["tunica-femina", "stola-palla", "tunica-puer"].includes(o)));
+  assert.ok([...wears("women")].every((o) => ["tunica-femina", "stola-palla"].includes(o)));
+  for (const s of seats) assert.equal(bodyOf(s.id), s.zone === "women" ? "woman" : "man", s.id);
+  for (const p of [...people(hh(14, 28)), ...people(hh(15))]) if (/gladiator|umpire|horn/.test(p.id)) assert.equal(bodyOf(p.id), "man", p.id);
   assert.ok(Math.min(...seats.filter((s) => s.zone === "women").map((s) => s.at[1])) > Math.max(...seats.filter((s) => s.zone === "media").map((s) => s.at[1])));
+});
+
+test("nobody sits with their knees in a fire basket on the arena wall", () => {
+  const baskets = Array.from({ length: P.bays }, (_, i) => i).filter((i) => i % 6 === 3).map((i) => f.ringAt(0.43, bayAngles(i)[1]));
+  for (const s of seats) for (const reach of [0, 0.3, 0.6]) {
+    const x = s.at[0] + Math.cos(s.heading) * reach / M, z = s.at[2] + Math.sin(s.heading) * reach / M;
+    for (const [bx, bz] of baskets) assert.ok(Math.hypot(x - bx, z - bz) * M > 0.5, `${s.id} in a basket`);
+  }
 });
 
 test("everybody walks in on drawn floor, through drawn openings, with room for the head", () => {
