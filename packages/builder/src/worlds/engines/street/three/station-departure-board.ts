@@ -79,16 +79,17 @@ function drawDbLcdFace(
   const reverse = dir < 0;
   const xPos = (lx: number) => dir * lx;
   const insetW = w - 0.09, insetH = h - 0.09;
-  const recessZ = dir * (d / 2 - 0.022);
-  const textZ = dir * (d / 2 - 0.012);
-  const bezelFrontZ = dir * (d / 2 + 0.004);
-  const frameDepth = 0.028;
+  // Inner core stops 0.036 m short of +/-d/2, so the LCD sits visibly recessed behind the thick outer bezel.
+  const recessZ = dir * (d / 2 - 0.028);
+  const textZ = dir * (d / 2 - 0.018);
+  const frameDepth = 0.034;
+  const bezelZ = dir * (d / 2 - frameDepth / 2);
 
   // Thick dark-blue protruding perimeter frame setting the LCD glass back cleanly.
-  mesh.box(0, h / 2 - 0.045, bezelFrontZ - dir * frameDepth / 2, w, 0.045, frameDepth, theme.housing);
-  mesh.box(0, -h / 2, bezelFrontZ - dir * frameDepth / 2, w, 0.045, frameDepth, theme.housing);
-  mesh.box(-w / 2 + 0.022, -h / 2, bezelFrontZ - dir * frameDepth / 2, 0.045, h, frameDepth, theme.housing);
-  mesh.box(w / 2 - 0.022, -h / 2, bezelFrontZ - dir * frameDepth / 2, 0.045, h, frameDepth, theme.housing);
+  mesh.box(0, h / 2 - 0.045, bezelZ, w, 0.045, frameDepth, theme.housing);
+  mesh.box(0, -h / 2, bezelZ, w, 0.045, frameDepth, theme.housing);
+  mesh.box(-w / 2 + 0.022, -h / 2, bezelZ, 0.045, h, frameDepth, theme.housing);
+  mesh.box(w / 2 - 0.022, -h / 2, bezelZ, 0.045, h, frameDepth, theme.housing);
 
   // Uneven teal-blue backlit LCD panels (5 subtle vertical LCD cells + subtle window glass sheen).
   const lcdBands = ["#1a4e6a", "#225f7c", "#2a6e8c", "#246684", "#1b516d"] as const;
@@ -198,7 +199,9 @@ export function buildDepartureBoardMesh(
 
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
-  mesh.box(0, -h / 2, 0, w, h, d, theme.housing);
+  // Recessed db-lcd core sits inside the outer bezel walls so the glass and text sit visibly inset.
+  const coreDepth = mount.layout === "db-lcd" ? Math.max(0.06, d - 0.072) : d;
+  mesh.box(0, -h / 2, 0, w, h, coreDepth, theme.housing);
   if (mount.mountStyle === "totem") {
     for (const hx of [-w * 0.36, w * 0.36]) {
       verticalPole(mesh, hx, -2.48, -h / 2, 0.032, "#4c545c");

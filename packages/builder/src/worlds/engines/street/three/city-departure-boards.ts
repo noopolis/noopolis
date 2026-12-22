@@ -329,7 +329,7 @@ function undergroundEntranceBoards(
   const unit = 1 / CITY_UNIT;
   return clusters.slice(0, maxTotems).map((c) => {
     const heading = railTangentAt(map, c.at);
-      const offsetM = 2.4;
+      const offsetM = 3.2;
       const sx = c.at[0] + Math.cos(heading) * offsetM * unit;
       const sz = c.at[1] + Math.sin(heading) * offsetM * unit;
       return {

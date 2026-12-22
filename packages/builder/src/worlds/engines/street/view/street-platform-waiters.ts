@@ -48,11 +48,11 @@ function stationHeading(du: number, dv: number): number {
 }
 
 // Deterministic adult Berlin commuter IDs whose look traits give muted real-world
-// clothing (charcoal, navy, olive, warm beige, off-white, denim) with no caps.
+// clothing across shirt, trousers and coat/jacket (charcoal, navy, olive, beige, off-white, denim) with no caps.
 const MUTED_COMMUTER_SEEDS = [
-  1, 4, 19, 22, 24, 25, 29, 33, 35, 41, 42, 49, 58, 59, 60, 61, 62, 69, 71, 75,
-  76, 90, 95, 96, 100, 103, 104, 115, 120, 127, 134, 135, 138, 146, 147, 149, 155, 158, 159, 160,
-  163, 167, 169, 170, 173, 175, 176, 177, 186, 189, 190, 197, 198, 202, 206, 208, 213, 216, 218, 221,
+  22, 24, 58, 59, 61, 69, 96, 103, 127, 146, 155, 158, 173, 175, 189, 202, 206, 208, 216, 221,
+  230, 243, 248, 251, 255, 270, 272, 276, 297, 301, 313, 328, 335, 342, 346, 354, 368, 372, 388, 391,
+  392, 393, 395, 406, 431, 433, 453, 454, 464, 470, 478, 484, 487, 491, 501, 508, 513, 534, 538, 549,
 ] as const;
 
 function buildFriedrichstrasseSpots(): WaitSpot[] {
@@ -74,7 +74,7 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 
   // 2. Small conversation groups (2-3 commuters facing one another across the platform).
   const groups: readonly (readonly [number, number, number])[] = [
-    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [-4.8, 4.6, 2], [22.2, 4.2, 3], [41.5, 8.8, 2],
+    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [-4.8, 4.6, 2], [22.2, 4.2, 3], [45.5, 4.5, 2],
   ];
   groups.forEach(([cu, cv, count], gi) => {
     const r = count === 2 ? 0.58 : 0.72;
