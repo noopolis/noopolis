@@ -187,15 +187,15 @@ describe("Live station departure boards", () => {
 
     const mount = berlinFriedrichstrasseBoards()[1]!;
     const mesh = buildDepartureBoardMesh(mount, rows);
-    let maxWhite = 0;
+    let maxText = 0;
     for (let i = 0; i < mesh.vertices.length; i += 6) {
-      maxWhite = Math.max(maxWhite, mesh.vertices[i + 3]!);
+      maxText = Math.max(maxText, mesh.vertices[i + 3]!);
     }
-    assert.ok(maxWhite > 2.0, `expected HDR-boosted bright daytime lettering, got max R=${maxWhite}`);
+    assert.ok(maxText > 1.2, `expected backlit daytime lettering, got max R=${maxText}`);
   });
 
-  it("mounts city-styled live departure screens across Amsterdam, Tokyo, Paris, New York, Buenos Aires and defines Rome", () => {
-    const railCities = [
+  it("enables Berlin live boards while keeping shared city themes ready and non-Berlin mounts switched off", () => {
+    const otherCities = [
       ["amsterdam", amsterdamSociety(), AMSTERDAM_NS_BOARD_THEME],
       ["tokyo", tokyoSociety(), TOKYO_JR_BOARD_THEME],
       ["paris", parisSociety(), PARIS_RATP_BOARD_THEME],
@@ -203,22 +203,23 @@ describe("Live station departure boards", () => {
       ["buenos-aires-almagro", buenosAiresAlmagroSociety(), BUENOS_AIRES_SUBTE_BOARD_THEME],
     ] as const;
 
-    for (const [cityId, society, expectedTheme] of railCities) {
+    for (const [cityId, society, expectedTheme] of otherCities) {
       assert.equal(cityDepartureTheme(cityId), expectedTheme);
       const map = cityMap(cityId);
-      const mounts = cityDepartureBoards(cityId, map);
-      assert.ok(mounts.length >= 2, `${cityId} expected >= 2 live departure boards, got ${mounts.length}`);
+      assert.deepEqual(cityDepartureBoards(cityId, map), [], `${cityId} mounts stay switched off until photo-matched`);
       const circuits = resolveTransitCircuits(society, 15);
       assert.ok(circuits, `${cityId} missing resolved transit circuits`);
-      const firstMount = mounts[0]!;
-      const serviceId = firstMount.spec.services?.[0];
-      assert.ok(serviceId, `${cityId} mount missing service`);
-      const stopId = firstMount.spec.stopIds[0]!;
-      assert.ok(circuits[serviceId], `${cityId} circuit missing ${serviceId}`);
+      const sampleService = Object.keys(circuits)[0]!;
+      const sampleStop = circuits[sampleService]!.stops[0]!.id;
+      const mount: DepartureBoardMount = {
+        id: `${cityId}-sample`,
+        spec: { stationId: cityId, platformLabel: cityId, stopIds: [sampleStop], services: [sampleService] },
+        at: [0, 4, 0], heading: 0, widthMetres: 1.4, heightMetres: 0.48, depthMetres: 0.18, theme: expectedTheme,
+      };
       const live: LiveTransitVehicle[] = [
-        { id: `${serviceId}/1`, service: serviceId, nextStop: stopId, progress: 0.5, waiting: false },
+        { id: `${sampleService}/1`, service: sampleService, nextStop: sampleStop, progress: 0.5, waiting: false },
       ];
-      const instances = stationDepartureBoardInstances([firstMount], circuits, live, 120, 15);
+      const instances = stationDepartureBoardInstances([mount], circuits, live, 120, 15);
       assert.equal(instances.length, 1);
       assert.ok((instances[0]!.mesh?.vertices.length ?? 0) > 120, `${cityId} board mesh missing lettering`);
       assert.ok((instances[0]!.mesh?.radius ?? 0) > 0.7, `${cityId} board missing culling radius`);

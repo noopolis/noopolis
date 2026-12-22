@@ -9,34 +9,40 @@ import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdr
 import { Layer } from "./city-ground-layers.ts";
 import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrichstrasse.ts";
 
-// Real Friedrichstraße platform paving: warm beige-grey concrete slabs
-// with thin joints, dark grey worn commuter stripes, stains, white edge line and ribbed guide.
-const STONE = rgb("#706c64"), LIP = rgb("#88847b"), NOSING = rgb("#9c988f");
-const SAFETY_LINE = rgb("#e6e8e3"), GUIDE = rgb("#7c7a74"), BORDER = rgb("#46494d");
+// Real Friedrichstraße platform paving: warm beige-grey slabs with thin joints,
+// dark grey worn commuter stripes, irregular stains, sun patches, white edge line and ribbed guide.
+const STONE = rgb("#736e65"), LIP = rgb("#8a857c"), NOSING = rgb("#9d988e");
+const SAFETY_LINE = rgb("#e6e8e2"), GUIDE = rgb("#7e7b74"), BORDER = rgb("#44474b");
 const FRAME = rgb("#707376"), HATCH_RIM = rgb("#888c90"), HATCH_SEAM = rgb("#4b4f54");
 
 function stoneTone(u: number, v: number): Rgb {
-  // Multi-scale organic grime and weathered warm beige / dark-grey commuter stripes.
-  const wave = 0.038 * Math.sin(u * 0.17 + v * 0.29)
-    + 0.028 * Math.cos(u * 0.41 - v * 0.53)
-    + 0.020 * Math.sin(u * 0.83 + v * 0.91);
-  const dA = (v - 2.9) / 1.55, dB = (v - 8.9) / 1.55;
-  const laneA = Math.exp(-(dA * dA));
-  const laneB = Math.exp(-(dB * dB));
-  const wear = -0.145 * Math.max(laneA, laneB);
-  const warm = 0.018 * Math.cos(u * 0.14 + v * 0.27) + 0.010 * Math.sin(u * 0.37 - v * 0.19);
-  const shade = 1 + wave + wear;
+  // Multi-scale organic grime, distinct dark-grey worn commuter stripes, localized oil/rain stains and warm sun patches.
+  const grime = 0.048 * Math.sin(u * 0.19 + v * 0.31)
+    + 0.036 * Math.cos(u * 0.47 - v * 0.59)
+    + 0.026 * Math.sin(u * 0.97 + v * 1.13);
+  // Distinct dark-grey worn walking stripes along Track 6 (v ~ 2.4), Track 5 (v ~ 9.4) and spine circulation (v ~ 5.6).
+  const dA = (v - 2.45) / 1.15, dB = (v - 9.35) / 1.15, dC = (v - 5.65) / 0.85;
+  const stripe = -0.22 * Math.max(Math.exp(-(dA * dA)), Math.exp(-(dB * dB))) - 0.11 * Math.exp(-(dC * dC));
+  // Irregular dark stains near stopping doors, benches, bins and stairwells.
+  const stainRaw = Math.sin(u * 0.61 + 0.8) * Math.cos(v * 0.92 - 0.4)
+    + 0.65 * Math.sin(u * 1.37 - v * 0.83);
+  const stain = stainRaw > 0.72 ? -0.17 * (stainRaw - 0.72) : 0;
+  // Warm sunlit pools cast through the glazed skylight bays and south windows onto the beige deck.
+  const sunWave = Math.sin(u * 0.42 + v * 0.16) * Math.cos(v * 0.34 - 0.6);
+  const sunPatch = sunWave > 0.35 ? 0.18 * (sunWave - 0.35) : 0;
+  const warm = 0.020 * Math.cos(u * 0.14 + v * 0.27) + sunPatch * 0.35;
+  const shade = 1 + grime + stripe + stain + sunPatch;
   return [
     Math.min(1, Math.max(0, STONE[0] * (shade + warm))),
-    Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.45))),
-    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.6))),
+    Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.55))),
+    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.55))),
   ];
 }
 
-// Continuous Surface.stationSlabs overlay sharing vertices so worn paths and
-// stains flow smoothly across the 50 cm thin-joint slabs with no flat patches.
+// Continuous Surface.stationSlabs overlay sharing vertices so worn dark-grey stripes,
+// irregular stains and warm sun patches flow naturally across the 50 cm thin-joint slabs.
 function weatheredSlabs(ground: GroundSink, cover: MapCover, y: number): void {
-  const step = 1.6, c = Math.cos(stationYaw), s = Math.sin(stationYaw);
+  const step = 1.2, c = Math.cos(stationYaw), s = Math.sin(stationYaw);
   const [x0, , z0] = stationPoint(0, 0, 0);
   const [outer, ...wells] = cover.rings;
   const inside = (p: Point2) => pointInRing(p, outer!) && !wells.some(ring => pointInRing(p, ring));

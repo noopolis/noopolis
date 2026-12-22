@@ -13,8 +13,8 @@ const SIGN_GLOW: Rgb = [0.92, 0.94, -1.96];
 const GLASS_TINT = rgb("#687c8a");
 const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#d45324");
 
-/** Station-axis u positions of the round-pole backlit Berlin Friedrichstraße signs. */
-export const TWIN_POST_SIGN_US = [-34.5, 28.5, 47.5] as const;
+/** Station-axis u positions of the large round-pole dark-blue Berlin Friedrichstraße name signs. */
+export const TWIN_POST_SIGN_US = [-22.5, 16.5, 34.5] as const;
 /** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
 export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
 export const SPINE_V = 6.75;

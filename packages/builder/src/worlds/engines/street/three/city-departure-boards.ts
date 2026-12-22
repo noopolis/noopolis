@@ -354,11 +354,9 @@ function undergroundEntranceBoards(
   });
 }
 
-/** Returns all live departure board mounts for any Builder city that has trains or subways. */
-export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): DepartureBoardMount[] {
-  if (!cityId) return [];
-  if (cityId === "berlin") return berlinFriedrichstrasseBoards(map);
-  if (!map) return [];
+/** Reusable rail/entrance board placement helper kept ready for photo-matched mounting in other cities. */
+export function cityRailDepartureBoards(cityId: string | undefined, map?: CityMap): DepartureBoardMount[] {
+  if (!cityId || !map) return [];
   const transit = cityTransit(cityId);
   if (!transit?.lines.length) return [];
   const theme = cityDepartureTheme(cityId);
@@ -368,4 +366,10 @@ export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): 
     ? undergroundEntranceBoards(cityId, map, transit.lines, transit.entrances ?? [], theme, maxTotems)
     : [];
   return [...surface, ...totems];
+}
+
+/** Returns active live departure board mounts for the city (Berlin enabled; other cities wait for photo-matched mounts). */
+export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): DepartureBoardMount[] {
+  if (cityId === "berlin") return berlinFriedrichstrasseBoards(map);
+  return [];
 }
