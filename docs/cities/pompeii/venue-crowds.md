@@ -40,6 +40,13 @@ The simulation has no calendar, so the day is shown as a festival day, as for th
   attested by painted notices and by the painting of the riot of AD 59. Its form is inferred.
 - Outside there are 13 stands, four carts with mules and five soldiers in the hours of the show
   (`pompeii-amphitheatre-outside.ts`). Stands are in the same painting. Their number and places are inferred.
+- The stands sell from amphorae, jugs, loaves and baskets (`pompeii-amphitheatre-goods.ts`), forms found in the town. The
+  mule is the horse model in a mule's coat, with collar, girth, bridle and reins between the shafts of a two-wheeled cart
+  (`three/pompeii-mule-cart.ts`). The form of the harness is inferred.
+- The crowd comes from the streets and goes back into them: the ways run on 90 to 100 m from the openings
+  (`pompeii-amphitheatre-ways-in.ts`). Nobody is seen through for longer than a third of a second where a way ends.
+- Skin is weathered olive to brown and hair black to brown or grey, for everyone in period dress
+  (`look-person-period.ts`). That is a choice of this model for a southern port town.
 - Near the camera people are full bodies, further off one joined model each, and in the far ranges instanced figures of a
   few faces (`three/pompeii-stands.ts`). People off the canvas are not drawn.
 
