@@ -54,6 +54,7 @@ import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
+import { hasPhotoFacades, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -128,9 +129,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let horizonWork = horizonSource && buildHorizonDrawInSteps(map, horizonSource);
   let horizon: HorizonDraw | null = null;
   const paintings = ancientPaintingSpec(map);
+  const usesPhotoFacades = hasPhotoFacades(map.city);
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
+    ...(usesPhotoFacades && { generation: photoFacadeGeneration }),
     prepare() {
       if (horizonWork) {
         const next = horizonWork.next();
@@ -168,6 +171,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
       ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
+      ...photoFacadeLevels(map, index, HOUSES_FROM),
     ],
   };
   const land = new BackdropSink(1 << 10);
@@ -203,6 +207,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
+    ...(usesPhotoFacades && { photoFacades: () => photoFacadeSpec(map.city) }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => horizon }),
     ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && { trees: buildTrees }),

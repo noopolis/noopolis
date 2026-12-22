@@ -2,8 +2,10 @@
 // frames. No DOM and no three.js.
 import { inOneStep, type WorkSteps } from "../../core/index.ts";
 import type { TileProp } from "./map-tiles-view.ts";
+import type { PhotoFacadeChunk } from "./photo-facade-types.ts";
 
 const PAINTING_FLOATS = 12;
+const PHOTO_FACADE_FLOATS = 12;
 
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
 export type TileSpan = readonly [number, number, number, number];
@@ -20,6 +22,7 @@ export interface TileData {
   ground?: Float32Array;
   paintings?: Float32Array;
   decals?: Float32Array;
+  photoFacades?: readonly PhotoFacadeChunk[];
   layers?: readonly number[];
   spans?: ReadonlyMap<number, TileSpan>;
 }
@@ -35,6 +38,7 @@ export class MapTile {
   readonly groundFloats: number;
   readonly paintings: number;
   readonly decals: number;
+  readonly photoFacades: readonly { readonly zone: string; readonly count: number }[];
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
@@ -57,21 +61,28 @@ export class MapTile {
     this.ground = (data.ground?.length ?? 0) / groundFloats;
     this.paintings = (data.paintings?.length ?? 0) / PAINTING_FLOATS;
     this.decals = (data.decals?.length ?? 0) / PAINTING_FLOATS;
+    this.photoFacades = (data.photoFacades ?? []).map((c) => ({ zone: c.zone, count: c.vertices.length / PHOTO_FACADE_FLOATS }));
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }
-  get vertices(): number { return this.flats + this.facades + this.ground + this.paintings + this.decals + this.props.length * 3; }
+  get vertices(): number {
+    let photoVerts = 0;
+    for (const c of this.photoFacades) photoVerts += c.count;
+    return this.flats + this.facades + this.ground + this.paintings + this.decals + photoVerts + this.props.length * 3;
+  }
 
   // The vertex arrays, handed over once; null after.
   take(): {
     flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null;
     paintings: Float32Array | null; decals: Float32Array | null;
+    photoFacades: readonly PhotoFacadeChunk[] | null;
   } | null {
     const data = this.data;
     this.data = null;
     return data && {
       flats: data.flats, facades: data.facades?.length ? data.facades : null, ground: data.ground?.length ? data.ground : null,
       paintings: data.paintings?.length ? data.paintings : null, decals: data.decals?.length ? data.decals : null,
+      photoFacades: data.photoFacades?.length ? data.photoFacades : null,
     };
   }
 }

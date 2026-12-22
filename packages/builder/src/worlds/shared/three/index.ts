@@ -52,4 +52,7 @@ export { prepareStreetTexture } from "./street-texture.ts";
 export { PaintingSurfaces } from "./painting-surfaces.ts";
 export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";
+export { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+export { photoFacadeFloats, photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
+export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, PhotoFacadeEdge, PhotoFacadesManifest } from "./photo-facade-types.ts";
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";

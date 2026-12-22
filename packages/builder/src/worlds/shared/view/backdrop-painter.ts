@@ -118,6 +118,7 @@ export function backdropPainter(): BackdropPainter {
         ghostKey = key;
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
+      const photoFacades = backdrop.photoFacades?.();
       return {
         ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, hidden) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
@@ -130,6 +131,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(backdrop.paintings && { paintings: backdrop.paintings }),
         ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
+        ...(photoFacades && { photoFacades }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };

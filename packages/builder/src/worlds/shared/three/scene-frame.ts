@@ -5,6 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
@@ -168,6 +169,7 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  photoFacades?: PhotoFacadeAtlasSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }

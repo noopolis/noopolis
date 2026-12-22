@@ -16,6 +16,8 @@ import {
 } from "./ground-shader.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
+import { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
@@ -74,6 +76,7 @@ export class SceneMaterials {
   private usedBlends = 0;
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
+  private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
@@ -348,9 +351,19 @@ export class SceneMaterials {
     return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));
   }
 
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void {
+    this.photoFacadeSurfaces.configure(spec);
+  }
+  photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
+  photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial {
+    return this.photoFacadeSurfaces.materialFor(zone, renderer, {
+      daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail,
+    }, wantFull);
+  }
+
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
-    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.open.dispose();
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }

@@ -8,6 +8,7 @@ import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 import type { AncientMaterial, HorizonDraw, StreetSurface, SunkenWater } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -95,6 +96,8 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
+  photoFacades?(): PhotoFacadeAtlasSpec | undefined;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

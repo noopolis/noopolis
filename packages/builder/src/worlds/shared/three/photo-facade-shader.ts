@@ -1,0 +1,287 @@
+// GLSL3 shader for real-photo house facades (Detailed look only):
+// - mode 0: de-lit single-shot photo atlas (RGBA: true diffuse albedo, A=0 sky cutout, A=255 solid photo)
+//           lit once by real directional sun + real cast shadows (sunShadowAt) + close-up brick micro-normal.
+// - mode 1: row-matched fallback fronts & side/rear walls tinted from real row neighbours with Dutch sash windows.
+// - mode 2: 3D architectural relief (cornices, hoist beams, parapet caps, raised stoops).
+// - mode 3: crisp whole-window glass quads seated exact inside each real window frame (including true circular arches):
+//           real photo curtains/bars + antique Fresnel sky reflection by day; ~22% lit 3D-depth curtained warm rooms at night.
+import { lamplight } from "../layout/index.ts";
+import { lightChunk } from "./light-chunks.ts";
+import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
+
+export const photoFacadeFloats = 12;
+export const photoFacadeLayout = [
+  ["position", 3],
+  ["normal", 3],
+  ["uv", 2],
+  ["facadeMeta", 4],
+] as const;
+
+const glsl = (n: number): string => n.toFixed(3);
+// Temporary shade-lift weight until the shared daylight-shade repair lands; lower or zero it then so shade is not lifted twice.
+export const PHOTO_FACADE_SHADE_LIFT = 0.62;
+
+export const photoFacadeVertexShader = `precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+in vec4 facadeMeta;
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+out vec3 vPoint;
+out vec3 vNormal;
+out vec2 vUv;
+out vec4 vMeta;
+${skyVertexChunk(true)}
+${sunVertexChunk()}
+void main(){
+  vec4 world4=modelMatrix*vec4(position,1.);
+  vPoint=world4.xyz;
+  vNormal=normalize(mat3(modelMatrix)*normal);
+  vUv=uv;
+  vMeta=facadeMeta;
+  skyVertex(vPoint);
+  sunVertex(vPoint);
+  gl_Position=projectionMatrix*world4;
+}`;
+
+export const photoFacadeFragmentShader = `precision highp float;
+precision highp sampler2DArray;
+in vec3 vPoint;
+in vec3 vNormal;
+in vec2 vUv;
+in vec4 vMeta;
+uniform float cutHeight;
+uniform vec3 daylightGain;
+uniform float nightGlow;
+uniform float opacity;
+uniform vec4 viewEye;
+uniform vec2 viewAway;
+uniform float viewTilt;
+uniform vec3 viewFront;
+uniform sampler2D photoAtlas;
+uniform float photoAtlasReady;
+uniform highp sampler2DArray detailAlb;
+uniform highp sampler2DArray detailNrm;
+out vec4 fragColor;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+${sunFragmentChunk()}
+${lodFadeChunk}
+const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
+const float SHADE_LIFT=${glsl(PHOTO_FACADE_SHADE_LIFT)};
+
+float h21(vec2 p){
+  vec3 p3=fract(vec3(p.xyx)*0.1031);
+  p3+=dot(p3,p3.yzx+33.33);
+  return fract((p3.x+p3.y)*p3.z);
+}
+
+vec3 viewDirAt(vec3 p){
+  return viewEye.w>.5?normalize(viewEye.xyz-p):normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+}
+
+// Whole-window antique glass: crisp real photo bars/curtains + Fresnel by day; ~22% lit 3D-depth curtained warm rooms at night.
+vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, float winSeed, float barsX, float barsY, float shadowVis){
+  float wx=sin(uWin.x*11.5+winSeed*6.2)*cos(uWin.y*9.0+winSeed*3.1)*0.015;
+  float wy=cos(uWin.x*8.5-winSeed*4.7)*sin(uWin.y*10.5+winSeed*2.5)*0.013;
+  vec3 Nw=normalize(N+T*wx+B*wy);
+  float ndv=clamp(dot(Nw,V),0.,1.);
+  float fresnel=0.14+0.44*pow(1.-ndv,2.6);
+  vec3 R=reflect(-V,Nw);
+  vec3 skyCol=sunSkyTint*0.95+vec3(.08,.10,.13);
+  vec3 oppHouse=mix(vec3(.20,.15,.11),vec3(.13,.15,.12),clamp(-R.y*2.2,0.,1.));
+  vec3 mirror=mix(oppHouse,skyCol,smoothstep(-0.08,0.28,R.y));
+  mirror*=mix(1.,0.06,nightGlow);
+
+  // Preserve real crisp white/cream photo glazing bars by day; match natural daylight glass luminance & sky reflection
+  vec3 cleanPhoto=mix(vec3(dot(photoRgb,vec3(.299,.587,.114))),photoRgb,0.74)*vec3(0.98,1.00,1.08);
+  float pLum=dot(cleanPhoto,vec3(.299,.587,.114));
+  float pSat=(max(max(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b)-min(min(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b))/max(pLum,0.01);
+  float isPhotoBar=smoothstep(0.54,0.66,pLum)*(1.-smoothstep(0.14,0.26,pSat));
+  float gShade=1.0-clamp(max(dot(N,sunDir),0.0)*shadowVis,0.0,1.0);
+  vec3 dayWallLit=mix(sunShade(cleanPhoto,N,false,shadowVis)*1.20,cleanPhoto*daylightGain*1.16+vec3(.045,.048,.046),SHADE_LIFT*gShade);
+  vec3 dayGlass=mix(cleanPhoto*mix(0.98,1.18,shadowVis)+vec3(.05,.055,.058),mirror*1.12,fresnel*0.46);
+  vec3 dayPane=mix(dayGlass,dayWallLit,isPhotoBar);
+  if(sunShadowParams.x>=-0.5&&shadowVis>.05){
+    vec3 H=normalize(V+sunDir);
+    dayPane+=sunColor*pow(max(dot(Nw,H),0.),32.)*shadowVis*(1.-nightGlow)*(1.-isPhotoBar)*0.22;
+  }
+
+  // Night: fewer lit windows (~22%), 3D interior parallax depth, curtains/blinds, varied warm tungsten/amber tones (never flat yellow!)
+  float lit=step(0.78,winSeed);
+  float roomHue=fract(winSeed*7.31);
+  vec3 warmAmber=vec3(0.86,0.48,0.19);
+  vec3 warmTungsten=vec3(0.94,0.68,0.38);
+  vec3 warmIvory=vec3(0.90,0.78,0.58);
+  vec3 warmBase=roomHue<0.5?mix(warmAmber,warmTungsten,roomHue*2.):mix(warmTungsten,warmIvory,(roomHue-0.5)*2.);
+  float roomBri=0.52+0.28*fract(winSeed*13.73);
+  // 3D parallax interior room box behind the glass (recessed back wall, ceiling, side walls, warm pendant/table lamp pool)
+  vec2 pShift=vec2(dot(V,T),dot(V,B))/max(ndv,0.28)*0.22;
+  vec2 rUv=clamp(uWin-pShift,0.0,1.0);
+  float ceilBand=smoothstep(0.76,0.98,rUv.y);
+  float wallSide=1.0-0.38*(1.0-smoothstep(0.0,0.16,min(rUv.x,1.-rUv.x)));
+  vec2 lampPos=vec2(0.32+0.36*fract(winSeed*19.1),0.56+0.26*fract(winSeed*29.7));
+  float lampPool=0.52+0.62*exp(-dot((rUv-lampPos)*vec2(1.4,1.7), (rUv-lampPos)*vec2(1.4,1.7))*2.6);
+  // Subtle interior furniture/bookshelf silhouette near the sill
+  float furnH=0.14+0.14*fract(winSeed*53.1)*step(0.35,fract(rUv.x*3.0+winSeed*11.0));
+  float furn=mix(0.42,1.0,smoothstep(furnH-0.02,furnH+0.02,rUv.y));
+  vec3 roomCol=warmBase*roomBri*lampPool*wallSide*furn*mix(1.0,0.78,ceilBand);
+  // Curtains & blinds on ~75% of lit rooms (translucent pleated warm drapes or half-drawn linen roller blind)
+  float cType=fract(winSeed*23.17);
+  float drape=1.0;
+  vec3 drapeTint=vec3(1.0);
+  if(cType<0.42){
+    float dSide=min(uWin.x,1.-uWin.x);
+    float cW=0.16+0.13*smoothstep(0.12,0.92,uWin.y)+0.05*fract(winSeed*41.3);
+    float fold=0.74+0.26*sin(dSide*72.0+winSeed*12.0);
+    float inCurtain=1.0-smoothstep(cW-0.025,cW+0.025,dSide);
+    drape=mix(1.0,0.34*fold,inCurtain);
+    drapeTint=mix(vec3(1.0),vec3(0.92,0.76,0.60),inCurtain);
+  }else if(cType<0.75){
+    float drop=0.38+0.30*fract(winSeed*37.9);
+    float inBlind=smoothstep(drop-0.02,drop+0.02,uWin.y);
+    float slat=0.90+0.10*sin(uWin.y*85.0);
+    drape=mix(1.0,0.44*slat,inBlind);
+    drapeTint=mix(vec3(1.0),vec3(0.95,0.86,0.72),inBlind);
+  }
+  // Crisp thin silhouetted glazing bars across the lit glass
+  float bx=barsX>1.5?step(abs(fract(uWin.x*barsX+0.5)-0.5),0.020)*step(0.06,uWin.x)*step(uWin.x,0.94):0.0;
+  float by=barsY>1.5?step(abs(fract(uWin.y*barsY+0.5)-0.5),0.018)*step(0.06,uWin.y)*step(uWin.y,0.94):0.0;
+  float barMask=clamp(max(max(bx,by),isPhotoBar*0.85),0.,1.);
+  vec3 litRoom=roomCol*drape*drapeTint*mix(1.0,0.16,barMask);
+  vec3 darkRoom=photoRgb*0.10+vec3(.010,.014,.022);
+  vec3 nightPane=lit>.5?mix(litRoom,mirror,fresnel*0.14):mix(darkRoom,mirror,fresnel*0.24);
+  return mix(dayPane,nightPane,nightGlow);
+}
+
+void main(){
+  if(vPoint.y>cutHeight) discard;
+  if(lodHidden()) discard;
+  vec3 N=normalize(vNormal);
+  vec3 upAxis=abs(N.y)<.96?vec3(0.,1.,0.):vec3(1.,0.,0.);
+  vec3 B=normalize(upAxis-N*dot(upAxis,N));
+  vec3 T=normalize(cross(B,N));
+  vec3 V=viewDirAt(vPoint);
+  float mode=vMeta.w;
+  float ndl=max(dot(N,sunDir),0.0);
+  float shadowVis=sunShadowAt(ndl);
+  vec3 spill=(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
+
+  if(mode>2.5){
+    // Mode 3: crisp whole-window glass quad seated exact inside each real window frame (with true circular arch clipping!)
+    if(photoAtlasReady<.5) discard;
+    vec2 uWin=vMeta.xy;
+    float packed=vMeta.z;
+    float barsY=floor(packed/100.0);
+    float rem1=packed-barsY*100.0;
+    float barsX=floor(rem1/10.0);
+    float rem2=rem1-barsX*10.0;
+    float archCode=floor(rem2);
+    float winSeed=fract(rem2);
+    if(archCode>0.5){
+      float archStart=clamp(0.40+(archCode-1.0)/18.0,0.42,0.84);
+      if(uWin.y>archStart){
+        vec2 a=vec2(uWin.x*2.0-1.0,(uWin.y-archStart)/max(0.08,1.0-archStart));
+        if(dot(a,a)>1.0) discard;
+      }
+    }
+    vec4 tex=texture(photoAtlas,vUv);
+    if(tex.a<0.28) discard;
+    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,shadowVis);
+    fragColor=vec4(skyTint(winCol),opacity);
+    return;
+  }
+
+  if(mode>1.5){
+    // Mode 2: 3D architectural relief (cornices, hoist beams, parapet caps, stoops)
+    vec3 colRgb=vec3(vUv.x,vUv.y,vMeta.z);
+    vec3 lit=sunShade(colRgb,N,false,shadowVis)+colRgb*spill;
+    fragColor=vec4(skyTint(lit),opacity);
+    return;
+  }
+
+  vec2 wallM=vMeta.xy;
+  float wx=fwidth(wallM.x)+1e-4, wy=fwidth(wallM.y)+1e-4;
+  float obs=1.-smoothstep(.045,.18,max(wx,wy));
+
+  if(mode>0.5){
+    // Mode 1: row-matched fallback fronts & side/rear walls tinted from real row neighbours + Dutch sash windows
+    float bInt=floor(vMeta.z);
+    float trimLum=fract(vMeta.z);
+    if(trimLum<0.05) trimLum=0.78;
+    vec3 baseRgb=vec3(vUv.x,vUv.y,bInt/255.0);
+    vec3 surfN=N;
+    vec3 alb=baseRgb;
+    if(obs>.01){
+      vec2 mUv=wallM/2.8;
+      vec3 modAlb=texture(detailAlb,vec3(mUv,2.0)).rgb*2.0;
+      vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
+      vec2 nxy=(nrm.xy*2.-1.)*0.44*obs;
+      surfN=normalize(mat3(T,B,N)*vec3(nxy,sqrt(max(1.-dot(nxy,nxy),.12))));
+      alb*=mix(vec3(1.),modAlb,0.44*obs)*mix(1.,nrm.w,0.38*obs);
+    }
+    // Tall Dutch canal-house windows matching real row proportions & row trim tone (never stark white!)
+    float bay=2.05, storey=3.15;
+    vec2 cell=floor(vec2(wallM.x/bay, max(wallM.y-0.55,0.)/storey));
+    vec2 loc=vec2(fract(wallM.x/bay), fract(max(wallM.y-0.55,0.)/storey));
+    float showWin=step(1.0,wallM.y)*step(0.24,loc.x)*step(loc.x,0.76)*step(0.20,loc.y)*step(loc.y,0.82);
+    float innerPane=step(0.28,loc.x)*step(loc.x,0.72)*step(0.24,loc.y)*step(loc.y,0.78);
+    float thinBar=step(abs(loc.x-0.5),0.013)+step(abs(loc.y-0.52),0.011);
+    float hasWin=showWin*step(0.18,h21(cell+bInt*0.13));
+    vec3 wallCol=sunShade(alb,surfN,false,shadowVis)+alb*spill;
+    if(hasWin>.5){
+      if(innerPane>.5 && thinBar<.5){
+        vec2 uWin=vec2((loc.x-0.28)/0.44,(loc.y-0.24)/0.54);
+        wallCol=realWindowGlass(vec3(.13,.15,.17),N,T,B,V,uWin,h21(cell+bInt*0.37),2.0,2.0,shadowVis);
+      }else{
+        vec3 trim=vec3(trimLum,trimLum*0.98,trimLum*0.93);
+        wallCol=sunShade(trim,N,false,shadowVis)+trim*spill;
+      }
+    }
+    fragColor=vec4(skyTint(wallCol),opacity);
+    return;
+  }
+
+  // Mode 0: Real de-lit single-shot photo front wall lit ONCE by real directional sun + cast shadows!
+  if(photoAtlasReady<.5) discard;
+  vec4 tex=texture(photoAtlas,vUv);
+  if(tex.a<0.28) discard;
+
+  vec3 photoRgb=tex.rgb;
+  // Pull stacked warm camera+sun chroma back to true photo brick saturation and neutral-cool sky balance
+  float rawL=dot(photoRgb,vec3(.299,.587,.114));
+  photoRgb=mix(vec3(rawL),photoRgb,0.72)*vec3(0.98,1.00,1.08);
+  float lum=dot(photoRgb,vec3(.299,.587,.114));
+  float sat=(max(max(photoRgb.r,photoRgb.g),photoRgb.b)-min(min(photoRgb.r,photoRgb.g),photoRgb.b))/max(lum,0.01);
+  float isMasonry=1.-smoothstep(.60,.74,lum)*(1.-smoothstep(.12,.24,sat));
+
+  vec3 surfN=N;
+  vec3 alb=photoRgb;
+  if(obs>.01 && isMasonry>.05){
+    vec2 mUv=wallM/2.6;
+    vec3 modAlb=texture(detailAlb,vec3(mUv,2.0)).rgb*2.0;
+    vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
+    vec2 nxy=(nrm.xy*2.-1.)*0.38*obs*isMasonry;
+    surfN=normalize(mat3(T,B,N)*vec3(nxy,sqrt(max(1.-dot(nxy,nxy),.12))));
+    alb*=mix(vec3(1.),modAlb,0.14*obs*isMasonry)*mix(1.,nrm.w,0.14*obs*isMasonry);
+  }
+
+  // Calibrated to photo-patches.md (sun with sun, shade with shade): crisp sunlit brick + readable sky-bounce shade!
+  vec3 sunLit=sunShade(alb,surfN,false,shadowVis)*1.24;
+  float shadeAmt=1.0-clamp(ndl*shadowVis,0.0,1.0);
+  vec3 skyBounce=alb*daylightGain*1.18+vec3(0.052,0.055,0.052);
+  vec3 litWall=mix(sunLit,skyBounce,SHADE_LIFT*shadeAmt*(1.-nightGlow));
+  // Gentle highlight shoulder above 0.85 keeps cream signs & red "Rode Hoed" lettering crisp without clipping
+  vec3 overHi=max(litWall-vec3(0.85),vec3(0.0));
+  litWall=min(litWall,vec3(0.85))+overHi/(vec3(1.0)+overHi*2.0);
+  litWall*=mix(1.0,0.52,nightGlow);
+  if(obs>.01&&sunShadowParams.x>=-0.5&&shadowVis>.05&&isMasonry>.05){
+    vec3 H=normalize(viewFront+sunDir);
+    float spec=pow(max(dot(surfN,H),0.),18.);
+    litWall+=sunColor*spec*0.025*shadowVis*(1.-nightGlow)*obs*isMasonry;
+  }
+  litWall+=alb*spill;
+  fragColor=vec4(skyTint(litWall),opacity);
+}`;

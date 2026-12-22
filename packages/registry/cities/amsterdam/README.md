@@ -10,6 +10,7 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 | `map.json` | Buildings, water, land cover, ways, rails, stops, furniture and trees | `city-map-bake.ts` |
 | `settled.json` | What settling the overlapping buildings changes | `city-map-settle.ts` |
 | `roofs.json` | Each building's real roof | `city-map-bake-roofs.ts` |
+| `facades/` | Real-photo canal and street facade atlases and manifest (Detailed look) | `city-facades-bake.ts` |
 | `transit.json` | The real public transport lines and stops | `city-transit-bake.ts` |
 | `traffic.json` | The road traffic plan | The traffic bake |
 
@@ -29,6 +30,7 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 - Roofs: © 3DBAG by tudelft3d and 3DGI, under
   [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). See the
   [3DBAG copyright page](https://docs.3dbag.nl/en/copyright/).
+- Facades: Panorama, Gemeente Amsterdam (open data, `https://api.data.amsterdam.nl/panorama/panoramas/`).
 
 ## Changes made to the 3DBAG data
 
