@@ -12,6 +12,7 @@ import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb }
 import type { DetailIndex } from "./city-detail-index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformOpenings } from "./city-platform-openings.ts";
+import { insideParisBirHakeimCanopy, isParisBirHakeimPlatform } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
@@ -300,6 +301,7 @@ export function drawRailViaducts(
       const hasBridgeClearance = Math.min(botA, botB) > GROUND_Y + 0.4;
 
       const steelViaduct = rail.kind === "metro";
+      if (insideParisBirHakeimCanopy(map, mx, mz)) continue;
       for (const side of [1, -1] as const) {
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
         if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
@@ -327,6 +329,7 @@ export function drawRailViaducts(
     if (platY === undefined) continue;
     const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
     if (elev.inLandmarkDeck(cx, cz)) continue;
+    if (isParisBirHakeimPlatform(map, cover)) continue;
     drawElevatedPlatform(sink, map, cover, platY);
   }
 }

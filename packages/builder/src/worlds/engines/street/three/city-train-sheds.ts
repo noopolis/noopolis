@@ -127,6 +127,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
   for (const shed of frames) {
+    if (map.city === "paris" && shed.building.name === "Bir-Hakeim") continue;
     if (butterfly) {
       butterflyCanopy(frame, map, shed, origin);
     } else {
