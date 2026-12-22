@@ -2,17 +2,15 @@
 // - Ground patches (lawns, planted beds, wood decks, brick terraces, stone patios, gravel paths, mulch) into Layer.cover
 // - 3D backyard structures (sheds, garden houses, rear extensions, brick walls, wood/metal fences, hedges, low evergreen shrubs) into house tiles.
 import { orientedBox, type Point2 } from "../../../shared/layout/index.ts";
-import { Surface, qualityProfile, surfaceOf, type SurfaceId } from "../../../shared/three/index.ts";
+import { Surface, surfaceOf, type SurfaceId } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { YardDivider, YardPatch, YardRgb, YardShed, YardShrub, YardSurface } from "../layout/city-map-yards.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { drawTerrainPolygon } from "./city-backdrop-terrain.ts";
-import { beam, block, edgeFace, stripPiece } from "./city-detail-parts.ts";
+import { beam, edgeFace, stripPiece } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
-
-export { drawYardDetail } from "./city-yards-props.ts";
 
 const YARD_SURFACE_ID: Readonly<Record<YardSurface, SurfaceId>> = {
   lawn: Surface.grass,
@@ -28,7 +26,6 @@ const COPING_COLOR = rgb("#9e968b");
 const GLASS_FRAME = rgb("#2c3236");
 const GLASS_PANE = rgb("#3f505a");
 const IRON_DARK = rgb("#2c302e");
-const isLowBrowser = (): boolean => typeof window !== "undefined" && qualityProfile().tier === "low";
 
 const scaleRgb = ([r, g, b]: YardRgb, k: number): YardRgb => [
   Math.max(0, Math.min(1, r * k)),
@@ -42,7 +39,7 @@ const tintRgb = ([r, g, b]: YardRgb, seed: number, spread = 0.06): YardRgb => {
 };
 
 /** Draws a ground tile's yard base patches first, then sub-patches, inside Layer.cover before map.cover. */
-export function drawYardGround(sink: GroundSink, map: CityMap, patchIndices: readonly number[]): void {
+export function* drawYardGroundInSteps(sink: GroundSink, map: CityMap, patchIndices: readonly number[]): Generator<void> {
   const yards = map.yards;
   if (!yards || !patchIndices.length) return;
   const bases: YardPatch[] = [];
@@ -53,14 +50,27 @@ export function drawYardGround(sink: GroundSink, map: CityMap, patchIndices: rea
     if (p.role === 2) subs.push(p);
     else bases.push(p);
   }
+  let drawn = 0;
   const emit = (patch: YardPatch, lift: number): void => {
     const surface = surfaceOf(YARD_SURFACE_ID[patch.surface], patch.angle);
     const y = GROUND_Y + lift;
     if (map.hasTerrain) drawTerrainPolygon(sink, Layer.cover, patch.rings, y, patch.color, surface, map);
     else sink.polygon(Layer.cover, patch.rings, y, patch.color, surface);
   };
-  for (const p of bases) emit(p, 0.002);
-  for (const p of subs) emit(p, 0.0035);
+  for (const p of bases) {
+    emit(p, 0.002);
+    if (++drawn % 60 === 0) yield;
+  }
+  for (const p of subs) {
+    emit(p, 0.0035);
+    if (++drawn % 60 === 0) yield;
+  }
+}
+
+/** Synchronous helper for tests and callers outside streamed tile steps. */
+export function drawYardGround(sink: GroundSink, map: CityMap, patchIndices: readonly number[]): void {
+  const steps = drawYardGroundInSteps(sink, map, patchIndices);
+  while (!steps.next().done) { /* finish */ }
 }
 
 function drawWallQuad(sink: BackdropSink, a: Point2, b: Point2, y0: number, y1: number, color: YardRgb): void {
@@ -135,20 +145,11 @@ function drawDivider(sink: BackdropSink, div: YardDivider, groundLift: number, s
   if (div.kind === "wood-fence") {
     const [left, right] = ribbonEdges(pts, 0.018);
     const wood = tintRgb(div.color, seed, 0.07);
-    const postColor = scaleRgb(wood, 0.78);
+    const railColor = scaleRgb(wood, 0.78);
     for (let i = 0; i + 1 < pts.length; i++) {
-      stripPiece(sink, left, right, i, 0, 1, top, postColor);
+      stripPiece(sink, left, right, i, 0, 1, top, railColor);
       edgeFace(sink, left, i, y0, top, wood);
       edgeFace(sink, right, i, y0, top, wood);
-      if (isLowBrowser()) continue;
-      const a = pts[i]!, b = pts[i + 1]!;
-      const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const posts = Math.max(1, Math.round(seg / 0.85));
-      for (let k = 0; k <= posts; k++) {
-        const t = k / posts;
-        const px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t;
-        block(sink, px, y0, pz, 0.052, div.height + 0.025, 0.052, postColor, 0);
-      }
     }
     return;
   }
@@ -159,7 +160,7 @@ function drawDivider(sink: BackdropSink, div: YardDivider, groundLift: number, s
       beam(sink, [a[0], top - 0.02, a[1]], [b[0], top - 0.02, b[1]], 0.018, IRON_DARK);
       beam(sink, [a[0], y0 + div.height * 0.45, a[1]], [b[0], y0 + div.height * 0.45, b[1]], 0.015, IRON_DARK);
       const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const posts = Math.max(1, Math.round(seg / 0.7));
+      const posts = Math.max(1, Math.round(seg / 1.4));
       for (let k = 0; k <= posts; k++) {
         const t = k / posts;
         const px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t;
@@ -220,33 +221,26 @@ function drawShrub(sink: BackdropSink, shrub: YardShrub, groundLift: number, see
   const [x, z] = shrub.at;
   const y0 = GROUND_Y + groundLift;
   const baseCol = tintRgb(shrub.color, seed, 0.08);
-  drawShrubTuft(sink, x, y0, z, shrub.radius * 0.72, shrub.height * 0.85, baseCol, seed);
-  if (isLowBrowser()) return;
-  for (let k = 0; k < 3; k++) {
-    const ang = ((hashOf(seed + k * 71) % 360) * Math.PI) / 180;
-    const dist = shrub.radius * (0.36 + (k % 2) * 0.16);
-    const lr = shrub.radius * (0.48 - k * 0.05);
-    const lh = shrub.height * (0.72 - k * 0.08);
-    const col = tintRgb(shrub.color, seed + 29 * (k + 1), 0.1);
-    drawShrubTuft(sink, x + Math.cos(ang) * dist, y0, z + Math.sin(ang) * dist, lr, lh, col, seed + k * 53);
-  }
+  drawShrubTuft(sink, x, y0, z, shrub.radius * 0.85, shrub.height * 0.88, baseCol, seed);
 }
 
-/** Draws sheds, garden houses, extensions, walls, fences, hedges and evergreen shrubs indexed to one house tile. */
-export function drawYardStructures(
+/** Draws sheds, garden houses, extensions, walls, fences, hedges and shrubs in paced steps so tile builds stay within frame budget. */
+export function* drawYardStructuresInSteps(
   sink: BackdropSink,
   map: CityMap,
   shedIndices: readonly number[],
   dividerIndices: readonly number[],
   shrubIndices: readonly number[],
-): void {
+): Generator<void> {
   const yards = map.yards;
   if (!yards) return;
+  let drawn = 0;
   for (const idx of shedIndices) {
     const s = yards.sheds[idx];
     if (!s) continue;
     const lift = map.hasTerrain ? map.groundOffset(s.centre[0], s.centre[1]) : 0;
     drawShed(sink, s, lift, idx * 37 + 11);
+    if (++drawn % 20 === 0) yield;
   }
   for (const idx of dividerIndices) {
     const d = yards.dividers[idx];
@@ -254,11 +248,25 @@ export function drawYardStructures(
     const p = d.points[0]!;
     const lift = map.hasTerrain ? map.groundOffset(p[0], p[1]) : 0;
     drawDivider(sink, d, lift, idx * 53 + 7);
+    if (++drawn % 20 === 0) yield;
   }
   for (const idx of shrubIndices) {
     const sh = yards.shrubs[idx];
     if (!sh) continue;
     const lift = map.hasTerrain ? map.groundOffset(sh.at[0], sh.at[1]) : 0;
     drawShrub(sink, sh, lift, idx * 89 + 3);
+    if (++drawn % 20 === 0) yield;
   }
+}
+
+/** Synchronous helper for tests and callers outside streamed tile steps. */
+export function drawYardStructures(
+  sink: BackdropSink,
+  map: CityMap,
+  shedIndices: readonly number[],
+  dividerIndices: readonly number[],
+  shrubIndices: readonly number[],
+): void {
+  const steps = drawYardStructuresInSteps(sink, map, shedIndices, dividerIndices, shrubIndices);
+  while (!steps.next().done) { /* finish */ }
 }

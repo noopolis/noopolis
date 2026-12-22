@@ -85,7 +85,7 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
         urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
         urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
-        urls.yards ? fetchJson<CityYardsFile>(urls.yards).catch(() => undefined) : Promise.resolve(undefined),
+        urls.yards && isMainThread() ? fetchJson<CityYardsFile>(urls.yards).catch(() => undefined) : Promise.resolve(undefined),
       ]).then(
         ([map, settled, transit, traffic, houses, roofs, yards]) => {
           const files: CityMapFiles = {

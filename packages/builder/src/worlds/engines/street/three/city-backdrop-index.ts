@@ -265,7 +265,7 @@ export class BackdropIndex {
     if (map.yards) {
       for (let i = 0; i < map.yards.patches.length; i++) {
         ground([...map.yards.patches[i]!.box] as Box).yardPatches.push(i);
-        if (i % 1500 === 1499) yield;
+        if (i % 400 === 399) yield;
       }
       for (let i = 0; i < map.yards.sheds.length; i++) {
         const s = map.yards.sheds[i]!;
@@ -273,7 +273,7 @@ export class BackdropIndex {
         push(this.yardSheds, key, i);
         grow(this.houseBoxes, key, [s.box[0] - 0.15, s.box[1] + 0.15, s.box[2] - 0.15, s.box[3] + 0.15]);
         this.houseTops.set(key, Math.max(this.houseTops.get(key) ?? 0, GROUND_Y + s.height));
-        if (i % 1000 === 999) yield;
+        if (i % 400 === 399) yield;
       }
       for (let i = 0; i < map.yards.dividers.length; i++) {
         const d = map.yards.dividers[i]!;
@@ -281,21 +281,21 @@ export class BackdropIndex {
         const key = this.key(DETAIL_TILE, mid);
         push(this.yardDividers, key, i);
         grow(this.yardDetailBoxes, key, [d.box[0] - 0.25, d.box[1] + 0.25, d.box[2] - 0.25, d.box[3] + 0.25]);
-        if (i % 1500 === 1499) yield;
+        if (i % 400 === 399) yield;
       }
       for (let i = 0; i < map.yards.shrubs.length; i++) {
         const sh = map.yards.shrubs[i]!;
         const key = this.key(DETAIL_TILE, sh.at);
         push(this.yardShrubs, key, i);
         grow(this.yardDetailBoxes, key, boxOf([sh.at], sh.radius * 1.4));
-        if (i % 1500 === 1499) yield;
+        if (i % 400 === 399) yield;
       }
       for (let i = 0; i < map.yards.props.length; i++) {
         const pr = map.yards.props[i]!;
         const key = this.key(DETAIL_TILE, pr.at);
         push(this.yardProps, key, i);
         grow(this.yardDetailBoxes, key, boxOf([pr.at], 1.2));
-        if (i % 1500 === 1499) yield;
+        if (i % 400 === 399) yield;
       }
     }
     yield;

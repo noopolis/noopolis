@@ -39,7 +39,7 @@ import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardTreeField } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
-import { drawYardStructures } from "./city-yards-draw.ts";
+import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
@@ -52,7 +52,7 @@ import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
-import { AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
+import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
@@ -197,8 +197,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(sunken && { sunken }),
     ...(city && city.definition.era !== "ancient" && { streetSurface: {
       waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
-      quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND,
+      quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
     } }),
+    ...(map.city === "amsterdam" && { amsterdamSurface: true }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
@@ -274,6 +275,10 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
-  drawYardStructures(sink, map, index.yardSheds.get(key) ?? [], [], []);
+  const sheds = index.yardSheds.get(key);
+  if (sheds?.length) {
+    yield;
+    yield* drawYardStructuresInSteps(sink, map, sheds, [], []);
+  }
   return { flats: sink.result(), ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
 }

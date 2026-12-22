@@ -5,7 +5,8 @@ import { decodeYards, encodeYards, packRgb } from "../layout/city-map-yards.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { cityYardTreeField } from "./city-yard-trees.ts";
-import { drawYardDetail, drawYardGround, drawYardStructures } from "./city-yards-draw.ts";
+import { drawYardGround, drawYardStructures } from "./city-yards-draw.ts";
+import { drawYardProps } from "./city-yards-props.ts";
 
 function fakeMapWithYards(): CityMap {
   const yards = decodeYards(
@@ -78,11 +79,11 @@ describe("city-yards rendering and seasonal trees", () => {
     assert.ok(structures.floats > 0);
 
     const detail = new BackdropSink(1 << 10, "amsterdam");
-    drawYardDetail(detail, map, [-10, 10, -10, 10]);
+    drawYardProps(detail, map, [0, 1, 2, 3]);
     assert.ok(detail.floats > 0);
 
     const phoneDetail = new BackdropSink(1 << 10, "amsterdam");
-    drawYardDetail(phoneDetail, map, [-10, 10, -10, 10], true);
+    drawYardProps(phoneDetail, map, [0, 1, 2, 3], true);
     assert.equal(phoneDetail.floats, 0);
   });
 

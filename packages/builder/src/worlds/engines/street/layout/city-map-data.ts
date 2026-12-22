@@ -19,7 +19,7 @@ import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
-import { decodeYards, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
+import { decodeYardsInSteps, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
 import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
 
@@ -367,16 +367,13 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     barriers: runs(file.barriers.points).map((points, i) => ({ kind: BARRIER_KINDS[file.barriers.kind[i] ?? 0] ?? "fence", points })),
     buildingsNear: (x: number, z: number, reach = 0) => inBox([x - reach, x + reach, z - reach, z + reach]),
   };
-  const horizon: MapHorizon | undefined = file.horizon
-    ? {
-      bounds: [file.horizon.bounds[0] ?? 0, file.horizon.bounds[1] ?? 0, file.horizon.bounds[2] ?? 0, file.horizon.bounds[3] ?? 0],
-      cols: file.horizon.cols,
-      rows: file.horizon.rows,
-      ...decodeHorizon(file.horizon),
-      ...(file.horizon.river && { river: runs(file.horizon.river)[0] ?? [] }),
-      ...(file.horizon.features && { features: file.horizon.features }),
-    }
-    : undefined;
+  const horizon: MapHorizon | undefined = file.horizon ? {
+    bounds: [file.horizon.bounds[0] ?? 0, file.horizon.bounds[1] ?? 0, file.horizon.bounds[2] ?? 0, file.horizon.bounds[3] ?? 0],
+    cols: file.horizon.cols, rows: file.horizon.rows, ...decodeHorizon(file.horizon),
+    ...(file.horizon.river && { river: runs(file.horizon.river)[0] ?? [] }),
+    ...(file.horizon.features && { features: file.horizon.features }),
+  } : undefined;
+  const decodedYards = yards ? yield* decodeYardsInSteps(yards) : undefined;
   Object.defineProperties(map, {
     hasTerrain: { value: terrain.hasTerrain, enumerable: false },
     maxGroundOffset: { value: terrain.maxOffset, enumerable: false },
@@ -384,7 +381,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     groundNormal: { value: terrain.normalAt, enumerable: false },
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
     ...(horizon && { horizon: { value: horizon, enumerable: false } }),
-    ...(yards && { yards: { value: decodeYards(yards), enumerable: false } }),
+    ...(decodedYards && { yards: { value: decodedYards, enumerable: false } }),
     ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });

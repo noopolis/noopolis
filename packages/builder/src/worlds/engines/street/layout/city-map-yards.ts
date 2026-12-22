@@ -1,7 +1,7 @@
 // Baked real-data backyards, courtyards, garden structures, walls/fences/hedges, backyard trees, shrubs and
 // active-yard props for a city map (packages/registry/cities/<id>/yards.json, written by city-map-bake-yards.ts).
 // Pure data and spatial queries: no DOM, no three.js.
-import { inFootprint, pointInRing, type Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { CITY_UNIT, eachRingGroup, eachRun, encodeRun, treeCode, treeCodes } from "./city-map-format.ts";
 import { boxOf } from "./city-map-plane.ts";
 import type { MapBox, MapRings } from "./city-map-buildings.ts";
@@ -172,7 +172,7 @@ function buildBoxGrid<T extends { readonly box: MapBox }>(items: readonly T[]): 
   };
 }
 
-export function decodeYards(file: CityYardsFile): CityYards {
+export function* decodeYardsInSteps(file: CityYardsFile): Generator<void, CityYards, void> {
   const dm = (v: number): number => v / 10 / CITY_UNIT;
   const patches: YardPatch[] = [];
   let pi = 0;
@@ -190,7 +190,7 @@ export function decodeYards(file: CityYardsFile): CityYards {
         box: boxOf(outer),
       });
     }
-    pi++;
+    if (++pi % 600 === 0) yield;
   }
 
   const dividers: YardDivider[] = [];
@@ -205,7 +205,7 @@ export function decodeYards(file: CityYardsFile): CityYards {
         box: boxOf(points),
       });
     }
-    di++;
+    if (++di % 600 === 0) yield;
   }
 
   const sheds: YardShed[] = [];
@@ -224,8 +224,9 @@ export function decodeYards(file: CityYardsFile): CityYards {
         box: boxOf(ring),
       });
     }
-    si++;
+    if (++si % 600 === 0) yield;
   }
+  yield;
 
   const treePts = [...eachRun(file.trees.points)][0] ?? [];
   const treeKindIdx = treeCodes(file.trees.kind);
@@ -241,6 +242,7 @@ export function decodeYards(file: CityYardsFile): CityYards {
     heightM: Math.max(2, treeHeightM[i] ?? 8),
     widthRatio: (treeWidthTenths[i] ?? 0) / 10,
   }));
+  yield;
 
   const shrubPts = [...eachRun(file.shrubs.points)][0] ?? [];
   const shrubs: YardShrub[] = shrubPts.map((at, i) => ({
@@ -269,6 +271,14 @@ export function decodeYards(file: CityYardsFile): CityYards {
   };
 
   return { attribution: file.attribution, patches, dividers, sheds, trees, shrubs, props, shedsNear, inPrivateYard };
+}
+
+export function decodeYards(file: CityYardsFile): CityYards {
+  const steps = decodeYardsInSteps(file);
+  for (;;) {
+    const next = steps.next();
+    if (next.done) return next.value;
+  }
 }
 
 export interface RawYardInput {
@@ -351,14 +361,4 @@ export function encodeYards(input: RawYardInput): CityYardsFile {
       points: propPoints,
     },
   };
-}
-
-/** True when (x, z) lies inside any yard shed footprint at height y. */
-export function shedBlocksPoint(yards: CityYards | undefined, x: number, y: number, z: number, groundY: number): boolean {
-  if (!yards) return false;
-  for (const s of yards.shedsNear(x, z)) {
-    if (y > groundY + s.height + 0.25 || y < groundY - 0.25) continue;
-    if (pointInRing([x, z], s.ring)) return true;
-  }
-  return false;
 }

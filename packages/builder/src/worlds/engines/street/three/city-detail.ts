@@ -5,7 +5,8 @@
 import { drawAncientSites } from "./ancient-street-detail.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import type { TileBox, TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import type { TileBox, TileData, TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
@@ -28,9 +29,43 @@ const CEILING = GROUND_Y + 3.6;
  *  the parts' box), `floor` and `ceiling` how low and high it reaches. */
 export interface DetailExtra {
   draw(sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>): void;
+  drawInSteps?(sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>): Generator<void>;
   box?(column: number, row: number): TileBox | null;
   floor?: number;
   ceiling?: number;
+}
+
+function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefined, column: number, row: number): WorkSteps<TileData> {
+  const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
+  // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
+  const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
+  drawDetailRails(sink, detail, items);
+  yield;
+  drawDetailWays(sink, ground, detail, items);
+  yield;
+  drawDetailFurniture(sink, ground, detail, items);
+  if (detail.map.city === "berlin") {
+    for (const { line, segments } of items.rails) {
+      if (islandTrack(detail.rails[line]!)) islandBallast(ground, detail.railLines[line]!, segments);
+    }
+    for (const cover of items.platforms) if (isFriedrichstrasse(detail.map.city, cover)) islandPaving(ground, cover);
+  }
+  drawAncientSites(sink, detail, items);
+  if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
+  yield;
+  const spans = extra ? new Map<number, TileSpan>() : undefined;
+  if (extra && spans) {
+    if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
+    else extra.draw(sink, column, row, spans);
+  }
+  const props = sink.props.length ? { props: sink.props } : {};
+  if (hasStreetscapeDetail(detail.map.city)) {
+    yield;
+    const facades = new FacadeSink(1 << 14);
+    drawStreetscapeDetail(sink, facades, detail, items);
+    return { flats: sink.result(), ...props, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+  }
+  return { flats: sink.result(), ...props, ...ground.result(), ...(spans?.size && { spans }) };
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */
@@ -46,30 +81,7 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
       const more = extra?.box?.(column, row) ?? null;
       return own && more ? [Math.min(own[0], more[0]), Math.max(own[1], more[1]), Math.min(own[2], more[2]), Math.max(own[3], more[3])] : own ?? more;
     },
-    build(column, row) {
-      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
-      // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
-      const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
-      drawDetailRails(sink, detail, items);
-      drawDetailWays(sink, ground, detail, items);
-      drawDetailFurniture(sink, ground, detail, items);
-      if (detail.map.city === "berlin") {
-        for (const { line, segments } of items.rails) {
-          if (islandTrack(detail.rails[line]!)) islandBallast(ground, detail.railLines[line]!, segments);
-        }
-        for (const cover of items.platforms) if (isFriedrichstrasse(detail.map.city, cover)) islandPaving(ground, cover);
-      }
-      drawAncientSites(sink, detail, items);
-      if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
-      const spans = extra ? new Map<number, TileSpan>() : undefined;
-      if (extra && spans) extra.draw(sink, column, row, spans);
-      const props = sink.props.length ? { props: sink.props } : {};
-      if (hasStreetscapeDetail(detail.map.city)) {
-        const facades = new FacadeSink(1 << 14);
-        drawStreetscapeDetail(sink, facades, detail, items);
-        return { flats: sink.result(), ...props, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
-      }
-      return { flats: sink.result(), ...props, ...ground.result(), ...(spans?.size && { spans }) };
-    },
+    build: (column, row) => finishSteps(buildDetailTile(index, extra, column, row)),
+    buildInSteps: (column, row) => buildDetailTile(index, extra, column, row),
   };
 }

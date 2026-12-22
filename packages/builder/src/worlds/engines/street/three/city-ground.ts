@@ -20,7 +20,7 @@ import {
 import { drawTerrainLandInSteps, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { drawSmoothJunctions } from "./city-ground-junctions.ts";
 import { drawGroundWaysInSteps, type CoverAt, type Junction } from "./city-ground-ways.ts";
-import { drawYardGround } from "./city-yards-draw.ts";
+import { drawYardGroundInSteps } from "./city-yards-draw.ts";
 import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -170,7 +170,7 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   }
   yield;
   canals(sink, parts.water.map((i) => map.water[i]!), palette, map);
-  if (parts.yardPatches?.length) drawYardGround(sink, map, parts.yardPatches);
+  if (parts.yardPatches?.length) yield* drawYardGroundInSteps(sink, map, parts.yardPatches);
   let covers = 0;
   for (const i of parts.cover) {
     const cover = map.cover[i]!, look = palette.cover[cover.kind];

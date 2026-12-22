@@ -17,7 +17,7 @@ import type { DetailExtra } from "./city-detail.ts";
 import { TILE } from "./city-detail-index.ts";
 import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
-import { drawYardStructures } from "./city-yards-draw.ts";
+import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
@@ -63,16 +63,25 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       if (!yBox) return bBox;
       return [Math.min(bBox[0], yBox[0]), Math.max(bBox[1], yBox[1]), Math.min(bBox[2], yBox[2]), Math.max(bBox[3], yBox[3])];
     },
-    draw(sink, column, row, spans) {
+    *drawInSteps(sink, column, row, spans) {
       first?.(sink, column, row, spans);
       const yardKey = index.keyAt(TILE, column, row);
-      drawYardStructures(sink, map, [], index.yardDividers.get(yardKey) ?? [], index.yardShrubs.get(yardKey) ?? []);
-      drawYardProps(sink, map, index.yardProps.get(yardKey) ?? []);
+      const divs = index.yardDividers.get(yardKey) ?? [], shrubs = index.yardShrubs.get(yardKey) ?? [];
+      if (divs.length || shrubs.length) {
+        yield* drawYardStructuresInSteps(sink, map, [], divs, shrubs);
+        yield;
+      }
+      const props = index.yardProps.get(yardKey);
+      if (props?.length) {
+        drawYardProps(sink, map, props);
+        yield;
+      }
       const detail = index.detail, list = buildingsAt(column, row), shell = (b: MapBuilding): Shell => shellOf(b, index.outlineOf(b), map.city);
       // The neighbours each real roof's walls are judged against.
       const near = list.some((b) => b.roofModel) ? index.housesIn([Math.min(...list.map((b) => b.box[0])) - 1, Math.max(...list.map((b) => b.box[1])) + 1,
         Math.min(...list.map((b) => b.box[2])) - 1, Math.max(...list.map((b) => b.box[3])) + 1]) : [];
       const trim = roofTrimmer(near.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell));
+      let built = 0;
       for (const building of list) {
         const start = sink.floats / 6, own = shell(building);
         if (building.use === "houseboat") drawHullDetail(sink, building.rings[0]!, own.seed, map.city);
@@ -81,7 +90,12 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
           trim(sink, own);
         }
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
+        if (++built % 16 === 0) yield;
       }
+    },
+    draw(sink, column, row, spans) {
+      const steps = this.drawInSteps!(sink, column, row, spans);
+      while (!steps.next().done) { /* finish */ }
     },
   };
 }

@@ -32,8 +32,8 @@ const GOLDEN: Golden = {
   // The tiles include the Koepelkerk dome, refitted roof slopes, steps and exposed walls, and courtyard triangulation.
   // Collinear roof corners no longer emit a triangle that can flip in the vertex buffer.
   // Includes real Amsterdam backyards (yards.json) and weathered brick quay walls with mooring rings and fenders.
-  tileVertices: 14702217,
-  tileHash: "2b5c04a7eebd04f6",
+  tileVertices: 13010172,
+  tileHash: "896bc5cab505fa31",
   sheds: "3171a402ab0ce3e9",
 };
 

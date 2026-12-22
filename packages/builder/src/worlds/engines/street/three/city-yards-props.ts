@@ -1,13 +1,11 @@
 // Draws active-yard small life props (tables, chairs, benches, bikes, kliko bins, clotheslines, planters)
 // inside one 48-unit detail tile.
-import { citySolids } from "../../../shared/layout/index.ts";
 import { qualityProfile } from "../../../shared/three/index.ts";
-import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import type { YardProp, YardRgb } from "../layout/city-map-yards.ts";
 import { hashOf, rgb, type BackdropSink } from "./city-backdrop-sink.ts";
-import { appendFaces, beam, block } from "./city-detail-parts.ts";
+import { beam, block } from "./city-detail-parts.ts";
 
 const WOOD_TABLE = rgb("#7d5e42");
 const WOOD_DARK = rgb("#523e2d");
@@ -64,13 +62,14 @@ function drawYardProp(sink: BackdropSink, prop: YardProp, y: number, seed: numbe
   }
 
   if (prop.kind === "bikes") {
-    const solids = citySolids();
-    const count = 1 + (hashOf(seed) % 3);
+    const count = 1 + (hashOf(seed) % 2);
     for (let k = 0; k < count; k++) {
       const [bx, bz] = rot((k - (count - 1) * 0.5) * 0.3, 0);
-      parkedFiets(solids, bx, y, bz, yaw + ((hashOf(seed + k * 13) % 20) - 10) * 0.01);
+      const [f0x, f0z] = rot((k - (count - 1) * 0.5) * 0.3, -0.24);
+      const [f1x, f1z] = rot((k - (count - 1) * 0.5) * 0.3, 0.24);
+      block(sink, bx, y + 0.08, bz, 0.05, 0.24, 0.56, IRON_DARK, yaw);
+      beam(sink, [f0x, y + 0.28, f0z], [f1x, y + 0.34, f1z], 0.025, BIN_DARK);
     }
-    appendFaces(sink, solids.faces);
     return;
   }
 
@@ -120,24 +119,5 @@ export function drawYardProps(
     const [x, z] = prop.at;
     const lift = map.hasTerrain ? map.groundOffset(x, z) : 0;
     drawYardProp(sink, prop, WALK_Y + lift, idx * 41 + 19);
-  }
-}
-
-/** Draws active-yard small life props inside a square bounds (used by tests and standalone callers). */
-export function drawYardDetail(
-  sink: BackdropSink,
-  map: CityMap,
-  square: readonly [number, number, number, number],
-  low = typeof window !== "undefined" && qualityProfile().tier === "low",
-): void {
-  const yards = map.yards;
-  if (!yards || !yards.props.length || low) return;
-  const [l, r, n, f] = square;
-  for (let i = 0; i < yards.props.length; i++) {
-    const prop = yards.props[i]!;
-    const [x, z] = prop.at;
-    if (x < l || x >= r || z < n || z >= f) continue;
-    const lift = map.hasTerrain ? map.groundOffset(x, z) : 0;
-    drawYardProp(sink, prop, WALK_Y + lift, i * 41 + 19);
   }
 }
