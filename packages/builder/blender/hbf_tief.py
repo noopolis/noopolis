@@ -53,8 +53,19 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
             b.quad("h_marker", q_w, (0.0, 0.0, 1.0, 1.0))
 
     for ts in track_centres:
+        # Real Feste Fahrbahn concrete track slab + bi-block concrete sleepers + steel clips + dark burnished steel rails!
+        b.box("concrete_smooth", to_blender(ts, 0.0, track_z + 0.04), (2.25, half_len * 1.94, 0.08))
+        b.box("granite_dark", to_blender(ts, 0.0, track_z + 0.085), (0.52, half_len * 1.94, 0.02))
+        sl_step = 1.4 if phone else 0.72
+        t_sl = -34.0
+        while t_sl <= 40.0:
+            if abs(ts) <= 3.0 or not phone:
+                b.box("granite_cream", to_blender(ts, t_sl, track_z + 0.12), (2.08, 0.24, 0.09))
+                for r_off in (-0.7175, 0.7175):
+                    b.box("steel_dark", to_blender(ts + r_off, t_sl, track_z + 0.175), (0.24, 0.16, 0.03))
+            t_sl += sl_step
         for r_off in (-0.7175, 0.7175):
-            b.tube("steel_rail", to_blender(ts + r_off, -half_len, track_z + 0.06), to_blender(ts + r_off, half_len, track_z + 0.06), 0.042, 4)
+            b.box("steel_rail", to_blender(ts + r_off, 0.0, track_z + 0.24), (0.075, half_len * 1.96, 0.13))
         b.box("steel_dark", to_blender(ts, 0.0, ceil_z - 0.55), (0.12, half_len * 1.92, 0.14))
 
     # 2. Four island platforms (warm cream outer stone, dark safety coping, yellow-white ribbed tactile, dark charcoal center)
@@ -140,11 +151,11 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
 
     objs = b.finalize("Tief", uv_tile_m=2.4)
 
-    # 4. Import REAL finished 3-car ICE 3neo on Gleis 4 (s=-1.7 clears concrete wall cleanly; nose facing North/-t!)
+    # 4. Import REAL finished 3-car ICE 3neo on left track beside opposite platform (s=+1.55, t=14 -> clear middle-distance white nose + red stripe + black window band!)
     ice_glb = "db-ice-3neo-far.glb" if phone else "db-ice-3neo-near.glb"
     objs.extend(import_train_consist(ice_glb, col, [
-        ("cab", to_blender(-1.7, 14.0, track_z), math.pi * 0.5),
-        ("middle", to_blender(-1.7, 39.6, track_z), math.pi * 0.5),
-        ("cab", to_blender(-1.7, 65.2, track_z), -math.pi * 0.5),
+        ("cab", to_blender(1.55, 14.0, track_z + 0.28), math.pi * 0.5),
+        ("middle", to_blender(1.55, 39.6, track_z + 0.28), math.pi * 0.5),
+        ("cab", to_blender(1.55, 65.2, track_z + 0.28), -math.pi * 0.5),
     ]))
     return objs

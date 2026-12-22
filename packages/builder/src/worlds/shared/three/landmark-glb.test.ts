@@ -25,8 +25,8 @@ describe("Authored landmark GLB catalog", () => {
         assert.ok(names.has(group), id + " contains group " + group);
       }
       const mats = new Set((doc.materials ?? []).map((m) => m.name));
-      for (const carrier of ["__HbfLmSky", "__HbfLmLamp", "__HbfUpperLmSky", "__HbfUpperLmLamp", "__HbfTiefLm"]) {
-        assert.ok(mats.has(carrier), id + " embeds Cycles GI lightmap carrier " + carrier);
+      for (const carrier of ["__HbfLmSky", "__HbfLmLamp", "__HbfUpperLmSky", "__HbfUpperLmLamp", "__HbfTiefLm", "__HbfEnvSite", "__HbfEnvHall"]) {
+        assert.ok(mats.has(carrier), id + " embeds Cycles GI/env carrier " + carrier);
       }
       const hallFloor = (doc.meshes ?? []).find((m) => m.name === "MainHall_granite_hall");
       assert.ok(hallFloor?.primitives?.[0]?.attributes?.["TEXCOORD_1"] !== undefined, id + " exports TEXCOORD_1 lightmap UVs");

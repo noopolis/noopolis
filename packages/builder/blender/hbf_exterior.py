@@ -96,11 +96,26 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
                    to_blender(-r, cy, 4.65 + r), to_blender(r, cy, 4.65 + r)])
             b.quad("clock_face", cq, (0.0, 0.0, 1.0, 1.0))
 
-        # Pale Berlin granite plaza apron + dark granite seating blocks + stainless bollards
+        # Pale Berlin granite plaza apron + dark granite seating blocks + stainless bollards + Berlin taxis at South drop-off!
         t_plaza = end_sgn * (NS_LEN * 0.5 + CANOPY_OUT + 12.0)
         b.box("plaza_granite", to_blender(0.0, t_plaza, 0.06), (NS_HALF_W * 2.8, 36.0, 0.12))
         for bs in (-16.0, -7.0, 7.0, 16.0):
             b.box("granite_dark", to_blender(bs, t_wall + end_sgn * 13.5, 0.32), (3.8, 0.9, 0.52), bevel=0.03)
+        if end_sgn > 0 and not phone:
+            # Iconic ivory Berlin taxis & dark sedans queued in front of Washingtonplatz entrance (matches outside-02!)
+            for tx_s, tx_t, yaw_c, is_taxi in [
+                (-11.0, 99.5, 0.08, True), (-4.2, 98.8, -0.04, True),
+                (5.2, 100.2, 0.12, False), (13.4, 99.0, -0.06, True),
+            ]:
+                body_m = "taxi_ivory" if is_taxi else "car_dark"
+                b.box(body_m, to_blender(tx_s, tx_t, 0.68), (4.45, 1.82, 0.78), yaw=yaw_c, bevel=0.08)
+                b.box(body_m, to_blender(tx_s - 0.15, tx_t, 1.24), (2.35, 1.56, 0.54), yaw=yaw_c, bevel=0.08)
+                b.box("rubber_black", to_blender(tx_s - 0.15, tx_t, 1.22), (2.40, 1.59, 0.36), yaw=yaw_c)
+                if is_taxi:
+                    b.box("taxi_sign", to_blender(tx_s - 0.15, tx_t, 1.58), (0.52, 0.18, 0.16), yaw=yaw_c, bevel=0.02)
+                for wx in (-1.35, 1.35):
+                    for wy in (-0.84, 0.84):
+                        b.cylinder("rubber_black", to_blender(tx_s + wx, tx_t + wy, 0.34), 0.34, 0.34, 0.24, 10)
         if not phone:
             for bx in range(-18, 19, 4):
                 b.cylinder("stainless", to_blender(float(bx), t_wall + end_sgn * 6.5, 0.45), 0.06, 0.06, 0.90, 8)
@@ -165,13 +180,13 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
                 b.tube("steel_structural", to_blender(fu, t0, BUEGEL_BRIDGE_Z + 0.6), to_blender(fu, tm, HBF_TOP_Z - 0.8), 0.34, 6)
                 b.tube("steel_structural", to_blender(fu, tm, HBF_TOP_Z - 0.8), to_blender(fu, t1, BUEGEL_BRIDGE_Z + 0.6), 0.34, 6)
 
-    # 46 m slender ribbed station tower on SW Washingtonplatz corner (cool silver aluminum, subtle architectural crown)
-    tu = -BUEGEL_OFFSET - BUEGEL_THICK * 0.5 - 9.2
-    tv = BUEGEL_SPAN * 0.5 - 12.0
-    b.box("aluminum_fascia", to_blender(tu, tv, HBF_TOP_Z * 0.5), (8.2, 8.2, HBF_TOP_Z), bevel=0.08)
-    for zh in range(4, 46, 4 if not phone else 8):
-        b.box("steel_dark", to_blender(tu, tv, float(zh)), (8.45, 8.45, 0.16))
-    b.box("steel_dark", to_blender(tu, tv, 45.8), (8.6, 8.6, 0.45), bevel=0.04)
+    # 46 m slender ribbed station tower on SW Washingtonplatz corner (cool silver aluminum, prominently visible left in View 3!)
+    tu = -BUEGEL_OFFSET - BUEGEL_THICK * 0.5 - 3.2
+    tv = BUEGEL_SPAN * 0.5 + 1.5
+    b.box("aluminum_fascia", to_blender(tu, tv, HBF_TOP_Z * 0.5), (7.6, 8.2, HBF_TOP_Z + 1.5), bevel=0.08)
+    for zh in range(4, 47, 4 if not phone else 8):
+        b.box("steel_structural", to_blender(tu, tv, float(zh)), (7.9, 8.5, 0.18))
+    b.box("steel_structural", to_blender(tu, tv, 46.6), (8.1, 8.6, 0.48), bevel=0.04)
 
 
 def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool) -> list[bpy.types.Object]:
@@ -192,12 +207,12 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
     for end_sgn, tag in ((1.0, "South"), (-1.0, "North")):
         curve = bpy.data.curves.new(f"PortalText_{tag}", type="FONT")
         curve.body = "Berlin  Hauptbahnhof"
-        curve.size = 2.25
-        curve.space_character = 1.04
+        curve.size = 2.75
+        curve.space_character = 1.05
         curve.align_x = "CENTER"
         curve.align_y = "CENTER"
-        curve.extrude = 0.24
-        curve.bevel_depth = 0.02 if not phone else 0.0
+        curve.extrude = 0.30
+        curve.bevel_depth = 0.025 if not phone else 0.0
         curve.resolution_u = 3 if phone else 6
         if font_data is not None:
             curve.font = font_data

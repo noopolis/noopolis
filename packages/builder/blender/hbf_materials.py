@@ -2,11 +2,12 @@
 import math
 import os
 import subprocess
+import tempfile
 import bpy
 import numpy as np
 from hbf_graphics import save_and_load_image
 
-DEFAULT_TEX_DIR = "/Users/apresmoi/Documents/noopolis-org/.local-evidence/film-60/stations-real/berlin-hbf/textures"
+DEFAULT_TEX_DIR = os.path.join(tempfile.gettempdir(), "berlin-hbf-tex")
 SWIFT_RENDERER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "render_hbf_graphics.swift")
 
 
@@ -73,11 +74,11 @@ def make_tactile_maps(out_dir: str, size: int = 256):
     grit = rng.normal(0.0, 0.025, size=(size, size))
 
     diff = np.ones((size, size, 4), dtype=np.float32)
-    tone = 0.78 + 0.09 * rib + grit
+    tone = 0.88 + 0.08 * rib + grit
     diff[:, :, 0] = tone * 0.96
-    diff[:, :, 1] = tone * 0.92
-    diff[:, :, 2] = tone * 0.80
-    diff[joint, :3] *= 0.48
+    diff[:, :, 1] = tone * 0.97
+    diff[:, :, 2] = tone * 0.98
+    diff[joint, :3] *= 0.56
 
     h_field = 0.32 + 0.58 * rib + grit * 0.35
     h_field[joint] = 0.10
@@ -264,84 +265,88 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     m: dict[str, bpy.types.Material] = {}
 
-    # 1. Video-measured dark grey polished granite (shade ~115,120,136, p10~14-28, soft reflections, ZERO pink/grid!)
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.11, 0.125, 0.16), sz, 2, 0.085, 7, soft_joint=True), 0.14, 0.085, 0.025)
-    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.64, 0.61), sz, 4, 0.26, 11), 0.0, 0.26, 0.34)
-    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.44, 0.44, 0.46), sz, 4, 0.22, 17), 0.04, 0.22, 0.34)
-    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.72, 0.69, 0.62), sz, 4, 0.26, 23), 0.0, 0.26, 0.34)
-    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.76, 0.74, 0.70), sz, 4, 0.42, 31), 0.0, 0.42, 0.36)
+    # 1. Dark grey polished granite in main hall + light grey-beige stone platforms (matching video!)
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.17, 0.18, 0.195), sz, 2, 0.095, 7, soft_joint=True), 0.08, 0.095, 0.02)
+    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.64, 0.63, 0.60), sz, 4, 0.28, 11), 0.0, 0.28, 0.30)
+    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.52, 0.51, 0.49), sz, 4, 0.24, 17), 0.04, 0.24, 0.28)
+    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.68, 0.67, 0.63), sz, 4, 0.26, 23), 0.0, 0.26, 0.26)
+    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.68, 0.68, 0.67), sz, 4, 0.42, 31), 0.0, 0.42, 0.34)
 
-    # 2. Ribbed tactile platform guide strip & platform coping edge
+    # 2. Crisp white ribbed tactile platform guide strip & dark granite coping edge
     td, tn = make_tactile_maps(gen_dir, 256 if hi else 128)
-    m["tactile_white"] = build_pbr_from_maps("HbfTactileWhite", td, None, tn, 0.0, 0.46, 0.72)
+    m["tactile_white"] = build_pbr_from_maps("HbfTactileWhite", td, None, tn, 0.0, 0.42, 0.65)
     m["safety_dark"] = make_flat_material("HbfSafetyDark", (0.24, 0.25, 0.27), 0.44, 0.0)
 
-    # 3. Video-measured warm concrete & sleek satin medium-grey columns (Video column luma 30.2%, RGB 79/76/79!)
-    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.64, 0.62, 0.58), 256), 0.0, 0.52, 0.34)
-    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.21, 0.20, 0.21), 0.38, 0.12)
-    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.22, 0.20, 0.20), 256), 0.0, 0.72, 0.42)
+    # 3. Neutral architectural concrete, painted charcoal-grey columns (with light & shade), and light concrete slab-track bed
+    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.58, 0.58, 0.57), 256), 0.0, 0.52, 0.30)
+    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.18, 0.185, 0.19), 0.38, 0.12)
+    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.34, 0.34, 0.35), 256), 0.0, 0.72, 0.38)
     m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.34, 0.33, 0.31), 256, 8, 0.85, 61), 0.0, 0.85, 0.78)
 
-    # 4. Light-medium architectural steel, warm-grey coffered ceilings (52.7% luma!) & brushed silver-grey gallery fascias
-    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.48, 0.47, 0.49), 256, 0.32, False), 0.35, 0.32, 0.24)
-    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.26, 0.26, 0.28), 256, 0.32, False), 0.45, 0.32, 0.24)
-    m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.48, 0.49, 0.51), 0.28, 0.40)
-    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.64, 0.67, 0.70), 0.18, 0.90)
-    m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.72, 0.71, 0.73), 256, 0.32, True), 0.20, 0.32, 0.26)
-    m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.66, 0.65, 0.68), 256, 0.28, True), 0.20, 0.28, 0.26)
-    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.34, 0.32, 0.36), 0.44, 0.16)
-    m["ceiling_coffer"] = make_flat_material("HbfCeilingCoffer", (0.11, 0.105, 0.12), 0.64, 0.06)
-    m["warm_well_wall"] = build_pbr_from_maps("HbfWarmWellWall", *make_concrete_maps(gen_dir, "WellW", (0.58, 0.54, 0.49), 256), 0.0, 0.48, 0.22)
+    # 4. Painted architectural grey steel (DB-Eisenglimmer with clear light and shade, NEVER black lines!)
+    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.45, 0.47, 0.49), 256, 0.36, False), 0.28, 0.36, 0.22)
+    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.30, 0.32, 0.34), 256, 0.38, False), 0.22, 0.38, 0.22)
+    m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.48, 0.49, 0.51), 0.32, 0.32)
+    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.22, 0.21, 0.20), 0.24, 0.86)
+    m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.62, 0.63, 0.65), 256, 0.30, True), 0.32, 0.30, 0.26)
+    m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.58, 0.59, 0.61), 256, 0.26, True), 0.30, 0.26, 0.26)
+    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.26, 0.26, 0.28), 0.44, 0.14)
+    m["ceiling_coffer"] = make_flat_material("HbfCeilingCoffer", (0.09, 0.09, 0.10), 0.64, 0.06)
+    m["warm_well_wall"] = build_pbr_from_maps("HbfWarmWellWall", *make_concrete_maps(gen_dir, "WellW", (0.42, 0.39, 0.36), 256), 0.0, 0.52, 0.22)
     m["daylight_glass"] = make_flat_material("HbfDaylightGlass", (0.95, 0.96, 0.99), 0.12, 0.0, emission=1.55)
-    m["daylight_frame"] = make_flat_material("HbfDaylightFrame", (0.76, 0.77, 0.80), 0.30, 0.18, emission=0.42)
-    m["plant_green"] = make_flat_material("HbfPlantGreen", (0.16, 0.36, 0.15), 0.62, 0.0)
-    m["ice_white"] = make_flat_material("HbfIceWhite", (0.82, 0.81, 0.79), 0.24, 0.08)
-    m["warm_amber_led"] = make_flat_material("HbfWarmAmberLed", (1.0, 0.92, 0.78), 0.18, 0.0, emission=4.2)
-    m["stainless"] = make_flat_material("HbfStainless", (0.56, 0.57, 0.59), 0.38, 0.65)
+    m["daylight_frame"] = make_flat_material("HbfDaylightFrame", (0.64, 0.66, 0.68), 0.34, 0.18, emission=0.22)
+    m["plant_green"] = make_flat_material("HbfPlantGreen", (0.16, 0.34, 0.15), 0.62, 0.0)
+    m["ice_white"] = make_flat_material("HbfIceWhite", (0.88, 0.88, 0.87), 0.20, 0.08)
+    m["warm_amber_led"] = make_flat_material("HbfWarmAmberLed", (1.0, 0.94, 0.84), 0.18, 0.0, emission=2.6)
+    m["stainless"] = make_flat_material("HbfStainless", (0.58, 0.60, 0.62), 0.28, 0.72)
+    m["wood_handrail"] = make_flat_material("HbfWoodHandrail", (0.48, 0.30, 0.16), 0.32, 0.0)
+    m["taxi_ivory"] = make_flat_material("HbfTaxiIvory", (0.84, 0.77, 0.58), 0.22, 0.12)
+    m["taxi_sign"] = make_flat_material("HbfTaxiSign", (0.96, 0.80, 0.14), 0.24, 0.0, emission=0.65)
+    m["car_dark"] = make_flat_material("HbfCarDark", (0.14, 0.16, 0.19), 0.20, 0.35)
 
-    # 5. TINTED, MIRRORING DARK-TEAL ARCHITECTURAL GLASS + crystal-clear neutral balustrade glass (NO hard blue stripe!)
-    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.04, 0.22, 0.28), 0.025, 0.42, alpha=0.62)
-    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.04, 0.21, 0.28), 0.03, 0.44, alpha=0.80)
-    m["glass_vault"] = make_flat_material("HbfGlassVault", (0.14, 0.30, 0.35), 0.04, 0.28, alpha=0.34)
-    m["glass_clear"] = make_flat_material("HbfGlassClear", (0.82, 0.86, 0.90), 0.04, 0.10, alpha=0.13)
+    # 5. NEUTRAL LIGHT GREY-GREEN ARCHITECTURAL GLASS (dielectric metallic=0, see-through + grazing sky/city mirror!)
+    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.48, 0.56, 0.53), 0.03, 0.0, alpha=0.34)
+    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.36, 0.44, 0.42), 0.03, 0.0, alpha=0.58)
+    m["glass_vault"] = make_flat_material("HbfGlassVault", (0.58, 0.65, 0.62), 0.04, 0.0, alpha=0.22)
+    m["glass_clear"] = make_flat_material("HbfGlassClear", (0.78, 0.84, 0.82), 0.03, 0.0, alpha=0.16)
     # Real 3D extruded white architectural letters standing cleanly IN FRONT OF the glass portal (crisp both outside & mirrored inside!)
-    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.18, 0.04, emission=1.15)
+    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.22, 0.04, emission=0.72)
 
-    # 6. Luminous cobalt DB blue (matches video RGB ~39,28,150!), lighting, warm shop glow, ticket machines & wood benches
-    m["db_blue"] = make_flat_material("HbfDbBlue", (0.045, 0.032, 0.44), 0.24, 0.10, emission=0.45)
+    # 6. Luminous cobalt DB blue, lighting, warm shop glow, ticket machines & wood benches
+    m["db_blue"] = make_flat_material("HbfDbBlue", (0.045, 0.036, 0.42), 0.24, 0.10, emission=0.32)
     m["red_accent"] = make_flat_material("HbfRedAccent", (0.76, 0.07, 0.10), 0.30, 0.12)
     m["third_rail"] = make_flat_material("HbfThirdRail", (0.86, 0.68, 0.12), 0.40, 0.08)
-    m["rubber_black"] = make_flat_material("HbfRubberBlack", (0.05, 0.06, 0.07), 0.58, 0.0)
+    m["rubber_black"] = make_flat_material("HbfRubberBlack", (0.06, 0.07, 0.08), 0.54, 0.0)
     m["tunnel_dark"] = make_flat_material("HbfTunnelDark", (0.015, 0.018, 0.022), 0.94, 0.0)
-    m["led_white"] = make_flat_material("HbfLedWhite", (0.98, 0.99, 1.0), 0.16, 0.0, emission=5.2)
-    m["warm_shop"] = make_flat_material("HbfWarmShop", (1.0, 0.85, 0.58), 0.30, 0.0, emission=3.4)
-    m["warm_shelf"] = make_flat_material("HbfWarmShelf", (0.88, 0.70, 0.44), 0.42, 0.0, emission=0.85)
+    m["led_white"] = make_flat_material("HbfLedWhite", (0.97, 0.98, 1.0), 0.16, 0.0, emission=4.2)
+    m["warm_shop"] = make_flat_material("HbfWarmShop", (1.0, 0.86, 0.64), 0.30, 0.0, emission=1.6)
+    m["warm_shelf"] = make_flat_material("HbfWarmShelf", (0.82, 0.66, 0.46), 0.42, 0.0, emission=0.45)
     m["wood_bench"] = make_flat_material("HbfWoodBench", (0.46, 0.32, 0.20), 0.46, 0.0)
-    m["signal_red"] = make_flat_material("HbfSignalRed", (0.98, 0.12, 0.10), 0.2, 0.0, emission=6.0)
+    m["signal_red"] = make_flat_material("HbfSignalRed", (0.98, 0.12, 0.10), 0.2, 0.0, emission=4.5)
     m["luggage_dark"] = make_flat_material("HbfLuggageDark", (0.10, 0.13, 0.18), 0.38, 0.15)
 
-    # 7. Crisp DIN Alternate graphics rendered by Swift CoreGraphics (ZERO pixel letters!)
-    m["clock_face"] = load_graphic_material("HbfClockMat", gen_dir, "HbfClockFace", 256 if hi else 128, 256 if hi else 128, 0.20, 0.95)
-    m["departure_board"] = load_graphic_material("HbfDepBoardMat", gen_dir, "HbfDepartureBoard", 1024 if hi else 512, 512 if hi else 256, 0.18, 1.55)
-    m["sign_sbahn"] = load_graphic_material("HbfSignSBahn", gen_dir, "HbfSignSBahnImg", 512, 128, 0.22, 1.85)
-    m["sign_main"] = load_graphic_material("HbfSignMain", gen_dir, "HbfSignMainImg", 512, 128, 0.22, 1.85)
-    m["sign_tief"] = load_graphic_material("HbfSignTief", gen_dir, "HbfSignTiefImg", 512, 128, 0.22, 1.85)
-    m["sign_dir"] = load_graphic_material("HbfSignDir", gen_dir, "HbfSignDirImg", 512, 128, 0.22, 1.95)
-    m["sign_upper_dir"] = load_graphic_material("HbfSignUpperDir", gen_dir, "HbfSignUpperDirImg", 512, 128, 0.22, 1.85)
-    m["sector_a"] = load_graphic_material("HbfSectorA", gen_dir, "HbfSector_A", 128, 128, 0.22, 1.75)
-    m["sector_c"] = load_graphic_material("HbfSectorC", gen_dir, "HbfSector_C", 128, 128, 0.22, 1.75)
-    m["sector_e"] = load_graphic_material("HbfSectorE", gen_dir, "HbfSector_E", 128, 128, 0.22, 1.75)
-    m["h_marker"] = load_graphic_material("HbfHMarkerMat", gen_dir, "HbfHMarker", 128, 256, 0.35, 0.35)
-    m["portal_header"] = load_graphic_material("HbfPortalHeaderMat", gen_dir, "HbfPortalHeader", 1024 if hi else 512, 256 if hi else 128, 0.20, 1.5, alpha=True)
+    # 7. Crisp DIN Alternate graphics rendered by Swift CoreGraphics (controlled exposure, never blown out white!)
+    m["clock_face"] = load_graphic_material("HbfClockMat", gen_dir, "HbfClockFace", 256 if hi else 128, 256 if hi else 128, 0.20, 0.65)
+    m["departure_board"] = load_graphic_material("HbfDepBoardMat", gen_dir, "HbfDepartureBoard", 1024 if hi else 512, 512 if hi else 256, 0.18, 1.15)
+    m["sign_sbahn"] = load_graphic_material("HbfSignSBahn", gen_dir, "HbfSignSBahnImg", 512, 128, 0.22, 0.85)
+    m["sign_main"] = load_graphic_material("HbfSignMain", gen_dir, "HbfSignMainImg", 512, 128, 0.22, 0.85)
+    m["sign_tief"] = load_graphic_material("HbfSignTief", gen_dir, "HbfSignTiefImg", 512, 128, 0.22, 0.85)
+    m["sign_dir"] = load_graphic_material("HbfSignDir", gen_dir, "HbfSignDirImg", 512, 128, 0.22, 0.92)
+    m["sign_upper_dir"] = load_graphic_material("HbfSignUpperDir", gen_dir, "HbfSignUpperDirImg", 512, 128, 0.22, 0.85)
+    m["sector_a"] = load_graphic_material("HbfSectorA", gen_dir, "HbfSector_A", 128, 128, 0.22, 0.95)
+    m["sector_c"] = load_graphic_material("HbfSectorC", gen_dir, "HbfSector_C", 128, 128, 0.22, 0.95)
+    m["sector_e"] = load_graphic_material("HbfSectorE", gen_dir, "HbfSector_E", 128, 128, 0.22, 0.95)
+    m["h_marker"] = load_graphic_material("HbfHMarkerMat", gen_dir, "HbfHMarker", 128, 256, 0.35, 0.25)
+    m["portal_header"] = load_graphic_material("HbfPortalHeaderMat", gen_dir, "HbfPortalHeader", 1024 if hi else 512, 256 if hi else 128, 0.20, 0.95, alpha=True)
 
     bw, bh = (384, 768) if hi else (192, 384)
     for k in (1, 2, 3):
-        m[f"banner_{k}"] = load_graphic_material(f"HbfBanner{k}", gen_dir, f"ImgBanner{k}", bw, bh, 0.24, 1.42)
-        m[f"poster_{k}"] = load_graphic_material(f"HbfPoster{k}", gen_dir, f"ImgPoster{k}", 256, 384, 0.20, 1.35)
+        m[f"banner_{k}"] = load_graphic_material(f"HbfBanner{k}", gen_dir, f"ImgBanner{k}", bw, bh, 0.32, 0.24)
+        m[f"poster_{k}"] = load_graphic_material(f"HbfPoster{k}", gen_dir, f"ImgPoster{k}", 256, 384, 0.22, 0.55)
 
-    m["info_14"] = load_graphic_material("HbfInfo14", gen_dir, "ImgInfo14", 256, 512, 0.20, 1.65)
-    m["info_78"] = load_graphic_material("HbfInfo78", gen_dir, "ImgInfo78", 256, 512, 0.20, 1.65)
+    m["info_14"] = load_graphic_material("HbfInfo14", gen_dir, "ImgInfo14", 256, 512, 0.22, 0.72)
+    m["info_78"] = load_graphic_material("HbfInfo78", gen_dir, "ImgInfo78", 256, 512, 0.22, 0.72)
 
     for key in ("shop_apotheke", "shop_bakery", "shop_flowers", "shop_presse", "shop_drogerie", "shop_cafe"):
-        m[key] = load_graphic_material("Hbf" + key, gen_dir, "Img_" + key, 512, 256, 0.22, 1.48)
+        m[key] = load_graphic_material("Hbf" + key, gen_dir, "Img_" + key, 512, 256, 0.28, 0.44)
     return m

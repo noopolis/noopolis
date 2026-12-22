@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 let args = CommandLine.arguments
-let outDir = args.count > 1 ? args[1] : "/Users/apresmoi/Documents/noopolis-org/.local-evidence/film-60/stations-real/berlin-hbf/textures/gen"
+let outDir = args.count > 1 ? args[1] : (NSTemporaryDirectory() as NSString).appendingPathComponent("berlin-hbf-tex/gen")
 let hiRes = !(args.contains("--phone"))
 try FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
 
@@ -205,26 +205,24 @@ func renderPortalHeader() {
   savePNG(rep, "HbfPortalHeader")
 }
 
-// 6. Bright light-grey curved gallery lightbox shopfront panels with LARGE glowing invented letters (ZERO real brands!)
-func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSColor, _ accent: NSColor, cross: Bool = false, sub: String = "") {
+// 6. Five distinct architectural shopfront fascias (own colour, own layout, ZERO real brands!)
+func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSColor, _ accent: NSColor, cross: Bool = false, sub: String = "", subCol: NSColor = color(0.86, 0.88, 0.90)) {
   let w = 512, h = 256
   let (cg, rep) = makeCtx(w, h)
   fill(cg, 0, 0, 512, 256, bg)
-  // Soft top/bottom silver-white architectural bevel framing the curved lightbox panel
-  fill(cg, 0, 240, 512, 16, color(0.82, 0.84, 0.87))
-  fill(cg, 0, 0, 512, 18, accent)
-  fill(cg, 24, 34, 464, 58, color(0.96, 0.97, 0.98))
+  fill(cg, 0, 242, 512, 14, color(0.24, 0.26, 0.29))
+  fill(cg, 0, 0, 512, 20, accent)
   if cross {
-    // Large bold red A badge + big invented "APOTHEKE" + large green cross (matches light curved shop panel scale!)
+    fill(cg, 24, 34, 464, 52, color(0.96, 0.97, 0.98))
     drawStr("A", x: 24, y: 112, size: 108, col: color(0.84, 0.10, 0.14))
     drawStr(label, x: 106, y: 126, size: 78, col: fg, kern: 2.0)
     fill(cg, 408, 152, 76, 26, color(0.08, 0.72, 0.26))
     fill(cg, 433, 127, 26, 76, color(0.08, 0.72, 0.26))
   } else {
-    drawStr(label, x: 16, y: 118, size: 96, col: fg, align: .center, width: 480, kern: 3.0)
+    drawStr(label, x: 16, y: 116, size: 88, col: fg, align: .center, width: 480, kern: 3.0)
   }
   if !sub.isEmpty {
-    drawStr(sub, x: 24, y: 44, size: 32, col: color(0.28, 0.34, 0.42), bold: false, align: .center, width: 464)
+    drawStr(sub, x: 24, y: 42, size: 30, col: subCol, bold: false, align: .center, width: 464)
   }
   savePNG(rep, "Img_" + name)
 }
@@ -299,12 +297,12 @@ renderSector("E")
 renderHMarker()
 renderPortalHeader()
 
-renderShopFascia("shop_apotheke", "APOTHEKE", color(0.92, 0.93, 0.95), color(0.84, 0.10, 0.14), color(0.08, 0.68, 0.26), cross: true, sub: "Gesundheit & Service")
-renderShopFascia("shop_bakery", "BÄCKEREI", color(0.90, 0.89, 0.88), color(0.20, 0.15, 0.12), color(0.88, 0.56, 0.14), sub: "Frisch gebacken")
-renderShopFascia("shop_flowers", "BLUMEN", color(0.91, 0.92, 0.91), color(0.86, 0.14, 0.18), color(0.14, 0.64, 0.28), sub: "Schnittblumen")
-renderShopFascia("shop_presse", "PRESSE", color(0.90, 0.92, 0.95), color(0.12, 0.20, 0.62), color(0.18, 0.44, 0.84), sub: "Bücher & Reisen")
-renderShopFascia("shop_drogerie", "DROGERIE", color(0.92, 0.92, 0.94), color(0.84, 0.08, 0.20), color(0.84, 0.08, 0.20), sub: "Pflege & Markt")
-renderShopFascia("shop_cafe", "CAFÉ & BISTRO", color(0.91, 0.91, 0.92), color(0.24, 0.20, 0.16), color(0.92, 0.74, 0.14), sub: "Kaffee & Snacks")
+renderShopFascia("shop_apotheke", "APOTHEKE", color(0.88, 0.90, 0.92), color(0.84, 0.10, 0.14), color(0.08, 0.68, 0.26), cross: true, sub: "Gesundheit & Service", subCol: color(0.24, 0.30, 0.36))
+renderShopFascia("shop_bakery", "BÄCKEREI", color(0.24, 0.16, 0.11), color(0.98, 0.84, 0.52), color(0.86, 0.54, 0.14), sub: "Frisch gebacken", subCol: color(0.92, 0.84, 0.72))
+renderShopFascia("shop_flowers", "BLUMEN", color(0.11, 0.26, 0.18), color(0.96, 0.95, 0.90), color(0.84, 0.22, 0.24), sub: "Schnittblumen", subCol: color(0.82, 0.92, 0.84))
+renderShopFascia("shop_presse", "PRESSE", color(0.10, 0.17, 0.32), color(0.97, 0.98, 1.0), color(0.26, 0.64, 0.92), sub: "Bücher & Reisen", subCol: color(0.76, 0.86, 0.96))
+renderShopFascia("shop_drogerie", "DROGERIE", color(0.72, 0.13, 0.18), color(0.99, 0.98, 0.97), color(0.95, 0.86, 0.78), sub: "Pflege & Markt", subCol: color(0.98, 0.86, 0.86))
+renderShopFascia("shop_cafe", "KAFFEE", color(0.16, 0.13, 0.12), color(0.98, 0.86, 0.36), color(0.88, 0.62, 0.16), sub: "Espresso & Snacks", subCol: color(0.86, 0.82, 0.76))
 
 renderBanner("ImgBanner1", color(0.22, 0.56, 0.88), color(0.68, 0.86, 0.98), color(0.46, 0.76, 0.96), color(0.42, 0.20, 0.36), color(0.88, 0.48, 0.62), "BERLIN", "KONZERT", "MITTE  SAISON")
 renderBanner("ImgBanner2", color(0.26, 0.48, 0.76), color(0.56, 0.74, 0.90), color(0.94, 0.58, 0.18), color(0.96, 0.64, 0.20), color(0.98, 0.84, 0.44), "MUSEUM", "INSEL", "TÄGLICH  10-18")

@@ -22,33 +22,41 @@ def _material_for_part(part_tag: str, cache: dict[str, bpy.types.Material]) -> b
     mat = bpy.data.materials.new("TrainPart_" + part_tag.replace("#", "x").replace("|", "_"))
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
-    if role == "glass":
-        bsdf.inputs["Base Color"].default_value = (0.04, 0.07, 0.09, 1.0)
+    if role in ("glass", "cabglass"):
+        # Dark glossy tinted train windows (opaque black band, never hollow pale sky see-through!)
+        bsdf.inputs["Base Color"].default_value = (0.016, 0.022, 0.026, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.05
-        bsdf.inputs["Metallic"].default_value = 0.25
-        bsdf.inputs["Alpha"].default_value = 0.72
-        if hasattr(mat, "blend_method"):
-            mat.blend_method = "BLEND"
-    elif role == "head":
+        bsdf.inputs["Metallic"].default_value = 0.12
+    elif role in ("head", "railhead"):
         bsdf.inputs["Base Color"].default_value = (1.0, 0.97, 0.88, 1.0)
         bsdf.inputs["Emission Color"].default_value = (1.0, 0.96, 0.85, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = 6.0
+        bsdf.inputs["Emission Strength"].default_value = 3.2
     elif role.startswith("#") and len(role) >= 7:
         rgb = _hex_to_linear(role)
+        # Boost S-Bahn BR 481 ochre-yellow and Berlin crimson-red so upper yellow + lower red match Friedrichstrasse & video!
+        r_lin, g_lin, b_lin = rgb
+        if role.lower() in ("#b59145", "#d1a342", "#d4a442", "#ebaf43", "#efc56f"):
+            rgb = (min(1.0, r_lin * 1.45), min(1.0, g_lin * 1.32), b_lin * 0.72)
+        elif role.lower() in ("#5e151a", "#5f181f", "#62181f", "#4a1217", "#732026", "#52151b"):
+            rgb = (min(1.0, r_lin * 2.40), g_lin * 1.05, b_lin * 1.15)
         bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
         is_led = part_tag.endswith("|11") or part_tag.endswith("|12")
         if is_led:
             bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
-            bsdf.inputs["Emission Strength"].default_value = 3.5
+            bsdf.inputs["Emission Strength"].default_value = 0.95
             bsdf.inputs["Roughness"].default_value = 0.2
         else:
-            is_dark = sum(rgb) < 0.12
-            bsdf.inputs["Roughness"].default_value = 0.24 if not is_dark else 0.35
-            bsdf.inputs["Metallic"].default_value = 0.16 if not is_dark else 0.10
-            if not is_dark:
-                # Subtle sky/station ambient bounce so S-Bahn yellow/red & ICE white/red liveries stay vivid in shade!
+            is_dark = sum(rgb) < 0.09
+            is_red = role.lower() == "#e2001a" or (rgb[0] > 0.20 and rgb[1] < 0.06)
+            bsdf.inputs["Roughness"].default_value = 0.18 if not is_dark else 0.10
+            bsdf.inputs["Metallic"].default_value = 0.10 if not is_dark else 0.14
+            if is_red:
                 bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
-                bsdf.inputs["Emission Strength"].default_value = 0.42
+                bsdf.inputs["Emission Strength"].default_value = 0.28
+            elif not is_dark:
+                # Gentle bounce so white ICE & yellow S-Bahn stay dimensional with real shading (never flat neon!)
+                bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
+                bsdf.inputs["Emission Strength"].default_value = 0.16
     else:
         bsdf.inputs["Base Color"].default_value = (0.18, 0.20, 0.22, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.45
@@ -84,7 +92,7 @@ def import_train_consist(
     col: bpy.types.Collection,
     placements: list[tuple[str, Vector, float]],
 ) -> list[bpy.types.Object]:
-    """Imports finished train GLB cars ('cab' or 'middle') at exact world metre positions & yaws."""
+    """Imports finished train GLB cars ('cab' or 'middle' plus doors & pantograph) at true 1:1 metre scale."""
     path = os.path.join(VEHICLES_DIR, glb_name)
     if not os.path.isfile(path):
         return []
@@ -97,7 +105,7 @@ def import_train_consist(
         if o.type == "MESH":
             _apply_part_materials(o, cache)
             base_name = o.name.split(".")[0]
-            if base_name in ("cab", "middle", "up"):
+            if base_name in ("cab", "middle", "door", "up", "wheel0"):
                 templates[base_name] = o
 
     created: list[bpy.types.Object] = []
@@ -105,27 +113,43 @@ def import_train_consist(
         src = templates.get(kind)
         if src is None:
             continue
-        dup = src.copy()
-        dup.data = src.data.copy()
-        dup.name = f"{glb_name.replace('.glb', '')}_{kind}_{idx}"
-        dup.parent = None
-        dup.rotation_mode = "XYZ"
-        dup.scale = (TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE)
-        dup.location = pos
-        dup.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
-        col.objects.link(dup)
-        created.append(dup)
+        extras = [kind]
         if kind == "middle" and "up" in templates:
-            panto = templates["up"].copy()
-            panto.data = templates["up"].data.copy()
-            panto.name = f"{glb_name.replace('.glb', '')}_panto_{idx}"
-            panto.parent = None
-            panto.rotation_mode = "XYZ"
-            panto.scale = (TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE)
-            panto.location = pos
-            panto.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
-            col.objects.link(panto)
-            created.append(panto)
+            extras.append("up")
+        for sub in extras:
+            t_obj = templates[sub]
+            dup = t_obj.copy()
+            dup.data = t_obj.data.copy()
+            dup.name = f"{glb_name.replace('.glb', '')}_{sub}_{idx}"
+            dup.parent = None
+            dup.rotation_mode = "XYZ"
+            dup.scale = (TRAIN_SCALE, TRAIN_SCALE, TRAIN_SCALE)
+            dup.location = pos
+            dup.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
+            col.objects.link(dup)
+            created.append(dup)
+        # Solid dark-tinted interior core for S-Bahn BR 481 (closes door cutouts cleanly; ICE 3neo already has a closed sloped nose)
+        if "sbahn" in glb_name:
+            bb = [Vector(c) * TRAIN_SCALE for c in src.bound_box]
+            mn = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
+            mx = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
+            sz = mx - mn
+            core_bm = bpy.data.meshes.new(f"{glb_name.replace('.glb', '')}_core_{idx}")
+            import bmesh as _bm
+            bm = _bm.new()
+            _bm.ops.create_cube(bm, size=1.0)
+            for v in bm.verts:
+                v.co.x = (mn.x + mx.x) * 0.5 + v.co.x * sz.x * 0.86
+                v.co.y = (mn.y + mx.y) * 0.5 + v.co.y * sz.y * 0.86
+                v.co.z = (mn.z + mx.z) * 0.5 + v.co.z * sz.z * 0.72 + 0.15
+            bm.to_mesh(core_bm)
+            bm.free()
+            core_bm.materials.append(_material_for_part("glass|0", cache))
+            core_obj = bpy.data.objects.new(core_bm.name, core_bm)
+            core_obj.location = pos
+            core_obj.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
+            col.objects.link(core_obj)
+            created.append(core_obj)
 
     # Remove raw imported template empties/meshes
     for o in imported:

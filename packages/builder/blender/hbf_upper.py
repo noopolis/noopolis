@@ -167,28 +167,27 @@ def _build_curved_barrel_vault(b: MeshBucket, phone: bool) -> None:
         s = -half_len + EW_LEN * k / arch_count
         is_primary = (k % 2 == 0)
         is_portal = abs(abs(s) - 20.5) < 6.0 or abs(abs(s) - 39.5) < 6.0
-        r_chord = 0.26 if is_portal else (0.17 if is_primary else 0.055)
-        mat_arch = "steel_dark" if (is_portal or not is_primary) else "steel_structural"
+        r_chord = 0.38 if is_portal else (0.24 if is_primary else 0.075)
+        mat_arch = "steel_structural" if (is_portal or is_primary) else "steel_dark"
         prev_hi = prev_lo = None
         for i in range(arch_steps + 1):
             q = -1.0 + 2.0 * i / arch_steps
             p_hi = vault_pt(s, q, 0.14)
-            drop = 1.35 * (1.0 - q * q)
+            drop = 1.55 * (1.0 - q * q)
             p_lo = vault_pt(s, q, -drop)
             if prev_hi is not None:
                 b.tube(mat_arch, prev_hi, p_hi, r_chord, tube_segs)
                 if is_primary and not phone and abs(q) < 0.96:
-                    b.tube("steel_dark", prev_lo, p_lo, 0.042, 4)
-            if is_primary and not phone and i % 3 == 0 and 0 < i < arch_steps:
-                b.tube("steel_structural", p_lo, p_hi, 0.036, 4)
-                # Bolted steel splice collar at primary arch nodes
-                b.box("steel_dark", p_hi, (0.44, 0.44, 0.16), bevel=0.02)
+                    b.tube("steel_structural", prev_lo, p_lo, 0.085, 5)
+            if is_primary and not phone and i % 2 == 0 and 0 < i < arch_steps:
+                b.tube("steel_structural", p_lo, p_hi, 0.068, 5)
+                b.box("steel_structural", p_hi, (0.52, 0.52, 0.20), bevel=0.02)
             prev_hi, prev_lo = p_hi, p_lo
 
     for s_portal in (-20.5, 20.5):
         for i in range(arch_steps):
             q0, q1 = -1.0 + 2.0 * i / arch_steps, -1.0 + 2.0 * (i + 1) / arch_steps
-            b.tube("steel_dark", vault_pt(s_portal, q0, -0.32), vault_pt(s_portal, q1, -0.32), 0.40, 6)
+            b.tube("steel_structural", vault_pt(s_portal, q0, -0.32), vault_pt(s_portal, q1, -0.32), 0.56, 8)
 
     purlin_qs = [round(-1.0 + 2.0 * i / (10 if phone else 20), 4) for i in range((10 if phone else 20) + 1)]
     seg_count = 16 if phone else 28
@@ -248,7 +247,7 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
                              pt_at(s1, off_b, STADTBAHN_Z - 0.08), pt_at(s0, off_b, STADTBAHN_Z - 0.08)])
             b.quad("ceiling_slat", [pt_at(s0, off_b, STADTBAHN_Z - 0.78), pt_at(s1, off_b, STADTBAHN_Z - 0.78),
                                     pt_at(s1, off_a, STADTBAHN_Z - 0.78), pt_at(s0, off_a, STADTBAHN_Z - 0.78)])
-            for side_off, flip in [(off_a, False), (off_b, True)]:
+            for side_off, flip in [(off_a, True), (off_b, False)]:
                 qpts = [pt_at(s0, side_off, STADTBAHN_Z - 0.78), pt_at(s1, side_off, STADTBAHN_Z - 0.78),
                         pt_at(s1, side_off, STADTBAHN_Z + 0.15), pt_at(s0, side_off, STADTBAHN_Z + 0.15)]
                 b.quad("concrete_smooth", qpts[::-1] if flip else qpts)

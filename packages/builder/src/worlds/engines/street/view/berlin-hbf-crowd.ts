@@ -9,15 +9,15 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
-// Verified deterministic `hub-hbf.w.<seed>` IDs that resolve to dark/muted winter coats & jackets
-// (charcoal, black, navy, dark olive, warm stone) with 64/86 carrying 3D backpacks, shoulder bags or totes
-// and zero bright green, yellow, pink or purple shirts.
+// Verified deterministic `hub-hbf.w.<seed>` IDs resolving 100% to dark neutral winter coats & jackets
+// (black, charcoal, dark navy, dark slate; sat < 40, luma < 120, zero green, zero pastel).
 const WINTER_COMMUTER_SEEDS = [
-  40, 109, 73, 75, 107, 403, 161, 472, 621, 458, 635, 921, 973, 525, 1008, 1045, 1128, 568, 1281, 1480,
-  1698, 643, 1789, 1802, 1804, 995, 2072, 2149, 2376, 1052, 2378, 2666, 2737, 1269, 2810, 2822, 2869, 1441,
-  2879, 3018, 3072, 1502, 3295, 3336, 3641, 1551, 3717, 3839, 3860, 1602, 3874, 3881, 3891, 1681, 4202,
-  4350, 4383, 1832, 4443, 4445, 4513, 1928, 4635, 4660, 4671, 1943, 4726, 4776, 4784, 1959, 4940, 5127,
-  5174, 1990, 5188, 5410, 5425, 1997, 5444, 5501, 5575, 2164, 5692, 5716, 5781, 2251,
+  568, 635, 1480, 1551, 1789, 1802, 1990, 2378, 2719, 3034, 3311, 3336, 3512, 4242, 4671, 4710, 5575, 5692,
+  5781, 5844, 6087, 6677, 7208, 7825, 7891, 8011, 8215, 8280, 8308, 8317, 8348, 8669, 8716, 8789, 8946, 9188,
+  10032, 10093, 10282, 10298, 10350, 10499, 10628, 10897, 10941, 11460, 13009, 13055, 13116, 13280, 13355,
+  13840, 14431, 14520, 14621, 14916, 15705, 15812, 16965, 17199, 18334, 18335, 18636, 18838, 19942, 20304,
+  20354, 20645, 20932, 22121, 22255, 22404, 22831, 22987, 23001, 23433, 24188, 26407, 26625, 26710, 26951,
+  27274, 27457, 27554, 27802, 27849, 28494, 28778, 28786, 29397,
 ] as const;
 
 interface HbfSpot {
@@ -90,12 +90,10 @@ function buildHbfSpots(): readonly HbfSpot[] {
   const escalators: readonly (readonly [number, number, number, number, number])[] = [
     [-0.8, -0.2, 0.95, 0, -1], [-0.8, -3.0, 2.05, 0, -1], [-0.8, -6.2, 3.30, 0, -1],
     [1.0, -1.4, 1.40, 0, 1], [1.0, -4.4, 2.60, 0, 1], [1.0, -7.4, 3.75, 0, 1],
-    // Left open well: riders on escalators & walkers on wide lit stairs!
-    [-12.4, -0.5, -0.4, 0, 1], [-12.4, -3.8, -1.8, 0, 1], [-10.5, -2.0, -1.0, 0, -1], [-8.0, -5.2, -2.4, 0, 1],
-    [-6.0, -1.2, -0.7, 0, 1], [-6.0, -4.6, -2.1, 0, -1], [-11.0, -8.5, -4.3, 0.8, 0.6],
-    // Right open well: riders on escalators & walkers on wide lit stairs!
-    [7.5, -0.8, -0.5, 0, 1], [7.5, -4.2, -1.9, 0, 1], [9.4, -2.2, -1.1, 0, -1], [11.9, -1.4, -0.8, 0, 1],
-    [11.9, -5.0, -2.3, 0, -1], [6.0, -3.2, -1.5, 0, 1], [11.5, -8.2, -4.3, -0.7, 0.7],
+    // Left open well: riders strictly on the two silver escalators (s = -13.15, -11.15; track pit stays open & clear!)
+    [-13.15, -0.5, -0.4, 0, 1], [-13.15, -3.8, -1.8, 0, 1], [-11.15, -2.0, -1.0, 0, -1], [-11.15, -5.2, -2.4, 0, 1],
+    // Right open well: riders strictly on the two silver escalators (s = 11.35, 13.35; track pit stays open & clear!)
+    [11.35, -0.6, -0.4, 0, 1], [11.35, -3.6, -1.7, 0, 1], [13.35, -1.8, -0.9, 0, -1], [13.35, -4.8, -2.2, 0, -1],
   ];
   for (const [s, t, z, ds, dt] of escalators) add("hall", s, t, z, ds, dt, { activity: "checking" });
 

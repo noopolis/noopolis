@@ -2,11 +2,11 @@
 // lightmaps (sky bounce + lamp bounce multiplied by hour of day), live shadowed sun patches from SunShadowPass,
 // and soft architectural PMREM floor reflections.
 import {
-  Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshStandardMaterial, Scene,
+  Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Scene,
   type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import {
-  applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms,
+  applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, pmremFromEquirect, syncGiUniforms,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
@@ -38,6 +38,7 @@ interface LoadedLandmark {
   readonly upperGi: GiUniforms | null;
   readonly tiefGi: GiUniforms | null;
   readonly shadowPairs: readonly ShadowProxyPair[];
+  readonly localEnvRts: readonly WebGLRenderTarget[];
 }
 
 function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, underground: boolean): void {
@@ -70,8 +71,9 @@ function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: Scene
 
 async function parseLandmarkGlb(
   bytes: Uint8Array,
-  skyEnv: Texture,
-  interiorEnv: Texture,
+  renderer: WebGLRenderer,
+  fallbackSkyEnv: Texture,
+  fallbackInteriorEnv: Texture,
   sunUniforms?: SunShadowUniforms,
 ): Promise<LoadedLandmark> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
@@ -91,6 +93,8 @@ async function parseLandmarkGlb(
   let lmUpperSkyTex: Texture | null = null;
   let lmUpperLampTex: Texture | null = null;
   let lmTiefTex: Texture | null = null;
+  let envSiteTex: Texture | null = null;
+  let envHallTex: Texture | null = null;
   gltf.scene.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
@@ -100,7 +104,22 @@ async function parseLandmarkGlb(
     else if (mat.name.includes("__HbfUpperLmSky")) { lmUpperSkyTex = mat.map; obj.visible = false; }
     else if (mat.name.includes("__HbfUpperLmLamp")) { lmUpperLampTex = mat.map; obj.visible = false; }
     else if (mat.name.includes("__HbfTiefLm")) { lmTiefTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__HbfEnvSite")) { envSiteTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__HbfEnvHall")) { envHallTex = mat.map; obj.visible = false; }
   });
+  const localEnvRts: WebGLRenderTarget[] = [];
+  let skyEnv = fallbackSkyEnv;
+  let interiorEnv = fallbackInteriorEnv;
+  if (envSiteTex) {
+    const rt = pmremFromEquirect(renderer, envSiteTex);
+    localEnvRts.push(rt);
+    skyEnv = rt.texture;
+  }
+  if (envHallTex) {
+    const rt = pmremFromEquirect(renderer, envHallTex);
+    localEnvRts.push(rt);
+    interiorEnv = rt.texture;
+  }
   const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
   const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms) : null;
   const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, sunUniforms) : null;
@@ -136,8 +155,30 @@ async function parseLandmarkGlb(
         if (!isGlass && !isPortalText && !isTief) castsShadow = true;
 
         const wantsGi = Boolean(groupGi && hasUv1 && !isGlass && !isEmissive && !isPortalText);
-        let mat = orig;
-        if (wantsGi && groupGi) {
+        let mat: MeshStandardMaterial = orig;
+        if (isGlass) {
+          // Physical dielectric grey-green float glass: see-through straight on, mirrors real site sky & city at grazing angles!
+          let phys = groupCloneCache.get(orig);
+          if (!phys) {
+            const p = new MeshPhysicalMaterial({
+              name: orig.name,
+              color: orig.color.clone(),
+              roughness: Math.min(0.05, orig.roughness),
+              metalness: 0.0,
+              ior: 1.52,
+              reflectivity: 1.0,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              transparent: true,
+              opacity: orig.opacity,
+              depthWrite: false,
+              side: DoubleSide,
+            });
+            groupCloneCache.set(orig, p);
+            phys = p;
+          }
+          mat = phys;
+        } else if (wantsGi && groupGi) {
           let cloned = groupCloneCache.get(orig);
           if (!cloned) {
             cloned = orig.clone();
@@ -152,29 +193,33 @@ async function parseLandmarkGlb(
         if (!seenTarget.has(mat)) {
           seenTarget.add(mat);
           const isDaylightGlass = low.includes("daylightglass");
-          // Calibrated cool-neutral granite floor (target shade 115,120,136 / sun 161,172,191, B-R = 20..28!)
-          if (isHallFloor) { mat.color.setRGB(21.5, 18.2, 13.8); mat.roughness = 0.085; }
-          if (isUpper && low.includes("concretesmooth")) { mat.color.setRGB(3.6, 3.55, 3.45); }
-          if (low.includes("plazagranite")) { mat.color.setRGB(1.42, 1.38, 1.34); }
-          if (low.includes("banner")) mat.emissiveIntensity = 0.30;
-          else if (low.includes("sign") || low.includes("dbblue")) mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 1.25);
+          // Calibrated dark grey polished granite floor (115..170, NEVER burnt out white!) with real site/hall reflections
+          if (isHallFloor) { mat.color.setRGB(10.8, 10.6, 10.4); mat.roughness = 0.095; mat.metalness = 0.08; }
+          if (isUpper && low.includes("concretesmooth")) { mat.color.setRGB(1.85, 1.85, 1.82); }
+          if (!isInterior && (low.includes("steelstructural") || low.includes("steeldark"))) {
+            mat.color.multiplyScalar(1.38);
+          }
+          if (low.includes("plazagranite")) { mat.color.setRGB(1.22, 1.22, 1.20); }
+          if (low.includes("banner")) mat.emissiveIntensity = 0.22;
+          else if (low.includes("shop_")) mat.emissiveIntensity = 0.44;
+          else if (low.includes("info")) mat.emissiveIntensity = 0.68;
+          else if (low.includes("sign") || low.includes("dbblue")) mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.90);
           else if (low.includes("trainpart") && !low.includes("glass")) {
             const lum = mat.color.r + mat.color.g + mat.color.b;
-            if (lum > 0.14) {
-              mat.emissive.copy(mat.color);
-              mat.emissiveIntensity = isTief ? 1.18 : 1.08;
-            }
+            const isRed = mat.color.r > 0.16 && mat.color.g < 0.08;
+            const isYellow = mat.color.r > 0.24 && mat.color.g > 0.16 && mat.color.b < 0.12;
+            const gain = isRed ? (isTief ? 0.72 : 0.56) : isYellow ? 0.64 : lum > 1.5 && isTief ? 0.62 : lum > 0.14 ? 0.34 : 0;
+            if (gain > 0) { mat.emissive.copy(mat.color); mat.emissiveIntensity = gain; }
           } else if (low.includes("portalletters")) {
-            // Crisp white from sunlit south exterior; shaded silhouette from north interior against bright sky!
             mat.color.setRGB(0.98, 0.99, 1.0);
-            mat.emissive.setRGB(0.0, 0.0, 0.0);
-            mat.emissiveIntensity = 0.0;
-            mat.roughness = 0.35;
+            mat.emissive.setRGB(0.65, 0.68, 0.70);
+            mat.emissiveIntensity = 0.72;
+            mat.roughness = 0.24;
           }
           mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
-          const baseIntensity = low.includes("glasscurtain")
-            ? 3.8
-            : isGlass ? 2.55 : isHallFloor ? 1.45 : isTief && low.includes("ceilingslat") ? 1.05 : isInterior ? 0.28 : 0.78;
+          const baseIntensity = low.includes("glasscurtain") ? 2.2 : low.includes("glassportal") ? 1.9
+            : isGlass ? 1.55 : isHallFloor ? 1.30 : !isInterior && low.includes("steel") ? 1.15
+            : isTief && low.includes("ceilingslat") ? 1.05 : isInterior ? 0.34 : 0.92;
           mat.envMapIntensity = baseIntensity;
           envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
         }
@@ -194,7 +239,7 @@ async function parseLandmarkGlb(
       }
     });
   }
-  return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadowPairs };
+  return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadowPairs, localEnvRts };
 }
 
 function disposeLandmark(entry: LoadedLandmark): void {
@@ -211,6 +256,7 @@ function disposeLandmark(entry: LoadedLandmark): void {
     mat.dispose();
   }
   for (const tex of textures) tex.dispose();
+  for (const rt of entry.localEnvRts) rt.dispose();
 }
 
 export class LandmarkGlbLayer {
@@ -320,7 +366,7 @@ export class LandmarkGlbLayer {
       if (!bytes || this.disposed) return;
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
       this.interiorEnvRt ??= makeInteriorEnv(this.source.renderer);
-      const parsed = await parseLandmarkGlb(bytes, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms);
+      const parsed = await parseLandmarkGlb(bytes, this.source.renderer, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms);
       if (this.disposed) {
         disposeLandmark(parsed);
         return;
