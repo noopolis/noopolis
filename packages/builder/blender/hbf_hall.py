@@ -148,20 +148,23 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
             b.box("ceiling_coffer", to_blender(s_c + 2.75, t_c, 8.95), (4.6, 4.6, 0.08))
 
     # Solid continuous outer enclosure walls behind all EG & 1. OG shop bays (closes all exterior wall gaps!)
-    # Beside the shop bays (|t| < 54) the wall steps out behind their back walls, so the lit rooms stay in sight.
-    shop_t, back_s = 54.0, 25.3
+    # Beside the shop bays (|t| < 40) the wall steps out behind their back walls, so the lit rooms stay in sight. Next to
+    # them, up to |t| = 54, the glass of the two office towers closes the hall.
+    shop_t, tower_t, back_s, bay_w = 40.25, 54.0, 25.3, 11.5
     for sgn in (-1.0, 1.0):
         wall_s, bay_s = sgn * 20.2, sgn * 0.5 * (19.7 + back_s)
         for end in (-1.0, 1.0):
-            b.box("concrete_smooth", to_blender(wall_s, end * 0.5 * (shop_t + hall_t), 4.60), (0.36, hall_t - shop_t, 9.20))
-            b.box("concrete_smooth", to_blender(bay_s, end * (shop_t + 0.10), 4.60), (back_s - 19.7, 0.20, 9.20))
+            b.box("concrete_smooth", to_blender(wall_s, end * 0.5 * (tower_t + hall_t), 4.60), (0.36, hall_t - tower_t, 9.20))
+            b.box("concrete_smooth", to_blender(bay_s, end * (shop_t - 0.02), 4.60), (back_s - 19.7, 0.16, 9.20))
         b.box("concrete_smooth", to_blender(sgn * back_s, 0.0, 4.60), (0.30, shop_t * 2.0, 9.20))
         b.box("concrete_smooth", to_blender(bay_s, 0.0, 9.11), (back_s - 19.7, shop_t * 2.0, 0.18))
         for z_lo, z_hi in ((3.62, og_z - 0.02), (og_z + 3.34, 9.02)):
             b.box("concrete_smooth", to_blender(sgn * 19.9, 0.0, 0.5 * (z_lo + z_hi)), (0.36, shop_t * 2.0, z_hi - z_lo))
-        for t_pier in range(-54, 55, 12):
-            b.box("concrete_smooth", to_blender(sgn * 19.9, float(t_pier), 4.60), (0.50, 0.66, 8.84))
+        for k_pier in range(8):
+            b.box("concrete_smooth", to_blender(sgn * 19.9, (k_pier - 3.5) * bay_w, 4.60), (0.50, 0.66, 8.84))
         for z_fl in (eg_z, og_z):
+            for end in (-1.0, 1.0):  # Floor strip up to the tower glass
+                b.box("granite_hall", to_blender(sgn * 20.2, end * 0.5 * (shop_t + tower_t), z_fl - 0.07), (0.60, tower_t - shop_t, 0.12))
             b.box("granite_hall", to_blender(bay_s, 0.0, z_fl - 0.07), (back_s - 19.7, shop_t * 2.0, 0.12))
     b.box("concrete_smooth", to_blender(0.0, -16.0, og_z + 2.15), (hall_s * 2.04, 0.36, 4.50))
 
@@ -177,7 +180,7 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
         _shopfront_bay(b, sb, -10.4, og_z - 0.05, 1.0, 5.2, mk, phone, along_s=True)
     for side_idx, (wall_s, face_sgn) in enumerate([(-19.5, 1.0), (19.5, -1.0)]):
         for z_fl in (eg_z, og_z):
-            for k, t_pos in enumerate((-48.0, -36.0, -24.0, -12.0, 0.0, 12.0, 24.0, 36.0, 48.0)):
+            for k, t_pos in enumerate(bay_w * n for n in range(-3, 4)):
                 mat_k = shop_mats[(k + side_idx * 2 + (1 if z_fl > 2.0 else 0)) % len(shop_mats)]
                 _shopfront_bay(b, wall_s, t_pos, z_fl, face_sgn, 11.4, mat_k, phone)
 
