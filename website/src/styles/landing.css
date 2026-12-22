@@ -248,6 +248,7 @@ button:focus-visible {
   margin: 0;
   font-size: clamp(18px, 1.32cqi, 20px);
   line-height: 1.38;
+  text-wrap: balance;
   color: var(--ink-soft);
   max-width: 48ch;
 }
@@ -266,6 +267,7 @@ button:focus-visible {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.4;
+  text-wrap: balance;
   color: var(--ink-muted);
 }
 
