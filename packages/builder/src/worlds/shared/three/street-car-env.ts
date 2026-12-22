@@ -1,6 +1,6 @@
 // Ultra-smooth procedural street environment map (PMREM) for curved car clearcoat paint and dark glass:
 // smooth sky glow on roof and bonnet (zero stepped edges), softly blurred canal-house and tree horizon,
-// and dark cool-neutral street pavement below the window line.
+// and the light street paving below the window line, which gives dark paint its sides.
 import { CanvasTexture, EquirectangularReflectionMapping, PMREMGenerator, SRGBColorSpace, type Texture, type WebGLRenderer } from "three";
 
 export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
@@ -30,12 +30,12 @@ export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, w, h * 0.52);
 
-  // 2. Dark cool-neutral paved street below window beltline
+  // 2. The sunlit paving in front of the car, darker close under it
   const gnd = ctx.createLinearGradient(0, h * 0.49, 0, h);
-  gnd.addColorStop(0.0, "#353940");
-  gnd.addColorStop(0.16, "#22252b");
-  gnd.addColorStop(0.50, "#15171c");
-  gnd.addColorStop(1.0, "#0b0d10");
+  gnd.addColorStop(0.0, "#b5b1a9");
+  gnd.addColorStop(0.16, "#a39f97");
+  gnd.addColorStop(0.50, "#7d7a74");
+  gnd.addColorStop(1.0, "#4a4946");
   ctx.fillStyle = gnd;
   ctx.fillRect(0, h * 0.49, w, h * 0.51);
 
@@ -45,7 +45,7 @@ export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
   for (let x = 0; x < w; x += 24) {
     const seed = (x * 73 + 19) % 100;
     const bh = 20 + (seed % 22);
-    ctx.fillStyle = seed % 3 === 0 ? "#383436" : seed % 3 === 1 ? "#2b2e34" : "#444244";
+    ctx.fillStyle = seed % 3 === 0 ? "#7a6458" : seed % 3 === 1 ? "#66605f" : "#8d8379";
     ctx.fillRect(x, h * 0.51 - bh, 22, bh + 4);
     ctx.fillStyle = "rgba(218,228,238,0.36)";
     for (let wy = h * 0.51 - bh + 5; wy < h * 0.49; wy += 9) {
@@ -58,7 +58,7 @@ export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
     const ty = h * (0.41 + (i % 3) * 0.02);
     const rx = 18 + (i % 4) * 6;
     const ry = 11 + (i % 3) * 4;
-    ctx.fillStyle = i % 2 === 0 ? "rgba(56,78,52,0.48)" : "rgba(68,92,62,0.42)";
+    ctx.fillStyle = i % 2 === 0 ? "rgba(96,124,84,0.48)" : "rgba(112,140,96,0.42)";
     ctx.beginPath();
     ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -82,25 +82,25 @@ export function createStreetCarNightMap(renderer: WebGLRenderer): Texture | null
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h * 0.5);
   const ground = ctx.createLinearGradient(0, h * 0.5, 0, h);
-  ground.addColorStop(0, "#2c3448");
-  ground.addColorStop(1, "#10131b");
+  ground.addColorStop(0, "#525c72");
+  ground.addColorStop(1, "#282d3a");
   ctx.fillStyle = ground;
   ctx.fillRect(0, h * 0.5, w, h * 0.5);
   ctx.filter = "blur(2px)";
   for (let x = 0; x < w; x += 32) {
     const seed = (x * 73 + 19) % 101, top = h * 0.5 - 30 - (seed % 16);
-    ctx.fillStyle = "#141722";
+    ctx.fillStyle = "#2b3040";
     ctx.fillRect(x, top, 32, h * 0.5 - top);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) {
       if ((seed + row * 7 + i * 5) % 5 > 1) continue;
-      ctx.fillStyle = (seed + row) % 3 ? "#ffc27a" : "#ffdca6";
+      ctx.fillStyle = (seed + row) % 3 ? "#b08050" : "#b89a70";
       ctx.fillRect(x + 5 + i * 13, top + 5 + row * 11, 8, 7);
     }
   }
   for (const x of [58, 187, 330, 451]) {
     const lamp = ctx.createRadialGradient(x, h * 0.36, 1, x, h * 0.36, 13);
-    lamp.addColorStop(0, "rgba(255,232,190,1)");
-    lamp.addColorStop(0.4, "rgba(255,205,130,0.7)");
+    lamp.addColorStop(0, "rgba(255,232,190,0.5)");
+    lamp.addColorStop(0.4, "rgba(255,205,130,0.3)");
     lamp.addColorStop(1, "rgba(255,190,110,0)");
     ctx.fillStyle = lamp;
     ctx.fillRect(x - 14, h * 0.36 - 14, 28, 28);

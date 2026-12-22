@@ -56,7 +56,7 @@ export const STREET_CAR_PAINTS: readonly number[] = [
   0x6e737b, // cool steel grey
   0xe2e4e7, // white
   0x22324d, // deep steel blue
-  0x6b2024, // muted dark burgundy (~8%)
+  0x4a1216, // muted dark burgundy (~8%)
 ];
 
 export const STREET_VAN_PAINTS: readonly number[] = [

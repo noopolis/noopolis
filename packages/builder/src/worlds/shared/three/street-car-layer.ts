@@ -146,7 +146,7 @@ export class StreetCarLayer {
     const glow = Math.max(0, Math.min(1, lighting.glow)), night = glow > 0.5, s = lighting.sun;
     this.shadowMat.uniforms["uAlpha"]!.value = Math.max(0.45, 0.90 * (1 - glow * 0.35));
     // By day the bright street stands in dark paint; after dark the lit windows and lamps do, as the eye would open to them.
-    this.uniforms.light.value.set(night ? 1.6 : 1 - glow * 0.72, night ? 3 : 0.6, glow > 0.15 ? glow : 0, glow);
+    this.uniforms.light.value.set(night ? 3.1 : 1 - glow * 0.72, night ? 3.4 : 1.6, glow > 0.15 ? glow : 0, glow);
     const map = night ? this.nightMap : this.dayMap;
     if (this.body.envMap !== map) this.body.envMap = this.glass.envMap = map;
     if (s) {

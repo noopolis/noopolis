@@ -264,6 +264,8 @@ void main(){
   if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
   if((lampFlag<0.5 || lampFlag>3.5) && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
+  // A white hull lies low on dark water, out of the lamps' cones: it stays dim after dark.
+  if(isTraffic>1.5 && (lampFlag<.5 || lampFlag>3.5)) c/=1.+5.*nightGlow*dot(ink,vec3(.2126,.7152,.0722));
   if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){
     // A figure in a red-light window (lamp-lit and inside): the soft warm light of the room's lamp from above, wrapped
     // round her so skin reads as skin, and the red neon of the frame in front, rising toward the glass.

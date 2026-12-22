@@ -1,3 +1,4 @@
+import type { Material } from "three";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -76,16 +77,13 @@ test("car yaw axis aligns with known street direction, wheels sit on real road/q
   assert.ok(Math.abs(streetCarGroundY(roadMap, 10, 0) - (WAY_Y + 0.007)) < 1e-5, "car on road sits at WAY_Y");
   assert.ok(Math.abs(streetCarGroundY(roadMap, 10, 12) - WALK_Y) < 1e-5, "car on quay sits at WALK_Y");
 
-  // StreetCarLayer.dispose() frees all shared materials so city switching leaks zero materials.
-  const layer = new StreetCarLayer({} as never);
-  const internal = layer as unknown as { sharedMats: Map<string, { dispose: () => void }> };
+  // StreetCarLayer.dispose() frees all it made so city switching leaks no material.
+  const layer = new StreetCarLayer();
+  const { body, glass, shadowMat } = layer as unknown as Record<"body" | "glass" | "shadowMat", Material>;
   let disposed = 0;
-  internal.sharedMats.set("paint:111:0", { dispose: () => { disposed++; } });
-  internal.sharedMats.set("glass:0", { dispose: () => { disposed++; } });
-  assert.equal(layer.sharedMaterialCount, 2);
+  for (const material of [body, glass, shadowMat]) material.addEventListener("dispose", () => { disposed++; });
   layer.dispose();
-  assert.equal(layer.sharedMaterialCount, 0, "all shared materials released on dispose");
-  assert.equal(disposed, 2, "each shared material had dispose() invoked");
+  assert.equal(disposed, 3, "each shared material had dispose() invoked");
 });
 
 test("Detailed look loads tiled street props, material flags, and real-world dimensions cleanly", async () => {
