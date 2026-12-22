@@ -11,6 +11,7 @@ import { preloadBodyModels } from "./body-models.ts";
 import type { BodyPart } from "./body-parts.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { extractGlbIdSources, extractProceduralIdSources, orbitCameras8, renderIdPass } from "./clothing-id-pass-test-support.ts";
+import { measureCollarCuffSmoothness } from "./clothing-seam-test-support.ts";
 import { untexturedBytes } from "./custom-layer-fit-test-support.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
@@ -103,6 +104,10 @@ it("renders 640 px 8-direction flat ID pass with zero skin holes, sleeve slits, 
       }
       if (maxSkin > 0 || maxSlit > 0 || maxInner > 0) {
         faults.push(`${spec.label} @ ${p.name} (${worstDir}deg): skin=${maxSkin}px slit=${maxSlit}px inner=${maxInner}px`);
+      }
+      const seam = measureCollarCuffSmoothness(holder, sources);
+      if (seam.collarMm > 4 || seam.cuffLMm > 4 || seam.cuffRMm > 4) {
+        faults.push(`${spec.label} @ ${p.name} (${seam.worstDir}deg): collar=${seam.collarMm.toFixed(1)}mm cuffL=${seam.cuffLMm.toFixed(1)}mm cuffR=${seam.cuffRMm.toFixed(1)}mm`);
       }
     }
     layer.dispose();

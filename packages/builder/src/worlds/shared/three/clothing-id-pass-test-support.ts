@@ -27,18 +27,20 @@ export const ID_PALETTE: readonly [number, number, number][] = [
   [36, 186, 86],   // 3: trousers / lower (green)
   [240, 184, 34],  // 4: outer jacket / coat / skirt / dress (gold)
   [158, 72, 224],  // 5: shoes (purple)
-  [152, 158, 168], // 6: head / hands / hair / eyes / scarf / hat (grey)
+  [152, 158, 168], // 6: uncovered skin (head/neck/hands/bare forearms)
+  [112, 118, 128], // 7: hair / eyes / brows / accessories
 ];
 
 const skinHeadHandRe = /^(head|eye|hair|wrist|finger)/;
 const garmentPartId = (name: string): number => {
   const n = name.toLowerCase();
   if (n === "exposed") return 1;
+  if (n === "skin") return 6;
   if (n === "top") return 2;
   if (n === "trousers") return 3;
   if (n === "jacket" || n === "coat" || n === "skirt" || n === "dress") return 4;
   if (n === "shoes") return 5;
-  return 6;
+  return 7;
 };
 
 /** Extract posed world-space triangles from a GLB character scene for flat-colour ID-pass rasterization. */
