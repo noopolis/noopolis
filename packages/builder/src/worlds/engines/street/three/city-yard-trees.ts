@@ -10,7 +10,7 @@ import { TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
 
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
-const BROADLEAF_FALLBACK = ["linden", "maple", "elm", "blossom"] as const;
+const BROADLEAF_FALLBACK = ["linden", "maple", "elm", "oak"] as const;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
 
 function plantYardTrees(map: CityMap): PlantedTree[] {
@@ -21,14 +21,14 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
     const [x, z] = entry.at;
     const id = treeId(x, z);
     const r = seeded(id ^ 0x517cc1b7);
-    // Broad courtyard crowns tagged conifer from winter turf/ivy underneath are deciduous broadleaves, not evergreens.
-    const kind = entry.kind === "conifer" && entry.widthRatio > 0.65
+    // Broad courtyard crowns tagged conifer (winter turf/ivy underneath) or bright waterside willows remap to natural courtyard broadleaves.
+    const kind = (entry.kind === "conifer" && entry.widthRatio > 0.65) || entry.kind === "willow"
       ? BROADLEAF_FALLBACK[id % BROADLEAF_FALLBACK.length]!
       : entry.kind;
     const form = TREE_FORMS[kind];
     const metres = Math.max(2.2, entry.heightM) * between(r, 0.94, 1.06);
     const turn = r() * Math.PI * 2;
-    const tilt = Math.pow(r(), 2) * (kind === "willow" ? 0.09 : 0.045);
+    const tilt = Math.pow(r(), 2) * 0.045;
     const towards = r() * Math.PI * 2;
     const widthBase = entry.widthRatio > 0 ? Math.max(0.55, Math.min(1.85, entry.widthRatio)) : form.width;
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
@@ -44,7 +44,8 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
       trunk: form.trunk * between(r, 0.8, 1.12),
       turn: [Math.cos(turn), Math.sin(turn)],
       lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt],
-      tint: [between(r, 0.88, 1.1), between(r, 0.9, 1.08), between(r, 0.86, 1.08)],
+      // Natural muted leaf-green tones matched to Amsterdam 2025 summer aerial crowns (no neon lumps).
+      tint: [between(r, 1, 1.14), between(r, 0.94, 1.06), between(r, 1.08, 1.22)],
       phase: Math.round(between(r, -8, 8)),
       tone: Math.floor(r() * form.leaves.summer.length),
       density: between(r, 0.94, 1.18),

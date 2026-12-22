@@ -75,63 +75,63 @@ const evergreen = (...summer: string[]): LeafYear => ({
 });
 
 export const TREE_FORMS: Readonly<Record<TreeKind, TreeForm>> = {
-  // Dutch elms: a tall clean trunk forking into a broad vase, its top rounded; dark olive-grey green, butter yellow in November.
+  // Dutch elms: a tall clean trunk forking into a broad vase, its top rounded; dark green, butter yellow in November.
   elm: { heightM: 15, trunk: .36, width: .78, form: "vase", bark: ["#4a4038", "#3d342d"],
-    leaves: { out: 95, full: 125, turn: 290, fall: 325, spring: "#6e7a5d", summer: ["#5b6753", "#53604c", "#636f58", "#4d5947"],
-      autumn: ["#ab8d34", "#9c802e", "#b59842"] } },
+    leaves: { out: 95, full: 125, turn: 290, fall: 325, spring: "#838e4f", summer: ["#4c6430", "#435d2b", "#566d36", "#3e5729"],
+      autumn: ["#b89a3a", "#a78a33", "#c2a54a"] } },
   // London planes: the biggest crowns of the canals, open and uneven, on a mottled grey, olive and cream trunk.
   plane: { heightM: 20, trunk: .3, width: .85, form: "dome", bark: ["#8d8a72", "#b9b293"],
-    leaves: { out: 115, full: 145, turn: 285, fall: 335, spring: "#6a765a", summer: ["#636f59", "#5c6853", "#6a765e"],
-      autumn: ["#9c7b38", "#8f7035", "#a98948"] } },
-  // Lindens: a dense pointed egg of a crown, muted olive-grey green, yellow early in autumn.
+    leaves: { out: 115, full: 145, turn: 285, fall: 335, spring: "#7b8b4f", summer: ["#557038", "#4d6a33", "#5f793f"],
+      autumn: ["#a8853f", "#9b7a3c", "#b59350"] } },
+  // Lindens: a dense pointed egg of a crown, light green, yellow early in autumn.
   linden: { heightM: 15, trunk: .26, width: .62, form: "egg", bark: ["#4e463d", "#433b33"],
-    leaves: { out: 105, full: 130, turn: 270, fall: 310, spring: "#727e5e", summer: ["#647059", "#5c6852", "#6b775e"],
-      autumn: ["#baa038", "#b09333", "#c4ab45"] } },
-  // Maples, oaks and the other broad round crowns: dense, muted olive green, orange to red in October.
+    leaves: { out: 105, full: 130, turn: 270, fall: 310, spring: "#8c9a58", summer: ["#5d7a35", "#55732f", "#668240"],
+      autumn: ["#c9ad3f", "#bfa03a", "#d4b84d"] } },
+  // Maples, oaks and the other broad round crowns: dense, mid green, orange to red in October.
   maple: { heightM: 12, trunk: .28, width: .8, form: "round", bark: ["#544a40", "#463d34"],
-    leaves: { out: 100, full: 128, turn: 275, fall: 315, spring: "#6f7b5c", summer: ["#5e6a54", "#66725a", "#56624e"],
-      autumn: ["#b56c2b", "#a44a26", "#c08535", "#993f26"] } },
+    leaves: { out: 100, full: 128, turn: 275, fall: 315, spring: "#879452", summer: ["#4f6b31", "#5a7538", "#46622c"],
+      autumn: ["#c4762f", "#b3512a", "#d0913a", "#a8452a"] } },
   // Horse chestnuts: a heavy dark dome, white candles in May, brown and rusty from early autumn.
   chestnut: { heightM: 16, trunk: .25, width: .85, form: "dome", bark: ["#4b4036", "#3f362e"],
-    leaves: { out: 88, full: 115, turn: 255, fall: 300, spring: "#657256", summer: ["#4f5c49", "#56634f", "#485543"],
-      autumn: ["#8f6130", "#82542b", "#9c7137"], blossom: "#e8e2d2", bloom: [125, 149] } },
+    leaves: { out: 88, full: 115, turn: 255, fall: 300, spring: "#788b4c", summer: ["#3f5c28", "#456330", "#3a5626"],
+      autumn: ["#9a6a35", "#8c5b30", "#a87b3c"], blossom: "#ece6d6", bloom: [125, 149] } },
   // Ashes, robinias, honey locusts and wingnuts: a light, open crown of small leaflets, late to leaf.
   ash: { heightM: 14, trunk: .34, width: .7, form: "airy", bark: ["#5e584d", "#4f4a41"],
-    leaves: { out: 120, full: 148, turn: 280, fall: 310, spring: "#758062", summer: ["#67735c", "#606c56", "#6e7a62"],
-      autumn: ["#bca442", "#b0983d", "#c7b054"] } },
+    leaves: { out: 120, full: 148, turn: 280, fall: 310, spring: "#949e60", summer: ["#6b8a3d", "#637f38", "#768f45"],
+      autumn: ["#cdb349", "#bfa543", "#d6bf5e"] } },
   // Cherries, apples, hawthorns and pears: small round crowns, pink and white in April.
   blossom: { heightM: 6, trunk: .3, width: .9, form: "small", bark: ["#4a3a35", "#5a4640"],
-    leaves: { out: 92, full: 128, turn: 275, fall: 315, spring: "#6f7b5d", summer: ["#5e6a55", "#67735c", "#57634f"],
-      autumn: ["#b0612f", "#a64d2b", "#bf8038"], blossom: "#e8c2cc" } },
+    leaves: { out: 92, full: 128, turn: 275, fall: 315, spring: "#859457", summer: ["#4e6b30", "#58733a", "#4a6230"],
+      autumn: ["#c06a34", "#b5542f", "#cf8c3e"], blossom: "#efc8d2" } },
   // Birches, alders and ginkgos: narrow and light; birches pale-barked, gold in autumn.
   birch: { heightM: 13, trunk: .3, width: .45, form: "narrow", bark: ["#dcd8cc", "#b9b4a8"],
-    leaves: { out: 98, full: 125, turn: 280, fall: 318, spring: "#778264", summer: ["#69755e", "#626e58", "#707c64"],
-      autumn: ["#c7ad3e", "#bda138", "#d0b850"] } },
+    leaves: { out: 98, full: 125, turn: 280, fall: 318, spring: "#96a162", summer: ["#6d8a3e", "#66843a", "#75914a"],
+      autumn: ["#d9bd45", "#cfb03f", "#e2c85a"] } },
   // Weeping willows by the water: a curtain of long thin leaves falling to the bank, the first green of spring.
   willow: { heightM: 13, trunk: .22, width: 1, form: "weeping", bark: ["#5d5446", "#4d453a"],
-    leaves: { out: 75, full: 110, turn: 300, fall: 335, spring: "#788365", summer: ["#6d7861", "#65715b", "#747f67"],
-      autumn: ["#b8aa4c", "#afa045", "#c2b35c"] } },
+    leaves: { out: 75, full: 110, turn: 300, fall: 335, spring: "#99a165", summer: ["#7a9447", "#738c42", "#829c50"],
+      autumn: ["#c9ba55", "#bfae4c", "#d1c166"] } },
   // Poplars: tall narrow columns, shimmering grey green.
   poplar: { heightM: 22, trunk: .18, width: .32, form: "column", bark: ["#6a6458", "#57524a"],
-    leaves: { out: 100, full: 130, turn: 285, fall: 315, spring: "#737e62", summer: ["#626e5b", "#697561", "#5b6755"],
-      autumn: ["#c2ac43", "#b8a03d", "#cbb655"] } },
+    leaves: { out: 100, full: 130, turn: 285, fall: 315, spring: "#909b5e", summer: ["#5b7a3e", "#62803f", "#567338"],
+      autumn: ["#d2bb4a", "#c8ae44", "#dbc65e"] } },
   // Yews, pines, hollies and other conifers: dark all year.
   conifer: { heightM: 9, trunk: .15, width: .5, form: "cone", bark: ["#4a3a2e", "#3e3127"],
-    leaves: { out: 0, full: 0, turn: 400, fall: 400, spring: "#3b483d", summer: ["#404e42", "#3a473c", "#475548"],
-      autumn: ["#404e42"], evergreen: true } },
+    leaves: { out: 0, full: 0, turn: 400, fall: 400, spring: "#2a3b28", summer: ["#2f4a2c", "#2a4229", "#355231"],
+      autumn: ["#2f4a2c"], evergreen: true } },
   // English and sessile oaks: a broad, uneven crown of heavy lumps on a thick furrowed trunk, dark green, holding
   // their leaves late into autumn as dull rust and brown.
   oak: { heightM: 16, trunk: .3, width: .95, form: "broad", bark: ["#4f473e", "#3c352e"],
-    leaves: { out: 112, full: 140, turn: 290, fall: 340, spring: "#798362", summer: ["#5d6953", "#647059", "#55614d", "#69745c"],
+    leaves: { out: 112, full: 140, turn: 290, fall: 340, spring: "#8a9650", summer: ["#435f2b", "#4b662f", "#3d5827", "#52692f"],
       autumn: ["#9c6f34", "#8a5f2d", "#a87e3e"] } },
   // Beeches (the Tiergarten's, and the old beeches of the squares): a dense high dome on a smooth silver-grey trunk,
   // fresh light green in May and copper in autumn.
   beech: { heightM: 20, trunk: .28, width: .82, form: "dome", bark: ["#8b8a83", "#a3a29a"],
-    leaves: { out: 110, full: 135, turn: 285, fall: 325, spring: "#808a68", summer: ["#616e57", "#68755c", "#5a6752"],
+    leaves: { out: 110, full: 135, turn: 285, fall: 325, spring: "#9fb05c", summer: ["#4d6a2f", "#55722f", "#466528"],
       autumn: ["#b3672c", "#a45a28", "#c07a34"] } },
-  // Robinias: an open, ragged crown of small leaflets on a deeply ridged trunk, soft sage green, white racemes in June.
+  // Robinias: an open, ragged crown of small leaflets on a deeply ridged trunk, a light yellow green, white racemes in June.
   robinia: { heightM: 15, trunk: .36, width: .66, form: "airy", bark: ["#5d5147", "#4a4139"],
-    leaves: { out: 125, full: 150, turn: 282, fall: 312, spring: "#828b6b", summer: ["#6d7960", "#66725a", "#748066"],
+    leaves: { out: 125, full: 150, turn: 282, fall: 312, spring: "#a2ac66", summer: ["#78923f", "#6f8a3b", "#83994a"],
       autumn: ["#cfbd52", "#c4b04a", "#d9c763"], blossom: "#eeeadb", bloom: [140, 162] } },
   jacaranda: { heightM: 13, trunk: .31, width: 1.04, form: "vase", bark: ["#54473c", "#756653"],
     leaves: { out: 115, full: 155, turn: 310, fall: 350, spring: "#86a05b", summer: ["#557b45", "#71944f"],
@@ -158,7 +158,7 @@ export const TREE_FORMS: Readonly<Record<TreeKind, TreeForm>> = {
     leaves: { out: 98, full: 125, turn: 292, fall: 328, spring: "#97a759", summer: ["#76933b", "#668638"], autumn: ["#edc338"] } },
   // A tree the register does not know (a private garden's): drawn as one of the common forms by its own seed.
   unknown: { heightM: 10, trunk: .3, width: .75, form: "round", bark: ["#544a40", "#463d34"],
-    leaves: { out: 100, full: 128, turn: 278, fall: 318, spring: "#737e60", summer: ["#606c56", "#67735c", "#586450"],
+    leaves: { out: 100, full: 128, turn: 278, fall: 318, spring: "#879452", summer: ["#506b32", "#5a7538", "#48632d"],
       autumn: ["#bf8a36", "#b3702f", "#c99a42"] } },
 };
 

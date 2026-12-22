@@ -12,9 +12,9 @@ import type { StreetLamp } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 
 export const AMSTERDAM_ROAD = "#8a7568";
-export const AMSTERDAM_WATER = "#343426";
-export const AMSTERDAM_WATER_LIGHT = "#464433";
-export const AMSTERDAM_WATER_DEEP = "#25261c";
+export const AMSTERDAM_WATER = "#284c4b";
+export const AMSTERDAM_WATER_LIGHT = "#3b6e6b";
+export const AMSTERDAM_WATER_DEEP = "#335e5c";
 export const AMSTERDAM_WALK = "#b89681";
 export const AMSTERDAM_CROSSING = "#f5f1e6";
 export const AMSTERDAM_CURB = "#9b978e";

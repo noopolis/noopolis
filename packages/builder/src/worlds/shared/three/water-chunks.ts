@@ -10,6 +10,7 @@ export const waterChunk = `uniform vec4 waterWakes[${WAKES}];
 uniform float waterClock;
 uniform vec4 viewEye;
 uniform float materialPass;
+uniform float amsterdamWater;
 // How far the small waves have drifted with the wind: a slow walk the water's clock takes, so they move without new noise.
 vec2 waterDrift(){return vec2(waterClock*.21,waterClock*.09);}
 // The wakes of the boats at p: their slope (x, z) and the foam along their middles. A wake is the V a moving hull
@@ -102,7 +103,7 @@ vec3 quayWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   }
   // Diffuse skylight penetrates turbid water even behind the trees. Only
   // the direct contribution follows the cast shadow, never the reflection.
-  float dutchAir=dutchBrick?smoothstep(.35,.75,eye.y):0.;
+  float dutchAir=amsterdamWater>.5?smoothstep(.35,.75,eye.y):0.;
   vec3 scatter=mix(sunShadeWith(albedo,0.,1.),water,.38);
   vec3 body=scatter*mix(vec3(.93,.68,.59),vec3(.86,.76,.90),dutchAir)*(1.+.14*crossWave);
   float reflMix=clamp(mix(fresnel,max(fresnel,.24),dutchAir),0.,.86);

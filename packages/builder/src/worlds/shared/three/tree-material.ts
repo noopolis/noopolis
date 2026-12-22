@@ -97,41 +97,6 @@ ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 #endif
-// Analytical botanical sprig of nine small ovate leaves on a shoot so close-up cards read as
-// real foliage clusters instead of giant star-shaped paper cutouts.
-vec3 sprigLeaf(vec2 p, vec2 c, float ang, float len, float wid, float tone, float pad){
-  vec2 d=p-c;
-  float ca=cos(ang), sa=sin(ang);
-  vec2 q=vec2(d.x*ca+d.y*sa, -d.x*sa+d.y*ca);
-  float u=q.x/len;
-  float au=abs(u);
-  if(au>=1.+pad) return vec3(0.);
-  float t=max(0.,1.-u*u);
-  // Pointed tip at +u, rounded base at -u, fine organic edge wave.
-  float shape=wid*pow(t,.62)*(1.-.18*u)*(.93+.07*sin(u*16.));
-  float dist=abs(q.y)-(shape+pad*wid);
-  if(dist>0.) return vec3(0.);
-  float vein=.90+.12*smoothstep(0.,max(.005,shape*.55),abs(q.y))+.05*u;
-  return vec3(1.,tone*vein,1.);
-}
-vec3 evaluateSprig(vec2 p, float pad){
-  // Thin curved central shoot in dark twig shade.
-  float stemX=.5+.035*sin((p.y-.1)*4.2);
-  bool stem=p.y>.05 && p.y<.82 && abs(p.x-stemX)<(.016+pad*.04);
-  vec3 hit=stem ? vec3(.5,.58,0.) : vec3(0.);
-  // 9 staggered small leaves arranged along the shoot with per-leaf tone variation.
-  vec3 l;
-  l=sprigLeaf(p,vec2(.29,.23),2.42,.19,.094,.84,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.70,.26),0.68,.19,.094,.90,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.23,.45),2.68,.20,.098,.93,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.76,.48),0.44,.20,.098,.98,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.44,.38),1.82,.17,.086,.88,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.57,.56),1.26,.18,.090,1.02,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.30,.68),2.24,.19,.094,1.04,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.68,.70),0.86,.19,.094,1.08,pad); if(l.x>0.) hit=l;
-  l=sprigLeaf(p,vec2(.50,.84),1.55,.18,.090,1.12,pad); if(l.x>0.) hit=l;
-  return hit;
-}
 void main(){
   bool card=mask.x<0.;
   if(mask.w<1. && mask.w>0.){
@@ -154,18 +119,11 @@ void main(){
     float shade=mask.z<.5 ? 0. : mask.z<1.5 ? field.g : field.b;
     leaf=shade>.19;
     if(!leaf && field.r<.16) discard;
-    ink=leaf ? paint*max(.78,1.22*shade) : bark*max(.6,1.4*field.r);
+    ink=leaf ? paint*max(.73,1.4*shade) : bark*max(.6,1.4*field.r);
   }else if(mask.x>1.5 && baked){
-    float pad=clamp(max(fwidth(uv.x),fwidth(uv.y))*1.4,0.,.22);
-    vec3 sprig=evaluateSprig(uv,pad);
-    if(sprig.x<.25) discard;
-    if(sprig.z<.5){
-      leaf=false;
-      ink=bark*.78;
-    }else{
-      float mottle=texture(crowns,vec3(uv,mask.y)).g;
-      ink*=sprig.y*(.92+.14*mottle);
-    }
+    vec2 spray=texture(crowns,vec3(uv,mask.y)).rg;
+    if(spray.r<.38) discard;
+    ink*=.82+.45*spray.g;
   }
 #ifdef TREE_DEPTH
   fragColor=vec4(0.);
@@ -173,15 +131,10 @@ void main(){
   vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
   vec3 normal=raw/max(length(raw),1.e-9);
   float ndl=dot(normal,sunDir);
-  // Translucent sprays catch soft light on both sides; warm natural olive-green balance counters cool sky ambient.
-  if(leaf) ink*=vec3(1.19,1.33,.92);
-  float light=card ? .56 : leaf ? .48+.36*abs(ndl) : max(0.,ndl);
-  sunShadowSoft=leaf ? .46 : .08;
-  float shadow=sunShadowAt(light);
-  vec3 c=sunShadeWithN(ink,light,shadow,normal);
-  if(leaf && !card && sunDir.y>.04 && shadow>.1){
-    c+=ink*sunColor*vec3(.07,.09,.06)*pow(max(0.,-ndl),1.8)*shadow*sunGrade.w;
-  }
+  // Translucent sprays catch light on both sides. A card carries baked canopy shading.
+  float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
+  sunShadowSoft=leaf ? .38 : .08;
+  vec3 c=sunShadeWithN(ink,light,sunShadowAt(light),normal);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif

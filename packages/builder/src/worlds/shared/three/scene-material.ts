@@ -85,7 +85,7 @@ export class SceneMaterials {
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
-    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 },
+    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, amsterdamWater: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -104,7 +104,8 @@ export class SceneMaterials {
     this.buildings.value = this.light.materialPass.value || (lighting.sun?.buildingLight ?? 0);
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
-    this.light.seasonGreen.value = seasonGreenOf(lighting.day);
+    this.light.seasonGreen.value = 1;
+    this.light.amsterdamWater.value = 0;
     this.light.beacons.value.fill(0);
     if (lighting.beacons) this.light.beacons.value.set(lighting.beacons);
     this.light.viewAway.value = [...away];
@@ -216,6 +217,10 @@ export class SceneMaterials {
   setAncientMaterial(profile: number): void {
     this.light.ancientMaterial.value = profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
+  }
+  setAmsterdamSurface(active: boolean, day: number | undefined): void {
+    this.light.amsterdamWater.value = active ? 1 : 0;
+    this.light.seasonGreen.value = active ? seasonGreenOf(day) : 1;
   }
   setSceneMode(ancient: boolean): void {
     const define = ancient ? "ANCIENT_ONLY" : "MODERN_ONLY";

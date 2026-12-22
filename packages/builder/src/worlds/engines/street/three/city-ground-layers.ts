@@ -28,10 +28,10 @@ export const LAYERS = 13;
 export interface Look { color: Rgb; surface: SurfaceId; cartGauge?: number }
 const look = (hex: string, surface: SurfaceId): Look => ({ color: rgb(hex), surface });
 
-export const LAND = look("#66625c", Surface.tiles);
+export const LAND = look("#8b7f73", Surface.plain);
 export const WATER = look(AMSTERDAM_WATER, Surface.water);
-export const QUAY_SHADOW = look("#1c1d15", Surface.water);
-export const COPING = look("#9e9c98", Surface.coping);
+export const QUAY_SHADOW = look("#2a3533", Surface.water);
+export const COPING = look("#a19c93", Surface.coping);
 export const COVER: Record<CoverKind, Look> = {
   square: look("#a39789", Surface.setts),
   parking: look("#5d5956", Surface.asphalt),
@@ -46,18 +46,18 @@ export const COVER: Record<CoverKind, Look> = {
   bridge: look("#86705f", Surface.clinker),
   construction: look("#958667", Surface.gravel),
 };
-export const SIDEWALK = look("#95928e", Surface.tiles);
-export const KERB = look("#a4a29e", Surface.kerb);
-export const FOOTWAY = look("#928f8b", Surface.tiles);
-export const PARK_PATH = look("#a69b86", Surface.gravel);
-export const STEPS = look("#93908b", Surface.slabs);
-export const CYCLE = look("#91463a", Surface.cycle);
-export const CLINKER = look("#826c62", Surface.clinker);
-export const SERVICE = look("#7d6a61", Surface.clinker);
-export const PEDESTRIAN = look("#8f8780", Surface.setts);
-export const ASPHALT = look("#636160", Surface.asphalt);
-export const BUSWAY = look("#686462", Surface.asphalt);
-export const DECK = look("#897468", Surface.clinker);
+export const SIDEWALK = look("#a3988c", Surface.tiles);
+export const KERB = look("#b4b0a7", Surface.kerb);
+export const FOOTWAY = look("#9c958c", Surface.tiles);
+export const PARK_PATH = look("#ad9f86", Surface.gravel);
+export const STEPS = look("#8f8a83", Surface.slabs);
+export const CYCLE = look("#9c4436", Surface.cycle);
+export const CLINKER = look("#7c5546", Surface.clinker);
+export const SERVICE = look("#735a4d", Surface.clinker);
+export const PEDESTRIAN = look("#9d8c7c", Surface.setts);
+export const ASPHALT = look("#4f4b49", Surface.asphalt);
+export const BUSWAY = look("#59524e", Surface.asphalt);
+export const DECK = look("#86705f", Surface.clinker);
 export const TRAM_BED = look("#7c7771", Surface.slabs);
 export const BALLAST = look("#776f66", Surface.gravel);
 export const PIT = look("#4b3a2b", Surface.pit);
@@ -79,6 +79,14 @@ export const AMSTERDAM_GROUND: GroundPalette = {
   sidewalk: SIDEWALK, kerb: KERB, footway: FOOTWAY, parkPath: PARK_PATH, steps: STEPS, cycle: CYCLE,
   clinker: CLINKER, service: SERVICE, pedestrian: PEDESTRIAN, asphalt: ASPHALT, busway: BUSWAY, deck: DECK,
   tramBed: TRAM_BED, ballast: BALLAST, pit: PIT, paint: PAINT, steel: STEEL, groove: GROOVE,
+};
+
+// Amsterdam canal-ring override: dark olive canal water, dark shadow edge and weathered courtyard stone under yards.
+export const AMSTERDAM_CANAL_GROUND: GroundPalette = {
+  ...AMSTERDAM_GROUND,
+  land: look("#66625c", Surface.tiles),
+  water: look("#343426", Surface.water),
+  quayShadow: look("#1c1d15", Surface.water),
 };
 
 // Florence ground palette measured from references/colours.md: lastrico stone streets, olive-green Arno,
@@ -246,7 +254,7 @@ export const TOKYO_GROUND: GroundPalette = {
 };
 
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
-  amsterdam: AMSTERDAM_GROUND,
+  amsterdam: AMSTERDAM_CANAL_GROUND,
   florence: FLORENCE_GROUND,
   paris: PARIS_GROUND,
   berlin: BERLIN_GROUND,

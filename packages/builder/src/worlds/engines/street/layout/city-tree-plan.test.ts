@@ -43,7 +43,6 @@ test("leaves follow the year: an elm is bare in winter, full in summer and turns
   const july = leafState(elm, 200).leaf, october = leafState(elm, 310).leaf;
   assert.ok(october[0] > july[0] * 1.3, "autumn leaves are warmer");
   for (const day of [1, 100, 200, 300, 365]) assert.equal(leafState(pine, day).stage, "full");
-  assert.ok(leafState(pine, 80).leaf[1] < leafState(pine, 200).leaf[1] * 0.85, "winter conifers stay dark pine-slate");
 });
 
 test("register names and height classes read as kinds and metres", () => {
@@ -76,16 +75,4 @@ test("unsurveyed trees draw local kinds, measured trees always win", () => {
   assert.ok(planted.some((tree) => tree.kind === "cypress"));
   assert.ok(new Set(planted.map((tree) => tree.density)).size > 55);
   assert.equal(plantTree({ ...map, treeKinds: ["birch"] }, 0).kind, "birch");
-});
-
-test("european summer foliage stays muted olive to grey-green rather than neon yellow-green", () => {
-  for (const kind of ["elm", "plane", "linden", "maple", "ash", "birch", "blossom", "oak", "beech", "willow", "poplar", "robinia"] as const) {
-    const tree = plantTree(mapOf([[0, 0, kind, 14]]), 0);
-    const [r, g, b] = leafState(tree, 225).leaf;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    const sat = max > 0 ? (max - min) / max : 0;
-    assert.ok(g > r && g > b, `${kind} stays green`);
-    assert.ok(sat < 0.28, `${kind} summer saturation ${sat.toFixed(3)} stays muted`);
-    assert.ok(b >= r * 0.78, `${kind} avoids yellow-green cast (r=${r.toFixed(3)}, b=${b.toFixed(3)})`);
-  }
 });

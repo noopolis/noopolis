@@ -70,10 +70,9 @@ export function plantTree(map: CityMap, index: number): PlantedTree {
   const b = map.bounds;
   const outsideBounds = !!b && (x < b[0] || x > b[1] || z < b[2] || z > b[3]);
   const groundH = outsideBounds && map.horizon ? sampleHorizonElevation(map, x, z) : map.hasTerrain ? map.groundOffset(x, z) : 0;
-  const crownScale = map.city === "amsterdam" && known >= 10 ? 1.18 : 1;
   return {
     id, kind, variant: Math.floor(r() * TREE_VARIANTS), x, y: GROUND_Y + groundH, z,
-    height: Math.max(2.5, metres) / CITY_UNIT, width: form.width * crownScale * between(r, .85, 1.15), trunk: form.trunk * between(r, .85, 1.2),
+    height: Math.max(2.5, metres) / CITY_UNIT, width: form.width * between(r, .85, 1.15), trunk: form.trunk * between(r, .85, 1.2),
     turn: [Math.cos(turn), Math.sin(turn)], lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt], tint,
     phase: Math.round(between(r, -7, 7)), tone: Math.floor(r() * form.leaves.summer.length),
     density: between(r, .84, 1.12), south: map.city === "buenos-aires" || map.city === "buenos-aires-almagro",
@@ -105,7 +104,7 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 export function leafState(tree: PlantedTree, day: number): LeafState {
   const { leaves } = TREE_FORMS[tree.kind], d = (day + (tree.south ? 182 : 0) - tree.phase + 364) % 365 + 1, summer = treeColor(leaves.summer[tree.tone % leaves.summer.length]!);
   const tinted = (c: readonly number[]): [number, number, number] => [c[0]! * tree.tint[0], c[1]! * tree.tint[1], c[2]! * tree.tint[2]];
-  if (leaves.evergreen) return { stage: "full", leaf: tinted(d < 95 || d > 320 ? mixRgb(summer, [.13, .16, .14], .55) : summer), blossom: false };
+  if (leaves.evergreen) return { stage: "full", leaf: tinted(d < 80 || d > 330 ? mixRgb(summer, [.16, .22, .17], .25) : summer), blossom: false };
   if (d < leaves.out || d >= leaves.fall) return { stage: "bare", leaf: tinted(summer), blossom: false };
   const blossom = leaves.bloom ? d >= leaves.bloom[0] && d < leaves.bloom[1] : !!leaves.blossom && d < leaves.out + .7 * (leaves.full - leaves.out);
   if (d < leaves.full) {

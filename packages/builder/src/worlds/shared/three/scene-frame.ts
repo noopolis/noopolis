@@ -167,6 +167,7 @@ export interface BackdropDraw {
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
+  amsterdamSurface?: boolean;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }

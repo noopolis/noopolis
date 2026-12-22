@@ -271,6 +271,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0);
+      materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
       if (frame.backdrop) {
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
@@ -281,11 +282,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
-          if (instances.visible(geometry)) {
-            const material = materials.model(true, "solid");
-            if (instances.active) emit(geometry, material);
-            else far.draw(geometry, material, emit);
-          }
+          const material = materials.model(true, "solid");
+          if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });
         }
       }

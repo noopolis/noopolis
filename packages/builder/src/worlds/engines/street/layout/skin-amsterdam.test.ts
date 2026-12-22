@@ -51,8 +51,8 @@ test("amsterdam skin paints gabled canal houses, houseboats, and red bike lanes 
   // #8a7568 -> rgb(138,117,104) warm Dutch clinker brick roads
   assert.ok(amsterdamColors.has("rgb(138,117,104)"), "amsterdam paints warm Dutch clinker brick roads");
   assert.equal(plainColors.has("rgb(138,117,104)"), false, "default city roads stay untouched");
-  // #464433 -> rgb(70,68,51) dark olive-brown Amsterdam canal water
-  assert.ok(amsterdamColors.has("rgb(70,68,51)"), "amsterdam paints deep moody canal water");
+  // #3b6e6b -> rgb(59,110,107) deep North Sea teal-green canal water
+  assert.ok(amsterdamColors.has("rgb(59,110,107)"), "amsterdam paints deep moody canal water");
   // #f8e2ad -> rgb(248,226,173) warm Dutch lantern globe
   assert.ok(amsterdamColors.has("rgb(248,226,173)"), "amsterdam places dark-iron Dutch lantern globes");
   const geometry = (scene: typeof plain) => [...scene.buildings.values()].map(b => ({

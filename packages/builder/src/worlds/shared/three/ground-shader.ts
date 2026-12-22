@@ -230,7 +230,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     if(seasonGreen<.999){float gl=dot(c,vec3(.299,.587,.114));c=mix(vec3(gl*.92+.014,gl*.87+.008,gl*.74),c,seasonGreen);}
   }else if(code<3.5){
     float plants=smoothstep(.45,.62,noise(p*5.)+.25*fine);
-    c=mix(c*(.8+.25*fine),mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen)*(.75+.45*noise(p*11.)),plants*mix(.42,1.,seasonGreen));
+    vec3 bedP=seasonGreen<.999?mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen):vec3(.28,.4,.19);
+    c=mix(c*(.8+.25*fine),bedP*(.75+.45*noise(p*11.)),plants*(seasonGreen<.999?mix(.42,1.,seasonGreen):1.));
   }else if(code<4.5){
     c*=.78+.25*n+.12*noise(p*9.);
     if(seasonGreen<.999){float wl=dot(c,vec3(.299,.587,.114));c=mix(vec3(wl*.95,wl*.89,wl*.77),c,seasonGreen);}

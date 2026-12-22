@@ -14,8 +14,8 @@ import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 
 const STEEL = rgb("#475753");
-const BRICK = rgb("#694635"), STONE = rgb("#9a958b"), ARCH = rgb("#6b4233"), SOFFIT = rgb("#462a20");
-const IRON_RING = rgb("#202325"), FENDER = rgb("#46392c");
+const BRICK = rgb("#7a4334"), STAIN = rgb("#3a3a2e"), STONE = rgb("#a19c93"), ARCH = rgb("#6f3c2e"), SOFFIT = rgb("#4a2a22");
+const AMS_BRICK = rgb("#694635"), AMS_STONE = rgb("#9a958b"), IRON_RING = rgb("#202325"), FENDER = rgb("#46392c");
 // The wall's top, at the coping (city-ground.ts), the stone band under it, how far under the water the wall reaches and
 // the wall darkens from the stone down to the water's weathering.
 const TOP = GROUND_Y + 0.006, STONE_BAND = 0.08, FOOT = 0.03;
@@ -66,11 +66,17 @@ export function* quayEdges(map: CityMap, water: readonly MapRings[]): Generator<
 /** The quay walls round the given water areas, for a city whose water lies below its streets. */
 export function drawQuayWalls(sink: BackdropSink, map: CityMap, water: readonly MapRings[]): void {
   const bottom = waterLevel(map.city) - FOOT, band = TOP - STONE_BAND;
+  const amsterdam = map.city === "amsterdam";
   for (const [a, b, nx, nz] of quayEdges(map, water)) {
     const light = wallLight(nx, nz);
+    if (!amsterdam) {
+      face(sink, a, b, bottom, band, STAIN, BRICK, light);
+      face(sink, a, b, band, TOP, STONE, STONE, light);
+      continue;
+    }
     // Weathered Dutch quay brickwork with shader mortar courses, organic waterline moss and wet algae, capped by bluestone.
-    face(sink, a, b, bottom, band, BRICK, BRICK, light, { cover: RoofCover.quay, gx: nx, gz: nz });
-    face(sink, a, b, band, TOP, STONE, STONE, light);
+    face(sink, a, b, bottom, band, AMS_BRICK, AMS_BRICK, light, { cover: RoofCover.quay, gx: nx, gz: nz });
+    face(sink, a, b, band, TOP, AMS_STONE, AMS_STONE, light);
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
     if (len >= 2.2) {
       const count = Math.floor(len / 3.0);
