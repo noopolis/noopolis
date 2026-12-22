@@ -207,7 +207,7 @@ const stops = standStops((transit ? resolveRealTransitStops(map, transit, RESIDE
 count("stops without a clear place", stops.left);
 placed.push(...stops.placed);
 spots.push(...stops.placed.flatMap(footprintSpots));
-const links = files.traffic?.links ?? [], nodes = files.traffic?.nodes ?? [];
+const links = files?.traffic?.links ?? [], nodes = files?.traffic?.nodes ?? [];
 const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" && one !== "t")).map((link): [Point2, Point2] => {
   const a = metres([nodes[link.from]!.at[0]!, nodes[link.from]!.at[2]!]), b = metres([nodes[link.to]!.at[0]!, nodes[link.to]!.at[2]!]);
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = link.oneway ? 0 : .56 * (scene.residentScale ?? 1) * CITY_UNIT;
