@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
 import { shellPaint } from "../three/city-backdrop-buildings.ts";
 import { rgb } from "../three/city-backdrop-sink.ts";
-import { AMSTERDAM_GROUND, groundPalette } from "../three/city-ground-layers.ts";
+import { AMSTERDAM_CANAL_GROUND, groundPalette } from "../three/city-ground-layers.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import type { BuildingUse, RoofShape } from "./city-map-format.ts";
 import {
@@ -205,7 +205,7 @@ test("paris landmarks export measured palettes from colours.md", () => {
 });
 
 test("groundPalette('amsterdam') keeps Amsterdam constants and groundPalette('paris') uses Seine and limestone swatches", () => {
-  assert.strictEqual(groundPalette("amsterdam"), AMSTERDAM_GROUND);
+  assert.strictEqual(groundPalette("amsterdam"), AMSTERDAM_CANAL_GROUND);
   const paris = groundPalette("paris");
   assert.deepEqual(paris.water.color, rgb(PARIS_WATER));
   assert.deepEqual(paris.quayShadow.color, rgb(PARIS_WATER_DEEP));
