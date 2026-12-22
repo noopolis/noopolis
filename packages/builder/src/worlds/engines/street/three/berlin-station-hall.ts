@@ -7,8 +7,6 @@ const LINING = rgb("#beb7a4"), SOFFIT = rgb("#959082"), STONE = rgb("#807c73");
 const COPPER = rgb("#787364"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#0f2b54");
 const INK = rgb("#14181c"), RED = rgb("#c92a2a");
 const DIAL: Rgb = [0.98, 0.97, -3.93]; // Bright opal-white DB Bahnhofsuhr dial.
-const BOARD_LINE: Rgb = [0.84, 0.87, -3.82];
-const BOARD_AMBER: Rgb = [0.94, 0.76, -3.26];
 const LAMP: Rgb = [1, 0.94, -1.79];
 
 // Fractions of the half-span from the eaves to the ridge. A steep curved
@@ -207,11 +205,9 @@ function clock(sink: BackdropSink, u: number, v: number): void {
       sink.quad(rim(i, 0.375, d), rim(i, 0.42, d), rim(i + 2.5, 0.42, d), rim(i + 2.5, 0.375, d), IRON);
     }
   }
-  // 3D DB-blue platform 6 box and suspended split Zugzielanzeiger departure board below.
+  // 3D DB-blue platform 6 box; live departure boards hang directly below the crossbeam.
   const [sx, sy, sz] = p(0.48, -0.42, 0);
   block(sink, sx, sy, sz, metres(0.16), metres(0.84), metres(0.84), BLUE, stationYaw);
-  const [bx, by, bz] = p(0, -0.96, 0);
-  block(sink, bx, by, bz, metres(0.20), metres(0.48), metres(2.08), IRON, stationYaw);
   for (const side of [-1, 1] as const) {
     const face = side * (halfDepth + 0.008);
     // DIN 41091 hour bars: bolder at 12, 3, 6 and 9.
@@ -242,17 +238,6 @@ function clock(sink: BackdropSink, u: number, v: number): void {
     // Clean curved 6 oriented for both station approaches.
     const numDepth = side * 0.086;
     drawNumeralSix(sink, (a, b) => p(0.48 - side * a, b, numDepth));
-    // Split departure indicator panels (track 5 / track 6) with backlit service rows.
-    const bDepth = side * 0.105;
-    for (const half of [-1, 1]) {
-      const c0 = half * 0.51;
-      sink.quad(p(c0 - 0.45, -0.92, bDepth), p(c0 + 0.45, -0.92, bDepth),
-        p(c0 + 0.45, -0.52, bDepth), p(c0 - 0.45, -0.52, bDepth), BLUE);
-      sink.quad(p(c0 - 0.40, -0.64, bDepth + side * 0.003), p(c0 + 0.32, -0.64, bDepth + side * 0.003),
-        p(c0 + 0.32, -0.57, bDepth + side * 0.003), p(c0 - 0.40, -0.57, bDepth + side * 0.003), BOARD_AMBER);
-      sink.quad(p(c0 - 0.40, -0.78, bDepth + side * 0.003), p(c0 + 0.18, -0.78, bDepth + side * 0.003),
-        p(c0 + 0.18, -0.72, bDepth + side * 0.003), p(c0 - 0.40, -0.72, bDepth + side * 0.003), BOARD_LINE);
-    }
   }
 }
 

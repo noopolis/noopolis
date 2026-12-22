@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { describe, it } from "vitest";
+import { cityMap } from "../layout/city-map-data.ts";
+import {
+  computePlatformDepartures, formatDepartureMinutes,
+  type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit,
+} from "../layout/station-departures.ts";
+import {
+  BERLIN_SBAHN_BOARD_THEME, berlinFriedrichstrasseBoards,
+  buildDepartureBoardMesh, stationDepartureBoardInstances,
+  type DepartureBoardMount,
+} from "./station-departure-board.ts";
+
+const services: Readonly<Record<string, ServiceCircuit>> = {
+  "line-s7": {
+    mode: "train",
+    stops: [
+      { id: "jannowitzbrucke", dwell_ticks: 4, travel_ticks: 12 },
+      { id: "friedrichstrasse", dwell_ticks: 4, travel_ticks: 18 },
+      { id: "hauptbahnhof", dwell_ticks: 6, travel_ticks: 18 },
+      { id: "friedrichstrasse-r", dwell_ticks: 4, travel_ticks: 12 },
+    ],
+  },
+  "line-s5": {
+    mode: "train",
+    stops: [
+      { id: "jannowitzbrucke", dwell_ticks: 4, travel_ticks: 12 },
+      { id: "friedrichstrasse", dwell_ticks: 4, travel_ticks: 18 },
+      { id: "hauptbahnhof", dwell_ticks: 6, travel_ticks: 18 },
+      { id: "friedrichstrasse-r", dwell_ticks: 4, travel_ticks: 12 },
+    ],
+  },
+};
+
+const track6Spec: PlatformDepartureSpec = {
+  stationId: "berlin-friedrichstrasse",
+  platformLabel: "Gl. 6",
+  stopIds: ["friedrichstrasse-r"],
+  services: ["line-s7", "line-s5"],
+  formatService: (id) => ({
+    line: id === "line-s7" ? "S7" : "S5",
+    destination: id === "line-s7" ? "Ahrensfelde" : "Strausberg Nord",
+  }),
+};
+
+describe("Live station departure boards", () => {
+  it("matches remaining minutes to the train's actual arrival tick and promotes the next train after departure", () => {
+    // Tick length = 5 s. S7 is midway from Hauptbahnhof to Friedrichstrasse (progress = 0.5 on 18-tick leg -> 9 ticks = 45 s -> 1 min).
+    // S5 is dwelling at Hauptbahnhof (dwellUntil 104 at renderTick 100 -> 4 + 18 = 22 ticks = 110 s -> 2 min).
+    const approaching: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", nextStop: "friedrichstrasse-r", progress: 0.5, waiting: false },
+      { id: "s5/1", service: "line-s5", stop: "hauptbahnhof", waiting: true, dwellSince: 98, dwellUntil: 104 },
+    ];
+    const at100 = computePlatformDepartures(track6Spec, services, approaching, 100, 5, 2);
+    assert.equal(at100.length, 2);
+    assert.equal(at100[0]!.line, "S7");
+    assert.equal(at100[0]!.destination, "Ahrensfelde");
+    assert.equal(at100[0]!.remainingTicks, 9);
+    assert.equal(at100[0]!.minutes, 1);
+    assert.equal(formatDepartureMinutes(at100[0]!.remainingSeconds, at100[0]!.atPlatform), "1 min");
+    assert.equal(at100[1]!.line, "S5");
+    assert.equal(at100[1]!.remainingTicks, 22);
+    assert.equal(at100[1]!.minutes, 2);
+
+    // 9 ticks later (renderTick 109): S7 arrives and dwells at Friedrichstrasse -> 0 min.
+    // S5 is now 5 ticks into the 18-tick leg (progress = 5/18) -> 13 ticks left = 65 s -> 2 min.
+    const arrived: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", stop: "friedrichstrasse-r", waiting: true, dwellSince: 109, dwellUntil: 113 },
+      { id: "s5/1", service: "line-s5", nextStop: "friedrichstrasse-r", progress: 5 / 18, waiting: false },
+    ];
+    const at109 = computePlatformDepartures(track6Spec, services, arrived, 109, 5, 2);
+    assert.equal(at109[0]!.vehicleId, "s7/1");
+    assert.equal(at109[0]!.atPlatform, true);
+    assert.equal(at109[0]!.minutes, 0);
+    assert.equal(at109[1]!.vehicleId, "s5/1");
+    assert.equal(Math.round(at109[1]!.remainingTicks), 13);
+
+    // After S7 departs toward Jannowitzbrucke (renderTick 115): S5 is now first (7 ticks = 35 s -> 1 min).
+    const departed: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", nextStop: "jannowitzbrucke", progress: 2 / 12, waiting: false },
+      { id: "s5/1", service: "line-s5", nextStop: "friedrichstrasse-r", progress: 11 / 18, waiting: false },
+    ];
+    const at115 = computePlatformDepartures(track6Spec, services, departed, 115, 5, 2);
+    assert.equal(at115[0]!.vehicleId, "s5/1");
+    assert.equal(at115[0]!.line, "S5");
+    assert.equal(at115[0]!.minutes, 1);
+    assert.equal(at115[1]!.vehicleId, "s7/1");
+    assert.ok(at115[1]!.remainingTicks > 40, "departed train wraps around the full circuit");
+  });
+
+  it("shows the exact same departures and cached 3D screen on pause, seek and replay", () => {
+    const vehicles: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", nextStop: "friedrichstrasse-r", progress: 0.25, waiting: false },
+      { id: "s5/1", service: "line-s5", nextStop: "friedrichstrasse-r", progress: 0.75, waiting: false },
+    ];
+    const mounts = berlinFriedrichstrasseBoards();
+    const first = stationDepartureBoardInstances(mounts, services, vehicles, 620, 5);
+    // Seek forward to another tick, then replay back to tick 620 with the same snapshot.
+    stationDepartureBoardInstances(mounts, services, [
+      { id: "s7/1", service: "line-s7", stop: "friedrichstrasse-r", waiting: true, dwellSince: 634, dwellUntil: 638 },
+    ], 635, 5);
+    const replay = stationDepartureBoardInstances(mounts, services, vehicles, 620, 5);
+    assert.equal(replay.length, first.length);
+    for (let i = 0; i < first.length; i++) {
+      assert.equal(replay[i]!.mesh, first[i]!.mesh, "replay reuses identical cached board mesh");
+      assert.deepEqual(replay[i]!.at, first[i]!.at);
+    }
+  });
+
+  it("is reusable for any station, platform and visual theme in another city", () => {
+    const amsterdamMount: DepartureBoardMount = {
+      id: "amsterdam-centraal-spoor-4",
+      spec: {
+        stationId: "amsterdam-centraal",
+        platformLabel: "Spoor 4",
+        stopIds: ["centraal"],
+      },
+      at: [10, 4, -20],
+      heading: 0,
+      widthMetres: 1.4,
+      heightMetres: 0.5,
+      depthMetres: 0.16,
+      theme: { ...BERLIN_SBAHN_BOARD_THEME, face: "#0a2a5e" },
+    };
+    const nsServices: Readonly<Record<string, ServiceCircuit>> = {
+      "line-ic": {
+        mode: "train",
+        stops: [
+          { id: "sloterdijk", dwell_ticks: 2, travel_ticks: 24 },
+          { id: "centraal", dwell_ticks: 4, travel_ticks: 24 },
+        ],
+      },
+    };
+    const deps = computePlatformDepartures(
+      amsterdamMount.spec,
+      nsServices,
+      [{ id: "ic/1", service: "line-ic", nextStop: "centraal", progress: 0.5, waiting: false }],
+      40,
+      5,
+      2,
+    );
+    assert.equal(deps.length, 1);
+    assert.equal(deps[0]!.line, "IC");
+    assert.equal(deps[0]!.minutes, 1);
+    const mesh = buildDepartureBoardMesh(amsterdamMount, deps);
+    assert.ok(mesh.vertices.length > 100, "renders self-lit lettering onto the custom board");
+  });
+
+  it("mounts live boards both on the Friedrichstrasse platform and over its stairs", () => {
+    const mounts = berlinFriedrichstrasseBoards(cityMap("berlin"));
+    const platform = mounts.filter((m) => m.id.includes("-gl5-") || m.id.includes("-gl6-"));
+    const stairs = mounts.filter((m) => m.id.includes("-stair-"));
+    assert.equal(platform.length, 4);
+    assert.ok(stairs.length >= 2, `expected stair-head departure boards, got ${stairs.length}`);
+  });
+});
