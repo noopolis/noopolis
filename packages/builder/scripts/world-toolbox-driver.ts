@@ -23,6 +23,21 @@ export async function openIntervene(scope: Page | Locator, open = true): Promise
   if ((await toggle.getAttribute("aria-expanded") === "true") !== open) await toggle.click();
 }
 
+// Opens .world-hud through Measure > Live trends when V33 hides it at rest.
+export async function showWorldHud(scope: Page | Locator): Promise<void> {
+  const page: Page = "goto" in scope ? scope : scope.page();
+  const hud = scope.locator(".orbit-pane > .world-hud");
+  if (!(await hud.isVisible())) {
+    const measure = page.locator('[data-v33-tool="measure"]');
+    if ((await measure.getAttribute("aria-expanded")) !== "true") await measure.click();
+    await page.getByRole("button", { name: /^Live trends/ }).click();
+    await hud.waitFor({ state: "visible" });
+    if ((await measure.getAttribute("aria-expanded")) === "true") await measure.click();
+  }
+  const expand = hud.locator(".v33-hud-expand");
+  if (await expand.isVisible() && (await expand.getAttribute("aria-expanded")) !== "true") await expand.click();
+}
+
 // Page pixels for world points through the plan camera the street view stamps on its pane (`data-camera`, a
 // cameraKey: size, scale, origin, right and down axes), so a test points where the app actually framed the city.
 export async function planProjector(pane: Locator): Promise<(point: readonly number[]) => [number, number]> {

@@ -60,6 +60,7 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
   await choosePlace(pane, workplace);
   await seat(worker).waitFor({ state: "attached" });
   assert.equal(await seat(worker).isVisible(), false, "the worker has not reached their desk");
+  await pane.locator(".map-dock").hover();
   await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction(() => {

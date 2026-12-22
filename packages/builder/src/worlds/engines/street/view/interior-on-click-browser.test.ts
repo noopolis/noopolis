@@ -48,7 +48,8 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     await page.mouse.click(hitX, hitY);
     await page.locator('.city-pane[data-cutaway="quill-household"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
-    const closeControl = pane.getByRole("button", { name: "Close interior", exact: true });
+    // V33 moves the interior exit button to the topbar (.v33-interior-exit) and hides .world-hud on normal interior open.
+    const closeControl = page.locator(".v33-interior-exit");
     await closeControl.waitFor({ state: "visible" });
 
     // Escape closes the interior and leaves the exterior view in place.
@@ -80,6 +81,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
 
     // Reframe Lakeside, press Enter on the building button to open, then click outside to close.
+    await page.locator(".map-dock").hover();
     await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     await choosePlace(page, "lakeside");
     await houseLabel.press("Enter");
@@ -110,7 +112,10 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     await church.waitFor();
     const box = await church.boundingBox();
     assert.ok(box);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height + 6);
+    // Zoom directly onto Oude Kerk's roof below its pin; at max zoom the spire label may scroll above the viewport
+    // while the zoomed roof point stays fixed under the pointer.
+    const churchX = box.x + box.width / 2, churchY = box.y + box.height + 6;
+    await page.mouse.move(churchX, churchY);
 
     let previousZoom = -1;
     let plateau = 0;
@@ -124,9 +129,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     assert.equal(await pane.getAttribute("data-cutaway"), "");
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
 
-    const zoomedBox = await church.boundingBox();
-    assert.ok(zoomedBox);
-    await page.mouse.click(zoomedBox.x + zoomedBox.width / 2, zoomedBox.y + zoomedBox.height + 60);
+    await page.mouse.click(churchX, churchY);
     await page.locator('.orbit-pane[data-cutaway="oude-kerk"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
 

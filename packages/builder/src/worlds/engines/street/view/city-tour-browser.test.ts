@@ -1,7 +1,6 @@
-import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
+import { openIntervene, showWorldHud } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
-import type { Locator, Page } from "playwright-core";
 import { test, type TestContext } from "vitest";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
@@ -11,21 +10,6 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
-
-// V33 hides .world-hud at rest; expanding Live trends (and the phone HUD drawer when narrow) exposes its tour and room controls.
-async function showWorldHud(scope: Page | Locator): Promise<void> {
-  const page: Page = "goto" in scope ? scope : scope.page();
-  const hud = scope.locator(".orbit-pane > .world-hud");
-  if (!(await hud.isVisible())) {
-    const measure = page.locator('[data-v33-tool="measure"]');
-    if ((await measure.getAttribute("aria-expanded")) !== "true") await measure.click();
-    await page.getByRole("button", { name: /^Live trends/ }).click();
-    await hud.waitFor({ state: "visible" });
-    if ((await measure.getAttribute("aria-expanded")) === "true") await measure.click();
-  }
-  const expand = hud.locator(".v33-hud-expand");
-  if (await expand.isVisible() && (await expand.getAttribute("aria-expanded")) !== "true") await expand.click();
-}
 
 // One recorded change of the tour's phase, read back from the page.
 interface TourPhase { phase: string | undefined; time: number; zoom: number; sameCanvas: boolean; url: string }
