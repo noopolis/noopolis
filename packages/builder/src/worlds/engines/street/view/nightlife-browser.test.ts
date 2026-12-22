@@ -68,9 +68,9 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
     url.hash = "world";
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     const pane = page.locator('[data-pane="world"] .orbit-pane[data-world-layer="meshes"]');
-    await pane.waitFor();
-    await page.locator(".load-progress").waitFor({ state: "detached" });
+    await pane.waitFor({ timeout: 120000 });
     await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120000 });
+    await page.locator(".load-progress").waitFor({ state: "detached" });
     const clock = await page.locator(".live-time").textContent();
     if (!/22:/.test(clock ?? "")) await jumpTo(page, "22:00");
     await page.addStyleTag({ content: quiet });

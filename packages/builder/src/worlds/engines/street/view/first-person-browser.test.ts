@@ -31,6 +31,11 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
     assert.equal(xyz.length, 3);
     return [xyz[0]!, xyz[1]!, xyz[2]!];
   };
+  await page.waitForFunction(() => {
+    const detail: { items: ShotVehicle[] } = { items: [] };
+    window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+    return detail.items.some(v => v.mode === "bus" && v.at);
+  }, undefined, { timeout: 60_000 });
   const buses = await page.evaluate(() => {
     const detail: { items: ShotVehicle[] } = { items: [] };
     window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
