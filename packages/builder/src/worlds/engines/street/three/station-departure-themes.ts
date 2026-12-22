@@ -47,19 +47,19 @@ export const DEFAULT_BOARD_LABELS: DepartureBoardLabels = {
   cancelled: "cancelled",
 };
 
-/** Authentic Berlin S-Bahn dark backlit deep-blue-to-teal LCD Zugzielanzeiger with pale yellow-white text. */
+/** Authentic Berlin S-Bahn backlit teal-blue LCD Zugzielanzeiger, readable from 25 m by day with pale yellow-white text. */
 export const BERLIN_SBAHN_BOARD_THEME: DepartureBoardTheme = {
   housing: "#131b26",
-  face: selfLit("#0c2234"),
-  headerBar: selfLit("#091928"),
-  primaryText: selfLit("#dce0c4"),
-  secondaryText: selfLit("#c4d0bc"),
-  minuteText: selfLit("#dce0c4"),
-  delayedText: selfLit("#e8ca62"),
-  cancelledText: selfLit("#e87a7a"),
-  emptyText: selfLit("#c6d2c2"),
-  sectionBar: selfLit("#143045"),
-  dayBoost: 1.48,
+  face: selfLit("#1a486b"),
+  headerBar: selfLit("#133450"),
+  primaryText: selfLit("#f2f4e2"),
+  secondaryText: selfLit("#dce6d8"),
+  minuteText: selfLit("#f2f4e2"),
+  delayedText: selfLit("#f0d066"),
+  cancelledText: selfLit("#f08080"),
+  emptyText: selfLit("#dce6d8"),
+  sectionBar: selfLit("#246088"),
+  dayBoost: 1.72,
   labels: DEFAULT_BOARD_LABELS,
 };
 

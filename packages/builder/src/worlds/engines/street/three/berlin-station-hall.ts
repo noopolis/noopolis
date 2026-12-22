@@ -2,10 +2,17 @@ import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-s
 import { beam, block } from "./city-detail-parts.ts";
 import { BAY, BAYS, WEST, columns, metres, stationPoint as at, stationYaw } from "./berlin-friedrichstrasse.ts";
 
-// Blue-grey Stadtbahn steel arches, cream-painted wood roof boarding, warm cream clock dial.
-const IRON = rgb("#283745"), STEEL = rgb("#44586a"), EDGE = rgb("#647686");
-const LINING = rgb("#cfc7b0"), SOFFIT = rgb("#b8b09b"), BOARD_SEAM = rgb("#938b78"), STONE = rgb("#807c73");
-const COPPER = rgb("#6e767b"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#17325c");
+// Weathered Berlin Stadtbahn ironwork (dusty upper steel, darker lower piers, rust stains at joints),
+// pale hazy frosted roof & side glazing (encoded with g = -1 - g for daylight outlookLight, dark at night),
+// cream-painted wood roof boarding, and warm cream clock dial.
+const glaze = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, -1 - g, b]; };
+const IRON = rgb("#24292e"), STEEL = rgb("#3b4147"), STEEL_DUST = rgb("#4c5258");
+const STEEL_BASE = rgb("#1d2125"), EDGE = rgb("#555b60");
+const RUST = rgb("#5c402e"), RUST_DARK = rgb("#453023");
+const ROOF_GLASS = glaze("#ebeae2"), ROOF_GLASS_SUN = glaze("#f3eedd"), ROOF_DIRT = glaze("#a8aaa3");
+const SIDE_GLASS = glaze("#dfe3e4"), SIDE_DIRT = glaze("#b2b7b8");
+const LINING = rgb("#cfc7b0"), SOFFIT = rgb("#b8b09b"), BOARD_SEAM = rgb("#938b78"), STONE = rgb("#7c7870");
+const COPPER = rgb("#646a6e"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#17325c");
 const INK = rgb("#162c52"), TICK_BLACK = rgb("#181c20"), RED = rgb("#de3c1a");
 const WARN_YELLOW = rgb("#d8b22c"), WARN_BLACK = rgb("#1a1d20"), SPIKE = rgb("#969ea4");
 const DIAL: Rgb = [0.97, 0.94, -3.82]; // Cream-white DB Bahnhofsuhr dial.
@@ -34,12 +41,15 @@ function rib(sink: BackdropSink, u: number, v: number, centre: number, regional:
     return at(u + du, v + (centre - v) * f, h + dy + (regional ? 0.54 * f : 0));
   };
   for (let i = 1; i < profile.length; i++) {
-    // Deep web with a wider flange along the bottom edge.
-    sink.quad(corner(i - 1, 0, 0), corner(i, 0, 0), corner(i, 0, -0.5), corner(i - 1, 0, -0.5), STEEL);
+    // Deep web (dustier on upper arch spans, darker near eaves) with wider bottom flange.
+    const web = i >= 4 ? STEEL_DUST : i === 1 ? STEEL_BASE : STEEL;
+    sink.quad(corner(i - 1, 0, 0), corner(i, 0, 0), corner(i, 0, -0.5), corner(i - 1, 0, -0.5), web);
     sink.quad(corner(i - 1, -0.14, -0.5), corner(i - 1, 0.14, -0.5),
-      corner(i, 0.14, -0.5), corner(i, -0.14, -0.5), IRON);
+      corner(i, 0.14, -0.5), corner(i, -0.14, -0.5), i === 1 ? RUST_DARK : IRON);
   }
-  sink.quad(at(u, v, 5.3), at(u, v, 7.2), corner(2, 0, -0.45), corner(1, 0, -0.9), IRON);
+  // Darker soot-stained haunch gusset with warm rust drip along the riveted column joint.
+  sink.quad(at(u, v, 5.3), at(u, v, 7.2), corner(2, 0, -0.45), corner(1, 0, -0.9), STEEL_BASE);
+  sink.quad(at(u, v, 7.05), at(u, v, 7.55), corner(1, 0, -0.52), corner(1, 0, -0.82), RUST);
 }
 
 function roof(sink: BackdropSink, u: number, v: number, centre: number, next: number, mid: number, regional: boolean): void {
@@ -48,19 +58,27 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
     return at(u + BAY * t, start + (end - start) * t, archHeight(f, regional) + dy);
   };
   const point = (i: number, t: number, dy = 0): Point3 => atFrac(profile[i]![0], t, dy);
-  const bars = regional ? 5 : 9;
+  const bars = regional ? 5 : 7;
+  const sunGlass = v > centre ? ROOF_GLASS_SUN : ROOF_GLASS;
   for (let i = 1; i < profile.length; i++) {
     if (i <= 4) {
       sink.quad(point(i - 1, 0), point(i, 0), point(i, 1), point(i - 1, 1), i === 1 ? SOFFIT : LINING);
-      // Cream-painted wooden roof plank seam lines running lengthwise between blue-grey arches.
+      // Cream-painted wooden roof plank seam lines running lengthwise between arches.
       if (!regional && i >= 2) {
         const fMid = (profile[i - 1]![0] + profile[i]![0]) / 2;
         sink.quad(atFrac(fMid, 0, -0.015), atFrac(fMid + 0.012, 0, -0.015),
           atFrac(fMid + 0.012, 1, -0.015), atFrac(fMid, 1, -0.015), BOARD_SEAM);
       }
-    } else for (let j = 1; j < bars; j++) {
-      const t = j / bars;
-      sink.quad(point(i - 1, t), point(i, t), point(i, t + 0.01), point(i - 1, t + 0.01), STEEL);
+    } else {
+      // Pale hazy translucent-look skylight glass sheet behind glazing bars, with grime strips along purlins.
+      sink.quad(point(i - 1, 0, 0.03), point(i, 0, 0.03), point(i, 1, 0.03), point(i - 1, 1, 0.03), sunGlass);
+      const f0 = profile[i - 1]![0], f1 = profile[i]![0];
+      sink.quad(atFrac(f0, 0, 0.022), atFrac(f0 + (f1 - f0) * 0.14, 0, 0.022),
+        atFrac(f0 + (f1 - f0) * 0.14, 1, 0.022), atFrac(f0, 1, 0.022), ROOF_DIRT);
+      for (let j = 1; j < bars; j++) {
+        const t = j / bars;
+        sink.quad(point(i - 1, t), point(i, t), point(i, t + 0.013), point(i - 1, t + 0.013), STEEL);
+      }
     }
     sink.quad(point(i, 0), point(i, 1), point(i, 1, -0.14), point(i, 0, -0.14), IRON);
   }
@@ -93,20 +111,29 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
 }
 
 function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
-  const pt = (t: number, h: number) => at(u + BAY * t, v + (next - v) * t, h);
-  // Riveted lower spandrel apron and eaves fascia girder.
-  sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.42), pt(0, 1.42), STEEL);
+  const out = regional ? 0.03 : -0.03;
+  const pt = (t: number, h: number, dv = 0) => at(u + BAY * t, v + (next - v) * t + dv, h);
+  // Darker weathered lower spandrel apron with rust drip along ledge, plus eaves fascia girder.
+  sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.42), pt(0, 1.42), STEEL_BASE);
+  sink.quad(pt(0, 1.32), pt(1, 1.32), pt(1, 1.38), pt(0, 1.38), RUST_DARK);
   sink.quad(pt(0, 1.38), pt(1, 1.38), pt(1, 1.46), pt(0, 1.46), IRON);
   sink.quad(pt(0, 7.36), pt(1, 7.36), pt(1, 7.65), pt(0, 7.65), STEEL);
   sink.quad(pt(0, 7.32), pt(1, 7.32), pt(1, 7.40), pt(0, 7.40), IRON);
   sink.quad(pt(0, 7.58), pt(1, 7.58), pt(1, 7.66), pt(0, 7.66), IRON);
   if (regional) {
+    // Pale hazy frosted glazing across upper regional side wall (keeps lower street view open).
+    sink.quad(pt(0, 3.0, out), pt(1, 3.0, out), pt(1, 7.36, out), pt(0, 7.36, out), SIDE_GLASS);
     for (const h of [3.0, 4.55, 6.05]) sink.quad(pt(0, h - 0.04), pt(1, h - 0.04), pt(1, h + 0.04), pt(0, h + 0.04), IRON);
     for (let i = 1; i < 6; i++) {
       const t = i / 6;
       sink.quad(pt(t, 1.42), pt(t, 7.36), pt(t + 0.008, 7.36), pt(t + 0.008, 1.42), STEEL);
     }
     return;
+  }
+  // Pale hazy upper side window glass (h = 2.74..7.36 m) with subtle grime streaks along major transoms.
+  sink.quad(pt(0, 2.74, out), pt(1, 2.74, out), pt(1, 7.36, out), pt(0, 7.36, out), SIDE_GLASS);
+  for (const h of [3.40, 5.38, 7.22]) {
+    sink.quad(pt(0, h - 0.14, out * 0.7), pt(1, h - 0.14, out * 0.7), pt(1, h + 0.10, out * 0.7), pt(0, h + 0.10, out * 0.7), SIDE_DIRT);
   }
   // Dense historic Berlin iron glazing grid: 8 horizontal rows x 9 vertical panes per bay.
   sink.quad(pt(0, 0.88), pt(1, 0.88), pt(1, 0.93), pt(0, 0.93), IRON);
@@ -121,9 +148,9 @@ function windowBay(sink: BackdropSink, u: number, v: number, next: number, regio
     const t = i / 9, major = i % 3 === 0, w = major ? 0.014 : 0.0055;
     sink.quad(pt(t - w / 2, 1.42), pt(t - w / 2, 7.36), pt(t + w / 2, 7.36), pt(t + w / 2, 1.42), major ? IRON : STEEL);
   }
-  // Riveted corner knee-braces at the eaves girder.
-  sink.triangle(pt(0, 6.55), pt(0.09, 7.36), pt(0, 7.36), IRON);
-  sink.triangle(pt(1, 6.55), pt(1, 7.36), pt(0.91, 7.36), IRON);
+  // Riveted corner knee-braces with subtle rust stain at the eaves girder joint.
+  sink.triangle(pt(0, 6.55), pt(0.09, 7.36), pt(0, 7.36), RUST_DARK);
+  sink.triangle(pt(1, 6.55), pt(1, 7.36), pt(0.91, 7.36), RUST_DARK);
 }
 
 // Glazed iron gable lunette closing each barrel vault end above train clearance.
@@ -131,6 +158,14 @@ function gable(sink: BackdropSink, u: number, left: number, right: number, regio
   const centre = (left + right) / 2, half = (right - left) / 2;
   const chord = regional ? 7.45 : 5.6;
   const topAt = (v: number) => archHeight(1 - Math.abs(v - centre) / half, regional);
+  const duGlass = u < 0 ? -0.04 : 0.04;
+  // Pale hazy frosted lunette glass behind gable ironwork.
+  const segs = 6;
+  for (let i = 0; i < segs; i++) {
+    const v0 = left + (right - left) * i / segs, v1 = left + (right - left) * (i + 1) / segs;
+    sink.quad(at(u + duGlass, v0, chord), at(u + duGlass, v1, chord),
+      at(u + duGlass, v1, topAt(v1)), at(u + duGlass, v0, topAt(v0)), SIDE_GLASS);
+  }
   sink.quad(at(u, left, chord - 0.14), at(u, right, chord - 0.14), at(u, right, chord + 0.14), at(u, left, chord + 0.14), IRON);
   const cols = regional ? 12 : 10;
   for (let i = 1; i < cols; i++) {
@@ -152,10 +187,17 @@ function gable(sink: BackdropSink, u: number, left: number, right: number, regio
 function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void {
   const [x, y, z] = at(u, v, -0.22);
   block(sink, x, y, z, metres(0.84), metres(1.02), metres(0.84), STONE, stationYaw);
+  // Single column core with darker soot-weathered lower flange cladding and warm rust collars at base & arch joints.
   beam(sink, at(u, v, 0.8), at(u, v, 7.7), metres(0.39), STEEL);
   for (const side of [-1, 1]) {
     sink.quad(at(u - 0.26, v + side * 0.22, 0.8), at(u + 0.26, v + side * 0.22, 0.8),
+      at(u + 0.26, v + side * 0.22, 3.2), at(u - 0.26, v + side * 0.22, 3.2), STEEL_BASE);
+    sink.quad(at(u - 0.26, v + side * 0.22, 3.2), at(u + 0.26, v + side * 0.22, 3.2),
       at(u + 0.26, v + side * 0.22, 7.62), at(u - 0.26, v + side * 0.22, 7.62), IRON);
+    sink.quad(at(u - 0.27, v + side * 0.225, 0.82), at(u + 0.27, v + side * 0.225, 0.82),
+      at(u + 0.27, v + side * 0.225, 1.18), at(u - 0.27, v + side * 0.225, 1.18), RUST);
+    sink.quad(at(u - 0.27, v + side * 0.225, 7.22), at(u + 0.27, v + side * 0.225, 7.22),
+      at(u + 0.27, v + side * 0.225, 7.58), at(u - 0.27, v + side * 0.225, 7.58), RUST_DARK);
   }
   if (!divider) return;
   // Rainwater leaders along the valley of the two barrels.

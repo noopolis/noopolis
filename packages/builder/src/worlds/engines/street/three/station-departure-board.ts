@@ -92,19 +92,19 @@ function drawDbLcdFace(
   mesh.box(-w / 2 + border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
   mesh.box(w / 2 - border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
 
-  // Continuous dark deep-blue-to-teal uneven LCD backlight (darker slate-blue edges, brighter teal middle, matching crop-screen.jpg).
-  const lcdBands = ["#0e1f33", "#112b40", "#14374e", "#123247", "#0f2438"] as const;
+  // Continuous backlit teal-blue LCD (readable from 25 m by day, darker slate edges, brighter teal middle).
+  const lcdBands = ["#163a5c", "#1c4f75", "#22628a", "#1e567d", "#184266"] as const;
   const rect = (x0: number, x1: number, y0: number, y1: number, z: number, col: Material) =>
     mesh.face([[xPos(x0), y0, z], [xPos(x1), y0, z], [xPos(x1), y1, z], [xPos(x0), y1, z]], col);
   // Thin inner dark LCD perimeter mask inside the recessed cover glass (matches crop-screen.jpg).
-  rect(-insetW / 2, insetW / 2, -insetH / 2, insetH / 2, recessZ, selfLit("#0b1829"));
+  rect(-insetW / 2, insetW / 2, -insetH / 2, insetH / 2, recessZ, selfLit("#102840"));
   const padX = 0.045, padY = 0.036;
   const innerW = insetW - padX * 2;
   const innerBandW = innerW / lcdBands.length;
   lcdBands.forEach((hex, i) => rect(-innerW / 2 + i * innerBandW, -innerW / 2 + (i + 1) * innerBandW, -insetH / 2 + padY, insetH / 2 - padY, recessZ + dir * 0.001, selfLit(hex)));
   // Subtle mirrored hall-window sill and thin vertical mullions reflected across the recessed cover glass.
-  const mullion = selfLit("#0c2033");
-  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, recessZ + dir * 0.002, selfLit("#18334a"));
+  const mullion = selfLit("#133654");
+  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, recessZ + dir * 0.002, selfLit("#286a90"));
   rect(-insetW / 2, insetW / 2, -insetH / 2 + padY + 0.025, -insetH / 2 + padY + 0.038, recessZ + dir * 0.003, mullion);
   for (let p = 0; p < 6; p++) {
     const mx = -insetW * 0.42 + p * (insetW * 0.165);
@@ -125,7 +125,7 @@ function drawDbLcdFace(
   const leftW = insetW * 0.19;
   const leftCx = -insetW / 2 + 0.032 + leftW / 2;
   drawSignLine(mesh, entry.line, {
-    x: xPos(leftCx), y: insetH * 0.13, z: textZ, height: insetH * 0.21, width: leftW * 0.58,
+    x: xPos(leftCx), y: insetH * 0.13, z: textZ, height: insetH * 0.225, width: leftW * 0.62,
     depth: 0, face: theme.primaryText, reverse,
   });
   const baseMin = formatDepartureMinutes(entry.remainingSeconds, entry.atPlatform, entry.status, theme.labels);
@@ -136,7 +136,7 @@ function drawDbLcdFace(
       ? theme.delayedText
       : theme.minuteText;
   drawSignLine(mesh, minText, {
-    x: xPos(leftCx), y: -insetH * 0.08, z: textZ, height: insetH * 0.092, width: leftW * 0.72,
+    x: xPos(leftCx), y: -insetH * 0.08, z: textZ, height: insetH * 0.098, width: leftW * 0.76,
     depth: 0, face: minFace, reverse,
   });
   // Small white train-length pictogram (4 slanted coach silhouettes for a full Vollzug).
@@ -157,7 +157,7 @@ function drawDbLcdFace(
   const rightX0 = splitX + 0.042;
   const rightW = insetW / 2 - rightX0 - 0.035;
   if (entry.viaLines) {
-    const viaH = insetH * 0.076;
+    const viaH = insetH * 0.082;
     const drawVia = (line: string, y: number) => {
       const vw = Math.min(rightW * 0.96, Math.max(rightW * 0.35, line.length * viaH * 0.56));
       drawSignLine(mesh, line, {
@@ -166,12 +166,12 @@ function drawDbLcdFace(
       });
     };
     drawVia(entry.viaLines[0], insetH * 0.26);
-    drawVia(entry.viaLines[1], insetH * 0.14);
+    drawVia(entry.viaLines[1], insetH * 0.13);
   }
-  const destH = insetH * 0.215;
-  const destW = Math.min(rightW * 0.78, Math.max(rightW * 0.30, entry.destination.length * destH * 0.62));
+  const destH = insetH * 0.235;
+  const destW = Math.min(rightW * 0.80, Math.max(rightW * 0.32, entry.destination.length * destH * 0.62));
   drawSignLine(mesh, entry.destination, {
-    x: xPos(rightX0 + destW / 2), y: -insetH * 0.24, z: textZ, height: destH, width: destW,
+    x: xPos(rightX0 + destW / 2), y: -insetH * 0.25, z: textZ, height: destH, width: destW,
     depth: 0, face: theme.primaryText, reverse,
   });
 }
