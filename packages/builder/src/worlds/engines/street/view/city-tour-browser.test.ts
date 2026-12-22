@@ -7,7 +7,7 @@ import { emptyWorkspace, type Society } from "@noopolis/model";
 import { blankProject, organizationStart } from "../../../../simulation/catalog/index.ts";
 import { cityLimit, driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
-import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
+import { idleFor, installPacedClock, painted } from "../../../../../scripts/time-driver.ts";
 
 const options = { skip: !driver, timeout: cityLimit(60_000) };
 
@@ -25,7 +25,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     reducedMotion: phone ? "reduce" : "no-preference",
   });
-  if (clock) await page.clock.install();
+  if (clock) await installPacedClock(page);
   const errors: string[] = [],
     requests: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

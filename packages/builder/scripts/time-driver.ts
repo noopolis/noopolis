@@ -48,8 +48,22 @@ async function flushEffects(page: Page): Promise<void> {
 // held to the pace of the drawing: software graphics falls minutes behind them, and the page's own next frame waits for all.
 export async function drawn(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const gl = document.querySelector<HTMLCanvasElement>("canvas#orbit")?.getContext("webgl2");
+    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
     gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
+}
+
+// Installs Playwright's clock before the page loads and keeps its animation frames at the pace of the drawing, as a real
+// screen does: each waits until the graphics process has drawn it, so frames never pile up on software graphics.
+export async function installPacedClock(page: Page): Promise<void> {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
+    window.requestAnimationFrame = (callback) => request((time) => {
+      callback(time);
+      const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+      gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    });
   });
 }
 
