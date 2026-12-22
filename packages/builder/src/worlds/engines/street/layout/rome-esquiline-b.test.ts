@@ -18,7 +18,7 @@ import type { MapBuilding } from "./city-map-data.ts";
 import { romePaints } from "./rome-esquiline-b-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const BASE_BUILDINGS_ESQUILINE_A = 7255;
+const BASE_BUILDINGS_ESQUILINE_A = 7255, BASE_FURNITURE_ESQUILINE_A = 946;
 /** Building name to its place, honest label and lowest height in metres. */
 const SITES = [
   ["Nymphaeum Hortorum Licinianorum", "eq-minerva-medica", "excavated", 31], ["Porta Praenestina", null, "excavated", 23], ["Porta Tiburtina", null, "reconstructed", 10],
@@ -145,6 +145,18 @@ test("no aqueduct pier of Part B stands in a street", () => {
         if (Math.hypot(p[0] + t * dx - x, p[1] + t * dz - z) < wayHalfWidth(way)) hits.push(`${b.name} ${x.toFixed(1)}, ${z.toFixed(1)} on ${way.name ?? way.kind}`);
       });
     }
+  }
+  assert.deepEqual([...new Set(hits)], []);
+});
+
+test("no torch of Part B stands in a wall or a pier", () => {
+  const map = cityMap("rome"), hits: string[] = [];
+  const lamps = map.furniture.slice(BASE_FURNITURE_ESQUILINE_A).filter((f) => f.kind === "lamp");
+  assert.ok(lamps.length > 120, `${lamps.length} torches light the plateau`);
+  for (const { at: [x, z] } of lamps) for (const b of map.buildings) {
+    const ring = b.rings[0];
+    if (b.hidden || !ring || ring.length < 3 || Math.hypot(ring[0]![0] - x, ring[0]![1] - z) > 90) continue;
+    for (const [dx, dz] of [[0, 0], [0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const) if (inside([x + dx, z + dz], ring)) hits.push(`${x.toFixed(1)}, ${z.toFixed(1)} in ${b.name ?? b.index}`);
   }
   assert.deepEqual([...new Set(hits)], []);
 });

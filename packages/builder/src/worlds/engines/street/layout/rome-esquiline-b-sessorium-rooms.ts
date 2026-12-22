@@ -160,7 +160,8 @@ export function thermaeHelenianaeFixtures(frame: PlaceFrame): FloorFixtures[] {
   return s.faces();
 }
 
-/** The twelve-chamber cistern: two rows of six vaulted tanks, staggered openings, the inlet and the sluices to the baths. */
+/** The twelve-chamber cistern: two rows of six vaulted tanks, staggered openings, the inlet and the sluices to the baths.
+ *  The two tanks beside the keeper stand low, so that the way between them is seen. */
 export function helenaCisternFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, "east"), { p } = s, hu = s.halfU, hv = s.halfV, bay = (2 * hu - 1.6) / 6;
   s.slab(-hu + 0.4, hu - 0.4, -hv + 0.4, hv - 0.4, 0, p.coccio, 0.06);
@@ -174,7 +175,7 @@ export function helenaCisternFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (let i = 0; i < 6; i++) {
     const u = -hu + 0.8 + (i + 0.5) * bay;
     s.wall(u - bay / 2 + 0.4, 0, u - 0.8, 0, 0.7, 3.8, p.coccio); s.wall(u + 0.8, 0, u + bay / 2 - 0.4, 0, 0.7, 3.8, p.coccio);
-    for (const v of [-1, 1]) { s.pool(u - bay / 2 + 0.5, u + bay / 2 - 0.5, v * 0.5, v * (hv - 1.1), p.coccio, p.water, 1.3); s.box(u, v * (hv - 1.2), 1.4, 0.5, 0.2, 1.2, p.bronze); }
+    for (const v of [-1, 1]) { s.pool(u - bay / 2 + 0.5, u + bay / 2 - 0.5, v * 0.5, v * (hv - 1.1), p.coccio, p.water, v > 0 && (i === 2 || i === 3) ? 0.5 : 1.3); s.box(u, v * (hv - 1.2), 1.4, 0.5, 0.2, 1.2, p.bronze); }
   }
   s.box(hu - 1.4, 0, 1.6, 1.8, 1.2, 1.6, p.trav); s.box(hu - 2.2, 0, 1.6, 0.2, 0.9, 1.5, p.water);
   for (const v of [-4, 4]) { s.brazier(-hu + 1.8, v, 1.4); s.brazier(hu - 1.8, v, 1.4); }

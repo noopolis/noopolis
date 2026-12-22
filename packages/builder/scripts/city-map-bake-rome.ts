@@ -8,7 +8,7 @@ import {
   BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
   ROOF_SHAPES, WAY_KINDS, encodeRun, type CityMapFile,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import { signedArea, type P } from "./city-map-geometry.ts";
+import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
@@ -156,7 +156,15 @@ const buildings = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelian
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
 const trees = buildTrees(earlierOutline, buildings.filter((b) => !b.superseded), allCovers, allWays, water, outline);
-const furniture = buildFurniture(allWays);
+// No torch of the Esquiline plateau stands in a wall or an aqueduct pier: its foot (0.3 m) stays clear of every building,
+// also after the map rounds both to its grid (0.24 m).
+const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];
+const standing = buildings.filter((b) => !b.superseded).map((b) => b.rings[0]!);
+const free = ([x, z]: P): boolean => TORCH_FOOT.every(([dx, dz]) => !standing.some((ring) => pointInPolygon([x + dx, z + dz], ring)));
+const furniture = [
+  ...buildFurniture(allWays.filter((w) => !w.esquilineB)),
+  ...buildFurniture(allWays.filter((w) => w.esquilineB), 0.7).filter((item) => item.kind !== "lamp" || free(item.at)),
+];
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,

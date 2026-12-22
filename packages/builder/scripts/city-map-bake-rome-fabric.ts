@@ -349,12 +349,12 @@ export function buildTrees(
   return trees;
 }
 
-/** Places torches (street lamps), stone bollards and stepping-stone crossings along the major Roman roads. */
-export function buildFurniture(ways: readonly RawWay[]): { kind: FurnitureKind; at: P }[] {
+/** Places torches (street lamps), stone bollards and stepping-stone crossings along the major Roman roads, the torches `kerbM` from the roadway. */
+export function buildFurniture(ways: readonly RawWay[], kerbM = 1.2): { kind: FurnitureKind; at: P }[] {
   const out: { kind: FurnitureKind; at: P }[] = [];
   for (const way of ways) {
     if ((way.kind !== "main" && way.kind !== "street") || (way.flags ?? 0) & WAY_BRIDGE) continue;
-    const offset = metres((way.widthM ?? 8) * 0.5 + 1.2);
+    const offset = metres((way.widthM ?? 8) * 0.5 + kerbM);
     for (let i = 0; i + 1 < way.points.length; i++) {
       const a = way.points[i]!, b = way.points[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 6) continue;
