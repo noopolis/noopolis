@@ -31,7 +31,7 @@ test("the wall of a court hides whoever stands in its corner, and nobody in fron
   const culled = (eye: readonly [number, number, number], u: number, v: number): boolean => { const [x, z] = at(u, v); return venueCulled({ venue: "test", shell: court }, 20, eye, x, 1, z); };
   for (const [u, v] of [[0, 40], [45, 0], [-30, -30]] as const) {
     const [x, z] = at(u, v), eye = [x, 1.2, z] as const;
-    for (const corner of [[6.5, 4.5], [-6.5, 4.5], [6.5, -4.5], [-6.5, -4.5]] as const) expect(culled(eye, ...corner)).toBe(true);
+    for (const [u1, v1] of [[6.5, 4.5], [-6.5, 4.5], [6.5, -4.5], [-6.5, -4.5]] as const) expect(culled(eye, u1, v1)).toBe(true);
     expect(culled(eye, 0, 5.3)).toBe(false);
     expect(culled(eye, 7.4, 0)).toBe(false);
   }
