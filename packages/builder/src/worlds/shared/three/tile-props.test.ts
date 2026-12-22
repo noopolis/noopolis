@@ -81,6 +81,7 @@ test("bicycles and boats take their own levels, and leave the picture behind the
   ).map((g) => g.getAttribute("position").count);
   assert.deepEqual([3, 10, 40, 100].map((x) => seen([at(x, { rigid: true })], 1)[0]), [9, 6, 3, undefined]);
   assert.deepEqual([8, 25, 100].map((x) => seen([at(x, { bob: true })], 1)[0]), [9, 6, 3]);
+  assert.deepEqual([20, 50, 100].map((x) => seen([at(x, { bob: true, lengthScale: 1 })], 1)[0]), [9, 6, 3], "a houseboat stays whole farther out");
   assert.deepEqual(seen([at(20, { rigid: true })], -1), [], "nothing behind the camera");
   assert.equal(seen([at(3, { rigid: true })], -1).length, 1, "but what stands close may still throw a shadow into view");
   draws.dispose();

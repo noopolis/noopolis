@@ -58,7 +58,7 @@ export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
     const ty = h * (0.41 + (i % 3) * 0.02);
     const rx = 18 + (i % 4) * 6;
     const ry = 11 + (i % 3) * 4;
-    ctx.fillStyle = i % 2 === 0 ? "rgba(96,124,84,0.48)" : "rgba(112,140,96,0.42)";
+    ctx.fillStyle = i % 2 === 0 ? "rgba(104,116,92,0.42)" : "rgba(116,126,104,0.36)";
     ctx.beginPath();
     ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();

@@ -58,19 +58,21 @@ export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUnifor
       + shader.vertexShader.replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint;");
     const lamps = `vCarPart == ${NAMES.indexOf("car_headlight")} ? vec3(1., .91, .66) * 3. : vCarPart == ${NAMES.indexOf("car_taillight")} ? vec3(1., .02, .01) * 2.5 : vec3(0.)`;
     shader.fragmentShader = `flat varying int vCarPart; flat varying vec4 vCarPaint; uniform vec4 uCarLight;
-uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.;\n`
+uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.; vec3 carHue = vec3(1.);\n`
       + shader.fragmentShader
         .replace("#include <envmap_physical_pars_fragment>", ShaderChunk.envmap_physical_pars_fragment.replace("envMapIntensity", "carGround").replaceAll("envMapIntensity", "carStreet"))
         .replace("#include <color_fragment>", `vec4 carTint = uPartTint[vCarPart], carSurface = uPartSurface[vCarPart]; vec3 carExtra = uPartExtra[vCarPart];
   if (!gl_FrontFacing && carExtra.z < .5) discard;
   diffuseColor.rgb = mix(carTint.rgb, vCarPaint.rgb + .011, carTint.a);
   float carDark = 1. - smoothstep(.0, .2, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
+  // A dark colour stays that colour under the mirrored street: a wine red car is no grey one.
+  carHue = mix(vec3(1.), min(diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), .001), vec3(2.6)), .16 * carDark * carTint.a);
   carGround = carSurface.w * uCarLight.x; carStreet = carGround * (1. + uCarLight.y * carDark * step(.5, carSurface.z));`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = carSurface.x;")
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = carSurface.y;")
         .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * carExtra.y * uCarLight.w + (${lamps}) * vCarPaint.a * uCarLight.z;`)
         // The sun and the lamps glint in paint and glass, but never burn a white hole in them.
-        .replace("#include <opaque_fragment>", "outgoingLight = min(outgoingLight, vec3(.8));\n#include <opaque_fragment>")
+        .replace("#include <opaque_fragment>", "outgoingLight = min(outgoingLight * carHue, vec3(.8));\n#include <opaque_fragment>")
         .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
   material.clearcoat *= carSurface.z;
   material.specularColor = vec3(carExtra.x); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);`);

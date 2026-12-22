@@ -10,8 +10,8 @@ const MID_SCALE = 11;
 // already convey the full street. Drop even the cheap masonry silhouettes.
 const MASONRY_SCALE = 9.6;
 // Street furniture, bicycles (rigid) and boats (bob) are small and many: pixels a unit must span for their near and middle
-// models and to be drawn at all. A low-tier phone keeps the light ones up to a nearer point.
-const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, LOW_TIER = 2;
+// models and to be drawn at all. A houseboat is a house: it keeps its shape much farther. A low-tier phone keeps the light ones up to a nearer point.
+const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, HOUSEBOAT_SCALES = [34, 14, 0] as const, LOW_TIER = 2;
 // They leave the picture by steps of a sixteenth turn, with room for a step and for shadows that fall into view.
 const TURN_STEP = Math.PI / 8, BESIDE = 6;
 const source = { stride: trafficInstanceFloats };
@@ -72,7 +72,7 @@ export class TileProps extends TreeDraws {
     const hideKey = hidden?.size ? "|" + [...hidden].join(",") : "";
     const [fx, fy, fz] = view.front, turn = perspective && Math.abs(fy) < 0.7 ? Math.round(Math.atan2(-fz, -fx) / TURN_STEP) : null;
     const low = qualityChoice() === "low" ? LOW_TIER : 1;
-    const eye = (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
+    const eye = (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES, ...HOUSEBOAT_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
     const same = tiles.length === this.prior.length && tiles.every(({ tile }, i) => tile === this.prior[i]!.tile);
     if (same && eye === this.eye) return this.draw(this.batch);
     this.eye = eye;
@@ -96,7 +96,7 @@ export class TileProps extends TreeDraws {
         continue;
       }
       if (prop.rigid || prop.bob) {
-        const [nearAt, midAt, last] = prop.bob ? BOB_SCALES : RIGID_SCALES;
+        const [nearAt, midAt, last] = prop.lengthScale !== undefined ? HOUSEBOAT_SCALES : prop.bob ? BOB_SCALES : RIGID_SCALES;
         let scale = view.scale, beside = false;
         if (perspective) {
           const [ex = 0, ey = 0, ez = 0] = perspective.eye, x = prop.at[0] - ex, z = prop.at[2] - ez, flat = Math.hypot(x, z);
