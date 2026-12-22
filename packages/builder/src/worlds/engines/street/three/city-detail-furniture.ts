@@ -143,8 +143,20 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       return;
     default: {
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
-      if (item.kind === "bench") bench(sink, item.at, yaw, city, d, WALK_Y + dy);
-      else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
+      if (item.kind === "bench") {
+        let at: Point2 = item.at;
+        if (city === "florence") {
+          const nearTram = index.map.stops.find((s) => s.kind === "tram" && Math.hypot(s.at[0] - at[0], s.at[1] - at[1]) < 4.5);
+          if (nearTram) {
+            const c = Math.cos(yaw), s = Math.sin(yaw);
+            const a: Point2 = [at[0] + c * 3.2, at[1] + s * 3.2], b: Point2 = [at[0] - c * 3.2, at[1] - s * 3.2];
+            const da = Math.hypot(a[0] - nearTram.at[0], a[1] - nearTram.at[1]);
+            const db = Math.hypot(b[0] - nearTram.at[0], b[1] - nearTram.at[1]);
+            at = da >= db ? a : b;
+          }
+        }
+        bench(sink, at, yaw, city, d, WALK_Y + dy);
+      } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
       else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
     }
   }

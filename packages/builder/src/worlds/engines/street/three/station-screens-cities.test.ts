@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { describe, it } from "vitest";
+import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
+import {
+  amsterdamSociety, buenosAiresAlmagroSociety, florenceSociety,
+  newYorkSociety, parisSociety, tokyoSociety,
+} from "../../../../simulation/cities/index.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import {
+  computePlatformDepartures, resolveTransitCircuits, type LiveTransitVehicle, type StationDeparture,
+} from "../layout/station-departures.ts";
+import {
+  AMSTERDAM_CTA_METRICS, amsterdamScreenCacheStats, buildAmsterdamNsCtaMesh,
+} from "./station-screens-amsterdam.ts";
+import {
+  BUENOS_AIRES_SUBTE_METRICS, buildBuenosAiresBocaTotemMesh, buildBuenosAiresSubteLedMesh,
+} from "./station-screens-buenos-aires.ts";
+import {
+  cityStationScreenInstances, cityStationScreenPlacements, simulationSecondsOfDay,
+} from "./station-screens-cities.ts";
+import {
+  FLORENCE_SOLARI_METRICS, buildFlorenceSolariMesh, computeSmnSceneryDeparture,
+} from "./station-screens-florence.ts";
+import { nearestRailGapMetres, simClockParts } from "./station-screens-kit.ts";
+import {
+  NEW_YORK_PACIS_METRICS, buildNewYorkEntranceLintelMesh, buildNewYorkPacisMesh,
+} from "./station-screens-new-york.ts";
+import { PARIS_SIEL_METRICS, buildParisSielMesh } from "./station-screens-paris.ts";
+import {
+  TOKYO_ATOS_METRICS, buildTokyoAtosMesh, buildTokyoClockMesh,
+} from "./station-screens-tokyo.ts";
+
+function sampleDeparture(overrides: Partial<StationDeparture> = {}): StationDeparture {
+  return {
+    vehicleId: "v/1",
+    serviceId: "line-ic-direct",
+    stopId: "centraal-station",
+    line: "IC direct",
+    destination: "Rotterdam Centraal",
+    viaLines: ["via Schiphol Airport", ""],
+    remainingTicks: 12,
+    remainingSeconds: 180,
+    minutes: 3,
+    atPlatform: false,
+    status: "on_time",
+    delayMinutes: 0,
+    ...overrides,
+  };
+}
+
+function insideAnyPlatform(cityId: string, pt: readonly [number, number]): boolean {
+  const map = cityMap(cityId);
+  return map.cover.some((c) => c.kind === "platform" && c.rings[0] && pointInRing([pt[0], pt[1]], c.rings[0]));
+}
+
+function insideAnySolidBuilding(cityId: string, pt: readonly [number, number]): boolean {
+  const map = cityMap(cityId);
+  return map.buildings.some((b) =>
+    !b.hidden && !b.shed
+    && pt[0] >= b.box[0] && pt[0] <= b.box[1] && pt[1] >= b.box[2] && pt[1] <= b.box[3]
+    && inFootprint([pt[0], pt[1]], b.rings),
+  );
+}
+
+describe("City-authentic station screens, clocks and signs", () => {
+  it("matches measured photo aspect ratios and text-height shares within 5 percent for all six cities", () => {
+    const specs = [
+      { city: "amsterdam", w: AMSTERDAM_CTA_METRICS.totalWidthM, h: AMSTERDAM_CTA_METRICS.totalHeightM, photoRatio: 2.15 / 0.68, textShare: AMSTERDAM_CTA_METRICS.destinationTextHeightM / AMSTERDAM_CTA_METRICS.screenFaceHeightM, photoTextShare: 0.20 },
+      { city: "paris", w: PARIS_SIEL_METRICS.widthM, h: PARIS_SIEL_METRICS.heightM, photoRatio: 1.18 / 0.48, textShare: PARIS_SIEL_METRICS.digitHeightM / PARIS_SIEL_METRICS.screenFaceHeightM, photoTextShare: 0.44 },
+      { city: "tokyo", w: TOKYO_ATOS_METRICS.widthM, h: TOKYO_ATOS_METRICS.heightM, photoRatio: 1.50 / 0.48, textShare: TOKYO_ATOS_METRICS.rowTextHeightM / TOKYO_ATOS_METRICS.ledFaceHeightM, photoTextShare: 0.22 },
+      { city: "new-york", w: NEW_YORK_PACIS_METRICS.widthM, h: NEW_YORK_PACIS_METRICS.heightM, photoRatio: 1.22 / 0.36, textShare: NEW_YORK_PACIS_METRICS.minuteDigitHeightM / NEW_YORK_PACIS_METRICS.lcdFaceHeightM, photoTextShare: 0.24 },
+      { city: "buenos-aires", w: BUENOS_AIRES_SUBTE_METRICS.widthM, h: BUENOS_AIRES_SUBTE_METRICS.heightM, photoRatio: 1.15 / 0.30, textShare: BUENOS_AIRES_SUBTE_METRICS.rowTextHeightM / BUENOS_AIRES_SUBTE_METRICS.ledFaceHeightM, photoTextShare: 0.27 },
+      { city: "florence", w: FLORENCE_SOLARI_METRICS.widthM, h: FLORENCE_SOLARI_METRICS.heightM, photoRatio: 1.75 / 0.72, textShare: FLORENCE_SOLARI_METRICS.rowTextHeightM / FLORENCE_SOLARI_METRICS.ledFaceHeightM, photoTextShare: 0.20 },
+    ] as const;
+
+    for (const s of specs) {
+      const ratioErr = Math.abs((s.w / s.h) - s.photoRatio) / s.photoRatio;
+      const textErr = Math.abs(s.textShare - s.photoTextShare) / s.photoTextShare;
+      assert.ok(ratioErr <= 0.05, `${s.city} aspect ratio drift ${(ratioErr * 100).toFixed(2)}% exceeds 5%`);
+      assert.ok(textErr <= 0.05, `${s.city} text-height share drift ${(textErr * 100).toFixed(2)}% exceeds 5%`);
+    }
+  });
+
+  it("places zero posts in tracks, keeps every surface screen on a mapped platform, and leaves ancient Rome empty", () => {
+    const surfaceCities = ["amsterdam", "paris", "tokyo", "florence"] as const;
+    for (const cityId of surfaceCities) {
+      const map = cityMap(cityId);
+      const placements = cityStationScreenPlacements(cityId, map);
+      const ids = new Set(placements.map((p) => p.id));
+      assert.equal(ids.size, placements.length, `${cityId} placement IDs must be unique`);
+      if (cityId === "florence") {
+        assert.ok(placements.filter((p) => p.surface === "tram-stop").length >= 2, "Florence must mount >= 2 Tramvia boards");
+      }
+      const screens = placements.filter((p) => p.kind === "screen");
+      assert.ok(screens.length >= 2, `${cityId} must mount at least 2 live screens, got ${screens.length}`);
+      for (const p of placements) {
+        for (const post of p.postPoints) {
+          const includeTram = p.surface === "tram-stop";
+          const gap = nearestRailGapMetres(map, post, includeTram);
+          assert.ok(gap >= 2.2, `${cityId} ${p.id} post too close to track (${gap.toFixed(2)} m < 2.2 m)`);
+          if (p.surface === "platform") {
+            assert.ok(insideAnyPlatform(cityId, post), `${cityId} ${p.id} post must stand inside a mapped platform polygon`);
+          }
+        }
+      }
+    }
+
+    // Underground-only cities place entrance portals strictly outside solid buildings and clear of rails.
+    for (const cityId of ["new-york", "buenos-aires-almagro"] as const) {
+      const map = cityMap(cityId);
+      const placements = cityStationScreenPlacements(cityId, map);
+      const ids = new Set(placements.map((p) => p.id));
+      assert.equal(ids.size, placements.length, `${cityId} placement IDs must be unique`);
+      const screens = placements.filter((p) => p.kind === "screen");
+      assert.ok(screens.length >= 2, `${cityId} must mount at least 2 portal screens, got ${screens.length}`);
+      for (const p of placements) {
+        for (const post of p.postPoints) {
+          assert.ok(!insideAnySolidBuilding(cityId, post), `${cityId} ${p.id} post collides with a building/shopfront`);
+          assert.ok(nearestRailGapMetres(map, post) >= 2.2, `${cityId} ${p.id} post too close to rail`);
+        }
+      }
+    }
+
+    // Ancient Rome (AD 320) must never receive modern station screens, and Berlin stays in its own module.
+    assert.deepEqual(cityStationScreenPlacements("rome", cityMap("rome")), []);
+    assert.deepEqual(cityStationScreenPlacements("berlin", cityMap("berlin")), []);
+  });
+
+  it("drives live minutes from real simulated trains (countdown, 0 min arrival, delayed, cancelled, next train)", () => {
+    const cityChecks = [
+      { id: "amsterdam", society: amsterdamSociety(), service: "line-ic-direct", stop: "centraal-station" },
+      { id: "paris", society: parisSociety(), service: "line-m6", stop: "bir-hakeim" },
+      { id: "tokyo", society: tokyoSociety(), service: "line-jr-jy", stop: "tokyo" },
+      { id: "new-york", society: newYorkSociety(), service: "line-mta-1", stop: "times-square-42nd-street" },
+      { id: "buenos-aires-almagro", society: buenosAiresAlmagroSociety(), service: "line-subte-a", stop: "castro-barros" },
+      { id: "florence", society: florenceSociety(), service: "line-t1", stop: "valfonda-stazione-santa-maria-novella" },
+    ] as const;
+
+    for (const c of cityChecks) {
+      const circuits = resolveTransitCircuits(c.society, 15);
+      assert.ok(circuits?.[c.service], `${c.id} missing circuit ${c.service}`);
+      const stops = circuits[c.service]!.stops;
+      const targetIdx = stops.findIndex((s) => s.id === c.stop);
+      assert.ok(targetIdx >= 0, `${c.id} missing stop ${c.stop}`);
+      const prevStop = stops[(targetIdx - 1 + stops.length) % stops.length]!;
+      const travelTicks = prevStop.travel_ticks;
+
+      const approaching: LiveTransitVehicle[] = [
+        { id: `${c.service}/1`, service: c.service, nextStop: c.stop, progress: 0.5, waiting: false },
+      ];
+      const spec = { stationId: c.id, platformLabel: c.id, stopIds: [c.stop], services: [c.service] };
+      const depsApproach = computePlatformDepartures(spec, circuits, approaching, 100, 15, 2);
+      assert.equal(depsApproach.length, 1);
+      const expectedMin = Math.max(1, Math.ceil((0.5 * travelTicks * 15) / 60));
+      assert.equal(depsApproach[0]!.minutes, expectedMin, `${c.id} countdown must match real train leg`);
+
+      const arrived: LiveTransitVehicle[] = [
+        { id: `${c.service}/1`, service: c.service, stop: c.stop, waiting: true, dwellSince: 110, dwellUntil: 114 },
+      ];
+      const depsArrived = computePlatformDepartures(spec, circuits, arrived, 111, 15, 2);
+      assert.equal(depsArrived[0]!.atPlatform, true);
+      assert.equal(depsArrived[0]!.minutes, 0);
+
+      const delayedAndCancelled: LiveTransitVehicle[] = [
+        { id: `${c.service}/1`, service: c.service, nextStop: c.stop, progress: 0.5, delayed: true, delaySeconds: 180 },
+        { id: `${c.service}/2`, service: c.service, nextStop: c.stop, progress: 0.2, cancelled: true },
+      ];
+      const depsDisrupt = computePlatformDepartures(spec, circuits, delayedAndCancelled, 100, 15, 2);
+      assert.equal(depsDisrupt.find((d) => d.vehicleId.endsWith("/1"))?.status, "delayed");
+      assert.equal(depsDisrupt.find((d) => d.vehicleId.endsWith("/2"))?.status, "cancelled");
+
+      // Full scene instance generation succeeds cleanly for every city, and lit screens emit daytime light.
+      const instances = cityStationScreenInstances({
+        cityId: c.id,
+        map: cityMap(c.id),
+        services: circuits,
+        vehicles: approaching,
+        scenery: [],
+        renderTick: 100,
+        tickSeconds: 15,
+        simSecondsOfDay: 10 * 3600 + 35 * 60 + 27,
+      });
+      assert.ok(instances.length >= 2, `${c.id} should render live station instances`);
+      const litScreens = instances.filter((inst) => inst.id.startsWith("station-screen/"));
+      assert.ok(litScreens.length >= 1 && litScreens.every((inst) => inst.roomLight === 4), `${c.id} lit screens must carry roomLight=4 for daytime brightness`);
+    }
+  });
+
+  it("tracks simulation clock time to the exact second and caches meshes until text or clock changes", () => {
+    const sec1 = simulationSecondsOfDay(10 * 60 + 35, 100.4, 100, 15); // 10:35:06
+    const sec2 = simulationSecondsOfDay(10 * 60 + 35, 100.45, 100, 15); // still 10:35:06
+    const sec3 = simulationSecondsOfDay(10 * 60 + 35, 100.5, 100, 15); // 10:35:07
+    assert.equal(simClockParts(sec1).hhmmss, "10:35:06");
+    assert.equal(simClockParts(sec2).hhmmss, "10:35:06");
+    assert.equal(simClockParts(sec3).hhmmss, "10:35:07");
+
+    const dep = sampleDeparture();
+    const m1 = buildAmsterdamNsCtaMesh("4b", [dep], sec1);
+    const buildsAfterFirst = amsterdamScreenCacheStats().builds;
+    const m2 = buildAmsterdamNsCtaMesh("4b", [dep], sec2);
+    assert.equal(m1, m2, "same second and readout must reuse cached CTA mesh without rebuilding");
+    assert.equal(amsterdamScreenCacheStats().builds, buildsAfterFirst);
+    const m3 = buildAmsterdamNsCtaMesh("4b", [dep], sec3);
+    assert.notEqual(m1, m3, "advancing simulation clock by 1 second must move the second hand");
+
+    // Verify every city builder updates on 0-min arrival, delay, cancel and simulation seconds.
+    assert.notEqual(
+      buildParisSielMesh("line-m6", "Nation", [dep], sec1),
+      buildParisSielMesh("line-m6", "Nation", [sampleDeparture({ atPlatform: true, minutes: 0, remainingSeconds: 0 })], sec1),
+    );
+    assert.notEqual(
+      buildNewYorkPacisMesh([dep], sec1),
+      buildNewYorkPacisMesh([sampleDeparture({ line: "Q", atPlatform: true, minutes: 0, remainingSeconds: 0 })], sec1),
+    );
+    assert.notEqual(
+      buildBuenosAiresSubteLedMesh([dep], sec1),
+      buildBuenosAiresSubteLedMesh([sampleDeparture({ line: "A", status: "cancelled" })], sec1),
+    );
+    assert.notEqual(
+      buildTokyoClockMesh(sec1),
+      buildTokyoClockMesh(sec3),
+    );
+    assert.ok(buildTokyoAtosMesh({
+      trackNum: "5", code: "JY", lineName: "Yamanote Line", color: "#6cb82e",
+      serviceId: "line-jr-jy", stopIds: ["tokyo"], dirLabel: "for Shinagawa",
+      destFwd: "Shinagawa", destRev: "Ueno", leftStation: "Yurakucho", rightStation: "Kanda",
+    }, [dep], sec1).vertices.length > 200);
+    const smnDep = computeSmnSceneryDeparture([], 0, 120, 5);
+    assert.equal(smnDep, undefined, "SMN screens must never invent synthetic times when no scenery train runs");
+    assert.notEqual(
+      buildFlorenceSolariMesh("11", smnDep, sec1),
+      buildFlorenceSolariMesh("11", smnDep, sec3),
+    );
+    assert.ok(buildNewYorkEntranceLintelMesh("Times Sq - 42 St", ["1", "N", "Q", "7"]).vertices.length > 200);
+    assert.ok(buildBuenosAiresBocaTotemMesh("Castro Barros").vertices.length > 200);
+  });
+});
