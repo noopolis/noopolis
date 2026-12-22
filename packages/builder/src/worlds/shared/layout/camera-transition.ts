@@ -35,7 +35,7 @@ const FLY_THRESHOLD_SCREENS = 0.85;
 const CUT_DURATION_MS = 280;
 // The longest a glide between nearby views lasts; a camera that glides has arrived by then.
 export const GLIDE_MAX_MS = 1100;
-const CUT_SWAP_T = 0.46;
+export const CUT_SWAP_T = 0.46;
 
 export const easeSmooth = (t: number): number => {
   const u = clamp(t, 0, 1);

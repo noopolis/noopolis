@@ -7,7 +7,7 @@
 import { frameWork } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -51,12 +51,14 @@ export function backdropPainter(): BackdropPainter {
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE });
+        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE, drainIdle: isSoftwareWebGl() });
         ghostKey = askedKey = "";
         lines = null;
       }
       shown = show;
-      const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms, sun)) : null, gone = [...released, ...drawn?.released ?? []];
+      const stream = tiles, drawn = stream && show
+        ? frameWork("tiles", ms => stream.frame(view, isSoftwareWebGl() ? 250 : ms, sun))
+        : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
         idle = requestIdleCallback(deadline => {

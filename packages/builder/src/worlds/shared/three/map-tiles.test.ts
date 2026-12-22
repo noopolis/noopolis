@@ -227,6 +227,17 @@ describe("MapTiles", () => {
     expect(steps).toBe(3);
   });
 
+  it("drains multiple idle steps within the slice when drainIdle is enabled for software rasterizers", () => {
+    const log: string[] = [];
+    let steps = 0;
+    const source: TileSource = { ...square([level("near", 10, 4, log, 10)]), idle: () => ++steps >= 4 };
+    const tiles = new MapTiles(source, { slice: 250, drainIdle: true }), view = plan(10, 55, 55);
+    tiles.frame(view);
+    expect([steps, log.length, tiles.pending]).toEqual([0, 9, 9]);
+    tiles.frame(view);
+    expect([steps, tiles.pending]).toEqual([4, 0]);
+  });
+
   it("hands a tile's arrays over once, and gives back every tile on clear", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("near", 10, 4, log, 10)]), { slice: 1e9 });
     settle(tiles, plan(10, 55, 55));

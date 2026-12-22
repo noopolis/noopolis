@@ -49,19 +49,7 @@ export function useComposedWorldSink(
 type Frame = FrameReply["frame"];
 type Sampler = NonNullable<ReturnType<typeof frameTransition>>;
 // `hold`: a blend to show once and keep while paused (debug-seek.ts).
-export interface Playback {
-  frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame; hold?: number;
-  paintedFrame?: Frame | undefined; onPainted?: (() => void) | undefined;
-}
-
-// Runs `fn` once `frame` has been drawn at least once on the world canvas, so slow renderers never skip animated ticks.
-export function afterPainted(playback: React.MutableRefObject<Playback>, frame: Frame, fn: () => void): () => void {
-  const state = playback.current;
-  if (reducedMotion() || state.paintedFrame === frame) { fn(); return () => {}; }
-  const run = (): void => { if (state.onPainted === run) state.onPainted = undefined; fn(); };
-  state.onPainted = run;
-  return () => { if (state.onPainted === run) state.onPainted = undefined; };
-}
+export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame; hold?: number }
 
 // How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
 const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
@@ -72,20 +60,13 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
   React.useLayoutEffect(() => {
     if (!target || !shown || !visible || composedActive) return;
     const state = playback.current;
-    const markPainted = (): void => {
-      state.paintedFrame = shown.frame;
-      const notify = state.onPainted;
-      state.onPainted = undefined;
-      notify?.();
-    };
     if (state.frame !== shown.frame) {
       state.frame = shown.frame;
       state.fraction = 0;
       state.blend = !reducedMotion() && frameTransition(previous, shown.frame,
         !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
-    } else if (!running && state.shown && state.paintedFrame === shown.frame && !(shown.done && shown.frame.scene)) {
+    } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
       show(state.shown);
-      markPainted();
       markBlend(target, state.fraction);
       return;
     }
@@ -95,27 +76,15 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       state.shown = blend(state.hold);
       delete state.hold;
       show(state.shown);
-      markPainted();
       markBlend(target, state.fraction);
       return;
     }
-    if (!running || !state.shown) {
+    if (!running || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
       show(settledFrame(shown.frame, blend, !running && captureMode()));
-      markPainted();
       if (!running) markBlend(target, 1);
       return;
-    }
-    if (!blend || (state.fraction ?? 0) >= 1) {
-      // Coalesce unblended live ticks onto requestAnimationFrame so high-speed playback never floods software WebGL.
-      const raf = requestAnimationFrame(() => {
-        state.shown = shown.frame;
-        state.fraction = 1;
-        show(settledFrame(shown.frame, blend, false));
-        markPainted();
-      });
-      return () => cancelAnimationFrame(raf);
     }
     let raf = 0, drawn = -Infinity;
     const start = performance.now() - (state.fraction ?? 0) * stepMs;
@@ -125,7 +94,6 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
         state.fraction = part;
         state.shown = blend(part);
         show(state.shown, true);
-        markPainted();
         drawn = now;
       }
       if (part < 1) raf = requestAnimationFrame(paint);

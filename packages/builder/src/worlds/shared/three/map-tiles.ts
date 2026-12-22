@@ -99,6 +99,8 @@ export interface TileOptions {
   idle?: number;
   // Milliseconds a tile takes to fade in or out when the level of detail changes; 0 swaps at once.
   fade?: number;
+  // When true (software rasterizers with multi-second frames), run multiple idle steps within the frame slice.
+  drainIdle?: boolean;
   now?: () => number;
 }
 
@@ -112,6 +114,7 @@ export class MapTiles {
   private readonly budget: number;
   private readonly slice: number;
   private readonly idle: number;
+  private readonly drainIdle: boolean;
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
@@ -132,11 +135,12 @@ export class MapTiles {
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
 
-  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
+  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, drainIdle = false, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
     this.budget = budget;
     this.slice = slice;
     this.idle = idle;
+    this.drainIdle = drainIdle;
     this.now = now;
     this.ready = !source.prepare;
     this.grids = source.levels.map(({ size }) => ({
@@ -284,7 +288,8 @@ export class MapTiles {
     // With every tile in view built, the source takes a step of what its tiles will want next.
     if (!made && !this.waiting && this.source.idle && !this.warmed) {
       const began = this.now();
-      this.warmed = this.source.idle.call(this.source);
+      do { this.warmed = this.source.idle.call(this.source); }
+      while (!this.warmed && this.drainIdle && this.now() - start < slice);
       this.worst = Math.max(this.worst, this.now() - began);
       if (!this.warmed) this.waiting++;
     }

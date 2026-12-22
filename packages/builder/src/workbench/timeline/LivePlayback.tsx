@@ -22,7 +22,7 @@ import { useMealFeed } from "./meal-feed.ts";
 import { playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
-import { afterPainted, composeShownFrame, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
+import { composeShownFrame, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
 import { useDebugSeek } from "./debug-seek.ts";
 import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
@@ -105,7 +105,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
     !data.frame.daylight && Number.isFinite(data.localMinute) ? { ...data.frame, localMinute: data.localMinute ?? 0 } : data.frame, input.settings.anchors), input.walkNodes, input.settings);
   // One play state for both; at now the live run plays on from the frame the replay reached, settled, so nothing jumps back.
-  const replay = useLiveReplay(project.id, stepMs, running && visible && !!target, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data, () => { previousFrame.current = null; }, (frame, fn) => afterPainted(playback, frame, fn));
+  const replay = useLiveReplay(project.id, stepMs, running && visible, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data, () => { previousFrame.current = null; });
   const replayed = replay.view, shown = replayed?.output ?? output; useTransmissionBridge(project, output, prepared?.input, worker, { at: replayed?.output.frame.tick, provisional: !!prepared?.crowdLater || handover.busy });
   // The speed the clock really runs at when the engine steps slower than chosen; the controls show it.
   const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
@@ -339,9 +339,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
-    let cancelPaint = (): void => {};
-    const clock = setTimeout(() => { cancelPaint = afterPainted(playback, output.frame, () => command("step")); }, delay);
-    return () => { clearTimeout(clock); cancelPaint(); };
+    const clock = setTimeout(() => command("step"), delay);
+    return () => clearTimeout(clock);
   }, [target, running, output, stepMs, error, visible, composedActive, !replayed]);
   React.useEffect(() => {
     if (!view) return;

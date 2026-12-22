@@ -96,7 +96,7 @@ export function WaveformWhatIf({ wave, timeline, timelineOpen, onExpandTimeline,
     <div
       ref={wrap}
       className="v33-wave-wrap"
-      data-escape-local="true"
+      data-escape-local={moment ? "true" : undefined}
       onPointerMove={(event) => { if (event.pointerType === "mouse" && event.target instanceof Node && track.current?.contains(event.target)) setMoment(momentAt(timeline, fractionAt(event.clientX))); }}
       onPointerLeave={(event) => { if (event.pointerType === "mouse") setMoment(null); }}
       onBlur={(event) => { if (!(event.relatedTarget instanceof Node && wrap.current?.contains(event.relatedTarget))) setMoment(null); }}
