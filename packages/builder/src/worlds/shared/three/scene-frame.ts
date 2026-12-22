@@ -8,6 +8,16 @@ import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
+/** One authored landmark GLB instance requested for this frame (landmark-glb-layer.ts). */
+export interface LandmarkGlbDraw {
+  readonly id: string;
+  readonly owner?: string | undefined;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
+  readonly hideGroups?: readonly string[] | undefined;
+}
+
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
 export type Vertices = Float32Array;
@@ -222,4 +232,5 @@ export interface SceneFrame {
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
 }
