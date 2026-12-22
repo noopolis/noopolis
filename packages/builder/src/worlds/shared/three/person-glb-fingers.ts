@@ -59,9 +59,12 @@ function handChains(bones: ReadonlyMap<string, Bone>): HandChains {
 }
 
 const RAD = Math.PI / 180;
-// Natural physiological resting cascade from index to pinky, plus a gentle thumb curve.
-const RELAXED_DEG = [11, 15, 19, 23] as const;
-const RELAXED_THUMB_DEG = 10;
+const splayAxis = new Vector3(1, 0, 0);
+const splayQ = new Quaternion();
+// Natural physiological resting cascade from index to pinky, plus gentle adduction to close bind-pose splay.
+const RELAXED_DEG = [16, 21, 26, 31] as const;
+const RELAXED_SPLAY_DEG = [5, 0, -5, -10] as const;
+const RELAXED_THUMB_DEG = 14;
 const GRIP_ANGLES: Readonly<Record<HandGrip, readonly [leftDeg: number, rightDeg: number, leftThumbDeg: number, rightThumbDeg: number]>> = {
   wash: [26, 26, 12, 12],
   brush: [16, 54, 8, 28],
@@ -75,8 +78,12 @@ export function poseFingers(rig: FingerRig, grip: HandGrip | undefined): void {
     const relax = (list: readonly Phalanx[]): void => {
       for (const p of list) {
         const weight = p.depth === 1 ? 1 : p.depth === 2 ? .85 : .65;
-        const deg = p.thumb ? RELAXED_THUMB_DEG : RELAXED_DEG[p.finger] ?? 15;
+        const deg = p.thumb ? RELAXED_THUMB_DEG : RELAXED_DEG[p.finger] ?? 20;
         p.bone.quaternion.copy(tempQ.setFromAxisAngle(p.axis, deg * weight * RAD));
+        if (!p.thumb && p.depth === 1) {
+          const splay = RELAXED_SPLAY_DEG[p.finger] ?? 0;
+          if (splay) p.bone.quaternion.premultiply(splayQ.setFromAxisAngle(splayAxis, splay * RAD));
+        }
       }
     };
     relax(left);

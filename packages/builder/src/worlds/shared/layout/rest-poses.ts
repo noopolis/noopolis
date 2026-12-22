@@ -327,7 +327,7 @@ export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowS
     p.hands[lead] = lap(lead, .42, -side(lead) * .025, .006);
   } else if (key === "folded") {
     p.head = [-.05, 0, -windowSide * .18];
-    p.hands = [lap(0, .48, .035, .006), lap(1, .45, -.035, .014)];
+    p.hands = [lap(0, .58, .022, .004), lap(1, .55, -.022, .008)];
   } else {
     p.hands = [lap(0, .56 + .06 * k), lap(1, .60 - .06 * k)];
   }

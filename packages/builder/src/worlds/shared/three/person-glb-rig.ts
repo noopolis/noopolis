@@ -257,7 +257,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
   }
   // Upper to lower to end joint reaching `goal` at the limb's own lengths, bent toward `pole` (or, for a limb near
   // straight, its rest bend `fallback`), the end joint turned by `end` from the lower one's turn.
-  function chain([upper, lower, end]: readonly [string, string, string], goal: Vector3, pole: Vector3, endTurn: (lower: Quaternion) => Quaternion,
+  function chain([upper, lower, end]: readonly [string, string, string], goal: Vector3, pole: Vector3, endTurn: (lower: Quaternion, axis: Vector3) => Quaternion,
     ease = 0, fallback?: Vector3): void {
     const parent = turns.get(parents[upper]!)!, arm = upper.startsWith("upperarm");
     const root = places.get(parents[upper]!)!.clone().add(restOf(upper).clone().sub(restOf(parents[upper]!)).applyQuaternion(parent));
@@ -279,9 +279,8 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const lowerNow = lowerRest.clone().applyQuaternion(upperTurn).normalize(), lowerTo = reached.clone().sub(knee).normalize();
     const lowerTurn = new Quaternion().setFromUnitVectors(lowerNow, lowerTo).multiply(upperTurn);
     set(lower, lowerTurn);
-    // The forearm's twist joint turns with it, so the wrist hangs off the forearm's end.
     if (arm) set("twist." + upper.slice(-1), lowerTurn);
-    set(end, endTurn(lowerTurn));
+    set(end, endTurn(lowerTurn, lowerTo));
   }
   // Shoulder to elbow to wrist (or hip to knee to ankle): the limb's own lengths reaching the look's target. An arm
   // keeps the look's reach relative to its shoulder (the arms differ in length); a leg its absolute place (the floor).
@@ -310,21 +309,20 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     }
     const lapSupport = arm && seat !== undefined && desk === undefined ? lapHeight(targets, sideIndex, scale, lookEnd, places, rig.support.lap) : undefined;
     if (lapSupport !== undefined && goal.y > lapSupport + .035) goal.y = lapSupport + .028;
-    // Where the solve bends the limb once the look's pole lines up with it. A leg bends to its knee's own rest side, off
-    // the hip to ankle line: the shin's side is the opposite way, so a nearly straight leg would buckle backward there,
-    // its knee plane spinning as the two cross and its thigh rolling half a turn. Arms keep the side they were fitted to.
+    // Where the solve bends the limb once the look's pole lines up with it; legs bend to their knee's rest side.
     const fallback = restBend([upper, lower, end], reach === "absolute");
     const tipWay = toCharacter(target.tip, scale).sub(lookEnd);
-    // How much a standing look's foot stands on its sole: fully while the sole faces the floor within 30 degrees, as a
-    // planted or stepping foot does, nothing once it tips past 60 (asleep, the soles face the foot of the bed). A seated
-    // leg stays as fitted to its seat: its hips cannot sink, and lower feet would press its thighs into the seat's edge.
     const plant = arm ? 0 : sits && sole?.length ? 1
       : sole?.length && target.sole && targets.kind === "standing" ? planted(target.sole.map((p) => toCharacter(p, scale)), lookEnd) : 0;
     // The hips sink to keep a standing leg within reach (below), so it may straighten to a slight bend without easing.
     const ease = sits ? 0 : (l1 + l2) * standingReach * plant;
-    const solve = (): void => chain([upper, lower, end], goal, pole, (lowerTurn) => {
+    const solve = (): void => chain([upper, lower, end], goal, pole, (lowerTurn, axis) => {
       const endNow = endAhead.clone().applyQuaternion(lowerTurn).normalize();
-      return tipWay.lengthSq() > 1e-12 ? new Quaternion().setFromUnitVectors(endNow, tipWay.clone().normalize()).multiply(lowerTurn) : lowerTurn;
+      const baseTurn = tipWay.lengthSq() > 1e-12 ? new Quaternion().setFromUnitVectors(endNow, tipWay.clone().normalize()).multiply(lowerTurn) : lowerTurn;
+      if (lapSupport === undefined) return baseTurn;
+      const sign = sideIndex ? -1 : 1;
+      set("twist." + upper.slice(-1), new Quaternion().setFromAxisAngle(axis, sign * .55).multiply(lowerTurn));
+      return new Quaternion().setFromAxisAngle(axis, sign * 1.05).multiply(baseTurn);
     }, ease, fallback);
     solve();
     if (arm) {
