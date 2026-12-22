@@ -22,8 +22,8 @@ test("Pause pressed while a step is under way keeps the dock busy until the step
   await page.addInitScript(() => {
     window.holdSteps = false;
     window.heldAt = null;
-    const send = Reflect.get(Worker.prototype, "postMessage") as (this: Worker, message: unknown, options?: StructuredSerializeOptions) => void;
-    Worker.prototype.postMessage = function (this: Worker, message: unknown, options?: StructuredSerializeOptions) {
+    const send = Reflect.get(Worker.prototype, "postMessage") as (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
       send.call(this, message, options);
       if (!window.holdSteps || (message as { type?: unknown } | null)?.type !== "step") return;
       console.log("step held");
