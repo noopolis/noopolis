@@ -1,12 +1,11 @@
 // A train set strung along a track: each car placed by the two points of it that ride the rails, so on a curve its
 // bogies stay over the track and the body cuts the chord, as a real car does.
-import type { TrainModel } from "@noopolis/model";
 import type { Point } from "../../../shared/layout/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import type { RailSettle } from "../layout/berlin-hbf-tracks.ts";
 import type { RailFollower } from "../layout/city-rail-follow.ts";
 import { carKind, carPivots, setCarMesh } from "./train-car-mesh.ts";
-import { carCount, carLength, setLength, TRAIN_SETS, type TrainSet } from "./train-sets.ts";
+import { carCount, carLength, setLength, type TrainSet } from "./train-sets.ts";
 
 // A track to run on: its length in units and the point at a distance along it.
 export interface Track { length: number; atDistance(distance: number): { at: readonly number[] } }
@@ -47,8 +46,8 @@ function stringCars(set: TrainSet, behind: (back: number) => readonly number[] |
  * `reverse` starts at the track's far end. Cars off either end of the track (beyond the map) are left out. `settle`
  * moves each point onto the rail drawn there.
  */
-export function placeConsist(model: TrainModel, track: Track, front: number, reverse: boolean, unit: number, id: string, settle?: RailSettle): PlacedCar[] {
-  return stringCars(TRAIN_SETS[model], (back) => {
+export function placeConsist(set: TrainSet, track: Track, front: number, reverse: boolean, unit: number, id: string, settle?: RailSettle): PlacedCar[] {
+  return stringCars(set, (back) => {
     const along = front - back, distance = reverse ? track.length - along : along;
     if (distance < 0 || distance > track.length) return undefined;
     const { at } = track.atDistance(distance);

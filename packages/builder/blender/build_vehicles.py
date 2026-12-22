@@ -74,6 +74,9 @@ def build():
         livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
     trains["jr-e231-sobu"] = dict(trains["jr-e233"],model="jr-e231-sobu",
         livery=dict(trains["jr-e233"]["livery"],stripe=dict(color="#f4cc22",y=1.18,h=.32),nose="#f4cc22"))
+    # The sets of the detailed Berlin Hauptbahnhof: rounded cabs alone, and the whole ICE with steps at its doors
+    for name in ("db-ice-3neo","db-twindexx","odeg-desiro-hc"):
+        trains[name+"-rounded"] = dict(trains[name],model=name+"-rounded",rounded=True,steps=name=="db-ice-3neo",cabs=name!="db-ice-3neo")
     displays = {"gvb-15g":8,"subte-200":15}
     for name,spec in trains.items():
         prefix = name.split("-")[0]
@@ -119,7 +122,7 @@ def build():
                 continue
             car, leaf = (fleet_br481.coach, fleet_br481.door) if name=="sbahn-br481" else (coach, door)
             parts = {"cab":car(spec,True,near),"door":leaf(spec,near)}
-            if not spec.get("bus"):
+            if not spec.get("bus") and not spec.get("cabs"):
                 parts["middle"] = car(spec,False,near)
                 if spec["pantographs"]:
                     parts["up"] = pantograph(spec,True,near)
