@@ -32,13 +32,26 @@ export function detectTier(hints: DeviceHints = globalThis.navigator ?? {}, gl =
 }
 
 let detected: QualityTier | null = null;
+let softwareGl: boolean | null = null;
+const softwareWebdriverProfile: QualityProfile = Object.freeze({
+  ...qualityProfiles.high,
+  maxPixelRatio: 1,
+  antialias: false,
+  shadows: "none",
+  detailedRobots: 16,
+});
 /** The profile worlds draw with now: a pinned or chosen tier, else the detected one. Automated browsers
- *  (navigator.webdriver) default to the reference tier, high, so tests draw the same on every machine. */
+ *  (navigator.webdriver) default to the reference tier, high, on hardware GPUs; on software WebGL without an
+ *  explicit ?quality= pin they drop MSAA and shadow maps so functional suites stay responsive while weather and
+ *  pinned ?quality=high checks keep full fidelity. */
 export function qualityProfile(): QualityProfile {
   const choice = qualityChoice();
   if (choice !== "auto") return qualityProfiles[choice];
   const hints: DeviceHints = globalThis.navigator ?? {};
-  if (hints.webdriver) return qualityProfiles.high;
+  if (hints.webdriver) {
+    softwareGl ??= probeGl()?.software ?? false;
+    return softwareGl ? softwareWebdriverProfile : qualityProfiles.high;
+  }
   detected ??= detectTier();
   return qualityProfiles[detected];
 }

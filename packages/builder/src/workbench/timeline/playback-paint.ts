@@ -54,10 +54,10 @@ export interface Playback {
   paintedFrame?: Frame | undefined; onPainted?: (() => void) | undefined;
 }
 
-// Runs `fn` once `frame` has been drawn at least once on the world canvas, so slow renderers never skip ticks.
+// Runs `fn` once `frame` has been drawn at least once on the world canvas, so slow renderers never skip animated ticks.
 export function afterPainted(playback: React.MutableRefObject<Playback>, frame: Frame, fn: () => void): () => void {
   const state = playback.current;
-  if (state.paintedFrame === frame) { fn(); return () => {}; }
+  if (reducedMotion() || state.paintedFrame === frame) { fn(); return () => {}; }
   const run = (): void => { if (state.onPainted === run) state.onPainted = undefined; fn(); };
   state.onPainted = run;
   return () => { if (state.onPainted === run) state.onPainted = undefined; };
@@ -83,7 +83,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       state.fraction = 0;
       state.blend = !reducedMotion() && frameTransition(previous, shown.frame,
         !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
-    } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
+    } else if (!running && state.shown && state.paintedFrame === shown.frame && !(shown.done && shown.frame.scene)) {
       show(state.shown);
       markPainted();
       markBlend(target, state.fraction);
@@ -99,13 +99,23 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       markBlend(target, state.fraction);
       return;
     }
-    if (!running || !blend || (state.fraction ?? 0) >= 1) {
+    if (!running || !state.shown) {
       state.shown = shown.frame;
       state.fraction = 1;
       show(settledFrame(shown.frame, blend, !running && captureMode()));
       markPainted();
       if (!running) markBlend(target, 1);
       return;
+    }
+    if (!blend || (state.fraction ?? 0) >= 1) {
+      // Coalesce unblended live ticks onto requestAnimationFrame so high-speed playback never floods software WebGL.
+      const raf = requestAnimationFrame(() => {
+        state.shown = shown.frame;
+        state.fraction = 1;
+        show(settledFrame(shown.frame, blend, false));
+        markPainted();
+      });
+      return () => cancelAnimationFrame(raf);
     }
     let raf = 0, drawn = -Infinity;
     const start = performance.now() - (state.fraction ?? 0) * stepMs;
