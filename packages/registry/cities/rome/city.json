@@ -189,7 +189,27 @@
     "eq-insula-suburana": { "building": "Insula Suburana" },
     "eq-temple-tellus": { "building": "Temple of Tellus" },
     "insula-vici-cyprii": { "building": "Insula Vici Cyprii" },
-    "domus-carinarum": { "building": "Domus Carinarum" }
+    "domus-carinarum": { "building": "Domus Carinarum" },
+    "eq-minerva-medica": { "building": "Nymphaeum Hortorum Licinianorum" },
+    "eq-forum-esquilinum": { "cover": "Forum Esquilinum" },
+    "eq-macellum-liviae": { "building": "Macellum Liviae" },
+    "eq-nymphaeum-alexandri": { "building": "Nymphaeum Alexandri" },
+    "eq-auditorium-maecenatis": { "building": "Auditorium Maecenatis" },
+    "eq-palatium-sessorianum": { "building": "Palatium Sessorianum" },
+    "eq-aula-sessoriana": { "building": "Aula Sessoriana" },
+    "eq-amphitheatrum-castrense": { "building": "Amphitheatrum Castrense" },
+    "eq-thermae-helenianae": { "building": "Thermae Helenianae" },
+    "eq-cisterna-helenae": { "building": "Cisterna Helenae" },
+    "eq-tomb-eurysaces": { "building": "Tomb of Eurysaces" },
+    "eq-domus-aufidia": { "building": "Domus Aufidiae Corneliae" },
+    "eq-iseum": { "building": "Iseum Metellinum" },
+    "eq-horti-lamiani": { "building": "Porticus Hortorum Lamianorum" },
+    "eq-castra-vigilum-ii": { "building": "Castra Cohortis II Vigilum" },
+    "eq-domus-graziosa": { "building": "Domus Viae Graziosae" },
+    "insula-fori-esquilini": { "building": "Insula Fori Esquilini" },
+    "insula-tiburtina": { "building": "Insula Viae Tiburtinae" },
+    "domus-cispia": { "building": "Domus Cispia" },
+    "domus-spei-veteris": { "building": "Domus Spei Veteris" }
   },
   "typologies": [
     {
@@ -502,7 +522,30 @@
     "insula-suburana": "rome/insula-suburana",
     "temple-tellus": "rome/temple-tellus",
     "fullonica-subura": "rome/fullonica-subura",
-    "pistrinum-argileti": "rome/pistrinum-argileti"
+    "pistrinum-argileti": "rome/pistrinum-argileti",
+    "minerva-medica": "rome/minerva-medica",
+    "porta-praenestina": "rome/porta-praenestina",
+    "porta-tiburtina": "rome/porta-tiburtina",
+    "arch-gallienus": "rome/arch-gallienus",
+    "macellum-liviae": "rome/macellum-liviae",
+    "nymphaeum-alexandri": "rome/nymphaeum-alexandri",
+    "auditorium-maecenatis": "rome/auditorium-maecenatis",
+    "palatium-sessorianum": "rome/palatium-sessorianum",
+    "aula-sessoriana": "rome/aula-sessoriana",
+    "amphitheatrum-castrense": "rome/amphitheatrum-castrense",
+    "thermae-helenianae": "rome/thermae-helenianae",
+    "cisterna-helenae": "rome/cisterna-helenae",
+    "tomb-eurysaces": "rome/tomb-eurysaces",
+    "domus-aufidiae": "rome/domus-aufidiae",
+    "iseum-metellinum": "rome/iseum-metellinum",
+    "horti-lamiani": "rome/horti-lamiani",
+    "cisterna-lamiana": "rome/cisterna-lamiana",
+    "castra-vigilum-ii": "rome/castra-vigilum-ii",
+    "domus-graziosa": "rome/domus-graziosa",
+    "aurelian-wall-esquiline": "rome/aurelian-wall",
+    "servian-wall-esquiline": "rome/servian-wall",
+    "aqua-iulia": "rome/arcus-neroniani",
+    "arcus-caelemontani": "rome/arcus-neroniani"
   },
   "transport": {
     "tram": false,
@@ -540,7 +583,9 @@
           "Via Tusculana",
           "Via Latina",
           "Via Labicana",
-          "Vicus Capitis Africae"
+          "Vicus Capitis Africae",
+          "Via Praenestina",
+          "Via Tiburtina"
         ],
         "uses": ["house", "shop", "civic", "church"]
       }
