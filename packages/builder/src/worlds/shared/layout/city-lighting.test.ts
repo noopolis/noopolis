@@ -115,3 +115,68 @@ test("live daylight moves light from the sky to the sun without changing the tot
     }
   }
 });
+
+describe("Detailed daylight shade white balance", () => {
+  const luma = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+
+  test("keeps neutral grey neutral in clear day shade and overcast without shifting sunlit total, night or blue hour", () => {
+    for (const mode of ["interactive", true] as const) {
+      const stdNoon = cityLighting({ minute: 13 * 60, light: 1 }, CLEAR, AMSTERDAM, mode, false).sun!;
+      const detNoon = cityLighting({ minute: 13 * 60, light: 1 }, CLEAR, AMSTERDAM, mode, true).sun!;
+      // Shade stays neutral grey (blue minus red within 0.035 instead of +0.16..+0.24) and brighter than old dark blue.
+      assert.ok(detNoon.ambient[2]! - detNoon.ambient[0]! <= 0.035, `mode=${String(mode)}: shade B-R too blue`);
+      assert.ok(detNoon.ambient[2]! - detNoon.ambient[0]! >= -0.02, `mode=${String(mode)}: shade B-R too warm`);
+      assert.ok(luma(detNoon.ambient) > 0.58, `mode=${String(mode)}: shade too dark`);
+      assert.ok((detNoon.detailedShade ?? 0) > 0.99, "full daylight enables detailedShade");
+
+      // Sunlit surfaces (ndl ~ 0.75) stay within 3/255 (~1.5%) of standard total luminance.
+      const totalAt = (s: typeof stdNoon, ndl: number) => (luma(s.ambient) + luma(s.color) * ndl) * s.exposure;
+      const sunDelta = Math.abs(totalAt(detNoon, 0.75) - totalAt(stdNoon, 0.75));
+      assert.ok(sunDelta < 0.025, `mode=${String(mode)}: sunlit total shifted by ${sunDelta.toFixed(4)}`);
+
+      // Overcast stays neutral grey.
+      const detOvercast = cityLighting({ minute: 13 * 60, light: 1 }, { cloud: 0.95, sun: 0.05, rain: 0 }, AMSTERDAM, mode, true).sun!;
+      assert.ok(Math.abs(detOvercast.ambient[2]! - detOvercast.ambient[0]!) <= 0.015, "overcast stays neutral");
+
+      // Golden hour keeps warm sun and readable cool (never black) shade.
+      const detDawn = cityLighting({ minute: 440, light: 0.7 }, CLEAR, AMSTERDAM, mode, true).sun!;
+      assert.ok(detDawn.color[0]! > detDawn.color[2]! * 1.6, "golden hour keeps warm sun");
+      assert.ok(detDawn.ambient[2]! > detDawn.ambient[0]! && luma(detDawn.ambient) > 0.42, "golden shade cool and readable");
+
+      // Night and blue hour do not move at all.
+      for (const slot of [{ minute: 0, light: 0 }, { minute: 1105, light: 0.2 }] as const) {
+        const stdDark = cityLighting(slot, CLEAR, TOKYO, mode, false).sun!;
+        const detDark = cityLighting(slot, CLEAR, TOKYO, mode, true).sun!;
+        assert.deepEqual(detDark.ambient, stdDark.ambient, `dark ambient unchanged at minute ${slot.minute}`);
+        assert.deepEqual(detDark.color, stdDark.color, `dark sun unchanged at minute ${slot.minute}`);
+        assert.equal(detDark.detailedShade ?? 0, 0, `detailedShade off at minute ${slot.minute}`);
+      }
+    }
+  });
+
+  test("shades a neutral grey wall-and-ground scene near real-photo 0.66 ratio and |B-R| <= 8 in Detailed daylight", () => {
+    const base = [0.65, 0.65, 0.65] as const;
+    const noon = cityLighting({ minute: 13 * 60, light: 1 }, CLEAR, AMSTERDAM, "interactive", true).sun!;
+    const srgb = (v: number) => Math.max(0, Math.min(1, v < 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)) * 255;
+    const shadePixel = (ndl: number, vis: number, ny: number) => {
+      const hemi = ny * 0.5 + 0.5;
+      const wall = 1 - Math.abs(ny);
+      const bounceLo = [0.96, 0.93, 0.89], zenithHi = [1.02, 1.02, 1.05];
+      const wb = [1 + 0.02 * wall * (1 - vis), 1, 1 - 0.03 * wall * (1 - vis)];
+      const raw = [0, 1, 2].map((c) => {
+        const h = bounceLo[c]! + (zenithHi[c]! - bounceLo[c]!) * hemi;
+        const light = noon.ambient[c]! * h * wb[c]! + noon.color[c]! * ndl * vis;
+        const v = base[c]! * light * noon.exposure;
+        return v > 0.92 ? 0.92 + (v - 0.92) / (1 + (v - 0.92) * 1.4) : v;
+      });
+      return raw.map((v) => srgb((v ** 2.2) * (0.96 / 0.6) / ((v ** 2.2) * (0.96 / 0.6) + 0.85)));
+    };
+    const sunGround = shadePixel(0.75, 1, 1);
+    const shdGround = shadePixel(0, 0, 1);
+    const shdWall = shadePixel(0, 0, 0);
+    const ratio = luma(shdGround) / luma(sunGround);
+    assert.ok(ratio >= 0.58 && ratio <= 0.75, `ground shade/sun ratio ${ratio.toFixed(2)} out of [0.58, 0.75]`);
+    assert.ok(Math.abs(shdGround[2]! - shdGround[0]!) <= 8, `ground shade B-R=${(shdGround[2]! - shdGround[0]!).toFixed(1)} exceeds 8`);
+    assert.ok(Math.abs(shdWall[2]! - shdWall[0]!) <= 8, `wall shade B-R=${(shdWall[2]! - shdWall[0]!).toFixed(1)} exceeds 8`);
+  });
+});

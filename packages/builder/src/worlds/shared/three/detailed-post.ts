@@ -8,6 +8,7 @@ import {
   Scene, UnsignedByteType, UnsignedInt248Type, WebGLRenderTarget,
   type Texture, type WebGLRenderer,
 } from "three";
+import { DAYLIGHT_SHADE } from "../layout/index.ts";
 import {
   AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, DOWN_FRAGMENT_SHADER,
   POST_VERTEX_SHADER, TONE_FRAGMENT_SHADER, UP_FRAGMENT_SHADER,
@@ -101,6 +102,7 @@ export class DetailedPostPass {
       uBloom: { value: 0.2 },
       uExposure: { value: 0.82 },
       uVig: { value: 0.14 },
+      uDay: { value: 1.0 },
     });
     this.fsMesh = new Mesh(this.fsGeo, this.toneMat);
     this.fsMesh.frustumCulled = false;
@@ -125,7 +127,7 @@ export class DetailedPostPass {
     const hh = this.aoRT.height;
 
     const aoFade = 1 - smoothstep(260, 560, across);
-    const aoStrength = 0.50 * aoFade;
+    const aoStrength = (DAYLIGHT_SHADE.dayAoStrength + (0.50 - DAYLIGHT_SHADE.dayAoStrength) * nightGlow) * aoFade;
     if (aoStrength > 0.015) {
       const radWorld = Math.max(0.45, Math.min(3.2, across * 0.016));
       const au = this.aoMat.uniforms;
@@ -177,6 +179,7 @@ export class DetailedPostPass {
     tu["uBloom"]!.value = 0.14 + 0.24 * nightGlow;
     tu["uExposure"]!.value = 0.96 + 0.10 * nightGlow;
     tu["uVig"]!.value = 0.09 + 0.08 * nightGlow;
+    tu["uDay"]!.value = Math.max(0, 1 - nightGlow);
     this.renderer.setRenderTarget(null);
     this.renderer.clear(true, true, true);
     this.fsMesh.material = this.toneMat;

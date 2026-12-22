@@ -121,7 +121,19 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
   float moonLit=moonColor.r+moonColor.g+moonColor.b;
   float moonMask=moonLit>0.0001?mix(1.0,0.78, moonShadowStrength*(1.0-mndl)):1.0;
   vec3 amb=sunAmbient;
-  if(sunCinematic.y>0.){
+  if(sunCinematic.w>0.){
+    // Detailed daylight camera white balance: visible sky from above, warm street/ground bounce from below.
+    float dayShade=sunCinematic.w;
+    float hemi=clamp(N.y*0.5+0.5,0.0,1.0);
+    float wallMask=1.0-abs(N.y);
+    float antiSun=clamp(0.5-0.5*dot(N,sunDir),0.0,1.0);
+    vec3 bounceLo=mix(vec3(0.93,0.93,0.93),vec3(0.96,0.93,0.89),sunGrade.x);
+    vec3 zenithHi=mix(vec3(1.01,1.01,1.01),vec3(1.02,1.02,1.05),sunGrade.x);
+    vec3 skyFill=mix(bounceLo,zenithHi,hemi);
+    float sideSculpt=mix(1.0,0.91+0.14*antiSun,wallMask);
+    vec3 bounce=mix(vec3(1.0),vec3(1.02,1.00,0.97),wallMask*(1.0-litMask)*sunGrade.x);
+    amb*=mix(vec3(1.0),skyFill*sideSculpt*bounce,dayShade);
+  }else if(sunCinematic.y>0.){
     // Daytime sky-zenith vs warm ground-bounce hemisphere + subtle cross-axis wall sculpting in shadow.
     float dayMix=sunCinematic.y*sunGrade.x;
     float hemi=clamp(N.y*0.5+0.5,0.0,1.0);

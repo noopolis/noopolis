@@ -140,6 +140,7 @@ uniform float uAO;
 uniform float uBloom;
 uniform float uExposure;
 uniform float uVig;
+uniform float uDay;
 in vec2 vUv;
 out vec4 fragColor;
 
@@ -205,9 +206,11 @@ void main() {
   lin += toLinear(bloom);
   vec3 exposed = lin * (uExposure / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
-  // Soft toe preserve keeps dark brick and timber readable instead of crushing near black.
+  // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
   vec3 softToe = exposed / (exposed + vec3(0.85));
-  vec3 mapped = mix(softToe, aces, 0.78);
+  float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722));
+  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, 0.065, expLum)));
+  vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));
   vec3 srgb = toSRGB(mapped);
