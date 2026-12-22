@@ -1,18 +1,23 @@
-"""Formed cab surround, windscreen, interior, coupling and running gear of the Berlin class 481."""
+"""Formed cab surround, dark smoked windscreen, lamp pods, Scharfenberg coupler and bogies of class 481."""
 from math import cos, sin, tau
 
 from fleet_mesh import Model, black, rubber, steel
 
 GASKET = "#11191e"
-CAST = "#4b4a47"
-EDGE = "#77746b"
+CAST = "#434340"
+EDGE = "#706d65"
+GRIME = "#34302d"
+DIRT_RED = "#5f181f"
+SEAM = "#6c5222"
+RUBY = "#5e151a"
 CAB_GLASS = "cabglass"
-CAB_WALL = "#d4d8d2"
-CAB_CEIL = "#eceee6"
-DESK = "#4b545b"
-FASCIA = "#727e86"
-CONSOLE_SCREEN = "#96b2be"
-SEAT_FABRIC = "#426480"
+CAB_WALL = "#4d5357"
+CAB_CEIL = "#686f73"
+DESK = "#24292e"
+FASCIA = "#3a4249"
+CONSOLE_SCREEN = "#546b75"
+SEAT_FABRIC = "#273b4c"
+NUMBER_CARD = "#d2d5cf"
 
 
 def windscreen(body, end):
@@ -45,52 +50,56 @@ def windscreen(body, end):
     for lower,higher in zip(outer,outer[1:]):
         a,b = lower[1],higher[1]
         body.face(body.yellow,[a,b,(end-.83,3.575,b[2]*.91),(end-.83,3.575,a[2]*.91)])
-    # The display and wiper follow the screen rake. Carry their real bases into the GLB.
+    # The display and dual-link pantograph wiper follow the screen rake.
     def screen(y, z, offset):
         return (end-.28-.16*(y-1.62)+offset,y,z)
     body.face(GASKET,[screen(y,z,.045) for y,z in
                        [(2.955,-1.19),(2.955,1.19),(3.317,1.19),(3.317,-1.19)]])
     body.displays.append(dict(at=screen(3.14,0,.056),right=[0,0,-1],width=2.12,rake=.16))
-    body.tube(black,screen(1.594,0,.08),screen(2.414,.77,.1),.023)
-    body.tube(steel,screen(1.61,.024,.094),screen(2.403,.802,.114),.009,4)
-    body.tube(GASKET,screen(1.956,.792,.116),screen(2.892,.744,.116),.022)
-    body.tube(black,screen(1.62,0,.021),screen(1.62,0,.104),.062,9)
+    # Dual-link pantograph wiper arms, heavy pivot boss, and parked blade.
+    body.tube(black,screen(1.594,0,.082),screen(2.414,.77,.102),.021,5)
+    body.tube(GASKET,screen(1.615,.085,.076),screen(2.405,.825,.096),.012,4)
+    body.tube(steel,screen(1.61,.024,.095),screen(2.403,.802,.115),.008,4)
+    body.tube(GASKET,screen(1.94,.792,.116),screen(2.90,.744,.116),.024,5)
+    body.tube(black,screen(1.62,0,.018),screen(1.62,0,.108),.066,8)
+    # Recessed twin headlight + red tail-lamp pods at lower windscreen corners.
     for hand in (-1,1):
-        for paint,r,offset in [(GASKET,.145,.013),(steel,.103,.024),("railhead",.082,.033)]:
-            body.face(paint,[screen(1.872+r*cos(a*tau/12),hand*1.065+r*sin(a*tau/12),offset)
-                             for a in range(12)])
-    body.tube(black,screen(3.488,0,.028),screen(3.488,0,.053),.057,10)
-    body.tube("railhead",screen(3.488,0,.055),screen(3.488,0,.058),.044,10)
+        # Dark recessed oval lamp housing pod + bright halogen lens + inner red tail lens.
+        body.face(GASKET,[screen(1.872+.152*cos(a*tau/10),hand*1.025+.215*sin(a*tau/10),.012) for a in range(10)])
+        body.face(CAST,[screen(1.872+.128*cos(a*tau/10),hand*1.025+.185*sin(a*tau/10),.018) for a in range(10)])
+        for paint,r,offset in [(steel,.102,.025),("railhead",.080,.034)]:
+            body.face(paint,[screen(1.872+r*cos(a*tau/10),hand*1.072+r*sin(a*tau/10),offset) for a in range(10)])
+        body.face(RUBY,[screen(1.868+.046*cos(a*tau/8),hand*.912+.046*sin(a*tau/8),.026) for a in range(8)])
+    # Small white cab number plate behind the lower-right glass (no logos).
+    body.face(NUMBER_CARD,[screen(y,z,-.015) for y,z in [(1.76,-.79),(1.76,-.65),(1.93,-.65),(1.93,-.79)]])
+    # Upper third marker lamp (Dreilicht-Spitzensignal) with dark metallic bezel.
+    body.tube(GASKET,screen(3.488,0,.024),screen(3.488,0,.056),.064,8)
+    body.tube("railhead",screen(3.488,0,.058),screen(3.488,0,.062),.044,8)
 
 
 def cab_interior(body, spec, start, end):
-    """Light-lined driver's cabin behind translucent windscreen and side windows."""
+    """Dark, realistically shadowed BR 481 cab behind smoked laminated windscreen."""
     floor = spec["floor"]
     front = end - .44
-    # Pale ceiling, floor and bulkhead with a glazed window into the passenger saloon.
     body.face(CAB_CEIL, [(start,3.34,-1.28),(end-.84,3.34,-1.22),(end-.84,3.34,1.22),(start,3.34,1.28)])
-    body.face("#6f7372", [(start,floor,-1.35),(front,floor,-1.3),(front,floor,1.3),(start,floor,1.35)])
-    # Rear bulkhead framing a central window (y=1.68..2.72, z=-0.52..0.52) so saloon light passes through.
+    body.face(GRIME, [(start,floor,-1.35),(front,floor,-1.3),(front,floor,1.3),(start,floor,1.35)])
     bx = start + .03
     body.end(CAB_WALL, bx, (floor+1.68)/2, 0, 2.74, 1.68-floor)
     body.end(CAB_WALL, bx, (2.72+3.36)/2, 0, 2.66, 3.36-2.72)
     for side in (-1, 1):
         body.end(CAB_WALL, bx, 2.2, side*.94, .84, 1.04)
         body.side(CAB_WALL, (start+front)/2, (floor+1.52)/2, side*1.37, front-start, 1.52-floor)
-    # Sloped driver's control desk (Fahrpult), instrument fascia, monitors and traction lever.
+    # Sloped dark driver's control desk (Fahrpult), instrument fascia, monitors and traction lever.
     body.box(DESK, (end-.66, 1.52, 0), (.56, .42, 2.38))
     body.face(FASCIA, [(end-.92,1.74,-1.14),(end-.42,1.86,-1.14),(end-.42,1.86,1.14),(end-.92,1.74,1.14)])
     for z in (-.32, .22):
         body.face(CONSOLE_SCREEN, [(end-.78,1.80,z-.18),(end-.54,1.87,z-.18),
                                    (end-.54,1.87,z+.18),(end-.78,1.80,z+.18)])
     body.tube(black, (end-.82,1.76,-.58), (end-.88,1.98,-.58), .018, 4)
-    # Driver's seat centred behind the desk.
     sx = start + .54
-    body.box(SEAT_FABRIC, (sx, floor+.56, 0), (.48, .12, .52))
-    body.box(SEAT_FABRIC, (sx-.22, floor+.98, 0), (.11, .78, .50))
-    body.box(DESK, (sx-.22, floor+1.45, 0), (.09, .22, .28))
-    body.box(steel, (sx, floor+.26, 0), (.16, .52, .16))
-    # Rear backing behind the upper destination box so light does not bleed through its back.
+    body.box(SEAT_FABRIC, (sx, floor+.56, 0), (.46, .12, .50))
+    body.box(SEAT_FABRIC, (sx-.21, floor+.98, 0), (.10, .76, .48))
+    body.box(DESK, (sx-.21, floor+1.44, 0), (.09, .22, .26))
     body.end(DESK, end-.62, 3.13, 0, 2.32, .38)
 
 
@@ -101,20 +110,24 @@ def cab(body,spec,start,end):
         windscreen(body,end)
         cab_interior(body,spec,start,end)
     else:
-        # Distant cab meets the same two shoulders as the close screen.
         edge = end-.325-.042*1.46**2
-        body.face("#476278",[(edge-.16*(y-1.62),y,z) for y,z in
+        body.face("#1c2731",[(edge-.16*(y-1.62),y,z) for y,z in
                              [(1.505,-1.46),(1.505,1.46),(3.468,1.46),(3.468,-1.46)]])
         body.face(body.yellow,[(edge-.16*(3.468-1.62),3.468,side*1.46) for side in (-1,1)]
                   + [(end-.83,3.575,side*1.46*.91) for side in (1,-1)])
-    # Cast red nose and a separate chamfered plough below.
+    # Cast red nose, darkened weathered lower grime skirt, and chamfered plough below.
     def nose(y,reach,w):
         return [(start,y,-width),(reach-.128,y,-w),(reach,y,-w+.164),
                 (reach,y,w-.164),(reach-.128,y,w),(start,y,width)]
     bottom = nose(base,end-.37,1.442)
+    grime_top = nose(base+.24,end-.358,1.45)
     top = nose(1.515,end-.32,1.47)
-    body.skin(body.red,[bottom,top],False)
-    body.skin(CAST,[nose(.182,end-.465,1.125),bottom],False)
+    if body.near:
+        body.skin(DIRT_RED,[bottom,grime_top],False)
+        body.skin(body.red,[grime_top,top],False)
+    else:
+        body.skin(body.red,[bottom,top],False)
+    body.skin(GRIME,[nose(.182,end-.465,1.125),bottom],False)
     body.face(black,bottom)
     body.face(rubber,top)
     shoulders = []
@@ -123,7 +136,7 @@ def cab(body,spec,start,end):
         def corner(y):
             return (end-.325-.16*(y-1.62)-.042*1.46**2,y,side*1.46)
         if body.near:
-            # Cut a real glazed opening for the driver's door drop-light window.
+            # Cut a real smoked-glass opening for the driver's door drop-light window.
             w0, w1, wy0, wy1 = start+.11, start+.59, 1.56, 2.83
             body.face(body.yellow,[(start,1.505,z),corner(1.505),corner(wy0),(start,wy0,z)])
             body.face(body.yellow,[(start,wy1,z),corner(wy1),corner(3.043),(start,3.043,z)])
@@ -133,14 +146,17 @@ def cab(body,spec,start,end):
             for low,high,paint in [(3.043,3.071,GASKET),(3.071,3.257,body.red),
                                    (3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:
                 body.face(paint,[(start,low,z),corner(low),corner(high),(start,high,z)])
+            # Door seams, front mask join seam, recessed grab handles and latch.
             for x in (start+.03,start+.706):
                 body.side(GASKET,x,1.928,z+side*.006,.017,2.218)
+            body.side(SEAM,start+.85,2.28,z+side*.005,.014,1.50)
             for wx,wy,ww,wh in [((w0+w1)/2,wy0,w1-w0+.06,.04),((w0+w1)/2,wy1,w1-w0+.06,.04),
                                 (w0,(wy0+wy1)/2,.04,wy1-wy0),(w1,(wy0+wy1)/2,.04,wy1-wy0)]:
                 body.side(GASKET,wx,wy,z+side*.005,ww,wh)
             body.side(rubber,(w0+w1)/2,2.413,z+side*.012,w1-w0,.038)
             body.side(GASKET,start+.703,1.419,z+side*.01,.092,.936)
-            body.tube("#d1a342",(start+.703,.988,z+side*.045),(start+.703,1.833,z+side*.045),.018)
+            body.tube("#d1a342",(start+.703,.988,z+side*.045),(start+.703,1.833,z+side*.045),.018,4)
+            body.tube(steel,(start+.07,1.02,z+side*.035),(start+.07,1.65,z+side*.035),.015,4)
             body.side(black,start+.354,.87,z+side*.012,.57,.046)
             body.side("#7c2d2b",start+.117,1.199,z+side*.015,.154,.055)
             body.side(steel,start+.117,1.209,z+side*.02,.117,.023)
@@ -151,21 +167,31 @@ def cab(body,spec,start,end):
         shoulder = (end-.83,3.575,side*1.46*.91)
         shoulders.append(shoulder)
         body.face(body.yellow,[(start,3.468,z),corner(3.468),shoulder,(start,h,z-side*.182)])
-    body.face("#797b7c",[(start,h,width-.182),(start,h,.182-width),*shoulders])
+    body.face("#676a6c",[(start,h,width-.182),(start,h,.182-width),*shoulders])
     if not body.near:
         return
+    # Rooftop radio antenna stub above cab.
+    body.box(black,(start+.42,h+.11,0),(.18,.22,.04))
     for side in (-1,1):
-        # Paired anti-climbers, recessed grille and ribs.
+        # Paired anti-climbers, recessed grille ribs, and under-bumper shunter grab irons.
         body.box(rubber,(end-.292,.786,side*1.031),(.184,.293,.51),.056)
         for n in range(5):
             body.end(EDGE,end-.194,.686+.05*n,side*1.031,.454,.022)
-    body.end(black,end-.293,.776,0,1.091,.752)
-    body.box(CAST,(end-.194,.85,0),(.341,.38,.779),.037)
-    body.box(steel,(end-.103,.865,0),(.18,.339,.461),.039)
-    body.tube(rubber,(end-.014,.865,0),(end-.009,.865,0),.127,10)
+        body.tube(steel,(end-.36,.44,side*.98),(end-.36,.44,side*1.26),.016,4)
+    # Detailed Scharfenberg automatic coupler (Schaku): pocket, cast head, guide cone,
+    # funnel socket, central locking bar, ribbed lower E-Kupplung box, and pneumatic hoses.
+    body.end(black,end-.295,.776,0,1.12,.77)
+    body.box(CAST,(end-.21,.84,0),(.36,.36,.74))
+    body.box(EDGE,(end-.09,.88,0),(.16,.24,.44))
+    body.tube(steel,(end-.015,.89,.13),(end+.055,.89,.13),.044,6)
+    body.tube(black,(end-.015,.89,-.13),(end-.005,.89,-.13),.055,6)
+    body.box(steel,(end+.005,.89,0),(.05,.09,.12))
+    body.box(CAST,(end-.06,.66,0),(.24,.15,.42))
+    body.end(EDGE,end+.062,.66,0,.36,.024)
+    body.tube(steel,(end-.05,.62,.14),(end+.05,.52,.22),.016,4)
     for hand in (-1,1):
-        body.tube(black,(end-.157,.684,.281*hand),(end-.33,.41,.483*hand),.041)
-        body.end("#dfaa46",end-.017,.875,.318*hand,.058,.118)
+        body.tube(black,(end-.16,.66,.29*hand),(end-.34,.39,.48*hand),.038,5)
+        body.end("#d4a442",end-.017,.885,.315*hand,.052,.11)
 
 
 def bogies(body,spec,half):
@@ -174,7 +200,7 @@ def bogies(body,spec,half):
         body.box(rubber,(pivot,r+.178,0),(2*span+.38,.278,1.23))
         for hand in (-1,1):
             if body.near:
-                body.box(CAST,(pivot,.538,hand*.897),(2*span+.43,.213,.183))
+                body.box(GRIME,(pivot,.538,hand*.897),(2*span+.43,.213,.183))
                 body.box(black,(pivot,.394,hand*1.019),(1.308,.159,.124))
                 body.box(EDGE,(pivot,.282,hand*1.121),(.677,.068,.142))
             for axle in (-1,1):

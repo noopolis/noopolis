@@ -19,34 +19,36 @@ class Enamel(Model):
         self.displays = []
 
     def cushion(self, x, y, z, ceiling, floor):
-        # The same reservation, backrest and cushion extents as the shared coach seat.
+        # Preserve exact seat reservation coordinates while sculpting real BR 481 contoured seats.
         self.seats.append([round(v,4) for v in (x,y,z,ceiling,floor)])
-        self.box("#365975",(x,y-.055,z),(.42,.11,.43))
-        self.box("#35546d",(x-.198,y+.245,z),(.09,.52,.43))
-        for hand in (-1,1):
-            self.side(steel,x,y-.245,z+hand*.0375,.075,.326)
+        # Contoured teal-blue moquette cushion + reclined backrest with arched headrest crown.
+        self.box("#3f7284",(x,y-.048,z),(.42,.085,.43))
+        self.box("#497d90",(x-.20,y+.225,z),(.075,.47,.43))
+        self.face("#2f5869",[(x-.162,y+.46,z-.18),(x-.162,y+.46,z+.18),(x-.18,y+.525,z+.13),(x-.18,y+.525,z-.13)])
+        self.side(steel,x,y-.245,z+.038,.065,.31)
 
     def export(self, name):
         _, parts = super().export(name)
         if self.near:
             for i, (label, points, fields, triangles) in enumerate(parts):
-                if label in (self.yellow+"|0", self.red+"|0", DRIP+"|0", BAND+"|0"):
-                    # Baked, car-local gradients: satin enamel above the sill, dustier below.
+                if label in (self.yellow+"|0", self.red+"|0", DRIP+"|0", BAND+"|0", "#5f181f|0"):
+                    # Baked, car-local wear and grime: dustier and rougher below the sill with soft along-car variation.
                     def finish(x, y, z):
                         level = y+self.offset
-                        clean = min(1, max(0, (level-.5)/1.28))
-                        return (.095+.038*sin(1.7*x), .13+.72*clean, .60-.16*clean, .08)
+                        clean = min(1, max(0, (level-.55)/1.35))
+                        drift = .055*sin(1.15*x) + .028*sin(2.9*x + 1.1)
+                        return (max(.02, min(.22, .11+drift)), .10+.76*clean, .64-.20*clean, .09)
                     parts[i] = (label[:-1]+"1", points, [finish(*p) for p in points], triangles)
                 elif label in ("glass|0", "cabglass|0"):
                     # Uniform atlas region (no horizontal step bands) and smooth sky reflection.
-                    rough, metal = (.48, .04) if label == "cabglass|0" else (.40, .06)
+                    rough, metal = (.34, .12) if label == "cabglass|0" else (.40, .06)
                     uv = [(.25, .5, rough, metal) for _ in points]
                     parts[i] = (label, points, uv, triangles)
                 elif label in ("#11191e|0", "#15191b|0"):
                     # Matte window gaskets avoid sharp specular flicker on rolled cab bevels.
                     parts[i] = (label, points, [(.25, .5, .82, .03) for _ in points], triangles)
-                elif label in ("#d4d8d2|0", "#eceee6|0", "#4b545b|0", "#727e86|0", "#96b2be|0", "#426480|0"):
-                    # Matte cabin interior surfaces keep cab brightness even across viewing angles.
+                elif label in ("#4d5357|0", "#686f73|0", "#24292e|0", "#3a4249|0", "#546b75|0", "#273b4c|0", "#34302d|0", "#6c5222|0"):
+                    # Matte cab interior and lower grime surfaces keep brightness even across angles.
                     parts[i] = (label, points, [(.25, .5, .78, .03) for _ in points], triangles)
         return name, parts
 
@@ -157,8 +159,8 @@ def side_bays(body, spec, start, end, hand):
         body.side(black,x,2.49,z+hand*.006,width-.09,.048)
         body.side(steel,x,2.516,z+hand*.009,width-.1,.01)
         if bay:
-            body.side("#a9783b",x-step/2,2.227,z+hand*.005,.011,1.437)
-            body.side(BAND,x-step/2,1.04,z+hand*.005,.011,.85)
+            body.side("#86602d",x-step/2,2.227,z+hand*.005,.014,1.437)
+            body.side(BAND,x-step/2,1.04,z+hand*.005,.014,.85)
         # Seat positions and order match the fleet's reservation sheet.
         floor, seat, cross = spec["floor"],spec["floor"]+.46, hand*(spec["width"]/2-.431)
         for dx in ([0,.61] if step>1.64 else [0]):
@@ -225,14 +227,16 @@ def coach(spec, driving, near):
                 body.side("#080e12",inset,3.153,z+hand*.055,2.056,.322)
                 body.displays.append(dict(at=[inset,3.153,z+hand*.064],right=[hand,0,0],width=1.94))
     if near:
+        # Central rooftop cable duct / resistor conduit between the two HVAC pods.
+        body.box("#4a4f52",(middle,height+.035,0),(length*.72,.06,.34))
         for index in (-1,1):
             x = middle+index*length*.27
-            body.box("#6e7477",(x,height+.058,0),(2.32,.128,width*.54),.048)
+            body.box("#646a6d",(x,height+.062,0),(2.38,.134,width*.56))
             for hand in (-1,1):
-                body.side(black,x,height+.06,hand*(width*.27+.004),1.93,.079,3)
+                body.side(black,x,height+.064,hand*(width*.28+.005),1.98,.082,3)
             for dx in (-.68,0,.68):
-                body.face(steel,[(x+dx+u,height+.135,z)
-                                 for u,z in ((-.26,-.655),(.26,-.655),(.26,.655),(-.26,.655))])
-            body.box("#43484b",(middle+index*2.35,.551,0),(4.1,.62,2.17))
+                body.face(steel,[(x+dx+u,height+.138,z)
+                                 for u,z in ((-.28,-.68),(.28,-.68),(.28,.68),(-.28,.68))])
+            body.box("#3e4346",(middle+index*2.35,.551,0),(4.1,.62,2.17))
     bogies(body,spec,half)
     return body
