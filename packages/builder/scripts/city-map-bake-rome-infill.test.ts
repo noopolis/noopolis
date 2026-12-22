@@ -1,12 +1,12 @@
 // The ground between the blocks of the Esquiline is laid out: no bare spot is left, and nothing laid there stands in another thing.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { INFILL_AREAS } from "../../../../../scripts/city-map-bake-rome-infill-data.ts";
-import { footprintOverlap } from "../../../shared/layout/index.ts";
-import { cityMap } from "./city-map-data.ts";
-import { wayHalfWidth } from "./city-map-way-width.ts";
-import { CITY_UNIT } from "./city-map-format.ts";
-import type { Point2 } from "./street-path-types.ts";
+import { INFILL_AREAS } from "./city-map-bake-rome-infill-data.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/index.ts";
+import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
+import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import type { Point2 } from "../src/worlds/engines/street/layout/street-path-types.ts";
 
 const map = cityMap("rome");
 /** The farthest a spot may lie from the next wall, garden, yard or street edge (m). */

@@ -15,7 +15,7 @@ const PLOTS: readonly (readonly [w: number, d: number, clearM: number])[] = [[30
 const CELL = 0.5;
 
 /** The free ground as a raster of half-unit cells, with each cell's distance (units) to the nearest thing. */
-class Ground {
+export class Ground {
   readonly left: number;
   readonly near: number;
   readonly cols: number;
@@ -31,6 +31,7 @@ class Ground {
     this.distance = new Float32Array(this.cols * this.rows);
   }
   at(i: number, j: number): P { return [this.left + (i + 0.5) * CELL, this.near + (j + 0.5) * CELL]; }
+  cellOf([x, z]: P): number { return Math.floor((z - this.near) / CELL) * this.cols + Math.floor((x - this.left) / CELL); }
   private each(ring: readonly P[], pad: number, mark: (cell: number, at: P) => void): void {
     const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
     const from = (v: number, origin: number): number => Math.max(0, Math.floor((v - pad - origin) / CELL));
@@ -73,7 +74,7 @@ class Ground {
   }
 }
 
-function toSegment(p: P, a: P, b: P): number {
+export function toSegment(p: P, a: P, b: P): number {
   const dx = b[0] - a[0], dz = b[1] - a[1], long = dx * dx + dz * dz;
   const t = long ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / long)) : 0;
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
