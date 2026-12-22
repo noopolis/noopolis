@@ -86,7 +86,7 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
         const start = sink.floats / 6, own = shell(building);
         if (building.use === "houseboat") drawHullDetail(sink, building.rings[0]!, own.seed, map.city);
         else if (own.model) {
-          if (detail && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
+          if (detail && map.city === "amsterdam" && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
           trim(sink, own);
         }
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);

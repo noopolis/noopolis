@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { CityOverviewFile } from "./city-overview-format.ts";
+import type { RealRoofsFile } from "./city-map-real-roofs.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
 const require = createRequire(import.meta.url);
@@ -20,4 +21,5 @@ function load<T>(path: string): Promise<T> {
 export const providePagedText: (name: string, text: string) => void = () => {};
 export const pagedText: (name: string) => string | null = () => null;
 export const loadCityOverviewFile = (id: string): Promise<CityOverviewFile> => load(id + "/overview.json");
+export const loadCityRoofFaces = (id: string): Promise<RealRoofsFile> => load(id + "/roof-faces.json");
 export const loadCityPageFiles = (id: string, key: string): Promise<CityMapFiles> => load(id + "/pages/" + key + ".json");

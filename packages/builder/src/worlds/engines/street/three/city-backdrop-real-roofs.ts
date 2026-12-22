@@ -11,6 +11,7 @@ import { roofRidges } from "../layout/city-map-roof-ridges.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import type { RoofCoverId } from "../../../shared/three/index.ts";
 import { coverOf, PITCHED, type RoofCovers } from "./city-roof-covers.ts";
 
 // A ridge cap's half width across the ridge and how far it stands over it (units).
@@ -39,9 +40,9 @@ export const drawRealRoof = (...args: Parameters<typeof drawRealRoofInSteps>): v
 export function* drawRealRoofInSteps(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], wall: Rgb, covers: RoofCovers,
   side?: RealRoofSide): WorkSteps<void> {
   yield* drawRoofModelInSteps(model, rings, GROUND_Y, {
-    slope: (a, b, c, plane) => {
-      const { color, cover } = coverOf(covers, slopeOf(plane));
-      sink.slope(a, b, c, color, planeLight(plane), { cover, gx: plane.gx, gz: plane.gz });
+    slope: (a, b, c, plane, piece) => {
+      const { color, cover } = piece?.paint ?? coverOf(covers, slopeOf(plane));
+      sink.slope(a, b, c, color, planeLight(plane), { cover: cover as RoofCoverId, gx: plane.gx, gz: plane.gz });
     },
     side: (p, r, lo, hi, piece) => {
       if (side?.(p, r, lo, hi, piece) || (Math.fround(p[0]) === Math.fround(r[0]) && Math.fround(p[1]) === Math.fround(r[1]))) return;

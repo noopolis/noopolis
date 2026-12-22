@@ -8,8 +8,8 @@ import { inRegion, lowest, piecesIn, planeAt, roofAlong, roofBreaks, type RoofMo
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
-  /** A roof triangle on `plane`, wound as the footprint's triangles are. */
-  slope(a: Point3, b: Point3, c: Point3, plane: RoofPlane): void;
+  /** A roof triangle on `plane` of `piece` (none: the flat base), wound as the footprint's triangles are. */
+  slope(a: Point3, b: Point3, c: Point3, plane: RoofPlane, piece?: RoofPiece): void;
   /** An upright side from p to r, from `lo` up to `hi` at each end, along the region of the piece that stands there. */
   side(p: Point2, r: Point2, lo: readonly [number, number], hi: readonly [number, number], piece: RoofPiece): void;
 }
@@ -171,7 +171,7 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
       for (let i = 1; i + 1 < part.length; i++) {
         const b = at(i), c = at(i + 1);
         const cross = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
-        if (Math.abs(cross) > 1e-9) faces.slope(a, b, c, plane);
+        if (Math.abs(cross) > 1e-9) faces.slope(a, b, c, plane, piece);
       }
     }
   };
