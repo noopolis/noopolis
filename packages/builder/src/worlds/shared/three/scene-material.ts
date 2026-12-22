@@ -28,8 +28,7 @@ import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import { cinematicLighting } from "../../core/index.ts";
 
-
-// How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
+// How strongly a ghost's faces and contour show and blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
 const GHOST_BLEND = {
   blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
@@ -97,6 +96,7 @@ export class SceneMaterials {
     this.sky = { ...sky, ...this.light };
   }
 
+  cityUniforms(): SkyUniforms { return { daylightGain: this.gain, nightGlow: this.glow, ...this.sky }; } // For person-glb-light.ts.
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
   // flat on the ground, `tilt` how far it looks down (radians over the horizon) and `eye` where a perspective eye stands.
   begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number],
