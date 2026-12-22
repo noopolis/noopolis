@@ -190,16 +190,14 @@ function cachedHbfFrame(map: CityMap, building?: MapBuilding): HbfFrame | null {
   return frame;
 }
 
-/** True when (x, z) lies inside Hauptbahnhof's full 6-track elevated viaduct envelope (suppresses brick viaduct bleed). */
+/** True when (x, z) lies comfortably inside Hauptbahnhof's own drawn elevated viaduct deck. */
 export function hauptbahnhofInTrackDeck(map: CityMap, x: number, z: number, building?: MapBuilding): boolean {
   const frame = cachedHbfFrame(map, building);
   if (!frame) return false;
-  const [s, t] = frame.fromWorld(x, z);
-  const sM = s * CITY_UNIT;
-  const tM = t * CITY_UNIT;
-  if (Math.abs(sM) > (HBF_DECK_HALF - 7) * CITY_UNIT) return false;
-  const tCenterM = -7.15 + 0.225 * sM + 0.00081 * sM * sM;
-  return Math.abs(tM - tCenterM) <= 37.5;
+  const dx = x - frame.centre[0];
+  if (Math.abs(dx) > HBF_DECK_HALF - 1) return false;
+  const curve = frame.trackAt(dx);
+  return Math.abs(z - curve.at[1]) <= HBF_EW_HALF_W - hbfMetres(3);
 }
 
 /**

@@ -14,6 +14,7 @@ import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { berlinHbfGlbDraws } from "../three/berlin-hbf-glb.ts";
+import { hbfReplacedKeys } from "../three/berlin-hbf-platforms.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
@@ -265,7 +266,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open, shut: live.shut,
       ...(landmarkModels.length ? { landmarkModels } : {}),
-      ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}) });
+      ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}),
+      ...(hbfGlbReady && cityMap ? { replacedKeys: hbfReplacedKeys(cityMap) } : {}) });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
     const characters = String(painter.characters());

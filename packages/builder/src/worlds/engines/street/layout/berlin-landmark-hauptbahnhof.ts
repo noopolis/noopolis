@@ -22,7 +22,7 @@ import { ringCentre } from "./city-map-plane.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 const m = hbfMetres;
-const STEEL = "#b4bec6", STEEL_DARK = "#48545c", GLASS = "#28414e";
+const STEEL = "#b4bec6", STEEL_DARK = "#48545c", GLASS = "#28414e", GLASS_LIGHT = "#658496";
 const CONCRETE = "#b4b0a8", GRANITE = "#dad5cb", GRANITE_SIDE = "#968f83", BALLAST = "#3a3836", RAIL = "#c5cacf";
 const DB_BLUE = "#172957", DB_RED = "#e2001a", WHITE = "#f2f3f0", NIGHT_FRAME = "#dceaf7", WARM = "#f4cf88";
 const HALL_GLOW = "#d8ecd8", BVG_YELLOW = "#efc319", BVG_GREEN = "#1c6b42";
@@ -73,7 +73,12 @@ function drawCurvedEwVaultSteel(s: CitySolids, f: HbfFrame): void {
     const dq = .034;
     s.face([pt(dx0, -dq), pt(dx1, -dq), pt(dx1, dq), pt(dx0, dq)], illuminated(HALL_GLOW, true), .9);
   }
-  // Remove opaque side vault skirts so outer S-Bahn tracks and trains stay unobstructed in fallback view.
+  for (const [q0, q1] of [[-1, -.86], [.86, 1]] as const) {
+    for (let j = 0; j < purlinSegs; j++) {
+      const dx0 = -halfDx + HBF_EW_LEN * j / purlinSegs, dx1 = -halfDx + HBF_EW_LEN * (j + 1) / purlinSegs;
+      s.face([pt(dx0, q0), pt(dx1, q0), pt(dx1, q1), pt(dx0, q1)], GLASS_LIGHT, .84);
+    }
+  }
   for (let k = 0; k <= ribCount; k += 3) {
     const dx = -halfDx + HBF_EW_LEN * k / ribCount, c = f.trackAt(dx);
     for (const side of [-1, 1]) {
@@ -110,37 +115,38 @@ function drawNsVaultSteel(s: CitySolids, f: HbfFrame): void {
   }
 }
 
-// Elevated +10 m curved Stadtbahn viaduct deck, piers, mapped granite platforms and rails (covers all 6 tracks).
+// Elevated +10 m curved Stadtbahn viaduct deck, Humboldthafen steel truss piers, mapped granite platforms and rails.
 function drawElevatedStadtbahn(s: CitySolids, map: CityMap, f: HbfFrame): void {
-  const deckHalf = HBF_DECK_HALF, hw = m(38.0), deckW = hw * 2;
+  const deckHalf = HBF_DECK_HALF, deckW = HBF_EW_HALF_W * 2;
   const deckY = GROUND_Y + HBF_STADTBAHN_Y, platY = GROUND_Y + HBF_PLAT_TOP_Y;
   const deckThick = m(1.35), deckBottom = deckY - deckThick;
-  const segs = 16;
-  const deckPt = (sU: number, offU: number, y: number): Point3 => {
-    const sM = sU * CITY_UNIT;
-    const tCenterU = m(-7.15 + 0.225 * sM + 0.00081 * sM * sM);
-    const [x, z] = f.toWorld(sU, tCenterU + offU);
-    return [x, y, z];
-  };
+  const segs = 14;
   for (let j = 0; j < segs; j++) {
-    const s0 = -deckHalf + (deckHalf * 2) * j / segs, s1 = -deckHalf + (deckHalf * 2) * (j + 1) / segs;
-    s.face([deckPt(s0, -hw, deckY - m(.08)), deckPt(s1, -hw, deckY - m(.08)), deckPt(s1, hw, deckY - m(.08)), deckPt(s0, hw, deckY - m(.08))], BALLAST, .95);
-    s.face([deckPt(s0, -hw, deckBottom), deckPt(s0, hw, deckBottom), deckPt(s1, hw, deckBottom), deckPt(s1, -hw, deckBottom)], STEEL_DARK, .62);
+    const dx0 = -deckHalf + (deckHalf * 2) * j / segs, dx1 = -deckHalf + (deckHalf * 2) * (j + 1) / segs;
+    const c0 = f.trackAt(dx0), c1 = f.trackAt(dx1), hw = HBF_EW_HALF_W;
+    const p = (c: typeof c0, off: number, y: number): Point3 => [c.at[0] + c.across[0] * off, y, c.at[1] + c.across[1] * off];
+    s.face([p(c0, -hw, deckY - m(.08)), p(c1, -hw, deckY - m(.08)), p(c1, hw, deckY - m(.08)), p(c0, hw, deckY - m(.08))], BALLAST, .95);
+    s.face([p(c0, -hw, deckBottom), p(c0, hw, deckBottom), p(c1, hw, deckBottom), p(c1, -hw, deckBottom)], STEEL_DARK, .62);
     for (const side of [-1, 1]) {
-      const a0 = deckPt(s0, side * hw, deckBottom), a1 = deckPt(s1, side * hw, deckBottom);
-      const b0 = deckPt(s0, side * hw, deckY + m(.95)), b1 = deckPt(s1, side * hw, deckY + m(.95));
+      const a0 = p(c0, side * hw, deckBottom), a1 = p(c1, side * hw, deckBottom);
+      const b0 = p(c0, side * hw, deckY + m(.95)), b1 = p(c1, side * hw, deckY + m(.95));
       s.face(side > 0 ? [a0, a1, b1, b0] : [a1, a0, b0, b1], CONCRETE, side > 0 ? .88 : .74);
     }
-    const midS = (s0 + s1) / 2;
-    if (Math.abs(midS) > HBF_NS_HALF_W + m(6)) {
-      const sM = midS * CITY_UNIT;
-      const tCenterU = m(-7.15 + 0.225 * sM + 0.00081 * sM * sM);
-      for (const off of [-m(24), -m(8), m(8), m(24)]) {
-        const [px, pz] = f.toWorld(midS, tCenterU + off);
-        s.box(px, 0, pz, m(1.6), deckBottom, m(1.6), CONCRETE, f.yaw);
+    const midDx = (dx0 + dx1) / 2;
+    if (Math.abs(midDx) > HBF_NS_HALF_W + m(6)) {
+      const cm = f.trackAt(midDx);
+      for (const off of [-m(21), -m(7), m(7), m(21)]) {
+        s.box(cm.at[0] + cm.across[0] * off, 0, cm.at[1] + cm.across[1] * off, m(1.6), deckBottom, m(1.6), CONCRETE, cm.yaw);
       }
-      const [bx, bz] = f.toWorld(midS, tCenterU);
-      s.box(bx, deckBottom - m(1.2), bz, m(1.3), m(1.2), deckW - m(2), STEEL_DARK, f.yaw);
+      s.box(cm.at[0], deckBottom - m(1.2), cm.at[1], m(1.3), m(1.2), deckW - m(2), STEEL_DARK, cm.yaw);
+      // Steel truss diagonal bracing along the outer viaduct approaches (east Humboldthafen & west Moabit spans).
+      if (Math.abs(midDx) > HBF_EW_LEN / 2 - m(24)) {
+        for (const side of [-1, 1]) {
+          const sx0 = c0.at[0] + c0.across[0] * side * (hw - m(.6)), sz0 = c0.at[1] + c0.across[1] * side * (hw - m(.6));
+          const sx1 = c1.at[0] + c1.across[0] * side * (hw - m(.6)), sz1 = c1.at[1] + c1.across[1] * side * (hw - m(.6));
+          s.face([[sx0, deckBottom - m(3.2), sz0], [sx1, deckBottom, sz1], [sx1, deckBottom - m(.5), sz1], [sx0, deckBottom - m(3.7), sz0]], STEEL_DARK, .82);
+        }
+      }
     }
   }
 
@@ -278,6 +284,8 @@ function drawCrossingHallAndForecourts(s: CitySolids, map: CityMap, f: HbfFrame)
   }
   for (const end of [-1, 1]) {
     const wallT = end * halfNs;
+    localBox(s, f, 0, m(.4), wallT, HBF_NS_HALF_W * 2, HBF_NS_EAVE - m(.4), m(.55), GLASS);
+    localBox(s, f, 0, m(.5), wallT - end * m(.5), HBF_NS_HALF_W * 1.85, m(6.5), m(.6), illuminated(WARM, true));
     for (const h of [5.5, 11.0, 16.5, 20.8]) {
       localBox(s, f, 0, m(h), wallT, HBF_NS_HALF_W * 2 + m(.3), m(.42), m(.85), STEEL);
     }

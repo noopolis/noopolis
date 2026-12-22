@@ -40,6 +40,8 @@ export interface PaintInput {
   // Lazily loaded authored landmark GLBs and any coarse base-mesh spans they replace once ready.
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
   replacedSpans?: readonly Span[] | undefined;
+  // Keys of the backdrop tile spans those landmark GLBs replace.
+  replacedKeys?: readonly number[] | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -191,7 +193,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -263,7 +265,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
-          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun),
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,

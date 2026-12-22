@@ -9,6 +9,8 @@ import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layou
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
+import { drawHbfMarked, hbfReplacesPlatform, hbfTrackParts } from "./berlin-hbf-platforms.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
@@ -388,10 +390,10 @@ function drawTilePortals(sink: BackdropSink, index: DetailIndex, items: TileItem
 }
 
 /** The tram and railway tracks and platforms of one tile. */
-export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
-  for (const cover of items.platforms) platform(sink, index, cover);
+export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>): void {
+  for (const cover of items.platforms) drawHbfMarked(spans, sink, hbfReplacesPlatform(index.map, cover), () => platform(sink, index, cover));
   for (const { line, segments } of items.rails)
     if (index.rails[line]!.kind === "tram") tram(sink, index, line, segments);
-    else railway(sink, index, line, segments);
+    else for (const { replaced, part } of hbfTrackParts(index, line, segments)) drawHbfMarked(spans, sink, replaced, () => railway(sink, index, line, part));
   drawTilePortals(sink, index, items);
 }

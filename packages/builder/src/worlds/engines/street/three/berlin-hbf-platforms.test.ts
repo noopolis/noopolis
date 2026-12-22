@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { describe, it } from "vitest";
+import type { TileSpan } from "../../../shared/three/index.ts";
+import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
+import { HBF_MODEL_DECK, hbfReplacedKeys } from "./berlin-hbf-platforms.ts";
+import { BackdropSink } from "./city-backdrop-sink.ts";
+import { DetailIndex } from "./city-detail-index.ts";
+import { drawDetailRails } from "./city-detail-rails.ts";
+import { drawRailViaducts } from "./city-rail-viaduct.ts";
+
+const map = cityMap("berlin"), index = new DetailIndex(map), frame = hauptbahnhofFrame(findHauptbahnhof(map)!);
+
+/** How many of a tile's raised vertices stand inside the station model, left over once its spans are out. */
+function leftInside(flats: Float32Array, spans: ReadonlyMap<number, TileSpan>): number {
+  let left = 0;
+  for (let v = 0; v < flats.length / 6; v++) {
+    const [x, y, z] = flats.subarray(v * 6, v * 6 + 3) as unknown as [number, number, number];
+    const [e, n] = frame.fromWorld(x, z), along = e * CITY_UNIT, across = n * CITY_UNIT - hbfCurvePoint(along, 0)[1];
+    if (y < GROUND_Y + 5 / CITY_UNIT || along < -215 || along > 185 || Math.abs(across) > 34) continue;
+    if (![...spans.values()].some(([from, to]) => v >= from && v < to)) left++;
+  }
+  return left;
+}
+
+describe("Berlin Hauptbahnhof mapped tracks and platforms under the station model", () => {
+  it("knows span keys in Berlin only, clear of every building", () => {
+    assert.ok(hbfReplacedKeys(map).length > 0 && hbfReplacedKeys(map).every((key) => key > map.buildings.length));
+    assert.deepEqual(hbfReplacedKeys(cityMap("amsterdam")), []);
+  });
+
+  it("keeps every viaduct and platform piece inside the model in spans the view can leave out", () => {
+    const sink = new BackdropSink(1 << 16, map.city), spans = new Map<number, TileSpan>();
+    const covers = map.cover.flatMap((cover, i) => (cover.kind === "platform" ? [i] : []));
+    drawRailViaducts(sink, map, map.rails.map((_, i) => i), covers, index, spans);
+    const flats = sink.result();
+    assert.ok(leftInside(flats, new Map()) > 0, "the map draws there without the model");
+    assert.equal(leftInside(flats, spans), 0);
+    const taken = [...spans.values()].reduce((sum, [from, to]) => sum + to - from, 0);
+    assert.ok(taken < flats.length / 12, "most of the city's viaducts stay");
+    assert.ok(spans.size < hbfReplacedKeys(map).length, "keys are left over");
+  });
+
+  it("leaves no gap where the map draws neither its own deck nor the model's", () => {
+    const elev = cityRailElevation(map);
+    for (const [n, line] of index.railLines.entries()) {
+      if (!elev.isElevatedRail(index.railMapIndices[n]!)) continue;
+      for (const [x, z] of line.points) {
+        if (!elev.inLandmarkDeck(x, z)) continue;
+        const s = frame.fromWorld(x, z)[0] * CITY_UNIT;
+        assert.ok(s >= HBF_MODEL_DECK.west && s <= HBF_MODEL_DECK.east, `track ends in the air at ${s.toFixed(1)} m`);
+      }
+    }
+  });
+
+  it("keeps the close-up tracks and platforms in such spans too", () => {
+    const sink = new BackdropSink(1 << 16, map.city), spans = new Map<number, TileSpan>();
+    const rails = index.railLines.map((line, n) => ({ line: n, segments: line.points.slice(1).map((_, i) => i) }));
+    drawDetailRails(sink, index, { ...index.items(0, 0), rails, platforms: map.cover.filter((cover) => cover.kind === "platform") }, spans);
+    const flats = sink.result();
+    assert.ok(leftInside(flats, new Map()) > 0);
+    assert.equal(leftInside(flats, spans), 0);
+  });
+});
