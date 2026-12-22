@@ -40,7 +40,7 @@ export interface TileLevel {
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
   readonly floor: number; readonly ceiling: number;
-  readonly indoor?: boolean;
+  readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
@@ -212,7 +212,7 @@ export class MapTiles {
           const tile = use(key);
           if (tile) draw(key, tile);
           else if (this.isPending(key)) this.waiting++;
-          else later.push(key);
+          else (level.first ? first : later).push(key);
         }
         return;
       }

@@ -336,6 +336,8 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
   return [{
     size: HOUSE_TILE,
     from: fromScale,
+    // Few and small, and wanted most: a street full of detail must not keep them out.
+    first: true,
     floor: GROUND_Y,
     ceiling: GROUND_Y + index.top + 3.5 / CITY_UNIT,
     pending(): boolean {
