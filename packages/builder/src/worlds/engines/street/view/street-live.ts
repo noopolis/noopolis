@@ -11,7 +11,7 @@ import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, t
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { prepareTransitCars, transitConsists } from "./street-transit-consists.ts";
+import { onSurveyedStreet, prepareTransitCars, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
@@ -260,7 +260,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       trains = scenery.cars;
       vehicleTraffic = [...visibleRides, ...fleet.poses(cars, residents), ...serviceBodies, ...ambient, ...scenery.poses];
       vehiclePoses.clear();
-      for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, item);
+      for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, onSurveyedStreet(item, city.mapCity));
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
       return pendingGuests;

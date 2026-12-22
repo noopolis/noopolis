@@ -6,6 +6,7 @@ import type { LiveLooks } from "../../../core/index.ts";
 import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
+import { surveyStep } from "../three/city-survey.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
 import { carKind, setCarMesh, doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
@@ -84,13 +85,33 @@ export function* prepareTransitCars(cityId: string | undefined, lines: Iterable<
   }
 }
 
+// On surveyed streets a tram's cars draw over the street's own rails: each end moves with the rails under it.
+function onSurveyedRails(cars: PlacedCar[], city: string, perMetre: number): PlacedCar[] {
+  return cars.map((car) => {
+    const [x = 0, y = 0, z = 0] = car.at, half = carLength(car.set, car.index) * perMetre * .3, c = Math.cos(car.heading) * half, s = Math.sin(car.heading) * half;
+    const [ax, az] = surveyStep(city, "trackShift", x + c, z + s), front = [x + c + ax, z + s + az] as const;
+    const [bx, bz] = surveyStep(city, "trackShift", x - c, z - s), back = [x - c + bx, z - s + bz] as const;
+    return { ...car, at: [(front[0] + back[0]) / 2, y, (front[1] + back[1]) / 2], heading: Math.atan2(front[1] - back[1], front[0] - back[0]) };
+  });
+}
+
+const ROAD: ReadonlySet<string> = new Set(["drive", "car", "van", "taxi", "bus", "cart", "cycle"]);
+/** A road vehicle, or a tram, where it draws on a surveyed street. */
+export function onSurveyedStreet<T extends TrafficPose>(pose: T, city: string | undefined): T {
+  const { mode, at } = pose, field = mode === "tram" ? "trackShift" : mode && ROAD.has(mode) && !pose.parked ? "roadShift" : undefined;
+  if (!city || !field || !at || pose.underground) return pose;
+  const [dx, dz] = surveyStep(city, field, at[0]!, at[2]!);
+  return dx || dz ? { ...pose, at: [at[0]! + dx, at[1]!, at[2]! + dz] } : pose;
+}
+
 /** The same car transforms drive the sliding leaves, passenger footpaths and seats. */
 export function placedFleet(pose: TrafficPose, cityId: string | undefined, map: CityMap, shut = false) {
   const kind = pose.mode && RAIL_MODES[pose.mode], at = pose.at;
   const draw = kind && !pose.underground && at && transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1);
   if (!draw || !kind || !at || !pose.id) return;
-  return { ...draw, kind, cars: placeOnRails(draw.set, railFollower(map, kind), at, pose.heading ?? 0, draw.unit,
-    String(pose.vehicleId ?? pose.id), shut) };
+  const cars = placeOnRails(draw.set, railFollower(map, kind), at, pose.heading ?? 0, draw.unit,
+    String(pose.vehicleId ?? pose.id), shut);
+  return { ...draw, kind, cars: kind === "tram" ? onSurveyedRails(cars, map.city, draw.unit) : cars };
 }
 
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */
@@ -101,7 +122,7 @@ export function transitConsists(poses: readonly TrafficPose[], cityId: string | 
   for (const pose of poses) {
     const open = doorsOpen(pose, renderTick);
     const draw = placedFleet(pose, cityId, map, open <= 0);
-    if (!draw) { rest.push(pose); continue; }
+    if (!draw) { rest.push(pose.mode === "tram" ? pose : onSurveyedStreet(pose, cityId)); continue; }
     const { kind } = draw;
     for (const car of draw.cars) {
       cars.push({ id: car.id, consist: pose, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
