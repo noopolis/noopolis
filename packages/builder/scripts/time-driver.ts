@@ -86,7 +86,8 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   for (let now = await shown(); now < tick; now = await shown()) {
     // The clock runs on until the page has asked its worker for the next tick; the answer comes in real time.
     do {
-      await page.clock.runFor(stepMs);
+      // At once, so the page draws one frame a step and not one for every 16 ms of it.
+      await page.clock.fastForward(stepMs);
       await flushEffects(page);
       await drawn(page);
       // At rest first, then the tick: read the other way round, an answer between the two would start a step too many.
