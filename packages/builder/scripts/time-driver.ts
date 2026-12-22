@@ -124,6 +124,10 @@ export async function playToTick(page: Page, tick: number, stepMs = 650, { passi
     }), now);
     await flushEffects(page);
   }
+  // The next animation frame shows the tick, and comes before any step: paused sooner, the world would stay on the last one.
+  await page.clock.fastForward(16);
+  await flushEffects(page);
+  await drawn(page);
   await pause.click();
   await play.waitFor({ state: "visible" });
   await page.clock.resume();
