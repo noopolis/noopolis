@@ -3,6 +3,7 @@
 // The Odeon stays roofed at every hour.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { periodCrowdOutfit } from "@noopolis/model";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { cutawayBuilder } from "../../../shared/three/index.ts";
 import { landmarkBaseY } from "./city-landmark-kit.ts";
@@ -17,6 +18,7 @@ import { PARODOS_V, cryptaClearance, parodosClearance, parodosSpans } from "./po
 import { NOTE_HALF, placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { THEATRE_RECORDS } from "./pompeii-theatre-records.ts";
 import { frameAt } from "./pompeii-theatre-solids.ts";
+import { bodyOf } from "./pompeii-venue-crowd.ts";
 import { VENUE_SCHEDULE, VENUES, entryLine, isWarm, venueBuilding, venueState, type VenueData } from "./pompeii-venue-schedule.ts";
 import { citySolids, eyeCamera, inFootprint, robotSeatHeight } from "../../../shared/layout/index.ts";
 import { shotSolids } from "./street-shot-solids.ts";
@@ -209,6 +211,16 @@ test("the tribunalia figures sit on a bisellium: a surface lies just under each,
   assert.equal(seated.length, 4);
   for (const f of seated) {
     assert.ok(sight.blocks([f.at[0], f.at[1] + 0.01, f.at[2]], [f.at[0], f.at[1] - 0.1, f.at[2]]), `${f.id} has a seat under it`);
+  }
+});
+
+test("the audience dresses for its place: togas in front, no fighter or soldier on a seat, players in costume", () => {
+  for (const f of theatreFigures(map, theatre)) {
+    const outfit = periodCrowdOutfit(f.id);
+    if (f.zone === "orchestra") assert.equal(outfit, "toga", f.id);
+    if (f.zone === "stage") assert.equal(outfit, "histrio", f.id);
+    else assert.ok(!/^(gladiator|miles|histrio|sacerdos)/.test(outfit), `${f.id} wears ${outfit}`);
+    if (["tunica-femina", "stola-palla"].includes(outfit)) assert.equal(bodyOf(f.id), "woman", f.id);
   }
 });
 

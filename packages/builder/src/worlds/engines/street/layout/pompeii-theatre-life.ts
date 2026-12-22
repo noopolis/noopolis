@@ -15,7 +15,7 @@ import { ASSUMED_DAY, LARGE_THEATRE, POMPEII_VENUE_DATA, AMPHITHEATRE, CENTRAL_B
 import { AMPHITHEATRE_CROWD } from "./pompeii-amphitheatre-life.ts";
 import { CENTRAL_CROWD, FORUM_CROWD, STABIAN_CROWD } from "./pompeii-bath-life.ts";
 import { TEMPLE_CROWDS } from "./pompeii-temple-life.ts";
-import { figurePose, hash01, movingPose, type CrowdFigure, type VenueCrowd } from "./pompeii-venue-crowd.ts";
+import { dressedId, figurePose, hash01, movingPose, type CrowdFigure, type VenueCrowd } from "./pompeii-venue-crowd.ts";
 import type { NightPose } from "./red-window-figures.ts";
 
 export type { CrowdFigure, VenueCrowd } from "./pompeii-venue-crowd.ts";
@@ -34,6 +34,13 @@ export const ZONE_DENSITY: Readonly<Record<TheatreZone, number>> = {
 export const SEAT_SPACING_M = 1.5;
 const UNIT_M = 2.4;
 
+type Outfits = Parameters<typeof dressedId>[1];
+/** Dress by place, as seating by rank asks: togas in front, tunics above, households and women in the gallery; players in costume. */
+const WEARS: Readonly<Record<TheatreZone, Outfits>> = {
+  orchestra: ["toga"], ima: ["toga", "tunica-citizen"], diazoma: ["tunica-citizen"], media: ["tunica-citizen", "toga", "tunica-opifex", "worker-cloak"],
+  summa: ["tunica-femina", "stola-palla", "tunica-poor", "tunica-servus"], tribunalia: ["toga"], stage: ["histrio"],
+};
+
 const tables = new WeakMap<MapBuilding, readonly TheatreFigure[]>();
 
 /** Every place a figure can stand in the theatre, built once per building. */
@@ -45,8 +52,9 @@ export function theatreFigures(map: CityMap, b: MapBuilding): readonly TheatreFi
   const worldAt = (su: number, sv: number, y: number): [number, number, number] => { const [x, z] = fr.at(su, sv); return [x, y0 + y, z]; };
   const org = fr.at(THEATRE_ORG_U, THEATRE_ORG_V);
   const facing = (x: number, z: number): number => Math.atan2(org[1] - z, org[0] - x);
-  const push = (id: string, zone: TheatreZone, su: number, sv: number, y: number, heading: number, step?: number, activity = "listening"): void => {
-    list.push({ id, zone, at: worldAt(su, sv, y), heading, posture: step === undefined ? "standing" : "seated", activity, rank: hash01(id), step });
+  const push = (base: string, zone: TheatreZone, su: number, sv: number, y: number, heading: number, step?: number, activity = "listening", wears = WEARS[zone]): void => {
+    const id = dressedId(base, wears);
+    list.push({ id, zone, at: worldAt(su, sv, y), heading, posture: step === undefined ? "standing" : "seated", activity, rank: hash01(base), step });
   };
   CAVEA_ROWS.forEach((row, ri) => {
     if (row.zone === "diazoma") return;
@@ -68,7 +76,7 @@ export function theatreFigures(map: CityMap, b: MapBuilding): readonly TheatreFi
   // The tribunalia over the parodoi: the magistrate who gave the play on one, the priestesses on the other (Mau p.145).
   tribunalSpots(fr).forEach((s, i) => {
     const [x, z] = fr.at(s.su, s.sv);
-    push(`theatre.tribunalia.${i}`, "tribunalia", s.su, s.sv, s.y, facing(x, z), TRIBUNAL_SEAT);
+    push(`theatre.tribunalia.${i}`, "tribunalia", s.su, s.sv, s.y, facing(x, z), TRIBUNAL_SEAT, undefined, s.side > 0 ? ["stola-palla"] : undefined);
   });
   // The actors on the pulpitum, facing the cavea: seven players spread along the stage (Mau p.146).
   const stageFace = Math.atan2(fr.at(0, 3.9)[1] - fr.at(0, 2.9)[1], fr.at(0, 3.9)[0] - fr.at(0, 2.9)[0]);
