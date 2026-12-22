@@ -84,8 +84,8 @@ function watch(context: BrowserContext): BrowserContext {
 // origin keeps every reload on the storage the previous document wrote.
 const fileOrigin = ["--allow-file-access-from-files"];
 
-function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env"): { args: string[]; ignoreDefaultArgs?: string[] } {
-  const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...fileOrigin,
+function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env", allowFileAccess = true): { args: string[]; ignoreDefaultArgs?: string[] } {
+  const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...(allowFileAccess ? fileOrigin : []),
     ...gl === "software" ? swiftshaderSwitches : glSwitches];
   return disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
@@ -104,9 +104,9 @@ export async function launchChromeProfile(dir: string, options: LaunchOptions = 
 }
 
 /** `gl: "software"` draws in SwiftShader whatever the environment asks, for renders compared pixel by pixel. */
-export async function launchChrome(options: LaunchOptions = {}, gl: "env" | "software" = "env"): Promise<Browser> {
+export async function launchChrome(options: LaunchOptions = {}, gl: "env" | "software" = "env", allowFileAccess = true): Promise<Browser> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  const features = chromeArgs(options, gl);
+  const features = chromeArgs(options, gl, allowFileAccess);
   const browser = await chromium.launch({ ...options, ...features, channel: "chrome", headless: true });
   if (throttle <= 1 && timeoutFactor <= 1) return browser;
   const newContext = browser.newContext.bind(browser);
