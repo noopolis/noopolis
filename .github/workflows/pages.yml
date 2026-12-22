@@ -1,7 +1,7 @@
 name: Publish the static website
 on:
   push:
-    branches: [gh-pages]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,6 +53,8 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      page_url: ${{ steps.publish.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -63,3 +65,19 @@ jobs:
       - name: Deploy to GitHub Pages
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Verify live release marker
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+          PAGES_URL: ${{ needs.deploy.outputs.page_url }}
+        run: node scripts/pages-release-marker.ts --verify-live

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -29,7 +30,7 @@ interface WorkflowJob {
 interface WorkflowDoc {
   on?: {
     push?: { branches?: string[] };
-    pull_request?: unknown;
+    pull_request?: { types?: string[] } | null;
     pull_request_target?: unknown;
     workflow_dispatch?: unknown;
   };
@@ -49,10 +50,15 @@ for (const file of files) {
     const workflow = parseWorkflow(file);
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
-      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["gate", "test"]);
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "test"]);
+      const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
+        ? workflow.on.pull_request.types ?? []
+        : [];
+      assert.equal(prTypes.includes("edited"), false, "ci.yml must not trigger on pull_request edited");
       const gate = workflow.jobs.gate;
       const testJob = workflow.jobs.test;
-      assert.ok(gate && testJob);
+      const ciStatus = workflow.jobs["ci-status"];
+      assert.ok(gate && testJob && ciStatus);
 
       const gateSteps = gate.steps ?? [];
       assert.ok(typeof gate["timeout-minutes"] === "number" && gate["timeout-minutes"] >= 30, "gate needs >= 30m for slow extended tests");
@@ -83,6 +89,16 @@ for (const file of files) {
       assert.match(ffmpegRun, /command -v ffprobe/);
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
 
+      const otherJobs = Object.keys(workflow.jobs).filter(name => name !== "ci-status").sort();
+      const statusNeeds = Array.isArray(ciStatus.needs) ? [...ciStatus.needs].sort() : [ciStatus.needs];
+      assert.deepEqual(statusNeeds, otherJobs, "ci-status must wait for every other job in ci.yml");
+      assert.equal(ciStatus.if, "always()", "ci-status must always run even when an upstream job fails or cancels");
+      const statusStep = (ciStatus.steps ?? []).find(s => typeof s.run === "string");
+      assert.ok(statusStep?.run);
+      assert.equal(statusStep.env?.GATE_RESULT, "${{ needs.gate.result }}");
+      assert.equal(statusStep.env?.GATE_MODE, "${{ needs.gate.outputs.mode }}");
+      assert.equal(statusStep.env?.TEST_RESULT, "${{ needs.test.result }}");
+
       for (const job of Object.values(workflow.jobs)) {
         for (const step of job.steps ?? []) {
           if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
@@ -90,6 +106,23 @@ for (const file of files) {
             assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/, "avoid interpolating untrusted or secret expressions in shell");
           }
         }
+      }
+    }
+    if (file === "pr-text.yml") {
+      assert.deepEqual(Object.keys(workflow.jobs), ["pr-text"]);
+      const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
+        ? [...(workflow.on.pull_request.types ?? [])].sort()
+        : [];
+      assert.deepEqual(prTypes, ["edited", "opened", "reopened", "synchronize"]);
+      assert.equal(workflow.on?.pull_request_target, undefined);
+      const prTextJob = workflow.jobs["pr-text"];
+      assert.ok(prTextJob);
+      const steps = prTextJob.steps ?? [];
+      assert.equal(steps.some(s => s.uses?.startsWith("actions/checkout@") && s.with?.["fetch-depth"] === 0), true);
+      assert.equal(steps.some(s => s.run === "node scripts/commit-policy.ts --pr-gate"), true);
+      for (const step of steps) {
+        if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+        if (step.run) assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/);
       }
     }
     if (file === "full.yml") {
@@ -105,8 +138,8 @@ for (const file of files) {
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
     }
     if (file === "pages.yml") {
-      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);
-      assert.deepEqual(workflow.on?.push?.branches, ["gh-pages"]);
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy", "verify"]);
+      assert.deepEqual(workflow.on?.push?.branches, ["main"]);
       assert.equal("workflow_dispatch" in (workflow.on ?? {}), true);
       assert.equal(workflow.on?.pull_request, undefined);
       assert.equal(workflow.on?.pull_request_target, undefined);
@@ -119,10 +152,21 @@ for (const file of files) {
       assert.equal(verifyIndex, buildSteps.length - 2);
       assert.equal(buildSteps[writeIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
       assert.equal(buildSteps[verifyIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      assert.equal(workflow.jobs.deploy?.outputs?.page_url, "${{ steps.publish.outputs.page_url }}");
+      const verifyJob = workflow.jobs.verify;
+      assert.ok(verifyJob);
+      assert.equal(verifyJob.needs, "deploy");
+      const verifyLiveStep = (verifyJob.steps ?? []).find(s => s.run === "node scripts/pages-release-marker.ts --verify-live");
+      assert.ok(verifyLiveStep, "pages.yml verify job must check live release.json");
+      assert.equal(verifyLiveStep.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      assert.equal(verifyLiveStep.env?.PAGES_URL, "${{ needs.deploy.outputs.page_url }}");
       for (const job of Object.values(workflow.jobs)) {
         for (const step of job.steps ?? []) {
           if (step.uses) {
             assert.match(step.uses, /@[0-9a-f]{40}$/);
+          }
+          if (step.run) {
+            assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/);
           }
         }
       }
@@ -155,6 +199,46 @@ for (const file of files) {
     }
   });
 }
+
+test("ci-status fails on any failed, cancelled, or wrongly skipped upstream job", () => {
+  const workflow = parseWorkflow("ci.yml");
+  const script = workflow.jobs["ci-status"]?.steps?.find(s => typeof s.run === "string")?.run;
+  assert.ok(script, "ci-status script must exist");
+  const runCase = (env: { GATE_RESULT: string; GATE_MODE: string; TEST_RESULT: string }) =>
+    spawnSync("bash", ["-euo", "pipefail", "-c", script], {
+      env: { PATH: process.env.PATH ?? "", ...env },
+      encoding: "utf8",
+    });
+
+  const passingCases = [
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "success" },
+    { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "skipped" },
+  ];
+  for (const c of passingCases) {
+    const res = runCase(c);
+    assert.equal(res.status, 0, `expected pass for ${JSON.stringify(c)}, got stderr: ${res.stderr}`);
+  }
+
+  const failingCases = [
+    { GATE_RESULT: "failure", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "cancelled", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "skipped", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "cancelled" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "cancelled" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "unknown", TEST_RESULT: "skipped" },
+  ];
+  for (const c of failingCases) {
+    const res = runCase(c);
+    assert.equal(res.status, 1, `expected failure for ${JSON.stringify(c)}`);
+  }
+});
 
 test("root typecheck script scopes the 6144 MiB heap limit to local tsc -b", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {

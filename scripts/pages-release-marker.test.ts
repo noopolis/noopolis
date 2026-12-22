@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   RELEASE_MARKER_FILE,
   RELEASE_MARKER_SCHEMA,
+  verifyLiveReleaseMarker,
   verifyReleaseMarker,
   writeReleaseMarker,
 } from "./pages-release-marker.ts";
+
+const execFileAsync = promisify(execFile);
 
 const scriptPath = fileURLToPath(new URL("./pages-release-marker.ts", import.meta.url));
 const sampleCommit = "3cd04cab61234567890abcdef1234567890abcde";
@@ -88,5 +93,74 @@ test("pages-release-marker rejects malformed SHA, extra metadata, non-canonical 
     assert.throws(() => writeReleaseMarker(dir, sampleCommit));
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("verifyLiveReleaseMarker polls until live release.json and entry digests match, and fails on stale commit", async () => {
+  const landingHtml = "<!doctype html><title>Live landing</title>\n";
+  const builderHtml = "<!doctype html><title>Live builder</title>\n";
+  const staleCommit = "0000000000000000000000000000000000000000";
+  let markerRequests = 0;
+  let serveFresh = false;
+
+  const server = http.createServer((req, res) => {
+    const pathname = new URL(req.url || "/", "http://127.0.0.1").pathname;
+    if (pathname === "/release.json") {
+      markerRequests += 1;
+      const commit = serveFresh || markerRequests >= 2 ? sampleCommit : staleCommit;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        schema: RELEASE_MARKER_SCHEMA,
+        commit,
+        entries: {
+          "builder/index.html": createHash("sha256").update(builderHtml).digest("hex"),
+          "index.html": createHash("sha256").update(landingHtml).digest("hex"),
+        },
+      }));
+      return;
+    }
+    if (pathname === "/") {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(landingHtml);
+      return;
+    }
+    if (pathname === "/builder/") {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(builderHtml);
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  try {
+    const port = (server.address() as { port: number }).port;
+    const origin = `http://127.0.0.1:${port}`;
+    const verified = await verifyLiveReleaseMarker({
+      origin,
+      commit: sampleCommit,
+      timeoutMs: 2_000,
+      intervalMs: 25,
+    });
+    assert.equal(verified.commit, sampleCommit);
+    assert.ok(markerRequests >= 2);
+
+    serveFresh = true;
+    await execFileAsync(process.execPath, [scriptPath, "--verify-live", "--timeout-ms", "2000", "--interval-ms", "25"], {
+      env: { ...process.env, PAGES_URL: origin, RELEASE_COMMIT: sampleCommit },
+    });
+
+    await assert.rejects(
+      () => verifyLiveReleaseMarker({
+        origin,
+        commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        timeoutMs: 120,
+        intervalMs: 25,
+      }),
+      /Live release verification failed/,
+    );
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
