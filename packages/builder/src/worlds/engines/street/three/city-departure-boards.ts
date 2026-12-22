@@ -235,6 +235,7 @@ function surfaceRailBoards(
       const bx = stop.at[0] - Math.sin(tangent) * off;
       const bz = stop.at[1] + Math.cos(tangent) * off;
       placed.push([bx, bz]);
+      const boardClearance = cityId === "paris" ? 2.75 : 3.45;
       mounts.push({
         id: `${cityId}-${line.id}-${stop.id}`,
         spec: {
@@ -244,7 +245,7 @@ function surfaceRailBoards(
           services: [serviceId],
           formatService: formatCityService,
         },
-        at: [bx, platY + 3.45 / CITY_UNIT, bz],
+        at: [bx, platY + boardClearance / CITY_UNIT, bz],
         heading: tangent + Math.PI / 2,
         widthMetres: 1.38,
         heightMetres: 0.48,
@@ -306,11 +307,11 @@ function undergroundEntranceBoards(
         services: c.services,
         formatService: formatCityService,
       },
-      at: [c.at[0], GROUND_Y + 2.85 * unit, c.at[1]],
+      at: [c.at[0], GROUND_Y + 2.24 * unit, c.at[1]],
       heading,
-      widthMetres: 1.36,
-      heightMetres: 0.48,
-      depthMetres: 0.18,
+      widthMetres: 1.32,
+      heightMetres: 0.44,
+      depthMetres: 0.16,
       doubleSided: true,
       maxEntries: 2,
       mountStyle: "totem",

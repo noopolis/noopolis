@@ -59,10 +59,10 @@ export function buildDepartureBoardMesh(
   // Outer metal housing box centered vertically around y = 0.
   mesh.box(0, -h / 2, 0, w, h, d, theme.housing);
   if (mount.mountStyle === "totem") {
-    // Twin anodized street-entrance totem legs anchored down to sidewalk level (-2.85 m).
+    // Twin anodized street-entrance totem legs anchored down to sidewalk level (-2.24 m).
     for (const hx of [-w * 0.36, w * 0.36]) {
-      mesh.box(hx, -2.85, 0, 0.055, 2.85 - h / 2, 0.055, theme.housing);
-      mesh.box(hx, -2.85, 0, 0.14, 0.04, 0.14, "#24282d");
+      mesh.box(hx, -2.24, 0, 0.055, 2.24 - h / 2, 0.055, theme.housing);
+      mesh.box(hx, -2.24, 0, 0.14, 0.04, 0.14, "#24282d");
     }
   } else {
     // Twin slender ceiling hanger rods for overhead platform screens.
