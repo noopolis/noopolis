@@ -1,4 +1,4 @@
-"""Pass 4 video-calibrated architectural PBR materials: dark graphite steel, polished dark hall granite, mirroring teal glass, DIN graphics."""
+"""Architectural PBR materials for Berlin Hauptbahnhof: graphite steel, polished hall granite, tinted glass and signage."""
 import math
 import os
 import subprocess
@@ -132,8 +132,8 @@ def make_steel_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float
 def make_concrete_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float], size: int = 256):
     rng = np.random.default_rng(77)
     yy, xx = np.mgrid[0:size, 0:size]
-    low = rng.normal(0.0, 0.048, size=(size // 8, size // 8)).repeat(8, axis=0).repeat(8, axis=1)
-    fine = rng.normal(0.0, 0.032, size=(size, size))
+    low = rng.normal(0.0, 0.012, size=(size // 8, size // 8)).repeat(8, axis=0).repeat(8, axis=1)
+    fine = rng.normal(0.0, 0.008, size=(size, size))
     seam = ((yy % (size // 2)) < 2) | ((xx % (size // 2)) < 2)
 
     diff = np.ones((size, size, 4), dtype=np.float32)
@@ -141,23 +141,23 @@ def make_concrete_maps(out_dir: str, name: str, base_rgb: tuple[float, float, fl
     diff[:, :, 0] = base_rgb[0] * val
     diff[:, :, 1] = base_rgb[1] * val
     diff[:, :, 2] = base_rgb[2] * val
-    diff[seam, :3] *= 0.64
+    diff[seam, :3] *= 0.90
 
-    h_field = 0.75 + low * 0.5 + fine * 0.4
-    h_field[seam] = 0.26
+    h_field = 0.78 + low * 0.3 + fine * 0.25
+    h_field[seam] = 0.52
     for hx in (size // 4, 3 * size // 4):
         for hy in (size // 4, 3 * size // 4):
-            mask = np.hypot(xx - hx, yy - hy) <= 3.5
-            diff[mask, :3] *= 0.52
-            h_field[mask] = 0.12
+            mask = np.hypot(xx - hx, yy - hy) <= 2.5
+            diff[mask, :3] *= 0.88
+            h_field[mask] = 0.55
 
     rough = np.ones((size, size, 4), dtype=np.float32)
-    r = np.clip(0.52 + low * 1.4 + fine, 0.32, 0.80)
+    r = np.clip(0.56 + low * 0.6 + fine, 0.42, 0.74)
     rough[:, :, 0] = rough[:, :, 1] = rough[:, :, 2] = r
     return (
         save_and_load_image(name + "_D", diff, out_dir, "sRGB"),
         save_and_load_image(name + "_R", rough, out_dir, "Non-Color"),
-        save_and_load_image(name + "_N", height_to_normal(h_field, 1.8), out_dir, "Non-Color"),
+        save_and_load_image(name + "_N", height_to_normal(h_field, 1.0), out_dir, "Non-Color"),
     )
 
 
@@ -265,34 +265,36 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     m: dict[str, bpy.types.Material] = {}
 
-    # 1. Dark grey polished granite in main hall (roughness=0.20) + plain light warm-beige platform stone
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.14, 0.15, 0.17), sz, 2, 0.20, 7, soft_joint=True), 0.0, 0.20, 0.02)
-    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.65, 0.62), sz, 4, 0.28, 11, soft_joint=True), 0.0, 0.28, 0.20)
-    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.56, 0.55, 0.52), sz, 4, 0.26, 17, soft_joint=True), 0.02, 0.26, 0.20)
+    # 1. Neutral dark-grey polished granite in main hall (roughness=0.22) + plain light concrete platform stone
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.28, 0.29, 0.31), sz, 2, 0.22, 7, soft_joint=True), 0.0, 0.22, 0.02)
+    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.58, 0.57, 0.55), sz, 4, 0.36, 11, soft_joint=True), 0.0, 0.36, 0.10)
+    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.50, 0.49, 0.47), sz, 4, 0.34, 17, soft_joint=True), 0.02, 0.34, 0.10)
     m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.74, 0.72, 0.66), sz, 2, 0.28, 23, soft_joint=True), 0.0, 0.28, 0.14)
     m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.68, 0.68, 0.67), sz, 4, 0.42, 31), 0.0, 0.42, 0.34)
 
     # 2. Crisp white ribbed tactile platform guide strip & dark granite coping edge
     td, tn = make_tactile_maps(gen_dir, 256 if hi else 128)
     m["tactile_white"] = build_pbr_from_maps("HbfTactileWhite", td, None, tn, 0.0, 0.42, 0.65)
-    m["safety_dark"] = make_flat_material("HbfSafetyDark", (0.24, 0.25, 0.27), 0.44, 0.0)
+    m["safety_dark"] = make_flat_material("HbfSafetyDark", (0.30, 0.31, 0.33), 0.44, 0.0)
 
-    # 3. Neutral architectural concrete, painted charcoal-grey columns (with light & shade), and light concrete slab-track bed
-    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.58, 0.58, 0.57), 256), 0.0, 0.52, 0.30)
-    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.18, 0.185, 0.19), 0.38, 0.12)
-    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.34, 0.34, 0.35), 256), 0.0, 0.72, 0.38)
-    m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.34, 0.33, 0.31), 256, 8, 0.85, 61), 0.0, 0.85, 0.78)
+    # 3. Smooth architectural concrete, painted light-grey columns, and light-grey concrete slab-track bed
+    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.58, 0.58, 0.57), 256), 0.0, 0.54, 0.14)
+    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.36, 0.37, 0.38), 0.36, 0.08)
+    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.48, 0.48, 0.47), 256), 0.0, 0.72, 0.16)
+    m["sleeper_concrete"] = make_flat_material("HbfSleeperConcrete", (0.44, 0.44, 0.43), 0.74, 0.0)
+    m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.42, 0.41, 0.39), 256, 8, 0.85, 61), 0.0, 0.85, 0.52)
 
     # 4. Painted architectural grey steel (DB-Eisenglimmer with clear light and shade, NEVER black lines!)
-    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.45, 0.47, 0.49), 256, 0.36, False), 0.28, 0.36, 0.22)
-    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.30, 0.32, 0.34), 256, 0.38, False), 0.22, 0.38, 0.22)
+    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.48, 0.50, 0.52), 256, 0.36, False), 0.28, 0.36, 0.22)
+    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.34, 0.36, 0.38), 256, 0.38, False), 0.22, 0.38, 0.22)
     m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.48, 0.49, 0.51), 0.32, 0.32)
-    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.22, 0.21, 0.20), 0.24, 0.86)
+    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.28, 0.27, 0.26), 0.24, 0.82)
+    m["step_tread"] = make_flat_material("HbfStepTread", (0.32, 0.34, 0.36), 0.36, 0.48)
     m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.62, 0.63, 0.65), 256, 0.30, True), 0.32, 0.30, 0.26)
     m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.58, 0.59, 0.61), 256, 0.26, True), 0.30, 0.26, 0.26)
-    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.26, 0.26, 0.28), 0.44, 0.14)
-    m["ceiling_coffer"] = make_flat_material("HbfCeilingCoffer", (0.09, 0.09, 0.10), 0.64, 0.06)
-    m["warm_well_wall"] = build_pbr_from_maps("HbfWarmWellWall", *make_concrete_maps(gen_dir, "WellW", (0.42, 0.39, 0.36), 256), 0.0, 0.52, 0.22)
+    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.34, 0.34, 0.36), 0.44, 0.10)
+    m["ceiling_coffer"] = make_flat_material("HbfCeilingCoffer", (0.16, 0.16, 0.18), 0.60, 0.05)
+    m["warm_well_wall"] = build_pbr_from_maps("HbfWarmWellWall", *make_concrete_maps(gen_dir, "WellW", (0.54, 0.50, 0.46), 256), 0.0, 0.54, 0.10)
     m["daylight_glass"] = make_flat_material("HbfDaylightGlass", (0.95, 0.96, 0.99), 0.12, 0.0, emission=1.55)
     m["daylight_frame"] = make_flat_material("HbfDaylightFrame", (0.64, 0.66, 0.68), 0.34, 0.18, emission=0.22)
     m["plant_green"] = make_flat_material("HbfPlantGreen", (0.16, 0.34, 0.15), 0.62, 0.0)
@@ -309,7 +311,7 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["glass_portal_in"] = make_flat_material("HbfGlassPortalIn", (0.48, 0.88, 0.96), 0.03, 0.0, alpha=0.22)
     m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.03, 0.12, 0.15), 0.025, 0.0, alpha=0.58)
     m["glass_vault"] = make_flat_material("HbfGlassVault", (0.46, 0.62, 0.64), 0.04, 0.0, alpha=0.24)
-    m["glass_clear"] = make_flat_material("HbfGlassClear", (0.78, 0.84, 0.82), 0.03, 0.0, alpha=0.16)
+    m["glass_clear"] = make_flat_material("HbfGlassClear", (0.82, 0.86, 0.86), 0.03, 0.0, alpha=0.11)
     # Single-layer thin white exterior letters (South FrontSide) + dark mirrored inner copy (North FrontSide only!)
     m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.20, 0.02, emission=0.95)
     m["portal_letters_in"] = make_flat_material("HbfPortalLettersIn", (0.14, 0.22, 0.26), 0.42, 0.15, emission=0.0)
@@ -321,8 +323,8 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["rubber_black"] = make_flat_material("HbfRubberBlack", (0.06, 0.07, 0.08), 0.54, 0.0)
     m["tunnel_dark"] = make_flat_material("HbfTunnelDark", (0.015, 0.018, 0.022), 0.94, 0.0)
     m["led_white"] = make_flat_material("HbfLedWhite", (0.97, 0.98, 1.0), 0.16, 0.0, emission=4.2)
-    m["warm_shop"] = make_flat_material("HbfWarmShop", (1.0, 0.86, 0.64), 0.30, 0.0, emission=1.6)
-    m["warm_shelf"] = make_flat_material("HbfWarmShelf", (0.82, 0.66, 0.46), 0.42, 0.0, emission=0.45)
+    m["warm_shop"] = make_flat_material("HbfWarmShop", (1.0, 0.84, 0.58), 0.28, 0.0, emission=2.4)
+    m["warm_shelf"] = make_flat_material("HbfWarmShelf", (0.86, 0.68, 0.46), 0.40, 0.0, emission=0.65)
     m["wood_bench"] = make_flat_material("HbfWoodBench", (0.46, 0.32, 0.20), 0.46, 0.0)
     m["signal_red"] = make_flat_material("HbfSignalRed", (0.98, 0.12, 0.10), 0.2, 0.0, emission=4.5)
     m["luggage_dark"] = make_flat_material("HbfLuggageDark", (0.10, 0.13, 0.18), 0.38, 0.15)

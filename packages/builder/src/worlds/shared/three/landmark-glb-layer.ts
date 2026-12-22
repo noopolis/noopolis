@@ -214,10 +214,12 @@ async function parseLandmarkGlb(
           // Keep exact Cycles PBR albedo so diffuse matches Cycles; warm lower platform stone slightly.
           if (isHallFloor) { mat.roughness = 0.20; mat.metalness = 0.0; }
           if (isTief && low.includes("granitecream")) { mat.color.setRGB(0.50, 0.47, 0.43); }
-          if (obj.name.includes("plaza_car") && (mat.color.r + mat.color.g + mat.color.b) > 0.9) {
-            mat.color.setRGB(0.84, 0.76, 0.54);
+          if (low.includes("trainpart") && low.includes("glass")) {
+            mat.color.setRGB(0.014, 0.022, 0.034); mat.roughness = 0.14; mat.metalness = 0.04;
           }
           if (low.includes("banner")) mat.emissiveIntensity = 0.28;
+          else if (low.includes("warmshop")) mat.emissiveIntensity = 2.6;
+          else if (low.includes("warmshelf")) mat.emissiveIntensity = 0.92;
           else if (low.includes("shop_")) mat.emissiveIntensity = 0.48;
           else if (low.includes("info")) mat.emissiveIntensity = 0.76;
           else if (low.includes("sign") || low.includes("dbblue")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
@@ -242,7 +244,7 @@ async function parseLandmarkGlb(
           mat.envMapIntensity = baseIntensity;
           envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
         }
-        if (mat.transparent && !low.includes("glassportal")) {
+        if (mat.transparent && !low.includes("glassportal") && !low.includes("portalletters")) {
           mat.depthWrite = false;
           mat.side = DoubleSide;
         }

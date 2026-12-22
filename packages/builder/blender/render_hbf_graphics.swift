@@ -148,7 +148,7 @@ func renderDepartureBoard() {
   savePNG(rep, "HbfDepartureBoard")
 }
 
-// 3. Luminous backlit cobalt-blue DB platform & overhead directional signs (matches video RGB ~39,28,150!)
+// 3. Luminous backlit cobalt-blue DB platform & overhead directional signs
 func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, sbahn: Bool = false, ubahn: Bool = false) {
   let w = 512, h = 128
   let (cg, rep) = makeCtx(w, h)
@@ -214,10 +214,10 @@ func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSCo
   fill(cg, 0, 0, 512, 20, accent)
   if cross {
     fill(cg, 24, 34, 464, 52, color(0.96, 0.97, 0.98))
-    drawStr("A", x: 24, y: 112, size: 108, col: color(0.84, 0.10, 0.14))
-    drawStr(label, x: 106, y: 126, size: 78, col: fg, kern: 2.0)
-    fill(cg, 408, 152, 76, 26, color(0.08, 0.72, 0.26))
-    fill(cg, 433, 127, 26, 76, color(0.08, 0.72, 0.26))
+    drawStr("A", x: 22, y: 118, size: 96, col: color(0.84, 0.10, 0.14))
+    drawStr(label, x: 94, y: 132, size: 64, col: fg, kern: 1.5)
+    fill(cg, 424, 154, 62, 20, color(0.08, 0.72, 0.26))
+    fill(cg, 445, 133, 20, 62, color(0.08, 0.72, 0.26))
   } else {
     drawStr(label, x: 16, y: 116, size: 88, col: fg, align: .center, width: 480, kern: 3.0)
   }
@@ -227,7 +227,7 @@ func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSCo
   savePNG(rep, "Img_" + name)
 }
 
-// 7. Bright airy vertical hanging atrium banners (light sky-blue & bright orange matching video brightness, invented text!)
+// 7. Vertical hanging atrium banners with original artwork and invented text
 func renderBanner(_ name: String, _ topBg: NSColor, _ midBg: NSColor, _ botBg: NSColor, _ shape1: NSColor, _ shape2: NSColor, _ line1: String, _ line2: String, _ foot: String) {
   let w = hiRes ? 384 : 192, h = hiRes ? 768 : 384
   let sc: CGFloat = hiRes ? 1.0 : 0.5

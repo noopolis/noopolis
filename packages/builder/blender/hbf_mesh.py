@@ -8,13 +8,13 @@ EW_LEN = 321.0
 STADTBAHN_Z = 10.0
 PLAT_Z = 10.76
 PLAT_SBAHN_Z = 10.96
-VAULT_EAVE_Z = 12.6
-VAULT_CROWN_Z = 26.8
+VAULT_EAVE_Z = 15.2
+VAULT_CROWN_Z = 27.6
 
 
 def curve_t(s: float) -> float: return -7.15 + 0.225 * s + 0.00081 * s * s
 def curve_dt(s: float) -> float: return 0.225 + 0.00162 * s
-def vault_half_w(s: float) -> float: return 35.0 - 5.2 * (s / (EW_LEN * 0.5)) ** 2
+def vault_half_w(s: float) -> float: return 36.8 - 1.6 * (s / (EW_LEN * 0.5)) ** 2
 def to_blender(s: float, t: float, z: float) -> Vector: return Vector((s, -t, z))
 
 

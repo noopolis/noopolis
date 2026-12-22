@@ -32,14 +32,14 @@ def _new_collection(name: str) -> bpy.types.Collection:
 
 
 def _build_cycles_ref_context(col: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
-    """Surrounding Berlin Mitte blocks, leafy Washingtonplatz trees, and commuters ONLY for Cycles ground-truth proofs."""
+    """Surrounding Berlin Mitte blocks, leafy Washingtonplatz trees, and commuters for optional Cycles preview renders."""
     b = MeshBucket(col, mats)
-    # Four exterior ground aprons around the station footprint (leaving |s|<22, |t|<22 OPEN so escalator wells plunge dark!)
+    # Four exterior ground aprons around the station footprint
     b.box("plaza_granite", to_blender(0.0, 220.0, -0.2), (900.0, 390.0, 0.3))
     b.box("plaza_granite", to_blender(0.0, -220.0, -0.2), (900.0, 390.0, 0.3))
     b.box("plaza_granite", to_blender(-240.0, 0.0, -0.2), (430.0, 50.0, 0.3))
     b.box("plaza_granite", to_blender(240.0, 0.0, -0.2), (430.0, 50.0, 0.3))
-    # Surrounding Berlin Mitte office & Altbau perimeter blocks with dark window bands (visible through View 5 glass & mirrored in View 3!)
+    # Surrounding Berlin Mitte office & perimeter blocks with dark window bands
     city_blocks = [
         (165, -70, 26, 48, 34), (215, -30, 32, 42, 36), (175, 40, 24, 54, 30), (230, 95, 28, 46, 38),
         (-160, -75, 24, 52, 34), (-210, 15, 28, 44, 36), (-170, 95, 22, 48, 30),
@@ -50,7 +50,7 @@ def _build_cycles_ref_context(col: bpy.types.Collection, mats: dict[str, bpy.typ
         b.box("concrete_smooth", Vector((bx, by, bh * 0.5)), (bw, bd, bh))
         for wz in range(4, int(bh) - 2, 4):
             b.box("glass_curtain", Vector((bx, by, float(wz))), (bw + 0.3, bd + 0.3, 1.8))
-    # Leafy Washingtonplatz street trees far across the square (t = 158..178: behind View 3 camera, visible out View 5 glass!)
+    # Leafy Washingtonplatz street trees across the square
     for ts, tt in [(-28.0, 162.0), (-12.0, 168.0), (14.0, 166.0), (30.0, 160.0), (-44.0, 174.0), (46.0, 172.0)]:
         b.cylinder("wood_bench", to_blender(ts, tt, 2.2), 0.24, 0.16, 4.4, 8)
         for dx, dy, dz, r in ((0.0, 0.0, 5.8, 2.6), (-1.4, 0.6, 5.2, 1.9), (1.3, -0.5, 5.4, 1.8), (0.2, 0.8, 6.8, 1.7)):
@@ -215,7 +215,7 @@ def _render_solved_view(cam_obj: bpy.types.Object, eye_stz: list[float], yaw_deg
             dst = os.path.join(rdir, f"{stem}-{suffix}.png")
             if os.path.isfile(src):
                 os.replace(src, dst)
-    print("Rendered Cycles ground-truth:", out_path)
+    print("Rendered Cycles preview:", out_path)
 
 
 def _render_cycles_proofs(

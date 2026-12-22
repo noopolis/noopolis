@@ -31,6 +31,7 @@ def panoramic_lift(b: MeshBucket, s: float, t: float, z0: float, z1: float, phon
 
 
 def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.45, phone: bool = False) -> None:
+    """Commercial station escalator with solid overlapping stepped treads, stainless side skirts, glass balustrades & black handrails."""
     d = p_top - p_bot
     horiz = math.hypot(d.x, d.y)
     length = d.length
@@ -39,25 +40,39 @@ def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.
     yaw = math.atan2(d.y, d.x)
     pitch = -math.atan2(d.z, horiz)
     mid = (p_bot + p_top) * 0.5
-    b.box("aluminum_fascia", mid - Vector((0, 0, 0.44)), (length, width, 0.76), yaw=yaw, pitch=pitch, bevel=0.03)
-    b.box("steel_dark", mid - Vector((0, 0, 0.05)), (length, width - 0.22, 0.08), yaw=yaw, pitch=pitch)
-    n_steps = 12 if phone else 26
+    u_dir = Vector((d.x / horiz, d.y / horiz, 0.0))
+    nx, ny = -d.y / horiz, d.x / horiz
+
+    # Solid sloped stainless-clad structural truss body under steps
+    b.box("concrete_column", mid - Vector((0, 0, 0.52)), (length + 0.4, width + 0.06, 0.72), yaw=yaw, pitch=pitch, bevel=0.03)
+    # Continuous solid overlapping metallic step risers (zero gaps, never a striped ladder!)
+    n_steps = max(10, min(28, int(round(horiz / (0.68 if phone else 0.40)))))
+    step_run = horiz / n_steps
+    step_rise = abs(d.z) / n_steps
+    step_w = width - 0.30
     for si in range(n_steps):
         frac = (si + 0.5) / n_steps
         sp = p_bot.lerp(p_top, frac)
-        b.box("stainless", sp + Vector((0, 0, 0.02)), (0.34, width - 0.26, 0.06), yaw=yaw)
-    b.box("stainless", p_bot + Vector((0, 0, 0.03)), (0.9, width, 0.06), yaw=yaw)
-    b.box("stainless", p_top + Vector((0, 0, 0.03)), (0.9, width, 0.06), yaw=yaw)
-    nx, ny = -d.y / horiz, d.x / horiz
-    for side in (-1.0, 1.0):
-        off = Vector((nx * side * (width * 0.46), ny * side * (width * 0.46), 0.0))
-        b.quad("glass_clear", [
-            p_bot + off + Vector((0, 0, 0.06)), p_top + off + Vector((0, 0, 0.06)),
-            p_top + off + Vector((0, 0, 0.92)), p_bot + off + Vector((0, 0, 0.92)),
-        ])
-        b.box("rubber_black", mid + off + Vector((0, 0, 0.95)), (length + 0.1, 0.09, 0.07), yaw=yaw, pitch=pitch, bevel=0.02)
+        b.box("step_tread", sp - Vector((0, 0, step_rise * 0.52)), (step_run * 1.18, step_w, step_rise * 1.18), yaw=yaw)
         if not phone:
-            b.box("stainless", mid + off + Vector((0, 0, 0.04)), (length, 0.10, 0.10), yaw=yaw, pitch=pitch)
+            b.box("stainless", sp + u_dir * (-step_run * 0.46) + Vector((0, 0, 0.01)), (0.04, step_w, 0.02), yaw=yaw)
+    # Flush grooved stainless steel comb plates at both horizontal landings
+    b.box("stainless", p_bot - u_dir * 0.22 + Vector((0, 0, 0.02)), (0.56, width, 0.05), yaw=yaw)
+    b.box("stainless", p_top + u_dir * 0.18 + Vector((0, 0, 0.02)), (0.48, width, 0.05), yaw=yaw)
+
+    # Solid brushed-stainless inner/outer side skirts, clear glass balustrades, and continuous black rubber handrails
+    for side in (-1.0, 1.0):
+        off_s = Vector((nx * side * (width * 0.46), ny * side * (width * 0.46), 0.0))
+        b.box("concrete_column", mid + off_s + Vector((0, 0, 0.14)), (length + 0.24, 0.12, 0.36), yaw=yaw, pitch=pitch)
+        b.box("concrete_column", p_bot - u_dir * 0.22 + off_s + Vector((0, 0, 0.18)), (0.52, 0.12, 0.36), yaw=yaw)
+        b.box("concrete_column", p_top + u_dir * 0.18 + off_s + Vector((0, 0, 0.18)), (0.44, 0.12, 0.36), yaw=yaw)
+        b.quad("glass_clear", [
+            p_bot + off_s + Vector((0, 0, 0.32)), p_top + off_s + Vector((0, 0, 0.32)),
+            p_top + off_s + Vector((0, 0, 0.94)), p_bot + off_s + Vector((0, 0, 0.94)),
+        ])
+        b.box("rubber_black", mid + off_s + Vector((0, 0, 0.97)), (length + 0.16, 0.10, 0.08), yaw=yaw, pitch=pitch, bevel=0.02)
+        b.box("rubber_black", p_bot - u_dir * 0.22 + off_s + Vector((0, 0, 0.96)), (0.50, 0.10, 0.08), yaw=yaw, bevel=0.02)
+        b.box("rubber_black", p_top + u_dir * 0.18 + off_s + Vector((0, 0, 0.96)), (0.44, 0.10, 0.08), yaw=yaw, bevel=0.02)
 
 
 def gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool = False, wood_rail: bool = False) -> None:
@@ -82,21 +97,37 @@ def gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool =
 
 
 def shopfront_bay(b: MeshBucket, s: float, t: float, z0: float, face_sign: float, width: float, fascia_mat: str, phone: bool, along_s: bool = False) -> None:
-    """Distinct shop bay with dark piers, lit display window with goods below, and curved backlit fascia above."""
-    depth = 4.4
+    """Deep warm-lit shop bay with recessed interior, shelves, goods behind clear glass, and curved backlit fascia."""
+    depth = 5.4
     if along_s:
         b.box("ceiling_dark", to_blender(s, t - face_sign * depth * 0.5, z0 + 3.85), (width + 0.4, depth, 0.16))
         for ds_pier in (-width * 0.5 - 0.18, width * 0.5 + 0.18):
-            b.box("steel_dark", to_blender(s + ds_pier, t - face_sign * 0.6, z0 + 1.92), (0.36, 1.4, 3.84))
-        b.box("warm_shop", to_blender(s, t - face_sign * (depth - 0.25), z0 + 1.15), (width - 0.35, 0.18, 2.15))
-        b.box("wood_bench", to_blender(s, t - face_sign * 1.15, z0 + 0.46), (width * 0.76, 0.72, 0.88), bevel=0.02)
+            b.box("steel_dark", to_blender(s + ds_pier, t - face_sign * 0.7, z0 + 1.92), (0.36, 1.5, 3.84))
+            b.box("concrete_smooth", to_blender(s + ds_pier * 0.96, t - face_sign * (depth * 0.55), z0 + 1.15), (0.16, depth * 0.85, 2.2))
+        # Deep warm-lit interior back wall, glowing ceiling wash, warm pendant lamps, counter & stocked goods behind glass!
+        b.box("warm_shop", to_blender(s, t - face_sign * (depth - 0.25), z0 + 1.18), (width - 0.30, 0.20, 2.25))
+        b.box("warm_amber_led", to_blender(s, t - face_sign * 2.2, z0 + 2.12), (width - 0.60, 0.75, 0.08))
+        b.box("wood_bench", to_blender(s, t - face_sign * 1.15, z0 + 0.48), (width * 0.76, 0.78, 0.92), bevel=0.02)
         if not phone:
-            for sz_sh in (0.95, 1.48):
-                b.box("warm_shelf", to_blender(s, t - face_sign * 2.55, z0 + sz_sh), (width * 0.82, 0.42, 0.08))
-                for gx in (-1.4, -0.45, 0.5, 1.45):
-                    b.box("luggage_dark" if int(abs(gx * 10)) % 2 == 0 else "red_accent",
-                          to_blender(s + gx, t - face_sign * 2.45, z0 + sz_sh + 0.18), (0.48, 0.28, 0.26))
-        b.box("led_white", to_blender(s, t - face_sign * 0.85, z0 + 2.10), (width - 0.55, 0.45, 0.07))
+            # Hanging warm pendant globes inside the front display window
+            for px in (-width * 0.26, 0.0, width * 0.26):
+                b.tube("steel_dark", to_blender(s + px, t - face_sign * 0.95, z0 + 2.14), to_blender(s + px, t - face_sign * 0.95, z0 + 1.66), 0.014, 4)
+                b.cylinder("warm_amber_led", to_blender(s + px, t - face_sign * 0.95, z0 + 1.58), 0.11, 0.09, 0.16, 8)
+            # Three stocked display tiers with varied colorful merchandise behind clear glass
+            goods_palette = (
+                ("plant_green", "ice_white", "red_accent") if "apotheke" in fascia_mat else
+                ("wood_bench", "warm_shelf", "taxi_sign") if ("bakery" in fascia_mat or "cafe" in fascia_mat) else
+                ("red_accent", "db_blue", "taxi_sign")
+            )
+            for row_i, (sz_sh, d_sh) in enumerate(((0.76, 2.85), (1.24, 3.05), (1.72, 3.25))):
+                b.box("warm_shelf", to_blender(s, t - face_sign * d_sh, z0 + sz_sh), (width * 0.84, 0.46, 0.08))
+                for gi, gx in enumerate((-1.6, -0.95, -0.30, 0.35, 1.00, 1.60)):
+                    gmat = goods_palette[(gi + row_i) % 3]
+                    gh = 0.22 + 0.07 * ((gi + row_i) % 2)
+                    b.box(gmat, to_blender(s + gx, t - face_sign * (d_sh - 0.10), z0 + sz_sh + 0.04 + gh * 0.5), (0.38, 0.26, gh))
+            # Front counter goods (pastries / bottles / books right behind window!)
+            for gi, gx in enumerate((-1.2, -0.4, 0.4, 1.2)):
+                b.box(goods_palette[gi % 3], to_blender(s + gx, t - face_sign * 1.05, z0 + 1.05), (0.44, 0.34, 0.20))
         b.quad("glass_clear", [
             to_blender(s - width * 0.48, t + face_sign * 0.06, z0 + 0.04),
             to_blender(s + width * 0.48, t + face_sign * 0.06, z0 + 0.04),
@@ -124,12 +155,14 @@ def shopfront_bay(b: MeshBucket, s: float, t: float, z0: float, face_sign: float
     b.box("ceiling_dark", to_blender(s - face_sign * depth * 0.5, t, z0 + 3.24), (depth, width, 0.14))
     for dt_wall in (-width * 0.5 + 0.12, width * 0.5 - 0.12):
         b.box("concrete_smooth", to_blender(s - face_sign * depth * 0.5, t + dt_wall, z0 + 1.62), (depth, 0.20, 3.16))
-    b.box("warm_shop", to_blender(s - face_sign * (depth - 0.18), t, z0 + 1.66), (0.18, width - 0.45, 2.98))
-    b.box("wood_bench", to_blender(s - face_sign * 1.45, t, z0 + 0.50), (0.88, width * 0.72, 0.98), bevel=0.02)
+    b.box("warm_shop", to_blender(s - face_sign * (depth - 0.20), t, z0 + 1.66), (0.20, width - 0.45, 2.98))
+    b.box("wood_bench", to_blender(s - face_sign * 1.45, t, z0 + 0.50), (0.92, width * 0.72, 0.98), bevel=0.02)
     if not phone:
         for sz in (1.15, 1.85, 2.45):
-            b.box("warm_shelf", to_blender(s - face_sign * 3.4, t, z0 + sz), (0.58, width * 0.80, 0.09))
-    b.box("led_white", to_blender(s - face_sign * 1.1, t, z0 + 3.14), (0.95, width - 0.8, 0.07))
+            b.box("warm_shelf", to_blender(s - face_sign * 3.6, t, z0 + sz), (0.58, width * 0.80, 0.09))
+            for gt in (-3.2, -1.6, 0.0, 1.6, 3.2):
+                b.box("red_accent" if int(abs(gt)) % 2 == 0 else "taxi_sign", to_blender(s - face_sign * 3.45, t + gt, z0 + sz + 0.18), (0.34, 0.55, 0.26))
+    b.box("warm_amber_led", to_blender(s - face_sign * 1.3, t, z0 + 3.12), (0.95, width - 0.8, 0.08))
     b.box("aluminum_fascia", to_blender(s, t, z0 + 3.55), (0.34, width, 0.88), bevel=0.02)
     b.quad("glass_clear", [
         to_blender(s, t - width * 0.48, z0 + 0.02), to_blender(s, t + width * 0.48, z0 + 0.02),
@@ -177,34 +210,22 @@ def info_pillar(b: MeshBucket, s: float, t: float, z0: float, mat_key: str) -> N
         b.quad(mat_key, q, (0.0, 0.0, 1.0, 1.0))
 
 
-def big_departure_board(b: MeshBucket, s: float, t: float, z: float) -> None:
-    w, h = 7.8, 3.5
-    b.box("steel_dark", to_blender(s, t, z), (w + 0.36, 0.36, h + 0.36), bevel=0.04)
-    for ds in (-3.2, 3.2):
-        b.tube("steel_structural", to_blender(s + ds, t, z + h * 0.5), to_blender(s + ds, t, z + h * 0.5 + 3.6), 0.055, 6)
-    for sgn in (1.0, -1.0):
-        ty = t + sgn * 0.20
-        sa, sb, za, zb = s - w * 0.5, s + w * 0.5, z - h * 0.5, z + h * 0.5
-        q = ([to_blender(sa, ty, za), to_blender(sb, ty, za), to_blender(sb, ty, zb), to_blender(sa, ty, zb)] if sgn > 0 else
-             [to_blender(sb, ty, za), to_blender(sa, ty, za), to_blender(sa, ty, zb), to_blender(sb, ty, zb)])
-        b.quad("departure_board", q, (0.0, 0.0, 1.0, 1.0))
-    cs, ct, cz = s + w * 0.5 + 1.45, t, z + 0.6
-    b.tube("steel_structural", to_blender(cs, ct, cz + 0.58), to_blender(cs, ct, cz + 3.2), 0.045, 6)
-    b.box("steel_dark", to_blender(cs, ct, cz), (1.16, 0.24, 1.16), bevel=0.06)
-    for sgn in (1.0, -1.0):
-        ty, r = ct + sgn * 0.13, 0.54
-        q = ([to_blender(cs - r, ty, cz - r), to_blender(cs + r, ty, cz - r),
-              to_blender(cs + r, ty, cz + r), to_blender(cs - r, ty, cz + r)] if sgn > 0 else
-             [to_blender(cs + r, ty, cz - r), to_blender(cs - r, ty, cz - r),
-              to_blender(cs - r, ty, cz + r), to_blender(cs + r, ty, cz + r)])
-        b.quad("clock_face", q, (0.0, 0.0, 1.0, 1.0))
+def big_departure_board(b: MeshBucket, s: float, t: float, z: float, ceiling_z: float = 99.0) -> None:
+    """Overhead steel suspension rods for the live master hall departure board and live analog clock."""
+    w, h = 7.6, 3.3
+    if z + h * 0.5 < ceiling_z:
+        for ds in (-3.2, 3.2):
+            b.tube("steel_structural", to_blender(s + ds, t, z + h * 0.5), to_blender(s + ds, t, min(z + h * 0.5 + 3.2, ceiling_z)), 0.055, 6)
+    cs, cz = s + w * 0.5 + 1.45, z + 0.55
+    b.tube("steel_structural", to_blender(cs, t, cz + 0.52), to_blender(cs, t, min(cz + 3.0, ceiling_z)), 0.045, 6)
 
 
 def hanging_dir_sign(b: MeshBucket, s: float, t: float, z: float, mat_key: str = "sign_dir", width: float = 4.6, height: float = 0.96, hang: bool = True) -> None:
     b.box("db_blue", to_blender(s, t, z), (width, 0.22, height), bevel=0.02)
     if hang:
+        top_z = 8.92 if z < 6.0 else z + height * 0.5 + 2.4
         for ds in (-width * 0.35, width * 0.35):
-            b.tube("steel_structural", to_blender(s + ds, t, z + height * 0.5), to_blender(s + ds, t, z + height * 0.5 + 2.4), 0.032, 4)
+            b.tube("steel_structural", to_blender(s + ds, t, z + height * 0.5), to_blender(s + ds, t, top_z), 0.032, 4)
     hw, hh = width * 0.48, height * 0.46
     for sgn in (1.0, -1.0):
         ty = t + sgn * 0.12

@@ -56,12 +56,11 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
                                _ns_vault_pt(t_to, q1, 0.14), _ns_vault_pt(t_from, q1, 0.14)])
 
     # Teal sky-mirroring cable-stayed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m):
-    # Separate outward FrontSide mirror glass (View 3) + inward FrontSide bright cyan clear glass (View 5)!
+    # Separate outward FrontSide mirror glass + inward FrontSide clear cyan glass.
     for end_sgn in (-1.0, 1.0):
         t_wall = end_sgn * (NS_LEN * 0.5)
         t_out = t_wall + end_sgn * 0.04
         t_in = t_wall - end_sgn * 0.04
-        # Outward-facing quad (normal points +end_sgn*t = -end_sgn*Y in Blender)
         q_out = ([to_blender(-NS_HALF_W, t_out, 3.0), to_blender(NS_HALF_W, t_out, 3.0),
                   to_blender(NS_HALF_W, t_out, NS_EAVE_Z), to_blender(-NS_HALF_W, t_out, NS_EAVE_Z)] if end_sgn > 0 else
                  [to_blender(NS_HALF_W, t_out, 3.0), to_blender(-NS_HALF_W, t_out, 3.0),
@@ -76,44 +75,43 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
         for z_tr in (3.0, 5.2, 7.4, 9.6, 11.8, 14.0, 16.2, 18.4, NS_EAVE_Z):
             b.tube("steel_dark", to_blender(-NS_HALF_W, t_wall, z_tr), to_blender(NS_HALF_W, t_wall, z_tr), 0.052, 4)
         b.box("steel_dark", to_blender(0.0, t_wall, 3.08), (NS_HALF_W * 2.0, 0.42, 0.28))
+
+        # Open walk-through glass vestibule portals (side curved glass leaves only; clear walk-through center!)
         for s_door in (-12.5, -7.5, -2.5, 2.5, 7.5, 12.5):
-            b.cylinder("glass_portal", to_blender(s_door, t_wall, 1.5), 1.30, 1.30, 2.86, 12)
             b.cylinder("steel_dark", to_blender(s_door, t_wall, 2.94), 1.38, 1.38, 0.16, 12)
-            for ang in (0.0, 1.57, 3.14, 4.71):
-                b.tube("steel_dark", to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 0.05),
-                       to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 2.94), 0.032, 4)
+            for arc_start in (-0.52, math.pi - 0.52):
+                for seg_i in range(4):
+                    a0 = arc_start + 1.04 * seg_i / 4.0
+                    a1 = arc_start + 1.04 * (seg_i + 1) / 4.0
+                    r = 1.28
+                    p0 = to_blender(s_door + r * math.cos(a0), t_wall + r * math.sin(a0), 0.28)
+                    p1 = to_blender(s_door + r * math.cos(a1), t_wall + r * math.sin(a1), 0.28)
+                    b.quad("glass_clear", [p0, p1, p1 + Vector((0, 0, 2.62)), p0 + Vector((0, 0, 2.62))])
+            for ang in (-0.52, 0.52, math.pi - 0.52, math.pi + 0.52):
+                b.tube("steel_dark", to_blender(s_door + 1.30 * math.cos(ang), t_wall + 1.30 * math.sin(ang), 0.28),
+                       to_blender(s_door + 1.30 * math.cos(ang), t_wall + 1.30 * math.sin(ang), 2.94), 0.032, 4)
 
-        # Portal glass clock mounted centered below the 3D white letters + freestanding plaza clock
-        cy_wall = t_wall + end_sgn * 0.48
-        b.box("steel_dark", to_blender(0.0, cy_wall, 5.45), (1.36, 0.26, 1.36), bevel=0.08)
-        for sgn in (-1.0, 1.0):
-            cy, r = cy_wall + sgn * 0.14, 0.62
-            cq = ([to_blender(-r, cy, 5.45 - r), to_blender(r, cy, 5.45 - r),
-                   to_blender(r, cy, 5.45 + r), to_blender(-r, cy, 5.45 + r)] if sgn > 0 else
-                  [to_blender(r, cy, 5.45 - r), to_blender(-r, cy, 5.45 - r),
-                   to_blender(-r, cy, 5.45 + r), to_blender(r, cy, 5.45 + r)])
-            b.quad("clock_face", cq, (0.0, 0.0, 1.0, 1.0))
-
-        # Freestanding round white station clock on dark steel post in front of each entrance
+        # Steel post for freestanding live plaza clock (live analog clock faces mount in Three.js!)
         t_clk = t_wall + end_sgn * 9.5
         b.cylinder("steel_dark", to_blender(0.0, t_clk, 2.1), 0.09, 0.09, 4.2, 10)
-        b.box("steel_dark", to_blender(0.0, t_clk, 4.65), (1.12, 0.24, 1.12), bevel=0.06)
-        for sgn in (-1.0, 1.0):
-            cy, r = t_clk + sgn * 0.13, 0.52
-            cq = ([to_blender(-r, cy, 4.65 - r), to_blender(r, cy, 4.65 - r),
-                   to_blender(r, cy, 4.65 + r), to_blender(-r, cy, 4.65 + r)] if sgn > 0 else
-                  [to_blender(r, cy, 4.65 - r), to_blender(-r, cy, 4.65 - r),
-                   to_blender(-r, cy, 4.65 + r), to_blender(r, cy, 4.65 + r)])
-            b.quad("clock_face", cq, (0.0, 0.0, 1.0, 1.0))
 
-        # Pale Berlin granite plaza apron + dark granite seating blocks + stainless bollards
-        t_plaza = end_sgn * (NS_LEN * 0.5 + CANOPY_OUT + 12.0)
-        b.box("plaza_granite", to_blender(0.0, t_plaza, 0.06), (NS_HALF_W * 2.8, 36.0, 0.12))
+        # Seamless flush Berlin granite plaza apron meeting interior EG concourse (z=0.28) with zero step or gap!
+        t_inner = end_sgn * (NS_LEN * 0.5 - 0.8)
+        t_flat_end = end_sgn * (NS_LEN * 0.5 + CANOPY_OUT + 18.0)
+        t_ramp_end = end_sgn * (NS_LEN * 0.5 + CANOPY_OUT + 28.0)
+        pw = NS_HALF_W * 1.4
+        ta, tb = (t_inner, t_flat_end) if end_sgn > 0 else (t_flat_end, t_inner)
+        b.quad("plaza_granite", [to_blender(-pw, tb, 0.28), to_blender(pw, tb, 0.28),
+                                 to_blender(pw, ta, 0.28), to_blender(-pw, ta, 0.28)])
+        ra, rb = (t_flat_end, t_ramp_end) if end_sgn > 0 else (t_ramp_end, t_flat_end)
+        za, zb = (0.28, 0.04) if end_sgn > 0 else (0.04, 0.28)
+        b.quad("plaza_granite", [to_blender(-pw, rb, zb), to_blender(pw, rb, zb),
+                                 to_blender(pw, ra, za), to_blender(-pw, ra, za)])
         for bs in (-16.0, -7.0, 7.0, 16.0):
-            b.box("granite_dark", to_blender(bs, t_wall + end_sgn * 13.5, 0.32), (3.8, 0.9, 0.52), bevel=0.03)
+            b.box("granite_dark", to_blender(bs, t_wall + end_sgn * 13.5, 0.54), (3.8, 0.9, 0.52), bevel=0.03)
         if not phone:
             for bx in range(-18, 19, 4):
-                b.cylinder("stainless", to_blender(float(bx), t_wall + end_sgn * 6.5, 0.45), 0.06, 0.06, 0.90, 8)
+                b.cylinder("stainless", to_blender(float(bx), t_wall + end_sgn * 6.5, 0.72), 0.06, 0.06, 0.90, 8)
 
 
 def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
@@ -175,7 +173,7 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
                 b.tube("steel_structural", to_blender(fu, t0, BUEGEL_BRIDGE_Z + 0.6), to_blender(fu, tm, HBF_TOP_Z - 0.8), 0.34, 6)
                 b.tube("steel_structural", to_blender(fu, tm, HBF_TOP_Z - 0.8), to_blender(fu, t1, BUEGEL_BRIDGE_Z + 0.6), 0.34, 6)
 
-    # 46 m slender ribbed station tower on SW Washingtonplatz corner (cool silver aluminum, prominently visible left in View 3!)
+    # 46 m slender ribbed station tower on SW Washingtonplatz corner
     tu = -BUEGEL_OFFSET - BUEGEL_THICK * 0.5 - 3.2
     tv = BUEGEL_SPAN * 0.5 + 1.5
     b.box("aluminum_fascia", to_blender(tu, tv, HBF_TOP_Z * 0.5), (7.6, 8.2, HBF_TOP_Z + 1.5), bevel=0.08)
@@ -185,8 +183,7 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
 
 
 def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool) -> list[bpy.types.Object]:
-    """Single-layer thin white 'Berlin Hauptbahnhof' letters (half-height, left of center, FrontSide exterior)
-    plus a separate mirrored dark backlit copy facing inward ONLY for View 5 (zero double ghosting!)."""
+    """Single-layer white 'Berlin Hauptbahnhof' portal lettering (outward FrontSide copy + dark mirrored inward copy)."""
     font_candidates = [
         "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
@@ -204,8 +201,8 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
         for inner in (False, True):
             curve = bpy.data.curves.new(f"PortalText_{tag}_{'In' if inner else 'Out'}", type="FONT")
             curve.body = "Berlin  Hauptbahnhof"
-            curve.size = 1.42
-            curve.space_character = 1.03
+            curve.size = 2.15
+            curve.space_character = 1.02
             curve.align_x = "CENTER"
             curve.align_y = "CENTER"
             curve.extrude = 0.0
@@ -215,10 +212,10 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
                 curve.font = font_data
             obj = bpy.data.objects.new(f"Exterior_portal_letters_{'in_' if inner else ''}{tag}", curve)
             col.objects.link(obj)
-            # Left of center on the South glass portal matching outside-02_00m10s5.jpg!
-            s_pos = -2.2 if end_sgn > 0 else 2.2
-            t_pos = end_sgn * (NS_LEN * 0.5 + (0.18 if inner else 0.42))
-            obj.location = to_blender(s_pos, t_pos, 9.2)
+            # Crisp white letters slightly left of center on the South glass portal
+            s_pos = -2.4 if end_sgn > 0 else 2.4
+            t_pos = end_sgn * (NS_LEN * 0.5 + (0.18 if inner else 0.44))
+            obj.location = to_blender(s_pos, t_pos, 9.8)
             # Outward copy faces South (-Y in Blender); inward mirrored copy faces North (+Y in Blender, mirrored X!)
             if inner:
                 obj.rotation_euler = (math.pi * 0.5, 0.0, math.pi if end_sgn > 0 else 0.0)
@@ -242,98 +239,11 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
     return created
 
 
-def _import_plaza_taxis(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], cars_dir: str | None, phone: bool) -> list[bpy.types.Object]:
-    """Imports real finished library sedan GLBs at Washingtonplatz drop-off in Berlin taxi ivory (zero box cars!)."""
-    if phone or not cars_dir:
-        return []
-    white_glb = os.path.join(cars_dir, "sedan-white", "sedan-white-far.glb")
-    if not os.path.isfile(white_glb):
-        return []
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=white_glb)
-    imported = [o for o in bpy.data.objects if o not in before]
-    empties = [o.name for o in imported if o.type != "MESH"]
-    meshes = [o for o in imported if o.type == "MESH" and "ContactShadow" not in o.name]
-    for o in [o for o in imported if o.type == "MESH" and "ContactShadow" in o.name]:
-        bpy.data.objects.remove(o, do_unlink=True)
-    if not meshes:
-        return []
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in meshes:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = meshes[0]
-    if len(meshes) > 1:
-        bpy.ops.object.join()
-    tmpl = bpy.context.view_layer.objects.active
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    for ename in empties:
-        eo = bpy.data.objects.get(ename)
-        if eo is not None:
-            bpy.data.objects.remove(eo, do_unlink=True)
-    bb = [Vector(c) for c in tmpl.bound_box]
-    min_z = min(v.z for v in bb)
-    len_x = max(v.x for v in bb) - min(v.x for v in bb)
-    len_y = max(v.y for v in bb) - min(v.y for v in bb)
-    raw_len = max(len_x, len_y, 0.1)
-    scale = 4.65 / raw_len
-    base_yaw = 0.0 if len_x >= len_y else math.pi * 0.5
-
-    # Paint bright body materials to Berlin Taxi Ivory (#e4cf9c) while keeping dark tires/glass/chrome intact!
-    ivory_mats: list[bpy.types.Material] = []
-    for mat in tmpl.data.materials:
-        m_copy = mat.copy() if mat else mats["taxi_ivory"]
-        if m_copy.use_nodes:
-            bsdf = next((n for n in m_copy.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-            if bsdf:
-                bc = bsdf.inputs["Base Color"].default_value
-                if (bc[0] + bc[1] + bc[2]) > 1.05 and not bsdf.inputs["Base Color"].is_linked:
-                    bsdf.inputs["Base Color"].default_value = (0.76, 0.67, 0.44, 1.0)
-                    bsdf.inputs["Roughness"].default_value = 0.22
-        ivory_mats.append(m_copy)
-
-    created: list[bpy.types.Object] = []
-    # Three ivory Berlin taxis + one dark sedan queued along Washingtonplatz drop-off (matches outside-02!)
-    placements = [
-        (-10.8, 99.6, 0.06, True),
-        (-3.8, 99.0, -0.04, True),
-        (5.4, 100.0, 0.10, False),
-        (13.2, 99.2, -0.05, True),
-    ]
-    tb = MeshBucket(col, mats)
-    for idx, (tx_s, tx_t, yaw_off, is_taxi) in enumerate(placements):
-        dup = tmpl.copy()
-        dup.data = tmpl.data.copy()
-        dup.name = f"Exterior_plaza_car_{idx}"
-        dup.parent = None
-        dup.scale = (scale, scale, scale)
-        dup.location = to_blender(tx_s, tx_t, 0.12 - min_z * scale)
-        dup.rotation_euler = Euler((0.0, 0.0, base_yaw + yaw_off), "XYZ")
-        if is_taxi:
-            dup.data.materials.clear()
-            for im in ivory_mats:
-                dup.data.materials.append(im)
-            tb.box("taxi_sign", to_blender(tx_s, tx_t, 1.62), (0.50, 0.18, 0.15), yaw=yaw_off, bevel=0.02)
-        else:
-            dup.data.materials.clear()
-            for mat in tmpl.data.materials:
-                dm = mat.copy() if mat else mats["car_dark"]
-                if dm.use_nodes:
-                    bsdf = next((n for n in dm.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-                    if bsdf and (bsdf.inputs["Base Color"].default_value[0] + bsdf.inputs["Base Color"].default_value[1] + bsdf.inputs["Base Color"].default_value[2]) > 1.05:
-                        bsdf.inputs["Base Color"].default_value = (0.06, 0.07, 0.09, 1.0)
-                dup.data.materials.append(dm)
-        col.objects.link(dup)
-        created.append(dup)
-    bpy.data.objects.remove(tmpl, do_unlink=True)
-    created.extend(tb.finalize("ExteriorTaxiSigns", uv_tile_m=1.0))
-    return created
-
-
 def build_exterior(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False, cars_dir: str | None = None) -> list[bpy.types.Object]:
+    _ = cars_dir
     b = MeshBucket(col, mats)
     _build_ns_vault_and_portals(b, phone)
     _build_buegelbauten_and_tower(b, phone)
     objs = b.finalize("Exterior", uv_tile_m=2.4)
     objs.extend(_build_3d_portal_letters(col, mats, phone))
-    objs.extend(_import_plaza_taxis(col, mats, cars_dir, phone))
     return objs

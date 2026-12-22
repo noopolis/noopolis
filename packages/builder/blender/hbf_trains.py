@@ -23,17 +23,16 @@ def _material_for_part(part_tag: str, cache: dict[str, bpy.types.Material]) -> b
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
     if role in ("glass", "cabglass"):
-        # Dark glossy tinted train windows (opaque black band, never hollow pale sky see-through!)
-        bsdf.inputs["Base Color"].default_value = (0.016, 0.022, 0.026, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.05
-        bsdf.inputs["Metallic"].default_value = 0.12
+        # Dark glossy anthracite-slate train windows (never flat brown or hollow)
+        bsdf.inputs["Base Color"].default_value = (0.010, 0.018, 0.030, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.14
+        bsdf.inputs["Metallic"].default_value = 0.04
     elif role in ("head", "railhead"):
         bsdf.inputs["Base Color"].default_value = (1.0, 0.97, 0.88, 1.0)
         bsdf.inputs["Emission Color"].default_value = (1.0, 0.96, 0.85, 1.0)
         bsdf.inputs["Emission Strength"].default_value = 3.2
     elif role.startswith("#") and len(role) >= 7:
         rgb = _hex_to_linear(role)
-        # Boost S-Bahn BR 481 ochre-yellow and Berlin crimson-red so upper yellow + lower red match Friedrichstrasse & video!
         r_lin, g_lin, b_lin = rgb
         if role.lower() in ("#b59145", "#d1a342", "#d4a442", "#ebaf43", "#efc56f"):
             rgb = (min(1.0, r_lin * 1.45), min(1.0, g_lin * 1.32), b_lin * 0.72)

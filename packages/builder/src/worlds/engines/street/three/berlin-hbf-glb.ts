@@ -1,6 +1,7 @@
 // Selects the authored Berlin Hauptbahnhof PBR GLB (near desktop vs lightweight phone tier)
 // when the camera is close to the station, hides upper/lower groups cleanly per cutaway floor,
 // and emits stencil ground cavities for the two deep interior escalator wells down to the tracks.
+import { renderLook, type RenderLook } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { qualityProfile, type LandmarkGlbDraw } from "../../../shared/three/index.ts";
 import { findHauptbahnhof, hauptbahnhofFrame, type HbfFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
@@ -43,15 +44,16 @@ function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
   return out;
 }
 
-/** Returns the active Berlin Hauptbahnhof GLB draw when camera is within load range, else empty. */
+/** Returns the active Berlin Hauptbahnhof GLB draw when in Detailed look and within load range, else empty. */
 export function berlinHbfGlbDraws(
   map: CityMap | null | undefined,
   camera: Pick<SceneCamera, "center" | "w" | "perspective">,
   cutawayId?: string | null,
   cutawayFloor?: number | null,
   tier: QualityTier = qualityProfile().tier,
+  look: RenderLook = renderLook(),
 ): readonly LandmarkGlbDraw[] {
-  if (!map || map.city !== "berlin") return [];
+  if (look !== "detailed" || !map || map.city !== "berlin") return [];
   const hbf = findHauptbahnhof(map);
   if (!hbf) return [];
   const eye = camera.perspective?.eye ?? camera.center;

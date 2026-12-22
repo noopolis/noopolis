@@ -11,99 +11,134 @@ from hbf_hall_fixtures import (
     panoramic_lift as _panoramic_lift,
     shopfront_bay as _shopfront_bay,
 )
-from hbf_mesh import MeshBucket, add_citylight_vitrine, add_ticket_machine, to_blender
+from hbf_mesh import MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_frame, to_blender
+
+
+def _lift_pt(s_curve: float, off: float) -> tuple[float, float]:
+    tc, _, across, _ = curve_frame(s_curve)
+    return s_curve + across[0] * off, tc + across[1] * off
+
+
+def _add_side_deck_with_lift_holes(b: MeshBucket, s0: float, s1: float, og_z: float, hall_t: float, well_s: float, holes_t: list[float]) -> None:
+    """1. OG side gallery deck split cleanly around panoramic lift openings and cross-gallery junctions."""
+    edge_s = well_s if s0 > 0 else -well_s
+    cross_spans = [(-22.0, -10.0), (23.8, 39.8)]
+    t_cuts = sorted(
+        [-hall_t * 0.96]
+        + [t + d for t in holes_t for d in (-1.85, 1.85)]
+        + [v for span in cross_spans for v in span]
+        + [hall_t * 0.96]
+    )
+    cx, w = 0.5 * (s0 + s1), s1 - s0
+    for i in range(0, len(t_cuts) - 1):
+        ta, tb = t_cuts[i], t_cuts[i + 1]
+        if tb - ta < 0.15:
+            continue
+        tm = 0.5 * (ta + tb)
+        in_hole = any(abs(tm - ht) < 1.82 for ht in holes_t)
+        in_cross = any(ca <= tm <= cb for ca, cb in cross_spans)
+        if in_hole:
+            sa, sb = (16.5, s1) if s0 > 0 else (s0, -16.5)
+            b.box("granite_hall", to_blender(0.5 * (sa + sb), tm, og_z - 0.18), (sb - sa, tb - ta, 0.36))
+            b.box("ceiling_dark", to_blender(0.5 * (sa + sb), tm, og_z - 0.42), (sb - sa - 0.2, tb - ta, 0.12))
+        else:
+            b.box("granite_hall", to_blender(cx, tm, og_z - 0.18), (w, tb - ta, 0.36))
+            b.box("ceiling_dark", to_blender(cx, tm, og_z - 0.42), (w - 0.3, tb - ta, 0.12))
+            b.box("led_white", to_blender(cx, tm, og_z - 0.50), (0.42, max(0.2, tb - ta - 0.2), 0.06))
+            if not in_cross:
+                b.box("aluminum_fascia", to_blender(edge_s, tm, og_z - 0.62), (0.30, tb - ta, 1.24), bevel=0.02)
+                _gallery_balustrade(b, to_blender(edge_s, ta, og_z), to_blender(edge_s, tb, og_z))
 
 
 def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False) -> list[bpy.types.Object]:
     b = MeshBucket(col, mats)
     eg_z, og_z = 0.28, 4.65
-    hall_s, hall_t = 20.0, 79.0
+    hall_s, hall_t = 20.0, 79.6
 
-    # 1. Large-plate polished stone EG concourse floor cut cleanly AROUND the two wide deep escalator wells!
-    # Wells open wide at s in [-16.5..-3.4] and [3.4..16.5], t in [-14.0..2.2] (real 5.5m drop under 1. OG gallery!)
+    # 1. Polished granite EG concourse floor cut cleanly around the two wide escalator wells (+Z upward normals!)
     def floor_slab(sa: float, sb: float, ta: float, tb: float) -> None:
-        b.quad("granite_hall", [to_blender(sa, ta, eg_z), to_blender(sb, ta, eg_z),
-                                to_blender(sb, tb, eg_z), to_blender(sa, tb, eg_z)],
-               (sa / 4.8, -ta / 4.8, sb / 4.8, -tb / 4.8))
+        b.quad("granite_hall", [to_blender(sa, tb, eg_z), to_blender(sb, tb, eg_z),
+                                to_blender(sb, ta, eg_z), to_blender(sa, ta, eg_z)],
+               (sa / 4.8, -tb / 4.8, sb / 4.8, -ta / 4.8))
 
-    floor_slab(-hall_s, hall_s, -hall_t, -14.0)  # North concourse behind wells
-    floor_slab(-hall_s, hall_s, 2.2, hall_t)     # Broad open central-south concourse (Pair 2 foreground!)
-    floor_slab(-hall_s, -16.5, -14.0, 2.2)       # Far-west side strip
-    floor_slab(-3.4, 3.4, -14.0, 2.2)            # Central bridge between the two wells
-    floor_slab(16.5, hall_s, -14.0, 2.2)         # Far-east side strip
+    floor_slab(-hall_s, hall_s, -hall_t, -14.0)
+    floor_slab(-hall_s, hall_s, 2.2, hall_t)
+    floor_slab(-hall_s, -16.5, -14.0, 2.2)
+    floor_slab(-3.4, 3.4, -14.0, 2.2)
+    floor_slab(16.5, hall_s, -14.0, 2.2)
 
-    # TWO WIDE OPEN ESCALATOR WELLS plunging 5.5 m down to dark tracks (silver escalators + glass sides + wooden handrail, NO stone block stair!)
+    # Two open escalator wells down to the lower level with architectural concrete walls and open escalator entries
     low_z = -5.35
     for w_idx, (s0, s1) in enumerate(((-16.5, -3.4), (3.4, 16.5))):
         t0, t1 = -14.0, 2.2
         sm = 0.5 * (s0 + s1)
-        # Dark recessed pit walls below floor level (low_z..eg_z) so the drop to the lower tracks reads deep & dark like the video!
-        b.quad("tunnel_dark", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
-                               to_blender(s1, t0, eg_z), to_blender(s0, t0, eg_z)])
-        b.quad("tunnel_dark", [to_blender(s1, t1, low_z), to_blender(s0, t1, low_z),
-                               to_blender(s0, t1, eg_z), to_blender(s1, t1, eg_z)])
-        b.quad("tunnel_dark", [to_blender(s0, t1, low_z), to_blender(s0, t0, low_z),
-                               to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z)])
-        b.quad("tunnel_dark", [to_blender(s1, t0, low_z), to_blender(s1, t1, low_z),
-                               to_blender(s1, t1, eg_z), to_blender(s1, t0, eg_z)])
-        # Dark lower track trough + steel rails + sleek white ICE roof with red stripe visible deep down the open well!
-        b.quad("tunnel_dark", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
-                               to_blender(s1, t1, low_z), to_blender(s0, t1, low_z)])
-        trk_s = sm + 1.8 if w_idx == 0 else sm - 1.8
+        b.quad("warm_well_wall", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
+                                  to_blender(s1, t0, eg_z), to_blender(s0, t0, eg_z)])
+        b.quad("warm_well_wall", [to_blender(s1, t1, low_z), to_blender(s0, t1, low_z),
+                                  to_blender(s0, t1, eg_z), to_blender(s1, t1, eg_z)])
+        b.quad("warm_well_wall", [to_blender(s0, t1, low_z), to_blender(s0, t0, low_z),
+                                  to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z)])
+        b.quad("warm_well_wall", [to_blender(s1, t0, low_z), to_blender(s1, t1, low_z),
+                                  to_blender(s1, t1, eg_z), to_blender(s1, t0, eg_z)])
+        b.quad("slab_track", [to_blender(s0, t1, low_z), to_blender(s1, t1, low_z),
+                              to_blender(s1, t0, low_z), to_blender(s0, t0, low_z)])
+        trk_s = sm + 2.0 if w_idx == 0 else sm - 2.0
         for dr in (-0.72, 0.72):
-            b.tube("steel_rail", to_blender(trk_s + dr, t0, low_z + 0.06), to_blender(trk_s + dr, t1, low_z + 0.06), 0.045, 4)
-        b.box("ice_white", to_blender(trk_s, -6.4, low_z + 1.75), (2.85, 11.2, 2.4), bevel=0.14)
-        b.box("red_accent", to_blender(trk_s, -6.4, low_z + 1.35), (2.90, 11.22, 0.24))
-        b.box("rubber_black", to_blender(trk_s, -6.4, low_z + 2.15), (2.88, 10.6, 0.62))
+            b.tube("steel_rail", to_blender(trk_s + dr, t0, low_z + 0.06), to_blender(trk_s + dr, t1, low_z + 0.06), 0.05, 4)
+        for ts_sl in range(int(t0) + 1, int(t1), 2):
+            b.box("concrete_smooth", to_blender(trk_s, float(ts_sl), low_z + 0.02), (2.2, 0.24, 0.05))
 
-        # Clear glass balustrades with warm oak wooden handrail on the inner concourse rim (View 6 hero detail!)
+        # Glass balustrades with warm oak handrail leaving an open 4.2 m entry gate at the escalator top landing (t=2.2)
         _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s1, t0, eg_z), blue_panel=False, wood_rail=True)
         _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z), blue_panel=False, wood_rail=True)
         _gallery_balustrade(b, to_blender(s1, t0, eg_z), to_blender(s1, t1, eg_z), blue_panel=False, wood_rail=True)
-        if w_idx == 1:
-            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(s1, t1, eg_z), blue_panel=False, wood_rail=True)
-        else:
-            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(s1 - 3.4, t1, eg_z), blue_panel=False, wood_rail=True)
+        if w_idx == 0:
+            # Escalators at s = -13.15, -11.15 -> leave s in [-14.2 .. -10.0] open!
+            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(-14.2, t1, eg_z), wood_rail=True)
+            _gallery_balustrade(b, to_blender(-10.0, t1, eg_z), to_blender(s1 - 3.4, t1, eg_z), wood_rail=True)
             _gallery_balustrade(b, to_blender(s1 - 3.4, t1, eg_z), to_blender(s1, t1, eg_z), blue_panel=True)
+        else:
+            # Escalators at s = +11.35, +13.35 -> leave s in [10.2 .. 14.4] open!
+            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(10.2, t1, eg_z), wood_rail=True)
+            _gallery_balustrade(b, to_blender(14.4, t1, eg_z), to_blender(s1, t1, eg_z), wood_rail=True)
 
-        # Clean pair of brushed-silver escalators descending on the outer half, leaving the inner track drop open & dark!
         esc_offs = (-3.2, -1.2) if w_idx == 0 else (1.4, 3.4)
         for ds_e in esc_offs:
-            _escalator_run(b, to_blender(sm + ds_e, t0 + 1.4, low_z + 0.85), to_blender(sm + ds_e, t1 - 0.5, eg_z + 0.05), 1.45, phone)
-    # View 6 (stairs-and-lifts-03) hero bulkhead: crisp Apotheke + sign mounted facing the upper right escalator landing!
-    b.box("aluminum_fascia", to_blender(8.4, 2.35, eg_z - 0.85), (7.6, 0.32, 1.65), bevel=0.02)
-    b.quad("shop_apotheke", [to_blender(11.8, 2.15, eg_z - 1.42), to_blender(5.0, 2.15, eg_z - 1.42),
-                             to_blender(5.0, 2.15, eg_z - 0.18), to_blender(11.8, 2.15, eg_z - 0.18)], (0.0, 0.0, 1.0, 1.0))
+            _escalator_run(b, to_blender(sm + ds_e, t0 + 1.4, low_z + 0.85), to_blender(sm + ds_e, t1 - 0.1, eg_z + 0.02), 1.45, phone)
 
-    # Central ascending escalator bank between EG (t=0.5) and 1. OG (t=-9.5) visible right between banners in Pair 2!
+    # Apotheke fascia mounted on the east well side fascia facing the track drop (clear of the escalator landing!)
+    b.box("aluminum_fascia", to_blender(6.8, 2.35, eg_z - 0.85), (6.4, 0.32, 1.55), bevel=0.02)
+    b.quad("shop_apotheke", [to_blender(9.9, 2.15, eg_z - 1.40), to_blender(3.7, 2.15, eg_z - 1.40),
+                             to_blender(3.7, 2.15, eg_z - 0.20), to_blender(9.9, 2.15, eg_z - 0.20)], (0.0, 0.0, 1.0, 1.0))
+
+    # Central ascending escalator bank connecting EG (t=1.5) to 1. OG north gallery (t=-9.8) through open railing gate
     for s_e in (-0.8, 1.0):
         _escalator_run(b, to_blender(s_e, 1.5, eg_z), to_blender(s_e, -9.8, og_z), 1.45, phone)
-    # Foreground right glass balustrade along the viewer's gallery edge (matching bottom-right of Pair 2!)
-    _gallery_balustrade(b, to_blender(-1.5, 11.4, eg_z), to_blender(12.5, 11.4, eg_z), blue_panel=False)
 
-    # 2. 1. OG Shopping Gallery decks (sides at |s| > 13.8 & north cross-gallery at t in [-10.0..-22.0] facing our camera!)
+    # 2. Six panoramic glass lifts positioned strictly on Upper Platforms A, B, C (clear of all live tracks!)
+    lifts_west = [_lift_pt(-19.3, -21.5), _lift_pt(-15.0, -1.6), _lift_pt(-10.6, 18.3)]
+    lifts_east = [_lift_pt(9.9, -21.5), _lift_pt(14.2, -1.6), _lift_pt(18.6, 18.3)]
+    for ls, lt in lifts_west + lifts_east:
+        _panoramic_lift(b, ls, lt, eg_z, 14.4, phone)
+
+    # 3. 1. OG Shopping Gallery decks with real openings cut around lifts and central escalator landing
     well_s, fascia_h = 13.8, 1.24
-    for s0, s1 in ((-hall_s, -well_s), (well_s, hall_s)):
-        cx, w = 0.5 * (s0 + s1), s1 - s0
-        b.box("granite_hall", to_blender(cx, 0.0, og_z - 0.18), (w, hall_t * 1.92, 0.36))
-        b.box("ceiling_dark", to_blender(cx, 0.0, og_z - 0.42), (w - 0.3, hall_t * 1.90, 0.12))
-        b.box("led_white", to_blender(cx, 0.0, og_z - 0.50), (0.42, hall_t * 1.85, 0.06))
-        edge_s = well_s if s0 > 0 else -well_s
-        b.box("aluminum_fascia", to_blender(edge_s, 0.0, og_z - fascia_h * 0.5), (0.30, hall_t * 1.92, fascia_h), bevel=0.02)
-        _gallery_balustrade(b, to_blender(edge_s, -hall_t * 0.95, og_z), to_blender(edge_s, hall_t * 0.95, og_z))
+    _add_side_deck_with_lift_holes(b, -hall_s, -well_s, og_z, hall_t, well_s, [lt for _, lt in lifts_west])
+    _add_side_deck_with_lift_holes(b, well_s, hall_s, og_z, hall_t, well_s, [lt for _, lt in lifts_east])
 
-    # Back north gallery deck at t = -10..-24 (with dark warm-brown recessed soffit underneath opening onto lower escalator wells!)
+    # Back north 1. OG gallery deck (t = -10..-22) with open 4.2 m escalator entry gate in its railing!
     b.box("granite_hall", to_blender(0.0, -16.0, og_z - 0.18), (well_s * 2.0, 12.0, 0.36))
     b.box("warm_well_wall", to_blender(0.0, -16.0, og_z - 0.42), (well_s * 2.0, 11.8, 0.14))
     b.box("aluminum_fascia", to_blender(0.0, -10.0, og_z - fascia_h * 0.5), (well_s * 2.0, 0.30, fascia_h), bevel=0.02)
-    _gallery_balustrade(b, to_blender(-well_s, -10.0, og_z), to_blender(well_s, -10.0, og_z))
+    _gallery_balustrade(b, to_blender(-well_s, -10.0, og_z), to_blender(-2.0, -10.0, og_z))
+    _gallery_balustrade(b, to_blender(2.2, -10.0, og_z), to_blender(well_s, -10.0, og_z))
 
-    # South foreground gallery deck behind the viewer's railing (t = 23.8..39.8, z = 4.65; camera leans over at t=22.82!)
+    # South foreground 1. OG gallery deck (t = 23.8..39.8, z = 4.65)
     b.box("granite_hall", to_blender(0.0, 31.8, og_z - 0.18), (well_s * 2.0, 16.0, 0.36))
     b.box("aluminum_fascia", to_blender(0.0, 23.8, og_z - fascia_h * 0.5), (well_s * 2.0, 0.30, fascia_h), bevel=0.02)
     _gallery_balustrade(b, to_blender(-well_s, 23.8, og_z), to_blender(well_s, 23.8, og_z))
 
-    # Dark warm-grey front coffered ceiling with recessed black acoustic square panels (matches Video ceil p50=45..70!)
+    # Dark coffered ceiling over central-south concourse (no bake helper walls shipped!)
     b.box("ceiling_dark", to_blender(0.0, 14.9, 9.08), (hall_s * 2.0, 19.0, 0.18))
     for t_beam in (5.6, 11.2, 16.8, 22.4):
         b.box("ceiling_dark", to_blender(0.0, t_beam, 8.86), (hall_s * 2.0, 0.46, 0.24))
@@ -112,42 +147,31 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
         for t_c in (8.4, 14.0, 19.6):
             b.box("ceiling_coffer", to_blender(s_c + 2.75, t_c, 8.95), (4.6, 4.6, 0.08))
 
-    # Bright sunlit multi-storey upper atrium background directly behind 1. OG (t = -11..-22, z = 8.4..21) - eliminates dark band!
-    og2_z = 8.95
-    b.box("daylight_frame", to_blender(0.0, -10.6, og2_z - 0.18), (hall_s * 1.9, 0.24, 0.36), bevel=0.02)
-    b.box("granite_light", to_blender(0.0, -14.2, og2_z - 0.12), (hall_s * 1.9, 7.2, 0.24))
-    _gallery_balustrade(b, to_blender(-well_s, -10.6, og2_z), to_blender(well_s, -10.6, og2_z))
-    # Luminous daylight glass atrium wall right behind 2. OG (t = -16.2, in FRONT of mid viaduct so ZERO dark bridge band!)
-    b.quad("daylight_glass", [to_blender(-26.0, -16.2, 8.6), to_blender(26.0, -16.2, 8.6),
-                              to_blender(26.0, -16.2, 22.0), to_blender(-26.0, -16.2, 22.0)])
-    b.quad("daylight_glass", [to_blender(-26.0, -16.2, 22.0), to_blender(26.0, -16.2, 22.0),
-                              to_blender(26.0, -2.0, 15.8), to_blender(-26.0, -2.0, 15.8)])
-    for s_m in range(-18, 22, 4):
-        b.box("daylight_frame", to_blender(float(s_m), -15.9, 15.3), (0.14, 0.14, 13.4))
-    for z_m in (12.2, 16.0, 19.6):
-        b.box("daylight_frame", to_blender(0.0, -15.9, z_m), (44.0, 0.14, 0.14))
-    # Upper 2. OG bright background columns, glass lift shaft, warm shop accents & green atrium planters
-    for s_bg in (-9.0, -2.5, 4.5, 11.5):
-        b.cylinder("daylight_frame", to_blender(s_bg, -13.2, 13.4), 0.30, 0.30, 9.0, 12)
-    for s_pl in (-6.5, 1.5, 8.5, 13.0):
-        b.box("daylight_frame", to_blender(s_pl, -11.4, og2_z + 0.28), (1.3, 0.56, 0.54))
-        b.box("plant_green", to_blender(s_pl, -11.4, og2_z + 0.84), (1.2, 0.56, 0.64), bevel=0.14)
-    _panoramic_lift(b, 0.4, -14.2, og2_z, 19.0, phone)
+    # Solid continuous outer enclosure walls behind all EG & 1. OG shop bays (closes all exterior wall gaps!)
+    # Beside the shop bays (|t| < 54) the wall steps out behind their back walls, so the lit rooms stay in sight.
+    shop_t, back_s = 54.0, 25.3
+    for sgn in (-1.0, 1.0):
+        wall_s, bay_s = sgn * 20.2, sgn * 0.5 * (19.7 + back_s)
+        for end in (-1.0, 1.0):
+            b.box("concrete_smooth", to_blender(wall_s, end * 0.5 * (shop_t + hall_t), 4.60), (0.36, hall_t - shop_t, 9.20))
+            b.box("concrete_smooth", to_blender(bay_s, end * (shop_t + 0.10), 4.60), (back_s - 19.7, 0.20, 9.20))
+        b.box("concrete_smooth", to_blender(sgn * back_s, 0.0, 4.60), (0.30, shop_t * 2.0, 9.20))
+        b.box("concrete_smooth", to_blender(bay_s, 0.0, 9.11), (back_s - 19.7, shop_t * 2.0, 0.18))
+        for z_lo, z_hi in ((3.62, og_z - 0.02), (og_z + 3.34, 9.02)):
+            b.box("concrete_smooth", to_blender(sgn * 19.9, 0.0, 0.5 * (z_lo + z_hi)), (0.36, shop_t * 2.0, z_hi - z_lo))
+        for t_pier in range(-54, 55, 12):
+            b.box("concrete_smooth", to_blender(sgn * 19.9, float(t_pier), 4.60), (0.50, 0.66, 8.84))
+        for z_fl in (eg_z, og_z):
+            b.box("granite_hall", to_blender(bay_s, 0.0, z_fl - 0.07), (back_s - 19.7, shop_t * 2.0, 0.12))
+    b.box("concrete_smooth", to_blender(0.0, -16.0, og_z + 2.15), (hall_s * 2.04, 0.36, 4.50))
 
-    # 3. Six cylindrical panoramic glass lifts
-    for ls in (-well_s - 0.6, well_s + 0.6):
-        for lt in (-22.0, 0.0, 22.0):
-            _panoramic_lift(b, ls, lt, eg_z, 13.8, phone)
-
-    # 4. EXACT 10-POINT VIDEO-MATCHED CYLINDRICAL COLUMNS (medium warm-grey, NOT black!)
-    # P1/P2: Center-left column (-1.8, 5.5); P3/P4: Far-right column (7.6, 6.8), plus matching grid columns!
-    for ps, pt in ((-1.8, 5.5), (7.6, 6.8), (-11.2, 5.5), (-1.8, -10.5), (7.6, -10.5), (-11.2, -10.5)):
+    # 4. Cylindrical concourse columns (perimeter columns clear of both escalator wells!)
+    for ps, pt in ((-1.8, 5.5), (7.6, 6.8), (-11.2, 5.5), (-1.8, -9.2), (17.4, -9.2), (-17.4, -9.2)):
         b.cylinder("concrete_column", to_blender(ps, pt, eg_z + 4.30), 0.52, 0.52, 8.60, 18)
         b.cylinder("steel_structural", to_blender(ps, pt, 8.82), 0.58, 0.96, 0.34, 18)
-    # Backlit cylindrical poster collar at base of far-right column (7.6, 6.8) matching Pair 2!
     b.cylinder("poster_1", to_blender(7.6, 6.8, eg_z + 1.15), 0.57, 0.57, 1.55, 16)
 
-    # 5. FIVE DIFFERENT invented shopfronts along the 1. OG back wall (own colour, lit window with goods below, dark gaps between!)
+    # 5. Distinct shopfronts along the 1. OG north gallery and both side walls
     shop_mats = ["shop_apotheke", "shop_drogerie", "shop_cafe", "shop_bakery", "shop_flowers", "shop_presse"]
     for sb, mk in ((-10.2, "shop_apotheke"), (-3.4, "shop_cafe"), (3.4, "shop_bakery"), (10.2, "shop_drogerie"), (16.6, "shop_presse")):
         _shopfront_bay(b, sb, -10.4, og_z - 0.05, 1.0, 5.2, mk, phone, along_s=True)
@@ -157,27 +181,25 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
                 mat_k = shop_mats[(k + side_idx * 2 + (1 if z_fl > 2.0 else 0)) % len(shop_mats)]
                 _shopfront_bay(b, wall_s, t_pos, z_fl, face_sgn, 11.4, mat_k, phone)
 
-    # 6. THREE LONG VERTICAL HANGING BANNERS at exact PnP points P5/P6!
+    # 6. Vertical hanging atrium banners suspended from ceiling rods
     _hanging_banner(b, -4.15, 5.3, 2.55, 8.40, 2.95, "banner_1", 0.0)
     _hanging_banner(b, 0.25, 2.2, 2.65, 8.20, 2.15, "banner_2", 0.0)
     _hanging_banner(b, 1.75, 4.4, 2.55, 8.40, 2.15, "banner_3", math.radians(74.0))
 
-    # 7. Big Hall Master Departure Boards + Round White Hall Clocks
-    _big_departure_board(b, 0.0, -29.5, 6.8)
-    _big_departure_board(b, 0.0, 29.5, 6.8)
+    # 7. Structural hanger frames for the two live hall master departure boards (live screens & clocks mount in Three.js!)
+    _big_departure_board(b, 0.0, -29.5, 7.65)
+    _big_departure_board(b, 0.0, 23.2, 7.45, ceiling_z=8.95)
 
-    # 8. Orange-and-blue Info Pillars (P7 at s=1.2, t=5.5!), Foreground 1-4 / 5-8 Sign (P8!), Rolling Luggage & Bins!
+    # 8. Orange-and-blue Information Pillars & ceiling-hung directional signs (mounted on hanger rods, clear headroom!)
     _info_pillar(b, 1.35, 5.5, eg_z, "info_78")
     _info_pillar(b, -5.6, 5.5, eg_z, "info_14")
     _info_pillar(b, 8.2, -16.0, eg_z, "info_78")
+    _hanging_dir_sign(b, -5.7, 10.6, 3.45, "sign_dir", 6.2, 0.96, hang=True)
+    _hanging_dir_sign(b, 11.5, -43.0, 6.8, "sign_upper_dir", 4.4, hang=True)
+    _hanging_dir_sign(b, -11.5, -43.0, 6.8, "sign_upper_dir", 4.4, hang=True)
 
-    # P8: Prominent foreground blue 1-4 [S] [U] <- Gleise -> 5-8 sign mounted at gallery railing (top-right at s=-2.4, t=10.6, z=2.55!)
-    _hanging_dir_sign(b, -5.7, 10.6, 2.05, "sign_dir", 6.6, 1.02, hang=False)
-    _hanging_dir_sign(b, 11.5, -43.0, 6.8, "sign_upper_dir", 4.4)
-    _hanging_dir_sign(b, -11.5, -43.0, 6.8, "sign_upper_dir", 4.4)
-
-    # Rolling travel suitcases & stainless bins on the concourse floor beside waiting commuters!
-    for ls, lt in ((2.4, 7.2), (3.8, 8.4), (-0.4, 7.6), (5.2, 6.4), (-3.8, 8.2), (6.5, 8.0), (0.8, 3.2), (4.4, 4.2)):
+    # Travel suitcases & stainless bins on the concourse floor
+    for ls, lt in ((2.4, 7.2), (3.8, 8.4), (-0.4, 7.6), (5.2, 6.4), (-3.8, 8.2), (6.5, 8.0)):
         b.box("luggage_dark", to_blender(ls, lt, eg_z + 0.34), (0.28, 0.48, 0.64), yaw=0.3 * ls, bevel=0.03)
         b.tube("stainless", to_blender(ls, lt, eg_z + 0.66), to_blender(ls, lt, eg_z + 1.02), 0.015, 4)
 
@@ -185,19 +207,12 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     for idx_h, t_h in enumerate((-36.0, -16.0, 18.0, 40.0)):
         add_citylight_vitrine(b, to_blender(-15.2, t_h, og_z), 0.0, posters[idx_h % 3])
         add_citylight_vitrine(b, to_blender(15.2, t_h, og_z), 0.0, posters[(idx_h + 1) % 3])
-        b.cylinder("stainless", to_blender(9.4, 7.8, eg_z + 0.52), 0.28, 0.28, 1.04, 12)
         if not phone:
             add_ticket_machine(b, to_blender(15.6, t_h + 4.0, eg_z), math.pi * 0.5)
+    b.cylinder("stainless", to_blender(9.4, 7.8, eg_z + 0.52), 0.28, 0.28, 1.04, 12)
 
+    # Steel posts for the live concourse clocks (live clock faces mount in Three.js!)
     for t_clk in (-68.0, 68.0):
         b.cylinder("steel_structural", to_blender(2.6, t_clk, eg_z + 1.8), 0.08, 0.08, 3.6, 10)
-        b.box("steel_dark", to_blender(2.6, t_clk, eg_z + 4.1), (1.02, 0.22, 1.02), bevel=0.05)
-        for sgn in (-1.0, 1.0):
-            ty, r = t_clk + sgn * 0.12, 0.47
-            q = ([to_blender(2.6 - r, ty, eg_z + 4.1 - r), to_blender(2.6 + r, ty, eg_z + 4.1 - r),
-                  to_blender(2.6 + r, ty, eg_z + 4.1 + r), to_blender(2.6 - r, ty, eg_z + 4.1 + r)] if sgn > 0 else
-                 [to_blender(2.6 + r, ty, eg_z + 4.1 - r), to_blender(2.6 - r, ty, eg_z + 4.1 - r),
-                  to_blender(2.6 - r, ty, eg_z + 4.1 + r), to_blender(2.6 + r, ty, eg_z + 4.1 + r)])
-            b.quad("clock_face", q, (0.0, 0.0, 1.0, 1.0))
 
     return b.finalize("MainHall", uv_tile_m=2.4)
