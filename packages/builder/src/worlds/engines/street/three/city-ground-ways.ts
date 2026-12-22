@@ -19,7 +19,7 @@ import type { GroundSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
-import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { AMSTERDAM_GROUND, CONCRETE_PAVERS, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
@@ -28,6 +28,14 @@ import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustments
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   main: palette.asphalt, busway: palette.busway, street: palette.clinker, service: palette.service, pedestrian: palette.pedestrian,
 });
+function resolvedWayLook(wayIndex: number, kind: MapWay["kind"], palette: GroundPalette, waySurfaces?: string): Look {
+  const code = wayIndex >= 0 ? waySurfaces?.[wayIndex] : undefined;
+  if (code === "a") return palette.asphalt;
+  if (code === "b") return palette.clinker;
+  if (code === "t") return palette.sidewalk;
+  if (code === "c") return CONCRETE_PAVERS;
+  return carriageLook(palette)[kind]!;
+}
 const pathLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   footway: palette.footway, steps: palette.steps, cycleway: palette.cycle,
 });
@@ -51,14 +59,14 @@ export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AM
 }
 
 // The same, pausing every few hundred ways.
-export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt): WorkSteps<Junction[]> {
+export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt, waySurfaces?: string): WorkSteps<Junction[]> {
   const { mergeTaperRatio } = cityRoadNorms(cityId);
   const adjustments = yield* wayAdjustmentsInSteps(ways, mergeTaperRatio);
-  const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
+  const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>();
   for (const [index, way] of ways.entries()) {
     if (index % 400 === 399) yield;
     if (!isCarriageway(way)) continue;
-    const profile = wayProfile(way, cityId), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
+    const profile = wayProfile(way, cityId), points = way.points, layer = carriageLayer(way), look = resolvedWayLook(index, way.kind, palette, waySurfaces);
     const adj = adjustments.get(way);
     points.forEach((at, i) => {
       const key = (Math.round(at[0] * 10) + 131072) * 262144 + (Math.round(at[1] * 10) + 131072);
@@ -227,7 +235,8 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
  *  crosses as they are. */
 function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette,
   map?: CityMap, adj?: WayAdjustment): void {
-  const profile = wayProfile(way, detail.map.city), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
+  const wayIndex = detail.map.ways.indexOf(way);
+  const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, detail.map.street?.waySurfaces), { half, y } = profile;
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);

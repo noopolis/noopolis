@@ -14,6 +14,7 @@ import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
+import { StreetCarLayer } from "./street-car-layer.ts";
 import { loadCharacterFile } from "#person-characters";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
@@ -35,7 +36,6 @@ import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
-
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
@@ -59,7 +59,6 @@ export interface SceneRenderer {
 }
 
 const modelLayout = [["position", 3], ["color", 3]] as const;
-// Offset ghosts toward the viewer so they stay clear of solid walls and ground.
 const GHOST_LIFT = 0.02;
 
 // Null when the browser gives no WebGL context.
@@ -74,6 +73,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
+  const streetCars = new StreetCarLayer(renderer);
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -312,6 +312,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
+      if (detailedLook && frame.backdrop) streetCars.emit(frame.backdrop.tiles, frame.view, frame.lighting, list);
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
@@ -390,7 +391,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [far, bodies, people, streetCars, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       programs.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

@@ -7,7 +7,7 @@
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import { boxOf as boundsOf } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import type { LightMap, TileBox } from "../../../shared/three/index.ts";
+import { hasAmsterdamStreetAssets, type LightMap, type TileBox } from "../../../shared/three/index.ts";
 import { houseboatPrism } from "../layout/city-canal-level.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
@@ -70,6 +70,12 @@ export class BackdropIndex {
   readonly yardShrubs = new Map<number, number[]>();
   readonly yardProps = new Map<number, number[]>();
   readonly yardDetailBoxes = new Map<number, Box>();
+  readonly streetHouseboats = new Map<number, number[]>();
+  readonly streetBoats = new Map<number, number[]>();
+  readonly streetCars = new Map<number, number[]>();
+  readonly streetBikes = new Map<number, number[]>();
+  readonly streetFurniture = new Map<number, number[]>();
+  readonly streetTreePits = new Map<number, number[]>();
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
@@ -162,9 +168,14 @@ export class BackdropIndex {
   private *work(streamed: boolean): Generator<void, void> {
     const { map } = this, { overhangPad = 0, rooftopHeadroom = 0 } = cityStreetscape(map.city) ?? {};
     const expanded = new Set(this.skip);
+    const hasBagHouseboats = hasAmsterdamStreetAssets() && (map.street?.houseboats.length ?? 0) > 0;
     for (let i = 0; i < map.buildings.length; i++) {
       if (i && i % CHUNK === 0) yield;
       const b = map.buildings[i]!;
+      if (hasBagHouseboats && b.use === "houseboat") {
+        expanded.add(b.index);
+        continue;
+      }
       if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
       const extra = mapLandmark(map, b)?.skip?.(map, b);
       if (extra) for (const idx of extra) expanded.add(idx);
@@ -250,7 +261,7 @@ export class BackdropIndex {
     cityRailElevation(map);
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    const junctions = yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt);
+    const junctions = yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt, map.street?.waySurfaces);
     for (const junction of junctions) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
@@ -296,6 +307,25 @@ export class BackdropIndex {
         push(this.yardProps, key, i);
         grow(this.yardDetailBoxes, key, boxOf([pr.at], 1.2));
         if (i % 400 === 399) yield;
+      }
+    }
+    if (map.street) {
+      const addStreet = (list: readonly { at: Point2 }[], target: Map<number, number[]>, pad: number): void => {
+        for (let i = 0; i < list.length; i++) {
+          const at = list[i]!.at, key = this.key(DETAIL_TILE, at);
+          push(target, key, i);
+          grow(this.yardDetailBoxes, key, boxOf([at], pad));
+        }
+      };
+      addStreet(map.street.houseboats, this.streetHouseboats, 4.5);
+      addStreet(map.street.boats, this.streetBoats, 3.2);
+      addStreet(map.street.cars, this.streetCars, 1.8);
+      addStreet(map.street.bikes, this.streetBikes, 0.9);
+      addStreet(map.street.furniture, this.streetFurniture, 1.2);
+      for (let i = 0; i < map.trees.length; i++) {
+        const at = map.trees[i]!, key = this.key(DETAIL_TILE, at);
+        push(this.streetTreePits, key, i);
+        grow(this.yardDetailBoxes, key, boxOf([at], 0.6));
       }
     }
     yield;

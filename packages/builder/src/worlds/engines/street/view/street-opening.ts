@@ -1,6 +1,6 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
 import { liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -19,8 +19,13 @@ import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // Only layouts and art sets that furnish their streets use these models.
-export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined =>
-  streetFamily(layout) || streetFamily(artSet) ? preloadStreetKit() : undefined;
+export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
+  const family = streetFamily(layout) || streetFamily(artSet);
+  if (!family) return undefined;
+  return family === "amsterdam"
+    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets()]).then(() => {})
+    : preloadStreetKit();
+};
 
 // Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.
 export const openingPortraitZoom = (w: number, h: number): number =>

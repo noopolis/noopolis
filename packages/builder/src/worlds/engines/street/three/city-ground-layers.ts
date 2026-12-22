@@ -53,6 +53,7 @@ export const PARK_PATH = look("#ad9f86", Surface.gravel);
 export const STEPS = look("#8f8a83", Surface.slabs);
 export const CYCLE = look("#9c4436", Surface.cycle);
 export const CLINKER = look("#7c5546", Surface.clinker);
+export const CONCRETE_PAVERS = look("#7c7a76", Surface.clinker);
 export const SERVICE = look("#735a4d", Surface.clinker);
 export const PEDESTRIAN = look("#9d8c7c", Surface.setts);
 export const ASPHALT = look("#4f4b49", Surface.asphalt);

@@ -19,6 +19,7 @@ import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
+import { drawAmsterdamStreetItems } from "./city-street-props.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
 
@@ -74,6 +75,20 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       const props = index.yardProps.get(yardKey);
       if (props?.length) {
         drawYardProps(sink, map, props);
+        yield;
+      }
+      if (map.street) {
+        const st = map.street;
+        drawAmsterdamStreetItems(
+          sink,
+          map,
+          (index.streetHouseboats.get(yardKey) ?? []).map((i) => st.houseboats[i]!),
+          (index.streetBoats.get(yardKey) ?? []).map((i) => st.boats[i]!),
+          (index.streetCars.get(yardKey) ?? []).map((i) => st.cars[i]!),
+          (index.streetBikes.get(yardKey) ?? []).map((i) => st.bikes[i]!),
+          (index.streetFurniture.get(yardKey) ?? []).map((i) => st.furniture[i]!),
+          index.streetTreePits.get(yardKey) ?? [],
+        );
         yield;
       }
       const detail = index.detail, list = buildingsAt(column, row), shell = (b: MapBuilding): Shell => shellOf(b, index.outlineOf(b), map.city);

@@ -39,6 +39,12 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
   const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
+  const spans = extra ? new Map<number, TileSpan>() : undefined;
+  if (extra && spans) {
+    if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
+    else extra.draw(sink, column, row, spans);
+  }
+  yield;
   drawDetailRails(sink, detail, items);
   yield;
   drawDetailWays(sink, ground, detail, items);
@@ -53,19 +59,15 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   drawAncientSites(sink, detail, items);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;
-  const spans = extra ? new Map<number, TileSpan>() : undefined;
-  if (extra && spans) {
-    if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
-    else extra.draw(sink, column, row, spans);
-  }
   const props = sink.props.length ? { props: sink.props } : {};
+  const cars = sink.cars.length ? { cars: sink.cars } : {};
   if (hasStreetscapeDetail(detail.map.city)) {
     yield;
     const facades = new FacadeSink(1 << 14);
     drawStreetscapeDetail(sink, facades, detail, items);
-    return { flats: sink.result(), ...props, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
   }
-  return { flats: sink.result(), ...props, ...ground.result(), ...(spans?.size && { spans }) };
+  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans?.size && { spans }) };
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */

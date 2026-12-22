@@ -4,6 +4,7 @@
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityRoofsFile } from "./city-map-roof-model.ts";
+import type { CityStreetFile } from "./city-map-street.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
 import type { CityYardsFile } from "./city-map-yards.ts";
 import { cityAssetUrl } from "./city-page-files-browser.ts";
@@ -11,8 +12,8 @@ import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
-interface CityAssetSpec { map: string; settled: string; transit?: string; traffic?: string; roofs?: string; houses?: string; yards?: string }
-const spec = (id: string, opts: { transit?: boolean; traffic?: boolean; roofs?: boolean; houses?: boolean; yards?: boolean } = {}): CityAssetSpec => ({
+interface CityAssetSpec { map: string; settled: string; transit?: string; traffic?: string; roofs?: string; houses?: string; yards?: string; street?: string }
+const spec = (id: string, opts: { transit?: boolean; traffic?: boolean; roofs?: boolean; houses?: boolean; yards?: boolean; street?: boolean } = {}): CityAssetSpec => ({
   map: "cities/" + id + "/map.json",
   settled: "cities/" + id + "/settled.json",
   ...(opts.transit && { transit: "cities/" + id + "/transit.json" }),
@@ -20,9 +21,10 @@ const spec = (id: string, opts: { transit?: boolean; traffic?: boolean; roofs?: 
   ...(opts.roofs && { roofs: "cities/" + id + "/roofs.json" }),
   ...(opts.houses && { houses: "cities/" + id + "/house-plots.json" }),
   ...(opts.yards && { yards: "cities/" + id + "/yards.json" }),
+  ...(opts.street && { street: "cities/" + id + "/street.json" }),
 });
 const assetSpecs: Readonly<Record<string, CityAssetSpec>> = {
-  amsterdam: spec("amsterdam", { transit: true, traffic: true, roofs: true, yards: true }),
+  amsterdam: spec("amsterdam", { transit: true, traffic: true, roofs: true, yards: true, street: true }),
   florence: spec("florence", { transit: true, traffic: true }),
   paris: spec("paris", { transit: true, traffic: true }),
   berlin: spec("berlin", { transit: true, traffic: true }),
@@ -86,11 +88,12 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
         urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
         urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
         urls.yards && isMainThread() ? fetchJson<CityYardsFile>(urls.yards).catch(() => undefined) : Promise.resolve(undefined),
+        urls.street && isMainThread() ? fetchJson<CityStreetFile>(urls.street).catch(() => undefined) : Promise.resolve(undefined),
       ]).then(
-        ([map, settled, transit, traffic, houses, roofs, yards]) => {
+        ([map, settled, transit, traffic, houses, roofs, yards, street]) => {
           const files: CityMapFiles = {
             map, settled, ...(transit && { transit }), ...(traffic && { traffic }),
-            ...(houses && { houses }), ...(roofs && { roofs }), ...(yards && { yards }),
+            ...(houses && { houses }), ...(roofs && { roofs }), ...(yards && { yards }), ...(street && { street }),
           };
           loaded.set(id, files);
           return files;
