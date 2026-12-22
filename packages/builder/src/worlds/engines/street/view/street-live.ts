@@ -75,7 +75,7 @@ export interface StreetLive {
 export { countRecordedCohortWalkers };
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
-  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
+  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity), !!city.mapCity), lookup = streetLocator(city, project, resolve, deferred);
   const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
   let pendingGuests: Promise<void> | null = null;
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;

@@ -2,11 +2,11 @@
 // facades) and close-up moving bodies (robots, vehicles) into a WebGL 2 DepthTexture once per view/sun change,
 // sized by display quality tier (high: 2048 4-tap PCF + close bodies; medium: 1024 buildings; low: disabled).
 import {
-  Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh, NearestFilter,
-  NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, WebGLRenderTarget,
-  type BufferGeometry, type Material, type Texture, type WebGLRenderer,
+  BasicDepthPacking, Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh,
+  MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
+  WebGLRenderTarget, type BufferGeometry, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import type { ShadowQuality } from "../../core/index.ts";
+import { cinematicLighting, type ShadowQuality } from "../../core/index.ts";
 import {
   screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
@@ -57,8 +57,9 @@ void main(){
 const TRAFFIC_SHADOW_MAX_ACROSS = 320;
 const SHADOW_MARGIN = 1.06;
 
-function shadowSize(tier: ShadowQuality): number {
-  return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
+function shadowSize(tier: ShadowQuality, cinematic = false, maxTex = 2048): number {
+  if (tier === "full") return cinematic && maxTex >= 4096 ? 4096 : 2048;
+  return tier === "medium" ? 1024 : 0;
 }
 
 function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture }; treeClock?: { value: number } }): RawShaderMaterial {
@@ -90,6 +91,7 @@ function freshMesh(): Mesh {
 export class SunShadowPass {
   private readonly empty = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType);
   private readonly lightMatrix = new Matrix4();
+  private readonly candidate = new Matrix4();
   // Shared with all lit scene materials by reference.
   readonly uniforms = {
     treeClock: { value: 0 },
@@ -103,15 +105,19 @@ export class SunShadowPass {
     // x: shadowStrength, y: golden, z: blueHour, w: exposure
     sunGrade: { value: [0, 0, 0, 1] },
     sunSkyTint: { value: [0.25, 0.32, 0.45] },
+    // x: cinematic active (0/1), y: hemisphere strength, z: highlight shoulder knee, w: reserved
+    sunCinematic: { value: [0, 0, 0.74, 0] },
     moonDir: { value: [0, 1, 0] },
     moonColor: { value: [0, 0, 0] },
     moonShadowStrength: { value: 0 },
   };
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  private readonly extraScene = new Scene();
   private readonly camera = new Camera();
   private readonly staticMaterial: RawShaderMaterial;
   private readonly instancedMaterial: RawShaderMaterial;
+  private readonly extraDepthMaterial = new MeshDepthMaterial({ depthPacking: BasicDepthPacking, side: DoubleSide });
   private readonly pool: Mesh[] = [];
   private poolActive = 0;
   private target: WebGLRenderTarget | null = null;
@@ -128,6 +134,7 @@ export class SunShadowPass {
     this.empty.magFilter = NearestFilter;
     this.staticMaterial = makeDepthMaterial(staticShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix });
     this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, treeClock: this.uniforms.treeClock, ...bodies });
+    this.extraScene.overrideMaterial = this.extraDepthMaterial;
   }
 
   /** Depth caster materials so `warm()` can compile them asynchronously during mount. */
@@ -137,7 +144,8 @@ export class SunShadowPass {
 
   /** Pre-allocates the shadow FBO and depth texture during mount so the first lit frame never stalls. */
   prepare(): void {
-    const size = shadowSize(qualityProfile().shadows);
+    const maxTex = this.renderer.capabilities?.maxTextureSize ?? 2048;
+    const size = shadowSize(qualityProfile().shadows, cinematicLighting(), maxTex);
     if (!size) return;
     this.ensureTarget(size);
     const prevTarget = this.renderer.getRenderTarget();
@@ -169,8 +177,13 @@ export class SunShadowPass {
     defer = false,
     fastShadow = false,
     moon?: MoonLight | undefined,
+    extraObjects?: readonly Object3D[],
   ): void {
     const u = this.uniforms;
+    const cinematic = cinematicLighting() && !fastShadow;
+    u.sunCinematic.value[0] = cinematic ? 1 : 0;
+    u.sunCinematic.value[1] = cinematic ? 1 : (sun?.buildingLight ?? 0);
+    u.sunCinematic.value[2] = 0.74;
     this.deferred = false;
     this.applyMoon(moon);
     if (!sun) {
@@ -187,33 +200,30 @@ export class SunShadowPass {
     u.sunGrade.value[3] = sun.exposure;
     copy3(u.sunSkyTint.value, sun.skyTint);
 
-    const tier = qualityProfile().shadows;
-    const rawSize = shadowSize(tier);
-    const size = fastShadow ? Math.min(rawSize, 1024) : rawSize;
-    if (!size || sun.shadowStrength <= 0.01 || !casters.length) {
-      u.sunShadowParams.value[0] = 0;
-      u.sunShadowMap.value = this.empty;
-      return;
+    const tier = qualityProfile().shadows, maxTex = this.renderer.capabilities?.maxTextureSize ?? 2048;
+    const rawSize = shadowSize(tier, cinematic, maxTex), size = fastShadow ? Math.min(rawSize, 1024) : rawSize;
+    const people = cinematic && extraObjects?.length ? extraObjects : null;
+    if (!size || sun.shadowStrength <= 0.01 || (!casters.length && !people)) {
+      u.sunShadowParams.value[0] = 0; u.sunShadowMap.value = this.empty; return;
     }
     if (defer) {
-      // Skip shadow rendering during the first mount frame (empty backdrop) or heavy tile-upload frames;
-      // keep the previous shadow map if one exists, and request one more animation frame via pending().
       u.sunShadowParams.value[0] = this.hasRendered ? 1 : 0;
       u.sunShadowMap.value = this.hasRendered ? this.depthTexture! : this.empty;
-      this.deferred = true;
-      return;
+      this.deferred = true; return;
     }
     this.ensureTarget(size);
-    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size);
+    const { bias, key: viewKey } = this.fitLightMatrix(view, reach, sun.shadowDirection, size, cinematic);
     u.sunShadowParams.value[0] = 1;
     u.sunShadowParams.value[1] = 1 / size;
     u.sunShadowParams.value[2] = !fastShadow && tier === "full" ? 1 : 0;
-    u.sunShadowParams.value[3] = bias;
     u.sunShadowMap.value = this.depthTexture!;
 
-    const hasInstanced = casters.some((c) => c.instanced && !c.still);
+    const hasInstanced = casters.some((c) => c.instanced && !c.still) || !!people;
     const fullKey = `${size}|${viewKey}|${casterSig}`;
     if (!hasInstanced && fullKey === this.lastKey) return;
+    // The projected depth and bias must belong to the texture we actually rendered.
+    this.lightMatrix.copy(this.candidate);
+    u.sunShadowParams.value[3] = bias;
     this.lastKey = hasInstanced ? "" : fullKey;
 
     for (let i = 0; i < casters.length; i++) {
@@ -238,6 +248,15 @@ export class SunShadowPass {
     this.renderer.setRenderTarget(this.target);
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
+    if (people) {
+      this.camera.projectionMatrix.copy(this.lightMatrix);
+      this.camera.matrixWorldInverse.identity();
+      for (const obj of people) this.extraScene.add(obj);
+      const prevAutoClear = this.renderer.autoClear;
+      this.renderer.autoClear = false;
+      try { this.renderer.render(this.extraScene, this.camera); }
+      finally { this.renderer.autoClear = prevAutoClear; this.extraScene.clear(); }
+    }
     this.renderer.setRenderTarget(prevTarget);
     this.hasRendered = true;
   }
@@ -255,13 +274,11 @@ export class SunShadowPass {
   }
 
   dispose(): void {
-    this.scene.clear();
-    this.pool.length = 0;
-    this.poolActive = 0;
+    this.scene.clear(); this.extraScene.clear();
+    this.pool.length = 0; this.poolActive = 0;
     this.releaseTarget();
-    this.empty.dispose();
-    this.staticMaterial.dispose();
-    this.instancedMaterial.dispose();
+    this.empty.dispose(); this.staticMaterial.dispose();
+    this.instancedMaterial.dispose(); this.extraDepthMaterial.dispose();
     this.uniforms.sunShadowMap.value = this.empty;
   }
 
@@ -297,11 +314,10 @@ export class SunShadowPass {
   }
 
   // Fits a square, texel-snapped orthographic frustum tightly around what is in view, extended up-sun for tall casters.
-  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number): { bias: number; key: string } {
+  private fitLightMatrix(view: AxisView, reach: number, shadowDir: Vec3, mapSize: number, cinematic = false): { bias: number; key: string } {
     const lx = shadowDir[0], ly = Math.max(0.11, shadowDir[1]), lz = shadowDir[2];
     const invLen = 1 / Math.hypot(lx, ly, lz);
     const Lx = lx * invLen, Ly = ly * invLen, Lz = lz * invLen;
-    // Light right R = normalize(up x L), light up U = L x R.
     const upX = 0, upY = Ly > 0.99 ? 0 : 1, upZ = Ly > 0.99 ? 1 : 0;
     let rx = upY * Lz - upZ * Ly, ry = upZ * Lx - upX * Lz, rz = upX * Ly - upY * Lx;
     const rLen = Math.hypot(rx, ry, rz) || 1;
@@ -309,7 +325,10 @@ export class SunShadowPass {
     const ux = Ly * rz - Lz * ry, uy = Lz * rx - Lx * rz, uz = Lx * ry - Ly * rx;
 
     const ceiling = Math.min(48, Math.max(14, reach * 0.05));
-    const { cx0, cz0, maxRadius } = shadowRegion(view, ceiling, reach);
+    const region = shadowRegion(view, ceiling, reach);
+    const eye = view.perspective?.eye;
+    const maxRadius = cinematic && eye && (eye[1] ?? 0) < ceiling ? Math.min(region.maxRadius, 92) : region.maxRadius;
+    const { cx0, cz0 } = region;
 
     let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, minL = Infinity, maxL = -Infinity;
     const corners: readonly [number, number][] = [[0, 0], [view.w, 0], [view.w, view.h], [0, view.h]];
@@ -344,14 +363,14 @@ export class SunShadowPass {
     const cz = (nearL + farL) * 0.5;
 
     const sx = 2 / span, sy = 2 / span, sz = -2 / depth;
-    this.lightMatrix.set(
+    this.candidate.set(
       rx * sx, ry * sx, rz * sx, -cx * sx,
       ux * sy, uy * sy, uz * sy, -cy * sy,
       Lx * sz, Ly * sz, Lz * sz, -cz * sz,
       0, 0, 0, 1,
     );
 
-    const worldBias = Math.max(0.06, Math.min(0.6, texel * 0.9));
+    const worldBias = cinematic ? Math.max(0.025, Math.min(0.4, texel * 0.72)) : Math.max(0.06, Math.min(0.6, texel * 0.9));
     const key = `${Math.round(cx * 10)},${Math.round(cy * 10)},${Math.round(span * 10)},${Math.round(depth * 10)},${Lx.toFixed(4)},${Ly.toFixed(4)},${Lz.toFixed(4)}`;
     return { bias: worldBias / depth, key };
   }

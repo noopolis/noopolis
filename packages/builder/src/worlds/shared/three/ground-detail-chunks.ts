@@ -19,7 +19,9 @@ vec3 sampleGroundSurface(
   float tile = 1.6;
   float bump = 0.45;
   float albWeight = 0.45;
-  if (code > 19.5) {
+  if (code > 22.5) {
+    layer = 1.0; tile = 1.85; bump = 0.28; albWeight = 0.22;
+  } else if (code > 19.5) {
     layer = 3.0; tile = 1.1; bump = 0.39; albWeight = 0.42;
   } else if (code > 18.5 && code < 19.5) {
     layer = 1.0; tile = 1.75; bump = 0.34; albWeight = 0.24;

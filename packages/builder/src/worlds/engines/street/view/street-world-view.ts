@@ -23,7 +23,6 @@ import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, captureEyeCamera, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
-import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetAreaFrame } from "./street-area-frame.ts";
 import { frontageYaw } from "../layout/place-frontage.ts";
@@ -185,7 +184,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function draw(): void {
     const w = space.clientWidth, h = space.clientHeight;
     if (reframing || !w || !h) return;
-    const ratio = renderRatio();
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
     const sky = (): SceneCamera => keepPan(city.panBounds ?? homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
@@ -219,7 +217,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const inside = overlay && overlay.amount > .72 ? overlay.inside : null;
     if (pane.dataset["cutaway"] !== (overlay?.id || "")) pane.dataset["cutaway"] = overlay?.id || "";
     if (pane.dataset["cutDepth"] !== String(overlay?.amount || 0)) pane.dataset["cutDepth"] = String(overlay?.amount || 0);
-    live.draw(view, ratio, overlay ?? undefined, (reserved, vitalsOnly) => {
+    live.draw(view, overlay ?? undefined, (reserved, vitalsOnly) => {
       const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, vitalsOnly ? reserved : [...reserved, ...collectHudObstacles(space)], vitalsOnly);
       if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
     }, !!target || !!landmark || follow.active || shots.firstPerson, activeFocus, occluders.spans, agentPt ? sections : undefined);

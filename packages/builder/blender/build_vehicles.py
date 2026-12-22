@@ -8,6 +8,8 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 from body_glb import write_glb
+import fleet_br481
+from br481_cab import rail_wheel
 from fleet_mesh import wheel_model
 from fleet_rescue import ambulances, rescue
 from fleet_heritage import houseboat, wagon
@@ -72,7 +74,7 @@ def build():
         livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
     trains["jr-e231-sobu"] = dict(trains["jr-e233"],model="jr-e231-sobu",
         livery=dict(trains["jr-e233"]["livery"],stripe=dict(color="#f4cc22",y=1.18,h=.32),nose="#f4cc22"))
-    displays = {"sbahn-br481":11,"gvb-15g":8,"subte-200":15}
+    displays = {"gvb-15g":8,"subte-200":15}
     for name,spec in trains.items():
         prefix = name.split("-")[0]
         display = {"bvg":10,"jr":13,"ratp":14,"sncf":14}.get(prefix,12)
@@ -86,12 +88,15 @@ def build():
             for part in pieces.values():
                 for axle in part.wheels:
                     wheels[tuple(axle[3:])] = None
+            build_wheel = rail_wheel if name=="sbahn-br481" else wheel_model
             for index, key in enumerate(wheels):
-                pieces["wheel"+str(index)] = wheel_model(*key)
+                pieces["wheel"+str(index)] = build_wheel(*key)
                 wheels[key] = index
             for part in pieces.values():
                 for axle in part.wheels:
                     axle.append(wheels[tuple(axle[3:])])
+        if name=="sbahn-br481" and near:
+            extras["displays"] = pieces["cab"].displays
         extras["seats"] = {key:part.seats for key,part in pieces.items() if part.seats}
         extras["wheels"] = {key:part.wheels for key,part in pieces.items() if part.wheels and near}
         meshes = [piece.export(key) for key,piece in pieces.items()]
@@ -112,9 +117,10 @@ def build():
         for name,spec in trains.items():
             if only and name not in only:
                 continue
-            parts = {"cab":coach(spec,True,near),"door":door(spec,near)}
+            car, leaf = (fleet_br481.coach, fleet_br481.door) if name=="sbahn-br481" else (coach, door)
+            parts = {"cab":car(spec,True,near),"door":leaf(spec,near)}
             if not spec.get("bus"):
-                parts["middle"] = coach(spec,False,near)
+                parts["middle"] = car(spec,False,near)
                 if spec["pantographs"]:
                     parts["up"] = pantograph(spec,True,near)
                     parts["down"] = pantograph(spec,False,near)

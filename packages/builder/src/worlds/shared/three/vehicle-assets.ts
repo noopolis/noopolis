@@ -1,5 +1,7 @@
 import { loadModelFile } from "#body-models";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { br481Destination, mountDestination, type DisplayMount } from "./br481-display.ts";
+import type { FleetState } from "./traffic-models.ts";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
 import { attachVehicleWheels } from "./traffic-rig.ts";
 import type { Vec3 } from "../layout/index.ts";
@@ -24,6 +26,7 @@ interface Sheet {
   doorWidth: number;
   doors?: number[];
   bus?: boolean;
+  displays?: DisplayMount[];
 }
 
 export interface VehicleAsset {
@@ -38,7 +41,8 @@ export interface VehicleAsset {
 
 const sources = new WeakMap<CityMesh, FleetPart>();
 const files = new Map<string, GlbModels>(), loading = new Map<string, Promise<void>>();
-const built = new WeakMap<GlbModels, Map<string, VehicleAsset>>();
+interface AssetCache { parts: Map<string, VehicleAsset>; windows: Map<string, CityMesh> }
+const built = new WeakMap<GlbModels, AssetCache>();
 const wheelsByShape = new Map<string, CityMesh>();
 
 export function bindFleetPart(mesh: CityMesh, part: FleetPart): CityMesh {
@@ -65,7 +69,7 @@ function source(name: string, near: boolean): GlbModels | undefined {
 const inks: Record<string, Vec3> = {
   port: [6,-1,-3], starboard: [7,-1,-3],
   ink: [-1,0,0], brake: [1,-1,-3], left: [2,-1,-3], right: [3,-1,-3], stripe: [4,-1,0], sign: [5,-1,0],
-  glass: [.17,.31,.41], head: [1,.934,-1.72],
+  glass: [.17,.31,.41], head: [1,.934,-1.72], railhead: [2.4,2.17,-3.71],
 };
 
 class Shell {
@@ -74,12 +78,13 @@ class Shell {
   private readonly triangles: number[] = [];
   private reach = 0;
 
-  append(model: GlbMesh, unit: number, glass: boolean, tail: boolean, offset: Vec3 = [0,0,0], turn = 1): void {
+  append(model: GlbMesh, unit: number, glass: boolean, tail: boolean | "coupled", offset: Vec3 = [0,0,0], turn = 1): void {
     const { positions, indices, partOf, fields } = model;
     const vertices = this.mesh.vertices;
     const parts = model.parts.map(label => {
       const [paint = "", tile = "0"] = label.split("|");
-      const tint = tail && paint === "head" ? [1,.13,-3.04] : inks[paint] ?? materialRgb(paint);
+      const lamp = paint === "head" || paint === "railhead";
+      const tint = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : inks[paint] ?? materialRgb(paint);
       return { glass: paint === "glass", tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
     // Keep the GLB's vertex sharing, including the splits at paint and UV seams.
@@ -106,6 +111,10 @@ class Shell {
     }
   }
 
+  sign(text: string, mounts: DisplayMount[], unit: number): void {
+    mountDestination(text,mounts,unit,this.mesh.vertices,this.uv,this.triangles);
+  }
+
   finish(near: boolean): CityMesh {
     this.mesh.radius = Math.sqrt(this.reach) + .01;
     this.mesh.triangleIndices = this.mesh.vertices.length / 6 < 65535
@@ -115,14 +124,14 @@ class Shell {
   }
 }
 
-function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset {
+function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: boolean, sign?: string, windows?: CityMesh): VehicleAsset {
   const { section, unit, pantograph, tail } = part;
   const sheet = file.extras as Partial<Sheet>;
-  const shell = new Shell(), glazing = new Shell();
+  const shell = new Shell(), glazing = near && !windows ? new Shell() : undefined;
   const model = file.meshes.get(section)!;
-  shell.append(model, unit, false, !!tail);
-  if (near) glazing.append(model, unit, true, false);
-  else shell.append(model, unit, true, false);
+  shell.append(model, unit, false, coupled ? "coupled" : !!tail);
+  glazing?.append(model, unit, true, false);
+  if (!near) shell.append(model, unit, true, false);
   const roof = pantograph && file.meshes.get(pantograph);
   if (roof) shell.append(roof, unit, false, false);
   const door = file.meshes.get("door");
@@ -132,14 +141,16 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
         const slide = part.open ? sheet.doorWidth/2-.06 : 0;
         const offset: Vec3 = [along+leaf*(sheet.doorWidth/4+slide), sheet.floor, side*(sheet.width/2+(part.open ? .08 : .02))];
         shell.append(door, unit, false, false, offset, side);
-        if (near) glazing.append(door, unit, true, false, offset, side);
+        glazing?.append(door, unit, true, false, offset, side);
       }
     }
   }
+  if (sign && sheet.displays) shell.sign(sign, coupled ? sheet.displays.filter(m => m.right[2] === 0) : sheet.displays, unit);
   const body = shell.finish(near);
+  const glass = windows ?? (glazing?.mesh.vertices.length ? glazing.finish(true) : undefined);
   const wheels = sheet.wheels?.[section] ?? [];
   attachVehicleWheels(body, wheels.map(([along, level, cross, radius, depth, open, number]) => {
-    const key = [radius,depth,open,unit].join("/");
+    const key = [radius,depth,open,unit,part.name === "sbahn-br481"].join("/");
     let mesh = wheelsByShape.get(key);
     if (!mesh) {
       const tyre = new Shell();
@@ -153,16 +164,27 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
   return { body, wheels: wheels.length > 0, seats: sheet.seats?.[section] ?? [],
     ...(sheet.floor !== undefined && { floor: sheet.floor }),
     ...(doors?.length && { doors }), ...(sheet.doorWidth !== undefined && { doorWidth: sheet.doorWidth }),
-    ...(glazing.mesh.vertices.length && { glass: glazing.finish(near) }) };
+    ...(glass && { glass }) };
 }
 
-export function vehicleAsset(part: FleetPart, near: boolean): VehicleAsset | undefined {
+export function vehicleAsset(part: FleetPart, near: boolean, fleet?: FleetState): VehicleAsset | undefined {
   const file = source(part.name, near);
   if (!file) return near && files.has(part.name + "-far") ? vehicleAsset(part, false) : undefined;
   let cache = built.get(file);
-  if (!cache) built.set(file, cache = new Map());
-  const key = [part.section, part.unit, part.pantograph, part.tail, part.open, part.doors?.join(",") ?? "default"].join("/");
-  let asset = cache.get(key);
-  if (!asset) cache.set(key, asset = assemble(file, part, near));
+  if (!cache) built.set(file, cache = { parts: new Map(), windows: new Map() });
+  const cab = near && part.name === "sbahn-br481" && part.section === "cab";
+  const sign = cab && fleet ? br481Destination(fleet.pose) : undefined;
+  const index = fleet?.index ?? 0;
+  const coupled = cab && index > 0 && index < (fleet?.count ?? 1)-1;
+  // Only the opaque shell carries route lettering and lamps. Both coupled cabs
+  // have their front boards off, and all variants share the same glazing.
+  const shape = [part.section, part.unit, part.pantograph, part.open, part.doors?.join(",") ?? "default"].join("/");
+  const key = [shape, coupled ? "coupled" : part.tail, sign].join("/");
+  let asset = cache.parts.get(key);
+  if (!asset) {
+    asset = assemble(file, part, near, coupled, sign, cache.windows.get(shape));
+    if (cab && asset.glass) cache.windows.set(shape,asset.glass);
+    cache.parts.set(key,asset);
+  }
   return asset;
 }

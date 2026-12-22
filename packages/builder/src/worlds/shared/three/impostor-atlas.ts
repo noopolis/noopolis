@@ -2,6 +2,7 @@ import {
   Camera, DoubleSide, GLSL3, InstancedBufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter,
   NoBlending, RawShaderMaterial, Scene, Vector2, Vector4, WebGLRenderTarget, type BufferAttribute, type WebGLRenderer,
 } from "three";
+import { anchorLod } from "./lod-mask.ts";
 import { fresh } from "./scene-renderer-parts.ts";
 import { bakeFragment, bakeVertex, cardFragment, cardVertex } from "./impostor-shaders.ts";
 import { LANDMARK_STEPS, LANDMARK_TEXELS, STEPS, TEXELS, type Bounds } from "./impostor-view.ts";
@@ -30,6 +31,7 @@ export class Atlas {
       uniforms: { ...source.uniforms, eyeOrFront: { value: eyeOrFront }, sphere: { value: this.sphere },
         singleView: { value: this.cell }, pigmentMap: { value: this.target.textures[0] }, reliefMap: { value: this.target.textures[1] } },
     });
+    anchorLod(this.material);
   }
 
   // Moving figures can themselves be fading into map markers. Both their
@@ -45,6 +47,7 @@ export class Atlas {
         blendSrcAlpha: source.blendSrcAlpha, blendDstAlpha: source.blendDstAlpha,
         uniforms: { ...this.material.uniforms, opacity: source.uniforms["opacity"]! },
       });
+      anchorLod(pass);
       this.passes.set(source, pass);
     }
     return pass;

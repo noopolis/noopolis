@@ -6,6 +6,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
+import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -120,7 +121,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}
 #endif
-${facadeInteriorChunk}${detailed ? facadeDetailChunk : ""}
+${facadeInteriorChunk}${facadeMaterialChunk}${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -140,9 +141,10 @@ void main(){
   vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
   float shadowVis=1.;
 ${blockRoofChunk}
-  float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
+  // The helper lane across a wall edge can be outside the first bay. Differentiate before clamping.
+  float wx=fwidth(face.x)*bay+1e-4,wy=fwidth(up)+1e-4;
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
-  mat3 wFrame=wallFrame(N,point,along);
+  mat3 wFrame=wallFrame(N,point,face.x);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
   vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
 #ifndef MODERN_ONLY
@@ -154,7 +156,7 @@ ${blockRoofChunk}
     float spec=pow(max(dot(surfN,H),0.),mix(6.,24.,clamp(1.-surfRough,0.,1.)));
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
   }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
-  mat3 wFrame=wallFrame(N,point,along);
+  mat3 wFrame=wallFrame(N,point,face.x);
 #ifdef ANCIENT_ONLY
   vec3 wallAlbedo=style<6.5?ancientWallSurface(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof):albedo;
 #elif defined(MODERN_ONLY)
@@ -204,7 +206,7 @@ ${classicalOpeningsChunk}  }
   bool redLit=red&&k<.5&&house&&!classical;
   if(redLit){door=false;lo=${glsl(RED_DOOR.sill)};hi=${glsl(RED_DOOR.head)};hw=min(${glsl(RED_DOOR_HALF.most)},${glsl(RED_DOOR_HALF.share)}*bay);}
   if(door&&!classical){lo=0.;hi=zinc?.93:1.3;hw=min(.24,.3*bay);}
-  vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
+  vec2 gu=vec2(dFdx(face.x),dFdy(face.x)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
   bool shows=hi>lo+.15&&y0+hi+(zinc?.06:classical?.16:(house?.22:.12))<=roofHere&&(classical||style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
@@ -229,6 +231,7 @@ ${redRoomChunk}
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
+  if(materialPass>0.&&!door&&!classical)dayGlass=facadeGlassResponse(dayGlass,N,point,style,seed,col,k,up,roof,1.-smoothstep(.4,.8,wx),shadowVis);
 ${blockWindowChunk}
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
@@ -270,7 +273,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;

@@ -1,5 +1,6 @@
 // core/'s public surface for the other worlds folders.
 export * from "./behaviors.ts";
+export * from "./cinematic-lighting.ts";
 export * from "./dressing.ts";
 export * from "./layouts.ts";
 export * from "./live-flows.ts";

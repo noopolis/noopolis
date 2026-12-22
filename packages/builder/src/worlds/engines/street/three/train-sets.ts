@@ -197,8 +197,8 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
     underside: .46, floor: 1.0, rows: [[1.52, 2.58]], pitch: 1.85, pillar: .22,
     doors: 2, doorInset: 3.2, doorWidth: 1.3, doorHeight: 1.95, nose: 1.4, form: "blunt", articulated: false, pivot: 2.4, wheelbase: 2.1, wheel: .41,
     pantographs: [],
-    livery: { body: "#d9b566", skirt: "#2b2f33", roof: "#6b7075", glass: "#1d2228", door: "#b8252f", foot: "#b8252f",
-      stripe: { color: "#b8252f", y: .48, h: .92 }, mask: "#2b2f33", nose: "#b8252f", brow: "#2b2f33" },
+    livery: { body: "#efb344", skirt: "#2b2f33", roof: "#6b7075", glass: "#1d2228", door: "#efb344", foot: "#c32335",
+      stripe: { color: "#c32335", y: .48, h: 1.01 }, mask: "#2b2f33", nose: "#c32335", brow: "#c32335" },
   },
   // ODEG Siemens Desiro HC (RE1 Stadtbahn): 105.25 m in four cars, 2.82 m wide, 4.64 m tall double-deck regional
   // express in slate grey with yellow and green accents.

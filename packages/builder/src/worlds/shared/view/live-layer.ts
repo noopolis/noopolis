@@ -1,5 +1,5 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, speechAt, type SpeechPose } from "../../core/index.ts";
+import { liveCityLighting, crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, speechAt, type SpeechPose } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
@@ -10,7 +10,7 @@ import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
 import { shownLines } from "./city-speech-lines.ts";
 import { namesShown } from "./names-shown.ts";
-import { renderRatio } from "../three/index.ts";
+import { qualityProfile, renderRatio } from "../three/index.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
 interface Avatar {
@@ -107,7 +107,7 @@ function paintAvatar(ctx: CanvasRenderingContext2D, sprite: Avatar): void {
   ctx.restore();
 }
 
-export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: SunContext | null): LiveLayer {
+export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: SunContext | null, mapped = false): LiveLayer {
   const space = canvas.parentElement ?? (() => { throw Error("The live layer needs a canvas inside its world pane"); })();
   const pane = space.closest<HTMLElement>(".orbit-pane") || space.parentElement || space;
   const names = new Map(project.people.map((p) => [p.id, p.name]));
@@ -116,8 +116,12 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
   let lighting = neutralLight;
   // Before the first live frame the world is lit as the session will open: its frame then changes nothing.
   const opening = openingDaylight(project);
+  // The display quality can change while the world is open, so each look at the light asks for its mode again.
+  const lightingMode = (): ReturnType<typeof liveCityLighting> | undefined => mapped ? liveCityLighting(qualityProfile().tier) : undefined;
+  let lit: { daylight: LiveDaylight | null | undefined; weather: LiveWeather | null | undefined; mode: ReturnType<typeof lightingMode> };
   function updateLighting(daylight: LiveDaylight | null | undefined, weather?: LiveWeather | null): void {
-    const next = cityLighting(daylight, weather, sun);
+    lit = { daylight, weather, mode: lightingMode() };
+    const next = cityLighting(daylight, weather, sun, lit.mode);
     if (lighting !== next && stage) {
       for (const tone of ["center", "edge"] as const) {
         const key = "--world-sky-" + tone;
@@ -253,7 +257,10 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
   return {
     set, poses, paint,
     get frame() { return frame; },
-    get lighting() { return lighting; },
+    get lighting() {
+      if (lit.mode !== lightingMode()) updateLighting(lit.daylight, lit.weather);
+      return lighting;
+    },
     opening,
     get motion() {
       if (!frame) return null;

@@ -101,3 +101,17 @@ describe("cityLighting solar model", () => {
     assert.equal(lit.moon, undefined);
   });
 });
+
+test("live daylight moves light from the sky to the sun without changing the total on level ground", () => {
+  for (const minute of [450, 600, 780, 1020, 1140]) for (const city of [AMSTERDAM, TOKYO]) {
+    const plain = cityLighting({ minute, light: 1 }, CLEAR, city, false).sun!, live = cityLighting({ minute, light: 1 }, CLEAR, city, "interactive").sun!;
+    const level = Math.min(1, live.direction[1] * 1.4 + 0.2), luma = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const total = (sun: typeof plain) => (luma(sun.ambient) + luma(sun.color) * level) * sun.exposure;
+    assert.ok(Math.abs(total(live) / total(plain) - 1) < 0.002, `same light on level ground at ${minute}`);
+    assert.ok(luma(live.ambient) < luma(plain.ambient) * (1 - 0.05 * level), "firmer shade");
+    // Each part keeps its own colour, so a grey surface keeps its grey in the sun and in the shade.
+    for (const part of ["color", "ambient"] as const) for (const i of [0, 2]) {
+      assert.ok(Math.abs(live[part][i]! / live[part][1]! - plain[part][i]! / plain[part][1]!) < 1e-9);
+    }
+  }
+});

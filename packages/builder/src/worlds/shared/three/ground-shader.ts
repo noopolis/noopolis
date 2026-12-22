@@ -24,7 +24,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
-  vereda: 20, adoquines: 21, ruttedBasalt: 22,
+  vereda: 20, adoquines: 21, ruttedBasalt: 22, stationSlabs: 23,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -291,6 +291,11 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
+  }else if(code>22.5){ vec2 q=u/.2083,id=floor(q),edge=abs(fract(q)-.5);
+    float s1=sharp(.22,px),s2=sharp(.15,px),stain=smoothstep(.48,.82,noise(p*.42)*.62+noise(p*1.9)*.38);
+    c*=mix(vec3(.96,.97,1.00),vec3(1.02,1.00,.96),mix(.5,hash(id*1.7+31.),s1));
+    c*=(.93+.10*mix(.5,hash(id+13.),s1)+.07*(n-.5)+.05*(fine-.5))*(1.-.15*stain);
+    c*=1.-.28*joint((.5-max(edge.x,edge.y))*.2083,.0022,px)*s2;
   }else if(code>20.5){
     vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
     sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));
@@ -320,7 +325,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
   if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
-  sunSmoothGround=ancientMaterial>2.5&&px<.08;
+  sunSmoothGround=ancientMaterial>2.5&&px<.08; if(sunkenCanal&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
@@ -334,7 +339,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     vec3 dry=lit;
     if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
     if(sunShadowParams.x>=-0.5){
-      if(streetFinish){
+      if(sunkenCanal)lit=quayWater(lit,p,vec2(waveDx,waveDz),px,shadowVis);
+      else if(streetFinish){
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
         lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
       }else{
@@ -347,7 +353,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
         lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
       }
     }
-    lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
+    if(!sunkenCanal)lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
@@ -356,6 +362,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
     // Keep reflected lamp colour on stone below the brightness of the windows. A red-light window's glow keeps its red:

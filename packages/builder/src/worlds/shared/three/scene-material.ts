@@ -23,7 +23,9 @@ import { OpenWindowTexture } from "./open-window-texture.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
+import { anchorLod } from "./lod-mask.ts";
 import { qualityProfile } from "./quality.ts";
+import { cinematicLighting } from "../../core/index.ts";
 
 
 // How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
@@ -48,6 +50,7 @@ export interface LightTexture {
 
 export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
+  private readonly buildings = { value: 0 };
   private readonly glow: Uniform<number> = { value: 0 };
   private readonly facadeModeUniform: Uniform<number> = { value: 0 };
   private readonly open = new OpenWindowTexture();
@@ -67,7 +70,7 @@ export class SceneMaterials {
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
-    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null },
+    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -82,6 +85,8 @@ export class SceneMaterials {
   begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number],
     eye?: readonly number[]): void {
     this.light.viewEye.value = eye ? [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0, 1] : [0, 0, 0, 0];
+    this.light.materialPass.value = cinematicLighting() ? 1 : 0;
+    this.buildings.value = this.light.materialPass.value || (lighting.sun?.buildingLight ?? 0);
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
     this.light.beacons.value.fill(0);
@@ -284,7 +289,7 @@ export class SceneMaterials {
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
-        facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, ...(detailed ? this.detail : {}),
+        facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, materialPass: this.buildings, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
@@ -295,7 +300,8 @@ export class SceneMaterials {
   split(source: RawShaderMaterial): RawShaderMaterial {
     return this.cached(source.uuid + "/split", () => {
       const material = source.clone();
-      material.uniforms = source.uniforms;
+      material.uniforms = { ...source.uniforms };
+      anchorLod(material);
       material.defines = { ...source.defines, INSTANCE_FADE: 1 };
       return material;
     });
@@ -308,6 +314,7 @@ export class SceneMaterials {
     return this.cached(source.uuid + "/" + share, () => {
       const material = source.clone();
       material.uniforms = { ...source.uniforms, lodFade: { value: share } };
+      anchorLod(material);
       return material;
     });
   }
@@ -356,7 +363,7 @@ export class SceneMaterials {
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 }, cutHeight: { value: 1e9 },
         opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, lodFade: { value: 1 },
-        ...this.sky,
+        ...this.sky, materialPass: this.buildings,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });

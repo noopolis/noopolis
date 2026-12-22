@@ -276,3 +276,15 @@ describe("SunShadowPass", () => {
     pass.dispose();
   });
 });
+
+test("cached static depth is always sampled with the same projection that wrote it", () => {
+  pinQuality("high");
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  const view = makeView(55), sun = clearDawnSun(), casters = [makeCaster()];
+  pass.render(sun, view, 400, casters, "wall");
+  const drawn = pass.uniforms.sunLightMatrix.value.clone();
+  pass.render(sun, { ...view, ox: view.ox + .1 }, 400, casters, "wall");
+  assert.equal(stub.renders, 1, "sub-texel pans reuse the static map");
+  assert.ok(drawn.equals(pass.uniforms.sunLightMatrix.value), "no depth drift within a cache cell");
+  pass.dispose();
+});

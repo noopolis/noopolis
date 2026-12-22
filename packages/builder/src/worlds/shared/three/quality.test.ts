@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { qualityProfiles } from "../../core/index.ts";
-import { detectTier, noteFrame, resolutionGovernor, resolutionScale } from "./quality.ts";
+import { pinQuality, qualityProfiles } from "../../core/index.ts";
+import { detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -77,4 +77,58 @@ test("an on-demand scene keeps full resolution when its draws reach the next dis
     }
     assert.equal(resolutionScale(), 1, "smooth display frames restore the full resolution");
   } finally { vi.unstubAllGlobals(); }
+});
+
+test("street paints stay legible through slow frames, then repaint once at native density on idle", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("navigator", { webdriver: true });
+  let next: FrameRequestCallback | undefined, stamp = 0;
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { next = fn; return 1; });
+  try {
+    const abort = new AbortController();
+    const repaint = vi.fn();
+    const ratio = streetPixelRatio(repaint, abort.signal);
+    const slow = () => {
+      for (let frame = 0; frame < 450; frame++) {
+        stamp += 33;
+        noteFrame(stamp);
+        next?.(stamp + 33);
+        ratio();
+        vi.advanceTimersByTime(33);
+      }
+    };
+    vi.stubGlobal("devicePixelRatio", 1);
+    slow();
+    assert.equal(renderRatio(), 1);
+    assert.equal(resolutionScale(), 1);
+    vi.advanceTimersByTime(500);
+    assert.equal(repaint.mock.calls.length, 0, "no idle repaint when 1x never scaled down");
+    vi.stubGlobal("devicePixelRatio", 2);
+    const seen = new Set<number>();
+    for (let frame = 0; frame < 450; frame++) {
+      stamp += 33;
+      noteFrame(stamp);
+      next?.(stamp + 33);
+      seen.add(ratio());
+      vi.advanceTimersByTime(33);
+    }
+    for (const r of seen) assert.equal(r, Math.round(r), "no fractional pixel ratio during 2x slow frames: " + r);
+    assert.equal(ratio(), 1);
+    assert.equal(resolutionScale(), 0.5);
+    pinQuality("high");
+    assert.equal(renderRatio(), 2);
+    pinQuality("medium");
+    assert.equal(renderRatio(), 1.5);
+    pinQuality("low");
+    assert.equal(renderRatio(), 1);
+    pinQuality(null);
+    assert.equal(repaint.mock.calls.length, 0);
+    vi.advanceTimersByTime(500);
+    assert.equal(repaint.mock.calls.length, 1);
+    assert.equal(ratio(), 2);
+    slow();
+    abort.abort();
+    vi.advanceTimersByTime(500);
+    assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
+  } finally { pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); }
 });

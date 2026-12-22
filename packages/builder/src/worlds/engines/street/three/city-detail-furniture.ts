@@ -14,6 +14,7 @@ import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
+import { stationQuay } from "./berlin-station-quay.ts";
 import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
@@ -206,6 +207,7 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     const topY = COPING_Y + dh;
     stripPiece(sink, left, right, i, 0, 1, topY, coping);
     edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
+    if (berlin && stationQuay(sink, line, i, topY)) continue;
     if (!d.quayBollards) continue;
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;

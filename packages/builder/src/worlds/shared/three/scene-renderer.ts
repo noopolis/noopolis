@@ -29,7 +29,7 @@ import { ModelRanges, VertexRanges, type VertexLayout } from "./vertex-ranges.ts
 import { GroundBatches } from "./ground-batches.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
-import { celShadingFor, renderLook } from "../../core/index.ts";
+import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
@@ -76,9 +76,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
-  const floors = new FloorBuffers();
-  const models = new ModelRanges(modelLayout);
-  const groundBatches = new GroundBatches(renderer.getContext());
+  const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();
   let nextTileId = 1;
@@ -179,7 +177,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       const shadow = !ghost && tile.level < 3 ? casters : null;
-      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far);
+      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? reflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined, reflect);
     }
   }
@@ -202,13 +200,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   const part = (buffer: Vertices, from: number, count: number): BufferGeometry => models.get(buffer).range(from, count);
   // A layer's spans and its bodies, at full opacity or as a depth pass followed by a blend over it.
-  function layer(draw: LayerDraw): void {
+  function layer(draw: LayerDraw, base = false): void {
     if (draw.alpha <= 0) return;
     const parts = floors.ranges(draw.vertices, draw.spans, part);
     if (draw.cutHeight !== undefined) {
       for (const material of sections.materials(materials.model(false, "solid"), draw.cutHeight)) for (const part of parts) emit(part, material);
       return;
     }
+    if (base && canal.reflectsBanks && draw.alpha >= 1) for (const p of parts) mirror(p, materials.model(false, "solid"));
     opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor);
     if (draw.alpha >= 1 && draw.shadowSpans?.length) castLayerSpans(floors.ranges(draw.vertices, draw.shadowSpans, part), casters);
   }
@@ -222,7 +221,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (instanced.length) {
         const material = materials.instances(pass, alpha, compressed);
-        // Occluded batches keep the hidden tail until the shadow pass ends.
+        if (canal.reflectsBanks && pass === "solid" && !indoor)
+          for (const part of instanced) if (canal.reflectsHull(part)) mirror(part, material(part));
         if (far.active && !instances.active && !indoor) for (const part of instanced) far.draw(part, material(part), emit);
         else for (const part of instanced) emit(part, material(part));
       }
@@ -247,8 +247,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
-      far.begin(frame); bodies.begin(); people.begin();
-      sections.begin();
+      far.begin(frame); bodies.begin(); people.begin(); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
       casters.length = 0;
@@ -290,7 +289,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           casters.push({ geometry, instanced: true, still: true });
         }
       }
-      if (frame.base) layer(frame.base);
+      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour);
+      if (frame.base) layer(frame.base, true);
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
@@ -302,9 +302,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
-      instances.afterShadows();
-      canal.render(renderer, camera, reflections);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, cinematicLighting() ? people.prepare() : undefined);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -320,6 +318,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       sky.emit(emit);
       moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
+      canal.render(renderer, camera, reflections);
+      instances.afterShadows(); // Both the sun and mirror need the hidden hulls.
       sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
@@ -336,7 +336,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
       renderList(renderer, camera, scene, list);
-      looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow);
+      looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse);
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
       models.end();
       bodies.end();
@@ -383,13 +383,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return floors.prepare(vertices, part => models.retain(part), part => this.upload(part));
     },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
+    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {
-      scene.clear();
-      models.dispose();
+      scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();

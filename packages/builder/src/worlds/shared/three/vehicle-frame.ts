@@ -178,7 +178,7 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
 interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 
 function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
-  const asset = vehicleAsset(part, near);
+  const asset = vehicleAsset(part, near, item.fleet);
   if (!asset) return item;
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
