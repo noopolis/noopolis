@@ -40,8 +40,8 @@ vec3 hbfPaintLight(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol, float skyGain, fl
   vec3 soft = mix(mix(vec3(0.36, 0.41, 0.47), vec3(0.98, 1.10, 1.28), up), mix(vec3(0.16, 0.18, 0.21), vec3(0.50, 0.56, 0.63), up), inside);
   vec3 lamps = mix(vec3(0.09, 0.082, 0.070), vec3(0.24, 0.215, 0.180), up);
   float ndl = max(dot(ln, normalize(sunDir)), 0.0);
-  // The lower platforms see no sky and stand under close lamps
-  lamps *= skyGain > 0.0 ? 1.0 : 3.0;
+  // The lower platforms see no sky and stand under close lamps; the hall hangs its own over every floor
+  lamps *= skyGain > 0.0 ? mix(1.0, 2.6, inside) : 3.0;
   return soft * skyGain + lamps * lampGain + sunCol * vec3(1.45, 1.70, 2.20) * ndl * mix(0.85, hbfOpenToSun(lp, normalize(sunDir)), inside);
 }
 vec3 hbfCitySunPatch(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol) {

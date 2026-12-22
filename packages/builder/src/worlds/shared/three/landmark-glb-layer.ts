@@ -157,7 +157,7 @@ async function parseLandmarkGlb(
             const p = new MeshPhysicalMaterial({
               name: orig.name,
               color: isPortalIn ? new Color(0.30, 0.74, 0.92) : isPortalOut ? new Color(0.055, 0.21, 0.26) : isCurtain ? new Color(0.075, 0.26, 0.32) : isVault ? new Color(0.44, 0.68, 0.73) : orig.color.clone(),
-              roughness: isPortalIn ? 0.04 : Math.min(0.04, orig.roughness),
+              roughness: isVault ? 0.35 : isPortalIn ? 0.04 : Math.min(0.04, orig.roughness),
               metalness: 0.0,
               ior: 1.54,
               reflectivity: 1.0,
@@ -231,9 +231,9 @@ async function parseLandmarkGlb(
             mat.emissiveIntensity = 5.0; mat.roughness = 0.1; mat.side = FrontSide;
           }
           mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
-          const isPortalIn = low.includes("glassportalin");
+          const isPortalIn = low.includes("glassportalin"), isVault = low.includes("glassvault");  // Its flat panes would each mirror another tone
           const isTrainGlass = low.includes("trainpart") && low.includes("glass");
-          const baseIntensity = isPortalIn ? 0.45 : low.includes("glassclear") ? 0.5 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : isInterior ? 0.35 : 0.85;
+          const baseIntensity = isPortalIn || isVault ? 0.45 : low.includes("glassclear") ? 0.5 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : isInterior ? 0.35 : 0.85;
           mat.envMapIntensity = baseIntensity;
           envTargets.push({ mat, baseIntensity, isInterior, dayGlow });
         }

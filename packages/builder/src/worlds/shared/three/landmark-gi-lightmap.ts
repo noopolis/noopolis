@@ -185,7 +185,7 @@ export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "h
     gi.uLampGain.value = 0.16 + night * 0.85;
   } else {
     gi.uSkyGain.value = Math.max(0.02, (1 - night) * dayLevel * 0.54);
-    gi.uLampGain.value = 0.14 + night * 0.86;
+    gi.uLampGain.value = 0.14 + night * 1.0;
   }
   const s = lighting.sun;
   if (s && s.elevation > 0.05 && night < 0.85) {
@@ -246,7 +246,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
   vec3 specOut = vec3(0.0);
   if (uFloorMirror > 0.5) {
     float joint = hbfSlabJointMask(vHbfLocalPos.xz);
-    diffOut = diffuseColor.rgb * (giIrr * mix(vec3(0.52), vec3(0.25, 0.27, 0.30), clamp(uSkyGain / 0.54, 0.0, 1.0)) + sunPatch * 0.80) * joint;
+    diffOut = diffuseColor.rgb * (giIrr * mix(vec3(0.85), vec3(0.25, 0.27, 0.30), clamp(uSkyGain / 0.54, 0.0, 1.0)) + sunPatch * 0.80) * joint;
     specOut = hbfFloorGloss(vHbfLocalPos, uHbfEye, uSkyGain, uLampGain);
   } else {
     float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(uHbfEye - vHbfLocalPos))), 0.0, 1.0);
@@ -268,7 +268,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v15`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v16`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.
