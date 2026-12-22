@@ -89,10 +89,10 @@
 }
 .v33-profile-art[data-art="home"] { background-image: url("../src/assets/build-home-de-vries.webp"); background-position: 48% 58%; }
 .v33-profile-art .v33-preset-face { width: 28px; height: 28px; }
-.v33-profile-copy { display: grid; gap: 2px; min-width: 0; }
+.v33-profile-copy { flex: 1 1 0; display: grid; gap: 2px; min-width: 0; }
 .v33-profile-copy strong { font-size: var(--text-sheet); font-weight: var(--weight-strong); color: var(--ink-strong); }
 .v33-profile-copy small { font-size: var(--text-sm); color: var(--text-muted); }
-.v33-profile-live { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--v33-status-live); }
+.v33-profile-live { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--v33-status-live); }
 .v33-status-dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--v33-status-live); flex: none; }
 
 /* Places & groups quick links and footer action pills. */

@@ -155,11 +155,28 @@
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])) .map-credit {
   bottom: calc(100% + var(--space-2) + 80px); margin: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; text-align: left;
 }
+.shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])):is(:hover, :focus-within) { z-index: 17; }
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden])):is(:hover, :focus-within) :is(.map-dock-camera, .view-layers, .map-credit) {
   opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s;
 }
 .shell[data-page="map"] .map-dock:has(.city-minimap:not([hidden]))::before {
   content: ""; position: absolute; left: 0; width: 280px; bottom: 100%; height: var(--space-2);
+}
+/* V33 hides .world-hud on normal interior open, so the minimap stays visible on 860px screens instead of collapsing the dock. */
+@media (max-height: 860px) and (min-width: 601px) {
+  .shell[data-page="map"] .orbit-pane:has(.street-interior-close:not([hidden])) .city-minimap { display: flex; }
+}
+/* When the expanded timeline drawer hides the minimap, lift the dock above the drawer with its controls in flow. */
+@media (min-width: 601px) {
+  .shell[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock {
+    bottom: calc(var(--timeline-drawer-height, 280px) + 12px + var(--space-3));
+    display: flex; flex-direction: column; width: var(--w33-side); max-width: none; padding: var(--space-1) var(--space-2);
+    background: var(--v33-panel);
+  }
+  .shell[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock :is(.map-dock-camera, .view-layers, .map-credit) {
+    position: static; width: auto; height: auto; padding: 0; border: 0; background: none; opacity: 1; visibility: visible; pointer-events: auto;
+  }
+  .shell[data-page="map"] .map-panel:has(.timeline-drawer) .map-dock .v33-osm-credit { display: none; }
 }
 /* A world without a minimap keeps the camera row and layers in the minimap's width, clear of the playback bar. */
 @media (min-width: 601px) {
