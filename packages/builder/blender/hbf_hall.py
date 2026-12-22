@@ -11,7 +11,8 @@ from hbf_hall_fixtures import (
     panoramic_lift as _panoramic_lift,
     shopfront_bay as _shopfront_bay,
 )
-from hbf_mesh import MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_frame, to_blender
+from hbf_mesh import MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_frame, portal_t, to_blender
+from hbf_north import GALLERY_S, NORTH_LIFT_S, build_north_hall
 
 
 def _lift_pt(s_curve: float, off: float) -> tuple[float, float]:
@@ -24,7 +25,7 @@ def _add_side_deck_with_lift_holes(b: MeshBucket, s0: float, s1: float, og_z: fl
     edge_s = well_s if s0 > 0 else -well_s
     cross_spans = [(-22.0, -10.0), (23.8, 39.8)]
     t_cuts = sorted(
-        [-hall_t * 0.96]
+        [GALLERY_S]
         + [t + d for t in holes_t for d in (-1.85, 1.85)]
         + [v for span in cross_spans for v in span]
         + [hall_t * 0.96]
@@ -61,8 +62,9 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
                                 to_blender(sb, ta, eg_z), to_blender(sa, ta, eg_z)],
                (sa / 4.8, -tb / 4.8, sb / 4.8, -ta / 4.8))
 
-    floor_slab(-hall_s, hall_s, -hall_t, -14.0)
-    floor_slab(-hall_s, hall_s, 2.2, hall_t)
+    floor_slab(-hall_s, hall_s, 2.2, 62.0)
+    b.quad("granite_hall", [to_blender(-hall_s, portal_t(1.0, -hall_s) - 0.02, eg_z), to_blender(hall_s, portal_t(1.0, hall_s), eg_z),
+                            to_blender(hall_s, 62.0, eg_z), to_blender(-hall_s, 62.0, eg_z)])
     floor_slab(-hall_s, -16.5, -14.0, 2.2)
     floor_slab(-3.4, 3.4, -14.0, 2.2)
     floor_slab(16.5, hall_s, -14.0, 2.2)
@@ -116,15 +118,17 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
         _escalator_run(b, to_blender(s_e, 1.5, eg_z), to_blender(s_e, -9.8, og_z), 1.45, phone)
 
     # 2. Six panoramic glass lifts positioned strictly on Upper Platforms A, B, C (clear of all live tracks!)
-    lifts_west = [_lift_pt(-19.3, -21.5), _lift_pt(-15.0, -1.6), _lift_pt(-10.6, 18.3)]
-    lifts_east = [_lift_pt(9.9, -21.5), _lift_pt(14.2, -1.6), _lift_pt(18.6, 18.3)]
+    lifts_west = [_lift_pt(NORTH_LIFT_S[0], -21.5), _lift_pt(-15.0, -1.6), _lift_pt(-10.6, 18.3)]
+    lifts_east = [_lift_pt(NORTH_LIFT_S[1], -21.5), _lift_pt(14.2, -1.6), _lift_pt(18.6, 18.3)]
     for ls, lt in lifts_west + lifts_east:
         _panoramic_lift(b, ls, lt, eg_z, 14.4, phone)
 
     # 3. 1. OG Shopping Gallery decks with real openings cut around lifts and central escalator landing
     well_s, fascia_h = 13.8, 1.24
-    _add_side_deck_with_lift_holes(b, -hall_s, -well_s, og_z, hall_t, well_s, [lt for _, lt in lifts_west])
-    _add_side_deck_with_lift_holes(b, well_s, hall_s, og_z, hall_t, well_s, [lt for _, lt in lifts_east])
+    _add_side_deck_with_lift_holes(b, -hall_s, -well_s, og_z, hall_t, well_s, [lt for _, lt in lifts_west[1:]])
+    _add_side_deck_with_lift_holes(b, well_s, hall_s, og_z, hall_t, well_s, [lt for _, lt in lifts_east[1:]])
+
+    build_north_hall(b, [lifts_west[0], lifts_east[0]], phone)
 
     # Back north 1. OG gallery deck (t = -10..-22) with open 4.2 m escalator entry gate in its railing!
     b.box("granite_hall", to_blender(0.0, -16.0, og_z - 0.18), (well_s * 2.0, 12.0, 0.36))
@@ -153,8 +157,8 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     shop_t, tower_t, back_s, bay_w = 40.25, 54.0, 25.3, 11.5
     for sgn in (-1.0, 1.0):
         wall_s, bay_s = sgn * 20.2, sgn * 0.5 * (19.7 + back_s)
+        b.box("concrete_smooth", to_blender(wall_s, 0.5 * (tower_t + hall_t), 4.60), (0.36, hall_t - tower_t, 9.20))
         for end in (-1.0, 1.0):
-            b.box("concrete_smooth", to_blender(wall_s, end * 0.5 * (tower_t + hall_t), 4.60), (0.36, hall_t - tower_t, 9.20))
             b.box("concrete_smooth", to_blender(bay_s, end * (shop_t - 0.02), 4.60), (back_s - 19.7, 0.16, 9.20))
         b.box("concrete_smooth", to_blender(sgn * back_s, 0.0, 4.60), (0.30, shop_t * 2.0, 9.20))
         b.box("concrete_smooth", to_blender(bay_s, 0.0, 9.11), (back_s - 19.7, shop_t * 2.0, 0.18))
@@ -163,10 +167,9 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
         for k_pier in range(8):
             b.box("concrete_smooth", to_blender(sgn * 19.9, (k_pier - 3.5) * bay_w, 4.60), (0.50, 0.66, 8.84))
         for z_fl in (eg_z, og_z):
-            for end in (-1.0, 1.0):  # Floor strip up to the tower glass
-                b.box("granite_hall", to_blender(sgn * 20.2, end * 0.5 * (shop_t + tower_t), z_fl - 0.07), (0.60, tower_t - shop_t, 0.12))
+            b.box("granite_hall", to_blender(sgn * 20.2, 0.5 * (shop_t + tower_t), z_fl - 0.07), (0.60, tower_t - shop_t, 0.12))  # Floor strip up to the tower glass
             b.box("granite_hall", to_blender(bay_s, 0.0, z_fl - 0.07), (back_s - 19.7, shop_t * 2.0, 0.12))
-    b.box("concrete_smooth", to_blender(0.0, -16.0, og_z + 2.15), (hall_s * 2.04, 0.36, 4.50))
+    b.box("concrete_smooth", to_blender(0.0, -16.0, og_z + 2.15), (hall_s * 2.04, 0.36, 4.50))  # Back wall of the gallery shops
 
     # 4. Cylindrical concourse columns (perimeter columns clear of both escalator wells!)
     for ps, pt in ((-1.8, 5.5), (7.6, 6.8), (-11.2, 5.5), (-1.8, -9.2), (17.4, -9.2), (-17.4, -9.2)):
@@ -190,16 +193,12 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     _hanging_banner(b, 1.75, 4.4, 2.55, 8.40, 2.15, "banner_3", math.radians(74.0))
 
     # 7. Structural hanger frames for the two live hall master departure boards (live screens & clocks mount in Three.js!)
-    _big_departure_board(b, 0.0, -29.5, 7.65)
     _big_departure_board(b, 0.0, 23.2, 7.45, ceiling_z=8.95)
 
     # 8. Orange-and-blue Information Pillars & ceiling-hung directional signs (mounted on hanger rods, clear headroom!)
     _info_pillar(b, 1.35, 5.5, eg_z, "info_78")
     _info_pillar(b, -5.6, 5.5, eg_z, "info_14")
-    _info_pillar(b, 8.2, -16.0, eg_z, "info_78")
     _hanging_dir_sign(b, -5.7, 10.6, 3.45, "sign_dir", 6.2, 0.96, hang=True)
-    _hanging_dir_sign(b, 11.5, -43.0, 6.8, "sign_upper_dir", 4.4, hang=True)
-    _hanging_dir_sign(b, -11.5, -43.0, 6.8, "sign_upper_dir", 4.4, hang=True)
 
     # Travel suitcases & stainless bins on the concourse floor
     for ls, lt in ((2.4, 7.2), (3.8, 8.4), (-0.4, 7.6), (5.2, 6.4), (-3.8, 8.2), (6.5, 8.0)):
@@ -210,12 +209,11 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     for idx_h, t_h in enumerate((-36.0, -16.0, 18.0, 40.0)):
         add_citylight_vitrine(b, to_blender(-15.2, t_h, og_z), 0.0, posters[idx_h % 3])
         add_citylight_vitrine(b, to_blender(15.2, t_h, og_z), 0.0, posters[(idx_h + 1) % 3])
-        if not phone:
+        if not phone and t_h > -30.0:  # The open well lies beside the first one
             add_ticket_machine(b, to_blender(15.6, t_h + 4.0, eg_z), math.pi * 0.5)
     b.cylinder("stainless", to_blender(9.4, 7.8, eg_z + 0.52), 0.28, 0.28, 1.04, 12)
 
     # Steel posts for the live concourse clocks (live clock faces mount in Three.js!)
-    for t_clk in (-68.0, 68.0):
-        b.cylinder("steel_structural", to_blender(2.6, t_clk, eg_z + 1.8), 0.08, 0.08, 3.6, 10)
+    b.cylinder("steel_structural", to_blender(2.6, 68.0, eg_z + 1.8), 0.08, 0.08, 3.6, 10)
 
     return b.finalize("MainHall", uv_tile_m=2.4)

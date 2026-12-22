@@ -12,6 +12,14 @@ VAULT_EAVE_Z = 15.2
 VAULT_CROWN_Z = 27.6
 
 
+# Both glass portals follow the streets, not the hall axis: t = base + slope * s on the city map.
+PORTAL_SLOPE = 0.42
+PORTAL_BASE = {-1.0: -85.1, 1.0: 71.1}
+# Inner column rows of the two office bridges beside the hall.
+HALL_WEST, HALL_EAST = -17.4, 21.1
+
+
+def portal_t(end: float, s: float) -> float: return PORTAL_BASE[end] + PORTAL_SLOPE * s
 def curve_t(s: float) -> float: return -7.15 + 0.225 * s + 0.00081 * s * s
 def curve_dt(s: float) -> float: return 0.225 + 0.00162 * s
 def vault_half_w(s: float) -> float: return 36.8 - 1.6 * (s / (EW_LEN * 0.5)) ** 2
@@ -73,6 +81,19 @@ class MeshBucket:
                     loop[uv_layer].uv = uv
         except ValueError:
             pass
+
+    def prism(self, mat_key: str, ring: list[tuple[float, float]], z0: float, z1: float, open_top: bool = False) -> None:
+        """Upright solid over a convex (s, t) outline, wound so that every face looks outward."""
+        area = sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(ring, ring[1:] + ring[:1]))
+        pts = ring if area < 0.0 else ring[::-1]  # Counter-clockwise in Blender, where y = -t
+        lo, hi = [to_blender(s, t, z0) for s, t in pts], [to_blender(s, t, z1) for s, t in pts]
+        n = len(pts)
+        for i in range(n):
+            j = (i + 1) % n
+            self.quad(mat_key, [lo[i], lo[j], hi[j], hi[i]])
+        self.quad(mat_key, lo[::-1])
+        if not open_top:
+            self.quad(mat_key, hi)
 
     def tube(self, mat_key: str, p0: Vector, p1: Vector, radius: float, segs: int = 6) -> None:
         d = p1 - p0

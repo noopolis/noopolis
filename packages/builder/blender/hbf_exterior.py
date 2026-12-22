@@ -3,6 +3,8 @@ import math
 import os
 import bpy
 from mathutils import Euler, Vector
+from hbf_mesh import PORTAL_SLOPE, portal_t
+from hbf_portal import HALL_MID, LEGS, build_north_front
 from hbf_upper import MeshBucket, to_blender
 
 NS_LEN = 160.0
@@ -20,9 +22,15 @@ HBF_TOP_Z = 46.0
 
 
 def _ns_vault_pt(t: float, q: float, z_off: float = 0.0) -> Vector:
-    s = q * NS_HALF_W
-    z = NS_EAVE_Z + (NS_CROWN_Z - NS_EAVE_Z) * math.sqrt(max(0.0, 1.0 - q * q)) + z_off
+    n = max(0.0, min(1.0, 0.5 - t / 72.0))  # The north half stands on its own, narrower column rows
+    s = HALL_MID * n + q * (NS_HALF_W - 0.75 * n)
+    eave = NS_EAVE_Z + 0.9 * n
+    z = eave + (NS_CROWN_Z - eave) * math.sqrt(max(0.0, 1.0 - q * q)) + z_off
     return to_blender(s, t, z)
+
+
+def _north_end(q: float) -> float:
+    return portal_t(-1.0, HALL_MID + q * (NS_HALF_W - 0.75))
 
 
 def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
@@ -37,6 +45,8 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
         mat = "steel_structural" if is_primary else "steel_dark"
         for i in range(steps):
             q0, q1 = -1.0 + 2.0 * i / steps, -1.0 + 2.0 * (i + 1) / steps
+            if t < max(_north_end(q0), _north_end(q1)):
+                continue
             b.tube(mat, _ns_vault_pt(t, q0, 0.08), _ns_vault_pt(t, q1, 0.08), r, 5)
             if is_primary and not phone and i % 2 == 0:
                 d0, d1 = 1.05 * (1.0 - q0 * q0), 1.05 * (1.0 - q1 * q1)
@@ -47,17 +57,20 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
         q = -1.0 + 2.0 * i / p_count
         is_eave = abs(q) > 0.97
         r = 0.24 if is_eave else 0.052
-        b.tube("steel_structural" if is_eave else "steel_dark", _ns_vault_pt(t_from, q, 0.0), _ns_vault_pt(t_to, q, 0.0), r, 5 if is_eave else 4)
+        for t0, t1 in ((_north_end(q), -36.0), (-36.0, 36.0), (36.0, t_to)):
+            b.tube("steel_structural" if is_eave else "steel_dark", _ns_vault_pt(t0, q, 0.0), _ns_vault_pt(t1, q, 0.0), r, 5 if is_eave else 4)
 
     g_steps = 10 if phone else 20
     for i in range(g_steps):
         q0, q1 = -1.0 + 2.0 * i / g_steps, -1.0 + 2.0 * (i + 1) / g_steps
-        b.quad("glass_vault", [_ns_vault_pt(t_from, q0, 0.14), _ns_vault_pt(t_to, q0, 0.14),
-                               _ns_vault_pt(t_to, q1, 0.14), _ns_vault_pt(t_from, q1, 0.14)])
+        for a0, a1, t1 in ((_north_end(q0), _north_end(q1), -36.0), (-36.0, -36.0, 36.0), (36.0, 36.0, t_to)):
+            b.quad("glass_vault", [_ns_vault_pt(a0, q0, 0.14), _ns_vault_pt(t1, q0, 0.14), _ns_vault_pt(t1, q1, 0.14), _ns_vault_pt(a1, q1, 0.14)])
 
-    # Teal sky-mirroring cable-stayed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m):
+    build_north_front(b, phone, _ns_vault_pt)
+
+    # Teal sky-mirroring cable-stayed portal at Washingtonplatz (+80 m):
     # Separate outward FrontSide mirror glass + inward FrontSide clear cyan glass.
-    for end_sgn in (-1.0, 1.0):
+    for end_sgn in (1.0,):
         t_wall = end_sgn * (NS_LEN * 0.5)
         t_out = t_wall + end_sgn * 0.04
         t_in = t_wall - end_sgn * 0.04
@@ -117,12 +130,14 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
 def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
     leg_half_t = BUEGEL_SPAN * 0.5
     leg_c_t = leg_half_t - BUEGEL_LEG * 0.5
-    bridge_span = BUEGEL_SPAN - BUEGEL_LEG * 2.0
     bridge_h = HBF_TOP_Z - BUEGEL_BRIDGE_Z
 
     for side in (-1.0, 1.0):
         u = side * BUEGEL_OFFSET
-        for end in (-1.0, 1.0):
+        # The upper storeys bridge from the mapped north leg to the south leg
+        b0, b1 = LEGS[side]["south"], leg_half_t - BUEGEL_LEG
+        bridge_span, bridge_t, upper_t, upper_l = b1 - b0, 0.5 * (b0 + b1), 0.5 * (b0 + leg_half_t), leg_half_t - b0
+        for end in (1.0,):
             vt = end * leg_c_t
             b.box("glass_curtain", to_blender(u, vt, HBF_TOP_Z * 0.5), (BUEGEL_THICK - 0.8, BUEGEL_LEG - 0.8, HBF_TOP_Z))
             # Interior architectural floor slabs + subtle warm office ceiling light strips visible behind clear green glass
@@ -130,33 +145,35 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
                 b.box("concrete_smooth", to_blender(u, vt, zf), (BUEGEL_THICK - 1.1, BUEGEL_LEG - 1.1, 0.45))
                 if not phone and int(zf) % 2 == 0:
                     b.box("warm_shelf", to_blender(u, vt, zf - 0.55), (BUEGEL_THICK - 2.4, BUEGEL_LEG - 2.4, 0.14))
-        b.box("glass_curtain", to_blender(u, 0.0, BUEGEL_BRIDGE_Z + bridge_h * 0.5), (BUEGEL_THICK - 0.8, bridge_span + 1.2, bridge_h))
-        b.box("steel_dark", to_blender(u, 0.0, BUEGEL_BRIDGE_Z + 0.3), (BUEGEL_THICK + 0.3, bridge_span, 0.6))
+        b.box("glass_curtain", to_blender(u, bridge_t, BUEGEL_BRIDGE_Z + bridge_h * 0.5), (BUEGEL_THICK - 0.8, bridge_span + 1.2, bridge_h))
+        b.box("steel_dark", to_blender(u, bridge_t, BUEGEL_BRIDGE_Z + 0.3), (BUEGEL_THICK + 0.3, bridge_span, 0.6))
 
         for zf in (6.5, 13.0, 19.5, 28.0, 34.0, 40.0, 45.7):
             if zf < 27.5:
-                for end in (-1.0, 1.0):
+                for end in (1.0,):
                     b.box("steel_structural", to_blender(u, end * leg_c_t, zf), (BUEGEL_THICK + 0.65, BUEGEL_LEG + 0.65, 0.62), bevel=0.04)
             else:
-                b.box("steel_structural", to_blender(u, 0.0, zf), (BUEGEL_THICK + 0.72, BUEGEL_SPAN + 0.72, 0.68), bevel=0.04)
+                b.box("steel_structural", to_blender(u, upper_t, zf), (BUEGEL_THICK + 0.72, upper_l + 0.72, 0.68), bevel=0.04)
         if not phone:
             for zf in (3.25, 9.75, 16.25, 22.75, 31.0, 37.0, 42.8):
                 if zf < 27.5:
-                    for end in (-1.0, 1.0):
+                    for end in (1.0,):
                         b.box("steel_dark", to_blender(u, end * leg_c_t, zf), (BUEGEL_THICK - 0.45, BUEGEL_LEG - 0.45, 0.13))
                 else:
-                    b.box("steel_dark", to_blender(u, 0.0, zf), (BUEGEL_THICK - 0.45, BUEGEL_SPAN - 0.45, 0.13))
+                    b.box("steel_dark", to_blender(u, upper_t, zf), (BUEGEL_THICK - 0.45, upper_l - 0.45, 0.13))
 
         col_count = 12 if phone else 18
         for i in range(col_count + 1):
             t_col = -leg_half_t + BUEGEL_SPAN * i / col_count
+            if t_col < b0:
+                continue
             z_start = BUEGEL_BRIDGE_Z if abs(t_col) < leg_half_t - BUEGEL_LEG - 0.5 else 0.0
             h_col = HBF_TOP_Z - z_start
             for f_side in (-1.0, 1.0):
                 b.box("steel_structural", to_blender(u + f_side * (BUEGEL_THICK * 0.5 + 0.25), t_col, z_start + h_col * 0.5),
                       (0.56, 0.56, h_col), bevel=0.03)
 
-        for end in (-1.0, 1.0):
+        for end in (1.0,):
             et = end * (leg_half_t + 0.22)
             for ds in (-BUEGEL_THICK * 0.5, -BUEGEL_THICK * 0.17, BUEGEL_THICK * 0.17, BUEGEL_THICK * 0.5):
                 b.box("steel_structural", to_blender(u + ds, et, HBF_TOP_Z * 0.5), (0.52, 0.52, HBF_TOP_Z), bevel=0.03)
@@ -166,7 +183,7 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
 
         step = bridge_span / 4.0
         for i in range(4):
-            t0, t1 = -bridge_span * 0.5 + i * step, -bridge_span * 0.5 + (i + 1) * step
+            t0, t1 = b0 + i * step, b0 + (i + 1) * step
             tm = 0.5 * (t0 + t1)
             for f_side in (-1.0, 1.0):
                 fu = u + f_side * (BUEGEL_THICK * 0.5 + 0.32)
@@ -216,12 +233,18 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
             s_pos = -2.4 if end_sgn > 0 else 2.4
             t_pos = end_sgn * (NS_LEN * 0.5 + (0.18 if inner else 0.44))
             obj.location = to_blender(s_pos, t_pos, 9.8)
+            lean = 0.0
+            if end_sgn < 0:  # On the skewed north glass, as wide as the real lettering
+                obj.location = to_blender(1.1, portal_t(-1.0, 1.1) - (0.18 if inner else 0.44), 8.42)
+                lean = -math.atan(PORTAL_SLOPE)
+                bpy.context.view_layer.update()
+                curve.size *= 14.1 / obj.dimensions.x
             # Outward copy faces South (-Y in Blender); inward mirrored copy faces North (+Y in Blender, mirrored X!)
             if inner:
-                obj.rotation_euler = (math.pi * 0.5, 0.0, math.pi if end_sgn > 0 else 0.0)
+                obj.rotation_euler = (math.pi * 0.5, 0.0, math.pi if end_sgn > 0 else lean)
                 obj.scale = (-1.0, 1.0, 1.0)
             else:
-                obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0 if end_sgn > 0 else math.pi)
+                obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0 if end_sgn > 0 else math.pi + lean)
             bpy.ops.object.select_all(action="DESELECT")
             obj.select_set(True)
             bpy.context.view_layer.objects.active = obj

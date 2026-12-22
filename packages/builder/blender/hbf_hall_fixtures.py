@@ -4,7 +4,7 @@ from mathutils import Vector
 from hbf_mesh import MeshBucket, to_blender
 
 
-def panoramic_lift(b: MeshBucket, s: float, t: float, z0: float, z1: float, phone: bool) -> None:
+def panoramic_lift(b: MeshBucket, s: float, t: float, z0: float, z1: float, phone: bool, cab: bool = True) -> None:
     segs = 8 if phone else 12
     rad = 1.62
     levels = [z0 + 0.15, z0 + 4.4, z0 + 9.2, z1 - 0.15]
@@ -24,6 +24,8 @@ def panoramic_lift(b: MeshBucket, s: float, t: float, z0: float, z1: float, phon
                 q0 = to_blender(s + (rad + 0.06) * math.cos(a0), t + (rad + 0.06) * math.sin(a0), zl + dz)
                 q1 = to_blender(s + (rad + 0.06) * math.cos(a1), t + (rad + 0.06) * math.sin(a1), zl + dz)
                 b.tube("steel_dark", q0, q1, 0.060, 5)
+    if not cab:
+        return
     cab_z = z0 + 5.2
     b.cylinder("aluminum_fascia", to_blender(s, t, cab_z), 1.32, 1.32, 0.16, segs)
     b.cylinder("aluminum_fascia", to_blender(s, t, cab_z + 2.35), 1.32, 1.32, 0.18, segs)

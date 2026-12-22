@@ -43,10 +43,15 @@ def _track_off(trk_idx: int, s: float) -> float:
     return pts[-1][1]
 
 
+# Across the main hall the north edge stands 1.9 m from the outer S-Bahn track; beside it the deck carries the roof feet.
+HALL_CUTS = (-24.0, -20.0, 23.5, 27.5)
+
+
 def _deck_edges(s: float) -> tuple[float, float]:
-    """Deck edge offsets: 36 m either side, drawn in to the outer tracks at the narrower west approach."""
+    """Deck edge offsets: 36 m either side, drawn in to the outer tracks across the hall and at the narrower west approach."""
     near_west = max(0.0, min(1.0, (-190.0 - s) / 41.0))
-    return -36.0 + 8.5 * near_west, 36.0 - 5.0 * near_west
+    in_hall = max(0.0, min(1.0, (s - HALL_CUTS[0]) / 4.0, (HALL_CUTS[3] - s) / 4.0))
+    return -36.0 + 8.5 * near_west + 3.7 * in_hall, 36.0 - 5.0 * near_west
 
 
 def _plat_edges(kind: str, s: float) -> tuple[float, float]:
@@ -173,8 +178,8 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
     deck_l = DECK_EAST - DECK_WEST
 
     # Continuous solid elevated viaduct deck across all 6 tracks (no open slot below active tracks).
-    for j in range(segs):
-        s0, s1 = DECK_WEST + deck_l * j / segs, DECK_WEST + deck_l * (j + 1) / segs
+    s_cuts = sorted([DECK_WEST + deck_l * j / segs for j in range(segs + 1)] + list(HALL_CUTS))
+    for s0, s1 in zip(s_cuts, s_cuts[1:]):
         s_mid = 0.5 * (s0 + s1)
         bed_mat = "slab_track" if abs(s_mid) < 88.0 else "ballast"
         (a0, b0), (a1, b1) = _deck_edges(s0), _deck_edges(s1)
@@ -183,8 +188,8 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
         b.quad("ceiling_slat", [_pt_at(s0, a0, STADTBAHN_Z - 0.78), _pt_at(s1, a1, STADTBAHN_Z - 0.78),
                                 _pt_at(s1, b1, STADTBAHN_Z - 0.78), _pt_at(s0, b0, STADTBAHN_Z - 0.78)])
         for e0, e1, flip in [(a0, a1, True), (b0, b1, False)]:
-            qpts = [_pt_at(s0, e0, STADTBAHN_Z - 0.78), _pt_at(s1, e1, STADTBAHN_Z - 0.78),
-                    _pt_at(s1, e1, STADTBAHN_Z + 0.15), _pt_at(s0, e0, STADTBAHN_Z + 0.15)]
+            top_z = STADTBAHN_Z + (0.95 if flip and HALL_CUTS[0] < s_mid < HALL_CUTS[3] else 0.15)
+            qpts = [_pt_at(s0, e0, STADTBAHN_Z - 0.78), _pt_at(s1, e1, STADTBAHN_Z - 0.78), _pt_at(s1, e1, top_z), _pt_at(s0, e0, top_z)]
             b.quad("concrete_smooth", qpts[::-1] if flip else qpts)
     for s_end in (DECK_WEST, DECK_EAST):
         near_o, far_o = _deck_edges(s_end)[::1 if s_end < 0 else -1]
@@ -222,7 +227,7 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
 
     # Three curved island platforms strictly between live elevated tracks (edge >= 1.85 m from track centre).
     plat_defs = [
-        ("sbahn", PLAT_SBAHN_Z, (-19.3, 9.9)),
+        ("sbahn", PLAT_SBAHN_Z, (-13.05, 6.5)),
         ("main_mid", PLAT_Z, (-15.0, 14.2)),
         ("main_south", PLAT_Z, (-10.6, 18.6)),
     ]
@@ -328,31 +333,4 @@ def build_upper_stadtbahn(col: bpy.types.Collection, mats: dict[str, bpy.types.M
     bucket = MeshBucket(col, mats)
     _build_curved_barrel_vault(bucket, phone)
     _build_curved_platforms_and_tracks(bucket, phone)
-
-    # Underside of north viaduct + 1. OG north gallery balcony & signs (strictly z <= 9.4 m, clear of tracks above)
-    b = bucket
-    b.box("concrete_smooth", to_blender(10.0, -39.5, 8.65), (42.0, 2.4, 1.25))
-    sx, sy, sz = 11.2, -43.5, 7.15
-    b.box("db_blue", to_blender(sx, sy, sz), (3.8, 0.22, 0.88), bevel=0.02)
-    for dr in (-1.3, 1.3):
-        b.tube("steel_dark", to_blender(sx + dr, sy, sz + 0.44), to_blender(sx + dr, sy, 8.6), 0.03, 4)
-    for sgn in (-1.0, 1.0):
-        ty = sy + sgn * 0.12
-        q = ([to_blender(sx + 1.85, ty, sz - 0.41), to_blender(sx - 1.85, ty, sz - 0.41),
-              to_blender(sx - 1.85, ty, sz + 0.41), to_blender(sx + 1.85, ty, sz + 0.41)] if sgn < 0 else
-             [to_blender(sx - 1.85, ty, sz - 0.41), to_blender(sx + 1.85, ty, sz - 0.41),
-              to_blender(sx + 1.85, ty, sz + 0.41), to_blender(sx - 1.85, ty, sz + 0.41)])
-        b.quad("sign_upper_dir", q, (0.0, 0.0, 1.0, 1.0))
-    b.box("granite_light", to_blender(10.0, -49.5, 4.50), (36.0, 12.0, 0.30))
-    b.box("aluminum_fascia", to_blender(10.0, -43.5, 4.30), (36.0, 0.32, 0.72))
-    b.quad("glass_clear", [to_blender(-6.0, -46.2, 4.70), to_blender(24.0, -46.2, 4.70),
-                           to_blender(24.0, -46.2, 5.78), to_blender(-6.0, -46.2, 5.78)])
-    b.tube("stainless", to_blender(-6.0, -46.2, 5.80), to_blender(24.0, -46.2, 5.80), 0.032, 6)
-    b.box("warm_shop", to_blender(15.5, -40.5, 6.2), (10.5, 0.24, 3.0))
-    b.quad("shop_bakery", [to_blender(15.5, -42.2, 6.1), to_blender(10.5, -42.2, 6.1),
-                           to_blender(10.5, -42.2, 7.0), to_blender(15.5, -42.2, 7.0)], (0.0, 0.0, 1.0, 1.0))
-    b.quad("shop_flowers", [to_blender(24.5, -42.2, 6.4), to_blender(19.0, -42.2, 6.4),
-                            to_blender(19.0, -42.2, 7.3), to_blender(24.5, -42.2, 7.3)], (0.0, 0.0, 1.0, 1.0))
-    b.box("plant_green", to_blender(21.5, -43.2, 5.35), (3.4, 1.1, 1.2), bevel=0.14)
-
     return bucket.finalize("Upper", uv_tile_m=2.4)
