@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { DataTexture } from "three";
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
+import { createGiUniforms, syncGiUniforms } from "./landmark-gi-lightmap.ts";
+import type { SceneLighting } from "./scene-frame.ts";
 
 describe("Authored landmark GLB catalog", () => {
-  it("packs Berlin Hauptbahnhof near and phone GLBs with meshopt compression and all four cutaway groups", async () => {
+  it("packs Berlin Hauptbahnhof near and phone GLBs with meshopt compression, cutaway groups, and dual Cycles GI lightmaps", async () => {
     for (const id of ["berlin-hbf-near", "berlin-hbf-phone"]) {
       assert.equal(hasLandmarkFile(id), true, id + " exists in landmarks/");
       const bytes = await loadLandmarkFile(id);
@@ -13,13 +16,35 @@ describe("Authored landmark GLB catalog", () => {
       const jsonLen = view.getUint32(12, true);
       const doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as {
         nodes?: { name?: string }[];
+        materials?: { name?: string }[];
+        meshes?: { name?: string; primitives?: { attributes?: Record<string, number> }[] }[];
         extensionsUsed?: string[];
       };
       const names = new Set((doc.nodes ?? []).map((n) => n.name));
       for (const group of ["Hbf_UpperStadtbahn", "Hbf_MainHall", "Hbf_Exterior", "Hbf_Tiefbahnhof"]) {
         assert.ok(names.has(group), id + " contains group " + group);
       }
+      const mats = new Set((doc.materials ?? []).map((m) => m.name));
+      assert.ok(mats.has("__HbfLmSky"), id + " embeds Cycles sky GI lightmap carrier");
+      assert.ok(mats.has("__HbfLmLamp"), id + " embeds Cycles lamp GI lightmap carrier");
+      const hallFloor = (doc.meshes ?? []).find((m) => m.name === "MainHall_granite_hall");
+      assert.ok(hallFloor?.primitives?.[0]?.attributes?.["TEXCOORD_1"] !== undefined, id + " exports TEXCOORD_1 lightmap UVs");
       assert.ok(doc.extensionsUsed?.includes("EXT_meshopt_compression"), id + " is meshopt compressed");
     }
+  });
+
+  it("multiplies dual Cycles GI sky and lamp lightmaps by hour of day", () => {
+    const skyTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const lampTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const gi = createGiUniforms(skyTex, lampTex);
+    const day = { gain: [1, 1, 1], glow: 0, sun: { elevation: 35, direction: [0.3, 0.8, 0.5], color: [1, 0.95, 0.9], exposure: 1 } } as unknown as SceneLighting;
+    const night = { gain: [0.35, 0.4, 0.5], glow: 1, sun: { elevation: -10, direction: [0, -1, 0], color: [0, 0, 0], exposure: 0 } } as unknown as SceneLighting;
+    syncGiUniforms(gi, day);
+    const daySky = gi.uSkyGain.value;
+    const dayLamp = gi.uLampGain.value;
+    syncGiUniforms(gi, night);
+    assert.ok(daySky > gi.uSkyGain.value * 5, "sky GI lightmap drops at night");
+    assert.ok(gi.uLampGain.value > dayLamp, "lamp GI lightmap boosts at night");
+    assert.equal(gi.uSunColor.value.length(), 0, "live sun patch disables below horizon");
   });
 });

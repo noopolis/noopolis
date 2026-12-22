@@ -224,18 +224,20 @@ def _build_curved_barrel_vault(b: MeshBucket, phone: bool) -> None:
 def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
     half_deck = EW_LEN * 0.5 + 36.0
     segs = 20 if phone else 36
-    track_offs = [-32.15, -13.95, -10.35, 8.55, 11.85, 32.15]
+    track_offs = [-32.15, -13.95, -10.35, 13.85, 16.95, 32.15]
     plat_bands = [
         ("sbahn", -30.5, -15.7, PLAT_SBAHN_Z),
-        ("main_mid", -8.0, 7.1, PLAT_Z),
-        ("main_south", 14.1, 29.8, PLAT_Z),
+        ("main_mid", -9.4, -2.4, PLAT_Z),
+        ("main_south", 18.2, 30.2, PLAT_Z),
     ]
 
     def pt_at(s: float, off: float, z: float) -> Vector:
         tc, _, across, _ = curve_frame(s)
         return to_blender(s + across[0] * off, tc + across[1] * off, z)
 
-    bridge_spans = [(-34.6, -12.6), (-11.6, 10.0), (11.0, 34.6)]
+    # Real Berlin Hbf viaduct has an open central atrium daylight well between the south bridge (off>=13 -> t>=5.8)
+    # and the mid/north bridges (off<=-2 -> t<=-9.1) so daylight floods straight down into the Main Hall!
+    bridge_spans = [(-34.6, -15.0), (-14.0, -2.0), (13.0, 34.6)]
     for j in range(segs):
         s0, s1 = -half_deck + (half_deck * 2) * j / segs, -half_deck + (half_deck * 2) * (j + 1) / segs
         s_mid = 0.5 * (s0 + s1)
@@ -243,10 +245,10 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
         for off_a, off_b in bridge_spans:
             b.quad(bed_mat, [pt_at(s0, off_a, STADTBAHN_Z - 0.08), pt_at(s1, off_a, STADTBAHN_Z - 0.08),
                              pt_at(s1, off_b, STADTBAHN_Z - 0.08), pt_at(s0, off_b, STADTBAHN_Z - 0.08)])
-            b.quad("ceiling_slat", [pt_at(s0, off_b, STADTBAHN_Z - 1.12), pt_at(s1, off_b, STADTBAHN_Z - 1.12),
-                                    pt_at(s1, off_a, STADTBAHN_Z - 1.12), pt_at(s0, off_a, STADTBAHN_Z - 1.12)])
+            b.quad("ceiling_slat", [pt_at(s0, off_b, STADTBAHN_Z - 0.78), pt_at(s1, off_b, STADTBAHN_Z - 0.78),
+                                    pt_at(s1, off_a, STADTBAHN_Z - 0.78), pt_at(s0, off_a, STADTBAHN_Z - 0.78)])
             for side_off, flip in [(off_a, False), (off_b, True)]:
-                qpts = [pt_at(s0, side_off, STADTBAHN_Z - 1.12), pt_at(s1, side_off, STADTBAHN_Z - 1.12),
+                qpts = [pt_at(s0, side_off, STADTBAHN_Z - 0.78), pt_at(s1, side_off, STADTBAHN_Z - 0.78),
                         pt_at(s1, side_off, STADTBAHN_Z + 0.15), pt_at(s0, side_off, STADTBAHN_Z + 0.15)]
                 b.quad("concrete_smooth", qpts[::-1] if flip else qpts)
                 if abs(s_mid) < 42.0:

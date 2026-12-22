@@ -22,22 +22,22 @@ def height_to_normal(height: np.ndarray, strength: float = 2.0) -> np.ndarray:
     return out
 
 
-def make_granite_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float], size: int = 512, tiles: int = 4, rough_base: float = 0.24, seed: int = 11):
+def make_granite_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float], size: int = 512, tiles: int = 4, rough_base: float = 0.24, seed: int = 11, soft_joint: bool = False):
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:size, 0:size]
     step = size // tiles
     tx, ty = xx // step, yy // step
     lx, ly = xx % step, yy % step
 
-    slab_v = rng.uniform(0.90, 1.10, size=(tiles, tiles))
-    slab_w = rng.uniform(-0.014, 0.014, size=(tiles, tiles))
+    slab_v = rng.uniform(0.95, 1.05, size=(tiles, tiles)) if soft_joint else rng.uniform(0.90, 1.10, size=(tiles, tiles))
+    slab_w = rng.uniform(-0.008, 0.008, size=(tiles, tiles)) if soft_joint else rng.uniform(-0.014, 0.014, size=(tiles, tiles))
     sv, sw = slab_v[ty % tiles, tx % tiles], slab_w[ty % tiles, tx % tiles]
 
-    grain_hi = rng.normal(0.0, 0.045, size=(size, size))
-    grain_md = rng.normal(0.0, 0.032, size=(size // 4, size // 4)).repeat(4, axis=0).repeat(4, axis=1)
-    wear = np.sin(xx * (2 * math.pi / size)) * np.cos(yy * (2 * math.pi / size)) * 0.035
+    grain_hi = rng.normal(0.0, 0.024 if soft_joint else 0.045, size=(size, size))
+    grain_md = rng.normal(0.0, 0.018 if soft_joint else 0.032, size=(size // 4, size // 4)).repeat(4, axis=0).repeat(4, axis=1)
+    wear = np.sin(xx * (2 * math.pi / size)) * np.cos(yy * (2 * math.pi / size)) * 0.028
 
-    joint = (lx < 3) | (ly < 3)
+    joint = (lx < (2 if soft_joint else 3)) | (ly < (2 if soft_joint else 3))
     chamfer = (lx == 3) | (ly == 3) | (lx == step - 1) | (ly == step - 1)
 
     diff = np.ones((size, size, 4), dtype=np.float32)
@@ -45,8 +45,8 @@ def make_granite_maps(out_dir: str, name: str, base_rgb: tuple[float, float, flo
     diff[:, :, 0] = base_rgb[0] * val + sw
     diff[:, :, 1] = base_rgb[1] * val
     diff[:, :, 2] = base_rgb[2] * val - sw
-    diff[chamfer, :3] *= 0.86
-    diff[joint, :3] *= 0.36
+    diff[chamfer, :3] *= 0.94 if soft_joint else 0.86
+    diff[joint, :3] *= 0.76 if soft_joint else 0.36
 
     r_field = np.clip(rough_base + grain_md * 1.1 - wear * 1.1 + rng.normal(0.0, 0.02, size=(size, size)), 0.10, 0.62)
     r_field[joint] = 0.78
@@ -264,33 +264,33 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     m: dict[str, bpy.types.Material] = {}
 
-    # 1. Video-calibrated Berlin granite (DARK polished mirror hall floor, medium platform stone, cream Tiefbahnhof edge)
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.14, 0.15, 0.17), sz, 4, 0.14, 7), 0.12, 0.14, 0.35)
-    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.44, 0.43, 0.40), sz, 4, 0.28, 11), 0.0, 0.28, 0.42)
-    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.17, 0.18, 0.20), sz, 4, 0.22, 17), 0.08, 0.22, 0.40)
-    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.64, 0.60, 0.52), sz, 4, 0.26, 23), 0.0, 0.26, 0.38)
-    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.54, 0.52, 0.48), sz, 4, 0.44, 31), 0.0, 0.44, 0.45)
+    # 1. Video-measured bright warm-grey Berlin granite (polished light grey ~60% luma, soft sky reflections, never clipped white)
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.60, 0.61, 0.65), sz, 4, 0.16, 7, soft_joint=True), 0.05, 0.16, 0.14)
+    m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.64, 0.61), sz, 4, 0.26, 11), 0.0, 0.26, 0.34)
+    m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.44, 0.44, 0.46), sz, 4, 0.22, 17), 0.04, 0.22, 0.34)
+    m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.72, 0.69, 0.62), sz, 4, 0.26, 23), 0.0, 0.26, 0.34)
+    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.62, 0.60, 0.57), sz, 4, 0.42, 31), 0.0, 0.42, 0.40)
 
-    # 2. Ribbed tactile platform guide strip & dark platform coping edge
+    # 2. Ribbed tactile platform guide strip & platform coping edge
     td, tn = make_tactile_maps(gen_dir, 256 if hi else 128)
-    m["tactile_white"] = build_pbr_from_maps("HbfTactileWhite", td, None, tn, 0.0, 0.48, 0.78)
-    m["safety_dark"] = make_flat_material("HbfSafetyDark", (0.10, 0.11, 0.13), 0.44, 0.0)
+    m["tactile_white"] = build_pbr_from_maps("HbfTactileWhite", td, None, tn, 0.0, 0.46, 0.72)
+    m["safety_dark"] = make_flat_material("HbfSafetyDark", (0.24, 0.25, 0.27), 0.44, 0.0)
 
-    # 3. Architectural Berlin concrete & dark charcoal cylindrical columns (matching video)
-    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.44, 0.43, 0.40), 256), 0.0, 0.56, 0.42)
-    m["concrete_column"] = build_pbr_from_maps("HbfConcreteColumn", *make_concrete_maps(gen_dir, "ConcC", (0.18, 0.20, 0.22), 256), 0.14, 0.36, 0.35)
-    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.13, 0.13, 0.14), 256), 0.0, 0.78, 0.55)
-    m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.18, 0.17, 0.16), 256, 8, 0.88, 61), 0.0, 0.88, 0.85)
+    # 3. Video-measured warm concrete & sleek satin medium-grey columns (Video column luma 30.2%, RGB 79/76/79!)
+    m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.64, 0.62, 0.58), 256), 0.0, 0.52, 0.34)
+    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.21, 0.20, 0.21), 0.38, 0.12)
+    m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.22, 0.20, 0.20), 256), 0.0, 0.72, 0.42)
+    m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.34, 0.33, 0.31), 256, 8, 0.85, 61), 0.0, 0.85, 0.78)
 
-    # 4. Dark graphite structural steel, dark coffered ceilings, moody brushed pewter slats
-    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.15, 0.17, 0.20), 256, 0.28, False), 0.72, 0.28, 0.35)
-    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.075, 0.088, 0.105), 256, 0.28, False), 0.76, 0.28, 0.32)
-    m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.20, 0.22, 0.25), 0.26, 0.58)
-    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.58, 0.62, 0.66), 0.18, 0.94)
-    m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.30, 0.32, 0.35), 256, 0.26, True), 0.62, 0.26, 0.45)
-    m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.26, 0.28, 0.31), 256, 0.22, True), 0.58, 0.22, 0.42)
-    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.08, 0.09, 0.11), 0.44, 0.35)
-    m["stainless"] = make_flat_material("HbfStainless", (0.76, 0.80, 0.84), 0.15, 0.94)
+    # 4. Light-medium architectural steel, warm-grey coffered ceilings (52.7% luma!) & brushed silver-grey gallery fascias
+    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.48, 0.47, 0.49), 256, 0.32, False), 0.35, 0.32, 0.24)
+    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.26, 0.26, 0.28), 256, 0.32, False), 0.45, 0.32, 0.24)
+    m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.48, 0.49, 0.51), 0.28, 0.40)
+    m["steel_rail"] = make_flat_material("HbfSteelRail", (0.64, 0.67, 0.70), 0.18, 0.90)
+    m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.72, 0.71, 0.73), 256, 0.32, True), 0.20, 0.32, 0.26)
+    m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.66, 0.65, 0.68), 256, 0.28, True), 0.20, 0.28, 0.26)
+    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.74, 0.73, 0.76), 0.48, 0.04)
+    m["stainless"] = make_flat_material("HbfStainless", (0.56, 0.57, 0.59), 0.38, 0.65)
 
     # 5. TINTED, MIRRORING DARK-TEAL ARCHITECTURAL GLASS (fixes see-through bare frame!)
     m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.04, 0.18, 0.23), 0.035, 0.32, alpha=0.72)

@@ -67,6 +67,10 @@ def bake_group_lighting(cols: dict[str, bpy.types.Collection]) -> None:
             v_cols: list[tuple[float, float, float, float]] = []
 
             for v in mesh.vertices:
+                if is_hall:
+                    # Hbf_MainHall uses real Cycles 4-bounce GI lightmaps (UVMap_Light) + live shadowed sun!
+                    v_cols.append((1.0, 1.0, 1.0, 1.0))
+                    continue
                 p = mw @ v.co
                 n = (nmat @ v.normal).normalized()
                 if n.length_squared < 1e-6:
@@ -110,10 +114,10 @@ def bake_group_lighting(cols: dict[str, bpy.types.Collection]) -> None:
                     b = min(1.0, base * (1.02 + 0.01 * shop_glow))
                     v_cols.append((r, g, b, 1.0))
                 else:
-                    # Sunlit exterior & upper glass vault: crisp crevice AO + darker soffit/viaduct undersides
-                    base = (0.44 + 0.56 * sky) * ao
+                    # Sunlit exterior & upper glass vault: crisp crevice AO + realistic warm-grey viaduct undersides (never black)
+                    base = (0.58 + 0.42 * sky) * ao
                     if n.z < -0.4:
-                        base *= 0.60
+                        base *= 0.85
                     v_cols.append((base, base, min(1.0, base * 1.02), 1.0))
 
             col_attr = mesh.color_attributes.get("Color") or mesh.color_attributes.new("Color", "BYTE_COLOR", "CORNER")

@@ -54,3 +54,4 @@ export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-sha
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
+export { personOf } from "./look-person-traits.ts";
