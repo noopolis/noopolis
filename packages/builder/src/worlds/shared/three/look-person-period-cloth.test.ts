@@ -108,6 +108,20 @@ test("a woman's mantle covers her head and falls behind her face, at any distanc
   }
 });
 
+test("the light falls on the outside of the lap and of what is worn over the tunic, as on the body", () => {
+  const { near, close } = dressed("tunica-opifex", "seated");
+  for (const model of [near, close]) for (const mesh of [model.at(-1)!, model.at(-3)!]) {
+    let inward = 0, all = 0;
+    for (const { points: [a, b, c] } of mesh.faces as { points: V[] }[]) {
+      if (a![1]! > .6 || Math.hypot(a![0]!, a![2]!) < .05) continue;
+      const u = a!.map((n, i) => b![i]! - n), v = a!.map((n, i) => c![i]! - n);
+      const across = (u[1]! * v[2]! - u[2]! * v[1]!) * a![0]! + (u[0]! * v[1]! - u[1]! * v[0]!) * a![2]!;
+      if (Math.abs(across) > 1e-9) { all++; inward += +(across < 0); }
+    }
+    assert.ok(all > 20 && inward / all > .7, `${inward} of ${all} faces are wound as the body's`);
+  }
+});
+
 test("no belt or tunic shows through the back of a mantle or a toga", () => {
   for (const level of ["near", "close"] as const) for (const outfit of ["stola-palla", "toga"] as const) for (const id of ["walker.1", "walker.5", "walker.8"]) {
     const model = dressed(outfit, "standing", id)[level], over = model.at(hasPersonPeriodHead(outfit) ? -2 : -1)!;

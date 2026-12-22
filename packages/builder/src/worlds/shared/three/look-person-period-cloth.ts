@@ -65,7 +65,8 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
   const named = (...names: string[]): DrawnPart[] => names.flatMap((name) => art.drawn.get(name) ?? []);
   const cloth = [...named("dress", "skirt"), art.drawn.get("torso")!], arms = named("arms", "arms-long"), legs = named("legs"), n = fine ? 32 : 16;
   const lay = (a: Spot, b: Spot, c: Spot, paint: Material): void => {
-    const flip = dot(cross(less(b.at, a.at), less(c.at, a.at)), a.out) < 0, three = flip ? [a, c, b] : [a, b, c];
+    // Wound as the kit winds its bodies, so the light falls on the outside of the cloth.
+    const flip = dot(cross(less(b.at, a.at), less(c.at, a.at)), a.out) > 0, three = flip ? [a, c, b] : [a, b, c];
     for (const p of three) weights.set(p.at, p.bones);
     sink.face(three.map((p) => p.at), paint, surfaceLight(three[0]!.at, three[1]!.at, three[2]!.at));
   };

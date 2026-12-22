@@ -68,7 +68,7 @@ export function lapSkirt(fine: boolean, paint: Material, hip: number, seat: numb
   for (const [row, h] of [...rows, HEM].entries()) for (let i = 0; i < around; i++) place(h, (i / around) * Math.PI * 2, row === rows.length ? .012 : 0);
   for (let row = 0; row < rows.length; row++) for (let i = 0; i < around; i++) {
     const a = row * around + i, b = row * around + (i + 1) % around;
-    indices.push(a, a + around, b, b, a + around, b + around);
+    indices.push(a, b, a + around, b, b + around, a + around);
   }
   return {
     source: { positions: new Float32Array(positions), indices: new Float32Array(indices) },
