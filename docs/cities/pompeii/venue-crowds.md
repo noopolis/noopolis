@@ -50,6 +50,15 @@ The simulation has no calendar, so the day is shown as a festival day, as for th
 - Near the camera people are full bodies, further off one joined model each, and in the far ranges instanced figures of a
   few faces (`three/pompeii-stands.ts`). People off the canvas are not drawn.
 
+## Altars and the building yard
+
+- While a rite runs, bread, a jug and a basket of fruit lie on the altar (`three/pompeii-temple-offerings.ts`). Gifts of
+  food are general Roman practice. The pieces and their places are inferred.
+- Priests wear the toga, priestesses the stola and the priests of Isis white linen. Nobody wears the dress of the other
+  sex (`dressedId` in `pompeii-venue-crowd.ts`).
+- The yard of the Central Baths has the same dug tank, rubble, brick, drums and scaffolds from outside as in the opened
+  building (`drawYard` in `pompeii-central-baths.ts`), and its builders stand by them.
+
 ## Viewer notes and gaps
 
 - The crowd of the baths, the temples and the theatre is a sample: they hold fewer people than they could, and the
