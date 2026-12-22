@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { passingTrains } from "../layout/city-map-trains.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { resolveTransitCircuits, type LiveTransitVehicle } from "../layout/station-departures.ts";
 import { berlinHauptbahnhofBoards } from "./berlin-hbf-boards.ts";
@@ -35,28 +36,28 @@ describe("Berlin Hauptbahnhof live boards and analog clocks", () => {
 
   it("populates Gl. 15, Gl. 16, both hall master boards and live clocks, and updates when time advances", () => {
     const t0 = berlinHbfLiveScreenInstances({
-      cityId: "berlin", map, services, vehicles: mockVehicles("jannowitzbrucke", "alexanderplatz", 0.1), scenery: [],
+      cityId: "berlin", map, services, vehicles: mockVehicles("jannowitzbrucke", "alexanderplatz", 0.1), scenery: passingTrains(map),
       renderTick: 0, tickSeconds: 5, simSecondsOfDay: 12 * 3600,
     }, null, "detailed");
     const t1 = berlinHbfLiveScreenInstances({
-      cityId: "berlin", map, services, vehicles: mockVehicles("friedrichstrasse", "hauptbahnhof", 0.85), scenery: [],
+      cityId: "berlin", map, services, vehicles: mockVehicles("friedrichstrasse", "hauptbahnhof", 0.85), scenery: passingTrains(map),
       renderTick: 24, tickSeconds: 5, simSecondsOfDay: 12 * 3600 + 120,
     }, null, "detailed");
 
     const byId = (list: typeof t0, id: string) => list.find((item) => item.id === id);
     const gl15_0 = byId(t0, "departure-board/berlin-hbf-gl15");
     const gl15_1 = byId(t1, "departure-board/berlin-hbf-gl15");
-    const master0 = byId(t0, "hbf-master-board/north");
-    const master1 = byId(t1, "hbf-master-board/north");
-    const clk0 = byId(t0, "hbf-clock/portal-south");
-    const clk1 = byId(t1, "hbf-clock/portal-south");
+    const master0 = byId(t0, "hbf-master-board/north-0");
+    const master1 = byId(t1, "hbf-master-board/north-0");
+    const clk0 = byId(t0, "hbf-clock/plaza-south");
+    const clk1 = byId(t1, "hbf-clock/plaza-south");
 
     assert.ok(gl15_0 && gl15_1, "Gl. 15 live board exists");
     assert.ok(master0 && master1, "Hall master board exists");
-    assert.ok(clk0 && clk1, "Portal live clock exists");
+    assert.ok(clk0 && clk1, "Plaza live clock exists");
     assert.notEqual(gl15_0.mesh, gl15_1.mesh, "Gl. 15 live board updates after 120 s");
     assert.notEqual(master0.mesh, master1.mesh, "Hall master board updates after 120 s");
-    assert.notEqual(clk0.mesh, clk1.mesh, "Portal live clock updates after 120 s");
+    assert.notEqual(clk0.mesh, clk1.mesh, "Plaza live clock updates after 120 s");
 
     const tiefClocks = berlinHbfLiveScreenInstances({
       cityId: "berlin", map, services, vehicles: [], scenery: [],

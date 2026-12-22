@@ -7,10 +7,11 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
+import { hbfTrainSet } from "../three/berlin-hbf-sets.ts";
 import { doorPositions } from "../three/train-car-mesh.ts";
 import { carLength } from "../three/train-sets.ts";
 import { placeConsist, type PlacedCar } from "../three/train-consist.ts";
-import { sceneryRails } from "./street-scenery-trains.ts";
+import { sceneryStation } from "./street-scenery-trains.ts";
 import type { TrainModel } from "@noopolis/model";
 
 const map = cityMap("berlin"), frame = hauptbahnhofFrame(findHauptbahnhof(map)!);
@@ -37,11 +38,11 @@ describe("trains in Berlin Hauptbahnhof", () => {
   afterAll(() => pinLook(null));
 
   it("keeps every door of every train 3 to 15 cm from the platform edge and each car on its own rail height", () => {
-    const settle = sceneryRails({ mapCity: "berlin" })!;
+    const settle = sceneryStation({ mapCity: "berlin" })!.settle;
     const models = new Set<TrainModel>(Object.values(skins.get("berlin")!.transport!["train"]!.trains!).flat());
     let doors = 0;
     for (const train of passingTrains(map)) for (const model of models) for (let front = 0; front < train.path.length; front += 25 / train.unit) {
-      const cars = placeConsist(model, train.path, front, train.reverse, train.unit, train.id, settle);
+      const cars = placeConsist(hbfTrainSet(model), train.path, front, train.reverse, train.unit, train.id, settle);
       for (const gap of cars.flatMap(doorGaps)) {
         doors++;
         expect(gap).toBeGreaterThan(0.025);
@@ -57,8 +58,8 @@ describe("trains in Berlin Hauptbahnhof", () => {
 
   it("leaves the mapped rails alone in the other looks and cities", () => {
     pinLook("current");
-    expect(sceneryRails({ mapCity: "berlin" })).toBeUndefined();
+    expect(sceneryStation({ mapCity: "berlin" })).toBeUndefined();
     pinLook("detailed");
-    expect(sceneryRails({ mapCity: "amsterdam" })).toBeUndefined();
+    expect(sceneryStation({ mapCity: "amsterdam" })).toBeUndefined();
   });
 });

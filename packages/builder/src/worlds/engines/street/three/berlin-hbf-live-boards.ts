@@ -1,12 +1,14 @@
-// Live Berlin Hauptbahnhof screens (concourse, upper S-Bahn LCDs, 7.6 m x 3.3 m hall master departure boards)
+// Live Berlin Hauptbahnhof screens (concourse, upper S-Bahn LCDs, the departure boards of both halls)
 // and live simulation-synced Bahnhofsuhr analog clocks across all levels (Detailed look only).
 import { renderLook, type RenderLook } from "../../../core/index.ts";
 import { drawSignLine, type CityMesh, type TrafficInstance } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
-import { computePlatformDepartures, formatDepartureMinutes, type StationDeparture } from "../layout/station-departures.ts";
-import { berlinHauptbahnhofBoards, HBF_SBAHN_SERVICES, hbfCurvePoint } from "./berlin-hbf-boards.ts";
+import { hbfDepartures, type HbfDeparture } from "../layout/berlin-hbf-departures.ts";
+import { hbfTrackOffset } from "../layout/berlin-hbf-tracks.ts";
+import { formatDepartureMinutes } from "../layout/station-departures.ts";
+import { berlinHauptbahnhofBoards, hbfCurvePoint } from "./berlin-hbf-boards.ts";
 import { buildDepartureBoardMesh } from "./station-departure-board.ts";
 import { BERLIN_SBAHN_BOARD_THEME } from "./station-departure-themes.ts";
 import {
@@ -18,15 +20,22 @@ import {
 const masterBoardCache = createScreenCache(60);
 const clockCache = createScreenCache(120);
 
-const MASTER_W = 7.6, MASTER_H = 3.3, MASTER_D = 0.28;
+const MASTER_D = 0.28;
+/** The board in the south hall hangs free with two faces; the north one is three screens side by side on the column row. */
+const SOUTH_BOARD = { width: 7.6, height: 3.3, rows: 6, faces: [1, -1] as const };
+const NORTH_BOARD = { width: 4.24, height: 2.55, rows: 4, faces: [1] as const };
+type MasterBoard = typeof SOUTH_BOARD | typeof NORTH_BOARD;
 
 function drawMasterFace(
   mesh: CityMesh,
-  departures: readonly StationDeparture[],
+  board: MasterBoard,
+  departures: readonly HbfDeparture[],
   simSecondsOfDay: number,
   dir: 1 | -1,
 ): void {
-  const hw = MASTER_W / 2, hh = MASTER_H / 2;
+  const hw = board.width / 2, hh = board.height / 2;
+  // Columns share the width in one proportion on both boards.
+  const k = board.width / 7.6;
   const rev = dir < 0;
   const xPos = (lx: number) => dir * lx;
   const faceZ = dir * (MASTER_D / 2 - 0.036);
@@ -43,57 +52,57 @@ function drawMasterFace(
 
   const { hhmm } = simClockParts(simSecondsOfDay);
   drawSignLine(mesh, "Abfahrt  Departures", {
-    x: xPos(-hw + 1.95), y: hh - 0.34, z: textZ, height: 0.24, width: 3.5, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
+    x: xPos(-hw + 1.95 * k), y: hh - 0.34, z: textZ, height: 0.24, width: 3.5 * k, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
   });
   drawSignLine(mesh, hhmm, {
-    x: xPos(hw - 0.72), y: hh - 0.34, z: textZ, height: 0.25, width: 1.15, depth: 0, face: selfLit("#fce055"), reverse: rev,
+    x: xPos(hw - 0.72 * k), y: hh - 0.34, z: textZ, height: 0.25, width: 1.15 * k, depth: 0, face: selfLit("#fce055"), reverse: rev,
   });
 
   if (!departures.length) {
     drawSignLine(mesh, "Berlin Hauptbahnhof", {
-      x: 0, y: -0.1, z: textZ, height: 0.28, width: MASTER_W * 0.72, depth: 0, face: selfLit("#dce6ff"), reverse: rev,
+      x: 0, y: -0.1, z: textZ, height: 0.28, width: board.width * 0.72, depth: 0, face: selfLit("#dce6ff"), reverse: rev,
     });
     return;
   }
 
-  const rows = departures.slice(0, 6);
+  const rows = departures.slice(0, board.rows);
   const rowStep = 0.41;
   rows.forEach((dep, idx) => {
     const ry = hh - 0.86 - idx * rowStep;
     if (idx % 2 === 1) rect(-hw + 0.14, hw - 0.14, ry - 0.18, ry + 0.19, stripeZ, "#132963");
     const depClock = formatDepartureClockTime(simSecondsOfDay, dep.remainingSeconds);
     const minStr = formatDepartureMinutes(dep.remainingSeconds, dep.atPlatform, dep.status, BERLIN_SBAHN_BOARD_THEME.labels);
-    const badgeHex = dep.line.startsWith("S") ? "#0f7a3e" : "#c8181f";
-    rect(-hw + 1.15, -hw + 2.05, ry - 0.14, ry + 0.15, badgeZ, badgeHex);
+    const badgeHex = dep.line.startsWith("S") ? "#0f7a3e" : dep.line === "ICE" ? "#7d8794" : "#c8181f";
+    rect(-hw + 1.15 * k, -hw + 2.05 * k, ry - 0.14, ry + 0.15, badgeZ, badgeHex);
     drawSignLine(mesh, depClock, {
-      x: xPos(-hw + 0.62), y: ry, z: textZ, height: 0.19, width: 0.85, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
+      x: xPos(-hw + 0.62 * k), y: ry, z: textZ, height: 0.19, width: 0.85 * k, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
     });
     drawSignLine(mesh, dep.line, {
-      x: xPos(-hw + 1.60), y: ry, z: textZ, height: 0.18, width: 0.78, depth: 0, face: selfLit("#ffffff"), reverse: rev,
+      x: xPos(-hw + 1.60 * k), y: ry, z: textZ, height: 0.18, width: 0.78 * k, depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
     drawSignLine(mesh, dep.destination, {
-      x: xPos(0.10), y: ry, z: textZ, height: 0.20, width: 2.85, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
+      x: xPos(0.10 * k), y: ry, z: textZ, height: 0.20, width: 2.85 * k, depth: 0, face: selfLit("#f7f9ff"), reverse: rev,
     });
     drawSignLine(mesh, minStr, {
-      x: xPos(hw - 1.35), y: ry, z: textZ, height: 0.17, width: 0.95, depth: 0,
+      x: xPos(hw - 1.35 * k), y: ry, z: textZ, height: 0.17, width: 0.95 * k, depth: 0,
       face: selfLit(dep.atPlatform ? "#fce055" : "#cfe0ff"), reverse: rev,
     });
-    const plat = idx % 2 === 0 ? "Gl. 15" : "Gl. 16";
-    drawSignLine(mesh, plat, {
-      x: xPos(hw - 0.48), y: ry, z: textZ, height: 0.19, width: 0.72, depth: 0, face: selfLit("#fce055"), reverse: rev,
+    drawSignLine(mesh, `Gl. ${dep.track}`, {
+      x: xPos(hw - 0.48 * k), y: ry, z: textZ, height: 0.19, width: 0.72 * k, depth: 0, face: selfLit("#fce055"), reverse: rev,
     });
   });
 }
 
-function buildMasterBoardMesh(departures: readonly StationDeparture[], simSecondsOfDay: number): CityMesh {
+function buildMasterBoardMesh(board: MasterBoard, departures: readonly HbfDeparture[], simSecondsOfDay: number): CityMesh {
+  const { width, height, rows, faces } = board;
   const minuteBucket = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400 / 60);
-  const depKey = departures.slice(0, 6).map((d) => `${d.line}|${d.destination}|${d.minutes}|${d.atPlatform ? 1 : 0}`).join(";");
-  return masterBoardCache.getOrBuild(`hbf-master::${minuteBucket}::${depKey}`, () => {
+  const depKey = departures.slice(0, rows).map((d) => `${d.line}|${d.destination}|${d.track}|${d.minutes}|${d.atPlatform ? 1 : 0}`).join(";");
+  return masterBoardCache.getOrBuild(`hbf-master::${width}::${minuteBucket}::${depKey}`, () => {
     const mesh = cityMesh();
-    mesh.box(0, -MASTER_H / 2, 0, MASTER_W, MASTER_H, MASTER_D - 0.10, "#151a22");
-    addRecessedBezel(mesh, 0, MASTER_W, MASTER_H, MASTER_D, 0.08, 0.08, 0.08, 0.04, "#1e2530");
-    for (const dir of [1, -1] as const) drawMasterFace(mesh, departures, simSecondsOfDay, dir);
-    return calibrateBoardMesh(mesh, Math.hypot(MASTER_W / 2, MASTER_H / 2, MASTER_D / 2) + 0.2, 1.35, 1.48);
+    mesh.box(0, -height / 2, 0, width, height, MASTER_D - 0.10, "#151a22");
+    addRecessedBezel(mesh, 0, width, height, MASTER_D, 0.08, 0.08, 0.08, 0.04, "#1e2530");
+    for (const dir of faces) drawMasterFace(mesh, board, departures, simSecondsOfDay, dir);
+    return calibrateBoardMesh(mesh, Math.hypot(width / 2, height / 2, MASTER_D / 2) + 0.2, 1.35, 1.48);
   });
 }
 
@@ -134,77 +143,50 @@ export function berlinHbfLiveScreenInstances(
   ];
   const faceNS = frame.yaw;
   const faceEW = frame.yaw + Math.PI / 2;
+  const intoHall = frame.yaw - Math.PI / 2;
   const underground = cutawayFloor === 0;
   const out: TrafficInstance[] = [];
 
   if (!underground) {
     // 1. Concourse & upper S-Bahn platform DB LCD screens (using shared station-departure-board.ts renderer)
     if (ctx.services) {
-      const mounts = berlinHauptbahnhofBoards(ctx.map, look);
-      for (const mount of mounts) {
-        const deps = computePlatformDepartures(mount.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, mount.maxEntries ?? 2);
-        const mesh = buildDepartureBoardMesh(mount, deps);
+      const departures = hbfDepartures(ctx.map, ctx.services, ctx.vehicles, ctx.scenery, ctx.renderTick, ctx.tickSeconds);
+      for (const mount of berlinHauptbahnhofBoards(ctx.map, look)) {
+        const mesh = buildDepartureBoardMesh(mount, departures.filter((d) => mount.tracks.includes(d.track)).slice(0, mount.maxEntries ?? 2));
         out.push(toBoardInstance("departure-board/" + mount.id, mount.at, mount.heading, mesh, false));
       }
-      // 2. Two 7.6 m x 3.3 m live Main Hall master departure boards (north & south, clear of 1. OG handrails)
-      const eastDeps = computePlatformDepartures({
-        stationId: "berlin-hauptbahnhof", platformLabel: "Abfahrt", stopIds: ["hauptbahnhof"], services: HBF_SBAHN_SERVICES,
-        formatService: (svc) => {
-          const code = svc.replace(/^line-/, "").toUpperCase();
-          const dests: Record<string, string> = { S3: "Erkner", S5: "Strausberg Nord", S7: "Ahrensfelde", S9: "Flughafen BER" };
-          return { line: code, destination: dests[code] ?? "Ostbahnhof" };
-        },
-      }, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 4);
-      const westDeps = computePlatformDepartures({
-        stationId: "berlin-hauptbahnhof", platformLabel: "Abfahrt", stopIds: ["hauptbahnhof"], services: HBF_SBAHN_SERVICES,
-        formatService: (svc) => {
-          const code = svc.replace(/^line-/, "").toUpperCase();
-          const dests: Record<string, string> = { S3: "Spandau", S5: "Westkreuz", S7: "Potsdam Hbf", S9: "Spandau" };
-          return { line: code, destination: dests[code] ?? "Westkreuz" };
-        },
-      }, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 4);
-      const merged: StationDeparture[] = [];
-      for (let i = 0; i < 4; i++) {
-        if (eastDeps[i]) merged.push(eastDeps[i]!);
-        if (westDeps[i]) merged.push(westDeps[i]!);
+      // 2. The departure boards of both halls
+      out.push(toBoardInstance("hbf-master-board/south", at(0.0, 23.2, 7.45), faceNS, buildMasterBoardMesh(SOUTH_BOARD, departures, ctx.simSecondsOfDay), true));
+      for (let screen = 0; screen < 3; screen++) {
+        const listed = departures.slice(screen * NORTH_BOARD.rows, (screen + 1) * NORTH_BOARD.rows);
+        // Read from the hall, facing east, the first screen is the one on the left: the south end
+        out.push(toBoardInstance(`hbf-master-board/north-${screen}`, at(-16.79, -73.8 - screen * 4.3, 4.42), intoHall,
+          buildMasterBoardMesh(NORTH_BOARD, listed, ctx.simSecondsOfDay), true));
       }
-      const masterMesh = buildMasterBoardMesh(merged, ctx.simSecondsOfDay);
-      out.push(
-        toBoardInstance("hbf-master-board/north", at(0.0, -29.5, 7.65), faceNS, masterMesh, true),
-        toBoardInstance("hbf-master-board/south", at(0.0, 23.2, 7.45), faceNS, masterMesh, true),
-      );
     }
 
     // 3. Live Bahnhofsuhr analog clocks (portals, plazas, concourse, master boards, upper platforms)
-    const clkPortal = buildLiveClockMesh(0.60, ctx.simSecondsOfDay);
     const clkHall = buildLiveClockMesh(0.50, ctx.simSecondsOfDay);
     const clkPlat = buildLiveClockMesh(0.40, ctx.simSecondsOfDay);
     out.push(
-      toBoardInstance("hbf-clock/portal-south", at(0.0, 80.52, 5.45), faceNS, clkPortal, true),
-      toBoardInstance("hbf-clock/portal-north", at(0.0, -80.52, 5.45), faceNS, clkPortal, true),
-      toBoardInstance("hbf-clock/plaza-south", at(0.0, 89.5, 4.65), faceNS, clkHall, true),
-      toBoardInstance("hbf-clock/plaza-north", at(0.0, -89.5, 4.65), faceNS, clkHall, true),
+      toBoardInstance("hbf-clock/plaza-south", at(0.8, 82.0, 5.60), faceNS, clkHall, true),
       toBoardInstance("hbf-clock/hall-south", at(2.6, 68.0, 4.38), faceNS, clkHall, true),
-      toBoardInstance("hbf-clock/hall-north", at(2.6, -68.0, 4.38), faceNS, clkHall, true),
-      toBoardInstance("hbf-clock/master-north", at(5.25, -29.5, 8.20), faceNS, clkHall, true),
+      toBoardInstance("hbf-clock/hall-north", at(7.3, -69.1, 3.65), faceNS, clkHall, true),
       toBoardInstance("hbf-clock/master-south", at(5.25, 23.2, 8.00), faceNS, clkHall, true),
     );
-    const platOffs = [-21.2, -1.6, 18.3] as const;
-    for (let pi = 0; pi < platOffs.length; pi++) {
-      const po = platOffs[pi]!;
-      const pz = pi === 0 ? 15.15 : 14.95;
-      for (const sPos of [-34.0, 0.0, 34.0]) {
-        const [cs, ct] = hbfCurvePoint(sPos + 1.2, po + 2.1);
-        out.push(toBoardInstance(`hbf-clock/upper-${pi}-${sPos}`, at(cs, ct, pz), faceEW, clkPlat, true));
+    // Upper platforms, each beside the hanging sign over its middle line
+    for (const [north, south, z] of [["16", "15", 15.15], ["14", "13", 14.95], ["12", "11", 14.95]] as const) {
+      for (const a of [-34.0, 0.0, 34.0]) {
+        const [cs, ct] = hbfCurvePoint(a + 1.2, (hbfTrackOffset(north, a) + hbfTrackOffset(south, a)) / 2 + 2.1);
+        out.push(toBoardInstance(`hbf-clock/upper-${north}-${a}`, at(cs, ct, z), faceEW, clkPlat, true));
       }
     }
   } else {
-    // Underground Tiefbahnhof live analog clocks on both lower platforms
+    // Underground Tiefbahnhof live analog clocks on the lower platforms
     const clkTief = buildLiveClockMesh(0.38, ctx.simSecondsOfDay);
-    for (const ps of [-7.0, 7.0]) {
-      for (const ct of [-15.38, 20.62]) {
-        out.push(toBoardInstance(`hbf-clock/tief-${ps}-${ct}`, at(ps, ct, 4.05), faceNS, clkTief, true));
-      }
+    // Beside the signs over the two middle platforms, which drift east with their tracks
+    for (const ps of [-9.75, 10.8]) {
+      for (const ct of [-20.8, 32.0]) out.push(toBoardInstance(`hbf-clock/tief-${ps}-${ct}`, at(ps + 0.0122 * ct, ct, 4.45), faceNS, clkTief, true));
     }
   }
 

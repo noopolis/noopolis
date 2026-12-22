@@ -170,6 +170,13 @@ export function runFront(train: SceneryTrain, length: number, time: number): num
   return front - length > train.path.length ? null : front;
 }
 
+/** When a through train `length` units long stands at the main station, in ticks after it entered the map. */
+export function platformWindow(train: SceneryTrain, length = 75): [arrive: number, leave: number] {
+  const stopAt = Math.max(BRAKE, (train.reverse ? train.path.length - train.stop : train.stop) + length / 2);
+  const arrive = (stopAt + BRAKE) / CRUISE;
+  return [arrive, arrive + DWELL];
+}
+
 // The distance along a path nearest a point, to a unit.
 function nearestDistance(at: (distance: number) => { at: Point3 }, length: number, [x, z]: readonly [number, number]): number {
   let best = 0, gap = Infinity;
