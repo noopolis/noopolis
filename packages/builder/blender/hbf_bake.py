@@ -115,7 +115,7 @@ def bake_group_lighting(cols: dict[str, bpy.types.Collection]) -> None:
                     v_cols.append((r, g, b, 1.0))
                 else:
                     # Sunlit exterior & upper glass vault: crisp crevice AO + realistic warm-grey viaduct undersides (never black)
-                    base = (0.58 + 0.42 * sky) * ao
+                    base = (0.72 + 0.28 * sky) * max(ao, 0.62)
                     if n.z < -0.4:
                         base *= 0.85
                     v_cols.append((base, base, min(1.0, base * 1.02), 1.0))

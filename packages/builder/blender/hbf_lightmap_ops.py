@@ -263,8 +263,9 @@ def bake_site_envmaps(
     cb = MeshBucket(ctx_col, mats)
     cb.box("plaza_granite", Vector((0.0, 0.0, -0.2)), (800.0, 800.0, 0.3))
     city_blocks = [
-        (-68, -138, 36, 46, 28), (-14, -142, 40, 44, 28), (38, -140, 34, 44, 28), (94, -136, 32, 42, 28),
-        (-130, -90, 28, 44, 32), (132, -84, 30, 46, 32), (-85, 175, 34, 48, 32), (80, 175, 32, 46, 32),
+        # South of the square: a tall house to the south west, low ones and open sky to the south; north: the street front
+        (-97, -152, 33, 78, 34), (-14, -205, 16, 60, 28), (60, -200, 15, 56, 28), (120, -170, 20, 42, 28),
+        (-150, -100, 24, 44, 32), (150, -84, 24, 46, 32), (-85, 175, 30, 48, 32), (-10, 190, 20, 60, 28), (80, 175, 34, 46, 32),
     ]
     for bx, by, bh, bw, bd in city_blocks:
         cb.box("concrete_smooth", Vector((bx, by, bh * 0.5)), (bw, bd, bh))
@@ -275,9 +276,11 @@ def bake_site_envmaps(
         cb.cylinder("plant_green", Vector((tx, ty, 6.2)), 3.2, 1.4, 5.2, 8)
     cb.finalize("EnvCtx", uv_tile_m=4.0)
 
-    cols["Hbf_Tiefbahnhof"].hide_render = True
-    set_world_sky(0.56, sun_disc=True)
-    cam_o.location = Vector((0.0, -86.0, 11.5))
+    # What the outer glass mirrors: sky and city only, the station itself is not in its own picture
+    for c in cols.values():
+        c.hide_render = True
+    set_world_sky(0.56, sun_disc=False)
+    cam_o.location = Vector((0.0, -80.0, 6.0))
     cam_o.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     site_path = os.path.join(out_dir, f"HbfEnvSite_{scene.render.resolution_x}.png")
     scene.render.filepath = site_path
@@ -287,6 +290,8 @@ def bake_site_envmaps(
     site_img.pack()
     add_carrier_quad(cols["Hbf_Exterior"], "__HbfEnvSite", site_img)
 
+    for name, c in cols.items():
+        c.hide_render = name == "Hbf_Tiefbahnhof"
     lc = bpy.data.collections.new("EnvHallLamps")
     scene.collection.children.link(lc)
     add_hall_lamps(lc, 1.0)

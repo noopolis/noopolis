@@ -1,7 +1,7 @@
 """Headless Blender builder for Berlin Hauptbahnhof: Cycles proofs (flat Berlin sky + real trains) & desktop/phone GLBs.
 
 Run from packages/builder:
-  blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_hbf.py -- [--render=<dir>] [--out=<dir>] [--only-near]
+  blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_hbf.py -- [--render=<dir>] [--out=<dir>] [--only-near] [--samples=16]
 """
 import json
 import math
@@ -18,6 +18,7 @@ from hbf_exterior import build_exterior
 from hbf_tief import build_tiefbahnhof
 from hbf_trains import import_train_consist
 from hbf_bake import bake_group_lighting
+from hbf_palette import join_paints
 from hbf_lightmap import bake_all_hall_lightmaps, bake_site_envmaps
 
 
@@ -279,7 +280,7 @@ def _render_cycles_proofs(
         c.hide_render = False
 
 
-def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None, cars_dir: str | None = None, skip_bake: bool = False) -> None:
+def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None, cars_dir: str | None = None, skip_bake: bool = False, samples: int | None = None) -> None:
     _reset_scene()
     max_tex = 256 if phone else 512
     mats = create_material_library(tex_dir, max_tex=max_tex)
@@ -296,13 +297,14 @@ def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | Non
 
     bake_group_lighting(cols)
     if not skip_bake:
-        bake_all_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
+        bake_all_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone, samples=samples)
         bake_site_envmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
 
     if render_dir and not phone:
         _render_cycles_proofs(render_dir, cols, mats, only_views=only_views, cams_path=cams_path)
     if skip_bake:
         return
+    join_paints(cols, os.path.join(tex_dir, "gen"))
 
     for cname, col in cols.items():
         root = bpy.data.objects.new(cname, None)
@@ -341,6 +343,7 @@ def main() -> None:
     only_views = None
     cams_path = None
     cars_dir = None
+    samples = None
     for a in argv:
         if a.startswith("--tex="):
             tex_dir = a.split("=", 1)[1]
@@ -354,14 +357,16 @@ def main() -> None:
             cams_path = a.split("=", 1)[1]
         elif a.startswith("--cars-dir="):
             cars_dir = a.split("=", 1)[1]
+        elif a.startswith("--samples="):  # Rough bake for a quick look
+            samples = int(a.split("=", 1)[1])
         elif a == "--only-near":
             only_near = True
         elif a == "--skip-bake":
             skip_bake = True
 
-    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path, cars_dir=cars_dir, skip_bake=skip_bake)
+    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path, cars_dir=cars_dir, skip_bake=skip_bake, samples=samples)
     if not only_near and not skip_bake:
-        build_variant(True, tex_dir, os.path.join(out_dir, "berlin-hbf-phone.glb"), render_dir=None, cars_dir=None)
+        build_variant(True, tex_dir, os.path.join(out_dir, "berlin-hbf-phone.glb"), render_dir=None, cars_dir=None, samples=samples)
 
 
 if __name__ == "__main__":
