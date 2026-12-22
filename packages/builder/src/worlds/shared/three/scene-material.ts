@@ -26,6 +26,7 @@ import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
 import { anchorLod } from "./lod-mask.ts";
+import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import { cinematicLighting } from "../../core/index.ts";
 
@@ -79,6 +80,7 @@ export class SceneMaterials {
   private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
+  private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
@@ -116,6 +118,7 @@ export class SceneMaterials {
     if (front) this.detail.viewFront.value = [...front];
     this.usedBlends = 0;
     this.usedSurfaces = 0;
+    this.fadedPool.begin();
   }
 
   // Binds procedural texture arrays for the detailed look, or clears them when unused.
@@ -332,28 +335,26 @@ export class SceneMaterials {
   }
 
   // A solid model or facade material drawing a share of a crossfading tile's pixels (lodFade, shader-chunks.ts): the
-  // same program and uniforms but its own lodFade, one material per step of the dither.
+  // same program and uniforms but its own lodFade, pooled per frame so stale fade steps never accumulate.
   faded(source: RawShaderMaterial, share: number): RawShaderMaterial {
-    if (share >= 1) return source;
-    return this.cached(source.uuid + "/" + share, () => {
-      const material = source.clone();
-      material.uniforms = { ...source.uniforms, lodFade: { value: share } };
-      anchorLod(material);
-      return material;
-    });
+    return this.fadedPool.get(source, share);
+  }
+
+  /** Number of live materials held across fixed, blend, and faded pools. */
+  materialCount(): number {
+    return this.fixed.size + this.blends.length + this.surfaceBlends.length + this.fadedPool.size();
   }
 
   ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void { this.paintingSurfaces.ensure(renderer, spec, needsArt); }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
-  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void {
-    for (const id of this.photoFacadeSurfaces.configure(spec)) for (const [k, m] of this.fixed) if (k.startsWith(id + "/")) { m.dispose(); this.fixed.delete(k); }
-  }
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void { this.photoFacadeSurfaces.configure(spec); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
   photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
+    this.fadedPool.dispose();
     this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;

@@ -37,12 +37,11 @@ export class PhotoFacadeSurfaces {
     this.placeholder.needsUpdate = true;
   }
 
-  /** Registers the active city's photo facade atlas directory; clears prior city textures and returns disposed material UUIDs. */
-  configure(spec: PhotoFacadeAtlasSpec | null): readonly string[] {
-    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return [];
-    const removed = this.clearZones();
+  /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before. */
+  configure(spec: PhotoFacadeAtlasSpec | null): void {
+    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return;
+    this.clearZones();
     this.spec = spec;
-    return removed;
   }
 
   /** Returns the shader material for a spatial zone (or "" for side/rear/3D relief) and kicks off distance-appropriate WebP load. */
@@ -83,14 +82,12 @@ export class PhotoFacadeSurfaces {
     this.placeholder.dispose();
   }
 
-  private clearZones(): string[] {
-    const removed: string[] = [];
+  private clearZones(): void {
     for (const e of this.zones.values()) {
       disposeBitmapTexture(e.texture);
-      if (e.material) { removed.push(e.material.uuid); e.material.dispose(); }
+      e.material?.dispose();
     }
     this.zones.clear();
-    return removed;
   }
 
   private makeMaterial(

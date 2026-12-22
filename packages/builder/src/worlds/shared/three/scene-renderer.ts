@@ -278,6 +278,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
         if (detailedLook) paintTilePhotoFacades(renderer, frame.view, frame.backdrop, tiles, materials, emit, reflecting ? mirror : undefined, casters);
+        else materials.configurePhotoFacades(null);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
