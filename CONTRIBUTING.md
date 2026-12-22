@@ -61,7 +61,13 @@ symlink to it. New code is TypeScript with no `any`. Keep source files under
 Every commit is one Conventional Commits line: `type(scope)!: summary`, with
 scope and `!` optional. Allowed types: feat, fix, docs, style, refactor, perf,
 test, build, ci, chore, revert. No body, trailers, Co-Authored-By, "generated
-with/by" or robot emoji.
+with/by", robot emoji, or tool/model names as author or in commit messages or
+PR titles. PR text must omit credits and harness names (plain provider names
+stay allowed when describing product support).
+
+`pnpm install` installs the local Husky `commit-msg` hook (`scripts/commit-policy.ts`),
+and the pull request `gate` workflow checks all commits, authors, PR title and
+PR text on every pull request.
 
 Never commit to `main`. Every change lands through a pull request.
 
@@ -73,45 +79,19 @@ contributor or agent session.
 
 ## GitHub Pages release
 
-Merging to `main` does not publish the website. `.github/workflows/pages.yml`
-deploys `website/dist` only from the `gh-pages` branch (or manual
-`workflow_dispatch`) and runs `scripts/pages-release-marker.ts` during the
-trusted build to write and verify `/release.json` with the built commit SHA and
-SHA-256 digests of `index.html` and `builder/index.html`.
-
-### Promote a reviewed `main` commit
-
-1. Confirm the target `main` commit passed CI and copy its full 40-character SHA.
-2. From a clean checkout, validate the SHA against fetched `origin/main` and
-   fast-forward `origin/gh-pages` with an explicit refspec (no branch switch):
-
-   ```sh
-   printf 'Reviewed main SHA: ' && IFS= read -r RELEASE_SHA
-   printf '%s\n' "$RELEASE_SHA" | grep -Eq '^[0-9a-f]{40}$'
-   git fetch origin main gh-pages
-   git merge-base --is-ancestor "$RELEASE_SHA" origin/main
-   git merge-base --is-ancestor origin/gh-pages "$RELEASE_SHA"
-   git push origin "${RELEASE_SHA}:refs/heads/gh-pages"
-   ```
-
-3. Wait for `Publish the static website` to finish for `$RELEASE_SHA`.
-4. Verify the served marker and entry digests at the deployed Pages URL:
-
-   ```sh
-   printf 'Deployed Pages URL: ' && IFS= read -r PAGES_URL
-   curl -fsSL "${PAGES_URL%/}/release.json"
-   curl -fsSL "${PAGES_URL%/}/" | shasum -a 256
-   curl -fsSL "${PAGES_URL%/}/builder/" | shasum -a 256
-   ```
-
-   Confirm `commit` equals `$RELEASE_SHA` and both digests match
-   `entries["index.html"]` and `entries["builder/index.html"]`.
+Every merge to `main` automatically publishes the static website.
+`.github/workflows/pages.yml` builds `website/dist` from `main` (or manual
+`workflow_dispatch`), runs `scripts/pages-release-marker.ts` to write and
+validate `/release.json` with the built commit SHA and SHA-256 digests of
+`index.html` and `builder/index.html`, deploys to GitHub Pages, and then runs
+`scripts/pages-release-marker.ts --verify-live` against the deployed site. The
+workflow fails if the live `/release.json` does not report the newly merged
+commit SHA and matching entry digests. The `gh-pages` branch is no longer used.
 
 ### Rollback
 
-- **Fast rollback:** re-run the prior entire approved `Publish the static website`
-  workflow run while its run and artifacts are still available. Earlier releases
-  built before `/release.json` was added may not serve a marker.
-- **Clean source rollback:** open a revert pull request against `main`, wait
-  for CI, fast-forward `origin/gh-pages` to the revert merge commit using the
-  steps above, and verify `/release.json`.
+- **Fast rollback:** re-run the prior approved `Publish the static website`
+  workflow run while its run and artifacts are still available.
+- **Clean source rollback:** open a revert pull request against `main` and
+  merge it once CI passes; `pages.yml` publishes the revert commit and verifies
+  `/release.json` automatically.
