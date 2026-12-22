@@ -203,7 +203,9 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     sides.forEach((side, i) => {
       limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], targets.legs[i]!, "absolute", footAhead, rig.soles[i], advance);
     });
-    const needCloth = (targets.kind === "seated" || !targets.stand) && rig.cloth.length > 0;
+    const seatedPose = targets.kind !== "standing" || seat !== undefined || desk !== undefined || targets.sofa !== undefined
+      || (toCharacter(targets.legs[0]!.middle, scale).z - toCharacter(targets.legs[0]!.root, scale).z) > .18 * rig.legLength;
+    const needCloth = seatedPose && rig.cloth.length > 0;
     clothCache = undefined;
     if (needCloth) {
       sides.forEach((side, i) => {
@@ -346,7 +348,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
         if (perp.lengthSq() > 1e-10) targetWay = axis.clone().multiplyScalar(Math.cos(1.05)).addScaledVector(perp.normalize(), Math.sin(1.05));
       }
       const handTurn = new Quaternion().setFromUnitVectors(endNow, targetWay).multiply(lowerTurn);
-      if (arm) set("twist." + upper.slice(-1), axialRoll(handTurn));
+      if (arm && (targets.kind !== "standing" || onDesk)) set("twist." + upper.slice(-1), axialRoll(handTurn));
       return handTurn;
     }, ease, fallback);
     solve();

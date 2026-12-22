@@ -178,7 +178,7 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
           (seatLevel - floor - .004) / Math.max(.01, robotSeatHeight - minY * meshScale));
       }
       const bodyScale = size * meshScale, halfW = Math.max(-minZ, maxZ) * bodyScale, backDepth = -minX * bodyScale;
-      seatAlong = along + Math.max(0, backDepth - .12);
+      if (!look) seatAlong = along + Math.max(0, backDepth - .12);
       if (Math.abs(cross) + halfW > 1.476) seatCross = Math.sign(cross) * Math.max(0, 1.476 - halfW);
     }
     const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
