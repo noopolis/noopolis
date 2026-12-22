@@ -15,6 +15,8 @@ import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import { loadCharacterFile } from "#person-characters";
+import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
+import { loadLandmarkFile } from "#landmark-models";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
@@ -55,6 +57,7 @@ export interface SceneRenderer {
   memory(): GpuMemory;
   // People the last paint drew as their authored characters (person-glb-layer.ts).
   characters(): number;
+  landmarkReady?(id: string): boolean;
   dispose(): void;
 }
 
@@ -73,6 +76,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
+  const landmarks = new LandmarkGlbLayer({
+    load: loadLandmarkFile,
+    prepare: (object, lights) => renderer.compileAsync(object, camera, lights),
+    renderer,
+    sunUniforms: sun.uniforms,
+  });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -259,6 +268,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
+      for (const lm of frame.landmarkModels ?? []) {
+        if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
+      }
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);
@@ -300,7 +312,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, cinematicLighting() ? people.prepare() : undefined);
+      const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -311,6 +324,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting);
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
@@ -385,11 +399,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
+    landmarkReady: (id: string) => landmarks.ready(id),
     dispose() {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       programs.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

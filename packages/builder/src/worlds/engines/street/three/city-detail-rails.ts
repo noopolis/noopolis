@@ -19,7 +19,7 @@ import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
-import { drawParisBirHakeimStation, isParisBirHakeimPlatform } from "./station-place-paris.ts";
+import { drawParisBirHakeimStation, insideParisBirHakeimCanopy, isParisBirHakeimPlatform } from "./station-place-paris.ts";
 import { drawAmsterdamCentraalPlatform, isAmsterdamCentraalPlatform } from "./station-place-amsterdam.ts";
 
 // Half the standard gauge (1.435 m) between rail centres, in units.
@@ -152,7 +152,8 @@ function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segm
   const { line, ys } = sub;
   const kept = sub.segments.filter((i) => {
     const a = line.points[i]!, b = line.points[i + 1]!;
-    return !elev.inLandmarkDeck((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    return !elev.inLandmarkDeck(mx, mz) && !insideParisBirHakeimCanopy(index.map, mx, mz);
   });
   if (!kept.length) return;
   const top = ribbonEdges(line.points, metres(1.7)), foot = isRamp ? ribbonEdges(line.points, metres(2.8)) : undefined;

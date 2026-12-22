@@ -20,7 +20,7 @@ import {
 } from "./station-screens-kit.ts";
 
 export const PARIS_SIEL_METRICS = {
-  widthM: 1.18, heightM: 0.48, depthM: 0.14, screenFaceHeightM: 0.322, digitHeightM: 0.142,
+  widthM: 1.08, heightM: 0.44, depthM: 0.13, screenFaceHeightM: 0.295, digitHeightM: 0.132,
 } as const;
 
 const HEADER_PEARL = "#e0dcd2", NAVY_INK = "#192642", SCREEN_BLACK = "#0b0d10";
@@ -256,12 +256,15 @@ function resolveParisLayout(map: CityMap) {
         const dirLabel = meta.termini[dirIdx]!;
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
-        for (const [k, f] of [0.30, 0.70].entries()) {
-          const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, platY);
+        const isBirHakeim = stop.id === "bir-hakeim";
+        const sielFracs = isBirHakeim ? [0.40, 0.72] : [0.30, 0.70];
+        for (const [k, f] of sielFracs.entries()) {
+          const pt = ptAt(f), roofH = isBirHakeim ? 4.65 : liveRoofHeightAbove(map, pt, platY);
           if (roofH !== undefined) {
             const posts = safePlatformSpot(map, ring, pt, across, 0.34);
             if (!posts) continue;
-            const centerH = 3.22, hangerLenM = Math.max(0.45, roofH - (centerH + PARIS_SIEL_METRICS.heightM / 2) + 0.12);
+            const centerH = isBirHakeim ? 3.04 : 3.22;
+            const hangerLenM = Math.max(0.45, roofH - (centerH + PARIS_SIEL_METRICS.heightM / 2) + 0.12);
             siels.push({
               id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
               spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
@@ -280,29 +283,31 @@ function resolveParisLayout(map: CityMap) {
             });
           }
         }
-        const namePt = ptAt(0.50), nameRoof = liveRoofHeightAbove(map, namePt, platY);
-        if (nameRoof !== undefined) {
-          const namePosts = safePlatformSpot(map, ring, namePt, along, 0.54);
-          if (namePosts) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 3.30 * unit, namePt[1]], heading: along, postPoints: namePosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, nameRoof - 3.57 + 0.12), roofH: nameRoof } });
-        } else {
-          const gName = resolveGroundPostSpot(map, ring, namePt, along, 0.84);
-          if (gName) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 2.95 * unit, namePt[1]], heading: along, postPoints: gName.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gName.halfSpanM } });
-        }
-        const sortPt = ptAt(0.16), sortRoof = liveRoofHeightAbove(map, sortPt, platY);
-        if (sortRoof !== undefined) {
-          const sortPosts = safePlatformSpot(map, ring, sortPt, across, 0.30);
-          if (sortPosts) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 3.26 * unit, sortPt[1]], heading: across, postPoints: sortPosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, sortRoof - 3.43 + 0.12), roofH: sortRoof } });
-        } else {
-          const gSort = resolveGroundPostSpot(map, ring, sortPt, across, 0.54);
-          if (gSort) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 2.95 * unit, sortPt[1]], heading: across, postPoints: gSort.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSort.halfSpanM } });
-        }
-        for (const [k, f] of [0.22, 0.42, 0.60, 0.80].entries()) {
-          const pt = ptAt(f);
-          if (!safePlatformSpot(map, ring, pt, along, 0)) continue;
-          if (liveRoofHeightAbove(map, pt, platY) !== undefined) {
-            props.push({ id: `paris-lamp-${stop.id}-p${sideIdx}-${k}`, kind: "lamp", at: [pt[0], platY + 3.55 * unit, pt[1]], heading: along });
+        if (!isBirHakeim) {
+          const namePt = ptAt(0.50), nameRoof = liveRoofHeightAbove(map, namePt, platY);
+          if (nameRoof !== undefined) {
+            const namePosts = safePlatformSpot(map, ring, namePt, along, 0.54);
+            if (namePosts) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 3.30 * unit, namePt[1]], heading: along, postPoints: namePosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, nameRoof - 3.57 + 0.12), roofH: nameRoof } });
+          } else {
+            const gName = resolveGroundPostSpot(map, ring, namePt, along, 0.84);
+            if (gName) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 2.95 * unit, namePt[1]], heading: along, postPoints: gName.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gName.halfSpanM } });
           }
-          if (k % 2 === 0) props.push({ id: `paris-seat-${stop.id}-p${sideIdx}-${k}`, kind: "seat", at: [pt[0], platY, pt[1]], heading: along });
+          const sortPt = ptAt(0.16), sortRoof = liveRoofHeightAbove(map, sortPt, platY);
+          if (sortRoof !== undefined) {
+            const sortPosts = safePlatformSpot(map, ring, sortPt, across, 0.30);
+            if (sortPosts) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 3.26 * unit, sortPt[1]], heading: across, postPoints: sortPosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, sortRoof - 3.43 + 0.12), roofH: sortRoof } });
+          } else {
+            const gSort = resolveGroundPostSpot(map, ring, sortPt, across, 0.54);
+            if (gSort) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 2.95 * unit, sortPt[1]], heading: across, postPoints: gSort.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSort.halfSpanM } });
+          }
+          for (const [k, f] of [0.22, 0.42, 0.60, 0.80].entries()) {
+            const pt = ptAt(f);
+            if (!safePlatformSpot(map, ring, pt, along, 0)) continue;
+            if (liveRoofHeightAbove(map, pt, platY) !== undefined) {
+              props.push({ id: `paris-lamp-${stop.id}-p${sideIdx}-${k}`, kind: "lamp", at: [pt[0], platY + 3.55 * unit, pt[1]], heading: along });
+            }
+            if (k % 2 === 0) props.push({ id: `paris-seat-${stop.id}-p${sideIdx}-${k}`, kind: "seat", at: [pt[0], platY, pt[1]], heading: along });
+          }
         }
       });
     }

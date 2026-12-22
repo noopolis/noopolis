@@ -203,7 +203,7 @@ export class SunShadowPass {
 
     const tier = qualityProfile().shadows, maxTex = this.renderer.capabilities?.maxTextureSize ?? 2048;
     const rawSize = shadowSize(tier, cinematic, maxTex), size = fastShadow ? Math.min(rawSize, 1024) : rawSize;
-    const people = cinematic && extraObjects?.length ? extraObjects : null;
+    const people = extraObjects?.length ? extraObjects : null;
     if (!size || sun.shadowStrength <= 0.01 || (!casters.length && !people)) {
       u.sunShadowParams.value[0] = 0; u.sunShadowMap.value = this.empty; return;
     }
