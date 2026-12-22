@@ -18,7 +18,7 @@ import { NOTE_HALF, placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts"
 import { THEATRE_RECORDS } from "./pompeii-theatre-records.ts";
 import { frameAt } from "./pompeii-theatre-solids.ts";
 import { VENUE_SCHEDULE, VENUES, entryLine, isWarm, venueBuilding, venueState, type VenueData } from "./pompeii-venue-schedule.ts";
-import { citySolids, eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, eyeCamera, inFootprint, robotSeatHeight } from "../../../shared/layout/index.ts";
 import { shotSolids } from "./street-shot-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 import { activeVenueItems, collectVenueMeshes, type AwningKit } from "../three/pompeii-venue-meshes.ts";
@@ -209,6 +209,17 @@ test("the tribunalia figures sit on a bisellium: a surface lies just under each,
   assert.equal(seated.length, 4);
   for (const f of seated) {
     assert.ok(sight.blocks([f.at[0], f.at[1] + 0.01, f.at[2]], [f.at[0], f.at[1] - 0.1, f.at[2]]), `${f.id} has a seat under it`);
+  }
+});
+
+test("everyone who watches is carried: the hips on the row, chair or bisellium and the feet on the floor below it", () => {
+  const seated: NightPose[] = [];
+  venueLifePoses(map, hh(11), (p) => { if (p["venue"] === "large-theatre" && p.posture === "seated") seated.push(p); });
+  assert.ok(seated.length > 400);
+  for (const p of seated) {
+    const hips = p.at[1]! + robotSeatHeight * (p.scale ?? 1), step = (p["rest"] as { step?: number } | undefined)?.step ?? 0;
+    assert.ok(sight.blocks([p.at[0]!, hips + 0.01, p.at[2]!], [p.at[0]!, hips - 0.02, p.at[2]!]), `${p.id} has stone or wood right under the hips`);
+    assert.ok(step >= 0.119 && step <= 0.2, `${p.id}: the floor for the feet lies ${step} under the seat`);
   }
 });
 

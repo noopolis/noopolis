@@ -177,11 +177,14 @@ export function drawParodoi(c: TheatreCtx): void {
   }
 }
 
+/** Height of a bisellium over the marble of the tribunal, units. */
+export const TRIBUNAL_SEAT = 0.2;
+
 /** The two bisellia of each tribunal (frame u, v, and the seat height): drawn as stools and sat on by the magistrate and
  *  the priestesses, so a figure never hovers. One list serves the drawing and the audience table. */
 export function tribunalSpots(fr: TheatreFrame): { side: 1 | -1; su: number; sv: number; y: number }[] {
   return parodosSpans(fr).flatMap((span) => [0.8, 1.35].map((k) => ({
-    side: span.side, su: span.uInner + span.side * k, sv: PARODOS_V - 0.1, y: PARODOS_DECK + 0.3,
+    side: span.side, su: span.uInner + span.side * k, sv: PARODOS_V - 0.1, y: PARODOS_DECK + 0.02 + TRIBUNAL_SEAT,
   })));
 }
 

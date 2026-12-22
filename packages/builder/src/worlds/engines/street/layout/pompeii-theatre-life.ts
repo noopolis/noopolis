@@ -7,9 +7,9 @@
 import { landmarkBaseY } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import {
-  CAVEA, CAVEA_ROWS, STAIR_ANGLES, STAIR_HALF, THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame, type CaveaZone,
+  CAVEA, CAVEA_ROWS, CHAIR_H, orchestraChairs, STAIR_ANGLES, STAIR_HALF, THEATRE_ORG_U, THEATRE_ORG_V, theatreFrame, type CaveaZone,
 } from "./pompeii-theatre-frame.ts";
-import { tribunalSpots } from "./pompeii-theatre-passages.ts";
+import { TRIBUNAL_SEAT, tribunalSpots } from "./pompeii-theatre-passages.ts";
 import { STAGE_TOP, THEATRE_PLINTH } from "./pompeii-theatre-ad79.ts";
 import { ASSUMED_DAY, LARGE_THEATRE, POMPEII_VENUE_DATA, AMPHITHEATRE, CENTRAL_BATHS, FORUM_BATHS, STABIAN_BATHS, venueBuilding, venueState, type VenueData, type VenueId, type VenueState } from "./pompeii-venue-schedule.ts";
 import { AMPHITHEATRE_CROWD } from "./pompeii-amphitheatre-life.ts";
@@ -45,8 +45,8 @@ export function theatreFigures(map: CityMap, b: MapBuilding): readonly TheatreFi
   const worldAt = (su: number, sv: number, y: number): [number, number, number] => { const [x, z] = fr.at(su, sv); return [x, y0 + y, z]; };
   const org = fr.at(THEATRE_ORG_U, THEATRE_ORG_V);
   const facing = (x: number, z: number): number => Math.atan2(org[1] - z, org[0] - x);
-  const push = (id: string, zone: TheatreZone, su: number, sv: number, y: number, heading: number, posture: "seated" | "standing", activity: string): void => {
-    list.push({ id, zone, at: worldAt(su, sv, y), heading, posture, activity, rank: hash01(id) });
+  const push = (id: string, zone: TheatreZone, su: number, sv: number, y: number, heading: number, step?: number, activity = "listening"): void => {
+    list.push({ id, zone, at: worldAt(su, sv, y), heading, posture: step === undefined ? "standing" : "seated", activity, rank: hash01(id), step });
   };
   CAVEA_ROWS.forEach((row, ri) => {
     if (row.zone === "diazoma") return;
@@ -57,28 +57,24 @@ export function theatreFigures(map: CityMap, b: MapBuilding): readonly TheatreFi
       const a = ((k + 0.5) / count) * Math.PI;
       if (STAIR_ANGLES.some((s) => Math.abs(s - a) < g)) continue;
       const [su, sv] = fr.polar(rm, a), [x, z] = fr.at(su, sv);
-      push(`theatre.${row.zone}.${ri}.${k}`, row.zone, su, sv, row.y, facing(x, z), "seated", "listening");
+      push(`theatre.${row.zone}.${ri}.${k}`, row.zone, su, sv, row.y, facing(x, z), row.y - row.below);
     }
   });
   // The orchestra: chairs of the decurions in three arcs inside the horseshoe (Mau p.143).
-  for (let r = 0; r < 3; r++) {
-    const rm = 0.2 + r * 0.045, radius = fr.rMax * rm, count = Math.floor((Math.PI * 0.8 * radius * UNIT_M) / 1.6);
-    for (let k = 0; k < count; k++) {
-      const a = (0.1 + 0.8 * ((k + 0.5) / count)) * Math.PI;
-      const [su, sv] = fr.polar(rm, a), [x, z] = fr.at(su, sv);
-      push(`theatre.orchestra.${r}.${k}`, "orchestra", su, sv, CAVEA.orchestraY, facing(x, z), "seated", "listening");
-    }
-  }
+  orchestraChairs(fr).forEach(({ arc, su, sv }, i, all) => {
+    const [x, z] = fr.at(su, sv), k = i - all.findIndex((c) => c.arc === arc);
+    push(`theatre.orchestra.${arc}.${k}`, "orchestra", su, sv, CAVEA.orchestraY + CHAIR_H, facing(x, z), CHAIR_H);
+  });
   // The tribunalia over the parodoi: the magistrate who gave the play on one, the priestesses on the other (Mau p.145).
   tribunalSpots(fr).forEach((s, i) => {
     const [x, z] = fr.at(s.su, s.sv);
-    push(`theatre.tribunalia.${i}`, "tribunalia", s.su, s.sv, s.y, facing(x, z), "seated", "listening");
+    push(`theatre.tribunalia.${i}`, "tribunalia", s.su, s.sv, s.y, facing(x, z), TRIBUNAL_SEAT);
   });
   // The actors on the pulpitum, facing the cavea: seven players spread along the stage (Mau p.146).
   const stageFace = Math.atan2(fr.at(0, 3.9)[1] - fr.at(0, 2.9)[1], fr.at(0, 3.9)[0] - fr.at(0, 2.9)[0]);
   for (let i = 0; i < 7; i++) {
     const su = (i - 3) * Math.min(3.2, fr.stageLen / 9) + (i % 2 ? 0.4 : -0.4), sv = 2.7 + (i % 3) * 0.3;
-    push(`theatre.actor.${i}`, "stage", su, sv, STAGE_TOP, stageFace + (i % 2 ? 0.25 : -0.2), "standing", i % 3 === 0 ? "talking" : "listening");
+    push(`theatre.actor.${i}`, "stage", su, sv, STAGE_TOP, stageFace + (i % 2 ? 0.25 : -0.2), undefined, i % 3 === 0 ? "talking" : "listening");
   }
   tables.set(b, list);
   return list;
