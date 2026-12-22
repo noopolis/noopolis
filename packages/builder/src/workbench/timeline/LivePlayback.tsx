@@ -381,6 +381,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const toggleRun = (): void => {
     autoPausedByEdit.current = false;
     if (!running && output?.done && !replayed) command("restart");
+    // The press renders ahead of a step sent just before it: say so in the same render, or the dock looks at rest early.
+    setStepping(busy.current);
     setRunning(!running);
   };
   return <>
