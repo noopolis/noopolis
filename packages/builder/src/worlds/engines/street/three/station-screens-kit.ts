@@ -15,6 +15,7 @@ import {
 } from "../layout/tokyo-landmark-station-frame.ts";
 import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
+import { amsterdamCentraalArchHeightM } from "./station-place-amsterdam.ts";
 import { insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
 export {
@@ -119,6 +120,10 @@ export function liveRoofHeightAbove(
   pt: readonly [number, number],
   platY: number,
 ): number | undefined {
+  if (map.city === "amsterdam") {
+    const amsH = amsterdamCentraalArchHeightM(map, pt[0], pt[1]);
+    if (amsH !== undefined) return amsH;
+  }
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
   let bestH: number | undefined;
   for (const shed of shedFrames(map)) {

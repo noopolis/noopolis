@@ -1,18 +1,75 @@
-// Part 4 station architecture for Amsterdam Centraal:
-// dark asphalt island platforms with concrete coping, NS dashed white safety
-// square blocks and twin ribbed pale tactile guide lines under the train sheds.
+// Station architecture for Amsterdam Centraal Noordkap train hall (Detailed look only):
+// dark asphalt island platforms with concrete coping, white safety blocks and ribbed tactile lines.
+import { renderLook } from "../../../core/index.ts";
 import { inFootprint, orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { RAILWAY_PLATFORM_Y, GROUND_Y } from "../layout/city-map-levels.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
-import { shedFrames } from "../layout/city-map-sheds.ts";
+import { shedFrames, vaultPoint } from "../layout/city-map-sheds.ts";
 import { rgb, triangulate, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { edgeFace } from "./city-detail-parts.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
-// Photo-measured Amsterdam Centraal surface palette (trains_at_centraal_10.jpg).
+export interface AmsterdamCentraalFrame {
+  readonly cx: number;
+  readonly cz: number;
+  readonly ux: number;
+  readonly uz: number;
+  readonly vx: number;
+  readonly vz: number;
+  readonly yaw: number;
+  readonly platY: number;
+  readonly halfLenM: number;
+}
+
+const amsFrameCache = new WeakMap<CityMap, AmsterdamCentraalFrame | null>();
+
+/** Resolves the Cycles-baked Noordkap train hall coordinate frame at Amsterdam Centraal. */
+export function amsterdamCentraalFrameForTest(map: CityMap): AmsterdamCentraalFrame | null {
+  const cached = amsFrameCache.get(map);
+  if (cached !== undefined) return cached;
+  if (map.city !== "amsterdam") { amsFrameCache.set(map, null); return null; }
+  const nk = shedFrames(map).find((s) => s.building.name === "Noordkap");
+  if (!nk) { amsFrameCache.set(map, null); return null; }
+  const [rawCx, , rawCz] = vaultPoint(nk, (nk.from + nk.to) / 2, 0);
+  const ux = nk.u[0], uz = nk.u[1], vx = -uz, vz = ux;
+  // Align local left platform (t in [-8.5, 0]) onto the mapped Noordkap island platform polygon.
+  const shiftV = metres(7.5);
+  const frame: AmsterdamCentraalFrame = {
+    cx: rawCx + vx * shiftV, cz: rawCz + vz * shiftV, ux, uz, vx, vz,
+    yaw: Math.atan2(uz, ux),
+    platY: RAILWAY_PLATFORM_Y,
+    halfLenM: 54.0,
+  };
+  amsFrameCache.set(map, frame);
+  return frame;
+}
+
+/** True when a map point falls inside Amsterdam Centraal's Cycles-baked Noordkap hall (Detailed look only). */
+export function insideAmsterdamCentraalHall(map: CityMap, x: number, z: number): boolean {
+  if (renderLook() !== "detailed") return false;
+  const f = amsterdamCentraalFrameForTest(map);
+  if (!f) return false;
+  const s = ((x - f.cx) * f.ux + (z - f.cz) * f.uz) * CITY_UNIT;
+  const t = ((x - f.cx) * f.vx + (z - f.cz) * f.vz) * CITY_UNIT;
+  return Math.abs(s) <= f.halfLenM + 1.5 && t >= -14.5 && t <= 16.5;
+}
+
+/** Vertical arch height in metres above platY inside the Cycles-baked Noordkap hall (Detailed look only). */
+export function amsterdamCentraalArchHeightM(map: CityMap, x: number, z: number): number | undefined {
+  if (renderLook() !== "detailed") return undefined;
+  const f = amsterdamCentraalFrameForTest(map);
+  if (!f) return undefined;
+  const s = ((x - f.cx) * f.ux + (z - f.cz) * f.uz) * CITY_UNIT;
+  const t = ((x - f.cx) * f.vx + (z - f.cz) * f.vz) * CITY_UNIT;
+  if (Math.abs(s) > f.halfLenM - 1.0 || t < -13.5 || t > 15.5) return undefined;
+  const u = Math.min(1, Math.abs(t - 1.0) / 15.0);
+  return 5.4 + 11.0 * Math.sqrt(Math.max(0, 1 - u * u));
+}
+
+// Amsterdam Centraal surface palette for platform edges and tactile paving.
 const AMS_ASPHALT = rgb("#56534d");
 const AMS_SIDE = rgb("#484642");
 const AMS_COPING = rgb("#8a8882");
@@ -38,22 +95,26 @@ function amsterdamShedPlatforms(map: CityMap): Set<MapCover> {
   return set;
 }
 
-/** True when a platform cover sits inside Amsterdam Centraal's historic train sheds. */
+/** True when a platform cover sits inside Amsterdam Centraal's historic train sheds (Detailed look only). */
 export function isAmsterdamCentraalPlatform(map: CityMap, cover: MapCover): boolean {
-  return amsterdamShedPlatforms(map).has(cover);
+  return renderLook() === "detailed" && amsterdamShedPlatforms(map).has(cover);
 }
 
 /** Draws dark Amsterdam Centraal asphalt paving, coping, dashed white squares and ribbed tactile lines. */
-export function drawAmsterdamCentraalPlatform(sink: BackdropSink, _map: CityMap, cover: MapCover, y: number): void {
+export function drawAmsterdamCentraalPlatform(sink: BackdropSink, map: CityMap, cover: MapCover, y: number): void {
   const ring = cover.rings[0];
   if (!ring || ring.length < 3) return;
+  const nk = shedFrames(map).find((s) => s.building.name === "Noordkap");
+  const inNoordkap = Boolean(nk && inFootprint(ringCentre(ring), nk.building.rings));
 
   // Base dark asphalt slab across the exact mapped polygon + weathered concrete side apron.
+  const slabY = inNoordkap ? y - 0.015 : y;
   for (const [a, b, c] of triangulate(cover.rings)) {
-    sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], AMS_ASPHALT, 0.96);
+    sink.triangle([a[0], slabY, a[1]], [b[0], slabY, b[1]], [c[0], slabY, c[1]], AMS_ASPHALT, 0.96);
   }
   const closed = [...ring, ring[0]!];
-  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, AMS_SIDE);
+  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, slabY, AMS_SIDE);
+  if (inNoordkap) return;
 
   const { u, v, lo, hi } = orientedBox(ring);
   const lenM = (hi[0] - lo[0]) * CITY_UNIT, widM = (hi[1] - lo[1]) * CITY_UNIT;

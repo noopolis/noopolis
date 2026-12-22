@@ -1,6 +1,7 @@
 // Paris Metro (Line 6 Bir-Hakeim/Dupleix/Passy & Line 5 viaduct) 2026 RATP SIEL
 // departure displays with live digital clocks, navy/brown enamel station nameplates,
 // blue conical pendant lamps and white shell platform seats placed strictly on platforms.
+import { renderLook } from "../../../core/index.ts";
 import { drawSignLine, type CityMesh, type Material, type TrafficInstance } from "../../../shared/three/index.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
@@ -217,14 +218,16 @@ interface ParisPlatformMount {
   readonly deckY: number; readonly mount: ParisMountSpec;
 }
 
-const parisLayoutCache = new WeakMap<CityMap, {
+const parisLayoutCache = new WeakMap<CityMap, Map<boolean, {
   readonly siels: readonly ParisPlatformMount[];
   readonly signs: readonly { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: ParisMountSpec }[];
   readonly props: readonly { readonly id: string; readonly kind: "lamp" | "seat"; readonly at: readonly [number, number, number]; readonly heading: number }[];
-}>();
+}>>();
 
 function resolveParisLayout(map: CityMap) {
-  const cached = parisLayoutCache.get(map);
+  const detailed = renderLook() === "detailed";
+  let byMode = parisLayoutCache.get(map);
+  const cached = byMode?.get(detailed);
   if (cached) return cached;
   const transit = cityTransit("paris"), elev = cityRailElevation(map), unit = 1 / CITY_UNIT;
   const siels: ParisPlatformMount[] = [];
@@ -256,7 +259,7 @@ function resolveParisLayout(map: CityMap) {
         const dirLabel = meta.termini[dirIdx]!;
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
-        const isBirHakeim = stop.id === "bir-hakeim";
+        const isBirHakeim = detailed && stop.id === "bir-hakeim";
         const sielFracs = isBirHakeim ? [0.40, 0.72] : [0.30, 0.70];
         for (const [k, f] of sielFracs.entries()) {
           const pt = ptAt(f), roofH = isBirHakeim ? 4.65 : liveRoofHeightAbove(map, pt, platY);
@@ -313,7 +316,8 @@ function resolveParisLayout(map: CityMap) {
     }
   }
   const result = { siels, signs, props };
-  parisLayoutCache.set(map, result);
+  if (!byMode) { byMode = new Map(); parisLayoutCache.set(map, byMode); }
+  byMode.set(detailed, result);
   return result;
 }
 

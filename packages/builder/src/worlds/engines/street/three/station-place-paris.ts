@@ -1,6 +1,6 @@
-// Part 4 station frame, viaduct clearance and far-distance structural deck for Paris Metro Line 6 Bir-Hakeim.
-// Near-view architectural surfaces (worn asphalt, ballast stones, sleepers, raised rails, metro tiles, lattice roof,
-// warm plank eaves, blue enamel lamps and yellow glass gable) render via the Cycles dual-GI baked GLB landmark.
+// Station frame, viaduct clearance and structural soffit for Paris Metro Line 6 Bir-Hakeim.
+// Detailed-look surfaces render via the Cycles dual-GI baked GLB landmark.
+import { renderLook } from "../../../core/index.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -84,15 +84,16 @@ function resolveBirHakeim(map: CityMap): BirHakeimFrame | null {
   return frame;
 }
 
-/** True when a Paris platform cover belongs to Bir-Hakeim elevated station. */
+/** True when a Paris platform cover belongs to Bir-Hakeim elevated station (Detailed look only). */
 export function isParisBirHakeimPlatform(map: CityMap, cover: MapCover): boolean {
+  if (renderLook() !== "detailed") return false;
   const frame = resolveBirHakeim(map);
   return Boolean(frame && frame.covers.includes(cover));
 }
 
-/** True when a map point falls inside Bir-Hakeim's elevated canopy footprint (prevents trees and flat rails poking through). */
+/** True when a map point falls inside Bir-Hakeim's elevated canopy footprint (Detailed look only). */
 export function insideParisBirHakeimCanopy(map: CityMap, x: number, z: number): boolean {
-  if (map.city !== "paris") return false;
+  if (map.city !== "paris" || renderLook() !== "detailed") return false;
   const f = resolveBirHakeim(map);
   if (!f) return false;
   const s = ((x - f.cx) * f.ux + (z - f.cz) * f.uz) * CITY_UNIT;
@@ -100,9 +101,9 @@ export function insideParisBirHakeimCanopy(map: CityMap, x: number, z: number): 
   return Math.abs(s) <= f.halfLenM + 5.0 && Math.abs(t) <= f.outerHalfM + 4.5;
 }
 
-/** True when a mapped Paris building sits directly on the elevated Line 6 viaduct corridor past Bir-Hakeim's end gable. */
+/** True when a mapped Paris building sits directly on the elevated Line 6 viaduct corridor past Bir-Hakeim's gable (Detailed look only). */
 export function isParisBirHakeimViaductBlocker(map: CityMap, b: MapBuilding): boolean {
-  if (map.city !== "paris") return false;
+  if (map.city !== "paris" || renderLook() !== "detailed") return false;
   const f = resolveBirHakeim(map);
   if (!f) return false;
   const ring = b.rings[0];

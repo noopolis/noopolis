@@ -127,9 +127,10 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     tex_dir = "/tmp/paris_bh_bake_tex"
-    ref_dir = "/Users/apresmoi/Documents/noopolis-org/.local-evidence/film-60/stations-real/part4-capture"
+    ref_dir = os.environ.get("STATION_REF_DIR", "")
     os.makedirs(tex_dir, exist_ok=True)
-    os.makedirs(ref_dir, exist_ok=True)
+    if ref_dir:
+        os.makedirs(ref_dir, exist_ok=True)
 
     mats = _make_materials(tex_dir)
     col = bpy.data.collections.new("Station_ParisBirHakeim")
@@ -141,17 +142,18 @@ def main() -> None:
     build_walls_posters_and_furniture(col, mats, lamp_specs)
     build_distant_metro_train(col, mats)
 
-    # 1. Render a path-traced Cycles reference from the exact matched camera before baking lightmaps.
-    render_pathtraced_reference(
-        cam_pos=tuple(to_b(-21.2, 3.68, 1.65)),
-        cam_target=tuple(to_b(14.0, 0.78, 2.75)),
-        fov_deg=58.0,
-        out_png=os.path.join(ref_dir, "paris-pathtraced-ref.png"),
-        lamp_specs=lamp_specs,
-        sky_strength=1.15,
-        sky_tint=(1.0, 0.985, 0.965),
-        samples=128,
-    )
+    # 1. Optional path-traced Cycles reference from matched station camera when STATION_REF_DIR is set.
+    if ref_dir:
+        render_pathtraced_reference(
+            cam_pos=tuple(to_b(-21.2, 3.68, 1.65)),
+            cam_target=tuple(to_b(14.0, 0.78, 2.75)),
+            fov_deg=58.0,
+            out_png=os.path.join(ref_dir, "paris-pathtraced-ref.png"),
+            lamp_specs=lamp_specs,
+            sky_strength=1.15,
+            sky_tint=(1.0, 0.985, 0.965),
+            samples=128,
+        )
 
     # 2. Bake 1024-sample 2048x2048 Cycles Metal GPU dual GI lightmaps + OIDN (Albedo + Normal) denoising.
     bake_station_dual_lightmaps(

@@ -1,15 +1,20 @@
-// Living platform commuters for Part 4 stations driven by the simulation clock so platforms show
-// realistic passengers waiting and walking without overlapping tracks or railings.
+// Living platform commuters for Detailed-look station halls driven by the simulation clock so
+// platforms show realistic passengers waiting and walking without overlapping tracks or railings.
+import { renderLook } from "../../../core/index.ts";
 import { walkPhaseFromDistance } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { amsterdamCentraalFrameForTest } from "../three/station-place-amsterdam.ts";
 import { parisBirHakeimFrameForTest } from "../three/station-place-paris.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
-// Verified deterministic adult commuter IDs (via personOf) wearing dark/muted everyday Parisian clothes
+// Verified deterministic adult commuter IDs (via personOf) wearing dark/muted everyday clothes
 // (charcoal, navy, black, grey, denim, muted beige/off-white; zero bright orange, purple, caps or dresses).
-const COMMUTER_SEEDS = [
+const PARIS_COMMUTER_SEEDS = [
   172, 18, 40, 144, 199, 353, 387, 404, 408, 492, 507, 522, 574, 586,
+] as const;
+const AMSTERDAM_COMMUTER_SEEDS = [
+  322, 459, 533, 585, 730, 1299, 1394, 1459, 1654, 1692,
 ] as const;
 
 interface PlatformSpot {
@@ -43,22 +48,37 @@ const PARIS_BIR_HAKEIM_SPOTS: readonly PlatformSpot[] = [
   { s: 21.0, t: -5.00, ds: -0.20, dt: 0.98, activity: "checking" },
 ];
 
-/** Returns live commuter poses on Part 4 station platforms for the active city. */
-export function stationPlaceCrowdPoses(
-  city: string | undefined,
-  map: CityMap | undefined,
-  renderTick: number,
-  tickSeconds: number,
+// Amsterdam Centraal Noordkap Spoor 15b platform commuters standing and strolling clear of the edge and train.
+const AMSTERDAM_CENTRAAL_SPOTS: readonly PlatformSpot[] = [
+  { s: -6.8, t: -3.60, ds: 0.45, dt: 0.89, activity: "talking" },
+  { s: -5.4, t: -3.30, ds: -0.35, dt: 0.94, activity: "listening" },
+  { s: -2.6, t: -2.85, ds: 0.25, dt: 0.97, activity: "checking" },
+  { s: 0.8, t: -3.25, ds: 0.96, dt: 0.24, moving: true, span: 3.4, activity: "browsing" },
+  { s: 4.5, t: -2.75, ds: 0.18, dt: 0.98, activity: "checking" },
+  { s: 8.2, t: -3.35, ds: -0.94, dt: 0.30, moving: true, span: 3.8, activity: "browsing" },
+  { s: 12.0, t: -2.95, ds: 0.30, dt: 0.95, activity: "talking" },
+  { s: 16.5, t: -3.45, ds: 0.88, dt: 0.45, moving: true, span: 4.0, activity: "browsing" },
+];
+
+interface PlaceCrowdFrame {
+  readonly cx: number; readonly cz: number;
+  readonly ux: number; readonly uz: number;
+  readonly vx: number; readonly vz: number;
+  readonly platY: number;
+}
+
+function buildPlatformCrowd(
+  f: PlaceCrowdFrame,
+  prefix: string,
+  seeds: readonly number[],
+  spots: readonly PlatformSpot[],
+  timeSec: number,
   scale: number,
 ): StreetPose[] {
-  if (!map || city !== "paris") return [];
-  const f = parisBirHakeimFrameForTest(map);
-  if (!f) return [];
-  const timeSec = renderTick * Math.max(0.1, tickSeconds);
   const out: StreetPose[] = [];
-  for (let i = 0; i < PARIS_BIR_HAKEIM_SPOTS.length; i++) {
-    const spot = PARIS_BIR_HAKEIM_SPOTS[i]!;
-    const seed = COMMUTER_SEEDS[i % COMMUTER_SEEDS.length] ?? 22;
+  for (let i = 0; i < spots.length; i++) {
+    const spot = spots[i]!;
+    const seed = seeds[i % seeds.length] ?? 22;
     let s = spot.s;
     let ds = spot.ds, dt = spot.dt;
     let stride = 0;
@@ -82,7 +102,7 @@ export function stationPlaceCrowdPoses(
     const heading = Math.atan2(dz, dx);
     const phase = moving ? walkPhaseFromDistance(stride, scale) : 0;
     out.push({
-      id: `hub-bir-hakeim.commuter.${seed}`,
+      id: `${prefix}.commuter.${seed}`,
       mode: "walk",
       surface: "platform",
       at: [x, f.platY, z],
@@ -96,4 +116,25 @@ export function stationPlaceCrowdPoses(
     });
   }
   return out;
+}
+
+/** Returns live commuter poses on Detailed-look station hall platforms for the active city. */
+export function stationPlaceCrowdPoses(
+  city: string | undefined,
+  map: CityMap | undefined,
+  renderTick: number,
+  tickSeconds: number,
+  scale: number,
+): StreetPose[] {
+  if (!map || renderLook() !== "detailed") return [];
+  const timeSec = renderTick * Math.max(0.1, tickSeconds);
+  if (city === "paris") {
+    const f = parisBirHakeimFrameForTest(map);
+    return f ? buildPlatformCrowd(f, "hub-bir-hakeim", PARIS_COMMUTER_SEEDS, PARIS_BIR_HAKEIM_SPOTS, timeSec, scale) : [];
+  }
+  if (city === "amsterdam") {
+    const f = amsterdamCentraalFrameForTest(map);
+    return f ? buildPlatformCrowd(f, "hub-amsterdam-centraal", AMSTERDAM_COMMUTER_SEEDS, AMSTERDAM_CENTRAAL_SPOTS, timeSec, scale) : [];
+  }
+  return [];
 }

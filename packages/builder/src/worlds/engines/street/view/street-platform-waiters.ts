@@ -15,6 +15,7 @@ import {
 import { isFriedrichstrasse, stationPoint, stationYaw } from "../three/berlin-friedrichstrasse.ts";
 import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS, type PlatformObstacle } from "../three/berlin-platform-furniture.ts";
 import type { StreetPose } from "../three/street-movement.ts";
+import { insideStationPlaceCanopy } from "../three/station-place-glb.ts";
 import { stationPlaceCrowdPoses } from "./station-place-crowd.ts";
 
 const SBAHN_SERVICES = ["line-s3", "line-s5", "line-s7", "line-s9"] as const;
@@ -144,6 +145,25 @@ function onSolidDeck(cover: MapCover, x: number, z: number): boolean {
   const [outer, ...holes] = cover.rings;
   if (!outer || !pointInRing([x, z], outer)) return false;
   return !holes.some((hole) => pointInRing([x, z], hole));
+}
+
+/** Merges existing walkers with station platform waiters, clearing generic walkers from Cycles-baked halls so none clip walls or trains. */
+export function mergeStationPlatformWalkers(
+  cityId: string | undefined,
+  map: CityMap | undefined,
+  crowdAt: Readonly<Record<string, number>> | undefined,
+  services: Readonly<Record<string, ServiceCircuit>> | undefined,
+  vehicles: readonly LiveTransitVehicle[],
+  existingWalkers: readonly StreetPose[],
+  renderTick: number,
+  tickSeconds: number,
+  scale: number,
+): StreetPose[] {
+  const clean = map
+    ? existingWalkers.filter((w) => !w.at || !insideStationPlaceCanopy(map, w.at[0] ?? 0, w.at[2] ?? 0))
+    : existingWalkers;
+  const waiters = stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale);
+  return waiters.length ? [...clean, ...waiters] : [...clean];
 }
 
 /**

@@ -1,4 +1,4 @@
-"""Shared procedural PBR texture generators for Part 4 stations (clean, real-photo calibrated)."""
+"""Shared procedural PBR texture generators for Cycles-baked station halls."""
 import os
 import bpy
 import numpy as np

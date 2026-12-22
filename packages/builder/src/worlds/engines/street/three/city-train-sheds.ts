@@ -2,7 +2,7 @@
 // Centraal's are: one opaque mesh of light steel ribs, eave beams, columns and the warm lamps hung under the roof, and
 // one mesh of glass drawn translucent over them. Both are built once for every shed of the map and drawn as two
 // bodies in the traffic pass, whose translucent batch lays the glass over the trains, platforms and people under it.
-import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { cityMesh, illuminated, type CityMesh, type MeshSink } from "../../../shared/three/index.ts";
 import type { TrafficItem } from "../../../shared/three/index.ts";
 import type { Point } from "../../../shared/layout/index.ts";
@@ -139,8 +139,10 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
+  const detailed = renderLook() === "detailed";
   for (const shed of frames) {
-    if (map.city === "paris" && shed.building.name === "Bir-Hakeim") continue;
+    if (detailed && map.city === "paris" && shed.building.name === "Bir-Hakeim") continue;
+    if (detailed && map.city === "amsterdam" && shed.building.name === "Noordkap") continue;
     if (butterfly) {
       butterflyCanopy(frame, map, shed, origin);
     } else {

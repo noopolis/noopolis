@@ -1,5 +1,6 @@
 // Amsterdam Centraal station screens, live NS Stationsklok clocks, overhead name/exit
 // signs and platform furniture placed strictly along mapped Centraal island platforms.
+import { renderLook } from "../../../core/index.ts";
 import { drawSignLine, type CityMesh, type Material, type TrafficInstance } from "../../../shared/three/index.ts";
 import { inFootprint, orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
@@ -11,6 +12,7 @@ import {
   computePlatformDepartures, formatDepartureMinutes,
   type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
+import { amsterdamCentraalArchHeightM, amsterdamCentraalFrameForTest } from "./station-place-amsterdam.ts";
 import {
   addBirdSpikes, addGlassReflection, addPlatformPosts, addRecessedBezel, addTwinHangers, bevelBox,
   calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace, drawFaceRect,
@@ -240,14 +242,16 @@ interface AmsterdamCtaMount {
   readonly mount: AmsMountSpec;
 }
 
-const layoutCache = new WeakMap<CityMap, {
+const layoutCache = new WeakMap<CityMap, Map<boolean, {
   readonly ctas: readonly AmsterdamCtaMount[];
   readonly signs: readonly { readonly id: string; readonly kind: "name" | "exit"; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: AmsMountSpec }[];
   readonly props: readonly { readonly id: string; readonly kind: "bench" | "bin"; readonly at: readonly [number, number, number]; readonly heading: number }[];
-}>();
+}>>();
 
 function resolveAmsterdamLayout(map: CityMap) {
-  const cached = layoutCache.get(map);
+  const detailed = renderLook() === "detailed";
+  let byMode = layoutCache.get(map);
+  const cached = byMode?.get(detailed);
   if (cached) return cached;
   const sheds = shedFrames(map), unit = 1 / CITY_UNIT, platY = RAILWAY_PLATFORM_Y;
   const islandCovers: MapCover[] = map.cover.filter((c) => {
@@ -324,8 +328,28 @@ function resolveAmsterdamLayout(map: CityMap) {
     }
   });
 
+  const nk = detailed ? amsterdamCentraalFrameForTest(map) : null;
+  if (nk) {
+    const across = nk.yaw + Math.PI / 2, assign = SPOORS[3]!;
+    for (const [k, sM] of [-7.714, 15.428].entries()) {
+      const pt: readonly [number, number] = [nk.cx + nk.ux * (sM * unit) + nk.vx * (-2.10 * unit), nk.cz + nk.uz * (sM * unit) + nk.vz * (-2.10 * unit)];
+      const roofH = amsterdamCentraalArchHeightM(map, pt[0], pt[1]);
+      if (roofH === undefined) continue;
+      const ax = Math.cos(across), az = Math.sin(across), off = 0.56 * unit;
+      const posts: readonly (readonly [number, number])[] = [[pt[0] + ax * off, pt[1] + az * off], [pt[0] - ax * off, pt[1] - az * off]];
+      const centerH = 3.55, hangerLenM = Math.max(0.5, roofH - (centerH + AMSTERDAM_CTA_METRICS.totalHeightM / 2) + 0.15);
+      ctas.push({
+        id: `ams-cta-noordkap-${k}`, spoorLabel: assign.spoor,
+        spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
+        at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: posts,
+        mount: { mode: "ceiling", hangerLenM, roofH },
+      });
+    }
+  }
+
   const result = { ctas, signs, props };
-  layoutCache.set(map, result);
+  if (!byMode) { byMode = new Map(); layoutCache.set(map, byMode); }
+  byMode.set(detailed, result);
   return result;
 }
 
