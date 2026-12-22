@@ -27,6 +27,7 @@ import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
 import { stationPlatformWaiters } from "./street-platform-waiters.ts";
+import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -360,7 +361,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const tickSec = layer.frame?.tickSeconds ?? 5;
       const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, tickSec));
       drawnVehicles = exchange.vehicles;
-      const platformWaiters = stationPlatformWaiters(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale);
+      const platformWaiters = stationPlatformWaiters(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale)
+        .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale));
       const prepared = walkers.prepare({
         camera, walkers: platformWaiters.length ? [...exchange.walkers, ...platformWaiters] : exchange.walkers,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
