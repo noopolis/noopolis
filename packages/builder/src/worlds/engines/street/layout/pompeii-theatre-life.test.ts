@@ -214,6 +214,14 @@ test("the tribunalia figures sit on a bisellium: a surface lies just under each,
   }
 });
 
+test("the shins of everyone on the tribunalia hang free in front of the seat, down to the marble", () => {
+  for (const f of theatreFigures(map, theatre).filter((q) => q.zone === "tribunalia")) for (const side of [-0.05, 0.05]) for (const ahead of [0.15, 0.19, 0.24]) {
+    const c = Math.cos(f.heading), s = Math.sin(f.heading), x = f.at[0] + c * ahead - s * side, z = f.at[2] + s * ahead + c * side, floor = f.at[1] - f.step!;
+    assert.ok(!sight.blocks([x, f.at[1] - 0.005, z], [x, floor + 0.005, z]) && !sight.blocks([f.at[0] + c * 0.11 - s * side, floor + 0.08, f.at[2] + s * 0.11 + c * side], [x, floor + 0.08, z]), `${f.id} has a leg in stone`);
+    assert.ok(sight.blocks([x, floor + 0.005, z], [x, floor - 0.02, z]), `${f.id} has no floor under a foot`);
+  }
+});
+
 test("the audience dresses for its place: togas in front, no fighter or soldier on a seat, players in costume", () => {
   for (const f of theatreFigures(map, theatre)) {
     const outfit = periodCrowdOutfit(f.id);

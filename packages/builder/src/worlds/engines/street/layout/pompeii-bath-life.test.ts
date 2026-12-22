@@ -86,6 +86,20 @@ test("every bather's place is on a drawn seat or floor, and each room has a plac
   }
 });
 
+test("nobody who sits in a bath has the back or a shoulder in the wall: it stays 3 cm clear", () => {
+  // The back of a seated body lies 15 cm behind its hips, and its shoulders reach 24 cm to either side.
+  const clear = (0.15 + 0.03) / M, aside = 0.24 / M, faults: string[] = [];
+  for (const [venue, tour] of tours) for (const stop of tourStops(tour)) for (const p of stop.places) {
+    if (p.step === undefined) continue;
+    const { stone, floor } = BATHS[venue]!, [x, z] = placeAt(tour, stop.room, p), [tx, tz] = placeAt(tour, stop.room, { u: p.to[0], v: p.to[1] }), long = Math.hypot(tx - x, tz - z), dx = (tx - x) / long, dz = (tz - z) / long;
+    for (const up of [0.25, 0.4, 0.55]) for (const side of [-aside, 0, aside]) {
+      const y = floor - OPENED_LIFT + (p.y + up) / M;
+      if (stone.crossed([x, y, z], [x - dx * clear - dz * side, y, z - dz * clear + dx * side])) faults.push(`${tour.id} ${stop.room} ${p.u}, ${p.v.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual([...new Set(faults)], []);
+});
+
 test("bathers walk on free floor and through drawn doorways", () => {
   const faults: string[] = [];
   for (const [venue, tour] of tours) {

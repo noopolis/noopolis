@@ -75,8 +75,12 @@ function comeAndGo(list: readonly TempleFigure[], minute: number, state: VenueSt
 
 const templeCrowd = (site: TempleSite): VenueCrowd => ({
   figures: (map, b) => templeFigures(site, map, b).filter((f) => f.zone !== "visitor"),
-  // The precinct wall: a round as wide as the court is, low enough that a street eye looks over nothing but the wall's top.
-  shell(map, b) { const f = landmarkFrame(b.rings[0] ?? []); return [f.cx, f.cz, Math.min(f.halfU, f.halfV), landmarkBaseY(map, b) + 2 / M]; },
+  // The precinct wall: the box of a court with a wall all round, else a round as wide as the court is, low enough that a
+  // street eye looks over nothing but the wall's top.
+  shell(map, b) {
+    const f = landmarkFrame(b.rings[0] ?? []), top = landmarkBaseY(map, b) + 2 / M;
+    return site.closed ? [f.cx, f.cz, f.halfU, top, f.u[0], f.u[1], f.halfU / f.halfV, 1] : [f.cx, f.cz, Math.min(f.halfU, f.halfV), top];
+  },
   density: { priest: 1, server: 1, worshipper: 1 }, actorZone: "none",
   moving(map, b, minute, state, data, emit) {
     const list = templeFigures(site, map, b);

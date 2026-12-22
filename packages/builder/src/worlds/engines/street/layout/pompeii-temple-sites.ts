@@ -26,6 +26,8 @@ export interface TemplePlace {
 export interface TempleSite {
   readonly venue: VenueId;
   readonly places: readonly TemplePlace[];
+  /** A wall stands on all four sides of the court. */
+  readonly closed?: boolean;
   /** Middle of the altar's top, its height in metres over the floor there, and the way its long side runs. */
   readonly altar: { readonly at: UV; readonly top: number; readonly long: "u" | "v" };
   point(b: MapBuilding, at: UV): Point2;
@@ -119,7 +121,7 @@ export const TEMPLE_SITES: readonly TempleSite[] = [
     ],
   },
   {
-    venue: ISIS_TEMPLE, point: (_b, at) => isisPoint(...at), altar: { at: ISIS_ALTAR, top: 1.4, long: "u" },
+    venue: ISIS_TEMPLE, closed: true, point: (_b, at) => isisPoint(...at), altar: { at: ISIS_ALTAR, top: 1.4, long: "u" },
     floor: (map, b, [u, v]) => (v < -10.7 ? streetLevel(map, ...isisPoint(u, v)) : landmarkBaseY(map, b) + 0.08 + (u < 1.3 && u > -5.2 && Math.abs(v) < 4 ? 2.15 : 0.02) / M),
     places: [
       // The priest at the altar has the temple at his right, as Mau describes the block he stood on (p. 174).

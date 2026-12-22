@@ -10,7 +10,7 @@ import { STABIAN_JOB } from "./pompeii-stabian-baths.ts";
 
 const FLOOR = 0.03, WATER_FLOOR = 0.12;
 
-/** Places on the bench along one long wall: `inM` from wall to bench, seat height, and where along the wall. */
+/** Places on the bench along one long wall, where the wall behind leaves room for the back: `inM` from wall to bench, seat height, and where along the wall. */
 const bench = (job: HallJob, room: string, side: 1 | -1, inM: number, y: number, along: readonly number[], activity = "listening"): BathPlace[] => {
   const v = side * (roomRect(job, room).shortM / 2 - inM - 0.12);
   return along.map((u) => ({ u, v, y, to: [u, 0], step: y - FLOOR, activity }));
@@ -38,12 +38,12 @@ export const STABIAN_MEN: BathTour = {
   steps: [
     { by: [[-32.1, 55.05], [-32.7, 54.1], [-33.47, 53.22], [-33.85, 52.4], [-32.4, 51.35], [-31.85, 50.5]] }, "1",
     { room: "2", minutes: 6, places: [...bench(STABIAN_JOB, "2", -1, 0.45, 0.5, [-4.6, -3.2, -1.8, -0.4, 1, 2.4, 3.8], "checking")] },
-    { room: "3", minutes: 8, places: [...bench(STABIAN_JOB, "3", 1, 0.5, 0.44, [1.1, 2.1]), ...bench(STABIAN_JOB, "3", -1, 0.5, 0.44, [-0.5, 0.4, 1.3, 2.1])] },
+    { room: "3", minutes: 6.6, places: [...bench(STABIAN_JOB, "3", 1, 0.56, 0.44, [0.8, 1.6, 2.4]), ...bench(STABIAN_JOB, "3", -1, 0.56, 0.44, [0.6, 1.4])] },
     { room: "5", minutes: 10, places: [...hotRim(STABIAN_JOB, "5", [-2.4, -1.2, 0, 1.2, 2.4]), ...washing(STABIAN_JOB, "5", [-1.5, 0, 1.5])] },
     "3", "2", "1",
     { room: "4", minutes: 3, places: coldRim(STABIAN_JOB, "4", 5, 0.4) },
     "1",
-    { room: "2", minutes: 5, places: [...bench(STABIAN_JOB, "2", 1, 0.45, 0.5, [-1.6, -0.3, 1.7, 2.7, 3.7], "checking")] },
+    { room: "2", minutes: 5, places: [...bench(STABIAN_JOB, "2", 1, 0.45, 0.5, [-1.6, -0.6, 0.3, 2.7, 3.7], "checking")] },
     "1", { by: [[-31.85, 50.5], [-32.4, 51.35], [-33.85, 52.4], [-33.47, 53.22], [-32.7, 54.1], [-32.1, 55.05]] },
   ],
 };
@@ -53,8 +53,8 @@ export const STABIAN_WOMEN: BathTour = {
   rooms: { 9: { lane: [0, -3.2, 3.6] } },
   steps: [
     { tight: true, by: [[-36.3, 31.1], [-36.6, 31.7], [-38.5, 32.95], [-39.4, 33.6], [-39.55, 34.0]] },
-    { room: "11", minutes: 6, places: bench(STABIAN_JOB, "11", -1, 0.45, 0.5, [-4.6, -3.4, -1.6, -0.4, 0.8, 2, 3.2], "checking") },
-    { room: "10", minutes: 8, places: [...bench(STABIAN_JOB, "10", 1, 0.5, 0.44, [-3.2, -2.3, -1.4, -0.5]), ...bench(STABIAN_JOB, "10", -1, 0.5, 0.44, [3.2, 2.4])] },
+    { room: "11", minutes: 6, places: bench(STABIAN_JOB, "11", -1, 0.45, 0.5, [-4.6, -3.7, -1.6, -0.4, 0.8, 2, 3.2], "checking") },
+    { room: "10", minutes: 8, places: [...bench(STABIAN_JOB, "10", 1, 0.56, 0.44, [-3.3, -2.4, -1.5]), ...bench(STABIAN_JOB, "10", -1, 0.56, 0.44, [3.3, 2.5, -2.1])] },
     { room: "9", minutes: 10, places: [...hotRim(STABIAN_JOB, "9", [-1.8, -0.6, 0.6, 1.8]), ...washing(STABIAN_JOB, "9", [-1.4, 0, 1.4])] },
     "10",
     { room: "11", minutes: 5, places: bench(STABIAN_JOB, "11", 1, 0.45, 0.5, [-0.9, 0.4, 3.9, 5.2, 6.2], "checking") },
@@ -85,7 +85,7 @@ export const FORUM_WOMEN: BathTour = {
     { room: "h", minutes: 5, places: bench(FORUM_JOB, "h", 1, 0.45, 0.5, [-1.95, -1.2, -0.45], "checking") },
     { room: "g", minutes: 8, places: bench(FORUM_JOB, "g", -1, 0.5, 0.44, [-2.2, -1, 0.2, 1.4]) },
     { tight: true, by: [[-166.65, 28.12], [-166.9, 27.7], [-167.05, 27.2]] },
-    { room: "f", minutes: 9, places: [...hotRim(FORUM_JOB, "f", [-1.6, -0.4, 0.8]), ...washing(FORUM_JOB, "f", [-0.9, 0.3])] },
+    { room: "f", minutes: 9, places: [...hotRim(FORUM_JOB, "f", [-0.5, 0.3, 1.1]), ...washing(FORUM_JOB, "f", [-0.9, 0.3])] },
     { tight: true, by: [[-167.05, 27.2], [-166.9, 27.7], [-166.65, 28.12]] }, "g",
     { room: "h", minutes: 4, places: [-1.9, -1, -0.1].map((u) => ({ u, v: -1, y: FLOOR, to: [u, -2] as const, activity: "checking" })) },
     { tight: true, by: [[-168.72, 27.95], [-168.62, 27.35], [-168.94, 26.73], [-169.4, 26.43], [-169.55, 25.9], [-169.95, 25.2], [-171.2, 25.75], [-171.6, 25.95]] },

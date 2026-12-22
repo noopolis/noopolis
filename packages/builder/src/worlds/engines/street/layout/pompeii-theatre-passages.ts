@@ -173,12 +173,14 @@ export function drawParodoi(c: TheatreCtx): void {
     frameWall(c, Math.min(t0u, t1u), Math.max(t0u, t1u), tv0, tv0 + parT, PARODOS_DECK, parTop, M.marbleShade, M.marble);
     const r0u = t0u, r1u = t0u + span.side * parT;
     frameWall(c, Math.min(r0u, r1u), Math.max(r0u, r1u), tv0 + parT, tv1, PARODOS_DECK, parTop, M.marbleShade, M.marble);
-    for (const seat of tribunalSpots(fr).filter((t) => t.side === span.side)) boxFrame(c, seat.su, seat.sv, 0.4, 0.34, PARODOS_DECK + 0.02, seat.y, M.marble);
+    for (const seat of tribunalSpots(fr).filter((t) => t.side === span.side)) boxFrame(c, seat.su, seat.sv, SEAT_SIDE, SEAT_SIDE, PARODOS_DECK + 0.02, seat.y, M.marble);
   }
 }
 
 /** Height of a bisellium over the marble of the tribunal, units. */
 export const TRIBUNAL_SEAT = 0.2;
+/** How wide and deep it is: no deeper than a thigh is long, so the legs hang in front of it. */
+const SEAT_SIDE = 0.18;
 
 /** The two bisellia of each tribunal (frame u, v, and the seat height): drawn as stools and sat on by the magistrate and
  *  the priestesses, so a figure never hovers. One list serves the drawing and the audience table. */
