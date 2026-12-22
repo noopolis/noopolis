@@ -11,6 +11,36 @@ const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
 // Only WebGL moves to Vulkan. The Vulkan feature would also move Chrome's own compositor there, which finds no
 // surface to present to in headless mode and loses every page's WebGL context before its first draw.
 export const gpuGl = !!process.env.NOOPOLIS_GPU && !softwareGl;
+const timeoutFactor = Math.max(1, Number(process.env.NOOPOLIS_TIMEOUT_FACTOR) || 1);
+const patchedProtos = new WeakSet<object>();
+const PAGE_TIMEOUT_METHODS = ["waitForFunction", "waitForSelector", "goto", "reload", "screenshot"] as const;
+const LOCATOR_TIMEOUT_METHODS = [
+  "waitFor", "click", "dblclick", "screenshot", "fill", "selectOption",
+  "hover", "press", "focus", "check", "uncheck", "innerText", "textContent", "getAttribute",
+] as const;
+
+function patchTimeoutOptions(proto: object, methods: readonly string[]): void {
+  if (patchedProtos.has(proto)) return;
+  patchedProtos.add(proto);
+  const record = proto as Record<string, unknown>;
+  for (const name of methods) {
+    const orig = record[name];
+    if (typeof orig !== "function") continue;
+    record[name] = function (this: unknown, ...args: unknown[]) {
+      const idx = name === "waitForFunction" ? 2 : args.length - 1;
+      const opt = idx >= 0 ? args[idx] : undefined;
+      if (opt && typeof opt === "object" && "timeout" in opt) {
+        const timeout = (opt as { timeout?: unknown }).timeout;
+        if (typeof timeout === "number" && Number.isFinite(timeout) && timeout > 0) {
+          const next = [...args];
+          next[idx] = { ...opt, timeout: Math.round(timeout * timeoutFactor) };
+          return (orig as (...a: unknown[]) => unknown).apply(this, next);
+        }
+      }
+      return (orig as (...a: unknown[]) => unknown).apply(this, args);
+    };
+  }
+}
 const glSwitches = softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
   : gpuGl ? ["--use-angle=vulkan", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
 
@@ -25,7 +55,14 @@ export const playwrightDisabledFeatures = ["AvoidUnnecessaryBeforeUnloadCheckSyn
 // is sometimes missing its framework and Chrome aborts in dyld before Playwright connects, so tests skip the clone.
 const disabledFeatures = process.platform === "darwin" ? [...playwrightDisabledFeatures, "MacAppCodeSignClone"] : [];
 
-async function throttled(page: Page): Promise<Page> {
+async function preparePage(page: Page): Promise<Page> {
+  if (timeoutFactor > 1) {
+    // eslint-disable-next-line no-restricted-properties -- raise defaults by the single software-GL factor
+    page.setDefaultTimeout(Math.round(30_000 * timeoutFactor));
+    page.setDefaultNavigationTimeout(Math.round(30_000 * timeoutFactor));
+    patchTimeoutOptions(Object.getPrototypeOf(page) as object, PAGE_TIMEOUT_METHODS);
+    patchTimeoutOptions(Object.getPrototypeOf(page.locator("body")) as object, LOCATOR_TIMEOUT_METHODS);
+  }
   if (throttle > 1)
     await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: throttle });
   return page;
@@ -33,7 +70,7 @@ async function throttled(page: Page): Promise<Page> {
 
 function watch(context: BrowserContext): BrowserContext {
   const newPage = context.newPage.bind(context);
-  context.newPage = async () => throttled(await newPage());
+  context.newPage = async () => preparePage(await newPage());
   return context;
 }
 
@@ -55,7 +92,10 @@ function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env"): { a
  * storage quota holds a downloaded model in the browser cache. */
 export async function launchChromeProfile(dir: string, options: LaunchOptions = {}): Promise<BrowserContext> {
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launchPersistentContext(dir, { ...options, ...chromeArgs(options), channel: "chrome", headless: true });
+  const context = await chromium.launchPersistentContext(dir, { ...options, ...chromeArgs(options), channel: "chrome", headless: true });
+  if (throttle <= 1 && timeoutFactor <= 1) return context;
+  for (const page of context.pages()) await preparePage(page);
+  return watch(context);
 }
 
 /** `gl: "software"` draws in SwiftShader whatever the environment asks, for renders compared pixel by pixel. */
@@ -63,7 +103,7 @@ export async function launchChrome(options: LaunchOptions = {}, gl: "env" | "sof
   const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
   const features = chromeArgs(options, gl);
   const browser = await chromium.launch({ ...options, ...features, channel: "chrome", headless: true });
-  if (throttle <= 1) return browser;
+  if (throttle <= 1 && timeoutFactor <= 1) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (contextOptions) => watch(await newContext(contextOptions));
   browser.newPage = async (pageOptions) => {

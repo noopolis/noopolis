@@ -6,6 +6,10 @@ on:
     - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
+      files:
+        description: Optional space- or comma-separated test files to run instead of the full suite
+        type: string
+        default: ''
       update_snapshots:
         description: Render fresh Linux baselines and upload them as an artifact
         type: boolean
@@ -48,6 +52,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
     steps:
@@ -78,9 +83,11 @@ jobs:
           fi
           ffmpeg -version
           ffprobe -version
-      - run: pnpm test:browser --shard=${{ matrix.shard }} --reporter=default --reporter=json --outputFile="test-results/shard-${SHARD_INDEX}.json"
+      - run: node scripts/run-nightly-shard.ts
         env:
+          SHARD: ${{ matrix.shard }}
           SHARD_INDEX: ${{ strategy.job-index }}
+          NIGHTLY_FILES: ${{ inputs.files }}
           NOOPOLIS_SWIFTSHADER: '1'
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}
       - if: ${{ always() }}

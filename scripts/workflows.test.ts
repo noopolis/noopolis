@@ -23,11 +23,12 @@ interface WorkflowJob {
   permissions?: Record<string, unknown>;
   environment?: { name?: string; url?: string };
   env?: Record<string, unknown>;
-  strategy?: { "fail-fast"?: boolean; matrix?: { shard?: string[] } };
+  strategy?: { "fail-fast"?: boolean; "max-parallel"?: number; matrix?: { shard?: string[] } };
   steps?: WorkflowStep[];
 }
 
 interface WorkflowDoc {
+  concurrency?: { group?: string; "cancel-in-progress"?: boolean };
   on?: {
     push?: { branches?: string[] };
     pull_request?: { types?: string[] } | null;
@@ -142,13 +143,19 @@ for (const file of files) {
       assert.ok(buildSteps.some(s => s.run === "pnpm lint"));
       assert.ok(buildSteps.some(s => s.run === "pnpm typecheck"));
 
+      assert.equal(workflow.concurrency?.["cancel-in-progress"], true);
+      assert.equal(workflow.concurrency?.group, "verify-${{ github.ref }}");
       assert.equal(testJob.needs, "build");
       assert.equal(testJob.strategy?.["fail-fast"], false);
+      assert.equal(testJob.strategy?.["max-parallel"], 8);
       assert.ok(Array.isArray(testJob.strategy?.matrix?.shard) && testJob.strategy.matrix.shard.length >= 4);
       const testSteps = testJob.steps ?? [];
       const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
-      const browserTestIndex = testSteps.findIndex(s => s.run?.startsWith("pnpm test:browser --shard="));
-      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < browserTestIndex, "full.yml test job must ensure FFmpeg before pnpm test:browser");
+      const browserTestIndex = testSteps.findIndex(s => s.run === "node scripts/run-nightly-shard.ts");
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < browserTestIndex, "full.yml test job must ensure FFmpeg before running tests");
+      const shardStep = testSteps[browserTestIndex];
+      assert.equal(shardStep?.env?.SHARD, "${{ matrix.shard }}");
+      assert.equal(shardStep?.env?.NIGHTLY_FILES, "${{ inputs.files }}");
       const ffmpegRun = testSteps[ffmpegIndex]?.run ?? "";
       assert.match(ffmpegRun, /command -v ffmpeg/);
       assert.match(ffmpegRun, /command -v ffprobe/);
