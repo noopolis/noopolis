@@ -89,7 +89,8 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
       await page.clock.runFor(stepMs);
       await flushEffects(page);
       await drawn(page);
-    } while (await shown() === now && await page.locator('.live-dock[aria-busy="false"]').count());
+      // At rest first, then the tick: read the other way round, an answer between the two would start a step too many.
+    } while (await page.locator('.live-dock[aria-busy="false"]').count() && await shown() === now);
     await page.evaluate((n) => new Promise<void>((resolve, reject) => {
       const dock = document.querySelector<HTMLElement>(".live-dock");
       if (!dock) { reject(new Error("Missing .live-dock")); return; }
