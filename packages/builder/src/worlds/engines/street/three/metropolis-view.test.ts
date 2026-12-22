@@ -112,7 +112,7 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     await world.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
     assert.equal(await world.locator(".orbit-space").getAttribute("data-mode"), "pan");
     await choosePlace(world, "home-1");
-    assert.equal(await world.locator(".orbit-pane").getAttribute("data-cut-depth"), "1");
+    await world.locator('.orbit-pane[data-cut-depth="1"]').waitFor();
     await world.locator(".floor-landing").first().getByRole("button", { name: "Take stairs up" }).click();
     assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "home-2");
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-2");

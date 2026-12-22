@@ -301,7 +301,7 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".building-pane"), canvas = await pane.locator("canvas#orbit").elementHandle();
   assert.ok(canvas);
-  await playToTick(page, 2 + step);
+  await playToTick(page, 2 + step, 500);
   type Marked = Window & { measureDelegate?: boolean; delegatePixels?: { count: number; x: number; y: number } };
   await page.evaluate(() => { (window as Marked).measureDelegate = true; });
   await page.setViewportSize({ width: 1279, height: 850 });

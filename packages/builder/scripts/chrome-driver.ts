@@ -41,7 +41,7 @@ function patchTimeoutOptions(proto: object, methods: readonly string[]): void {
     };
   }
 }
-const glSwitches = softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+const glSwitches = softwareGl ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing"]
   : gpuGl ? ["--use-angle=vulkan", "--enable-gpu", "--ignore-gpu-blocklist"] : [];
 
 // The features Playwright 1.65 disables. Chrome honours only the last --disable-features switch, so adding one
@@ -81,7 +81,7 @@ const fileOrigin = ["--allow-file-access-from-files"];
 
 function chromeArgs(options: LaunchOptions, gl: "env" | "software" = "env"): { args: string[]; ignoreDefaultArgs?: string[] } {
   const args = ["--use-mock-keychain", "--password-store=basic", ...options.args ?? [], ...fileOrigin,
-    ...gl === "software" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : glSwitches];
+    ...gl === "software" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing"] : glSwitches];
   return disabledFeatures.length ? {
     ignoreDefaultArgs: ["--disable-features=" + playwrightDisabledFeatures.join(",")],
     args: [...args, "--disable-features=" + disabledFeatures.join(",")],

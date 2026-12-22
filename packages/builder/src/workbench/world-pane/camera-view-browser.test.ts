@@ -110,17 +110,21 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     installCameraService(society, "stadhuis");
     addCamera(society, "herengracht-bank", "Bank");
     const { page, errors } = await openScene(browser, site.origin, validateSociety(society));
-    const main = (): Promise<{ cutaway: string; camera: string }> => page.evaluate(() => {
+    const main = (): Promise<{ cutaway: string; camera: string; moving: boolean }> => page.evaluate(() => {
       const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-      return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "" };
+      return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "", moving: !!pane?.dataset["cameraTransition"] };
     });
     const settled = async (): Promise<string> => {
+      await page.waitForFunction(() => {
+        const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return !!pane && !pane.dataset["cameraTransition"];
+      }, undefined, { timeout: 60_000 });
       let last = "";
       for (let i = 0; i < 40; i++) {
         await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-        const now = (await main()).camera;
-        if (now === last) return now;
-        last = now;
+        const cur = await main();
+        if (!cur.moving && cur.camera === last) return cur.camera;
+        last = cur.moving ? "" : cur.camera;
       }
       return last;
     };

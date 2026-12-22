@@ -56,7 +56,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     assert.equal(await angle(page, "overhead").getAttribute("aria-checked"), "true", "a saved camera without a view is overhead");
     assert.deepEqual(await tileEye(page), { eye: null, low: false });
     await angle(page, "desk").click();
-    await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk", undefined, { timeout: 90_000 });
+    await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk" && !!document.querySelector(".v33-cam-render .orbit-pane[data-camera-low]"), undefined, { timeout: 90_000 });
     assert.equal(await angle(page, "desk").getAttribute("aria-checked"), "true");
     assert.equal((await tileEye(page)).low, true, "the tile stands at eye level");
     await page.reload();

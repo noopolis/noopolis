@@ -42,7 +42,7 @@ const watch = ({ chrome, controls }: { chrome: string[]; controls: string }): vo
     return [r.x, r.y, r.width, r.height].map((n) => n.toFixed(1)).join(",");
   };
   const shown = (el: Element): boolean => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
-  const frame = (): void => {
+  const sample = (): void => {
     const snap: Record<string, string> = {};
     for (const selector of chrome) {
       const el = document.querySelector(selector);
@@ -52,8 +52,14 @@ const watch = ({ chrome, controls }: { chrome: string[]; controls: string }): vo
       if (shown(el)) snap["control " + (el.getAttribute("aria-label") ?? el.textContent?.trim() ?? i) + " " + el.className] = box(el);
     });
     seen.boxes.push(snap);
+  };
+  const frame = (): void => {
+    sample();
     requestAnimationFrame(frame);
   };
+  // Sample the static shell as soon as its HTML parses too, so a warm cache that mounts before the first rAF still records it.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sample, { once: true });
+  else sample();
   requestAnimationFrame(frame);
 };
 

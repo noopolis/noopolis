@@ -134,6 +134,7 @@ test(
       }
     assert.ok(picked, "picked real roof geometry independently of a label");
     await page.locator('[data-city-scope="home-1"]').waitFor();
+    await page.locator(`.city-pane[data-cutaway="${home.id}"]`).waitFor();
     assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), home.id);
     assert.ok(Number(await page.locator(".city-pane").getAttribute("data-cut-depth")) > 0.95);
     assert.equal(await page.locator(".city-resident").count(), 3);

@@ -220,7 +220,8 @@ describe.skipIf(!driver)("V33 place What if", () => {
       const now = await playPast(page, saved + 30);
       await openWhatIf(page);
       const row = sheet.locator(`[data-v33-branch-saved="${saved}"]`);
-      await row.locator("button:not([disabled])").first().waitFor();
+      // Wait for the saved-moment button itself (not the always-enabled Remove button) once the run id loads from IDB.
+      await row.locator("button:first-of-type:not([disabled])").waitFor();
       assert.equal(await row.getAttribute("data-blocked"), "false", "the same run after a reload");
       await row.locator("button").first().click();
       await sheet.locator('[data-v33-branch="moment"] b', { hasText: new RegExp("^Saved · \\d\\d:\\d\\d · tick " + saved + "$") }).waitFor();
