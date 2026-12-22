@@ -1,7 +1,7 @@
 import { authoredPublicServices, authoredStreetTraffic, authoredTransportBodies, effectivePublicTransport, lineTuning, projectBehavior,
   readPublicTransport } from "@noopolis/model";
 import type { PublicTransport, Society } from "@noopolis/model";
-import type { StreetNode } from "../../../shared/layout/index.ts";
+import { inFootprint, type StreetNode } from "../../../shared/layout/index.ts";
 import { createStreetRouter } from "./street-paths.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { frontageObstacles, furnishPlacedStop, furnishStop, furnishTrack } from "./street-transit-furniture.ts";
@@ -145,6 +145,17 @@ export function* furnishTransitInSteps<C extends TransitCity>(
     const bakedEntrances = bakedStations.flatMap((s) => s.entrances.map((e) => e.at));
     const nearBakedEntrance = (at: Point2): boolean =>
       bakedEntrances.some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) <= 6);
+    const inSolidBuilding = (pt: Point2): boolean => !!map?.buildings.some((b) =>
+      !b.hidden && !b.shed && pt[0] >= b.box[0] && pt[0] <= b.box[1] && pt[1] >= b.box[2] && pt[1] <= b.box[3]
+      && inFootprint([pt[0], pt[1]], b.rings));
+    const cityPortalEntrances: Point2[] = realNetwork.cityId === "buenos-aires-almagro"
+      ? (realNetwork.entrances ?? []).map((e) => e.at).filter((p) => !inSolidBuilding(p))
+      : realNetwork.cityId === "new-york"
+        ? realNetwork.lines.filter((l) => l.mode === "subway")
+            .flatMap((l) => l.stops.filter((s) => !s.edge && s.entrance && !inSolidBuilding(s.entrance)).map((s) => s.entrance!))
+        : [];
+    const nearCityPortal = (at: Point2): boolean =>
+      cityPortalEntrances.some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) <= 3.0);
     const clusters = placedReal?.stops ?? [];
     for (let i = 0; i < clusters.length; i++) {
       if (i > 0 && i % 3 === 0) yield;
@@ -154,6 +165,12 @@ export function* furnishTransitInSteps<C extends TransitCity>(
       if (cluster.mode === "subway" && nearBakedEntrance(placement.ride)) continue;
       const walk: Point3 = [placement.walkAt[0], WALK_Y, placement.walkAt[1]];
       const ride: Point3 = [placement.ride[0], cluster.mode === "tram" ? RAIL_Y : WALK_Y, placement.ride[1]];
+      // When a city-authentic station entrance portal stands here (NYC MTA / BA Subte), omit the colliding generic pole/box.
+      if (cluster.mode === "subway" && (nearCityPortal(placement.center) || nearCityPortal(placement.ride))) {
+        const at: Point3 = [placement.center[0], WALK_Y + 1.5, placement.center[1]];
+        stations.set(cluster.key, { at, walk, ride, name: cluster.name, mode: cluster.mode, terminal: cluster.terminal, id: cluster.key, stop: cluster.stopId, line: cluster.lineId });
+        continue;
+      }
       const anchors = furnishPlacedStop(city.mesh, placement.center, placement.facing, walk, ride, cluster.mode, placement.form, scale, cluster.key, dressing);
       stations.set(cluster.key, { ...anchors, name: cluster.name, mode: cluster.mode, terminal: cluster.terminal, id: cluster.key, stop: cluster.stopId, line: cluster.lineId });
     }

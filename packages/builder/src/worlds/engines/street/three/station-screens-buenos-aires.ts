@@ -165,12 +165,13 @@ export function buildBuenosAiresBocaTotemMesh(stationName: string): CityMesh {
       x: xPos(-w / 2 + 0.21), y: -0.105, z: tz, height: 0.16, width: 0.14,
       depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
+    const nameH = Math.min(0.112, Math.max(0.072, 0.74 / Math.max(7, stationName.length * 0.64)));
     drawSignLine(mesh, "Subte", {
-      x: xPos(-0.02), y: 0.015, z: tz, height: 0.072, width: 0.65,
+      x: xPos(0.02), y: 0.015, z: tz, height: 0.072, width: 0.65,
       depth: 0, face: selfLit("#b6e6f5"), reverse: rev,
     });
     drawSignLine(mesh, stationName, {
-      x: xPos(-0.02), y: -0.135, z: tz, height: 0.118, width: 0.78,
+      x: xPos(0.02), y: -0.130, z: tz, height: nameH, width: 0.74,
       depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
     // Authentic green Subte "Salida" exit badge on right side of boca lintel.
@@ -298,6 +299,11 @@ export function buenosAiresStationPlacements(map: CityMap): ScreenPlacementRecor
       postPoints: p.postPoints,
       mountMode: "portal",
       deckY: GROUND_Y,
+      signTexts: [
+        { text: "Subte", maxWidthM: 0.65, heightM: 0.072 },
+        { text: p.stationName, maxWidthM: 0.74, heightM: Math.min(0.112, Math.max(0.072, 0.74 / Math.max(7, p.stationName.length * 0.64))) },
+        { text: "Salida", maxWidthM: 0.24, heightM: 0.072 },
+      ],
     },
   ]);
 }

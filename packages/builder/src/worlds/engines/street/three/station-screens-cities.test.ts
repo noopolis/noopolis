@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
+import { citySolids, inFootprint, pointInRing } from "../../../shared/layout/index.ts";
+import { cityMesh, drawSignLine } from "../../../shared/three/index.ts";
 import {
   amsterdamSociety, buenosAiresAlmagroSociety, florenceSociety,
   newYorkSociety, parisSociety, tokyoSociety,
 } from "../../../../simulation/cities/index.ts";
+import { furnishTransit } from "../layout/street-transit-world.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
@@ -343,6 +345,56 @@ describe("City-authentic station screens, clocks and signs", () => {
             const lintel = byId.get(p.id.replace(/-(pacis|led)$/, (m) => (m === "-pacis" ? "-lintel" : "-totem")));
             assert.ok(lintel && maxY >= lintel.at[1] - 0.35 / CITY_UNIT, `${cityId} ${p.id} portal hanger must reach lintel`);
           }
+        }
+      }
+    }
+  });
+
+  it("fits every sign name inside its sign width across all six cities and removes colliding NYC/BA generic subway poles", () => {
+    let checkedLabels = 0;
+    for (const cityId of ["amsterdam", "paris", "tokyo", "new-york", "buenos-aires-almagro", "florence"] as const) {
+      const placements = cityStationScreenPlacements(cityId, cityMap(cityId));
+      for (const p of placements) {
+        if (!p.signTexts?.length) continue;
+        for (const label of p.signTexts) {
+          checkedLabels++;
+          assert.ok(!/Stati$/i.test(label.text), `${cityId} ${p.id} must not truncate station name: "${label.text}"`);
+          assert.ok(label.maxWidthM <= p.widthMetres - 0.04, `${cityId} ${p.id} "${label.text}" box exceeds sign width`);
+          const probe = cityMesh();
+          drawSignLine(probe, label.text, { x: 0, y: 0, z: 0, height: label.heightM, width: label.maxWidthM, depth: 0, face: "#ffffff" });
+          let minX = Infinity, maxX = -Infinity;
+          for (const face of probe.faces) {
+            for (const pt of face.points) {
+              if (pt[0] < minX) minX = pt[0];
+              if (pt[0] > maxX) maxX = pt[0];
+            }
+          }
+          const renderedWidth = maxX - minX;
+          assert.ok(
+            renderedWidth > 0 && renderedWidth <= label.maxWidthM + 0.005,
+            `${cityId} ${p.id} "${label.text}" width ${renderedWidth.toFixed(3)} m exceeds ${label.maxWidthM.toFixed(3)} m`,
+          );
+        }
+      }
+    }
+    assert.ok(checkedLabels >= 30, `expected >= 30 sign labels checked across 6 cities, got ${checkedLabels}`);
+
+    // Generic subway pole/box meshes must not be drawn on top of NYC or Buenos Aires station entrance portals.
+    for (const [cityId, soc] of [["new-york", newYorkSociety()], ["buenos-aires-almagro", buenosAiresAlmagroSociety()]] as const) {
+      const map = cityMap(cityId);
+      const stub = furnishTransit(
+        { bounds: map.bounds, mesh: citySolids(), mapCity: cityId, residentScale: 1, buildings: [], streets: [] },
+        soc,
+      );
+      const portals = cityStationScreenPlacements(cityId, map).filter((p) => p.kind === "sign");
+      assert.ok(portals.length >= 3, `${cityId} must mount entrance portals`);
+      for (const portal of portals) {
+        for (const [ownerId, owner] of stub.mesh.owners) {
+          if (!ownerId.startsWith("@station/subway/")) continue;
+          const ox = ((owner.min[0] ?? 0) + (owner.max[0] ?? 0)) / 2;
+          const oz = ((owner.min[2] ?? 0) + (owner.max[2] ?? 0)) / 2;
+          const d = Math.hypot(ox - portal.at[0], oz - portal.at[2]);
+          assert.ok(d > 3.0, `${cityId} generic subway owner ${ownerId} collides with portal ${portal.id} (d=${d.toFixed(2)})`);
         }
       }
     }

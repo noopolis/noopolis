@@ -108,6 +108,15 @@ export function buildNewYorkPacisMesh(
   });
 }
 
+function nycLintelNameLayout(stationName: string, routeCount: number): { readonly cx: number; readonly maxWidthM: number; readonly heightM: number } {
+  const n = Math.min(4, Math.max(0, routeCount));
+  const leftEdge = -0.66;
+  const rightEdge = n > 0 ? 0.89 - (n - 1) * 0.125 - 0.052 - 0.05 : 0.90;
+  const maxWidthM = Math.max(0.50, rightEdge - leftEdge);
+  const heightM = Math.min(0.104, Math.max(0.064, maxWidthM / Math.max(8, stationName.length * 0.62)));
+  return { cx: (leftEdge + rightEdge) / 2, maxWidthM, heightM };
+}
+
 /** Builds an authentic NYC MTA black Helvetica entrance lintel gantry with green globe lamps and route bullets. */
 export function buildNewYorkEntranceLintelMesh(stationName: string, routeCodes: readonly string[]): CityMesh {
   const key = `${stationName}::${routeCodes.join(",")}`, cached = lintelCache.get(key);
@@ -121,15 +130,18 @@ export function buildNewYorkEntranceLintelMesh(stationName: string, routeCodes: 
   // Matte black porcelain enamel overhead lintel box with crisp white top rule and red Exit badge.
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, "#111316");
   addBirdSpikes(mesh, -w / 2 + 0.06, w / 2 - 0.06, h / 2, 14);
+  const shownRoutes = routeCodes.slice(0, 4);
+  const nameFit = nycLintelNameLayout(stationName, shownRoutes.length);
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0, xPos = (lx: number) => dir * lx;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, h / 2 - 0.045, h / 2 - 0.032, fz, selfLit("#eef2f6"), dir);
-    drawSignLine(mesh, "Exit", { x: xPos(-w / 2 + 0.16), y: -0.045, z: tz, height: 0.095, width: 0.24, depth: 0, face: selfLit("#f04c3e"), reverse: rev });
-    drawSignLine(mesh, stationName, { x: xPos(-0.11), y: -0.045, z: tz, height: 0.106, width: 0.94, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
-    routeCodes.slice(0, 4).forEach((code, idx) => {
-      const style = routeStyleForLine(code), bx = 0.50 + idx * 0.130;
-      drawFaceDisc(mesh, bx, -0.015, fz + dir * 0.002, 0.054, 16, selfLit(style.bg), dir);
-      drawSignLine(mesh, style.code, { x: xPos(bx), y: -0.048, z: tz, height: 0.064, width: 0.060, depth: 0, face: style.ink === "#ffffff" ? selfLit("#ffffff") : style.ink, reverse: rev });
+    drawSignLine(mesh, "Exit", { x: xPos(-w / 2 + 0.16), y: -0.045, z: tz, height: 0.095, width: 0.22, depth: 0, face: selfLit("#f04c3e"), reverse: rev });
+    drawSignLine(mesh, stationName, { x: xPos(nameFit.cx), y: -nameFit.heightM * 0.45, z: tz, height: nameFit.heightM, width: nameFit.maxWidthM, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
+    const startBx = 0.89 - (shownRoutes.length - 1) * 0.125;
+    shownRoutes.forEach((code, idx) => {
+      const style = routeStyleForLine(code), bx = startBx + idx * 0.125;
+      drawFaceDisc(mesh, bx, -0.015, fz + dir * 0.002, 0.052, 16, selfLit(style.bg), dir);
+      drawSignLine(mesh, style.code, { x: xPos(bx), y: -0.048, z: tz, height: 0.062, width: 0.058, depth: 0, face: style.ink === "#ffffff" ? selfLit("#ffffff") : style.ink, reverse: rev });
     });
   }
   const built = calibrateBoardMesh(mesh, 2.95, 1.42, 1.04);
@@ -180,12 +192,11 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
         clusters.push({
           id: `nyc-portal-${stop.id}`,
           name: stop.name
-            .replace(/\s*-\s*42nd Street/i, " 42 St")
-            .replace(/Lexington Avenue/gi, "Lexington")
+            .replace(/\s*-\s*42nd Street/i, " - 42 St")
+            .replace(/Lexington Avenue/gi, "Lexington Av")
             .replace(/Avenue/gi, "Av")
             .replace(/Street/gi, "St")
-            .replace(/\s*Bus Terminal/i, "")
-            .slice(0, 20),
+            .replace(/\s*Bus Terminal/i, ""),
           at: stop.entrance, stopIds: [stop.id, `${stop.id}-r`], services: [serviceId], codes: [style.code],
         });
       }
@@ -194,7 +205,7 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
 
   clusters.sort((a, b) => b.services.length - a.services.length);
   const out: NewYorkPortalCluster[] = [];
-  for (const c of clusters.slice(0, 10)) {
+  for (const c of clusters) {
     if (insideSolidBuilding(map, c.at) || nearestRailGapMetres(map, c.at) < 2.2) continue;
     const halfSpan = 1.05 * unit;
     let heading = 0.51;
@@ -229,10 +240,19 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
 /** Returns inspectable placement metadata for New York MTA entrance portals and PA/CIS screens. */
 export function newYorkStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   const M = NEW_YORK_PACIS_METRICS;
-  return resolveNewYorkPortals(map).flatMap((p): ScreenPlacementRecord[] => [
-    { id: `${p.id}-pacis`, cityId: "new-york", kind: "screen", at: [p.at[0], p.at[1] - 0.42 / CITY_UNIT, p.at[2]], heading: p.heading, widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.minuteDigitHeightM, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y },
-    { id: `${p.id}-lintel`, cityId: "new-york", kind: "sign", at: p.at, heading: p.heading, widthMetres: 1.98, heightMetres: 0.36, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y },
-  ]);
+  return resolveNewYorkPortals(map).flatMap((p): ScreenPlacementRecord[] => {
+    const nameFit = nycLintelNameLayout(p.stationName, p.routeCodes.length);
+    return [
+      { id: `${p.id}-pacis`, cityId: "new-york", kind: "screen", at: [p.at[0], p.at[1] - 0.42 / CITY_UNIT, p.at[2]], heading: p.heading, widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.minuteDigitHeightM, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y },
+      {
+        id: `${p.id}-lintel`, cityId: "new-york", kind: "sign", at: p.at, heading: p.heading, widthMetres: 1.98, heightMetres: 0.36, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y,
+        signTexts: [
+          { text: "Exit", maxWidthM: 0.22, heightM: 0.095 },
+          { text: p.stationName, maxWidthM: nameFit.maxWidthM, heightM: nameFit.heightM },
+        ],
+      },
+    ];
+  });
 }
 
 /** Builds all live TrafficInstance meshes for New York MTA subway portals and PA/CIS screens. */
