@@ -88,7 +88,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
   const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
+  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false, waterLayer = -1;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -112,7 +112,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ranges.dropAfterUpload();
         return ranges;
       };
-      if (data) visibility.capture(tile, data);
+      if (data) visibility.capture(tile, data, waterLayer);
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
@@ -154,7 +154,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     for (let layer = layers - 1; layer >= 0; layer--)
       if (layer === sink?.layer) layerDraw(layer, materials.groundHole(), sink.lift);
       else layerDraw(layer, material);
-    if (sink) layerDraw(sink.layer, materials.groundSunken(detailedLook));
+    if (sink) canal.water.hold(list, () => layerDraw(sink.layer, materials.groundSunken(detailedLook)));
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
@@ -168,18 +168,18 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const base = tile.mergedBlock ? block ??= materials.facade(ghost, detailedLook, true) : solidWall;
       const flat = materials.faded(tile.indoor ? enclosedFlat : solidFlat, fade), wall = materials.faded(base, fade);
       const [plain, walls] = held;
+      const tileReflect = reflect && (!canal.planarActive || canal.withinReflectRange(visibility.casterBounds(tile, "flat") ?? visibility.casterBounds(tile, "wall"), tile.level, visibility.active)) ? reflect : undefined;
       if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
         if (walls && d > c) for (const material of sections.materials(wall, height)) {
-          const geometry = walls.range(c, d - c);
-          emit(geometry, material);
-          reflect?.(geometry, material);
+          const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
       const shadow = !ghost && tile.level < 3 ? casters : null;
-      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? reflect : undefined);
-      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined, reflect);
+      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
+      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
+        tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -257,6 +257,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       uploadedTiles = false;
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
+      waterLayer = frame.backdrop?.streetSurface?.planarWater ? frame.backdrop.streetSurface.waterLayer : -1;
       light.apply(materials, frame.backdrop?.light);
       if (frame.groundCut?.cavity.length) {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
@@ -270,9 +271,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
       };
       for (const draw of frame.backdrop?.tiles ?? []) collect(draw);
-      const reflecting = canal.begin(frame, look);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
+      const reflecting = canal.begin(frame, look, { defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0);
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
       if (frame.backdrop) {
@@ -335,7 +336,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
         renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      renderList(renderer, camera, scene, list);
+      renderList(renderer, camera, scene, list); canal.water.count(renderer, camera);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
       models.end(); bodies.end();
