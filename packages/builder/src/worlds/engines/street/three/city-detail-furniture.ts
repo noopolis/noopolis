@@ -13,7 +13,9 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
+import { drawHbfMarked, hbfReplacesFurniture } from "./berlin-hbf-platforms.ts";
 import { stationQuay } from "./berlin-station-quay.ts";
 import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -229,9 +231,12 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
 }
 
 /** The furniture, barriers and quays of one tile. */
-export function drawDetailFurniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
+export function drawDetailFurniture(
+  sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>,
+): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
   for (const { line, segments } of items.barriers) barrier(sink, index, line, segments, d);
-  for (const item of items.furniture) furniture(sink, ground, index, item, d);
+  for (const item of items.furniture)
+    drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }

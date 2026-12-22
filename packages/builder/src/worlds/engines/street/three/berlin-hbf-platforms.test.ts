@@ -8,9 +8,11 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
 import { HBF_MODEL_DECK, hbfReplacedKeys } from "./berlin-hbf-platforms.ts";
-import { BackdropSink } from "./city-backdrop-sink.ts";
+import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
+import { drawDetailFurniture } from "./city-detail-furniture.ts";
 import { drawDetailRails } from "./city-detail-rails.ts";
+import { LAYERS } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 const map = cityMap("berlin"), index = new DetailIndex(map), frame = hauptbahnhofFrame(findHauptbahnhof(map)!);
@@ -64,5 +66,23 @@ describe("Berlin Hauptbahnhof mapped tracks and platforms under the station mode
     const flats = sink.result();
     assert.ok(leftInside(flats, new Map()) > 0);
     assert.equal(leftInside(flats, spans), 0);
+  });
+
+  it("leaves out the mapped benches and bins that would stand in the model's hall, and no others", () => {
+    const local = (x: number, z: number): [number, number] => { const [s, t] = frame.fromWorld(x, z); return [s * CITY_UNIT, t * CITY_UNIT]; };
+    const inHall = (x: number, z: number): boolean => { const [s, t] = local(x, z); return Math.abs(s) < 26 && t > -80 && t < 60; };
+    const items = map.furniture.filter(({ kind, at }) => kind !== "crossing" && kind !== "signals" && Math.hypot(...local(at[0], at[1])) < 300);
+    assert.ok(items.filter(({ at }) => inHall(at[0], at[1])).length > 8, "the map has furniture there");
+    const keys = new Set(hbfReplacedKeys(map));
+    let kept = 0;
+    for (const item of items) {
+      const sink = new BackdropSink(1 << 12, map.city), spans = new Map<number, TileSpan>();
+      drawDetailFurniture(sink, new GroundSink(LAYERS, 1 << 10), index, { ...index.items(0, 0), quays: [], barriers: [], furniture: [item] }, spans);
+      const taken = [...spans.values()].reduce((sum, [from, to]) => sum + to - from, 0);
+      const left = sink.floats / 6 - taken + sink.props.filter((p) => p.building === undefined || !keys.has(p.building)).length;
+      if (inHall(item.at[0], item.at[1])) assert.equal(left, 0, `a ${item.kind} stands in the hall`);
+      else if (left) kept++;
+    }
+    assert.ok(kept > 20, "the streets around keep theirs");
   });
 });

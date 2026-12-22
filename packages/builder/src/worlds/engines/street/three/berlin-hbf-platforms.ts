@@ -16,6 +16,8 @@ import type { DetailIndex } from "./city-detail-index.ts";
 const KEYS = Array.from({ length: 16 }, (_, i) => 2 ** 30 + i);
 /** The model's deck in station metres: its west and east ends, and how far it reaches either side of the track curve. */
 export const HBF_MODEL_DECK = { west: -231, east: 200, half: 37.5 } as const;
+/** The model's hall in station metres: half its width, and its north and south glass fronts with the doors before them. */
+const HBF_MODEL_HALL = { half: 27, north: -93, south: 70 } as const;
 
 const frames = new WeakMap<CityMap, HbfFrame | null>();
 
@@ -54,6 +56,14 @@ export function hbfReplacesTrack(map: CityMap, x: number, z: number): boolean {
 export const hbfReplacesPlatform = (map: CityMap, cover: MapCover): boolean =>
   !!stationFrame(map) && !!cover.rings[0]?.some(([x, z]) => hauptbahnhofInTrackDeck(map, x, z));
 
+/** True when a piece of street furniture at (x, z) stands in the station model's hall, which has its own. */
+export function hbfReplacesFurniture(map: CityMap, x: number, z: number): boolean {
+  const local = stationFrame(map)?.fromWorld(x, z);
+  if (!local) return false;
+  const s = local[0] * CITY_UNIT, t = local[1] * CITY_UNIT;
+  return Math.abs(s) <= HBF_MODEL_HALL.half && t >= HBF_MODEL_HALL.north && t <= HBF_MODEL_HALL.south;
+}
+
 /** Notes the vertices a tile took since float `from` as replaced by the station model. */
 export function markHbfReplaced(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, from: number): void {
   if (!spans || sink.floats <= from) return;
@@ -69,9 +79,11 @@ export function markHbfReplaced(spans: Map<number, TileSpan> | undefined, sink: 
 
 /** Draws a piece of a tile, noted as replaced by the station model when `replaced`. */
 export function drawHbfMarked(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, replaced: boolean, draw: () => void): void {
-  const from = sink.floats;
+  const from = sink.floats, props = sink.props.length;
   draw();
-  if (replaced) markHbfReplaced(spans, sink, from);
+  if (!replaced) return;
+  markHbfReplaced(spans, sink, from);
+  for (const prop of sink.props.slice(props)) prop.building = KEYS[0]!;
 }
 
 /** The segments of rail line `n`, the ones the station model replaces apart from the rest. */

@@ -44,7 +44,7 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   yield;
   drawDetailWays(sink, ground, detail, items);
   yield;
-  drawDetailFurniture(sink, ground, detail, items);
+  drawDetailFurniture(sink, ground, detail, items, spans);
   if (detail.map.city === "berlin") {
     for (const { line, segments } of items.rails) {
       if (islandTrack(detail.rails[line]!)) islandBallast(ground, detail.railLines[line]!, segments);
