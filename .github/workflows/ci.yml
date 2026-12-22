@@ -91,3 +91,38 @@ jobs:
           ffmpeg -version
           ffprobe -version
       - run: pnpm test:fast --shard=${{ matrix.shard }}
+  ci-status:
+    needs: [gate, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all CI jobs to pass or be rightly skipped
+        env:
+          GATE_RESULT: ${{ needs.gate.result }}
+          GATE_MODE: ${{ needs.gate.outputs.mode }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          echo "gate=${GATE_RESULT} mode=${GATE_MODE} test=${TEST_RESULT}"
+          if [ "$GATE_RESULT" != "success" ]; then
+            echo "CI failed: gate result was '${GATE_RESULT}'" >&2
+            exit 1
+          fi
+          case "$GATE_MODE" in
+            broad)
+              if [ "$TEST_RESULT" != "success" ]; then
+                echo "CI failed: broad mode requires test=success, got '${TEST_RESULT}'" >&2
+                exit 1
+              fi
+              ;;
+            docs-only|targeted-fast|targeted-extended)
+              if [ "$TEST_RESULT" != "skipped" ] && [ "$TEST_RESULT" != "success" ]; then
+                echo "CI failed: ${GATE_MODE} mode requires test=skipped or success, got '${TEST_RESULT}'" >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "CI failed: unexpected gate mode '${GATE_MODE}'" >&2
+              exit 1
+              ;;
+          esac

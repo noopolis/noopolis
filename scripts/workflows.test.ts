@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "vitest";
 import { parse } from "yaml";
@@ -49,10 +50,11 @@ for (const file of files) {
     const workflow = parseWorkflow(file);
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
-      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["gate", "test"]);
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "test"]);
       const gate = workflow.jobs.gate;
       const testJob = workflow.jobs.test;
-      assert.ok(gate && testJob);
+      const ciStatus = workflow.jobs["ci-status"];
+      assert.ok(gate && testJob && ciStatus);
 
       const gateSteps = gate.steps ?? [];
       assert.ok(typeof gate["timeout-minutes"] === "number" && gate["timeout-minutes"] >= 30, "gate needs >= 30m for slow extended tests");
@@ -84,6 +86,16 @@ for (const file of files) {
       assert.match(ffmpegRun, /command -v ffmpeg/);
       assert.match(ffmpegRun, /command -v ffprobe/);
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+
+      const otherJobs = Object.keys(workflow.jobs).filter(name => name !== "ci-status").sort();
+      const statusNeeds = Array.isArray(ciStatus.needs) ? [...ciStatus.needs].sort() : [ciStatus.needs];
+      assert.deepEqual(statusNeeds, otherJobs, "ci-status must wait for every other job in ci.yml");
+      assert.equal(ciStatus.if, "always()", "ci-status must always run even when an upstream job fails or cancels");
+      const statusStep = (ciStatus.steps ?? []).find(s => typeof s.run === "string");
+      assert.ok(statusStep?.run);
+      assert.equal(statusStep.env?.GATE_RESULT, "${{ needs.gate.result }}");
+      assert.equal(statusStep.env?.GATE_MODE, "${{ needs.gate.outputs.mode }}");
+      assert.equal(statusStep.env?.TEST_RESULT, "${{ needs.test.result }}");
 
       for (const job of Object.values(workflow.jobs)) {
         for (const step of job.steps ?? []) {
@@ -168,6 +180,46 @@ for (const file of files) {
     }
   });
 }
+
+test("ci-status fails on any failed, cancelled, or wrongly skipped upstream job", () => {
+  const workflow = parseWorkflow("ci.yml");
+  const script = workflow.jobs["ci-status"]?.steps?.find(s => typeof s.run === "string")?.run;
+  assert.ok(script, "ci-status script must exist");
+  const runCase = (env: { GATE_RESULT: string; GATE_MODE: string; TEST_RESULT: string }) =>
+    spawnSync("bash", ["-euo", "pipefail", "-c", script], {
+      env: { PATH: process.env.PATH ?? "", ...env },
+      encoding: "utf8",
+    });
+
+  const passingCases = [
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "success" },
+    { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "skipped" },
+  ];
+  for (const c of passingCases) {
+    const res = runCase(c);
+    assert.equal(res.status, 0, `expected pass for ${JSON.stringify(c)}, got stderr: ${res.stderr}`);
+  }
+
+  const failingCases = [
+    { GATE_RESULT: "failure", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "cancelled", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "skipped", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "cancelled" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "cancelled" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "unknown", TEST_RESULT: "skipped" },
+  ];
+  for (const c of failingCases) {
+    const res = runCase(c);
+    assert.equal(res.status, 1, `expected failure for ${JSON.stringify(c)}`);
+  }
+});
 
 test("root typecheck script scopes the 6144 MiB heap limit to local tsc -b", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
