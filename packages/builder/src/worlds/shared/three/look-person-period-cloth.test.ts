@@ -7,8 +7,9 @@ import { bone, robotSeatHeight } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { restingPose, restPlaceOf } from "./body-rest-acting.ts";
-import { hasPersonPeriodHead } from "./look-person-period.ts";
+import { dressPeriodPerson, hasPersonPeriodHead } from "./look-person-period.ts";
 import { personModel } from "./look-people.ts";
+import { personOf } from "./look-person-traits.ts";
 
 type V = readonly number[];
 const levels = ["mid", "near", "close"] as const, poses = ["seated", "standing"] as const;
@@ -85,5 +86,15 @@ test("on a stone step the soles stand on the tread below, not in it, and the tun
     const between = (all: V[]): V[] => all.flatMap((a, k) => (k % 3 ? [] : [[.5, .5], [.5, 0], [0, .5], [.34, .33], [.75, .2], [.2, .75], [.05, .2], [.2, .05]].map(([q = 0, r = 0]) => a.map((n, axis) => n + q * (all[k + 1]![axis]! - n) + r * (all[k + 2]![axis]! - n)))));
     const cloth = model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed).concat(between(model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed))), lap = (list: V[], side: number, from: number): number => Math.max(...list.filter((p) => p[0]! > from && p[0]! < from + .03 && p[2]! * side > .02 && p[2]! * side < .07).map((p) => p[1]!));
     for (const side of [-1, 1]) for (const from of [.04, .06, .08, .1, .12]) assert.ok(lap(leg, side, from) < lap(cloth, side, from), `walker ${i} on a step of ${treadM} m: a bare thigh over the tunic at ${from}: ${lap(leg, side, from).toFixed(3)} over ${lap(cloth, side, from).toFixed(3)}`);
+  }
+});
+
+test("people in period dress have the skin and hair of the Bay of Naples: weathered skin, and hair no fairer than brown unless it is grey", () => {
+  const channels = (packed: number): number[] => [packed >> 16 & 255, packed >> 8 & 255, packed & 255];
+  for (let i = 0; i < 400; i++) {
+    const person = dressPeriodPerson(personOf(`walker.${i}`, false), "tunica-citizen"), skin = channels(person.palette[0]!), hair = channels(person.palette[1]!);
+    assert.ok(skin[0]! <= 220 && skin[2]! <= 150, `skin ${skin.join()} of walker.${i}`);
+    const grey = Math.max(...hair) - Math.min(...hair) < 30;
+    assert.ok(Math.max(...hair) <= (grey ? 205 : 140), `hair ${hair.join()} of walker.${i}`);
   }
 });

@@ -6,7 +6,7 @@ import type { OutfitId } from "@noopolis/model";
 import { packRgb, type Palette, type Point } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { shell, type Material, type MeshSink } from "./look-kit.ts";
-import type { Age, Frame, Garment, Person } from "./look-person-traits.ts";
+import { skinTones, type Age, type Frame, type Garment, type Person } from "./look-person-traits.ts";
 
 export interface PeriodStyle {
   garment: Garment;
@@ -56,13 +56,22 @@ const styles: Partial<Record<OutfitId, PeriodStyle>> = {
 export const periodStyle = (outfit: OutfitId): PeriodStyle | undefined => styles[outfit];
 
 // Palette slots (look-person-traits.ts): skin, hair, lower, accent, sleeve, shin, shoes, eyes.
-const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
+const SKIN = 0, HAIR = 1, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
+
+/** The skin of people of the Bay of Naples, one for each of `skinTones`: weathered and olive, none so pale that the sun
+ * burns it white. Their hair is black to brown, fair and red hair as brown as it is there, and white hair a light grey. */
+const SOUTHERN_SKIN = ["#dcb596", "#d6ab89", "#cfa17d", "#c99872", "#c28f69", "#ba8560", "#b27c57", "#a9734f", "#a06a47", "#966040", "#8a5639", "#7a4a30", "#653c27", "#4f2f20"] as const;
+const SOUTHERN_HAIR = { "#efece6": "#c9c5bc", "#d9d6d0": "#bdb8ae", "#cfc7b8": "#b8afa0", "#a77d4a": "#5c4029", "#c9a466": "#6e4e31", "#e0c98f": "#8a6640",
+  "#8f3f22": "#432619", "#b4572a": "#633a22" } as const;
+const southern = new Map<number, number>([...skinTones.map((tone, i) => [packRgb(tone), packRgb(SOUTHERN_SKIN[i]!)] as const),
+  ...Object.entries(SOUTHERN_HAIR).map(([from, to]) => [packRgb(from), packRgb(to)] as const)]);
 
 /** Dress a human `Person` in a Roman period outfit: authentic cloth colours, tunic/robe silhouette, zero modern gear. */
 export function dressPeriodPerson(person: Person, outfit: OutfitId): Person {
   const s = styles[outfit];
   if (!s) return person;
   const palette: number[] = [...person.palette];
+  for (const slot of [SKIN, HAIR]) palette[slot] = southern.get(palette[slot]!) ?? palette[slot]!;
   const bareTorso = s.garment === "skirt";
   palette[LOWER] = packRgb(s.cloth);
   palette[ACCENT] = packRgb(s.accent);
