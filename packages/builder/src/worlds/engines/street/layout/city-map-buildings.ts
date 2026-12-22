@@ -14,6 +14,8 @@ export interface MapBuilding {
   // Roof top, optional measured roof eave (<= top), and underside, in units above the ground.
   top: number;
   eave?: number;
+  // The top the map gave before a survey replaced it: which houses count as homes and addresses still goes by it.
+  mapped?: number;
   base: number;
   year: number;
   name?: string;

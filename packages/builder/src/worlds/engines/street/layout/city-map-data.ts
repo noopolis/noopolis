@@ -12,6 +12,7 @@ import { boxOf } from "./city-map-plane.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
+import { measureBuildings } from "./city-map-measured.ts";
 import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
@@ -213,15 +214,16 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
   const buildings = yield* paced(eachRingGroup(file.buildings.rings), (rings, index): MapBuilding => {
     const outer = rings[0] ?? [], box = boxOf(outer);
     let x = 0, z = 0;
-    for (const p of outer) { x += p[0]; z += p[1]; }
-    const label = named.get(index), statusIdx = file.buildings.status?.[index] ?? -1;
+    for (const p of outer) {
+      x += p[0];
+      z += p[1];
+    }
+    const label = named.get(index);
+    const statusIdx = file.buildings.status?.[index] ?? -1;
     const status = statusIdx >= 0 ? BUILDING_STATUSES[statusIdx] : undefined;
-    const top = metres(file.buildings.height[index] ?? 0), base = metres(file.buildings.base[index] ?? 0);
-    const rawEave = file.buildings.eave?.[index] ?? 0;
-    const eave = rawEave > 0 ? Math.min(top, Math.max(base + 0.4, metres(rawEave))) : undefined;
     return {
       index, rings, use: BUILDING_USES[file.buildings.use[index] ?? 0] ?? "house", roof: ROOF_SHAPES[file.buildings.roof[index] ?? 0] ?? "unknown",
-      top, ...(eave !== undefined && { eave }), base, year: file.buildings.year[index] ?? 0,
+      top: metres(file.buildings.height[index] ?? 0), base: metres(file.buildings.base[index] ?? 0), year: file.buildings.year[index] ?? 0,
       ...(label && { name: label }), ...(status && { status }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
@@ -272,6 +274,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     yield* settleBuildings(buildings, inBox, landmarks);
   }
   for (const i of file.bridges?.hidden ?? []) buildings[i]!.hidden = true;
+  if (file.buildings.measured) measureBuildings(buildings, file.buildings.measured);
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);

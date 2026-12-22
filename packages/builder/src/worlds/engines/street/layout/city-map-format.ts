@@ -70,10 +70,12 @@ export interface CityMapFile {
     rings: number[];
     use: number[];
     roof: number[];
-    // Decimetres above the ground: roof top, optional roof eave (0 when unknown or equal to height), and underside.
+    // Decimetres above the ground: roof top and the underside (a building over a passage starts above it).
     height: number[];
-    eave?: number[];
     base: number[];
+    // Surveyed roof tops, eaves (0 for a flat roof) and shapes, where a city model has them (0: as mapped). They go on
+    // after settling, so a survey never changes which buildings stand or what they are numbered.
+    measured?: { height: number[]; eave: number[]; roof: number[] };
     year: number[];
     // [building, name] pairs for the named ones (churches, the station, the palace).
     named: number[];
