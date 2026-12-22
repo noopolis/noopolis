@@ -95,8 +95,9 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.deepEqual(errors, []);
   });
 
+// Software graphics draws one Amsterdam frame in 5 to 30 s, so the whole test gets the time other Amsterdam tests have.
 test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and closes on Escape",
-  options, async (t) => {
+  { ...options, timeout: 300_000 }, async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
     const project = amsterdamSociety();
