@@ -99,6 +99,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   project.current = projectId;
   const viewRef = React.useRef(view);
   viewRef.current = view;
+  const playingRef = React.useRef(playing);
+  playingRef.current = playing;
   const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>(projectId));
   React.useEffect(() => () => { recorder.current?.dispose(); recorder.current = null; }, []);
   // Other sheets read the same recording (a place's visitor history).
@@ -150,7 +152,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     if (!view || !playing) { stepped.current = false; return; }
     let cancelWait: (() => void) | undefined;
     const advance = (): void => {
-      if (viewRef.current !== view) return;
+      // Pausing paints the frame at once, which must not count as the paint this step waited for.
+      if (viewRef.current !== view || !playingRef.current) return;
       const mine = ++token.current, from = view.output.frame;
       void store().read(view.tick, true).then((next) => {
         if (mine !== token.current) return;

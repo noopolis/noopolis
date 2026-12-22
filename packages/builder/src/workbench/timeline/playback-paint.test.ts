@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import type { LiveFrame } from "../../simulation/live/index.ts";
-import { createPaintGate, scheduleDiscretePaint } from "./playback-paint.ts";
+import { createPaintGate, PAINT_WAIT_MS, scheduleDiscretePaint } from "./playback-paint.ts";
 
 test("scheduleDiscretePaint paints synchronously when paused and coalesces onto rAF when running", () => {
   const painted: string[] = [];
@@ -56,4 +56,30 @@ test("createPaintGate runs immediately once a frame painted and defers until pai
   stop();
   gate.markPainted(f3);
   assert.deepEqual(steps, ["after-f1", "after-f2"]);
+});
+
+test("a tick waits for its painted frame no longer than the limit, then the clock goes on once", () => {
+  vi.useFakeTimers();
+  try {
+    const gate = createPaintGate(), steps: string[] = [];
+    const f1 = { tick: 1 } as LiveFrame, f2 = { tick: 2 } as LiveFrame, f3 = { tick: 3 } as LiveFrame;
+    gate.whenPainted(f1, () => steps.push("after-f1"));
+    vi.advanceTimersByTime(PAINT_WAIT_MS - 1);
+    assert.deepEqual(steps, []);
+    vi.advanceTimersByTime(1);
+    assert.deepEqual(steps, ["after-f1"]);
+    gate.markPainted(f1);
+    assert.deepEqual(steps, ["after-f1"], "a late paint does not step again");
+
+    // A pause takes the wait back, limit included.
+    gate.whenPainted(f2, () => steps.push("after-f2"))();
+    vi.advanceTimersByTime(PAINT_WAIT_MS * 2);
+    assert.deepEqual(steps, ["after-f1"]);
+
+    // A frame painted in time leaves no limit behind.
+    gate.whenPainted(f3, () => steps.push("after-f3"));
+    gate.markPainted(f3);
+    vi.advanceTimersByTime(PAINT_WAIT_MS * 2);
+    assert.deepEqual(steps, ["after-f1", "after-f3"]);
+  } finally { vi.useRealTimers(); }
 });

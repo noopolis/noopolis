@@ -54,7 +54,10 @@ export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | 
 // How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
 const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
 
-/** Coordinates tick advancement with animation-frame painting so slow renderers never skip unrendered ticks. */
+/** The longest a tick waits for its frame to be painted; after that the clock goes on without the picture. */
+export const PAINT_WAIT_MS = 250;
+
+/** Holds the next tick until this one is painted, so a slow renderer keeps up with the clock, for PAINT_WAIT_MS at most. */
 export interface PaintGate {
   markPainted(frame: Frame): void;
   whenPainted(frame: Frame, step: () => void): () => void;
@@ -63,23 +66,29 @@ export interface PaintGate {
 
 export function createPaintGate(): PaintGate {
   let painted: Frame | null = null;
-  let waiting: { frame: Frame; step: () => void } | null = null;
+  let waiting: { frame: Frame; step: () => void; limit: ReturnType<typeof setTimeout> } | null = null;
+  const clear = (): void => {
+    if (waiting) clearTimeout(waiting.limit);
+    waiting = null;
+  };
+  const go = (): void => {
+    const step = waiting?.step;
+    clear();
+    step?.();
+  };
   return {
     markPainted(frame) {
       painted = frame;
-      if (waiting && waiting.frame === frame) {
-        const run = waiting.step;
-        waiting = null;
-        run();
-      }
+      if (waiting?.frame === frame) go();
     },
     whenPainted(frame, step) {
       if (painted === frame) { step(); return () => {}; }
-      const entry = { frame, step };
+      clear();
+      const entry = { frame, step, limit: setTimeout(go, PAINT_WAIT_MS) };
       waiting = entry;
-      return () => { if (waiting === entry) waiting = null; };
+      return () => { if (waiting === entry) clear(); };
     },
-    clear() { waiting = null; },
+    clear,
   };
 }
 

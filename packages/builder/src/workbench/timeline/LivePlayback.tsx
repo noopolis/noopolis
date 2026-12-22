@@ -340,7 +340,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || previous.tick + 1 !== output.frame.tick);
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
     let cancelWait: (() => void) | undefined;
-    const clock = setTimeout(() => { cancelWait = paintGate.current.whenPainted(output.frame, () => command("step")); }, delay);
+    const clock = setTimeout(() => { cancelWait = paintGate.current.whenPainted(output.frame, () => { if (runningRef.current) command("step"); }); }, delay);
     return () => { clearTimeout(clock); cancelWait?.(); };
   }, [target, running, output, stepMs, error, visible, composedActive, !replayed]);
   React.useEffect(() => {
