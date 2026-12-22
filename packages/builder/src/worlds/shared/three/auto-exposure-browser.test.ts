@@ -46,6 +46,12 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
               2, -10, -4, 0.86, 0.85, 0.83,  40, -10, -4, 0.86, 0.85, 0.83,  40, 60, -4, 0.86, 0.85, 0.83,
               2, -10, -4, 0.86, 0.85, 0.83,  40,  60, -4, 0.86, 0.85, 0.83,   2, 60, -4, 0.86, 0.85, 0.83,
           ]);
+          const blackCreviceWall = new Float32Array([
+            -40, -10, -4, 0.15, 0.13, 0.12,   2, -10, -4, 0.15, 0.13, 0.12,   2, 60, -4, 0.15, 0.13, 0.12,
+            -40, -10, -4, 0.15, 0.13, 0.12,   2,  60, -4, 0.15, 0.13, 0.12, -40, 60, -4, 0.15, 0.13, 0.12,
+              2, -10, -4, 0.03, 0.03, 0.03,  40, -10, -4, 0.03, 0.03, 0.03,  40, 60, -4, 0.03, 0.03, 0.03,
+              2, -10, -4, 0.03, 0.03, 0.03,  40,  60, -4, 0.03, 0.03, 0.03,   2, 60, -4, 0.03, 0.03, 0.03,
+          ]);
 
           const eyeLow = eyeCamera([0, 0.65, 2], 0, 0, 52, 320, 180);
           eyeLow.perspective.groundY = 0;
@@ -97,7 +103,11 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           const lowSplitShade = readLuma(80, 90);
           const lowSplitSun = readLuma(290, 90);
 
-          // 6. Smooth adaptation over advancing frames (bright -> dark) has no overshoot/pumping.
+          // 6. Deep-black crevice next to shaded wall stays deep (< 16 sRGB, not lifted milky).
+          renderer.paint(makeFrame(eyeLow, blackCreviceWall, 0));
+          const lowCreviceBlack = readLuma(290, 90);
+
+          // 7. Smooth adaptation over advancing frames (bright -> dark) has no overshoot/pumping.
           let now = 1000;
           const origNow = performance.now.bind(performance);
           performance.now = () => now;
@@ -118,7 +128,7 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           const afterDispose = renderer.memory();
           return {
             aerialDark, lowDark1, lowDark2, aerialBright, lowBright, aerialNight, lowNight,
-            aerialSplitShade, lowSplitShade, lowSplitSun, curve, afterDispose,
+            aerialSplitShade, lowSplitShade, lowSplitSun, lowCreviceBlack, curve, afterDispose,
           };
         };
       `,
@@ -151,6 +161,7 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
         aerialSplitShade: { rgb: number[]; luma: number };
         lowSplitShade: { rgb: number[]; luma: number };
         lowSplitSun: { rgb: number[]; luma: number };
+        lowCreviceBlack: { rgb: number[]; luma: number };
         curve: number[];
         afterDispose: { geometries: number; textures: number };
       }>;
@@ -165,6 +176,7 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
   assert.ok(r.lowNight.luma < r.lowDark1.luma - 10, `night (${r.lowNight.luma.toFixed(1)}) stays clearly darker than daytime shade (${r.lowDark1.luma.toFixed(1)})`);
   assert.ok(r.lowSplitShade.luma > r.aerialSplitShade.luma + 14, `local exposure opens shade (${r.lowSplitShade.luma.toFixed(1)} vs ${r.aerialSplitShade.luma.toFixed(1)})`);
   assert.ok(Math.max(...r.lowSplitSun.rgb.slice(0, 3)) <= 235, `sunlit patch next to shade must stay <= 235 (got ${r.lowSplitSun.rgb.slice(0, 3).join(",")})`);
+  assert.ok(r.lowCreviceBlack.luma < 16, `deep blacks must stay below 16 (not milky), got ${r.lowCreviceBlack.luma.toFixed(1)}`);
   // Monotonic rise during bright -> dark adaptation (no pumping).
   for (let i = 1; i < r.curve.length; i++) {
     assert.ok(r.curve[i]! >= r.curve[i - 1]! - 1.5, `exposure curve pumped at step ${i}: ${r.curve[i - 1]} -> ${r.curve[i]}`);
