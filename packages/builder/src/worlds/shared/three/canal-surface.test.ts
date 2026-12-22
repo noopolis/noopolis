@@ -140,3 +140,70 @@ test("orthographic mirror passes snap clip translation to whole mirror texels an
   expect(canal.uniforms.mirrorShift.value.toArray()).toEqual([0, 0]);
   canal.dispose();
 });
+
+test("detailed planar water activates only for opted-in cities, caps half-width, throttles low tier to every 2nd frame, and culls past 150 m", t => {
+  const tile = new MapTile(1, 0, 0, { flats: new Float32Array(), ground: new Float32Array(21) });
+  const emptyTile = new MapTile(1, 0, 0, { flats: new Float32Array() });
+  const canal = new CanalSurface(), camera = new Camera();
+  t.onTestFinished(() => { canal.dispose(); pinQuality(null); });
+  const renderer = {
+    getRenderTarget: () => null, setRenderTarget: () => {}, clear: () => {}, render: () => {},
+    getDrawingBufferSize: (out: Vector2) => out.set(1920, 1080),
+  } as unknown as WebGLRenderer;
+
+  const baseFrame = (planarWater: boolean, withWater = true): SceneFrame => ({
+    view: eyeCamera([10, 1, 10], 0, 0, 50, 2400, 1350), reach: 100, ratio: 1,
+    lighting: { gain: [1, 1, 1], glow: 0 }, base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    backdrop: {
+      tiles: [{ tile: withWater ? tile : emptyTile, flats: [], facades: [] }],
+      released: [], ghosts: null, sunken: { layer: 0, lift: .83 },
+      streetSurface: { waterY: -.53, waterLayer: 0, quayGreen: .2, dutchBrick: true, ...(planarWater && { planarWater: true }) },
+    },
+  });
+
+  pinQuality("high");
+  // Non-opted-in city stays off in Detailed look (0 changed pixels).
+  expect(canal.begin(baseFrame(false), "detailed")).toBe(false);
+  expect(canal.uniforms.planarWater.value).toBe(false);
+  expect(canal.uniforms.streetFinish.value).toBe(false);
+
+  // Opted-in city skips mirror when no water tile is visible.
+  expect(canal.begin(baseFrame(true, false), "detailed")).toBe(false);
+  expect(canal.uniforms.mirrorStrength.value).toBe(0);
+
+  // Desktop half-width caps at 960 px, allocates depth texture, and keeps streetFinish off.
+  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
+  expect(canal.uniforms.planarWater.value).toBe(true);
+  expect(canal.uniforms.streetFinish.value).toBe(false);
+  expect(canal.uniforms.waterNormal.value).not.toBeNull();
+  canal.render(renderer, camera, [new Mesh()]);
+  expect(canal.uniforms.mirrorDepth.value?.image).toMatchObject({ width: 960, height: 540 });
+
+  // 150 m (62.5 u) tile & level<3 culling.
+  expect(canal.withinReflectRange({ x: 20, z: 20, dx: 10, dz: 10 }, 2)).toBe(true);
+  expect(canal.withinReflectRange({ x: 20, z: 20, dx: 10, dz: 10 }, 3)).toBe(false);
+  expect(canal.withinReflectRange({ x: 100, z: 100, dx: 10, dz: 10 }, 2)).toBe(false);
+
+  // Tree cards cull past 150 m (62.5 u).
+  const instances = new Float32Array(2 * trafficInstanceFloats);
+  instances[0] = 20; instances[2] = 20; // ~14 u away -> kept
+  instances[trafficInstanceFloats] = 120; instances[trafficInstanceFloats + 2] = 120; // >150 u away -> culled
+  const treeFrame: TreeFrame = {
+    day: 195, instances, fading: false,
+    source: { cells: [], count: 2, stride: trafficInstanceFloats, instances: () => instances, model: () => new Float32Array(18) },
+    groups: [{ model: TREE_CARD, trees: Int32Array.of(0, 1), coverage: Uint8Array.of(16, 16) }],
+  };
+  const cards = canal.treeCards(treeFrame);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]!.instanceCount).toBe(1);
+
+  // Low/phone tier caps at 512 px and updates only every second frame, reusing the mirror in between.
+  pinQuality("low");
+  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
+  canal.render(renderer, camera, [new Mesh()]);
+  expect(canal.uniforms.mirrorDepth.value?.image).toMatchObject({ width: 512, height: 288 });
+  expect(canal.begin(baseFrame(true), "detailed")).toBe(false);
+  expect(canal.uniforms.mirrorStrength.value).toBe(1);
+  expect(canal.uniforms.canalMirror.value).not.toBeNull();
+  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
+});

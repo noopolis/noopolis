@@ -167,18 +167,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const base = tile.mergedBlock ? block ??= materials.facade(ghost, detailedLook, true) : solidWall;
       const flat = materials.faded(tile.indoor ? enclosedFlat : solidFlat, fade), wall = materials.faded(base, fade);
       const [plain, walls] = held;
+      const tileReflect = reflect && (!canal.planarActive || canal.withinReflectRange(visibility.casterBounds(tile, "flat") ?? visibility.casterBounds(tile, "wall"), tile.level)) ? reflect : undefined;
       if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
         if (walls && d > c) for (const material of sections.materials(wall, height)) {
           const geometry = walls.range(c, d - c);
           emit(geometry, material);
-          reflect?.(geometry, material);
+          tileReflect?.(geometry, material);
         }
       }
       const shadow = !ghost && tile.level < 3 ? casters : null;
-      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? reflect : undefined);
-      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined, reflect);
+      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
+      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined, tileReflect);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title

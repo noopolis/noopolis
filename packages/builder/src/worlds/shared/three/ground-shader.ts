@@ -325,7 +325,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
   if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
-  sunSmoothGround=ancientMaterial>2.5&&px<.08; if(sunkenCanal&&code==1.)sunSmoothGround=true;
+  sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
@@ -339,7 +339,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     vec3 dry=lit;
     if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
     if(sunShadowParams.x>=-0.5){
-      if(sunkenCanal)lit=quayWater(lit,p,vec2(waveDx,waveDz),px,shadowVis);
+      if(planarWater)lit=planarCanalWater(lit,p,vec2(waveDx,waveDz),px,shadowVis); else if(sunkenCanal)lit=quayWater(lit,p,vec2(waveDx,waveDz),px,shadowVis);
       else if(streetFinish){
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
         lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
@@ -353,7 +353,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
         lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
       }
     }
-    if(!sunkenCanal)lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
+    if(!sunkenCanal&&!planarWater)lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;

@@ -61,8 +61,100 @@ uniform vec2 mirrorSize;
 uniform vec2 mirrorShift;
 uniform float mirrorStrength;
 uniform bool sunkenCanal;
+uniform bool planarWater;
+uniform sampler2D waterNormal;
 uniform highp sampler2D mirrorDepth;
 uniform highp mat4 mirrorInverse;
+
+// Detailed-look planar canal water: calm dark brown-green body, two slow wind-stretched mipmapped normal maps
+// weakened near the quay wall, Fresnel mix with sky only at flat angles, distance-growing reflection blur,
+// and long soft vertical streaks for lit windows and street lamps at dusk and night.
+vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
+  vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+  float viewDist=viewEye.w>.5?length(viewEye.xyz-world):25.;
+  float day=1.-clamp(nightGlow,0.,1.);
+  // Wind-stretched coordinates so ripples align calmly across the canal.
+  vec2 wDir=vec2(.86,.51),wSide=vec2(-.51,.86);
+  vec2 wp=vec2(dot(p,wDir),dot(p,wSide));
+  vec2 n1=texture(waterNormal,wp*vec2(.14,.40)+vec2(waterClock*.016,waterClock*.007)).rg-.5;
+  vec2 n2=texture(waterNormal,wp*vec2(.32,.86)+vec2(-waterClock*.011,waterClock*.019)+vec2(.37,.71)).rg-.5;
+  float distFade=1.-smoothstep(.05,.36,px);
+  vec2 uv=gl_FragCoord.xy/mirrorSize;
+  uv.y=1.-uv.y;
+  uv+=mirrorShift;
+  float travel=10.;
+  if(mirrorStrength>0.){
+    float depth=texture(mirrorDepth,clamp(uv,vec2(.002),vec2(.998))).r;
+    if(depth<1.){
+      vec4 hit=mirrorInverse*vec4(vec3(uv,depth)*2.-1.,1.);
+      travel=clamp((hit.y/hit.w-world.y)/max(.08,eye.y),0.,12.);
+    }
+  }
+  // Ripples weaken right next to the brick quay wall and moored boat hulls.
+  float quayCalm=smoothstep(.05,1.45,travel);
+  vec2 rawSlope=(n1*.095+n2*.055*distFade)*mix(.24,1.,quayCalm)+waves*.014;
+  vec2 slope=wDir*rawSlope.x+wSide*rawSlope.y;
+  vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
+  vec3 sky=skyAir.z>.5?skyLookup(reflect(-eye,normal)):sunSkyTint;
+  sky=mix(sky,sunAmbient,.20)*mix(vec3(.32,.36,.44),vec3(.95,.93,.89),day);
+  vec3 reflection=sky;
+  float reflAlpha=0.;
+  vec3 nightStreak=vec3(0.);
+  if(mirrorStrength>0.){
+    vec2 right=vec2(-viewAway.y,viewAway.x);
+    vec2 shift=vec2(-dot(slope,right)*max(.20,eye.y),dot(slope,viewAway));
+    vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
+    vec2 ripple=shift*(.36*travel/(1.+travel*.18))/(mirrorSize*max(footprint,vec2(.0001)));
+    ripple=clamp(ripple,vec2(-.024,-.036),vec2(.024,.036))*mix(.22,1.,quayCalm);
+    vec2 baseUv=clamp(uv+ripple,vec2(.002),vec2(.998));
+    // Blur grows smoothly with reflection travel height and camera distance.
+    float distBlur=clamp(.0010+.00105*travel+.00014*viewDist,.0010,.015);
+    vec2 bx=vec2(distBlur*.45,0.);
+    vec2 by=vec2(0.,distBlur*1.35+abs(rawSlope.y)*.012);
+    vec4 s0=texture(canalMirror,baseUv);
+    vec4 s1=texture(canalMirror,clamp(baseUv+by,vec2(.002),vec2(.998)));
+    vec4 s2=texture(canalMirror,clamp(baseUv-by,vec2(.002),vec2(.998)));
+    vec4 s3=texture(canalMirror,clamp(baseUv+bx,vec2(.002),vec2(.998)));
+    vec4 s4=texture(canalMirror,clamp(baseUv-bx,vec2(.002),vec2(.998)));
+    vec3 c0=s0.rgb+sky*(1.-s0.a),c1=s1.rgb+sky*(1.-s1.a),c2=s2.rgb+sky*(1.-s2.a);
+    vec3 c3=s3.rgb+sky*(1.-s3.a),c4=s4.rgb+sky*(1.-s4.a);
+    vec3 blurred=c0*.36+(c1+c2)*.20+(c3+c4)*.12;
+    reflAlpha=s0.a*.36+(s1.a+s2.a)*.20+(s3.a+s4.a)*.12;
+    reflection=mix(sky,blurred,mirrorStrength);
+    // At dusk and night, stretch lit windows and lamps vertically into long soft rippled streaks.
+    if(nightGlow>.01){
+      vec3 acc=vec3(0.);
+      float wSum=0.;
+      for(int i=-3;i<=3;i++){
+        float fi=float(i);
+        float dy=fi*(.011+.0022*abs(fi));
+        float dx=sin(fi*2.1+wp.y*4.5-waterClock*.8)*(.002+.006*abs(rawSlope.x));
+        vec4 ns=texture(canalMirror,clamp(baseUv+vec2(dx,dy),vec2(.002),vec2(.998)));
+        float lum=max(ns.r,max(ns.g,ns.b));
+        float glow=smoothstep(.28,.85,lum)*ns.a;
+        float wt=exp(-fi*fi*.14);
+        acc+=ns.rgb*glow*wt;
+        wSum+=wt;
+      }
+      float ripBand=.68+.32*sin(wp.y*10.+n1.y*6.-waterClock*1.2)*distFade;
+      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*.95*mirrorStrength;
+    }
+  }
+  // Deep turbid Amsterdam canal water (~rgb 45, 42, 32 after post-tonemap), warm brown-green.
+  vec3 lightMod=mix(vec3(.24,.26,.30),clamp((sunAmbient+sunColor*.45)*sunGrade.w,vec3(.38),vec3(1.12)),day);
+  vec3 deepBody=vec3(.174,.164,.128)*lightMod*(.95+.09*n1.x);
+  // Subtle shade variation from direct sun without pale stripes.
+  deepBody*=mix(.88,1.06,shadowVis*day);
+  float ndv=clamp(dot(normal,eye),0.,1.);
+  // Bright sky reflects mainly at flat grazing angles; mirrored houses/trees show clearly over dark water.
+  float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
+  float objFresnel=clamp(.22+.68*pow(1.-ndv,2.6),.22,.84);
+  float reflMix=mix(skyFresnel,objFresnel,reflAlpha);
+  vec3 result=mix(deepBody,reflection,reflMix)+nightStreak;
+  // Soft contact darkening right at the brick quay waterline.
+  float contactAO=mix(.78,1.,smoothstep(0.,.55,travel));
+  return result*contactAO;
+}
 
 // The water below a quay sees the underside of bridges and the trees above
 // them. A ripple cannot move the point where a wall meets the water.
