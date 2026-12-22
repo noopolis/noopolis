@@ -13,6 +13,9 @@ export interface TileProp {
   scale: number;
   yaw: number;
   widthScale?: number;
+  /** A rigid model in its own units, which no wind bends as it does a tree-high prop, and the paint of its vertices that
+   *  ask for one (a red below 0), so that every colour shares them. */
+  ink?: readonly [number, number, number];
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
   // Rigid masonry follows the local ground plane. Length and height scale independently.

@@ -5,15 +5,14 @@ import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts
 import { PARKED_CARS, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import type { AreaIndex } from "./city-map-bake-survey-geometry.ts";
-import type { Placed } from "./city-map-bake-survey-objects.ts";
-import type { ShiftSpot } from "./city-map-bake-survey-shift.ts";
+import type { ObjectSpot, Placed } from "./city-map-bake-survey-objects.ts";
 
 export interface ParkingWorld {
   /** Kerb lines with the pavement at their positive normal, and how high each stands (1 is a full kerb). */
   kerbs: readonly { rise: number; line: readonly Point2[] }[];
   covered: AreaIndex<SurveyUse>;
   houses: AreaIndex<true>;
-  spots: readonly ShiftSpot[];
+  spots: readonly ObjectSpot[];
   /** The middles of tram tracks, driving lanes and crossings, and the room each needs beside a car. */
   lines: readonly { points: readonly (readonly Point2[])[]; room: number }[];
 }
@@ -29,14 +28,15 @@ const pick = (roll: number): number => {
   return Math.max(0, PARKED_CARS.findIndex(({ share }) => (sum += share) > roll));
 };
 
-export function parkCars(world: ParkingWorld): { cars: Placed[]; left: Record<string, number>; hit: (p: Point2, room: number, own?: Point2) => boolean; take: (at: Point2, room: number) => void } {
+export function parkCars(world: ParkingWorld): { cars: Placed[]; left: Record<string, number>; hit: (p: Point2, room: number, own?: Placed) => boolean; take: (at: Point2, room: number) => void } {
   const cars: Placed[] = [], left: Record<string, number> = {}, lines = world.lines.map(({ points, room }) => ({ index: lineIndex(points, 12), room }));
-  const taken = new Map<string, { at: Point2; room: number }[]>(), key = (x: number, z: number): string => Math.floor(x / 4) + "," + Math.floor(z / 4);
-  const take = (at: Point2, room: number): void => { taken.set(key(...at), [...taken.get(key(...at)) ?? [], { at, room }]); };
-  for (const { at, room } of world.spots) take(at, room);
-  const hit = (p: Point2, room: number, own?: Point2): boolean => {
+  const taken = new Map<string, ObjectSpot[]>(), key = (x: number, z: number): string => Math.floor(x / 4) + "," + Math.floor(z / 4);
+  const put = (spot: ObjectSpot): void => { taken.set(key(...spot.at), [...taken.get(key(...spot.at)) ?? [], spot]); };
+  const take = (at: Point2, room: number): void => { put({ at, room }); };
+  world.spots.forEach(put);
+  const hit = (p: Point2, room: number, own?: Placed): boolean => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
-      for (const spot of taken.get(key(p[0] + i * 4, p[1] + j * 4)) ?? []) if (!(own && Math.hypot(spot.at[0] - own[0], spot.at[1] - own[1]) < .45 && spot.room <= .06) && Math.hypot(spot.at[0] - p[0], spot.at[1] - p[1]) < spot.room + room) return true;
+      for (const spot of taken.get(key(p[0] + i * 4, p[1] + j * 4)) ?? []) if (!(own && spot.of === own) && Math.hypot(spot.at[0] - p[0], spot.at[1] - p[1]) < spot.room + room) return true;
     return false;
   };
   const miss = (why: string): false => { left[why] = (left[why] ?? 0) + 1; return false; };
@@ -93,7 +93,7 @@ export function fillRacks(placed: Placed[], clear: (p: Point2, room: number, rac
       const off = side === 1 ? .24 : -.24, c = Math.cos(item.yaw), s = Math.sin(item.yaw);
       const bike = [-.8, -.4, 0, .4, .8].map((u): Point2 => [item.at[0] + c * u - s * off, item.at[1] + s * u + c * off]);
       if (chance(...item.at, 8 + side) >= street || !bike.every((p) => clear(p, .27, item))) continue;
-      for (const p of bike) take(p, .1);
+      for (const p of bike) take(p, .14);
       item.detail += side;
       bikes++;
     }

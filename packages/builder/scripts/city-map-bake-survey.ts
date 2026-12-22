@@ -21,11 +21,15 @@ import { cityMapFiles } from "#city-maps";
 import { paintBarred, paintLine, TRACED } from "./city-map-bake-survey-marks.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
+import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
+import { RESIDENT_SCALE } from "../src/worlds/engines/street/layout/city-map-levels.ts";
+import { resolveRealTransitStops } from "../src/worlds/engines/street/layout/city-stop-real.ts";
+import { resolveCityTransit } from "../src/worlds/engines/street/layout/city-transit-hubs.ts";
 import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
 import { isTramTrack } from "../src/worlds/engines/street/layout/city-rail-drawn.ts";
 import { packShift, SHIFT_ROOM } from "../src/worlds/engines/street/layout/city-survey-shift.ts";
 import { berlinSociety } from "../src/simulation/cities/index.ts";
-import { footprintSpots, objectRow, placeObjects, type ObjectSource, type SurveyFeature } from "./city-map-bake-survey-objects.ts";
+import { footprintSpots, objectRow, placeObjects, Spots, touchesHouse, type ObjectSource, type SurveyFeature } from "./city-map-bake-survey-objects.ts";
 
 const TILE_UNITS = 48, TILE = TILE_UNITS * CITY_UNIT;
 // The survey's own two-digit material codes.
@@ -170,6 +174,16 @@ const shifted = shiftWalks(walks, { covered, houses, spots, roads: map.ways.filt
 const walkers = lineIndex(moved(shifted), 12), placed = offTrack.filter((item) => item.detail >= 4096 || !footprintSpots(item).some(({ at, room }) => walkers.near(at, .26 + room)));
 count("objects left out in a tram's way", standing.length - offTrack.length);
 count("objects left out in a walker's way", offTrack.length - placed.length);
+const transit = resolveCityTransit(berlinSociety()), blocked = new Spots();
+for (const { at, room } of spots) blocked.add(at, "", room);
+const stops = standStops((transit ? resolveRealTransitStops(map, transit, RESIDENT_SCALE).stops : []).filter(({ mode }) => mode === "bus" || mode === "tram")
+  .map(({ key, placement }) => ({ key, shelter: placement.form === "shelter", at: metres(placement.center), facing: placement.facing, wait: metres(placement.walkAt) })), {
+  covered, passed: (p, room) => !!walkers.near(p, room + .26),
+  clear: (p, room) => !touchesHouse(houses, p, room) && !trams.near(p, room + 1.43) && !blocked.find(p, room + 1, (gap, other) => gap < room + other),
+});
+count("stops without a clear place", stops.left);
+placed.push(...stops.placed);
+spots.push(...stops.placed.flatMap(footprintSpots));
 const links = files.traffic?.links ?? [], nodes = files.traffic?.nodes ?? [];
 const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" && one !== "t")).map((link): [Point2, Point2] => {
   const a = metres([nodes[link.from]!.at[0]!, nodes[link.from]!.at[2]!]), b = metres([nodes[link.to]!.at[0]!, nodes[link.to]!.at[2]!]);
@@ -178,11 +192,11 @@ const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" &&
   return [[a[0] + off[0], a[1] + off[1]], [b[0] + off[0], b[1] + off[1]]];
 });
 const drives = shiftRoads(lanes, covered);
-const parked = parkCars({ kerbs: raised, covered, houses, spots, lines: [
+const parked = parkCars({ kerbs: raised, covered, houses, spots: [...spots, ...stops.placed.flatMap(stopKerb)], lines: [
   { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: (TRACED[id] ?? []).map(ringOf), room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 },
 ] });
-count("bicycles", fillRacks(placed, (p, room, { at }) => !houses.at(p) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
-  && !parked.hit([p[0], p[1]], room, at), parked.take));
+count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
+  && !parked.hit(p, room, rack), parked.take));
 for (const object of [...placed, ...parked.cars]) {
   const column = Math.floor(object.at[0] / TILE), row = Math.floor(object.at[1] / TILE), [kind, yaw, detail] = objectRow(object);
   const line = [kind, Math.round((object.at[0] - column * TILE) * 100), Math.round((object.at[1] - row * TILE) * 100), yaw];
@@ -190,13 +204,13 @@ for (const object of [...placed, ...parked.cars]) {
   count("object " + object.kind);
 }
 
-const put = (letter: "w" | "t" | "r", samples: readonly Sample[], margin: number): void => {
+const put = (letter: "w" | "t" | "r", samples: readonly Pick<Sample, "at" | "shift">[], margin: number): void => {
   for (const [name, grid] of shiftGrids(samples, TILE, margin)) {
     const tile = tiles.get(name);
     if (tile?.a.length) tile[letter] = packShift(grid);
   }
 };
-put("w", shifted, 0);
+put("w", [...shifted, ...stops.waits], 0);
 put("t", tracks, SHIFT_ROOM);
 put("r", drives, 0);
 if (process.env.SHIFT_DUMP) await writeFile(process.env.SHIFT_DUMP, JSON.stringify({ walks: shifted, tracks, drives }));
@@ -214,6 +228,6 @@ for (const name of names) {
   largest = Math.max(largest, text.length);
   await writeFile(join(out, name + ".json"), text);
 }
-const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, sources: SOURCES };
+const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, stops: stops.keys, sources: SOURCES };
 await writeFile(join(home, "street.json"), JSON.stringify(index) + "\n");
 console.log(report, dropped, parked.left, { tiles: names.length, megabytes: +(bytes / 1e6).toFixed(2), largestKilobytes: Math.round(largest / 1e3) });

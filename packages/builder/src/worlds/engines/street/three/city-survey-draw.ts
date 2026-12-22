@@ -43,7 +43,13 @@ const FINISH: Record<SurveyMaterial, Finish> = {
 const WALK_ASPHALT = finish("#504e4b", SurveySurface.asphalt), TRACK_ASPHALT = finish("#3f3e3c", SurveySurface.asphalt);
 const KERB_STONE = finish("#6f6c67", SurveySurface.kerb), KERB_FACE = rgb("#5e5b57"), PIT = finish("#5b4c3b", 15), PIT_EDGE = finish("#6f6c65", SurveySurface.kerb);
 const KERB_WORN = finish("#7c7974", SurveySurface.kerb);
-const WHITE = finish("#c9c7c0", SurveySurface.paint), RAIL_HEAD = finish("#74777a", SurveySurface.rail), RAIL_WORN = finish("#e2e4e4", SurveySurface.rail), RAIL_LIP = finish("#6f7071", SurveySurface.rail), GROOVE = finish("#171614", SurveySurface.rail);
+const WHITE = finish("#c9c7c0", SurveySurface.paint);
+// A grooved rail from its outer edge in, as metres past half the gauge and width: a bright edge, the dull flank of the
+// head, its polished crown, the groove and the lip.
+const steel = (hex: string): Finish => finish(hex, SurveySurface.rail);
+const RAIL_PARTS: readonly (readonly [offset: number, width: number, look: Finish])[] = [
+  [.046, .006, steel("#a5a6a5")], [.032, .022, steel("#55575a")], [.013, .016, steel("#918880")], [-.005, .02, steel("#eceae6")],
+  [-.033, .036, steel("#201f1d")], [-.054, .006, steel("#a5a6a5")]];
 
 const paved = (surface: number, angle: number): number => {
   const turn = ((angle % Math.PI) + Math.PI) % Math.PI / Math.PI;
@@ -118,12 +124,12 @@ function pits(ground: GroundSink, tile: CitySurveyTile): void {
   }
 }
 
-// Grooved rails lying in the street: the bright worn head, the groove beside it on the inner side and its dull lip.
+// Grooved rails lying flush in the street.
 function rails(ground: GroundSink, index: DetailIndex, items: TileItems, tile: CitySurveyTile): void {
   for (const { line, segments } of items.rails) {
     if (!isTramTrack(index.rails[line]!)) continue;
     const runs = trackRuns(tile, index.railLines[line]!.points, segments), y = ROAD_LEVEL + .001;
-    for (const points of runs) for (const side of [1, -1]) for (const [offset, width, look] of [[.004, .022, RAIL_WORN], [.0, .058, RAIL_HEAD], [.035, .012, GROOVE], [-.044, .03, GROOVE], [-.064, .012, RAIL_LIP]] as const) {
+    for (const points of runs) for (const side of [1, -1]) for (const [offset, width, look] of RAIL_PARTS) {
       const [left, right] = ribbonEdges(points, metres(width / 2), side * (HALF_GAUGE + metres(offset)));
       strip(ground, RAIL, left, right, y, look);
     }

@@ -156,7 +156,10 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     float worn=smoothstep(.50,.78,noise(g*2.1)*.55+noise(g*13.)*.45+.12*(grit-.5));
     c=mix(c*(.90+.12*soil),vec3(.36,.35,.34),worn*.72*(1.-smoothstep(.05,.2,w))+.2*smoothstep(.05,.2,w));
   }else{
-    c*=.9+.16*soil+.08*fine;
+    // Tram rails: near the eye the steel shows its own grey, further off it mirrors the sky.
+    float low=viewEye.w>.5?atan(viewEye.y-world.y,max(length(p-viewEye.xz),1e-3)):viewTilt,steel=smoothstep(.22,.38,c.r);
+    c*=mix(1.,.84+.18*soil+.08*fine,steel);
+    c=mix(c,vec3(.78,.78,.77),steel*(1.-smoothstep(.03,.30,low))*.85);
     rough=.42;
   }
   tilt=vec2(tilt.x*along.x-tilt.y*along.y,tilt.x*along.y+tilt.y*along.x);

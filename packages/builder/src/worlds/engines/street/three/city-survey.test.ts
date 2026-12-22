@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
+import { cityMesh } from "../../../shared/three/index.ts";
 import { groundDetailedFragmentShader } from "../../../shared/three/ground-shader.ts";
-import { surveyed, surveyGroundPatch, surveyPending, surveyStep } from "./city-survey.ts";
+import { meteredGround, surveyed, surveyGroundPatch, surveyPending, surveyStep, withoutSurveyedStops } from "./city-survey.ts";
+import { paintOf } from "./city-survey-vehicles.ts";
 import { surveyGround, SurveySurface } from "./city-survey-paving.ts";
 
 afterEach(() => { setRenderLook("current"); vi.unstubAllGlobals(); });
@@ -17,6 +19,8 @@ test("other looks and other cities ask for no survey and draw as before", () => 
     expect(surveyed(city, 3, 4)).toBeUndefined();
     expect(surveyGroundPatch(city)).toBeUndefined();
     expect([...surveyStep(city, "walkShift", 10, 10)]).toEqual([0, 0]);
+    expect(meteredGround(city, .3)).toBe(.3);
+    expect(withoutSurveyedStops(city, cityMesh(), undefined)).toBeUndefined();
   }
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -27,4 +31,12 @@ test("the surveyed paving finds every place it changes in the detailed ground sh
   expect(() => surveyGround(patched.replace("void main", "void other"))).toThrow(/no longer holds/);
   // Surveyed codes lie past the shader's own.
   expect(Math.min(...Object.values(SurveySurface))).toBeGreaterThan(23);
+});
+
+test("parked cars take the paints of the city's register", () => {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 1000; i++) { const paint = paintOf(i / 1000); seen.set(paint, (seen.get(paint) ?? 0) + 1); }
+  expect(seen.get("#1b1d1f")! + seen.get("#212325")!).toBeCloseTo(270, -1);
+  expect(seen.get("#bcbdb9")).toBeCloseTo(190, -1);
+  expect(paintOf(.9999)).toBe("#6b3315");
 });

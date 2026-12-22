@@ -211,7 +211,7 @@ export function shiftRoads(lanes: readonly (readonly [Point2, Point2])[], covere
 }
 
 /** Spreads samples' shifts over the grid nodes of each tile near them. */
-export function shiftGrids(samples: readonly Sample[], tile: number, margin: number): Map<string, ShiftGrid> {
+export function shiftGrids(samples: readonly Pick<Sample, "at" | "shift">[], tile: number, margin: number): Map<string, ShiftGrid> {
   const pitch = SHIFT_PITCH * tile, sums = new Map<string, [w: number, x: number, z: number, gap: number]>();
   // Whole nodes over the map; a node's shift is that of the samples round it, fading out away from every line.
   for (const { at, shift } of samples) {

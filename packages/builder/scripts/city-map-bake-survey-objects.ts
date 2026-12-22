@@ -6,6 +6,7 @@ import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import type { AreaIndex } from "./city-map-bake-survey-geometry.ts";
 
 export interface Placed { kind: SurveyObjectKind; at: Point2; yaw: number; detail: number }
+export interface ObjectSpot { at: Point2; room: number; of?: Placed }
 export interface SurveyFeature { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }
 export interface ObjectSource { layer: string; at: Point2; ring: Point2[]; properties: Record<string, unknown> }
 
@@ -13,7 +14,7 @@ export interface ObjectSource { layer: string; at: Point2; ring: Point2[]; prope
 const ROOM: Record<SurveyObjectKind, readonly [radius: number, along: number]> = {
   bollard: [.09, 0], "bollard-chain": [.09, 0], mast: [.13, 0], signal: [.12, 0], sign: [.05, 0], column: [.72, 0], rack: [.06, .42],
   bench: [.32, .75], bin: [.24, 0], cabinet: [.24, .4], manhole: [0, 0], gully: [0, 0],
-  "lamp-top": [.12, 0], "lamp-arm": [.13, 0], "lamp-side": [.12, 0], "lamp-double": [.13, 0], "lamp-wall": [0, 0], car: [0, 0],
+  "lamp-top": [.12, 0], "lamp-arm": [.13, 0], "lamp-side": [.12, 0], "lamp-double": [.13, 0], "lamp-wall": [0, 0], car: [0, 0], stop: [.2, 0], shelter: [.75, 1.6],
 };
 // What keeps its place when two stand in one spot, first to last.
 const ORDER: readonly SurveyObjectKind[] = [
@@ -124,7 +125,8 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
   return { placed: standClear([...wanted, ...later], world, miss), left };
 }
 
-class Spots {
+/** Round spots on the ground, found by place. */
+export class Spots {
   private readonly cells = new Map<string, { at: Point2; tag: string; room: number }[]>();
   add(at: Point2, tag: string, room = 0): void {
     const key = Math.floor(at[0] / 4) + "," + Math.floor(at[1] / 4);
@@ -142,21 +144,26 @@ class Spots {
   }
 }
 
+/** Whether a round spot reaches into a house. */
+export const touchesHouse = (houses: AreaIndex<true>, [x, z]: Point2, room: number): boolean => !!houses.at([x, z])
+  || Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).some((turn) => houses.at([x + Math.cos(turn) * room, z + Math.sin(turn) * room]));
+
 /** The round spots an object covers, in metres. */
-export function footprintSpots({ kind, at, yaw }: Placed): { at: Point2; room: number }[] {
+export function footprintSpots(of: Placed): ObjectSpot[] {
+  const { kind, at, yaw } = of;
   const [room, reach] = ROOM[kind];
   if (!room) return [];
-  const steps = reach ? Math.ceil(reach / Math.max(room, .1)) : 0, spots: { at: Point2; room: number }[] = [];
+  const steps = reach ? Math.ceil(reach / Math.max(room, .1)) : 0, spots: ObjectSpot[] = [];
   for (let k = -steps; k <= steps; k++) {
     const d = steps ? reach * k / steps : 0;
-    spots.push({ at: [at[0] + Math.cos(yaw) * d, at[1] + Math.sin(yaw) * d], room });
+    spots.push({ at: [at[0] + Math.cos(yaw) * d, at[1] + Math.sin(yaw) * d], room, of });
   }
   return spots;
 }
 
 function standClear(wanted: readonly Placed[], world: ObjectWorld, miss: (kind: string, why: string) => void): Placed[] {
   const taken = new Spots(), placed: Placed[] = [];
-  const inHouse = ([x, z]: Point2, room: number): boolean => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([u = 0, v = 0]) => world.houses.at([x + u * room, z + v * room]));
+  const hung = new Map<Point2, Placed>();
   for (const tree of world.trees) taken.add(tree, "tree", .22);
   const rank = (kind: SurveyObjectKind): number => ORDER.indexOf(kind);
   for (const item of [...wanted].sort((a, b) => rank(a.kind) - rank(b.kind))) {
@@ -164,17 +171,29 @@ function standClear(wanted: readonly Placed[], world: ObjectWorld, miss: (kind: 
     if (item.kind === "sign") {
       // A sign beside a lamp or mast hangs on it; the detail's top digit says so.
       const pole = taken.find(item.at, .7, (gap, _room, tag) => gap < .7 && tag === "pole");
-      if (pole) { placed.push({ ...item, at: pole.at, detail: item.detail + 4096 }); continue; }
+      const other = pole && hung.get(pole.at);
+      if (other) {
+        // Two signs of one pole hang under one another, three at most.
+        const signs = [other.detail - 4096, item.detail].flatMap((all) => [all % 16, Math.floor(all / 16) % 16, Math.floor(all / 256) % 16]).filter(Boolean).slice(0, 3);
+        other.detail = signs.reduce((sum, sign, i) => sum + sign * 16 ** i, 4096);
+        continue;
+      }
+      if (pole) {
+        const sign = { ...item, at: pole.at, detail: item.detail + 4096 };
+        placed.push(sign);
+        hung.set(pole.at, sign);
+        continue;
+      }
     }
     if (item.kind === "bin") {
       // The city hangs its bins on posts: one beside a post hangs on its pavement side.
       const post = taken.find(item.at, .9, (gap, _room, tag) => gap < .9 && (tag === "pole" || tag === "sign"));
-      const hung: Point2 | undefined = post && [post.at[0] - Math.sin(item.yaw) * .27, post.at[1] + Math.cos(item.yaw) * .27];
-      if (hung && (inHouse(hung, .22) || taken.find(hung, 1, (gap, room, tag) => tag !== "pole" && tag !== "sign" && gap < room + .24))) { miss(item.kind, "has no room on its post"); continue; }
-      if (hung) { placed.push({ ...item, at: hung, detail: 1 }); taken.add(hung, "bin", .21); continue; }
+      const bin: Point2 | undefined = post && [post.at[0] - Math.sin(item.yaw) * .27, post.at[1] + Math.cos(item.yaw) * .27];
+      if (bin && (touchesHouse(world.houses, bin, .22) || taken.find(bin, 1, (gap, room, tag) => tag !== "pole" && tag !== "sign" && gap < room + .24))) { miss(item.kind, "has no room on its post"); continue; }
+      if (bin) { placed.push({ ...item, at: bin, detail: 1 }); taken.add(bin, "bin", .21); continue; }
     }
     const spots = footprintSpots(item);
-    if (spots.some(({ at, room }) => inHouse(at, room))) { miss(item.kind, "in a house"); continue; }
+    if (spots.some(({ at, room }) => touchesHouse(world.houses, at, room))) { miss(item.kind, "in a house"); continue; }
     const hit = spots.map(({ at, room }) => taken.find(at, room + .75, (gap, other) => gap < room + other + .02)).find(Boolean);
     if (hit) { miss(item.kind, "on a " + hit.tag); continue; }
     for (const { at, room } of spots) taken.add(at, POLES.has(item.kind) ? "pole" : item.kind, room);

@@ -2,8 +2,9 @@
 // their shape (no lettering), bollards, racks, benches, bins, cabinets, advertising columns, and the covers and gully
 // grates lying in the ground. Solids are models in metres shared by every copy; +x runs with the traffic beside them.
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { WALK_Y } from "../layout/city-map-levels.ts";
+import { RESIDENT_SCALE, WALK_Y } from "../layout/city-map-levels.ts";
 import { drawLitfassColumn } from "../layout/berlin-street-props.ts";
+import { drawBerlinHaltestelle } from "../layout/skin-berlin.ts";
 import type { CitySurveyTile, SurveyObject } from "../layout/city-map-survey.ts";
 import { citySolids, type Point2 } from "../../../shared/layout/index.ts";
 import { BackdropSink, rgb, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -15,7 +16,7 @@ import { streetProp } from "./street-kit.ts";
 
 const SCALE = 1 / CITY_UNIT;
 const STEEL = rgb("#7d8284"), DARK = rgb("#3b4442"), LAMP_GREEN = rgb("#47544f"), CABINET = rgb("#a3a59d"), CABINET_TOP = rgb("#8b8d86");
-const ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#6d6a65"), HEAD = rgb("#23282a");
+const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#6d6a65"), HEAD = rgb("#23282a");
 const lit = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, g, -1 - b]; };
 const WARM = lit("#ffdda0"), WHITE_GLASS = lit("#fff0d2");
 
@@ -115,12 +116,36 @@ function build(sink: BackdropSink, { kind, detail }: SurveyObject, variant: numb
       beam(sink, [-.42, .8, 0], [.42, .8, 0], .045, STEEL);
       beam(sink, [-.4, .42, 0], [.4, .42, 0], .03, STEEL);
       return;
+    case "stop":
+      haltestelle(sink, 0, 0);
+      return;
+    case "shelter":
+      // Glass between dark posts: only its frame and the bands printed on it show. It opens to the road at -z.
+      for (const x of [-1.95, -.65, .65, 1.95]) shaft(sink, x, .6, 0, 2.35, .04, .04, DARK, sides);
+      for (const x of [-1.95, 1.95]) shaft(sink, x, -.35, 0, 2.35, .04, .04, DARK, sides);
+      for (const y of [.12, 1.05, 1.6, 2.2]) {
+        beam(sink, [-1.95, y, .6], [1.95, y, .6], y > 1 && y < 2 ? .05 : .03, y > 1 && y < 2 ? CABINET : DARK);
+        for (const x of [-1.95, 1.95]) beam(sink, [x, y, -.35], [x, y, .6], y > 1 && y < 2 ? .05 : .03, y > 1 && y < 2 ? CABINET : DARK);
+      }
+      block(sink, 0, 2.35, .06, 4.2, .1, 1.5, DARK);
+      block(sink, -.3, .44, .36, 2.2, .05, .36, BENCH);
+      for (const x of [-1.2, .6]) shaft(sink, x, .36, 0, .44, .03, .03, DARK, sides);
+      haltestelle(sink, 1.62, -.5);
+      return;
     default:
       shaft(sink, 0, 0, 0, .82, .045, .045, DARK, sides);
       shaft(sink, 0, 0, .82, .9, .06, .02, DARK, sides);
   }
 }
 
+// The yellow post and sign of a stop, turned across the road as a driver sees it.
+function haltestelle(sink: BackdropSink, x: number, z: number): void {
+  const solids = citySolids(), size = RESIDENT_SCALE * CITY_UNIT;
+  drawBerlinHaltestelle(solids, 0, 0);
+  appendFaces(sink, solids.faces.map((face) => ({ ...face, points: face.points.map(([a = 0, b = 0, c = 0]) => [x - c * size, Math.max(0, b * size), z + a * size]) })));
+}
+
+const UNPAINTED = [0, 0, 0] as const;
 const models = new Map<string, readonly [near: Float32Array, far: Float32Array]>();
 function modelOf(object: SurveyObject, variant: number): readonly [Float32Array, Float32Array] {
   const key = object.kind + "/" + (object.kind === "rack" ? 0 : object.detail) + "/" + variant;
@@ -162,6 +187,6 @@ export function drawSurveyObjects(sink: BackdropSink, ground: GroundSink, layer:
     if (kind === "bench" && streetProp(sink, "bench", x, WALK_Y, z, yaw + Math.PI)) continue;
     const seed = seedAt(x, z, 11), variant = kind === "column" ? seed % 4 : kind === "signal" ? +(Math.abs(Math.sin(yaw)) > .7) : 0;
     const [near, far] = modelOf(object, variant);
-    sink.props.push({ near, far, at: [x, WALK_Y, z], scale: SCALE, yaw: detail >= 4096 || kind !== "column" ? yaw : 0 });
+    sink.props.push({ near, far, at: [x, WALK_Y, z], scale: SCALE, yaw: detail >= 4096 || kind !== "column" ? yaw : 0, ink: UNPAINTED });
   }
 }

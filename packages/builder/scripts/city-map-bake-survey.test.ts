@@ -5,6 +5,7 @@ import { AreaIndex } from "./city-map-bake-survey-geometry.ts";
 import { paintLine } from "./city-map-bake-survey-marks.ts";
 import type { Placed } from "./city-map-bake-survey-objects.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
+import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
 import { shiftWalks } from "./city-map-bake-survey-shift.ts";
 
 const box = (l: number, r: number, n: number, f: number): Point2[] => [[l, n], [r, n], [r, f], [l, f]];
@@ -64,4 +65,17 @@ test("a sidewalk mapped on the road draws on the pavement on its own side", () =
     expect(z).toBeLessThan(0);
     expect(z).toBeGreaterThan(-4);
   }
+});
+
+test("a stop on the road moves to the clear pavement at its kerb and its people with it", () => {
+  const post: Point2 = [20, -1], wish = { key: "stop:a", shelter: false, at: [20, 1] as Point2, facing: [0, 1] as Point2, wait: [21, 1] as Point2 };
+  const world = { covered: street(), clear: (p: Point2, room: number) => Math.hypot(p[0] - post[0], p[1] - post[1]) > .2 + room, passed: () => false };
+  const { placed, keys, waits, left } = standStops([wish, { ...wish, key: "stop:far", at: [500, 500] }], world);
+  expect(keys).toEqual(["stop:a"]);
+  expect(left).toBe(0);
+  const [{ at: [x, z] }] = placed as [Placed];
+  expect(z).toBeLessThan(0);
+  expect(Math.hypot(x - post[0], z - post[1])).toBeGreaterThan(.4);
+  for (const { shift } of waits) expect(1 + shift[1]).toBeLessThan(0);
+  for (const { at } of stopKerb(placed[0]!)) expect(at[1]).toBeGreaterThan(z);
 });

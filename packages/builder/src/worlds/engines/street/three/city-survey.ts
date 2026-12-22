@@ -2,6 +2,8 @@
 // for the code that draws it, both loaded on first need, then draws the surveyed ground over the map's own. Every
 // other look and city runs none of it.
 import { renderLook } from "../../../core/index.ts";
+import { hideableOwners, type CityMesh } from "../../../shared/three/index.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { ShiftField } from "../layout/city-survey-shift.ts";
 import type { CitySurveyTile } from "../layout/city-map-survey.ts";
 
@@ -42,3 +44,20 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
 
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;
+
+/** What a scene's own mesh leaves out: `shut` and, where a survey is in, the stops its tiles draw on the real pavement. */
+export function withoutSurveyedStops(city: string | undefined, mesh: CityMesh, shut: ReadonlySet<string> | undefined): ReadonlySet<string> | undefined {
+  const stops = city !== undefined && wanted(city) ? tiles?.surveyStops(city) : undefined;
+  if (!stops?.size) return shut;
+  const [first = ""] = stops;
+  if (!mesh.figures.has(first)) hideableOwners(mesh, stops);
+  return shut?.size ? new Set([...shut, ...stops]) : stops;
+}
+
+// Real asphalt is far darker than the map's pale paving, and the eye adaptation would lift houses, trees and sky by a
+// quarter for it. Counting the camera this many metres higher weakens the adaptation (auto-exposure.ts) until they
+// look as they do over that paving.
+const METER_LIFT = 22;
+/** The ground height the eye adaptation of a camera reckons with. */
+export const meteredGround = (city: string | undefined, groundY: number): number =>
+  city !== undefined && drawing && wanted(city) ? groundY - METER_LIFT / CITY_UNIT : groundY;

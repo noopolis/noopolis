@@ -9,7 +9,7 @@ const all = (dx: number, dz: number): number[][] => packShift(new Int16Array(SHI
 afterEach(resetSurvey);
 
 test("a tile's areas, kerbs and objects come back in the map's units", () => {
-  const tile = decodeSurveyTile({ a: [[[1, 0, 500], [0, 0, 240, 0, 0, 480]]], e: [[1, 0, 0, 480, 0]], o: [[0, 240, 480, 1571, 3]] }, { ...INDEX, tiles: new Set(INDEX.tiles) }, 1, 0);
+  const tile = decodeSurveyTile({ a: [[[1, 0, 500], [0, 0, 240, 0, 0, 480]]], e: [[1, 0, 0, 480, 0]], o: [[0, 240, 480, 1571, 3]] }, { ...INDEX, tiles: new Set(INDEX.tiles), stops: new Set() }, 1, 0);
   expect(tile.areas[0]!.rings[0]).toEqual([[-48, -96], [-47, -96], [-47, -94]]);
   expect(tile.kerbs[0]).toEqual({ rise: 1, line: [[-48, -96], [-46, -96]] });
   expect(tile.objects[0]).toMatchObject({ at: [-47, -94], yaw: 1.571, detail: 3 });

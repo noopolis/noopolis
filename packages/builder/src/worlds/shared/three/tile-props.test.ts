@@ -70,3 +70,15 @@ test("building-owned props hide when their building opens and keepFar masonry st
   assert.equal(draws.visible(tiles, view, new Set([99])).length, 1, "unrelated hidden buildings keep props visible");
   draws.dispose();
 });
+
+test("a rigid painted prop shares its model with other paints and keeps still in the wind", () => {
+  const model = new Float32Array(18), prop = (ink: readonly [number, number, number]): TileProp => ({ far: model, near: model, at: [1, 2, 3], scale: .5, yaw: 0, ink });
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop([.25, .5, .75]), prop([1, 0, 0])] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 12, ox: 0, oy: 0, w: 200, h: 200 };
+  const draws = new TileProps(), made = draws.visible(tiles, view);
+  assert.equal(made.length, 1);
+  assert.equal(made[0]!.instanceCount, 2);
+  assert.equal(made[0]!.getAttribute("itemRoom").getX(0), 0, "only a room of 8 takes the tree path");
+  assert.deepEqual([0, 1].map((i) => made[0]!.getAttribute("itemInk").getX(i)), [.25, 1]);
+  draws.dispose();
+});

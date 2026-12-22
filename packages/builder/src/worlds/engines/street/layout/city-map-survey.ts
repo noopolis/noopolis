@@ -17,7 +17,7 @@ export type SurveyUse = (typeof SURVEY_USES)[number];
 /** What stands or lies at a point, in the file's order. */
 export const SURVEY_OBJECTS = [
   "bollard", "bollard-chain", "mast", "signal", "sign", "column", "rack", "bench", "bin", "cabinet", "manhole", "gully",
-  "lamp-top", "lamp-arm", "lamp-side", "lamp-double", "lamp-wall", "car",
+  "lamp-top", "lamp-arm", "lamp-side", "lamp-double", "lamp-wall", "car", "stop", "shelter",
 ] as const;
 export type SurveyObjectKind = (typeof SURVEY_OBJECTS)[number];
 
@@ -35,6 +35,8 @@ export interface CitySurveyIndexFile {
   readonly origin: readonly [left: number, near: number];
   /** The tiles that have a file, "<col>_<row>". */
   readonly tiles: readonly string[];
+  /** The simulation's stops that the tiles draw at their place on the surveyed pavement. */
+  readonly stops?: readonly string[];
   readonly sources: readonly string[];
 }
 
@@ -76,6 +78,7 @@ export interface CitySurveyIndex {
   readonly tileSize: number;
   readonly origin: readonly [number, number];
   readonly tiles: ReadonlySet<string>;
+  readonly stops: ReadonlySet<string>;
 }
 
 /** The numbers of a line from its points in centimetres. */
@@ -90,7 +93,7 @@ export function packLine(points: readonly Point2[]): number[] {
 }
 
 export const decodeSurveyIndex = (file: CitySurveyIndexFile): CitySurveyIndex =>
-  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles) });
+  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops) });
 
 /** A tile's areas, kerbs and objects in the map's units. */
 export function decodeSurveyTile(file: CitySurveyTileFile, index: CitySurveyIndex, column: number, row: number): CitySurveyTile {

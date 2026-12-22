@@ -63,6 +63,9 @@ export function surveyTile(city: string, column: number, row: number): CitySurve
   return kept.tile.areas.length ? kept.tile : undefined;
 }
 
+/** The simulation's stops the city's tiles draw in their own place, once its index is in. */
+export const surveyStops = (city: string): ReadonlySet<string> | undefined => indexes.get(city)?.stops;
+
 const read2: [number, number] = [0, 0];
 /**
  * Writes into `out` how far beside a simulated point its walker or tram draws, in the map's units. The shift eases in
