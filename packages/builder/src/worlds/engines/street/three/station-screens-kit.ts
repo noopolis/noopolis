@@ -1,0 +1,152 @@
+// Shared placement, track-clearance, day/night calibration and caching helpers
+// for city-authentic station screens, clocks and platform signs.
+import {
+  cityMesh, finishTintedMesh, materialRgb, selfLit,
+  type CityMesh, type TrafficInstance,
+} from "../../../shared/three/index.ts";
+import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
+import type { SceneryTrain } from "../layout/street-router-types.ts";
+
+export {
+  addBirdSpikes, addGlassReflection, addPowerCable, addRecessedBezel, addTwinHangers,
+  bevelBox, drawAnalogClockFace, drawFaceDisc, drawFaceRect, drawFaceRing,
+  formatDepartureClockTime, roundPole, simClockParts,
+  type AnalogClockStyle, type SimClockParts,
+} from "./station-screens-clocks.ts";
+
+export type Vec3 = readonly [number, number, number];
+export const BOARD_INK = materialRgb("#808080");
+
+export interface StationScreenContext {
+  readonly cityId: string;
+  readonly map: CityMap;
+  readonly services: Readonly<Record<string, ServiceCircuit>> | undefined;
+  readonly vehicles: readonly LiveTransitVehicle[];
+  readonly scenery: readonly SceneryTrain[];
+  readonly renderTick: number;
+  readonly tickSeconds: number;
+  /** Exact simulation time of day in seconds [0, 86400). */
+  readonly simSecondsOfDay: number;
+}
+
+export interface ScreenPlacementRecord {
+  readonly id: string;
+  readonly cityId: string;
+  readonly kind: "screen" | "clock" | "sign" | "prop";
+  readonly at: Vec3;
+  readonly heading: number;
+  readonly widthMetres: number;
+  readonly heightMetres: number;
+  readonly textHeightMetres?: number | undefined;
+  readonly surface: "platform" | "portal" | "underground" | "tram-stop";
+  /** World-space [x, z] positions of poles or hangers checked against tracks. */
+  readonly postPoints: readonly (readonly [number, number])[];
+}
+
+/** Nearest horizontal distance in metres from a map [x, z] point to any rail segment. */
+export function nearestRailGapMetres(
+  map: CityMap,
+  pt: readonly [number, number],
+  includeTram = false,
+): number {
+  let best = Infinity;
+  for (const rail of map.rails) {
+    if (!includeTram && rail.kind === "tram") continue;
+    const pts = rail.points;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i]!, b = pts[i + 1]!;
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const lenSq = dx * dx + dz * dz;
+      const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dz) / lenSq)) : 0;
+      const d = Math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dz));
+      if (d < best) best = d;
+    }
+  }
+  return best * CITY_UNIT;
+}
+
+/** True when a map point falls inside any solid (non-shed) building footprint. */
+export function insideSolidBuilding(map: CityMap, pt: readonly [number, number]): boolean {
+  for (const b of map.buildings) {
+    if (b.hidden || b.shed) continue;
+    if (pt[0] < b.box[0] || pt[0] > b.box[1] || pt[1] < b.box[2] || pt[1] > b.box[3]) continue;
+    if (inFootprint([pt[0], pt[1]], b.rings)) return true;
+  }
+  return false;
+}
+
+/** Computes twin post points along a heading axis and checks ring membership + track clearance. */
+export function safePlatformSpot(
+  map: CityMap,
+  ring: readonly [number, number][],
+  center: readonly [number, number],
+  heading: number,
+  halfSpanM: number,
+  minTrackGapM = 2.2,
+): readonly (readonly [number, number])[] | undefined {
+  if (!pointInRing([center[0], center[1]], ring)) return undefined;
+  const off = halfSpanM / CITY_UNIT;
+  const ax = Math.cos(heading), az = Math.sin(heading);
+  const posts: readonly (readonly [number, number])[] = halfSpanM > 0
+    ? [[center[0] + ax * off, center[1] + az * off], [center[0] - ax * off, center[1] - az * off]]
+    : [center];
+  return posts.every((pt) => pointInRing([pt[0], pt[1]], ring) && nearestRailGapMetres(map, pt) >= minTrackGapM) ? posts : undefined;
+}
+
+/**
+ * Calibrates self-lit vertices so shaded screens stay bright and readable by day
+ * while light panels and clock dials never clip into glowing white blocks at night.
+ */
+export function calibrateBoardMesh(mesh: CityMesh, radius: number, darkBoost = 1.68, brightCap = 1.12): CityMesh {
+  finishTintedMesh(mesh, radius);
+  const v = mesh.vertices;
+  for (let i = 0; i < v.length; i += 6) {
+    const bEnc = v[i + 5]!;
+    if (bEnc >= -2.5) continue;
+    const r = v[i + 3]!, g = v[i + 4]!, b = -3 - bEnc;
+    const peak = Math.max(r, g, b);
+    const scale = peak > 0.72
+      ? Math.min(brightCap / Math.max(peak, 1e-4), 1.08)
+      : peak > 0.45
+        ? Math.min(1.28, brightCap / Math.max(peak, 1e-4))
+        : darkBoost;
+    v[i + 3] = r * scale;
+    v[i + 4] = g * scale;
+    v[i + 5] = -3 - b * scale;
+  }
+  return mesh;
+}
+
+/** Readout-keyed mesh cache: rebuilds a board only when its text or displayed clock time changes. */
+export function createScreenCache(maxEntries = 180) {
+  const map = new Map<string, CityMesh>();
+  let builds = 0;
+  return {
+    getOrBuild(key: string, build: () => CityMesh): CityMesh {
+      const hit = map.get(key);
+      if (hit) return hit;
+      const mesh = build();
+      if (map.size >= maxEntries) map.clear();
+      map.set(key, mesh);
+      builds++;
+      return mesh;
+    },
+    size: () => map.size,
+    builds: () => builds,
+    clear: () => { map.clear(); builds = 0; },
+  };
+}
+
+/** Wraps a local-metres CityMesh into a world-space TrafficInstance. */
+export function toBoardInstance(id: string, at: Vec3, heading: number, mesh: CityMesh): TrafficInstance {
+  return {
+    id, mode: "boat", model: "boat", at: [...at],
+    heading, turn: [Math.cos(heading), Math.sin(heading)],
+    scale: 1 / CITY_UNIT, step: 0, ink: BOARD_INK, mesh,
+  };
+}
+
+export { cityMesh, selfLit };
