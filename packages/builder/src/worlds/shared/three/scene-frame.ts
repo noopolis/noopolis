@@ -190,6 +190,7 @@ export interface StreetSurface {
   readonly waterLayer: number;
   readonly quayGreen: number;
   readonly dutchBrick: boolean;
+  readonly planarWater?: boolean;
 }
 
 /** Windows standing open (someone leaning out): a square grid of `size` cells `cell` wide from `origin` (x, z), each

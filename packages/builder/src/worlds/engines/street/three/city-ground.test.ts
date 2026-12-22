@@ -51,6 +51,7 @@ it.each(cityIds())("selects the local modern finish and waterline for %s", (city
   expect(surface).toEqual({
     waterY: waterLevel(city), waterLayer: Layer.water, quayGreen: palette.quayShadow.color[1],
     dutchBrick: city === "amsterdam" || city === "amsterdam-ndsm",
+    ...(city === "amsterdam" && { planarWater: true }),
   });
   expect(palette.quayShadow.color[1]).not.toBe(palette.water.color[1]);
 });
