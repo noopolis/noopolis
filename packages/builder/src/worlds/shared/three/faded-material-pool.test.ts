@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { SceneMaterials } from "./scene-material.ts";
+import { StoreySections } from "./storey-section.ts";
 
 test("SceneMaterials.faded() pools clones per frame and disposes idle transient sources", () => {
   const materials = new SceneMaterials();
@@ -30,5 +31,23 @@ test("SceneMaterials.faded() pools clones per frame and disposes idle transient 
   materials.begin({ gain: [1, 1, 1], glow: 0 });
   assert.equal(disposedClones, 15, "every transient faded clone must be disposed once idle");
   assert.equal(materials.materialCount(), baseCount, "material count returns cleanly to baseline after idle frames");
+  materials.dispose();
+});
+
+test("cutaways of a fading tile go when its pooled clone goes", () => {
+  const materials = new SceneMaterials(), sections = new StoreySections();
+  let live = 0;
+  for (let fade = 0; fade < 20; fade++) {
+    materials.begin({ gain: [1, 1, 1], glow: 0 });
+    sections.begin();
+    for (const cut of sections.materials(materials.faded(materials.facade(), .5), 3)) {
+      live++;
+      cut.addEventListener("dispose", () => { live--; });
+    }
+    materials.begin({ gain: [1, 1, 1], glow: 0 });
+    materials.begin({ gain: [1, 1, 1], glow: 0 });
+  }
+  assert.equal(live, 0, `${live} cutaway materials outlived their faded source`);
+  sections.dispose();
   materials.dispose();
 });

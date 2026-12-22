@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMesh } from "../../../shared/three/index.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { cityStationScreenInstances } from "./station-screens-cities.ts";
 import { clearStationScreenCaches, createScreenCache } from "./station-screens-kit.ts";
 
 test("createScreenCache bounds LRU entries across ticks and clears on city switch", () => {
@@ -22,4 +24,17 @@ test("createScreenCache bounds LRU entries across ticks and clears on city switc
   // City switch releases every cached station screen mesh.
   clearStationScreenCaches();
   assert.equal(cache.size(), 0, "clearStationScreenCaches must empty registered screen caches");
+});
+
+test("a second frame at the same second reuses every board of the city", () => {
+  for (const cityId of ["amsterdam", "paris", "tokyo", "new-york", "buenos-aires-almagro", "florence"]) {
+    const context = {
+      cityId, map: cityMap(cityId), services: undefined, vehicles: [], scenery: [],
+      renderTick: 100, tickSeconds: 15, simSecondsOfDay: 12 * 3600,
+    };
+    const first = cityStationScreenInstances(context), second = cityStationScreenInstances(context);
+    const rebuilt = second.filter((instance, i) => instance.mesh !== first[i]!.mesh);
+    assert.equal(rebuilt.length, 0, `${cityId} rebuilt ${rebuilt.length} of ${second.length} boards`);
+  }
+  clearStationScreenCaches();
 });
