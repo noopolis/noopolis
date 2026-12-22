@@ -194,7 +194,7 @@ test("a hall has one light: after dusk no window or door of it stays dark beside
 
 test("the staff of every place in Rome stands on open floor, clear of walls and furniture, and at full size in Part B", () => {
   const scene = cityMapScene(romeSociety(), false, false), stuck: string[] = [];
-  const partB = new Set(SITES.map(([, place]) => place));
+  const partB = new Set<string | null>(SITES.map(([, place]) => place));
   let staff = 0;
   for (const [place, any] of scene.buildings) {
     const building = any as Parameters<typeof footprintFloor>[0], { frame } = building;

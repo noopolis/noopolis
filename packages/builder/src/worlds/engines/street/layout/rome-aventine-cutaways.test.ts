@@ -58,6 +58,6 @@ test("Diana cutaway shows the cella floor people walk on, colonnade, cella and a
   const highest = Math.max(...faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
   assert.ok(highest * M > 5.5, `the cult statue stands on its base (${(highest * M).toFixed(1)} m)`);
   // Priests and visitors walk at the floor of the place: the 3.8 m podium belongs to the outside, or they stand in its stone.
-  const floors = faces.filter((f) => new Set(f.points.map((p) => p[1])).size === 1 && Math.max(...f.points.map((p) => p[0])) - Math.min(...f.points.map((p) => p[0])) > frame.layout.hallRun[1]);
+  const floors = faces.filter((f) => new Set(f.points.map((p) => p[1])).size === 1 && Math.max(...f.points.map((p) => p[0] ?? 0)) - Math.min(...f.points.map((p) => p[0] ?? 0)) > frame.layout.hallRun[1]);
   assert.ok(floors.length >= 2 && floors.every((f) => (f.points[0]![1] ?? 0) * M < 0.45), "the marble floors lie where people walk");
 });
