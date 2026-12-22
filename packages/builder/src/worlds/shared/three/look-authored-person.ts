@@ -129,6 +129,12 @@ function pointWeights(faces: CityMesh["faces"], buffer: Float32Array): Weights {
   return weights;
 }
 
+function hemOf(positions: ArrayLike<number>): number {
+  let low = Infinity;
+  for (let i = 1; i < positions.length; i += 3) low = Math.min(low, positions[i]!);
+  return low;
+}
+
 export interface AuthoredPerson {
   parts: CityMesh[];
   carry: Carry;
@@ -191,10 +197,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
       if (close && name === "head") coordinates = new WeakMap();
+      // On a seat the thighs would come through the cloth on the lap: they end just inside its hem.
+      const lap = sitting && skirt && name === "legs" ? hemOf(file.meshes.get(cut)!.positions) + .012 : Infinity;
       const points = Array.from(partOf, (_, index): Triple => {
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
-        const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        const raw: Triple = [positions[index * 3]!, Math.min(positions[index * 3 + 1]!, lap), positions[index * 3 + 2]!];
         const partName = source.parts[partOf[index]!]!;
         if (person.diner && name === "apron") {
           raw[1] = .47 + (raw[1] - .47) * .79;
@@ -247,32 +255,18 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
         }
         else if (sitting) {
-          let f1 = first, f2 = second, bl = blend;
-          const draped = (name === "coat" || name === "skirt" || name === "dress") && partName === name && raw[1] < .525;
-          if (draped) {
-            // Bend the skirt/coat smoothly from the waist down over the hips and thighs without a waist shelf or stiff
-            // lap flap, while side and back panels hug the hips and rest flat on the seat.
-            const { rest: r, measures: ms } = base, hip = r.joints[bone.pelvis]![1], seat = r.seat;
-            const u = Math.min(1, Math.max(0, (.519 - raw[1]) / .20));
-            const front = Math.min(1, Math.max(0, (raw[0] + .02) / .10));
-            const capZ = (.086 + .024 * u) * width;
-            const z = Math.abs(value[2]) > capZ ? Math.sign(value[2]) * (capZ + (Math.abs(value[2]) - capZ) * .12) : value[2];
-            const minBackX = -(.054 + .014 * u) * depth;
-            const backX = Math.max(minBackX, value[0] * (1 - .18 * (1 - u)));
-            const waistY = seated([backX, raw[1], z], bone.pelvis, base)[1];
-            const pelvY = Math.max(seat + .004, waistY);
-            const thighX = Math.max(backX, .052 * depth + .185 * u);
-            const thighY = Math.max(seat + .005, hip + (.038 * ms.legR / .049) * (1 - .18 * u) + (.48 - raw[1]) * .02);
-            const lapY = pelvY + (thighY - pelvY) * Math.min(1, u * 1.45);
-            value = [backX + (thighX - backX) * front * u, pelvY + (lapY - pelvY) * front * Math.min(1, u * 1.8), z];
-            f1 = bone.pelvis;
-            f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
-            bl = front * u * .85;
-          } else {
-            const primary = seated(value, f1, base), other = seated(value, f2, base);
-            value = primary.map((coord, axis) => coord + bl * (other[axis]! - coord)) as Triple;
+          let f2 = second, bl = blend;
+          // Smooth the coat's transition from pelvis to thighs when seated so the front hem drapes over the lap
+          // instead of dipping between the legs and jumping up into a floating arch.
+          if (name === "coat" && partName === "coat" && raw[1] < .42 && raw[0] > 0) {
+            const knee = Math.min(1, Math.max(0, (.42 - raw[1]) / .09));
+            if (first === bone.pelvis && (f2 === bone.pelvis || f2 === bone.thigh[0] || f2 === bone.thigh[1])) {
+              f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
+              bl = Math.max(bl, .25 + .75 * knee);
+            }
           }
-          weights.set(value, [f1, f2 + bl]);
+          const primary = seated(value, first, base), other = seated(value, f2, base);
+          value = primary.map((coord, axis) => coord + bl * (other[axis]! - coord)) as Triple;
         }
         else if (!lying) {
           const y = value[1];
@@ -292,13 +286,14 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         if (close && name === "head" && !lying && raw[1] < .874) {
           const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
           weights.set(value, [bone.head, bone.jaw + weight]);
-        } else if (!weights.has(value)) weights.set(value, [first, second + blend]);
+        } else weights.set(value, [first, second + blend]);
         coordinates?.set(value, raw);
         return value;
       });
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
         if (sitting && name === "coat" && own === "coat") continue;
+        if (own === "lower" && [0, 1, 2].every((k) => positions[indices[index + k]! * 3 + 1]! > lap)) continue;
         const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
         const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;
@@ -324,7 +319,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
   const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
-    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
