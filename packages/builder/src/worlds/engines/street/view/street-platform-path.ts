@@ -168,10 +168,11 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   const nearSeat = near * near * (3 - 2 * near);
   const turn = d.heading + ride.facing - heading;
   heading += nearSeat * Math.atan2(Math.sin(turn), Math.cos(turn));
-  const damp = 1 - Math.min(1, near * 2.2);
+  const damp = 1 - clamp((1.35 - remain) / .55);
   const amount = Math.hypot(stepped.step, stepped.passing) * damp;
   const distance = nominal * d.unit + (boarding ? access?.length ?? 0 : 0), phase = walkPhaseFromDistance(distance, scale);
-  return { ...base, heading, moving, ...(boarding && elapsed <= 0 && { stage: "waiting" }), ...(remain < .6 && { rest: { kind: "transit" } }),
+  return { ...base, heading, moving, ...(boarding && elapsed <= 0 && { stage: "waiting" }),
+    ...(remain < .6 && { rest: { kind: "transit", floor: Math.max(.35, ride.level - d.floor) * d.unit, armrest: (ride.cross < 0 ? -1 : 1) as -1 | 1 } }),
     stride: moving ? distance : 0, groundDistance: distance, step: moving ? Math.sin(phase) * amount : 0, passing: moving ? Math.cos(phase) * amount : 0 };
 }
 

@@ -2,13 +2,14 @@ import { CITY_UNIT } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
-import { riderSpan } from "./cabin-riders.ts";
+import { riderSpan, riderUnionBounds } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
 import type { FleetState, TrafficPose } from "./traffic-models.ts";
 import { seatedRobotMesh } from "./robot-stand-in.ts";
+import { detailedRobotParts } from "./robot-body.ts";
 import { personalSaddles } from "./personal-vehicle-models.ts";
 import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
 import { vehicleSeatWorld } from "./vehicle-interiors.ts";
@@ -162,9 +163,26 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
     const lookName = looks?.(id) ?? "person";
     const look = lookModel(lookName, id, "seated", false, surfaceTrain && lookName === "person" ? { settled: "hook" } : undefined, looks?.profile?.(id));
     const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
-    const size = fitRider(fallbackMesh, look ? restingSize(look, 1) : 1, ceiling - level - .02, level - floor);
+    const meshScale = look ? restingSize(look, 1) : 1;
+    let size = fitRider(fallbackMesh, meshScale, ceiling - level - .02, level - floor);
+    let seatAlong = along, seatLevel = level, seatCross = cross;
+    if (surfaceTrain && !looks?.character?.(id)) {
+      const boundMeshes = look ? [...look.close, ...look.near, fallbackMesh] : [fallbackMesh, ...detailedRobotParts(hardware, "seated")];
+      const [minX, maxX, minY, maxY, minZ, maxZ] = riderUnionBounds(boundMeshes);
+      if (!look) {
+        size = Math.min(1 / MODEL_PER_METRE, (ceiling - level - .02) / Math.max(.01, maxY - minY), .69 / Math.max(.01, maxX - minX));
+        seatLevel = level + (robotSeatHeight - minY) * size + .008;
+      } else {
+        seatLevel = level + .022;
+        size = Math.min(1 / MODEL_PER_METRE, (ceiling - seatLevel - .02) / Math.max(.01, maxY * meshScale - robotSeatHeight),
+          (seatLevel - floor - .004) / Math.max(.01, robotSeatHeight - minY * meshScale));
+      }
+      const bodyScale = size * meshScale, halfW = Math.max(-minZ, maxZ) * bodyScale, backDepth = -minX * bodyScale;
+      seatAlong = along + Math.max(0, backDepth - .12);
+      if (Math.abs(cross) + halfW > 1.476) seatCross = Math.sign(cross) * Math.max(0, 1.476 - halfW);
+    }
     const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
-      { x: along, y: level, z: cross, scale: size, posture: "seated" });
+      { x: seatAlong, y: seatLevel, z: seatCross, scale: size, posture: "seated" });
     const rest = surfaceTrain && look?.look === "person" && Number.isFinite(floor)
       ? { kind: "transit" as const, floor: Math.max(.35, level - floor) * scale, back: .15 * scale, front: .21 * scale, armrest: (cross < 0 ? -1 : 1) as -1 | 1 }
       : undefined;

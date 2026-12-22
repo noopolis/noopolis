@@ -23,15 +23,15 @@ export function robotSitting(sit: SitMotion, seat: Point3, seatHeading: number, 
   if (size < 1e-6) [wx, wz, size] = [-ax, -az, 1];
   wx /= size; wz /= size;
   const reach = Math.hypot(vx, vz), frontal = reach > 1e-6 ? smooth(.5, .9, along / reach) : 0;
-  const turn = smooth(0, .3, u), bend = smooth(.3, .6, u), swivel = smooth(.6 - .3 * frontal, .95, u), back = ROBOT_SEATED_FEET * scale * bend;
+  const turn = smooth(0, .3, u), bend = frontal > .5 ? smooth(.7, .98, u) : smooth(.3, .6, u);
+  const swivel = frontal > .5 ? smooth(.24, .7, u) : smooth(.6, .95, u), back = ROBOT_SEATED_FEET * scale * bend * (1 - frontal);
   const hx = sx - wx * back, hz = sz - wz * back;
-  // Swivelling in, it rides high on the seat, its feet off the floor, so its seated thighs (lower than a metre-true
-  // seat's top) pass over the cushion, and settles once they are where they rest.
-  // Backing straight onto a seat turned to face it, it slides back between the armrests, so it rides only clear of
-  // the cushion, below them.
+  // Swivelling in, it rides high on the seat, its feet off the floor, so its seated thighs pass over the cushion.
+  // Backing straight onto a train seat, lift clear of the cushion first before sliding back over it.
   const perch = ROBOT_PERCH * scale * (1 - .75 * frontal) * (smooth(.5, .62, u) - smooth(.93, 1, u));
-  return { at: [hx + (cx - hx) * swivel, sy + (cy - sy) * bend + perch, hz + (cz - hz) * swivel],
-    heading: toward(toward(sit.facing, Math.atan2(wz, wx), turn), seatHeading, swivel), bend };
+  const liftY = frontal > .5 ? smooth(.02, .26, u) : bend;
+  const heading = frontal > .5 ? toward(sit.facing, seatHeading, swivel) : toward(toward(sit.facing, Math.atan2(wz, wx), turn), seatHeading, swivel);
+  return { at: [hx + (cx - hx) * swivel, sy + (cy - sy) * liftY + perch, hz + (cz - hz) * swivel], heading, bend };
 }
 
 interface SittingPose {
@@ -45,5 +45,5 @@ export function robotSitPose<P extends SittingPose>(pose: P): P {
   const { sit, at } = pose;
   if (!sit || sit.settled >= 1 || at?.length !== 3) return pose;
   const robot = robotSitting(sit, [at[0]!, at[1]!, at[2]!], pose.heading ?? 0, pose.scale ?? 1);
-  return { ...pose, at: robot.at, heading: robot.heading, posture: robot.bend > 0 ? "seated" : "standing", moving: false, sit: { ...sit, bend: robot.bend } };
+  return { ...pose, at: robot.at, heading: robot.heading, posture: robot.bend > .01 ? "seated" : "standing", moving: false, sit: { ...sit, bend: robot.bend } };
 }
