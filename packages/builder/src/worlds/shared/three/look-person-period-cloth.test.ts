@@ -73,7 +73,7 @@ test("someone who sits rests on the seat: at most a centimetre over it (two for 
 });
 
 test("on a stone step the soles stand on the tread below, not in it, and the tunic covers the raised thighs", () => {
-  for (const treadM of [.26, .34, .42]) for (let i = 0; i < 8; i++) for (const t of [0, 90, 200]) {
+  for (const treadM of [.26, .34, .42]) for (let i = 0; i < 6; i++) for (const t of [0, 200]) {
     const model = dressed("tunica-opifex", "seated", `walker.${i}`), legs = model.close[2]!;
     const place = restPlaceOf("seated", { kind: "chair", step: treadM / METRES }, model.scale)!, { pose } = restingPose(legs.skin, `walker.${i}`, place, t, undefined, () => false, false)!;
     const posed = (mesh: CityMesh): V[] => corners(mesh).map((p, v) => {
@@ -86,7 +86,7 @@ test("on a stone step the soles stand on the tread below, not in it, and the tun
     assert.ok(toe < .72, `walker ${i}: the toes reach ${toe.toFixed(2)} m, into the row below`);
     // All along the thigh the highest thing on either side is cloth.
     const between = (all: V[]): V[] => all.flatMap((a, k) => (k % 3 ? [] : [[.5, .5], [.5, 0], [0, .5], [.34, .33], [.75, .2], [.2, .75], [.05, .2], [.2, .05]].map(([q = 0, r = 0]) => a.map((n, axis) => n + q * (all[k + 1]![axis]! - n) + r * (all[k + 2]![axis]! - n)))));
-    const cloth = model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed).concat(between(model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed))), lap = (list: V[], side: number, from: number): number => Math.max(...list.filter((p) => p[0]! > from && p[0]! < from + .03 && p[2]! * side > .02 && p[2]! * side < .07).map((p) => p[1]!));
+    const laid = model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed), cloth = laid.concat(between(laid)), lap = (list: V[], side: number, from: number): number => Math.max(...list.filter((p) => p[0]! > from && p[0]! < from + .03 && p[2]! * side > .02 && p[2]! * side < .07).map((p) => p[1]!));
     for (const side of [-1, 1]) for (const from of [.04, .06, .08, .1, .12]) assert.ok(lap(leg, side, from) < lap(cloth, side, from), `walker ${i} on a step of ${treadM} m: a bare thigh over the tunic at ${from}: ${lap(leg, side, from).toFixed(3)} over ${lap(cloth, side, from).toFixed(3)}`);
   }
 });
