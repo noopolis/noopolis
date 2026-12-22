@@ -1,11 +1,29 @@
-// Resolves lazily loaded Cycles-baked PBR station place GLBs when the camera approaches a Part 4 station.
+// Resolves lazily loaded Cycles-baked PBR station place GLBs and platform dispatch for Part 4 stations.
 import type { LandmarkGlbDraw } from "../../../shared/three/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
-import type { CityMap } from "../layout/city-map-data.ts";
+import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { parisBirHakeimFrameForTest } from "./station-place-paris.ts";
+import type { BackdropSink } from "./city-backdrop-sink.ts";
+import { drawAmsterdamCentraalPlatform, isAmsterdamCentraalPlatform } from "./station-place-amsterdam.ts";
+import {
+  drawParisBirHakeimStation, insideParisBirHakeimCanopy, isParisBirHakeimPlatform, parisBirHakeimFrameForTest,
+} from "./station-place-paris.ts";
 
 const MAX_LOAD_UNITS = 260;
+
+/** True when a map point falls inside any Part 4 Cycles-baked station hall (suppresses flat rail geometry). */
+export function insideStationPlaceCanopy(map: CityMap, x: number, z: number): boolean {
+  return insideParisBirHakeimCanopy(map, x, z);
+}
+
+/** Draws a Part 4 custom station platform when matched; returns true if handled. */
+export function drawStationPlacePlatform(
+  sink: BackdropSink, map: CityMap, cover: MapCover, elevPlatY: number | undefined, y: number,
+): boolean {
+  if (elevPlatY !== undefined && isParisBirHakeimPlatform(map, cover)) { drawParisBirHakeimStation(sink, map, cover); return true; }
+  if (elevPlatY === undefined && isAmsterdamCentraalPlatform(map, cover)) { drawAmsterdamCentraalPlatform(sink, map, cover, y); return true; }
+  return false;
+}
 
 /** Returns active station place GLB draws for the current city when the camera is within load range. */
 export function stationPlaceGlbDraws(

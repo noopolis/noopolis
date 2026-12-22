@@ -15,6 +15,7 @@ import {
 import { isFriedrichstrasse, stationPoint, stationYaw } from "../three/berlin-friedrichstrasse.ts";
 import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS, type PlatformObstacle } from "../three/berlin-platform-furniture.ts";
 import type { StreetPose } from "../three/street-movement.ts";
+import { stationPlaceCrowdPoses } from "./station-place-crowd.ts";
 
 const SBAHN_SERVICES = ["line-s3", "line-s5", "line-s7", "line-s9"] as const;
 const TRACK6_SPEC: PlatformDepartureSpec = {
@@ -160,7 +161,9 @@ export function stationPlatformWaiters(
   tickSeconds: number,
   scale: number,
 ): StreetPose[] {
-  if (cityId !== "berlin" || !map || !crowdAt) return [];
+  if (!map) return [];
+  if (cityId !== "berlin") return stationPlaceCrowdPoses(cityId, map, renderTick, tickSeconds, scale);
+  if (!crowdAt) return [];
   const hubCount = crowdAt["hub-friedrichstrasse"] ?? 0;
   if (hubCount <= 0) return [];
   const cover = map.cover.find((c) => isFriedrichstrasse(map.city, c));

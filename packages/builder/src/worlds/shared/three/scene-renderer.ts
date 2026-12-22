@@ -76,12 +76,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
-  const landmarks = new LandmarkGlbLayer({
-    load: loadLandmarkFile,
-    prepare: (object, lights) => renderer.compileAsync(object, camera, lights),
-    renderer,
-    sunUniforms: sun.uniforms,
-  });
+  const landmarks = new LandmarkGlbLayer({ load: loadLandmarkFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -264,13 +259,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
       light.apply(materials, frame.backdrop?.light);
-      if (frame.groundCut?.cavity.length) {
-        emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
-        if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
-      }
-      for (const lm of frame.landmarkModels ?? []) {
-        if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
-      }
+      if (frame.groundCut?.cavity.length) { emit(whole(frame.groundCut.cavity), materials.stencilMask(1)); if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0)); }
+      for (const lm of frame.landmarkModels ?? []) if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);
@@ -305,10 +295,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
-      if (frame.dots && frame.dots.count > 0) {
-        const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active);
-        if (dotMesh) overlay.push(dotMesh);
-      }
+      const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
+      if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
@@ -318,9 +306,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
         backdropTiles(ghosts.tiles, true);
-        // Drop occluder outline contours near the camera so close-follow streets stay clear.
-        const closeFade = Math.max(0, Math.min(1, (26 - frame.view.scale) / 16));
-        const lineAlpha = 0.22 * closeFade;
+        const lineAlpha = 0.22 * Math.max(0, Math.min(1, (26 - frame.view.scale) / 16));
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.

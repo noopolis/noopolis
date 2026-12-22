@@ -15,6 +15,7 @@ import {
 } from "../layout/tokyo-landmark-station-frame.ts";
 import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
+import { insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
 export {
   addBirdSpikes, addGlassReflection, addPlatformPosts, addPowerCable, addRecessedBezel, addTwinHangers,
@@ -142,6 +143,9 @@ export function liveRoofHeightAbove(
         if (hM >= 4.0) bestH = hM;
       }
     }
+  }
+  if (bestH === undefined && map.city === "paris" && insideParisBirHakeimCanopy(map, pt[0], pt[1])) {
+    bestH = 4.65;
   }
   return bestH;
 }

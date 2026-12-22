@@ -19,8 +19,7 @@ import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
-import { drawParisBirHakeimStation, insideParisBirHakeimCanopy, isParisBirHakeimPlatform } from "./station-place-paris.ts";
-import { drawAmsterdamCentraalPlatform, isAmsterdamCentraalPlatform } from "./station-place-amsterdam.ts";
+import { drawStationPlacePlatform, insideStationPlaceCanopy } from "./station-place-glb.ts";
 
 // Half the standard gauge (1.435 m) between rail centres, in units.
 export const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
@@ -151,9 +150,8 @@ function elevatedRailway(sink: BackdropSink, index: DetailIndex, n: number, segm
     : { line: rawLine, segments, ys: rawLine.points.map((p, i) => yAt(rawLine.at[i]!, p)) };
   const { line, ys } = sub;
   const kept = sub.segments.filter((i) => {
-    const a = line.points[i]!, b = line.points[i + 1]!;
-    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    return !elev.inLandmarkDeck(mx, mz) && !insideParisBirHakeimCanopy(index.map, mx, mz);
+    const a = line.points[i]!, b = line.points[i + 1]!, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    return !elev.inLandmarkDeck(mx, mz) && !insideStationPlaceCanopy(index.map, mx, mz);
   });
   if (!kept.length) return;
   const top = ribbonEdges(line.points, metres(1.7)), foot = isRamp ? ribbonEdges(line.points, metres(2.8)) : undefined;
@@ -322,8 +320,7 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   const railway = elevPlatY !== undefined || railwayPlatform(index, cover);
   const y = elevPlatY !== undefined ? elevPlatY + 0.001 : railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
   if (elevPlatY !== undefined && isFriedrichstrasse(index.map.city, cover)) return drawBerlinPlatformDetail(sink, index.map, cover, y);
-  if (elevPlatY !== undefined && isParisBirHakeimPlatform(index.map, cover)) return drawParisBirHakeimStation(sink, index.map, cover);
-  if (elevPlatY === undefined && isAmsterdamCentraalPlatform(index.map, cover)) return drawAmsterdamCentraalPlatform(sink, index.map, cover, y);
+  if (drawStationPlacePlatform(sink, index.map, cover, elevPlatY, y)) return;
   if (elevPlatY === undefined) {
     for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
     const closed = [...ring, ring[0]!];

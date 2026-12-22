@@ -6,9 +6,10 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { parisBirHakeimFrameForTest } from "../three/station-place-paris.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
-// Verified deterministic commuter IDs with realistic everyday Paris clothing.
+// Verified deterministic adult commuter IDs (via personOf) wearing dark/muted everyday Parisian clothes
+// (charcoal, navy, black, grey, denim, muted beige/off-white; zero bright orange, purple, caps or dresses).
 const COMMUTER_SEEDS = [
-  22, 24, 58, 59, 61, 69, 96, 103, 127, 146, 155, 158, 173, 175, 189, 202,
+  172, 18, 40, 144, 199, 353, 387, 404, 408, 492, 507, 522, 574, 586,
 ] as const;
 
 interface PlatformSpot {
