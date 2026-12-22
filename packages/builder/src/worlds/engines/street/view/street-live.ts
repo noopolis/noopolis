@@ -11,7 +11,7 @@ import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, t
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { lightHall } from "./station-hall-light.ts";
+import { hallBoards, hallOpen, lightHall } from "./station-hall-light.ts";
 import { prepareTransitCars, stationHallTrains, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
@@ -361,9 +361,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const tickSec = layer.frame?.tickSeconds ?? 5;
       const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, tickSec));
       drawnVehicles = exchange.vehicles;
-      const mergedWalkers = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale);
       const prepared = walkers.prepare({
-        camera, walkers: mergedWalkers,
+        camera, walkers: mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera)),
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
@@ -375,7 +374,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
       return {
         items: lightHall(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars), map, layer.lighting.glow).concat(trains,
-          departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+          departureBoards.instances(map, renderTick, tickSec), hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), map, camera), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,

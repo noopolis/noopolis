@@ -13,7 +13,8 @@ import type { DistrictUi } from "./street-district-controls.ts";
 import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
-import { stationPlaceGlbDraws } from "../three/station-place-glb.ts";
+import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
+import { hallFarBody } from "../three/station-hall-far.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
@@ -243,7 +244,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.consist?.id ?? item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-    const landmarkModels = stationPlaceGlbDraws(cityMap, camera);
+    const landmarkModels = stationPlaceGlbDraws(cityMap, camera), farHall = hallOpen(cityMap, camera) ? [] : hallFarBody(cityMap);
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
@@ -251,7 +252,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.motion?.minute ?? 0, live.motion?.tick ?? 0)
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
-    const extras = sheds || nightFx.length || venueFx.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx] : figures;
+    const extras = sheds || nightFx.length || venueFx.length || farHall.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx] : figures;
     const ratio = pixelRatio();
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),

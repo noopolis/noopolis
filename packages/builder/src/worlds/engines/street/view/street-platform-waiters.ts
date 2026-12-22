@@ -173,10 +173,11 @@ export function mergeStationPlatformWalkers(
   renderTick: number,
   tickSeconds: number,
   scale: number,
+  hallOpen = true,
 ): StreetPose[] {
   const hall = birHakeimHall(map);
   const clean = hall ? existingWalkers.filter((w) => !standsInHall(hall, w)) : existingWalkers;
-  const waiters = stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale);
+  const waiters = hall && !hallOpen ? [] : stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale);
   return waiters.length ? [...clean, ...waiters] : [...clean];
 }
 
