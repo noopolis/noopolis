@@ -10,7 +10,7 @@ const vitestSoftwareGl = path.join(repo, "scripts/vitest-software-gl.ts");
 
 // Software WebGL (headless SwiftShader without a GPU) renders slower than hardware GPUs.
 // One factor scales both Vitest and Playwright timeouts on software-GL runs only.
-export const SOFTWARE_GL_TIMEOUT_FACTOR = 4;
+export const SOFTWARE_GL_TIMEOUT_FACTOR = 3;
 export const softwareGlTimeoutFactor = process.env.NOOPOLIS_SWIFTSHADER && !process.env.NOOPOLIS_GPU
   ? SOFTWARE_GL_TIMEOUT_FACTOR
   : 1;
