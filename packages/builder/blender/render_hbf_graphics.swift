@@ -271,6 +271,78 @@ func renderInfoPillar(_ name: String, _ tracks: String) {
   savePNG(rep, name)
 }
 
+// 10. One atlas for the north hall: wide banner on top, eight letter signs below (invented names, clear background)
+func renderHallSigns() {
+  let sc: CGFloat = hiRes ? 1.0 : 0.5
+  let (cg, rep) = makeCtx(hiRes ? 1024 : 512, hiRes ? 1024 : 512)
+  cg.scaleBy(x: sc, y: sc)
+  for k in 0..<16 { fill(cg, 0, 640 + CGFloat(k) * 24, 1024, 25, color(0.24 + CGFloat(k) * 0.012, 0.12 + CGFloat(k) * 0.004, 0.26 + CGFloat(k) * 0.010)) }
+  fill(cg, 0, 512, 1024, 128, color(0.10, 0.12, 0.17))
+  for (sx, sw, c) in [(60, 120, color(0.46, 0.10, 0.12)), (180, 60, color(0.72, 0.34, 0.10))] as [(CGFloat, CGFloat, NSColor)] { fill(cg, sx, 640, sw, 384, c) }
+  cg.setFillColor(color(0.10, 0.12, 0.17).cgColor)
+  cg.fillEllipse(in: CGRect(x: 330, y: 690, width: 290, height: 290))
+  drawStr("SPREE", x: 330, y: 800, size: 78, col: color(0.92, 0.92, 0.90), align: .center, width: 290)
+  drawStr("Stadt am Wasser", x: 660, y: 760, size: 42, col: color(0.94, 0.94, 0.92), bold: false)
+  drawStr("Ausstellung, 2 km", x: 40, y: 556, size: 42, col: color(0.90, 0.90, 0.92), bold: false)
+  drawStr("Haltestelle Spreeufer", x: 560, y: 556, size: 42, col: color(0.90, 0.90, 0.92), bold: false)
+  func cell(_ i: Int) -> (CGFloat, CGFloat) { (CGFloat(i % 2) * 512, 384 - CGFloat(i / 2) * 128) }
+  let red = color(0.84, 0.07, 0.12), white = color(0.96, 0.97, 0.98)
+  var (x, y) = cell(0)
+  drawStr("A", x: x + 14, y: y + 4, size: 104, col: red)
+  drawStr("APOTHEKE", x: x + 96, y: y + 24, size: 66, col: red)
+  for box in [CGRect(x: x + 418, y: y + 46, width: 84, height: 30), CGRect(x: x + 445, y: y + 19, width: 30, height: 84)] { fill(cg, box.minX, box.minY, box.width, box.height, color(0.08, 0.74, 0.26)) }
+  (x, y) = cell(1); fill(cg, x + 4, y + 20, 504, 88, white)
+  drawStr("Gesundheit an der Spree", x: x + 4, y: y + 40, size: 40, col: color(0.16, 0.44, 0.62), bold: false, align: .center, width: 504)
+  (x, y) = cell(2); drawStr("MARKTHALLE", x: x + 6, y: y + 26, size: 74, col: red, align: .center, width: 500)
+  (x, y) = cell(3); drawStr("Hanna & Fritz", x: x + 6, y: y + 38, size: 74, col: white, align: .center, width: 500)
+  drawStr("SUPPEN  SALATE  LIMONADE", x: x + 6, y: y + 4, size: 28, col: color(0.93, 0.86, 0.16), align: .center, width: 500)
+  (x, y) = cell(4); drawStr("KIEZLADEN", x: x + 6, y: y + 16, size: 94, col: color(0.12, 0.26, 0.78), align: .center, width: 500)
+  (x, y) = cell(5); fill(cg, x + 4, y + 4, 504, 120, color(0.03, 0.03, 0.035))
+  drawStr("LINDENHOF", x: x + 4, y: y + 30, size: 62, col: white, align: .center, width: 504, kern: 9)
+  (x, y) = cell(6); fill(cg, x + 4, y + 4, 504, 120, color(0.03, 0.03, 0.035))
+  for k in 0..<6 {
+    let cx = x + 48 + CGFloat(k) * 84
+    cg.setFillColor((k % 2 == 0 ? red : color(0.45, 0.90, 0.14)).cgColor)
+    cg.fillEllipse(in: CGRect(x: cx - 15, y: y + 78, width: 30, height: 30))
+    cg.move(to: CGPoint(x: cx, y: y + 80)); cg.addLine(to: CGPoint(x: cx - 32, y: y + 18)); cg.addLine(to: CGPoint(x: cx + 32, y: y + 18)); cg.fillPath()
+  }
+  (x, y) = cell(7); drawStr("Information", x: x + 6, y: y + 24, size: 80, col: color(0.22, 0.24, 0.27), align: .center, width: 500)
+  savePNG(rep, "HbfHallSigns")
+}
+
+// 11. Four shop interiors seen through the glass: homeware, clothes, pharmacy, bakery
+func renderShopInteriors() {
+  let sc: CGFloat = hiRes ? 1.0 : 0.5
+  let (cg, rep) = makeCtx(hiRes ? 1024 : 512, hiRes ? 512 : 256)
+  cg.scaleBy(x: sc, y: sc)
+  var seed: UInt64 = 20261
+  func rnd() -> CGFloat { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return CGFloat((seed >> 33) % 1000) / 1000 }
+  let walls = [color(0.52, 0.33, 0.17), color(0.34, 0.29, 0.25), color(0.70, 0.72, 0.72), color(0.46, 0.29, 0.15)]
+  let goods: [[NSColor]] = [
+    [color(0.80, 0.14, 0.12), color(0.90, 0.66, 0.16), color(0.32, 0.62, 0.20), color(0.90, 0.86, 0.76), color(0.20, 0.36, 0.60)],
+    [color(0.88, 0.86, 0.82), color(0.20, 0.22, 0.28), color(0.56, 0.18, 0.24), color(0.62, 0.56, 0.46), color(0.26, 0.38, 0.52)],
+    [color(0.94, 0.95, 0.95), color(0.76, 0.12, 0.16), color(0.28, 0.60, 0.46), color(0.62, 0.78, 0.88), color(0.90, 0.80, 0.52)],
+    [color(0.80, 0.54, 0.24), color(0.66, 0.38, 0.16), color(0.90, 0.74, 0.46), color(0.94, 0.90, 0.80), color(0.36, 0.22, 0.14)]]
+  for i in 0..<4 {
+    let x0 = CGFloat(i % 2) * 512, y0 = CGFloat(1 - i / 2) * 256
+    fill(cg, x0, y0, 512, 256, walls[i])
+    fill(cg, x0, y0 + 226, 512, 30, color(0.95, 0.86, 0.70))
+    let rails = i == 1  // Clothes hang from two rails, other goods stand on five shelves
+    for row in 0..<(rails ? 2 : 5) {
+      let y = y0 + (rails ? 104 + CGFloat(row) * 112 : 8 + CGFloat(row) * 43)
+      fill(cg, x0, y, 512, 4, rails ? color(0.70, 0.70, 0.70) : color(0.92, 0.82, 0.64))
+      var x = x0 + 4
+      while x < x0 + 496 {
+        let w = 8 + rnd() * (i == 3 ? 18 : 12), h = rails ? 62 + rnd() * 24 : 12 + rnd() * 22
+        if rnd() > 0.10 { fill(cg, x, rails ? y - h : y + 4, min(w, x0 + 510 - x), h, goods[i][Int(rnd() * 4.99)]) }
+        x += w + 2
+      }
+    }
+    for k in 0..<(rails ? 0 : 5) { fill(cg, x0 + CGFloat(k) * 127, y0, 4, 226, color(0.30, 0.24, 0.18)) }
+  }
+  savePNG(rep, "HbfShopInteriors")
+}
+
 // 9. Citylight posters (crisp vector posters, zero brands)
 func renderPoster(_ name: String, _ bg: NSColor, _ accent: NSColor, _ title: String, _ sub: String) {
   let w = 256, h = 384
@@ -308,10 +380,12 @@ renderBanner("ImgBanner1", color(0.22, 0.56, 0.88), color(0.68, 0.86, 0.98), col
 renderBanner("ImgBanner2", color(0.26, 0.48, 0.76), color(0.56, 0.74, 0.90), color(0.94, 0.58, 0.18), color(0.96, 0.64, 0.20), color(0.98, 0.84, 0.44), "MUSEUM", "INSEL", "TÄGLICH  10-18")
 renderBanner("ImgBanner3", color(0.86, 0.82, 0.84), color(0.92, 0.86, 0.82), color(0.90, 0.46, 0.22), color(0.82, 0.34, 0.18), color(0.96, 0.76, 0.42), "SPREE", "KULTUR", "STADTRUNDFAHRT")
 
+renderHallSigns()
+renderShopInteriors()
 renderInfoPillar("ImgInfo14", "1-4")
 renderInfoPillar("ImgInfo78", "7-8")
 
 renderPoster("ImgPoster1", color(0.09, 0.22, 0.42), color(0.88, 0.50, 0.14), "BERLIN", "KONZERT")
 renderPoster("ImgPoster2", color(0.12, 0.34, 0.24), color(0.90, 0.74, 0.20), "MUSEUM", "MITTE")
 renderPoster("ImgPoster3", color(0.48, 0.12, 0.18), color(0.16, 0.44, 0.68), "SPREE", "KULTUR")
-print("Rendered 25 crisp DIN graphics into \(outDir)")
+print("Rendered 27 crisp DIN graphics into \(outDir)")

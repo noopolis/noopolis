@@ -266,7 +266,7 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m: dict[str, bpy.types.Material] = {}
 
     # 1. Neutral dark-grey polished granite in main hall (roughness=0.22) + plain light concrete platform stone
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.28, 0.29, 0.31), sz, 2, 0.22, 7, soft_joint=True), 0.0, 0.22, 0.02)
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.21, 0.22, 0.24), sz, 2, 0.22, 7, soft_joint=True), 0.0, 0.22, 0.02)
     m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.58, 0.57, 0.55), sz, 4, 0.36, 11, soft_joint=True), 0.0, 0.36, 0.10)
     m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.50, 0.49, 0.47), sz, 4, 0.34, 17, soft_joint=True), 0.02, 0.34, 0.10)
     m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.74, 0.72, 0.66), sz, 2, 0.28, 23, soft_joint=True), 0.0, 0.28, 0.14)
@@ -305,6 +305,11 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["taxi_ivory"] = make_flat_material("HbfTaxiIvory", (0.84, 0.77, 0.58), 0.22, 0.12)
     m["taxi_sign"] = make_flat_material("HbfTaxiSign", (0.96, 0.80, 0.14), 0.24, 0.0, emission=0.65)
     m["car_dark"] = make_flat_material("HbfCarDark", (0.14, 0.16, 0.19), 0.20, 0.35)
+
+    # North hall: dark slate steel of columns, frames and net, teal panels between the shop floors, pale office walls
+    m["hall_steel"] = make_flat_material("HbfHallSteel", (0.135, 0.150, 0.162), 0.40, 0.30)
+    m["spandrel_teal"] = make_flat_material("HbfSpandrelTeal", (0.018, 0.060, 0.066), 0.10, 0.10)
+    m["office_wall"] = make_flat_material("HbfOfficeWall", (0.46, 0.54, 0.50), 0.60, 0.0, emission=0.10)
 
     # 5. Dark teal architectural mirror glass (sky & opposite houses reflection) + bright cyan interior portal glass + neutral vault glass
     m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.03, 0.13, 0.16), 0.025, 0.0, alpha=0.46)
@@ -348,6 +353,8 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
         m[f"banner_{k}"] = load_graphic_material(f"HbfBanner{k}", gen_dir, f"ImgBanner{k}", bw, bh, 0.32, 0.24)
         m[f"poster_{k}"] = load_graphic_material(f"HbfPoster{k}", gen_dir, f"ImgPoster{k}", 256, 384, 0.22, 0.55)
 
+    m["hall_signs"] = load_graphic_material("HbfHallSign", gen_dir, "HbfHallSigns", 1024 if hi else 512, 1024 if hi else 512, 0.40, 0.45, alpha=True)
+    m["shop_interior"] = load_graphic_material("Hbfshop_interior", gen_dir, "HbfShopInteriors", 1024 if hi else 512, 512 if hi else 256, 0.50, 0.95)
     m["info_14"] = load_graphic_material("HbfInfo14", gen_dir, "ImgInfo14", 256, 512, 0.22, 0.72)
     m["info_78"] = load_graphic_material("HbfInfo78", gen_dir, "ImgInfo78", 256, 512, 0.22, 0.72)
 

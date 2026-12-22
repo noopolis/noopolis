@@ -179,7 +179,7 @@ def shopfront_bay(b: MeshBucket, s: float, t: float, z0: float, face_sign: float
     b.quad(fascia_mat, q, (0.0, 0.0, 1.0, 1.0))
 
 
-def hanging_banner(b: MeshBucket, s: float, t: float, z_bot: float, z_top: float, width: float, mat_key: str, yaw: float = 0.0) -> None:
+def hanging_banner(b: MeshBucket, s: float, t: float, z_bot: float, z_top: float, width: float, mat_key: str, yaw: float = 0.0, rod_top: float = 8.95) -> None:
     """Tall vertical double-sided hanging atrium banner suspended from ceiling."""
     hw = width * 0.5
     c_y, s_y = math.cos(yaw), math.sin(yaw)
@@ -189,7 +189,7 @@ def hanging_banner(b: MeshBucket, s: float, t: float, z_bot: float, z_top: float
     b.box("steel_structural", ctr + Vector((0, 0, z_bot - 0.05)), (width + 0.12, 0.10, 0.08), yaw=yaw)
     for ds in (-hw + 0.15, hw - 0.15):
         p = ctr + t_dir * ds
-        b.tube("steel_dark", p + Vector((0, 0, z_top + 0.10)), p + Vector((0, 0, 8.95)), 0.025, 4)
+        b.tube("steel_dark", p + Vector((0, 0, z_top + 0.10)), p + Vector((0, 0, rod_top)), 0.025, 4)
     for sgn in (1.0, -1.0):
         fc = ctr + n_dir * (sgn * 0.03)
         q = ([fc + t_dir * hw + Vector((0, 0, z_bot)), fc - t_dir * hw + Vector((0, 0, z_bot)),

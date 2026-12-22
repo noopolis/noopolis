@@ -17,6 +17,8 @@ PORTAL_SLOPE = 0.42
 PORTAL_BASE = {-1.0: -85.1, 1.0: 71.1}
 # Inner column rows of the two office bridges beside the hall.
 HALL_WEST, HALL_EAST = -17.4, 21.1
+# Glass of the two office towers towards the hall, behind those columns.
+TOWER_FACE = {-1.0: -19.6, 1.0: 22.7}
 
 
 def portal_t(end: float, s: float) -> float: return PORTAL_BASE[end] + PORTAL_SLOPE * s

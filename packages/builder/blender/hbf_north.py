@@ -3,7 +3,9 @@ import math
 from hbf_hall_fixtures import (
     escalator_run, gallery_balustrade, hanging_dir_sign, info_pillar, panoramic_lift, shopfront_bay,
 )
-from hbf_mesh import HALL_EAST, HALL_WEST, MeshBucket, curve_dt, curve_t, portal_t, to_blender
+from hbf_mesh import HALL_EAST, TOWER_FACE, MeshBucket, curve_dt, curve_t, portal_t, to_blender
+from hbf_north_props import build_north_props, gallery_underside
+from hbf_shops import build_tower_shops
 
 EG_Z, OG_Z, UG_Z, PLAT_LOW_Z, TRACK_LOW_Z = 0.28, 4.65, -7.45, -13.9, -14.7
 WELL_W, WELL_E, WELL_N, WELL_S = -15.8, 16.4, -67.4, -14.0
@@ -12,8 +14,8 @@ STAIR_FOOT_T = -51.3
 UG_NORTH, UG_SOUTH, UG_WALK = -47.2, -37.0, (-9.0, -0.7)
 UG_COLUMNS = ((-0.45, -41.5), (10.2, -38.4), (-11.4, -40.0))
 GALLERY_OFF, GALLERY_S = -38.3, -22.0
-SHOP_S = 22.85
-EAST_DECK_N = -56.8
+SHOP_S = TOWER_FACE[1.0]
+PLAT_STAIR_T = -50.5  # Head of the moving stairs down to the platforms
 # Stair flight and the four moving stairs, as (s centre, width).
 STAIR = (3.8, 2.7)
 DOWN_ESCALATORS = (1.35, 6.25)
@@ -35,7 +37,7 @@ def _floor(b: MeshBucket, ring: list[tuple[float, float]], z: float, mat: str = 
 
 
 def _ground_floor(b: MeshBucket) -> None:
-    west, east = -20.0, SHOP_S
+    west, east = TOWER_FACE[-1.0], SHOP_S
     _floor(b, [(west, portal_t(-1.0, west)), (east, portal_t(-1.0, east)), (east, WELL_N), (west, WELL_N)], EG_Z)
     _floor(b, [(west, WELL_N), (WELL_W, WELL_N), (WELL_W, WELL_S), (west, WELL_S)], EG_Z)
     _floor(b, [(WELL_E, WELL_N), (east, WELL_N), (east, WELL_S), (WELL_E, WELL_S)], EG_Z)
@@ -53,8 +55,6 @@ def _ground_floor(b: MeshBucket) -> None:
             ((WELL_W, WELL_N), (WELL_W, WELL_S)), ((-3.4, WELL_S), (3.4, WELL_S)), ((-0.05, WELL_N), (0.45, WELL_N))]
     for (s0, t0), (s1, t1) in rail:
         gallery_balustrade(b, to_blender(s0, t0, EG_Z), to_blender(s1, t1, EG_Z), wood_rail=True)
-    b.quad("shop_apotheke", [to_blender(8.9, WELL_N + 0.03, -2.6), to_blender(15.2, WELL_N + 0.03, -2.6),
-                             to_blender(15.2, WELL_N + 0.03, -0.45), to_blender(8.9, WELL_N + 0.03, -0.45)], (0.0, 0.0, 1.0, 1.0))
 
 
 def _well_stairs(b: MeshBucket, phone: bool) -> None:
@@ -86,15 +86,18 @@ def _basement(b: MeshBucket, phone: bool) -> None:
     """Shopping level in the open well: the cross hall at the foot of the stairs, a walkway south and both side aisles."""
     west, east, foot = -27.0, 29.5, (0.2, 7.4)
     floors = [(west, WELL_W, WELL_N, WELL_S), (WELL_E, east, WELL_N, WELL_S), (WELL_W, WELL_E, UG_NORTH, UG_SOUTH),
-              (foot[0], foot[1], STAIR_FOOT_T, UG_NORTH), (UG_WALK[0], UG_WALK[1], UG_SOUTH, WELL_S)]
+              (foot[0], foot[1], STAIR_FOOT_T, UG_NORTH), (-13.0, foot[0], PLAT_STAIR_T, UG_NORTH), (foot[1], 13.0, PLAT_STAIR_T, UG_NORTH),
+              (UG_WALK[0], UG_WALK[1], UG_SOUTH, WELL_S)]
     for s0, s1, t0, t1 in floors:
         b.prism("granite_hall", [(s0, t0), (s1, t0), (s1, t1), (s0, t1)], UG_Z - 0.4, UG_Z)
         b.prism("aluminum_fascia", [(s0 + 0.02, t0 + 0.02), (s1 - 0.02, t0 + 0.02), (s1 - 0.02, t1 - 0.02), (s0 + 0.02, t1 - 0.02)], UG_Z - 1.15, UG_Z - 0.41)
     rails = [((WELL_W, WELL_N), (WELL_W, UG_NORTH)), ((WELL_E, WELL_N), (WELL_E, UG_NORTH)), ((WELL_W, UG_SOUTH), (WELL_W, WELL_S)),
              ((WELL_E, UG_SOUTH), (WELL_E, WELL_S)), ((WELL_W, UG_SOUTH), (UG_WALK[0], UG_SOUTH)), ((UG_WALK[1], UG_SOUTH), (WELL_E, UG_SOUTH)),
              ((UG_WALK[0], UG_SOUTH), (UG_WALK[0], WELL_S)), ((UG_WALK[1], UG_SOUTH), (UG_WALK[1], WELL_S)),
-             ((WELL_W, UG_NORTH), (-12.0, UG_NORTH)), ((-8.4, UG_NORTH), (foot[0], UG_NORTH)), ((foot[1], UG_NORTH), (8.4, UG_NORTH)),
-             ((12.0, UG_NORTH), (WELL_E, UG_NORTH)), ((foot[0], STAIR_FOOT_T), (foot[0], UG_NORTH)), ((foot[1], STAIR_FOOT_T), (foot[1], UG_NORTH))]
+             ((WELL_W, UG_NORTH), (-13.0, UG_NORTH)), ((13.0, UG_NORTH), (WELL_E, UG_NORTH)), ((-13.0, PLAT_STAIR_T), (-13.0, UG_NORTH)),
+             ((13.0, PLAT_STAIR_T), (13.0, UG_NORTH)), ((-13.0, PLAT_STAIR_T), (-12.0, PLAT_STAIR_T)), ((-8.4, PLAT_STAIR_T), (foot[0], PLAT_STAIR_T)),
+             ((foot[1], PLAT_STAIR_T), (8.4, PLAT_STAIR_T)), ((12.0, PLAT_STAIR_T), (13.0, PLAT_STAIR_T)),
+             ((foot[0], STAIR_FOOT_T), (foot[0], PLAT_STAIR_T)), ((foot[1], STAIR_FOOT_T), (foot[1], PLAT_STAIR_T))]
     for (s0, t0), (s1, t1) in rails:
         gallery_balustrade(b, to_blender(s0, t0, UG_Z), to_blender(s1, t1, UG_Z))
     for s0, s1 in ((west, WELL_W - 0.7), (WELL_E + 0.7, east)):
@@ -105,7 +108,7 @@ def _basement(b: MeshBucket, phone: bool) -> None:
         b.cylinder("concrete_column", to_blender(s, t, 0.5 * (UG_Z + 3.7)), 0.55, 0.55, 3.7 - UG_Z, 12 if phone else 20)
     for sc in (-10.2, 10.2):
         for ds in (-0.9, 0.9):
-            escalator_run(b, to_blender(sc + ds, UG_NORTH - 11.2, PLAT_LOW_Z), to_blender(sc + ds, UG_NORTH, UG_Z), 1.5, phone)
+            escalator_run(b, to_blender(sc + ds, PLAT_STAIR_T - 11.2, PLAT_LOW_Z), to_blender(sc + ds, PLAT_STAIR_T, UG_Z), 1.5, phone)
 
 
 def _train_level(b: MeshBucket, phone: bool) -> None:
@@ -159,20 +162,7 @@ def _gallery(b: MeshBucket, lifts: list[tuple[float, float]]) -> None:
     for s in (-4.05, 0.05):
         gallery_balustrade(b, to_blender(s, head, OG_Z), to_blender(s, gallery_t(s), OG_Z))
 
-    # Narrow gallery along the shops of the east tower
-    b.prism("granite_hall", [(HALL_EAST, EAST_DECK_N), (SHOP_S, EAST_DECK_N), (SHOP_S, GALLERY_S), (HALL_EAST, GALLERY_S)], OG_Z - 1.2, OG_Z)
-    gallery_balustrade(b, to_blender(HALL_EAST, EAST_DECK_N, OG_Z), to_blender(HALL_EAST, gallery_t(HALL_EAST), OG_Z))
-
-
-def _shops(b: MeshBucket, phone: bool) -> None:
-    mats = ("shop_flowers", "shop_cafe", "shop_drogerie", "shop_apotheke", "shop_bakery", "shop_presse")
-    for k, t in enumerate((-71.45, -62.6, -53.45, -44.9)):
-        shopfront_bay(b, SHOP_S, t, EG_Z, -1.0, 8.9, mats[k], phone)
-        shopfront_bay(b, SHOP_S, t, OG_Z, -1.0, 8.9, mats[(k + 3) % 6], phone)
-    for z in (EG_Z, OG_Z):
-        b.prism("granite_hall", [(SHOP_S, -76.5), (SHOP_S + 3.0, -76.5), (SHOP_S + 3.0, -40.0), (SHOP_S, -40.0)], z - 0.3, z)
-    for k, s in enumerate((-14.6, -9.0, 9.0, 14.6)):
-        shopfront_bay(b, s, GALLERY_S, OG_Z - 0.05, -1.0, 5.2, mats[(k + 4) % 6], phone, along_s=True)
+    gallery_underside(b, gallery_t, GALLERY_S, lifts)
 
 
 BOARD_S, BOARD_T, BOARD_L = -17.05, -78.1, 12.9
@@ -180,13 +170,13 @@ BOARD_S, BOARD_T, BOARD_L = -17.05, -78.1, 12.9
 
 def _signs(b: MeshBucket) -> None:
     # Departure board on the west column row: three screens side by side
-    b.box("steel_dark", to_blender(BOARD_S - 0.12, BOARD_T, 4.42), (0.22, BOARD_L, 2.55))
+    b.box("hall_steel", to_blender(BOARD_S - 0.12, BOARD_T, 4.42), (0.22, BOARD_L, 2.55))
     for s, t, width, z in ((3.9, -69.2, 3.4, 2.74), (18.9, -66.6, 3.6, 3.05)):
         hanging_dir_sign(b, s, t, z, "sign_upper_dir", width, 0.86, hang=False)
         for side in (-0.42, 0.42):
-            b.tube("steel_structural", to_blender(s + side * width, t, EG_Z), to_blender(s + side * width, t, z), 0.05, 6)
-    b.cylinder("steel_structural", to_blender(7.3, -69.1, 1.7), 0.08, 0.08, 2.9, 10)
-    b.box("steel_structural", to_blender(0.2, -69.2, 2.6), (0.32, 0.32, 4.6))
+            b.tube("hall_steel", to_blender(s + side * width, t, EG_Z), to_blender(s + side * width, t, z), 0.05, 6)
+    b.cylinder("hall_steel", to_blender(7.3, -69.1, 1.7), 0.08, 0.08, 2.9, 10)
+    b.box("hall_steel", to_blender(0.2, -69.2, 2.6), (0.32, 0.32, 4.6))
 
 
 def build_north_hall(b: MeshBucket, lifts: list[tuple[float, float]], phone: bool) -> None:
@@ -197,7 +187,11 @@ def build_north_hall(b: MeshBucket, lifts: list[tuple[float, float]], phone: boo
     for s, t in lifts:
         panoramic_lift(b, s, t, PLAT_LOW_Z, EG_Z, phone, cab=False)
     _gallery(b, lifts)
-    _shops(b, phone)
+    build_tower_shops(b, phone)
+    mats = ("shop_flowers", "shop_cafe", "shop_drogerie", "shop_apotheke")
+    for k, shop_s in enumerate((-14.6, -9.0, 9.0, 14.6)):
+        shopfront_bay(b, shop_s, GALLERY_S, OG_Z - 0.05, -1.0, 5.2, mats[k], phone, along_s=True)
+    build_north_props(b, phone)
     _signs(b)
     # Glass of the west side below the track deck, where the office tower has not begun
-    b.box("concrete_smooth", to_blender(HALL_WEST - 2.6, 0.5 * (-40.25 - 50.0), 4.6), (0.3, 9.75, 9.2))
+    b.box("concrete_smooth", to_blender(TOWER_FACE[-1.0] - 0.3, 0.5 * (-40.25 - 52.0), 4.6), (0.3, 11.75, 9.2))

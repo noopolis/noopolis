@@ -1,7 +1,8 @@
 """North front as mapped: portal glass on the street line, six round doors, drooping canopy and the north legs of the offices."""
 import math
 from mathutils import Vector
-from hbf_mesh import HALL_EAST, HALL_WEST, PORTAL_SLOPE, MeshBucket, portal_t, to_blender
+from hbf_mesh import HALL_EAST, HALL_WEST, PORTAL_SLOPE, TOWER_FACE, MeshBucket, portal_t, to_blender
+from hbf_shops import tower_windows
 
 DOORS = (-15.2, -6.2, -1.9, 2.5, 6.9, 15.9)
 DOOR_R = 1.95
@@ -10,6 +11,7 @@ BEAM_Z = 3.4
 NET_TOP = 21.9
 NET_ROWS = (4.78, 6.3, 7.9, 9.3, 10.9, 12.55, 14.05, 15.5, 17.3, 18.9, 20.4, NET_TOP)
 CANOPY_OUT = 15.5
+GLASS_W, GLASS_E = TOWER_FACE[-1.0], TOWER_FACE[1.0]
 # Canopy rim, measured in two views: from the far west horn to the east horn, t = base + slope * s
 RIM_LINE = (-102.43, 0.303)
 RIM = ((-14.1, 19.85), (-10.0, 22.1), (-4.9, 23.65), (0.5, 24.1), (5.5, 24.5), (13.5, 23.75), (19.4, 22.1))
@@ -18,8 +20,10 @@ HALL_MID = 0.5 * (HALL_WEST + HALL_EAST)
 
 # Office legs: inner and outer face, mapped north end (t at the inner face, slope), south end, column rows
 LEGS = {
-    -1.0: {"inner": -17.9, "outer": -41.4, "north": (-101.0, 0.397), "south": -52.0, "cols": (-46.3, -9.0, 7), "beams": (9.0, 15.3, 21.4), "low": -20.0},
-    1.0: {"inner": 21.7, "outer": 41.2, "north": (-76.8, 0.07), "south": -38.0, "cols": (-48.7, -9.1, 4), "beams": (8.8, 12.95, 21.4), "low": 25.6},
+    -1.0: {"inner": TOWER_FACE[-1.0], "outer": -41.4, "north": (-101.7, 0.397), "south": -52.0, "cols": (-46.3, -9.0, 7), "low": TOWER_FACE[-1.0],
+           "floors": (9.0, 15.3, 21.4, 28.0, 34.0, 40.0, 45.7)},
+    1.0: {"inner": TOWER_FACE[1.0], "outer": 41.2, "north": (-76.7, 0.07), "south": -38.0, "cols": (-48.7, -9.1, 4), "low": 26.0,
+          "floors": (8.8, 12.95, 17.2, 21.4, 28.0, 34.0, 40.0, 45.7)},
 }
 LOW_Z, TOP_Z = 8.5, 46.0
 
@@ -31,17 +35,17 @@ def _at(s: float, z: float, off: float = 0.0) -> Vector:
 
 
 def _glass_and_net(b: MeshBucket, phone: bool) -> None:
-    w, e = HALL_WEST, HALL_EAST
+    w, e = GLASS_W, GLASS_E
     b.quad("glass_portal", [_at(e, BEAM_Z, 0.04), _at(w, BEAM_Z, 0.04), _at(w, NET_TOP, 0.04), _at(e, NET_TOP, 0.04)])
     b.quad("glass_portal_in", [_at(w, BEAM_Z, -0.04), _at(e, BEAM_Z, -0.04), _at(e, NET_TOP, -0.04), _at(w, NET_TOP, -0.04)])
     s = -11.3 - 2.07 * 2
     while s < e:
-        b.tube("steel_dark", _at(s, BEAM_Z), _at(s, NET_TOP), 0.035, 4)
+        b.tube("hall_steel", _at(s, BEAM_Z), _at(s, NET_TOP), 0.035, 4)
         s += 2.07 * (3 if phone else 1)
     for z in NET_ROWS:
-        b.tube("steel_dark", _at(w, z), _at(e, z), 0.052, 4)
+        b.tube("hall_steel", _at(w, z), _at(e, z), 0.052, 4)
     mid, d = 0.5 * (_at(w, BEAM_Z) + _at(e, BEAM_Z)), _at(e, BEAM_Z) - _at(w, BEAM_Z)
-    b.box("steel_dark", mid, (d.length, 0.42, 0.28), yaw=math.atan2(d.y, d.x))
+    b.box("hall_steel", mid, (d.length, 0.42, 0.28), yaw=math.atan2(d.y, d.x))
 
 
 def _doors(b: MeshBucket, phone: bool) -> None:
@@ -49,7 +53,7 @@ def _doors(b: MeshBucket, phone: bool) -> None:
     lean = math.atan(PORTAL_SLOPE)
     for s in DOORS:
         c = _at(s, 0.0)
-        b.cylinder("steel_dark", c + Vector((0, 0, DOOR_TOP + 0.35)), DOOR_R + 0.12, DOOR_R + 0.12, 0.7, n)
+        b.cylinder("hall_steel", c + Vector((0, 0, DOOR_TOP + 0.35)), DOOR_R + 0.12, DOOR_R + 0.12, 0.7, n)
         # Two curved side leaves; the way through stays open on both sides
         for start in (-0.62, math.pi - 0.62):
             pts = [c + Vector((DOOR_R * math.cos(start + 1.24 * i / 5 - lean), DOOR_R * math.sin(start + 1.24 * i / 5 - lean), 0.28)) for i in range(6)]
@@ -57,9 +61,9 @@ def _doors(b: MeshBucket, phone: bool) -> None:
             for p0, p1 in zip(pts, pts[1:]):
                 b.quad("glass_clear", [p0, p1, p1 + up, p0 + up])
             for p in (pts[0], pts[-1]):
-                b.tube("steel_dark", p, p + up, 0.035, 4)
+                b.tube("hall_steel", p, p + up, 0.035, 4)
     # Fixed glass between the drums
-    stops = [HALL_WEST, *[v for s in DOORS for v in (s - DOOR_R * 0.92, s + DOOR_R * 0.92)], HALL_EAST]
+    stops = [GLASS_W, *[v for s in DOORS for v in (s - DOOR_R * 0.92, s + DOOR_R * 0.92)], GLASS_E]
     for s0, s1 in zip(stops[::2], stops[1::2]):
         if s1 - s0 > 0.4:
             b.quad("glass_clear", [_at(s0, 0.28), _at(s1, 0.28), _at(s1, BEAM_Z), _at(s0, BEAM_Z)])
@@ -104,9 +108,9 @@ def _plaza(b: MeshBucket, phone: bool) -> None:
 def _bridge(b: MeshBucket) -> None:
     """Glazed footbridge between the two offices, just inside the portal."""
     mid, length = 0.5 * (LEGS[-1.0]["inner"] + LEGS[1.0]["inner"]), LEGS[1.0]["inner"] - LEGS[-1.0]["inner"]
-    b.box("steel_dark", to_blender(mid, BRIDGE_T, BRIDGE_Z + 0.52), (length, 3.2, 1.04))
+    b.box("hall_steel", to_blender(mid, BRIDGE_T, BRIDGE_Z + 0.52), (length, 3.2, 1.04))
     for side in (-1.55, 1.55):
-        b.box("steel_dark", to_blender(mid, BRIDGE_T + side, BRIDGE_Z + 3.05), (length, 0.12, 0.16))
+        b.box("hall_steel", to_blender(mid, BRIDGE_T + side, BRIDGE_Z + 3.05), (length, 0.12, 0.16))
         ends = [to_blender(s, BRIDGE_T + side, BRIDGE_Z + 1.04) for s in (LEGS[-1.0]["inner"], LEGS[1.0]["inner"])]
         b.quad("glass_clear", [ends[0], ends[1], ends[1] + Vector((0, 0, 2.0)), ends[0] + Vector((0, 0, 2.0))])
 
@@ -117,27 +121,42 @@ def _leg_ring(leg: dict, inner: float, outer: float, grow: float = 0.0) -> list[
     return [(inner, ends[0]), (outer, ends[1]), (outer, leg["south"] + grow), (inner, leg["south"] + grow)]
 
 
+def _leg_glass(b: MeshBucket, ring: list[tuple[float, float]], z0: float, z1: float, hall_glass: str) -> None:
+    """Dark street glass on three sides; the side towards the hall is clear, so the city shows through the tower."""
+    side = 1.0 if ring[1][0] > ring[0][0] else -1.0
+    for i, (p, q) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        a, c = (p, q) if side < 0.0 else (q, p)
+        b.quad(hall_glass if i == 3 else "glass_curtain", [to_blender(*a, z0), to_blender(*c, z0), to_blender(*c, z1), to_blender(*a, z1)])
+
+
 def _office_leg(b: MeshBucket, side: float, phone: bool) -> None:
     leg = LEGS[side]
     inner, outer, low = leg["inner"], leg["outer"], leg["low"]
     b.prism("granite_hall", _leg_ring(leg, low, outer), 0.0, 0.28)
-    b.prism("glass_curtain", _leg_ring(leg, low, outer - side * 0.05), 0.28, LOW_Z)
-    b.prism("glass_curtain", _leg_ring(leg, inner, outer), LOW_Z, TOP_Z)
-    b.prism("steel_structural", _leg_ring(leg, inner - side * 0.3, outer + side * 0.3, 0.3), LOW_Z - 0.35, LOW_Z + 0.35)
-    for z in (15.3, 21.4, 28.0, 34.0, 40.0, 45.7):
-        b.prism("steel_structural", _leg_ring(leg, inner - side * 0.3, outer + side * 0.3, 0.3), z - 0.32, z + 0.32)
+    _leg_glass(b, _leg_ring(leg, low, outer - side * 0.05), 0.28, LOW_Z, "glass_clear" if side < 0.0 else "glass_curtain")
+    _leg_glass(b, _leg_ring(leg, inner, outer), LOW_Z, TOP_Z, "glass_clear")
+    floors = leg["floors"]
+    for z in floors:
+        b.prism("steel_structural", _leg_ring(leg, inner, outer + side * 0.3, 0.3), z - 0.32, z + 0.32)
     if not phone:
-        for z in (12.0, 18.4, 24.8, 31.0, 37.0, 42.8):
-            b.prism("steel_dark", _leg_ring(leg, inner - side * 0.03, outer + side * 0.03, 0.03), z - 0.07, z + 0.07)
-    # Free column row on the hall side and the beams that tie it
+        for z0, z1 in zip(floors, floors[1:]):
+            mid = 0.5 * (z0 + z1)
+            b.prism("steel_dark", _leg_ring(leg, outer - side * 0.2, outer + side * 0.03, 0.03), mid - 0.07, mid + 0.07)
+    north, south = _leg_ring(leg, inner, outer)[0][1], leg["south"]
+    tower_windows(b, side, north, south, LOW_Z + 0.4, TOP_Z, phone, lower=side < 0.0)
+    if side > 0.0:  # Closed office rooms behind the southern windows
+        b.box("office_wall", to_blender(inner + 3.2, 0.5 * (south - 61.0), 0.5 * (floors[0] + TOP_Z)), (0.15, south + 61.0, TOP_Z - floors[0] - 0.4))
+    # Free column row on the hall side and the beams that tie it to the tower
     line = HALL_WEST if side < 0.0 else HALL_EAST
     t0, step, count = leg["cols"]
     rows = [t0 + step * i for i in range(count)]
     for t in rows:
-        b.box("steel_structural", to_blender(line, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
+        b.box("hall_steel", to_blender(line, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
         b.box("steel_structural", to_blender(outer + side * 0.25, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
-    for z in leg["beams"]:
-        b.box("steel_structural", to_blender(line, 0.5 * (rows[0] + rows[-1]), z), (0.4, abs(rows[-1] - rows[0]), 0.7))
+        for z in floors[:4]:
+            b.box("hall_steel", to_blender(0.5 * (line + inner), t, z), (abs(inner - line), 0.34, 0.5))
+    for z in floors[:4]:
+        b.box("hall_steel", to_blender(line, 0.5 * (rows[0] + rows[-1]), z), (0.4, abs(rows[-1] - rows[0]), 0.7))
     for s, t in _leg_ring(leg, inner, outer, 0.2)[:2]:
         b.box("steel_structural", to_blender(s, t, 0.5 * TOP_Z), (0.52, 0.52, TOP_Z))
 
@@ -150,3 +169,6 @@ def build_north_front(b: MeshBucket, phone: bool, vault_pt) -> None:
     _bridge(b)
     for side in (-1.0, 1.0):
         _office_leg(b, side, phone)
+        line, face = (HALL_WEST, TOWER_FACE[-1.0]) if side < 0.0 else (HALL_EAST, TOWER_FACE[1.0])
+        w, e = min(line, face), max(line, face)  # Glass strip between the hall roof and the tower
+        b.quad("glass_vault", [to_blender(w, -40.0, NET_TOP), to_blender(e, -40.0, NET_TOP), to_blender(e, portal_t(-1.0, e), NET_TOP), to_blender(w, portal_t(-1.0, w), NET_TOP)])
