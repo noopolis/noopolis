@@ -11,6 +11,7 @@ import type { SceneryTrain } from "../layout/street-router-types.ts";
 import {
   amsterdamStationPlacements, amsterdamStationScreenInstances,
 } from "./station-screens-amsterdam.ts";
+import { berlinHbfLiveScreenInstances } from "./berlin-hbf-live-boards.ts";
 import {
   buenosAiresStationPlacements, buenosAiresStationScreenInstances,
 } from "./station-screens-buenos-aires.ts";
@@ -42,8 +43,9 @@ export function cityStationScreenPlacements(cityId: string | undefined, map: Cit
 }
 
 /** Builds live TrafficInstance meshes for the city's station screens, clocks and signs. */
-export function cityStationScreenInstances(ctx: StationScreenContext): TrafficInstance[] {
+export function cityStationScreenInstances(ctx: StationScreenContext, cutawayFloor?: number | null): TrafficInstance[] {
   switch (ctx.cityId) {
+    case "berlin": return berlinHbfLiveScreenInstances(ctx, cutawayFloor);
     case "amsterdam": return amsterdamStationScreenInstances(ctx);
     case "paris": return parisStationScreenInstances(ctx);
     case "tokyo": return tokyoStationScreenInstances(ctx);
@@ -99,6 +101,7 @@ export function createCityStationScreens(cityId: string | undefined, project: So
       scenery: readonly SceneryTrain[],
       renderTick: number,
       layer?: StationScreenLayerClock,
+      cutawayFloor?: number | null,
     ): TrafficInstance[] {
       if (!cityId || !map) return [];
       const frame = layer?.frame;
@@ -113,7 +116,7 @@ export function createCityStationScreens(cityId: string | undefined, project: So
         renderTick,
         tickSeconds: step,
         simSecondsOfDay: simulationSecondsOfDay(baseMinute, renderTick, frame?.tick ?? renderTick, step),
-      });
+      }, cutawayFloor);
     },
   };
 }

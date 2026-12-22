@@ -4,7 +4,6 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
-import { berlinHauptbahnhofBoards } from "./berlin-hbf-boards.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 import { BERLIN_SBAHN_BOARD_THEME, type DepartureBoardMount } from "./station-departure-themes.ts";
 
@@ -141,6 +140,6 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
 
 /** Returns active live departure board mounts for the city (Berlin enabled; other cities use station-departure-themes.ts). */
 export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): DepartureBoardMount[] {
-  if (cityId === "berlin") return [...berlinFriedrichstrasseBoards(map), ...berlinHauptbahnhofBoards(map)];
+  if (cityId === "berlin") return berlinFriedrichstrasseBoards(map);
   return [];
 }
