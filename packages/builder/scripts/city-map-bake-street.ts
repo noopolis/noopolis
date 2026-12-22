@@ -25,7 +25,7 @@ import { groundHeights } from "../src/worlds/engines/street/three/street-ground-
 import { GROUND_Y, WALK_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { amsterdamStreetMesh, resolveStreetCar, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
 import { amsterdamSociety } from "../src/simulation/cities/index.ts";
-import { sweptByVehicles } from "./city-map-vehicle-paths.ts";
+import { sweptByVehicles } from "./city-map-bake-street-paths.ts";
 import { createBerths } from "./city-map-bake-street-boats.ts";
 import { drawnProp, placeBikes } from "./city-map-bake-street-bikes.ts";
 import { fixedStreetProps, loadStreetModels, standingSeats, streetTiles } from "./city-map-bake-street-fixed.ts";

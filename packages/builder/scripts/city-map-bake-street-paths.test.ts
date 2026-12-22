@@ -11,7 +11,7 @@ import { cityBackdrop } from "../src/worlds/engines/street/three/city-backdrop.t
 import { boxBody, placedBody } from "../src/worlds/engines/street/three/street-prop-bodies.ts";
 import { amsterdamStreetMesh, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
 import { loadStreetModels } from "./city-map-bake-street-fixed.ts";
-import { sweptByVehicles } from "./city-map-vehicle-paths.ts";
+import { sweptByVehicles } from "./city-map-bake-street-paths.ts";
 
 const cityDir = fileURLToPath(new URL("../../registry/cities/amsterdam/", import.meta.url));
 const inWay: Record<string, string[]> = {};
