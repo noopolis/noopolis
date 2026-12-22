@@ -123,7 +123,7 @@ function ticksToStop(
         ? Math.max(0, Number(vehicle.dwellUntil) - renderTick)
         : Number.isFinite(vehicle.dwellSince)
           ? Math.max(0, Number(vehicle.dwellSince) + stopSched.dwell_ticks - renderTick)
-          : stopSched.dwell_ticks;
+          : Math.max(1, Math.ceil(stopSched.dwell_ticks / 2));
     remaining = dwellLeft + stopSched.travel_ticks;
     curIdx = (curIdx + 1) % n;
   } else {

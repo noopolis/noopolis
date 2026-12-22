@@ -24,6 +24,7 @@ import {
 } from "./station-screens-cities.ts";
 import {
   FLORENCE_SOLARI_METRICS, buildFlorenceSolariMesh, computeSmnSceneryDeparture,
+  florenceStationPlacements, sceneryTrainDistanceMetres,
 } from "./station-screens-florence.ts";
 import {
   liveRoofHeightAbove, nearestRailGapMetres, platformEdgeGapMetres, simClockParts,
@@ -292,6 +293,33 @@ describe("City-authentic station screens, clocks and signs", () => {
 
     const scenery = passingTrains(cityMap("florence"));
     assert.ok(scenery.length >= 1, "Firenze SMN must have live passing scenery trains");
+    const smnBoards = florenceStationPlacements(cityMap("florence")).filter((p) => p.id.startsWith("fl-smn-bin"));
+    let matchedBoards = 0, emptyBoards = 0;
+    for (const board of smnBoards) {
+      const dep = computeSmnSceneryDeparture(scenery, 0, 120, 5, [board.at[0], board.at[2]]);
+      const nearest = Math.min(...scenery.map((t) => sceneryTrainDistanceMetres(t, [board.at[0], board.at[2]])));
+      if (nearest <= 11.0) {
+        assert.ok(dep !== undefined, `${board.id} has flanking train at ${nearest.toFixed(1)} m and must display it`);
+        const matchedTrain = scenery.find((t) => dep.vehicleId.startsWith(`${t.id}/`));
+        assert.ok(matchedTrain && sceneryTrainDistanceMetres(matchedTrain, [board.at[0], board.at[2]]) <= 11.0, `${board.id} displayed a far train`);
+        matchedBoards++;
+      } else {
+        assert.equal(dep, undefined, `${board.id} nearest train is ${nearest.toFixed(1)} m away and must stay empty`);
+        emptyBoards++;
+      }
+    }
+    assert.ok(matchedBoards >= 4 && emptyBoards >= 4, `expected both flanking (${matchedBoards}) and empty (${emptyBoards}) SMN boards`);
+
+    // Florence Tramvia T1 dwelling at alamanni without layover timestamp must stay within 1.0 min of real arrival.
+    const flCircuits = resolveTransitCircuits(florenceSociety(), 20);
+    const tramDep = computePlatformDepartures(
+      { stationId: "valfonda", platformLabel: "Valfonda SMN", stopIds: ["valfonda-stazione-santa-maria-novella-r"], services: ["line-t1"] },
+      flCircuits,
+      [{ id: "line-t1/1", service: "line-t1", stop: "alamanni-stazione-santa-maria-novella", waiting: true }],
+      36, 20, 1,
+    )[0];
+    assert.ok(tramDep && Math.abs(tramDep.minutes - 1.67) <= 1.0, `Florence Tramvia ETA ${tramDep?.minutes} min must be within 1.0 min of 1.67 min`);
+
     let sawPos = false, sawZero = false;
     for (let tick = 0; tick < 400; tick++) {
       const dep = computeSmnSceneryDeparture(scenery, 0, tick, 5);

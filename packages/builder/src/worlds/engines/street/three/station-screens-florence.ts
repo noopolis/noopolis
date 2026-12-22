@@ -44,27 +44,50 @@ type FlorenceMountSpec =
   | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
   | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
 
-/** Computes the real next arrival/departure on one Firenze SMN terminus track from city.scenery. */
+const MAX_SMN_TRACK_DIST_M = 11.0;
+
+/** Minimum horizontal distance in metres from a board [x, z] to a scenery train path. */
+export function sceneryTrainDistanceMetres(train: SceneryTrain, at: readonly [number, number]): number {
+  let best = Infinity;
+  for (const leg of train.path.legs) {
+    const a = leg.from, b = leg.to;
+    const dx = b[0] - a[0], dz = b[2] - a[2], l2 = dx * dx + dz * dz;
+    const u = l2 > 1e-8 ? Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[2]) * dz) / l2)) : 0;
+    const d = Math.hypot(at[0] - (a[0] + u * dx), at[1] - (a[2] + u * dz)) * CITY_UNIT;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** Computes the real next arrival/departure on one Firenze SMN terminus track from its own flanking tracks (<= 11 m). */
 export function computeSmnSceneryDeparture(
   scenery: readonly SceneryTrain[], trackIdx: number, renderTick: number, tickSeconds: number,
+  boardAt?: readonly [number, number],
 ): StationDeparture | undefined {
-  const train = scenery.length ? scenery[trackIdx % scenery.length] : undefined;
-  if (!train) return undefined;
+  const candidates = boardAt
+    ? scenery.map((train, idx) => ({ train, idx })).filter(({ train }) => sceneryTrainDistanceMetres(train, boardAt) <= MAX_SMN_TRACK_DIST_M)
+    : scenery.length ? [{ train: scenery[trackIdx % scenery.length]!, idx: trackIdx % scenery.length }] : [];
+  if (!candidates.length) return undefined;
   const stepSec = Math.max(1, tickSeconds);
-  const { number, time } = departureAt(train, renderTick);
-  const stopAt = Math.min(train.path.length - 1.5, train.stop);
-  const brakeDist = Math.min(60, Math.max(10, stopAt)), slow = (2 * brakeDist) / 20, arrive = (stopAt - brakeDist) / 20;
-  const dwellStart = arrive + slow, dwellEnd = dwellStart + 20;
-  const atPlatform = time >= dwellStart && time <= dwellEnd;
-  const remainingTicks = time < dwellStart ? dwellStart - time : atPlatform ? 0 : Math.max(0, train.headway - time + dwellStart);
-  const remainingSeconds = remainingTicks * stepSec;
-  const route = SMN_DESTINATIONS[(trackIdx + number) % SMN_DESTINATIONS.length]!;
-  return {
-    vehicleId: `${train.id}/${number}`, serviceId: "smn-rail", stopId: `smn-${trackIdx}`,
-    line: route.cat, destination: route.dest, remainingTicks, remainingSeconds,
-    minutes: atPlatform || remainingSeconds < 20 ? 0 : Math.max(1, Math.ceil(remainingSeconds / 60)),
-    atPlatform, status: "on_time", delayMinutes: 0,
-  };
+  let best: StationDeparture | undefined;
+  for (const { train, idx } of candidates) {
+    const { number, time } = departureAt(train, renderTick);
+    const stopAt = Math.min(train.path.length - 1.5, train.stop);
+    const brakeDist = Math.min(60, Math.max(10, stopAt)), slow = (2 * brakeDist) / 20, arrive = (stopAt - brakeDist) / 20;
+    const dwellStart = arrive + slow, dwellEnd = dwellStart + 20;
+    const atPlatform = time >= dwellStart && time <= dwellEnd;
+    const remainingTicks = time < dwellStart ? dwellStart - time : atPlatform ? 0 : Math.max(0, train.headway - time + dwellStart);
+    const remainingSeconds = remainingTicks * stepSec;
+    const route = SMN_DESTINATIONS[(idx + number) % SMN_DESTINATIONS.length]!;
+    const dep: StationDeparture = {
+      vehicleId: `${train.id}/${number}`, serviceId: "smn-rail", stopId: `smn-${trackIdx}`,
+      line: route.cat, destination: route.dest, remainingTicks, remainingSeconds,
+      minutes: atPlatform || remainingSeconds < 20 ? 0 : Math.max(1, Math.ceil(remainingSeconds / 60)),
+      atPlatform, status: "on_time", delayMinutes: 0,
+    };
+    if (!best || dep.remainingSeconds < best.remainingSeconds) best = dep;
+  }
+  return best;
 }
 
 function drawSolariFace(mesh: CityMesh, trackNum: string, entry: StationDeparture | undefined, simSecondsOfDay: number, dir: 1 | -1): void {
@@ -337,7 +360,7 @@ export function florenceStationPlacements(map: CityMap): ScreenPlacementRecord[]
 export function florenceStationScreenInstances(ctx: StationScreenContext): TrafficInstance[] {
   const layout = resolveFlorenceLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.smnBoards) {
-    const entry = computeSmnSceneryDeparture(ctx.scenery, m.trackIdx, ctx.renderTick, ctx.tickSeconds);
+    const entry = computeSmnSceneryDeparture(ctx.scenery, m.trackIdx, ctx.renderTick, ctx.tickSeconds, [m.at[0], m.at[2]]);
     out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildFlorenceSolariMesh(m.trackNum, entry, ctx.simSecondsOfDay, m.mount)));
   }
   for (const tb of layout.trackBoxes) {
