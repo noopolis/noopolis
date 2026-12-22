@@ -54,27 +54,27 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
         b.quad("glass_vault", [_ns_vault_pt(t_from, q0, 0.14), _ns_vault_pt(t_to, q0, 0.14),
                                _ns_vault_pt(t_to, q1, 0.14), _ns_vault_pt(t_from, q1, 0.14)])
 
-    # Transparent cable-stayed spider-glazed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m)
+    # Dark-teal sky-mirroring cable-stayed spider-glazed portals at Washingtonplatz (+80 m) & Europaplatz (-80 m)
     for end_sgn in (-1.0, 1.0):
         t_wall = end_sgn * (NS_LEN * 0.5)
-        b.quad("glass_clear", [
+        b.quad("glass_portal", [
             to_blender(-NS_HALF_W, t_wall, 3.0), to_blender(NS_HALF_W, t_wall, 3.0),
             to_blender(NS_HALF_W, t_wall, NS_EAVE_Z), to_blender(-NS_HALF_W, t_wall, NS_EAVE_Z),
         ])
         for s_cab in range(-18, 19, 2 if not phone else 6):
-            b.tube("steel_dark", to_blender(float(s_cab), t_wall, 3.0), to_blender(float(s_cab), t_wall, NS_EAVE_Z), 0.025, 4)
+            b.tube("steel_dark", to_blender(float(s_cab), t_wall, 3.0), to_blender(float(s_cab), t_wall, NS_EAVE_Z), 0.035, 4)
         for z_tr in (3.0, 5.2, 7.4, 9.6, 11.8, 14.0, 16.2, 18.4, NS_EAVE_Z):
-            b.tube("steel_dark", to_blender(-NS_HALF_W, t_wall, z_tr), to_blender(NS_HALF_W, t_wall, z_tr), 0.042, 4)
-        b.box("steel_dark", to_blender(0.0, t_wall, 3.08), (NS_HALF_W * 2.0, 0.40, 0.26))
+            b.tube("steel_dark", to_blender(-NS_HALF_W, t_wall, z_tr), to_blender(NS_HALF_W, t_wall, z_tr), 0.052, 4)
+        b.box("steel_dark", to_blender(0.0, t_wall, 3.08), (NS_HALF_W * 2.0, 0.42, 0.28))
         for s_door in (-12.5, -7.5, -2.5, 2.5, 7.5, 12.5):
-            b.cylinder("glass_clear", to_blender(s_door, t_wall, 1.5), 1.30, 1.30, 2.86, 12)
+            b.cylinder("glass_portal", to_blender(s_door, t_wall, 1.5), 1.30, 1.30, 2.86, 12)
             b.cylinder("steel_dark", to_blender(s_door, t_wall, 2.94), 1.38, 1.38, 0.16, 12)
             for ang in (0.0, 1.57, 3.14, 4.71):
                 b.tube("steel_dark", to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 0.05),
-                       to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 2.94), 0.030, 4)
+                       to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 2.94), 0.032, 4)
 
-        ty = t_wall + end_sgn * 0.18
-        sa, sb, za, zb = -9.5, 9.5, 8.6, 12.0
+        ty = t_wall + end_sgn * 0.22
+        sa, sb, za, zb = -10.5, 10.5, 8.2, 12.4
         q = ([to_blender(sa, ty, za), to_blender(sb, ty, za), to_blender(sb, ty, zb), to_blender(sa, ty, zb)] if end_sgn > 0 else
              [to_blender(sb, ty, za), to_blender(sa, ty, za), to_blender(sa, ty, zb), to_blender(sb, ty, zb)])
         b.quad("portal_header", q, (0.0, 0.0, 1.0, 1.0))

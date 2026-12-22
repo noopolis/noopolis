@@ -16,6 +16,7 @@ from hbf_hall import build_main_hall
 from hbf_exterior import build_exterior
 from hbf_tief import build_tiefbahnhof
 from hbf_trains import import_train_consist
+from hbf_bake import bake_group_lighting
 
 
 def _reset_scene() -> None:
@@ -30,12 +31,12 @@ def _new_collection(name: str) -> bpy.types.Collection:
 
 def _build_cycles_ref_context(col: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
     """Real finished BR 481 S-Bahn train + flat Berlin Mitte perimeter blocks ONLY for Cycles proofs (excluded from GLB)."""
-    # 1. Import our REAL finished 4-car S-Bahn BR 481 on Gleis 15 (cab + 2 middle + cab)!
+    # 1. Import our REAL finished 4-car S-Bahn BR 481 on outer Gleis 16 (visible from sunlit north atrium looking up in View 1!)
     placements = []
     for idx, kind in enumerate(["cab", "middle", "middle", "cab"]):
-        s_car = -10.0 + idx * 18.6
+        s_car = -18.0 + idx * 18.6
         tc, _, across, yaw_b = curve_frame(s_car)
-        pos = to_blender(s_car + across[0] * (-13.95), tc + across[1] * (-13.95), STADTBAHN_Z)
+        pos = to_blender(s_car + across[0] * (-32.15), tc + across[1] * (-32.15), STADTBAHN_Z)
         placements.append((kind, pos, yaw_b + (math.pi if idx == 0 else 0.0)))
     import_train_consist("sbahn-br481-near.glb", col, placements)
 
@@ -149,21 +150,17 @@ def _render_cycles_proofs(render_dir: str, cols: dict[str, bpy.types.Collection]
     bpy.context.scene.collection.objects.link(cam_obj)
     bpy.context.scene.camera = cam_obj
 
-    # 1. VIEW 1 (HERO): Upper S-Bahn platform (+10.96 m) with REAL finished BR 481 under curved greenish-clear glass vault
+    # 1. VIEW 1 (upper-tracks-03_01m35s5.jpg): Looking UP from open north sunlit atrium gallery to S-Bahn BR 481 on elevated viaduct, glass arch & Buegelbau!
     cols["Hbf_Tiefbahnhof"].hide_render = True
-    tc0, _, across0, _ = curve_frame(-26.0)
-    tc1, _, across1, _ = curve_frame(30.0)
-    eye_sb = to_blender(-26.0 + across0[0] * (-21.8), tc0 + across0[1] * (-21.8), PLAT_SBAHN_Z + 1.85)
-    tgt_sb = to_blender(30.0 + across1[0] * (-17.5), tc1 + across1[1] * (-17.5), PLAT_SBAHN_Z + 4.4)
-    _render_view(cam_obj, eye_sb, tgt_sb, 26.0, os.path.join(render_dir, "cycles-01-upper-sbahn.png"))
+    _render_view(cam_obj, to_blender(4.5, -56.0, 5.8), to_blender(18.0, -34.0, 12.2), 24.0, os.path.join(render_dir, "cycles-01-upper-sbahn.png"))
 
-    # 2. VIEW 2 (Main Hall): From 1. OG gallery edge looking across open atrium, lifts, escalators, warm shops & board!
-    _render_view(cam_obj, to_blender(-6.8, 22.0, 6.2), to_blender(2.5, -28.0, 5.2), 24.0, os.path.join(render_dir, "cycles-02-main-hall.png"))
+    # 2. VIEW 2 (screens-and-clocks-01_01m07s5.jpg): High from 1. OG gallery looking DOWN across busy hall, banners, shops, escalators & info pillars!
+    _render_view(cam_obj, to_blender(-6.5, 22.0, 7.6), to_blender(4.5, -14.0, 2.2), 24.0, os.path.join(render_dir, "cycles-02-main-hall.png"))
 
-    # 3. VIEW 3 (Outside): From Washingtonplatz looking at transparent portal, canopy, Buegelbauten, DB tower & plaza clock
-    _render_view(cam_obj, to_blender(-12.0, 140.0, 2.2), to_blender(-2.0, 76.0, 18.0), 26.0, os.path.join(render_dir, "cycles-03-outside.png"))
+    # 3. VIEW 3 (outside-02_00m10s5.jpg): Washingtonplatz looking up at dark-teal mirroring glass portal, canopy, Berlin Hauptbahnhof & Buegelbauten!
+    _render_view(cam_obj, to_blender(-4.0, 122.0, 1.9), to_blender(0.0, 80.0, 15.5), 24.0, os.path.join(render_dir, "cycles-03-outside.png"))
 
-    # 4. VIEW 4 (Tiefbahnhof): Deep underground with CLOSED ceiling, linear LED bands, dark tunnel ends & REAL ICE 3neo!
+    # 4. VIEW 4 (lower-tracks-06_01m49s0.jpg): Standing on Gleis 5/6 platform edge looking across track & H-marker toward dark pillars, slanted escalators & ICE nose!
     _setup_cycles(underground=True)
     cols["Hbf_Exterior"].hide_render = True
     cols["Hbf_UpperStadtbahn"].hide_render = True
@@ -171,7 +168,7 @@ def _render_cycles_proofs(render_dir: str, cols: dict[str, bpy.types.Collection]
     ref_col.hide_render = True
     cols["Hbf_Tiefbahnhof"].hide_render = False
     tief_lights_col.hide_render = False
-    _render_view(cam_obj, to_blender(-8.5, -28.0, 2.5), to_blender(-3.5, 18.0, 2.3), 26.0, os.path.join(render_dir, "cycles-04-lower-platform.png"))
+    _render_view(cam_obj, to_blender(3.2, -20.0, 2.2), to_blender(-5.2, 16.0, 2.3), 26.0, os.path.join(render_dir, "cycles-04-lower-platform.png"))
 
     # Clean up temporary Cycles-only objects before exporting GLB
     for tmp_col in (ref_col, tief_lights_col):
@@ -196,6 +193,9 @@ def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | Non
     build_main_hall(cols["Hbf_MainHall"], mats, phone=phone)
     build_exterior(cols["Hbf_Exterior"], mats, phone=phone)
     build_tiefbahnhof(cols["Hbf_Tiefbahnhof"], mats, phone=phone)
+
+    # Bake real roof shadows, skylight pools, warm shop bounce and underground LED pools into COLOR_0!
+    bake_group_lighting(cols)
 
     if render_dir and not phone:
         _render_cycles_proofs(render_dir, cols, mats)
