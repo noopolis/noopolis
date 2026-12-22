@@ -21,9 +21,9 @@ export function cityMaps(): Plugin {
         if (!route.startsWith("/") || !isCityFile(route.slice(1))) return next();
         const file = path.join(citiesDir, route.slice("/cities/".length));
         try {
-          const isWebp = file.endsWith(".webp");
-          const body = isWebp ? await readFile(file) : await readFile(file, "utf8");
-          res.setHeader("Content-Type", isWebp ? "image/webp" : "application/json");
+          const picture = /\.(avif|webp)$/.exec(file)?.[1];
+          const body = picture ? await readFile(file) : await readFile(file, "utf8");
+          res.setHeader("Content-Type", picture ? `image/${picture}` : "application/json");
           res.end(req.method === "HEAD" ? undefined : body);
         } catch {
           res.statusCode = 404;
@@ -53,7 +53,7 @@ export function cityMaps(): Plugin {
         if (hasFacades) {
           const targetFacades = path.join(targetCity, "facades");
           await mkdir(targetFacades, { recursive: true });
-          const names = (await readdir(facadesDir)).filter((name) => name.endsWith(".json") || name.endsWith(".webp")).sort();
+          const names = (await readdir(facadesDir)).filter((name) => /\.(json|avif|webp)$/.test(name)).sort();
           await Promise.all(names.map((name) => copyFile(path.join(facadesDir, name), path.join(targetFacades, name))));
         }
       }

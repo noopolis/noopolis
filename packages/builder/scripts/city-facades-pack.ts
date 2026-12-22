@@ -1,5 +1,5 @@
-// Packs restored house fronts into one set of atlases per 96-unit map tile, beside the fronts the city has already.
-// Near the camera a tile draws its 64 px/m sheets, farther away and on phones the half size.
+// Packs restored house fronts into sheets of neighbouring houses, beside the fronts the city has already.
+// Near the camera a sheet shows 64 px/m, farther away and on phones the half size.
 // Usage: node --conditions=noopolis-source scripts/city-facades-pack.ts <plan.json> <frontsDir> [outDir]
 // <plan.json>: [{ id, b, widthM, maxHM, pxW, pxH }]; <frontsDir>: <id>.webp with a clear sky and <id>.json with "pass".
 import { execFileSync } from "node:child_process";
@@ -11,7 +11,6 @@ import { PNG } from "pngjs";
 import { cityMap, type CityMap, type MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { cityById } from "../src/worlds/engines/street/layout/city-registry.ts";
 import { dressedShells, skippedBuilding } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
-import { HOUSE_TILE } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { landmarkOwner } from "../src/worlds/engines/street/three/city-backdrop-landmarks.ts";
 import { inFootprint } from "../src/worlds/shared/layout/index.ts";
 import type { PhotoFacadeAtlasEntry, PhotoFacadeEdge, PhotoFacadesManifest } from "../src/worlds/shared/three/photo-facade-types.ts";
@@ -19,6 +18,8 @@ import { loadRestoredPilotFacade, type PilotMetaEntry } from "./city-facades-pil
 import type { FacadePanoMeta, RectifiedFacade } from "./city-facades-rectify.ts";
 import { collectUnifiedFronts, type PanoSightPoint, type UnifiedFrontTarget } from "./city-facades-unify.ts";
 
+/** A sheet takes houses up to this far (60 m) from its middle. */
+const SHEET_REACH = 60 / CITY_UNIT;
 const ATLAS = 2048, PAD = 2, RECESS = 64;
 const r1 = (n: number): number => Math.round(n * 10) / 10, r2 = (n: number): number => Math.round(n * 100) / 100, r4 = (n: number): number => Number(n.toFixed(4));
 
@@ -94,20 +95,47 @@ function wholeWindows({ target, members, fac }: Placed): RectifiedFacade["window
   });
 }
 
-/** Rows of pictures, highest first, on as few sheets as they need; a sheet is only as large as its pictures. */
-function sheetsOf(placed: readonly Placed[]): Sheet[] {
-  const sheets: Sheet[] = [];
-  let x = PAD, y = PAD, row = 0, sheet: Sheet | null = null;
+const middle = (p: Placed): [number, number] => [(p.target.leftPt[0] + p.target.rightPt[0]) / 2, (p.target.leftPt[1] + p.target.rightPt[1]) / 2];
+
+/** Rows of pictures, highest first, on one sheet only as large as its pictures; null when they do not fit. */
+function sheetOf(placed: readonly Placed[]): Sheet | null {
+  const items: { p: Placed; x: number; y: number }[] = [];
+  let x = PAD, y = PAD, row = 0, width = 0, height = 0;
   for (const p of [...placed].sort((a, b) => b.fac.height - a.fac.height || a.target.buildingIndex - b.target.buildingIndex)) {
     const { width: w, height: h } = p.fac;
     if (x + w + PAD > ATLAS) { x = PAD; y += row + PAD; row = 0; }
-    if (!sheet || y + h + PAD > ATLAS) { sheets.push((sheet = { items: [], width: 0, height: 0 })); x = y = PAD; row = 0; }
-    sheet.items.push({ p, x, y });
+    if (x + w + PAD > ATLAS || y + h + PAD > ATLAS) return null;
+    items.push({ p, x, y });
     x += w + PAD; row = Math.max(row, h);
-    sheet.width = Math.max(sheet.width, x); sheet.height = Math.max(sheet.height, y + h + PAD);
+    width = Math.max(width, x); height = Math.max(height, y + h + PAD);
   }
   // Whole mip levels down to the phone size and below.
-  for (const s of sheets) { s.width = Math.min(ATLAS, Math.ceil(s.width / 64) * 64); s.height = Math.min(ATLAS, Math.ceil(s.height / 64) * 64); }
+  return { items, width: Math.min(ATLAS, Math.ceil(width / 64) * 64), height: Math.min(ATLAS, Math.ceil(height / 64) * 64) };
+}
+
+/** Neighbours share a sheet: each sheet grows from the house nearest to the sheet before, so distance decides what loads. */
+function sheetsOf(placed: readonly Placed[]): Sheet[] {
+  const left = [...placed], sheets: Sheet[] = [];
+  let from: readonly [number, number] = [-1e4, -1e4];
+  const nearest = (at: readonly [number, number], within: number): number => {
+    let best = -1, away = within;
+    left.forEach((p, i) => { const [x, z] = middle(p), d = Math.hypot(x - at[0], z - at[1]); if (d < away) { away = d; best = i; } });
+    return best;
+  };
+  while (left.length) {
+    const group = left.splice(nearest(from, Infinity), 1);
+    let sheet = sheetOf(group);
+    if (!sheet) throw new Error(`${group[0]!.target.buildingIndex} is larger than a sheet`);
+    for (;;) {
+      const mids = group.map(middle);
+      from = [mids.reduce((a, m) => a + m[0], 0) / mids.length, mids.reduce((a, m) => a + m[1], 0) / mids.length];
+      const next = nearest(from, SHEET_REACH), more: Sheet | null = next < 0 ? null : sheetOf([...group, left[next]!]);
+      if (!more) break;
+      group.push(...left.splice(next, 1));
+      sheet = more;
+    }
+    sheets.push(sheet);
+  }
   return sheets;
 }
 
@@ -120,11 +148,12 @@ function drawSheet(s: Sheet): Buffer {
   return out;
 }
 
-function saveWebp(rgba: Buffer, w: number, h: number, file: string, quality: number, half: boolean): number {
-  const png = new PNG({ width: w, height: h }), raw = `${file}.tmp.png`;
+function saveSheet(rgba: Buffer, w: number, h: number, file: string, quality: number, half: boolean): number {
+  const png = new PNG({ width: w, height: h }), raw = `${file}.tmp.png`, small = `${file}.half.png`;
   png.data = rgba; writeFileSync(raw, PNG.sync.write(png));
-  execFileSync("cwebp", ["-quiet", "-q", String(quality), "-alpha_q", "100", ...(half ? ["-resize", String(w / 2), String(h / 2)] : []), raw, "-o", file]);
-  unlinkSync(raw);
+  if (half) execFileSync("ffmpeg", ["-v", "error", "-y", "-i", raw, "-vf", `scale=${w / 2}:${h / 2}:flags=area`, small]);
+  execFileSync("avifenc", ["-q", String(quality), "--qalpha", "80", "-s", "4", "-y", "420", half ? small : raw, file], { stdio: "ignore" });
+  for (const f of [raw, small]) rmSync(f, { force: true });
   return statSync(file).size;
 }
 
@@ -163,7 +192,7 @@ function main(): void {
   const plan = (JSON.parse(readFileSync(planPath, "utf8")) as PilotMetaEntry[]).filter((m) => passed(m.id) && existsSync(path.join(fronts, `${m.id}.webp`)));
   const city = cityById("amsterdam"), map = cityMap("amsterdam"), panos = [process.env.PANOS, process.env.PANOS_MORE].filter((f): f is string => !!f);
   const sight = panos.flatMap((f) => JSON.parse(readFileSync(f, "utf8")) as FacadePanoMeta[]).map((m) => { const [cx, cz] = city.projection.project(m.lat, m.lon); return { cx, cz, surface: m.surface }; });
-  const targetOf = frontTargets(map, new Set(plan.map((m) => m.b)), sight), byTile = new Map<string, Placed[]>(), left: string[] = [], tmp = mkdtempSync(path.join(tmpdir(), "fronts-"));
+  const targetOf = frontTargets(map, new Set(plan.map((m) => m.b)), sight), placed: Placed[] = [], left: string[] = [], tmp = mkdtempSync(path.join(tmpdir(), "fronts-"));
   for (const m of plan) {
     const target = targetOf(m);
     if (!target) { left.push(`${m.id}: no wall to a street or canal`); continue; }
@@ -171,29 +200,27 @@ function main(): void {
     const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, m]]));
     unlinkSync(path.join(tmp, `${m.id}.png`));
     if (!loaded) { left.push(`${m.id}: refused by the picture check`); continue; }
-    const c = map.buildings[m.b]!.centre, key = `t${Math.floor(c[0] / HOUSE_TILE)}_${Math.floor(c[1] / HOUSE_TILE)}`.replaceAll("-", "m");
-    byTile.set(key, [...(byTile.get(key) ?? []), { ...target, fac: loaded.fac }]);
+    placed.push({ ...target, fac: loaded.fac });
   }
   rmSync(tmp, { recursive: true });
 
-  const before = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8")) as PhotoFacadesManifest, fresh = new Set([...byTile.values()].flat().map((p) => p.target.buildingIndex));
-  const kept = before.edges.filter((e) => !fresh.has(e.b) && !/^tm?\d/.test(e.z)), keptZones = new Set(kept.map((e) => e.z));
+  const before = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8")) as PhotoFacadesManifest, fresh = new Set(placed.map((p) => p.target.buildingIndex));
+  const kept = before.edges.filter((e) => !fresh.has(e.b) && !/^s\d/.test(e.z)), keptZones = new Set(kept.map((e) => e.z));
   for (const a of before.atlases) if (!keptZones.has(a.id)) for (const f of [a.file, a.phoneFile]) rmSync(path.join(out, f), { force: true });
   const atlases: PhotoFacadeAtlasEntry[] = before.atlases.filter((a) => keptZones.has(a.id)), edges = [...kept], colors: Record<string, readonly [number, number, number]> = {};
   for (const e of kept) colors[String(e.b)] = before.colors[String(e.b)]!;
-  const weight = new Map<string, [number, number, number]>();
-  for (const [tile, placed] of [...byTile].sort(([a], [b]) => a.localeCompare(b))) sheetsOf(placed).forEach((s, i) => {
-    const id = i ? `${tile}_${i}` : tile, mine = edgesOf(s, id), rgba = drawSheet(s), pts = s.items.flatMap(({ p }) => [p.target.leftPt, p.target.rightPt]), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-    const near = saveWebp(rgba, s.width, s.height, path.join(out, `${id}.webp`), 80, false), far = saveWebp(rgba, s.width, s.height, path.join(out, `${id}_sm.webp`), 70, true), w = weight.get(tile) ?? [0, 0, 0];
-    weight.set(tile, [w[0] + s.items.length, w[1] + near, w[2] + far]);
-    atlases.push({ id, box: [r1(Math.min(...xs)), r1(Math.max(...xs)), r1(Math.min(...zs)), r1(Math.max(...zs))], file: `${id}.webp`, phoneFile: `${id}_sm.webp`, width: s.width, height: s.height });
+  const weight = [0, 0, 0] as [number, number, number], sheets = sheetsOf(placed);
+  sheets.forEach((s, i) => {
+    const id = `s${i + 1}`, mine = edgesOf(s, id), rgba = drawSheet(s), pts = s.items.flatMap(({ p }) => [p.target.leftPt, p.target.rightPt]), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    weight[0] += s.items.length;
+    weight[1] += saveSheet(rgba, s.width, s.height, path.join(out, `${id}.avif`), 65, false);
+    weight[2] += saveSheet(rgba, s.width, s.height, path.join(out, `${id}_sm.avif`), 60, true);
+    atlases.push({ id, box: [r1(Math.min(...xs)), r1(Math.max(...xs)), r1(Math.min(...zs)), r1(Math.max(...zs))], file: `${id}.avif`, phoneFile: `${id}_sm.avif`, width: s.width, height: s.height });
     edges.push(...mine);
     for (const { p } of s.items) colors[String(p.target.buildingIndex)] = p.fac.wallRgb;
   });
   writeFileSync(path.join(out, "manifest.json"), JSON.stringify({ ...before, atlases, edges, colors } satisfies PhotoFacadesManifest));
-  for (const [tile, [n, near, far]] of weight) console.log(`${tile}: ${n} houses, near ${Math.round(near / 1024)} KB, far ${Math.round(far / 1024)} KB`);
-  const all = [...weight.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0]);
-  console.log(`${all[0]} new houses in ${weight.size} tiles, near ${(all[1] / 2 ** 20).toFixed(1)} MB, far ${(all[2] / 2 ** 20).toFixed(1)} MB; ${Object.keys(colors).length} houses in all; left out ${left.length}`);
+  console.log(`${weight[0]} new houses on ${sheets.length} sheets, near ${(weight[1] / 2 ** 20).toFixed(1)} MB, far ${(weight[2] / 2 ** 20).toFixed(1)} MB; ${Object.keys(colors).length} houses in all; left out ${left.length}`);
   for (const l of left) console.log(`  ${l}`);
 }
 

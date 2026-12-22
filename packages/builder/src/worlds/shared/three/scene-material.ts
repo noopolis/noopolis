@@ -17,6 +17,7 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
 import { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+import type { PhotoFacadeTier } from "./photo-facade-plan.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
@@ -349,6 +350,7 @@ export class SceneMaterials {
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
   configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void { this.photoFacadeSurfaces.configure(spec); }
+  keepPhotoFacades(at: readonly [number, number], sharp: boolean): ReadonlyMap<string, PhotoFacadeTier> { return this.photoFacadeSurfaces.keep(at, sharp); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
   photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
