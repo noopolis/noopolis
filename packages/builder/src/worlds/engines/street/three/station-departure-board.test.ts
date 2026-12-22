@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
+import { berlinSociety } from "../../../../simulation/cities/berlin-society.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import {
-  computePlatformDepartures, formatDepartureMinutes,
+  computePlatformDepartures, formatDepartureMinutes, resolveTransitCircuits,
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit,
 } from "../layout/station-departures.ts";
 import {
@@ -152,5 +153,15 @@ describe("Live station departure boards", () => {
     const stairs = mounts.filter((m) => m.id.includes("-stair-"));
     assert.equal(platform.length, 4);
     assert.ok(stairs.length >= 2, `expected stair-head departure boards, got ${stairs.length}`);
+  });
+
+  it("resolves live S-Bahn service circuits from baked Berlin city transit when nativeWorld is absent", () => {
+    const circuits = resolveTransitCircuits(berlinSociety(), 5);
+    assert.ok(circuits, "expected resolved circuits for berlinSociety()");
+    for (const id of ["line-s3", "line-s5", "line-s7", "line-s9"]) {
+      const stops = circuits[id]?.stops.map((s) => s.id) ?? [];
+      assert.ok(stops.includes("friedrichstrasse"), `${id} missing westbound friedrichstrasse stop`);
+      assert.ok(stops.includes("friedrichstrasse-r"), `${id} missing eastbound friedrichstrasse-r stop`);
+    }
   });
 });

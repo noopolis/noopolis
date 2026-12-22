@@ -6,7 +6,7 @@ import { streetPhones } from "./street-phones.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
-import { nativeWorld, CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
+import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
 import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
@@ -135,7 +135,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
   let drawnVehicles: readonly TrafficPose[] = [];
-  const departureBoards = createStationDepartureBoards(city.mapCity, nativeWorld(project)?.services);
+  const departureBoards = createStationDepartureBoards(city.mapCity, project);
   let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
   const cafes = createCafeServices(project), applause = streetApplause(city, project, scale);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";

@@ -1,6 +1,9 @@
 // Pure, deterministic live departure calculator for any station and platform.
 // Reads the simulation's actual service circuits and live vehicle poses so
 // pause, seek and replay always show the exact arrival minutes of real trains.
+import { CITY_UNIT, nativeWorld, type Society } from "@noopolis/model";
+import { resolveCityTransit, sliceLineSegments } from "./city-transit-hubs.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export interface ServiceStopSchedule {
   readonly id: string;
@@ -192,4 +195,66 @@ export function computePlatformDepartures(
     || a.vehicleId.localeCompare(b.vehicleId),
   );
   return out.slice(0, maxEntries);
+}
+
+function polylineLength(points: readonly Point2[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    len += Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1]);
+  }
+  return len;
+}
+
+/**
+ * Resolves live service circuits matching the simulation's lowered schedule:
+ * prefers authored `nativeWorld(project).services`, and otherwise derives the
+ * identical stop order, dwell_ticks, travel_ticks and layovers from baked city transit.
+ */
+export function resolveTransitCircuits(
+  project: Society,
+  tickSeconds: number,
+): Readonly<Record<string, ServiceCircuit>> | undefined {
+  const native = nativeWorld(project)?.services as Readonly<Record<string, ServiceCircuit>> | undefined;
+  if (native && Object.keys(native).length > 0) return native;
+  const network = resolveCityTransit(project);
+  if (!network?.lines.length) return undefined;
+  const step = Math.max(1, tickSeconds);
+  const out: Record<string, ServiceCircuit> = {};
+  for (const line of network.lines) {
+    const k = line.stops.length;
+    if (k < 2) continue;
+    const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;
+    const isUndergroundSubway = line.mode === "subway" && Boolean(line.underground) && Boolean(network.stations?.length);
+    const segments = sliceLineSegments(line.points, line.stops, isSurfaceRail || isUndergroundSubway ? 0.3 : 0.9);
+    const speedMps = (line.speedKmh * 1000) / 3600;
+    const baseDwell = Math.max(1, Math.round(line.dwellSeconds / step));
+    const stops: { id: string; dwell_ticks: number; travel_ticks: number }[] = [];
+    for (let i = 0; i < k - 1; i++) {
+      const stop = line.stops[i]!;
+      const seg = segments[i]!;
+      const travel = Math.max(2, Math.round((polylineLength(seg) * CITY_UNIT) / speedMps / step));
+      const dwell = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / step)) : baseDwell;
+      stops.push({ id: stop.id, dwell_ticks: dwell, travel_ticks: travel });
+    }
+    for (let i = k - 1; i >= 1; i--) {
+      const stop = line.stops[i]!;
+      const seg = segments[i - 1]!;
+      const travel = Math.max(2, Math.round((polylineLength(seg) * CITY_UNIT) / speedMps / step));
+      const dwell = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / step)) : baseDwell;
+      stops.push({ id: i === k - 1 ? stop.id : `${stop.id}-r`, dwell_ticks: dwell, travel_ticks: travel });
+    }
+    const runningTicks = stops.reduce((sum, s) => sum + s.dwell_ticks + s.travel_ticks, 0);
+    const headwayTicks = Math.max(12, Math.round((line.headway.peak * 60) / step));
+    const targetFleet = Math.max(1, Math.min(stops.length, Math.round(runningTicks / headwayTicks) || 1));
+    const targetLoop = targetFleet * headwayTicks;
+    if (targetLoop > runningTicks) {
+      const layover = Math.min(Math.round((targetLoop - runningTicks) / 2), Math.round(headwayTicks * 0.55));
+      if (layover > 0) {
+        stops[0]!.dwell_ticks += layover;
+        stops[k - 1]!.dwell_ticks += layover;
+      }
+    }
+    out[`line-${line.id}`] = { mode: line.mode, stops };
+  }
+  return out;
 }

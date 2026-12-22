@@ -1,6 +1,7 @@
 // Reusable 3D live departure board (Zugzielanzeiger / passenger information display).
 // Accepts any station, platform, mounting pose and visual theme so every city can
 // reuse one live board component driven by actual simulation train arrivals.
+import type { Society } from "@noopolis/model";
 import {
   cityMesh, drawSignLine, materialRgb, selfLit,
   type CityMesh, type Material, type TrafficInstance,
@@ -9,11 +10,11 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { VIADUCT_TRACK_Y, PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
 import {
-  computePlatformDepartures, formatDepartureMinutes,
+  computePlatformDepartures, formatDepartureMinutes, resolveTransitCircuits,
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit, type StationDeparture,
 } from "../layout/station-departures.ts";
 import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
-import { SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
+import { EXIT_SIGN_US, SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 
 export interface DepartureBoardTheme {
@@ -88,8 +89,9 @@ export function buildDepartureBoardMesh(
 
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
-  // Outer metal housing box centered on (0, 0, 0).
+  // Outer metal housing box centered on (0, 0, 0) plus twin slender ceiling hanger rods.
   mesh.box(0, 0, 0, w, h, d, theme.housing);
+  for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2 + 0.14, 0, 0.028, 0.28, 0.028, theme.housing);
   const sides = mount.doubleSided !== false ? ([1, -1] as const) : ([1] as const);
   const insetW = w - 0.06, insetH = h - 0.06;
 
@@ -188,10 +190,10 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
           services: sBahnServices,
           formatService: formatBerlinSbahn,
         },
-        at: stationPoint(u, centre + 0.56, 4.78),
+        at: stationPoint(u, centre + 0.62, 4.46),
         heading,
-        widthMetres: 1.06,
-        heightMetres: 0.44,
+        widthMetres: 1.18,
+        heightMetres: 0.46,
         depthMetres: 0.18,
         doubleSided: true,
         maxEntries: 2,
@@ -206,10 +208,10 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
           services: sBahnServices,
           formatService: formatBerlinSbahn,
         },
-        at: stationPoint(u, centre - 0.56, 4.78),
+        at: stationPoint(u, centre - 0.62, 4.46),
         heading,
-        widthMetres: 1.06,
-        heightMetres: 0.44,
+        widthMetres: 1.18,
+        heightMetres: 0.46,
         depthMetres: 0.18,
         doubleSided: true,
         maxEntries: 2,
@@ -267,10 +269,28 @@ function berlinStationNameSignMesh(): CityMesh {
   const face = selfLit("#f7f9ff");
   for (const dir of [1, -1] as const) {
     drawSignLine(mesh, "Berlin Friedrichstraße", {
-      x: 0, y: -0.05, z: dir * 0.078, height: 0.20, width: 2.24, depth: 0, face, reverse: dir < 0,
+      x: 0, y: -0.04, z: dir * 0.08, height: 0.21, width: 2.24, depth: 0, face, reverse: dir < 0,
     });
   }
   return (stationNameSignMesh = mesh);
+}
+
+let exitSignTextMesh: CityMesh | undefined;
+function berlinExitSignTextMesh(): CityMesh {
+  if (exitSignTextMesh) return exitSignTextMesh;
+  const mesh = cityMesh();
+  const face = selfLit("#f7f9ff");
+  for (const dir of [1, -1] as const) {
+    const rev = dir < 0;
+    const xPos = (localX: number) => dir * localX;
+    drawSignLine(mesh, "Ausgang", {
+      x: xPos(-0.22), y: 0.05, z: dir * 0.075, height: 0.125, width: 0.88, depth: 0, face, reverse: rev,
+    });
+    drawSignLine(mesh, "Friedrichstraße", {
+      x: xPos(-0.22), y: -0.095, z: dir * 0.075, height: 0.095, width: 0.90, depth: 0, face, reverse: rev,
+    });
+  }
+  return (exitSignTextMesh = mesh);
 }
 
 /** Produces ready-to-render TrafficInstance meshes for every live station departure board. */
@@ -281,35 +301,38 @@ export function stationDepartureBoardInstances(
   renderTick: number,
   tickSeconds: number,
 ): TrafficInstance[] {
-  if (!mounts.length || !services) return [];
+  if (!mounts.length) return [];
   const list = Array.isArray(vehicles) ? vehicles : [...vehicles];
   const unit = 1 / CITY_UNIT;
   const out: TrafficInstance[] = [];
-  for (const mount of mounts) {
-    const departures = computePlatformDepartures(mount.spec, services, list, renderTick, tickSeconds, mount.maxEntries ?? 2);
-    const mesh = buildDepartureBoardMesh(mount, departures);
-    out.push({
-      id: "departure-board/" + mount.id,
-      mode: "train",
-      model: "train",
-      at: [...mount.at],
-      heading: mount.heading,
-      turn: [Math.cos(mount.heading), Math.sin(mount.heading)],
-      scale: unit,
-      step: 0,
-      ink: INK,
-      mesh,
-    });
+  if (services) {
+    for (const mount of mounts) {
+      const departures = computePlatformDepartures(mount.spec, services, list, renderTick, tickSeconds, mount.maxEntries ?? 2);
+      const mesh = buildDepartureBoardMesh(mount, departures);
+      out.push({
+        id: "departure-board/" + mount.id,
+        mode: "boat",
+        model: "boat",
+        at: [...mount.at],
+        heading: mount.heading,
+        turn: [Math.cos(mount.heading), Math.sin(mount.heading)],
+        scale: unit,
+        step: 0,
+        ink: INK,
+        mesh,
+      });
+    }
   }
   if (mounts[0]?.spec.stationId === "berlin-friedrichstrasse") {
     const nameMesh = berlinStationNameSignMesh();
+    const exitMesh = berlinExitSignTextMesh();
     const platY = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK;
     for (const u of TWIN_POST_SIGN_US) {
       const [x, , z] = stationPoint(u, SPINE_V, 0);
       out.push({
         id: `station-name-sign/friedrichstrasse-${u}`,
-        mode: "train",
-        model: "train",
+        mode: "boat",
+        model: "boat",
         at: [x, platY + 2.47 * unit, z],
         heading: stationYaw,
         turn: [Math.cos(stationYaw), Math.sin(stationYaw)],
@@ -319,23 +342,45 @@ export function stationDepartureBoardInstances(
         mesh: nameMesh,
       });
     }
+    const exitHeading = stationYaw + Math.PI / 2;
+    for (const u of EXIT_SIGN_US) {
+      const [x, , z] = stationPoint(u, SPINE_V, 0);
+      out.push({
+        id: `station-exit-sign/friedrichstrasse-${u}`,
+        mode: "boat",
+        model: "boat",
+        at: [x, platY + 3.82 * unit, z],
+        heading: exitHeading,
+        turn: [Math.cos(exitHeading), Math.sin(exitHeading)],
+        scale: unit,
+        step: 0,
+        ink: INK,
+        mesh: exitMesh,
+      });
+    }
   }
   return out;
 }
 
 /** Stateful holder wired once per live street view; keeps replay deterministic. */
-export function createStationDepartureBoards(cityId: string | undefined, rawServices: unknown) {
-  const services = rawServices as Readonly<Record<string, ServiceCircuit>> | undefined;
+export function createStationDepartureBoards(cityId: string | undefined, project: Society) {
   let mounts: DepartureBoardMount[] | undefined;
   let vehicles: LiveTransitVehicle[] = [];
+  let cachedStep = -1;
+  let cachedServices: Readonly<Record<string, ServiceCircuit>> | undefined;
   return {
     update(live: Iterable<LiveTransitVehicle>): void {
       vehicles = Array.from(live);
     },
     instances(map: CityMap | undefined, renderTick: number, tickSeconds: number): TrafficInstance[] {
-      if (!map || !services) return [];
+      if (!map) return [];
+      const step = Math.max(1, tickSeconds);
+      if (step !== cachedStep) {
+        cachedStep = step;
+        cachedServices = resolveTransitCircuits(project, step);
+      }
       mounts ??= cityDepartureBoards(cityId, map);
-      return stationDepartureBoardInstances(mounts, services, vehicles, renderTick, tickSeconds);
+      return stationDepartureBoardInstances(mounts, cachedServices, vehicles, renderTick, step);
     },
   };
 }

@@ -21,7 +21,9 @@ const GLASS_TINT = rgb("#687c8a");
 const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#d45324");
 
 /** Station-axis u positions of the twin-post backlit Berlin Friedrichstraße signs. */
-export const TWIN_POST_SIGN_US = [-34, -15.3, 29.5] as const;
+export const TWIN_POST_SIGN_US = [-34.5, 28.5, 47.5] as const;
+/** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
+export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
 export const SPINE_V = 6.75;
 
 function platPoint(u: number, v: number, platY: number, hMetres = 0): Point3 {
@@ -125,15 +127,15 @@ function infoVitrine(sink: BackdropSink, u: number, v: number, platY: number): v
   q(0.24, 0.66, 0.20, 0.86, fs + 0.003, DB_BLUE);
 }
 
-// Overhead blue "Ausgang" stair/exit directional sign with white arrow and transit mode squares.
+// Overhead blue "Ausgang" stair/exit directional sign frame with transit mode badges (vector lettering added in station-departure-board.ts).
 function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void {
-  const h = 3.25, w = 2.05, bh = 0.44, bd = 0.13;
+  const h = 3.60, w = 2.02, bh = 0.44, bd = 0.13;
   const [bx, by, bz] = platPoint(u, v, platY, h);
   block(sink, bx, by, bz, metres(bd), metres(bh), metres(w), DB_BLUE, stationYaw);
   for (const dv of [-0.62, 0.62]) {
     sink.quad(
-      platPoint(u - 0.015, v + dv, platY, h + bh), platPoint(u + 0.015, v + dv, platY, h + bh),
-      platPoint(u + 0.015, v + dv, platY, h + bh + 2.4), platPoint(u - 0.015, v + dv, platY, h + bh + 2.4), IRON,
+      platPoint(u - 0.014, v + dv, platY, h + bh), platPoint(u + 0.014, v + dv, platY, h + bh),
+      platPoint(u + 0.014, v + dv, platY, h + bh + 2.2), platPoint(u - 0.014, v + dv, platY, h + bh + 2.2), IRON,
     );
   }
   for (const side of [-1, 1] as const) {
@@ -144,33 +146,34 @@ function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void
         platPoint(u + du, v + v1, platY, h + y1), platPoint(u + du, v + v0, platY, h + y1), col,
       );
     };
-    q(s * 0.22, s * 0.96, 0.24, 0.40, SIGN_GLOW);
-    q(s * 0.28, s * 0.46, 0.26, 0.38, U_TEAL);
-    q(s * 0.50, s * 0.68, 0.26, 0.38, BUS_PURPLE);
-    q(s * 0.72, s * 0.90, 0.26, 0.38, TRAM_ORANGE);
-    q(s * -0.84, s * -0.78, 0.10, 0.34, SIGN_GLOW);
-    q(s * -0.60, s * 0.12, 0.26, 0.34, SIGN_GLOW);
-    q(s * -0.60, s * 0.02, 0.14, 0.20, WHITE);
+    // Right-hand white badge strip carrying U-Bahn, Bus and Tram icons (matches Friedrichstraße photo).
+    q(s * 0.24, s * 0.94, 0.22, 0.38, SIGN_GLOW);
+    q(s * 0.30, s * 0.47, 0.24, 0.36, U_TEAL);
+    q(s * 0.51, s * 0.68, 0.24, 0.36, BUS_PURPLE);
+    q(s * 0.72, s * 0.89, 0.24, 0.36, TRAM_ORANGE);
+    // Clean white upward arrow glyph on the left side.
+    q(s * -0.84, s * -0.78, 0.09, 0.32, SIGN_GLOW);
+    q(s * -0.90, s * -0.72, 0.26, 0.33, WHITE);
   }
 }
 
 /** Draws authentic Berlin Friedrichstraße center-spine furniture, signs, vitrines and stair wind-screens. */
 export function drawFriedrichstrasseFurniture(sink: BackdropSink, cover: MapCover, platY: number): void {
-  // Keep the main foreground boarding corridor (x in -315..-307, u in -15..+5) completely clear.
+  // Keep the main foreground boarding corridor (x in -315..-307) completely clear.
   for (const u of TWIN_POST_SIGN_US) {
     if (isClearDeck(cover, u, SPINE_V)) twinPostSign(sink, u, SPINE_V, platY);
   }
-  for (const u of [-40.5, -29.8, 26.8, 36.5]) {
-    if (isClearDeck(cover, u, SPINE_V)) platformBench(sink, u, SPINE_V, platY);
+  for (const [u, v] of [[-40.5, SPINE_V], [-29.8, SPINE_V], [-21.5, 9.15], [26.8, SPINE_V], [36.5, SPINE_V]] as const) {
+    if (isClearDeck(cover, u, v, 0.85)) platformBench(sink, u, v, platY);
   }
-  for (const u of [-37.0, -28.0, 25.2, 39.5]) {
-    if (isClearDeck(cover, u, SPINE_V, 0.7)) recyclingBin(sink, u, SPINE_V, platY);
+  for (const [u, v] of [[-37.0, SPINE_V], [-28.0, SPINE_V], [-18.2, 9.15], [25.2, SPINE_V], [39.5, SPINE_V]] as const) {
+    if (isClearDeck(cover, u, v, 0.55)) recyclingBin(sink, u, v, platY);
   }
-  for (const u of [-32.0, 33.0]) {
-    if (isClearDeck(cover, u, SPINE_V)) infoVitrine(sink, u, SPINE_V, platY);
+  for (const [u, v] of [[-32.0, SPINE_V], [-15.8, 9.15], [33.0, SPINE_V]] as const) {
+    if (isClearDeck(cover, u, v, 0.75)) infoVitrine(sink, u, v, platY);
   }
-  // Overhead Ausgang directional signs (h = 3.25 m above deck, well above 2.8 m envelope).
-  for (const u of [-42.8, -14.8, 6.8]) {
+  // Overhead Ausgang directional signs mounted directly over stairwell entrances (h = 3.60 m).
+  for (const u of EXIT_SIGN_US) {
     exitSign(sink, u, SPINE_V, platY);
   }
   // Tall stainless-framed glass wind-screen shields at the closed heads of the stairwells.

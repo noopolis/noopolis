@@ -71,7 +71,7 @@ def windscreen(body, end):
             body.face(paint,[screen(1.872+r*cos(a*tau/10),hand*1.072+r*sin(a*tau/10),offset) for a in range(10)])
         body.face(RUBY,[screen(1.868+.046*cos(a*tau/8),hand*.912+.046*sin(a*tau/8),.026) for a in range(8)])
     # Small white cab number plate behind the lower-right glass (no logos).
-    body.face(NUMBER_CARD,[screen(y,z,-.015) for y,z in [(1.76,-.79),(1.76,-.65),(1.93,-.65),(1.93,-.79)]])
+    body.face(NUMBER_CARD,[screen(y,z,.006) for y,z in [(1.74,-.82),(1.74,-.66),(1.95,-.66),(1.95,-.82)]])
     # Upper third marker lamp (Dreilicht-Spitzensignal) with dark metallic bezel.
     body.tube(GASKET,screen(3.488,0,.024),screen(3.488,0,.056),.064,8)
     body.tube("railhead",screen(3.488,0,.058),screen(3.488,0,.062),.044,8)
@@ -89,6 +89,8 @@ def cab_interior(body, spec, start, end):
     for side in (-1, 1):
         body.end(CAB_WALL, bx, 2.2, side*.94, .84, 1.04)
         body.side(CAB_WALL, (start+front)/2, (floor+1.52)/2, side*1.37, front-start, 1.52-floor)
+    # Dark smoked bulkhead door glazing keeps the cab interior shadowy rather than seeing bright daylight through it.
+    body.end(CAB_GLASS, bx + .01, 2.2, 0, 1.04, 1.04)
     # Sloped dark driver's control desk (Fahrpult), instrument fascia, monitors and traction lever.
     body.box(DESK, (end-.66, 1.52, 0), (.56, .42, 2.38))
     body.face(FASCIA, [(end-.92,1.74,-1.14),(end-.42,1.86,-1.14),(end-.42,1.86,1.14),(end-.92,1.74,1.14)])
