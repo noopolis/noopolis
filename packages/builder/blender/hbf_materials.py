@@ -209,6 +209,7 @@ def make_flat_material(name: str, rgb: tuple[float, float, float], roughness: fl
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
     if alpha >= 0.999 and emission <= 0.0:
+        mat["paint"] = (*rgb, roughness, metallic)  # hbf_palette.py joins these into one draw
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = "Color"
         mix = nt.nodes.new("ShaderNodeMix")
@@ -256,6 +257,13 @@ def load_graphic_material(name: str, gen_dir: str, stem: str, w: int, h: int, ro
     return mat
 
 
+BOOK_COVERS = {
+    "blue": (0.02, 0.22, 0.48), "cyan": (0.03, 0.42, 0.55), "yellow": (0.88, 0.58, 0.02), "orange": (0.80, 0.24, 0.03), "red": (0.62, 0.03, 0.05),
+    "pink": (0.78, 0.07, 0.34), "purple": (0.17, 0.04, 0.20), "brown": (0.060, 0.034, 0.028), "ink": (0.022, 0.024, 0.032), "lime": (0.32, 0.50, 0.03),
+    "teal": (0.02, 0.17, 0.17),
+}
+
+
 def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) -> dict[str, bpy.types.Material]:
     gen_dir = os.path.join(tex_dir, "gen")
     sz = 512 if max_tex >= 512 else 256
@@ -279,14 +287,18 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     # 3. Smooth architectural concrete, painted light-grey columns, and light-grey concrete slab-track bed
     m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.58, 0.58, 0.57), 256), 0.0, 0.54, 0.14)
-    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.36, 0.37, 0.38), 0.36, 0.08)
+    m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.060, 0.067, 0.073), 0.36, 0.08)
+    m["well_concrete"] = make_flat_material("HbfWellConcrete", (0.105, 0.100, 0.094), 0.70, 0.0)
     m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.48, 0.48, 0.47), 256), 0.0, 0.72, 0.16)
+    m["slab_track_low"] = make_flat_material("HbfSlabTrackLow", (0.050, 0.047, 0.044), 0.80, 0.0)
     m["sleeper_concrete"] = make_flat_material("HbfSleeperConcrete", (0.44, 0.44, 0.43), 0.74, 0.0)
     m["ballast"] = build_pbr_from_maps("HbfBallast", *make_granite_maps(gen_dir, "BalG", (0.42, 0.41, 0.39), 256, 8, 0.85, 61), 0.0, 0.85, 0.52)
 
     # 4. Painted architectural grey steel (DB-Eisenglimmer with clear light and shade, NEVER black lines!)
-    m["steel_structural"] = build_pbr_from_maps("HbfSteelStruct", *make_steel_maps(gen_dir, "SteelS", (0.48, 0.50, 0.52), 256, 0.36, False), 0.28, 0.36, 0.22)
-    m["steel_dark"] = build_pbr_from_maps("HbfSteelDark", *make_steel_maps(gen_dir, "SteelD", (0.34, 0.36, 0.38), 256, 0.38, False), 0.22, 0.38, 0.22)
+    m["steel_structural"] = make_flat_material("HbfSteelStruct", (0.196, 0.214, 0.235), 0.36, 0.28)
+    m["steel_dark"] = make_flat_material("HbfSteelDark", (0.095, 0.107, 0.119), 0.38, 0.22)
+    m["steel_light"] = make_flat_material("HbfSteelLight", (0.47, 0.50, 0.53), 0.34, 0.12)  # Sunlit frames outside
+    m["tower_panel"] = make_flat_material("HbfTowerPanel", (0.60, 0.66, 0.66), 0.30, 0.0)
     m["steel_strut"] = make_flat_material("HbfSteelStrut", (0.48, 0.49, 0.51), 0.32, 0.32)
     m["steel_rail"] = make_flat_material("HbfSteelRail", (0.28, 0.27, 0.26), 0.24, 0.82)
     m["step_tread"] = make_flat_material("HbfStepTread", (0.32, 0.34, 0.36), 0.36, 0.48)
@@ -299,6 +311,8 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["daylight_frame"] = make_flat_material("HbfDaylightFrame", (0.64, 0.66, 0.68), 0.34, 0.18, emission=0.22)
     m["plant_green"] = make_flat_material("HbfPlantGreen", (0.16, 0.34, 0.15), 0.62, 0.0)
     m["ice_white"] = make_flat_material("HbfIceWhite", (0.88, 0.88, 0.87), 0.20, 0.08)
+    for name, rgb in BOOK_COVERS.items():
+        m[f"book_{name}"] = make_flat_material("HbfBook" + name.title(), rgb, 0.42, 0.0)
     m["warm_amber_led"] = make_flat_material("HbfWarmAmberLed", (1.0, 0.94, 0.84), 0.18, 0.0, emission=2.6)
     m["stainless"] = make_flat_material("HbfStainless", (0.58, 0.60, 0.62), 0.28, 0.72)
     m["wood_handrail"] = make_flat_material("HbfWoodHandrail", (0.48, 0.30, 0.16), 0.32, 0.0)
@@ -322,7 +336,7 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["portal_letters_in"] = make_flat_material("HbfPortalLettersIn", (0.14, 0.22, 0.26), 0.42, 0.15, emission=0.0)
 
     # 6. Luminous cobalt DB blue, lighting, warm shop glow, ticket machines & wood benches
-    m["db_blue"] = make_flat_material("HbfDbBlue", (0.045, 0.036, 0.42), 0.24, 0.10, emission=0.32)
+    m["db_blue"] = make_flat_material("HbfDbBlue", (0.014, 0.016, 0.16), 0.24, 0.10, emission=0.32)
     m["red_accent"] = make_flat_material("HbfRedAccent", (0.76, 0.07, 0.10), 0.30, 0.12)
     m["third_rail"] = make_flat_material("HbfThirdRail", (0.86, 0.68, 0.12), 0.40, 0.08)
     m["rubber_black"] = make_flat_material("HbfRubberBlack", (0.06, 0.07, 0.08), 0.54, 0.0)

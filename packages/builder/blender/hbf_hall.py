@@ -75,19 +75,19 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     build_south_basement(b, phone)
     for w_idx, (s0, s1) in enumerate(WELLS):
         t0, t1 = -14.0, 2.2
-        # Glass balustrades with warm oak handrail leaving an open 4.2 m entry gate at the escalator top landing (t=2.2)
-        _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s1, t0, eg_z), blue_panel=False, wood_rail=True)
-        _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z), blue_panel=False, wood_rail=True)
-        _gallery_balustrade(b, to_blender(s1, t0, eg_z), to_blender(s1, t1, eg_z), blue_panel=False, wood_rail=True)
+        # Glass balustrades with a steel handrail, leaving an open 4.2 m entry gate at the escalator top landing (t=2.2)
+        _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s1, t0, eg_z))
+        _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z))
+        _gallery_balustrade(b, to_blender(s1, t0, eg_z), to_blender(s1, t1, eg_z))
         if w_idx == 0:
             # Escalators at s = -13.15, -11.15 -> leave s in [-14.2 .. -10.0] open!
-            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(-14.2, t1, eg_z), wood_rail=True)
-            _gallery_balustrade(b, to_blender(-10.0, t1, eg_z), to_blender(s1 - 3.4, t1, eg_z), wood_rail=True)
+            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(-14.2, t1, eg_z))
+            _gallery_balustrade(b, to_blender(-10.0, t1, eg_z), to_blender(s1 - 3.4, t1, eg_z))
             _gallery_balustrade(b, to_blender(s1 - 3.4, t1, eg_z), to_blender(s1, t1, eg_z), blue_panel=True)
         else:
             # Escalators at s = +11.35, +13.35 -> leave s in [10.2 .. 14.4] open!
-            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(10.2, t1, eg_z), wood_rail=True)
-            _gallery_balustrade(b, to_blender(14.4, t1, eg_z), to_blender(s1, t1, eg_z), wood_rail=True)
+            _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(10.2, t1, eg_z))
+            _gallery_balustrade(b, to_blender(14.4, t1, eg_z), to_blender(s1, t1, eg_z))
 
     # Central ascending escalator bank connecting EG (t=1.5) to 1. OG north gallery (t=-9.8) through open railing gate
     for s_e in (-0.8, 1.0):
@@ -181,6 +181,9 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
 
     # 7. Structural hanger frames for the two live hall master departure boards (live screens & clocks mount in Three.js!)
     _big_departure_board(b, 0.0, 23.2, 7.45, ceiling_z=8.95)
+    for s in (-9.0, 9.0):  # Rods of the two small boards
+        for ds in (-0.85, 0.85):
+            b.tube("steel_structural", to_blender(s + ds, 14.0, 3.6), to_blender(s + ds, 14.0, 8.98), 0.025, 5)
 
     # 8. Orange-and-blue Information Pillars & ceiling-hung directional signs (mounted on hanger rods, clear headroom!)
     _info_pillar(b, 1.35, 5.5, eg_z, "info_78")

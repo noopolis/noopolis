@@ -55,9 +55,15 @@ def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.
     for si in range(n_steps):
         frac = (si + 0.5) / n_steps
         sp = p_bot.lerp(p_top, frac)
-        b.box("step_tread", sp - Vector((0, 0, step_rise * 0.52)), (step_run * 1.18, step_w, step_rise * 1.18), yaw=yaw)
+        # Tread and the riser under its lower edge; the truss and the skirts cover the rest
+        low_side, across = u_dir * (-0.59 * step_run if d.z >= 0.0 else 0.59 * step_run), Vector((nx, ny, 0.0)) * (step_w * 0.5)
+        top, foot = sp + Vector((0, 0, step_rise * 0.07)), Vector((0, 0, step_rise * 1.18))
+        edge = [top + low_side - across, top + low_side + across]
+        b.quad("step_tread", [*edge, top - low_side + across, top - low_side - across])
+        b.quad("step_tread", [edge[0] - foot, edge[1] - foot, edge[1], edge[0]])
         if not phone:
-            b.box("stainless", sp + u_dir * (-step_run * 0.46) + Vector((0, 0, 0.01)), (0.04, step_w, 0.02), yaw=yaw)
+            lift, back = Vector((0, 0, 0.012)), low_side * -0.12
+            b.quad("stainless", [edge[0] + lift, edge[1] + lift, edge[1] + lift + back, edge[0] + lift + back])
     # Flush grooved stainless steel comb plates at both horizontal landings
     b.box("stainless", p_bot - u_dir * 0.22 + Vector((0, 0, 0.02)), (0.56, width, 0.05), yaw=yaw)
     b.box("stainless", p_top + u_dir * 0.18 + Vector((0, 0, 0.02)), (0.48, width, 0.05), yaw=yaw)
@@ -77,7 +83,7 @@ def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.
         b.box("rubber_black", p_top + u_dir * 0.18 + off_s + Vector((0, 0, 0.96)), (0.44, 0.10, 0.08), yaw=yaw, bevel=0.02)
 
 
-def gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool = False, wood_rail: bool = False) -> None:
+def gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool = False) -> None:
     d = p1 - p0
     length = math.hypot(d.x, d.y)
     if length < 0.2:
@@ -92,10 +98,7 @@ def gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool =
             p0 + Vector((0, 0, 0.12)), p1 + Vector((0, 0, 0.12)),
             p1 + Vector((0, 0, 1.08)), p0 + Vector((0, 0, 1.08)),
         ])
-    if wood_rail:
-        b.box("wood_handrail", mid + Vector((0, 0, 1.11)), (length, 0.12, 0.09), yaw=yaw, bevel=0.025)
-    else:
-        b.tube("stainless", p0 + Vector((0, 0, 1.10)), p1 + Vector((0, 0, 1.10)), 0.032, 6)
+    b.tube("steel_dark", p0 + Vector((0, 0, 1.10)), p1 + Vector((0, 0, 1.10)), 0.032, 6)
 
 
 def shopfront_bay(b: MeshBucket, s: float, t: float, z0: float, face_sign: float, width: float, fascia_mat: str, phone: bool, along_s: bool = False) -> None:

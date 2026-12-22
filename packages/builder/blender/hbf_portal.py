@@ -60,7 +60,7 @@ def _doors(b: MeshBucket, phone: bool) -> None:
             up = Vector((0, 0, DOOR_TOP - 0.28))
             for p0, p1 in zip(pts, pts[1:]):
                 b.quad("glass_clear", [p0, p1, p1 + up, p0 + up])
-            for p in (pts[0], pts[-1]):
+            for p in (pts[0], pts[-1]) if phone else pts:
                 b.tube("hall_steel", p, p + up, 0.035, 4)
     # Fixed glass between the drums
     stops = [GLASS_W, *[v for s in DOORS for v in (s - DOOR_R * 0.92, s + DOOR_R * 0.92)], GLASS_E]
@@ -84,7 +84,7 @@ def _canopy(b: MeshBucket, phone: bool, vault_pt) -> None:
     for i in range(steps):
         q0, q1 = -1.0 + 2.0 * i / steps, -1.0 + 2.0 * (i + 1) / steps
         for j in range(rows + 1):
-            b.tube("steel_structural", pt(q0, j / rows), pt(q1, j / rows), 0.17 if j in (0, rows) else 0.10, 5)
+            b.tube("steel_light", pt(q0, j / rows), pt(q1, j / rows), 0.17 if j in (0, rows) else 0.10, 5)
         b.quad("glass_vault", [pt(q0, 0.0), pt(q0, 1.0), pt(q1, 1.0), pt(q1, 0.0)])
         b.tube("steel_dark", pt(q0, 0.0), pt(q0, 1.0), 0.24 if i == 0 else 0.052, 5)
     b.tube("steel_dark", pt(1.0, 0.0), pt(1.0, 1.0), 0.24, 5)

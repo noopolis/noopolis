@@ -43,22 +43,24 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
     for k in range(rib_n + 1):
         t = t_from + (t_to - t_from) * k / rib_n
         is_primary = (k % 2 == 0)
-        r = 0.17 if is_primary else 0.055
+        r = 0.22 if is_primary else 0.085
         mat = "steel_structural" if is_primary else "steel_dark"
         for i in range(steps):
             q0, q1 = -1.0 + 2.0 * i / steps, -1.0 + 2.0 * (i + 1) / steps
             if t < max(_north_end(q0), _north_end(q1)) or t > min(_south_end(q0), _south_end(q1)):
                 continue
             b.tube(mat, _ns_vault_pt(t, q0, 0.08), _ns_vault_pt(t, q1, 0.08), r, 5)
-            if is_primary and not phone and i % 2 == 0:
+            if is_primary and not phone:  # Lower chord of the truss, with an upright at every second joint
                 d0, d1 = 1.05 * (1.0 - q0 * q0), 1.05 * (1.0 - q1 * q1)
-                b.tube("steel_dark", _ns_vault_pt(t, q0, -d0), _ns_vault_pt(t, q1, -d1), 0.04, 4)
+                if i % 2 == 0 and i:
+                    b.tube("steel_dark", _ns_vault_pt(t, q0, 0.08), _ns_vault_pt(t, q0, -d0), 0.055, 4)
+                b.tube("steel_dark", _ns_vault_pt(t, q0, -d0), _ns_vault_pt(t, q1, -d1), 0.075, 4)
 
     p_count = 10 if phone else 20
     for i in range(p_count + 1):
         q = -1.0 + 2.0 * i / p_count
         is_eave = abs(q) > 0.97
-        r = 0.24 if is_eave else 0.052
+        r = 0.26 if is_eave else 0.085
         for t0, t1 in ((_north_end(q), -36.0), (-36.0, 36.0), (36.0, _south_end(q))):
             b.tube("steel_structural" if is_eave else "steel_dark", _ns_vault_pt(t0, q, 0.0), _ns_vault_pt(t1, q, 0.0), r, 5 if is_eave else 4)
 

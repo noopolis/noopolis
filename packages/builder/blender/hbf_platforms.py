@@ -96,7 +96,11 @@ def _tracks(b: MeshBucket, phone: bool) -> None:
         a = DECK_WEST + 1.0
         while a < DECK_EAST - 1.0:
             yaw = curve_frame(a)[3]
-            b.box("sleeper_concrete", curve_pt(a, track_off(track, a), rail_z(a) + 0.005), (0.24, 2.24, 0.05), yaw=yaw)
+            c, u, v = curve_pt(a, track_off(track, a), rail_z(a) + 0.03), Vector((math.cos(yaw), math.sin(yaw), 0.0)) * 0.12, Vector((-math.sin(yaw), math.cos(yaw), 0.0)) * 1.12
+            b.quad("sleeper_concrete", [c - u - v, c + u - v, c + u + v, c - u + v])  # Lies flush in the slab: only its top shows
+            for side in (-1.0, 1.0):
+                e, low = c + u * side, Vector((0.0, 0.0, -0.05))
+                b.quad("sleeper_concrete", [e - v, e - v + low, e + v + low, e + v][::int(side)])
             a += 3.2 if phone else 1.5
 
 
@@ -150,6 +154,8 @@ def _signs(b: MeshBucket, kind: str) -> None:
             b.tube("steel_dark", curve_pt(a, mid + dr, pz + 4.86), curve_pt(a, mid + dr, _roof_z(a, mid + dr)), 0.032, 4)
         b.box("db_blue", c, (0.24, 3.2, 0.80), yaw=yaw, bevel=0.02)
         _face(b, "sign_sbahn" if kind == "sbahn" else "sign_main", c, n_dir, t_dir, 0.13, 1.55, 0.37)
+        if abs(a) < 40.0:  # Rod of the live clock beside the sign
+            b.tube("steel_dark", curve_pt(a + 1.2, mid + 2.1, pz + 4.59), curve_pt(a + 1.2, mid + 2.1, _roof_z(a, mid + 2.1)), 0.03, 4)
         sec = curve_pt(a - 1.2, mid - 2.1, pz + 4.35)
         b.tube("steel_dark", sec + Vector((0, 0, 0.25)), curve_pt(a - 1.2, mid - 2.1, _roof_z(a, mid - 2.1)), 0.025, 4)
         b.box("db_blue", sec, (0.50, 0.50, 0.50), yaw=yaw, bevel=0.02)

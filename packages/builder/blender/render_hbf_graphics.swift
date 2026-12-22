@@ -152,7 +152,7 @@ func renderDepartureBoard() {
 func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, sbahn: Bool = false, ubahn: Bool = false) {
   let w = 512, h = 128
   let (cg, rep) = makeCtx(w, h)
-  fill(cg, 0, 0, 512, 128, color(0.15, 0.11, 0.62))
+  fill(cg, 0, 0, 512, 128, color(0.07, 0.08, 0.38))
   fill(cg, 0, 120, 512, 8, color(0.88, 0.90, 0.96))
   fill(cg, 0, 0, 512, 6, color(0.80, 0.84, 0.92))
   drawStr(left, x: 18, y: 24, size: 58, col: color(0.98, 0.99, 1.0))
@@ -177,7 +177,7 @@ func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, 
 func renderSector(_ letter: String) {
   let s = 128
   let (cg, rep) = makeCtx(s, s)
-  fill(cg, 0, 0, 128, 128, color(0.15, 0.12, 0.64))
+  fill(cg, 0, 0, 128, 128, color(0.07, 0.08, 0.38))
   fill(cg, 0, 118, 128, 10, color(0.88, 0.90, 0.96))
   drawStr(letter, x: 0, y: 18, size: 84, col: color(0.98, 0.99, 1.0), align: .center, width: 128)
   savePNG(rep, "HbfSector_" + letter)
@@ -258,15 +258,24 @@ func renderInfoPillar(_ name: String, _ tracks: String) {
   let w = 256, h = 512
   let (cg, rep) = makeCtx(w, h)
   fill(cg, 0, 0, 256, 512, color(0.16, 0.18, 0.22))
-  fill(cg, 10, 344, 236, 158, color(0.15, 0.11, 0.62))
+  fill(cg, 10, 344, 236, 158, color(0.07, 0.08, 0.38))
   drawStr(tracks, x: 10, y: 404, size: 74, col: color(0.98, 0.99, 1.0), align: .center, width: 236)
   drawStr("→  Gleise", x: 10, y: 356, size: 28, col: color(0.88, 0.92, 1.0), align: .center, width: 236)
-  fill(cg, 14, 62, 228, 272, color(0.96, 0.68, 0.14))
-  fill(cg, 24, 294, 208, 28, color(0.12, 0.15, 0.20))
-  drawStr("ABFAHRT  INFO", x: 24, y: 296, size: 20, col: color(0.99, 0.96, 0.86), align: .center, width: 208)
-  for r in 0..<8 {
-    let ry = CGFloat(254 - r * 24)
-    fill(cg, 26, ry, 204, 14, r % 2 == 0 ? color(0.99, 0.88, 0.54) : color(0.92, 0.74, 0.30))
+  // Timetable sheets behind glass: yellow head, then lines of small type in columns
+  fill(cg, 14, 40, 228, 294, color(0.96, 0.66, 0.12))
+  drawStr("Abfahrt", x: 24, y: 300, size: 24, col: color(0.10, 0.10, 0.12), align: .left, width: 120)
+  drawStr("Departure", x: 128, y: 304, size: 15, col: color(0.20, 0.17, 0.10), bold: false, align: .right, width: 104)
+  let towns = ["Hamburg", "Leipzig", "Rostock", "Dresden", "Cottbus", "Stralsund", "Hannover", "Eberswalde", "Potsdam", "Schwerin", "Magdeburg", "Erfurt"]
+  for sheet in 0..<2 {
+    let sx = CGFloat(22 + sheet * 108)
+    fill(cg, sx, 50, 104, 244, color(0.99, 0.90, 0.60))
+    for r in 0..<16 {
+      let ry = CGFloat(280 - r * 15), k = r + sheet * 7
+      if r % 5 == 0 { fill(cg, sx, ry - 2, 104, 14, color(0.93, 0.74, 0.28)) }
+      drawStr(String(format: "%d:%02d", 6 + k % 16, (k * 17) % 60), x: sx + 3, y: ry, size: 10, col: color(0.12, 0.11, 0.10), align: .left, width: 30)
+      drawStr(towns[(k * 5) % towns.count], x: sx + 34, y: ry, size: 9.5, col: color(0.18, 0.16, 0.14), bold: false, align: .left, width: 56)
+      drawStr("\(1 + (k * 3) % 8)", x: sx + 88, y: ry, size: 10, col: color(0.75, 0.10, 0.12), align: .right, width: 13)
+    }
   }
   savePNG(rep, name)
 }

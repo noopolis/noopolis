@@ -2,7 +2,8 @@
 import math
 import os
 import bpy
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
+from hbf_mesh import MeshBucket
 
 VEHICLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/worlds/shared/three/vehicles")
 TRAIN_SCALE = 20.0  # Vehicle GLBs store coordinates at 1/20 metre scale.
@@ -49,6 +50,7 @@ def _material_for_part(part_tag: str, cache: dict[str, bpy.types.Material]) -> b
             is_red = role.lower() == "#e2001a" or (rgb[0] > 0.20 and rgb[1] < 0.06)
             bsdf.inputs["Roughness"].default_value = 0.18 if not is_dark else 0.10
             bsdf.inputs["Metallic"].default_value = 0.10 if not is_dark else 0.14
+            mat["paint"] = (*rgb, 0.10 if is_dark else 0.18, 0.14 if is_dark else 0.10)
             if is_red:
                 bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
                 bsdf.inputs["Emission Strength"].default_value = 0.28
@@ -59,6 +61,7 @@ def _material_for_part(part_tag: str, cache: dict[str, bpy.types.Material]) -> b
     else:
         bsdf.inputs["Base Color"].default_value = (0.18, 0.20, 0.22, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.45
+        mat["paint"] = (0.18, 0.20, 0.22, 0.45, 0.0)
     cache[part_tag] = mat
     return mat
 
@@ -84,6 +87,36 @@ def _apply_part_materials(obj: bpy.types.Object, cache: dict[str, bpy.types.Mate
         for poly in mesh.polygons:
             idx = int(round(part_attr.data[poly.loop_start].value))
             poly.material_index = max(0, min(len(parts) - 1, idx))
+
+
+# Which station material a part of a parked car takes; all others are dark trim.
+_CAR_ROLES = {"glass": "car_dark", "head": "ice_white", "sign": "taxi_sign", "brake": "red_accent", "#d4d9d7": "stainless", "#9ca6aa": "stainless"}
+
+
+def park_car(b: MeshBucket, model: str, pos: Vector, yaw: float, paint: str, phone: bool) -> None:
+    """Adds a standing car of the street fleet to the station's own meshes, so that it costs no draw of its own."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(VEHICLES_DIR, f"{model}-{'far'}.glb"))
+    imported = [o for o in bpy.data.objects if o not in before]
+    turn = Matrix.Translation(pos) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(TRAIN_SCALE, 4)
+    for o in imported:
+        if o.type != "MESH" or not o.name.startswith("body"):
+            continue
+        mesh, parts, tags = o.data, o.data.attributes["_PART"], [str(p) for p in o.data["parts"]]
+        for poly in mesh.polygons:
+            role, _, cell = tags[int(round(parts.data[poly.vertices[0]].value))].partition("|")
+            b.quad(paint if role == "ink" else _CAR_ROLES.get(role, "rubber_black"), [turn @ mesh.vertices[v].co for v in reversed(poly.vertices)])  # The fleet is wound inward
+    for o in imported:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+ICE_FLOOR = 1.25
+
+
+def _leaves(kind: str) -> list[tuple[float, float, int]]:
+    """The closed door leaves of a parked ICE car: along, across and the side they face."""
+    doorway = -((25.84 if kind == "cab" else 24.84) / 2 - 1.5)
+    return [(doorway + leaf * 0.225, -side * 1.48, side) for leaf in (-1, 1) for side in (-1, 1)]
 
 
 def import_train_consist(
@@ -127,6 +160,15 @@ def import_train_consist(
             dup.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
             col.objects.link(dup)
             created.append(dup)
+        for along, across, side in _leaves(kind) if "ice" in glb_name else ():
+            leaf = templates["door"].copy()
+            leaf.data = templates["door"].data.copy()
+            leaf.parent, leaf.rotation_mode, leaf.scale = None, "XYZ", (TRAIN_SCALE,) * 3
+            turn = yaw_rad + (math.pi if side < 0 else 0.0)
+            leaf.location = pos + Euler((0.0, 0.0, yaw_rad), "XYZ").to_matrix() @ Vector((along, across, ICE_FLOOR))
+            leaf.rotation_euler = Euler((0.0, 0.0, turn), "XYZ")
+            col.objects.link(leaf)
+            created.append(leaf)
         # Solid dark-tinted interior core for S-Bahn BR 481 (closes door cutouts cleanly; ICE 3neo already has a closed sloped nose)
         if "sbahn" in glb_name:
             bb = [Vector(c) * TRAIN_SCALE for c in src.bound_box]
@@ -149,6 +191,14 @@ def import_train_consist(
             core_obj.rotation_euler = Euler((0.0, 0.0, yaw_rad), "XYZ")
             col.objects.link(core_obj)
             created.append(core_obj)
+
+    if len(created) > 1:  # One mesh, so each paint is drawn once
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in created:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = created[0]
+        bpy.ops.object.join()
+        created = [bpy.context.view_layer.objects.active]
 
     # Remove raw imported template empties/meshes
     for o in imported:

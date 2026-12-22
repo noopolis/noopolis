@@ -5,29 +5,34 @@ from hbf_mesh import MeshBucket, to_blender
 from hbf_shops import WIDE_BANNER, panel, sign_uv
 
 EG_Z, UG_Z = 0.28, -7.45
-BOOK_COLOURS = ("spandrel_teal", "ice_white", "red_accent", "car_dark", "taxi_sign", "db_blue", "red_accent", "plant_green", "wood_bench")
+# The pile from the bottom up, and the tiles of its cube
+BOOK_PILE = ("blue", "cyan", "blue", "cyan", "paper", "yellow", "yellow", "orange", "red", "pink", "red", "pink", "cyan", "blue", "cyan", "teal", "brown", "ink",
+             "brown", "ink", "brown", "purple", "ink", "brown", "purple", "ink", "purple", "blue", "cyan", "blue", "teal", "cyan")
+CUBE_TILES = ("yellow", "pink", "lime", "teal", "purple", "cyan", "pink", "orange", "lime", "yellow", "red", "blue", "cyan")
 
 
 def _book_tower(b: MeshBucket, phone: bool) -> None:
-    """Twisted pile of large books on a cube of coloured tiles."""
+    """Pile of large books that turns by a good quarter on a cube of coloured tiles."""
     s, t = 13.05, -70.4
     b.box("ice_white", to_blender(s, t + 0.35, EG_Z + 0.22), (3.0, 2.9, 0.44), bevel=0.02)
     cube, z0 = 1.6, EG_Z + 0.44
     b.box("ice_white", to_blender(s, t, z0 + 0.62), (cube, cube, 1.24))
-    tile = cube / 4.0
+    columns, tile, out = 6, cube / 6.0, 0.5 * cube + 0.012
     for face in range(4):
         yaw = face * math.pi * 0.5
-        for i in range(0 if phone else 4):
+        along, away = (math.cos(yaw), math.sin(yaw)), (math.sin(yaw), -math.cos(yaw))
+        for i in range(columns):
             for j in range(3):
-                off = -0.5 * cube + (i + 0.5) * tile
-                ds, dt = off * math.cos(yaw) + (cube * 0.5) * math.sin(yaw), off * math.sin(yaw) - (cube * 0.5) * math.cos(yaw)
-                b.box(BOOK_COLOURS[(i * 2 + j * 5 + face * 3) % 9], to_blender(s + ds, t + dt, z0 + (j + 0.5) * 0.413), (tile * 0.94, 0.03, 0.39), yaw=-yaw)
-    n, z = (10 if phone else 24), z0 + 1.24
+                x0, low = (i - 0.5 * columns + 0.03) * tile, z0 + j * 0.413 + 0.012
+                (s0, t0), (s1, t1) = [(s + along[0] * x + away[0] * out, t + along[1] * x + away[1] * out) for x in (x0, x0 + tile * 0.94)]
+                corners = [(s0, t0, low), (s1, t1, low), (s1, t1, low + 0.39), (s0, t0, low + 0.39)]
+                b.quad("book_" + CUBE_TILES[(i * 3 + j * 5 + face * 4) % len(CUBE_TILES)], [to_blender(*c) for c in corners])
+    n, z = (16 if phone else len(BOOK_PILE)), z0 + 1.24
     h = (4.85 - z) / n
     for k in range(n):
-        u = k / (n - 1)
-        size = 0.96 + 0.20 * (2.0 * u - 1.0) ** 2
-        b.box(BOOK_COLOURS[(k * 4) % 9], to_blender(s, t, z + (k + 0.5) * h), (size, size * 0.74, h * 0.94), yaw=0.15 + 1.25 * u)
+        cover, sway = BOOK_PILE[k * len(BOOK_PILE) // n], 0.03 * math.sin(k * 2.4)
+        size = 1.12 + 0.05 * math.sin(k * 1.7)
+        b.box("ice_white" if cover == "paper" else "book_" + cover, to_blender(s + sway, t - sway, z + (k + 0.5) * h), (size, size * 0.80, h * 0.86), yaw=0.15 + 2.5 * k / (n - 1))
 
 
 def _ice_cream_stand(b: MeshBucket) -> None:

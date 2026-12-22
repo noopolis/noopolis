@@ -16,6 +16,7 @@ BED_Z = RAIL_Z - 0.24
 WALLS = tuple(0.5 * (LOW_TRACKS[i] + LOW_TRACKS[i + 1]) for i in (1, 3, 5))
 COLUMN_T = tuple(-27.4 + 13.8 * k for k in range(-3, 8))
 WALL_TOP = RAIL_Z + 1.05
+TUNNEL, TUNNEL_TOP = 46.0, 5.6  # Length and clear height of the tunnels at both ends
 
 
 def _strip(b: MeshBucket, mat: str, s0: float, s1: float, z: float) -> None:
@@ -24,16 +25,16 @@ def _strip(b: MeshBucket, mat: str, s0: float, s1: float, z: float) -> None:
 
 
 def _tracks(b: MeshBucket, phone: bool) -> None:
-    b.prism("slab_track", [(WEST, -HALF), (EAST, -HALF), (EAST, HALF), (WEST, HALF)], BED_Z - 0.1, BED_Z)
+    b.prism("slab_track_low", [(WEST, -HALF), (EAST, -HALF), (EAST, HALF), (WEST, HALF)], BED_Z - 0.1, BED_Z)
     for s in LOW_TRACKS:
-        b.prism("concrete_smooth", low_ring(s - 1.12, s + 1.12, -HALF, HALF), BED_Z, BED_Z + 0.06)
+        b.prism("slab_track_low", low_ring(s - 1.12, s + 1.12, -HALF, HALF), BED_Z, BED_Z + 0.06)
         for dr in (-0.7175, 0.7175):
             b.prism("steel_rail", low_ring(s + dr - 0.036, s + dr + 0.036, -HALF, HALF), BED_Z + 0.08, RAIL_Z)
         b.prism("steel_dark", low_ring(s - 0.05, s + 0.05, -HALF, HALF), RAIL_Z + 4.95, RAIL_Z + 5.08)  # Contact rail
         t = -40.0
         while t <= 44.0:
             if abs(s + 14.0) < 15.0 or not phone:
-                b.box("granite_cream", to_blender(low_s(s, t), t, BED_Z + 0.09), (2.08, 0.24, 0.07))
+                b.box("safety_dark", to_blender(low_s(s, t), t, BED_Z + 0.09), (2.08, 0.24, 0.07))
             t += 1.4 if phone else 0.72
 
 
@@ -98,7 +99,7 @@ def _platform(b: MeshBucket, index: int, phone: bool) -> None:
             b.tube("steel_dark", c + Vector((0, 0, 0.25)), Vector((c.x, c.y, CEIL_Z if not -7.8 < t < 25.0 else 12.0)), 0.03, 5)
             _cube(b, c, ("sector_a", "sector_e", "sector_c")[k % 3])
     for k, t in enumerate((-22.8, 30.0, 46.0)):
-        _sign(b, low_s(mid, t), t)
+        _sign(b, low_s(mid, t), t, clock=index in (1, 2) and k < 2)
         if phone:
             continue
         for ds in (-1.3, 1.3):
@@ -117,11 +118,11 @@ def _platform(b: MeshBucket, index: int, phone: bool) -> None:
             t += 2.9 if not phone else 5.8
     for t_foot, t_top in FLIGHTS[index]:
         esc, stair = mid + 0.95, mid - 0.85
-        fixed_stair(b, to_blender(low_s(stair, t_foot), t_foot, PLAT_Z), to_blender(low_s(stair, t_top), t_top, FLOOR_Z), 1.9, 19 if phone else 38)
+        fixed_stair(b, to_blender(low_s(stair, t_foot), t_foot, PLAT_Z), to_blender(low_s(stair, t_top), t_top, FLOOR_Z), 1.9, 19 if phone else 38, soffit=0.92, body="concrete_smooth")
         escalator_run(b, to_blender(low_s(esc, t_foot), t_foot, PLAT_Z), to_blender(low_s(esc, t_top), t_top, FLOOR_Z), 1.55, phone)
         out = math.copysign(1.0, t_foot - t_top)
         # Closed stone pier under the first steps, with a red hose cabinet
-        b.box("concrete_column", to_blender(low_s(stair, t_foot - out * 3.4), t_foot - out * 3.4, PLAT_Z + 0.72), (1.9, 1.9, 1.44))
+        b.box("concrete_smooth", to_blender(low_s(stair, t_foot - out * 3.4), t_foot - out * 3.4, PLAT_Z + 0.72), (1.9, 1.9, 1.44))
         b.box("signal_red", to_blender(low_s(stair - 1.0, t_foot - out * 3.4), t_foot - out * 3.4, PLAT_Z + 0.95), (0.12, 0.42, 0.62))
         for s in (stair - 1.0, esc + 0.85):
             p = [to_blender(low_s(s, t), t, PLAT_Z) for t in (t_foot - out * 3.0, t_foot - out * 1.4)]
@@ -136,11 +137,13 @@ def _cube(b: MeshBucket, c: Vector, mat: str) -> None:
         b.quad(mat, [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
 
 
-def _sign(b: MeshBucket, s: float, t: float) -> None:
+def _sign(b: MeshBucket, s: float, t: float, clock: bool) -> None:
     c, up = to_blender(s, t, PLAT_Z + 3.35), Vector((0, 0, 0.37))
     b.box("db_blue", c, (3.1, 0.24, 0.78), bevel=0.02)
     for ds in (-1.2, 1.2):
         b.tube("steel_dark", c + Vector((ds, 0, 0.35)), Vector((c.x + ds, c.y, CEIL_Z)), 0.03, 4)
+    if clock:  # The live clock face mounts below this rod, two metres on
+        b.tube("steel_dark", to_blender(s, t + 2.0, 4.8), to_blender(s, t + 2.0, CEIL_Z), 0.03, 5)
     for sgn in (-1.0, 1.0):
         x, y = Vector((1.5 * sgn, 0, 0)), Vector((0, -0.13 * sgn, 0))
         b.quad("sign_tief", [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
@@ -149,14 +152,30 @@ def _sign(b: MeshBucket, s: float, t: float) -> None:
 def _ends(b: MeshBucket) -> None:
     for s in (WEST, EAST):
         b.box("concrete_column", to_blender(s, 0.0, 0.5 * CEIL_Z), (0.6, HALF * 2.0, CEIL_Z + 0.6))
+    # Four tunnel mouths: single tracks at the sides, a pair of tracks on either side of each wall
+    gaps = ((LOW_TRACKS[0], LOW_TRACKS[0]), (LOW_TRACKS[1], LOW_TRACKS[2]), (LOW_TRACKS[3], LOW_TRACKS[4]), (LOW_TRACKS[5], LOW_TRACKS[6]), (LOW_TRACKS[7], LOW_TRACKS[7]))
     for end in (-1.0, 1.0):
-        t = end * HALF
-        b.box("concrete_column", to_blender(0.5 * (WEST + EAST), t, 0.5 * CEIL_Z), (EAST - WEST, 1.0, CEIL_Z + 0.4))
-        for s in LOW_TRACKS:
-            x = low_s(s, t)
-            b.box("steel_dark", to_blender(x, t - end * 0.7, 2.4), (3.6, 0.4, 4.6))
-            b.box("signal_red", to_blender(x + 1.4, t - end * 1.4, 3.6), (0.18, 0.18, 0.36))
-            b.box("led_white", to_blender(x - 1.1, t - end * 4.0, 4.7), (0.24, 0.8, 0.12))
+        t, far = end * HALF, end * (HALF + TUNNEL)
+        mouths = [(low_s(a, t) - 2.5, low_s(c, t) + 2.5) for a, c in gaps]
+        b.box("concrete_column", to_blender(0.5 * (WEST + EAST), t, 0.5 * (TUNNEL_TOP + CEIL_Z) + 0.1), (EAST - WEST, 1.0, CEIL_Z - TUNNEL_TOP + 0.2))
+        stops = [WEST, *[v for m in mouths for v in m], EAST]
+        for s0, s1 in zip(stops[::2], stops[1::2]):
+            if s1 - s0 > 0.1:
+                b.box("concrete_column", to_blender(0.5 * (s0 + s1), t, 0.5 * (BED_Z + TUNNEL_TOP)), (s1 - s0, 1.0, TUNNEL_TOP - BED_Z))
+        lo, hi = min(t, far), max(t, far)
+        for (s0, s1), (a, c) in zip(mouths, gaps):
+            ring = [(s0, lo), (s1, lo), (s1, hi), (s0, hi)]
+            b.prism("slab_track_low", ring, BED_Z - 0.1, BED_Z)
+            b.prism("concrete_smooth", ring, TUNNEL_TOP, TUNNEL_TOP + 0.2)
+            for s in (s0, s1):
+                b.box("concrete_smooth", to_blender(s, 0.5 * (lo + hi), 0.5 * (BED_Z + TUNNEL_TOP)), (0.3, TUNNEL, TUNNEL_TOP - BED_Z))
+            b.box("tunnel_dark", to_blender(0.5 * (s0 + s1), far, 0.5 * (BED_Z + TUNNEL_TOP)), (s1 - s0, 0.2, TUNNEL_TOP - BED_Z))
+            for x in {a, c}:
+                for dr in (-0.7175, 0.7175):
+                    b.prism("steel_rail", low_ring(x + dr - 0.036, x + dr + 0.036, lo, hi), BED_Z + 0.02, RAIL_Z)
+                b.box("signal_red", to_blender(low_s(x, t) + 1.7, t - end * 0.8, 3.6), (0.18, 0.18, 0.36))
+            for k in range(1, 5):  # Small lamps along the wall lead into the dark
+                b.box("led_white", to_blender(s0 + 0.22, t + end * (TUNNEL * k / 5.0), 3.4), (0.08, 0.7, 0.12))
 
 
 def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False) -> list[bpy.types.Object]:
@@ -170,7 +189,7 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
     objs = b.finalize("Tief", uv_tile_m=2.4)
 
     # Three cars of an ICE 3neo stand at Gleis 3
-    ice_glb = "db-ice-3neo-far.glb" if phone else "db-ice-3neo-near.glb"
+    ice_glb = "db-ice-3neo-rounded-far.glb" if phone else "db-ice-3neo-rounded-near.glb"
     s, yaw = LOW_TRACKS[2], math.pi * 0.5
     objs.extend(import_train_consist(ice_glb, col, [
         (kind, to_blender(low_s(s, t), t, RAIL_Z), yaw * turn) for kind, t, turn in (("cab", 9.2, 1.0), ("middle", 34.6, 1.0), ("cab", 60.0, -1.0))

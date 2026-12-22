@@ -97,7 +97,7 @@ class MeshBucket:
         if not open_top:
             self.quad(mat_key, hi)
 
-    def tube(self, mat_key: str, p0: Vector, p1: Vector, radius: float, segs: int = 6) -> None:
+    def tube(self, mat_key: str, p0: Vector, p1: Vector, radius: float, segs: int = 6, caps: bool = True) -> None:
         d = p1 - p0
         length = d.length
         if length < 1e-4:
@@ -106,7 +106,7 @@ class MeshBucket:
         quat = Vector((0, 0, 1)).rotation_difference(d.normalized())
         mat = Matrix.Translation((p0 + p1) * 0.5) @ quat.to_matrix().to_4x4()
         res = bmesh.ops.create_cone(
-            bm, cap_ends=True, cap_tris=False, segments=segs,
+            bm, cap_ends=caps and segs > 5, cap_tris=False, segments=segs,  # Thin rods end inside a joint
             radius1=radius, radius2=radius, depth=length, matrix=mat,
         )
         for v in res["verts"]:

@@ -53,8 +53,8 @@ def lobby_bays(side: float, bay_w: float) -> dict[int, tuple[float, float]]:
     return out
 
 
-def fixed_stair(b: MeshBucket, bot: Vector, top: Vector, width: float, steps: int) -> None:
-    """Straight stone flight between two floors, with its soffit and two handrails."""
+def fixed_stair(b: MeshBucket, bot: Vector, top: Vector, width: float, steps: int, soffit: float = 0.36, body: str = "concrete_column") -> None:
+    """Straight stone flight between two floors, with a soffit `soffit` metres deep and two handrails. A deep one gets side strings."""
     d = top - bot
     run = math.hypot(d.x, d.y)
     yaw, u = math.atan2(d.y, d.x), Vector((d.x / run, d.y / run, 0.0))
@@ -62,8 +62,11 @@ def fixed_stair(b: MeshBucket, bot: Vector, top: Vector, width: float, steps: in
     for i in range(steps):
         # The top of the last step is the floor above
         b.box("granite_dark", bot + u * (tread * (i + 0.5)) + Vector((0, 0, rise * (i + 0.5))), (tread * 1.02, width, rise), yaw=yaw)
-    b.box("concrete_column", 0.5 * (bot + top) - Vector((0, 0, 0.32)), (d.length, width, 0.36), yaw=yaw, pitch=-math.atan2(d.z, run))
+    pitch = -math.atan2(d.z, run)
+    b.box(body, 0.5 * (bot + top) - Vector((0, 0, 0.14 + 0.5 * soffit)), (d.length, width, soffit), yaw=yaw, pitch=pitch)
     for side in (-0.5, 0.5):
+        if soffit > 0.5:  # The string covers the ends of the steps
+            b.box(body, 0.5 * (bot + top) + n * (side * (width + 0.06)) + Vector((0, 0, 0.12 - 0.5 * soffit)), (d.length, 0.06, soffit + 0.5), yaw=yaw, pitch=pitch)
         rail = n * (side * width) + Vector((0, 0, 0.95))
         b.tube("stainless", bot + rail, top + rail, 0.03, 6)
 

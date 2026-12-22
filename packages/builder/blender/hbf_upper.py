@@ -36,12 +36,12 @@ def _build_curved_barrel_vault(b: MeshBucket, phone: bool) -> None:
             drop = 1.45 * (1.0 - q * q)
             p_lo = vault_pt(s, q, -drop)
             if prev_hi is not None:
-                b.tube(mat_arch, prev_hi, p_hi, r_chord, tube_segs)
+                b.tube(mat_arch, prev_hi, p_hi, r_chord, tube_segs, caps=False)
                 if is_primary and not phone and abs(q) < 0.96:
                     b.tube("steel_structural", prev_lo, p_lo, 0.085, 5)
             if is_primary and not phone and i % 2 == 0 and 0 < i < arch_steps:
                 b.tube("steel_structural", p_lo, p_hi, 0.068, 5)
-                b.box("steel_structural", p_hi, (0.52, 0.52, 0.20), bevel=0.02)
+                b.box("steel_structural", p_hi, (0.52, 0.52, 0.20))
             prev_hi, prev_lo = p_hi, p_lo
 
     for s_portal in (-20.5, 20.5):
