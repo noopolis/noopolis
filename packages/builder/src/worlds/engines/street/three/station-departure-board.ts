@@ -26,6 +26,7 @@ import {
   ROME_RFI_BOARD_THEME, TOKYO_JR_BOARD_THEME,
   boostSelfLitMesh, cityDepartureTheme, type DepartureBoardTheme,
 } from "./station-departure-themes.ts";
+import { createScreenCache } from "./station-screens-kit.ts";
 
 export {
   AMSTERDAM_NS_BOARD_THEME, BERLIN_SBAHN_BOARD_THEME, BUENOS_AIRES_SUBTE_BOARD_THEME,
@@ -36,8 +37,7 @@ export {
 };
 
 const INK = materialRgb("#808080");
-const boardMeshCache = new Map<string, CityMesh>();
-const MAX_BOARD_CACHE = 160;
+const boardMeshCache = createScreenCache(48);
 
 function verticalPole(mesh: CityMesh, x: number, y0: number, y1: number, r: number, color: Material): void {
   const sides = 8;
@@ -187,9 +187,7 @@ export function buildDepartureBoardMesh(
   departures: readonly StationDeparture[],
 ): CityMesh {
   const key = readoutKey(mount, departures);
-  const cached = boardMeshCache.get(key);
-  if (cached) return cached;
-
+  return boardMeshCache.getOrBuild(key, () => {
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
   // Recessed db-lcd core sits well behind recessZ (>= 8 mm) so glass and housing never z-fight.
@@ -267,10 +265,8 @@ export function buildDepartureBoardMesh(
 
   const reachY = mount.mountStyle === "totem" ? 2.65 : mount.mountStyle === "poles" ? h / 2 + 1.8 : h / 2 + 0.35;
   const radius = Math.hypot(w / 2, reachY, d / 2) + 0.15;
-  boostSelfLitMesh(finishTintedMesh(mesh, radius), theme.dayBoost ?? 2.25);
-  if (boardMeshCache.size >= MAX_BOARD_CACHE) boardMeshCache.clear();
-  boardMeshCache.set(key, mesh);
-  return mesh;
+  return boostSelfLitMesh(finishTintedMesh(mesh, radius), theme.dayBoost ?? 2.25);
+  });
 }
 
 let stationNameSignMesh: CityMesh | undefined;

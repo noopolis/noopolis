@@ -9,6 +9,7 @@ import {
   type Texture, type WebGLRenderer,
 } from "three";
 import { DAYLIGHT_SHADE } from "../layout/index.ts";
+import { AutoExposurePass, type ExposureContext } from "./auto-exposure.ts";
 import {
   AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, DOWN_FRAGMENT_SHADER,
   POST_VERTEX_SHADER, TONE_FRAGMENT_SHADER, UP_FRAGMENT_SHADER,
@@ -53,6 +54,7 @@ export class DetailedPostPass {
   private readonly downMat: RawShaderMaterial;
   private readonly upMat: RawShaderMaterial;
   private readonly toneMat: RawShaderMaterial;
+  private readonly autoExposure: AutoExposurePass;
 
   private sceneRT: WebGLRenderTarget | null = null;
   private depthTex: DepthTexture | null = null;
@@ -97,13 +99,18 @@ export class DetailedPostPass {
       tScene: { value: null as Texture | null },
       tAO: { value: null as Texture | null },
       tBloom: { value: null as Texture | null },
+      tAdapt: { value: null as Texture | null },
+      tLocal: { value: null as Texture | null },
+      tDepth: { value: null as Texture | null },
       uSrcTx: { value: [0, 0] },
       uAO: { value: 0 },
       uBloom: { value: 0.2 },
       uExposure: { value: 0.82 },
+      uAutoExposure: { value: 0 },
       uVig: { value: 0.14 },
       uDay: { value: 1.0 },
     });
+    this.autoExposure = new AutoExposurePass(renderer, this.fsGeo, this.colorType);
     this.fsMesh = new Mesh(this.fsGeo, this.toneMat);
     this.fsMesh.frustumCulled = false;
     this.fsScene.add(this.fsMesh);
@@ -118,8 +125,8 @@ export class DetailedPostPass {
     this.renderer.clear(true, true, true);
   }
 
-  /** Runs observer-gated SSAO, gentle bloom, and ACES filmic tone curve onto the default canvas framebuffer. */
-  finish(viewW: number, viewH: number, scale: number, reach: number, nightGlow: number): void {
+  /** Runs observer-gated SSAO, gentle bloom, pure-GPU eye adaptation, and ACES filmic tone curve onto the canvas. */
+  finish(viewW: number, viewH: number, scale: number, reach: number, nightGlow: number, exposure?: ExposureContext): void {
     if (!this.sceneRT || !this.depthTex || !this.aoRT || !this.aoRT2 || !this.bloomRT.length) return;
     const across = viewW / Math.max(scale, 1e-4);
     const spanY = viewH / Math.max(scale, 1e-4);
@@ -170,14 +177,22 @@ export class DetailedPostPass {
       this.drawPass(this.upMat, this.bloomRT[i]!);
     }
 
+    const adapted = exposure
+      ? this.autoExposure.update(this.sceneRT.texture, this.depthTex, this.width, this.height, exposure)
+      : { texture: null, localTexture: null, active: false };
+
     const tu = this.toneMat.uniforms;
     tu["tScene"]!.value = this.sceneRT.texture;
     tu["tAO"]!.value = this.aoRT.texture;
     tu["tBloom"]!.value = this.bloomRT[0]!.texture;
+    tu["tAdapt"]!.value = adapted.texture ?? this.bloomRT[0]!.texture;
+    tu["tLocal"]!.value = adapted.localTexture ?? this.bloomRT[0]!.texture;
+    tu["tDepth"]!.value = this.depthTex;
     tu["uSrcTx"]!.value = [1 / this.width, 1 / this.height];
     tu["uAO"]!.value = aoStrength;
     tu["uBloom"]!.value = 0.14 + 0.24 * nightGlow;
     tu["uExposure"]!.value = 0.96 + 0.10 * nightGlow;
+    tu["uAutoExposure"]!.value = adapted.active ? 1 : 0;
     tu["uVig"]!.value = 0.09 + 0.08 * nightGlow;
     tu["uDay"]!.value = Math.max(0, 1 - nightGlow);
     this.renderer.setRenderTarget(null);
@@ -188,11 +203,12 @@ export class DetailedPostPass {
 
   /** Materials used by the post-process passes, for async shader compilation during mount. */
   materials(): readonly RawShaderMaterial[] {
-    return [this.aoMat, this.aoBlurMat, this.brightMat, this.downMat, this.upMat, this.toneMat];
+    return [this.aoMat, this.aoBlurMat, this.brightMat, this.downMat, this.upMat, this.toneMat, ...this.autoExposure.materials()];
   }
 
   dispose(): void {
     this.releaseTargets();
+    this.autoExposure.dispose();
     this.fsScene.clear();
     this.fsGeo.dispose();
     this.aoMat.dispose();

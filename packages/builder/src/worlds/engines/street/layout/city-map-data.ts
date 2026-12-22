@@ -12,6 +12,7 @@ import { boxOf } from "./city-map-plane.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
+import { measureBuildings } from "./city-map-measured.ts";
 import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
@@ -273,6 +274,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     yield* settleBuildings(buildings, inBox, landmarks);
   }
   for (const i of file.bridges?.hidden ?? []) buildings[i]!.hidden = true;
+  if (file.buildings.measured) measureBuildings(buildings, file.buildings.measured);
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
@@ -312,8 +314,8 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       if (b.base < seat) {
         const delta = seat - b.base;
-        b.base = seat;
-        b.top += delta;
+        b.base = seat; b.top += delta;
+        if (b.eave !== undefined) b.eave += delta;
         lifts.set(b.index, delta);
       }
     });
@@ -322,10 +324,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       const parentLift = lifts.get(b.partOf) ?? 0;
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       const delta = Math.max(parentLift, Math.max(0, seat - b.base));
-      if (delta > 0) {
-        b.base += delta;
-        b.top += delta;
-      }
+      if (delta > 0) { b.base += delta; b.top += delta; if (b.eave !== undefined) b.eave += delta; }
     });
     // A thin pad is the plateau surface. Anything standing on it rises to that top, or the pad cuts through it.
     // Lifting moves a building's base and top together, so which buildings are pads never changes.
@@ -342,7 +341,9 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
         if (pointInRing(upper.centre, ring)) floor = pad.top;
       }
       if (floor > upper.base) {
-        upper.top += floor - upper.base;
+        const liftDelta = floor - upper.base;
+        upper.top += liftDelta;
+        if (upper.eave !== undefined) upper.eave += liftDelta;
         upper.base = floor;
       }
     });

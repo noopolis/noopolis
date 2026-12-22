@@ -44,6 +44,7 @@ export function sceneSurfacePoint(renderer: WebGLRenderer, source: Camera, objec
     return new Vector3(0, 0, 2 * z - 1).applyMatrix4(camera.projectionMatrixInverse).toArray();
   } finally {
     renderer.setRenderTarget(previous);
+    depth.dispose();
     surface.dispose();
     pixel.dispose();
     quad.geometry.dispose();

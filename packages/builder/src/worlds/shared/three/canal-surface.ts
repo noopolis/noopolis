@@ -99,6 +99,7 @@ export class CanalSurface {
     const width = sunken ? Math.max(1, Math.round(w * factor)) : 384;
     const height = sunken ? Math.max(1, Math.round(h * factor)) : 240;
     if (width !== this.target.width || height !== this.target.height || !!this.target.depthTexture !== sunken) {
+      this.target.depthTexture?.dispose();
       this.target.dispose();
       this.target = new WebGLRenderTarget(width, height, sunken ? { depthTexture: new DepthTexture(width, height) } : {});
     }
@@ -148,6 +149,7 @@ export class CanalSurface {
   dispose(): void {
     this.houseColors.dispose();
     this.trees.dispose();
+    this.target.depthTexture?.dispose();
     this.target.dispose();
     this.uniforms.streetTile.value?.dispose();
   }

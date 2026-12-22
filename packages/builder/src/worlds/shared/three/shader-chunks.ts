@@ -7,6 +7,7 @@ import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { personLightChunk } from "./person-light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
@@ -203,8 +204,7 @@ ${sunFragmentChunk()}
 uniform float opacity;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
-${indoorChunk}
-${roomLightChunk}
+${indoorChunk}${personLightChunk}${roomLightChunk}
 ${lodFadeChunk}
 #ifndef AUTHORED_SURFACE
 ${roofCoverChunk}${roofMaterialChunk}${houseColorGableChunk}
@@ -291,7 +291,8 @@ void main(){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V,ancientIndoor)*.22
       : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.));
-    c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
+    vec3 filled=c+ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
+    c=smoothLit>1.5 && indoorLit<.5 && sunShadowParams.x>=-.5 ? mix(personLight(c,ink,sunAmbient,max(dot(N,V),0.),shadowVis*sunGrade.x*clamp(dot(N,sunDir)*1.5,0.,1.)),filled,clamp(nightGlow,0.,1.)) : filled;
   }
 #ifndef STATIC_EXTERIOR
   if(lampFlag<-.5){
