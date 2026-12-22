@@ -124,7 +124,9 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
     vec3 c3=s3.rgb+sky*(1.-s3.a),c4=s4.rgb+sky*(1.-s4.a);
     vec3 blurred=c0*.36+(c1+c2)*.20+(c3+c4)*.12;
     reflAlpha=s0.a*.36+(s1.a+s2.a)*.20+(s3.a+s4.a)*.12;
-    reflection=mix(sky,blurred,mirrorStrength)*mix(1.,1.12,day*reflAlpha);
+    // Mirrored walls near the bank absorb light in water so the waterline stays distinct (25-35% darker than the wall).
+    float nearBankAtten=mix(.74,.96,smoothstep(.15,2.4,travel));
+    reflection=mix(sky,blurred,mirrorStrength)*mix(1.,nearBankAtten,day*reflAlpha);
     // At dusk and night, stretch lit windows and lamps vertically into long soft rippled streaks.
     if(nightGlow>.01){
       vec3 acc=vec3(0.);
@@ -144,22 +146,21 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
       nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*mirrorStrength;
     }
   }
-  // Deep turbid Amsterdam canal water (~rgb 45-52, 42-49, 32-39 after post-tonemap), warm olive-brown.
-  // Skylight scatters evenly into turbid water even in street shade; direct sun warms open sunlit water.
-  vec3 dayScatter=mix(vec3(.88,.90,.85),clamp(sunAmbient*1.12+sunColor*.42,vec3(.86),vec3(1.18)),.55);
+  // Deep turbid Amsterdam canal water (~rgb 40-48, 39-46, 29-36 after post-tonemap), dark green-brown.
+  vec3 dayScatter=mix(vec3(.84,.88,.82),clamp(sunAmbient*1.08+sunColor*.40,vec3(.82),vec3(1.14)),.55);
   vec3 lightMod=mix(vec3(.24,.28,.33),dayScatter,day);
-  vec3 deepBody=vec3(.232,.226,.178)*lightMod*(.96+.08*n1.x);
-  // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep olive-brown.
-  deepBody*=mix(vec3(.96),vec3(1.38,1.30,1.12),shadowVis*day);
+  vec3 deepBody=vec3(.198,.196,.150)*lightMod*(.96+.08*n1.x);
+  // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep green-brown.
+  deepBody*=mix(vec3(.95),vec3(1.42,1.34,1.14),shadowVis*day);
   float ndv=clamp(dot(normal,eye),0.,1.);
-  // Bright sky reflects mainly at flat grazing angles; mirrored houses/trees show clearly over dark olive water.
+  // Bright sky reflects mainly at flat grazing angles; Fresnel mixes mirrored banks into darker water by view angle.
   float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
-  float objFresnel=clamp(.34+.56*pow(1.-ndv,2.2),.34,.88);
+  float objFresnel=clamp(.22+.62*pow(1.-ndv,2.5),.22,.82);
   float reflMix=mix(skyFresnel,objFresnel,reflAlpha);
   vec3 result=mix(deepBody,reflection,reflMix)+nightStreak;
-  // Soft contact darkening right at the brick quay waterline.
-  float contactAO=mix(.88,1.,smoothstep(0.,.45,travel));
-  return result*contactAO;
+  // Thin dark wet line right where the water meets the brick quay wall.
+  float wetLine=mix(.56,1.,smoothstep(.0,.22,travel));
+  return result*wetLine;
 }
 
 // The water below a quay sees the underside of bridges and the trees above

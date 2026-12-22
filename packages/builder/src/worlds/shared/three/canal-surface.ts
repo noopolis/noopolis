@@ -15,6 +15,7 @@ import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
 
 const MIRROR_LIMIT = 960;
+const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
 const REFLECT_RANGE_SQ = REFLECT_RANGE * REFLECT_RANGE;
 const TREE_REFOCUS_SQ = 36; // 6 units (~14 m) hysteresis before re-filtering tree cards
@@ -65,6 +66,8 @@ export class CanalSurface {
   private strength = 0;
   private focusX = 0;
   private focusZ = 0;
+  private planarTick = 0;
+  private planarReady = false;
 
   get reflectsBanks(): boolean {
     return this.strength > 0 && (this.uniforms.sunkenCanal.value || this.uniforms.planarWater.value);
@@ -148,11 +151,11 @@ export class CanalSurface {
       const hasWaterTile = !!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[layer + 1] ?? 0) > (layers[layer] ?? 0));
       const canSeeWater = !perspective || ((perspective.eye[1] ?? 0) >= rawSurface.waterY - 0.25 && front[1] > -0.78);
       const strength = perspective ? 1 : Math.min(1, (scale - 2.5) / 3.5);
-      // Low/phone tier keeps the calm dark olive water shader with zero mirror pass cost.
-      if (tier === "low" || !hasWaterTile || !canSeeWater || strength <= 0) {
+      if (!hasWaterTile || !canSeeWater || strength <= 0) {
         this.uniforms.mirrorDepth.value = null;
         this.strength = mirrorStrength.value = 0;
         canalMirror.value = null;
+        this.planarReady = false;
         this.planarTreeCache = null;
         this.trees.draw(null);
         return false;
@@ -160,7 +163,8 @@ export class CanalSurface {
       const [fx, fz] = viewFocusXZ(frame.view);
       this.focusX = fx;
       this.focusZ = fz;
-      const width = Math.min(MIRROR_LIMIT, Math.max(1, Math.round(w * 0.5)));
+      const isPhone = tier === "low";
+      const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
       const resized = width !== this.target.width || height !== this.target.height || !this.target.depthTexture;
       if (resized) {
@@ -169,15 +173,26 @@ export class CanalSurface {
           type: this.targetHdr ? HalfFloatType : UnsignedByteType,
           depthTexture: new DepthTexture(width, height),
         });
+        this.planarReady = false;
+        this.planarTick = 0;
       }
       this.level = rawSurface.waterY;
       this.strength = strength;
+      this.planarTick++;
+      // Phone/low tier runs the quarter-size mirror every second frame and reuses it on alternate frames.
+      if (isPhone && this.planarReady && (this.planarTick & 1) === 0) {
+        this.uniforms.mirrorDepth.value = this.target.depthTexture;
+        canalMirror.value = this.target.texture;
+        mirrorStrength.value = strength;
+        return false;
+      }
       this.uniforms.mirrorDepth.value = null;
       mirrorStrength.value = 0;
       canalMirror.value = null;
       return true;
     }
 
+    this.planarReady = false;
     this.planarTreeCache = null;
     this.trees.draw(null);
     if (this.targetHdr) {
@@ -271,9 +286,11 @@ export class CanalSurface {
     this.uniforms.mirrorDepth.value = this.target.depthTexture;
     canalMirror.value = this.target.texture;
     mirrorStrength.value = this.strength;
+    if (this.uniforms.planarWater.value) this.planarReady = true;
   }
 
   dispose(): void {
+    this.planarReady = false;
     this.planarTreeCache = null;
     this.trees.dispose();
     this.target.dispose();
