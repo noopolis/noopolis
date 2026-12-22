@@ -13,7 +13,7 @@ import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrich
 // with thin joints, stains, worn commuter paths, white edge line and ribbed guide.
 const STONE = rgb("#62666b"), LIP = rgb("#7f8285"), NOSING = rgb("#939698");
 const SAFETY_LINE = rgb("#e6e8e5"), GUIDE = rgb("#787c80"), BORDER = rgb("#484c50");
-const FRAME = rgb("#707376"), SLOT = rgb("#32363a"), HATCH = rgb("#595d61");
+const FRAME = rgb("#707376"), HATCH_RIM = rgb("#888c90"), HATCH_SEAM = rgb("#4b4f54");
 
 function stoneTone(u: number, v: number): Rgb {
   // Multi-scale organic grime and weathered warm/cool stains plus worn commuter paths.
@@ -84,25 +84,35 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
   // Ribbed tactile guidance strip for blind passengers, grooves parallel to tracks.
   band(0.83, 1.19, GUIDE, Surface.vereda);
   band(1.19, 1.22, BORDER, Surface.stationSlabs);
-  // Flush metal inspection hatches along the service corridor. As floor they take the platform light.
+  flushFloorHatches(ground, cover, y);
+}
+
+// Concrete-filled flush inspection hatches with galvanized steel frames, rendered on GroundSink
+// with Surface.stationSlabs so day and night hall lighting matches the surrounding paving.
+function flushFloorHatches(ground: GroundSink, cover: MapCover, y: number): void {
   const [outer, ...wells] = cover.rings;
+  const inside = (p: Point2) => pointInRing(p, outer!) && !wells.some(r => pointInRing(p, r));
+  const surf = surfaceOf(Surface.stationSlabs, stationYaw);
+  const quad = (u: number, u0: number, u1: number, v0: number, v1: number, dy: number, col: Rgb) => {
+    const p = (du: number, dv: number) => {
+      const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
+      return [x, y + dy, z] as const;
+    };
+    ground.quad(Layer.paint, p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1), col, surf);
+  };
   for (const u of [-42, -26, -8, 12, 28, 44]) {
     const [cx, , cz] = stationPoint(u, 5.2, 0);
-    if (!pointInRing([cx, cz], outer!) || wells.some(well => pointInRing([cx, cz], well))) continue;
-    const lid = (along: number, across: number, color: Rgb): void => {
-      const corner = (du: number, dv: number) => {
-        const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
-        return [x, y, z] as const;
-      };
-      ground.quad(Layer.paint, corner(-along, -across), corner(along, -across), corner(along, across), corner(-along, across),
-        color, surfaceOf(Surface.stationSlabs, stationYaw));
-    };
-    lid(0.46, 0.34, SLOT);
-    lid(0.42, 0.30, HATCH);
+    if (!inside([cx, cz])) continue;
+    const fill = stoneTone(u, 5.2);
+    const hw = 0.44, hd = 0.32, rim = 0.035, seam = 0.012;
+    // Outer galvanized frame, thin recessed gasket groove, and flush paving infill matching stone slabs.
+    quad(u, -hw, hw, -hd, hd, 0.0004, HATCH_RIM);
+    quad(u, -hw + rim, hw - rim, -hd + rim, hd - rim, 0.0007, HATCH_SEAM);
+    quad(u, -hw + rim + seam, hw - rim - seam, -hd + rim + seam, hd - rim - seam, 0.0010, fill);
   }
 }
 
-// Subtle coping joints matching Friedrichstraße platform 5/6.
+// Subtle coping joint along the boarding edge (inspection hatches are flush on GroundSink above).
 export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): void {
   const ring = cover.rings[0]!, inward = Math.sign(signedArea(ring));
   const [left, right] = ribbonEdges(ring, metres(0.012), inward * metres(0.67), true);
