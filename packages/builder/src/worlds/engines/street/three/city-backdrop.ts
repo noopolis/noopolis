@@ -200,7 +200,10 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),
-    ...(map.city === "amsterdam" && { amsterdamSurface: true }),
+    ...(map.city === "amsterdam" && {
+      amsterdamSurface: true,
+      houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings },
+    }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),

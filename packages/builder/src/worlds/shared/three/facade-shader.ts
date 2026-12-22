@@ -5,7 +5,8 @@ import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chu
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
-import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
+import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
+import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
@@ -125,7 +126,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}
 #endif
-${facadeInteriorChunk}${facadeMaterialChunk}${detailed ? facadeDetailChunk : ""}
+${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -150,7 +151,8 @@ ${blockRoofChunk}
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,face.x);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
-  vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
+  vec3 baseAlbedo=ancientMaterial>2.5?albedo:applyHouseWall(albedo,N,point,style);
+  vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(baseAlbedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
 #endif
@@ -238,7 +240,7 @@ ${redRoomChunk}
   if(materialPass>0.&&!door&&!classical)dayGlass=facadeGlassResponse(dayGlass,N,point,style,seed,col,k,up,roof,1.-smoothstep(.4,.8,wx),shadowVis);
 ${blockWindowChunk}
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
-  vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?${detailed ? "applyHouseTrim(vec3(.86,.84,.78),N,point,style)" : "vec3(.86,.84,.78)"}:curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
 #ifndef ANCIENT_ONLY
 ${redTrimChunk}
 #endif
