@@ -138,6 +138,14 @@ vec3 hbfIndoorDay(vec3 c, vec3 paint, float down, vec3 eye, float skyGain) {
   if (lit > 0.65) lit = 0.65 + 0.35 * (1.0 - exp((0.65 - lit) / 0.35));
   lit *= mix(1.0, mix(0.62, 1.0, smoothstep(0.34, 0.60, lit)), steel);
   lit += steel * mix(0.17, 0.05, down) * exp(-lit / 0.10);
+  vec3 at = vHbfLocalPos;
+  // The dark stone under the roofed rooms is polished: lamps and shop fronts lie on it as soft patches, not as white bands
+  lit = mix(lit, 0.54 * pow(seen / 0.25, 0.7), rooms * uFloorMirror * step(0.5, vHbfLocalNorm.y));
+  // The escalators and stairs of the north well are dark steel, and the walls beside the lower tracks brown and lamp lit
+  float flight = step(-1.0, at.x) * step(at.x, 8.5) * step(-68.5, at.z) * step(at.z, -51.0) * step(-7.3, at.y) * step(at.y, 0.2);
+  float low = (1.0 - smoothstep(-6.0, -5.0, at.y)) * (1.0 - smoothstep(-69.5, -68.0, at.z));
+  lit /= 1.0 + lit * max(2.3 * flight * (1.0 - uFloorMirror), 3.2 * low);
+  c *= mix(vec3(1.0), vec3(1.22, 0.96, 0.74), low * on);
   return c * mix(1.0, lit / seen, on);
 }
 `;

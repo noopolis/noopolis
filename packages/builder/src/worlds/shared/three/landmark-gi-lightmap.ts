@@ -270,7 +270,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}${INDOOR_DAY_GLSL}`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfIndoorDay(hbfFilmicSrgb(gl_FragColor.rgb, 1.0), HBF_PAINT, smoothstep(0.3, 0.8, -vHbfLocalNorm.y), uHbfEye, uSkyGain);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v20`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v21`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.
