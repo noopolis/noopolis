@@ -5,6 +5,7 @@
 import type { OutfitId } from "@noopolis/model";
 import { packRgb, type Palette, type Point } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
+import { headOf, level } from "./look-person-head.ts";
 import { shell, type Material, type MeshSink } from "./look-kit.ts";
 import { skinTones, type Age, type Frame, type Garment, type Person } from "./look-person-traits.ts";
 
@@ -89,7 +90,7 @@ export function dressPeriodPerson(person: Person, outfit: OutfitId): Person {
     hat: "none",
     scarf: false,
     cane: false,
-    ...(s.head === "headcloth" && { hair: "headscarf" as const }),
+    ...(s.head === "headcloth" && { hair: "short" as const }),
     period: outfit,
   };
 }
@@ -174,15 +175,30 @@ export function drawPersonPeriodBody(mesh: MeshSink, f: Frame, outfit: OutfitId,
   }
 }
 
+/** A matron's mantle drawn up over the back of the head: it falls behind the shoulders and leaves the face and the
+ * hair over the brow free. Each row is a height of the head and how far from straight ahead the cloth begins. */
+const VEIL = [[-.3, 1.95, .98, 1.14], [.02, 1.72, .98, 1.12], [.3, 1.5, 1, 1.06], [.52, 1.34, 1.06, 1.06], [.72, 1.14, 1.05, 1.06], [.9, .86, 1, 1.02], [1.08, .6, .8, .8]] as const;
+function drawVeil(mesh: MeshSink, age: Age, near: boolean): void {
+  const h = headOf(age, near), steps = near ? 14 : 8;
+  const rows = VEIL.map(([t, open, deep, wide]) => Array.from({ length: steps + 1 }, (_, i): Point => {
+    const a = open + ((2 * Math.PI - 2 * open) * i) / steps;
+    return [h.x - .012 + Math.cos(a) * h.rx * deep * 1.17, level(h, t), Math.sin(a) * h.rz * wide * 1.17];
+  }));
+  const top: Point = [h.x - .02, level(h, 1.19), 0];
+  for (let i = 0; i < steps; i++) {
+    rows.slice(1).forEach((row, k) => { mesh.face([rows[k]![i]!, rows[k]![i + 1]!, row[i + 1]!, row[i]!], linen, .8 + .03 * k); });
+    mesh.face([rows.at(-1)![i]!, rows.at(-1)![i + 1]!, top], linen, 1);
+  }
+  mesh.face([rows.at(-1)![steps]!, rows.at(-1)![0]!, top], linen, 1);
+}
+
 /** Visible 3D Roman period headwear in the head frame (before headSized), skinned to bone.head. */
 export function drawPersonPeriodHead(mesh: MeshSink, age: Age, outfit: OutfitId, near: boolean): void {
   const head = styles[outfit]?.head;
   if (!head) return;
   const r = age === "child" ? .096 : .106, y = .955, sides = near ? 12 : 6;
   if (head === "headcloth") {
-    const cloth: Material = linen;
-    shell(mesh, "y", [[.005, y, 0, r * 1.12, r * 1.08], [0, y + .05, 0, r * .95, r * .92]], cloth, sides, .72);
-    mesh.face([[-r * 1.05, y + .02, -r * .95], [-r * 1.05, y + .02, r * .95], [-r * 1.12, y - .19, r * .85], [-r * 1.12, y - .19, -r * .85]], cloth, .8);
+    drawVeil(mesh, age, near);
     return;
   }
   if (head === "wreath") {

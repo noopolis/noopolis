@@ -98,3 +98,12 @@ test("people in period dress have the skin and hair of the Bay of Naples: weathe
     assert.ok(Math.max(...hair) <= (grey ? 205 : 140), `hair ${hair.join()} of walker.${i}`);
   }
 });
+
+test("a woman's mantle covers her head and falls behind her face, at any distance", () => {
+  for (const level of levels) for (const id of ["walker.1", "walker.5"]) {
+    const points = corners(dressed("tunica-femina", "standing", id)[level].at(-1)!), reach = (axis: number): number => Math.max(...points.map((p) => p[axis]!));
+    assert.ok(Math.min(...points.map((p) => p[1]!)) < .84 && reach(1) > .98, `${level}, ${id}: the mantle covers the head`);
+    // The brow is at .08 and more in front of the middle of the head.
+    assert.ok(reach(0) < .07, `${level}, ${id}: cloth ${reach(0).toFixed(3)} forward, over the brow and the eyes`);
+  }
+});
