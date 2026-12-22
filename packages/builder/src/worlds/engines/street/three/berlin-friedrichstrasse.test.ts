@@ -60,22 +60,28 @@ describe("Friedrichstraße Stadtbahn", () => {
     assert.ok(seats.length > 200, "bare rail webs");
   });
 
-  it("keeps the slab finish and grooved strip on the island, outside each mapped opening", () => {
+  it("keeps the slab finish and grooved strip on the island, outside each mapped opening, with no flat patches or grid gravel", () => {
     const ground = detail.build(...owner).ground!;
     const materials = new Set<number>();
     let bed = false;
     for (let i = 0; i < ground.length; i += 21) {
-      if (Math.floor(ground[i + 6]!) === Surface.gravel && Math.abs(ground[i + 1]! - VIADUCT_TRACK_Y + 0.197 / CITY_UNIT) < 0.001) bed = true;
+      const mat = Math.floor(ground[i + 6]!);
+      if (Math.abs(ground[i + 1]! - (VIADUCT_TRACK_Y - 0.197 / CITY_UNIT)) < 0.002) {
+        assert.notEqual(mat, Surface.gravel, "avoid pixel-grid gravel shader on close track ballast");
+        if (mat === Surface.asphalt || mat === Surface.woods) bed = true;
+      }
       if (ground[i + 1]! < y) continue;
       const x = (ground[i]! + ground[i + 7]! + ground[i + 14]!) / 3;
       const z = (ground[i + 2]! + ground[i + 9]! + ground[i + 16]!) / 3;
       assert.ok(pointInRing([x, z], platform.rings[0]!));
       assert.ok(!platform.rings.slice(1).some(hole => pointInRing([x, z], hole)), "floor over access well");
       assert.ok(ground[i + 1]! - y < 0.01);
-      materials.add(Math.floor(ground[i + 6]!));
+      assert.notEqual(mat, Surface.plain, "avoid flat untextured plain patches on platform paving");
+      assert.notEqual(mat, Surface.asphalt, "avoid blotchy asphalt squares on platform paving");
+      materials.add(mat);
     }
-    assert.ok(bed, "missing ballast at rail height");
-    assert.ok(materials.has(Surface.slabs) && materials.has(Surface.vereda), "missing stone or fluted paving");
+    assert.ok(bed, "missing organic ballast at rail height");
+    assert.ok(materials.has(Surface.ashlar) && materials.has(Surface.vereda), "missing running-bond stone or fluted paving");
   });
 
   it("spans both station roofs above the train envelope, with a clear boarding lane", () => {
@@ -99,7 +105,7 @@ describe("Friedrichstraße Stadtbahn", () => {
     for (const [x, h, z] of vertices(sink.result())) {
       const [u, v] = stationFrame([x, z]);
       const aboveCentre = (h - VIADUCT_TRACK_Y) * CITY_UNIT - 5.5;
-      if (Math.abs(u + 12) > 0.04 || Math.abs(v - mid) > 0.12 || Math.abs(aboveCentre - 0.22) > 0.001) continue;
+      if (Math.abs(u + 12) < 0.082 || Math.abs(u + 12) > 0.095 || Math.abs(v - mid) > 0.25 || aboveCentre < 0.11 || aboveCentre > 0.16) continue;
       const side = Math.sign(u + 12);
       assert.ok(side * (v - mid) > 0, "mirrored platform number");
       sides.add(side);
@@ -168,6 +174,52 @@ describe("Friedrichstraße Stadtbahn", () => {
           `vertex ${x},${h},${z} outside tile ${col},${row}`);
       }
     }
+  });
+
+  it("frames the north glass wall with dense horizontal transoms, roof purlins and arched gable screens", () => {
+    const sink = new BackdropSink(4096, map.city);
+    stationHall(sink, false);
+    const all = vertices(sink.result());
+    const transomHeights = new Set<number>();
+    let gableHigh = 0;
+    for (const [x, h, z] of all) {
+      const [u, v] = stationFrame([x, z]);
+      const hm = (h - VIADUCT_TRACK_Y) * CITY_UNIT;
+      const [north] = columns(u);
+      if (u > -19 && u < -5 && Math.abs(v - north) < 0.18 && hm > 1.5 && hm < 7.3) {
+        transomHeights.add(Math.round(hm * 2) / 2);
+      }
+      if ((Math.abs(u + 68) < 0.25 || Math.abs(u - 58) < 0.25) && hm > 5.8 && hm < 12.2 && v > north + 1 && v < 14) {
+        gableHigh++;
+      }
+    }
+    assert.ok(transomHeights.size >= 6, `expected >= 6 glazing transom rows, got ${transomHeights.size}`);
+    assert.ok(gableHigh >= 24, `expected arched gable screen mullions above train clearance, got ${gableHigh}`);
+  });
+
+  it("gives the station clock a 3D drum, backlit opal face, red second hand and departure board", () => {
+    const sink = new BackdropSink(4096, map.city);
+    stationHall(sink, false);
+    const raw = sink.result();
+    const [north, divider] = columns(-12);
+    const clockV = (north + divider) / 2 - 0.5;
+    let minU = Infinity, maxU = -Infinity, litDial = 0, redHand = 0, board = 0;
+    for (let i = 0; i < raw.length; i += 6) {
+      const [u, v] = stationFrame([raw[i]!, raw[i + 2]!]);
+      const hm = (raw[i + 1]! - VIADUCT_TRACK_Y) * CITY_UNIT;
+      const r = raw[i + 3]!, g = raw[i + 4]!, b = raw[i + 5]!;
+      if (Math.abs(u + 12) < 0.25 && Math.abs(v - clockV) < 0.45 && Math.abs(hm - 5.5) < 0.48) {
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (b < -2.5 && r > 0.6 && g > 0.6) litDial++;
+        if (r > 0.65 && g < 0.25 && b >= 0 && b < 0.25) redHand++;
+      }
+      if (Math.abs(u + 12) < 0.25 && Math.abs(v - (north + divider) / 2) < 1.2 && hm > 4.4 && hm < 5.1) board++;
+    }
+    assert.ok(maxU - minU >= 0.16, `clock drum depth too thin: ${(maxU - minU).toFixed(3)}m`);
+    assert.ok(litDial >= 36, `expected backlit opal dial vertices, got ${litDial}`);
+    assert.ok(redHand >= 6, `expected red second hand vertices, got ${redHand}`);
+    assert.ok(board >= 12, `expected suspended departure indicator below clock, got ${board}`);
   });
 
   it("provides mooring hardware and a railing on the station's Spree bank", () => {

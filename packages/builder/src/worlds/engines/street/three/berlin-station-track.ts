@@ -1,25 +1,44 @@
-import { Surface } from "../../../shared/three/index.ts";
+import { Surface, surfaceOf } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { VIADUCT_TRACK_Y as railY } from "../layout/city-map-levels.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, type BackdropSink, type GroundSink, type Point3 } from "./city-backdrop-sink.ts";
-import { beam, edgeFace, jitter, lerp2, spots, stripPiece } from "./city-detail-parts.ts";
+import { beam, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import type { Line } from "./city-detail-index.ts";
 import { BAY, EAST, WEST, columns, metres, stationFrame, stationPoint } from "./berlin-friedrichstrasse.ts";
 
 const CAP = rgb("#a39680"), RUST = rgb("#644433"), IRON = rgb("#423e3a"), CHAIRS = rgb("#443930");
-const STONE = rgb("#554c44"), OIL = rgb("#443a34"), INSULATOR = rgb("#ada595");
+const STONE = rgb("#4d4741"), TROUGH = rgb("#38322d"), OIL = rgb("#3d342e"), INSULATOR = rgb("#ada595");
 const WIRE = rgb("#413934"), HANGER = rgb("#5d6464");
 
-// Dust and aggregate lie just above the solid deck ballast and below the ties.
-// The top layer of the detail tile draws the accessible paving over this bed.
+// Organic crushed-stone ballast in the viaduct trough: darker oiled centre
+// between rails and weathered grey-brown shoulders, avoiding grid-speck gravel.
 export function islandBallast(ground: GroundSink, line: Line, segments: readonly number[]): void {
-  const edges = ribbonEdges(line.points, metres(1.7)), y = railY - metres(0.197);
+  const y = railY - metres(0.197);
+  const strips: readonly [number, number, readonly [number, number, number]][] = [
+    [-1.7, -0.72, STONE],
+    [-0.72, 0.72, TROUGH],
+    [0.72, 1.7, STONE],
+  ];
+  const bands = strips.map(([lo, hi, color]) => ({
+    edges: ribbonEdges(line.points, metres((hi - lo) / 2), metres((lo + hi) / 2)),
+    color,
+  }));
   for (const i of segments) {
-    const a = edges[0][i]!, b = edges[0][i + 1]!, c = edges[1][i + 1]!, d = edges[1][i]!;
-    ground.quad(Layer.track, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]],
-      jitter(STONE, hashOf(i), 0.03), Surface.gravel);
+    const a = line.points[i]!, b = line.points[i + 1]!;
+    const surface = surfaceOf(Surface.asphalt, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    for (const [t0, t1, k] of pieces(line.at, i, metres(2.4))) {
+      for (let s = 0; s < bands.length; s++) {
+        const { edges, color } = bands[s]!;
+        const p0 = lerp2(edges[0][i]!, edges[0][i + 1]!, t0);
+        const p1 = lerp2(edges[0][i]!, edges[0][i + 1]!, t1);
+        const p2 = lerp2(edges[1][i]!, edges[1][i + 1]!, t1);
+        const p3 = lerp2(edges[1][i]!, edges[1][i + 1]!, t0);
+        ground.quad(Layer.track, [p0[0], y, p0[1]], [p1[0], y, p1[1]], [p2[0], y, p2[1]], [p3[0], y, p3[1]],
+          jitter(color, hashOf(i * 53 + k * 17 + s * 7), 0.065), surface);
+      }
+    }
   }
 }
 
@@ -47,7 +66,7 @@ export function islandRail(sink: BackdropSink, line: Line, segments: readonly nu
     if (u < WEST || u > EAST) continue;
     for (const foot of feet) stripPiece(sink, ...foot, i, 0, 1, height(-0.141), RUST);
     stripPiece(sink, ...oil, i, 0, 1, height(-0.193), OIL);
-    for (const [t, k] of spots(line.at, i, metres(0.6))) {
+    for (const [t] of spots(line.at, i, metres(0.6))) {
       const [x, z] = lerp2(a, b, t);
       const at = (along: number, v: number, h: number): Point3 =>
         [x + dx * metres(along) - dz * v, height(h), z + dz * metres(along) + dx * v];
@@ -58,13 +77,6 @@ export function islandRail(sink: BackdropSink, line: Line, segments: readonly nu
           sink.quad(seat(-0.075, 0.17 * dir, -0.17), seat(0.075, 0.17 * dir, -0.17),
             seat(0.038, 0.036 * dir, -0.092), seat(-0.038, 0.036 * dir, -0.092), CHAIRS, 1.12);
         }
-        // Fractured aggregate between ties, clustered on the shoulders.
-        if (side !== (k % 2 ? 1 : -1)) continue;
-        const h = hashOf(71 * k + side), v = side * metres(0.26 + (h % 108) / 100);
-        const mid = at(0.29, v, -0.173), d = metres(0.035 + (h % 51) / 1000);
-        const color = jitter(STONE, h, 0.33);
-        sink.triangle(at(0.21, v - d, -0.2), mid, at(0.32, v + d, -0.2), color);
-        sink.triangle(at(0.21, v - d, -0.2), mid, at(0.39, v - d, -0.2), color, 0.68);
       }
     }
   }

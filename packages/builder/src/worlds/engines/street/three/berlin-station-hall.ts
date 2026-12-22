@@ -2,15 +2,31 @@ import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-s
 import { beam, block } from "./city-detail-parts.ts";
 import { BAY, BAYS, WEST, columns, metres, stationPoint as at, stationYaw } from "./berlin-friedrichstrasse.ts";
 
-const IRON = rgb("#323738"), STEEL = rgb("#52595a"), EDGE = rgb("#757b78");
-const LINING = rgb("#c0b9a6"), SOFFIT = rgb("#9a9587"), STONE = rgb("#827e75");
-const COPPER = rgb("#7a7667"), WHITE = rgb("#f8f2de"), BLUE = rgb("#102e55");
+const IRON = rgb("#2c3234"), STEEL = rgb("#4c5456"), EDGE = rgb("#707775");
+const LINING = rgb("#beb7a4"), SOFFIT = rgb("#959082"), STONE = rgb("#807c73");
+const COPPER = rgb("#787364"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#0f2b54");
+const INK = rgb("#14181c"), RED = rgb("#c92a2a");
+const DIAL: Rgb = [0.98, 0.97, -3.93]; // Bright opal-white DB Bahnhofsuhr dial.
+const BOARD_LINE: Rgb = [0.84, 0.87, -3.82];
+const BOARD_AMBER: Rgb = [0.94, 0.76, -3.26];
 const LAMP: Rgb = [1, 0.94, -1.79];
 
 // Fractions of the half-span from the eaves to the ridge. A steep curved
 // haunch carries the shallower, straight roof lights above the island.
 const profile = [[0, 7.65], [0.07, 8.86], [0.18, 9.84], [0.32, 10.51],
   [0.4, 10.78], [0.78, 11.72], [1, 12.27]] as const;
+
+function archHeight(f: number, regional: boolean): number {
+  const af = Math.max(0, Math.min(1, f));
+  for (let i = 1; i < profile.length; i++) {
+    const [f0, h0] = profile[i - 1]!, [f1, h1] = profile[i]!;
+    if (af <= f1) {
+      const t = (af - f0) / (f1 - f0);
+      return h0 + t * (h1 - h0) + (regional ? 0.54 * af : 0);
+    }
+  }
+  return profile[profile.length - 1]![1] + (regional ? 0.54 : 0);
+}
 
 function rib(sink: BackdropSink, u: number, v: number, centre: number, regional: boolean): void {
   const corner = (i: number, du: number, dy: number) => {
@@ -27,42 +43,92 @@ function rib(sink: BackdropSink, u: number, v: number, centre: number, regional:
 }
 
 function roof(sink: BackdropSink, u: number, v: number, centre: number, next: number, mid: number, regional: boolean): void {
-  const point = (i: number, t: number, dy = 0): Point3 => {
-    const [f, h] = profile[i]!;
+  const atFrac = (f: number, t: number, dy = 0): Point3 => {
     const start = v + (centre - v) * f, end = next + (mid - next) * f;
-    return at(u + BAY * t, start + (end - start) * t, h + dy + (regional ? 0.54 * f : 0));
+    return at(u + BAY * t, start + (end - start) * t, archHeight(f, regional) + dy);
   };
-  // Solid outer panels give shade. Leave clear panes between glazing bars
-  // so daylight and the actual sky come through the lantern.
+  const point = (i: number, t: number, dy = 0): Point3 => atFrac(profile[i]![0], t, dy);
+  const bars = regional ? 5 : 9;
   for (let i = 1; i < profile.length; i++) {
     if (i <= 4) sink.quad(point(i - 1, 0), point(i, 0), point(i, 1), point(i - 1, 1), i === 1 ? SOFFIT : LINING);
-    else for (let j = 1; j < 6; j++) {
-      const t = j / 6;
-      sink.quad(point(i - 1, t), point(i, t), point(i, t + 0.009), point(i - 1, t + 0.009), STEEL);
+    else for (let j = 1; j < bars; j++) {
+      const t = j / bars;
+      sink.quad(point(i - 1, t), point(i, t), point(i, t + 0.01), point(i - 1, t + 0.01), STEEL);
     }
     sink.quad(point(i, 0), point(i, 1), point(i, 1, -0.14), point(i, 0, -0.14), IRON);
   }
-  beam(sink, point(3, 0, -0.52), point(3, 1, -0.52), metres(0.13), STEEL);
+  // Intermediate horizontal skylight purlins give the glass lantern its historic iron grid.
+  for (const f of regional ? [0.6] : [0.53, 0.66, 0.89]) {
+    sink.quad(atFrac(f, 0), atFrac(f, 1), atFrac(f, 1, -0.09), atFrac(f, 0, -0.09), IRON);
+  }
+  // Lightweight longitudinal purlin and strip luminaire below the haunch.
+  sink.quad(point(3, 0, -0.46), point(3, 1, -0.46), point(3, 1, -0.58), point(3, 0, -0.58), STEEL);
   if (!regional) {
-    // Enclosed conduit with two short suspensions for each strip luminaire.
-    beam(sink, point(3, 0, -0.7), point(3, 1, -0.7), metres(0.055), COPPER);
-    for (const t of [0.34, 0.66]) beam(sink, point(3, t, -0.55), point(3, t, -0.94), metres(0.04), STEEL);
-    beam(sink, point(3, 0.3, -0.94), point(3, 0.7, -0.94), metres(0.15), STEEL);
-    beam(sink, point(3, 0.31, -1.04), point(3, 0.69, -1.04), metres(0.08), LAMP);
+    sink.quad(point(3, 0, -0.68), point(3, 1, -0.68), point(3, 1, -0.74), point(3, 0, -0.74), COPPER);
+    for (const t of [0.34, 0.66]) {
+      sink.quad(point(3, t - 0.004, -0.55), point(3, t + 0.004, -0.55),
+        point(3, t + 0.004, -0.94), point(3, t - 0.004, -0.94), STEEL);
+    }
+    sink.quad(point(3, 0.3, -0.9), point(3, 0.7, -0.9), point(3, 0.7, -1.0), point(3, 0.3, -1.0), STEEL);
+    sink.quad(atFrac(0.305, 0.31, -1.02), atFrac(0.305, 0.69, -1.02),
+      atFrac(0.335, 0.69, -1.02), atFrac(0.335, 0.31, -1.02), LAMP);
   }
 }
 
-function windowBay(sink: BackdropSink, u: number, v: number, next: number): void {
+function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
   const pt = (t: number, h: number) => at(u + BAY * t, v + (next - v) * t, h);
-  sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.16), pt(0, 1.16), STEEL);
-  for (const h of [1.16, 3.35, 5.56, 7.62]) {
-    const d = h === 5.56 ? 0.065 : 0.04;
-    sink.quad(pt(0, h - d), pt(1, h - d), pt(1, h + d), pt(0, h + d), IRON);
+  // Riveted lower spandrel apron and eaves fascia girder.
+  sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.42), pt(0, 1.42), STEEL);
+  sink.quad(pt(0, 1.38), pt(1, 1.38), pt(1, 1.46), pt(0, 1.46), IRON);
+  sink.quad(pt(0, 7.36), pt(1, 7.36), pt(1, 7.65), pt(0, 7.65), STEEL);
+  sink.quad(pt(0, 7.32), pt(1, 7.32), pt(1, 7.40), pt(0, 7.40), IRON);
+  sink.quad(pt(0, 7.58), pt(1, 7.58), pt(1, 7.66), pt(0, 7.66), IRON);
+  if (regional) {
+    for (const h of [3.0, 4.55, 6.05]) sink.quad(pt(0, h - 0.04), pt(1, h - 0.04), pt(1, h + 0.04), pt(0, h + 0.04), IRON);
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      sink.quad(pt(t, 1.42), pt(t, 7.36), pt(t + 0.008, 7.36), pt(t + 0.008, 1.42), STEEL);
+    }
+    return;
   }
-  for (let i = 1; i < 10; i++) {
-    const t = i / 10;
-    if (i % 5 === 0) beam(sink, pt(t, 1.16), pt(t, 7.62), metres(0.095), STEEL);
-    else sink.quad(pt(t, 1.16), pt(t, 7.62), pt(t + 0.005, 7.62), pt(t + 0.005, 1.16), STEEL);
+  // Dense historic Berlin iron glazing grid: 8 horizontal rows x 9 vertical panes per bay.
+  sink.quad(pt(0, 0.88), pt(1, 0.88), pt(1, 0.93), pt(0, 0.93), IRON);
+  for (const [h, d, col] of [
+    [2.08, 0.026, STEEL], [2.74, 0.026, STEEL], [3.40, 0.058, IRON],
+    [4.06, 0.026, STEEL], [4.72, 0.026, STEEL], [5.38, 0.058, IRON],
+    [6.04, 0.026, STEEL], [6.70, 0.026, STEEL],
+  ] as const) {
+    sink.quad(pt(0, h - d), pt(1, h - d), pt(1, h + d), pt(0, h + d), col);
+  }
+  for (let i = 1; i < 9; i++) {
+    const t = i / 9, major = i % 3 === 0, w = major ? 0.014 : 0.0055;
+    sink.quad(pt(t - w / 2, 1.42), pt(t - w / 2, 7.36), pt(t + w / 2, 7.36), pt(t + w / 2, 1.42), major ? IRON : STEEL);
+  }
+  // Riveted corner knee-braces at the eaves girder.
+  sink.triangle(pt(0, 6.55), pt(0.09, 7.36), pt(0, 7.36), IRON);
+  sink.triangle(pt(1, 6.55), pt(1, 7.36), pt(0.91, 7.36), IRON);
+}
+
+// Glazed iron gable lunette closing each barrel vault end above train clearance.
+function gable(sink: BackdropSink, u: number, left: number, right: number, regional: boolean): void {
+  const centre = (left + right) / 2, half = (right - left) / 2;
+  const chord = regional ? 7.45 : 5.6;
+  const topAt = (v: number) => archHeight(1 - Math.abs(v - centre) / half, regional);
+  sink.quad(at(u, left, chord - 0.14), at(u, right, chord - 0.14), at(u, right, chord + 0.14), at(u, left, chord + 0.14), IRON);
+  const cols = regional ? 12 : 10;
+  for (let i = 1; i < cols; i++) {
+    const v = left + (right - left) * i / cols, top = topAt(v);
+    if (top <= chord + 0.25) continue;
+    const major = i % 2 === 0, hw = major ? 0.055 : 0.028;
+    sink.quad(at(u, v - hw, chord), at(u, v + hw, chord), at(u, v + hw, top), at(u, v - hw, top), major ? IRON : STEEL);
+  }
+  for (const h of regional ? [8.7, 10.0, 11.3] : [6.9, 8.2, 9.5, 10.8]) {
+    let v0 = right, v1 = left;
+    for (let i = 0; i <= 40; i++) {
+      const v = left + (right - left) * i / 40;
+      if (topAt(v) >= h) { v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    }
+    if (v1 > v0 + 0.3) sink.quad(at(u, v0, h - 0.035), at(u, v1, h - 0.035), at(u, v1, h + 0.035), at(u, v0, h + 0.035), IRON);
   }
 }
 
@@ -71,8 +137,8 @@ function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void 
   block(sink, x, y, z, metres(0.84), metres(1.02), metres(0.84), STONE, stationYaw);
   beam(sink, at(u, v, 0.8), at(u, v, 7.7), metres(0.39), STEEL);
   for (const side of [-1, 1]) {
-    const [px, py, pz] = at(u, v + side * 0.2, 0.8);
-    block(sink, px, py, pz, metres(0.52), metres(6.82), metres(0.045), IRON, stationYaw);
+    sink.quad(at(u - 0.26, v + side * 0.22, 0.8), at(u + 0.26, v + side * 0.22, 0.8),
+      at(u + 0.26, v + side * 0.22, 7.62), at(u - 0.26, v + side * 0.22, 7.62), IRON);
   }
   if (!divider) return;
   // Rainwater leaders along the valley of the two barrels.
@@ -80,31 +146,112 @@ function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void 
   beam(sink, at(u + 0.32, v, 1.4), at(u + 0.6, v, 0.8), metres(0.13), EDGE);
 }
 
-// Suspended double-sided platform number and a round enamel clock.
+// Flat bar along an angle on the clock face (0 = 12 o'clock, 15 = 3 o'clock for the viewer).
+function dialBar(
+  sink: BackdropSink,
+  p: (a: number, b: number, depth: number) => Point3,
+  depth: number,
+  side: 1 | -1,
+  minutes: number,
+  r0: number,
+  r1: number,
+  halfW: number,
+  color: Rgb,
+): void {
+  const ang = minutes * Math.PI / 30;
+  const dv = -side * Math.sin(ang), dh = Math.cos(ang);
+  const pv = -dh * halfW, ph = dv * halfW;
+  const pt = (r: number, k: number) => p(-0.5 + dv * r + pv * k, dh * r + ph * k, depth);
+  sink.quad(pt(r0, -1), pt(r1, -1), pt(r1, 1), pt(r0, 1), color);
+}
+
+// Curved sans-serif DB platform numeral 6: polyline strip with rounded bowl and top hook.
+const SIX_STROKES: readonly (readonly [number, number, number, number])[] = [
+  [0.14, 0.21, 0.04, 0.28], [0.04, 0.28, -0.09, 0.27], [-0.09, 0.27, -0.17, 0.18],
+  [-0.17, 0.18, -0.18, -0.12], [-0.18, -0.12, -0.11, -0.25], [-0.11, -0.25, 0.05, -0.27],
+  [0.05, -0.27, 0.17, -0.18], [0.17, -0.18, 0.18, -0.02], [0.18, -0.02, 0.09, 0.06],
+  [0.09, 0.06, -0.08, 0.06], [-0.08, 0.06, -0.17, -0.02],
+];
+
+function drawNumeralSix(sink: BackdropSink, atFace: (a: number, b: number) => Point3): void {
+  const hw = 0.04;
+  for (const [x0, y0, x1, y1] of SIX_STROKES) {
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * hw, ny = (dx / len) * hw, ex = (dx / len) * 0.018, ey = (dy / len) * 0.018;
+    sink.quad(
+      atFace(x0 - ex - nx, y0 - ey - ny), atFace(x1 + ex - nx, y1 + ey - ny),
+      atFace(x1 + ex + nx, y1 + ey + ny), atFace(x0 - ex + nx, y0 - ey + ny), WHITE,
+    );
+  }
+}
+
+// Suspended double-sided 3D DB Bahnhofsuhr (17:45), platform 6 and departure board.
 function clock(sink: BackdropSink, u: number, v: number): void {
   const p = (a: number, b: number, depth = 0) => at(u + depth, v + a, 5.5 + b);
-  for (const offset of [-0.5, 0.5]) beam(sink, p(offset, 0.41), p(offset, 6.72), metres(0.045), STEEL);
-  const polar = (i: number, r: number, depth = 0) =>
+  const halfDepth = 0.11;
+  // Twin vertical hanger rods meet the tops of the clock and sign, never crossing their faces.
+  beam(sink, p(-0.5, 0.41), p(-0.5, 6.72), metres(0.042), IRON);
+  beam(sink, p(0.48, 0.41), p(0.48, 6.72), metres(0.042), IRON);
+  beam(sink, p(-0.5, -0.49), p(-0.5, -0.41), metres(0.048), IRON);
+  beam(sink, p(0.48, -0.49), p(0.48, -0.41), metres(0.048), IRON);
+  beam(sink, p(-1.02, -0.45), p(1.02, -0.45), metres(0.06), IRON);
+  // 3D cylindrical clock drum housing (0.22 m deep) with backlit opal faces on both sides.
+  const rim = (i: number, r: number, depth: number) =>
     p(-0.5 - r * Math.sin(i * Math.PI / 30), r * Math.cos(i * Math.PI / 30), depth);
   for (let i = 0; i < 60; i += 2.5) {
-    sink.triangle(p(-0.5, 0), polar(i, 0.39), polar(i + 2.5, 0.39), WHITE);
-    sink.quad(polar(i, 0.39), polar(i, 0.44), polar(i + 2.5, 0.44), polar(i + 2.5, 0.39), IRON);
-  }
-  sink.quad(p(0.05, -0.42), p(0.91, -0.42), p(0.91, 0.42), p(0.05, 0.42), BLUE);
-  // Print the marks clear of the face and orient them for each approach.
-  for (const side of [-1, 1]) {
-    const depth = side * 0.025;
-    for (let i = 0; i < 60; i += 5) {
-      sink.quad(polar(i - 0.35, 0.31, depth), polar(i - 0.35, 0.39, depth),
-        polar(i + 0.35, 0.39, depth), polar(i + 0.35, 0.31, depth), IRON);
+    sink.quad(rim(i, 0.42, -halfDepth), rim(i, 0.42, halfDepth),
+      rim(i + 2.5, 0.42, halfDepth), rim(i + 2.5, 0.42, -halfDepth), IRON);
+    for (const side of [-1, 1] as const) {
+      const d = side * halfDepth;
+      sink.triangle(p(-0.5, 0, d), rim(i, 0.375, d), rim(i + 2.5, 0.375, d), DIAL);
+      sink.quad(rim(i, 0.375, d), rim(i, 0.42, d), rim(i + 2.5, 0.42, d), rim(i + 2.5, 0.375, d), IRON);
     }
-    beam(sink, p(-0.5, 0, depth), polar(side * 28, 0.21, depth), metres(0.04), IRON);
-    beam(sink, p(-0.5, 0, depth), polar(side * 45, 0.32, depth), metres(0.03), IRON);
-    // From the east, increasing transverse coordinates go to screen left.
-    const number = (a: number, b: number) => p(0.48 - side * a, b, depth);
-    for (const [a, b, d, e] of [[-0.18, 0.22, 0.18, 0.29], [-0.18, -0.29, -0.11, 0.22],
-      [-0.11, -0.29, 0.18, -0.22], [0.11, -0.22, 0.18, 0.035], [-0.11, -0.035, 0.11, 0.035]] as const) {
-      sink.quad(number(a, b), number(d, b), number(d, e), number(a, e), WHITE);
+  }
+  // 3D DB-blue platform 6 box and suspended split Zugzielanzeiger departure board below.
+  const [sx, sy, sz] = p(0.48, -0.42, 0);
+  block(sink, sx, sy, sz, metres(0.16), metres(0.84), metres(0.84), BLUE, stationYaw);
+  const [bx, by, bz] = p(0, -0.96, 0);
+  block(sink, bx, by, bz, metres(0.20), metres(0.48), metres(2.08), IRON, stationYaw);
+  for (const side of [-1, 1] as const) {
+    const face = side * (halfDepth + 0.008);
+    // DIN 41091 hour bars: bolder at 12, 3, 6 and 9.
+    for (let i = 0; i < 60; i += 5) {
+      const major = i % 15 === 0;
+      dialBar(sink, p, face, side, i, major ? 0.255 : 0.28, 0.355, major ? 0.022 : 0.013, INK);
+    }
+    // 17:45 hands (hour at 28.75, minute at 45) with counterweights + red second hand & disc.
+    dialBar(sink, p, face + side * 0.004, side, 28.75, -0.08, 0.225, 0.025, INK);
+    dialBar(sink, p, face + side * 0.008, side, 45, -0.09, 0.335, 0.018, INK);
+    dialBar(sink, p, face + side * 0.012, side, 10, -0.095, 0.255, 0.008, RED);
+    const sAng = 10 * Math.PI / 30, sv = -0.5 - side * 0.255 * Math.sin(sAng), sh = 0.255 * Math.cos(sAng);
+    for (let k = 0; k < 8; k++) {
+      const a0 = k * Math.PI / 4, a1 = (k + 1) * Math.PI / 4, r = 0.038, hub = 0.022;
+      sink.triangle(
+        p(sv, sh, face + side * 0.014),
+        p(sv + r * Math.cos(a0), sh + r * Math.sin(a0), face + side * 0.014),
+        p(sv + r * Math.cos(a1), sh + r * Math.sin(a1), face + side * 0.014),
+        RED,
+      );
+      sink.triangle(
+        p(-0.5, 0, face + side * 0.014),
+        p(-0.5 + hub * Math.cos(a0), hub * Math.sin(a0), face + side * 0.014),
+        p(-0.5 + hub * Math.cos(a1), hub * Math.sin(a1), face + side * 0.014),
+        RED,
+      );
+    }
+    // Clean curved 6 oriented for both station approaches.
+    const numDepth = side * 0.086;
+    drawNumeralSix(sink, (a, b) => p(0.48 - side * a, b, numDepth));
+    // Split departure indicator panels (track 5 / track 6) with backlit service rows.
+    const bDepth = side * 0.105;
+    for (const half of [-1, 1]) {
+      const c0 = half * 0.51;
+      sink.quad(p(c0 - 0.45, -0.92, bDepth), p(c0 + 0.45, -0.92, bDepth),
+        p(c0 + 0.45, -0.52, bDepth), p(c0 - 0.45, -0.52, bDepth), BLUE);
+      sink.quad(p(c0 - 0.40, -0.64, bDepth + side * 0.003), p(c0 + 0.32, -0.64, bDepth + side * 0.003),
+        p(c0 + 0.32, -0.57, bDepth + side * 0.003), p(c0 - 0.40, -0.57, bDepth + side * 0.003), BOARD_AMBER);
+      sink.quad(p(c0 - 0.40, -0.78, bDepth + side * 0.003), p(c0 + 0.18, -0.78, bDepth + side * 0.003),
+        p(c0 + 0.18, -0.72, bDepth + side * 0.003), p(c0 - 0.40, -0.72, bDepth + side * 0.003), BOARD_LINE);
     }
   }
 }
@@ -122,12 +269,13 @@ export function stationHall(sink: BackdropSink, regional: boolean): void {
     }
     const centre = (row[n] + row[n + 1]!) / 2, mid = (next[n] + next[n + 1]!) / 2;
     if (!regional && (i === 8 || i === 15)) clock(sink, u, centre);
+    if (i === 0 || i === BAYS) gable(sink, u, row[n]!, row[n + 1]!, regional);
     for (const k of [n, n + 1]) {
       rib(sink, u, row[k]!, centre, regional);
       if (i < BAYS) roof(sink, u, row[k]!, centre, next[k]!, mid, regional);
     }
     if (i === BAYS) break;
-    windowBay(sink, u, row[outer], next[outer]);
+    windowBay(sink, u, row[outer], next[outer], regional);
     if (regional) {
       beam(sink, at(u, row[1], 7.61), at(u + BAY, next[1], 7.61), metres(0.32), STEEL);
       beam(sink, at(u, row[1], 0.49), at(u + BAY, next[1], 0.49), metres(0.71), STONE);
