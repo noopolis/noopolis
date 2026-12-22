@@ -37,7 +37,7 @@ export function drawMinervaMedica(s: CitySolids, map: CityMap, b: MapBuilding): 
   prism(s, outer, y0, y0 + m(8.6), p.brick, p.coccio);
   for (const e of edgesOf(outer)) {
     band(s, e, y0 + m(8.1), m(0.5), 0.1, p.trav);
-    if (e.length > m(2.9) && e.length < m(3.2)) opening(s, e, { at: e.length / 2, y: y0 + m(3.2), width: m(1.5), height: m(3.4), head: "round", glass: dark, frame: p.trav, arcSteps: 4 });
+    if (e.length > m(2.9) && e.length < m(3.2)) opening(s, e, { at: e.length / 2, y: y0 + m(3.2), width: m(1.5), height: m(3.4), head: "round", glass: illuminated(dark, true), frame: p.trav, arcSteps: 4 });
   }
   const drum = Array.from({ length: 10 }, (_, i): Point2 => f.at(m(13.9 * Math.cos(rad(36 * i))), m(13.9 * Math.sin(rad(36 * i)))));
   prism(s, drum, y0 + m(8.6), y0 + m(22), p.brick, p.coccio);

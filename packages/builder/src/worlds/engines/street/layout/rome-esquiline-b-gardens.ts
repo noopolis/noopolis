@@ -102,7 +102,7 @@ export function drawHortiLamiani(s: CitySolids, map: CityMap, b: MapBuilding): n
   }
   ancientColumnRow(s, f.at(m(-e0), m(vc - r + 0.4)), f.at(m(e0), m(vc - r + 0.4)), 28, y0 + m(0.12), m(4.88), m(0.24), "corinthian", p.giallo, p.gilt, f.yaw);
   for (let i = 0; i < 19; i++) block(-e0 + 2 + (i * (2 * e0 - 4)) / 18, vc, 0.12, 0.9, 0.9, 4.88, p.stucco);
-  for (const e of edgesOf(rectAt(f, -e0, e0, vc, vc + r))) if (e.n[0] * f.v[0] + e.n[1] * f.v[1] > 0.9) for (let i = 0; i < 20; i++) opening(s, e, { at: ((i + 0.5) * e.length) / 20, y: y0 + m(2.2), width: m(1.8), height: m(2), head: "round", glass: illuminated(p.dark, i % 5 === 2), frame: p.trav, arcSteps: 4 });
+  for (const e of edgesOf(rectAt(f, -e0, e0, vc, vc + r))) if (e.n[0] * f.v[0] + e.n[1] * f.v[1] > 0.9) for (let i = 0; i < 20; i++) opening(s, e, { at: ((i + 0.5) * e.length) / 20, y: y0 + m(2.2), width: m(1.8), height: m(2), head: "round", glass: illuminated(p.dark, true), frame: p.trav, arcSteps: 4 });
   // The long basin with its marble edge and bronze jets, Tritons at both ends.
   const bv = vc - r - 4.4;
   block(-3.5, bv, 0.12, 47, 5, 0.6, p.marble); block(-3.5, bv, 0.68, 46, 4, 0.08, p.water);
@@ -117,7 +117,7 @@ export function drawHortiLamiani(s: CitySolids, map: CityMap, b: MapBuilding): n
   // The round room and the rooms round it at the south end.
   const [cx, cz] = f.at(m(-36), m(-V + 9));
   lathe(s, cx, cz, [[m(7), y0], [m(7), y0 + m(7.4)], [m(7.4), y0 + m(7.4)], [m(7.4), y0 + m(8)], [m(6.4), y0 + m(8)], [m(5.4), y0 + m(10)], [m(3), y0 + m(11.5)], [0, y0 + m(12)]], 24, p.stucco, f.yaw);
-  for (let i = 0; i < 8; i++) { const a = f.yaw + ((i + 0.5) * Math.PI) / 4; s.box(cx + Math.cos(a) * m(7), y0 + m(4), cz + Math.sin(a) * m(7), m(0.24), m(2.4), m(1.4), illuminated(p.dark, i % 3 === 0), a); }
+  for (let i = 0; i < 8; i++) { const a = f.yaw + ((i + 0.5) * Math.PI) / 4; s.box(cx + Math.cos(a) * m(7), y0 + m(4), cz + Math.sin(a) * m(7), m(0.24), m(2.4), m(1.4), illuminated(p.dark, true), a); }
   range(s, f, y0, [-U + 0.4, -43.4, -V, -V + 16], 5.2, p, { rows: [[1.8, 1.3, 2.2]] });
   range(s, f, y0, [-28.6, -16, -V, -V + 8], 5.2, p, { rows: [[1.8, 1.3, 2.2]] });
   // Flower beds with box hedges and statues of the Muses between the buildings and the water.

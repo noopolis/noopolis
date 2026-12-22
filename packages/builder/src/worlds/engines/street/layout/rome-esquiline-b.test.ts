@@ -14,6 +14,7 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import type { MapBuilding } from "./city-map-data.ts";
+import { romePaints } from "./rome-esquiline-b-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const BASE_BUILDINGS_ESQUILINE_A = 7255;
@@ -143,6 +144,19 @@ test("every Part B place opens on a furnished interior", () => {
     const floor = footprintFloor(b as Parameters<typeof footprintFloor>[0], 0);
     assert.ok(floor.faces.length >= 120, `${place} drew ${floor.faces.length} faces`);
     for (const want of labels[place]!) assert.ok(floor.labels.some((l) => want.test(l.name)), `${place} has no label ${String(want)}`);
+  }
+});
+
+test("a hall has one light: after dusk no window or door of it stays dark beside a lit one", () => {
+  const map = cityMap("rome"), dark = romePaints().dark, [r, g, b0] = [1, 3, 5].map((i) => parseInt(dark.slice(i, i + 2), 16) / 255) as [number, number, number];
+  // A face's light only scales its colour, so glass is told by its hue.
+  const isGlass = ([x, y, z]: readonly [number, number, number]): boolean => Math.abs(y - (x * g) / r) < 0.01 && Math.abs(z - (x * b0) / r) < 0.01 && x <= r * 1.3;
+  for (const name of ["Nymphaeum Hortorum Licinianorum", "Palatium Sessorianum", "Aula Sessoriana"]) {
+    const b = byName(name), mesh = citySolids();
+    mapLandmark(map, b)!.draw(mesh, map, b);
+    const glass = mesh.faces.filter((face) => isGlass(face.paint.rgb));
+    assert.ok(glass.some((face) => face.paint.emissive), `${name} has lit glass`);
+    assert.equal(glass.filter((face) => !face.paint.emissive).length, 0, `${name} has dark glass`);
   }
 });
 

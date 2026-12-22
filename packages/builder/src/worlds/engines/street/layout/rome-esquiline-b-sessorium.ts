@@ -32,8 +32,8 @@ export function drawSessorianHall(s: CitySolids, map: CityMap, b: MapBuilding): 
     block(-U + 0.8 + (i * (u1 + U - 1.6)) / 5, v * (V - 0.6), 13, 1.8, 1.3, 0.4, p.trav);
   }
   const west = edgesOf(rectAt(f, -U, u1, -V + 1.2, V - 1.2)).find((e) => e.n[0] * f.u[0] + e.n[1] * f.u[1] < -0.9)!;
-  for (const at of [-6, 0, 6]) opening(s, west, { at: west.length / 2 + m(at), y: y0, width: m(at ? 2.6 : 3.8), height: m(at ? 5 : 7), head: "round", glass: illuminated(p.dark, !at), frame: p.marble, arcSteps: 5 });
-  for (const at of [-3, 3]) opening(s, west, { at: west.length / 2 + m(at), y: y0 + m(9.6), width: m(2.6), height: m(4.6), head: "round", glass: p.dark, frame: p.trav, arcSteps: 5 });
+  for (const at of [-6, 0, 6]) opening(s, west, { at: west.length / 2 + m(at), y: y0, width: m(at ? 2.6 : 3.8), height: m(at ? 5 : 7), head: "round", glass: illuminated(p.dark, true), frame: p.marble, arcSteps: 5 });
+  for (const at of [-3, 3]) opening(s, west, { at: west.length / 2 + m(at), y: y0 + m(9.6), width: m(2.6), height: m(4.6), head: "round", glass: illuminated(p.dark, true), frame: p.trav, arcSteps: 5 });
   band(s, west, y0 + m(8.2), m(0.5), 0.16, p.trav);
   stepsDown(s, map, f, y0, -U, 0, "u-", 18, p.trav);
   return y0 + SESSORIAN_HALL_TOP;
@@ -52,7 +52,7 @@ export function drawSessorianAula(s: CitySolids, map: CityMap, b: MapBuilding): 
     if (e.length < m(30)) continue;
     const n = 5;
     for (let i = 0; i < n; i++) {
-      opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0, width: m(4.2), height: m(6.6), head: "round", glass: p.dark, frame: p.trav, arcSteps: 6 });
+      opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0, width: m(4.2), height: m(6.6), head: "round", glass: illuminated(p.dark, true), frame: p.trav, arcSteps: 6 });
       pilaster(s, e, (i * e.length) / n + m(0.8), y0, m(16.4), m(1.5), 0.32, p.brick);
     }
   }
@@ -63,7 +63,7 @@ export function drawSessorianAula(s: CitySolids, map: CityMap, b: MapBuilding): 
   s.face([roof(-U - 0.1, -V + 0.9, 6.8), roof(-U - 0.1, V - 0.9, 6.8), roof(u0, V - 0.9, 8.5), roof(u0, -V + 0.9, 8.5)], p.roof, 0.96);
   for (const v of [-1, 1]) s.face([roof(-U + 0.2, v * (V - 0.9), 6.8), roof(u0, v * (V - 0.9), 6.8), roof(u0, v * (V - 0.9), 8.5)], p.brick, 0.9);
   const west = edgesOf(ring).find((e) => e.n[0] * f.u[0] + e.n[1] * f.u[1] < -0.9)!;
-  for (const at of [-7, 0, 7]) opening(s, west, { at: west.length / 2 + m(at), y: y0, width: m(at ? 2.4 : 3.4), height: m(at ? 4.4 : 5.6), head: "square", glass: illuminated(p.dark, !at), frame: p.marble });
+  for (const at of [-7, 0, 7]) opening(s, west, { at: west.length / 2 + m(at), y: y0, width: m(at ? 2.4 : 3.4), height: m(at ? 4.4 : 5.6), head: "square", glass: illuminated(p.dark, true), frame: p.marble });
   stepsDown(s, map, f, y0, -U, 0, "u-", 2 * V - 3, p.trav);
   return y0 + SESSORIAN_AULA_TOP;
 }
