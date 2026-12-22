@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
-import { GLASS_MASK_ALPHA, OPENING_PAINT_ALPHA, stampGlass } from "./city-facades-glass.ts";
+import { fillEnds, GLASS_MASK_ALPHA, OPENING_PAINT_ALPHA, stampGlass } from "./city-facades-glass.ts";
 
 type Rgb = readonly [number, number, number];
 const W = 256, H = 256, PX = 64;
@@ -46,5 +46,19 @@ describe("city-facades-glass", () => {
     const rgba = front([64, 130, 60, 160, FRAME], [70, 124, 66, 154, GLASS], ...bars, [134, 170, 60, 160, LEAF]);
     stampGlass({ rgba, w: W, h: H, pxPerM: PX }, []);
     for (const [x, y] of [[74, 74], [150, 100]] as const) assert.equal(alphaAt(rgba, x, y), 255);
+  });
+
+  it("closes what is cut past the reach of an opening's glass", () => {
+    const rgba = front([60, 140, 60, 160, FRAME], [66, 134, 66, 154, GLASS, 128]);
+    stampGlass({ rgba, w: W, h: H, pxPerM: PX }, [[66 / PX, 124 / PX, 102 / PX, 190 / PX, RECESS_FLAG]]);
+    assert.equal(alphaAt(rgba, 100, 100), 128);
+    assert.notEqual(alphaAt(rgba, 131, 100), 128);
+  });
+
+  it("fills the empty ends of a photo with its brick, but not the sky beside its gable", () => {
+    const KEY: Rgb = [20, 90, 110], rgba = front([0, 20, 0, 256, KEY, 0], [255, 256, 0, 256, KEY, 0], [0, 256, 0, 40, KEY, 0]);
+    fillEnds({ rgba, w: W, h: H, pxPerM: PX });
+    for (const x of [0, 10, 21, 255]) assert.deepEqual([...rgba.slice((150 * W + x) * 4, (150 * W + x) * 4 + 4)], [...WALL, 255]);
+    assert.equal(alphaAt(rgba, 5, 20), 0);
   });
 });

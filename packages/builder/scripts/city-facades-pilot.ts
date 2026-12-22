@@ -6,7 +6,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
 import { medianOf } from "./city-facades-analyze.ts";
-import { stampGlass } from "./city-facades-glass.ts";
+import { fillEnds, stampGlass } from "./city-facades-glass.ts";
 import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
@@ -219,7 +219,11 @@ export function loadRestoredPilotFacade(
   const allowRecess = frontMembers.length === 1;
   const wins = detectCleanOpenings(rgba, gableCol, w, h, maxHM, target.widthM, wallRgb, allowRecess);
   // Only the glass itself lights up in the evening: never a wall, a frame, a shutter or a painted panel.
-  const lights = stampGlass({ rgba, w, h, pxPerM: h / maxHM }, wins);
+  // The picture may be up to 1.5% off the wall's width: windows go to the wall's own metres, else their glass misses the cut.
+  const pxPerM = h / maxHM, across = target.widthM * pxPerM / w, cm = (n: number): number => Math.round(n * across * 100) / 100;
+  const lights = stampGlass({ rgba, w, h, pxPerM }, wins).map(([x0, x1, y0, y1, flags]): [number, number, number, number, number] => [cm(x0), cm(x1), y0, y1, flags]);
+
+  fillEnds({ rgba, w, h, pxPerM });
 
   const gableTopM: number[] = [];
   for (let i = 0; i < 9; i++) {

@@ -168,7 +168,7 @@ type Win = [x0: number, x1: number, y0: number, y1: number, flags: number];
 /** Writes the glass into the alpha of a front, and gives its openings: the ones cut into the wall, as found before, and
  *  a flush pane for every other window. */
 export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
-  const { rgba, w, h, pxPerM } = input, { glass, boxes } = glassWindows(input), around = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1, -2 * w, 2 * w, -3 * w, 3 * w];
+  const { rgba, w, h, pxPerM } = input, { glass, boxes } = glassWindows(input), around = [-1, 1, -2, 2, -w, w, -w - 1, -w + 1, w - 1, w + 1, -2 * w, 2 * w, -3 * w, 3 * w];
   // The soft outline of the roof is wall, whatever its alpha says.
   for (let o = 3; o < rgba.length; o += 4) if (rgba[o]! > 128) rgba[o] = 255;
   const wallRgb = rimWallColor(input);
@@ -191,8 +191,10 @@ export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
     return false;
   });
   for (let i = 0; i < w * h; i++) {
+    const x = (i % w) / pxPerM, y = (h - Math.floor(i / w)) / pxPerM;
+    // Glass and reveal reach 3 cm past an opening: what is cut beyond that would show the built wall behind.
+    if (rgba[i * 4 + 3] === 128 && !cut.some(([x0, x1, y0, y1]) => x >= x0 - 0.02 && x <= x1 + 0.02 && y >= y0 - 0.3 && y <= y1 + 0.02)) rgba[i * 4 + 3] = 255;
     if (rgba[i * 4 + 3] === 128 && !glass[i]) {
-      const x = (i % w) / pxPerM, y = (h - Math.floor(i / w)) / pxPerM;
       if (!cut.some(([x0, x1, y0, y1, flags]) => flags & 1 && x >= x0 - 0.05 && x <= x1 + 0.05 && y >= y0 - 0.3 && y <= y1 + 0.05)) rgba[i * 4 + 3] = OPENING_PAINT_ALPHA;
       // In from the frame (more so up and down, where the upper floors are packed closer), so that no filtering lights it.
     } else if (rgba[i * 4 + 3] === 255 && glass[i] && around.every((d) => glass[i + d])) rgba[i * 4 + 3] = GLASS_MASK_ALPHA;
@@ -200,4 +202,29 @@ export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
   const flush = boxes.map(([x0, x1, y0, y1]): Win => [x0 / pxPerM, (x1 + 1) / pxPerM, (h - y1 - 1) / pxPerM, (h - y0) / pxPerM, 0])
     .filter(([x0, x1, y0, y1]) => !cut.some(([a0, a1, b0, b1]) => Math.min(x1, a1) - Math.max(x0, a0) > 0.1 && Math.min(y1, b1) - Math.max(y0, b0) > 0.1));
   return [...cut, ...flush.map((win) => win.map((v) => Math.round(v * 100) / 100) as Win)];
+}
+
+/** Fills what a photo lacks at its two ends, up to the roof line beside it, with its outermost brick mirrored back and
+ *  forth: an empty end would show the built wall behind. */
+export function fillEnds({ rgba, w, h, pxPerM }: GlassInput): void {
+  // Narrow, so that it holds plain wall and not the frame of the first window.
+  const piece = Math.max(2, Math.round(0.14 * pxPerM));
+  for (const [first, step] of [[0, 1], [w - 1, -1]] as const) {
+    const at = (x: number, y: number): number => (y * w + first + step * x) * 4;
+    const empty = (y: number): number => { let x = 0; while (x < w && rgba[at(x, y) + 3]! < 90) x++; return x; };
+    const low = Array.from({ length: h >> 1 }, (_, i) => empty(h - 1 - i)).sort((a, b) => a - b), usual = low[low.length >> 1]!;
+    const beside = Math.min(w - 1, usual + piece);
+    let top = 0;
+    while (top < h && rgba[at(beside, top) + 3]! < 90) top++;
+    for (let y = top; y < h; y++) {
+      const run = empty(y);
+      if (!run || run > usual + 2 * piece || run + piece + 2 > w) continue;
+      // The first two columns of the photo still mix with the key colour beside them.
+      for (let x = 0; x < run + 2; x++) {
+        const back = (run + 1 - x) % (2 * piece), from = at(run + 2 + Math.min(back, 2 * piece - 1 - back), y);
+        for (let c = 0; c < 3; c++) rgba[at(x, y) + c] = rgba[from + c]!;
+        rgba[at(x, y) + 3] = 255;
+      }
+    }
+  }
 }

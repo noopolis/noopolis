@@ -177,7 +177,7 @@ describe("city-photo-facades", () => {
     assert.equal(hasFlushGlass, true, "non-recessed arched/curtained window must emit flush Mode 3 glass");
   });
 
-  it("closes ImageBitmap textures and reports disposed material UUIDs on city switch", () => {
+  it("closes ImageBitmap textures and disposes their materials on city switch", () => {
     const surfaces = new PhotoFacadeSurfaces();
     surfaces.configure({ city: "amsterdam", baseUrl: "/cities/amsterdam/facades/", atlases: new Map() });
     const mat = surfaces.materialFor("pilot_cam1", {} as never, {}, false);
@@ -186,9 +186,11 @@ describe("city-photo-facades", () => {
     (fakeTex as unknown as { image: { close: () => void } }).image = { close: () => { closed++; } };
     const zones = (surfaces as unknown as { zones: Map<string, { texture: unknown }> }).zones;
     zones.get("pilot_cam1")!.texture = fakeTex;
-    const removed = surfaces.configure(null);
+    let disposed = 0;
+    mat.addEventListener("dispose", () => { disposed++; });
+    surfaces.configure(null);
     assert.equal(closed, 1, "ImageBitmap.close() must run on city switch");
-    assert.deepEqual(removed, [mat.uuid], "disposed zone material UUID must be reported for faded-clone eviction");
+    assert.equal(disposed, 1, "the zone's material must go with it");
     surfaces.dispose();
   });
 
@@ -286,7 +288,7 @@ describe("city-photo-facades", () => {
     }
   });
 
-  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 384 windows", () => {
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 385 windows", () => {
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
     const map = cityMap("amsterdam");
@@ -296,9 +298,9 @@ describe("city-photo-facades", () => {
     for (const edge of manifest.edges) {
       for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
     }
-    assert.equal(windowCount, 384, "expected 384 non-door windows across restored fronts");
+    assert.equal(windowCount, 385, "expected 385 non-door windows across restored fronts");
 
-    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 384 windows carry glass-mask alpha (A in [174..214]).
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 385 windows carry glass-mask alpha (A in [174..214]).
     let hasFfmpeg = true;
     try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
     if (!hasFfmpeg) return;
