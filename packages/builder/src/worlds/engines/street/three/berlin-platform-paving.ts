@@ -6,31 +6,30 @@ import { signedArea } from "../layout/city-map-clip.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
-import { lerp2 } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrichstrasse.ts";
 
 // Real Friedrichstraße platform paving: uneven grey/beige 50 cm concrete slabs
 // with thin joints, stains, worn commuter paths, white edge line and ribbed guide.
-const STONE = rgb("#70716c"), LIP = rgb("#9d9b93"), NOSING = rgb("#b3b1a8");
-const SAFETY_LINE = rgb("#deddd7"), GUIDE = rgb("#4e514f"), BORDER = rgb("#424543");
-const FRAME = rgb("#7c7a72"), SLOT = rgb("#373936"), HATCH = rgb("#61635f");
+const STONE = rgb("#62666b"), LIP = rgb("#7f8285"), NOSING = rgb("#939698");
+const SAFETY_LINE = rgb("#e6e8e5"), GUIDE = rgb("#55595d"), BORDER = rgb("#404447");
+const FRAME = rgb("#707376"), SLOT = rgb("#32363a"), HATCH = rgb("#595d61");
 
 function stoneTone(u: number, v: number): Rgb {
   // Multi-scale organic grime and weathered warm/cool stains plus worn commuter paths.
-  const wave = 0.042 * Math.sin(u * 0.17 + v * 0.29)
-    + 0.032 * Math.cos(u * 0.41 - v * 0.53)
-    + 0.022 * Math.sin(u * 0.83 + v * 0.91);
+  const wave = 0.036 * Math.sin(u * 0.17 + v * 0.29)
+    + 0.028 * Math.cos(u * 0.41 - v * 0.53)
+    + 0.020 * Math.sin(u * 0.83 + v * 0.91);
   const dA = (v - 2.9) / 1.65, dB = (v - 8.9) / 1.65;
   const laneA = Math.exp(-(dA * dA));
   const laneB = Math.exp(-(dB * dB));
-  const wear = -0.095 * Math.max(laneA, laneB);
-  const warm = 0.024 * Math.cos(u * 0.14 + v * 0.27) + 0.014 * Math.sin(u * 0.37 - v * 0.19);
+  const wear = -0.105 * Math.max(laneA, laneB);
+  const warm = 0.012 * Math.cos(u * 0.14 + v * 0.27) + 0.008 * Math.sin(u * 0.37 - v * 0.19);
   const shade = 1 + wave + wear;
   return [
     Math.min(1, Math.max(0, STONE[0] * (shade + warm))),
     Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.35))),
-    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.9))),
+    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.7))),
   ];
 }
 
@@ -87,31 +86,15 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
   band(1.19, 1.22, BORDER, Surface.coping);
 }
 
-// Slotted drainage channel and flush deck inspection hatches.
+// Flush deck inspection hatches and subtle coping joints matching Friedrichstraße platform 5/6.
 export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): void {
   const ring = cover.rings[0]!, inward = Math.sign(signedArea(ring));
-  const [left, right] = ribbonEdges(ring, metres(0.052), inward * metres(0.46), true);
+  const [left, right] = ribbonEdges(ring, metres(0.012), inward * metres(0.67), true);
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
     if (Math.abs(Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - stationYaw)) < 0.8) continue;
-    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const strip = (t0: number, t1: number, inset: number, h: number, color: Rgb): void => {
-      const point = (t: number, f: number) => {
-        const [x, z] = lerp2(lerp2(left[i]!, left[i + 1]!, t), lerp2(right[i]!, right[i + 1]!, t), f);
-        return [x, h, z] as const;
-      };
-      sink.quad(point(t0, inset), point(t1, inset), point(t1, 1 - inset), point(t0, 1 - inset), color);
-    };
-    strip(0, 1, 0, y + 0.002, FRAME);
-    strip(0, 1, 0.2, y + 0.0026, SLOT);
-    const count = Math.max(1, Math.round(run / metres(4.8)));
-    for (let k = 0; k < count; k++) {
-      const t = (k + 0.5) / count;
-      for (const j of [-0.6, 0.6]) {
-        const start = t + j * metres(0.055) / run;
-        strip(start, start + metres(0.024) / run, 0.1, y + 0.0032, FRAME);
-      }
-    }
+    const l = left[i]!, r = right[i]!, m = left[i + 1]!, n = right[i + 1]!;
+    sink.quad([l[0], y + 0.0016, l[1]], [m[0], y + 0.0016, m[1]], [n[0], y + 0.0016, n[1]], [r[0], y + 0.0016, r[1]], FRAME);
   }
   // Flush metal inspection hatches along the service corridor (visible in platform photos).
   const [outer, ...wells] = cover.rings;

@@ -293,10 +293,10 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     c=mix(c,vec3(.56,.52,.45),groove*.68);
   }else if(code>22.5){
     vec2 q=u/.2083,id=floor(q),edge=abs(fract(q)-.5);
-    float s1=sharp(.22,px),s2=sharp(.15,px),stain=smoothstep(.54,.84,noise(p*.42)*.62+noise(p*1.9)*.38);
-    c*=mix(vec3(.95,.96,.98),vec3(1.06,1.02,.93),mix(.5,hash(id*1.7+31.),s1));
-    c*=(.89+.17*mix(.5,hash(id+13.),s1)+.06*(n-.5)+.04*(fine-.5))*(1.-.13*stain);
-    c*=1.-.26*joint((.5-max(edge.x,edge.y))*.2083,.0022,px)*s2;
+    float s1=sharp(.22,px),s2=sharp(.15,px),stain=smoothstep(.48,.82,noise(p*.42)*.62+noise(p*1.9)*.38);
+    c*=mix(vec3(.96,.97,1.00),vec3(1.02,1.00,.96),mix(.5,hash(id*1.7+31.),s1));
+    c*=(.93+.10*mix(.5,hash(id+13.),s1)+.07*(n-.5)+.05*(fine-.5))*(1.-.15*stain);
+    c*=1.-.28*joint((.5-max(edge.x,edge.y))*.2083,.0022,px)*s2;
   }else if(code>20.5){
     vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
     sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));
