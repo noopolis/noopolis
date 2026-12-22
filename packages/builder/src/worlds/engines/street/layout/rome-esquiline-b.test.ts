@@ -163,6 +163,8 @@ test("the staff of every Part B place stands on open floor, at full size and cle
         // The foot line of an upright face: closer than 0.2 m it cuts the body, and an odd count of lines on both sides
         // at shin height means that the body stands inside something solid.
         const foot = points.map(([px = 0, , pz = 0]): Point2 => [px, pz]), a = foot[0]!;
+        // A flat face over the floor is a water surface, a bench or a table top: nobody stands in it.
+        if (high - low < 0.01 && high < 1.6 && inside([x, z], foot)) near = true;
         const c = foot.reduce((m, p) => (Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(m[0] - a[0], m[1] - a[1]) ? p : m));
         const dx = c[0] - a[0], dz = c[1] - a[1], long = dx * dx + dz * dz;
         if (long < 1e-6 || foot.some((p) => Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) > 1e-3)) continue;

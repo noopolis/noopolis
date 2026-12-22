@@ -161,7 +161,7 @@ export function nymphaeumAlexandriFixtures(frame: PlaceFrame): FloorFixtures[] {
     s.box(e * 8.2, -9.2, 0, 1.6, 0.7, 0.8, p.wood); s.rack(e * 5.2, -10.7, 3.2); s.brazier(e * 3.4, -9, 1.4);
     s.bench(e * 5.8, -8.6, 2, 0.45);
   }
-  s.pool(-1.3, 1.3, -6.8, 1.4, p.coccio, p.water, 0.9);
+  s.pool(-1.3, 1.3, -6.8, -1.8, p.coccio, p.water, 0.9); // The floor before it is the keeper's place at the taps.
   // The lead conduits with their bronze taps go through the front wall to the five spouts.
   for (const u of [-9.6, -4.8, 0, 4.8, 9.6]) {
     s.box(u, 2.3, 1.1, 0.34, 2.6, 0.34, p.iron); s.box(u, 1.2, 1.4, 0.16, 0.16, 0.6, p.bronze); s.box(u, 1.2, 1.95, 0.7, 0.1, 0.1, p.bronze);

@@ -32,7 +32,7 @@ const m2u = (metres: number): number => metres / M;
 const oneRoom = (landmark: MapLandmark, aside: number): MapLandmark => ({
   ...landmark,
   plan(map, b, own) {
-    const plan = landmark.plan(map, b, own), [ax, az] = plan.axis ?? [1, 0], [x, z] = b.centre;
+    const plan = landmark.plan(map, b, own), [ax, az] = plan.axis, [x, z] = b.centre;
     return { ...plan, hall: { width: 0.2, through: [x - az * aside, z + ax * aside] } };
   },
 });
@@ -68,11 +68,11 @@ export const romeEsquilineBLandmarks: Readonly<Record<string, MapLandmark>> = {
     what: "Macellum Liviae (7 BC, Notitia Regio V): the Esquiline provision market, a porticoed court 80 by 25 m with shops down both sides and a fountain house in the middle",
     rooms: [["custom", "Market Court"], ["custom", "Provision Shops"]], fixtures: macellumLiviaeFixtures,
   }),
-  "rome/nymphaeum-alexandri": makeAventineLandmark({
+  "rome/nymphaeum-alexandri": oneRoom(makeAventineLandmark({
     draw: drawNymphaeumAlexandri, top: NYMPHAEUM_ALEXANDRI_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_MARBLE_LOOK.finish,
     what: "Nymphaeum of Severus Alexander (AD 226): the monumental fountain at the end of the Aqua Iulia, 25 m wide and 18 m high, with the two Domitianic marble trophies in its upper arches",
     rooms: [["custom", "Settling Tanks"], ["custom", "Tap Gallery"]], fixtures: nymphaeumAlexandriFixtures,
-  }),
+  }), -5),
   "rome/auditorium-maecenatis": oneRoom(makeAventineLandmark({
     draw: drawAuditoriumMaecenatis, top: AUDITORIUM_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_TUFF_LOOK.finish,
     what: "Auditorium of Maecenas (c. 30 BC): the half-sunk apsed hall of his Esquiline gardens, 24.4 by 10.6 m, with seven curved marble steps, a water cascade and painted gardens in the niches",
