@@ -70,14 +70,14 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
     sink.face(three.map((p) => p.at), paint, surfaceLight(three[0]!.at, three[1]!.at, three[2]!.at));
   };
   /** A band between two edges, `steps` long: each edge is a line of rays. */
-  const band = (over: readonly DrawnPart[], steps: number, one: (t: number) => Ray, two: (t: number) => Ray, paint: Material, lift = .006, limb = false): void => {
-    const spot = (ray: Ray): Spot | undefined => {
-      const found = outermost(over, ray, lift, limb);
+  const band = (over: readonly DrawnPart[], steps: number, one: (t: number) => Ray, two: (t: number) => Ray, paint: Material, lift = .006, limb = false, upper = over): void => {
+    const spot = (ray: Ray, on = over): Spot | undefined => {
+      const found = outermost(on, ray, lift, limb);
       // Nothing worn on the trunk goes through the seat.
       if (found && sitting && !limb) found.at[1] = Math.max(art.skin.rest.seat, found.at[1]);
       return found;
     };
-    const row = (t: number): [Spot | undefined, Spot | undefined] => [spot(one(t)), spot(two(t))];
+    const row = (t: number): [Spot | undefined, Spot | undefined] => [spot(one(t)), spot(two(t), upper)];
     let [a, b] = row(0);
     for (let i = 1; i <= steps; i++) {
       const [c, d] = row(i / steps);
@@ -91,16 +91,19 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
   // What is worn over the belt clears it and the blouse, also where the plainer body has long flat faces.
   const clear = fine ? .021 : .026, down = fine ? 18 : 9, hem = s.garment === "skirt" ? .27 : .225;
 
-  // The tunic blouses over where the skirt joins; a belt holds it there.
-  if (s.garment === "dress") ring(cloth, .496, .545, tinted, .005);
+  // The tunic blouses over where the skirt joins and closes on the waist above; a belt holds it there. A lap has its own folds.
+  if (s.garment === "dress" && !sitting) {
+    ring(cloth, .496, .545, tinted, .005);
+    band(cloth, n, (t) => round(.545, wave(t, 1)), (t) => round(.575, wave(t, 1)), tinted, .005, false, named("torso"));
+  }
   // Someone who sits folds at the hips, so it shows at the waist above.
   if (s.belt) { const low = sitting ? .55 : .484; ring(cloth, low, low + .028, s.belt, .009); }
   if (s.loinBelt) ring(cloth, .47, .515, s.loinBelt, .009);
-  if (s.clavus) for (const side of [-1, 1]) band(cloth, down, (t) => ahead(.755 - (.755 - hem) * t, side * .038 - .009), (t) => ahead(.755 - (.755 - hem) * t, side * .038 + .009), s.clavus, .004);
+  if (s.clavus) for (const side of [-1, 1]) band(cloth, down, (t) => ahead(.755 - (.755 - hem) * t, side * .038 - .009), (t) => ahead(.755 - (.755 - hem) * t, side * .038 + .009), s.clavus, .007);
   if (s.apron) {
     const y = (t: number): number => .66 - .4 * t, half = .066;
     // Across the front in strips, so it lies round the body.
-    for (let i = 0; i < 6; i++) band(cloth, down, (t) => ahead(y(t), -half + (half * i) / 3), (t) => ahead(y(t), -half + (half * (i + 1)) / 3), s.apron, .012);
+    for (let i = 0; i < 6; i++) band(cloth, down, (t) => ahead(y(t), -half + (half * i) / 3), (t) => ahead(y(t), -half + (half * (i + 1)) / 3), s.apron, .017);
   }
   if (s.toga) {
     // One loop over the left shoulder and under the right arm to the hip, in the plane that leans that way.
