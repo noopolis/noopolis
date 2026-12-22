@@ -82,6 +82,8 @@ export interface DistrictObstacles {
   households?: readonly HouseholdParcel[];
   /** Base monuments (by mapped name) the district replaces: they leave the obstacle lists. */
   replaces?: ReadonlySet<string>;
+  /** The city outline this district may build in when it reaches past the earlier one. */
+  outline?: readonly P[];
 }
 
 type Placed = { rings: P[][]; box: [number, number, number, number] };
@@ -109,6 +111,7 @@ export function buildUrbanFabric(
   const monumentBoxes: Placed[] = [...placed];
   let plazas = plazasOf(covers);
   let wayList: readonly RawWay[] = ways;
+  let within = outline;
   const out: RawBuilding[] = [];
   let stage = -1;
 
@@ -133,7 +136,7 @@ export function buildUrbanFabric(
     name?: string,
   ): boolean => {
     const outer = rings[0]!;
-    if (!outer.every((pt) => pointInPolygon(pt, outline))) return false;
+    if (!outer.every((pt) => pointInPolygon(pt, within))) return false;
     if (inWater(outer, water)) return false;
     if (nearWays(outer, wayList, metres(wayPadM))) return false;
     if (hitsAny(rings, plazas, 0)) return false;
@@ -278,6 +281,7 @@ export function buildUrbanFabric(
   // Each district in turn: its obstacles join, buildings across them are superseded in place, then its own fabric.
   for (const [index, district] of districts.entries()) {
     stage = index;
+    within = district.outline ?? within;
     const districtMonuments = district.monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
     const districtPlazas = plazasOf(district.covers);
     out.forEach((b, i) => {
@@ -307,6 +311,8 @@ export function buildTrees(
   covers: readonly RawCover[],
   ways: readonly RawWay[],
   water: readonly P[][][],
+  /** The outline the Esquiline Part B gardens grow in. */
+  eastOutline: readonly P[] = outline,
 ): P[] {
   const rand = rng(320_1337);
   const green = covers.filter((c) => c.kind === "garden" || c.kind === "trees");
@@ -320,7 +326,7 @@ export function buildTrees(
     for (let x = l + 2; x < r - 2; x += step) {
       for (let z = n + 2; z < f - 2; z += step) {
         const pt: P = [x + (rand() - 0.5) * 3.2, z + (rand() - 0.5) * 3.2];
-        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, outline)) continue;
+        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.esquilineB ? eastOutline : outline)) continue;
         if (area.ghost || inBuilding(pt) || inWater([pt], water) || nearWays([pt], ways, 1.4)) continue;
         trees.push(pt);
       }
