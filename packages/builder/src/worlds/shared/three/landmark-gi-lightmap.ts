@@ -4,7 +4,7 @@ import {
   DataTexture, EquirectangularReflectionMapping, LinearFilter, Matrix4, Mesh, MeshStandardMaterial, PMREMGenerator,
   UnsignedByteType, Vector3, type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
-import { CANOPY_MIRROR_GLSL, STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
+import { CANOPY_MIRROR_GLSL, INDOOR_DAY_GLSL, STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import type { SunShadowPass } from "./sun-shadow-pass.ts";
 
@@ -229,7 +229,7 @@ uniform float uSkyGain, uLampGain, uPassMode, uFloorMirror;
 uniform vec3 uSunDir, uSunColor, uHbfEye;
 varying vec3 vHbfLocalPos, vHbfLocalNorm;
 ${FILMIC_GLSL}
-${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
+${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}${INDOOR_DAY_GLSL}`,
       )
       .replace(
         "#include <lights_fragment_end>",
@@ -268,9 +268,9 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
     reflectedLight.indirectSpecular = specOut;
   }`,
       )
-      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
+      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfIndoorDay(hbfFilmicSrgb(gl_FragColor.rgb, 1.0), HBF_PAINT, smoothstep(0.3, 0.8, -vHbfLocalNorm.y), uHbfEye, uSkyGain);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v19`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v20`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.

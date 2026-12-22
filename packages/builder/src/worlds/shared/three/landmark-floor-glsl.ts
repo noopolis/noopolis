@@ -112,6 +112,36 @@ vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
   return seen * fresnel * hbfSlabJointMask(lp.xz) * mix(1.0, 0.62, day);
 }`;
 
+/**
+ * Daylight contrast for an eye that stands in the halls. The baked daylight alone is dim and even, so the picture's eye
+ * exposure opened by up to 1.6 stops and turned black steel and dark coats grey. Full light on what is lit and deep
+ * shade beside it keep that exposure near its middle. By night, and for an eye outside, nothing changes.
+ */
+export const INDOOR_DAY_GLSL = `
+// The paint itself, without the shade that the model keeps in its corners
+#ifdef USE_MAP
+#define HBF_PAINT sampledDiffuseColor.rgb
+#else
+#define HBF_PAINT diffuseColor.rgb
+#endif
+vec3 hbfIndoorDay(vec3 c, vec3 paint, float down, vec3 eye, float skyGain) {
+  float inside = eye.y < -1.0 ? hbfRoofedOver(eye) : hbfInHall(eye) * (1.0 - smoothstep(9.4, 11.4, eye.y));
+  float on = inside * smoothstep(0.25, 0.8, skyGain / 0.54);
+  if (on <= 0.0) return c;
+  float rooms = eye.y < -1.0 ? 1.0 : hbfRoofedOver(eye) * smoothstep(-36.0, -22.0, eye.z);
+  float seen = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+  // Grey steel takes light thrown back by the bright floors, so its shaded sides stay slate and never go black
+  float tone = dot(paint, vec3(0.2126, 0.7152, 0.0722));
+  float steel = smoothstep(0.115, 0.135, tone) * (1.0 - smoothstep(0.23, 0.27, tone)) * (1.0 - smoothstep(0.04, 0.08, max(paint.r, paint.b) - min(paint.r, paint.b)));
+  c = mix(c, seen * vec3(0.95, 1.01, 1.06), 0.7 * steel * on);
+  float lit = seen * mix(1.0, 2.25, rooms) * pow(seen / 0.18, 0.6);
+  if (lit > 0.65) lit = 0.65 + 0.35 * (1.0 - exp((0.65 - lit) / 0.35));
+  lit *= mix(1.0, mix(0.62, 1.0, smoothstep(0.34, 0.60, lit)), steel);
+  lit += steel * mix(0.17, 0.05, down) * exp(-lit / 0.10);
+  return c * mix(1.0, lit / seen, on);
+}
+`;
+
 /** What the south front mirrors: the lattice of its own canopy over the sky and the houses across the square. */
 export const CANOPY_MIRROR_GLSL = `
 vec3 hbfUnderCanopy(vec3 seen, vec3 lp, vec3 r) {

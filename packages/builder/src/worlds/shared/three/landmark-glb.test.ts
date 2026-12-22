@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { BoxGeometry, DataTexture, Group, type Material, Mesh, MeshStandardMaterial } from "three";
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
-import { createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
+import { applyStationShader, createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
 describe("Authored landmark GLB catalog", () => {
@@ -61,5 +61,25 @@ describe("Authored landmark GLB catalog", () => {
     syncGiUniforms(gi, day, "tief");
     assert.equal(gi.uSkyGain.value, 0, "subterranean Tiefbahnhof takes zero sky light");
     assert.ok(gi.uLampGain.value > 0.4, "subterranean Tiefbahnhof runs overhead LED GI bounce");
+  });
+
+  it("gives every station surface deep shade by day for an eye in the halls, and leaves the night alone", () => {
+    const tex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const gi = createGiUniforms(tex, tex);
+    for (const kind of ["baked", "floor", "paint"] as const) {
+      const mat = new MeshStandardMaterial();
+      applyStationShader(mat, gi, kind);
+      const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <common>\n#include <colorspace_fragment>" };
+      mat.onBeforeCompile(shader as never, null as never);
+      assert.match(shader.fragmentShader, /vec3 hbfIndoorDay\(/, `${kind} carries the daylight of the halls`);
+      assert.match(shader.fragmentShader.trimEnd(), /gl_FragColor\.rgb = hbfIndoorDay\(.*uHbfEye, uSkyGain\);$/, `${kind} draws it last`);
+    }
+    // The daylight sets in at a quarter of the noon sky (0.54)
+    const share = (gain: [number, number, number], glow: number): number => {
+      syncGiUniforms(gi, { gain, glow, sun: null } as unknown as SceneLighting, "hall");
+      return gi.uSkyGain.value / 0.54;
+    };
+    assert.ok(share([1, 1, 1], 0) > 0.8, "whole at noon");
+    assert.ok(share([0.35, 0.4, 0.5], 1) < 0.25, "none at night");
   });
 });
