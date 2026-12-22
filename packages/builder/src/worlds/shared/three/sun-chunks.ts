@@ -58,6 +58,17 @@ float sunShadowAt(float ndl){
     }
     return mix(sum,1.0,sunShadowSoft);
   }
+  if(sunCinematic.y>0.){
+    // Bilinear PCF keeps live shadow edges continuous at the same four reads.
+    // The guard band above leaves at least two texels on every side.
+    vec2 uv=sc.xy/sunShadowParams.y-.5, f=fract(uv);
+    ivec2 base=ivec2(floor(uv));
+    vec4 lit=step(vec4(ref),vec4(texelFetch(sunShadowMap,base,0).r,
+      texelFetch(sunShadowMap,base+ivec2(1,0),0).r,texelFetch(sunShadowMap,base+ivec2(0,1),0).r,
+      texelFetch(sunShadowMap,base+ivec2(1,1),0).r));
+    vec2 rows=mix(lit.xz,lit.yw,f.x);
+    return mix(mix(rows.x,rows.y,f.y),1.,sunShadowSoft);
+  }
   highp float t=sunShadowParams.y*1.25;
   float vis=0.0;
   vis+=ref>texture(sunShadowMap,sc.xy+vec2(-0.707*t,-0.707*t)).r?0.0:0.25;
@@ -67,6 +78,12 @@ float sunShadowAt(float ndl){
   return mix(vis,1.0,sunShadowSoft);
 }
 
+vec3 softHighlights(vec3 c){
+  // Soft highlight compression above 0.92 keeps sunlit brick and stone rich instead of clipping flat.
+  vec3 over=max(c-vec3(0.92),vec3(0.0));
+  return min(c,vec3(0.92))+over/(vec3(1.0)+over*1.4);
+}
+
 vec3 sunToneGrade(vec3 c){
   // Subtle elevation-driven colour grading: warm golden highlights, cool blue-hour shadows, gentle shoulder rolloff.
   float lum=dot(c,vec3(0.299,0.587,0.114));
@@ -74,7 +91,8 @@ vec3 sunToneGrade(vec3 c){
   vec3 cool=vec3(0.93,0.97,1.07);
   c*=mix(vec3(1.0),warm,sunGrade.y*smoothstep(0.18,0.85,lum));
   c*=mix(vec3(1.0),cool,sunGrade.z*(1.0-smoothstep(0.15,0.75,lum)));
-  if(sunCinematic.x>0.5){
+  if(sunCinematic.y>0.){
+    vec3 inputColor=c;
     // Hue-preserving luminance shoulder: keeps bright sunlit roofs and towers detailed without clipping flat.
     float l=max(dot(c,vec3(0.2126,0.7152,0.0722)),1e-4);
     float knee=sunCinematic.z;
@@ -92,11 +110,10 @@ vec3 sunToneGrade(vec3 c){
       mx=max(c.r,max(c.g,c.b));
       if(mx>0.988)c*=0.988/mx;
     }
-    return c;
+    if(sunCinematic.y>=1.)return c;
+    return mix(softHighlights(inputColor),c,sunCinematic.y);
   }
-  // Soft highlight compression above 0.92 keeps sunlit brick and stone rich instead of clipping flat.
-  vec3 over=max(c-vec3(0.92),vec3(0.0));
-  return min(c,vec3(0.92))+over/(vec3(1.0)+over*1.4);
+  return softHighlights(c);
 }
 
 vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
@@ -106,7 +123,7 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
   float moonLit=moonColor.r+moonColor.g+moonColor.b;
   float moonMask=moonLit>0.0001?mix(1.0,0.78, moonShadowStrength*(1.0-mndl)):1.0;
   vec3 amb=sunAmbient;
-  if(sunCinematic.x>0.5){
+  if(sunCinematic.y>0.){
     // Daytime sky-zenith vs warm ground-bounce hemisphere + subtle cross-axis wall sculpting in shadow.
     float dayMix=sunCinematic.y*sunGrade.x;
     float hemi=clamp(N.y*0.5+0.5,0.0,1.0);

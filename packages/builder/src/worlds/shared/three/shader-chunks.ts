@@ -261,7 +261,7 @@ void main(){
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
 #ifndef AUTHORED_SURFACE
-  if(materialPass>.5&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,roofCover,shadowVis);
+  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,roofCover,shadowVis);
 #endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.

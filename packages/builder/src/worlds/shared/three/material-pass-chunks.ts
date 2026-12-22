@@ -9,7 +9,8 @@ uniform vec4 viewEye;
 // Optical material separation for tagged roofs (pantile, glazed, slate, zinc, bitumen) and untagged
 // roof planes (Paris zinc/slate mansards, Tokyo flat slabs, landmark roofs) at aerial and near LODs.
 vec3 roofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float cover, float shadowVis) {
-  if (materialPass < 0.5 || sunShadowParams.x < -0.5) return shaded;
+  if (materialPass <= 0.0 || sunShadowParams.x < -0.5) return shaded;
+  vec3 original = shaded;
   bool tagged = cover > 0.5 && cover < 5.5;
   if (!tagged && N.y < 0.22) return shaded;
 
@@ -115,7 +116,7 @@ vec3 roofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float cover, f
     float spec = pow(ndh, shininess) * specNorm * smoothstep(0.0, 0.18, ndl) * shadowVis * day;
     outCol += sunColor * sheenTint * spec * (0.55 + 0.45 * fresnel);
   }
-  return outCol;
+  return mix(original, outCol, materialPass);
 }
 `;
 
@@ -127,7 +128,7 @@ uniform float materialPass;
 vec3 facadeGlassResponse(
   vec3 dayGlass, vec3 N, vec3 p, float style, float seed, float col, float k, float up, float roof, float cell, float shadowVis
 ) {
-  if (materialPass < 0.5 || sunShadowParams.x < -0.5) return dayGlass;
+  if (materialPass <= 0.0 || sunShadowParams.x < -0.5) return dayGlass;
   vec3 V = viewEye.w > 0.5
     ? normalize(viewEye.xyz - p)
     : normalize(vec3(-viewAway.x * cos(viewTilt), sin(viewTilt), -viewAway.y * cos(viewTilt)));
@@ -164,22 +165,22 @@ vec3 facadeGlassResponse(
     float broad = pow(ndh, curtain ? 10.0 : 8.0) * (curtain ? 0.18 : 0.08);
     outCol += sunColor * (tight + broad) * smoothstep(0.0, 0.16, ndl) * shadowVis * day * (0.45 + 0.55 * fresnel);
   }
-  return outCol;
+  return mix(dayGlass, outCol, materialPass);
 }
 
 // Architectural edge contact (street plinth grounding, eave/cornice shadow) and subtle macro wall variation.
 float facadeContactFactor(float up, float roof, float style, float seed) {
-  if (materialPass < 0.5) return 1.0;
+  if (materialPass <= 0.0) return 1.0;
   bool curtain = style > 6.5;
   float foot = mix(curtain ? 0.90 : 0.83, 1.0, smoothstep(0.0, 0.95, up));
   float eave = mix(curtain ? 0.91 : 0.82, 1.0, smoothstep(0.0, 0.55, max(roof - up, 0.0)));
   float buildTone = 0.97 + 0.06 * rand(seed, 5.0, 19.0);
-  return foot * eave * buildTone;
+  return mix(1.0, foot * eave * buildTone, materialPass);
 }
 
 // Distant merged-block roof material response (BLOCK_ROOFS path in facade-detail-chunks.ts).
 vec3 blockRoofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float shadowVis) {
-  if (materialPass < 0.5 || sunShadowParams.x < -0.5) return shaded;
+  if (materialPass <= 0.0 || sunShadowParams.x < -0.5) return shaded;
   vec3 V = viewEye.w > 0.5
     ? normalize(viewEye.xyz - p)
     : normalize(vec3(-viewAway.x * cos(viewTilt), sin(viewTilt), -viewAway.y * cos(viewTilt)));
@@ -192,6 +193,6 @@ vec3 blockRoofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float sha
   float fresnel = (coolSlateOrZinc ? 0.09 : 0.03) + 0.91 * pow(1.0 - ndv, 4.0);
   vec3 skyRefl = mix(sunSkyTint, sunAmbient, 0.38) * (0.85 + 0.25 * sunGrade.w);
   float reflAmt = clamp(fresnel * (coolSlateOrZinc ? 0.42 : 0.16) * (0.45 + 0.55 * shadowVis), 0.0, 0.35) * mix(0.14, 1.0, day);
-  return mix(outCol, max(outCol, skyRefl), reflAmt);
+  return mix(shaded, mix(outCol, max(outCol, skyRefl), reflAmt), materialPass);
 }
 `;

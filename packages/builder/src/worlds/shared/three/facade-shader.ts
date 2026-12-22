@@ -231,7 +231,7 @@ ${redRoomChunk}
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
-  if(materialPass>.5&&!door&&!classical)dayGlass=facadeGlassResponse(dayGlass,N,point,style,seed,col,k,up,roof,1.-smoothstep(.4,.8,wx),shadowVis);
+  if(materialPass>0.&&!door&&!classical)dayGlass=facadeGlassResponse(dayGlass,N,point,style,seed,col,k,up,roof,1.-smoothstep(.4,.8,wx),shadowVis);
 ${blockWindowChunk}
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "vitest";
 import { BufferGeometry, Group, Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { SceneMaterials } from "./scene-material.ts";
 import { CinematicPostPass } from "./cinematic-post.ts";
 import { pinCinematicLighting, pinQuality } from "../../core/index.ts";
 import { cityLighting, dayOfYear, type AxisView, type SunContext } from "../layout/index.ts";
@@ -104,4 +105,29 @@ test("the film samples four subpixels at HD and stays within the GPU texture lim
     assert.equal(stub.getLastTarget()?.height, expected * 9 / 16);
     post.dispose();
   }
+});
+
+test("live daylight improves wall and roof contrast within the high tier's existing shadow budget", () => {
+  pinQuality("high");
+  const sky = { minute: 1020, light: 1 };
+  const lighting = cityLighting(sky, CLEAR, AMSTERDAM_AUG, "interactive");
+  const ordinary = cityLighting(sky, CLEAR, AMSTERDAM_AUG, false).sun!;
+  const sun = lighting.sun!;
+  assert.ok(luma(sun.color) / luma(sun.ambient) > 1.3 * luma(ordinary.color) / luma(ordinary.ambient));
+  const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+  pass.render(sun, makeView(), 240, [{ geometry: new BufferGeometry(), instanced: false }], "house");
+  assert.equal(stub.getLastTarget()?.width, 2048);
+  assert.equal(pass.uniforms.sunCinematic.value[0], 0);
+  assert.equal(pass.uniforms.sunCinematic.value[1], 1);
+  const materials = new SceneMaterials(pass.uniforms);
+  materials.begin(lighting);
+  assert.equal(materials.facade().uniforms["materialPass"]?.value, 1);
+  assert.equal(materials.model(false, "solid").uniforms["materialPass"]?.value, 1);
+  assert.equal(materials.ground().uniforms["materialPass"]?.value, 0);
+  const dark = { minute: 1350, light: 0 };
+  const night = cityLighting(dark, CLEAR, AMSTERDAM_AUG, "interactive");
+  assert.deepEqual(night, cityLighting(dark, CLEAR, AMSTERDAM_AUG, false));
+  materials.begin(night);
+  assert.equal(materials.facade().uniforms["materialPass"]?.value, 0);
+  materials.dispose(); pass.dispose();
 });

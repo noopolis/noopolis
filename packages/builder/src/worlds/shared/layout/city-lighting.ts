@@ -10,6 +10,8 @@ export type { SunContext };
 
 /** Directional sun, sky ambient, shadow and colour-grading parameters derived from solar elevation and weather. */
 export interface SunLight {
+  /** Daytime strength of live building materials, sky bounce and highlight compression. */
+  buildingLight?: number;
   /** Unit vector toward the sun (+X east, +Y up, +Z south). */
   direction: Vec3;
   /** Unit vector used for shadow projection (elevation clamped to avoid infinite grazing shadows). */
@@ -103,7 +105,7 @@ export function cityLighting(
   daylight: DaylightLevel | null | undefined,
   weather?: CloudCover | null,
   sunContext?: SunContext | null,
-  cinematic = cinematicLighting(),
+  mode: boolean | "interactive" = cinematicLighting(),
 ): CityLight {
   if (!daylight && !weather) return neutralLight;
   if (!sunContext || daylight?.minute === undefined || !Number.isFinite(daylight.minute)) {
@@ -134,6 +136,9 @@ export function cityLighting(
   const golden = goldenArc * (0.2 + 0.8 * clearness);
   const blueHour = smoothstep(-8.5, -3.0, el) * (1 - smoothstep(-0.6, 4.0, el));
   const glow = smoothstep(4.0, -6.0, el);
+  // Both palettes meet below -1 degree. Fade in the extra daytime terms as the lamps go out.
+  const buildingLight = mode === "interactive" ? smoothstep(-1, 4, el) : 0;
+  const cinematic = mode === true || buildingLight > 0;
 
   // Direct sun hue shifts from deep golden-amber near the horizon to crisp warm white at high elevation.
   const lowSunHue: Vec3 = cinematic ? [1.26, 0.58, 0.22] : [1.22, 0.54, 0.19];
@@ -165,9 +170,8 @@ export function cityLighting(
   const shadowStrength = smoothstep(0.0, 4.0, el) * clearness;
 
   // Elevation-based exposure: mild lift during golden hour, neutral at noon and night.
-  const exposure = cinematic
-    ? 1.04 + 0.10 * golden - 0.02 * smoothstep(30.0, 65.0, el)
-    : 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
+  const exposure = mix(1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el),
+    1.04 + 0.10 * golden - 0.02 * smoothstep(30.0, 65.0, el), mode === true ? 1 : buildingLight);
 
   // Shadow projection direction shares azimuth but clamps minimum elevation to 6.5 deg for crisp long shadows.
   const shadowEl = Math.max(real, MIN_SHADOW_ELEVATION) * DEG;
@@ -185,6 +189,7 @@ export function cityLighting(
     // A real sun under that floor would light the city from below the horizon while the simulation's day is up.
     direction: real >= MIN_SHADOW_ELEVATION ? pos.direction : shadowDirection,
     shadowDirection,
+    ...(buildingLight > 0 && { buildingLight }),
     elevation: el,
     azimuth: pos.azimuth,
     color: sunColor,
