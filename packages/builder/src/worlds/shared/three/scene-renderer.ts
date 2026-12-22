@@ -73,7 +73,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
-  let streetCars: StreetCarLayer | null = null, lastCarSurface = false;
+  let streetCars: StreetCarLayer | null = null;
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -242,8 +242,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       detailedLook = look === "detailed";
       const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface);
       trees.setDetailed(isAmsDetail);
-      if (lastCarSurface && !isAmsDetail && streetCars) { streetCars.dispose(); streetCars = null; }
-      lastCarSurface = isAmsDetail;
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
@@ -316,7 +314,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); }
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
@@ -348,7 +346,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
-      materials.setAmsterdamSurface(!!hints?.amsterdam, undefined);
+      materials.setAmsterdamSurface(!!hints?.amsterdam);
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
         materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),

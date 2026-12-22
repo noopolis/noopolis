@@ -25,10 +25,10 @@ describe("the small bricks of Amsterdam", () => {
   it("are laid from the first frame in Amsterdam, and lifted again in the next city", () => {
     const materials = new SceneMaterials(), small = (): unknown => materials.ground(true).defines?.["SMALL_BRICK"];
     expect(small()).toBeUndefined();
-    materials.setAmsterdamSurface(true, undefined);
+    materials.setAmsterdamSurface(true);
     expect(small()).toBe(1);
     expect(materials.ground().defines?.["SMALL_BRICK"]).toBeUndefined();
-    materials.setAmsterdamSurface(false, undefined);
+    materials.setAmsterdamSurface(false);
     expect(small()).toBeUndefined();
   });
 

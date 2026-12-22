@@ -221,7 +221,7 @@ export class SceneMaterials {
     this.light.ancientMaterial.value = profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
   }
-  setAmsterdamSurface(active: boolean, day: number | undefined): void {
+  setAmsterdamSurface(active: boolean, day?: number): void {
     this.light.amsterdamWater.value = active ? 1 : 0;
     this.light.seasonGreen.value = active ? seasonGreenOf(day) : 1;
   }
