@@ -18,12 +18,15 @@ interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null
 
 // Car lengths of room around the middle of a car before it counts as out of view, in city units.
 const CAR_ROOM = 1.5;
+// The mirror of the canal shows the cars at its edge this far from the eye, the nearest first.
+const MIRROR_REACH = 25, MIRROR_CARS = 24;
 
 export class StreetCarLayer {
   private readonly dayMap: Texture | null;
   private readonly nightMap: Texture | null;
   private readonly models = new Map<string, CarModel | null>();
   private readonly batches = new Map<string, CarBatch>();
+  private readonly mirrored = new Map<string, CarBatch>();
   private readonly uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) } };
   private readonly body;
   private readonly glass;
@@ -56,8 +59,8 @@ export class StreetCarLayer {
   }
 
   /** Adds one instance to the batch of `source`, which grows by doubling. */
-  private add(key: string, source: BufferGeometry, material: Material, car: StreetCarPlacement, order: number): void {
-    let batch = this.batches.get(key);
+  private add(batches: Map<string, CarBatch>, key: string, source: BufferGeometry, material: Material, car: StreetCarPlacement, order: number): void {
+    let batch = batches.get(key);
     if (!batch || batch.count === batch.mesh.instanceMatrix.count) {
       const room = Math.max(8, (batch?.count ?? 0) * 2), geometry = new BufferGeometry(), painted = material !== this.shadowMat;
       for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute);
@@ -72,7 +75,7 @@ export class StreetCarLayer {
         this.drop(batch);
       }
       batch = { mesh, paint, count: batch?.count ?? 0 };
-      this.batches.set(key, batch);
+      batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
     batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.moving ? 1 : 0);
@@ -122,16 +125,49 @@ export class StreetCarLayer {
       for (lod of [want, "mid", "far"] as const) if ((model = this.model(car, lod, lod === "near" && !lowTier, allowFetch))) break;
       if (!model) continue;
       const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}`;
-      this.paint.setHex(car.paintHex);
-      this.place.makeRotationY(-car.yaw).scale(new Vector3(car.scale, car.scale, car.scale)).setPosition(car.at[0], car.at[1] - 0.002, car.at[2]);
-      this.add(key, model.body, this.body, car, 0);
-      if (model.glass) this.add(`${key}:glass`, model.glass, this.glass, car, 2);
+      this.stand(car);
+      this.add(this.batches, key, model.body, this.body, car, 0);
+      if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, this.glass, car, 2);
       this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
-      this.add("shadow", this.shadowGeo, this.shadowMat, car, 1);
+      this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       drawn++;
     }
-    if (!drawn) return 0;
-    for (const { mesh, paint, count } of this.batches.values()) if (count) {
+    if (drawn) this.finish(this.batches, lighting, target);
+    return drawn;
+  }
+
+  /** Adds the cars the canal mirrors to `target`, one draw a model, also those above the picture. Returns how many. */
+  mirror(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
+    if (!view.perspective || phoneTier()) return 0;
+    const { eye: [ex = 0, , ez = 0], focal } = view.perspective, { front, right } = view, flat = Math.hypot(front[0], front[2]) || 1;
+    const side = Math.hypot(view.w, view.h) / 2 / focal, seen: { car: StreetCarPlacement; dist: number }[] = [];
+    for (const { tile } of tiles) for (const car of tile.cars ?? []) {
+      if (!car.quay) continue;
+      const dx = car.at[0] - ex, dz = car.at[2] - ez, dist = Math.hypot(dx, dz), ahead = -(dx * front[0] + dz * front[2]) / flat;
+      if (dist < MIRROR_REACH && ahead > -CAR_ROOM && Math.abs(dx * right[0] + dz * right[2]) <= Math.max(0, ahead) * side + 2 * CAR_ROOM) seen.push({ car, dist });
+    }
+    for (const batch of this.mirrored.values()) batch.count = 0;
+    seen.sort((a, b) => a.dist - b.dist);
+    let drawn = 0;
+    for (const { car } of seen.slice(0, MIRROR_CARS)) {
+      const model = this.model(car, "far", false, true) ?? this.model(car, "mid", false, false);
+      if (!model) continue;
+      this.stand(car);
+      this.add(this.mirrored, car.id, model.body, this.body, car, 0);
+      drawn++;
+    }
+    if (drawn) this.finish(this.mirrored, lighting, target);
+    return drawn;
+  }
+
+  /** Sets the paint and the place of the next instance. */
+  private stand(car: StreetCarPlacement): void {
+    this.paint.setHex(car.paintHex);
+    this.place.makeRotationY(-car.yaw).scale(new Vector3(car.scale, car.scale, car.scale)).setPosition(car.at[0], car.at[1] - 0.002, car.at[2]);
+  }
+
+  private finish(batches: Map<string, CarBatch>, lighting: SceneLighting, target: Object3D[]): void {
+    for (const { mesh, paint, count } of batches.values()) if (count) {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
       if (paint) paint.needsUpdate = true;
@@ -139,7 +175,6 @@ export class StreetCarLayer {
     }
     this.syncLights(lighting);
     target.push(this.sky, this.sun, this.fill);
-    return drawn;
   }
 
   private syncLights(lighting: SceneLighting): void {
@@ -171,9 +206,9 @@ export class StreetCarLayer {
 
   dispose(): void {
     this.disposed = true;
-    for (const batch of this.batches.values()) this.drop(batch);
+    for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
-    this.batches.clear(); this.models.clear();
+    this.batches.clear(); this.mirrored.clear(); this.models.clear();
     for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }
 }

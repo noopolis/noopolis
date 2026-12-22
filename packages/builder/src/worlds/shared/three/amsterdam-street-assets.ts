@@ -89,6 +89,21 @@ function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonl
   return out;
 }
 
+// The lantern models thin their post to a sliver above its foot. This post of true thickness stands in its place, from the
+// foot to the arm: metres from the model's middle, and wider far away so that it never falls between two pixels.
+const LAMP_POST = { x: 0.173, from: 0.9, to: 3.36, colour: [0.12, 0.18, 0.15] } as const;
+const POST_RADIUS: Readonly<Record<StreetLod, number>> = { near: 0.023, mid: 0.025, far: 0.031 };
+
+function withPost(mesh: Float32Array, lod: StreetLod): Float32Array {
+  const { x, from, to, colour } = LAMP_POST, sides = lod === "near" ? 10 : 6, r = POST_RADIUS[lod], post: number[] = [];
+  const at = (i: number, y: number): readonly number[] => [x + Math.cos(i / sides * 2 * Math.PI) * r, y, Math.sin(i / sides * 2 * Math.PI) * r, ...colour];
+  for (let i = 0; i < sides; i++) for (const corner of [at(i + 1, from), at(i, from), at(i, to), at(i + 1, from), at(i, to), at(i + 1, to)]) post.push(...corner);
+  const out = new Float32Array(mesh.length + post.length);
+  out.set(mesh);
+  out.set(post, mesh.length);
+  return out;
+}
+
 const BIKE_TINTS: Readonly<Record<string, readonly [number, number, number]>> = {
   "bike-omafiets-green": [0.09, 0.16, 0.11],
   "bike-omafiets-red": [0.25, 0.09, 0.09],
@@ -112,14 +127,16 @@ export function amsterdamStreetSize(slug: string): readonly [number, number, num
 
 /** Returns cached six-float vertices for `slug` at `lod` (falling back to any loaded lod), or undefined before load. */
 export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): Float32Array | undefined {
-  const pack = packs.get(lod) ?? packs.get("mid") ?? packs.get("far") ?? packs.get("near");
+  // The coarsest lantern has no post and hardly a lamp: far away stands the middle one with a wider post.
+  const lamp = slug === "street-lamp", pack = packs.get(lamp && lod === "far" ? "mid" : lod) ?? packs.get("mid") ?? packs.get("far") ?? packs.get("near");
   const mesh = pack?.meshes.get(baseSlugOf(slug));
   if (!mesh) return undefined;
   const actualLod = packs.get(lod) === pack ? lod : packs.get("mid") === pack ? "mid" : packs.get("far") === pack ? "far" : "near";
-  const key = `${slug}/${actualLod}/${lit ? 1 : 0}`;
+  const key = `${slug}/${lamp ? lod : actualLod}/${lit ? 1 : 0}`;
   let buf = vertexCache.get(key);
   if (!buf) {
-    buf = unpackMesh(mesh, lit, slug === "street-lamp", BIKE_TINTS[slug]);
+    buf = unpackMesh(mesh, lit, lamp, BIKE_TINTS[slug]);
+    if (lamp) buf = withPost(buf, lod);
     vertexCache.set(key, buf);
   }
   return buf;

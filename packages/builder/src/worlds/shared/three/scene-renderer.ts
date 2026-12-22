@@ -286,12 +286,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
-          const material = materials.model(true, "solid"); if (canal.reflectsMoored(geometry)) mirror(geometry, material);
+          const material = materials.model(true, "solid");
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });
         }
       }
-      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour);
+      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
       if (frame.base) layer(frame.base, true);
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
@@ -315,7 +315,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);

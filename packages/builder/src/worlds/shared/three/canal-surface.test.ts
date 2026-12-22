@@ -187,13 +187,6 @@ test("detailed planar water activates only for opted-in cities, caps half-width,
   expect(canal.withinReflectRange({ x: 20, y: 0, z: 20, dx: 10, dy: 1, dz: 10 }, 3)).toBe(false);
   expect(canal.withinReflectRange({ x: 100, y: 0, z: 100, dx: 10, dy: 1, dz: 10 }, 2)).toBe(false);
 
-  // Moored hulls of one model go in together once one of them lies in range; what stands on the quay stays out.
-  const moored = (room: number, ...xs: number[]): InstancedBufferGeometry => {
-    const places = new InstancedBufferAttribute(Float32Array.from(xs.flatMap((x) => [x, -.53, 20, 1])), 4), rooms = new InstancedBufferAttribute(new Float32Array(xs.length).fill(room), 1);
-    return Object.assign(new InstancedBufferGeometry().setAttribute("itemAtScale", places).setAttribute("itemRoom", rooms), { instanceCount: xs.length });
-  };
-  expect([moored(32, 200, 20), moored(32, 200), moored(24, 20)].map((hulls) => canal.reflectsMoored(hulls))).toEqual([true, false, false]);
-
   // Tree cards stay cached across frames (no CPU/GPU rebuild while moving).
   const instances = new Float32Array(2 * trafficInstanceFloats);
   instances[0] = 20; instances[2] = 20;

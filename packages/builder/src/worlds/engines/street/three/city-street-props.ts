@@ -13,6 +13,7 @@ import { BRIDGE_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { StreetAssetKind, StreetHouseboat, StreetPlacement } from "../layout/city-map-street.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlocksCar } from "../layout/street-car-geometry.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -77,6 +78,11 @@ export function streetItemCleared(map: CityMap, [x, z]: Point2): boolean {
   return !!tile?.cleared.some((at) => Math.abs(at[0] - x) < 0.01 && Math.abs(at[1] - z) < 0.01);
 }
 
+// A car whose middle lies at most 8 m from open water.
+const QUAY_REACH = 8 / CITY_UNIT, ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)] as const);
+const atQuay = (map: CityMap, x: number, z: number): boolean => !!map.water?.length
+  && ROUND.some(([c, s]) => onWater(map, x + c * QUAY_REACH, z + s * QUAY_REACH) || onWater(map, x + c * QUAY_REACH / 2, z + s * QUAY_REACH / 2));
+
 function carSpotClear(
   cx: number,
   cz: number,
@@ -125,8 +131,7 @@ export function emitAmsterdamStreetProp(
   const lit = options?.lit ?? true;
   const near = amsterdamStreetMesh(kind, "near", lit);
   const mid = amsterdamStreetMesh(kind, "mid", lit);
-  // The coarsest lantern has no post under its lamp: it stays with the middle one.
-  const far = amsterdamStreetMesh(kind, kind === "street-lamp" ? "mid" : "far", lit);
+  const far = amsterdamStreetMesh(kind, "far", lit);
   if (!near || !far) return false;
   sink.props.push({
     near,
@@ -197,7 +202,7 @@ export function drawAmsterdamStreetItems(
       const cx = car.at[0] + fx * shift, cz = car.at[1] + fz * shift;
       if (!carSpotClear(cx, cz, car.yaw, id, map, sink.cars)) continue;
       const groundY = car.y ?? streetCarGroundY(map, cx, cz);
-      sink.cars.push({ id, at: [cx, groundY, cz], yaw: car.yaw, paintHex, scale: UNIT_SCALE, moving: false });
+      sink.cars.push({ id, at: [cx, groundY, cz], yaw: car.yaw, paintHex, scale: UNIT_SCALE, moving: false, ...(atQuay(map, cx, cz) && { quay: true }) });
       break;
     }
   }

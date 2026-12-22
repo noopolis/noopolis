@@ -12,6 +12,7 @@ import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
@@ -21,7 +22,6 @@ const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
 const REFLECT_FAR = 110; // 264 m, for a skyline the eye sees over wide water
-const FLOATING = 32; // The itemRoom of a floating prop (tile-props.ts).
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
 const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;
@@ -155,12 +155,9 @@ export class CanalSurface {
     return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
   }
 
-  // Moored boats and houseboats share one stream for each model: it goes in when any of its hulls lies near enough.
-  reflectsMoored(batch: InstancedBufferGeometry): boolean {
-    const room = batch.getAttribute("itemRoom"), positions = batch.getAttribute("itemAtScale");
-    if (!this.reflectsBanks || !room || room.getX(0) !== FLOATING) return false;
-    for (let i = 0; i < batch.instanceCount; i++) if (this.distance({ x: positions.getX(i), z: positions.getZ(i), dx: 0, dz: 0 }) <= REFLECT_RANGE) return true;
-    return false;
+  /** The moored boats and houseboats around the eye, for the mirror. */
+  moored(props: TileProps): readonly InstancedBufferGeometry[] {
+    return this.reflectsBanks ? props.floating(this.focusX, this.focusZ, REFLECT_RANGE) : [];
   }
 
   // The reflected camera can see walls hidden from the eye. Request their
