@@ -32,7 +32,17 @@ export class StoreySections {
   begin(): void { for (const pool of this.pools.values()) pool.count = 0; }
   materials(source: RawShaderMaterial, height: number): RawShaderMaterial[] {
     let pool = this.pools.get(source);
-    if (!pool) this.pools.set(source, pool = { count: 0, slots: [] });
+    if (!pool) {
+      const made: { count: number; slots: RawShaderMaterial[][] } = pool = { count: 0, slots: [] };
+      this.pools.set(source, made);
+      // A pooled fade clone goes when its tile stops fading; its cutaways go with it.
+      const release = (): void => {
+        source.removeEventListener("dispose", release);
+        this.pools.delete(source);
+        for (const pair of made.slots) for (const material of pair) material.dispose();
+      };
+      source.addEventListener("dispose", release);
+    }
     const index = pool.count++;
     let pair = pool.slots[index];
     if (!pair) {
