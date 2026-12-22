@@ -62,6 +62,10 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   await painted(page);
 
   const layersTrigger = page.getByRole("button", { name: "Map layers", exact: true });
+  const clickLayers = async () => {
+    await page.locator(".map-dock").hover();
+    await layersTrigger.click();
+  };
   const transitToggle = page.getByRole("button", { name: "Show transit heatmap", exact: true });
   const activityToggle = page.getByRole("button", { name: "Show activity heatmap", exact: true });
 
@@ -71,10 +75,10 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.equal((await overlayStats(page)).nonEmpty, 0);
 
   // 1. Toggle Transit ON and verify data attribute, legend, and non-empty overlay pixels.
-  await layersTrigger.click();
+  await clickLayers();
   await transitToggle.waitFor({ state: "visible" });
   await transitToggle.click();
-  await layersTrigger.click();
+  await clickLayers();
   await page.locator('.orbit-pane[data-show-transit="true"]').waitFor();
   await painted(page);
 
@@ -85,18 +89,18 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.ok(transitStats.nonEmpty > 50, `expected non-empty Transit heatmap pixels, got ${transitStats.nonEmpty}`);
 
   // 2. Toggle Transit OFF and verify overlay disappears.
-  await layersTrigger.click();
+  await clickLayers();
   await transitToggle.click();
-  await layersTrigger.click();
+  await clickLayers();
   await page.locator('.orbit-pane[data-show-transit="false"]').waitFor();
   await painted(page);
   assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);
   assert.equal((await overlayStats(page)).nonEmpty, 0);
 
   // 3. Toggle Activity ON and verify data attribute, legend, and visible density-field coverage (>= 4% of canvas).
-  await layersTrigger.click();
+  await clickLayers();
   await activityToggle.click();
-  await layersTrigger.click();
+  await clickLayers();
   await page.locator('.orbit-pane[data-show-activity="true"]').waitFor();
   await painted(page);
 
@@ -132,9 +136,9 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.ok(afterJumpStats.coveragePct >= 4, `Activity layer must stay visible after jump (${afterJumpStats.coveragePct.toFixed(2)}%)`);
 
   // Turn Activity OFF and verify overlay disappears.
-  await layersTrigger.click();
+  await clickLayers();
   await activityToggle.click();
-  await layersTrigger.click();
+  await clickLayers();
   await page.locator('.orbit-pane[data-show-activity="false"]').waitFor();
   await painted(page);
   assert.equal(await page.locator(".traffic-heatmap-canvas").isVisible(), false);

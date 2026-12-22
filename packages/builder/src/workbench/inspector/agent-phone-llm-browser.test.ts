@@ -9,6 +9,8 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, setPhone, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
+import { openPersonSection, type PersonSection } from "../../../scripts/sheet-driver.ts";
 import { openWithWorkspace, technicalDetails, testProviders } from "../../../scripts/workspace-driver.ts";
 import { closeUp, follow, turn } from "./agent-phone-test-support.ts";
 
@@ -29,10 +31,10 @@ const providers = (url: string): Record<string, string> => ({
 const SCRIPT = 'Script: say {"on":"phone","to":"@wim","text":"Dinner at ours tonight, Wim? Pieter is cooking."} | '
   + 'say {"on":"agora","text":"A morning off at home, the canal is quiet."}';
 
-const openTab = (page: Page, id: string): Promise<void> => page.locator(`#inspector button[data-action='tab'][data-id='${id}']`).dispatchEvent("click");
+const openTab = (page: Page, id: PersonSection): Promise<void> => openPersonSection(page, id);
 
 async function select(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(NAME);
   await page.locator(`.place-finder-result[data-type='agent'][data-place-id='${ID}']`).click();
   await page.locator(`#inspector[data-entity='${ID}']`).waitFor();

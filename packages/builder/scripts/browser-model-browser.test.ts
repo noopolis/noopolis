@@ -11,6 +11,8 @@ import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { test } from "vitest";
 import { driver, launchChromeProfile } from "./chrome-driver.ts";
 import { ENGINES, installFromProviders, SHOTS, wantsEngine } from "./model-install-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
+import { openPersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const shot = (name: string): string => path.join(SHOTS, name);
@@ -36,10 +38,10 @@ for (const source of ENGINES) {
     await page.getByRole("button", { name: "Done" }).click();
 
     const openProfile = async (): Promise<void> => {
-      await page.getByRole("button", { name: "Find a place" }).click();
+      await openPlaceFinder(page);
       await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
       await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-      await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
+      await openPersonSection(page, "memory");
     };
     await openProfile();
     await page.getByRole("tab", { name: "AI model" }).click();
@@ -47,7 +49,7 @@ for (const source of ENGINES) {
     await page.reload();
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
     await openProfile();
-    await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
+    await openPersonSection(page, "live");
     // The mind wakes on its own while the session plays; its lines show in the clock panel's feed.
     const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
     const timer = benchmarkTimer();

@@ -5,6 +5,8 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
+import { openPersonSection, type PersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace, technicalDetails } from "./workspace-driver.ts";
 
 async function society(): Promise<Society> {
@@ -17,13 +19,12 @@ async function society(): Promise<Society> {
 const tick = async (page: Page): Promise<number> => Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
 
 async function select(page: Page, id: string, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + id + "']").click();
   await page.locator("#inspector[data-entity='" + id + "']").waitFor();
 }
-// A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
-const tab = (page: Page, id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
+const tab = (page: Page, id: PersonSection): Promise<void> => openPersonSection(page, id);
 
 test("agent edits apply live without restarting the run", { skip: !driver, timeout: 300000 }, async () => {
   const project = await society();
@@ -65,7 +66,7 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
     await advances("the body");
     assert.equal(await page.locator("[data-runtime]").getAttribute("data-runtime"), "daimon");
 
-    await tab(page, "about");
+    await tab(page, "personality");
     await page.getByLabel("Add a trait").fill("curious");
     await page.keyboard.press("Enter");
     await advances("a trait");
@@ -78,7 +79,7 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
 
     // The edited agent shows every change.
     await page.locator(".routine-block", { hasText: "08:40" }).first().waitFor();
-    await tab(page, "about");
+    await tab(page, "personality");
     await page.getByRole("listitem").filter({ hasText: "curious" }).first().waitFor();
     await tab(page, "memory");
     assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");

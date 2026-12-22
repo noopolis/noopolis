@@ -109,11 +109,11 @@ test("Apartment visits and cross-skin trips keep the real household and person i
     await page.context().setOffline(true);
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     const world = page.locator('[data-pane="world"]');
-    await world.getByRole("button", { name: "Find a place", exact: true }).waitFor();
+    await world.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
     assert.equal(await world.locator(".orbit-space").getAttribute("data-mode"), "pan");
     await choosePlace(world, "home-1");
     assert.equal(await world.locator(".orbit-pane").getAttribute("data-cut-depth"), "1");
-    await world.getByRole("button", { name: "Go up one floor" }).click();
+    await world.locator(".floor-landing").first().getByRole("button", { name: "Take stairs up" }).click();
     assert.equal(await world.locator(".city-pane").getAttribute("data-city-scope"), "home-2");
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-2");
     await choosePlace(world, "home-3");

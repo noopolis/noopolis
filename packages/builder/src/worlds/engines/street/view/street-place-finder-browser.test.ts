@@ -35,7 +35,8 @@ test("the finder takes a map pin, a typed name and a resident to their real plac
   const icon = await pin.locator("rect").boundingBox();
   assert.ok(icon);
   await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height / 2);
-  await city.locator(".orbit-path").getByText("Bus station", { exact: true }).waitFor();
+  await city.and(page.locator('[data-city-landmark="' + busId + '"]')).waitFor();
+  assert.match(String(await city.locator(".orbit-path").textContent()), /Bus station/);
   assert.equal(await city.getAttribute("data-city-landmark"), busId);
   assert.equal(await city.getAttribute("data-cutaway"), "");
 

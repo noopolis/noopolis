@@ -8,6 +8,8 @@ import { emptyWorkspace, memoryEntries, validateSociety, type Society } from "@n
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
+import { openPersonSection, type PersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const SHOTS = process.env.NOOPOLIS_SHOTS ?? mkdtempSync(path.join(tmpdir(), "noopolis-presets-shots-"));
@@ -56,12 +58,11 @@ test("a starting memory picked in the Mind tab lands in the agent's memory list 
   await openWithWorkspace(page, app("page=canvas&project=" + project.id + "#world"),
     { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, testProviders());
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(agent.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + agent.id + "']").click();
   await page.locator("#inspector[data-entity='" + agent.id + "']").waitFor();
-  // A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
-  const openTab = (id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
+  const openTab = (id: PersonSection): Promise<void> => openPersonSection(page, id);
   await openTab("memories");
   const memory = page.locator("#inspector");
   await memory.locator("[data-mind-memories='0']").waitFor({ timeout: 60000 });

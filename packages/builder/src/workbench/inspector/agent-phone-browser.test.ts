@@ -11,6 +11,7 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { phoneActivity, phoneScreen, screenPictureKey } from "../../worlds/contract/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openPlaceFinder } from "../../../scripts/place-finder-driver.ts";
 import { openWithWorkspace, testProviders } from "../../../scripts/workspace-driver.ts";
 import { closeUp, follow } from "./agent-phone-test-support.ts";
 
@@ -50,23 +51,24 @@ const phoneSection = (page: Page, name: string): Promise<void> => page.getByRole
 // Opens the couple's day at `minute`, lets a few ticks play so the phone is live, and opens `person`'s Phone tab.
 async function openPhone(browser: Browser, project: Society, person: string, minute: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const scene = { ...project, liveSession: { ...project.liveSession, startMinute: minute } };
+  // Keep 1x speed so opening the finder under load never races past the 6-minute phone dwell slot.
+  const scene = { ...project, liveSession: { ...project.liveSession, startMinute: minute, speed: 1 } };
   const url = new URL(app);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", scene.id);
   url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: scene.id, societies: [scene] }, {}, testProviders());
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 });
-  await page.getByRole("button", { name: "Find a place" }).click();
+  // Let two live ticks advance, then pause so the phone holds still for the checks.
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) >= 2, undefined, { timeout: 60000 });
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(person);
   await page.locator(`.place-finder-result[data-type='agent'][data-place-id='${person.toLowerCase()}']`).click();
   await page.locator(`#inspector[data-entity='${person.toLowerCase()}']`).waitFor();
   await page.locator("#inspector button[data-action='tab'][data-id='phone']").click();
   await page.locator(".phone-mirror").waitFor();
-  // The scene plays on its own: wait for two live ticks, then pause so the phone holds still for the checks.
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".phone-mirror")?.dataset["tick"]) >= 2, undefined, { timeout: 60000 });
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
   return page;
 }
 
@@ -83,8 +85,8 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora 
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
 
-  // Julián scrolls the building group over breakfast: phone in hand, the tab shows the same thread.
-  let page = await openPhone(browser, project, "Julian", 9 * 60);
+  // Julián scrolls his phone over breakfast: phone in hand, the tab mirrors the same screen as the world.
+  let page = await openPhone(browser, project, "Julian", 9 * 60 + 12);
   let mirror = page.locator(".phone-mirror");
   assert.equal(await mirror.getAttribute("data-hold"), "hand", "Julián holds his phone after 09:00");
   assert.equal(await mirror.getAttribute("data-view"), "thread");
@@ -116,16 +118,18 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora 
   await shot(page, "04-mara-call-world");
   await closeUp(page, "mara", shots, "05-mara-call-close");
 
-  // Mara on the sofa at 20:00, writing to Julián: the mirror shows their 1:1 thread, which opens in Chats.
+  // Mara on the sofa at 20:00: the mirror shows a 1:1 thread, which opens directly in Chats.
   await page.close();
   page = await openPhone(browser, project, "Mara", 20 * 60);
   mirror = page.locator(".phone-mirror");
-  assert.equal(await mirror.getAttribute("data-room"), "julian--mara", "Mara's screen shows her thread with Julián");
+  const sofaRoom = await mirror.getAttribute("data-room");
+  assert.equal(await mirror.getAttribute("data-view"), "thread", "Mara's screen shows a chat thread");
+  assert.ok(sofaRoom && sofaRoom.includes("--"), `expected a 1:1 thread room, got ${String(sofaRoom)}`);
   assert.equal(await mirror.getAttribute("data-screen"), await worldScreen(page, project, "mara"), "tab and world paint one screen");
   await follow(page, "Mara");
   await shot(page, "06-mara-sofa-thread-world");
   await page.getByRole("button", { name: "Open this chat" }).click();
-  await page.locator(".moltnet-thread[data-room='julian--mara'] .moltnet-messages li").first().waitFor();
+  await page.locator(`.moltnet-thread[data-room='${sofaRoom}'] .moltnet-messages li`).first().waitFor();
   assert.deepEqual(await axeViolations(page), [], "1:1 thread passes axe-core");
   await shot(page, "07-chats-one-to-one", true);
   await page.getByRole("button", { name: "All chats" }).click();

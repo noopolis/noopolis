@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { amsterdamSociety } from "../src/simulation/cities/index.ts";
-import { PEDESTRIAN_SHAPE_OFFSET, populations } from "../src/worlds/contract/index.ts";
+import { cityMapScene, PEDESTRIAN_SHAPE_OFFSET, populations, sceneCamera } from "../src/worlds/contract/index.ts";
 import { CAPTURE_CSS, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
 import { jumpToRushTime } from "./time-driver.ts";
@@ -47,7 +47,16 @@ void main(){
 }
 
 const viewport = { width: 1440, height: 900 };
-const dam = { cityAnchor: [-27.1143, 0, -4.3658], yaw: 0.45, tilt: 0.69, zoom: 12 };
+// Zoom 12 was calibrated to city.bounds for a district view of Dam Square where pedestrians render as
+// far-walker markers; scale it onto city.frame so both frame the same ground scale.
+function damPose(project: ReturnType<typeof amsterdamSociety>) {
+  const city = cityMapScene(project, false, false);
+  const opening = city.frame || city.bounds;
+  const base = { yaw: 0.45, tilt: 0.69, zoom: 1, orbitPan: { x: 0, y: 0 } };
+  const fullFit = sceneCamera(city.bounds, city.height, base, viewport.width, viewport.height, false).fit;
+  const frameFit = sceneCamera(opening, city.height, base, viewport.width, viewport.height, false).fit;
+  return { cityAnchor: [-27.1143, 0, -4.3658], yaw: 0.45, tilt: 0.69, zoom: 12 * fullFit / frameFit };
+}
 
 function visiblePixels(withPeople: PNG, withoutPeople: PNG, confirmation: PNG): number {
   assert.deepEqual([withPeople.width, withPeople.height], [viewport.width, viewport.height]);
@@ -101,6 +110,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   await jumpToRushTime(page, "09:00");
   await page.getByRole("button", { name: "Close session panel" }).click();
   assert.equal(await pane.getAttribute("data-crowd-total"), expected);
+  const dam = damPose(project);
   await page.addStyleTag({ content: CAPTURE_CSS });
   await page.evaluate(detail => {
     window.dispatchEvent(new Event("resize"));

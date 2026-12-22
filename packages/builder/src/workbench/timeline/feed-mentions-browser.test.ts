@@ -110,7 +110,7 @@ test("clicking agent and place mentions in the live feed and POV timeline follow
   await page.locator('#inspector[data-entity="press"]').waitFor();
   await painted(page);
   assert.equal(await pane.getAttribute("data-following"), null);
-  await pane.locator(".orbit-path").getByText("Print works", { exact: true }).waitFor();
+  assert.match(String(await pane.locator(".orbit-path").textContent()), /Print works/);
 
   // Clicking a place mention inside the Inspector Live POV timeline navigates to that place too.
   await showActivity(page);
