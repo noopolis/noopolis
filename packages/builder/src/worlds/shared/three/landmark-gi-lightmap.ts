@@ -143,6 +143,7 @@ export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniform
       .replace(
         "#include <common>",
         `#include <common>
+#define SUN_GLARE ${open ? "1.0" : "0.0"}
 uniform sampler2D uLmSky;
 uniform sampler2D uLmLamp;
 uniform float uSkyGain;
@@ -182,11 +183,13 @@ float lmSunVis(vec3 wp, float ndl) {
   float lmVis = lmSunVis(vLmWorldPos, lmNdl);
   vec3 sunPatch = uSunColor * lmNdl * lmVis * 0.65;
   reflectedLight.directDiffuse = vec3(0.0);
+  // No bare sun shines on the floor of a hall: its glare would grow with every minute the sun sinks. Outside, the shadow map tells.
+  reflectedLight.directSpecular *= SUN_GLARE * lmVis;
   reflectedLight.indirectDiffuse = diffuseColor.rgb * (giSky + giLamp + sunPatch);
 #endif`,
       );
   };
-  mat.customProgramCacheKey = () => "landmark-dual-gi-sun-v2";
+  mat.customProgramCacheKey = () => `landmark-dual-gi-sun-v3-${open ? "open" : "hall"}`;
 }
 
 // The lamplight in dusty roof glass after dusk, seen from the street side and from below.
