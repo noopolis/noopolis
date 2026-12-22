@@ -107,10 +107,10 @@ def _make_poster_texture(out_dir: str, idx: int) -> bpy.types.Image:
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u, v = xx / float(w), yy / float(h)
     palettes = [
-        ((0.52, 0.21, 0.14), (0.82, 0.54, 0.28), (0.14, 0.15, 0.18), (0.90, 0.86, 0.80)),
-        ((0.16, 0.25, 0.36), (0.76, 0.42, 0.24), (0.11, 0.14, 0.18), (0.92, 0.89, 0.83)),
-        ((0.20, 0.34, 0.28), (0.80, 0.64, 0.30), (0.12, 0.16, 0.15), (0.91, 0.89, 0.84)),
-        ((0.40, 0.19, 0.24), (0.84, 0.56, 0.32), (0.14, 0.13, 0.16), (0.92, 0.88, 0.82)),
+        ((0.66, 0.30, 0.20), (0.90, 0.64, 0.34), (0.16, 0.17, 0.20), (0.94, 0.91, 0.86)),
+        ((0.24, 0.36, 0.50), (0.86, 0.52, 0.30), (0.14, 0.16, 0.20), (0.94, 0.92, 0.88)),
+        ((0.26, 0.46, 0.36), (0.88, 0.72, 0.36), (0.15, 0.18, 0.17), (0.94, 0.92, 0.88)),
+        ((0.54, 0.26, 0.32), (0.90, 0.64, 0.38), (0.16, 0.15, 0.18), (0.94, 0.91, 0.86)),
     ]
     c_bg, c_acc, c_dark, c_lit = palettes[idx % len(palettes)]
     rng = np.random.default_rng(200 + idx * 19)
@@ -152,10 +152,10 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
     wood_d, wood_r, wood_n = make_wood_plank_maps(tex_dir, "ParisWoodEaves", size=512)
     tact_d, tact_n = make_tactile_stud_maps(tex_dir, "ParisTactile", size=256)
     lime_d, lime_n = make_limestone_maps(tex_dir, "ParisLimestone", size=256)
-    steel_d, steel_r, steel_n = make_steel_maps(tex_dir, "ParisSteel", (0.29, 0.28, 0.27), size=256, rough_base=0.46)
-    steel_dk_d, steel_dk_r, steel_dk_n = make_steel_maps(tex_dir, "ParisSteelDark", (0.17, 0.17, 0.17), size=256, rough_base=0.52)
+    steel_d, steel_r, steel_n = make_steel_maps(tex_dir, "ParisSteel", (0.50, 0.49, 0.48), size=256, rough_base=0.48)
+    steel_dk_d, steel_dk_r, steel_dk_n = make_steel_maps(tex_dir, "ParisSteelDark", (0.36, 0.36, 0.35), size=256, rough_base=0.52)
     slp_d, slp_n = make_timber_sleeper_maps(tex_dir, "ParisSleeper", size=256)
-    apron_d, apron_r, apron_n = make_steel_maps(tex_dir, "ParisApron", (0.20, 0.19, 0.18), size=256, rough_base=0.80)
+    apron_d, apron_r, apron_n = make_steel_maps(tex_dir, "ParisApron", (0.28, 0.27, 0.26), size=256, rough_base=0.80)
 
     mats = {
         "asphalt": make_pbr_material("ParisAsphalt", asph_d, asph_r, asph_n, metallic=0.0, normal_strength=1.15),
@@ -164,28 +164,28 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
         "apron": make_pbr_material("ParisApron", apron_d, apron_r, apron_n, roughness=0.82, normal_strength=0.9),
         "ballast": make_pbr_material("ParisBallast", bal_d, bal_r, bal_n, roughness=0.88, normal_strength=1.6),
         "sleeper": make_pbr_material("ParisSleeper", slp_d, None, slp_n, roughness=0.78, normal_strength=1.1),
-        "rail_top": make_pbr_material("ParisRailTop", base_color=(0.68, 0.66, 0.62), metallic=0.88, roughness=0.22),
-        "rail_side": make_pbr_material("ParisRailSide", base_color=(0.20, 0.12, 0.09), metallic=0.40, roughness=0.74),
-        "tire_track": make_pbr_material("ParisTireTrack", base_color=(0.54, 0.52, 0.49), metallic=0.72, roughness=0.30),
-        "metro_tile": make_pbr_material("ParisMetroTile", tile_d, tile_r, tile_n, roughness=0.20, normal_strength=1.15),
+        "rail_top": make_pbr_material("ParisRailTop", base_color=(0.56, 0.55, 0.53), metallic=0.82, roughness=0.28),
+        "rail_side": make_pbr_material("ParisRailSide", base_color=(0.24, 0.16, 0.12), metallic=0.35, roughness=0.74),
+        "tire_track": make_pbr_material("ParisTireTrack", base_color=(0.40, 0.39, 0.38), metallic=0.66, roughness=0.36),
+        "metro_tile": make_pbr_material("ParisMetroTile", tile_d, tile_r, tile_n, roughness=0.22, normal_strength=1.15),
         "wall_skirt": make_pbr_material("ParisWallSkirt", base_color=(0.14, 0.14, 0.14), roughness=0.58),
         "wood_eaves": make_pbr_material("ParisWoodEaves", wood_d, wood_r, wood_n, roughness=0.74, normal_strength=1.05),
-        "steel": make_pbr_material("ParisSteel", steel_d, steel_r, steel_n, metallic=0.48, roughness=0.46, normal_strength=0.85),
-        "steel_dark": make_pbr_material("ParisSteelDark", steel_dk_d, steel_dk_r, steel_dk_n, metallic=0.52, roughness=0.50, normal_strength=0.8),
-        "railing": make_pbr_material("ParisRailing", base_color=(0.14, 0.15, 0.16), metallic=0.62, roughness=0.38),
-        "enamel_blue": make_pbr_material("ParisEnamelBlue", base_color=(0.11, 0.25, 0.46), metallic=0.28, roughness=0.24),
-        "enamel_white": make_pbr_material("ParisEnamelWhite", base_color=(0.90, 0.88, 0.83), roughness=0.22),
-        "lamp_bulb": make_pbr_material("ParisLampBulb_Glow", base_color=(1.0, 0.96, 0.88), emission_color=(1.0, 0.95, 0.84), emission_strength=3.2),
-        "tube_glow": make_pbr_material("ParisTube_Glow", base_color=(1.0, 0.97, 0.90), emission_color=(1.0, 0.96, 0.88), emission_strength=2.8),
+        "steel": make_pbr_material("ParisSteel", steel_d, steel_r, steel_n, metallic=0.42, roughness=0.48, normal_strength=0.85),
+        "steel_dark": make_pbr_material("ParisSteelDark", steel_dk_d, steel_dk_r, steel_dk_n, metallic=0.44, roughness=0.52, normal_strength=0.8),
+        "railing": make_pbr_material("ParisRailing", base_color=(0.18, 0.19, 0.20), metallic=0.58, roughness=0.38),
+        "enamel_blue": make_pbr_material("ParisEnamelBlue", base_color=(0.12, 0.27, 0.48), metallic=0.28, roughness=0.24),
+        "enamel_white": make_pbr_material("ParisEnamelWhite", base_color=(0.90, 0.89, 0.86), roughness=0.22),
+        "lamp_bulb": make_pbr_material("ParisLampBulb_Glow", base_color=(1.0, 0.97, 0.90), emission_color=(1.0, 0.96, 0.88), emission_strength=3.0),
+        "tube_glow": make_pbr_material("ParisTube_Glow", base_color=(1.0, 0.97, 0.92), emission_color=(1.0, 0.96, 0.90), emission_strength=2.4),
         "skylight_glass": make_pbr_material(
-            "DaylightGlass_Skylight", base_color=(0.86, 0.87, 0.88), roughness=0.18, alpha=0.58,
-            emission_color=(0.90, 0.91, 0.92), emission_strength=0.88,
+            "DaylightGlass_Skylight", base_color=(0.82, 0.83, 0.84), roughness=0.22, alpha=0.52,
+            emission_color=(0.86, 0.87, 0.88), emission_strength=0.72,
         ),
         "yellow_gable": make_pbr_material(
-            "YellowGable_Glass", base_color=(0.92, 0.78, 0.22), roughness=0.22, alpha=0.76,
-            emission_color=(0.94, 0.82, 0.30), emission_strength=0.95,
+            "YellowGable_Glass", base_color=(0.88, 0.76, 0.24), roughness=0.24, alpha=0.76,
+            emission_color=(0.88, 0.78, 0.30), emission_strength=0.72,
         ),
-        "lift_green": make_pbr_material("ParisLiftGreen", base_color=(0.22, 0.56, 0.34), roughness=0.35),
+        "lift_green": make_pbr_material("ParisLiftGreen_Glass", base_color=(0.24, 0.50, 0.34), roughness=0.24, alpha=0.55),
         "sign_navy": make_pbr_material("ParisSignNavy", base_color=(0.08, 0.14, 0.28), roughness=0.26),
         "sign_brown": make_pbr_material("ParisSignBrown", base_color=(0.34, 0.20, 0.10), roughness=0.30),
         "sign_white": make_pbr_material("ParisSignWhite", base_color=(0.94, 0.94, 0.92), emission_color=(0.95, 0.95, 0.93), emission_strength=0.45),
@@ -439,9 +439,9 @@ def _build_roof_and_structure(col: bpy.types.Collection, mats: dict[str, bpy.typ
             lamp_specs.append({
                 "type": "POINT",
                 "pos": tuple(to_b(sc, lamp_t, lamp_z - 0.12)),
-                "energy": 420.0,
-                "color": (1.0, 0.94, 0.84),
-                "radius": 0.22,
+                "energy": 210.0,
+                "color": (1.0, 0.97, 0.92),
+                "radius": 0.24,
             })
 
         # Central ridge beam
@@ -541,8 +541,8 @@ def _build_walls_posters_and_furniture(col: bpy.types.Collection, mats: dict[str
                 "type": "AREA",
                 "pos": tuple(to_b(sc, in_t - side * 0.32, py0 + ph + 0.16)),
                 "sx": 3.0, "sy": 0.25,
-                "energy": 220.0,
-                "color": (1.0, 0.96, 0.88),
+                "energy": 95.0,
+                "color": (1.0, 0.98, 0.94),
                 "rot": (0.35 * side, 0.0, 0.0),
             })
 
@@ -613,7 +613,7 @@ def main() -> None:
     lamp_specs = _build_roof_and_structure(col, mats)
     _build_walls_posters_and_furniture(col, mats, lamp_specs)
 
-    # Bake neutral-warm Cycles Metal GPU dual GI lightmaps (Sky bounce + Lamp bounce)
+    # Bake neutral-warm Cycles Metal GPU dual GI lightmaps (Sky bounce + Lamp bounce, zero blue tint!)
     bake_station_dual_lightmaps(
         col=col,
         glass_mats=[mats["skylight_glass"], mats["yellow_gable"]],
@@ -621,8 +621,8 @@ def main() -> None:
         out_dir=os.path.join(tex_dir, "lm"),
         prefix="ParisBH",
         res=1024,
-        sky_strength=1.35,
-        sky_tint=(1.0, 0.96, 0.90),
+        sky_strength=1.55,
+        sky_tint=(1.00, 0.985, 0.965),
         samples=40,
     )
 

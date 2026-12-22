@@ -124,16 +124,16 @@ def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512):
     wear_lane = np.exp(-((xx / float(size) - 0.48) / 0.28) ** 2) * 0.14
     joint = ((yy % (size // 2)) < 2) | ((np.abs(xx - size // 2 + (patches * 10).astype(np.int32)) < 2) & (stains > 0.25))
 
-    base = 0.24 + patches * 0.11 + wear_lane + grit * 0.55 + pebbles - np.maximum(0.0, stains - 0.15) * 0.10
-    base = np.clip(base, 0.07, 0.56)
+    base = 0.42 + patches * 0.14 + wear_lane * 1.25 + grit * 0.55 + pebbles - np.maximum(0.0, stains - 0.12) * 0.14
+    base = np.clip(base, 0.14, 0.78)
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = base * 1.03
+    diff[:, :, 0] = base * 1.01
     diff[:, :, 1] = base * 1.00
-    diff[:, :, 2] = base * 0.95
+    diff[:, :, 2] = base * 0.97
     diff[joint, :3] *= 0.42
 
     # Worn glossy lanes reflect overhead skylight -> realistic high p90; rough dusty corners -> low p10
-    r_val = np.clip(0.58 - wear_lane * 1.8 - patches * 0.18 + grit * 0.65, 0.22, 0.88)
+    r_val = np.clip(0.54 - wear_lane * 1.9 - patches * 0.18 + grit * 0.65, 0.18, 0.86)
     r_val[joint] = 0.85
     rough = np.ones((size, size, 4), dtype=np.float32)
     rough[:, :, 0] = rough[:, :, 1] = rough[:, :, 2] = r_val
@@ -155,8 +155,8 @@ def make_ballast_maps(out_dir: str, name: str = "Ballast", size: int = 512):
     n_cells = 140
     pts_x = rng.uniform(0, size, n_cells)
     pts_y = rng.uniform(0, size, n_cells)
-    stone_col = rng.uniform(0.08, 0.52, n_cells).astype(np.float32)
-    stone_warm = rng.uniform(-0.03, 0.04, n_cells).astype(np.float32)
+    stone_col = rng.uniform(0.14, 0.68, n_cells).astype(np.float32)
+    stone_warm = rng.uniform(-0.02, 0.03, n_cells).astype(np.float32)
 
     d1 = np.full((size, size), 1e9, dtype=np.float32)
     d2 = np.full((size, size), 1e9, dtype=np.float32)
@@ -177,12 +177,12 @@ def make_ballast_maps(out_dir: str, name: str = "Ballast", size: int = 512):
     oil = np.clip(0.65 + 0.35 * _fbm(size, 79, ((4, 0.6), (8, 0.4))), 0.25, 1.25)
     grit = rng.normal(0.0, 0.045, size=(size, size)).astype(np.float32)
 
-    val = np.clip((stone_col[cid] * crevice * oil + grit), 0.015, 0.68)
+    val = np.clip((stone_col[cid] * crevice * oil + grit), 0.015, 0.76)
     warm = stone_warm[cid]
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = np.clip(val * 1.04 + warm, 0.01, 0.75)
-    diff[:, :, 1] = np.clip(val * 0.99, 0.01, 0.72)
-    diff[:, :, 2] = np.clip(val * 0.92 - warm, 0.01, 0.68)
+    diff[:, :, 0] = np.clip(val * 1.02 + warm, 0.01, 0.80)
+    diff[:, :, 1] = np.clip(val * 1.00, 0.01, 0.78)
+    diff[:, :, 2] = np.clip(val * 0.96 - warm, 0.01, 0.75)
 
     rough = np.ones((size, size, 4), dtype=np.float32)
     r_val = np.clip(0.86 - val * 0.35, 0.48, 0.96)
@@ -213,13 +213,13 @@ def make_metro_tile_maps(out_dir: str, name: str = "MetroTile", size: int = 512)
     tile_v = rng.uniform(0.94, 1.03, size=(rows, cols))
     tv = tile_v[row % rows, (x_shift // cw) % cols]
 
-    val = np.clip(0.76 * tv + grime, 0.45, 0.92)
+    val = np.clip(0.50 * tv + grime * 1.4, 0.24, 0.72)
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = val * 1.01
+    diff[:, :, 0] = val * 1.00
     diff[:, :, 1] = val * 1.00
-    diff[:, :, 2] = val * 0.97
-    diff[bevel, :3] *= 0.88
-    diff[grout, :3] *= 0.36
+    diff[:, :, 2] = val * 0.99
+    diff[bevel, :3] *= 0.80
+    diff[grout, :3] *= 0.28
 
     r_val = np.full((size, size), 0.18, dtype=np.float32) + np.abs(grime) * 1.4
     r_val[bevel] = 0.24
@@ -250,12 +250,12 @@ def make_wood_plank_maps(out_dir: str, name: str = "WoodEaves", size: int = 512)
     grain = _fbm(size, 67, ((4, 0.45), (16, 0.35), (64, 0.20))) * 0.06
     streak = rng.normal(0.0, 0.025, size=(size, size // 8)).repeat(8, axis=1)
 
-    val = np.clip(0.68 * plank_v + grain + streak, 0.35, 0.86)
+    val = np.clip(0.80 * plank_v + grain + streak, 0.46, 0.92)
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = val * 1.04
-    diff[:, :, 1] = val * 0.99
-    diff[:, :, 2] = val * 0.90
-    diff[seam, :3] *= 0.42
+    diff[:, :, 0] = val * 1.01
+    diff[:, :, 1] = val * 1.00
+    diff[:, :, 2] = val * 0.97
+    diff[seam, :3] *= 0.44
 
     rough = np.ones((size, size, 4), dtype=np.float32)
     r_val = np.clip(0.72 + grain * 0.8, 0.52, 0.92)
@@ -282,11 +282,11 @@ def make_tactile_stud_maps(out_dir: str, name: str = "TactileStuds", size: int =
     seam = (yy < 3) | (xx < 2)
     wear = _fbm(size, 83, ((4, 0.5), (16, 0.5))) * 0.06
 
-    val = np.clip(0.72 + 0.11 * stud + wear, 0.45, 0.92)
+    val = np.clip(0.84 + 0.11 * stud + wear, 0.56, 0.98)
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = val * 1.03
-    diff[:, :, 1] = val * 0.97
-    diff[:, :, 2] = val * 0.82
+    diff[:, :, 0] = val * 1.02
+    diff[:, :, 1] = val * 0.98
+    diff[:, :, 2] = val * 0.86
     diff[seam, :3] *= 0.48
 
     h_field = np.clip(0.28 + 0.68 * stud + wear * 0.4, 0.0, 1.0)
@@ -302,11 +302,11 @@ def make_limestone_maps(out_dir: str, name: str = "Limestone", size: int = 256):
     yy, xx = np.mgrid[0:size, 0:size]
     noise = _fbm(size, 97, ((4, 0.45), (16, 0.35), (64, 0.20))) * 0.07
     joint = (yy % (size // 2)) < 3
-    val = np.clip(0.76 + noise, 0.45, 0.92)
+    val = np.clip(0.86 + noise, 0.56, 0.98)
     diff = np.ones((size, size, 4), dtype=np.float32)
-    diff[:, :, 0] = val * 1.02
+    diff[:, :, 0] = val * 1.01
     diff[:, :, 1] = val * 0.99
-    diff[:, :, 2] = val * 0.92
+    diff[:, :, 2] = val * 0.94
     diff[joint, :3] *= 0.45
 
     h_field = np.clip(0.80 + noise * 1.4, 0.2, 1.0)
