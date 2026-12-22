@@ -185,29 +185,3 @@ selects one permitted colour per service.
 | Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
-
-## Landmarks
-
-Run from `packages/builder`, then pack with `pack-landmark-glb.ts` (deduplicates textures and adds `EXT_meshopt_compression`):
-
-```sh
-blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_hbf.py -- [--render=<dir>]
-node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-near.glb src/worlds/shared/three/landmarks/berlin-hbf-near.glb
-node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-phone.glb src/worlds/shared/three/landmarks/berlin-hbf-phone.glb
-```
-
-Commit `berlin-hbf-near.glb` and `berlin-hbf-phone.glb` with the scripts. The station frame is centred on the
-Hauptbahnhof OSM centre at `GROUND_Y`, in real metres (`s` along E-W, `t` across N-S, `z` up), split into four
-top-level groups (`Hbf_UpperStadtbahn`, `Hbf_MainHall`, `Hbf_Exterior`, `Hbf_Tiefbahnhof`) for per-floor cutaways.
-No real brand logos, video frames, or baked people are included.
-
-| File | Holds |
-|---|---|
-| `hbf_graphics.py` | Pure-Python RGBA PNG generator for departure board, signs, clocks, posters, and invented shop fascias. |
-| `hbf_materials.py` | Procedural PBR granite slabs, ribbed tactile strips, concrete, architectural steel, and clear float glass. |
-| `hbf_trains.py` | Imports finished vehicle GLBs (`db-ice-3neo`, `sbahn-br481` for Cycles proof) at true metre scale. |
-| `hbf_upper.py` | Curved 321 m steel-and-glass barrel vault, six elevated tracks, platforms, stairs, and fittings. |
-| `hbf_hall.py` | Multi-level concourse atrium, panoramic glass lifts, grounded escalators, shops, and departure boards. |
-| `hbf_exterior.py` | Glazed N-S portals, cantilevered canopies, Buegelbauten curtain walls, and Washingtonplatz plaza. |
-| `hbf_tief.py` | Enclosed subterranean Tiefbahnhof hall, slatted ceiling, linear LEDs, tunnel portals, and parked ICE 3neo. |
-| `build_berlin_hbf.py` | Entry point: Cycles GPU proof renders and near/phone GLB export. |
