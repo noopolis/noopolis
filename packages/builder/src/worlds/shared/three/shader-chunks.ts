@@ -1,5 +1,4 @@
 // GLSL3 chunks for the scene shader, shared with the software painter's lamps and weather. Plain strings, no three.js import.
-
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader, ancientFinishId } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
@@ -10,6 +9,7 @@ import { personLightChunk } from "./person-light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
+import { houseColorGableChunk } from "./house-color-chunks.ts";
 import { roofMaterialChunk } from "./material-pass-chunks.ts";
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -188,7 +188,7 @@ const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}${personLightChunk}${roomLightChunk}
 ${lodFadeChunk}
 #ifndef AUTHORED_SURFACE
-${roofCoverChunk}${roofMaterialChunk}
+${roofCoverChunk}${roofMaterialChunk}${houseColorGableChunk}
 #ifndef MODERN_ONLY
 ${ancientUniforms}
 ${ancientSurfaceChunk}
@@ -221,7 +221,7 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
   float finish=roofCover-${FINISH_OFFSET}.;
-  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : applyHouseGableWall(inkBase,N,lightPoint,roofCover,isTraffic,lampFlag,indoorLit);
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
