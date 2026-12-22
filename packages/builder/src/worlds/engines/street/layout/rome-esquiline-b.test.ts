@@ -156,23 +156,23 @@ test("the staff of every Part B place stands on open floor, at full size and cle
     for (const seat of footprintFloor(building, 0).seats) {
       staff++;
       const x = seat.at[0] - frame.x, z = seat.at[2] - frame.z;
-      const crossed: [number, number] = [0, 0];
-      let near = false;
+      let near = false, east = 0, south = 0;
       for (const { points } of frame.fixtures?.[0]?.faces ?? []) {
-        const heights = points.map((p) => p[1] * CITY_UNIT), low = Math.min(...heights), high = Math.max(...heights);
+        const heights = points.map(([, y = 0]) => y * CITY_UNIT), low = Math.min(...heights), high = Math.max(...heights);
         if (low > 1.6 || high < 0.45) continue;
         // The foot line of an upright face: closer than 0.2 m it cuts the body, and an odd count of lines on both sides
         // at shin height means that the body stands inside something solid.
-        const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]), far = points.reduce((m, p) => Math.hypot(p[0] - points[0]![0], p[2] - points[0]![2]) > Math.hypot(m[0] - points[0]![0], m[2] - points[0]![2]) ? p : m);
-        const a = points[0]!, dx = far[0] - a[0], dz = far[2] - a[2], long = dx * dx + dz * dz;
-        if (long < 1e-6 || Math.max(...points.map((p) => Math.abs((p[0] - a[0]) * dz - (p[2] - a[2]) * dx))) > 1e-3) continue;
-        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / long));
-        if (Math.hypot(a[0] + t * dx - x, a[2] + t * dz - z) * CITY_UNIT < 0.2) near = true;
+        const foot = points.map(([px = 0, , pz = 0]): Point2 => [px, pz]), a = foot[0]!;
+        const c = foot.reduce((m, p) => (Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(m[0] - a[0], m[1] - a[1]) ? p : m));
+        const dx = c[0] - a[0], dz = c[1] - a[1], long = dx * dx + dz * dz;
+        if (long < 1e-6 || foot.some((p) => Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) > 1e-3)) continue;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / long));
+        if (Math.hypot(a[0] + t * dx - x, a[1] + t * dz - z) * CITY_UNIT < 0.2) near = true;
         if (low > 0.4 || high < 0.4) continue;
-        if (Math.min(...zs) <= z && Math.max(...zs) > z && a[0] + ((z - a[2]) / dz) * dx > x) crossed[0]++;
-        if (Math.min(...xs) <= x && Math.max(...xs) > x && a[2] + ((x - a[0]) / dx) * dz > z) crossed[1]++;
+        if (a[1] > z !== c[1] > z && a[0] + ((z - a[1]) / dz) * dx > x) east++;
+        if (a[0] > x !== c[0] > x && a[1] + ((x - a[0]) / dx) * dz > z) south++;
       }
-      if (near || (crossed[0] % 2 && crossed[1] % 2)) stuck.push(`${seat.p.name} in ${place}`);
+      if (near || (east % 2 && south % 2)) stuck.push(`${seat.p.name} in ${place}`);
     }
   }
   assert.ok(staff >= 24, `${staff} people work in the Part B places`);
