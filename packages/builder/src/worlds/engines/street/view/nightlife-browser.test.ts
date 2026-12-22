@@ -63,7 +63,7 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
     const url = new URL("../../../../../dist/offline.html", import.meta.url);
     url.searchParams.set("page", "canvas");
     url.searchParams.set("project", project.id);
-    url.searchParams.set("quality", "high");
+    if (!process.env.NOOPOLIS_SWIFTSHADER) url.searchParams.set("quality", "high");
     url.searchParams.set("look", look);
     url.hash = "world";
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });

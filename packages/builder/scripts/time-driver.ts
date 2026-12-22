@@ -30,6 +30,20 @@ export async function wheelUntil(page: Page, deltaY: number, done: () => Promise
   }
 }
 
+// Flushes React passive effects (scheduled via MessageChannel) while the fake clock is paused, so
+// LivePlayback's step timer is registered before page.clock.runFor() advances the clock.
+async function flushEffects(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const first = new MessageChannel();
+    first.port1.onmessage = () => {
+      const second = new MessageChannel();
+      second.port1.onmessage = () => resolve();
+      second.port2.postMessage(null);
+    };
+    first.port2.postMessage(null);
+  }));
+}
+
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
@@ -44,6 +58,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   await play.dispatchEvent("click");
   const pause = page.getByRole("button", { name: "Pause live simulation" });
   await pause.waitFor({ state: "visible" });
+  await flushEffects(page);
   // While Playwright's fake clock is paused, window.setTimeout and requestAnimationFrame do not advance on their own,
   // so observe the dock's data-live-tick attribute directly via MutationObserver and dispatch Pause before resuming.
   for (let now = await shown(); now < tick; now = await shown()) {
@@ -57,6 +72,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
       });
       observer.observe(dock, { attributes: true, attributeFilter: ["data-live-tick"] });
     }), now);
+    await flushEffects(page);
   }
   await pause.waitFor({ state: "visible" });
   await pause.dispatchEvent("click");

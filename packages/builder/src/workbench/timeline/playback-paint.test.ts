@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { scheduleDiscretePaint } from "./playback-paint.ts";
+import type { LiveFrame } from "../../simulation/live/index.ts";
+import { createPaintGate, scheduleDiscretePaint } from "./playback-paint.ts";
 
 test("scheduleDiscretePaint paints synchronously when paused and coalesces onto rAF when running", () => {
   const painted: string[] = [];
@@ -28,4 +29,31 @@ test("scheduleDiscretePaint paints synchronously when paused and coalesces onto 
   assert.equal(pending.size, 1);
   for (const cb of [...pending.values()]) cb(16);
   assert.deepEqual(painted, ["paused", "tick-2"]);
+});
+
+test("createPaintGate runs immediately once a frame painted and defers until paint when slower than stepMs", () => {
+  const gate = createPaintGate();
+  const f1 = { tick: 1 } as LiveFrame;
+  const f2 = { tick: 2 } as LiveFrame;
+  const steps: string[] = [];
+
+  // Already painted (fast GPU path): step runs synchronously with zero added delay.
+  gate.markPainted(f1);
+  gate.whenPainted(f1, () => steps.push("after-f1"));
+  assert.deepEqual(steps, ["after-f1"]);
+
+  // Not yet painted (slow renderer path): step waits until f2 actually paints, then runs once.
+  const cancel = gate.whenPainted(f2, () => steps.push("after-f2"));
+  assert.deepEqual(steps, ["after-f1"]);
+  gate.markPainted(f2);
+  gate.markPainted(f2);
+  assert.deepEqual(steps, ["after-f1", "after-f2"]);
+  cancel();
+
+  // Cancelled wait does not fire on subsequent paint.
+  const f3 = { tick: 3 } as LiveFrame;
+  const stop = gate.whenPainted(f3, () => steps.push("after-f3"));
+  stop();
+  gate.markPainted(f3);
+  assert.deepEqual(steps, ["after-f1", "after-f2"]);
 });

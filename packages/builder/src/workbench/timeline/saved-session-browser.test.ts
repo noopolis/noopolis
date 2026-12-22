@@ -134,9 +134,11 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   const handle = (await page.locator(".tl-playhead").boundingBox())!;
   const rail = (await page.locator(".tl-hero-rail-wrap").boundingBox())!;
   const x = handle.x + 1, y = handle.y + handle.height / 2;
+  const hours = Math.max(1, Math.ceil((Number(before.tick) - 132) / 12));
   await page.mouse.move(x, y); await page.mouse.down();
-  await page.mouse.move(x - rail.width / 24, y, { steps: 8 }); await page.mouse.up();
-  const tick = Number(before.tick) - 12;
+  await page.mouse.move(x - (rail.width * hours) / 24, y, { steps: 8 }); await page.mouse.up();
+  const tick = Number(before.tick) - hours * 12;
+  assert.ok(tick < 144, `replay tick ${tick} must precede payday (144)`);
   await page.locator('.live-replay-banner[data-replay-tick="' + tick + '"]').waitFor();
   await page.locator('.pov-now[data-tick="' + tick + '"]').waitFor();
   await page.getByLabel("Holding now", { exact: true }).getByText("100", { exact: true }).waitFor();

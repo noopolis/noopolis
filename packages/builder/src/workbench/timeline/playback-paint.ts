@@ -54,6 +54,35 @@ export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | 
 // How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
 const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
 
+/** Coordinates tick advancement with animation-frame painting so slow renderers never skip unrendered ticks. */
+export interface PaintGate {
+  markPainted(frame: Frame): void;
+  whenPainted(frame: Frame, step: () => void): () => void;
+  clear(): void;
+}
+
+export function createPaintGate(): PaintGate {
+  let painted: Frame | null = null;
+  let waiting: { frame: Frame; step: () => void } | null = null;
+  return {
+    markPainted(frame) {
+      painted = frame;
+      if (waiting && waiting.frame === frame) {
+        const run = waiting.step;
+        waiting = null;
+        run();
+      }
+    },
+    whenPainted(frame, step) {
+      if (painted === frame) { step(); return () => {}; }
+      const entry = { frame, step };
+      waiting = entry;
+      return () => { if (waiting === entry) waiting = null; };
+    },
+    clear() { waiting = null; },
+  };
+}
+
 /** Schedules a discrete (non-blended) frame: synchronous when paused, coalesced onto rAF while running so rapid ticks never starve rAF. */
 export function scheduleDiscretePaint(
   running: boolean,
@@ -71,7 +100,8 @@ export function scheduleDiscretePaint(
 
 export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply | null, previous: Frame | null,
   running: boolean, stepMs: number, handle: React.RefObject<LiveView | null>, visible: boolean, composedActive: boolean,
-  playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void): void {
+  playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void,
+  paintGate?: PaintGate): void {
   React.useLayoutEffect(() => {
     if (!target || !shown || !visible || composedActive) return;
     const state = playback.current;
@@ -83,6 +113,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
     } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
       show(state.shown);
       markBlend(target, state.fraction);
+      paintGate?.markPainted(shown.frame);
       return;
     }
     const blend = state.blend;
@@ -92,6 +123,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       delete state.hold;
       show(state.shown);
       markBlend(target, state.fraction);
+      paintGate?.markPainted(shown.frame);
       return;
     }
     if (!running || !blend || (state.fraction ?? 0) >= 1) {
@@ -101,6 +133,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       return scheduleDiscretePaint(running, () => {
         show(frame);
         if (!running) markBlend(target, 1);
+        paintGate?.markPainted(shown.frame);
       });
     }
     let raf = 0, drawn = -Infinity;
@@ -111,6 +144,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
         state.fraction = part;
         state.shown = blend(part);
         show(state.shown, true);
+        paintGate?.markPainted(shown.frame);
         drawn = now;
       }
       if (part < 1) raf = requestAnimationFrame(paint);

@@ -314,8 +314,9 @@ function CameraArea({ ids, on, page }: { ids: readonly string[]; on: boolean; pa
     let last = "", still = 0;
     const settle = (): void => {
       const pane = mainPane(), now = pane?.dataset["camera"] ?? "";
-      still = now && now === last ? still + 1 : 0;
-      last = now;
+      const free = !!pane && !pane.dataset["cutaway"] && !pane.hasAttribute("data-camera-low") && !pane.dataset["cameraTransition"];
+      still = free && now && now === last ? still + 1 : 0;
+      last = free ? now : "";
       if (!pane || still < 4) { frame.current = requestAnimationFrame(settle); return; }
       pane.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: key.split(","), inset: coveredBy(pane) } }));
     };
