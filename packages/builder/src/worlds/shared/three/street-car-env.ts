@@ -65,6 +65,50 @@ export function createStreetCarEnvMap(renderer: WebGLRenderer): Texture | null {
   }
   ctx.restore();
 
+  return blurredEnv(renderer, canvas);
+}
+
+/** The same street after dark: a deep blue sky, lit windows in the house row and a few street lamps, for paint and glass to mirror. */
+export function createStreetCarNightMap(renderer: WebGLRenderer): Texture | null {
+  if (typeof document === "undefined") return null;
+  const w = 512, h = 256, canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const sky = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+  sky.addColorStop(0, "#2b3754");
+  sky.addColorStop(1, "#44557c");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h * 0.5);
+  const ground = ctx.createLinearGradient(0, h * 0.5, 0, h);
+  ground.addColorStop(0, "#2c3448");
+  ground.addColorStop(1, "#10131b");
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, h * 0.5, w, h * 0.5);
+  ctx.filter = "blur(2px)";
+  for (let x = 0; x < w; x += 32) {
+    const seed = (x * 73 + 19) % 101, top = h * 0.5 - 30 - (seed % 16);
+    ctx.fillStyle = "#141722";
+    ctx.fillRect(x, top, 32, h * 0.5 - top);
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) {
+      if ((seed + row * 7 + i * 5) % 5 > 1) continue;
+      ctx.fillStyle = (seed + row) % 3 ? "#ffc27a" : "#ffdca6";
+      ctx.fillRect(x + 5 + i * 13, top + 5 + row * 11, 8, 7);
+    }
+  }
+  for (const x of [58, 187, 330, 451]) {
+    const lamp = ctx.createRadialGradient(x, h * 0.36, 1, x, h * 0.36, 13);
+    lamp.addColorStop(0, "rgba(255,232,190,1)");
+    lamp.addColorStop(0.4, "rgba(255,205,130,0.7)");
+    lamp.addColorStop(1, "rgba(255,190,110,0)");
+    ctx.fillStyle = lamp;
+    ctx.fillRect(x - 14, h * 0.36 - 14, 28, 28);
+  }
+  return blurredEnv(renderer, canvas);
+}
+
+function blurredEnv(renderer: WebGLRenderer, canvas: HTMLCanvasElement): Texture {
   const tex = new CanvasTexture(canvas);
   tex.mapping = EquirectangularReflectionMapping;
   tex.colorSpace = SRGBColorSpace;
