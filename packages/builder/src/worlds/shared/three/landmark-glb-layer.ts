@@ -22,6 +22,7 @@ interface EnvTarget {
   readonly mat: MeshStandardMaterial;
   readonly baseIntensity: number;
   readonly isInterior: boolean;
+  readonly isDaylightGlass?: boolean;
 }
 
 interface ShadowProxyPair {
@@ -128,10 +129,11 @@ async function parseLandmarkGlb(
           }
           if (!seenTarget.has(mat)) {
             seenTarget.add(mat);
+            const isDaylightGlass = low.includes("daylightglass");
             mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
-            const baseIntensity = isGlass ? 2.45 : isHallFloor ? 0.56 : isInterior ? 0.30 : 0.72;
+            const baseIntensity = isGlass ? 2.45 : isHallFloor ? 1.34 : isInterior ? 0.26 : 0.72;
             mat.envMapIntensity = baseIntensity;
-            envTargets.push({ mat, baseIntensity, isInterior });
+            envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
           }
           if (mat.transparent) {
             mat.depthWrite = false;
@@ -237,6 +239,7 @@ export class LandmarkGlbLayer {
       const envScale = 1.0 - night * 0.62;
       for (const item of entry.envTargets) {
         item.mat.envMapIntensity = item.baseIntensity * (item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
+        if (item.isDaylightGlass) item.mat.emissiveIntensity = Math.max(0.06, (1 - night) * 1.42);
       }
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);

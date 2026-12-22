@@ -1,8 +1,9 @@
 // Selects the authored Berlin Hauptbahnhof PBR GLB (near desktop vs lightweight phone tier)
-// when the camera is close to the station, and hides upper/lower groups cleanly per cutaway floor.
+// when the camera is close to the station, hides upper/lower groups cleanly per cutaway floor,
+// and emits stencil ground cavities for the two deep interior escalator wells down to the tracks.
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { qualityProfile, type LandmarkGlbDraw } from "../../../shared/three/index.ts";
-import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
+import { findHauptbahnhof, hauptbahnhofFrame, type HauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -12,6 +13,35 @@ const MAX_LOAD_UNITS = 290;
 const NEAR_DETAIL_UNITS = 155;
 
 type QualityTier = ReturnType<typeof qualityProfile>["tier"];
+
+const wellCavityCache = new WeakMap<HauptbahnhofFrame, Float32Array>();
+
+function hbfEscalatorWellCavity(frame: HauptbahnhofFrame): Float32Array {
+  const cached = wellCavityCache.get(frame);
+  if (cached) return cached;
+  // Two wide escalator well openings in local metres: left [-16.5..-3.4] & right [3.4..16.5], t in [-14.0..2.2]
+  const rects: readonly (readonly [number, number, number, number])[] = [
+    [-16.5, -3.4, -14.0, 2.2],
+    [3.4, 16.5, -14.0, 2.2],
+  ];
+  const out = new Float32Array(rects.length * 6 * 6);
+  const pt = (sM: number, tM: number): readonly [number, number] => [
+    frame.centre[0] + frame.ew[0] * (sM / CITY_UNIT) + frame.ns[0] * (tM / CITY_UNIT),
+    frame.centre[1] + frame.ew[1] * (sM / CITY_UNIT) + frame.ns[1] * (tM / CITY_UNIT),
+  ];
+  let i = 0;
+  const push = (x: number, z: number) => {
+    out[i++] = x; out[i++] = 0.02; out[i++] = z;
+    out[i++] = 0; out[i++] = 0; out[i++] = 0;
+  };
+  for (const [s0, s1, t0, t1] of rects) {
+    const [x0, z0] = pt(s0, t0), [x1, z1] = pt(s1, t0), [x2, z2] = pt(s1, t1), [x3, z3] = pt(s0, t1);
+    push(x0, z0); push(x1, z1); push(x2, z2);
+    push(x0, z0); push(x2, z2); push(x3, z3);
+  }
+  wellCavityCache.set(frame, out);
+  return out;
+}
 
 /** Returns the active Berlin Hauptbahnhof GLB draw when camera is within load range, else empty. */
 export function berlinHbfGlbDraws(
@@ -38,6 +68,7 @@ export function berlinHbfGlbDraws(
     else if (cutawayFloor === 1 || cutawayFloor === 2) hideGroups = ["Hbf_UpperStadtbahn", "Hbf_Tiefbahnhof"];
     else hideGroups = ["Hbf_Tiefbahnhof"];
   }
+  const hallVisible = !hideGroups.includes("Hbf_MainHall");
 
   return [{
     id,
@@ -46,5 +77,6 @@ export function berlinHbfGlbDraws(
     yaw: frame.yaw,
     scale: 1 / CITY_UNIT,
     hideGroups,
+    ...(hallVisible && { groundCavity: hbfEscalatorWellCavity(frame) }),
   }];
 }

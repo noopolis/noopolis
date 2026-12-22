@@ -61,36 +61,36 @@ function buildHbfSpots(): readonly HbfSpot[] {
     n++;
   };
 
-  // --- MAIN HALL PAIR 2 CONCOURSE (z = 0.28, busy Berlin crowd in dark winter coats with bags!) ---
+  // --- MAIN HALL PAIR 2 CONCOURSE (z = 0.28, organic multi-directional Berlin commuters, NOT rows with backs to us!) ---
   const egWalkers: readonly (readonly [number, number, number, number, number])[] = [
-    [-0.5, 4.2, 0.2, 1, 7], [0.4, 7.2, -0.8, 0.5, 6], [2.2, 8.2, 0.9, -0.2, 8], [3.5, 6.8, -0.4, 0.9, 6],
-    [4.6, 8.6, -0.8, 0.4, 7], [5.8, 7.2, 0.2, -1, 6], [6.8, 9.2, -0.9, 0.3, 8], [8.2, 8.0, -0.5, -0.8, 6],
-    [2.6, 2.2, 0.7, 0.7, 6], [3.8, 1.4, -0.6, 0.8, 7], [5.2, 3.0, -0.8, -0.6, 6], [6.4, 1.8, 0.5, 0.8, 6],
-    [-3.2, 6.4, 0.8, 0.5, 6], [-4.4, 7.8, 0.4, -0.9, 6], [-6.2, 6.8, 0.9, 0.2, 7], [-7.8, 8.2, 0.3, 0.9, 6],
-    [-8.6, 4.4, 0.5, 0.8, 6], [-6.8, 2.8, 0.8, -0.5, 7], [-1.2, 1.6, 0.2, 1, 6], [0.2, 3.0, -0.3, 0.9, 6],
+    [-0.9, 5.2, 0.92, 0.38, 7], [0.8, 9.6, -0.96, 0.28, 7], [2.4, 10.6, -0.88, -0.45, 7], [4.1, 8.9, -0.94, 0.34, 6],
+    [5.8, 10.1, 0.84, 0.54, 7], [7.2, 7.6, -0.62, 0.78, 6], [8.5, 9.4, -0.95, -0.30, 7], [10.4, 8.2, -0.78, 0.62, 6],
+    [1.8, 3.2, 0.42, 0.91, 6], [3.6, 2.4, -0.52, 0.85, 6], [6.4, 4.1, -0.92, -0.38, 6], [8.9, 3.6, -0.85, 0.52, 6],
+    [-3.6, 6.2, 0.88, 0.48, 6], [-5.2, 9.2, 0.94, -0.32, 7], [-7.4, 7.1, 0.68, 0.73, 6], [-9.2, 8.8, 0.95, 0.30, 6],
+    [-8.4, 3.4, 0.72, 0.69, 6], [-6.1, 2.2, 0.92, -0.38, 6], [-1.4, 2.1, 0.25, 0.97, 6], [0.5, 4.6, -0.48, 0.88, 6],
     [-14.8, -4.0, 0, 1, 14], [-15.2, 6.0, 0, -1, 14], [14.8, -4.0, 0, 1, 14], [15.4, 6.0, 0, -1, 14],
   ];
   for (const [s, t, ds, dt, span] of egWalkers) add("hall", s, t, 0.28, ds, dt, { moving: true, span, activity: "browsing" });
 
-  // Waiting groups, suitcase travelers & info-pillar watchers right across Pair 2 concourse!
+  // Candid varied-distance commuters & small pairs across concourse (varied headings: sideways, toward camera, conversing!)
   const egGroups: readonly (readonly [number, number, number, number, string])[] = [
-    [2.0, 6.4, -0.5, -0.8, "checking"], [2.7, 6.9, -0.3, -0.9, "talking"], [3.4, 7.6, -0.6, 0.7, "listening"],
-    [4.4, 5.8, 0.3, -0.9, "checking"], [5.0, 6.2, -0.5, -0.8, "talking"], [6.2, 7.6, 0.4, -0.9, "checking"],
-    [8.8, 7.4, -0.6, -0.7, "talking"], [9.4, 7.9, -0.8, 0.5, "listening"],
-    [-0.2, 7.2, 0.5, -0.8, "talking"], [-0.9, 7.6, 0.7, -0.6, "listening"],
-    [-3.4, 7.8, 0.4, -0.9, "checking"], [-4.2, 8.2, 0.6, -0.7, "talking"],
-    [-6.2, 7.4, 0.3, -0.9, "checking"], [-7.0, 6.6, -0.4, -0.9, "talking"],
-    [-8.2, 7.4, 0.5, -0.8, "listening"], [-9.0, 6.8, 0.8, -0.5, "checking"],
-    [0.6, 3.6, 0.2, -0.9, "checking"], [3.2, 3.8, -0.4, -0.9, "talking"], [4.8, 3.6, -0.3, 0.9, "listening"],
-    [-5.8, 2.2, 0.5, -0.8, "checking"], [7.2, 3.2, -0.6, -0.7, "browsing"],
+    [1.9, 6.3, -0.85, 0.52, "checking"], [2.6, 7.1, 0.76, 0.65, "talking"], [3.7, 9.8, -0.94, 0.34, "browsing"],
+    [4.6, 5.4, 0.62, 0.78, "checking"], [5.2, 6.7, -0.92, -0.38, "talking"], [6.6, 8.6, -0.55, 0.84, "browsing"],
+    [9.2, 6.8, -0.88, 0.48, "talking"], [9.9, 7.5, -0.42, -0.91, "listening"],
+    [-0.4, 8.4, 0.82, 0.57, "talking"], [-1.3, 9.1, 0.95, -0.31, "listening"],
+    [-3.1, 8.6, -0.68, 0.73, "checking"], [-4.5, 7.4, 0.92, 0.38, "talking"],
+    [-6.6, 8.1, 0.48, 0.88, "checking"], [-7.8, 5.9, 0.96, -0.28, "talking"],
+    [-9.6, 7.2, 0.78, 0.62, "listening"], [-10.8, 5.4, 0.88, 0.47, "checking"],
+    [0.2, 2.8, 0.35, 0.94, "checking"], [2.9, 4.4, -0.82, 0.57, "talking"], [5.4, 2.8, -0.32, 0.95, "listening"],
+    [-4.8, 2.9, 0.74, 0.67, "checking"], [7.8, 4.8, -0.91, 0.41, "browsing"],
   ];
   for (const [s, t, ds, dt, activity] of egGroups) add("hall", s, t, 0.28, ds, dt, { activity });
 
-  // Escalator riders on the central EG -> 1. OG escalators & side wells
+  // Escalator riders on central EG -> 1. OG escalators & deep lower-well escalators!
   const escalators: readonly (readonly [number, number, number, number, number])[] = [
     [-0.8, -0.2, 0.95, 0, -1], [-0.8, -3.0, 2.05, 0, -1], [-0.8, -6.2, 3.30, 0, -1],
     [1.0, -1.4, 1.40, 0, 1], [1.0, -4.4, 2.60, 0, 1], [1.0, -7.4, 3.75, 0, 1],
-    [-6.7, -2.5, 0.24, 0, 1], [6.5, -2.5, 0.24, 0, 1], [9.5, -3.5, 0.22, 0, -1],
+    [-6.2, -1.5, -0.9, 0, 1], [-6.2, -5.0, -2.7, 0, 1], [6.2, -1.5, -0.9, 0, 1], [9.4, -4.2, -2.3, 0, -1],
   ];
   for (const [s, t, z, ds, dt] of escalators) add("hall", s, t, z, ds, dt, { activity: "checking" });
 

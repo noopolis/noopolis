@@ -269,6 +269,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
+      for (const lm of frame.landmarkModels ?? []) {
+        if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
+      }
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);

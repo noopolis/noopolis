@@ -16,6 +16,8 @@ export interface LandmarkGlbDraw {
   readonly yaw: number;
   readonly scale: number;
   readonly hideGroups?: readonly string[] | undefined;
+  /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
+  readonly groundCavity?: Vertices | undefined;
 }
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks

@@ -227,7 +227,7 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
     track_offs = [-32.15, -13.95, -10.35, 13.85, 16.95, 32.15]
     plat_bands = [
         ("sbahn", -30.5, -15.7, PLAT_SBAHN_Z),
-        ("main_mid", -9.4, -2.4, PLAT_Z),
+        ("main_mid", -13.6, -10.4, PLAT_Z),
         ("main_south", 18.2, 30.2, PLAT_Z),
     ]
 
@@ -235,9 +235,9 @@ def _build_curved_platforms_and_tracks(b: MeshBucket, phone: bool) -> None:
         tc, _, across, _ = curve_frame(s)
         return to_blender(s + across[0] * off, tc + across[1] * off, z)
 
-    # Real Berlin Hbf viaduct has an open central atrium daylight well between the south bridge (off>=13 -> t>=5.8)
-    # and the mid/north bridges (off<=-2 -> t<=-9.1) so daylight floods straight down into the Main Hall!
-    bridge_spans = [(-34.6, -15.0), (-14.0, -2.0), (13.0, 34.6)]
+    # Real Berlin Hbf viaduct has a wide central daylight atrium slot between the south bridge (off>=13 -> t>=5.8)
+    # and the mid/north bridges (off<=-10.2 -> t<=-17.3) so bright multi-storey daylight fills the hall background!
+    bridge_spans = [(-34.6, -15.2), (-14.2, -10.2), (13.0, 34.6)]
     for j in range(segs):
         s0, s1 = -half_deck + (half_deck * 2) * j / segs, -half_deck + (half_deck * 2) * (j + 1) / segs
         s_mid = 0.5 * (s0 + s1)

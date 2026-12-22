@@ -37,7 +37,7 @@ def make_granite_maps(out_dir: str, name: str, base_rgb: tuple[float, float, flo
     grain_md = rng.normal(0.0, 0.018 if soft_joint else 0.032, size=(size // 4, size // 4)).repeat(4, axis=0).repeat(4, axis=1)
     wear = np.sin(xx * (2 * math.pi / size)) * np.cos(yy * (2 * math.pi / size)) * 0.028
 
-    joint = (lx < (2 if soft_joint else 3)) | (ly < (2 if soft_joint else 3))
+    joint = (lx < (1 if soft_joint else 3)) | (ly < (1 if soft_joint else 3))
     chamfer = (lx == 3) | (ly == 3) | (lx == step - 1) | (ly == step - 1)
 
     diff = np.ones((size, size, 4), dtype=np.float32)
@@ -45,8 +45,8 @@ def make_granite_maps(out_dir: str, name: str, base_rgb: tuple[float, float, flo
     diff[:, :, 0] = base_rgb[0] * val + sw
     diff[:, :, 1] = base_rgb[1] * val
     diff[:, :, 2] = base_rgb[2] * val - sw
-    diff[chamfer, :3] *= 0.94 if soft_joint else 0.86
-    diff[joint, :3] *= 0.76 if soft_joint else 0.36
+    diff[chamfer, :3] *= 0.985 if soft_joint else 0.86
+    diff[joint, :3] *= 0.92 if soft_joint else 0.36
 
     r_field = np.clip(rough_base + grain_md * 1.1 - wear * 1.1 + rng.normal(0.0, 0.02, size=(size, size)), 0.10, 0.62)
     r_field[joint] = 0.78
@@ -264,8 +264,8 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
 
     m: dict[str, bpy.types.Material] = {}
 
-    # 1. Video-measured bright warm-grey Berlin granite (polished light grey ~60% luma, soft sky reflections, never clipped white)
-    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.60, 0.61, 0.65), sz, 4, 0.16, 7, soft_joint=True), 0.05, 0.16, 0.14)
+    # 1. Video-measured large-plate polished dark stone floor (hairline invisible joints, soft mirror sheen, p10~35 p50~188!)
+    m["granite_hall"] = build_pbr_from_maps("HbfGraniteHall", *make_granite_maps(gen_dir, "GranH", (0.24, 0.27, 0.32), sz, 2, 0.082, 7, soft_joint=True), 0.11, 0.082, 0.03)
     m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.64, 0.61), sz, 4, 0.26, 11), 0.0, 0.26, 0.34)
     m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.44, 0.44, 0.46), sz, 4, 0.22, 17), 0.04, 0.22, 0.34)
     m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.72, 0.69, 0.62), sz, 4, 0.26, 23), 0.0, 0.26, 0.34)
@@ -289,7 +289,14 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["steel_rail"] = make_flat_material("HbfSteelRail", (0.64, 0.67, 0.70), 0.18, 0.90)
     m["aluminum_fascia"] = build_pbr_from_maps("HbfAlumFascia", *make_steel_maps(gen_dir, "AlumF", (0.72, 0.71, 0.73), 256, 0.32, True), 0.20, 0.32, 0.26)
     m["ceiling_slat"] = build_pbr_from_maps("HbfCeilingSlat", *make_steel_maps(gen_dir, "CeilS", (0.66, 0.65, 0.68), 256, 0.28, True), 0.20, 0.28, 0.26)
-    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.74, 0.73, 0.76), 0.48, 0.04)
+    m["ceiling_dark"] = make_flat_material("HbfCeilingDark", (0.34, 0.32, 0.36), 0.44, 0.16)
+    m["ceiling_coffer"] = make_flat_material("HbfCeilingCoffer", (0.11, 0.105, 0.12), 0.64, 0.06)
+    m["warm_well_wall"] = build_pbr_from_maps("HbfWarmWellWall", *make_concrete_maps(gen_dir, "WellW", (0.50, 0.33, 0.25), 256), 0.0, 0.52, 0.28)
+    m["daylight_glass"] = make_flat_material("HbfDaylightGlass", (0.95, 0.96, 0.99), 0.12, 0.0, emission=1.55)
+    m["daylight_frame"] = make_flat_material("HbfDaylightFrame", (0.76, 0.77, 0.80), 0.30, 0.18, emission=0.42)
+    m["plant_green"] = make_flat_material("HbfPlantGreen", (0.16, 0.36, 0.15), 0.62, 0.0)
+    m["ice_white"] = make_flat_material("HbfIceWhite", (0.82, 0.81, 0.79), 0.24, 0.08)
+    m["warm_amber_led"] = make_flat_material("HbfWarmAmberLed", (1.0, 0.76, 0.46), 0.20, 0.0, emission=3.6)
     m["stainless"] = make_flat_material("HbfStainless", (0.56, 0.57, 0.59), 0.38, 0.65)
 
     # 5. TINTED, MIRRORING DARK-TEAL ARCHITECTURAL GLASS (fixes see-through bare frame!)

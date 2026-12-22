@@ -67,16 +67,17 @@ export function makeSkyEnv(renderer: WebGLRenderer): WebGLRenderTarget {
 
 export function makeInteriorEnv(renderer: WebGLRenderer): WebGLRenderTarget {
   return buildPmrem(renderer, (lat, lon) => {
-    // Bright warm-neutral Berlin station reflection map: light ceiling + skylight bands + soft shop glow
-    if (lat > 0.22) {
-      const strip = Math.abs(Math.sin(lon * 3.0)) > 0.65 ? 0.96 : 0.62;
-      return [strip * 0.98, strip * 0.97, strip * 1.0];
+    // Realistic Berlin Hbf mirror reflection map: bright skylight vault stripes, warm-lit shop fronts, dark coffer beams
+    if (lat > 0.24) {
+      const vault = Math.sin(lon * 2.0 + 0.4) > -0.15;
+      const glare = vault ? (0.86 + 0.14 * Math.pow(Math.sin(lat), 0.5)) : 0.16;
+      return [glare * 0.96, glare * 0.98, glare * 1.0];
     }
-    if (lat > -0.20) {
+    if (lat > -0.18) {
       const shop = 0.5 + 0.5 * Math.cos(lon * 2.0);
-      return [0.58 + 0.24 * shop, 0.56 + 0.22 * shop, 0.58 + 0.20 * shop];
+      return [0.44 + 0.44 * shop, 0.42 + 0.38 * shop, 0.44 + 0.32 * shop];
     }
-    return [0.46, 0.45, 0.48];
+    return [0.16, 0.16, 0.18];
   });
 }
 
@@ -102,8 +103,8 @@ export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting): void {
   const night = lighting.glow;
   const [gr, gg, gb] = lighting.gain;
   const dayLevel = Math.max(0.08, (gr + gg + gb) / 3);
-  gi.uSkyGain.value = Math.max(0.04, (1 - night) * dayLevel * 1.16);
-  gi.uLampGain.value = 1.08 + night * 0.48;
+  gi.uSkyGain.value = Math.max(0.04, (1 - night) * dayLevel * 1.24);
+  gi.uLampGain.value = 1.04 + night * 0.52;
   const s = lighting.sun;
   if (s && s.elevation > 0.5) {
     gi.uSunDir.value.set(s.direction[0], s.direction[1], s.direction[2]).normalize();

@@ -7,7 +7,7 @@ from mathutils import Vector
 _SKIP_MAT_TOKENS = (
     "glass", "led", "warmshop", "depboard", "clock", "sign", "sector",
     "poster", "banner", "info", "shop_", "portalheader", "signal", "hmarker",
-    "trainpart", "__hbflm",
+    "trainpart", "__hbflm", "daylightglass", "daylightframe", "warmamberled",
 )
 
 
@@ -101,19 +101,21 @@ def _add_hall_bake_lamps(col: bpy.types.Collection) -> None:
 
     # Overhead coffered ceiling linear lamps (warm-neutral 4200 K Berlin station lighting)
     for t_l in (-22.0, -8.0, 6.0, 20.0, 34.0):
-        area(f"LmCeil_{t_l}", (0.0, -t_l, 8.35), 24.0, 11.0, 4400.0, (1.0, 0.97, 0.94))
-    # Upward bounced light from bright polished granite floor onto the warm-grey coffered ceiling & fascia!
-    for t_up in (8.0, 16.0):
-        area(f"LmCeilBounce_{t_up}", (0.0, -t_up, 5.2), 26.0, 10.0, 18000.0, (0.98, 0.96, 0.98), math.pi)
+        area(f"LmCeil_{t_l}", (0.0, -t_l, 8.35), 24.0, 11.0, 4200.0, (1.0, 0.97, 0.94))
+    # Modest natural floor bounce onto the dark coffered front ceiling (keeps ceil_o p50 near video ~45..70, NOT white!)
+    for t_up in (9.0, 17.0):
+        area(f"LmCeilBounce_{t_up}", (0.0, -t_up, 4.2), 22.0, 8.0, 1400.0, (0.96, 0.94, 0.96), math.pi)
     # Bright warm shopfront gallery glow spilling into the hall from both EG and 1. OG shop rows!
     for s_side, rot in ((-12.8, -math.pi * 0.42), (12.8, math.pi * 0.42)):
         for t_l in (-16.0, -2.0, 12.0):
-            area(f"LmShopEG_{s_side}_{t_l}", (s_side, -t_l, 2.6), 12.0, 3.0, 2400.0, (1.0, 0.94, 0.86), rot)
-            area(f"LmShopOG_{s_side}_{t_l}", (s_side, -t_l, 6.6), 12.0, 3.0, 3200.0, (1.0, 0.94, 0.86), rot)
-    # Recessed lower-level track & escalator well uplight bounce
-    for s_well in (-8.2, 8.2):
-        for t_w in (-12.0, 10.0):
-            area(f"LmWell_{s_well}_{t_w}", (s_well, -t_w, 0.8), 6.0, 12.0, 900.0, (0.98, 0.94, 0.88), math.pi)
+            area(f"LmShopEG_{s_side}_{t_l}", (s_side, -t_l, 2.6), 12.0, 3.0, 2200.0, (1.0, 0.94, 0.86), rot)
+            area(f"LmShopOG_{s_side}_{t_l}", (s_side, -t_l, 6.6), 12.0, 3.0, 3000.0, (1.0, 0.94, 0.86), rot)
+    # Warm amber recessed escalator-well lamps down in the lower level & under 1. OG soffit (matches wellL & wellR p50~52!)
+    for s_well in (-9.8, 9.8):
+        for t_w in (-10.5, -4.5, 0.2):
+            area(f"LmWellTop_{s_well}_{t_w}", (s_well, -t_w, 3.2), 10.0, 4.5, 4200.0, (1.0, 0.76, 0.52))
+            area(f"LmWellAmber_{s_well}_{t_w}", (s_well, -t_w, -1.2), 8.0, 4.5, 3800.0, (1.0, 0.72, 0.46))
+            area(f"LmWellUp_{s_well}_{t_w}", (s_well, -t_w, -4.4), 7.0, 4.0, 2600.0, (1.0, 0.74, 0.50), math.pi)
 
 
 def bake_main_hall_lightmaps(
@@ -171,7 +173,7 @@ def bake_main_hall_lightmaps(
     # Hide Tiefbahnhof during Main Hall bake; make glass portals transparent to bounced daylight
     cols["Hbf_Tiefbahnhof"].hide_render = True
     saved_alpha: dict[str, float] = {}
-    for gk in ("glass_portal", "glass_vault", "glass_clear"):
+    for gk in ("glass_portal", "glass_vault", "glass_clear", "daylight_glass"):
         gm = mats.get(gk)
         if gm and gm.use_nodes:
             bsdf = next((n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
