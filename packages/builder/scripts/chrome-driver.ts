@@ -15,7 +15,7 @@ const timeoutFactor = Math.max(1, Number(process.env.NOOPOLIS_TIMEOUT_FACTOR) ||
 const patchedProtos = new WeakSet<object>();
 const PAGE_TIMEOUT_METHODS = ["waitForFunction", "waitForSelector", "goto", "reload", "screenshot"] as const;
 const LOCATOR_TIMEOUT_METHODS = [
-  "waitFor", "click", "dblclick", "screenshot", "fill", "selectOption",
+  "waitFor", "click", "dblclick", "tap", "screenshot", "fill", "selectOption",
   "hover", "press", "focus", "check", "uncheck", "innerText", "textContent", "getAttribute",
 ] as const;
 

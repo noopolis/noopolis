@@ -39,14 +39,27 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   // A design edit compiles its new input on a worker in real time; the clock stops only once it is in.
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await freeze(page);
-  await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.getByRole("button", { name: "Pause live simulation" }).waitFor();
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  await play.waitFor({ state: "visible" });
+  await play.dispatchEvent("click");
+  const pause = page.getByRole("button", { name: "Pause live simulation" });
+  await pause.waitFor({ state: "visible" });
+  // While Playwright's fake clock is paused, window.setTimeout and requestAnimationFrame do not advance on their own,
+  // so observe the dock's data-live-tick attribute directly via MutationObserver and dispatch Pause before resuming.
   for (let now = await shown(); now < tick; now = await shown()) {
     await page.clock.runFor(stepMs);
-    await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) > n,
-      now, { polling: 50 });
+    await page.evaluate((n) => new Promise<void>((resolve, reject) => {
+      const dock = document.querySelector<HTMLElement>(".live-dock");
+      if (!dock) { reject(new Error("Missing .live-dock")); return; }
+      if (Number(dock.dataset["liveTick"]) > n) { resolve(); return; }
+      const observer = new MutationObserver(() => {
+        if (Number(dock.dataset["liveTick"]) > n) { observer.disconnect(); resolve(); }
+      });
+      observer.observe(dock, { attributes: true, attributeFilter: ["data-live-tick"] });
+    }), now);
   }
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await pause.waitFor({ state: "visible" });
+  await pause.dispatchEvent("click");
   await page.clock.resume();
 }
 

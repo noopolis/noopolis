@@ -98,7 +98,9 @@
 
 /* One speed control; its menu opens upward. */
 .v33-speed-wrap { position: relative; flex: none; }
-.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger { gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--text-md); }
+.shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger {
+  min-width: 62px; justify-content: space-between; gap: var(--space-1); padding: 0 var(--space-2); font-size: var(--text-md);
+}
 .v33-speed-trigger .icon { width: 16px; height: 16px; color: var(--w33-muted); transform: rotate(180deg); }
 .shell[data-page="map"] .live-strip.v33-live-strip .v33-speed-trigger[aria-expanded="true"] { background: var(--v33-raised); }
 .v33-speed-trigger[aria-expanded="true"] .icon { transform: none; }

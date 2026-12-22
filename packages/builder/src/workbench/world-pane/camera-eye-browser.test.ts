@@ -68,6 +68,10 @@ describe.skipIf(!driver)("V33 camera eye, cones and wall", () => {
       return { key: world?.dataset["camera"] ?? null, cutaway: world?.dataset["cutaway"] ?? "", low: world?.hasAttribute("data-camera-low") ?? false };
     });
     const steady = async (): Promise<Awaited<ReturnType<typeof main>>> => {
+      await page.waitForFunction(() => {
+        const world = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return !!world && !world.dataset["cameraTransition"];
+      }, undefined, { timeout: 60_000 });
       let last = JSON.stringify(await main()), same = 0;
       while (same < 6) { await idleFor(page, 250); const now = JSON.stringify(await main()); same = now === last ? same + 1 : 0; last = now; }
       return JSON.parse(last) as Awaited<ReturnType<typeof main>>;
