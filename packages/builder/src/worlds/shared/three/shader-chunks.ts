@@ -227,8 +227,8 @@ void main(){
     fragColor=vec4(skyTint(inkBase),atmospherePass==2 ? coverage : opacity);
     return;
   }
-  vec3 facePoint=smoothLit<-.5 ? smoothNormal : lightPoint, rawN=cross(dFdx(facePoint)*512.,dFdy(facePoint)*512.);
-  float lenN=length(rawN);
+  vec3 rawN=cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.);
+  vec3 nearN=cross(dFdx(smoothNormal)*512.,dFdy(smoothNormal)*512.); float lenN=length(rawN=smoothLit<-.5 ? nearN : rawN);
   vec3 N=lenN>1e-6 ? rawN/lenN : vec3(0.,1.,0.);
   // A smooth normal turns to the side the face shows, whatever way its model winds.
   if(smoothLit>0.5 && length(smoothNormal)>1e-6){
