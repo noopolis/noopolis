@@ -24,6 +24,11 @@ export interface RealRoofsFile extends CityRoofsFile {
   pointed: number[];
   /** Courtyards of the map the survey shows built over: building and ring, pair by pair. */
   filled: number[];
+  /** Mapped roofs and upper storeys with nothing under them: the height each now starts at (building and height, pair by
+   *  pair, in REGION_STEPs), the posts it stands on (x, z and height, in REGION_STEPs), and those the survey shows nothing of. */
+  floors?: number[];
+  posts?: number[];
+  gone?: number[];
   /** The buildings the map lacks: each one's rings, delta-coded in REGION_STEPs. Their roofs follow the others'. */
   extra: number[][][];
 }
@@ -53,6 +58,9 @@ function roofReader(file: RealRoofsFile): (box: MapBox) => { model: RoofModel; c
     return { model, ...(most && { cover: most[0] }) };
   };
 }
+
+// Half a post's width (units).
+const POST = 0.07;
 
 const ringsOf = (lattice: readonly (readonly number[])[]): Point2[][] => lattice.map((ring) => {
   const out: Point2[] = [];
@@ -88,6 +96,12 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
       if (part && !kept.has(index)) buildings[index] = { ...part, hidden: true };
     }
   }
+  const floors = file.floors ?? [], posts = file.posts ?? [];
+  for (let i = 0; i + 1 < floors.length; i += 2) {
+    const known = buildings[local(floors[i]!)];
+    if (known) buildings[known.index] = { ...known, base: floors[i + 1]! * REGION_STEP };
+  }
+  for (const known of (file.gone ?? []).map((index) => buildings[local(index)])) if (known) buildings[known.index] = { ...known, hidden: true };
   const lacked: MapBuilding[] = [];
   for (const lattice of file.extra) {
     const rings = ringsOf(lattice), outer = rings[0]!, box = boxOf(outer), { model, cover } = read(box);
@@ -99,6 +113,14 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
     building.top = roofRange(building.roofModel, rings)[1];
     buildings.push(building);
     lacked.push(building);
+  }
+  for (let i = 0; i + 2 < posts.length; i += 3) {
+    const centre: Point2 = [posts[i]! * REGION_STEP, posts[i + 1]! * REGION_STEP], [x, z] = centre;
+    if (!pointInRing(centre, map.outline)) continue;
+    const ring: Point2[] = [[x - POST, z - POST], [x + POST, z - POST], [x + POST, z + POST], [x - POST, z + POST]];
+    const post: MapBuilding = { index: buildings.length, rings: [ring], use: "works", roof: "flat", top: posts[i + 2]! * REGION_STEP, base: 0, year: 0, centre, box: boxOf(ring) };
+    buildings.push(post);
+    lacked.push(post);
   }
   const buildingsNear = (x: number, z: number, reach = 0): MapBuilding[] => [
     ...map.buildingsNear(x, z, reach).map((b) => buildings[b.index]!).filter((b) => !b.hidden),

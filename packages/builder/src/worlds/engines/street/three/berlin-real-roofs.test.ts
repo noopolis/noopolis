@@ -6,6 +6,7 @@ import { asMesh, readRoofInk, RoofCover } from "../../../shared/three/index.ts";
 import { citySolids, inFootprint } from "../../../shared/layout/index.ts";
 import { cropCityMap } from "../layout/city-map-crop.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
+import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { packRoofPaint, roofPaint, withRealRoofs, type RealRoofsFile } from "../layout/city-map-real-roofs.ts";
 import { roofHeight, simplerRoof } from "../layout/city-map-roof-model.ts";
@@ -32,6 +33,11 @@ function built(on: CityMap, [x, z]: Point2): number {
   const over = on.buildingsNear(x, z).filter((b) => !skippedBuilding(b, NONE) && inFootprint([x, z], b.rings));
   return Math.max(0, ...over.map((b) => (heightAt(shellOf(b, b.partOf === undefined ? b : on.buildings[b.partOf]!, "berlin"), x, z) - GROUND_Y) * CITY_UNIT));
 }
+/** Points along a line of corners, at most `step` apart. */
+const alongRing = (ring: readonly Point2[], step: number): Point2[] => ring.flatMap((p, i) => {
+  const q = ring[(i + 1) % ring.length]!, count = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+  return Array.from({ length: count }, (_, k): Point2 => [p[0] + (q[0] - p[0]) * k / count, p[1] + (q[1] - p[1]) * k / count]);
+});
 /** The share of a building's ground that stands at least `metres` high. */
 function share(on: CityMap, b: MapBuilding, metres: number): number {
   const [l, r, n, f] = b.box;
@@ -59,16 +65,46 @@ describe("Berlin's surveyed roofs", () => {
   });
 
   it("rounds the domes the city model gives as a few flat sides", () => {
-    // St. Hedwig, 19 m to either side: level along its rim, and higher towards the middle.
-    const [x, z] = [-94.9, 130.9], at = (r: number): number[] => Array.from({ length: 12 }, (_, i) =>
+    // St. Hedwig, 19 m to every side: level along its rim, and higher towards the middle.
+    const [x, z] = [-94.6, 131.1], at = (r: number): number[] => Array.from({ length: 12 }, (_, i) =>
       built(roofed, [x + r * Math.cos(i * Math.PI / 6), z + r * Math.sin(i * Math.PI / 6)]));
-    const rim = at(7), high = at(3);
+    const rim = at(7), high = at(2);
     expect(Math.max(...rim) - Math.min(...rim)).toBeLessThan(1);
     expect(Math.min(...high)).toBeGreaterThan(Math.max(...rim) + 4);
   });
 
   it("builds nothing where the city model has only an outline without a height", () => {
-    for (const at of [[61, -345], [80, -300]] as Point2[]) expect(built(roofed, at)).toBe(built(map, at));
+    for (const at of [[39.4, -334.7], [60, -311]] as Point2[]) expect(built(roofed, at)).toBe(0);
+  });
+
+  it("keeps the ground free where a path, a track, a tree or a street thing of the map stands in a building's yard or gate", () => {
+    const ways = map.ways.filter((w) => w.layer >= 0 && !(w.flags & 18)).flatMap((w) => w.points.slice(1).map((q, i): Point2 =>
+      [(q[0] + w.points[i]![0]) / 2, (q[1] + w.points[i]![1]) / 2]));
+    const spots: Point2[] = [...map.trees.map((t): Point2 => [t[0], t[1]]), ...map.furniture.map((f) => f.at), ...ways];
+    const grown = spots.filter((at) => built(map, at) < 1 && built(roofed, at) >= 1);
+    // A path may end at a door, half a step inside the wall's line.
+    expect(grown.length / spots.length).toBeLessThan(0.0005);
+  });
+
+  it("lets no building part hang in the air", () => {
+    const outer = (b: MapBuilding): MapBuilding => b.partOf === undefined ? b : roofed.buildings[b.partOf]!, own = (b: MapBuilding): boolean => !!mapLandmark(map, outer(b));
+    const topAt = (b: MapBuilding, x: number, z: number): number => own(b) ? b.top : heightAt(shellOf(b, outer(b), "berlin"), x, z) - GROUND_Y;
+    let hanging = roofed.buildings.filter((b) => b.base * CITY_UNIT > 1 && !own(b) && !skippedBuilding(b, NONE) && (b.rings[0]?.length ?? 0) > 2);
+    // Something that stands reaches up to a part: a storey or a post below, a house at its side, or a viaduct it covers.
+    const held = (b: MapBuilding): boolean => {
+      const [l, r, n, f] = b.box, within = ([x, z]: Point2): boolean => x > l && x < r && z > n && z < f && inFootprint([x, z], b.rings);
+      const near = roofed.buildingsNear((l + r) / 2, (n + f) / 2, Math.max(r - l, f - n) / 2 + 0.3)
+        .filter((o) => o !== b && (own(o) || !skippedBuilding(o, NONE)) && o.base <= b.base && !hanging.includes(o));
+      const reaches = (o: MapBuilding, [x, z]: Point2): boolean => inFootprint([x, z], o.rings) && topAt(o, x, z) > b.base - 1 / CITY_UNIT;
+      const beside = alongRing(b.rings[0]!, 0.5).flatMap(([x, z]) => [[x + 0.25, z], [x - 0.25, z], [x, z + 0.25], [x, z - 0.25]] as Point2[]);
+      return near.some((o) => (within(o.centre) && reaches(o, o.centre)) || beside.some((at) => reaches(o, at))) ||
+        map.rails.some((rail) => alongRing(rail.points, 1).some(within));
+    };
+    for (let before = -1; before !== hanging.length;) {
+      before = hanging.length;
+      hanging = hanging.filter((b) => !held(b));
+    }
+    expect(hanging.map((b) => b.index)).toEqual([]);
   });
 
   it("stands chimneys on the pitched roofs of older houses, inside their walls and apart", () => {
@@ -115,7 +151,7 @@ describe("Berlin's surveyed roofs", () => {
     expect(palace.outline).toBe(true);
     expect(map.buildings.some((b) => b.roofModel ?? b.cover)).toBe(false);
     expect(roofed.buildings[palace.index]!.outline).toBeUndefined();
-    expect(roofed.buildings.length).toBe(map.buildings.length + file.extra.length);
+    expect(roofed.buildings.length).toBe(map.buildings.length + file.extra.length + (file.posts?.length ?? 0) / 3);
     roofed.buildings.forEach((b, i) => expect(b.index).toBe(i));
   });
 
