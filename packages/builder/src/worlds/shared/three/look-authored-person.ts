@@ -5,7 +5,7 @@ import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
-import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
+import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
 import { seatContact, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
@@ -247,18 +247,30 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
         }
         else if (sitting) {
-          let f2 = second, bl = blend;
-          // Smooth the coat's transition from pelvis to thighs when seated so the front hem drapes over the lap
-          // instead of dipping between the legs and jumping up into a floating arch.
-          if (name === "coat" && partName === "coat" && raw[1] < .42 && raw[0] > 0) {
-            const knee = Math.min(1, Math.max(0, (.42 - raw[1]) / .09));
-            if (first === bone.pelvis && (f2 === bone.pelvis || f2 === bone.thigh[0] || f2 === bone.thigh[1])) {
-              f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
-              bl = Math.max(bl, .25 + .75 * knee);
-            }
+          let f1 = first, f2 = second, bl = blend;
+          const draped = (name === "coat" || name === "skirt" || name === "dress") && partName === name && raw[1] < .50;
+          if (draped) {
+            // Bend the skirt/coat smoothly with the hips: front panels drape along the thighs without lifting into a
+            // stiff flap, while side and back panels hug the hips and rest flat on the seat instead of flaring out.
+            const { rest: r, measures: ms } = base, hip = r.joints[bone.pelvis]![1], seat = r.seat;
+            const u = Math.min(1, Math.max(0, (.50 - raw[1]) / .20));
+            const front = Math.min(1, Math.max(0, (raw[0] + .02) / .10));
+            const capZ = (.104 + .010 * u) * width;
+            const z = Math.abs(value[2]) > capZ ? Math.sign(value[2]) * (capZ + (Math.abs(value[2]) - capZ) * .15) : value[2];
+            const backX = Math.max(-.070 * depth, value[0]);
+            const pelvY = Math.max(seat + .004, hip + (raw[1] - .45) * 1.1);
+            const thighX = Math.max(backX, .055 * depth + .185 * u);
+            const thighY = Math.max(seat + .005, hip + (.038 * ms.legR / .049) * (1 - .18 * u) + (.48 - raw[1]) * .02);
+            const lapY = pelvY + (thighY - pelvY) * Math.min(1, u * 1.35);
+            value = [backX + (thighX - backX) * front * u, pelvY + (lapY - pelvY) * front, z];
+            f1 = bone.pelvis;
+            f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
+            bl = front * u * .85;
+          } else {
+            const primary = seated(value, f1, base), other = seated(value, f2, base);
+            value = primary.map((coord, axis) => coord + bl * (other[axis]! - coord)) as Triple;
           }
-          const primary = seated(value, first, base), other = seated(value, f2, base);
-          value = primary.map((coord, axis) => coord + bl * (other[axis]! - coord)) as Triple;
+          weights.set(value, [f1, f2 + bl]);
         }
         else if (!lying) {
           const y = value[1];
@@ -278,7 +290,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         if (close && name === "head" && !lying && raw[1] < .874) {
           const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
           weights.set(value, [bone.head, bone.jaw + weight]);
-        } else weights.set(value, [first, second + blend]);
+        } else if (!weights.has(value)) weights.set(value, [first, second + blend]);
         coordinates?.set(value, raw);
         return value;
       });
@@ -353,10 +365,14 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     carry.shoulder = bag === "shoulder";
     carry.left = bag === "tote" || bag === "briefcase";
   }
-  if (sitting && (putBy || bag !== "none")) {
-    const stored = putBy ?? { coat: false, bag };
-    parts.push(fixed("stored/" + stored.coat + stored.bag + ("hat" in stored ? stored.hat ?? "" : ""), 0, remapped((sink) => drawPutBy(sink, frame, stored, true),
+  if (sitting && putBy) {
+    parts.push(fixed("stored/" + putBy.coat + putBy.bag + (putBy.hat ?? ""), 0, remapped((sink) => drawPutBy(sink, frame, putBy, true),
       ([ahead = 0, height = 0, across = 0]) => [ahead, height + rest.seat - seatContact(frame), across])));
+  } else if (sitting && bag !== "none") {
+    // Seated with a bag kept on hand (e.g. on a train or bench): stand it flat on the floor beside the feet.
+    const floorY = rest.joints[bone.foot[0]!]![1] - .052;
+    parts.push(fixed("floor-bag/" + bag, 0, remapped((sink) => drawSeatedBag(sink, frame, bag, true),
+      ([ahead = 0, height = 0, across = 0]) => [ahead, height + floorY, across])));
   }
   if (sitting) return result;
   const wrist = rest.joints[bone.hand[1]!]!;
