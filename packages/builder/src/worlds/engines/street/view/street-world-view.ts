@@ -270,7 +270,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
         enter();
       } else inspect(personId || id, false, true, true);
     } finally { reframing = false; }
-    if (local && inPlace) {
+    if (local && inPlace && !next?.childSkin) {
       returnView.clear();
       rebaseCameraInPlace(from, ui, 0, anchor => makeCamera({ ...ui, zoom: 1, orbitPan: { ...still } }, scopeBounds, scopeHeight, anchor).fit);
       draw();

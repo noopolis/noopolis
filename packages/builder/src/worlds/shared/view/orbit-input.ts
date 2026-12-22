@@ -7,7 +7,7 @@ export interface OrbitUi { cameraTool?: string | undefined; yaw: number; tilt: n
 export interface OrbitActions {
   draw(): void;
   zoom(step: number, at?: { x: number; y: number }, id?: string): void;
-  open(id: string, roomKey?: string): void;
+  open(id: string, roomKey?: string, fromKeyboard?: boolean): void;
   fit(): void;
   up(): void;
   interrupt?(): void;
@@ -203,7 +203,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
         return;
       }
       const node = element(e.target)?.closest<HTMLElement>("[data-orbit-id]");
-      if (node?.dataset["orbitId"]) actions.open(node.dataset["orbitId"], node.dataset["roomKey"]);
+      if (node?.dataset["orbitId"]) actions.open(node.dataset["orbitId"], node.dataset["roomKey"], e.detail === 0);
     },
     { signal, capture: true },
   );

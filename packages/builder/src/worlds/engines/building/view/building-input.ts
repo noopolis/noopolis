@@ -31,9 +31,11 @@ export function bindBuildingInput(pane: HTMLElement, space: HTMLElement, select:
     }, { signal });
   select.addEventListener("change", () => {
     if (select.value) input.open(select.value);
+    else input.fit();
   }, { signal });
   pane.addEventListener("click", (e) => {
-    if (closest(e.target, "[data-building-back]")) input.up();
+    if (closest(e.target, "[data-building-fit]")) input.fit();
+    else if (closest(e.target, "[data-building-back]")) input.up();
     else if (!e.defaultPrevented && e.target instanceof Node && space.contains(e.target) && !closest(e.target, "button")) input.open(input.hit(e));
   }, { signal });
   space.addEventListener("dragover", (e) => {

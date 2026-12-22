@@ -187,12 +187,13 @@ test(
 
       // 1. Outgoing slide stays opaque underneath while incoming slide dissolves in on top (no darkness dip).
       await clickSlide("new-york-midtown");
-      await page.waitForFunction(() => document.querySelectorAll(".slide.is-under").length > 0 || document.querySelector('[data-scene-city]')?.textContent === "New York");
+      await page.locator('.slide.is-active[data-slide-id="new-york-midtown"]').waitFor({ state: "attached" });
       const midDissolve = await page.evaluate(() => {
         const active = document.querySelector<HTMLElement>(".slide.is-active");
         const under = document.querySelector<HTMLElement>(".slide.is-under");
         return {
           activeId: active?.dataset["slideId"],
+          videos: document.querySelectorAll("video").length,
           slideDissolve: active?.style.getPropertyValue("--slide-dissolve") ?? "",
           underOpacity: under ? Number.parseFloat(getComputedStyle(under).opacity) : null,
           activeZ: active ? Number(getComputedStyle(active).zIndex) : 0,
@@ -200,6 +201,7 @@ test(
         };
       });
       assert.equal(midDissolve.activeId, "new-york-midtown");
+      assert.ok(midDissolve.videos <= 2, "Do not preload a third video over a dissolve");
       assert.match(midDissolve.slideDissolve, /^\d+ms$/, "Incoming slide must apply outgoing slide dissolve duration");
       const nyFocus = await page.evaluate(() => {
         const el = document.querySelector<HTMLElement>('[data-slide-id="new-york-midtown"]');
@@ -228,7 +230,7 @@ test(
         const shot = await page.screenshot({ type: "png" });
         maxBg = Math.max(maxBg, stageBackgroundRatio(shot));
       }
-      await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Amsterdam");
+      await page.locator('.slide.is-active[data-city="Amsterdam"]').waitFor({ state: "attached" });
       await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
       assert.ok(maxBg < 0.15, `Rapid switching flashed dark stage background (${(maxBg * 100).toFixed(1)}%)`);
 
@@ -237,14 +239,14 @@ test(
       await clickSlide("athens-acropolis");
       const slowMidShot = await page.screenshot({ type: "png" });
       assert.ok(stageBackgroundRatio(slowMidShot) < 0.15, "Slow network exposed stage background before poster decoded");
-      await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Classical Athens");
+      await page.locator('.slide.is-active[data-city="Classical Athens"]').waitFor({ state: "attached" });
       site.setRule(() => ({}));
       await page.waitForFunction(() => document.querySelectorAll(".slide.is-under, .slide.is-fading-out").length === 0);
 
       // 4. Failed video (HTTP 404) falls back cleanly to poster without errors or stuck video element.
       site.setRule((p) => (p.includes("florence-ponte-vecchio") && /\.(webm|mp4)$/.test(p) ? { fail: true } : {}));
       const florenceIdx = await clickSlide("florence-ponte-vecchio");
-      await page.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Florence");
+      await page.locator('.slide.is-active[data-city="Florence"]').waitFor({ state: "attached" });
       await page.waitForFunction(() => document.querySelector('[data-slide-id="florence-ponte-vecchio"] video') === null);
       const fallbackPosterReady = await page.evaluate(() => {
         const img = document.querySelector<HTMLImageElement>('[data-slide-id="florence-ponte-vecchio"] img');
@@ -300,56 +302,40 @@ test(
 
       assert.deepEqual(errors, [], `Unexpected page errors at ${viewport.width}x${viewport.height}: ${errors.join("; ")}`);
 
-      // Portrait composition guard: keep hero footer compact below the doorway/torso/feet band with 1-row CTAs.
-      const layout = await page.evaluate(() => {
-        const landing = document.querySelector<HTMLElement>(".landing")!.getBoundingClientRect();
-        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
-        const wm = document.querySelector<HTMLElement>(".hero-wordmark")!;
-        const range = document.createRange();
-        range.selectNodeContents(wm);
-        const wmTextRight = range.getBoundingClientRect().right;
-        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
-        return {
-          footerTopRatio: footer.top / landing.height,
-          wmFontPx: Number.parseFloat(getComputedStyle(wm).fontSize),
-          wmTextRightRatio: wmTextRight / window.innerWidth,
-          ctaRows: new Set(ctas.map((r) => Math.round(r.top))).size,
-          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
-          overflowX: document.documentElement.scrollWidth > window.innerWidth,
-        };
-      });
-      assert.equal(layout.overflowX, false, `Horizontal overflow at ${viewport.width}x${viewport.height}`);
-      if (viewport.width <= 520) {
-        assert.ok(layout.footerTopRatio >= 0.70, `Portrait hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 70%)`);
-        assert.equal(layout.ctaRows, 1, "Portrait CTAs must fit on a single row");
-        assert.ok(layout.minCtaHeight >= 40, `Portrait CTA height too small (${layout.minCtaHeight}px)`);
-      } else {
-        assert.ok(layout.wmFontPx >= 72, `Desktop wordmark too small (${layout.wmFontPx}px)`);
-        assert.ok(layout.footerTopRatio >= 0.67, `Desktop hero-footer rose too high (${(layout.footerTopRatio * 100).toFixed(1)}% < 67%)`);
-        assert.ok(layout.wmTextRightRatio <= 0.42, `Desktop wordmark S encroached right (${(layout.wmTextRightRatio * 100).toFixed(1)}% > 42%)`);
-      }
       await page.close();
     }
 
-    // Short phone guards (360x740 and 320x568): hero-footer flows cleanly below .stage with >=40px CTAs and zero overflow.
-    for (const shortVp of [{ width: 360, height: 740 }, { width: 320, height: 568 }]) {
-      const shortPage = await browser.newPage({ viewport: shortVp, reducedMotion: "reduce" });
-      await shortPage.goto(site.origin, { waitUntil: "domcontentloaded" });
-      const shortLayout = await shortPage.evaluate(() => {
-        const stage = document.querySelector<HTMLElement>(".stage")!.getBoundingClientRect();
-        const footer = document.querySelector<HTMLElement>(".hero-footer")!.getBoundingClientRect();
-        const ctas = Array.from(document.querySelectorAll<HTMLElement>(".hero-actions .cta")).map((el) => el.getBoundingClientRect());
+    // The full-bleed stage keeps the S7 boarding area above the controls, including on short phones.
+    for (const [width, height] of [[1440, 900], [1280, 720], [1920, 1080], [834, 1194], [390, 844], [360, 740], [320, 568]] as const) {
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+      await page.goto(site.origin);
+      await page.locator('[data-slide-select="2"]').click();
+      await page.locator('.slide.is-active[data-slide-id="berlin-friedrichstrasse-platform"]').waitFor();
+      const layout = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const ctas = Array.from(document.querySelectorAll(".hero-actions .cta"), (el) => el.getBoundingClientRect());
+        const stage = box(".stage");
         return {
-          stageBottom: stage.bottom,
-          footerTop: footer.top,
-          overflowX: document.documentElement.scrollWidth > window.innerWidth,
-          minCtaHeight: ctas.length ? Math.min(...ctas.map((r) => r.height)) : 0,
+          stageHeight: stage.height,
+          footerTop: box(".hero-footer").top,
+          // Reserve through y=732 for the rider's feet at 7.8s (1920x1080 source, centered cover crop).
+          riderBottom: stage.height / 2 + (732 - 540) * Math.max(stage.width / 1920, stage.height / 1080),
+          ctaRows: new Set(ctas.map((r) => Math.round(r.top))).size,
+          minCtaHeight: Math.min(...ctas.map((r) => r.height)),
+          subVisible: box(".hero-sub").height > 0,
+          overflow: document.documentElement.scrollWidth > innerWidth ||
+            Array.from(document.querySelectorAll("header a, .cta, .scene-dock")).some((el) =>
+              el.getBoundingClientRect().right > innerWidth || el.getBoundingClientRect().left < 0),
         };
       });
-      assert.ok(shortLayout.footerTop >= shortLayout.stageBottom - 1, `Short phone hero-footer overlapped stage at ${shortVp.width}x${shortVp.height}`);
-      assert.equal(shortLayout.overflowX, false, `Horizontal overflow at ${shortVp.width}x${shortVp.height}`);
-      assert.ok(shortLayout.minCtaHeight >= 40, `CTA height too small at ${shortVp.width}x${shortVp.height} (${shortLayout.minCtaHeight}px)`);
-      await shortPage.close();
+      assert.equal(layout.overflow, false, "Horizontal overflow at " + width);
+      assert.equal(layout.stageHeight, height);
+      assert.ok(layout.footerTop > layout.riderBottom, "Controls obscure the rider at " + width);
+      assert.equal(layout.ctaRows, 1);
+      assert.ok(layout.minCtaHeight >= 44);
+      assert.equal(layout.subVisible, width > 355);
+      await page.close();
     }
 
     // 7. Full 12-slide carousel loop with shorter (450ms) and longer (2400ms) per-shot dissolve durations.
@@ -370,6 +356,8 @@ test(
     for (let step = 1; step <= slideIds.length; step++) {
       const idx: number = step % slideIds.length;
       const expectedId = slideIds[idx]!;
+      // Wrapping before the final scene settles is a reversal, tested separately above.
+      if (idx === 0) await loopPage.waitForFunction(() => !document.querySelector(".slide.is-under, .slide.is-fading-out"));
       await loopPage.locator(`[data-slide-select="${idx}"]`).click();
       await loopPage.waitForFunction((id) => document.querySelector<HTMLElement>(".slide.is-active")?.dataset["slideId"] === id, expectedId);
       const info = await loopPage.evaluate(() => {
@@ -377,11 +365,20 @@ test(
         const ops = Array.from(document.querySelectorAll<HTMLElement>(".slide"))
           .map((s) => Number.parseFloat(getComputedStyle(s).opacity)).filter((op) => op > 0);
         return {
+          caption: [document.querySelector("[data-scene-city]")?.textContent,
+            document.querySelector("[data-scene-tag]")?.textContent, document.querySelector("[data-scene-location]")?.textContent],
+          expected: [el?.dataset["city"], el?.dataset["shotLabel"], el?.dataset["location"]],
+          selected: document.querySelector('[role=tab][aria-selected="true"]')?.getAttribute("aria-controls"),
+          panel: document.querySelector('[role=tabpanel][aria-hidden="false"]')?.id,
           dissolve: el?.style.getPropertyValue("--slide-dissolve") ?? "",
+          videos: document.querySelectorAll("video").length,
           uncovered: ops.reduce((rem, op) => rem * (1 - op), 1),
         };
       });
+      assert.deepEqual(info.caption, info.expected);
+      assert.equal(info.selected, info.panel);
       seenDissolves[expectedId] = info.dissolve;
+      assert.ok(info.videos <= 2, "Scrubbing must not accumulate videos");
       assert.ok(info.uncovered < 0.025, `Empty background exposed entering ${expectedId}: ${(info.uncovered * 100).toFixed(1)}%`);
     }
     assert.equal(seenDissolves["paris-eiffel"], "450ms", "Outgoing shorter dissolve (450ms) must apply to next slide");

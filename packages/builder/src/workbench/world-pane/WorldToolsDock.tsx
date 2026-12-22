@@ -205,6 +205,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   };
 
   const mapPanel = barRef.current?.closest<HTMLElement>(".map-panel") ?? null;
+  const hasMapFinder = !!mapPanel?.querySelector(".city-place-locator");
   const hasIntervene = !!mapPanel?.querySelector('[data-city-panel="act"] > *');
   const hasTrends = !!mapPanel?.querySelector(".world-kpis-expand");
   const trendsExpanded = mapPanel?.querySelector(".world-kpis-expand")?.getAttribute("aria-expanded") === "true";
@@ -319,6 +320,19 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
                 ) : null}
               </div>
               <div className="v33-dock-foot">
+                {hasMapFinder && (
+                  <button
+                    type="button"
+                    className="v33-dock-pill"
+                    onClick={() => {
+                      close();
+                      clickInWorld(barRef.current, ".city-place-locator");
+                    }}
+                  >
+                    <Icon name="map" />
+                    <span>Open map finder</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="v33-dock-pill"

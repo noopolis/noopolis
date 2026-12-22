@@ -19,8 +19,8 @@ function icon(name: string): HTMLCanvasElement {
   return el;
 }
 
-// The "Find a room" select, one option group per floor.
-export function roomFinder(b: BuildingLayout, focus: BuildingRoom | null | undefined): { toolbar: HTMLElement; select: HTMLSelectElement } {
+// The "Find a room" select, one option group per floor, plus a phone Fit view button.
+export function roomFinder(b: BuildingLayout, focus: BuildingRoom | null | undefined): { toolbar: HTMLElement; select: HTMLSelectElement; fitButton: HTMLButtonElement } {
   const toolbar = document.createElement("div");
   toolbar.className = "city-toolbar building-toolbar";
   const label = document.createElement("label"), select = document.createElement("select");
@@ -34,9 +34,17 @@ export function roomFinder(b: BuildingLayout, focus: BuildingRoom | null | undef
     select.append(group);
   });
   label.append(icon("compass"), select);
+  const fitButton = document.createElement("button");
+  fitButton.type = "button";
+  fitButton.className = "building-fit-btn world-hud-settings-btn";
+  fitButton.dataset.buildingFit = "";
+  fitButton.setAttribute("aria-label", "Fit view");
+  fitButton.title = "Fit view";
+  fitButton.append(icon("fit"));
   toolbar.append(label);
   drawIcons(toolbar);
-  return { toolbar, select };
+  drawIcons(fitButton);
+  return { toolbar, select, fitButton };
 }
 
 // The path from the project to the focused room, or nothing at the building level.

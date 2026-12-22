@@ -140,7 +140,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
   }
 
   const syncTools = bindOrbitInput(space, ui, tools, {
-    draw: live.moveCamera, open: (id, roomKey) => d.open(id, roomKey, !city.districts.has(id) && !id.startsWith("@region/")), up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: () => { follow.stop(); d.onManualPan?.(); }, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
+    draw: live.moveCamera, open: (id, roomKey, fromKeyboard) => d.open(id, roomKey, !fromKeyboard && !city.districts.has(id) && !id.startsWith("@region/")), up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: () => { follow.stop(); d.onManualPan?.(); }, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
     orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
   tools.hidden = !!ui.cityPlan;

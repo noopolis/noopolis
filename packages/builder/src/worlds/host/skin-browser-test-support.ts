@@ -41,3 +41,17 @@ export async function open(t: TestContext, project?: Society, width = 1440, hasT
   } else await page.goto(url.href);
   return page;
 }
+export async function openProjectSettings(page: Page): Promise<void> {
+  await page.locator(".v33-project-trigger").click();
+  await page.getByRole("menuitem", { name: /^Project settings/ }).click();
+}
+export async function openAddPalette(page: Page): Promise<void> {
+  const find = page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true });
+  if ((await find.getAttribute("aria-expanded")) !== "true") await find.click();
+  await page.getByRole("button", { name: "Add to world", exact: true }).click();
+}
+export async function exitInterior(page: Page): Promise<void> {
+  const exit = page.locator(".v33-interior-exit");
+  if (await exit.isVisible()) await exit.click();
+  else await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+}

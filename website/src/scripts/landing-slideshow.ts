@@ -1,6 +1,7 @@
 // Lightweight slideshow controller for the Noopolis landing page.
 // First paint shows the AVIF/WebP poster with zero video requests. Video clips load only for the active
 // and next slides after initial paint, and never when prefers-reduced-motion is active.
+import { bindSceneDock } from "./landing-dock.ts";
 import { SlideLayerStack } from "./landing-layers.ts";
 import {
   type VideoHooks,
@@ -32,16 +33,8 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   const slides = readSlides(stage, defaultDissolveMs(doc));
   if (!slides.length) return null;
 
-  const dots = Array.from(doc.querySelectorAll<HTMLButtonElement>("[data-slide-select]"));
+  const dock = bindSceneDock(doc, slides, (index) => { void goTo(index); });
   const toggleBtn = doc.querySelector<HTMLButtonElement>("[data-slide-toggle]");
-  const cityEl = doc.querySelector<HTMLElement>("[data-scene-city]");
-  const tagEl = doc.querySelector<HTMLElement>("[data-scene-tag]");
-  const locEl = doc.querySelector<HTMLElement>("[data-scene-location]");
-  const card = doc.querySelector<HTMLElement>("[data-city-card]");
-  const cardKicker = card?.querySelector<HTMLElement>("[data-card-kicker]");
-  const cardName = card?.querySelector<HTMLElement>("[data-card-name]");
-  const cardPlace = card?.querySelector<HTMLElement>("[data-card-place]");
-
   const win = doc.defaultView ?? window;
   const motionQuery = win.matchMedia("(prefers-reduced-motion: reduce)");
   const layers = new SlideLayerStack();
@@ -58,7 +51,6 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   let holdDurationMs = slides[0]!.holdMs;
   let remainingHoldMs: number | null = null;
   let initialDelayTimer: ReturnType<typeof setTimeout> | null = null;
-  let cardTimer: ReturnType<typeof setTimeout> | null = null;
 
   slides[0]!.el.style.zIndex = "1";
 
@@ -87,79 +79,35 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     },
   };
 
-  function updateDots(selected: number): void {
-    for (let i = 0; i < dots.length; i++) {
-      dots[i]?.setAttribute("aria-selected", String(i === selected));
-    }
-  }
-
   function updateToggleIcon(): void {
     if (!toggleBtn) return;
     toggleBtn.setAttribute("aria-pressed", String(paused));
-    toggleBtn.setAttribute("aria-label", paused ? "Play slideshow" : "Pause slideshow");
-    toggleBtn.title = paused ? "Play slideshow" : "Pause slideshow";
+    toggleBtn.disabled = reducedMotion;
+    toggleBtn.title = reducedMotion ? "Playback disabled by reduced motion" : paused ? "Play film" : "Pause film";
+    toggleBtn.setAttribute("aria-label", toggleBtn.title);
     const pauseIcon = toggleBtn.querySelector<SVGElement>("[data-icon-pause]");
     const playIcon = toggleBtn.querySelector<SVGElement>("[data-icon-play]");
     if (pauseIcon) pauseIcon.style.display = paused ? "none" : "block";
     if (playIcon) playIcon.style.display = paused ? "block" : "none";
   }
 
-  function updateMeta(index: number, animate: boolean): void {
-    const slide = slides[index];
-    if (!slide) return;
-    if (cityEl) cityEl.textContent = slide.city;
-    if (tagEl) tagEl.textContent = slide.shotLabel;
-    if (locEl) locEl.textContent = slide.location;
-    updateDots(targetIndex);
-    if (!card || !cardKicker || !cardName || !cardPlace) return;
-    if (cardTimer !== null) {
-      clearTimeout(cardTimer);
-      cardTimer = null;
-    }
-    const applyCard = (): void => {
-      cardKicker.textContent = slide.shotLabel;
-      cardName.textContent = slide.city;
-      cardPlace.textContent = slide.location;
-      card.classList.remove("is-hiding", "is-showing");
-      void card.offsetWidth;
-      card.classList.add("is-showing");
-    };
-    if (!animate || reducedMotion) {
-      applyCard();
-      return;
-    }
-    if (Number.parseFloat(getComputedStyle(card).opacity) > 0.05) {
-      card.classList.remove("is-showing");
-      card.classList.add("is-hiding");
-      cardTimer = setTimeout(() => {
-        cardTimer = null;
-        if (!destroyed) applyCard();
-      }, 180);
-    } else {
-      applyCard();
-    }
-  }
-
+  // During a dissolve reserve the decoders for the two visible clips. Rapid scrubs
+  // can stack more layers. Keep those frames intact and use the incoming poster until settle.
   function syncMediaWindow(): void {
-    const nextIndex = nextViableIndex(active);
     ensurePoster(doc, slides[active]!);
-    if (videosStarted && nextIndex !== null) ensurePoster(doc, slides[nextIndex]!);
     if (reducedMotion || !videosStarted) {
       for (const slide of slides) releaseVideo(slide);
       return;
     }
+    const overlays = layers.overlaySlides();
+    const preload = !overlays.length && targetIndex === active ? nextViableIndex(active) : null;
     for (let i = 0; i < slides.length; i++) {
-      const slide = slides[i]!;
-      if (i === active) {
-        ensureVideo(doc, slide, !paused, false, paused, videoHooks);
-      } else if (layers.isOverlay(slide)) {
-        continue;
-      } else if (i === nextIndex && !isSlideUnavailable(slide, reducedMotion)) {
-        ensureVideo(doc, slide, false, true, paused, videoHooks);
-      } else {
-        releaseVideo(slide);
-      }
+      if (i !== active && i !== targetIndex && i !== preload && !layers.isOverlay(slides[i]!)) releaseVideo(slides[i]!);
     }
+    if (overlays.filter((slide) => slide.video).length < 2) {
+      ensureVideo(doc, slides[active]!, !paused, false, paused, videoHooks);
+    }
+    if (preload !== null) ensureVideo(doc, slides[preload]!, false, true, paused, videoHooks);
   }
 
   function clearHoldTimer(): void {
@@ -197,8 +145,9 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     const next = slides[nextIndex]!;
     active = nextIndex;
     remainingHoldMs = null;
-    layers.transition(prev, next, reducedMotion, () => !destroyed && token === transitionToken, syncMediaWindow);
-    updateMeta(active, true);
+    // A pending selection may fail or be cancelled. Let the displayed transition settle until a new one commits.
+    layers.transition(prev, next, reducedMotion, () => !destroyed && active === nextIndex, syncMediaWindow);
+    dock.update(active);
     syncMediaWindow();
     scheduleNext();
   }
@@ -209,7 +158,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
       if (targetIndex !== active) {
         targetIndex = active;
         transitionToken += 1;
-        updateDots(active);
+        dock.update(active);
         syncMediaWindow();
         scheduleNext();
       }
@@ -223,18 +172,24 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     }
     targetIndex = nextIndex;
     const token = ++transitionToken;
-    updateDots(targetIndex);
+    dock.update(active, targetIndex);
     clearHoldTimer();
 
     const next = slides[nextIndex]!;
-    const shouldPrepareVideo = !reducedMotion && videosStarted && next.kind === "video" && !next.videoFailed && !paused;
+    // Drop stale preloads and unfinished scrubs before preparing a different scene.
+    for (const slide of slides) {
+      if (slide !== next && !layers.isVisible(slide, slides[active]!)) releaseVideo(slide);
+    }
+    const canDecode = next.video !== null || slides.filter((slide) => slide.video).length < 2;
+    const shouldPrepareVideo = canDecode && !reducedMotion && videosStarted && !paused;
     const videoBudget = trigger === "auto" ? AUTO_VIDEO_BUDGET_MS : MANUAL_VIDEO_BUDGET_MS;
     const ok = await prepareSlideVisual(doc, next, shouldPrepareVideo, videoBudget, paused, videoHooks);
     if (destroyed || token !== transitionToken) return;
 
     if (!ok && !hasDecodedVisual(next)) {
       targetIndex = active;
-      updateDots(active);
+      dock.update(active);
+      syncMediaWindow();
       if (trigger === "auto") {
         const fallback = nextViableIndex(nextIndex);
         if (fallback !== null && fallback !== active) {
@@ -254,12 +209,6 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
     syncMediaWindow();
     scheduleNext();
   }
-
-  const onDotClicks = dots.map((dot, index) => {
-    const handler = (): void => { void goTo(index, "manual"); };
-    dot.addEventListener("click", handler);
-    return { dot, handler };
-  });
 
   const onToggleClick = (): void => {
     paused = !paused;
@@ -308,7 +257,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
   };
   motionQuery.addEventListener("change", onMotionChange);
 
-  updateMeta(0, false);
+  dock.update(0);
   updateToggleIcon();
 
   let onWindowLoad: (() => void) | null = null;
@@ -332,8 +281,7 @@ export function initLandingSlideshow(doc: Document = document): LandingSlideshow
       clearHoldTimer();
       layers.cancelSettle();
       if (initialDelayTimer !== null) clearTimeout(initialDelayTimer);
-      if (cardTimer !== null) clearTimeout(cardTimer);
-      for (const { dot, handler } of onDotClicks) dot.removeEventListener("click", handler);
+      dock.destroy();
       toggleBtn?.removeEventListener("click", onToggleClick);
       doc.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery.removeEventListener("change", onMotionChange);

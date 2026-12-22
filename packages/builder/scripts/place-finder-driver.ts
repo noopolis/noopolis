@@ -9,6 +9,7 @@ export async function openPlaceFinder(scope: Page | Locator): Promise<Locator> {
   const own = scope.getByRole("button", { name: "Find a place", exact: true });
   await find.or(own).first().waitFor();
   if (await find.isVisible()) {
+    await scope.locator(".city-place-locator").waitFor({ state: "attached" });
     // Find may still be open from an earlier step (Add to world); a second press would close it.
     if ((await find.getAttribute("aria-expanded")) !== "true") await find.click();
     await page.getByRole("button", { name: "Open map finder", exact: true }).click();

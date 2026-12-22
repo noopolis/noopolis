@@ -137,6 +137,7 @@ function deriveQuestion(kind: ProjectKind, design: Society, shortName: string, i
     return `Ready to build ${shortName.toLowerCase()} with your own places, teams, and rules?`;
   }
   const count = formatKindCounts(kind, design).shortCount;
+  const subject = count.startsWith("1 ") ? `does ${count}` : `do ${count}`;
   const places = sampleTeams(design);
   const people = samplePeople(design);
   if (isScene && people.length >= 2) {
@@ -144,13 +145,13 @@ function deriveQuestion(kind: ProjectKind, design: Society, shortName: string, i
   }
   if (kind === "organization" || kind === "team") {
     return places.length > 0
-      ? `How do ${count} divide work across ${joinNames(places)}?`
-      : `How do ${count} coordinate roles, tools, and handoffs?`;
+      ? `How ${subject} divide work across ${joinNames(places)}?`
+      : `How ${subject} coordinate roles, tools, and handoffs?`;
   }
   if (isCity && places.length >= 2) {
-    return `How do ${count} move between ${joinNames(places)} through the day?`;
+    return `How ${subject} move between ${joinNames(places)} through the day?`;
   }
-  return `How do ${count} spend a day across ${shortName}?`;
+  return `How ${subject} spend a day in ${shortName}?`;
 }
 
 function deriveInspectChange(kind: ProjectKind, isScene: boolean, isCity: boolean, isBlank: boolean): string {
@@ -283,7 +284,9 @@ export function buildNewSimItems(data: LibraryWorkspace): NewSimItem[] {
       description: world.description || worldLine(world.id),
       placeLabel: worldLine(world.id),
       countLabel: formatKindCounts("society", design).shortCount,
-      question: deriveQuestion("society", design, shortName, isMind, false),
+      question: isMind && design.people.length === 1
+        ? `How does ${design.people[0]!.name} decide what to say?`
+        : deriveQuestion("society", design, shortName, isMind, false),
       inspectChange: deriveInspectChange("society", isMind, false, isEmpty),
       thumbSrc: cover,
       worldId: world.id,
