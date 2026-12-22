@@ -6,7 +6,7 @@ from mathutils import Vector
 
 _SKIP_LM_TOKENS = (
     "glass", "led", "bulb", "lamp_glow", "tube_glow", "poster", "sign",
-    "__lm", "__hbflm", "daylightglass", "yellowgable", "headlight",
+    "__lm", "daylightglass", "yellowgable", "headlight",
 )
 
 
@@ -71,10 +71,10 @@ def _configure_cycles_gpu(scene: bpy.types.Scene) -> None:
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
     scene.cycles.sample_clamp_indirect = 8.0
-    scene.cycles.max_bounces = 8
-    scene.cycles.diffuse_bounces = 6
-    scene.cycles.glossy_bounces = 2
-    scene.cycles.transparent_max_bounces = 8
+    scene.cycles.max_bounces = 4
+    scene.cycles.diffuse_bounces = 3
+    scene.cycles.glossy_bounces = 1
+    scene.cycles.transparent_max_bounces = 4
 
 
 def _oidn_denoise_lightmap(
@@ -219,6 +219,8 @@ def bake_station_dual_lightmaps(
     sky_strength: float = 1.65,
     sky_tint: tuple[float, float, float] = (1.0, 0.99, 0.975),
     samples: int = 1024,
+    night_sky_strength: float = 0.16,
+    night_sky_tint: tuple[float, float, float] = (0.76, 0.82, 0.96),
 ) -> tuple[bpy.types.Image, bpy.types.Image]:
     """Bakes 1024+ sample Cycles Metal GPU dual GI lightmaps onto UVMap_Light and denoises via OIDN (Albedo+Normal)."""
     os.makedirs(out_dir, exist_ok=True)
@@ -244,7 +246,7 @@ def bake_station_dual_lightmaps(
     scene = bpy.context.scene
     _configure_cycles_gpu(scene)
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.008
+    scene.cycles.adaptive_threshold = 0.022
     scene.render.bake.margin = 10
     scene.render.bake.margin_type = "EXTEND"
 
@@ -273,7 +275,33 @@ def bake_station_dual_lightmaps(
         lo.rotation_euler = tuple(spec.get("rot", (0.0, 0.0, 0.0)))
         lamp_col.objects.link(lo)
 
-    def _bake_raw(img_name: str, bake_type: str, pass_filter: set[str], n_samples: int, sky_val: float, lamps_on: bool) -> bpy.types.Image:
+    # Duplicate and join all lightmap targets into one temporary mesh so Cycles uploads BVH and dilates margins
+    # once per pass instead of once per object (exact same geometry, materials, and UVMap_Light atlas, ~10x faster).
+    dup_objs = []
+    orig_hide = []
+    for o in targets:
+        orig_hide.append((o, o.hide_render))
+        dup = o.copy()
+        dup.data = o.data.copy()
+        col.objects.link(dup)
+        dup_objs.append(dup)
+        o.hide_render = True
+    bpy.ops.object.select_all(action="DESELECT")
+    for dup in dup_objs:
+        dup.select_set(True)
+    bpy.context.view_layer.objects.active = dup_objs[0]
+    if len(dup_objs) > 1:
+        bpy.ops.object.join()
+    bake_obj = bpy.context.view_layer.objects.active
+    lm_idx = bake_obj.data.uv_layers.find("UVMap_Light")
+    if lm_idx >= 0:
+        bake_obj.data.uv_layers.active_index = lm_idx
+        bake_obj.data.uv_layers[lm_idx].active_render = True
+
+    def _bake_raw(
+        img_name: str, bake_type: str, pass_filter: set[str], n_samples: int,
+        sky_val: float, lamps_on: bool, tint: tuple[float, float, float] = sky_tint,
+    ) -> bpy.types.Image:
         img = bpy.data.images.new(img_name, width=res, height=res, alpha=False, float_buffer=True)
         try:
             img.colorspace_settings.name = "Non-Color" if bake_type == "NORMAL" else "Linear Rec.709"
@@ -281,26 +309,23 @@ def bake_station_dual_lightmaps(
             pass
         scene.cycles.samples = n_samples
         scene.cycles.use_denoising = False
-        _set_neutral_warm_sky(sky_val, sky_tint)
+        _set_neutral_warm_sky(sky_val, tint)
         lamp_col.hide_render = not lamps_on
 
         tmp_nodes = []
         seen = set()
-        for o in targets:
-            for mat in o.data.materials:
-                if mat and mat.use_nodes and mat not in seen:
-                    seen.add(mat)
-                    nt = mat.node_tree
-                    node = nt.nodes.new("ShaderNodeTexImage")
-                    node.image = img
-                    nt.nodes.active = node
-                    tmp_nodes.append((nt, node))
+        for mat in bake_obj.data.materials:
+            if mat and mat.use_nodes and mat not in seen:
+                seen.add(mat)
+                nt = mat.node_tree
+                node = nt.nodes.new("ShaderNodeTexImage")
+                node.image = img
+                nt.nodes.active = node
+                tmp_nodes.append((nt, node))
 
         bpy.ops.object.select_all(action="DESELECT")
-        for o in targets:
-            o.data.uv_layers.active_index = 1
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = targets[0]
+        bake_obj.select_set(True)
+        bpy.context.view_layer.objects.active = bake_obj
         if bake_type == "NORMAL":
             scene.render.bake.normal_space = "OBJECT"
             bpy.ops.object.bake(type="NORMAL", use_clear=True, margin=10)
@@ -309,12 +334,19 @@ def bake_station_dual_lightmaps(
 
         for nt, node in tmp_nodes:
             nt.nodes.remove(node)
+        print(f"Baked {img_name} ({n_samples} samples, joined {len(targets)} meshes)", flush=True)
         return img
 
     albedo_img = _bake_raw(f"{prefix}_LmAlbedo", "DIFFUSE", {"COLOR"}, 4, 0.0, False)
     normal_img = _bake_raw(f"{prefix}_LmNormal", "NORMAL", set(), 4, 0.0, False)
-    sky_raw = _bake_raw(f"{prefix}_LmSkyRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, sky_strength, False)
-    lamp_raw = _bake_raw(f"{prefix}_LmLampRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, 0.0, True)
+    sky_raw = _bake_raw(f"{prefix}_LmSkyRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, sky_strength, False, sky_tint)
+    lamp_raw = _bake_raw(f"{prefix}_LmLampRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, night_sky_strength, True, night_sky_tint)
+
+    bake_mesh = bake_obj.data
+    bpy.data.objects.remove(bake_obj, do_unlink=True)
+    bpy.data.meshes.remove(bake_mesh, do_unlink=True)
+    for o, prev_hide in orig_hide:
+        o.hide_render = prev_hide
 
     img_sky = _oidn_denoise_lightmap(sky_raw, albedo_img, normal_img, os.path.join(out_dir, f"{prefix}_LmSky.png"), res)
     img_lamp = _oidn_denoise_lightmap(lamp_raw, albedo_img, normal_img, os.path.join(out_dir, f"{prefix}_LmLamp.png"), res)

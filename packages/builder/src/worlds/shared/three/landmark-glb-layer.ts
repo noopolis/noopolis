@@ -1,4 +1,4 @@
-// Lazily loaded authored PBR landmark GLBs (Berlin Hauptbahnhof) with baked Cycles dual Global Illumination
+// Lazily loaded authored PBR station landmark GLBs with baked Cycles dual Global Illumination
 // lightmaps (sky bounce + lamp bounce multiplied by hour of day), live shadowed sun patches from SunShadowPass,
 // and soft architectural PMREM floor reflections.
 import {
@@ -6,7 +6,7 @@ import {
   type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import {
-  applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms,
+  applyDualLightmapShader, applySkylightShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
@@ -22,6 +22,7 @@ interface EnvTarget {
   readonly mat: MeshStandardMaterial;
   readonly baseIntensity: number;
   readonly isInterior: boolean;
+  readonly isGlass: boolean;
   readonly isDaylightGlass?: boolean;
 }
 
@@ -90,8 +91,8 @@ async function parseLandmarkGlb(
     if (!(obj instanceof Mesh)) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!(mat instanceof MeshStandardMaterial) || !mat.map) return;
-    if (mat.name.includes("__HbfLmSky") || mat.name.includes("__LmSky")) { lmSkyTex = mat.map; obj.visible = false; }
-    else if (mat.name.includes("__HbfLmLamp") || mat.name.includes("__LmLamp")) { lmLampTex = mat.map; obj.visible = false; }
+    if (mat.name.includes("__LmSky")) { lmSkyTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__LmLamp")) { lmLampTex = mat.map; obj.visible = false; }
   });
   const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
 
@@ -102,8 +103,8 @@ async function parseLandmarkGlb(
   const giApplied = new Set<MeshStandardMaterial>();
 
   for (const group of gltf.scene.children) {
-    const isHall = group.name === "Hbf_MainHall" || group.name.startsWith("Station_");
-    const isInterior = isHall || group.name === "Hbf_Tiefbahnhof";
+    const isHall = group.name.startsWith("Station_");
+    const isInterior = isHall;
     group.traverse((obj) => {
       if (!(obj instanceof Mesh) || !obj.visible) return;
       obj.frustumCulled = false;
@@ -120,20 +121,21 @@ async function parseLandmarkGlb(
           const isHallFloor = low.includes("granitehall");
           const isPortalText = low.includes("portalheader");
           const isEmissive = mat.emissiveIntensity > 0.05 && (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05);
-          if (!isGlass && !isPortalText && group.name !== "Hbf_Tiefbahnhof") castsShadow = true;
+          if (!isGlass && !isPortalText) castsShadow = true;
           if (isHall && hasUv1 && giUniforms && !isGlass && !isEmissive && !giApplied.has(mat)) {
             giApplied.add(mat);
-            applyDualLightmapShader(mat, giUniforms);
+            applyDualLightmapShader(mat, giUniforms, low.includes("exterior"));
           } else if (hasColor && !isGlass && !isPortalText && !isHall) {
             mat.vertexColors = true;
           }
           if (!seenTarget.has(mat)) {
             seenTarget.add(mat);
             const isDaylightGlass = low.includes("daylightglass");
+            if (isDaylightGlass) applySkylightShader(mat);
             mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
             const baseIntensity = isGlass ? 1.85 : isHallFloor ? 1.34 : low.includes("asphalt") ? 0.52 : low.includes("tile") ? 0.65 : isInterior ? 0.24 : 0.72;
             mat.envMapIntensity = baseIntensity;
-            envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
+            envTargets.push({ mat, baseIntensity, isInterior, isGlass, isDaylightGlass });
           }
           if (mat.transparent) {
             mat.depthWrite = false;
@@ -166,6 +168,7 @@ function disposeLandmark(entry: LoadedLandmark): void {
     }
     mat.dispose();
   }
+  if (entry.giUniforms) textures.add(entry.giUniforms.uLmSky.value).add(entry.giUniforms.uLmLamp.value);
   for (const tex of textures) tex.dispose();
 }
 
@@ -205,7 +208,7 @@ export class LandmarkGlbLayer {
       const entry = this.loaded.get(draw.id);
       if (!entry) continue;
       const hide = draw.hideGroups?.length ? new Set(draw.hideGroups) : null;
-      if (hide?.has("Hbf_Exterior")) continue;
+      if (hide?.has("Station_Exterior")) continue;
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);
       entry.root.scale.setScalar(draw.scale);
@@ -231,15 +234,15 @@ export class LandmarkGlbLayer {
       const entry = this.loaded.get(draw.id);
       if (!entry) continue;
       const hide = draw.hideGroups?.length ? new Set(draw.hideGroups) : null;
-      if (hide && hide.has("Hbf_Exterior") && !hide.has("Hbf_Tiefbahnhof")) underground = true;
+      if (hide && hide.has("Station_Exterior")) underground = true;
       for (const child of entry.root.children[0]?.children ?? []) {
         child.visible = !hide || !hide.has(child.name);
       }
       if (entry.giUniforms) syncGiUniforms(entry.giUniforms, lighting);
       const envScale = 1.0 - night * 0.62;
       for (const item of entry.envTargets) {
-        item.mat.envMapIntensity = item.baseIntensity * (item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
-        if (item.isDaylightGlass) item.mat.emissiveIntensity = Math.max(0.06, (1 - night) * 1.42);
+        item.mat.envMapIntensity = item.baseIntensity * (item.isGlass ? 1 - night * 0.94 : item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
+        if (item.isDaylightGlass) item.mat.emissiveIntensity = Math.max(0.08, (1 - night) * 1.4);
       }
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);

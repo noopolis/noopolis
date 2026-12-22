@@ -6,7 +6,7 @@ let files: Record<string, string> | undefined;
 const table = (): Record<string, string> =>
   files ??= import.meta.glob<string>("./landmarks/*.glb", { query: "?url", import: "default", eager: true });
 
-/** Relative asset path for a landmark model id, e.g. "berlin-hbf-near" -> "./landmarks/berlin-hbf-near.glb". */
+/** Relative asset path for a landmark model id, e.g. "paris-bir-hakeim-near" -> "./landmarks/paris-bir-hakeim-near.glb". */
 export const landmarkPath = (id: string): string => "./landmarks/" + id + ".glb";
 
 /** Whether the build includes this landmark model id. */

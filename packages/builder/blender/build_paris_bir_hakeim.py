@@ -6,6 +6,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from station_pbr_maps import (
+    height_to_normal,
     make_asphalt_maps,
     make_ballast_maps,
     make_dusty_skylight_maps,
@@ -20,13 +21,12 @@ from station_pbr_maps import (
 )
 from station_bake_utils import bake_station_dual_lightmaps, render_pathtraced_reference
 from paris_bir_hakeim_geo import (
-    build_distant_metro_train,
-    build_platforms,
+    build_platforms_and_stairs,
     build_roof_and_structure,
     build_tracks,
-    build_walls_posters_and_furniture,
     to_b,
 )
+from paris_bir_hakeim_ext import build_viaduct_supports, build_walls_posters_and_furniture
 
 
 def _make_poster_texture(out_dir: str, idx: int) -> bpy.types.Image:
@@ -65,6 +65,29 @@ def _make_poster_texture(out_dir: str, idx: int) -> bpy.types.Image:
     return save_image(f"ParisPoster_{idx}", np.clip(img, 0.02, 0.96), out_dir, "sRGB")
 
 
+def _make_brick_maps(out_dir: str, size: int = 512):
+    """Buff facing brick in running bond, 25 by 6 cm courses on a 2 m square, with pale lime joints."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    rows, cols = 32, 8
+    rh, cw = size // rows, size // cols
+    row = yy // rh
+    shifted = (xx + (row % 2) * (cw // 2)) % size
+    joint = (shifted % cw < 2) | (yy % rh < 2)
+    rng = np.random.default_rng(53)
+    tone = rng.uniform(0.86, 1.08, size=(rows, cols)).astype(np.float32)[row, shifted // cw]
+    grain = rng.normal(0.0, 0.018, size=(size, size)).astype(np.float32)
+    diff = np.ones((size, size, 4), dtype=np.float32)
+    rough = np.ones((size, size, 4), dtype=np.float32)
+    for c, (brick, lime) in enumerate(((0.76, 0.74), (0.64, 0.71), (0.48, 0.65))):
+        diff[:, :, c] = np.where(joint, lime, brick * tone) + grain
+    rough[:, :, :3] = np.where(joint, 0.92, 0.80)[:, :, None]
+    return (
+        save_image("ParisExteriorBrick_D", np.clip(diff, 0.05, 0.92), out_dir, "sRGB"),
+        save_image("ParisExteriorBrick_R", rough, out_dir, "Non-Color"),
+        save_image("ParisExteriorBrick_N", height_to_normal(np.where(joint, 0.35, 0.85).astype(np.float32) + grain, 1.6), out_dir, "Non-Color"),
+    )
+
+
 def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
     asph_d, asph_r, asph_n = make_asphalt_maps(tex_dir, "ParisAsphalt", size=512)
     bal_d, bal_r, bal_n = make_ballast_maps(tex_dir, "ParisBallast", size=1024)
@@ -74,7 +97,10 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
     tact_d, tact_n = make_tactile_stud_maps(tex_dir, "ParisTactile", size=256)
     lime_d, lime_n = make_limestone_maps(tex_dir, "ParisLimestone", size=256)
     steel_d, steel_r, steel_n = make_steel_maps(tex_dir, "ParisSteel", (0.54, 0.54, 0.53), size=256, rough_base=0.46)
-    steel_dk_d, steel_dk_r, steel_dk_n = make_steel_maps(tex_dir, "ParisSteelDark", (0.38, 0.39, 0.39), size=256, rough_base=0.50)
+    steel_dk_d, steel_dk_r, steel_dk_n = make_steel_maps(tex_dir, "ParisSteelDark", (0.38, 0.39, 0.40), size=256, rough_base=0.50)
+    zinc_d, zinc_r, zinc_n = make_steel_maps(tex_dir, "ParisRoofZinc", (0.54, 0.56, 0.59), size=256, rough_base=0.42)
+    ext_d, ext_r, ext_n = make_steel_maps(tex_dir, "ParisExteriorStone", (0.64, 0.62, 0.58), size=256, rough_base=0.76)
+    brick_d, brick_r, brick_n = _make_brick_maps(tex_dir)
     slp_d, slp_n = make_timber_sleeper_maps(tex_dir, "ParisSleeper", size=256)
     apron_d, apron_r, apron_n = make_steel_maps(tex_dir, "ParisApron", (0.50, 0.49, 0.47), size=256, rough_base=0.78)
 
@@ -89,30 +115,28 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
         "rail_side": make_pbr_material("ParisRailSide", base_color=(0.30, 0.27, 0.25), metallic=0.35, roughness=0.72),
         "tire_track": make_pbr_material("ParisTireTrack", base_color=(0.44, 0.44, 0.43), metallic=0.52, roughness=0.40),
         "metro_tile": make_pbr_material("ParisMetroTile", tile_d, tile_r, tile_n, roughness=0.16, normal_strength=0.70),
-        "wall_skirt": make_pbr_material("ParisWallSkirt", base_color=(0.16, 0.16, 0.16), roughness=0.58),
+        "exterior_stone": make_pbr_material("ParisExteriorStone", ext_d, ext_r, ext_n, roughness=0.78, normal_strength=0.85),
+        "exterior_brick": make_pbr_material("ParisExteriorBrick", brick_d, brick_r, brick_n, roughness=0.80, normal_strength=0.8),
+        "wall_skirt": make_pbr_material("ParisWallSkirt", base_color=(0.18, 0.18, 0.18), roughness=0.58),
         "wood_eaves": make_pbr_material("ParisWoodEaves", wood_d, wood_r, wood_n, roughness=0.50, normal_strength=0.65),
+        "roof_zinc": make_pbr_material("ParisExteriorZinc", zinc_d, zinc_r, zinc_n, metallic=0.34, roughness=0.42, normal_strength=0.75),
         "steel": make_pbr_material("ParisSteel", steel_d, steel_r, steel_n, metallic=0.40, roughness=0.46, normal_strength=0.75),
         "steel_dark": make_pbr_material("ParisSteelDark", steel_dk_d, steel_dk_r, steel_dk_n, metallic=0.42, roughness=0.50, normal_strength=0.70),
+        "exterior_steel": make_pbr_material("ParisExteriorSteel", steel_d, steel_r, steel_n, metallic=0.20, roughness=0.56, normal_strength=0.70),
         "railing": make_pbr_material("ParisRailing", base_color=(0.20, 0.21, 0.22), metallic=0.58, roughness=0.38),
         "enamel_blue": make_pbr_material("ParisEnamelBlue", base_color=(0.12, 0.27, 0.48), metallic=0.28, roughness=0.24),
         "enamel_white": make_pbr_material("ParisEnamelWhite", base_color=(0.92, 0.91, 0.88), roughness=0.22),
         "lamp_bulb": make_pbr_material("ParisLampBulb_Glow", base_color=(1.0, 0.97, 0.90), emission_color=(1.0, 0.96, 0.88), emission_strength=3.0),
         "tube_glow": make_pbr_material("ParisTube_Glow", base_color=(1.0, 0.98, 0.94), emission_color=(1.0, 0.97, 0.92), emission_strength=2.6),
-        # Milky pale dusty skylight glass (opaque pale overcast glazing, zero clear sky blue!)
+        # Ribbed pale grey-blue overcast glass (reads as real glass from outside, never burnt pure white).
         "skylight_glass": make_pbr_material(
-            "DaylightGlass_Skylight", sky_d, roughness=0.45, alpha=1.0,
-            emission_color=(0.96, 0.96, 0.94), emission_strength=0.92,
+            "DaylightGlass_Skylight", sky_d, roughness=0.32, metallic=0.10, alpha=0.88,
+            emission_color=(0.76, 0.80, 0.84), emission_strength=0.32,
         ),
         "yellow_gable": make_pbr_material(
-            "YellowGable_Glass", base_color=(0.90, 0.78, 0.24), roughness=0.24, alpha=0.88,
-            emission_color=(0.90, 0.80, 0.30), emission_strength=0.76,
+            "YellowGable_Glass", base_color=(0.88, 0.76, 0.24), roughness=0.26, alpha=0.86,
+            emission_color=(0.86, 0.76, 0.28), emission_strength=0.52,
         ),
-        "lift_green": make_pbr_material("ParisLiftGreen_Glass", base_color=(0.24, 0.50, 0.34), roughness=0.24, alpha=0.55),
-        "train_body": make_pbr_material("ParisTrainBody", base_color=(0.11, 0.12, 0.12), metallic=0.25, roughness=0.26),
-        "train_roof": make_pbr_material("ParisTrainRoof", base_color=(0.76, 0.77, 0.75), roughness=0.45),
-        "train_mint": make_pbr_material("ParisTrainMint", base_color=(0.24, 0.66, 0.54), roughness=0.30),
-        "train_glass": make_pbr_material("ParisTrainGlass", base_color=(0.08, 0.11, 0.13), metallic=0.35, roughness=0.08),
-        "train_headlight": make_pbr_material("ParisTrainHeadlight_Glow", base_color=(1.0, 0.96, 0.84), emission_color=(1.0, 0.96, 0.84), emission_strength=4.0),
         "sign_navy": make_pbr_material("ParisSignNavy", base_color=(0.08, 0.14, 0.28), roughness=0.26),
         "sign_brown": make_pbr_material("ParisSignBrown", base_color=(0.34, 0.20, 0.10), roughness=0.30),
         "sign_white": make_pbr_material("ParisSignWhite", base_color=(0.94, 0.94, 0.92), emission_color=(0.95, 0.95, 0.93), emission_strength=0.45),
@@ -136,13 +160,12 @@ def main() -> None:
     col = bpy.data.collections.new("Station_ParisBirHakeim")
     bpy.context.scene.collection.children.link(col)
 
-    build_platforms(col, mats)
+    build_platforms_and_stairs(col, mats)
     build_tracks(col, mats)
     lamp_specs = build_roof_and_structure(col, mats)
+    build_viaduct_supports(col, mats, lamp_specs)
     build_walls_posters_and_furniture(col, mats, lamp_specs)
-    build_distant_metro_train(col, mats)
 
-    # 1. Optional path-traced Cycles reference from matched station camera when STATION_REF_DIR is set.
     if ref_dir:
         render_pathtraced_reference(
             cam_pos=tuple(to_b(-21.2, 3.68, 1.65)),
@@ -155,7 +178,8 @@ def main() -> None:
             samples=128,
         )
 
-    # 2. Bake 1024-sample 2048x2048 Cycles Metal GPU dual GI lightmaps + OIDN (Albedo + Normal) denoising.
+    # 1024-sample 2048x2048 Cycles Metal GPU dual GI lightmaps + OIDN Albedo+Normal denoising,
+    # including subtle Parisian night ambient fill so exterior stone/zinc and eaves never black out at 22:10.
     bake_station_dual_lightmaps(
         col=col,
         glass_mats=[mats["skylight_glass"], mats["yellow_gable"]],
@@ -166,6 +190,8 @@ def main() -> None:
         sky_strength=1.02,
         sky_tint=(1.0, 0.985, 0.965),
         samples=1024,
+        night_sky_strength=0.18,
+        night_sky_tint=(0.78, 0.84, 0.96),
     )
 
     root = bpy.data.objects.new("Station_ParisBirHakeim", None)
