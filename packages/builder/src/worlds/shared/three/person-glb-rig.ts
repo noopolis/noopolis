@@ -183,7 +183,8 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const cap = targets.front !== undefined ? targets.front * scale + .18 * unitRig - span : Infinity;
     if (targets.back !== undefined && desk === undefined) {
       const leanBack = Math.max(0, new Vector3(0, 0, 1).applyQuaternion(chest).y) * .36 * unitRig;
-      hips.z = Math.min(cap, -targets.back * scale + Math.max(.08 * unitRig, rig.support.back + leanBack + .016 * unitRig));
+      const fromBack = -targets.back * scale + Math.max(.08 * unitRig, rig.support.back + leanBack + .016 * unitRig);
+      hips.z = Math.min(cap, targets.sofa ? Math.max(hips.z, fromBack) : fromBack);
     }
     if (targets.front !== undefined) {
       const frontEdge = targets.front * scale;
@@ -295,7 +296,8 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     if (advance > 0 && reach === "absolute") lookEnd.z += advance;
     const lookLength = lookMiddle.distanceTo(lookRoot) + lookEnd.distanceTo(lookMiddle);
     const arm = upper.startsWith("upperarm"), sits = seat !== undefined && !arm, sideIndex = upper.endsWith("L") ? 0 : 1;
-    let goal = reach === "absolute" ? lookEnd.clone() : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
+    const held = arm && !!targets.held?.[sideIndex];
+    let goal = reach === "absolute" || held ? lookEnd.clone() : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
     let pole = lookMiddle.clone().sub(lookRoot), hang = -Infinity;
     const rollLift = sits && targets.roll !== undefined && (targets.settled === undefined || targets.settled >= 1)
       ? .038 * smooth(0, .06, targets.roll) * smooth(1, .94, targets.roll) : 0;
@@ -321,7 +323,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     }
     const top = desk === undefined ? undefined : desk * scale;
     const onDesk = top !== undefined && Math.abs(lookEnd.y - top) <= onTop * scale;
-    const lap = arm && targets.kind === "seated" && !onDesk && isLapHand(targets, sideIndex, scale, lookEnd);
+    const lap = arm && targets.kind === "seated" && !onDesk && !held && isLapHand(targets, sideIndex, scale, lookEnd);
     const fallback = restBend([upper, lower, end], reach === "absolute");
     const tipWay = toCharacter(target.tip, scale).sub(lookEnd);
     const plant = arm ? 0 : sits && sole?.length ? 1
@@ -353,7 +355,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     }, ease, fallback);
     solve();
     if (arm) {
-      if (top !== undefined && sole?.length && onDesk) {
+      if (top !== undefined && sole?.length && onDesk && !held) {
         for (let pass = 0; pass < 4; pass++) {
           const hand = turns.get(end)!, wrist = places.get(end)!, elbow = places.get(lower)!;
           const low = wrist.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(hand).y), Infinity);
@@ -364,7 +366,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
           solve();
         }
       }
-      if (clothCache && rig.fingerHands[sideIndex]?.length) {
+      if (clothCache && !held && rig.fingerHands[sideIndex]?.length) {
         clearHandCloth(clothCache, rig.fingerHands[sideIndex]!, root, goal, places.get("thigh." + sides[sideIndex]) ?? hips,
           places.get("shin." + sides[sideIndex]), lap, onDesk, (l1 + l2) * .96, sideIndex ? -1 : 1, rig.legLength / .82,
           () => places.get(end)!, () => turns.get(end)!, solve);

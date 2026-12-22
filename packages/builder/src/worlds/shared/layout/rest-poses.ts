@@ -186,8 +186,8 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       // Head down over a phone held in both hands in the lap.
       settle(.24, .02); feet(.08, .05);
       p.head = [-.4, 0, 0];
-      // The phone in the right hand, the left steadying it, both low over the lap.
-      p.hands = [{ on: "chest", offset: [.2, -.05, -.025], pole: [-.4, -1, -.6], turn: [.2, 0, .3] }, { on: "chest", offset: [.2, -.04, .045], pole: [-.4, -1, .6], turn: [.2, 0, -.3] }];
+      // The phone in the right hand, the left steadying it, clear of bulky coats over the lap.
+      p.hands = [{ on: "chest", offset: [.24, -.01, -.025], pole: [-.4, -1, -.6], turn: [.2, 0, .3] }, { on: "chest", offset: [.24, 0, .045], pole: [-.4, -1, .6], turn: [.2, 0, -.3] }];
       p.props = ["phone"];
       break;
     }
@@ -316,8 +316,8 @@ export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowS
   if (key === "phone") {
     p.head = [-.28, 0, 0];
     p.hands = [
-      { on: "chest", offset: [.17, -.10, -.025], pole: [-.35, -1, -.55], turn: [.18, 0, .28] },
-      { on: "chest", offset: [.17, -.09, .04], pole: [-.35, -1, .55], turn: [.18, 0, -.28] },
+      { on: "chest", offset: [.21, .03, -.025], pole: [-.35, -1, -.55], turn: [.18, 0, .28] },
+      { on: "chest", offset: [.21, .04, .04], pole: [-.35, -1, .55], turn: [.18, 0, -.28] },
     ];
     p.props = ["phone"];
   } else if (key === "window") {

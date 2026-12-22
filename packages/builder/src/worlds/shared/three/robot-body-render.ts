@@ -221,6 +221,9 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
     const grip = place?.kind === "stove" ? "cook" as const : place?.act === "freshen" || place?.act === "wash" ? "wash" as const : undefined;
+    const holdL = place?.act !== "call" && !!resting?.props.some((p) => p === "controller" || p === "phone" || p === "book" || p === "dish" || p === "laptop" || p === "mixer" || p === "saucepan" || p === "pot");
+    const holdR = Boolean(body.tray) || holdL || !!resting?.props.some((p) => p === "phone" || p === "meme" || p === "cup" || p === "fork" || p === "spoon");
+    const held: readonly [boolean, boolean] | undefined = holdL || holdR ? [holdL, holdR] : undefined;
     // A transit rider's fallback is scaled to its baked sitting bounds. An articulated passenger bends
     // at its own standing size in carriage metres, independent of the fallback mesh and seat height.
     const fitted = candidate.rider?.rest?.kind === "transit" && candidate.traffic ? candidate.traffic.scale * look.scale / MODEL_PER_METRE : scale;
@@ -228,7 +231,7 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
       ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
       ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, fitted, size, profile, live ? idleAt : 0, !!body.look, live) }),
       legs: standingLegs(look, id, fitted, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
-      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }) } : undefined;
+      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }), ...(held && { held }) } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
       ...(character && i < meshes.length && { character }) }));

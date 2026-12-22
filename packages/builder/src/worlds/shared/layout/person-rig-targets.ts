@@ -46,6 +46,8 @@ export interface RigTargets {
   from?: { targets: RigTargets; ratio: number };
   // Procedural hand grip when washing, brushing or cooking.
   grip?: HandGrip | undefined;
+  // Hands holding or operating a prop (left, right): keep the prop pose and never force onto the lap.
+  held?: readonly [boolean, boolean] | undefined;
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -144,4 +146,5 @@ export interface PersonCharacterDraw {
   blink: boolean;
   talk: number;
   grip?: HandGrip | undefined;
+  held?: readonly [boolean, boolean] | undefined;
 }

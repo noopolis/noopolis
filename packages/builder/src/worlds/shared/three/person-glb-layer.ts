@@ -126,6 +126,7 @@ export class PersonLayer {
       worn.holder.scale.setScalar(scale);
       const targets = rigTargets(draw.rest, draw.pose, draw.surfaces), standing = draw.standing;
       if (draw.grip) targets.grip = draw.grip;
+      if (draw.held) targets.held = draw.held;
       if (standing && targets.settled !== undefined && targets.settled < 1) targets.from = { targets: rigTargets(standing.rest, standing.pose), ratio: standing.ratio };
       poseRig(worn.rig, targets, size / scale);
       face(worn.morphs, draw);

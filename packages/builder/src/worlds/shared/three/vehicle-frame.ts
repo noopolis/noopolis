@@ -2,7 +2,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
-import { riderSpan, riderUnionBounds } from "./cabin-riders.ts";
+import { fitTransitStandIn, riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
@@ -168,18 +168,13 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
     let seatAlong = along, seatLevel = level, seatCross = cross;
     if (surfaceTrain && !looks?.character?.(id)) {
       const boundMeshes = look ? [...look.close, ...look.near, fallbackMesh] : [fallbackMesh, ...detailedRobotParts(hardware, "seated")];
-      const [minX, maxX, minY, maxY, minZ, maxZ] = riderUnionBounds(boundMeshes);
-      if (!look) {
-        size = Math.min(1 / MODEL_PER_METRE, (ceiling - level - .02) / Math.max(.01, maxY - minY), .69 / Math.max(.01, maxX - minX));
-        seatLevel = level + (robotSeatHeight - minY) * size + .008;
-      } else {
-        seatLevel = level + .022;
-        size = Math.min(1 / MODEL_PER_METRE, (ceiling - seatLevel - .02) / Math.max(.01, maxY * meshScale - robotSeatHeight),
-          (seatLevel - floor - .004) / Math.max(.01, robotSeatHeight - minY * meshScale));
-      }
-      const bodyScale = size * meshScale, halfW = Math.max(-minZ, maxZ) * bodyScale, backDepth = -minX * bodyScale;
-      if (!look) seatAlong = along + Math.max(0, backDepth - .12);
-      if (Math.abs(cross) + halfW > 1.476) seatCross = Math.sign(cross) * Math.max(0, 1.476 - halfW);
+      const baseScale = 1 / MODEL_PER_METRE, wallSign = cross < 0 ? -1 : 1;
+      const fitted = fitTransitStandIn(boundMeshes, baseScale, Math.max(.35, level - floor), .15, wallSign,
+        [along, level - robotSeatHeight * baseScale, cross], [1, 0], look ? meshScale : undefined, undefined, undefined, ceiling - level - .02);
+      size = fitted.scale / meshScale;
+      seatAlong = fitted.at[0];
+      seatLevel = fitted.at[1] + robotSeatHeight * size;
+      seatCross = fitted.at[2];
     }
     const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
       { x: seatAlong, y: seatLevel, z: seatCross, scale: size, posture: "seated" });

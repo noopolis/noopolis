@@ -44,23 +44,25 @@ export function riderSpan(mesh: CityMesh): readonly [number, number] {
 
 /** Adjusts a non-GLB transit rider's seat position, optional stand point and scale from its measured body bounds. */
 export function fitTransitStandIn(meshes: readonly CityMesh[], scale: number, floorDist: number, backDist: number, wallSign: number,
-  at: readonly number[], turn: readonly [number, number], lookScale?: number, stand?: readonly number[], standMeshes?: readonly CityMesh[]): {
+  at: readonly number[], turn: readonly [number, number], lookScale?: number, stand?: readonly number[], standMeshes?: readonly CityMesh[], maxHeadroom?: number): {
   at: [number, number, number]; scale: number; stand?: [number, number, number];
 } {
-  const [minX, maxX, minY, , minZ, maxZ] = riderUnionBounds(meshes);
+  const [minX, maxX, minY, maxY, minZ, maxZ] = riderUnionBounds(meshes);
   const unit = floorDist / .46, [tx, tz] = turn;
   let fit = scale, dy = 0;
   if (lookScale !== undefined) {
     const level = floorDist + .022 * unit;
-    fit = Math.min(scale, (level - .004 * unit) / Math.max(.01, robotSeatHeight - minY * lookScale));
+    fit = Math.min(scale, (level - .004 * unit) / Math.max(.01, robotSeatHeight - minY * lookScale),
+      maxHeadroom !== undefined ? (maxHeadroom - .022 * unit) / Math.max(.01, maxY * lookScale - robotSeatHeight) : Infinity);
     dy = .022 * unit + robotSeatHeight * (scale - fit);
   } else {
     const bayDepth = .69 * unit;
-    fit = Math.min(scale, bayDepth / Math.max(.01, maxX - minX));
+    fit = Math.min(scale, bayDepth / Math.max(.01, maxX - minX),
+      maxHeadroom !== undefined ? maxHeadroom / Math.max(.01, maxY - minY) : Infinity);
     dy = (robotSeatHeight - minY) * fit + .008 * unit + robotSeatHeight * (scale - fit);
   }
   const bodyScale = fit * (lookScale ?? 1);
-  const shiftFwd = Math.max(0, -minX * bodyScale - (backDist - .026 * unit));
+  const shiftFwd = lookScale !== undefined ? 0 : Math.max(0, -minX * bodyScale - (backDist - .026 * unit));
   const halfW = Math.max(-minZ, maxZ) * bodyScale, wallRoom = .417 * unit - .012 * unit;
   const shiftIn = Math.max(0, halfW - wallRoom) * -wallSign;
   let standShift = 0, standIn = shiftIn;
