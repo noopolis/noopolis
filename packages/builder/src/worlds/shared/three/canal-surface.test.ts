@@ -197,13 +197,10 @@ test("detailed planar water activates only for opted-in cities, caps half-width,
   expect(cards).toHaveLength(1);
   expect(cards[0]!.instanceCount).toBe(1);
 
-  // Low/phone tier caps at 512 px and updates only every second frame, reusing the mirror in between.
+  // Low/phone tier keeps calm planar water shading while skipping the mirror pass (0 ms extra draw cost).
   pinQuality("low");
-  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
-  canal.render(renderer, camera, [new Mesh()]);
-  expect(canal.uniforms.mirrorDepth.value?.image).toMatchObject({ width: 512, height: 288 });
   expect(canal.begin(baseFrame(true), "detailed")).toBe(false);
-  expect(canal.uniforms.mirrorStrength.value).toBe(1);
-  expect(canal.uniforms.canalMirror.value).not.toBeNull();
-  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
+  expect(canal.uniforms.planarWater.value).toBe(true);
+  expect(canal.uniforms.mirrorStrength.value).toBe(0);
+  expect(canal.uniforms.canalMirror.value).toBeNull();
 });

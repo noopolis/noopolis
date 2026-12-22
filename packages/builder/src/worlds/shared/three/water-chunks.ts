@@ -73,12 +73,14 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
   float viewDist=viewEye.w>.5?length(viewEye.xyz-world):25.;
   float day=1.-clamp(nightGlow,0.,1.);
-  // Wind-stretched coordinates so ripples align calmly across the canal.
+  // Wind-stretched coordinates so ripples align calmly across the canal; fine ripples in the first 15 m.
   vec2 wDir=vec2(.86,.51),wSide=vec2(-.51,.86);
   vec2 wp=vec2(dot(p,wDir),dot(p,wSide));
-  vec2 n1=texture(waterNormal,wp*vec2(.14,.40)+vec2(waterClock*.016,waterClock*.007)).rg-.5;
-  vec2 n2=texture(waterNormal,wp*vec2(.32,.86)+vec2(-waterClock*.011,waterClock*.019)+vec2(.37,.71)).rg-.5;
-  float distFade=1.-smoothstep(.05,.36,px);
+  vec2 n1=texture(waterNormal,wp*vec2(.28,.82)+vec2(waterClock*.018,waterClock*.008)).rg-.5;
+  vec2 n2=texture(waterNormal,wp*vec2(.64,1.76)+vec2(-waterClock*.013,waterClock*.022)+vec2(.37,.71)).rg-.5;
+  vec2 n3=texture(waterNormal,wp*vec2(1.28,3.45)+vec2(waterClock*.021,-waterClock*.015)+vec2(.61,.23)).rg-.5;
+  float distFade=1.-smoothstep(.04,.32,px);
+  float nearFine=(1.-smoothstep(3.5,8.0,viewDist))*distFade;
   vec2 uv=gl_FragCoord.xy/mirrorSize;
   uv.y=1.-uv.y;
   uv+=mirrorShift;
@@ -92,20 +94,22 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   }
   // Ripples weaken right next to the brick quay wall and moored boat hulls.
   float quayCalm=smoothstep(.05,1.45,travel);
-  vec2 rawSlope=(n1*.085+n2*.048*distFade)*mix(.22,1.,quayCalm)+waves*.014;
+  vec2 rawSlope=(n1*.062+n2*.046*distFade+n3*.034*nearFine)*mix(.22,1.,quayCalm)+waves*.014;
   vec2 slope=wDir*rawSlope.x+wSide*rawSlope.y;
   vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
-  vec3 sky=skyAir.z>.5?skyLookup(reflect(-eye,normal)):sunSkyTint;
+  vec3 reflDir=reflect(-eye,normal);
+  vec3 sky=skyAir.z>.5?skyLookup(reflDir):sunSkyTint;
   sky=mix(sky,sunAmbient,.22)*mix(vec3(.24,.28,.36),vec3(.96,.94,.89),day);
-  vec3 reflection=sky;
+  vec3 bankFallback=mix(vec3(.18,.16,.13),sky,smoothstep(.04,.36,reflDir.y))*mix(.35,1.,day);
+  vec3 reflection=bankFallback;
   float reflAlpha=0.;
   vec3 nightStreak=vec3(0.);
   if(mirrorStrength>0.){
     vec2 right=vec2(-viewAway.y,viewAway.x);
     vec2 shift=vec2(-dot(slope,right)*max(.20,eye.y),dot(slope,viewAway));
     vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
-    vec2 ripple=shift*(.32*travel/(1.+travel*.18))/(mirrorSize*max(footprint,vec2(.0001)));
-    ripple=clamp(ripple,vec2(-.020,-.032),vec2(.020,.032))*mix(.20,1.,quayCalm);
+    vec2 ripple=shift*(.19*travel/(1.+travel*.22))/(mirrorSize*max(footprint,vec2(.0001)));
+    ripple=clamp(ripple,vec2(-.012,-.020),vec2(.012,.020))*mix(.18,1.,quayCalm);
     vec2 baseUv=clamp(uv+ripple,vec2(.002),vec2(.998));
     // Blur grows smoothly with reflection travel height and camera distance.
     float distBlur=clamp(.0010+.00105*travel+.00014*viewDist,.0010,.015);

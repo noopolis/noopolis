@@ -48,6 +48,7 @@ const PANTILE = [0.125, 0.09], SLATE = [0.08, 0.105], SEAM = 0.2, STRIP = 0.42;
 
 export const roofCoverChunk = `flat in float roofCover;
 flat in vec2 roofLay;
+uniform bool planarWater;
 float roofHash(vec2 c){
   vec3 h=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973));
   h+=dot(h,h.yzx+33.33);
@@ -101,9 +102,14 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     float nearBrick=1.-smoothstep(.22,.65,fw);
     float joint=min(smoothstep(0.,.07,fu)*(1.-smoothstep(.93,1.,fu)),smoothstep(0.,.14,fv)*(1.-smoothstep(.86,1.,fv)));
     float bVar=roofHash(vec2(col,row));
-    vec3 fired=base*mix(vec3(.78,.72,.68),vec3(1.14,1.02,.92),bVar);
-    vec3 mortar=mix(base*.65,vec3(.44,.42,.38),.55);
-    vec3 brickCol=mix(base,mix(mortar,fired,joint),nearBrick);
+    vec3 quayBase=planarWater?vec3(.415,.375,.320):base;
+    vec3 fired=planarWater
+      ?quayBase*mix(vec3(.82,.80,.78),vec3(1.14,1.08,1.02),bVar)
+      :quayBase*mix(vec3(.78,.72,.68),vec3(1.14,1.02,.92),bVar);
+    vec3 mortar=planarWater
+      ?mix(quayBase*.78,vec3(.52,.50,.46),.58)
+      :mix(quayBase*.65,vec3(.44,.42,.38),.55);
+    vec3 brickCol=mix(quayBase,mix(mortar,fired,joint),nearBrick);
     float macro=roofNoise(p.xz*.55);
     float patchN=roofNoise(p.xz*2.1+vec2(4.7,9.2));
     float streak=roofNoise(vec2(along*2.8,up*.55));
@@ -116,7 +122,18 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     brickCol=mix(brickCol,mossCol,mossMask*.78);
     // Dark wet algae / water lap stain right at the waterline.
     float wetEdge=1.-smoothstep(-.62,-.42,up+(dampPatch-.5)*.06);
-    return brickCol*mix(1.,.44,wetEdge);
+    brickCol*=mix(1.,.44,wetEdge);
+    if(planarWater){
+      // Light stone coping lip with weathered block joints and a subtle shadow line under the overhang.
+      float capMask=smoothstep(.178,.190,up);
+      float underLip=1.-smoothstep(.135,.178,up)*(.16*(1.-capMask));
+      float stoneIdx=floor(along/.45);
+      float stoneEdge=min(fract(along/.45),1.-fract(along/.45))*.45;
+      float stoneSeam=1.-smoothstep(.003,.010,stoneEdge);
+      vec3 capCol=vec3(.66,.64,.59)*(.93+.12*roofHash(vec2(stoneIdx,7.)))*(1.-.28*stoneSeam);
+      brickCol=mix(brickCol*underLip,capCol,capMask);
+    }
+    return brickCol;
   }
   float strips=p.x/${g(STRIP)}, v=fract(strips);
   float near=1.-smoothstep(.2,.55,fwidth(strips));
