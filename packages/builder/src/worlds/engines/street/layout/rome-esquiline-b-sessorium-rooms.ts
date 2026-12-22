@@ -35,7 +35,7 @@ export function sessorianHallFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (const side of [-1, 1] as const) {
     s.wall(-hu + 0.8, side * (hv - 2), u1, side * (hv - 2), 0.4, 3.6, p.marble);
     for (const u of ROW(7, -hu + 4, u1 - 2)) s.column(u, side * 6.2, 0.05, 0.42, 4.4, "corinthian", p.granite, p.marble);
-    for (const u of ROW(4, -hu + 6.5, u1 - 6)) { s.bench(u, side * (hv - 3.1), 4, 0.6, 0.46); s.brazier(u + 2.7, side * 5, 1.5); }
+    for (const u of ROW(4, -hu + 6.5, u1 - 6)) { s.bench(u, side * (hv - 2.6), 4, 0.6, 0.46); s.brazier(u + 2.7, side * 5, 1.5); }
     s.box(u1 - 2, side * 4.6, 0, 1.8, 0.8, 0.76, p.wood); s.box(u1 - 2, side * 4.6, 0.76, 0.5, 0.36, 0.06, p.lime); s.bench(u1 - 2, side * 5.4, 1.4, 0.4);
   }
   curvedWall(s, u1, 0, 6.6, -88, 88, 12, 0.3, 3.8, p.porphyry);
@@ -166,7 +166,7 @@ export function helenaCisternFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.slab(-hu + 0.4, hu - 0.4, -hv + 0.4, hv - 0.4, 0, p.coccio, 0.06);
   for (const v of [-1, 1]) s.wall(-hu + 0.5, v * (hv - 0.5), hu - 0.5, v * (hv - 0.5), 0.9, 4, p.brick);
   for (let i = 0; i <= 6; i++) {
-    const u = -hu + 0.8 + i * bay, at = i % 2 ? 3.4 : -3.4;
+    const u = -hu + 0.8 + i * bay, at = i === 3 ? 5.9 : i % 2 ? 3.4 : -3.4;
     if (i === 0 || i === 6) { s.wall(u, -hv + 0.6, u, hv - 0.6, 0.8, 4, p.brick); continue; }
     for (const [v0, v1] of [[-hv + 0.6, at - 1], [at + 1, hv - 0.6]] as const) s.wall(u, v0, u, v1, 0.7, 3.8, p.coccio);
     s.box(u, at, 2.7, 0.74, 2, 1.1, p.brick);
@@ -188,7 +188,7 @@ export function tombEurysacesFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, "east"), { p } = s, w = 3.6, d = 2.7;
   s.slab(-w, w, -d, d, 0, p.trav, 0.04);
   for (const v of [-1, 1]) { s.wall(-w, v * d, w, v * d, 1.1, 3.4, p.tufa); s.wall(v * w, -d, v * w, d, 1.1, 3.4, p.tufa); }
-  for (const [v, name] of [[-1.3, "Bier of Eurysaces"], [1.3, "Bier of Atistia"]] as const) {
+  for (const [v, name] of [[0.45, "Bier of Eurysaces"], [1.55, "Bier of Atistia"]] as const) {
     s.box(0.2, v, 0.04, 2.3, 0.95, 0.75, p.marble); s.box(0.2, v, 0.79, 2.4, 1.02, 0.2, p.trav); s.box(0.2, v, 0.99, 1.8, 0.6, 0.16, p.cloth);
     s.label(name, 0.2, v, 1.9);
   }

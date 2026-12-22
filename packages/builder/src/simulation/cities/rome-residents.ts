@@ -225,24 +225,32 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Aufidius Cornelius Valens", stratum: "C", role: "Secretary of Aufidia Cornelia", place: "eq-domus-aufidia", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
     { name: "Titus Flavius Sessorius", stratum: "S", role: "Judge of the Sessorian Aula", place: "eq-aula-sessoriana", mode: "Horse", trait: "Patient", civicRole: "praetor", baths: true },
     { name: "Vergilia Pistrix", stratum: "P", role: "Keeper of the Tomb of Eurysaces", place: "eq-tomb-eurysaces", mode: "Walk", trait: "Patient", civicRole: "civis" },
+    { name: "Cornelius Notarius", stratum: "C", role: "Petition Clerk of the Sessorian Palace", place: "eq-palatium-sessorianum", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Helena Vestiplica", stratum: "F", role: "Keeper of the Palace Wardrobe", place: "eq-aula-sessoriana", mode: "Walk", trait: "Observant", civicRole: "civis" },
   ] },
   { id: "domus-cispia", name: "Domus Cispia", district: "esquiline", address: "Cispius 5", kind: "domus", members: [
     { name: "Aulus Licinius Hortensis", stratum: "S", role: "Master of the Horti Liciniani", place: "eq-minerva-medica", mode: "Horse", trait: "Sociable", civicRole: "senator", baths: true },
     { name: "Licinia Recitata", stratum: "C", role: "Reader at the Auditorium of Maecenas", place: "eq-auditorium-maecenatis", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["09:30", "15:30"] },
     { name: "Demetrius Pictor", stratum: "M", role: "Painter and Teacher at the Odyssey House", place: "eq-domus-graziosa", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
     { name: "Petronia Isiaca", stratum: "P", role: "Priestess of Isis", place: "eq-iseum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
+    { name: "Eutychus Structor", stratum: "F", role: "Table Steward of the Horti Liciniani", place: "eq-minerva-medica", mode: "Walk", trait: "Sociable", civicRole: "civis" },
+    { name: "Isidorus Cantor", stratum: "P", role: "Hymn Singer of Serapis", place: "eq-iseum", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
   ] },
   { id: "insula-fori-esquilini", name: "Insula Fori Esquilini", district: "esquiline", address: "Forum Esquilinum 11", kind: "insula", members: [
     { name: "Gaius Livius Macellarius", stratum: "M", role: "Fishmonger at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-cispia" },
     { name: "Marcus Iulius Aquarius", stratum: "M", role: "Water Man of the Nymphaeum of Alexander", place: "eq-nymphaeum-alexandri", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "17:00"] },
     { name: "Lucius Aelius Hortulanus", stratum: "M", role: "Gardener of the Horti Lamiani", place: "eq-horti-lamiani", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "eq-forum-esquilinum" },
     { name: "Geta (Esquiline Carter)", stratum: "N", role: "Night Provision Carter", place: "eq-macellum-liviae", mode: "Cart", trait: "Practical", civicRole: "civis" },
+    { name: "Rufus Lanius", stratum: "M", role: "Butcher at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Practical", civicRole: "civis" },
+    { name: "Livia Pomaria", stratum: "M", role: "Fruit Seller at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "eq-forum-esquilinum" },
   ] },
   { id: "insula-tiburtina", name: "Insula Viae Tiburtinae", district: "esquiline", address: "Via Tiburtina 27", kind: "insula", members: [
     { name: "Publius Sextilius Sipho", stratum: "V", role: "Cohort II Pump Man", place: "eq-castra-vigilum-ii", mode: "Walk", trait: "Observant", civicRole: "vigil" },
     { name: "Helvia Balneatrix", stratum: "M", role: "Attendant of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:30"] },
     { name: "Hermes Venator", stratum: "M", role: "Beast Handler of the Castrense", place: "eq-amphitheatrum-castrense", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["07:00", "16:30"] },
     { name: "Quintus Marcius Castellarius", stratum: "M", role: "Keeper of the Cistern of Helena", place: "eq-cisterna-helenae", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:30", "16:00"] },
+    { name: "Helvius Unctor", stratum: "M", role: "Masseur of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["10:00", "19:00"] },
+    { name: "Felix Topiarius", stratum: "M", role: "Hedge Cutter of the Horti Lamiani", place: "eq-horti-lamiani", mode: "Walk", trait: "Inventive", civicRole: "civis" },
   ] },
 ];
 

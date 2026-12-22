@@ -1,5 +1,7 @@
 // AD 320 Esquiline Part B (Esquiline plateau and Sessorium) bespoke landmark registry: wires every Part B site to its
 // AD 320 exterior and its cutaway interior, reusing the Rome kits for gates; walls and arcades reuse the base builders.
+// The fixtures furnish every room, so the rooms are "custom" (no standard desks); each hallFrac puts the staff on open
+// floor at full size, clear of walls and furniture (rome-esquiline-b.test.ts).
 import { drawAncientCityGate } from "./ancient-fortification-kit.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -26,12 +28,21 @@ import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TUFF_LOOK, ROME_TRAVERTINE_LOOK
 
 const m2u = (metres: number): number => metres / M;
 
+/** A place too narrow for a hall down its middle: its walkway runs `aside` units off the axis, so its one room stays full size. */
+const oneRoom = (landmark: MapLandmark, aside: number): MapLandmark => ({
+  ...landmark,
+  plan(map, b, own) {
+    const plan = landmark.plan(map, b, own), [ax, az] = plan.axis ?? [1, 0], [x, z] = b.centre;
+    return { ...plan, hall: { width: 0.2, through: [x - az * aside, z + ax * aside] } };
+  },
+});
+
 /** The AD 320 Esquiline Part B landmark builders keyed by city.json id (rome/<id>). */
 export const romeEsquilineBLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/minerva-medica": makeAventineLandmark({
-    draw: drawMinervaMedica, top: MINERVA_MEDICA_TOP, eave: 9, hallFrac: 0.8, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_BRICK_LOOK.finish,
+    draw: drawMinervaMedica, top: MINERVA_MEDICA_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Nymphaeum of the Horti Liciniani (c. AD 300-320, the so-called Temple of Minerva Medica): decagonal garden banquet hall 25 m wide under a ribbed concrete dome 32 m high, with nine niches of statues",
-    rooms: [["reception", "Domed Decagon"], ["reception", "Dining Exedrae"]], fixtures: minervaMedicaFixtures,
+    rooms: [["custom", "Domed Decagon"], ["custom", "Dining Exedrae"]], fixtures: minervaMedicaFixtures,
   }),
   "rome/porta-praenestina": makeAventineLandmark({
     draw: drawPortaPraenestina, top: PORTA_PRAENESTINA_TOP, eave: 12, noDoor: true, finish: ROME_TRAVERTINE_LOOK.finish,
@@ -53,78 +64,78 @@ export const romeEsquilineBLandmarks: Readonly<Record<string, MapLandmark>> = {
     rooms: [["reception", "Porta Esquilina Passage"]],
   }),
   "rome/macellum-liviae": makeAventineLandmark({
-    draw: drawMacellumLiviae, top: MACELLUM_LIVIAE_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "shop-floor", finish: ROME_TUFF_LOOK.finish,
+    draw: drawMacellumLiviae, top: MACELLUM_LIVIAE_TOP, eave: 6, hallFrac: 0.3, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_TUFF_LOOK.finish,
     what: "Macellum Liviae (7 BC, Notitia Regio V): the Esquiline provision market, a porticoed court 80 by 25 m with shops down both sides and a fountain house in the middle",
-    rooms: [["shop-floor", "Market Court"], ["storage", "Provision Shops"]], fixtures: macellumLiviaeFixtures,
+    rooms: [["custom", "Market Court"], ["custom", "Provision Shops"]], fixtures: macellumLiviaeFixtures,
   }),
   "rome/nymphaeum-alexandri": makeAventineLandmark({
-    draw: drawNymphaeumAlexandri, top: NYMPHAEUM_ALEXANDRI_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "works", finish: ROME_MARBLE_LOOK.finish,
+    draw: drawNymphaeumAlexandri, top: NYMPHAEUM_ALEXANDRI_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_MARBLE_LOOK.finish,
     what: "Nymphaeum of Severus Alexander (AD 226): the monumental fountain at the end of the Aqua Iulia, 25 m wide and 18 m high, with the two Domitianic marble trophies in its upper arches",
-    rooms: [["works", "Settling Tanks"], ["works", "Tap Gallery"]], fixtures: nymphaeumAlexandriFixtures,
+    rooms: [["custom", "Settling Tanks"], ["custom", "Tap Gallery"]], fixtures: nymphaeumAlexandriFixtures,
   }),
-  "rome/auditorium-maecenatis": makeAventineLandmark({
-    draw: drawAuditoriumMaecenatis, top: AUDITORIUM_TOP, eave: 6, hallFrac: 0.8, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_TUFF_LOOK.finish,
+  "rome/auditorium-maecenatis": oneRoom(makeAventineLandmark({
+    draw: drawAuditoriumMaecenatis, top: AUDITORIUM_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_TUFF_LOOK.finish,
     what: "Auditorium of Maecenas (c. 30 BC): the half-sunk apsed hall of his Esquiline gardens, 24.4 by 10.6 m, with seven curved marble steps, a water cascade and painted gardens in the niches",
-    rooms: [["reception", "Apsed Garden Hall"]], fixtures: auditoriumMaecenatisFixtures,
-  }),
+    rooms: [["custom", "Apsed Garden Hall"]], fixtures: auditoriumMaecenatisFixtures,
+  }), -1.6),
   "rome/palatium-sessorianum": makeAventineLandmark({
-    draw: drawSessorianHall, top: SESSORIAN_HALL_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_BRICK_LOOK.finish,
+    draw: drawSessorianHall, top: SESSORIAN_HALL_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Palatium Sessorianum (early 3rd c. AD, residence of Helena): the apsed audience hall, 36.5 by 21.8 m, tall buttressed walls with great windows and an apse to the east-south-east",
-    rooms: [["reception", "Audience Hall"], ["reception", "Apse of the Throne"]], fixtures: sessorianHallFixtures,
+    rooms: [["custom", "Audience Hall"], ["custom", "Apse of the Throne"]], fixtures: sessorianHallFixtures,
   }),
   "rome/aula-sessoriana": makeAventineLandmark({
-    draw: drawSessorianAula, top: SESSORIAN_AULA_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_BRICK_LOOK.finish,
+    draw: drawSessorianAula, top: SESSORIAN_AULA_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Great aula of the Sessorian Palace (early 3rd c. AD, before it became the church of the Holy Cross): a brick hall 68 by 27 m and 22 m high lit by twenty arched windows",
-    rooms: [["reception", "Great Aula"], ["storage", "Palace Wardrobe"]], fixtures: sessorianAulaFixtures,
+    rooms: [["custom", "Great Aula"], ["custom", "Palace Wardrobe"]], fixtures: sessorianAulaFixtures,
   }),
   "rome/amphitheatrum-castrense": makeAventineLandmark({
-    draw: drawAmphitheatrumCastrense, top: CASTRENSE_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "arena", finish: ROME_BRICK_LOOK.finish,
+    draw: drawAmphitheatrumCastrense, top: CASTRENSE_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Amphitheatrum Castrense (c. AD 218-222): the brick court amphitheatre of the Sessorian Palace, 88 by 75.8 m, three storeys with Corinthian half columns, taken into the Aurelian Wall",
-    rooms: [["arena", "Arena"], ["storage", "Beast Pens"]], fixtures: castrenseFixtures,
+    rooms: [["custom", "Arena"], ["custom", "Beast Pens"]], fixtures: castrenseFixtures,
   }),
   "rome/thermae-helenianae": makeAventineLandmark({
-    draw: drawThermaeHelenianae, top: THERMAE_HELENIANAE_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_BRICK_LOOK.finish,
+    draw: drawThermaeHelenianae, top: THERMAE_HELENIANAE_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Baths of Helena (3rd c. AD, restored by the empress Helena in the 320s): cold hall, warm range, round hot room and exercise court of the Sessorian quarter",
-    rooms: [["reception", "Cold Hall"], ["reception", "Hot Room"], ["storage", "Changing Room"]], fixtures: thermaeHelenianaeFixtures,
+    rooms: [["custom", "Cold Hall"], ["custom", "Hot Room"], ["custom", "Changing Room"]], fixtures: thermaeHelenianaeFixtures,
   }),
   "rome/cisterna-helenae": makeAventineLandmark({
-    draw: drawHelenaCistern, top: HELENA_CISTERN_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "works", finish: ROME_BRICK_LOOK.finish,
+    draw: drawHelenaCistern, top: HELENA_CISTERN_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Cistern of the Baths of Helena (3rd c. AD): two rows of six vaulted tanks in waterproof mortar beside the aqueducts at Spes Vetus",
-    rooms: [["works", "Vaulted Tanks"]], fixtures: helenaCisternFixtures,
+    rooms: [["custom", "Vaulted Tanks"]], fixtures: helenaCisternFixtures,
   }),
-  "rome/tomb-eurysaces": makeAventineLandmark({
-    draw: drawTombEurysaces, top: EURYSACES_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel", finish: ROME_TRAVERTINE_LOOK.finish,
+  "rome/tomb-eurysaces": oneRoom(makeAventineLandmark({
+    draw: drawTombEurysaces, top: EURYSACES_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_TRAVERTINE_LOOK.finish,
     what: "Tomb of the baker Marcus Vergilius Eurysaces (c. 30 BC): travertine kneading measures and a frieze of bread making, 10 m high, in the fork before Porta Praenestina",
-    rooms: [["chapel", "Grave Chamber"]], fixtures: tombEurysacesFixtures,
-  }),
+    rooms: [["custom", "Grave Chamber"]], fixtures: tombEurysacesFixtures,
+  }), 2.3),
   "rome/domus-aufidiae": makeAventineLandmark({
-    draw: drawDomusAufidia, top: DOMUS_AUFIDIA_TOP, eave: 5, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_BRICK_LOOK.finish,
+    draw: drawDomusAufidia, top: DOMUS_AUFIDIA_TOP, eave: 5, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Domus of Aufidia Cornelia Valentinilla (3rd-4th c. AD): a painted town house of the Sessorian quarter round a small fountain court",
-    rooms: [["reception", "Painted Reception Room"], ["bedroom", "Cubiculum"], ["kitchen", "Culina"]], fixtures: domusAufidiaFixtures,
+    rooms: [["custom", "Painted Reception Room"], ["custom", "Cubiculum"], ["custom", "Culina"]], fixtures: domusAufidiaFixtures,
   }),
   "rome/iseum-metellinum": makeAventineLandmark({
-    draw: drawIseumRegioIII, top: ISEUM_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "chapel", finish: ROME_MARBLE_LOOK.finish,
+    draw: drawIseumRegioIII, top: ISEUM_TOP, eave: 6, hallFrac: 0.3, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_MARBLE_LOOK.finish,
     what: "Sanctuary of Isis and Serapis that names Regio III (1st c. BC, rebuilt in the Empire): a porticoed court with a long basin, sphinxes and twin temples on the Oppian slope",
-    rooms: [["chapel", "Sanctuary Court"], ["chapel", "Temples of Isis and Serapis"]], fixtures: iseumRegioIIIFixtures,
+    rooms: [["custom", "Sanctuary Court"], ["custom", "Temples of Isis and Serapis"]], fixtures: iseumRegioIIIFixtures,
   }),
   "rome/horti-lamiani": makeAventineLandmark({
-    draw: drawHortiLamiani, top: HORTI_LAMIANI_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_MARBLE_LOOK.finish,
+    draw: drawHortiLamiani, top: HORTI_LAMIANI_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_MARBLE_LOOK.finish,
     what: "Garden palace of the Horti Lamiani (1st-3rd c. AD): a two-aisled portico 100 m long with rounded ends and alabaster floors, a long basin, a marble hall and a round bath",
-    rooms: [["reception", "Portico of the Statues"], ["reception", "Marble Hall"], ["reception", "Round Bath"]], fixtures: hortiLamianiFixtures,
+    rooms: [["custom", "Portico of the Statues"], ["custom", "Marble Hall"], ["custom", "Round Bath"]], fixtures: hortiLamianiFixtures,
   }),
   "rome/cisterna-lamiana": makeAventineLandmark({
-    draw: drawHelenaCistern, top: HELENA_CISTERN_TOP, eave: 6, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "works", finish: ROME_BRICK_LOOK.finish,
+    draw: drawHelenaCistern, top: HELENA_CISTERN_TOP, eave: 6, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Cistern of the Horti Lamiani: vaulted tanks that feed the basins and the round bath of the garden palace",
-    rooms: [["works", "Garden Cistern"]], fixtures: helenaCisternFixtures,
+    rooms: [["custom", "Garden Cistern"]], fixtures: helenaCisternFixtures,
   }),
   "rome/castra-vigilum-ii": makeAventineLandmark({
-    draw: drawCastraVigilumII, top: CASTRA_VIGILUM_II_TOP, eave: 9, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "works", finish: ROME_BRICK_LOOK.finish,
+    draw: drawCastraVigilumII, top: CASTRA_VIGILUM_II_TOP, eave: 9, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_BRICK_LOOK.finish,
     what: "Castra of the second cohort of the vigiles, for Regiones III and V: a two-storey brick barracks round an arcaded court with a fountain and a four-column porch behind the gate",
-    rooms: [["works", "Pump and Hook Store"], ["storage", "Sleeping Rooms"]], fixtures: castraVigilumIIFixtures,
+    rooms: [["custom", "Pump and Hook Store"], ["custom", "Sleeping Rooms"]], fixtures: castraVigilumIIFixtures,
   }),
   "rome/domus-graziosa": makeAventineLandmark({
-    draw: drawDomusGraziosa, top: DOMUS_GRAZIOSA_TOP, eave: 5, hallFrac: 0.76, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "reception", finish: ROME_TUFF_LOOK.finish,
+    draw: drawDomusGraziosa, top: DOMUS_GRAZIOSA_TOP, eave: 5, hallFrac: 0.1, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "custom", finish: ROME_TUFF_LOOK.finish,
     what: "Domus on the Cispian slope with the Odyssey landscapes (1st c. BC, lived in through the Empire): street rooms, a long painted room and a garden portico",
-    rooms: [["reception", "Room of the Odyssey Landscapes"], ["bedroom", "Cubiculum"], ["kitchen", "Culina"]], fixtures: domusGraziosaFixtures,
+    rooms: [["custom", "Room of the Odyssey Landscapes"], ["custom", "Cubiculum"], ["custom", "Culina"]], fixtures: domusGraziosaFixtures,
   }),
 };

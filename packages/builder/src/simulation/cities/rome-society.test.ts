@@ -40,14 +40,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares nine districts of Augustan regiones, 94 places, 38 households, 119 Romans and no coordinates", () => {
+test("Rome AD 320 declares nine districts of Augustan regiones, 94 places, 38 households, 127 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
   assert.equal(homes.length, 38);
   assert.equal(sites.length, 85);
   assert.equal((s.outdoorPlaces ?? []).length, 9);
-  assert.equal(s.people.length, 119);
+  assert.equal(s.people.length, 127);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
