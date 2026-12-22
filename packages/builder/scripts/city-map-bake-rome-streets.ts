@@ -44,6 +44,8 @@ export interface RawWay {
   esquiline?: true;
   /** A street of the Esquiline Part B district, laid after Part A. */
   esquilineB?: true;
+  /** A lane laid between standing houses: it asks them for a hand's breadth beside it, not for a street's clearance. */
+  alley?: true;
   points: P[];
 }
 
@@ -193,6 +195,6 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
       suburaE: n.suburaE, oppianW: n.oppianW, labicanaE: n.labicanaE, metaSudans: n.metaSudans,
     }),
     // Esquiline Part B (Esquiline plateau and Sessorium) street network (Lanciani Tavole 23, 24, 30, 31, 32).
-    ...buildEsquilineBWays(proj, { esquilineE: n.esquilineE, labicanaE: n.labicanaE }),
+    ...buildEsquilineBWays(proj, { esquilineE: n.esquilineE, labicanaE: n.labicanaE, patricius: n.patricius }),
   ];
 }

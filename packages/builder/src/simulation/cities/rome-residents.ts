@@ -222,7 +222,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
   // --- Regio V Esquiline Part B (plateau, gardens & Sessorium) ---
   { id: "domus-spei-veteris", name: "Domus Spei Veteris", district: "esquiline", address: "Ad Spem Veterem 3", kind: "domus", members: [
     { name: "Flavia Maxima Sessoriana", stratum: "S", role: "Chamberlain of the Empress Helena", place: "eq-palatium-sessorianum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
-    { name: "Aufidius Cornelius Valens", stratum: "C", role: "Secretary of Aufidia Cornelia", place: "eq-domus-aufidia", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Aufidius Cornelius Valens", stratum: "C", role: "Secretary of Aufidia Cornelia", place: "eq-domus-aufidia", mode: "Walk", trait: "Methodical", civicRole: "civis", shift: ["07:00", "15:00"] },
     { name: "Titus Flavius Sessorius", stratum: "S", role: "Judge of the Sessorian Aula", place: "eq-aula-sessoriana", mode: "Horse", trait: "Patient", civicRole: "praetor", baths: true },
     { name: "Vergilia Pistrix", stratum: "P", role: "Keeper of the Tomb of Eurysaces", place: "eq-tomb-eurysaces", mode: "Walk", trait: "Patient", civicRole: "civis" },
     { name: "Cornelius Notarius", stratum: "C", role: "Petition Clerk of the Sessorian Palace", place: "eq-palatium-sessorianum", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
@@ -230,7 +230,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
   ] },
   { id: "domus-cispia", name: "Domus Cispia", district: "esquiline", address: "Cispius 5", kind: "domus", members: [
     { name: "Aulus Licinius Hortensis", stratum: "S", role: "Master of the Horti Liciniani", place: "eq-minerva-medica", mode: "Horse", trait: "Sociable", civicRole: "senator", baths: true },
-    { name: "Licinia Recitata", stratum: "C", role: "Reader at the Auditorium of Maecenas", place: "eq-auditorium-maecenatis", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["09:30", "15:30"] },
+    { name: "Licinia Recitata", stratum: "C", role: "Reader at the Auditorium of Maecenas", place: "eq-auditorium-maecenatis", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["09:30", "20:00"] },
     { name: "Demetrius Pictor", stratum: "M", role: "Painter and Teacher at the Odyssey House", place: "eq-domus-graziosa", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
     { name: "Petronia Isiaca", stratum: "P", role: "Priestess of Isis", place: "eq-iseum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
     { name: "Eutychus Structor", stratum: "F", role: "Table Steward of the Horti Liciniani", place: "eq-minerva-medica", mode: "Walk", trait: "Sociable", civicRole: "civis" },

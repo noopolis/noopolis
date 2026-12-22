@@ -38,7 +38,7 @@ function distToSeg(p: P, a: P, b: P): number {
   return Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t));
 }
 
-function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number): boolean {
+export function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
   // Also test edge midpoints so long lots never intrude across narrow streets.
@@ -48,7 +48,7 @@ function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number)
     samples.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
   }
   for (const w of ways) {
-    const clear = metres((w.widthM ?? 7) * 0.5) + padUnits;
+    const clear = metres((w.widthM ?? 7) * 0.5) + (w.alley ? Math.min(padUnits, metres(0.3)) : padUnits);
     for (let i = 0; i + 1 < w.points.length; i++) {
       const a = w.points[i]!, b = w.points[i + 1]!;
       for (const s of samples) if (distToSeg(s, a, b) < clear) return true;
@@ -67,7 +67,7 @@ function crossesPath(ring: readonly P[], ways: readonly RawWay[]): boolean {
   }));
 }
 
-function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
+export function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
   for (const s of [[cx, cz] as P, ...ring]) {

@@ -62,7 +62,13 @@ export function drawMacellumLiviae(s: CitySolids, map: CityMap, b: MapBuilding):
       band(s, e, y0 + m(3.6), m(0.35), 0.06, p.brick);
       if (e.length < m(20)) continue;
       const toCourt = (e.n[0] * f.v[0] + e.n[1] * f.v[1]) * side < 0, n = 17;
-      for (let i = 0; i < n; i++) opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0 + m(0.12), width: m(toCourt ? 3 : 2.4), height: m(3.2), head: toCourt ? "square" : "round", glass: p.dark, frame: toCourt ? p.wood : p.trav, arcSteps: 4 });
+      for (let i = 0; i < n; i++) {
+        const at = ((i + 0.5) * e.length) / n;
+        // Where the street lies lower than the shops a back door would hang in the air: a high window takes its place.
+        const [x, z] = [e.a[0] + e.u[0] * at + e.n[0] * m(0.6), e.a[1] + e.u[1] * at + e.n[1] * m(0.6)], hangs = !toCourt && map.hasTerrain && (b.base - map.groundOffset(x, z)) * CITY_UNIT > 0.1;
+        if (hangs) opening(s, e, { at, y: y0 + m(1.7), width: m(1.4), height: m(1.5), head: "round", glass: p.dark, frame: p.trav, arcSteps: 4 });
+        else opening(s, e, { at, y: y0 + m(0.12), width: m(toCourt ? 3 : 2.4), height: m(3.2), head: toCourt ? "square" : "round", glass: p.dark, frame: toCourt ? p.wood : p.trav, arcSteps: 4 });
+      }
     }
     const colV = front - side * walk;
     ancientColumnRow(s, f.at(m(-u1), m(colV)), f.at(m(u1), m(colV)), 20, y0 + m(0.12), m(4), m(0.27), "tuscan", p.trav, p.marble, f.yaw);
@@ -171,5 +177,6 @@ export function drawAuditoriumMaecenatis(s: CitySolids, map: CityMap, b: MapBuil
   ridgeRoof(s, porch, y0 + m(4.5), m(1.4), p.roof, p.stucco);
   for (const v of [-1, 1] as const) block(U - 1.9, v * 3.05, 0, 3, 0.25, 1.1, p.red);
   block(U - 3.36, 0, 0, 0.12, 2.6, 3.6, p.bronze);
+  stepsDown(s, map, f, y0, U, 0, "u+", 6, p.trav);
   return y0 + AUDITORIUM_TOP;
 }

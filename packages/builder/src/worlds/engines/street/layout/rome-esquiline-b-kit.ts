@@ -2,7 +2,7 @@
 // vaulted passages, gabled halls with a half-round apse, and the marble trophies of the great fountain. Pure CitySolids.
 import { ancientPaint, illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
-import { band, edgesOf, opening, prism, pyramid, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { band, edgesOf, opening, prism, pyramid, ridgeRoof, type Edge, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
@@ -42,20 +42,31 @@ export const blocksOn = (s: CitySolids, f: LandmarkFrame, y0: number): Block => 
   s.box(x, y0 + m(h), z, m(long), m(high), m(wide), color, f.yaw);
 };
 
-/** Travertine steps from a threshold at y0 down to the sloping ground outside it: the foot of the door at (u, v), the way
- *  out along `out`, `wideM` metres wide. Draws nothing where the ground already meets the threshold. */
-export function stepsDown(s: CitySolids, map: CityMap, f: LandmarkFrame, y0: number, u: number, v: number, out: "u+" | "u-" | "v+" | "v-", wideM: number, stone: Material): void {
+/** Travertine steps from a threshold at y0 down to the sloping ground outside it: the foot of the door at `door`, the way
+ *  out along the unit normal `out`, `wideM` metres wide, as many as the ground asks for. Draws nothing where it already meets the threshold.
+ *  `cheeks` closes their two ends, which a flight running on round a building does not show. */
+export function stepsFrom(s: CitySolids, map: CityMap, y0: number, door: Point2, out: Point2, wideM: number, stone: Material, cheeks = true): void {
   if (!map.hasTerrain) return;
-  const sign = out[1] === "+" ? 1 : -1, along = out[0] === "u", tread = 0.36, ground = (k: number): number => {
-    const [x, z] = along ? f.at(m(u + sign * k), m(v)) : f.at(m(u), m(v + sign * k));
-    return (GROUND_Y + map.groundOffset(x, z) - y0) * CITY_UNIT;
-  };
-  for (let i = 0; i < 24; i++) {
-    const k = (i + 0.5) * tread, low = ground(k), top = -0.17 * i;
+  const tread = 0.36, riser = 0.19, light = 0.86 + 0.08 * out[1];
+  for (let i = 0; i < 60; i++) {
+    const k = m((i + 0.5) * tread), x = door[0] + out[0] * k, z = door[1] + out[1] * k, low = (GROUND_Y + map.groundOffset(x, z) - y0) * CITY_UNIT, top = -riser * i;
     if (top - low < 0.04) return;
-    const [x, z] = along ? f.at(m(u + sign * k), m(v)) : f.at(m(u), m(v + sign * k));
-    s.box(x, y0 + m(low - 0.4), z, m(along ? tread : wideM), m(top - low + 0.4), m(along ? wideM : tread), stone, f.yaw);
+    const p = (along: -1 | 1, side: -1 | 1, h: number): Point3 => [x + (out[0] * along * m(tread) - out[1] * side * m(wideM)) / 2, y0 + m(h), z + (out[1] * along * m(tread) + out[0] * side * m(wideM)) / 2];
+    s.face([p(-1, -1, top), p(1, -1, top), p(1, 1, top), p(-1, 1, top)], stone);
+    s.face([p(1, -1, low - 0.4), p(1, 1, low - 0.4), p(1, 1, top), p(1, -1, top)], stone, light);
+    if (cheeks) for (const side of [-1, 1] as const) s.face([p(-1, side, low - 0.4), p(1, side, low - 0.4), p(1, side, top), p(-1, side, top)], stone, 0.78);
   }
+}
+
+/** The same steps from the foot of a door at (u, v) of a frame, in metres, out along one of its axes. */
+export function stepsDown(s: CitySolids, map: CityMap, f: LandmarkFrame, y0: number, u: number, v: number, out: "u+" | "u-" | "v+" | "v-", wideM: number, stone: Material): void {
+  const sign = out[1] === "+" ? 1 : -1, axis = out[0] === "u" ? f.u : f.v;
+  stepsFrom(s, map, y0, f.at(m(u), m(v)), [axis[0] * sign, axis[1] * sign], wideM, stone);
+}
+
+/** The steps before a door in the middle of a wall edge, or `at` along it. */
+export function stepsAt(s: CitySolids, map: CityMap, y0: number, e: Edge, at: number, wideM: number, stone: Material, cheeks = true): void {
+  stepsFrom(s, map, y0, [e.a[0] + e.u[0] * at, e.a[1] + e.u[1] * at], e.n, wideM, stone, cheeks);
 }
 
 /** A vaulted passage through a block, `at` metres along u: soffit and both faces, from its springing up to `topM`.

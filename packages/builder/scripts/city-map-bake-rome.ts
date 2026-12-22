@@ -16,6 +16,7 @@ import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-mo
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
 import { buildCaelianMonuments, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
 import { buildEsquilineMonuments, ESQUILINE_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-esquiline-monuments.ts";
+import { clearCrowns } from "./city-map-bake-rome-clearways.ts";
 import { esquilineBTerraces } from "./city-map-bake-rome-esquiline-b-streets.ts";
 import { buildEsquilineBMonuments } from "./city-map-bake-rome-esquiline-b-monuments.ts";
 import {
@@ -155,7 +156,10 @@ const buildings = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelian
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
-const trees = buildTrees(earlierOutline, buildings.filter((b) => !b.superseded), allCovers, allWays, water, outline);
+const plant = (gardens: typeof allCovers): P[] => buildTrees(earlierOutline, buildings.filter((b) => !b.superseded), gardens, allWays, water, outline);
+// The trees of the Esquiline plateau come last: none of their crowns passes through a wall or a roof.
+const planted = plant(allCovers), earlierTrees = hideEsquilineB ? planted.length : plant(allCovers.filter((c) => !c.esquilineB)).length;
+const trees = [...planted.slice(0, earlierTrees), ...clearCrowns(planted.slice(earlierTrees), buildings, allCovers, allWays, water)];
 // No torch of the Esquiline plateau stands in a wall or an aqueduct pier: its foot (0.3 m) stays clear of every building,
 // also after the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];

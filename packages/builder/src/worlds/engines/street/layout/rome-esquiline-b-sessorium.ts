@@ -10,7 +10,7 @@ import {
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { eastFrame } from "./rome-aventine-plan-frame.ts";
-import { blocksOn, gabledHall, m, rad, rectAt, romePaints, stepsDown } from "./rome-esquiline-b-kit.ts";
+import { blocksOn, gabledHall, m, rad, rectAt, romePaints, stepsAt, stepsDown } from "./rome-esquiline-b-kit.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const SESSORIAN_HALL_TOP = m(23);
@@ -53,6 +53,7 @@ export function drawSessorianAula(s: CitySolids, map: CityMap, b: MapBuilding): 
     const n = 5;
     for (let i = 0; i < n; i++) {
       opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0, width: m(4.2), height: m(6.6), head: "round", glass: illuminated(p.dark, true), frame: p.trav, arcSteps: 6 });
+      stepsAt(s, map, y0, e, ((i + 0.5) * e.length) / n, 5, p.trav);
       pilaster(s, e, (i * e.length) / n + m(0.8), y0, m(16.4), m(1.5), 0.32, p.brick);
     }
   }
@@ -77,28 +78,49 @@ function ovalStrip(s: CitySolids, f: LandmarkFrame, y0: number, a: number, c: nu
   for (let i = 0; i < steps; i++) s.face([p(i, from), p(i + 1, from), p(i + 1, to), p(i, to)], color, light + 0.1 * Math.cos((i * 2 * Math.PI) / steps));
 }
 
+/** The gate of the Castrense: the arch of its outer ring that looks to the city along the long axis. */
+export function castrenseGate(outer: readonly Point2[]): Edge {
+  const f = eastFrame(outer), k = f.u[1] > 0 ? -1 : 1, toCity = (e: Edge): number => (e.n[0] * f.u[0] + e.n[1] * f.u[1]) * k;
+  return edgesOf(outer).reduce((best, e) => (toCity(e) > toCity(best) ? e : best));
+}
+
 /** Amphitheatrum Castrense (early 3rd c.): the brick court amphitheatre, 88 by 75.8 m, three orders high. Its south half
- *  has been a bastion of the Aurelian Wall since AD 275, the arches there walled up; the north half stays open. */
+ *  has been a bastion of the Aurelian Wall since AD 275, the arches there walled up; the north half stays open to the city,
+ *  on steps, with the gate of the long axis in its middle. */
 export function drawAmphitheatrumCastrense(s: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = eastFrame(outer), y0 = landmarkBaseY(map, b), p = romePaints();
   const a = f.halfU * CITY_UNIT, c = f.halfV * CITY_UNIT;
   retainingPlinth(s, map, outer, y0, p.brick);
+  const gate = castrenseGate(outer);
   for (const e of edgesOf(outer)) {
-    const walled = e.n[0] * f.u[0] + e.n[1] * f.u[1] < 0.12, at = e.length / 2;
-    opening(s, e, { at, y: y0, width: m(3.6), height: m(6), head: "round", glass: walled ? p.brick : p.dark, frame: p.trav, arcSteps: 5 });
+    // The city lies to the north (-z), the open country to the south.
+    const walled = e.n[1] > -0.12, at = e.length / 2, isGate = e.a === gate.a;
+    opening(s, e, { at, y: y0, width: m(isGate ? 4.2 : 3.6), height: m(isGate ? 6.6 : 6), head: "round", glass: walled ? p.brick : p.dark, frame: isGate ? p.marble : p.trav, arcSteps: 5 });
+    if (!walled) stepsAt(s, map, y0, e, at, e.length * CITY_UNIT * 1.07, p.trav, false);
+    if (isGate) {
+      for (const side of [-1, 1]) {
+        pilaster(s, e, at + m(side * 2.65), y0, m(7.4), m(0.6), 0.3, p.marble);
+        // The two leaves stand open against the piers.
+        const k = at + m(side * 2.15);
+        s.box(e.a[0] + e.u[0] * k + e.n[0] * m(1), y0, e.a[1] + e.u[1] * k + e.n[1] * m(1), m(1.9), m(4.6), m(0.12), p.wood, Math.atan2(e.n[1], e.n[0]));
+      }
+      band(s, e, y0 + m(7.1), m(1.6), 0.42, p.marble);
+    }
     opening(s, e, { at, y: y0 + m(9.4), width: m(3.2), height: m(4.8), head: "round", glass: walled ? p.brick : p.dark, frame: p.trav, arcSteps: 5 });
     opening(s, e, { at, y: y0 + m(16.4), width: m(1.3), height: m(1.8), head: "square", glass: p.dark, frame: p.trav });
     // Engaged Corinthian half columns of moulded brick below, flat pilasters above.
     const [x, z] = [e.a[0] + e.n[0] * m(0.1), e.a[1] + e.n[1] * m(0.1)];
     ancientColumn(s, x, y0, z, m(0.55), m(7.6), "corinthian", p.brick, p.trav, Math.atan2(e.u[1], e.u[0]));
     pilaster(s, e, m(0.45), y0 + m(8.8), m(6), m(0.9), 0.14, p.brick);
-    for (const [h, high, out] of [[7.6, 0.9, 0.34], [14.8, 0.8, 0.26], [19, 0.6, 0.2]] as const) band(s, e, y0 + m(h), m(high), out, p.trav);
+  }
+  for (const [h, high, out] of [[7.6, 0.9, 0.34], [14.8, 0.8, 0.26], [19, 0.6, 0.2]] as const) {
+    for (const [from, to, light] of [[[0, h], [-out, h], 0.66], [[-out, h], [-out, h + high], 0.88], [[-out, h + high], [0, h + high], 1]] as const) ovalStrip(s, f, y0, a, c, from, to, p.trav, light);
   }
   // The outer wall, the top walk, the seats in two banks and the podium round the sand.
   ovalStrip(s, f, y0, a, c, [0, 0], [0, 19.6], p.brick, 0.84);
   ovalStrip(s, f, y0, a, c, [0, 19.6], [1.4, 19.6], p.trav, 1);
   ovalStrip(s, f, y0, a, c, [1.4, 19.6], [1.4, 15], p.brick, 0.8);
-  const banks = [[1.4, 15, 9, 9.2, 7], [10.2, 8.4, 17.4, 2.9, 8]] as const;
+  const banks = [[1.4, 15, 9, 9.2, 6], [10.2, 8.4, 17.4, 2.9, 7]] as const;
   for (const [i0, h0, i1, h1, rows] of banks) for (let k = 0; k < rows; k++) {
     const inset = i0 + ((i1 - i0) * k) / rows, next = i0 + ((i1 - i0) * (k + 1)) / rows, h = h0 + ((h1 - h0) * k) / rows, low = h0 + ((h1 - h0) * (k + 1)) / rows;
     ovalStrip(s, f, y0, a, c, [inset, h], [next, h], k % 2 ? p.trav : p.rough, 0.96);
@@ -117,6 +139,9 @@ export function drawAmphitheatrumCastrense(s: CitySolids, map: CityMap, b: MapBu
   block(0, c - 14.6, 9.3, 11, 5, 0.5, p.gilt);
   return y0 + CASTRENSE_TOP;
 }
+
+/** Metres along the long axis from the middle of the Baths of Helena to the gap that leads into their court. */
+export const THERMAE_DOOR_U = -8.5;
 
 /** Thermae Helenianae: a bath block of the early 3rd century that Helena restored: a tall cross-vaulted cold hall, a round
  *  hot room to the south, a columned exercise court on the east and the stoke yards with their flues. */
@@ -141,6 +166,8 @@ export function drawThermaeHelenianae(s: CitySolids, map: CityMap, b: MapBuildin
   lathe(s, cx, cz, [[m(r), y0 - m(1)], [m(r), y0 + m(11)], [m(r + 0.3), y0 + m(11)], [m(r + 0.3), y0 + m(11.6)], [m(r - 0.7), y0 + m(11.6)], [m(r - 0.7), y0 + m(12.6)], [m(6.4), y0 + m(14.6)], [m(3.6), y0 + m(15.9)], [0, y0 + m(16.4)]], 20, p.brick, f.yaw);
   for (const e of edgesOf(polygon(cx, cz, m(r), 20, f.yaw))) if (e.n[0] * f.u[0] + e.n[1] * f.u[1] < 0.5) opening(s, e, { at: e.length / 2, y: y0 + m(5.6), width: m(1.7), height: m(4), head: "round", glass: illuminated(p.dark, true), frame: p.trav, arcSteps: 4 });
   for (const v of [-13, 7]) { block(-U + 4.5, v, 0, 6, 5, 4.6, p.brick); block(-U + 4.5, v, 4.6, 6.6, 5.6, 0.4, p.roof); block(-U + 5.6, v, 5, 1.4, 1.4, 6.4, p.brick); block(-U + 5.6, v, 11.4, 1.7, 1.7, 0.4, p.trav); }
+  // The way in from the street, between the low ranges, up a few steps into the court.
+  stepsDown(s, map, f, y0 + m(0.15), THERMAE_DOOR_U, V, "v+", 7, p.trav);
   // The exercise court: sand, a portico along the hall, an athlete in the middle.
   cap(s, rectAt(f, -4, U - 7, V - 14, V - 6), y0 + m(0.22), "#d8c08c", 1);
   ancientColumnRow(s, f.at(m(-3.4), m(V - 14.4)), f.at(m(U - 7.6), m(V - 14.4)), 8, y0 + m(0.15), m(4.4), m(0.3), "corinthian", p.granite, p.marble, f.yaw);
