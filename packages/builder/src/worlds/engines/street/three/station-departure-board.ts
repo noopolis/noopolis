@@ -78,12 +78,12 @@ function drawDbLcdFace(
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const reverse = dir < 0;
   const xPos = (lx: number) => dir * lx;
-  const border = 0.058;
+  const border = 0.066;
   const insetW = w - border * 2, insetH = h - border * 2;
   // Inner core stops short of +/-d/2 so the LCD glass sits deeply recessed behind the thick dark frame.
-  const recessZ = dir * (d / 2 - 0.032);
-  const textZ = dir * (d / 2 - 0.022);
-  const frameDepth = 0.042;
+  const recessZ = dir * (d / 2 - 0.036);
+  const textZ = dir * (d / 2 - 0.024);
+  const frameDepth = 0.048;
   const bezelZ = dir * (d / 2 - frameDepth / 2);
 
   // Thick dark charcoal-blue perimeter frame setting the LCD glass visibly back.
@@ -92,36 +92,36 @@ function drawDbLcdFace(
   mesh.box(-w / 2 + border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
   mesh.box(w / 2 - border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
 
-  // Dark deep-blue-to-teal uneven LCD backlight (darker at edges, brighter teal in center, matching crop-screen.jpg).
-  const lcdBands = ["#13253a", "#17334c", "#1a4660", "#173c56", "#132940"] as const;
+  // Dark deep-blue-to-teal uneven LCD backlight (darker navy edges, muted teal middle, matching crop-screen.jpg).
+  const lcdBands = ["#07101f", "#0a1a2c", "#0e283b", "#0b2033", "#071222"] as const;
   const bandW = insetW / lcdBands.length;
   const rect = (x0: number, x1: number, y0: number, y1: number, z: number, col: Material) =>
     mesh.face([[xPos(x0), y0, z], [xPos(x1), y0, z], [xPos(x1), y1, z], [xPos(x0), y1, z]], col);
   lcdBands.forEach((hex, i) => rect(-insetW / 2 + i * bandW, -insetW / 2 + (i + 1) * bandW, -insetH / 2, insetH / 2, recessZ, selfLit(hex)));
-  // Subtle mirrored hall-window reflections across the dark recessed cover glass.
-  const paneRefl = selfLit("#234e68");
-  for (const rx of [-0.46, 0.08, 0.44]) {
-    const rx1 = Math.min(insetW / 2, rx + 0.22), rx2 = Math.min(insetW / 2, rx + 0.34);
-    mesh.face([[xPos(rx), -insetH / 2, recessZ + dir * 0.002], [xPos(rx1), -insetH / 2, recessZ + dir * 0.002],
-      [xPos(rx2), insetH / 2, recessZ + dir * 0.002], [xPos(rx + 0.12), insetH / 2, recessZ + dir * 0.002]], paneRefl);
+  // Subtle mirrored hall-window panes and dark mullions reflected in the recessed cover glass.
+  const paneRefl = selfLit("#122e42"), mullion = selfLit("#06111e");
+  for (let p = 0; p < 5; p++) {
+    const px0 = -insetW * 0.44 + p * (insetW * 0.185);
+    rect(px0, px0 + insetW * 0.125, -insetH * 0.34, insetH * 0.44, recessZ + dir * 0.002, paneRefl);
+    rect(px0 + insetW * 0.125, px0 + insetW * 0.145, -insetH / 2, insetH / 2, recessZ + dir * 0.003, mullion);
   }
-  rect(-insetW / 2, insetW / 2, -insetH / 2 + 0.02, -insetH / 2 + 0.034, recessZ + dir * 0.003, selfLit("#0e1f30"));
-  const splitX = -insetW / 2 + insetW * 0.23;
-  rect(splitX - 0.003, splitX + 0.003, -insetH / 2 + 0.015, insetH / 2 - 0.015, recessZ + dir * 0.003, selfLit("#0f2233"));
+  rect(-insetW / 2, insetW / 2, -insetH * 0.34, -insetH * 0.28, recessZ + dir * 0.003, selfLit("#050d18"));
+  const splitX = -insetW / 2 + insetW * 0.22;
+  rect(splitX - 0.003, splitX + 0.003, -insetH / 2 + 0.015, insetH / 2 - 0.015, recessZ + dir * 0.003, mullion);
 
   if (!entry) {
     drawSignLine(mesh, `${mount.spec.platformLabel}  S-Bahn`, {
-      x: 0, y: -0.02, z: textZ, height: 0.10, width: insetW * 0.80,
+      x: 0, y: -0.02, z: textZ, height: 0.095, width: insetW * 0.78,
       depth: 0, face: theme.emptyText, reverse,
     });
     return;
   }
 
-  // Left column: crisp line badge (S5), smaller "in 1 min" below, compact 4-car train length pictogram at bottom.
+  // Left column: medium-weight line badge (S5), smaller "in 1 min" below, compact 4-car train length pictogram at bottom.
   const leftW = insetW * 0.19;
-  const leftCx = -insetW / 2 + 0.035 + leftW / 2;
+  const leftCx = -insetW / 2 + 0.032 + leftW / 2;
   drawSignLine(mesh, entry.line, {
-    x: xPos(leftCx), y: insetH * 0.10, z: textZ, height: insetH * 0.25, width: leftW * 0.72,
+    x: xPos(leftCx), y: insetH * 0.13, z: textZ, height: insetH * 0.21, width: leftW * 0.58,
     depth: 0, face: theme.primaryText, reverse,
   });
   const baseMin = formatDepartureMinutes(entry.remainingSeconds, entry.atPlatform, entry.status, theme.labels);
@@ -132,41 +132,42 @@ function drawDbLcdFace(
       ? theme.delayedText
       : theme.minuteText;
   drawSignLine(mesh, minText, {
-    x: xPos(leftCx), y: -insetH * 0.11, z: textZ, height: insetH * 0.11, width: leftW * 0.82,
+    x: xPos(leftCx), y: -insetH * 0.08, z: textZ, height: insetH * 0.092, width: leftW * 0.72,
     depth: 0, face: minFace, reverse,
   });
   // Small white train-length pictogram (4 slanted coach silhouettes for a full Vollzug).
-  const iconY0 = -insetH / 2 + 0.042, iconY1 = iconY0 + 0.036;
+  const iconY0 = -insetH / 2 + 0.044, iconY1 = iconY0 + 0.034;
   for (let c = 0; c < 4; c++) {
-    const cx0 = -insetW / 2 + 0.048 + c * 0.076, cx1 = cx0 + 0.062;
+    const cx0 = -insetW / 2 + 0.046 + c * 0.072, cx1 = cx0 + 0.058;
     mesh.face(
       [
         [xPos(cx0), iconY0, textZ], [xPos(cx1), iconY0, textZ],
-        [xPos(cx1 - (c === 3 ? 0.012 : 0)), iconY1, textZ],
-        [xPos(cx0 + (c === 0 ? 0.012 : 0)), iconY1, textZ],
+        [xPos(cx1 - (c === 3 ? 0.011 : 0)), iconY1, textZ],
+        [xPos(cx0 + (c === 0 ? 0.011 : 0)), iconY1, textZ],
       ],
       theme.primaryText,
     );
   }
 
-  // Right column: two small neat lines of intermediate stops above crisp destination (matching crop-screen.jpg proportions).
-  const rightW = insetW * 0.70;
-  const rightCx = splitX + 0.045 + rightW / 2;
+  // Right column: left-aligned small intermediate stops above left-aligned destination (matching crop-screen.jpg).
+  const rightX0 = splitX + 0.042;
+  const rightW = insetW / 2 - rightX0 - 0.035;
   if (entry.viaLines) {
-    drawSignLine(mesh, entry.viaLines[0], {
-      x: xPos(rightCx), y: insetH * 0.25, z: textZ, height: insetH * 0.092, width: rightW * 0.96,
-      depth: 0, face: theme.secondaryText, reverse,
-    });
-    drawSignLine(mesh, entry.viaLines[1], {
-      x: xPos(rightCx), y: insetH * 0.11, z: textZ, height: insetH * 0.092, width: rightW * 0.96,
-      depth: 0, face: theme.secondaryText, reverse,
-    });
+    const viaH = insetH * 0.076;
+    const drawVia = (line: string, y: number) => {
+      const vw = Math.min(rightW * 0.96, Math.max(rightW * 0.35, line.length * viaH * 0.56));
+      drawSignLine(mesh, line, {
+        x: xPos(rightX0 + vw / 2), y, z: textZ, height: viaH, width: vw,
+        depth: 0, face: theme.secondaryText, reverse,
+      });
+    };
+    drawVia(entry.viaLines[0], insetH * 0.26);
+    drawVia(entry.viaLines[1], insetH * 0.14);
   }
-  // Anchor big destination toward the left side of the right column like "Westkreuz" in crop-screen.jpg.
-  const destW = rightW * 0.62;
-  const destCx = splitX + 0.045 + destW / 2;
+  const destH = insetH * 0.215;
+  const destW = Math.min(rightW * 0.78, Math.max(rightW * 0.30, entry.destination.length * destH * 0.62));
   drawSignLine(mesh, entry.destination, {
-    x: xPos(destCx), y: -insetH * 0.30, z: textZ, height: insetH * 0.26, width: destW,
+    x: xPos(rightX0 + destW / 2), y: -insetH * 0.24, z: textZ, height: destH, width: destW,
     depth: 0, face: theme.primaryText, reverse,
   });
 }
@@ -269,17 +270,17 @@ function berlinStationNameSignMesh(): CityMesh {
   const mesh = cityMesh();
   const face = selfLit("#f5f5ec");
   const topInk = "#162d54";
-  // Large DB dark-blue station name board (3.30 m x 0.60 m) with crisp white upper strip on a round grey steel pole.
-  verticalPole(mesh, 0, -2.95, -0.30, 0.056, "#6d747b");
-  mesh.box(0, -0.32, 0, 3.30, 0.60, 0.15, "#162d54");
-  mesh.box(0, 0.28, 0, 3.30, 0.18, 0.152, "#eaeae4");
+  // Large DB dark-blue station name board (3.40 m x 0.56 m) with crisp white upper strip on a round grey steel pole.
+  verticalPole(mesh, 0, -2.95, -0.28, 0.056, "#6d747b");
+  mesh.box(0, -0.30, 0, 3.40, 0.56, 0.15, "#162d54");
+  mesh.box(0, 0.26, 0, 3.40, 0.16, 0.152, "#eaeae4");
   for (const dir of [1, -1] as const) {
     const rev = dir < 0;
     drawSignLine(mesh, "Berlin Friedrichstraße", {
-      x: 0, y: -0.14, z: dir * 0.082, height: 0.29, width: 3.04, depth: 0, face, reverse: rev,
+      x: 0, y: -0.10, z: dir * 0.082, height: 0.215, width: 3.12, depth: 0, face, reverse: rev,
     });
     drawSignLine(mesh, "S-Bahn Berlin  BVG", {
-      x: 0, y: 0.325, z: dir * 0.083, height: 0.088, width: 1.65, depth: 0, face: topInk, reverse: rev,
+      x: 0, y: 0.305, z: dir * 0.083, height: 0.082, width: 1.55, depth: 0, face: topInk, reverse: rev,
     });
   }
   return (stationNameSignMesh = boostSelfLitMesh(finishTintedMesh(mesh, 3.25), 1.9));
