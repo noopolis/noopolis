@@ -68,20 +68,35 @@ vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
   vec3 rest = mix(dark * (0.75 + 0.55 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), step(ty, tx));
   return mix(rest, glass, front);
 }
+// 1 in the rooms under the track deck and below the ground floor, where lamps give most of the light.
+float hbfRoofedOver(vec3 p) {
+  if (p.y < -1.0) return step(-27.0, p.x) * step(p.x, 29.5);
+  float side = p.y < 4.2 ? smoothstep(13.6, 14.2, abs(p.x)) * step(13.0, p.z) * smoothstep(62.4, 61.6, p.z) : 0.0;
+  return hbfInHall(p) * max(side, smoothstep(-47.0, -40.0, p.z) * smoothstep(45.0, 38.0, p.z));
+}
+// Small round lamps in the ceilings of those rooms; soft, in metres, spreads the same light wider.
+float hbfDownlights(vec2 p, float soft) {
+  vec2 off = (fract(p / vec2(4.2, 3.0)) - 0.5) * vec2(4.2, 3.0);
+  float r = 0.13 + soft;
+  return (1.0 - smoothstep(max(r - 2.0 * soft, 0.0) * 0.9, r, length(off))) * 0.0169 / (r * r);
+}
+// Light on a ceiling: what the floors throw back, and the lamps in it.
+vec3 hbfCeilingLight(vec3 lp, vec3 eyeL, vec3 paint) {
+  return hbfRoofedOver(lp) * step(lp.y, 9.4) * (paint * vec3(0.36, 0.34, 0.30) + vec3(1.9, 1.75, 1.5) * hbfDownlights(lp.xz, 0.01 + 0.0015 * distance(lp, eyeL)));
+}
 // What it sees between them: lit shops along both sides, dark ceilings with rows of lamps, the glass fronts far ahead.
 vec3 hbfRoomView(vec3 lp, vec3 r, float day) {
   bool below = lp.y < -1.0, upper = lp.y > 4.0;
   float side = below ? 21.0 : 16.8, high = below ? 3.4 : upper ? 4.6 : abs(lp.x) > 13.8 ? 3.9 : 9.0;
   float tx = (r.x > 0.0 ? side - lp.x : side + lp.x) / max(abs(r.x), 1e-3), ty = high / max(r.y, 1e-3), t = min(tx, ty);
   vec3 q = lp + r * t;
-  float soft = 0.05 + t * 0.012, y = q.y - lp.y;
+  float soft = 0.16 + t * 0.045, y = q.y - lp.y;
   float shop = smoothstep(0.7 - soft, 0.7 + soft, y) * smoothstep(3.1 + soft, 3.1 - soft, y);
   if (!below && !upper) shop += 0.6 * smoothstep(5.2 - soft, 5.2 + soft, y) * smoothstep(7.6 + soft, 7.6 - soft, y);
   shop *= 0.55 + 0.45 * smoothstep(0.02, 0.02 + 2.0 * soft, abs(fract(q.z / 6.0) - 0.5));
   vec3 wall = mix(vec3(0.050, 0.048, 0.044), vec3(0.90, 0.80, 0.62), shop * (below ? 0.10 : 0.62));
-  vec2 lamp = (abs(fract(q.xz / vec2(4.2, 3.0)) - 0.5)) * vec2(4.2, 3.0);
-  vec3 ceiling = vec3(0.040, 0.041, 0.043) + vec3(0.55, 0.52, 0.46) * smoothstep(0.42 + soft * 2.0, 0.10, length(lamp)) / (1.0 + soft * 6.0);
-  vec3 room = mix(wall, ceiling, smoothstep(0.92, 1.08, tx / ty)) * mix(1.0, 1.25, day);
+  vec3 ceiling = vec3(0.100, 0.096, 0.088) + vec3(2.6, 2.4, 2.1) * hbfDownlights(q.xz, soft * 1.6);
+  vec3 room = mix(wall, ceiling, smoothstep(0.75, 1.3, tx / ty)) * mix(1.0, 1.25, day);
   float tz = (r.z < 0.0 ? 42.0 + lp.z : 40.0 - lp.z) / max(abs(r.z), 1e-3);
   if (below || tz <= 0.0) return room;
   return mix(room, hbfHallEndView(lp, r, r.z < 0.0 ? -85.1 : 71.1, day), smoothstep(1.0, 1.3, t / tz));
