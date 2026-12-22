@@ -6,19 +6,24 @@ import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Quaternion
 import type { CustomLook } from "@noopolis/model";
 import { loadCharacterFile } from "#person-characters";
 import { applyCustomLook } from "./person-custom.ts";
+import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
 import { personRig } from "./person-glb-rig.ts";
 
 export type PortraitFrame = "face" | "body";
 
 let renderer: WebGLRenderer | undefined;
-const bases = new Map<string, Promise<{ character: PersonCharacter; clone: (o: Object3D) => Object3D } | undefined>>();
+interface Base { character: PersonCharacter; clothes: FittedClothes; clone: (o: Object3D) => Object3D }
+const bases = new Map<string, Promise<Base | undefined>>();
 
-function base(id: string): Promise<{ character: PersonCharacter; clone: (o: Object3D) => Object3D } | undefined> {
+function base(id: string): Promise<Base | undefined> {
   let found = bases.get(id);
   if (!found) {
-    found = Promise.all([loadCharacterFile(id), import("three/examples/jsm/utils/SkeletonUtils.js")]).then(async ([bytes, { clone }]) =>
-      (bytes ? { character: await parsePersonGlb(bytes), clone } : undefined));
+    found = Promise.all([loadCharacterFile(id), import("three/examples/jsm/utils/SkeletonUtils.js")]).then(async ([bytes, { clone }]) => {
+      if (!bytes) return undefined;
+      const character = await parsePersonGlb(bytes);
+      return { character, clothes: await fitClothes(character, clone), clone };
+    });
     found.catch(() => bases.delete(id));
     bases.set(id, found);
   }
@@ -55,6 +60,7 @@ export async function drawCharacterPortrait(canvas: HTMLCanvasElement, look: Cus
   renderer.setSize(w, h, false);
   const scene = new Scene(), person = loaded.clone(loaded.character.scene);
   const owned = applyCustomLook(person, custom, look);
+  loaded.clothes.dress(person);
   relax(person);
   person.updateMatrixWorld(true);
   scene.add(person);

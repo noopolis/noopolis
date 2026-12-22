@@ -5,13 +5,14 @@ import { tube } from "./look-tube.ts";
 import { accent, limb, shell, tinted, type MeshSink } from "./look-kit.ts";
 import type { Point } from "../layout/index.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
-import { seatContact, type Bag, type Frame } from "./look-person-traits.ts";
+import type { Bag, Frame } from "./look-person-traits.ts";
 
 const leather = "#4a3324", strap = "#2c2622", wood = "#6b4a2e", metal = "#b9b4ab";
 
-/** A bag of a kind on a body of a frame: on the back, over the left shoulder, or in the right hand. Seated, a bag
- * rests on the seat beside the hip, and a briefcase stands on it by the right leg. */
+/** A bag of a kind on a body of a frame: on the back, over the left shoulder, or in the right hand. Seated, every bag
+ * stands flat on the floor beside the feet, clear of the seat back and thighs. */
 export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: boolean, seated = false): void {
+  if (seated) { drawSeatedBag(m, f, bag, near); return; }
   const sides = near ? 10 : 5;
   if (bag === "backpack") {
     const x = -f.depth - f.belly * .2 - .055;
@@ -23,20 +24,38 @@ export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: 
     return;
   }
   if (bag === "briefcase") {
-    const z = f.armZ + .004, y = seated ? seatContact(f) : .2;
-    m.box(.03, y, z, .2, .16, .045, leather);
-    m.box(.03, y + .16, z, .07, .047, .016, metal);
+    const z = f.armZ + .004;
+    m.box(.03, .2, z, .2, .16, .045, leather);
+    m.box(.03, .36, z, .07, .047, .016, metal);
     return;
   }
   // A shoulder bag or tote hangs from the left shoulder at the hip, outside the arm.
   const z = -(f.armZ + f.armR + .03), tote = bag === "tote";
-  m.box(-.01, tote ? Math.max(.34, seated ? seatContact(f) : 0) : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
+  m.box(-.01, tote ? .34 : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
   const paint = tote ? accent : strap, grip = -f.armZ;
   for (const side of [-1, 1]) {
     const start = -.01 + side * .054, end = -.01 + side * .022;
     m.face([[start, .51, z], [start + .014, .51, z], [end + .014, .758, grip], [end, .758, grip]], paint);
   }
   if (near) m.box(-.003, .751, grip, .063, .011, .015, paint);
+}
+
+/** A seated rider's bag standing flat on the floor beside the right/left foot, clear of the seat back and bulkhead. */
+export function drawSeatedBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: boolean): void {
+  const z = -(f.legZ + f.legR + .046), x = .21;
+  if (bag === "backpack") {
+    m.box(x, 0, z, .11, .21, .085, accent);
+    if (near) m.box(x + .05, .03, z, .02, .11, .068, accent);
+    return;
+  }
+  if (bag === "briefcase") {
+    m.box(x, 0, -z, .17, .15, .045, leather);
+    if (near) m.box(x, .15, -z, .065, .036, .014, metal);
+    return;
+  }
+  const tote = bag === "tote";
+  m.box(x, 0, z, tote ? .14 : .12, tote ? .17 : .12, .052, tote ? accent : leather);
+  if (near) m.box(x, tote ? .17 : .12, z, .055, .035, .014, tote ? accent : strap);
 }
 
 /** A walking cane in the right hand, its tip on the ground ahead of the foot. */

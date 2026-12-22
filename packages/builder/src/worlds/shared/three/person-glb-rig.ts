@@ -356,7 +356,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     solve();
     if (arm) {
       if (top !== undefined && sole?.length && onDesk && !held) {
-        for (let pass = 0; pass < 4; pass++) {
+        for (let pass = 0; pass < 8; pass++) {
           const hand = turns.get(end)!, wrist = places.get(end)!, elbow = places.get(lower)!;
           const low = wrist.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(hand).y), Infinity);
           const elbowGap = top + .145 - elbow.y, handGap = top + handClear - low;
