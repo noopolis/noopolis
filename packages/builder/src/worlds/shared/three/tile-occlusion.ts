@@ -1,6 +1,7 @@
 // Keep the bounds and opaque wall quads before a tile's arrays leave for the
 // GPU. Work from actual triangles: party walls, pitched roofs, openings and
 // landmarks often make the footprint a poor proxy for what writes depth.
+import { Box3, Frustum, type Matrix4 } from "three";
 import type { MapTile } from "./map-tile.ts";
 import { Occlusion, type Bounds3 } from "./occlusion.ts";
 import type { SceneFrame, Span, TileDraw } from "./scene-frame.ts";
@@ -11,9 +12,38 @@ interface TileBounds {
   flat: Batch | null;
   wall: Batch | null;
   ground: Bounds3 | null;
+  water: readonly Bounds3[] | null;
   quads: Float32Array;
   useful: Uint8Array;
   seen: number;
+}
+
+const waterBox = new Box3(), frustum = new Frustum();
+const WATER_CELL = 2; // About 5 m, so a long canal triangle does not count as water inland.
+
+// The water as small boxes: the grid cells its triangles touch, cut to the triangles' own bounds.
+function waterCells(data: Float32Array, step: number, from: number, to: number): Bounds3[] {
+  const all = bounds(data, step, from, to), size = Math.max(WATER_CELL, all.dx / 128, all.dz / 128);
+  const cells = new Map<number, readonly [number, number, number, number]>();
+  for (let i = from * step; i + step * 3 <= to * step; i += step * 3) {
+    const at = i / step, { x, z, dx, dz } = bounds(data, step, at, at + 3);
+    const px = [data[i]!, data[i + step]!, data[i + step * 2]!], pz = [data[i + 2]!, data[i + step + 2]!, data[i + step * 2 + 2]!];
+    const turn = Math.sign((px[1]! - px[0]!) * (pz[2]! - pz[0]!) - (pz[1]! - pz[0]!) * (px[2]! - px[0]!));
+    for (let col = Math.floor((x - dx) / size); col <= Math.floor((x + dx) / size); col++)
+      for (let row = Math.floor((z - dz) / size); row <= Math.floor((z + dz) / size); row++) {
+        const key = col * 65536 + row, x0 = col * size, z0 = row * size;
+        let touched = true;
+        for (let k = 0; k < 3 && touched; k++) {
+          const n = (k + 1) % 3, ex = (px[n]! - px[k]!) * turn, ez = (pz[n]! - pz[k]!) * turn;
+          touched = ex * ((ex > 0 ? z0 + size : z0) - pz[k]!) - ez * ((ez > 0 ? x0 : x0 + size) - px[k]!) >= -1e-3;
+        }
+        if (!touched) continue;
+        const cell = cells.get(key) ?? [Infinity, Infinity, -Infinity, -Infinity];
+        cells.set(key, [Math.min(cell[0], Math.max(x0, x - dx)), Math.min(cell[1], Math.max(z0, z - dz)),
+          Math.max(cell[2], Math.min(x0 + size, x + dx)), Math.max(cell[3], Math.min(z0 + size, z + dz))]);
+      }
+  }
+  return [...cells.values()].map(([a, c, d, f]) => ({ x: (a + d) / 2, y: all.y, z: (c + f) / 2, dx: (d - a) / 2, dy: all.dy + .04, dz: (f - c) / 2 }));
 }
 
 function bounds(data: Float32Array, step: number, from: number, to: number): Bounds3 {
@@ -71,12 +101,13 @@ export class TileOcclusion {
   private enabled = false;
   private frame = 0;
 
-  capture(tile: MapTile, data: NonNullable<ReturnType<MapTile["take"]>>): void {
+  capture(tile: MapTile, data: NonNullable<ReturnType<MapTile["take"]>>, waterLayer = -1): void {
     const quads = opaqueWalls(data.facades);
+    const from = tile.layers[waterLayer] ?? 0, to = tile.layers[waterLayer + 1] ?? 0;
     this.held.set(tile, {
       flat: batch(data.flats, 6, tile), wall: batch(data.facades, 10, tile),
       ground: data.ground && bounds(data.ground, tile.groundFloats, 0, tile.ground),
-      quads, useful: new Uint8Array(quads.length / 8), seen: -1,
+      water: data.ground && to > from ? waterCells(data.ground, tile.groundFloats, from, to) : null, quads, useful: new Uint8Array(quads.length / 8), seen: -1,
     });
   }
 
@@ -125,6 +156,20 @@ export class TileOcclusion {
   groundHidden(tile: MapTile, lift: number): boolean {
     const b = this.active && this.held.get(tile)?.ground;
     return !!b && this.buffer.box(b.x,b.y,b.z,b.dx,b.dy + Math.abs(lift),b.dz);
+  }
+
+  /** False when large walls or the edge of the picture hide all water. Trees and sheds are left to the graphics card. */
+  waterInView({ backdrop }: SceneFrame, projection: Matrix4): boolean {
+    // The canal shows through an opening at street height.
+    const { active } = this, lift = backdrop?.sunken?.lift ?? 0;
+    frustum.setFromProjectionMatrix(projection);
+    const shows = (b: Bounds3): boolean => {
+      if (active) return !active.box(b.x, b.y + lift, b.z, b.dx, b.dy, b.dz);
+      waterBox.min.set(b.x - b.dx, b.y - b.dy, b.z - b.dz);
+      waterBox.max.set(b.x + b.dx, b.y + b.dy, b.z + b.dz);
+      return frustum.intersectsBox(waterBox);
+    };
+    return !!backdrop?.tiles.some(({ tile }) => this.held.get(tile)?.water?.some(shows));
   }
 
   // Additional holes for the colour pass only. Trim ends freely, but keep
