@@ -93,8 +93,9 @@ export function streetLinkMarks(space: HTMLElement, signal: AbortSignal, ui: Str
 
   function paint(view: SceneCamera): void {
     if (!marks) return;
-    clear ??= viewClear(space);
-    const box = { left: clear.left + INSET, top: clear.top + INSET, right: clear.right - INSET, bottom: clear.bottom - INSET };
+    const nextClear = viewClear(space);
+    if (!same(clear, nextClear)) { clear = nextClear; aims = 0; }
+    const box = { left: nextClear.left + INSET, top: nextClear.top + INSET, right: nextClear.right - INSET, bottom: nextClear.bottom - INSET };
     if (view.perspective || box.right <= box.left || box.bottom <= box.top) { if (!layer.hidden) layer.hidden = true; return; }
     const p = view.project(ORIGIN);
     // The linked world's real bearing turned into the screen's direction; the pan and zoom leave it as it is.

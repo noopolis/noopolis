@@ -71,7 +71,7 @@ export function placeLabel(
   if (tryAt(0, 0)) return;
   if (landing) {
     const w = item.w + 4, h = item.h + 4;
-    for (const dy of [1, -1, 0, 2, -2])
+    for (const dy of [1, -1, 0, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6])
       for (const dx of [0, -0.85, 0.85, -1.65, 1.65]) if (tryAt(dx * w, dy * h)) return;
   }
   if (room && (tryAt(0, -item.h * 1.1) || tryAt(0, item.h * 1.1))) return;

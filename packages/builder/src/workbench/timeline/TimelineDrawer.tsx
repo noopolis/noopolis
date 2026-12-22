@@ -140,7 +140,7 @@ export function TimelineDrawer({
     if (seeking) setInspectMinute(null);
   }, [seeking]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape") return;
       if (event.target instanceof Element && event.target.closest("dialog, [data-escape-local]")) return;

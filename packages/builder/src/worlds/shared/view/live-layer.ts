@@ -187,8 +187,11 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       kpis ??= worldKpiPanel(!!card.querySelector('[data-pending-hud="kpis"] .world-kpis-crowd'));
       if (!kpis.element.isConnected) {
         // The figures replace their stand-in (workbench/world-pane) in the same frame, at the same size.
-        card.querySelector('[data-pending-hud="kpis"]')?.remove();
+        const pending = card.querySelector<HTMLElement>('[data-pending-hud="kpis"]');
+        const wantExpanded = pending?.querySelector<HTMLElement>(".world-kpis-expand")?.dataset["wantExpanded"] === "true";
+        pending?.remove();
         card.append(kpis.element);
+        if (wantExpanded) kpis.element.querySelector<HTMLButtonElement>(".world-kpis-expand")?.click();
       }
       kpis.update(frame);
     }

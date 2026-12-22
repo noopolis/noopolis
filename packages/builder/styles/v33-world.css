@@ -73,26 +73,45 @@
    Live trends, Build Edit world, the follow pill, or a building-world room finder bring .world-hud in. */
 .shell[data-page="map"] .orbit-pane > .world-hud { display: none; }
 .shell[data-page="map"] .orbit-pane.building-pane > .world-hud,
-.shell[data-page="map"] .orbit-pane > .world-hud:is(:has(.world-kpis-expand[aria-expanded="true"]),
-  [data-world-mode="edit"], :has(> .street-follow[data-active="true"]:not([hidden]))) {
+.shell[data-page="map"] .orbit-pane > .world-hud:where(:has(.world-kpis-expand[aria-expanded="true"]),
+  [data-world-mode="edit"], :has(> .street-follow[data-active="true"]:not([hidden])), :has(> .street-follow[data-kind="vehicle"]:not([hidden]))) {
   display: flex;
   top: calc(var(--w33-edge) + var(--w33-hit) + 18px);
   left: var(--w33-edge);
-  width: 344px;
+  width: min(344px, calc(100% - 2 * var(--w33-edge)));
   border-radius: var(--radius-md);
 }
+.shell[data-page="map"] .orbit-pane > .world-hud > * { flex-shrink: 0; }
 /* It ends above the map dock and scrolls past that, so it never covers the dock's controls. */
 @media (min-width: 601px) {
+  .shell[data-page="map"] .orbit-pane > .world-hud [data-city-panel="act"] {
+    position: static; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none;
+  }
+}
+@media (min-width: 601px) and (min-height: 561px) {
   .shell[data-page="map"] .orbit-pane > .world-hud {
     max-height: calc(100% - 3 * var(--w33-edge) - var(--w33-hit) - 18px - var(--w33-map) - var(--space-3));
+    overflow-y: auto;
   }
+}
+@media (min-width: 601px) and (max-height: 560px) {
+  .shell[data-page="map"] .orbit-pane > .world-hud {
+    top: calc(var(--w33-edge) + var(--w33-hit) + var(--space-1));
+    max-height: calc(100% - var(--w33-edge) - var(--w33-hit) - var(--space-1) - 118px);
+    overflow-y: auto;
+  }
+}
+@media (min-width: 601px) and (max-height: 420px) {
+  .shell[data-page="map"] .orbit-pane > .world-hud .world-card > p { display: none; }
+  .shell[data-page="map"] .orbit-pane > .world-hud :is(.city-toolbar, .city-toolbar-panel) { flex-direction: row; flex-wrap: nowrap; }
+  .shell[data-page="map"] .orbit-pane > .world-hud .city-toolbar-panel > .city-search { flex: 1 1 0; min-width: 0; }
 }
 /* Under a Building bar wrapped into two rows (tablets in build mode), the overview starts below the bar. */
 @media (min-width: 601px) and (max-width: 1000px) {
   .shell[data-page="map"]:has(.v33-building-bar[data-building-open="systems"]) .orbit-pane > .world-hud { top: calc(var(--w33-bar-bottom, 0px) + var(--space-3)); }
 }
-/* Actively following someone shows only the follow pill (Stop, show interior) there, not the rest of the card. */
-.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow[data-active="true"]:not([hidden])):not(
+/* Actively following someone or selecting a vehicle shows only the follow pill there, not the rest of the card. */
+.shell[data-page="map"] .orbit-pane:not(.building-pane) > .world-hud:has(> .street-follow:is([data-active="true"], [data-kind="vehicle"]):not([hidden])):not(
   :has(.world-kpis-expand[aria-expanded="true"]), [data-world-mode="edit"]) > :not(.street-follow, .street-follow-hint) { display: none; }
 
 /* Minimap: 182px wide at the bottom left, the map credit across its top. The camera row, the layers and the full
@@ -275,7 +294,15 @@
     white-space: normal; line-height: var(--leading-tight); overflow-wrap: break-word;
   }
   .shell[data-page="map"] .map-dock :is(.map-dock-camera, .view-layers, .map-credit) { display: none; }
+  /* On phones, .v33-tools-host lives in the topbar header, so .world-hud sits at the top of the pane instead of top: 50px. */
+  .shell[data-page="map"] .map-panel:has(.v33-tools-host) .orbit-pane > .world-hud {
+    top: 8px;
+    max-height: calc(100% - 112px);
+  }
   /* On phones, world-hud stacks above orbit-space (world-hud-docks.css); clear desktop top/left/width so it never covers floors. */
   .shell[data-page="map"] .orbit-pane.building-pane > .world-hud { inset: auto; width: auto; }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .world-hud > .world-card { display: block; }
+  .shell[data-page="map"] .editor-deck[data-view="split"] .world-hud > .orbit-path,
+  .shell[data-page="map"] .editor-deck[data-view="split"] .world-hud .world-card > p { display: none; }
   .shell[data-page="map"] .orbit-pane.building-pane .building-fit-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; padding: 0 8px; }
 }

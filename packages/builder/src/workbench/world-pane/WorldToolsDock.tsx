@@ -41,6 +41,10 @@ function clickInWorld(root: HTMLElement | null, selector: string): boolean {
   const pane = root?.closest<HTMLElement>(".map-panel");
   const target = pane?.querySelector<HTMLElement>(selector);
   if (!target) return false;
+  if (target instanceof HTMLButtonElement && target.disabled && selector === ".world-kpis-expand") {
+    target.dataset["wantExpanded"] = target.dataset["wantExpanded"] === "true" ? "false" : "true";
+    return true;
+  }
   target.click();
   return true;
 }
@@ -207,8 +211,9 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
   const mapPanel = barRef.current?.closest<HTMLElement>(".map-panel") ?? null;
   const hasMapFinder = !!mapPanel?.querySelector(".city-place-locator");
   const hasIntervene = !!mapPanel?.querySelector('[data-city-panel="act"] > *');
-  const hasTrends = !!mapPanel?.querySelector(".world-kpis-expand");
-  const trendsExpanded = mapPanel?.querySelector(".world-kpis-expand")?.getAttribute("aria-expanded") === "true";
+  const kpiExpand = mapPanel?.querySelector<HTMLElement>(".world-kpis-expand");
+  const hasTrends = !!kpiExpand;
+  const trendsExpanded = kpiExpand?.getAttribute("aria-expanded") === "true" || kpiExpand?.dataset["wantExpanded"] === "true";
 
   const renderEntry = (entry: DirectoryEntry, recent = false): React.JSX.Element => (
     <button

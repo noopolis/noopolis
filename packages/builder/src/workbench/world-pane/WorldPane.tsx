@@ -72,9 +72,9 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const framing = React.useRef({ ids: props.frame, done: -1 });
   framing.current.ids = props.frame;
   const frameOnce = React.useCallback((mount: Mounted | null, view: ProjectView) => {
-    const { ids, done } = framing.current, camera = view as ProjectView & { zoom?: number; cityAnchor?: unknown };
+    const { ids, done } = framing.current, camera = view as ProjectView & { zoom?: number; cityAnchor?: unknown; cityOpeningZoom?: number };
     if (!mount || !ids?.length || done === mount.generation) return;
-    if ((camera.zoom ?? 1) !== 1 || camera.cityAnchor || mount.graph.frame(ids, coverOf(mount.liveMount))) framing.current.done = mount.generation;
+    if ((camera.zoom ?? 1) !== (camera.cityOpeningZoom ?? 1) || camera.cityAnchor || mount.graph.frame(ids, coverOf(mount.liveMount))) framing.current.done = mount.generation;
   }, []);
   const view = React.useRef(ui);
   view.current = ui;

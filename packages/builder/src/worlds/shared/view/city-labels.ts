@@ -250,8 +250,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     const shown = at.filter((n) => {
       const sign = useSigns && n.sign;
       // A landmark name waits until the city is close enough to read it among the places.
-      const reveal = n.type === "landmark" ? mode !== "districts" && u.zoom >= 2.4
-        : sign || n.place?.unlettered || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
+      const reveal = held(n) || (n.type === "landmark" ? mode !== "districts" && u.zoom >= 2.4
+        : sign || n.place?.unlettered || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90));
       // Avoid duplicating resident name pills when overhead vitals badges are shown for that floor.
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.

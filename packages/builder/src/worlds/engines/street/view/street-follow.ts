@@ -105,6 +105,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     const entry = active ? followed : selected;
     root.hidden = !entry;
     root.dataset["active"] = active ? "true" : "false";
+    root.dataset["kind"] = entry?.type ?? "";
     window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? followed?.id ?? null : null } }));
     if (!entry) { syncHint(); return; }
     const name = nameOf(entry);
