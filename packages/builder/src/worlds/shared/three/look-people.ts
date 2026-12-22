@@ -129,8 +129,8 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       if (whiskers) list.push(headPart(`person/beard/${head}/${whiskers}/${level}`, (m) => drawFarBeard(m, p.age, whiskers)));
     }
     if (near && glasses !== "none") list.push(headPart(`person/glasses/${head}/${glasses}`, (m) => drawGlasses(m, p.age, glasses)));
-    if (bag !== "none" && !(seated && bag === "backpack"))
-      list.push(lookPart(`person/bag/${body}/${bag}/${pose}/${level}`, bag === "briefcase" ? walk : still, (m) => drawBag(m, f, bag, near, seated)));
+    if (bag !== "none")
+      list.push(lookPart(`person/bag/${body}/${bag}/${pose}/${level}`, !seated && bag === "briefcase" ? walk : still, (m) => drawBag(m, f, bag, near, seated)));
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
     if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
