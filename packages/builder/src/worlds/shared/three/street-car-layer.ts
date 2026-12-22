@@ -4,7 +4,7 @@
 // night lamps. On low-tier mobile, uses earlier mid/far LODs, skips clearcoat double-pass, and defers new
 // GLB loads during active camera motion to stay within the 60 fps frame budget.
 import {
-  Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
+  Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   PlaneGeometry, RawShaderMaterial, GLSL3, Vector3, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import { loadModelFile } from "#body-models";
@@ -186,10 +186,11 @@ export class StreetCarLayer {
       }
       return hit;
     }
+    // Tyres, rims, seats and trim are open shells: both sides draw, so nobody looks through a wheel arch.
     if (name.includes("car_tyre")) return this.cachedStatic("tyre", () =>
-      this.patchAxisEye(new MeshStandardMaterial({ color: 0x151618, roughness: 0.90, metalness: 0.02 })));
+      this.patchAxisEye(new MeshStandardMaterial({ side: DoubleSide, color: 0x151618, roughness: 0.90, metalness: 0.02 })));
     if (name.includes("car_rim")) return this.cachedStatic("rim", () => {
-      const m = this.patchAxisEye(new MeshStandardMaterial({ color: 0x9ea5ae, roughness: 0.30, metalness: 0.82, envMap: env, envMapIntensity: 0.88 }));
+      const m = this.patchAxisEye(new MeshStandardMaterial({ side: DoubleSide, color: 0x9ea5ae, roughness: 0.30, metalness: 0.82, envMap: env, envMapIntensity: 0.88 }));
       this.envMats.push(m);
       return m;
     });
@@ -230,9 +231,9 @@ export class StreetCarLayer {
     if (name.includes("car_plate_blue")) return this.cachedStatic("plateB", () =>
       this.patchAxisEye(new MeshStandardMaterial({ color: 0x123896, roughness: 0.36, metalness: 0.06 })));
     if (name.includes("car_interior")) return this.cachedStatic("interior", () =>
-      this.patchAxisEye(new MeshStandardMaterial({ color: 0x26282c, roughness: 0.85, metalness: 0.0 })));
+      this.patchAxisEye(new MeshStandardMaterial({ side: DoubleSide, color: 0x26282c, roughness: 0.85, metalness: 0.0 })));
     return this.cachedStatic("trim", () =>
-      this.patchAxisEye(new MeshStandardMaterial({ color: 0x181a1e, roughness: 0.52, metalness: 0.10 })));
+      this.patchAxisEye(new MeshStandardMaterial({ side: DoubleSide, color: 0x181a1e, roughness: 0.52, metalness: 0.10 })));
   }
 
   private cachedStatic(key: string, make: () => Material): Material {

@@ -1,5 +1,5 @@
 // Shared 8-vehicle European street catalog reusable across every city (parked now, driving later).
-// Every model ships 3 LODs (near <= 400 KB & <= 21k tris, mid <= 3.8k, far <= 650) with named PBR
+// Every model ships 3 LODs (near <= 400 KB & <= 22.1k tris, mid <= 3.8k, far <= 650) with named PBR
 // material slots, zero brand signs, blank yellow EU plates, and welded weighted normals.
 
 export const STREET_CAR_IDS = [
