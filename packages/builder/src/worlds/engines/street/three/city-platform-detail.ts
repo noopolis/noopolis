@@ -213,8 +213,11 @@ export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover
   if (map.city !== "berlin") return;
   if (isFriedrichstrasse(map.city, cover)) {
     islandDrains(sink, cover, platY);
-    stationHall(sink);
-  } else drawPlatformPavingRelief(sink, cover, platY);
+    stationHall(sink, false);
+  } else {
+    if (cover.name === "Berlin Friedrichstraße" && cover.box[1] < -280) stationHall(sink, true);
+    drawPlatformPavingRelief(sink, cover, platY);
+  }
   if (cover.rings.length < 2) return;
   const label = stationSignText(map, cover);
   for (let i = 1; i < cover.rings.length; i++) {

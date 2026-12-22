@@ -55,7 +55,10 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
 function windowBay(sink: BackdropSink, u: number, v: number, next: number): void {
   const pt = (t: number, h: number) => at(u + BAY * t, v + (next - v) * t, h);
   sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.16), pt(0, 1.16), STEEL);
-  for (const h of [1.16, 3.35, 5.56, 7.62]) beam(sink, pt(0, h), pt(1, h), metres(h === 5.56 ? 0.13 : 0.08), IRON);
+  for (const h of [1.16, 3.35, 5.56, 7.62]) {
+    const d = h === 5.56 ? 0.065 : 0.04;
+    sink.quad(pt(0, h - d), pt(1, h - d), pt(1, h + d), pt(0, h + d), IRON);
+  }
   for (let i = 1; i < 10; i++) {
     const t = i / 10;
     if (i % 5 === 0) beam(sink, pt(t, 1.16), pt(t, 7.62), metres(0.095), STEEL);
@@ -79,39 +82,54 @@ function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void 
 
 // Suspended double-sided platform number and a round enamel clock.
 function clock(sink: BackdropSink, u: number, v: number): void {
-  const p = (a: number, b: number) => at(u, v + a, 5.5 + b);
-  for (const offset of [-0.5, 0.5]) beam(sink, p(offset, 0), p(offset, 6.72), metres(0.045), STEEL);
-  const polar = (i: number, r: number) => p(-0.5 + r * Math.sin(i * Math.PI / 30), r * Math.cos(i * Math.PI / 30));
-  for (let i = 0; i < 60; i++) {
-    sink.triangle(p(-0.5, 0), polar(i, 0.39), polar(i + 1, 0.39), WHITE);
-    sink.quad(polar(i, 0.39), polar(i, 0.44), polar(i + 1, 0.44), polar(i + 1, 0.39), IRON);
-    if (i % 5 === 0) beam(sink, polar(i, 0.31), polar(i, 0.39), metres(0.028), IRON);
+  const p = (a: number, b: number, depth = 0) => at(u + depth, v + a, 5.5 + b);
+  for (const offset of [-0.5, 0.5]) beam(sink, p(offset, 0.41), p(offset, 6.72), metres(0.045), STEEL);
+  const polar = (i: number, r: number, depth = 0) =>
+    p(-0.5 - r * Math.sin(i * Math.PI / 30), r * Math.cos(i * Math.PI / 30), depth);
+  for (let i = 0; i < 60; i += 2.5) {
+    sink.triangle(p(-0.5, 0), polar(i, 0.39), polar(i + 2.5, 0.39), WHITE);
+    sink.quad(polar(i, 0.39), polar(i, 0.44), polar(i + 2.5, 0.44), polar(i + 2.5, 0.39), IRON);
   }
-  beam(sink, p(-0.5, 0), polar(28, 0.21), metres(0.05), IRON);
-  beam(sink, p(-0.5, 0), polar(45, 0.32), metres(0.03), IRON);
   sink.quad(p(0.05, -0.42), p(0.91, -0.42), p(0.91, 0.42), p(0.05, 0.42), BLUE);
-  for (const [a, b, d, e] of [[0.33, 0.26, 0.63, 0.26], [0.63, 0.26, 0.63, -0.26],
-    [0.63, -0.26, 0.33, -0.26], [0.33, -0.26, 0.33, 0], [0.33, 0, 0.63, 0]] as const) {
-    beam(sink, p(a, b), p(d, e), metres(0.075), WHITE);
+  // Print the marks clear of the face and orient them for each approach.
+  for (const side of [-1, 1]) {
+    const depth = side * 0.025;
+    for (let i = 0; i < 60; i += 5) {
+      sink.quad(polar(i - 0.35, 0.31, depth), polar(i - 0.35, 0.39, depth),
+        polar(i + 0.35, 0.39, depth), polar(i + 0.35, 0.31, depth), IRON);
+    }
+    beam(sink, p(-0.5, 0, depth), polar(side * 28, 0.21, depth), metres(0.04), IRON);
+    beam(sink, p(-0.5, 0, depth), polar(side * 45, 0.32, depth), metres(0.03), IRON);
+    const number = (a: number, b: number) => p(0.48 + side * a, b, depth);
+    for (const [a, b, d, e] of [[-0.18, 0.22, 0.18, 0.29], [-0.18, -0.29, -0.11, 0.22],
+      [-0.11, -0.29, 0.18, -0.22], [0.11, -0.22, 0.18, 0.035], [-0.11, -0.035, 0.11, 0.035]] as const) {
+      sink.quad(number(a, b), number(d, b), number(d, e), number(a, e), WHITE);
+    }
   }
 }
 
-export function stationHall(sink: BackdropSink): void {
+// Each of the two mapped islands owns its roof. The shared valley, piers
+// and regional wire hangers belong to the wider southern hall.
+export function stationHall(sink: BackdropSink, regional: boolean): void {
+  const n = regional ? 1 : 0, outer = regional ? 2 : 0;
   for (let i = 0; i <= BAYS; i++) {
     const u = WEST + i * BAY, row = columns(u), next = columns(u + BAY);
-    for (const n of [0, 1, 2] as const) pier(sink, u, row[n], n === 1);
-    if (i % 2 === 0) beam(sink, at(u, row[1], 7.43), at(u, row[2], 7.43), metres(0.2), IRON);
-    for (const n of [0, 1] as const) {
-      const centre = (row[n] + row[n + 1]!) / 2, mid = (next[n] + next[n + 1]!) / 2;
-      if (n === 0 && (i === 8 || i === 15)) clock(sink, u, centre);
-      for (const k of [n, n + 1]) {
-        rib(sink, u, row[k]!, centre, n === 1);
-        if (i < BAYS) roof(sink, u, row[k]!, centre, next[k]!, mid, n === 1);
-      }
+    pier(sink, u, row[outer], false);
+    if (regional) {
+      pier(sink, u, row[1], true);
+      if (i % 2 === 0) beam(sink, at(u, row[1], 7.43), at(u, row[2], 7.43), metres(0.2), IRON);
+    }
+    const centre = (row[n] + row[n + 1]!) / 2, mid = (next[n] + next[n + 1]!) / 2;
+    if (!regional && (i === 8 || i === 15)) clock(sink, u, centre);
+    for (const k of [n, n + 1]) {
+      rib(sink, u, row[k]!, centre, regional);
+      if (i < BAYS) roof(sink, u, row[k]!, centre, next[k]!, mid, regional);
     }
     if (i === BAYS) break;
-    for (const k of [0, 2] as const) windowBay(sink, u, row[k], next[k]);
-    beam(sink, at(u, row[1], 7.61), at(u + BAY, next[1], 7.61), metres(0.32), STEEL);
-    beam(sink, at(u, row[1], 0.49), at(u + BAY, next[1], 0.49), metres(0.71), STONE);
+    windowBay(sink, u, row[outer], next[outer]);
+    if (regional) {
+      beam(sink, at(u, row[1], 7.61), at(u + BAY, next[1], 7.61), metres(0.32), STEEL);
+      beam(sink, at(u, row[1], 0.49), at(u + BAY, next[1], 0.49), metres(0.71), STONE);
+    }
   }
 }

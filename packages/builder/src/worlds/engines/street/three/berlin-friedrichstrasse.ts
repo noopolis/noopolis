@@ -41,5 +41,7 @@ export function columns(u: number): [number, number, number] {
   const end = stations.findIndex(row => row[0] >= u);
   const i = end < 0 ? stations.length - 1 : Math.max(1, end);
   const a = stations[i - 1]!, b = stations[i]!, t = (u - a[0]) / (b[0] - a[0]);
-  return [-3.1 + (u + 68) * 0.003, a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+  // Track 6 turns north from the origin, shifting 0.80 m in 60 m.
+  const north = -3.1 - Math.max(0, u) * 0.8 / 60;
+  return [north, a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
 }

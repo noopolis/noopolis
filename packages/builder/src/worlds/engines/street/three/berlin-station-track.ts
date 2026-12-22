@@ -1,14 +1,27 @@
+import { Surface } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { VIADUCT_TRACK_Y as railY } from "../layout/city-map-levels.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
-import { hashOf, rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, type BackdropSink, type GroundSink, type Point3 } from "./city-backdrop-sink.ts";
 import { beam, edgeFace, jitter, lerp2, spots, stripPiece } from "./city-detail-parts.ts";
+import { Layer } from "./city-ground-layers.ts";
 import type { Line } from "./city-detail-index.ts";
 import { BAY, EAST, WEST, columns, metres, stationFrame, stationPoint } from "./berlin-friedrichstrasse.ts";
 
-const CAP = rgb("#a39680"), RUST = rgb("#644433"), IRON = rgb("#423e3a"), CHAIRS = rgb("#66554a");
-const STONE = rgb("#827462"), OIL = rgb("#443a34"), INSULATOR = rgb("#ada595");
+const CAP = rgb("#a39680"), RUST = rgb("#644433"), IRON = rgb("#423e3a"), CHAIRS = rgb("#443930");
+const STONE = rgb("#554c44"), OIL = rgb("#443a34"), INSULATOR = rgb("#ada595");
 const WIRE = rgb("#413934"), HANGER = rgb("#5d6464");
+
+// Dust and aggregate lie just above the solid deck ballast and below the ties.
+// The top layer of the detail tile draws the accessible paving over this bed.
+export function islandBallast(ground: GroundSink, line: Line, segments: readonly number[]): void {
+  const edges = ribbonEdges(line.points, metres(1.7)), y = railY - metres(0.197);
+  for (const i of segments) {
+    const a = edges[0][i]!, b = edges[0][i + 1]!, c = edges[1][i + 1]!, d = edges[1][i]!;
+    ground.quad(Layer.track, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]],
+      jitter(STONE, hashOf(i), 0.03), Surface.gravel);
+  }
+}
 
 export function islandRail(sink: BackdropSink, line: Line, segments: readonly number[], gauge: number): void {
   // A bottom-contact bar under a protective hood. Mitre the hood and both
@@ -31,7 +44,7 @@ export function islandRail(sink: BackdropSink, line: Line, segments: readonly nu
       beam(sink, at(1.68, 0.22), at(1.53, 0.22), metres(0.095), INSULATOR);
     }
     const [u] = stationFrame(lerp2(a, b, 0.5));
-    if (u < WEST - 14 || u > EAST + 14) continue;
+    if (u < WEST || u > EAST) continue;
     for (const foot of feet) stripPiece(sink, ...foot, i, 0, 1, height(-0.141), RUST);
     stripPiece(sink, ...oil, i, 0, 1, height(-0.193), OIL);
     for (const [t, k] of spots(line.at, i, metres(0.6))) {
@@ -40,15 +53,13 @@ export function islandRail(sink: BackdropSink, line: Line, segments: readonly nu
         [x + dx * metres(along) - dz * v, height(h), z + dz * metres(along) + dx * v];
       for (const side of [-1, 1]) {
         const g = gauge * side;
-        const seat = (l: number, w: number, h: number, outer: number): Point3 =>
-          at(l, g + side * metres(w * outer), h);
-        sink.quad(seat(-0.11, 0.19, -0.15, -1), seat(0.11, 0.19, -0.15, -1),
-          seat(0.11, 0.19, -0.15, 1), seat(-0.11, 0.19, -0.15, 1), IRON);
+        const seat = (l: number, w: number, h: number): Point3 => at(l, g + metres(w), h);
         for (const dir of [-1, 1]) {
-          sink.quad(seat(-0.055, 0.16, -0.15, dir), seat(0.055, 0.16, -0.15, dir),
-            seat(0.038, 0.048, -0.092, dir), seat(-0.038, 0.048, -0.092, dir), CHAIRS, 1.28);
+          sink.quad(seat(-0.075, 0.17 * dir, -0.17), seat(0.075, 0.17 * dir, -0.17),
+            seat(0.038, 0.036 * dir, -0.092), seat(-0.038, 0.036 * dir, -0.092), CHAIRS, 1.12);
         }
         // Fractured aggregate between ties, clustered on the shoulders.
+        if (side !== (k % 2 ? 1 : -1)) continue;
         const h = hashOf(71 * k + side), v = side * metres(0.26 + (h % 108) / 100);
         const mid = at(0.29, v, -0.173), d = metres(0.035 + (h % 51) / 1000);
         const color = jitter(STONE, h, 0.33);
