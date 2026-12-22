@@ -24,7 +24,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
-  vereda: 20, adoquines: 21, ruttedBasalt: 22,
+  vereda: 20, adoquines: 21, ruttedBasalt: 22, stationSlabs: 23,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -291,6 +291,12 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
+  }else if(code>22.5){
+    vec2 q=u/.2083,id=floor(q),edge=abs(fract(q)-.5);
+    float s1=sharp(.22,px),s2=sharp(.15,px),stain=smoothstep(.54,.84,noise(p*.42)*.62+noise(p*1.9)*.38);
+    c*=mix(vec3(.95,.96,.98),vec3(1.06,1.02,.93),mix(.5,hash(id*1.7+31.),s1));
+    c*=(.89+.17*mix(.5,hash(id+13.),s1)+.06*(n-.5)+.04*(fine-.5))*(1.-.13*stain);
+    c*=1.-.26*joint((.5-max(edge.x,edge.y))*.2083,.0022,px)*s2;
   }else if(code>20.5){
     vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
     sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));

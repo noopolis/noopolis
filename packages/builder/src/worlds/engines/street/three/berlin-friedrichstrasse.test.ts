@@ -81,7 +81,8 @@ describe("Friedrichstraße Stadtbahn", () => {
       materials.add(mat);
     }
     assert.ok(bed, "missing organic ballast at rail height");
-    assert.ok(materials.has(Surface.ashlar) && materials.has(Surface.vereda), "missing running-bond stone or fluted paving");
+    assert.ok(materials.has(Surface.stationSlabs) && materials.has(Surface.vereda), "missing thin-joint station slabs or fluted paving");
+    assert.ok(!materials.has(Surface.ashlar) && !materials.has(Surface.slabs), "avoid oversized ashlar or wide-joint slabs on platform");
   });
 
   it("spans both station roofs above the train envelope, with a clear boarding lane", () => {

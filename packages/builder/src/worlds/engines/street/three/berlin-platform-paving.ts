@@ -10,38 +10,38 @@ import { lerp2 } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrichstrasse.ts";
 
-// Real Friedrichstraße platform granite: cohesive running-bond cut-stone
-// flagstones with subtle macro-scale foot-traffic wear, pale concrete coping
-// and dark guide strips.
-const STONE = rgb("#787c7b"), LIP = rgb("#a9a7a0"), NOSING = rgb("#bebcb4");
-const GUIDE = rgb("#4b4f4e"), BORDER = rgb("#454846"), FRAME = rgb("#827f76"), SLOT = rgb("#393b38");
+// Real Friedrichstraße platform paving: uneven grey/beige 50 cm concrete slabs
+// with thin joints, stains, worn commuter paths, white edge line and ribbed guide.
+const STONE = rgb("#70716c"), LIP = rgb("#9d9b93"), NOSING = rgb("#b3b1a8");
+const SAFETY_LINE = rgb("#deddd7"), GUIDE = rgb("#4e514f"), BORDER = rgb("#424543");
+const FRAME = rgb("#7c7a72"), SLOT = rgb("#373936"), HATCH = rgb("#61635f");
 
 function stoneTone(u: number, v: number): Rgb {
-  // Smooth organic weathering over multi-metre spans plus subtle commuter lanes.
-  const wave = 0.032 * Math.sin(u * 0.19 + v * 0.31)
-    + 0.024 * Math.cos(u * 0.43 - v * 0.57)
-    + 0.016 * Math.sin(u * 0.87 + v * 0.92);
-  const dA = (v - 3.3) / 1.9, dB = (v - 8.6) / 1.9;
+  // Multi-scale organic grime and weathered warm/cool stains plus worn commuter paths.
+  const wave = 0.042 * Math.sin(u * 0.17 + v * 0.29)
+    + 0.032 * Math.cos(u * 0.41 - v * 0.53)
+    + 0.022 * Math.sin(u * 0.83 + v * 0.91);
+  const dA = (v - 2.9) / 1.65, dB = (v - 8.9) / 1.65;
   const laneA = Math.exp(-(dA * dA));
   const laneB = Math.exp(-(dB * dB));
-  const wear = -0.062 * Math.max(laneA, laneB);
-  const warm = 0.014 * Math.cos(u * 0.13 + v * 0.24);
+  const wear = -0.095 * Math.max(laneA, laneB);
+  const warm = 0.024 * Math.cos(u * 0.14 + v * 0.27) + 0.014 * Math.sin(u * 0.37 - v * 0.19);
   const shade = 1 + wave + wear;
   return [
     Math.min(1, Math.max(0, STONE[0] * (shade + warm))),
-    Math.min(1, Math.max(0, STONE[1] * shade)),
-    Math.min(1, Math.max(0, STONE[2] * (shade - warm))),
+    Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.35))),
+    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.9))),
   ];
 }
 
-// Continuous Surface.ashlar overlay sharing vertices across cells so tonal wear
-// flows naturally across staggered cut-stone flagstones with no flat patches.
+// Continuous Surface.stationSlabs overlay sharing vertices so worn paths and
+// stains flow smoothly across the 50 cm thin-joint slabs with no flat patches.
 function weatheredSlabs(ground: GroundSink, cover: MapCover, y: number): void {
-  const step = 1.8, c = Math.cos(stationYaw), s = Math.sin(stationYaw);
+  const step = 1.6, c = Math.cos(stationYaw), s = Math.sin(stationYaw);
   const [x0, , z0] = stationPoint(0, 0, 0);
   const [outer, ...wells] = cover.rings;
   const inside = (p: Point2) => pointInRing(p, outer!) && !wells.some(ring => pointInRing(p, ring));
-  const surface = surfaceOf(Surface.ashlar, stationYaw);
+  const surface = surfaceOf(Surface.stationSlabs, stationYaw);
   const world = (u: number, v: number): Point2 => [x0 + metres(c * u - s * v), z0 + metres(s * u + c * v)];
   for (let u = WEST; u < EAST; u += step) {
     for (let v = 0; v < 12.6; v += step) {
@@ -59,11 +59,11 @@ function weatheredSlabs(ground: GroundSink, cover: MapCover, y: number): void {
   }
 }
 
-// The final paving layer uses the same filtered stone, wear and joints as the
-// streets. The viaduct stays solid when the detail tile leaves the view.
+// The final paving layer uses the station's thin-joint slabs, edge line and
+// ribbed tactile strip. The viaduct stays solid when the detail tile leaves view.
 export function islandPaving(ground: GroundSink, cover: MapCover): void {
   const ring = cover.rings[0]!, y = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK + 0.002;
-  ground.polygon(Layer.paint, cover.rings, y, STONE, surfaceOf(Surface.ashlar, stationYaw));
+  ground.polygon(Layer.paint, cover.rings, y, STONE, surfaceOf(Surface.stationSlabs, stationYaw));
   weatheredSlabs(ground, cover, y);
   const inward = Math.sign(signedArea(ring));
   const band = (from: number, to: number, color: Rgb, surface: SurfaceId): void => {
@@ -78,18 +78,19 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
     }
   };
   band(0, 0.19, NOSING, Surface.kerb);
-  band(0.19, 0.84, LIP, Surface.coping);
-  band(0.84, 0.86, BORDER, Surface.coping);
-  // Fluted 40 cm units, with the six grooves running parallel to the trains.
-  band(0.86, 1.18, GUIDE, Surface.vereda);
-  band(1.18, 1.2, BORDER, Surface.coping);
+  band(0.19, 0.68, LIP, Surface.coping);
+  // Crisp white safety edge line inboard of the coping.
+  band(0.68, 0.80, SAFETY_LINE, Surface.coping);
+  band(0.80, 0.83, BORDER, Surface.coping);
+  // Ribbed tactile guidance strip for blind passengers, grooves parallel to tracks.
+  band(0.83, 1.19, GUIDE, Surface.vereda);
+  band(1.19, 1.22, BORDER, Surface.coping);
 }
 
-// Slotted channel just inboard of the edge stones. Keep the grate flush and
-// give its bars real width only where a close observer can resolve them.
+// Slotted drainage channel and flush deck inspection hatches.
 export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): void {
   const ring = cover.rings[0]!, inward = Math.sign(signedArea(ring));
-  const [left, right] = ribbonEdges(ring, metres(0.052), inward * metres(0.51), true);
+  const [left, right] = ribbonEdges(ring, metres(0.052), inward * metres(0.46), true);
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
     if (Math.abs(Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - stationYaw)) < 0.8) continue;
@@ -111,5 +112,18 @@ export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): vo
         strip(start, start + metres(0.024) / run, 0.1, y + 0.0032, FRAME);
       }
     }
+  }
+  // Flush metal inspection hatches along the service corridor (visible in platform photos).
+  const [outer, ...wells] = cover.rings;
+  const inside = (p: Point2) => pointInRing(p, outer!) && !wells.some(r => pointInRing(p, r));
+  for (const u of [-42, -26, -8, 12, 28, 44]) {
+    const pt = (du: number, dv: number, dy: number) => {
+      const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
+      return [x, y + dy, z] as const;
+    };
+    const [cx, , cz] = stationPoint(u, 5.2, 0);
+    if (!inside([cx, cz])) continue;
+    sink.quad(pt(-0.46, -0.34, 0.0018), pt(0.46, -0.34, 0.0018), pt(0.46, 0.34, 0.0018), pt(-0.46, 0.34, 0.0018), SLOT);
+    sink.quad(pt(-0.42, -0.30, 0.0023), pt(0.42, -0.30, 0.0023), pt(0.42, 0.30, 0.0023), pt(-0.42, 0.30, 0.0023), HATCH);
   }
 }
