@@ -33,7 +33,7 @@ export function iseumRegioIIIFixtures(frame: PlaceFrame): FloorFixtures[] {
     for (const [k, h] of [[0, 0.2], [1, 0.4], [2, 0.6]] as const) s.box(19 + k * 0.5, at, 0.04, 0.5, 8, h, p.trav);
     s.slab(20, U - 3, at - 6.2, at + 6.2, 0.6, p.marble, 0.1);
     s.wall(24.4, at - 5, U - 3.6, at - 5, 0.6, 3.8, p.stucco); s.wall(24.4, at + 5, U - 3.6, at + 5, 0.6, 3.8, p.stucco); s.wall(U - 3.8, at - 5, U - 3.8, at + 5, 0.6, 3.8, p.stucco);
-    for (const w of [-1, 1]) { s.wall(24.4, at + w * 1.6, 24.4, at + w * 5, 0.5, 3.6, p.stucco); s.brazier(26, at + w * 3.4, 1.9); s.box(30, at + w * 4, 0.7, 5, 0.6, 0.7, p.wood); s.jar(28.4, at + w * 4, 0.2, 1.3); }
+    for (const w of [-1, 1]) { s.wall(24.4, at + w * 1.6, 24.4, at + w * 5, 0.5, 3.6, p.stucco); s.brazier(26, at + w * 3.4, 1.9); s.box(30, at + w * 4, 0.7, 5, 0.6, 0.7, p.wood); s.jar(27.2, at + w * 4, 0.2, 1.3); }
     for (const w of [-4.6, -1.6, 1.6, 4.6]) s.column(21, at + w, 0.7, 0.4, 3.6, "corinthian", p.granite, p.marble);
     if (v < 0) s.statue(U - 6, at, { heightM: 3, pose: "draped", attribute: "patera", headgear: "diadem", body: p.marble, drapery: DARK, accent: p.gilt, pedestalH: 1, pedestalStone: p.trav, baseM: 0.7, yawDeg: 180 });
     else s.throne(U - 6, at, 3, 180, { body: p.gilt, headgear: "modius", pedestalH: 0.9, baseM: 0.7 });

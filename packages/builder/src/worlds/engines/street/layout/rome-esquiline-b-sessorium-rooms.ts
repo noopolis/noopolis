@@ -36,7 +36,7 @@ export function sessorianHallFixtures(frame: PlaceFrame): FloorFixtures[] {
     s.wall(-hu + 0.8, side * (hv - 2), u1, side * (hv - 2), 0.4, 3.6, p.marble);
     for (const u of ROW(7, -hu + 4, u1 - 2)) s.column(u, side * 6.2, 0.05, 0.42, 4.4, "corinthian", p.granite, p.marble);
     for (const u of ROW(4, -hu + 6.5, u1 - 6)) { s.bench(u, side * (hv - 3.1), 4, 0.6, 0.46); s.brazier(u + 2.7, side * 5, 1.5); }
-    s.box(u1 - 3, side * 4.6, 0, 1.8, 0.8, 0.76, p.wood); s.box(u1 - 3, side * 4.6, 0.76, 0.5, 0.36, 0.06, p.lime); s.bench(u1 - 3, side * 5.4, 1.4, 0.4);
+    s.box(u1 - 2, side * 4.6, 0, 1.8, 0.8, 0.76, p.wood); s.box(u1 - 2, side * 4.6, 0.76, 0.5, 0.36, 0.06, p.lime); s.bench(u1 - 2, side * 5.4, 1.4, 0.4);
   }
   curvedWall(s, u1, 0, 6.6, -88, 88, 12, 0.3, 3.8, p.porphyry);
   s.disc(u1, 0, 6.3, 0.03, p.marble, 24);
@@ -49,7 +49,7 @@ export function sessorianHallFixtures(frame: PlaceFrame): FloorFixtures[] {
   god(s, "Sol", u1 - 1, hv - 3.6, 2.2, -90, { pose: "standing", attribute: "globe", headgear: "radiate" }, p.bronze);
   god(s, "Roma", -hu + 2.4, -4.8, 2.2, 0, { pose: "armed", attribute: "spear-shield", headgear: "helmet" });
   god(s, "Victoria", -hu + 2.4, 4.8, 2.2, 0, { pose: "draped", attribute: "patera", headgear: "diadem" }, p.gilt);
-  s.label("Clerks at the petition tables", u1 - 3, 4.6, 1.8);
+  s.label("Clerks at the petition tables", u1 - 2, 4.6, 1.8);
   return s.faces();
 }
 
@@ -102,21 +102,21 @@ export function castrenseFixtures(frame: PlaceFrame): FloorFixtures[] {
     s.wall(u0, v0, u1, v1, 0.7, 3.8, p.brick);
     if (i % 3 === 0) for (const k of [-1, -0.5, 0, 0.5, 1]) { const [bu, bv] = oval(6.4, i + 0.5 + k * 0.32); s.box(bu, bv, 0, 0.09, 0.09, 2.2, p.iron); }
     if (i % 3 === 0) s.box(um, vm, 0, 1.6, 1.2, 0.3, p.straw, turn);
-    if (i % 3 === 1) { s.rack(um, vm, 2.4, turn); s.stack(um + 0.9, vm + 0.6, 0.9, 0.7, 0.9, p.wood, 2, turn); }
-    if (i % 3 === 2) { s.bench(um, vm, 2, 0.45, 0.46, turn); s.brazier(um + 0.8, vm - 0.9, 1.3); }
+    if (i % 3 === 1) { s.rack(um, vm, 2.4, turn); s.stack(um - Math.sin(turn) * 0.7, vm + Math.cos(turn) * 0.7, 0.9, 0.7, 0.9, p.wood, 2, turn); }
+    if (i % 3 === 2) { s.bench(um, vm, 2, 0.45, 0.46, turn); s.brazier(um - Math.sin(turn) * 1.1, vm + Math.cos(turn) * 1.1, 1.3); }
   }
   for (const u of [-14, -7, 0, 7, 14]) for (const v of [-5, 5]) { s.box(u, v, 0, 0.24, 0.24, 1.9, p.wood); s.box(u, v, 1.2, 0.9, 0.12, 0.12, p.wood); }
   s.altar(0, 0, 1.4, 1, 1.1);
   for (const e of [-1, 1] as const) { s.slab(e * (a - 17), e * (a - 1), -2.2, 2.2, 0.02, p.trav, 0.05); s.box(e * (a - 18.4), 0, 0, 0.14, 3.4, 2.6, p.wood); for (const v of [-2.6, 2.6]) s.brazier(e * (a - 19.6), v, 1.6); }
-  s.box(0, c - 14, 2.4, 10, 6.4, 0.5, p.marble);
-  s.throne(0, c - 13.4, 1.9, -90, { body: p.wood, pedestalH: 0.2, baseM: 2.9 });
-  for (const u of [-4.4, 4.4]) { s.column(u, c - 16.4, 2.9, 0.22, 2.4, "corinthian", p.porphyry, p.gilt); couch(s, u * 0.55, c - 12.4); }
-  god(s, "Mars", a - 20.4, 5.4, 2.1, 180, { pose: "armed", attribute: "spear-shield", headgear: "helmet" });
-  god(s, "Diana", a - 20.4, -5.4, 2.1, 180, { pose: "draped", attribute: "bow" });
-  god(s, "Nemesis", -a + 20.4, 5.4, 2.1, 0, { pose: "draped", attribute: "sceptre", headgear: "diadem" });
-  god(s, "Hercules", -a + 20.4, -5.4, 2.1, 0, { pose: "athlete" });
+  s.box(0, c - 14, 2.4, 10, 6.4, 1.7, p.marble);
+  s.throne(0, c - 13.4, 1.9, -90, { body: p.wood, pedestalH: 0.2, baseM: 4.1 });
+  for (const u of [-4.4, 4.4]) { s.column(u, c - 16.4, 4.1, 0.22, 2.4, "corinthian", p.porphyry, p.gilt); s.box(u * 0.55, c - 12.4, 4.1, 2, 0.8, 0.4, p.wood); s.box(u * 0.55, c - 12.4, 4.5, 1.9, 0.7, 0.14, p.cloth); }
+  god(s, "Mars", a - 20.4, 4.7, 2.1, 180, { pose: "armed", attribute: "spear-shield", headgear: "helmet" });
+  god(s, "Diana", a - 20.4, -4.7, 2.1, 180, { pose: "draped", attribute: "bow" });
+  god(s, "Nemesis", -a + 20.4, 4.7, 2.1, 0, { pose: "draped", attribute: "sceptre", headgear: "diadem" });
+  god(s, "Hercules", -a + 20.4, -4.7, 2.1, 0, { pose: "athlete" });
   s.label("Sand of the court amphitheatre with fighting posts", 0, 0, 2.4);
-  s.label("Imperial box", 0, c - 14, 5.8);
+  s.label("Imperial box", 0, c - 14, 7);
   s.label("Beast pens under the seats", ...oval(4.2, 5), 2.6);
   return s.faces();
 }
@@ -188,19 +188,20 @@ export function tombEurysacesFixtures(frame: PlaceFrame): FloorFixtures[] {
   const s = openScene(frame, "east"), { p } = s, w = 3.6, d = 2.7;
   s.slab(-w, w, -d, d, 0, p.trav, 0.04);
   for (const v of [-1, 1]) { s.wall(-w, v * d, w, v * d, 1.1, 3.4, p.tufa); s.wall(v * w, -d, v * w, d, 1.1, 3.4, p.tufa); }
-  for (const [v, name] of [[-1.35, "Bier of Eurysaces"], [1.35, "Bier of Atistia"]] as const) {
+  for (const [v, name] of [[-1.3, "Bier of Eurysaces"], [1.3, "Bier of Atistia"]] as const) {
     s.box(0.2, v, 0.04, 2.3, 0.95, 0.75, p.marble); s.box(0.2, v, 0.79, 2.4, 1.02, 0.2, p.trav); s.box(0.2, v, 0.99, 1.8, 0.6, 0.16, p.cloth);
     s.label(name, 0.2, v, 1.9);
   }
-  s.box(2.2, 0, 0.04, 0.8, 0.8, 0.7, p.trav); s.jar(2.2, 0, 0.36, 0.7); s.box(2.2, 0, 0.74, 0.7, 0.7, 0.5, p.straw);
+  s.box(2.2, 0, 0.04, 0.8, 0.8, 0.7, p.trav); s.box(2.2, 0, 0.74, 0.7, 0.7, 0.5, p.straw);
   s.label("Bread-basket urn: 'in hoc panario'", 2.2, 0, 1.9);
   s.altar(-1.9, 0, 0.7, 0.6, 0.8); s.brazier(-2.7, -1, 1.1); s.brazier(-2.7, 1, 1.1);
   for (const [u, v] of [[-2.7, 1.8], [-2.3, 1.8], [-2.7, -1.8], [2.7, -1.8], [2.7, 1.8]] as const) s.jar(u, v, 0.16, 0.5);
   // The trade in small on the shelf: mill, kneading trough, loaves, oven and scales, as in the frieze outside.
-  s.rack(0, -2.05, 4); s.box(-1.4, -2, 0.04, 0.5, 0.4, 0.5, p.granite); s.box(-0.5, -2, 0.04, 0.8, 0.4, 0.4, p.wood); s.box(0.6, -2, 0.04, 0.6, 0.4, 0.55, p.terra);
-  for (const u of [-1.2, -0.9, -0.6, 0.4, 0.7, 1]) s.box(u, -2, 1.58, 0.2, 0.2, 0.1, p.straw);
+  for (const h of [0.7, 1.5]) s.box(0, -1.99, h, 4, 0.3, 0.06, p.wood);
+  s.box(-1.4, -1.99, 0.76, 0.5, 0.26, 0.5, p.granite); s.box(-0.5, -1.99, 0.76, 0.8, 0.26, 0.4, p.wood); s.box(0.6, -1.99, 0.76, 0.6, 0.26, 0.55, p.terra);
+  for (const u of [-1.2, -0.9, -0.6, 0.4, 0.7, 1]) s.box(u, -1.99, 1.56, 0.2, 0.2, 0.1, p.straw);
   // The travertine plinth and the measures that ring the tomb.
-  for (const v of [-1, 1]) for (const u of ROW(5, -3.6, 3.6)) s.stub(u, v * 3.15, 0.04, 0.5, 2.6, p.trav);
+  for (const v of [-1, 1]) for (const u of ROW(5, -3.6, 3.6)) s.stub(u, v * 3.76, 0.04, 0.5, 2.6, p.trav);
   s.statue(4.75, 0, { heightM: 1.8, pose: "orator", body: p.marble, pedestalH: 0.4, pedestalStone: p.trav });
   s.label("Portrait of the baker on the east front", 4.75, 0, 3);
   return s.faces();
@@ -225,6 +226,6 @@ export function domusAufidiaFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.label("Kitchen hearth and stores", -hu + 2.6, hv - 1.2, 1.9);
   s.rack(5, hv - 1, 3.4); s.box(4.4, y + 1.6, 0, 1.5, 0.8, 0.76, p.wood); s.bench(4.4, y + 2.4, 1.2, 0.4); s.label("Study with book rolls", 5, hv - 1.4, 2.2);
   s.box(1.3, y + 0.6, 0, 0.5, 0.5, 0.9, p.marble); s.brazier(-1.1, y + 0.8, 1); s.brazier(2, -y - 1, 1.1); s.brazier(-2, -y - 1, 1.1);
-  for (const [name, u, pose, attribute] of [["Lar", 0.9, "standing", "patera"], ["Fortuna", 1.35, "draped", "cornucopia-rudder"]] as const) { s.statue(u + 0.2, -y - 0.75, { heightM: 0.8, pose, attribute, body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, yawDeg: 90 }); s.label(name, u + 0.2, -y - 0.75, 2.3); }
+  for (const [name, back, pose, attribute] of [["Lar", 0.9, "standing", "patera"], ["Fortuna", 1.6, "draped", "cornucopia-rudder"]] as const) { s.statue(0.95, -y - back, { heightM: 0.8, pose, attribute, body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, yawDeg: 180 }); s.label(name, 0.95, -y - back, 2.3); }
   return s.faces();
 }

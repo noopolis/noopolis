@@ -175,7 +175,7 @@ export function nymphaeumAlexandriFixtures(frame: PlaceFrame): FloorFixtures[] {
     s.statue(u, 4, { heightM: 2.1, pose: god === "Tellus" ? "draped" : "standing", attribute: god === "Tellus" ? "cornucopia-rudder" : "trident", body: p.marble, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.trav, baseM: 0.5, yawDeg: 90 });
     s.label(god, u, 4, 3.8);
   }
-  for (const [u, v] of [[-13.2, 4.4], [13.2, 4.4], [-7.4, 10.4], [7.4, 10.4], [0, 11.4]] as const) s.brazier(u, v, 1.8);
+  for (const [u, v] of [[-13.2, 4.4], [13.2, 4.4], [-7.9, 11.3], [7.9, 11.3], [0, 12]] as const) s.brazier(u, v, 1.8);
   s.label("Inlet of the Aqua Iulia", 0, -9.2, 2.6);
   s.label("Settling tanks and bronze taps", 4.2, -0.6, 2.4);
   s.label("Front basin, open to the street", 0, 8, 1.6);
