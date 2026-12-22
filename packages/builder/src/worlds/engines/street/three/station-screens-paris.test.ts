@@ -26,8 +26,7 @@ it("hangs the smaller, deeper board in the Detailed look only", () => {
   pinLook("pixel");
   expect(boardSizes()).toEqual(plain);
   pinLook("detailed");
-  const detailed = boardSizes();
-  for (const size of detailed) expect(plain.has(size)).toBe(false);
-  expect([...plain][0]).toMatch(/^1\.18x/);
-  expect([...detailed][0]).toMatch(/^1\.08x/);
+  const detailed = boardSizes(), has = (sizes: Set<string>, width: string): boolean => [...sizes].some((size) => size.startsWith(width));
+  expect([has(plain, "1.18x"), has(plain, "1.08x")]).toEqual([true, false]);
+  expect([has(detailed, "1.18x"), has(detailed, "1.08x")]).toEqual([false, true]);
 });
