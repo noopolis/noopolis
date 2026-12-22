@@ -39,7 +39,7 @@ export function vAtHeight(edge: PhotoFacadeEdge, yM: number): number {
   return vSplit + (vTop - vSplit) * ((clamped - shM) / Math.max(0.1, edge.h - shM));
 }
 
-/** Emits real 3D 10 cm window/door reveals (jambs, lintel soffit, recessed glass/doors) + edge returns. */
+/** Emits real 3D 10 cm window/door reveals (jambs, lintel soffit, recessed glass/doors). */
 export function emitRecessedOpenings(
   sink: RecessSink,
   relief: RecessSink,
@@ -58,30 +58,6 @@ export function emitRecessedOpenings(
   const [u0, , u1] = edge.uv;
   const recessU = RECESS_DEPTH_M / CITY_UNIT;
   const glassPush = wallPush - recessU;
-
-  // Close left & right 11.8 cm masonry return strips so a recessed front plane never floats at building corners.
-  // They end just under the wall: in its plane their edge would show as a dashed line where a strip goes on beside it.
-  const [wr, wg, wb] = edge.rgb;
-  const wallUv: readonly [number, number] = [wr / 255, wg / 255];
-  const wallMeta: readonly [number, number, number, number] = [0, 0, wb / 255, 2];
-  const hLeft = GROUND_Y + Math.min(edge.h, edge.gable[0] ?? edge.h) / CITY_UNIT;
-  const hRight = GROUND_Y + Math.min(edge.h, edge.gable[edge.gable.length - 1] ?? edge.h) / CITY_UNIT;
-  const backPush = 0.008, frontPush = wallPush - 0.006 / CITY_UNIT;
-  relief.quad(
-    [left[0] + nx * backPush, GROUND_Y, left[1] + nz * backPush],
-    [left[0] + nx * frontPush, GROUND_Y, left[1] + nz * frontPush],
-    [left[0] + nx * frontPush, hLeft, left[1] + nz * frontPush],
-    [left[0] + nx * backPush, hLeft, left[1] + nz * backPush],
-    [-tx, 0, -tz], wallUv, wallUv, wallUv, wallUv, wallMeta, wallMeta, wallMeta, wallMeta,
-  );
-  const rx = left[0] + dx, rz = left[1] + dz;
-  relief.quad(
-    [rx + nx * frontPush, GROUND_Y, rz + nz * frontPush],
-    [rx + nx * backPush, GROUND_Y, rz + nz * backPush],
-    [rx + nx * backPush, hRight, rz + nz * backPush],
-    [rx + nx * frontPush, hRight, rz + nz * frontPush],
-    [tx, 0, tz], wallUv, wallUv, wallUv, wallUv, wallMeta, wallMeta, wallMeta, wallMeta,
-  );
 
   // Neutral warm-cream reveal tint matching the house's own frame/wall (strictly neutral: B - R <= 0, never sky-blue!)
   const nTrimR = Math.min(234, Math.max(175, edge.trim[0]));

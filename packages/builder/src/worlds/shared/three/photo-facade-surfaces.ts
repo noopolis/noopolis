@@ -113,7 +113,8 @@ export class PhotoFacadeSurfaces {
       transparent: false,
       blending: NoBlending,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      // None by slope: it would pull jambs and cheeks, often seen edge on, through the photo as dots and dashes.
+      polygonOffsetFactor: 0,
       polygonOffsetUnits: -1,
     });
   }
