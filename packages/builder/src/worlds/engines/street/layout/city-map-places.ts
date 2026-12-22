@@ -43,7 +43,9 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const rules = findCityById(city);
   const style = rules?.definition.roofs && cityRoofStyle(rules, b, b);
   if (style === "flat") return null;
-  if (style === "mansard") return mansardProfile(height).rise;
+  const exactRise = b.eave !== undefined && b.eave > b.base + 0.3 && b.eave < b.top - 0.12 ? b.top - b.eave : undefined;
+  if (style === "mansard" || style === "berliner-dach") return exactRise ?? mansardProfile(height).rise;
+  if (style === "gabled" && exactRise !== undefined) return exactRise;
   if (style === "gabled" && rules && typologyOf(rules,b)?.id === "conventillo") return zincRise(height);
   const placeLook = cityPlaceLook(city);
   const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
