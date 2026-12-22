@@ -3,11 +3,12 @@
 // mantle, clavus stripes, bulla, leather apron, gladiator armour, helmets, laurel wreath, headcloth), with zero modern
 // accessories (no glasses, bags, caps or trousers).
 import type { OutfitId } from "@noopolis/model";
-import { packRgb, type Palette } from "../layout/index.ts";
+import { packRgb, type Palette, type Point } from "../layout/index.ts";
+import { cityMesh } from "./city-mesh.ts";
 import { shell, type Material, type MeshSink } from "./look-kit.ts";
 import type { Age, Frame, Garment, Person } from "./look-person-traits.ts";
 
-interface PeriodStyle {
+export interface PeriodStyle {
   garment: Garment;
   cloth: string;
   accent: string;
@@ -25,7 +26,7 @@ interface PeriodStyle {
   greaves?: string;
   armGuard?: string;
   shoulderGuard?: string;
-  bucket?: boolean;
+  bucket?: string;
   head?: "wreath" | "galea" | "galea-thraex" | "headcloth";
 }
 
@@ -48,8 +49,11 @@ const styles: Partial<Record<OutfitId, PeriodStyle>> = {
   "magistrate-toga": { garment: "dress", cloth: "#d8cdb2", accent: "#8e2b2b", long: true, toga: "#f3eddd", border: "#8e2b2b" },
   "stola-palla": { garment: "dress", cloth: "#b5644e", accent: "#d8b993", belt: "#d9b260", mantle: "#d8b993" },
   "worker-cloak": { garment: "dress", cloth: "#9b8a6a", accent: "#6f5a43", belt: leather, mantle: "#6f5a43" },
-  "vigiles-kit": { garment: "dress", cloth: "#9e3b2f", accent: leather, belt: leather, bucket: true },
+  "vigiles-kit": { garment: "dress", cloth: "#9e3b2f", accent: leather, belt: leather, bucket: leather },
 };
+
+/** What an outfit is made of, or undefined for one that is no Roman dress. */
+export const periodStyle = (outfit: OutfitId): PeriodStyle | undefined => styles[outfit];
 
 // Palette slots (look-person-traits.ts): skin, hair, lower, accent, sleeve, shin, shoes, eyes.
 const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
@@ -77,17 +81,40 @@ export function dressPeriodPerson(person: Person, outfit: OutfitId): Person {
     scarf: false,
     cane: false,
     ...(s.head === "headcloth" && { hair: "headscarf" as const }),
-    ...(s.apron && { apron: true }),
     period: outfit,
   };
 }
 
 export const hasPersonPeriodHead = (outfit: OutfitId): boolean => Boolean(styles[outfit]?.head);
 
-/** Visible 3D Roman period body geometry in the person frame (metres, +X forward, Y up). */
-export function drawPersonPeriodBody(mesh: MeshSink, f: Frame, outfit: OutfitId, seated: boolean, near: boolean): void {
+/** How far a plain body reaches before (`side` 1) or behind (-1) its middle at a height and breadth. */
+function reachOf(body: (mesh: MeshSink) => void): (y: number, z: number, side: 1 | -1) => number {
+  const probe = cityMesh();
+  body(probe);
+  return (y, z, side) => {
+    let far = 0;
+    for (const { points: [a, ...rest] } of probe.faces) for (let i = 1; i < rest.length; i++) {
+      const b = rest[i - 1]!, c = rest[i]!, by = b[1]! - a![1]!, bz = b[2]! - a![2]!, cy = c[1]! - a![1]!, cz = c[2]! - a![2]!;
+      const area = by * cz - bz * cy, u = ((y - a![1]!) * cz - (z - a![2]!) * cy) / area, v = (by * (z - a![2]!) - bz * (y - a![1]!)) / area;
+      if (Math.abs(area) > 1e-9 && u >= 0 && v >= 0 && u + v <= 1) far = Math.max(far, side * (a![0]! + u * (b[0]! - a![0]!) + v * (c[0]! - a![0]!)));
+    }
+    return far;
+  };
+}
+
+/** Visible 3D Roman period body geometry in the person frame (metres, +X forward, Y up), laid on the plain `body` it dresses. */
+export function drawPersonPeriodBody(mesh: MeshSink, f: Frame, outfit: OutfitId, seated: boolean, near: boolean, body: (mesh: MeshSink) => void): void {
   const s = styles[outfit];
   if (!s) return;
+  const reach = s.toga || s.mantle || s.clavus || s.apron ? reachOf(body) : (): number => 0;
+  /** A strip down the front or back, on the cloth at every step. */
+  const strip = (side: 1 | -1, steps: number, at: (t: number) => readonly [y: number, from: number, to: number], paint: Material, light: number, lift: number): void => {
+    const row = (t: number): [Point, Point] => {
+      const [y, from, to] = at(t), x = side * (Math.max(...[from, (from + to) / 2, to].map((z) => reach(y, z, side))) + lift);
+      return [[x, y, from], [x, y, to]];
+    };
+    for (let i = 0; i < steps; i++) { const [a, b] = row(i / steps), [c, d] = row((i + 1) / steps); mesh.face([a, b, d, c], paint, light); }
+  };
   const sides = near ? 12 : 6, rx = f.depth + .018, rz = f.waist + .018;
   const beltPaint = s.loinBelt ?? s.belt;
   if (beltPaint) {
@@ -96,38 +123,25 @@ export function drawPersonPeriodBody(mesh: MeshSink, f: Frame, outfit: OutfitId,
   }
   if (s.toga) {
     const zl = -(f.shoulder + .015), zr = f.hip + .012;
-    for (const sign of [1, -1] as const) {
-      const fx = sign * (f.depth * 1.15 + f.belly * .35 + .014);
-      const steps = near ? 4 : 2;
-      for (let i = 0; i < steps; i++) {
-        const t0 = i / steps, t1 = (i + 1) / steps;
-        const zA0 = zl + (zr - zl - .05) * t0, zB0 = zA0 + .065;
-        const zA1 = zl + (zr - zl - .05) * t1, zB1 = zA1 + .065;
-        const y0 = .76 - .3 * t0, y1 = .76 - .3 * t1;
-        mesh.face([[fx, y0, zA0], [fx, y0, zB0], [fx, y1, zB1], [fx, y1, zA1]], s.toga, sign > 0 ? .88 : .74);
-        if (s.border) {
-          const b0 = zB0 - .022, b1 = zB1 - .022, bx = fx + sign * .003;
-          mesh.face([[bx, y0, b0], [bx, y0, zB0], [bx, y1, zB1], [bx, y1, b1]], s.border, sign > 0 ? .9 : .76);
-        }
-      }
+    for (const side of [1, -1] as const) {
+      const from = (t: number): number => zl + (zr - zl - .05) * t, y = (t: number): number => .75 - .29 * t, steps = near ? 6 : 4;
+      strip(side, steps, (t) => [y(t), from(t), from(t) + .065], s.toga, side > 0 ? .88 : .74, .008);
+      if (s.border) strip(side, steps, (t) => [y(t), from(t) + .043, from(t) + .065], s.border, side > 0 ? .9 : .76, .012);
     }
     shell(mesh, "y", [[0, .71, zl, .09, .045], [0, .775, zl + .01, .085, .042]], s.toga, near ? 8 : 6, .8);
   }
   if (s.mantle) {
-    const sw = f.shoulder + .028, hem = seated ? .44 : .34, back = -(f.depth + .024);
-    shell(mesh, "y", [[-.01, .69, 0, f.depth + .022, sw], [-.01, .765, 0, f.depth + .016, sw * .95]], s.mantle, sides, .75);
-    mesh.face([[back + .01, .75, -sw], [back + .01, .75, sw], [back - .02, hem, sw * 1.05], [back - .02, hem, -sw * 1.05]], s.mantle, .74);
+    const sw = f.shoulder + .014, hem = seated ? .44 : .34;
+    shell(mesh, "y", [[-.01, .69, 0, f.depth + .014, sw], [-.01, .765, 0, f.depth + .008, sw * .95]], s.mantle, sides, .75);
+    for (const side of [-1, 1]) strip(-1, 3, (t) => [.75 - (.75 - hem) * t, 0, side * sw * .8], s.mantle, .74, .012);
   }
   if (s.clavus) {
-    const fx = f.depth * 1.12 + f.belly * .35 + .012, bot = seated ? .46 : .28;
-    for (const side of [-1, 1]) {
-      const z = side * .038;
-      mesh.face([[fx, .75, z - .009], [fx, .75, z + .009], [fx, bot, z + .009], [fx, bot, z - .009]], s.clavus, 1.02);
-    }
+    const bot = seated ? .46 : .28;
+    for (const side of [-1, 1]) strip(1, near ? 8 : 5, (t) => [.75 - (.75 - bot) * t, side * .038 - .009, side * .038 + .009], s.clavus, 1.02, .005);
   }
   if (s.apron && !seated) {
-    const fx = f.depth * 1.14 + f.belly * .35 + .014, hw = f.waist * .75;
-    mesh.face([[fx, .66, -hw], [fx, .66, hw], [fx + .008, .28, hw * 1.05], [fx + .008, .28, -hw * 1.05]], s.apron, .9);
+    const half = f.waist * .75;
+    strip(1, near ? 8 : 5, (t) => [.66 - .38 * t, -half, half], s.apron, .9, .01);
   }
   if (s.bulla) mesh.box(f.depth * 1.14 + .012, .65, 0, .022, .028, .026, s.bulla);
   if (s.greaves && !seated) {
@@ -147,7 +161,7 @@ export function drawPersonPeriodBody(mesh: MeshSink, f: Frame, outfit: OutfitId,
   }
   if (s.bucket && !seated) {
     const z = f.armZ + .02;
-    shell(mesh, "y", [[.03, .22, z, .038, .038], [.03, .34, z, .048, .048]], leather, 8, .9);
+    shell(mesh, "y", [[.03, .22, z, .038, .038], [.03, .34, z, .048, .048]], s.bucket, 8, .9);
   }
 }
 

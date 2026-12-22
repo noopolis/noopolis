@@ -1,0 +1,69 @@
+// What a Roman wears over the tunic lies on the cloth and bends with its wearer, seated or standing, at every distance,
+// and someone who sits touches the seat without going into it.
+import assert from "node:assert/strict";
+import { beforeAll, test } from "vitest";
+import { romanPeriodOutfits, type OutfitId } from "@noopolis/model";
+import { bone, robotSeatHeight } from "../layout/index.ts";
+import { preloadBodyModels } from "./body-models.ts";
+import type { CityMesh } from "./city-mesh.ts";
+import { hasPersonPeriodHead } from "./look-person-period.ts";
+import { personModel } from "./look-people.ts";
+
+type V = readonly number[];
+const levels = ["mid", "near", "close"] as const, poses = ["seated", "standing"] as const;
+/** Map metres a model unit of a person of scale 1 spans in Pompeii's streets. */
+const METRES = .5875 * 2.4;
+/** The furthest a fold may stand off the cloth, in model units: the few faces of the far body bridge its waist. */
+const off = (level: (typeof levels)[number]): number => level === "mid" ? .075 : .045;
+
+beforeAll(async () => { await preloadBodyModels(["people-near", "people-mid"]); });
+
+const dressed = (outfit: OutfitId, pose: (typeof poses)[number], id = "walker.1"): ReturnType<typeof personModel> => personModel(id, false, pose, { period: outfit });
+const corners = (mesh: CityMesh): V[] => mesh.faces.flatMap((face) => face.points as V[]);
+
+/** How far a point is from a triangle. */
+function gap(p: V, a: V, b: V, c: V): number {
+  const less = (u: V, v: V): number[] => u.map((n, i) => n - v[i]!), dot = (u: V, v: V): number => u.reduce((sum, n, i) => sum + n * v[i]!, 0);
+  const line = (u: V, v: V): number => {
+    const uv = less(v, u), t = Math.max(0, Math.min(1, dot(less(p, u), uv) / (dot(uv, uv) || 1)));
+    return Math.hypot(...less(p, u.map((n, i) => n + uv[i]! * t)));
+  };
+  const ab = less(b, a), ac = less(c, a), ap = less(p, a), d = [dot(ab, ab), dot(ab, ac), dot(ac, ac), dot(ap, ab), dot(ap, ac)] as const;
+  const area = d[0] * d[2] - d[1] * d[1], v = (d[2] * d[3] - d[1] * d[4]) / area, w = (d[0] * d[4] - d[1] * d[3]) / area;
+  if (area > 1e-14 && v >= 0 && w >= 0 && v + w <= 1) return Math.hypot(...ap.map((n, i) => n - v * ab[i]! - w * ac[i]!));
+  return Math.min(line(a, b), line(b, c), line(c, a));
+}
+
+test("stripes, belts, togas, cloaks and aprons lie on the cloth, seated and standing, near and far", () => {
+  for (const outfit of romanPeriodOutfits) for (const pose of poses) for (const level of levels) {
+    const under = dressed(outfit, pose)[level], OFF = off(level), worn = [under.at(hasPersonPeriodHead(outfit) ? -2 : -1)!];
+    const body = under.filter((mesh) => !worn.includes(mesh)).flatMap((mesh) => mesh.faces.map((face) => face.points as V[]));
+    for (const mesh of worn) {
+      const points = corners(mesh).filter((p) => p[1]! < .77 && p[1]! > .1), step = Math.max(1, Math.floor(points.length / 60));
+      for (let i = 0; i < points.length; i += step) {
+        const p = points[i]!;
+        const near = body.some(([a, b, c, d]) => p.every((n, k) => Math.min(a![k]!, b![k]!, c![k]!, d?.[k] ?? n) < n + OFF && Math.max(a![k]!, b![k]!, c![k]!, d?.[k] ?? n) > n - OFF)
+          && (gap(p, a!, b!, c!) < OFF || (d && gap(p, a!, c!, d) < OFF)));
+        assert.ok(near, `${outfit}, ${pose}, ${level}: a piece hangs over ${(OFF * METRES * 100).toFixed(1)} cm off the cloth at ${p.map((n) => n.toFixed(2)).join(" ")}`);
+      }
+    }
+  }
+}, 60_000);
+
+test("a belt goes with the hips and the legs, never with an arm", () => {
+  for (const pose of poses) for (const level of ["near", "close"] as const) {
+    const belt = dressed("tunica-citizen", pose)[level].at(-1)!, buffer = belt.skin?.buffer;
+    assert.ok(buffer, "the trims are skinned point by point");
+    const arms = new Set<number>([...bone.upperArm, ...bone.forearm, ...bone.hand]);
+    for (let i = 0; i < buffer.length; i += 2) assert.ok(!arms.has(buffer[i]!) && !arms.has(Math.floor(buffer[i + 1]!)), `${pose}, ${level}: an arm pulls the belt`);
+  }
+});
+
+test("someone who sits rests on the seat: at most a centimetre over it (two for the plain far body), nothing in it", () => {
+  for (const outfit of romanPeriodOutfits) for (let i = 0; i < 6; i++) for (const level of levels) {
+    const model = dressed(outfit, "seated", `walker.${i}`);
+    const under = model[level].flatMap(corners).filter((p) => p[0]! < .16 && p[0]! > -.1 && p[1]! > .2).map((p) => p[1]!);
+    const over = (Math.min(...under) * model.scale - robotSeatHeight) * METRES * 100;
+    assert.ok(over > -.05 && over < (level === "mid" ? 2 : 1), `${outfit}, ${level}, walker ${i}: ${over.toFixed(2)} cm over the seat`);
+  }
+});

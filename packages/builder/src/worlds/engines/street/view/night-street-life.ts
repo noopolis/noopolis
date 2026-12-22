@@ -29,7 +29,7 @@ function sites(map: CityMap) {
   return result;
 }
 
-type OpenedAs = Iterable<{ readonly id: string; readonly x: number; readonly z: number }>;
+interface OpenedAs { values(): Iterable<{ readonly id: string; readonly x: number; readonly z: number }> }
 const opened = new WeakMap<CityMap, Map<number, string>>();
 /** The id a map building opens by: the place a society put in it, else the building itself. */
 function opensAs(map: CityMap, index: number, places: OpenedAs): string {
@@ -38,7 +38,7 @@ function opensAs(map: CityMap, index: number, places: OpenedAs): string {
   let id = ids.get(index);
   if (!id) {
     const rings = map.buildings[index]?.rings ?? [];
-    id = [...places].find((p) => inFootprint([p.x, p.z], rings))?.id ?? mapBuildingId(index);
+    id = [...places.values()].find((p) => inFootprint([p.x, p.z], rings))?.id ?? mapBuildingId(index);
     ids.set(index, id);
   }
   return id;
@@ -46,8 +46,9 @@ function opensAs(map: CityMap, index: number, places: OpenedAs): string {
 
 export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[], places: OpenedAs = []) {
   if (map?.city === "pompeii") venueLifePoses(map, minute, (pose) => {
-    const roof = pose["indoors"];
-    emit(typeof roof === "number" ? { ...pose, inside: { id: opensAs(map, roof, places), floor: 0 } } : pose);
+    const roof = pose["indoors"], shut = pose["closedOnly"];
+    emit(typeof roof === "number" ? { ...pose, inside: { id: opensAs(map, roof, places), floor: 0 } }
+      : typeof shut === "number" ? { ...pose, goneWhenOpen: opensAs(map, shut, places) } : pose);
   });
   if (!map || map.city !== "amsterdam" || minute < 0 || (minute >= 420 && minute < 1200)) return;
   const { stops, club } = sites(map);

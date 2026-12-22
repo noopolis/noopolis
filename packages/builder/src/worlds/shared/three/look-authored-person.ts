@@ -3,6 +3,7 @@ import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
+import { hemOf, lapSkirt, type DrawnPart } from "./look-person-lap.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
@@ -19,7 +20,7 @@ import type { FaceExpression } from "../../core/index.ts";
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
 const still = [gaitKinds.person, 1] as const;
 type Joint = readonly [string, Triple, number];
-type Weights = Map<readonly number[], readonly [number, number]>;
+export type Weights = Map<readonly number[], readonly [number, number]>;
 
 // Morph the same rings on the torso, its clothes and the thigh openings. The
 // width also sets the stance and identifies the cached build. Heads, bags and
@@ -100,7 +101,7 @@ function skull(person: Person, [ahead, height, across]: Triple): Triple {
 // GPU. Only drawing on the CPU (the software painter, a name over a head) asks for them by point: then, and only for
 // that part, they are read back from the buffer, into a plain map that goes with the part. A weak map of every point
 // of every close-up body would hold hundreds of thousands of weak entries, which slow every full garbage collection.
-function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weights: Weights) => void): CityMesh {
+export function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weights: Weights) => void): CityMesh {
   const weights: Weights = new Map();
   const mesh = lookPart(key, still, (sink) => draw(sink, weights), true);
   if (!mesh.skin) {
@@ -129,16 +130,12 @@ function pointWeights(faces: CityMesh["faces"], buffer: Float32Array): Weights {
   return weights;
 }
 
-function hemOf(positions: ArrayLike<number>): number {
-  let low = Infinity;
-  for (let i = 1; i < positions.length; i += 3) low = Math.min(low, positions[i]!);
-  return low;
-}
-
 export interface AuthoredPerson {
   parts: CityMesh[];
   carry: Carry;
   skin: MeshSkin;
+  /** The body's parts by name; the trunk is "torso" on every build. */
+  drawn: ReadonlyMap<string, DrawnPart>;
   headMap(point: Point): Triple;
   portrait(expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>): (sink: MeshSink) => void;
 }
@@ -154,6 +151,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
+  const lap = sitting && skirt && !!person.period;
   const untucked = cut === "tee" || cut === "hoodie";
   const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
@@ -185,6 +183,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   // The authored figure in its lingerie and heels, where the kit has it; a robe keeps the plain torso it is cut for.
   const figure = !!outfit && !coat && file.meshes.has("figure"), heels = !!outfit && file.meshes.has("legs-heels");
   const outfitKey = outfit ? "/" + [outfit.set, outfit.glow].join(",") : "";
+  const drawn = new Map<string, DrawnPart>();
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
     const fittedLeg = name === "legs" && person.presents === "woman" && person.age === "adult" && pose === "standing";
@@ -198,11 +197,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       const { indices, positions, partOf, fields } = source;
       if (close && name === "head") coordinates = new WeakMap();
       // On a seat the thighs would come through the cloth on the lap: they end just inside its hem.
-      const lap = sitting && skirt && name === "legs" ? hemOf(file.meshes.get(cut)!.positions) + .012 : Infinity;
+      const hem = sitting && skirt && !lap && name === "legs" ? hemOf(file.meshes.get(cut)!.positions) + .012 : Infinity;
       const points = Array.from(partOf, (_, index): Triple => {
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
-        const raw: Triple = [positions[index * 3]!, Math.min(positions[index * 3 + 1]!, lap), positions[index * 3 + 2]!];
+        const raw: Triple = [positions[index * 3]!, Math.min(positions[index * 3 + 1]!, hem), positions[index * 3 + 2]!];
         const partName = source.parts[partOf[index]!]!;
         if (person.diner && name === "apron") {
           raw[1] = .47 + (raw[1] - .47) * .79;
@@ -293,7 +292,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
         if (sitting && name === "coat" && own === "coat") continue;
-        if (own === "lower" && [0, 1, 2].every((k) => positions[indices[index + k]! * 3 + 1]! > lap)) continue;
+        if (own === "lower" && [0, 1, 2].every((k) => positions[indices[index + k]! * 3 + 1]! > hem)) continue;
         const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
         const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;
@@ -309,6 +308,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       }
     });
     if (close) finishPerson(mesh, name === "head" ? "head" : "body", coordinates);
+    drawn.set(name === shape ? "torso" : name, { source: file.meshes.get(name)!, mesh });
     return mesh;
   };
   const fixed = (name: string, joint: number, draw: (sink: MeshSink) => void): CityMesh => {
@@ -319,11 +319,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
   const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
-    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting && !lap ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
-  const result = { parts, carry, skin: base, headMap, portrait };
+  const result = { parts, carry, skin: base, drawn, headMap, portrait };
   if (lying) return result;
   const { glasses } = person;
   if (close && glasses !== "none") {
@@ -332,7 +332,16 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
   }
   if (!skirt && !coat && !figure) parts.push(part(untucked ? "untucked" : "waist"));
-  if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
+  if (lap) {
+    const skirt = lapSkirt(close, palette[cut]!, rest.joints[bone.pelvis]![1], rest.seat, (raw, joint) => {
+      if (person.physique !== "average") fitBuild(raw, build);
+      return seated([raw[0] * depth, raw[1], raw[2] * width], joint, base);
+    });
+    const mesh = weightedPart(key + "lap/" + cut, base, skirt.draw);
+    if (close) finishPerson(mesh, "body");
+    drawn.set(cut, { source: skirt.source, mesh });
+    parts.push(mesh);
+  } else if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
   if (person.diner && !sitting) parts.push(fixed("diner-collar", bone.chest, sink => {
     const point = (x: number, y: number, z: number): Triple => {

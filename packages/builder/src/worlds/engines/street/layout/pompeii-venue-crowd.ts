@@ -34,6 +34,8 @@ export interface VenueCrowd {
   readonly density: Readonly<Record<string, number>>;
   /** The zone of performers, present only while the venue's actors are; it is never hidden by the shell. */
   readonly actorZone: string;
+  /** The opened building is drawn without this venue's seats and arena, so its people show only while it is closed. */
+  readonly closedOnly?: boolean;
   /** People on the move at this minute: arriving, leaving, performing. */
   moving?(map: CityMap, b: MapBuilding, minute: number, state: VenueState, data: VenueData, emit: (person: MovingPerson) => void): void;
 }

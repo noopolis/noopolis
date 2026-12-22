@@ -34,12 +34,13 @@ export const shellOf = (pose: { readonly [detail: string]: unknown } | undefined
 /** A venue's scenery figure below this many pixels tall is not worth a draw: a far or zoomed-out view skips it. */
 const VENUE_MIN_PX = 8;
 
-/** Should this pose be skipped: it belongs to a venue and is a speck on screen, or an outside eye cannot see over the wall? */
+/** Should this pose be skipped: it belongs to a venue and is a speck on screen, its building is open and drawn without its seats, or an outside eye cannot see over the wall? */
 export function venueCulled(
   pose: { readonly [detail: string]: unknown } | undefined, tall: number, eye: ArrayLike<number> | undefined, x: number, y: number, z: number,
+  open?: { readonly id?: string | undefined; readonly amount?: number | undefined },
 ): boolean {
   if (pose?.["venue"] === undefined) return false;
-  if (tall < VENUE_MIN_PX) return true;
+  if (tall < VENUE_MIN_PX || (open?.id !== undefined && (open.amount ?? 0) > 0.5 && pose["goneWhenOpen"] === open.id)) return true;
   const shell = shellOf(pose);
   return eye !== undefined && shell !== undefined && shellHides(shell, eye, x, y, z);
 }

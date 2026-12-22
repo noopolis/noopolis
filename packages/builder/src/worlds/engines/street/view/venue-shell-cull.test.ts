@@ -25,3 +25,11 @@ test("an oval wall hides what is inside it from a street eye, and nothing that s
   expect(culled(street(5, 5), 0, 0)).toBe(false);
   expect(culled([10, 80, 20], 0, 0)).toBe(false);
 });
+
+test("people of a venue that opens without its seats are gone while it is open, and only then", () => {
+  const seated = { venue: "test", goneWhenOpen: "arena" }, culled = (pose: object, id: string, amount: number): boolean => venueCulled({ ...pose }, 20, undefined, 0, 0, 0, { id, amount });
+  expect(culled(seated, "arena", 1)).toBe(true);
+  expect(culled(seated, "arena", 0.2)).toBe(false);
+  expect(culled(seated, "house", 1)).toBe(false);
+  expect(culled({ venue: "test" }, "arena", 1)).toBe(false);
+});

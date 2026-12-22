@@ -138,7 +138,7 @@ function shell(map: CityMap, b: MapBuilding): VenueShellOf {
 }
 
 export const AMPHITHEATRE_CROWD: VenueCrowd = {
-  figures: amphitheatreSeats, shell, density: { ima: 1, media: 1, summa: 1, women: 1 }, actorZone: "arena",
+  figures: amphitheatreSeats, shell, density: { ima: 1, media: 1, summa: 1, women: 1 }, actorZone: "arena", closedOnly: true,
   moving(map, b, minute, state, data, emit) {
     spectatorsOnTheWay(map, b, minute, state, data.venues[state.venue]?.fills[state.phase], emit);
     const hour = (type: string) => data.schedule.find((e) => e.venue === state.venue && e.type === type);

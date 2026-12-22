@@ -132,10 +132,10 @@ export function venueLifePoses(
   for (const [venue, crowd] of Object.entries(crowds)) {
     const b = venueBuilding(map, venue, data);
     if (!b) continue;
-    const state = venueState(venue, { minute, warm: true }, data), shell = crowd.shell(map, b);
+    const state = venueState(venue, { minute, warm: true }, data), shell = crowd.shell(map, b), shut = crowd.closedOnly ? { closedOnly: b.index } : {};
     for (const f of theatreCast(crowd.figures(map, b), state, crowd.density, crowd.actorZone)) {
-      emit({ ...figurePose(f), venue, ...(f.zone === crowd.actorZone ? {} : { shell }) });
+      emit({ ...figurePose(f), venue, ...shut, ...(f.zone === crowd.actorZone ? {} : { shell }) });
     }
-    crowd.moving?.(map, b, minute, state, data, (person) => emit({ ...movingPose(person), venue, ...(person.walled && { shell }), ...(person.indoors && { indoors: b.index }) }));
+    crowd.moving?.(map, b, minute, state, data, (person) => emit({ ...movingPose(person), venue, ...shut, ...(person.walled && { shell }), ...(person.indoors && { indoors: b.index }) }));
   }
 }
