@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import {
-  countSkyKeyPixels, neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture, verifyOpeningCounts,
+  countSkyKeyPixels, neutralizePaleTrim, runHouseMachineCheck, scrubSkyKeyPixels, validateRestoredTexture, verifyOpeningCounts,
 } from "./city-facades-quality.ts";
 
 describe("city-facades-quality", () => {
@@ -48,5 +48,25 @@ describe("city-facades-quality", () => {
     assert.equal(good.pass, true);
     const wrongFloors = verifyOpeningCounts(raw, [[1, 2, 3.0, 4.8, 0], [3, 4, 3.0, 4.8, 0]]);
     assert.equal(wrongFloors.pass, false);
+  });
+
+  it("enforces full per-house machine check (0 sky, no tree/car, <=1 deg tilt, <=3% width, neutral colour)", () => {
+    const w = 64, h = 64;
+    const rgba = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4;
+        const isWin = x >= 20 && x <= 44 && y >= 16 && y <= 44;
+        rgba[o] = isWin ? 42 : 112;
+        rgba[o + 1] = isWin ? 44 : 92;
+        rgba[o + 2] = isWin ? 46 : 74;
+        rgba[o + 3] = 255;
+      }
+    }
+    const ok = runHouseMachineCheck(rgba, w, h, 12, 6.0, 6.05, [112, 92, 74]);
+    assert.equal(ok.pass, true, `expected pass, got ${JSON.stringify(ok)}`);
+    const badW = runHouseMachineCheck(rgba, w, h, 12, 6.0, 6.5, [112, 92, 74]);
+    assert.equal(badW.pass, false);
+    assert.ok(badW.reasons.some((r) => r.includes("widthErr")));
   });
 });

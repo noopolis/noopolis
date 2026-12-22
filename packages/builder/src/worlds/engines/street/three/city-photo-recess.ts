@@ -133,29 +133,32 @@ export function emitRecessedOpenings(
       [bx1, wy0, bz1], [cfx1, wy0, cfz1], [cfx1, wy1, cfz1], [bx1, wy1, bz1],
       [-tx, 0, -tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
-    // Front 3.6 cm vertical left & right casing strips (2.4 cm outward + 1.2 cm inward) sealing the alpha cutout perimeter 100%
+    // Front casing collar ONLY on windows (never on doors, which already have their painted frame on the 64 px/m texture -> no double white lines!)
     const collarIn = 0.012 / CITY_UNIT;
-    relief.quad(
-      [cfx0 - tx * collarW, wy0, cfz0 - tz * collarW], [cfx0 + tx * collarIn, wy0, cfz0 + tz * collarIn],
-      [cfx0 + tx * collarIn, wy1 + collarW, cfz0 + tz * collarIn], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
-      [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-    );
-    relief.quad(
-      [cfx1 - tx * collarIn, wy0, cfz1 - tz * collarIn], [cfx1 + tx * collarW, wy0, cfz1 + tz * collarW],
-      [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx1 - tx * collarIn, wy1 + collarW, cfz1 - tz * collarIn],
-      [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-    );
+    if (!isDoor) {
+      relief.quad(
+        [cfx0 - tx * collarW, wy0, cfz0 - tz * collarW], [cfx0 + tx * collarIn, wy0, cfz0 + tz * collarIn],
+        [cfx0 + tx * collarIn, wy1 + collarW, cfz0 + tz * collarIn], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
+        [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
+      );
+      relief.quad(
+        [cfx1 - tx * collarIn, wy0, cfz1 - tz * collarIn], [cfx1 + tx * collarW, wy0, cfz1 + tz * collarW],
+        [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx1 - tx * collarIn, wy1 + collarW, cfz1 - tz * collarIn],
+        [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
+      );
+    }
     if (!isArched) {
       relief.quad(
         [cfx0, wy1, cfz0], [bx0, wy1, bz0], [bx1, wy1, bz1], [cfx1, wy1, cfz1],
         [0, -1, 0], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
       );
-      // Front 3.6 cm lintel collar sealing the top cutout seam
-      relief.quad(
-        [cfx0 - tx * collarW, wy1 - collarIn, cfz0 - tz * collarW], [cfx1 + tx * collarW, wy1 - collarIn, cfz1 + tz * collarW],
-        [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
-        [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-      );
+      if (!isDoor) {
+        relief.quad(
+          [cfx0 - tx * collarW, wy1 - collarIn, cfz0 - tz * collarW], [cfx1 + tx * collarW, wy1 - collarIn, cfz1 + tz * collarW],
+          [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
+          [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
+        );
+      }
     }
 
     // 2. Real protruding 3D stone sill beneath upper-floor windows (never slices across ground-floor doors or stoops!)

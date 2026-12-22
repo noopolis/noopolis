@@ -49,9 +49,11 @@ function detectCleanOpenings(
           const r = rgba[o]!, g = rgba[o + 1]!, b = rgba[o + 2]!;
           const l = 0.299 * r + 0.587 * g + 0.114 * b;
           const sat = Math.max(r, g, b) - Math.min(r, g, b);
-          // Clean dark glass / dark panelled door (excludes warm red shutters & light masonry)
-          const isOpening = (l < Math.min(84, Math.max(54, wallL - 12)) && sat < 26) || (l < 58 && sat < 34);
-          if (isOpening) dark++;
+          const wallRedness = wallRgb[0] - wallRgb[2];
+          // Clean dark glass, curtain-backed panes, or dark panelled doors (excludes warm red shutters & masonry)
+          const isDarkOpening = (l < Math.min(96, Math.max(66, wallL - 8)) && sat < 30) || (l < 64 && sat < 36);
+          const isMutedGlassOnDarkBrick = wallL < 92 && wallRedness > 10 && l < 122 && sat < 28 && (r - b) < wallRedness - 8;
+          if (isDarkOpening || isMutedGlassOnDarkBrick) dark++;
           tot++;
         }
       }
@@ -191,6 +193,24 @@ export function loadRestoredPilotFacade(
     const gx = Math.min(w - 1, Math.round((0.03 + (i / 8) * 0.94) * (w - 1)));
     gableTopM.push(Math.round(gableCol[gx]! * 10) / 10);
   }
+  // Mild 1px unsharp mask on the bottom 8 m (64 px/m) masonry band so 3 m close-up brickwork & mortar read crisp
+  const sharpStartY = Math.max(1, h - Math.round(h * Math.min(1, 8.2 / maxHM)));
+  const srcCopy = new Uint8Array(rgba);
+  for (let y = sharpStartY; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const o = (y * w + x) * 4;
+      if (srcCopy[o + 3]! < 200) continue;
+      for (let c = 0; c < 3; c++) {
+        const ctr = srcCopy[o + c]!;
+        const blur = (
+          srcCopy[((y - 1) * w + x) * 4 + c]! + srcCopy[((y + 1) * w + x) * 4 + c]! +
+          srcCopy[(y * w + x - 1) * 4 + c]! + srcCopy[(y * w + x + 1) * 4 + c]!
+        ) * 0.25;
+        rgba[o + c] = Math.max(0, Math.min(255, Math.round(ctr + (ctr - blur) * 0.42)));
+      }
+    }
+  }
+
   // Pack hybrid vertical resolution (64 px/m below 8 m, 34 px/m above 8 m) so all 1,775 canal fronts fit under 50 MB on disk!
   const splitM = 8.0;
   const outW = w;

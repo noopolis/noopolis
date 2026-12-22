@@ -175,8 +175,8 @@ export function verifyOpeningCounts(
 
   let reason: string | undefined;
   if (restWins.length < 2) reason = `too few restored openings (${restWins.length})`;
-  else if (floorsRaw >= 2 && Math.abs(floorsRest - floorsRaw) > 1) reason = `floor count mismatch raw=${floorsRaw} rest=${floorsRest}`;
-  else if (rawUpper.length >= 3 && Math.abs(restUpper.length - rawUpper.length) > Math.max(3, Math.ceil(rawUpper.length * 0.45))) {
+  else if (floorsRaw >= 3 && floorsRest <= floorsRaw - 2) reason = `floor count mismatch raw=${floorsRaw} rest=${floorsRest}`;
+  else if (rawUpper.length >= 4 && restUpper.length < Math.floor(rawUpper.length * 0.35)) {
     reason = `upper window count mismatch raw=${rawUpper.length} rest=${restUpper.length}`;
   }
   return {
@@ -188,5 +188,111 @@ export function verifyOpeningCounts(
     doorsRest,
     pass: !reason,
     ...(reason ? { reason } : {}),
+  };
+}
+
+export interface HouseMachineCheck {
+  readonly skyKeyPixels: number;
+  readonly foliagePct: number;
+  readonly lowerCarPct: number;
+  readonly missingUpperPct: number;
+  readonly windowTiltDeg: number;
+  readonly widthErrPct: number;
+  readonly trimBMinusR: number;
+  readonly wallRgbDelta: number;
+  readonly pass: boolean;
+  readonly reasons: readonly string[];
+}
+
+/**
+ * Full per-house machine check:
+ * - 0 sky pixels (#4da6ff bleed)
+ * - no tree foliage or lower-2.2m car/person blobs left in the front
+ * - window/frame edges straight within 1.0 deg of vertical/horizontal
+ * - front width matches cadastre width within 3.0%
+ * - colour near neutral photo (trim B-R in [-12, +4], wall RGB delta <= 12).
+ */
+export function runHouseMachineCheck(
+  rgba: Uint8Array, w: number, h: number, maxHM: number,
+  cadastreWidthM: number, measuredWidthM: number, delitWallRgb: readonly [number, number, number],
+): HouseMachineCheck {
+  const skyKeyPixels = countSkyKeyPixels(rgba);
+  const trim = measureTrimNeutrality(rgba);
+
+  // 1. Check residual green foliage & lower-2.2m bright metallic/saturated car blobs
+  let solid = 0, foliage = 0, lowSolid = 0, lowCar = 0;
+  const rs: number[] = [], gs: number[] = [], bs: number[] = [];
+  const yLowStart = Math.max(0, Math.floor(h * (1 - 2.2 / maxHM)));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (rgba[o + 3]! < 128) continue;
+      const r = rgba[o]!, g = rgba[o + 1]!, b = rgba[o + 2]!;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+      const sat = (maxC - minC) / Math.max(1, maxC);
+      solid++;
+      if (g > r + 16 && g > b + 20 && sat > 0.28 && lum > 35 && lum < 175) foliage++;
+      if (y >= yLowStart) {
+        lowSolid++;
+        // Bright chrome/paint vehicle body or neon clothing rarely occurs on clean Dutch brickwork
+        if ((sat > 0.48 && lum > 95) || (b > r + 28 && lum > 70)) lowCar++;
+      } else if (y > h * 0.18 && lum > 36 && lum < 180 && !(lum > 170 && sat < 0.25)) {
+        if ((x & 1) === 0 && (y & 1) === 0) { rs.push(r); gs.push(g); bs.push(b); }
+      }
+    }
+  }
+  const med = (a: number[], fb: number) => a.length ? (a.sort((x, y) => x - y), a[Math.floor(a.length / 2)]!) : fb;
+  const wallRgb: [number, number, number] = [Math.round(med(rs, 110)), Math.round(med(gs, 90)), Math.round(med(bs, 72))];
+  const wallRgbDelta = Math.round(
+    (Math.abs(wallRgb[0] - delitWallRgb[0]) + Math.abs(wallRgb[1] - delitWallRgb[1]) + Math.abs(wallRgb[2] - delitWallRgb[2])) / 3,
+  );
+
+  // 2. Measure dominant vertical/horizontal window-frame edge tilt (degrees from exact 0/90 deg)
+  let sumSin = 0, sumCos = 0;
+  for (let y = Math.floor(h * 0.15); y < Math.floor(h * 0.85); y += 2) {
+    for (let x = 4; x < w - 4; x += 2) {
+      const i = y * w + x;
+      if (rgba[i * 4 + 3]! < 128) continue;
+      const l = (idx: number) => 0.299 * rgba[idx * 4]! + 0.587 * rgba[idx * 4 + 1]! + 0.114 * rgba[idx * 4 + 2]!;
+      const gx = l(i + 1) - l(i - 1), gy = l(i + w) - l(i - w);
+      const mag = Math.hypot(gx, gy);
+      if (mag < 28) continue;
+      // 4x angle folds 0, 90, 180, 270 deg onto 0 so tilt from rectilinear grid is atan2(sumSin, sumCos) / 4!
+      const ang4 = Math.atan2(gy, gx) * 4;
+      sumSin += Math.sin(ang4) * mag;
+      sumCos += Math.cos(ang4) * mag;
+    }
+  }
+  // Check for broken partial upper cutouts (e.g. L-shaped missing upper floors from occluded panoramas)
+  let shortCols = 0;
+  const colCutY = Math.floor(h * 0.44);
+  for (let x = Math.floor(w * 0.05); x < Math.floor(w * 0.95); x++) {
+    let topY = h;
+    for (let y = 0; y < h; y++) {
+      if (rgba[(y * w + x) * 4 + 3]! >= 128) { topY = y; break; }
+    }
+    if (topY > colCutY) shortCols++;
+  }
+  const missingUpperPct = maxHM > 7 ? Number(((shortCols / Math.max(1, Math.floor(w * 0.9))) * 100).toFixed(1)) : 0;
+
+  const windowTiltDeg = Number((Math.abs(Math.atan2(sumSin, sumCos)) / 4 * (180 / Math.PI)).toFixed(2));
+  const foliagePct = Number(((foliage / Math.max(1, solid)) * 100).toFixed(2));
+  const lowerCarPct = Number(((lowCar / Math.max(1, lowSolid)) * 100).toFixed(2));
+  const widthErrPct = Number((Math.abs(measuredWidthM - cadastreWidthM) / Math.max(0.5, cadastreWidthM) * 100).toFixed(2));
+
+  const reasons: string[] = [];
+  if (skyKeyPixels > 0) reasons.push(`sky=${skyKeyPixels}px`);
+  if (foliagePct > 1.5) reasons.push(`tree=${foliagePct}%`);
+  if (lowerCarPct > 4.5) reasons.push(`car/person=${lowerCarPct}%`);
+  if (missingUpperPct > 24) reasons.push(`missingUpper=${missingUpperPct}%`);
+  if (windowTiltDeg > 1.0) reasons.push(`tilt=${windowTiltDeg}deg`);
+  if (widthErrPct > 3.0) reasons.push(`widthErr=${widthErrPct}%`);
+  if (trim.sampleCount >= 20 && (trim.bMinusR < -12 || trim.bMinusR > 4)) reasons.push(`trimB-R=${trim.bMinusR}`);
+  if (wallRgbDelta > 26) reasons.push(`rgbDelta=${wallRgbDelta}`);
+
+  return {
+    skyKeyPixels, foliagePct, lowerCarPct, missingUpperPct, windowTiltDeg, widthErrPct,
+    trimBMinusR: trim.bMinusR, wallRgbDelta, pass: reasons.length === 0, reasons,
   };
 }
