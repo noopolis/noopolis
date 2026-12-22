@@ -246,6 +246,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
   ] },
   { id: "insula-tiburtina", name: "Insula Viae Tiburtinae", district: "esquiline", address: "Via Tiburtina 27", kind: "insula", members: [
     { name: "Publius Sextilius Sipho", stratum: "V", role: "Cohort II Pump Man", place: "eq-castra-vigilum-ii", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Nonius Antliarius", stratum: "M", role: "Pump Wright of Cohort II", place: "eq-castra-vigilum-ii", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["07:00", "17:00"] },
     { name: "Helvia Balneatrix", stratum: "M", role: "Attendant of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:30"] },
     { name: "Hermes Venator", stratum: "M", role: "Beast Handler of the Castrense", place: "eq-amphitheatrum-castrense", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["07:00", "16:30"] },
     { name: "Quintus Marcius Castellarius", stratum: "M", role: "Keeper of the Cistern of Helena", place: "eq-cisterna-helenae", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:30", "16:00"] },
