@@ -327,12 +327,13 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const { item, body, layer, rider } = candidate;
     const raw = (shown?: FaceExpression): BodyPart[] => bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting);
     const build = (shown?: FaceExpression): BodyPart[] | undefined => readyBodyGeometry(() => withinBuildBudget(frameBudget, () => raw(shown)));
-    // A close body whose parts are not built yet shows its near model meanwhile, never its box fallback.
+    // A close body whose parts are not built yet shows its near model meanwhile, never its box fallback. Someone who
+    // wears an authored character is always drawn as it: the box fallback would be another person.
     const shown = close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined;
     let parts = build(shown);
     if (!parts) {
       pending = true;
-      parts = (shown ? build() : undefined) ?? (candidate.pixels >= closeHeight && body.look?.look === "person" ? raw() : undefined);
+      parts = (shown ? build() : undefined) ?? (body.look?.look === "person" && (candidate.pixels >= closeHeight || mesh.looks?.character?.(candidate.id)) ? raw() : undefined);
       if (!parts) continue;
     }
     idleVisible ||= candidate.idle;
