@@ -100,7 +100,7 @@ export function centralBathsCutaway(map: CityMap, b: MapBuilding): (frame: Place
 export function drawCentralBathsUnfinished(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  prism(m, outer, base, base + 0.12, C.tuff, C.sandDark);
+  prism(m, outer, base, base + 0.12, C.tuff, C.arenaSand);
   const y = base + 0.12;
   const heights: Record<string, number> = { "9": 2.6, "10": 2.6, "11": 2.5, "12": 2.8, "13": 2.4, "8": 2.2 };
   let top = y + 1.2;
