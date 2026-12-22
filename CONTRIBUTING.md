@@ -58,16 +58,15 @@ symlink to it. New code is TypeScript with no `any`. Keep source files under
 
 ## Commits
 
-Every commit is one Conventional Commits line: `type(scope)!: summary`, with
-scope and `!` optional. Allowed types: feat, fix, docs, style, refactor, perf,
-test, build, ci, chore, revert. No body, trailers, Co-Authored-By, "generated
-with/by", robot emoji, or tool/model names as author or in commit messages or
-PR titles. PR text must omit credits and harness names (plain provider names
-stay allowed when describing product support).
+Every commit is one Conventional Commits line up to 120 characters with no
+trailing spaces: `type(scope)!: summary`, with scope and `!` optional. Allowed
+types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
+No body, trailers, credit phrases, robot emoji, or banned model/tool names in
+commit messages, commit authors, PR titles, or PR text.
 
 `pnpm install` installs the local Husky `commit-msg` hook (`scripts/commit-policy.ts`),
-and the pull request `gate` workflow checks all commits, authors, PR title and
-PR text on every pull request.
+and the `pr-text` workflow checks all PR commits, authors, PR title and PR text
+on every pull request open, edit, reopen, and sync.
 
 Never commit to `main`. Every change lands through a pull request.
 

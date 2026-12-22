@@ -30,7 +30,7 @@ interface WorkflowJob {
 interface WorkflowDoc {
   on?: {
     push?: { branches?: string[] };
-    pull_request?: unknown;
+    pull_request?: { types?: string[] } | null;
     pull_request_target?: unknown;
     workflow_dispatch?: unknown;
   };
@@ -51,6 +51,10 @@ for (const file of files) {
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "test"]);
+      const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
+        ? workflow.on.pull_request.types ?? []
+        : [];
+      assert.equal(prTypes.includes("edited"), false, "ci.yml must not trigger on pull_request edited");
       const gate = workflow.jobs.gate;
       const testJob = workflow.jobs.test;
       const ciStatus = workflow.jobs["ci-status"];
@@ -58,15 +62,13 @@ for (const file of files) {
 
       const gateSteps = gate.steps ?? [];
       assert.ok(typeof gate["timeout-minutes"] === "number" && gate["timeout-minutes"] >= 30, "gate needs >= 30m for slow extended tests");
-      const policyIndex = gateSteps.findIndex(s => s.run === "node scripts/commit-policy.ts --pr-gate");
       const preplanIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --preplan");
       const typecheckIndex = gateSteps.findIndex(s => s.run === "pnpm typecheck");
       const planIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --github-output");
       const builderBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter @noopolis/builder build");
       const cliBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter noopolis build");
       const targetedIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --run-targeted");
-      assert.ok(policyIndex >= 0 && preplanIndex > policyIndex && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
-      assert.equal(gateSteps[policyIndex]?.if, undefined, "commit/PR policy step must run on every PR including docs-only");
+      assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
       assert.ok(builderBuildIndex > planIndex && cliBuildIndex > planIndex && targetedIndex > cliBuildIndex);
       assert.ok(gate.outputs?.mode, "gate job must expose mode output");
 
@@ -104,6 +106,23 @@ for (const file of files) {
             assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/, "avoid interpolating untrusted or secret expressions in shell");
           }
         }
+      }
+    }
+    if (file === "pr-text.yml") {
+      assert.deepEqual(Object.keys(workflow.jobs), ["pr-text"]);
+      const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
+        ? [...(workflow.on.pull_request.types ?? [])].sort()
+        : [];
+      assert.deepEqual(prTypes, ["edited", "opened", "reopened", "synchronize"]);
+      assert.equal(workflow.on?.pull_request_target, undefined);
+      const prTextJob = workflow.jobs["pr-text"];
+      assert.ok(prTextJob);
+      const steps = prTextJob.steps ?? [];
+      assert.equal(steps.some(s => s.uses?.startsWith("actions/checkout@") && s.with?.["fetch-depth"] === 0), true);
+      assert.equal(steps.some(s => s.run === "node scripts/commit-policy.ts --pr-gate"), true);
+      for (const step of steps) {
+        if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+        if (step.run) assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/);
       }
     }
     if (file === "full.yml") {
