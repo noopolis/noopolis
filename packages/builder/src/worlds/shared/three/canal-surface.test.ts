@@ -1,8 +1,12 @@
-import { Camera, Matrix4, Mesh, Vector3, WebGLRenderTarget, type Vector2, type WebGLRenderer } from "three";
+import {
+  Camera, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Vector3, WebGLRenderTarget, type Vector2, type WebGLRenderer,
+} from "three";
 import { expect, test } from "vitest";
 import { pinQuality } from "../../core/index.ts";
 import { MapTile } from "./map-tile.ts";
 import type { SceneFrame } from "./scene-frame.ts";
+import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
+import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { eyeCamera } from "../layout/index.ts";
 import { AxisCamera } from "./axis-camera.ts";
 import { CanalSurface, mirrorProjection } from "./canal-surface.ts";
@@ -63,6 +67,12 @@ test("only dropped canals allocate depth, with a fixed budget across render rati
   }
   pinQuality("high");
   paint();
+  const at = new InstancedBufferAttribute(Float32Array.of(0, -.53, 0, 1), 4);
+  const traffic = new InstancedBufferGeometry().setAttribute("itemAtScale", at);
+  expect(canal.reflectsHull(traffic)).toBe(true);
+  at.setY(0, .3);
+  expect(canal.reflectsHull(traffic)).toBe(false);
+  traffic.dispose();
   const depth = mirrorDepth.value;
   expect(depth?.image).toMatchObject({ width: 960, height: 540 });
   frame.ratio = .6;
@@ -84,4 +94,22 @@ test("only dropped canals allocate depth, with a fixed budget across render rati
   expect(canal.reflectsBanks).toBe(false);
   expect(mirrorDepth.value).toBeNull();
   expect(canalMirror.value?.image).toMatchObject({ width: 384, height: 240 });
+});
+
+test("the mirror draws each tree once as two triangles, even midway through the mesh transition", () => {
+  const mesh = new Float32Array(1800), instances = new Float32Array(3 * trafficInstanceFloats);
+  const frame: TreeFrame = {
+    day: 150, instances, fading: true,
+    source: { cells: [], count: 3, stride: trafficInstanceFloats, instances: () => instances, model: () => mesh },
+    groups: [{ model: mesh, trees: Int32Array.of(0, 1), coverage: Uint8Array.of(16, 8) },
+      { model: TREE_CARD, trees: Int32Array.of(1, 2), coverage: Uint8Array.of(8, 0) }],
+  };
+  const canal = new CanalSurface();
+  const trees = canal.treeCards(frame);
+  expect(trees).toHaveLength(1);
+  expect(trees[0]!.instanceCount).toBe(3);
+  expect(trees[0]!.getAttribute("position").count).toBe(6);
+  expect(canal.treeCards(frame)).toBe(trees);
+  expect(canal.treeCards(null)).toHaveLength(0);
+  canal.dispose();
 });

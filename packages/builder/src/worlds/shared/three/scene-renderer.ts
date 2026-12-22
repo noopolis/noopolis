@@ -247,8 +247,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
-      far.begin(frame); bodies.begin(); people.begin();
-      sections.begin();
+      far.begin(frame); bodies.begin(); people.begin(); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
       casters.length = 0;
@@ -280,7 +279,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
         order.flush();
-        trees.emit(renderer, frame.backdrop.trees, emit, casters, canal.reflectsBanks ? mirror : undefined);
+        trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
           if (instances.visible(geometry)) {
             const material = materials.model(true, "solid");
@@ -290,6 +289,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           casters.push({ geometry, instanced: true, still: true });
         }
       }
+      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour);
       if (frame.base) layer(frame.base, true);
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
@@ -319,7 +319,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
       canal.render(renderer, camera, reflections);
-      instances.afterShadows(); // Both the sun and mirror need the hidden instances.
+      instances.afterShadows(); // Both the sun and mirror need the hidden hulls.
       sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {

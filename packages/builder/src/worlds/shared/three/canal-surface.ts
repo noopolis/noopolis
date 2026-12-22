@@ -1,11 +1,16 @@
 // Planar reflection of the visible city batches. The same facade material gives the
-// reflected windows their real night schedule without a second city or new vertex buffers.
-import { Camera, DepthTexture, Matrix4, Scene, Vector2, WebGLRenderTarget, type BufferGeometry, type Object3D, type Texture, type WebGLRenderer } from "three";
+// reflected windows their real night schedule without rebuilding the city.
+import {
+  Camera, DepthTexture, Matrix4, Scene, Vector2, WebGLRenderTarget,
+  type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
+} from "three";
 import type { RenderLook } from "../../core/index.ts";
 import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
+import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
+import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 
 const MIRROR_LIMIT = 960;
 const flip = new Matrix4().makeScale(1, -1, 1);
@@ -16,6 +21,8 @@ export function mirrorProjection(projection: Matrix4, level: number, target: Mat
 }
 
 export class CanalSurface {
+  private readonly trees = new TreeDraws();
+  private readonly cards = new WeakMap<TreeFrame, InstanceFrame>();
   private readonly camera = new Camera();
   private readonly scene = new Scene();
   private target = new WebGLRenderTarget(384, 240);
@@ -36,6 +43,20 @@ export class CanalSurface {
   private strength = 0;
 
   get reflectsBanks(): boolean { return this.strength > 0 && this.uniforms.sunkenCanal.value; }
+
+  // The rippled, lower-resolution mirror needs only the baked canopy and trunk.
+  // A tree can belong to both groups during the mesh fade. Reflect it once.
+  treeCards(frame?: TreeFrame | null): readonly InstancedBufferGeometry[] {
+    if (!frame) return this.trees.draw(null);
+    let cards = this.cards.get(frame);
+    if (!cards) {
+      const ids = new Set<number>();
+      for (const group of frame.groups) for (const id of group.trees) ids.add(id);
+      cards = { source: frame.source, instances: frame.instances, groups: ids.size ? [{ model: TREE_CARD, trees: Int32Array.from(ids) }] : [] };
+      this.cards.set(frame, cards);
+    }
+    return this.trees.draw(cards);
+  }
 
   // Traffic is instanced by shape. Only hulls are placed at the waterline.
   reflectsHull(batch: BufferGeometry): boolean {
@@ -103,6 +124,7 @@ export class CanalSurface {
   }
 
   dispose(): void {
+    this.trees.dispose();
     this.target.dispose();
     this.uniforms.streetTile.value?.dispose();
   }
