@@ -6,7 +6,7 @@ import { finishSteps, type WorkSteps } from "./steps.ts";
 type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
 const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
 const softwareLimits = { tiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150 };
-const SOFTWARE_ROOM = 500;
+const SOFTWARE_ROOM = 500, SOFTWARE_ROOM_MAX = 4000;
 
 export class FrameBudget {
   private last = -Infinity;
@@ -14,6 +14,8 @@ export class FrameBudget {
   private spent = 0;
   private reserved = 0;
   private software = false;
+  private lastGap = 0;
+  private pace = 1;
   private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0, firstFrame: 0 };
 
   setSoftware(enabled: boolean): void {
@@ -25,15 +27,20 @@ export class FrameBudget {
   begin(stamp: number, look: string): void {
     if (stamp === this.last) return;
     const gap = stamp - this.last, cap = look === "pixel" ? 7 : look === "current" ? 5 : 4;
+    // A software frame of a whole city can take many seconds. Give work half of that time, or its tiles need hundreds
+    // of frames. The shorter of two gaps counts, so a pause between two draws is not taken for a slow frame.
+    const slow = Math.min(gap, this.lastGap) / 2;
+    this.lastGap = gap;
+    this.pace = this.software ? Math.min(SOFTWARE_ROOM_MAX, Math.max(SOFTWARE_ROOM, slow)) / SOFTWARE_ROOM : 1;
     this.room = this.software
-      ? SOFTWARE_ROOM
+      ? SOFTWARE_ROOM * this.pace
       : Math.min(cap, gap > 150 || gap <= 0 ? 4 : gap > 19 ? Math.max(1, this.room * .55) : this.room + .25);
     this.last = stamp;
     // Tiles run before idle work. During preparation keep 1.25 ms for streaming
     // (half the allowance on busy frames). One quiet frame releases the reservation.
     const streaming = Math.min(1.25, this.room / 2);
     const active = this.software ? softwareLimits : limits;
-    this.reserved = this.used.prepare ? Math.min(active.prepare, this.room - streaming) : 0;
+    this.reserved = this.used.prepare ? Math.min(active.prepare * this.pace, this.room - streaming) : 0;
     this.spent = 0;
     this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = this.used.firstFrame = 0;
   }
@@ -44,7 +51,7 @@ export class FrameBudget {
     // Once the first simulation frame is waiting, floor placement is on its critical path. It may use up to
     // half a refresh interval, counting all work already charged to this frame.
     const room = !this.software && work === "firstFrame" ? limits.firstFrame : this.room;
-    return Math.max(0, Math.min(room - this.spent - hold, active[work] - this.used[work]));
+    return Math.max(0, Math.min(room - this.spent - hold, active[work] * this.pace - this.used[work]));
   }
 
   // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,

@@ -11,7 +11,8 @@ import { isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, 
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
-// Milliseconds a tile takes to crossfade into a finer or coarser one as the zoom changes.
+// Milliseconds a tile takes to crossfade into a finer or coarser one as the zoom changes. A fade moves a small step
+// per drawn frame, so software rendering, with many seconds a frame, swaps at once instead.
 const LOD_FADE = 250;
 
 export interface BackdropPainter {
@@ -51,7 +52,7 @@ export function backdropPainter(): BackdropPainter {
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE, drainIdle: isSoftwareWebGl() });
+        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
         ghostKey = askedKey = "";
         lines = null;
       }

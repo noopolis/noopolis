@@ -120,3 +120,19 @@ it("keeps decode and preparation allowances open alongside tile builds in softwa
   budget.begin(500, "detailed");
   expect(budget.slice("decode")).toBe(150);
 });
+
+it("gives work half of a slow software frame, but not after a mere pause", () => {
+  const budget = new FrameBudget();
+  budget.setSoftware(true);
+  budget.begin(0, "current");
+  budget.begin(100, "current");
+  budget.begin(60_100, "current");
+  expect(budget.slice("tiles")).toBe(250);
+  budget.begin(64_100, "current");
+  expect(budget.slice("tiles")).toBe(1000);
+  budget.begin(124_100, "current");
+  budget.begin(184_100, "current");
+  expect(budget.slice("tiles")).toBe(2000);
+  budget.begin(184_200, "current");
+  expect(budget.slice("tiles")).toBe(250);
+});

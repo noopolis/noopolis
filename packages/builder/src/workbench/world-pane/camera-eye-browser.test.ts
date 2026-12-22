@@ -61,8 +61,16 @@ describe.skipIf(!driver)("V33 camera eye, cones and wall", () => {
 
   test("a desk camera puts the world at eye level in the room too, and Back puts the view exactly as it was", { timeout: 300_000 }, async () => {
     const { page, errors } = await openScene(browser, site.origin, society());
+    // The wall frames its cameras' area some drawn frames after it opens, so the view counts as kept only after that.
+    await page.evaluate(() => window.addEventListener("noopolis-frame-area", (event) => {
+      if (!(event as CustomEvent<{ ids: unknown }>).detail.ids || !document.querySelector('.v33-systems-panel [data-camera="bank"]')) return;
+      document.body.dataset["wallFramed"] = String(Number(document.body.dataset["wallFramed"] ?? 0) + 1);
+    }, true));
+    const framed = () => page.evaluate(() => Number(document.body.dataset["wallFramed"] ?? 0));
+    const framedAfter = (count: number) => page.waitForFunction((n) => Number(document.body.dataset["wallFramed"] ?? 0) > n, count, { timeout: 90_000 });
     await openWall(page);
     await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 90_000 });
+    await framedAfter(0);
     const main = () => page.locator(".orbit-pane").evaluateAll((panes) => {
       const world = panes.find((el) => !el.closest(".v33-cam-render")) as HTMLElement | undefined;
       return { key: world?.dataset["camera"] ?? null, cutaway: world?.dataset["cutaway"] ?? "", low: world?.hasAttribute("data-camera-low") ?? false };
@@ -84,8 +92,10 @@ describe.skipIf(!driver)("V33 camera eye, cones and wall", () => {
       return world?.dataset["cutaway"] === "gvb-dispatch" && world.hasAttribute("data-camera-low");
     }, undefined, { timeout: 90_000 });
     assert.equal((await steady()).low, true, "the world's eye stands in the dispatch room");
+    const framings = await framed();
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
+    await framedAfter(framings);
     const after = await steady();
     assert.deepEqual(after, before, "the world is exactly where it was, in the sky");
     assert.deepEqual(errors, []);
