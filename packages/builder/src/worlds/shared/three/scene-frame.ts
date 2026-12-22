@@ -172,8 +172,16 @@ export interface BackdropDraw {
   photoFacades?: PhotoFacadeAtlasSpec;
   // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
   photoReady?: Set<string>;
+  houseColors?: HouseColorSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
+}
+
+// Per-house measured wall and trim colours loaded lazily in Detailed look (house-colors.ts).
+export interface HouseColorSpec {
+  readonly city: string;
+  readonly bounds: readonly [number, number, number, number];
+  readonly polygons: () => readonly { readonly index: number; readonly rings: readonly (readonly (readonly [number, number])[])[] }[];
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.
