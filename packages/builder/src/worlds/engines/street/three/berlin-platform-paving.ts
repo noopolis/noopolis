@@ -12,7 +12,7 @@ import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrich
 // Real Friedrichstraße platform paving: uneven grey/beige 50 cm concrete slabs
 // with thin joints, stains, worn commuter paths, white edge line and ribbed guide.
 const STONE = rgb("#62666b"), LIP = rgb("#7f8285"), NOSING = rgb("#939698");
-const SAFETY_LINE = rgb("#e6e8e5"), GUIDE = rgb("#55595d"), BORDER = rgb("#404447");
+const SAFETY_LINE = rgb("#e6e8e5"), GUIDE = rgb("#787c80"), BORDER = rgb("#484c50");
 const FRAME = rgb("#707376"), SLOT = rgb("#32363a"), HATCH = rgb("#595d61");
 
 function stoneTone(u: number, v: number): Rgb {
@@ -76,14 +76,14 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
       ground.quad(Layer.paint, [l[0], y, l[1]], [m[0], y, m[1]], [n[0], y, n[1]], [r[0], y, r[1]], color, surfaceOf(surface, angle));
     }
   };
-  band(0, 0.19, NOSING, Surface.kerb);
-  band(0.19, 0.68, LIP, Surface.coping);
+  band(0, 0.19, NOSING, Surface.stationSlabs);
+  band(0.19, 0.68, LIP, Surface.stationSlabs);
   // Crisp white safety edge line inboard of the coping.
-  band(0.68, 0.80, SAFETY_LINE, Surface.coping);
-  band(0.80, 0.83, BORDER, Surface.coping);
+  band(0.68, 0.80, SAFETY_LINE, Surface.stationSlabs);
+  band(0.80, 0.83, BORDER, Surface.stationSlabs);
   // Ribbed tactile guidance strip for blind passengers, grooves parallel to tracks.
   band(0.83, 1.19, GUIDE, Surface.vereda);
-  band(1.19, 1.22, BORDER, Surface.coping);
+  band(1.19, 1.22, BORDER, Surface.stationSlabs);
 }
 
 // Flush deck inspection hatches and subtle coping joints matching Friedrichstraße platform 5/6.

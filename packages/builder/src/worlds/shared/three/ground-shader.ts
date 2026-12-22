@@ -365,6 +365,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
     // Keep reflected lamp colour on stone below the brightness of the windows. A red-light window's glow keeps its red:
