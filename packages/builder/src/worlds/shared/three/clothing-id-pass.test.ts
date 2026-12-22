@@ -106,8 +106,10 @@ it("renders 640 px 8-direction flat ID pass with zero skin holes, sleeve slits, 
         faults.push(`${spec.label} @ ${p.name} (${worstDir}deg): skin=${maxSkin}px slit=${maxSlit}px inner=${maxInner}px`);
       }
       const seam = measureCollarCuffSmoothness(holder, sources);
-      if (seam.collarMm > 4 || seam.cuffLMm > 4 || seam.cuffRMm > 4) {
-        faults.push(`${spec.label} @ ${p.name} (${seam.worstDir}deg): collar=${seam.collarMm.toFixed(1)}mm cuffL=${seam.cuffLMm.toFixed(1)}mm cuffR=${seam.cuffRMm.toFixed(1)}mm`);
+      if (seam.collarMm > 4 || seam.cuffLMm > 4 || seam.cuffRMm > 4 || seam.collarGapMm > 4 || seam.collarShirtBetweenPx > 0 || seam.collarSlitPx > 0) {
+        faults.push(
+          `${spec.label} @ ${p.name} (${seam.worstDir}deg): collar=${seam.collarMm.toFixed(1)}mm cuffL=${seam.cuffLMm.toFixed(1)}mm cuffR=${seam.cuffRMm.toFixed(1)}mm gap=${seam.collarGapMm.toFixed(1)}mm innerShirt=${seam.collarShirtBetweenPx}px slitUnderBand=${seam.collarSlitPx}px`,
+        );
       }
     }
     layer.dispose();
