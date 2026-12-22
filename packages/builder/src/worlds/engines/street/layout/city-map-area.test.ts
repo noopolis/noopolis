@@ -36,7 +36,7 @@ test("Rome's Caelian district and landmarks are late and outer, its Aventine row
   assert.ok(outer.every((a) => a.late), "an outer row is also late, so a map cut to its core drops it");
   assert.ok(outer.some((a) => a.id === "caelian-district" && a.role === "district"));
   assert.ok(outer.some((a) => a.id === "lateran-basilica") && outer.some((a) => a.id === "porta-capena"));
-  assert.equal(outer.length, 29, "the Caelian's 28 outer rows plus esquiline-district");
+  assert.equal(outer.length, 30, "the Caelian's 28 outer rows plus the two Esquiline districts");
   assert.ok(!rome.areas.some((a) => a.outer && a.id.startsWith("aventine")), "no Aventine row is outer");
 });
 
@@ -52,6 +52,6 @@ test("Rome's Aventine, Caelian and Esquiline rows are late, and its base areas a
   const late = rome.areas.filter((a) => a.late);
   assert.ok(late.some((a) => a.id === "aventine" && a.role === "district"));
   assert.ok(late.some((a) => a.id === "porta-ostiensis"));
-  assert.equal(late.length, 47 + 28 + 17, "the Aventine's 47, Caelian's 28 and Esquiline's 17 late rows");
+  assert.equal(late.length, 47 + 28 + 17 + 24, "the Aventine's 47, Caelian's 28 and the Esquiline's 17 and 24 late rows");
   assert.ok(!late.some((a) => a.id === "extent" || a.id === "pantheon"));
 });
